@@ -11,7 +11,7 @@
 // "Can I text you the confirmation?" gets the booking texts.
 //
 // P1100 (Nov 29, migration 286): reactivation is now a TEXT campaign (Ohvara's own texting engine), not AI calls.
-// Each list has a lead type; we text days 0, 1, 3, 7, 14 and 21 and stop on any reply. An interested reply goes to
+// Every list is mortgage protection (P1108); we text days 0, 1, 3, 7, 14 and 21 and stop on any reply. An interested reply goes to
 // the agent as a hot lead ("call now") if they can call now, otherwise the person gets one booking link. $20 per
 // delivered = a booking or a hot lead, once per person. The AI-caller rules below stay for channel 'ai_call' (off).
 
@@ -41,16 +41,6 @@ export const REACT_PRICE_LINE = 'Free to upload. $20 per appointment or hot lead
 export const reactPriceLine = (cents = REACT_DEFAULTS.deliveredCents) =>
   cents === 2000 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or hot lead we deliver.`
 
-// P1100: the six lead types a list can be (each has its own text campaign; words in sms_templates, all drafts).
-export const LEAD_TYPES = [
-  { key: 'mortgage_protection', label: 'Mortgage protection' },
-  { key: 'final_expense', label: 'Final expense' },
-  { key: 'iul', label: 'IUL' },
-  { key: 'truckers', label: 'Truckers' },
-  { key: 'veterans', label: 'Veterans' },
-  { key: 'term_life', label: 'Term life' },
-]
-export const leadTypeLabel = k => LEAD_TYPES.find(t => t.key === k)?.label || 'Mortgage protection'
 // Texts on these days after the first one; any reply stops them (reactivation_settings.text_days).
 export const TEXT_DAYS = [0, 1, 3, 7, 14, 21]
 export const HOT_WAIT_MINS = 15

@@ -9,7 +9,7 @@ import { handle } from '../supabase/functions/twilio-sms-webhook/core.ts'
 import { twilioSignature } from '../supabase/functions/_shared/twilio.ts'
 import { outboxRun } from '../supabase/functions/reactivation/core.ts'
 import {
-  LEAD_TYPES, leadTypeLabel, TEXT_DAYS, HOT_WAIT_MINS, REACT_ATTEST, REACT_ATTEST_VERSION, REACT_PRICE_LINE, deliveryLine,
+  TEXT_DAYS, HOT_WAIT_MINS, REACT_ATTEST, REACT_ATTEST_VERSION, REACT_PRICE_LINE, deliveryLine,
 } from './lib/reactivation.js'
 import { SAMPLE_REACTIVATION, resetSampleReactivation } from './template/reactivation.js'
 
@@ -141,9 +141,7 @@ test('outbox: sends what the claim hands out and reports each result; no Twilio 
   assert.deepEqual(await outboxRun(store, null), { sent: 0, failed: 0, skipped: 'no_twilio' })
 })
 
-test('portal words: texting, six lead types, hot lead price, the attestation is a draft', () => {
-  assert.deepEqual(LEAD_TYPES.map(t => t.key), ['mortgage_protection', 'final_expense', 'iul', 'truckers', 'veterans', 'term_life'])
-  assert.equal(leadTypeLabel('final_expense'), 'Final expense')
+test('portal words: texting, no lead type (mortgage protection only), hot lead price, the attestation is a draft', () => {
   assert.deepEqual(TEXT_DAYS, [0, 1, 3, 7, 14, 21])
   assert.equal(HOT_WAIT_MINS, 15)
   assert.match(REACT_ATTEST, /text/)
@@ -153,6 +151,7 @@ test('portal words: texting, six lead types, hot lead price, the attestation is 
   const ui = readFileSync(new URL('./template/Reactivate.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(ui, /we’ll call every one|people ready to call|Each appointment or live call/)
   assert.match(ui, /Hot leads/); assert.match(ui, /Mark called/); assert.match(ui, /Couldn’t reach/)
+  assert.doesNotMatch(ui, /Lead type|lead_type|LEAD_TYPES/) // P1108
   for (const f of ['./template/Reactivate.jsx', './pages/BookLink.jsx', './adminshell/screens/Texting1100.jsx']) {
     assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /GoHighLevel|\bGHL\b|\bMeta\b/, f)
   }

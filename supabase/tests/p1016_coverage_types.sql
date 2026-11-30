@@ -24,6 +24,9 @@ insert into public.agent_lead_settings (agent_id, active, states) values
   ('f1016000-0000-4000-8000-00000000000b', true, '{TX,OK,LA}'),
   ('f1016000-0000-4000-8000-00000000000c', true, '{TX,OK,LA}')
 on conflict (agent_id) do update set active = excluded.active, states = excluded.states;
+-- 289 (P1108) hid every type but mortgage protection; these checks cover 281's machinery, so show them again here
+-- (rolled back with the rest of the test).
+update public.coverage_types set hidden = false;
 
 -- ── a. The list ─────────────────────────────────────────────────────────────
 select is((select array_agg(key order by sort) from public.coverage_types),

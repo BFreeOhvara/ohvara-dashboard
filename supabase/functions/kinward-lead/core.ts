@@ -30,16 +30,9 @@ export const IP_LIMIT = 5      // submissions per IP per hour (in memory; the du
 export const PHONE_LIMIT = 2   // per phone per hour
 const HOUR_MS = 3600e3
 
-// The six coverage types (coverage_types keys, 281). The short codes are what ad links carry (?t=mp).
-export const COVERAGE: Record<string, string> = {
-  mp: 'mortgage_protection', fe: 'final_expense', iul: 'iul', tr: 'truckers', vet: 'veterans', term: 'term_life',
-}
-const COVERAGE_KEYS = new Set(Object.values(COVERAGE))
-export const coverageKey = (v: unknown): string | null => {
-  if (typeof v !== 'string') return null
-  const s = v.trim().toLowerCase()
-  return COVERAGE[s] ?? (COVERAGE_KEYS.has(s) ? s : null)
-}
+// Ohvara sells mortgage protection leads only (P1108, Brayden Nov 29): every web lead is mortgage protection, whatever
+// the page sends. A stale page's `coverage` field is ignored.
+export const COVERAGE_TYPE = 'mortgage_protection'
 
 export const AGE_BANDS = ['18-29', '30-39', '40-49', '50-59', '60-69', '70-79', '80+']
 export const MORTGAGE_BANDS = ['Under $100k', '$100k-$200k', '$200k-$300k', '$300k-$500k', 'Over $500k', 'Paid off']
@@ -49,7 +42,6 @@ const AGENT_RE = /^[A-Za-z0-9-]{3,40}$/
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
 
 export const MSG = {
-  coverage: 'Pick a coverage type',
   state: 'Pick your state',
   age: 'Pick your age range',
   mortgage: 'Pick your mortgage amount',
@@ -127,20 +119,14 @@ export function pageUrl(v: unknown): string | null {
 }
 
 export function validate(body: Record<string, unknown>, now: Date, key: string): IntakePayload | Result {
-  const coverage_type = coverageKey(body.coverage)
-  if (!coverage_type) return bad(MSG.coverage, 'coverage')
-
   const state = typeof body.state === 'string' ? body.state.trim().toUpperCase() : ''
   if (!US_STATES.has(state)) return bad(MSG.state, 'state')
 
   const age = typeof body.age_band === 'string' ? body.age_band : ''
   if (!AGE_BANDS.includes(age)) return bad(MSG.age, 'age_band')
 
-  let mortgage: string | null = null
-  if (coverage_type === 'mortgage_protection') {
-    mortgage = typeof body.mortgage_band === 'string' ? body.mortgage_band : ''
-    if (!MORTGAGE_BANDS.includes(mortgage)) return bad(MSG.mortgage, 'mortgage_band')
-  }
+  const mortgage = typeof body.mortgage_band === 'string' ? body.mortgage_band : ''
+  if (!MORTGAGE_BANDS.includes(mortgage)) return bad(MSG.mortgage, 'mortgage_band')
 
   const first_name = text(body.first_name, 80)
   const last_name = text(body.last_name, 80)
@@ -162,7 +148,7 @@ export function validate(body: Record<string, unknown>, now: Date, key: string):
   return {
     intake_key: key,
     lead_type: 'booked_appointment',
-    coverage_type,
+    coverage_type: COVERAGE_TYPE,
     agent_id: agent,
     first_name, last_name, phone, email, state,
     page_url: pageUrl(body.page_url),

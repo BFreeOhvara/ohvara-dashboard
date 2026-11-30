@@ -168,7 +168,7 @@ export function consentOf(lead) {
   }
 }
 export const SOURCE_AD = { campaign: 'Kinward · Mortgage protection', adset: 'TX broad 30-65', ad: 'Napkin math v2', agentId: 'missing' }
-// Who can take an Unassigned lead: licensed in its state with that lead type switched on. None → "No agent for state".
+// Who can take an Unassigned lead: licensed in its state and taking that kind of lead (live or booked). None → "No agent for state".
 export function assignable(agents, lead) {
   return agents.filter(a => a.access && a.states.includes(lead.state) && (lead.kind !== 'live' || a.active))
 }

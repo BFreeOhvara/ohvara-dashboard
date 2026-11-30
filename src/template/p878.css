@@ -22,7 +22,7 @@
 .sp-bands-bar i { position: absolute; top: 4px; bottom: 4px; left: calc(var(--at) * 100%); width: 3px; margin-left: -1px; border-radius: 3px; background: var(--ov-hi); transition: left .25s var(--fx-ease); }
 @media (max-width: 560px) { .sp-bands-bar span small { display: none; } .sp-bands-bar span b { font-size: 11px; } }
 
-/* What the spend bought: a two-column table, one per lead type. */
+/* What the spend bought: a two-column table, one per kind of lead. */
 .sp-table { display: flex; flex-direction: column; }
 .sp-tr { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 9px 2px; font-size: 13.5px; color: var(--ov-mid); align-items: baseline; }
 .sp-tr + .sp-tr { border-top: 1px solid var(--ov-line); }

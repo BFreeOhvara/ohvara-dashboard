@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { coverageKey, handle, KW_CONSENT_TEXT, KW_CONSENT_VERSION, Limiter, MSG, usPhone, type Deps } from './core.ts'
+import { handle, KW_CONSENT_TEXT, KW_CONSENT_VERSION, Limiter, MSG, usPhone, type Deps } from './core.ts'
 
 const NOW = new Date('2026-11-29T20:00:00Z')
 
@@ -22,9 +22,9 @@ function deps() {
 }
 
 const good = (over: Record<string, unknown> = {}) => ({
-  coverage: 'mp', state: 'tx', age_band: '40-49', mortgage_band: '$200k-$300k', first_name: ' Sam ', last_name: 'Lee',
+  state: 'tx', age_band: '40-49', mortgage_band: '$200k-$300k', first_name: ' Sam ', last_name: 'Lee',
   phone: '(512) 555-0123', email: 'Sam@Example.com', consent: true, consent_version: KW_CONSENT_VERSION,
-  agent: 'DS-OWEN', page_url: 'https://kinwardprotection.com/?t=mp&a=DS-OWEN', utm_source: 'fb', website: '', ...over,
+  agent: 'DS-OWEN', page_url: 'https://kinwardprotection.com/?a=DS-OWEN', utm_source: 'fb', website: '', ...over,
 })
 
 test('a good lead goes to the intake with the consent proof', async () => {
@@ -56,19 +56,18 @@ test('the reply never mentions the agent', async () => {
   assert.equal(JSON.stringify(r).includes('DS-'), false)
 })
 
-test('mortgage amount only required for mortgage protection', async () => {
+test('every lead is mortgage protection and needs a mortgage amount (P1108)', async () => {
   const { d, calls } = deps()
   assert.equal((await handle(d, good({ mortgage_band: undefined }), null, null)).body.field, 'mortgage_band')
-  const r = await handle(d, good({ coverage: 'fe', mortgage_band: undefined }), null, null)
+  const r = await handle(d, good({ coverage: 'fe' }), null, null) // a stale page's type is ignored
   assert.equal(r.status, 200)
-  assert.equal(calls[0].p.coverage_type, 'final_expense')
-  assert.equal((calls[0].p.answers as Record<string, unknown>).mortgage_balance_band, null)
+  assert.equal(calls[0].p.coverage_type, 'mortgage_protection')
 })
 
 test('field errors', async () => {
   const { d, calls } = deps()
   const cases: [Record<string, unknown>, string][] = [
-    [{ coverage: 'car' }, MSG.coverage], [{ state: 'ZZ' }, MSG.state], [{ age_band: '12' }, MSG.age],
+    [{ state: 'ZZ' }, MSG.state], [{ age_band: '12' }, MSG.age],
     [{ last_name: '' }, MSG.name], [{ phone: '555-0123' }, MSG.phone], [{ phone: '(112) 555-0123' }, MSG.phone],
     [{ email: 'nope' }, MSG.email], [{ consent: 'true' }, MSG.consent], [{ consent: false }, MSG.consent],
     [{ consent_version: 'mp-v1' }, MSG.stale],
@@ -88,13 +87,10 @@ test('honeypot and rate limits look like success and store nothing', async () =>
   assert.equal(c2.length, 5) // per-IP limit: 5 an hour
 })
 
-test('phone + coverage helpers', () => {
+test('phone helper', () => {
   assert.equal(usPhone('+1 (512) 555-0123'), '+15125550123')
   assert.equal(usPhone('15125550123'), '+15125550123')
   assert.equal(usPhone('512555012'), null)
-  assert.equal(coverageKey('VET'), 'veterans')
-  assert.equal(coverageKey('term_life'), 'term_life')
-  assert.equal(coverageKey('x'), null)
 })
 
 test('bad agent codes and page URLs are dropped, not errors', async () => {

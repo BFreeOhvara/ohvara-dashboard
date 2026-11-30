@@ -10,7 +10,6 @@ import { TIMESHEET, HOURLY, sheetTotals } from './p879.js'
 import { matchAgent } from '../lib/leadMatch.js'
 import { isTrained } from '../fulshell/training/store.js'
 import { escalateCall, stepText } from '../lib/callEscalation.js'
-import { typeLabel } from '../lib/coverageTypes.js'
 
 // P849 — the one door to the Admin side's sample info, like src/template/ful/data.js for the VA side. Screens read only
 // through the hooks below; every read returns { data, isLoading: false, error: null }, the react-query shape, so the
@@ -54,12 +53,10 @@ const mkBill = o => ({
 })
 // P913: the Meta campaign ID saved on the agent once their campaign is made (one campaign per agent).
 const metaId = id => `12021${String([...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1e10, 7)).padStart(10, '0')}`
-// P1016: each sample agent's lead type (their leads carry it).
-const SAMPLE_AGENT_TYPE = { 'ag-dana': 'mortgage_protection', 'ag-marcus': 'final_expense', 'ag-priya': 'iul', 'ag-elena': 'mortgage_protection', 'ag-james': 'truckers' }
 const mkAgent = (id, name, o) => ({
   id, name, role: 'agent', city: 'Austin', state: 'TX', email: `${name.split(' ')[0].toLowerCase()}@example.com`, phone: '(555) 555-0100',
   spend: 100, active: true, onDuty: false, servicing: true, access: true, comped: false, joined: 'Sep 14', lastOn: 'Today',
-  agentRef: `DS-${id.slice(3, 7).toUpperCase()}`, campaignId: metaId(id), states: ['TX'], coverage: SAMPLE_AGENT_TYPE[id] || 'mortgage_protection', ...o, billing: mkBill(o.billing),
+  agentRef: `DS-${id.slice(3, 7).toUpperCase()}`, campaignId: metaId(id), states: ['TX'], ...o, billing: mkBill(o.billing),
   plan: planFor({ spend: 100, ...o }),
 })
 const seedAgents = [
@@ -228,7 +225,7 @@ const seedLeads = (() => {
       const time = clock(k + (day === TODAY ? 2 : 0))
       out.push({
         id: `ib-${i + 1}`, name, phone: `(${['512', '602', '813', '404', '303', '704'][i % 6]}) 555-0${String(110 + i).padStart(3, '0')}`, state, city: cities[i % cities.length],
-        kind, coverage: agent.coverage, product: typeLabel(null, agent.coverage), day, time, came: day === TODAY ? `Today, ${time}` : `${dayName(day)}, ${time}`,
+        kind, day, time, came: day === TODAY ? `Today, ${time}` : `${dayName(day)}, ${time}`,
         source: i % 4 === 1 ? 'Meta · landing page' : 'Meta · form',
         agent_id: hit.agent_id, stage, owner, agentRef: sent.agentRef || '', campaignId: sent.campaignId || '', matchedBy: hit.by, why: hit.why,
         premium: stage === 'sold' ? 38 + ((i * 13) % 80) : 0,
@@ -474,7 +471,7 @@ const seedConnect = {
     domain: 'protectmyhomeloan.com',
     forms: [
       { id: 'fm-1', name: 'Mortgage protection quote', fields: 6, on: true, leads: 7 },
-      { id: 'fm-2', name: 'Final expense check', fields: 5, on: true, leads: 2 },
+      { id: 'fm-2', name: 'Mortgage payoff check', fields: 5, on: true, leads: 2 },
       { id: 'fm-3', name: 'Call me now', fields: 3, on: false, leads: 0 },
     ],
   },

@@ -112,7 +112,7 @@ export function ConsentProof({ lead }) {
 }
 
 // N-A-11, N-B-21, N-J-12: no agent ID → Unassigned with the source ad; the picker lists only agents licensed in the
-// state with that lead type on; none → "No agent for state"; assigning is logged.
+// state who take that kind of lead (live calls need live transfers on); none → "No agent for state"; assigning is logged.
 export function UnassignedBlock({ lead, agents, onAssign }) {
   const fits = assignable(agents, lead)
   return (
@@ -122,7 +122,7 @@ export function UnassignedBlock({ lead, agents, onAssign }) {
         <ul className="tp-list">{fits.map(a => (
           <li key={a.id}><button type="button" className="fx-mrow" onClick={() => onAssign(a)}><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}</b><small>Licensed in {a.states.join(', ')} · {lead.kind === 'live' ? 'takes live calls' : 'takes appointments'}</small></span><Chip tone="blue">Assign</Chip></button></li>
         ))}</ul>
-      ) : <p className="adm-warn-t"><ShieldAlert size={13} aria-hidden="true" />No agent for {lead.state}. Nobody licensed there has this lead type on.</p>}
+      ) : <p className="adm-warn-t"><ShieldAlert size={13} aria-hidden="true" />No agent for {lead.state}. Nobody licensed there can take it.</p>}
     </Block>
   )
 }

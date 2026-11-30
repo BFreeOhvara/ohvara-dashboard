@@ -88,8 +88,8 @@ export function toCall(p, nowMs, tz = DEFAULT_TZ) {
 }
 
 // ── The queue (va_queue rows) ────────────────────────────────────────────────────────────────────────────────────
-const TYPE = { mortgage_protection: 'Mortgage protection', policy_help: 'Policy help', final_expense: 'Final expense', term_life: 'Term life' }
-export const typeOf = t => TYPE[t] || (t ? String(t).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Policy help')
+// P1108: every lead is mortgage protection, so no lead type shows; only a caller who needs policy help is marked.
+export const typeOf = t => (t === 'policy_help' ? 'Policy help' : '')
 export function toQueueLead(r, nowMs, tz = DEFAULT_TZ, me = null) {
   const ck = r.va_checklist || {}
   return {
@@ -200,7 +200,7 @@ export function scheduleOf({ calls = [], queue = [] }, tz = DEFAULT_TZ) {
   }))
   queue.filter(l => l.bucket === 'callback_due' && l.cb_iso).forEach(l => items.push({
     ref: l.id, kind: 'callback', day: keyOf(l.cb_iso, tz), time: clockOf(l.cb_iso, tz), iso: l.cb_iso, tz: l.cb_tz, when: blockTime(l.cb_iso, tz, l.cb_tz),
-    tone: 'warn', status: 'callback', word: 'Callback', name: l.name, label: `${l.type} · call back`, sub: [l.city, l.state].filter(Boolean).join(', '), done: false,
+    tone: 'warn', status: 'callback', word: 'Callback', name: l.name, label: l.type ? `${l.type} · call back` : 'Call back', sub: [l.city, l.state].filter(Boolean).join(', '), done: false,
   }))
   return items.sort((a, b) => ms(a.iso) - ms(b.iso))
 }

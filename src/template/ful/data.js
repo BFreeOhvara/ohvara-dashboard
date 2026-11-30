@@ -237,11 +237,11 @@ const seedFeed = [
 ]
 
 // Appointments the VA booked for agents (they land on the agent's calendar). day = date in November.
-const mkBooked = (id, name, agent, day, time, o) => { const b = { id, name, agent_id: agent, day, time, type: 'Policy help', phone: '(555) 555-0100', city: 'Austin', state: 'TX', ...o }; return { ...b, iso: b.iso || atVa(b.day, b.time), tz: b.tz || zoneOf(b.state, b.city) } }
+const mkBooked = (id, name, agent, day, time, o) => { const b = { id, name, agent_id: agent, day, time, phone: '(555) 555-0100', city: 'Austin', state: 'TX', ...o }; return { ...b, iso: b.iso || atVa(b.day, b.time), tz: b.tz || zoneOf(b.state, b.city) } }
 const seedBooked = [
-  mkBooked('ap-1', 'Rosa Delgado', 'ag-dana', 5, '4:00 PM', { phone: '(512) 555-0138', type: 'Mortgage protection' }),
+  mkBooked('ap-1', 'Rosa Delgado', 'ag-dana', 5, '4:00 PM', { phone: '(512) 555-0138' }),
   mkBooked('ap-2', 'Ellen Park', 'ag-marcus', 6, '10:30 AM', { phone: '(480) 555-0166', city: 'Phoenix', state: 'AZ' }),
-  mkBooked('ap-3', 'Hector Vega', 'ag-priya', 6, '2:30 PM', { phone: '(813) 555-0152', city: 'Tampa', state: 'FL', type: 'Mortgage protection' }),
+  mkBooked('ap-3', 'Hector Vega', 'ag-priya', 6, '2:30 PM', { phone: '(813) 555-0152', city: 'Tampa', state: 'FL' }),
   mkBooked('ap-4', 'June Whitfield', 'ag-dana', 9, '11:30 AM', { phone: '(214) 555-0181', city: 'Dallas' }),
 ]
 

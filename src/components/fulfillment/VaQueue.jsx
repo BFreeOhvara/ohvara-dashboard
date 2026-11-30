@@ -5,7 +5,7 @@ import './vaDesk.css'
 
 // The VA queue (mockup: ohvara/mockups/build-the-va-desk-queue-claim-4-item-che.html):
 // three count tiles, then Callback due, New and Not reached. Tapping a row
-// asks the desk to take it (va_claim). Only rows, names, states, lead type and
+// asks the desk to take it (va_claim). Only rows, names, states, policy help and
 // times show here: nothing about a policy.
 
 export function QueueSkeleton() {

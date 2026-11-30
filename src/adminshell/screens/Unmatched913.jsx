@@ -48,7 +48,7 @@ export function RouteLeadDrawer({ open, onClose }) {
         <section key={l.id} className="adm-route" aria-label={`Route ${l.name}`}>
           <Link to={ap('leads', l.id)} className="adm-unmatched-who" onClick={onClose}>
             <b>{l.name}</b>
-            <small><MapPin size={12} aria-hidden="true" /> {l.product} · {l.city}, {l.state} · came {l.came.replace('Today, ', 'today ')}</small>
+            <small><MapPin size={12} aria-hidden="true" /> {l.product ? `${l.product} · ` : ''}{l.city}, {l.state} · came {l.came.replace('Today, ', 'today ')}</small>
             <small className="adm-unmatched-why">{l.why ? UNMATCHED_WHY[l.why] || l.why : UNMATCHED_WHY.missing}</small>
           </Link>
           <ul className="tp-list adm-route-list">{pickOrder(agents, l).map(a => (

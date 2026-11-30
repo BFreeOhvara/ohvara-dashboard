@@ -146,12 +146,12 @@ export const lookOf = type => TYPE_LOOK[type] || { icon: 'bell', tone: 'blue' }
 // ── Sample rows: one of each type for the role, so a test account sees the whole list. ───────────────────────
 const SAMPLE_ROWS = {
   agent: [
-    ['appointment_soon', 'In 15 minutes: Sarah M.', '2:00 PM · Mortgage protection', '/agent/calendar', 0.1, true],
+    ['appointment_soon', 'In 15 minutes: Sarah M.', '2:00 PM · Austin, TX', '/agent/calendar', 0.1, true],
     ['transfer_missed', 'You missed Tom R.’s transfer', 'We booked Tom for Tue 2:00 PM.', '/agent/leads', 1, false],
-    ['appointment_booked', 'Booked: Sarah M., Tue 2:00 PM', 'Mortgage protection', '/agent/leads', 2, false],
+    ['appointment_booked', 'Booked: Sarah M., Tue 2:00 PM', 'Austin, TX', '/agent/leads', 2, false],
     ['client_payment_failed', 'Linda M.’s policy payment didn’t go through', 'Our team is on it.', '/agent/clients', 3, false],
     ['message', 'New message from Vic (Ohvara)', 'Linda’s carrier confirmed the new draft date.', '/messages', 5, false],
-    ['appointment_rebooked', 'We rebooked Carla J. on your calendar: Fri 9:00 AM', 'Final expense', '/agent/calendar', 26, false],
+    ['appointment_rebooked', 'We rebooked Carla J. on your calendar: Fri 9:00 AM', 'Tampa, FL', '/agent/calendar', 26, false],
     ['billing_charge_failed', 'Your card was declined', 'Leads are paused until it’s fixed. Update your card and we try again straight away.', '/agent/billing', 50, false],
   ],
   fulfillment: [
@@ -170,7 +170,7 @@ const SAMPLE_ROWS = {
   ],
   admin: [
     ['job_failed', 'Something broke: Phone alerts aren’t sending', 'It failed 3 times today (job notify-push).', '/admin', 0.1, false],
-    ['agent_ready', 'New agent ready: Dana Walker', 'Launch Dana Walker’s Mortgage protection campaign', '/admin/setup', 0.5, true],
+    ['agent_ready', 'New agent ready: Dana Walker', 'Launch Dana Walker’s campaign', '/admin/setup', 0.5, true],
     ['billing_payment_problem', 'A plan payment failed', 'Marcus Lee: card declined', '/admin/billing', 2, true],
     ['message', 'New message from Dana Walker', 'Where do I see my leads for today?', '/admin/messages', 3, false],
     ['bug_report', 'Bug report from Vic Ames', 'The calendar is blank after I switch weeks.', '/admin/bugs', 6, true],

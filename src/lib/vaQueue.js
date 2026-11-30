@@ -99,14 +99,8 @@ function pick(o) {
 
 // ── Labels and times ────────────────────────────────────────────────────────
 
-const TYPE_LABEL = { policy_help: 'Policy help', mortgage_protection: 'Mortgage protection' }
-
-export function leadTypeLabel(type) {
-  if (!type) return ''
-  if (TYPE_LABEL[type]) return TYPE_LABEL[type]
-  const s = String(type).replace(/_/g, ' ').trim()
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
+// P1108: every lead is mortgage protection, so no lead type shows; only a caller who needs policy help is marked.
+export const callKind = type => (type === 'policy_help' ? 'Policy help' : '')
 
 export const displayName = row => (row?.contact_name || '').trim() || 'Unnamed lead'
 
@@ -146,7 +140,7 @@ export const stateName = code => US_STATES.find(s => s.code === String(code || '
 export function rowMeta(row, now = Date.now()) {
   return [
     stateName(row.state),
-    leadTypeLabel(row.lead_type),
+    callKind(row.lead_type),
     timeSince(row.created_at, now),
     row.bucket === 'not_reached' ? tries(row.va_attempts) : '',
   ].filter(Boolean).join(' · ')
