@@ -26,8 +26,6 @@ export const PROVIDERS = [
     outbound: 'Yes: one API call per lead', transfer: 'Cold and warm transfer built in', transcripts: 'Kept by Retell per call (transcript + summary sent to our webhook); storage can be turned down' },
   { key: 'vapi', name: 'Vapi', perMin: '$0.05 platform + voice, model and phone line; about $0.10–$0.30 a minute',
     outbound: 'Yes: one API call per lead', transfer: 'Transfer tool (cold or warm)', transcripts: 'Kept by Vapi per call, sent to our webhook at the end' },
-  { key: 'ghl', name: 'GoHighLevel Voice AI', perMin: 'about $0.045 engine + voice ($0.015+) + model + LC Phone minutes',
-    outbound: 'Beta: started from a GoHighLevel workflow, per-location call limits', transfer: 'Transfer to a number from the workflow', transcripts: 'Kept in GoHighLevel on the contact' },
 ]
 export const beatsOf = c => (c?.transfer ? transferBeats(c.transfer) : [])
 export const providerOf = key => PROVIDERS.find(p => p.key === key) || null
@@ -101,7 +99,7 @@ export const OUTCOME_TONE = { booked: 'green', transferred: 'blue', not_now: 'te
 // The questions the AI asks: the VA speed-to-lead script's required questions (P872/P877), nothing else.
 export const AI_QUESTIONS = SCRIPTS.lead.lines.filter(([k, , req]) => req && !['hello', 'next'].includes(k)).map(([, line]) => line)
 
-// The provider's agent prompt (pasted into Retell / Vapi / GoHighLevel when Brayden connects one). Draft.
+// The provider's agent prompt (pasted into Retell / Vapi when Brayden connects one). Draft.
 export function agentPrompt(words = DRAFT_WORDS) {
   return [
     `You are Deedstone's virtual assistant. Open with exactly: "${words.opening}"`,

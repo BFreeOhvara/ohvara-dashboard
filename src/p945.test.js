@@ -92,7 +92,7 @@ test('P945: correction requests are gone everywhere; pay is scheduled hours minu
 test('P945: owner payouts: own card, Stripe bank, off until Ohvara turns it on (P950: no switch); migration 265 holds the server side', () => {
   const b = src('./adminshell/screens/Billing.jsx')
   assert.match(b, /function YourPayouts\(\)/)
-  assert.match(b, /ownerOf\(profile\?\.full_name\)/)
+  assert.match(b, /ownerFor\(isOwner \|\| src !== 'real'\)/)
   assert.match(src('./lib/admReal.js'), /owner_payouts_live: !!rc\.owner_payouts_live/)
   const m = src('../supabase/migrations/265_admin_last_pass.sql')
   assert.match(m, /owner_payouts_live boolean not null default false/)

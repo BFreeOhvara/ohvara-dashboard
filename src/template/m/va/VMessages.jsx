@@ -15,7 +15,7 @@ import { useVaThreads, dmStore, VaStandingCtx } from './vaStore'
 import { NO_CONV, NO_CONV_SUB } from '../../msgsEmptyText.js'
 
 // P975 — Messages: threads straight on the page. Each agent thread is about one client (the agent and the VA; the
-// client never sees it). P977: Ohvara support pinned at the top (Brayden and Jordan, like the agent app's), then a
+// client never sees it). P977: Ohvara support pinned at the top (the admin team, like the agent app's), then a
 // direct message with every other VA (no group chat; a new VA shows up for everyone, empty until someone writes),
 // then the agent threads. A thread opens as the agent app's chat: bubbles at most 80 %, tails, send inside the field,
 // drag down to drop the keyboard. Real: support and VA DMs are standing threads (direct_messages).

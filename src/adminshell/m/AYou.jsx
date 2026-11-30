@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ChevronRight, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Plug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp } from 'lucide-react'
+import { ChevronRight, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp } from 'lucide-react'
 import { useThemePref } from '../../hooks/useTheme'
 import { useOptionalAuth } from '../../hooks/authContext'
 import { supabase } from '../../lib/supabase'
@@ -8,13 +8,12 @@ import { PRIVACY_URL } from '../../template/m/ASettings'
 import { ZonePicker } from '../../template/m/zone'
 import { zoneName } from '../../template/m/zoneTime'
 import {
-  useAdmDay, useAdmAgents, useAdmVas, useAdmLeads, useAdmClients, useAdmBugs, useAdmActions, useAdmSettings, useAdmConnect,
+  useAdmDay, useAdmAgents, useAdmVas, useAdmLeads, useAdmClients, useAdmBugs, useAdmActions, useAdmSettings,
   useAdmPeriod, useAdmMoney, useAdmDraws, useAdmAgentResults, useAdmDesk, useAdmCosts, useAdmSource, useAdmSetup, PLANS, PERIODS, SETUP_FEE, ME,
 } from '../data'
 import { PRICES } from '../../lib/priceBook'
 import { SAMPLE_AI_CALLS, SAMPLE_CENTS_PER_MIN } from '../../lib/aiCaller'
 import { useAccount, useNote } from '../../template/kit'
-import ConnectChecklist from '../ConnectChecklist'
 import { useTheme } from '../../hooks/useTheme'
 import { useApp, SubPage, Row, Ini, Toggle, SignOutButton, BottomSheet, rise } from '../../template/m/AppKit'
 import { useNoAutoKeyboard } from '../../template/m/useKeyboard'
@@ -22,11 +21,11 @@ import { GetApp } from '../../template/TemplateFrame'
 import { isNativeApp } from '../../lib/native'
 import { firstName } from '../../template/m/va/vaModel'
 import {
-  money, halvesOf, LEAD_FILTERS, LEAD_WORD, LEAD_TONE, LEAD_HINT, leadStage, leadKind, leadWhen, leadEvents, leadCounts, groupLeads, filterLeads, CLIENT_FILTERS, filterClients, BUG_WORD, BUG_TONE,
-  appOf, pageOf, connectionsOf, callSplit,
+  money, payoutOf, LEAD_FILTERS, LEAD_WORD, LEAD_TONE, LEAD_HINT, leadStage, leadKind, leadWhen, leadEvents, leadCounts, groupLeads, filterLeads, CLIENT_FILTERS, filterClients, BUG_WORD, BUG_TONE,
+  appOf, pageOf, callSplit,
 } from './admModel'
 import { useOwnerMe, useAdmName } from './useAdm'
-import { useMyPayoutBank, useOwnerPayouts, useSplitLine } from '../payoutBank'
+import { useMyPayoutBank, useOwnerPayouts, useOwnerLine } from '../payoutBank'
 import { AssignSheet } from './ASubsAdm'
 import { useMessageTo } from './useAdm'
 import { AddVaSheet } from './AHelpAdm'
@@ -55,7 +54,7 @@ export default function AYou() {
   const [addVa, setAddVa] = useState(false)
   const { data: tickets } = useAdmSetup()
   const ai = aiWeek(useAdmSource() === 'real')
-  const mine = me ? month.split.find(o => o.id === me.id) : null
+  const mine = me ? month.owner : null
   const name = useAdmName() || ME.name
   const openBugs = bugs.filter(b => b.status !== 'fixed').length
   return (
@@ -93,12 +92,11 @@ export default function AYou() {
         <Row onClick={() => app.openSub('reports')} lead={<Sym tone="butter" Icon={BarChart3} />} title="Reports" sub="This week and this month" />
         <Row onClick={() => app.openSub('bugs')} lead={<Sym tone="coral" Icon={Bug} />} title="Bug reports" sub={openBugs ? `${openBugs} open` : 'Nothing open'} />
         <Row onClick={() => app.openSub('tickets')} lead={<Sym tone="apricot" Icon={Rocket} />} title="Setup" sub={`${tickets.filter(c => c.stage !== 'live').length} open tickets · paid agents to live`} />
-        <Row onClick={() => app.openSub('setup')} lead={<Sym tone="stone" Icon={Plug} />} title="Connect" sub="GoHighLevel, step by step" />
         <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Deedstone numbers" sub="Lines and the VAs on each" />
         <Row onClick={() => app.openSub('compliance')} lead={<Sym tone="butter" Icon={Scale} />} title="Compliance" sub="Do not call, complaints, legal holds" />
       </div>
       <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(3)}>
-        <Row onClick={() => app.openSub('payouts')} lead={<Sym tone="sage" Icon={Wallet} />} title="Payouts" sub="Your split, VA pay, the bank" />
+        <Row onClick={() => app.openSub('payouts')} lead={<Sym tone="sage" Icon={Wallet} />} title="Payouts" sub="Your payout, VA pay, the bank" />
         <Row onClick={() => app.openSub('plans')} lead={<Sym tone="sky" Icon={Tags} />} title="Plans and prices" sub="View only" />
         <Row onClick={() => setAddVa(true)} lead={<Sym tone="sage" Icon={UserPlus} />} title="Add someone" sub="Invite an agent, a VA or (owner only) an admin" />
         <Row onClick={() => app.openSub('help')} lead={<Sym tone="coral" Icon={CircleHelp} />} title="Help and support" sub="Report a bug, bug reports, support mailbox" />
@@ -386,7 +384,7 @@ export function AReports() {
       <div className="am-stats ma-rise" style={rise(1)}>
         <div><b className="tp-money">{money(p.inTotal)}</b><small>Revenue</small></div>
         <div><b className="tp-money">{money(p.profit)}</b><small>Profit</small></div>
-        {halvesOf(p.split, me).map(h => <div key={h.id}><b className="tp-money">{money(h.amount)}</b><small>{h.label}</small></div>)}
+        {(h => h && <div><b className="tp-money">{money(h.amount)}</b><small>{h.label}</small></div>)(payoutOf(p.owner, me))}
       </div>
       <p className="ma-cap is-out">Leads {period === 'month' && !real ? '(the sample week)' : ''}</p>
       <div className="am-stats is-3 ma-rise" style={rise(2)}>
@@ -397,7 +395,7 @@ export function AReports() {
         <div><b className="tp-money">{costs?.total?.perBooked != null ? money(costs.total.perBooked) : '–'}</b><small>Cost per booked</small></div>
         <div><b>{sp.done}</b><small>VA calls done today</small></div>
       </div>
-      {!costs && <p className="ma-note">Cost per booked shows once ad spend comes in from GoHighLevel.</p>}
+      {!costs && <p className="ma-note">Cost per booked shows once ad spend comes in.</p>}
       <p className="ma-cap is-out">Agents ranked by what they paid</p>
       <div className="ma-glass ma-list ma-rise" style={rise(3)}>
         {res.rows.map((r, i) => (
@@ -471,45 +469,14 @@ export function ABug({ id }) {
   )
 }
 
-// ── Connect: every connection, view only (P1002: it was named Setup; Setup is now the tickets page) ───────────────
-export function ASetupView() {
-  // P1018: the phone's Connect is the same numbered checklist as the desktop (paste, Test, tick), not a view-only list.
-  const { live } = useAccount() || {}
-  return (
-    <SubPage title="Connect" line="GoHighLevel, step by step" big>
-      <ConnectChecklist live={!!live} phone />
-    </SubPage>
-  )
-}
-// Before P1018: every connection, view only (kept, unused).
-export function ASetupViewBeforeP1018() {
-  const { data: connect } = useAdmConnect()
-  const { data: settings } = useAdmSettings()
-  const [checked] = useState(() => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))
-  const rows = connectionsOf({ connect, settings })
-  return (
-    <SubPage title="Connect" line={`${rows.filter(r => r.on).length} of ${rows.length} connected · last checked ${checked}`} big>
-      <div className="ma-glass ma-list ma-rise">
-        {rows.map(r => (
-          <div key={r.key} className="ma-row am-conn">
-            <span className={`am-cdot${r.on ? ' is-on' : ''}`} aria-hidden="true" />
-            <span className="ma-grow"><b>{r.name}</b><small>{r.what}</small><small className={r.on ? 'am-ok' : 'am-warn'}>{r.on ? 'Connected' : 'Not connected'} · {r.note}</small></span>
-          </div>
-        ))}
-      </div>
-      <p className="ma-note">Connections are changed on the desktop (Connect and Settings). Nothing here switches anything.</p>
-    </SubPage>
-  )
-}
-
 function MyBankRows() {
   const bank = useMyPayoutBank()
   const owners = useOwnerPayouts()
-  const split = useSplitLine()
+  const line = useOwnerLine()
   return (
     <div className="ma-glass ma-list ma-rise" style={rise(3)}>
       <div className="ma-row"><span className="ma-grow"><b>{bank.text || (bank.loading ? 'Checking…' : 'Not set up yet')}</b><small>{bank.text ? 'Where your owner payouts go' : 'Add it on the desktop: Settings › Profile'}</small></span></div>
-      <div className="ma-row"><span className="ma-grow"><b>Owner payouts · {owners.pct}/{100 - owners.pct}</b><small>{split}</small></span><span className="ma-val">{owners.on ? 'On' : 'Off'}</span></div>
+      <div className="ma-row"><span className="ma-grow"><b>Owner payout</b><small>{line}</small></span><span className="ma-val">{owners.on ? 'On' : 'Off'}</span></div>
     </div>
   )
 }
@@ -520,14 +487,14 @@ export function APayouts() {
   const { data: p } = useAdmPeriod('month')
   const { data: m } = useAdmMoney()
   const { data: draws } = useAdmDraws()
-  const mine = me ? p.split.find(o => o.id === me.id) : null
+  const mine = me ? p.owner : null
   const myDraws = me ? draws.find(o => o.id === me.id)?.draws || [] : []
   return (
     <SubPage title="Payouts" line={`Next payday ${m.payday}`} big>
       {mine && (
         <div className="ma-plan ma-rise">
           <div className="ma-plan-stats">
-            <div><b className="tp-money">{money(mine.amount)}</b><small>your {mine.pct}% this month</small></div>
+            <div><b className="tp-money">{money(mine.amount)}</b><small>your payout this month</small></div>
             <div><b className="tp-money">{money(mine.paid)}</b><small>paid so far</small></div>
             <div><b className="tp-money">{money(mine.owed)}</b><small>still to pay</small></div>
           </div>

@@ -7,7 +7,7 @@ import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
 import { tierOf, PAID_MIN_DAILY, feeWords } from '../../template/spendPlan'
 import { hourText } from '../../lib/priceBook'
-import { Dropdown, DField, EngineSlot } from '../kit'
+import { Dropdown, DField } from '../kit'
 import { ap } from '../paths'
 import { BILL_WORD, STAGE_WORD, stageTone } from '../words'
 import { CampaignBlock } from './Campaign879'
@@ -57,7 +57,7 @@ function Funnel({ w }) {
 function AgentCosts({ id }) {
   const { data: costs } = useAdmCosts()
   const c = costs?.byAgent?.[id]
-  if (!costs) return <p className="adm-note">Cost per lead, booked and sale <EngineSlot /></p>
+  if (!costs) return <p className="adm-note">Cost per lead, booked and sale show once ad spend comes in.</p>
   if (!c) return <p className="adm-note">No ad spend mapped to this agent this week.</p>
   const f = v => (v == null ? '–' : usd(true)(v))
   return <dl className="fx-facts">{[['Ad spend', money(c.spend)], ['Per lead', f(c.perLead)], ['Per booked', f(c.perBooked)], ['Per sale', f(c.perSale)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{v}</dd></div>)}</dl>

@@ -66,7 +66,6 @@ test('help-voice rings our team, not the agent first; the number called picks th
   const core = src('supabase/functions/help-voice/core.ts')
   assert.doesNotMatch(core, /await inboundToAgent\(/)
   assert.match(core, /route\.routeInbound\(callSid, caller, toE164\(form\.To/)
-  assert.match(src('supabase/functions/ghl-webhook/core.ts'), /client_text_intake/)
 })
 
 test('agent side: no Request a service, no Log a call, no Closed on Leads, one set of hours', () => {

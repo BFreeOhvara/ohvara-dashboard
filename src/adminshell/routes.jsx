@@ -8,14 +8,13 @@ import Clients from './screens/Clients'
 import Billing from './screens/Billing'
 import Messages from './screens/Messages'
 import Settings from './screens/Settings'
-import Connect from './screens/Connect'
 import { BugsPage, NumbersPage, CompliancePage } from './screens/Work934'
 import { ADM_OLD, ADM_GONE as GONE, PREVIEW_BASE, admRoutes, ap } from './paths'
 
 // P849 — the admin pages as <Route> elements, for both mounts (the real admin URLs and /preview/admin). Put them
 // inside a <Route element={<AdminFrame />}>. `wrap` lets the real mount add its error boundary around each page.
 // Old addresses land on their new home: Users is a Settings section, Payouts a Billing tab, More is Settings.
-const SCREENS = { overview: Overview, agents: Agents, setup: Setup, team: Team, leads: Leads, clients: Clients, billing: Billing, messages: Messages, settings: Settings, connect: Connect, bugs: BugsPage, numbers: NumbersPage, compliance: CompliancePage }
+const SCREENS = { overview: Overview, agents: Agents, setup: Setup, team: Team, leads: Leads, clients: Clients, billing: Billing, messages: Messages, settings: Settings, bugs: BugsPage, numbers: NumbersPage, compliance: CompliancePage }
 
 export function admRouteEls({ preview, wrap = el => el }) {
   const b = preview ? PREVIEW_BASE : ''

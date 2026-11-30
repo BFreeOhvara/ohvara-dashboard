@@ -34,7 +34,6 @@ export function adminTodos({ unassigned = [], pipeline = [], failed = [], cover 
   }
   for (const c of pipeline) {
     if (c.paused) rows.push({ id: `paused-${c.id}`, kind: 'launch', tone: 'warn', title: 'Campaign paused', sub: `${c.name} · ${c.checks?.failed?.[0]?.why || 'a launch check broke'}`, action: 'Open ticket', to: ap('setup', c.id) })
-    else if (c.req === 'failed') rows.push({ id: `req-${c.id}`, kind: 'launch', tone: 'warn', title: 'Campaign request failed', sub: `${c.name}${c.campaignReq?.why ? ` · ${c.campaignReq.why}` : ''}`, action: 'Open ticket', to: ap('setup', c.id) })
     else if (c.stage === 'checks') rows.push({ id: `checks-${c.id}`, kind: 'launch', tone: 'teal', title: 'Launch checks waiting', sub: `${c.name} · ${c.checks ? `${c.checks.passed} of ${c.checks.list.length} pass` : 'not run yet'}`, action: 'Open ticket', to: ap('setup', c.id) })
   }
   for (const g of cover) {

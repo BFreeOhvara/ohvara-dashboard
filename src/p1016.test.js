@@ -1,5 +1,5 @@
 // P1016 — lead types: the list, the agent's one pick, the switch words, the by-type report, the sign-up step, the
-// AI caller's one variable, and GoHighLevel's two fields. RUN: node --test src/p1016.test.js
+// AI caller's one variable. RUN: node --test src/p1016.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -66,11 +66,6 @@ test('AI caller: one script, one variable names the product', () => {
   assert.doesNotMatch(retellPrompt(), /mortgage protection (form|information)/)
   assert.equal(retellLlm({ prompt: 'x', url: 'https://x.test/h' }).default_dynamic_variables.product, 'life insurance')
   assert.match(src('../supabase/functions/ai-caller/index.ts'), /coverage_words_for_lead/)
-})
-
-test('GoHighLevel: the type comes in on the lead and goes out on the campaign', () => {
-  assert.match(src('../supabase/functions/ghl-webhook/core.ts'), /coverage_type: pick\('coverage_type', 'product'/)
-  assert.match(src('../supabase/functions/ghl-push/core.ts'), /coverage_type: r\.coverage_type \?\? null, coverage_label/)
 })
 
 test('agent words never say ads (lead types)', () => {

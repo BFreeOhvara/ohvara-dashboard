@@ -1,4 +1,4 @@
-// P892 — the voice-AI adapter. One small interface so the AI caller can run on Retell, Vapi or GoHighLevel's Voice AI
+// P892 — the voice-AI adapter. One small interface so the AI caller can run on Retell or Vapi
 // without the rest changing. Nothing is signed up for: with no key the provider is "none" (engine slot "AI caller ·
 // not connected yet") and every lead goes to a VA. Request shapes follow each provider's public API (Nov 2026) and
 // are checked again when Brayden picks one (see the ship note).
@@ -30,7 +30,7 @@ export type Fetch = (url: string, init?: { method?: string; headers?: Record<str
 export type TransferOpts = { say?: string; whisper?: string; ringSecs?: number; bounceSay?: string }
 
 export interface Provider {
-  key: 'none' | 'retell' | 'vapi' | 'ghl'
+  key: 'none' | 'retell' | 'vapi'
   ready: boolean
   // P903: can the AI keep talking with the caller while a tool call (check_status) is pending? false → a short hold line.
   talksWhileWaiting: boolean
@@ -172,31 +172,5 @@ export function vapiDestination(to: string, o: TransferOpts = {}) {
       ? { mode: 'warm-transfer-say-message', message: o.whisper, timeout: o.ringSecs ?? 20,
           fallbackPlan: { message: o.bounceSay ?? '', endCallEnabled: false } }
       : { mode: 'blind-transfer' },
-  }
-}
-
-// ── GoHighLevel Voice AI ────────────────────────────────────────────────────────────────────────────────────────
-// Outbound Voice AI is started by a GoHighLevel workflow (Jordan's side): we add the contact to the "AI speed to
-// lead" workflow through the P850 bridge, and the workflow's webhooks come back here. No live control from our side,
-// so a transfer or a hand-off is the workflow's own transfer step to the number we return.
-export function ghl(push: ((body: unknown) => Promise<void>) | null, workflowId: string | null): Provider {
-  return {
-    key: 'ghl', ready: !!push && !!workflowId, talksWhileWaiting: false,
-    async start(a) {
-      if (!push || !workflowId) throw new Error('not_connected')
-      await push({ kind: 'ai_speed_to_lead', workflow_id: workflowId, call_id: a.callId, phone: a.to, vars: a.vars, max_secs: a.maxSecs })
-      return { providerCallId: `ghl-${a.callId}` }
-    },
-    async transfer() { /* the workflow transfers to the number in our tool reply */ },
-    async say() { /* the workflow speaks the line in our tool reply */ },
-    parse(body) {
-      const id = s(body?.call_id ? `ghl-${body.call_id}` : body?.providerCallId), callId = s(body?.call_id) || null
-      if (body?.tool) return { type: 'tool', providerCallId: id, callId, toolCallId: null, name: s(body.tool), args: body.args ?? {} }
-      if (body?.event === 'answered') return { type: 'answered', providerCallId: id, callId }
-      if (body?.event === 'ended') return { type: 'ended', providerCallId: id, callId, reason: (body.reason as EndReason) || 'hangup', durationSecs: Number(body.duration_secs) || 0, summary: s(body.summary).slice(0, 1200) || undefined,
-        ...(Number.isFinite(Number(body.transfer_secs)) && body.transfer_secs != null ? { transferSecs: Number(body.transfer_secs) } : {}) }
-      return null
-    },
-    toolReply: (_id, r) => r,
   }
 }

@@ -35,7 +35,7 @@ function SignDrawer({ who, client, carrier, task, kinds, onClose }) {
       <Drawer open center onClose={onClose} title="Links ready" sub={made.title}
         footer={<button type="button" className="tp-primary fx-accent" onClick={onClose}><CircleCheck size={16} />Done</button>}>
         <p className="dc-rule"><Lock size={15} aria-hidden="true" />One private link each. Texted from Deedstone; you hear when each one signs. Links last 7 days.</p>
-        <span className="dc-engine"><i aria-hidden="true" />Powered by GoHighLevel · not connected yet</span>
+        <span className="dc-engine"><i aria-hidden="true" />Texting not connected yet</span>
         <ul className="dc-links">{made.signers.map(g => (
           <li key={g.id}><span className="tp-grow"><b>{g.name}</b><small>{SIGNER_ROLE[g.role]}</small></span>
             <button type="button" className="tp-btn ov-ghost sm" onClick={() => copy(signLink(g.token))}><Copy size={14} />Copy link</button></li>

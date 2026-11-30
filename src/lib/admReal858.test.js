@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   realClock, whenText, fmtPhone, planKey, billingOf, toAgent, toVa, toInvite, leadStage, toLead, toClient, toStep, toCall, toThreads,
-  toBug, toAudit, switchesOf, connectOf, suggestAgent, toCampaign, costsOf, setupDone, toOnboard, buildAdmState,
+  toBug, toAudit, switchesOf, connectOf, costsOf, setupDone, toOnboard, buildAdmState,
 } from './admReal.js'
 import { funnel, moneyFor, pipelineOf, PLANS, admSnapshot } from '../adminshell/data.js'
 
@@ -108,32 +108,26 @@ test('messages, bugs, audit', () => {
   assert.equal(toAudit({ id: 1, action: 'route_lead', actor_name: 'Brayden', target_table: 'leads', target_id: 'abcdef123456', at: '2026-11-08T15:00:00Z' }, NOW).what, 'Routed a lead')
 })
 
-test('switches and Connect: real values, engine pieces empty until connected', () => {
+test('switches: real values; the ad/texting shape reads empty on real data (P1099: no outside texting tool)', () => {
   const sw = switchesOf({ submit_live: true, self_signup_open: false, agent_billing_enforced: true }, { sms_live: false, payouts_live: true })
   assert.equal(sw.submit_live && sw.billing_enforced && sw.payouts_live, true)
   assert.equal(sw.sms_live || sw.signup_open, false)
-  const c = connectOf(null, false, [])
-  assert.equal(c.ghl.locationId, '')
-  assert.equal(c.engine.connected, false)
+  const c = connectOf()
+  assert.equal(c.ghl, undefined)
+  assert.equal(c.engine, undefined)
   assert.equal(c.sources.forms.length, 0)
   assert.equal(c.texting.campaign, 'not_started')
 })
 
-test('campaign → agent suggestion, costs per lead / booked / sale', () => {
-  const agents = [{ id: 'a', name: 'Dana Walker' }, { id: 'b', name: 'James Okafor' }, { id: 'c', name: 'Dana Reed' }]
-  assert.equal(suggestAgent('Dana Walker - Mortgage Protection', agents), 'a')
-  assert.equal(suggestAgent('Okafor live calls', agents), 'b')
-  assert.equal(suggestAgent('Dana - MP', agents), null, 'two Danas: no guess')
-  assert.equal(toCampaign({ campaign_id: 'c1', campaign_name: 'James Okafor MP' }, agents).suggested, 'b')
-  assert.equal(toCampaign({ campaign_id: 'c1', campaign_name: 'James Okafor MP', agent_id: 'a' }, agents).suggested, null)
+test('costs per lead / booked / sale', () => {
   const k = costsOf([{ agent_id: 'a', spend_cents: 12345, leads: 6, booked: 3, sold: 0 }])
   assert.deepEqual(k.a, { spend: 123.45, leads: 6, booked: 3, sold: 0, perLead: 20.58, perBooked: 41.15, perSale: null })
 })
 
-test('setup: agent steps from their records, Jordan/Ohvara steps from ticks', () => {
+test('setup: agent steps from their records, Ohvara’s steps (done by an admin) from ticks', () => {
   const p = { id: AG, role: 'agent', npn: '123', leads_weekly_cents: 40000, billing_status: 'active', working_hours_start: '09:00', timezone: 'America/Chicago', caller_id_verified_at: 'x', no_answer_sms_opt_in: true }
-  const done = setupDone(p, { settings: [{ agent_id: AG, states: ['TX'] }], ticks: [{ agent_id: AG, step: 'campaign' }], mapped: new Set([AG]) })
-  assert.deepEqual(done, ['invite', 'profile', 'plan', 'paid', 'calendar', 'callerId', 'alerts', 'mapped', 'campaign'])
+  const done = setupDone(p, { settings: [{ agent_id: AG, states: ['TX'] }], ticks: [{ agent_id: AG, step: 'campaign' }] })
+  assert.deepEqual(done, ['invite', 'profile', 'plan', 'paid', 'calendar', 'callerId', 'alerts', 'campaign'])
   assert.equal(toOnboard(p, { settings: [{ agent_id: AG, states: ['TX'] }] }).lead, 'appointment')
 })
 

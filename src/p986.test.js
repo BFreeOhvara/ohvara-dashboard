@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  ADM_TABS, admRouteOf, money, changeWords, barsOf, halvesOf, flagOf, statusLine, dailySpend, isNew, agentGroups, toWatch,
-  callSplit, leadStage, filterLeads, filterClients, searchAll, appOf, pageOf, connectionsOf, takingLeads,
+  ADM_TABS, admRouteOf, money, changeWords, barsOf, payoutOf, flagOf, statusLine, dailySpend, isNew, agentGroups, toWatch,
+  callSplit, leadStage, filterLeads, filterClients, searchAll, appOf, pageOf, takingLeads,
 } from './adminshell/m/admModel.js'
 
 // P986 — the admin phone app's rules (src/adminshell/m/admModel.js) and the small fixes in the agent and VA apps.
@@ -23,7 +23,7 @@ test('desktop admin addresses land on the right tab and screen', () => {
   assert.deepEqual(admRouteOf('/admin/pipeline/cl-tom'), { tab: 'you', sub: 'client', id: 'cl-tom' })
   assert.equal(admRouteOf('/admin/billing').sub, 'reports')
   assert.equal(admRouteOf('/admin/bugs').sub, 'bugs')
-  assert.equal(admRouteOf('/admin/connect').sub, 'setup')
+  assert.equal(admRouteOf('/admin/connect').sub, null) // P1099: Connect is gone; its address lands on Home
   assert.equal(admRouteOf('/admin/messages').tab, 'messages')
   assert.equal(admRouteOf('/admin/settings').tab, 'you')
   // the preview mount and a ?s= sub-screen over the current tab
@@ -41,10 +41,12 @@ test('money words', () => {
   assert.deepEqual(barsOf([50, 100, 0]), [50, 100, 6])
 })
 
-test('halves: you first when you are an owner, else both by name', () => {
-  const split = [{ id: 'ow-brayden', name: 'Brayden', amount: 10 }, { id: 'ow-jordan', name: 'Jordan', amount: 10 }]
-  assert.deepEqual(halvesOf(split, { id: 'ow-jordan' }).map(h => h.label), ['Your half', 'Brayden’s half'])
-  assert.deepEqual(halvesOf(split, null).map(h => h.label), ['Brayden’s half', 'Jordan’s half'])
+test('P1099: the owner payout is all of the profit: "Your payout" for the owner, "Owner payout" for any other admin', () => {
+  const owner = { id: 'ow-brayden', name: 'Brayden', pct: 100, amount: 20 }
+  assert.equal(payoutOf(owner, { id: 'ow-brayden' }).label, 'Your payout')
+  assert.equal(payoutOf(owner, null).label, 'Owner payout')
+  assert.equal(payoutOf(owner, null).amount, 20)
+  assert.equal(payoutOf(null, null), null)
 })
 
 const ag = o => ({ id: 'a', name: 'A B', access: true, active: true, spend: 100, picked: ['leads'], billing: { status: 'current' }, week: { booked: 2, transferred: 1 }, ...o })
@@ -101,12 +103,6 @@ test('bug reports: which app and page', () => {
   assert.equal(appOf({ page: '/agent/calendar', role: 'Agent' }), 'Agent app')
   assert.equal(appOf({ page: '/preview/admin/agents' }), 'Admin app')
   assert.equal(pageOf({ page: '/agent/calendar?x=1' }), 'Calendar')
-})
-
-test('setup: every connection, view only', () => {
-  const rows = connectionsOf({ connect: { ghl: { keySaved: false }, texting: { campaign: 'in_review' }, ads: [{ account: '1' }, { account: '' }] }, settings: { switches: {} } })
-  assert.deepEqual(rows.map(r => r.key), ['stripe', 'ghl', 'twilio', 'retell', 'elevenlabs', 'meta', 'stores'])
-  assert.deepEqual(rows.filter(r => !r.on).map(r => r.key), ['ghl', 'twilio', 'retell', 'elevenlabs', 'meta'])
 })
 
 test('admins on a phone get the admin app; the desktop frame is unchanged', () => {

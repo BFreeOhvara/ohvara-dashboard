@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './useAuth'
 import { isMissing } from './agentRealData'
-import { readGhlSettings, readGhlKeySaved } from '../lib/ghlConnect'
 import { buildAdmState, realClock, threadKey } from '../lib/admReal'
 import { useNote } from '../template/kit'
 import { webUrl } from '../lib/native'
@@ -56,7 +55,7 @@ export async function loadAdmin(sb, clock) {
   const lastMonthStart = (() => { const [y, m] = clock.monthStartIso.split('-').map(Number); return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01` })()
   const dayBefore = iso => new Date(Date.parse(`${iso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10)
   const [profiles, leadSettings, onDuty, accounts, invites, leads, unassigned, policies, steps, threads, messages, bugs, audit, app, rc,
-    campaigns, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, ghl, keySaved, launch, history, activity, clientThreads, clientMsgs] = await Promise.all([
+    costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs] = await Promise.all([
     src('people', sb.rpc('admin_list_profiles'), [], failed),
     // P1016: each agent's lead type (agent_coverage) rides on their lead-settings row as coverage / coverageNext.
     src('lead settings', Promise.all([sb.from('agent_lead_settings').select('agent_id, active, states'),
@@ -75,16 +74,13 @@ export async function loadAdmin(sb, clock) {
     src('audit log', sb.from('admin_audit_log').select('id, at, actor, actor_name, via, action, target_table, target_id').order('at', { ascending: false }).limit(100), [], failed),
     src('settings', sb.from('app_settings').select('*').eq('id', 1).maybeSingle(), null, failed),
     src('switches', sb.from('recovery_config').select('*').eq('id', true).maybeSingle(), null, []),
-    src('campaigns', sb.from('ghl_campaign_agents').select('*').order('last_seen_at', { ascending: false }), [], []),
     src('ad costs', sb.rpc('admin_ad_costs', { p_from: clock.weekStartIso, p_to: clock.todayIso }), [], []),
     src('ad costs', sb.rpc('admin_ad_costs', { p_from: clock.monthStartIso, p_to: clock.todayIso }), [], []),
     src('ad costs', sb.rpc('admin_ad_costs', { p_from: lastMonthStart, p_to: dayBefore(clock.monthStartIso) }), [], []),
     src('pay runs', sb.from('fulfillment_pay_runs').select('id, pay_date, period_start, status, paid_cents, paid_reps').gt('paid_cents', 0).order('pay_date', { ascending: false }).limit(8), [], []),
     src('setup ticks', sb.from('agent_setup_ticks').select('agent_id, step, done_at'), [], []),
     src('days off', sb.from('va_day_off_requests').select('id, va_id, off_date, reason, status, created_at').order('created_at', { ascending: false }).limit(50), [], []),
-    readGhlSettings(sb).catch(() => null),
-    readGhlKeySaved(sb).catch(() => false),
-    src('launch checks', sb.rpc('admin_launch_view'), [], []), // P915: the server's launch checks + last GoHighLevel send
+    src('launch checks', sb.rpc('admin_launch_view'), [], []), // P915: the server's launch checks
     // P942: 91 days of leads for the Overview leads chart (This week / 30 days / 3 months) and the Leads board's All
     src('lead history', sb.from('leads').select(COLS_LEAD).in('lead_type', ['mortgage_protection', 'policy_help']).gte('created_at', new Date(Date.now() - 92 * 864e5).toISOString()).order('created_at').limit(5000), [], []),
     src('agent activity', sb.rpc('admin_agent_activity'), [], []), // P999: hides sign-ups that did nothing
@@ -96,7 +92,7 @@ export async function loadAdmin(sb, clock) {
   const intake = leadIds.length ? await src('intake', sb.from('lead_intake').select('lead_id, routing, meta_option, agent_ref, campaign_id').in('lead_id', leadIds.slice(0, 300)), [], []) : []
   return {
     profiles, leadSettings, onDuty: (onDuty || []).map(r => r.agent_id || r.id).filter(Boolean), accounts, invites, leads, unassigned, intake, policies, steps,
-    threads, messages: (messages || []).slice().reverse(), bugs, audit, app, rc, campaigns, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, ghl, keySaved, launch, history, activity, clientThreads, clientMsgs: (clientMsgs || []).slice().reverse(), failed: [...new Set(failed)],
+    threads, messages: (messages || []).slice().reverse(), bugs, audit, app, rc, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs: (clientMsgs || []).slice().reverse(), failed: [...new Set(failed)],
   }
 }
 
@@ -169,6 +165,8 @@ export function useAdmRealActions() {
       })(), 'Could not resend the invite'),
       cancelInvite: id => run(supabase.from('rep_invites').delete().eq('id', id)),
       tickSetup: (id, key, on) => rpc('admin_setup_tick', { p_agent: id, p_step: key, p_on: on }),
+      // P1099: an admin makes the agent's Meta campaign from the template, then ticks it here (no outside engine).
+      markCampaignMade: id => rpc('admin_setup_tick', { p_agent: id, p_step: 'campaign', p_on: true }),
       markLaunched: id => run(Promise.all(['campaign', 'budget', 'mapped', 'link', 'tracking', 'workflows']
         .map(k => supabase.rpc('admin_setup_tick', { p_agent: id, p_step: k, p_on: true }))).then(rs => rs.find(r => r.error) || rs[0])),
       markLive: id => rpc('admin_mark_live', { p_agent: id }),
@@ -204,18 +202,6 @@ export function useAdmRealActions() {
         const { agentId, peerKey } = threadKey(threadId)
         run(supabase.from('direct_message_reads').upsert({ agent_id: agentId, peer_key: peerKey, profile_id: profile?.id, last_read_at: new Date().toISOString() }, { onConflict: 'agent_id,peer_key,profile_id' }))
       },
-      // Connect on real data: the location and workflow IDs (ghl_settings), and the campaign → agent map (232).
-      saveConnect: (part, patch) => {
-        if (part === 'ghl') {
-          const p = {}
-          if (patch.locationId !== undefined) p.location_id = patch.locationId || null
-          if (patch.workflows) { p.workflow_new_inbound = patch.workflows.newLead || null; p.workflow_appointment_reminder = patch.workflows.reminder || null; p.workflow_no_show = patch.workflows.noShow || null }
-          if (!Object.keys(p).length) { note('The GoHighLevel key is saved from the key box. Nothing else changed'); return }
-          return run(supabase.from('ghl_settings').update(p).eq('id', true))
-        }
-        note('That part of Connect is GoHighLevel\'s (not connected yet). Nothing changed')
-      },
-      mapCampaign: (campaignId, agentId, leadType = 'appts') => rpc('admin_map_campaign', { p_campaign: campaignId, p_agent: agentId, p_lead_type: leadType }),
     }
   }, [qc, note, profile?.id])
 }

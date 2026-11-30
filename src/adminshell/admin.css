@@ -275,7 +275,7 @@
 .adm-split-edit .fx-form-f { margin-left: auto; }
 .adm-audit-line { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--ov-mid); }
 .adm-owner-sum { margin-top: 10px; }
-/* The Engine-slot pill: on any piece GoHighLevel powers. Muted until connected, sage once it is. */
+/* The Engine-slot pill (the AI caller slot uses it). Muted until connected, sage once it is. */
 .adm-engine { display: inline-flex; align-items: center; gap: 6px; width: fit-content; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--sh-fi-stone); background: var(--sh-f-stone); white-space: nowrap; }
 .adm-engine i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
 .adm-engine.is-on { color: var(--sh-fi-sage); background: var(--sh-f-sage); }
@@ -358,7 +358,6 @@
 .adm-log { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .adm-log li { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--ov-hi); }
 .adm-log li small { font-size: 11.5px; color: var(--ov-mid); }
-.adm-ghl { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
 .adm-tosetup { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .adm-warndot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--sh-fi-apricot); box-shadow: 0 0 0 2px var(--bg-surface); }
 @media (max-width: 1279.98px) {
@@ -590,7 +589,7 @@
   .adm-settings .adm-settabs > .fx-ptab:not(.is-on) { background: color-mix(in srgb, var(--ov-hi) 5%, transparent); }
 }
 
-/* P867 scroll fits: connect. Desktop: GoHighLevel and Texting are the first row and fill the window (data-fold; their
+/* P867 scroll fits: connect (the Connect page is gone; these rules are unused). Desktop: Texting was the first row (data-fold; its
    Save rows sit at the foot of the stretched tiles) so Ad accounts and Lead sources peek below. Short windows put
    each tile's two short fields side by side first. Phone: What is plugged in and The bridge lead (the summary
    first), then the four forms. */

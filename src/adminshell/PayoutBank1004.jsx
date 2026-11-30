@@ -3,13 +3,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Landmark, Lock, PieChart } from 'lucide-react'
 import { Chip, Drawer, useNote } from '../template/kit'
 import './p1004.css'
-import { useMyPayoutBank, useOwnerPayouts, useSplitLine } from './payoutBank'
+import { useMyPayoutBank, useOwnerPayouts, useOwnerLine } from './payoutBank'
 
 // P1004 — each admin's own payout bank, the same way VAs add theirs (Stripe Connect, the fulfillment-connect-session
 // function, which already takes admins). Ohvara never stores account or routing numbers: Stripe holds them and we
 // keep only Stripe's account id plus the bank name and last four (fulfillment_payout_accounts). Like a password or
 // two-step sign-in this is the admin's own account, so it is real whenever they are signed in, sample or not; only
-// the signed-out preview shows a sample bank. Owner payouts (the 50/50 split between the two owners) are OFF until
+// the signed-out preview shows a sample bank. Owner payouts (100% of the profit to the owner, P1099) are OFF until
 // Brayden says go: app_settings.owner_payouts_on, changed only by CC (migration 275's guard). Nothing here pays anyone.
 const Embed = lazy(() => import('../components/fulfillment/ConnectEmbeds'))
 const BANK_SUB = {
@@ -22,7 +22,7 @@ const BANK_SUB = {
 export function PayoutBankSection() {
   const bank = useMyPayoutBank()
   const owners = useOwnerPayouts()
-  const split = useSplitLine()
+  const line = useOwnerLine()
   const note = useNote()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -41,7 +41,7 @@ export function PayoutBankSection() {
       </div>
       <div className="fx-mrow adm-bank-row">
         <PieChart size={17} aria-hidden="true" />
-        <span className="tp-grow"><b>Owner payouts · split {owners.pct}/{100 - owners.pct}</b><small>{split}</small></span>
+        <span className="tp-grow"><b>Owner payout</b><small>{line}</small></span>
         <Chip tone={owners.on ? 'green' : 'mute'}>{owners.on ? 'On' : 'Owner payouts are off'}</Chip>
       </div>
       <Drawer open={open} center onClose={close} title={setUp ? 'Change your payout bank' : 'Add your payout bank'} sub="Stripe’s secure form. Ohvara only ever sees the bank name and last four.">

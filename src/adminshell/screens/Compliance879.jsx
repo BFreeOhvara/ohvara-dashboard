@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Check, PhoneOff, ShieldAlert, MessageSquareWarning, Gavel, FileLock2, Download, Lock, FileSearch, ShieldCheck } from 'lucide-react'
 import { Chip, Empty, Seg, SampleTag, Avatar, useNote } from '../../template/kit'
 import { Block } from '../../template/Record'
-import { EngineSlot } from '../kit'
 import { useAdmSource } from '../data'
 import { DNC, INCIDENTS, COMPLAINTS, LEGAL, DATA_REQUESTS, DR_KEPT, daysLeft, consentOf, SOURCE_AD, assignable } from '../p879'
 import '../p879.css'
@@ -105,7 +104,7 @@ export function ConsentProof({ lead }) {
   const note = useNote()
   const c = consentOf(lead)
   return (
-    <Block title="Consent proof" sub={`Kept until ${c.keepUntil}`} aside={<EngineSlot />}>
+    <Block title="Consent proof" sub={`Kept until ${c.keepUntil}`}>
       <dl className="fx-facts">{[['Agreed', c.at], ['Wording', c.wording], ['Page', c.landing], ['Address', c.page], ['IP', c.ip], ['Certificate', c.cert]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={k === 'IP' || k === 'Certificate' ? 'tp-num' : ''}>{v}</dd></div>)}</dl>
       <button type="button" className="tp-btn sm ov-ghost" onClick={() => note('Sample: the proof file downloads once the backend is wired')}><FileLock2 size={14} />Download the proof</button>
     </Block>
@@ -117,7 +116,7 @@ export function ConsentProof({ lead }) {
 export function UnassignedBlock({ lead, agents, onAssign }) {
   const fits = assignable(agents, lead)
   return (
-    <Block title="Not matched to an agent" sub={lead.real ? (lead.why || 'No agent yet.') : 'No agent ID in the ad link and no Meta campaign ID. Admins got an alert the moment it came in.'} aside={<EngineSlot />}>
+    <Block title="Not matched to an agent" sub={lead.real ? (lead.why || 'No agent yet.') : 'No agent ID in the ad link and no Meta campaign ID. Admins got an alert the moment it came in.'}>
       <dl className="fx-facts">{(lead.real ? [['Campaign ID', lead.campaign || 'Missing'], ['Agent ID', lead.agentRef || 'Missing']] : [['Campaign', SOURCE_AD.campaign], ['Ad set', SOURCE_AD.adset], ['Ad', SOURCE_AD.ad], ['Campaign ID', lead.campaignId || 'Missing'], ['Agent ID', lead.agentRef || 'Missing']]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {fits.length ? (
         <ul className="tp-list">{fits.map(a => (

@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pickOrder } from './adminshell/p879.js'
-import { OWNER_SPLIT, admSnapshot } from './adminshell/data.js'
+import { OWNER, OWNERS, moneyFor, admSnapshot } from './adminshell/data.js'
+import * as data from './adminshell/data.js'
 import { isUnassigned } from './adminshell/words.js'
 import { canPreviewReal } from './lib/dataMode.js'
 
@@ -16,8 +17,12 @@ test('the open-panel lock is on <html> only, and keeps <body> from becoming its 
   assert.match(css, /\) body \{ overflow: visible; \}/)
 })
 
-test('the profit split is a constant, 50 / 50', () => {
-  assert.equal(OWNER_SPLIT, 50)
+test('P1099: no profit split: one owner, paid 100% of the profit', () => {
+  assert.equal(data.OWNER_SPLIT, undefined)
+  assert.deepEqual(OWNERS, [OWNER])
+  const p = moneyFor(admSnapshot(), 'month')
+  assert.equal(p.owner.pct, 100)
+  assert.equal(p.owner.amount, p.profit)
 })
 
 test('no sample unmatched lead; a real one is routed from its notification, agents on its campaign first', () => {

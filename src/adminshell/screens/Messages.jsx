@@ -8,10 +8,10 @@ import { SUPPORT_NAME } from '../../template/support911'
 import { ListEmpty, PickConversation } from '../../template/msgsEmpty'
 
 // P849 — Messages: the admin line with every agent and every VA, one thread per person (today's shared inbox for
-// admin). ?to=<person id> opens that person's line (Agents, Fulfillment, Leads and Billing link here). P867: Jordan is a
-// full admin (no partner thread or view). Same panes as the agent and VA pages.
-// P911: this line is what agents and VAs see as "Ohvara Support", pinned at the top of their Messages. Admins (Brayden
-// and Jordan) answer it as Ohvara Support: the other side sees that name, not the admin's.
+// admin). ?to=<person id> opens that person's line (Agents, Fulfillment, Leads and Billing link here). P867: every admin
+// is a full admin (no partner thread or view). Same panes as the agent and VA pages.
+// P911: this line is what agents and VAs see as "Ohvara Support", pinned at the top of their Messages. Admins answer
+// it as Ohvara Support: the other side sees that name, not the admin's.
 // P1018 (Brayden, Nov 15): admins see everyone and every conversation, always with the real person's name:
 //   * the other admin (pinned first; just the two of you, you write as yourself),
 //   * every agent's and VA's Ohvara Support line (each admin's reply shows which admin wrote it),

@@ -5,8 +5,7 @@ import { useAdmReactivation, pausedLists } from '../reactivation952'
 import { Avatar } from '../../template/kit'
 import { AllClear } from '../../template/AllClear'
 import { CountUp, usd } from '../../template/motion'
-import { Tile, EngineSlot } from '../kit'
-import { useGhlRow } from '../useGhlRow'
+import { Tile } from '../kit'
 import { ap } from '../paths'
 import { adAlerts } from '../p879'
 import LiveStatus from '../LiveStatus'
@@ -34,9 +33,9 @@ const cents = usd(true)
 const REV_SERIES = [{ key: 'plans', label: 'Plan fees', color: 'var(--ox-1)' }, { key: 'fee', label: 'Booking desk', color: 'var(--ox-3)' }, { key: 'setup', label: 'Setup fees', color: 'var(--ox-4)' }]
 
 // P858: what the ads cost per lead, per booked and per sale this week, from real spend and real outcomes. Until
-// GoHighLevel's ad spend is connected, the engine slot.
-function CostLine({ costs, row }) {
-  if (!costs) return <p className="adm-note adm-costs">Cost per lead, booked and sale <EngineSlot settings={row} /></p>
+// ad spend comes in, it says so.
+function CostLine({ costs }) {
+  if (!costs) return <p className="adm-note adm-costs">Cost per lead, booked and sale show once ad spend comes in.</p>
   const t = costs.total
   const f = v => (v == null ? '–' : cents(v))
   return (
@@ -77,7 +76,6 @@ export default function Overview() {
   const { data: agents } = useAdmAgents()
   const { data: desk } = useAdmDesk()
   const { data: costs } = useAdmCosts()
-  const row = useGhlRow()
   const { data: pipeline } = useAdmSetup()
   const { data: rota } = useAdmRota()
   const { data: vas } = useAdmVas()
@@ -87,7 +85,7 @@ export default function Overview() {
   const k = n => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : money(n))
   const ahead = Object.keys(rota.rota || {}).map(Number).filter(d => Number.isFinite(d) && d >= day.today).sort((a, b) => a - b).slice(0, 10)
   const cover = shortCover({ rota: rota.rota, dayOff: rota.dayOff, days: ahead, min: SHIFT_MIN, nameOf: id => (vas.find(v => v.id === id)?.name || 'A VA').split(' ')[0] })
-  // P879 (N-A-04): an ad rejected, or in review over 24 h, from the engine (sample until 858 + GoHighLevel).
+  // P879 (N-A-04): an ad rejected, or in review over 24 h, (sample until the ad sync is wired).
   // P949: an agent's state change waits here until the campaign has the new states (sample store until the sync does it).
   const stateChanges = useStateChanges()
   // P952: reactivation lists that paused themselves.
@@ -127,7 +125,7 @@ export default function Overview() {
             ))}
           </ol>
           <LeadTrend day={day} className="adm-ov-trend" />
-          <CostLine costs={costs} row={row} />
+          <CostLine costs={costs} />
         </Tile>
 
         <div className="fx-ovl-side">

@@ -97,7 +97,7 @@ export function seedEvents(l, now = clockNow()) {
   const speed = l.speed ?? 8
   add('came_in', c, live ? 'Called the number on the page' : 'Filled in the mortgage protection form', { by: fullName(l), role: 'lead' })
 
-  // One flow's steps from the shared rules: texts (GoHighLevel sends them), our team's calls, the day 97 close.
+  // One flow's steps from the shared rules: texts (Ohvara's own texting sends them), our team's calls, the day 97 close.
   const flowRows = (flow, start, { appt = l.apptAt, stoppedAt = null } = {}) => {
     for (const s of planFlow(flow, { start, appt, now, stoppedAt })) {
       if (s.state === 'stopped') continue

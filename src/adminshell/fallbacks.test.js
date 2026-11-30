@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { AdminBoundary, AdminCrash, AdminUpdating, OVERVIEW_HREF } from './AdminBoundary.js'
 import { askAgainUnlessMissing } from '../hooks/useVaShiftsPolicy.js'
 import { readShiftWeek, readShiftsToday, readDayOffRequests } from '../lib/vaShifts.js'
-import { readGhlSettings } from '../lib/ghlConnect.js'
 
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 // A stand-in for the backend that answers every call with one error.
@@ -15,7 +14,7 @@ const failing = error => {
   return { rpc: async () => ({ data: null, error }), from: () => q }
 }
 const MISSING_RPC = { code: 'PGRST202', message: 'Could not find the function public.va_shift_week' }
-const MISSING_TABLE = { code: 'PGRST205', message: "Could not find the table 'public.ghl_settings'" }
+const MISSING_TABLE = { code: 'PGRST205', message: "Could not find the table 'public.va_day_off_requests'" }
 
 test('a thrown render shows the crash panel with Reload and Go to Overview, not a white screen (P919: no classic admin)', () => {
   assert.equal(OVERVIEW_HREF, '/admin')
@@ -59,20 +58,6 @@ test('a missing rota function or table answers null (the page keeps its sample r
   assert.equal(await readShiftsToday(failing(MISSING_RPC)), null)
   assert.equal(await readDayOffRequests(failing(MISSING_TABLE), '2026-11-05'), null)
   await assert.rejects(readShiftWeek(failing({ code: '42501', message: 'permission denied' }), {}))
-})
-
-test('a missing GHL settings table (or a permission failure) answers null: the tile says not connected yet', async () => {
-  assert.equal(await readGhlSettings(failing(MISSING_TABLE)), null)
-  assert.equal(await readGhlSettings(failing({ code: '42501', message: 'permission denied' })), null)
-  const connect = src('./screens/Connect.jsx')
-  assert.match(connect, /Not connected yet/)
-  assert.match(connect, /Goes live with the GHL switch-on/)
-})
-
-test('Connect asks for the GHL settings once when they cannot be read (no 60-second re-read)', () => {
-  const connect = src('./screens/Connect.jsx')
-  assert.match(connect, /useGhlConnect\(\{ enabled: !!live && !gaveUp \}\)/)
-  assert.match(connect, /if \(unread && !gaveUp\) setGaveUp\(true\)/)
 })
 
 test('the rota is not asked again once it answered null or failed (no call every 40 seconds)', () => {

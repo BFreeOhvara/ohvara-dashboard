@@ -52,7 +52,7 @@ const mkBill = o => ({
   last: { when: 'Wed, Nov 4, 8:00 PM', result: 'approved' }, paidAhead: 1, credit: 0,
   setup: { paid: 'Sep 14', amount: PRICES.setupFee }, ...o,
 })
-// P913: the Meta campaign ID saved on the agent when GoHighLevel creates their campaign (one campaign per agent).
+// P913: the Meta campaign ID saved on the agent once their campaign is made (one campaign per agent).
 const metaId = id => `12021${String([...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1e10, 7)).padStart(10, '0')}`
 // P1016: each sample agent's lead type (their leads carry it).
 const SAMPLE_AGENT_TYPE = { 'ag-dana': 'mortgage_protection', 'ag-marcus': 'final_expense', 'ag-priya': 'iul', 'ag-elena': 'mortgage_protection', 'ag-james': 'truckers' }
@@ -114,7 +114,7 @@ const seedInvites = [
 // their first days of lead spend: `done` holds 'paid'); Nadia, Monique and Carl haven't, so they aren't on Setup.
 // `done` lists the SETUP_STEPS keys ticked (src/adminshell/setup.js works out the column, % and blocker).
 // spend = daily lead spend; lead = 'appointment' or 'live' (Appointments + live transfers); paid = when and for how
-// many days of leads; campaignReq = the "Create campaign" request sent through the GoHighLevel engine slot.
+// many days of leads; campaignReq = the campaign an admin made for them (P1099: made by an admin, marked on the ticket).
 // P941: a paid ticket carries its sign-up (signupFor): plan, daily spend, the one sign-up charge (setup + first month +
 // the first 2 days of leads with the booking desk), hours by day and time zone, live transfers yes/no.
 const WEEKDAY_ROWS = (start, end, days = [1, 2, 3, 4, 5]) => days.map(weekday => ({ weekday, start, end }))
@@ -159,7 +159,7 @@ const seedOnboard = [
   mkNew('ob-luis', 'Luis Ortega', { city: 'El Paso', state: 'TX', states: ['TX', 'NM', 'AZ'], lead: 'live', spend: 150, done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 2 }, since: 'Wed, Nov 4', hours: WEEKDAY_ROWS('08:00', '17:00', [1, 2, 3, 4, 5, 6]),
     launch: { licence: true, hours: '8:00 AM to 5:00 PM', tz: 'Mountain', card: 'Visa •••• 7781', app: { installed: true, pushAnswered: false } } }),
   mkNew('ob-hannah', 'Hannah Wright', { city: 'Savannah', state: 'GA', states: ['GA', 'FL', 'SC'], spend: 90, done: ['paid'], paid: { on: 'Tue, Nov 3', short: 'Nov 3', days: 2 },
-    campaignReq: { status: 'sent', at: 'Today, 9:05 AM' }, since: 'Tue, Nov 3', launch: { linkRef: 'DS-HANN', licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Eastern', card: 'Mastercard •••• 3391' } }),
+    since: 'Tue, Nov 3', launch: { linkRef: 'DS-HANN', licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Eastern', card: 'Mastercard •••• 3391' } }),
   // Every check passes but the test call: Place test call unlocks Turn campaign on.
   mkNew('ob-owen', 'Owen Fisher', { city: 'Raleigh', state: 'NC', states: ['NC', 'SC', 'VA'], lead: 'live', spend: 220, done: ['paid', 'campaign'], paid: { on: 'Mon, Nov 2', short: 'Nov 2', days: 2 },
     campaignReq: made('Deedstone · Owen Fisher · DS-OWEN', 'Wed, Nov 4'), since: 'Mon, Nov 2', launch: launchOk('DS-OWEN', { tz: 'Eastern', testCall: null }) }),
@@ -183,9 +183,9 @@ const seedSetupLog = {
   'ob-rachel': [{ at: 'Today, 9:12 AM', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
   'ob-tom': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Added Leads in Billing and paid: setup, first month and 2 days of leads' }],
   'ob-luis': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
-  'ob-hannah': [{ at: 'Today, 9:05 AM', who: 'Sam Ellis', what: 'Sent Create campaign to GoHighLevel' }, { at: 'Tue, Nov 3', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
-  'ob-owen': [{ at: 'Wed, Nov 4', who: 'GoHighLevel', what: 'Campaign created: Deedstone · Owen Fisher · DS-OWEN' }],
-  'ob-derek': [{ at: 'Today, 8:40 AM', who: 'Sam Ellis', what: 'Ticked Campaign on' }, { at: 'Mon, Nov 2', who: 'GoHighLevel', what: 'Campaign created: Deedstone · Derek Shaw · DS-DERE' }],
+  'ob-hannah': [{ at: 'Tue, Nov 3', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
+  'ob-owen': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Campaign made: Deedstone · Owen Fisher · DS-OWEN' }],
+  'ob-derek': [{ at: 'Today, 8:40 AM', who: 'Sam Ellis', what: 'Ticked Campaign on' }, { at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Campaign made: Deedstone · Derek Shaw · DS-DERE' }],
   'ob-ivy': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Marked done' }],
   'ob-paul': [{ at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Marked done' }],
 }
@@ -340,13 +340,13 @@ const seedRevenue = [
   { wk: 'Oct 19', plans: 1891, leads: 2960 }, { wk: 'Oct 26', plans: 1891, leads: 3105 },
 ]
 
-// P934: Brayden's share of the profit, in percent (Jordan gets the rest). Fixed: no admin can change it in the portal.
-export const OWNER_SPLIT = 50
-// P864 — Money: the owners who split the profit, their draws, and what each period cost besides VA pay (sample).
+// P864 — Money: the owner, their draws, and what each period cost besides VA pay (sample).
 // Brought in = what agents paid (lead budgets charged, servicing plans, setup fees). VA payouts count when the run is paid.
-export const OWNERS = [{ id: 'ow-brayden', name: 'Brayden' }, { id: 'ow-jordan', name: 'Jordan' }]
-// P945: which owner a signed-in admin is (by first name), so Revenue › Payouts shows each admin only their own payouts.
-export const ownerOf = name => OWNERS.find(o => String(name || '').trim().toLowerCase().split(/\s+/)[0] === o.name.toLowerCase()) || null
+// P1099: one owner (Brayden, profiles.is_owner) and no split: the owner's payout is 100% of the profit.
+export const OWNER = { id: 'ow-brayden', name: 'Brayden' }
+export const OWNERS = [OWNER]
+// P945: the owner object for a signed-in admin (real: profiles.is_owner; sample: the sample owner), else null.
+export const ownerFor = isOwner => (isOwner ? OWNER : null)
 export const SETUP_FEE = PRICES.setupFee // P884/P901: from the one price source
 const seedSetupFees = [
   { id: 'su-1', agent: 'Elena Torres', paid: 'Mon, Oct 12', period: 'last' },
@@ -360,12 +360,10 @@ const seedSetupFees = [
 ]
 // Owner draws: paid out of a month's profit. October was paid in two draws; November is not paid yet.
 const seedDraws = [
-  { id: 'dr-1', owner: 'ow-brayden', paid: 'Mon, Nov 2', amount: 2500, period: 'last' },
-  { id: 'dr-2', owner: 'ow-jordan', paid: 'Mon, Nov 2', amount: 2500, period: 'last' },
-  { id: 'dr-3', owner: 'ow-brayden', paid: 'Fri, Oct 16', amount: 2000, period: 'last' },
-  { id: 'dr-4', owner: 'ow-jordan', paid: 'Fri, Oct 16', amount: 2000, period: 'last' },
+  { id: 'dr-1', owner: 'ow-brayden', paid: 'Mon, Nov 2', amount: 5000, period: 'last' },
+  { id: 'dr-3', owner: 'ow-brayden', paid: 'Fri, Oct 16', amount: 4000, period: 'last' },
 ]
-// The rest of each period's costs. Ad spend this week is read from Connect's ad accounts; Nov 1 (a Sunday) adds a little.
+// The rest of each period's costs. Ad spend this week is read from the sample ad accounts; Nov 1 (a Sunday) adds a little.
 // Tools (texting, phone lines, software) bill on the 1st, so they land in a month and not in this week.
 // P913: aiMins = AI caller minutes in the period (speed-to-lead and test calls), costed at AI_RATE a minute.
 const PERIOD_COSTS = {
@@ -388,10 +386,6 @@ export function periodSpan(period, real, now = new Date()) {
 export const CARD_FEE = PRICES.cardFee // P884/P901: from the one price source
 
 const seedThreads = [
-  // P1018: admins always have a line with each other (sample: Jordan).
-  { id: 'th-jordan', who: 'ad-jordan', role: 'Admin', agentName: 'Jordan McNutt', unread: 0, messages: [
-    { id: 'm1', from: 'them', text: 'GoHighLevel account is made. Going through Connect tonight.', at: 'Today, 3:05 PM' },
-  ] },
   // P1018: admins see every conversation: a client conversation (agent and VAs) and a VA pair (read only).
   { id: 'pm:cl-gloria', who: null, client_id: 'cl-gloria', role: 'Client', agentName: 'Gloria Santos', agent: 'Dana Walker', va: 'Maya Brooks', unread: 0, messages: [
     { id: 'm1', from: 'them', who: 'Dana Walker', text: 'Gloria asked if we can move her call to Thursday.', at: 'Today, 9:12 AM' },
@@ -430,7 +424,6 @@ const seedFeed = [
     const first = id => (seedVas.find(v => v.id === id)?.name || 'A VA').split(' ')[0]
     return { id: `f4-${i}`, who: e.client, text: last ? stepText(last, { client: e.client, time: e.time, nameOf: first }) : `${e.client}'s call`, at: last ? `${((Math.floor(last.at / 60) + 11) % 12) + 1}:${String(last.at % 60).padStart(2, '0')} PM` : '', kind: 'desk' }
   }),
-  { id: 'f5', who: 'Jordan Hale', text: 'Saved the GoHighLevel location', at: 'Tue', kind: 'connect' },
 ]
 
 const seedSettings = {
@@ -469,10 +462,9 @@ const seedAudit = [
   { id: 'au-6', at: 'Mon, 8:00 AM', who: 'Pay run', what: 'Paid 5 people', target: '$486' },
 ]
 
-// Connect: what Jordan plugs in. Keys are write-only: the page keeps only "saved" and the last four, never the key.
-export const GHL_WORKFLOWS = ['New lead: welcome text + book', 'Appointment reminder (24 h + 1 h)', 'No-show: rebook sequence', 'Missed call: text back', 'Long-term nurture']
+// The sample texting number, ad accounts (Money reads this week's ad spend from them) and lead sources. P1099: the
+// Connect page that set them is gone; Ohvara's own texting comes later.
 const seedConnect = {
-  ghl: { keySaved: false, keyEnd: '', locationId: 'loc_8XK2Q7', workflows: { newLead: GHL_WORKFLOWS[0], reminder: GHL_WORKFLOWS[1], noShow: '' }, saved: 'Tue, 2:14 PM' },
   texting: { number: '(512) 555-0199', brand: 'approved', campaign: 'in_review', sender: 'Ohvara Insurance' },
   ads: [
     { kind: 'appointment', label: 'Appointments', account: '482-913-5570', budget: 1500, spent: 1035, status: 'waiting' },
@@ -487,32 +479,6 @@ const seedConnect = {
     ],
   },
 }
-
-// P864 — Connect > Setup (sample until P858): the playbook's workflows (A1 to E3, GHL Build Spec) and the tracking numbers.
-export const PLAYBOOK = [
-  { code: 'A1', name: 'New lead: instant text', on: true, last: 'Today, 9:42 AM' },
-  { code: 'A2', name: 'Not reached: check-in texts', on: true, last: 'Today, 9:15 AM' },
-  { code: 'A3', name: 'Booked: confirmation and reminders', on: true, last: 'Today, 10:03 AM' },
-  { code: 'A4', name: 'Rescheduled: new reminders', on: true, last: 'Wed, 4:20 PM' },
-  { code: 'A5', name: 'No-show: rebook texts', on: true, last: 'Wed, 2:05 PM' },
-  { code: 'B1', name: 'Tracking number call: forward to the VA desk', on: true, last: 'Today, 10:11 AM' },
-  { code: 'B2', name: 'Missed call: text back', on: true, last: 'Today, 8:57 AM' },
-  { code: 'B3', name: 'Booked after a call: reminders', on: true, last: 'Today, 9:30 AM' },
-  { code: 'C1', name: 'Cancellation call: confirmation and reminders', on: true, last: 'Wed, 11:40 AM' },
-  { code: 'C2', name: 'Cancellation call missed: rebook text', on: true, last: 'Tue, 3:12 PM' },
-  { code: 'D1', name: 'Policy issued: packet texts', on: true, last: 'Wed, 1:18 PM' },
-  { code: 'D2', name: 'Review call: reminders', on: true, last: 'Mon, 10:00 AM' },
-  { code: 'D3', name: 'Payment missed: reminder text', on: false, last: '' },
-  { code: 'D4', name: 'Annual review: booking text', on: false, last: '' },
-  { code: 'E1', name: 'Agent alert: new lead', on: true, last: 'Today, 9:42 AM' },
-  { code: 'E2', name: 'Agent alert: booked', on: true, last: 'Today, 10:03 AM' },
-  { code: 'E3', name: 'Agent alert: no-show or missed transfer', on: true, last: 'Wed, 2:05 PM' },
-]
-export const TRACKING = [
-  { id: 'tn-1', number: '(512) 555-0142', label: 'Mortgage protection campaigns', to: 'the VA desk', calls: 23 },
-  { id: 'tn-2', number: '(512) 555-0177', label: 'Final expense campaigns', to: 'the VA desk', calls: 9 },
-  { id: 'tn-3', number: '(512) 555-0188', label: 'Landing page', to: 'the VA desk', calls: 4 },
-]
 
 // P999 / P1013: agents who made an account but never paid. Kept out of every admin list, number, to-do and
 // everyone's Messages; the Agents pages show them only under "Signed up, not paying".
@@ -557,15 +523,6 @@ const stamp = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', mi
 const audit = (s, what, target) => ({ audit: [{ id: `au-${Date.now()}-${s.audit.length}`, at: `Today, ${stamp()}`, who: ME.name, what, target }, ...s.audit] })
 
 // Funnel numbers for a list of leads.
-// What is plugged in on Connect, in a fixed order (key, location + workflows, texting, ads, lead site).
-export const plugged = c => [
-  !!c.ghl.keySaved,
-  !!c.ghl.locationId && !!c.ghl.workflows.newLead,
-  c.texting.campaign === 'approved',
-  c.ads.every(a => a.account),
-  !!c.sources.domain && c.sources.forms.some(f => f.on),
-]
-
 export function funnel(leads) {
   return {
     in: leads.length,
@@ -657,7 +614,6 @@ export function useAdmFeed() { const s = useS(); const sent = useSampleBugs(); r
 export function useAdmSettings() { const s = useS(); return okS(s, s.settings) }
 export function useAdmBugs() { const s = useS(); const sent = useSampleBugs(); return okS(s, bugsWithSent(s.bugs, s.real ? [] : sent)) }
 export function useAdmAudit() { const s = useS(); return okS(s, s.audit) }
-export function useAdmConnect() { const s = useS(); return okS(s, s.connect) }
 // P906 — Setup: one ticket per agent who has paid (setup fee + first days of spend). Unpaid sign-ups aren't here.
 // P955: only agents with Leads (a Servicing-only or Reactivation-only agent never gets a ticket; see products955.js).
 export function pipelineOf(s) {
@@ -751,8 +707,9 @@ export function revTrendOf(s, m) {
   return { todayIso, days, roll: rolling(days), real: !!s.real }
 }
 
-// P864 — Money for one period ('week' | 'month' | 'last'): brought in, costs, profit and the owners' split. Every number
-// comes from the same sample as the rest of admin (agents' plans, leads charged, Connect's ad spend, past pay runs).
+// P864 — Money for one period ('week' | 'month' | 'last'): brought in, costs, profit and the owner's payout (P1099: all
+// of the profit, no split). Every number
+// comes from the same sample as the rest of admin (agents' plans, leads charged, the sample ad spend, past pay runs).
 export function moneyFor(s, period) {
   const monthPlans = s.agents.filter(a => !a.comped && a.billing.status !== 'past_due').reduce((t, a) => t + planPriceOf(a, PLANS), 0)
   const weekPlans = weekShare(monthPlans)
@@ -770,7 +727,7 @@ export function moneyFor(s, period) {
   const inTotal = leadFee + servicing + setup
   const weekAds = s.connect.ads.reduce((t, a) => t + a.spent, 0)
   const pc = (s.periodCosts || PERIOD_COSTS)[period]
-  // Real: ad spend from ad_spend_daily for the period (admin_ad_costs), never Connect's sample accounts.
+  // Real: ad spend from ad_spend_daily for the period (admin_ad_costs), never the sample ad accounts.
   const spendOf = c => Math.round(Object.values(c || {}).reduce((t, x) => t + x.spend, 0))
   const ads = s.real ? spendOf(period === 'week' ? s.costs : period === 'month' ? s.costsMonth : s.costsLast) : period === 'last' ? pc.ads : weekAds + pc.adsExtra
   // Pay runs paid inside the period: Mon, Nov 2 for this week and month; Oct 12, 19 and 26 for October.
@@ -783,17 +740,12 @@ export function moneyFor(s, period) {
   // P913: Profit = revenue minus VA pay, AI minutes and card fees.
   const costTotal = vaPay + ai + fees
   const profit = inTotal - costTotal
-  const bp = OWNER_SPLIT
-  const split = OWNERS.map((o, i) => {
-    const pct = i === 0 ? bp : 100 - bp
-    const amount = i === 0 ? Math.round((profit * pct) / 100) : profit - Math.round((profit * bp) / 100)
-    const draws = s.draws.filter(d => d.owner === o.id && (d.period === 'last') === (cur === 'last'))
-    const paid = draws.reduce((t, d) => t + d.amount, 0)
-    return { ...o, pct, amount, paid, owed: Math.max(0, amount - paid) }
-  })
+  // P1099: the owner's payout is the whole profit.
+  const paid = s.draws.filter(d => d.owner === OWNER.id && (d.period === 'last') === (cur === 'last')).reduce((t, d) => t + d.amount, 0)
+  const owner = { ...OWNER, pct: 100, amount: profit, paid, owed: Math.max(0, profit - paid) }
   return {
     period, budgets, leadSpend, leadFee, servicing, setup, setupCount: setup / SETUP_FEE, inTotal,
-    ads, vaPay, runs, fees, ai, aiMins, costTotal, profit, split,
+    ads, vaPay, runs, fees, ai, aiMins, costTotal, profit, owner,
   }
 }
 // P914 — Agent results (was Pilot results; there is no pilot, every agent pays from day one). Per agent for the period:
@@ -889,7 +841,7 @@ export function useAdmDay() {
 }
 
 // P858: ad cost per lead / booked / sale per agent, from real spend (ad_spend_daily) and real outcomes (admin_ad_costs).
-// null = no spend data yet (sample mode, or GoHighLevel not connected): screens show the engine slot instead.
+// null = no spend data yet (sample mode, or no ad spend has come in): screens say so instead.
 export function useAdmCosts() {
   const s = useS()
   const c = s.real && s.costs && Object.keys(s.costs).length ? s.costs : null
@@ -902,7 +854,6 @@ export function useAdmCosts() {
 
 // P866: one audit line on a client's setup history, newest first.
 const setupLogAdd = (s, id, what, who = ME.name) => ({ setupLog: { ...s.setupLog, [id]: [{ at: `Today, ${stamp()}`, who, what }, ...(s.setupLog[id] || [])] } })
-const feedAdd = (s, who, text, kind) => ({ feed: [{ id: `f${Date.now()}`, who, text, at: stamp(), kind }, ...s.feed] })
 const patchById = (list, id, patch) => list.map(x => (x.id === id ? { ...x, ...(typeof patch === 'function' ? patch(x) : patch) } : x))
 
 const SAMPLE_ACTIONS = {
@@ -963,8 +914,7 @@ const SAMPLE_ACTIONS = {
       return { invites: [{ id, name, role, via, to, sent: `Today, ${stamp()}` }, ...s.invites], ...audit(s, 'Sent an invite', `${name} (${role === 'agent' ? 'agent' : role === 'admin' ? 'admin' : 'Fulfillment'})`) }
     }),
     resendInvite: id => set(s => ({ invites: patchById(s.invites, id, { sent: `Today, ${stamp()}` }), ...audit(s, 'Resent an invite', s.invites.find(i => i.id === id).name) })),
-    // P906 — Setup tickets. Admins tick the checklist; "Create campaign" goes through the GoHighLevel engine slot and
-    // its answer comes back to the ticket (sample: GoHighLevel answers a moment later; nothing is sent).
+    // P906 — Setup tickets. Admins tick the checklist; P1099: an admin makes the campaign and marks it made.
     tickSetup: (id, key, on) => set(s => {
       const c = s.onboard.find(x => x.id === id)
       const st = SETUP_STEPS.find(x => x.key === key)
@@ -984,20 +934,15 @@ const SAMPLE_ACTIONS = {
       if (!c?.launch?.testLead) return {}
       return { onboard: patchById(s.onboard, id, { launch: { ...c.launch, testCall: { at: `Today, ${stamp()}`, by: 'AI' } } }), ...setupLogAdd(s, id, 'AI test call placed to their own number') }
     }),
-    requestCampaign: id => {
-      set(s => {
-        const c = s.onboard.find(x => x.id === id)
-        if (!c) return {}
-        return { onboard: patchById(s.onboard, id, { campaignReq: { status: 'sent', at: `Today, ${stamp()}` } }), ...setupLogAdd(s, id, 'Sent Create campaign to GoHighLevel'), ...audit(s, 'Asked GoHighLevel for a campaign', c.name) }
-      })
-      setTimeout(() => set(s => {
-        const c = s.onboard.find(x => x.id === id)
-        if (!c || c.campaignReq?.status !== 'sent') return {}
-        const name = `Deedstone · ${c.name} · ${c.agentRef}`
-        const campaignId = `12021${String(Date.now()).slice(-9)}`
-        return { onboard: patchById(s.onboard, id, { campaignReq: { status: 'created', at: `Today, ${stamp()}`, name }, done: [...new Set([...c.done, 'campaign'])], launch: { ...c.launch, linkRef: c.agentRef, campaignId, campaignRef: c.agentRef } }), ...setupLogAdd(s, id, `Campaign created: ${name} · campaign ID ${campaignId} saved`, 'GoHighLevel') }
-      }), 1600)
-    },
+    // P1099: an admin makes the campaign in Meta Ads Manager from the template (their agent ID in the ad link), then
+    // marks it made here. Sample: the campaign ID is made up; nothing is sent anywhere.
+    markCampaignMade: id => set(s => {
+      const c = s.onboard.find(x => x.id === id)
+      if (!c || (c.done || []).includes('campaign')) return {}
+      const name = `Deedstone · ${c.name} · ${c.agentRef}`
+      const campaignId = `12021${String(Date.now()).slice(-9)}`
+      return { onboard: patchById(s.onboard, id, { campaignReq: { status: 'created', at: `Today, ${stamp()}`, name }, done: [...new Set([...c.done, 'campaign'])], launch: { ...c.launch, linkRef: c.agentRef, campaignId, campaignRef: c.agentRef } }), ...setupLogAdd(s, id, `Campaign made: ${name} · campaign ID ${campaignId}`), ...audit(s, 'Marked a campaign made', c.name) }
+    }),
     markLive: id => set(s => {
       const c = s.onboard.find(x => x.id === id)
       if (!c || !setupOf(c).canLive) return {}
@@ -1032,7 +977,6 @@ const SAMPLE_ACTIONS = {
       return out
     }),
     // P890: no per-cancel decisions (VA pay is hourly). The Monday run can still be paused.
-    // P934: no split setter. The owners' profit split is fixed at 50/50 (OWNER_SPLIT); changing it is a code and migration change.
     setPaused: on => set(s => ({ settings: { ...s.settings, payoutsPaused: on }, ...audit(s, on ? 'Paused payouts' : 'Resumed payouts', 'Monday pay run') })),
     // Settings (P950: no live-switch setter. Live flags are changed only by Ohvara's server role, with Brayden's yes)
     savePayRules: payRules => set(s => ({ settings: { ...s.settings, payRules }, ...audit(s, 'Changed pay rules', `$${payRules.hourly} an hour`) })),
@@ -1056,11 +1000,6 @@ const SAMPLE_ACTIONS = {
     // Messages
     sendMessage: (threadId, text, from = 'me') => set(s => ({ threads: patchById(s.threads, threadId, t => ({ messages: [...t.messages, { id: `m${Date.now()}`, from, text, at: `Today, ${stamp()}` }] })) })),
     readThread: threadId => set(s => ({ threads: patchById(s.threads, threadId, { unread: 0 }) })),
-    // Connect (Jordan). A key is kept only as "saved" plus its last four; the value itself is dropped here.
-    saveConnect: (part, patch, what) => set(s => {
-      const next = Array.isArray(s.connect[part]) ? patch : { ...s.connect[part], ...patch }
-      return { connect: { ...s.connect, [part]: next }, ...audit(s, what || 'Saved a Connect setting', 'Waits for the bridge (P850)'), ...feedAdd(s, ME.name, what || 'Saved a Connect setting', 'connect') }
-    }),
 }
 // The sample actions, or the real ones inside AdmDataProvider (same names; see hooks/admRealData.js).
 export function useAdmActions() { const real = useContext(SourceCtx); return real?.actions || SAMPLE_ACTIONS }

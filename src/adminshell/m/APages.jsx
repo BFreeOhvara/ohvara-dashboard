@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Copy, Send, RotateCw, Power, Lock, ExternalLink, PhoneOutgoing, Check, CircleCheck, CircleX, CircleDashed, ShieldAlert, PauseCircle } from 'lucide-react'
-import { useAdmSetup, useAdmActions, useAdmConnect, useAdmSource, useAdmVas, PLANS, PLAYBOOK, TRACKING } from '../data'
+import { Plus, Copy, Power, Lock, ExternalLink, PhoneOutgoing, Check, CircleCheck, CircleX, CircleDashed, ShieldAlert, PauseCircle } from 'lucide-react'
+import { useAdmSetup, useAdmActions, useAdmSource, useAdmVas, PLANS } from '../data'
 import { useNote } from '../../template/kit'
 import { usd } from '../../template/motion'
 import { useApp, SubPage, BottomSheet, Ini, Toggle, rise } from '../../template/m/AppKit'
 import { PhoneInput } from '../../template/PhoneInput'
-import { engineState } from '../engine'
-import { useGhlRow } from '../useGhlRow'
-import { CAMPAIGN_REQ, OWNERS, SETUP_STAGES, readiness, signupOf } from '../setup'
-import { AGhlDetails } from './AGhlAudit'
+import { CAMPAIGN_REQ, OWNERS, SETUP_STAGES, signupOf } from '../setup'
 import PillBar from '../../template/m/PillBar'
 import { DNC, INCIDENTS, COMPLAINTS, LEGAL, DATA_REQUESTS, DR_KEPT, daysLeft } from '../p879'
 import { SAMPLE_POOL, CALLER_NAME, DEFAULT_LIMIT, DEFAULT_ESTIMATE, isHot, isFull, poolWarning, shownPhone, barOf, BRANDING_STEPS } from '../../lib/deedstonePool'
@@ -18,7 +15,7 @@ import { POD_MIN, POD_MAX } from '../../lib/clientLine'
 // P1002 — three desktop pages on the admin phone, the desktop's words and data: Deedstone numbers (screens/Numbers916),
 // Compliance (screens/Compliance879) and the Setup tickets (screens/Setup.jsx). Same hooks and data helpers as the
 // desktop; the phone's own look. The hold line (its music and the AI front desk)
-// stays on the desktop; P1008 added the "What GoHighLevel set up" panels (AGhlAudit.jsx); Connect (view only) is the phone's page for what is plugged in.
+// stays on the desktop. P1099: the setup-engine panels and the phone's Connect page are gone.
 const money = usd()
 const cents = usd(true)
 const first = n => String(n || '').split(' ')[0]
@@ -201,7 +198,7 @@ export function ADeedstone() {
         <button type="button" className="ma-btn is-solid is-tall ma-press am-wide" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={18} aria-hidden="true" />Add number</button>
         {pool.agents_without_phone > 0 && <p className="ma-hint"><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Deedstone.</p>}
         <p className="ma-hint">In Twilio, set each number’s Voice URL (POST) to <code>{VOICE_URL}</code>. Calls in ring the VA who last talked with the caller, then this number’s VAs, then any free VA; if nobody can take it, a callback is booked. Clients reach our team, not the agent.</p>
-        <p className="ma-cap is-out">So the name shows: Brayden and Jordan</p>
+        <p className="ma-cap is-out">So the name shows</p>
         <ol className="am-steps">{BRANDING_STEPS.map(([t, s2]) => <li key={t}><b>{t}</b><small>{s2}</small></li>)}</ol>
       </BottomSheet>
 
@@ -318,47 +315,15 @@ export function ACompliance() {
 
 // ── Setup tickets ───────────────────────────────────────────────────────────────────────────────────────────────
 // One ticket per agent who has paid (setup fee + first days of lead spend): Meta campaign from the template with their
-// agent ID, every launch check passes, Turn campaign on, done. Ads Manager and GoHighLevel open in a new tab.
+// agent ID, every launch check passes, Turn campaign on, done. Ads Manager opens in a new tab.
 const STAGE_TONE = { mute: 'stone', blue: 'sky', teal: 'butter', green: 'sage' }
 const OWNER_TONE = { mute: 'stone', blue: 'sky', teal: 'butter', green: 'sage' }
 const LEAD_WORD = { live: 'Appointments + live transfers', appointment: 'Appointments only' }
 const planLine = c => [c.states.length ? c.states.join(', ') : 'States not set', c.plan ? PLANS[c.plan].label : 'No plan', c.spend ? `${money(c.spend)} a day` : null].filter(Boolean).join(' · ')
 const EXTERNAL = [
   { key: 'meta', label: 'Open Meta Ads Manager', href: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns' },
-  { key: 'ghl', label: 'Open GoHighLevel', href: 'https://app.gohighlevel.com/' },
 ]
 const copyText = (text, note, what) => { try { navigator.clipboard?.writeText(text) } catch { /* no clipboard: the toast still says it */ } note(`${what} copied`) }
-
-function Readiness() {
-  const app = useApp()
-  const row = useGhlRow()
-  const { data: c } = useAdmConnect()
-  const [peek, setPeek] = useState(false)
-  const st = engineState(row)
-  const on = st.on || peek
-  const sync = st.on ? st.line.replace(/^Connected · last sync /, '') : '5 min ago'
-  const items = readiness(c, { on, sync, workflows: PLAYBOOK, tracking: TRACKING })
-  const ready = items.filter(x => x.tone === 'green').length
-  return (
-    <>
-      <div className="ma-h2 ma-rise" style={rise(5)}><h2>System readiness</h2><span>{on ? `${ready} of ${items.length} ready` : ''}</span></div>
-      <p className="ma-hint">{on ? 'What GoHighLevel runs for every client' : 'What GoHighLevel runs for every client. Nothing connected yet: Jordan connects GoHighLevel on Connect. Once it is on, each line below turns green with its last sync.'}</p>
-      {!on && (
-        <div className="am-twobtn">
-          <button type="button" className="ma-btn is-solid is-tall ma-press" onClick={() => app.openSub('setup')}>Go to Connect</button>
-          <button type="button" className="ma-btn is-soft is-tall ma-press" onClick={() => setPeek(true)}>See a sample</button>
-        </div>
-      )}
-      <div className="ma-glass ma-list ma-rise" style={rise(5)}>
-        {items.map(x => (
-          <div key={x.key} className="ma-row"><span className="ma-grow"><b>{x.label}</b><small>{x.sub}</small></span><span className={`ma-tag is-${x.tone === 'green' ? 'sage' : x.tone === 'blue' ? 'sky' : 'stone'}`}>{x.word}</span></div>
-        ))}
-      </div>
-      {peek && !st.on && <button type="button" className="ma-textbtn am-wide" onClick={() => setPeek(false)}>Back to the real state</button>}
-      {on && <AGhlDetails row={row} sample={!st.on} />}
-    </>
-  )
-}
 
 export function ATickets() {
   const app = useApp()
@@ -391,28 +356,27 @@ export function ATickets() {
           </section>
         )
       })}
-      <Readiness />
     </SubPage>
   )
 }
 
-// A ticket: their sign-up (read-only), the checklist, the launch checks and what's sent to GoHighLevel, how their leads
-// find them, the tools that open in a new tab, and the history.
+// A ticket: their sign-up (read-only), the checklist, the launch checks, how their leads find them, the tools that
+// open in a new tab, and the history. P1099: an admin makes the campaign in Ads Manager and marks it made here.
 function CampaignRequest({ c }) {
-  const { requestCampaign } = useAdmActions()
+  const { markCampaignMade } = useAdmActions()
   const note = useNote()
-  const [tone, word] = CAMPAIGN_REQ[c.req]
-  const send = () => {
-    if (!requestCampaign) { note('Create campaign goes through GoHighLevel once it is connected'); return }
-    requestCampaign(c.id)
-    note(`Create campaign sent for ${c.name} (sample: GoHighLevel answers in a moment, nothing is sent)`)
+  const [tone, word] = CAMPAIGN_REQ[c.req] || CAMPAIGN_REQ.none
+  const mark = () => {
+    if (!markCampaignMade) { note('Marking a campaign made is not set up here yet'); return }
+    markCampaignMade(c.id)
+    note(`${c.name}'s campaign is marked made${c.real ? '' : ' (sample)'}`)
   }
   return (
     <div className="ma-row am-reqrow">
       <span className="ma-grow"><b>{c.campaignReq?.name || `Deedstone · ${c.name} · ${c.agentRef}`}</b>
-        <small>{c.req === 'none' ? 'From the template, with their agent ID in the ad link' : `${word}${c.campaignReq?.at ? ` · ${c.campaignReq.at}` : ''}`}</small></span>
-      {['none', 'failed'].includes(c.req)
-        ? <button type="button" className="ma-nb ma-press am-nb is-solidnb" onClick={send}>{c.req === 'failed' ? <RotateCw size={15} aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}{c.req === 'failed' ? 'Try again' : 'Create campaign'}</button>
+        <small>{c.req === 'none' ? 'Make it in Meta Ads Manager from the template, with their agent ID in the ad link' : `${word}${c.campaignReq?.at ? ` · ${c.campaignReq.at}` : ''}`}</small></span>
+      {c.req === 'none'
+        ? <button type="button" className="ma-nb ma-press am-nb is-solidnb" onClick={mark}><Check size={15} aria-hidden="true" />Mark campaign made</button>
         : <span className={`ma-tag is-${OWNER_TONE[tone] || 'stone'}`}>{word}</span>}
     </div>
   )
@@ -425,10 +389,10 @@ function LaunchChecks({ c }) {
   const on = c.done.includes('on') && ok
   const name = first(c.name)
   const turnOn = async () => {
-    if (!turnCampaignOn) { note('Turning a campaign on goes through GoHighLevel once it is connected'); return }
+    if (!turnCampaignOn) { note('Turning a campaign on is not set up here yet'); return }
     const r = await turnCampaignOn(c.id)
     if (!c.real) note(`${c.name}'s campaign is on (sample: nothing is sent)`)
-    else if (r) note(`${c.name}'s campaign is on. GoHighLevel gets it within a minute.`)
+    else if (r) note(`${c.name}'s campaign is on.`)
   }
   const testCall = async () => {
     const r = await placeTestCall?.(c.id)
@@ -508,16 +472,6 @@ export function ATicket({ id }) {
 
       {c.done.includes('campaign') && <LaunchChecks c={c} />}
 
-      {c.push?.length > 0 && (
-        <>
-          <div className="ma-h2 ma-rise" style={rise(3)}><h2>Campaign on/off in GoHighLevel</h2></div>
-          <p className="ma-hint">The last send of each side. A failed send retries by itself.</p>
-          <div className="ma-glass ma-list ma-rise" style={rise(3)}>
-            {c.push.map(p => <div key={p.side} className="ma-row"><span className="ma-grow"><b>{p.side}: {p.what}</b><small>{p.text}</small></span><span className={`ma-tag is-${p.tone === 'green' ? 'sage' : p.tone === 'warn' ? 'apricot' : 'sky'}`}>{p.tone === 'green' ? 'Sent' : p.tone === 'warn' ? 'Failing' : 'Waiting'}</span></div>)}
-          </div>
-        </>
-      )}
-
       <div className="ma-h2 ma-rise" style={rise(4)}><h2>How their leads find them</h2></div>
       <p className="ma-hint">The agent ID rides hidden in the ad link; the Meta campaign ID is the backup. Either one matches a lead to them.</p>
       <div className="ma-glass ma-list ma-rise" style={rise(4)}>
@@ -526,7 +480,7 @@ export function ATicket({ id }) {
       </div>
 
       <div className="ma-h2 ma-rise" style={rise(4)}><h2>Open in a new tab</h2></div>
-      <p className="ma-hint">Meta Ads Manager and GoHighLevel don't open inside other sites.</p>
+      <p className="ma-hint">Meta Ads Manager doesn't open inside other sites.</p>
       <div className="ma-glass ma-list ma-rise" style={rise(4)}>
         {EXTERNAL.map(x => <a key={x.key} className="ma-row" href={x.href} target="_blank" rel="noopener noreferrer"><Sym tone="stone" Icon={ExternalLink} /><span className="ma-grow"><b>{x.label}</b></span></a>)}
       </div>

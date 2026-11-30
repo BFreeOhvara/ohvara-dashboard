@@ -43,6 +43,6 @@ test('Agent billing: Agent, Plan, Status, Next, Lead spend; Raise in $50 steps (
   assert.match(b, /<span>Agent<\/span><span>Plan<\/span><span>Status<\/span><span>Next<\/span><span>Lead spend<\/span>/)
   assert.match(b, /const CAP_STEP = 50/)
   assert.match(b, /Undo/)
-  assert.ok(b.indexOf('<Split p={p} />') < b.indexOf('className="fx-tile adm-rev-stage"'), 'Profit split before the By week box')
-  assert.ok(b.indexOf('<Split p={p} />') > b.indexOf('<Headline p={p}'))
+  assert.ok(b.indexOf('<OwnerPayout p={p} />') < b.indexOf('className="fx-tile adm-rev-stage"'), 'Owner payout before the By week box')
+  assert.ok(b.indexOf('<OwnerPayout p={p} />') > b.indexOf('<Headline p={p}'))
 })
