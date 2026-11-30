@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 // P986 — the admin app's small local state (kept out of the component files so fast refresh keeps working): which
-// notifications have been seen, the "Later" taps on Home's Needs you cards (this visit only), and the two admin-only
-// chats the desktop doesn't have yet (Jordan, the team group). Those two are sample only until their backend prompt:
-// nothing leaves the phone.
+// notifications have been seen, the "Later" taps on Home's Needs you cards (this visit only), and admin-only chats
+// started on the phone (sample only until their backend prompt: nothing leaves the phone).
 function small(initial) {
   const subs = new Set()
   let v = initial
@@ -28,12 +27,9 @@ const laterStore = small([])
 export const LATER = { add: key => laterStore.set(s => [...new Set([...s, key])]) }
 export const useLater = () => use(laterStore)
 
-// Admin-only chats (sample): Jordan (the other admin) and the whole team. Ids start with "adm-" so the frame knows
-// they live here, not in the desktop's threads.
-export const JORDAN_THREAD = 'adm-jordan'
-export const TEAM_THREAD = 'adm-team'
+// Admin-only chats (sample). Ids start with "adm-" so the frame knows they live here, not in the desktop's threads.
 const now = () => `Today, ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
-// P1001: desktop is the reference and has no Jordan DM or team group, so the phone starts with none either. Only a
+// P1001: desktop is the reference and has no sample admin DM or team group, so the phone starts with none either. Only a
 // first message to someone with no line yet (start, below) adds a chat here.
 const chatStore = small({})
 export const useAdmChats = () => Object.values(use(chatStore))

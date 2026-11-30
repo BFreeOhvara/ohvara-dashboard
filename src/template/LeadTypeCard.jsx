@@ -8,7 +8,7 @@ import { useDataSource } from './data'
 import '../components/agent/signupCheckout.css'
 
 // P1016 — Settings: the kind of leads you get. One type; once leads run, a switch starts the next day (the campaign
-// runs a full day on the old one) and goes to GoHighLevel on its own. Agent words never say ads (leadLifecycle.test). Desktop Settings › Licence and the phone's Settings › Lead type.
+// runs a full day on the old one) and goes to the ad side on its own. Agent words never say ads (leadLifecycle.test). Desktop Settings › Licence and the phone's Settings › Lead type.
 export function LeadTypeCard({ compact = false }) {
   const { all, visible } = useCoverageTypes(useDataSource() === 'real')
   const mine = useMyLeadType(useDataSource() === 'real')

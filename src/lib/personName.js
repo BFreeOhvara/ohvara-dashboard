@@ -11,7 +11,7 @@ export const hasRealName = n => {
 // The first candidate that is a real name, else "New user". Never returns an email.
 export const personName = (...names) => names.find(hasRealName)?.trim() || NO_NAME
 
-// "Jordan McNutt" → ['Jordan', 'McNutt']; "Ana" → ['Ana', '']; a missing name → ['', ''].
+// "Sam Ellis" → ['Sam', 'Ellis']; "Ana" → ['Ana', '']; a missing name → ['', ''].
 export const splitName = n => {
   if (!hasRealName(n)) return ['', '']
   const [first, ...rest] = n.trim().split(/\s+/)

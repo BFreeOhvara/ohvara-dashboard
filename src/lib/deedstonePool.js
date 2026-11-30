@@ -48,11 +48,11 @@ export function shownPhone(e) {
 // A 7-day bar's height as a share of the limit (capped at 1).
 export const barOf = (calls, limit) => Math.min(1, (Number(calls) || 0) / Math.max(1, limit))
 
-// Branding steps for Brayden and Jordan (nothing is signed up for from the portal).
+// Branding steps for the owner (nothing is signed up for from the portal).
 export const BRANDING_STEPS = [
   ['Twilio business profile + STIR/SHAKEN', 'Trust Hub: register Ohvara (Deedstone) and put every pool number on it, so calls are signed "A" (fully attested).'],
   ['Caller name (CNAM)', `Register ${CALLER_NAME} on each number (Twilio CNAM, after the business profile is approved). Landlines and some carriers show this.`],
   ['Branded calling on cell phones', 'A branded-calling service (Twilio Branded Calls, or First Orion / Hiya) so "Deedstone Insurance" shows on mobiles.'],
   ['Keep the numbers off spam lists', 'Register every number free at the Free Caller Registry (freecallerregistry.com: AT&T, T-Mobile, Verizon).'],
-  ['One number for calls and texts (Jordan)', 'Check whether these same numbers can send texts under the approved A2P campaign, so each client has one Deedstone contact.'],
+  ['One number for calls and texts', 'Check whether these same numbers can send texts under the approved A2P campaign, so each client has one Deedstone contact.'],
 ]

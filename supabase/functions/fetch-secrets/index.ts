@@ -2,7 +2,6 @@
 //
 // GET  /fetch-secrets       → all users: capabilities object; admin: also returns secret metadata
 // POST /fetch-secrets       → admin only: set/update a secret value
-// POST {action:'test_ghl'}  → admin only (P939): one read-only call to GoHighLevel with the saved key; { ok, message }
 // DELETE /fetch-secrets     → admin only: delete a secret by key_name
 //
 // Encryption: AES-256-GCM via Web Crypto (standard in Deno).
@@ -11,7 +10,6 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { encryptValue as encryptWith, readSecrets } from '../_shared/secretStore.ts'
-import { ghlPing } from '../_shared/ghlPing.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -127,21 +125,6 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json()
-
-    // P939: Test connection. One harmless read (list one contact); nothing is written or sent. The key is never returned.
-    if (body?.action === 'test_ghl') {
-      const reply = (ok: boolean, message: string) => new Response(JSON.stringify({ ok, message }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-      const { data: st } = await supabase.from('ghl_settings').select('location_id').eq('id', true).maybeSingle()
-      const { GHL_API_KEY: key } = await readSecrets(supabase as never, ['GHL_API_KEY'], {
-        encKey: ENC_KEY_RAW, env: n => Deno.env.get(n), log: m => console.error(m),
-      })
-      if (!key) return reply(false, 'GoHighLevel is not connected: paste the API key and save it first.')
-      if (!st?.location_id) return reply(false, 'GoHighLevel is not connected: add the location ID and save it first.')
-      const r = await ghlPing((url, init) => fetch(url, init), key, st.location_id)
-      return reply(r.ok, r.message)
-    }
 
     const { key_name, value, description } = body
     if (!key_name || !value) {

@@ -178,7 +178,7 @@ export function DeedstoneNumbers() {
           </div>
           {pool.agents_without_phone > 0 && <p className="dn-info"><Smartphone size={15} aria-hidden="true" /><span><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Deedstone.</span></p>}
           <p className="dn-info"><Link2 size={15} aria-hidden="true" /><span>In Twilio, set each number’s Voice URL (POST) to <code>{VOICE_URL}</code>. Calls in ring the VA who last talked with the caller, then this number’s VAs, then any free VA; if nobody can take it, a callback is booked. Clients reach our team, not the agent.</span></p>
-          <h3 className="fx-h3 dn-h"><ListChecks size={16} aria-hidden="true" />So the name shows: Brayden and Jordan</h3>
+          <h3 className="fx-h3 dn-h"><ListChecks size={16} aria-hidden="true" />So the name shows</h3>
           <ol className="dn-steps">{BRANDING_STEPS.map(([t, s2]) => <li key={t}><b>{t}</b><small>{s2}</small></li>)}</ol>
         </div>
       </Drawer>

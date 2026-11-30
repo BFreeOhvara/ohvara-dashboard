@@ -81,7 +81,7 @@ export function LeadTypes() {
           onClick={() => tryIt(() => admin.save({ key, label: add.label.trim(), words: add.words.trim(), blurb: add.blurb.trim(), hidden: false }), `${add.label.trim()} added`).then(ok => ok && setAdd({ label: '', words: '', blurb: '' }))}>
           <Plus size={15} aria-hidden="true" />Add lead type
         </button>
-        <p className="lty-note">A new type needs its own ads and lead form before agents can get leads for it. Tell Jordan first.</p>
+        <p className="lty-note">A new type needs its own ads and lead form before agents can get leads for it. Set those up first.</p>
       </div>
     </>
   )

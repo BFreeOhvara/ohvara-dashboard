@@ -1,32 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { moneyFor, admSnapshot, PERIODS, OWNERS } from './data.js'
-import { ADM_TABS, ADM_LABELS, admTitleOf } from './paths.js'
-import { engineState } from './engine.js'
+import { moneyFor, admSnapshot, PERIODS, OWNER, OWNERS } from './data.js'
+import { ADM_TABS, ADM_LABELS, admTitleOf, admPageOf } from './paths.js'
 
-// P864: Connect left the top tabs for the rail; Billing became Money (P866: Revenue) (totals, costs, profit, the owners' split);
+// P864: Billing became Money (P866: Revenue) (totals, costs, profit, P1099: the owner's payout, all of the profit);
 // the clock shows on Overview only; Get the app is on both the agent and VA rails.
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
-test('Connect is a rail page, not a top tab; Billing reads Revenue (P866)', () => {
+test('Billing reads Revenue (P866); P1099: Connect is gone (no tab, no rail link, its address lands on Overview)', () => {
   assert.ok(!ADM_TABS.some(([k]) => k === 'connect'))
   assert.deepEqual(ADM_TABS.find(([k]) => k === 'billing'), ['billing', 'Revenue'])
-  assert.equal(ADM_LABELS.connect, 'Connect')
+  assert.equal(ADM_LABELS.connect, undefined)
   assert.equal(admTitleOf('billing')[1], 'Revenue')
+  assert.equal(admPageOf('/admin/connect'), 'overview')
   const frame = src('./AdminFrame.jsx')
-  assert.match(frame, /<NavLink to=\{ap\('connect'\)\} className="fx-ri tp-wig" aria-label="Connect"/)
+  assert.doesNotMatch(frame, /ap\('connect'\)|aria-label="Connect"/)
   assert.doesNotMatch(frame, /ADM_TABS\.find\(/) // the phone bar names rail pages through ADM_LABELS
 })
 
-test('the Engine-slot state: not connected until GoHighLevel is on and synced', () => {
-  assert.equal(engineState(null).on, false)
-  assert.equal(engineState(null).line, 'Powered by GoHighLevel · not connected yet')
-  assert.equal(engineState({ location_id: 'loc123', enabled: false, last_sync_at: '2026-11-06T12:00:00Z' }).on, false)
-  assert.equal(engineState({ location_id: 'loc123', enabled: true, last_sync_status: 'ok', last_sync_at: new Date().toISOString() }).on, true)
-})
-
-test('Money adds up for every period: brought in minus costs is profit, and the split sums to profit', () => {
+test('Money adds up for every period: brought in minus costs is profit, and the owner is paid all of it (P1099)', () => {
   const s = admSnapshot()
   for (const [period] of PERIODS) {
     const p = moneyFor(s, period)
@@ -38,29 +31,32 @@ test('Money adds up for every period: brought in minus costs is profit, and the 
     assert.equal(p.costTotal, p.vaPay + p.ai + p.fees, period)
     assert.equal(p.profit, p.inTotal - p.costTotal, period)
     assert.ok(p.profit > 0, `${period} profit is believable`)
-    assert.equal(p.split.reduce((t, o) => t + o.amount, 0), p.profit, period)
-    assert.equal(p.split.reduce((t, o) => t + o.pct, 0), 100, period)
-    assert.deepEqual(p.split.map(o => o.name), OWNERS.map(o => o.name))
-    for (const o of p.split) assert.equal(o.owed, Math.max(0, o.amount - o.paid))
+    // P1099: one owner, 100% of the profit, no split.
+    assert.equal(p.split, undefined, period)
+    assert.equal(p.owner.id, OWNER.id, period)
+    assert.equal(p.owner.pct, 100, period)
+    assert.equal(p.owner.amount, p.profit, period)
+    assert.equal(p.owner.owed, Math.max(0, p.owner.amount - p.owner.paid), period)
   }
-  // P934: 50/50, fixed; the two shares still sum to the profit
-  assert.deepEqual(moneyFor(s, 'week').split.map(o => o.pct), [50, 50])
-  const p = moneyFor(s, 'last')
-  assert.equal(p.split[0].amount + p.split[1].amount, p.profit)
+  assert.deepEqual(OWNERS.map(o => o.name), ['Brayden'])
+  assert.ok(admSnapshot().draws.every(d => d.owner === OWNER.id), 'every sample draw is the owner’s')
 })
 
-test('P934: the split is fixed at 50/50 (no admin can change it), and each owner sees their own payouts (P945)', () => {
+test('P1099: no profit split anywhere: the owner payout is all of the profit, read-only, and each admin sees their own payouts (P945)', () => {
   const d = src('./data.js')
-  assert.match(d, /export const OWNER_SPLIT = 50/)
-  assert.doesNotMatch(d, /setSplit/)
+  assert.doesNotMatch(d, /OWNER_SPLIT|ow-jordan|setSplit/)
   assert.doesNotMatch(src('../hooks/admRealData.js'), /setSplit/)
   const b = src('./screens/Billing.jsx')
-  assert.doesNotMatch(b, /Change split|setSplit|Save split/)
-  assert.match(b, /Split 50 \/ 50/)
+  assert.doesNotMatch(b, /Change split|setSplit|Save split|Split 50|50 \/ 50|Jordan|each<\/small>/)
+  assert.match(b, /title="Owner payout"/)
+  assert.match(b, /All of the profit/)
   assert.match(b, /function YourPayouts\(\)/)
   assert.doesNotMatch(b, /function OwnerPayouts\(\)/)
   assert.match(b, /\['week', 'This week'|PERIODS/)
   assert.match(b, /Agent lead spend \(passed to Meta\)/) // P913: shown apart, in no total
+  const bank = src('./payoutBank.js')
+  assert.match(bank, /select\('owner_payouts_on'\)/) // owner_split_pct is dropped (P1099 migration)
+  assert.doesNotMatch(bank, /owner_split_pct|second owner|useSplitLine/)
 })
 
 test('the clock shows on Overview only in all three portals (P964: admin on the Live status line)', () => {

@@ -148,7 +148,7 @@ export function aiStep(s, ev, ctx = {}) {
   switch (s.phase) {
     case 'dialing':
       if (t === 'answered') return { s: { ...s, phase: 'talking' }, act: [] }
-      // No voicemail from the AI. Try once more in 2 minutes, then the no-answer flow (texts by GoHighLevel).
+      // No voicemail from the AI. Try once more in 2 minutes, then the no-answer flow (Ohvara texting).
       if (t === 'no_answer' || t === 'voicemail' || t === 'busy' || t === 'error') return noAnswer(s)
       break
     case 'talking':

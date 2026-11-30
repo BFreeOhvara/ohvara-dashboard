@@ -3,17 +3,16 @@
 // P941: a ticket IS the agent's finished sign-up: plan, daily spend, paid on, licensed states, hours and time zone,
 // live transfers yes/no (signupOf below, read-only at the top of the ticket). Nobody "checks states and spend" any
 // more: the sign-up can't be paid without them. The checklist: Signed up and paid -> Meta campaign created from the
-// template with their agent ID (a request sent through the GoHighLevel engine slot) -> every launch check passes (P913,
+// template with their agent ID (P1099: an admin makes it and marks it made) -> every launch check passes (P913,
 // the "seatbelt", in plain words: launchChecks below) -> Turn campaign on (locked until then) -> done.
 // No React, so tests read it under node --test. The agent's own setup progress uses the same launchChecks words.
 import { hoursText, zoneWord } from '../lib/signupDetails.js'
 import { needsTicket, productChips } from './products955.js'
 
-// Who does a step. Ohvara = an admin on the ticket; Engine = GoHighLevel (carries the Engine-slot pill).
+// Who does a step. Ohvara = an admin on the ticket. P1099: every step after sign-up is Ohvara's (no outside engine).
 export const OWNERS = {
   agent: { label: 'Agent', tone: 'mute', where: 'At sign-up' },
   ohvara: { label: 'Admin', tone: 'blue', where: 'On this ticket' },
-  engine: { label: 'GoHighLevel', tone: 'teal', where: 'Through the engine' },
 }
 
 // The checklist, in order. `wait` is how a ticket says it is the blocker. P913: the first test lead moved into the
@@ -22,24 +21,22 @@ export const OWNERS = {
 // put the seatbelt on", Brayden Nov 8).
 export const SETUP_STEPS = [
   { key: 'signup', who: 'agent', label: 'Signed up and paid', wait: 'Waiting on their sign-up' },
-  { key: 'campaign', who: 'engine', label: 'Meta campaign created from the template', wait: 'Create their campaign', ghl: true },
+  { key: 'campaign', who: 'ohvara', label: 'Meta campaign created from the template', wait: 'Create their campaign' },
   { key: 'checks', who: 'ohvara', label: 'Every launch check passes', wait: 'Clear the launch checks' },
   { key: 'on', who: 'ohvara', label: 'Campaign on', wait: 'Turn their campaign on' },
   { key: 'live', who: 'ohvara', label: 'Done', wait: 'Mark the ticket done' },
 ]
 
-// The ticket board's columns, left to right.
+// The ticket board's columns, left to right. P1099: no "Campaign" column: an admin makes the campaign straight from a
+// new ticket (nothing waits on an outside engine any more).
 export const SETUP_STAGES = [
   { key: 'new', label: 'New ticket', tone: 'mute', empty: 'No new paid agents.' },
-  { key: 'campaign', label: 'Campaign', tone: 'blue', empty: 'No campaign being made.' },
   { key: 'checks', label: 'Launch checks', tone: 'teal', empty: 'Nobody waiting on launch checks.' },
   { key: 'live', label: 'Done this week', tone: 'green', empty: 'No tickets done this week.' },
 ]
 
-// The "Create campaign" request: none → sent (waiting on GoHighLevel) → created, or failed (with why).
-export const CAMPAIGN_REQ = {
-  none: ['mute', 'Not sent'], sent: ['blue', 'Sent · waiting on GoHighLevel'], created: ['green', 'Created'], failed: ['warn', 'Failed'],
-}
+// The campaign step: not made yet, or made (by an admin, P1099).
+export const CAMPAIGN_REQ = { none: ['mute', 'Not made yet'], created: ['green', 'Made'] }
 
 const has = (c, key) => (c.done || []).includes(key)
 
@@ -101,7 +98,7 @@ function checkOne(key, c) {
     case 'link':
       if (!L.linkRef) return 'No agent ID in the ad link yet.'
       if (L.linkRef !== me) return `The ad link carries ${L.linkRef}, not ${me}.`
-      if (!L.campaignId) return 'No campaign saved yet. GoHighLevel sends it back when it creates the campaign.'
+      if (!L.campaignId) return 'No Meta campaign ID saved yet.'
       if (L.campaignRef !== me) return `Campaign ${L.campaignId} points at ${L.campaignRef || 'no agent'}, not ${me}.`
       return null
     case 'testLead':
@@ -143,7 +140,7 @@ function titleOf(x, c, ok, words) {
   if (x.key === 'states') return `${base}: ${(c.states || []).join(', ')}`
   return base
 }
-// The agent's detail lines for the steps our team does (never GoHighLevel, Meta or ads on an agent screen).
+// The agent's detail lines for the steps our team does (never an outside tool, Meta or ads on an agent screen).
 const agentText = (key, c, ok) => {
   const L = c.launch || {}
   if (key === 'link') return ok ? 'Ready: leads that come in are matched to you' : 'Our team is setting up your lead link.'
@@ -201,16 +198,14 @@ export function setupOf(c) {
   const count = steps.filter(s => s.done).length
   const pct = Math.round((count / steps.length) * 100)
   const open = steps.filter(s => !s.done)
-  const req = c.campaignReq?.status || (has(c, 'campaign') ? 'created' : 'none')
-  // P941: New ticket = paid, campaign not asked for yet; Campaign = asked, waiting on GoHighLevel.
+  const req = has(c, 'campaign') ? 'created' : 'none'
+  // P941/P1099: New ticket = paid, campaign not made yet (an admin makes it); then the launch checks; then done.
   let stage
-  if (!has(c, 'campaign')) stage = req === 'none' ? 'new' : 'campaign'
+  if (!has(c, 'campaign')) stage = 'new'
   else if (!isDone('live')) stage = 'checks'
   else stage = 'live'
   const next = open[0] || null
   let blocker = next ? next.wait : null
-  if (next?.key === 'campaign' && req === 'sent') blocker = 'Campaign requested · waiting on GoHighLevel'
-  if (next?.key === 'campaign' && req === 'failed') blocker = `Campaign request failed${c.campaignReq?.why ? `: ${c.campaignReq.why}` : ''}`
   if (next?.key === 'checks') blocker = `${checks.passed} of ${checks.list.length} launch checks pass · ${checks.failed[0].why}`
   if (broke) blocker = `Campaign paused: ${checks.failed[0].why}`
   return {
@@ -218,29 +213,8 @@ export function setupOf(c) {
     paused: broke,
     owner: next ? next.who : null,
     blocker,
-    warn: req === 'failed' || broke,
+    warn: broke,
     canLaunch: has(c, 'campaign') && checks.ok && !has(c, 'on'),
     canLive: open.length === 1 && open[0].key === 'live',
   }
 }
-
-// The system readiness strip: one line per piece GoHighLevel runs. `on` = GoHighLevel connected (engineState).
-// `sync` is the last-sync words. Nothing is green until GoHighLevel is connected.
-export function readiness(c, { on, sync, workflows, tracking }) {
-  const off = ['mute', 'Not connected']
-  const pick = (ready, partial, words) => (!on ? off : ready ? ['green', words[0]] : partial ? ['blue', words[1]] : ['mute', words[2]])
-  const wfOn = workflows.filter(w => w.on).length
-  const ads = c.ads.filter(a => a.account).length
-  const formsOn = c.sources.forms.filter(f => f.on).length
-  const a2p = c.texting.brand === 'approved' && c.texting.campaign === 'approved'
-  const line = text => (on ? `${text} · last sync ${sync}` : text)
-  return [
-    { key: 'ghl', label: 'GoHighLevel connected', sub: on ? `Last sync ${sync}` : 'Jordan connects it on Connect', tone: on ? 'green' : 'mute', word: on ? 'Connected' : 'Not connected' },
-    { key: 'a2p', label: 'A2P sender', sub: line(c.texting.number), ...pair(pick(a2p, c.texting.brand === 'approved', ['Approved', 'In review', 'Not started'])) },
-    { key: 'workflows', label: 'Workflows A1–E3', sub: line(`${wfOn} of ${workflows.length} on`), ...pair(pick(wfOn === workflows.length, wfOn > 0, ['All on', `${wfOn} of ${workflows.length} on`, 'None on'])) },
-    { key: 'account', label: 'Ad account', sub: line(`${ads} of ${c.ads.length} set`), ...pair(pick(ads === c.ads.length, ads > 0, ['Set', `${ads} of ${c.ads.length} set`, 'Not set'])) },
-    { key: 'tracking', label: 'Tracking numbers', sub: line(`${tracking.length} to the VA desk`), ...pair(pick(tracking.length > 0, false, ['Forwarding', '', 'None yet'])) },
-    { key: 'form', label: 'Lead form / landing page', sub: line(c.sources.domain || 'No domain yet'), ...pair(pick(!!c.sources.domain && formsOn > 0, !!c.sources.domain, ['Live', 'No form on', 'Not set'])) },
-  ]
-}
-const pair = ([tone, word]) => ({ tone, word })

@@ -34,7 +34,7 @@
 }
 
 /* Setup: tickets */
-.fx .fx-board.adm-board4 { grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 10px; }
+.fx .fx-board.adm-board4 { grid-template-columns: repeat(3, minmax(200px, 1fr)); gap: 10px; }
 .adm-ticket-id { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .adm-ticket-paid { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ov-mid); }
 .adm-ext { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -43,7 +43,7 @@
 .adm-req small { display: block; font-size: 12px; color: var(--ov-mid); }
 .adm-unpaid-note { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 999.98px) {
-  .fx .fx-board.adm-board4 { grid-template-columns: repeat(4, 80%); margin: 0 -16px; padding: 0 16px 6px; scroll-snap-type: x proximity; scroll-padding: 0 16px; }
+  .fx .fx-board.adm-board4 { grid-template-columns: repeat(3, 80%); margin: 0 -16px; padding: 0 16px 6px; scroll-snap-type: x proximity; scroll-padding: 0 16px; }
 }
 
 /* Settings: tonight's switches in one place */

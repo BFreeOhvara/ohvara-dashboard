@@ -9,7 +9,7 @@ import { useApp, Ini, rise, SubPage } from '../../template/m/AppKit'
 import { greetingOf, firstName } from '../../template/m/va/vaModel'
 import AreaTrend from '../../template/AreaTrend'
 import LiveStatus from '../LiveStatus'
-import { money, barsOf, halvesOf } from './admModel'
+import { money, barsOf, payoutOf } from './admModel'
 import { useNeeds, useOwnerMe } from './useAdm'
 import { LATER } from './admStore'
 import { AssignSheet } from './ASubsAdm'
@@ -76,7 +76,7 @@ export default function AHomeAdm() {
               {[['Ad spend', money(costs.total.spend)], ['Per lead', cost(costs.total.perLead)], ['Per booked', cost(costs.total.perBooked)], ['Per sale', cost(costs.total.perSale)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{v}</dd></div>)}
             </dl>
           )
-          : <small className="am-subnote">Cost per lead, booked and sale show once ad spend comes in from GoHighLevel.</small>}
+          : <small className="am-subnote">Cost per lead, booked and sale show once ad spend comes in.</small>}
       </section>
 
       <div className="ma-h2 ma-rise" style={rise(4)}><h2>On shift today</h2><span>{done} of {desk.length} calls done today</span></div>
@@ -197,7 +197,7 @@ export function AMoney() {
   const { data: p } = useAdmPeriod(period)
   const { data: m } = useAdmMoney()
   const me = useOwnerMe()
-  const halves = useMemo(() => halvesOf(p.split, me), [p.split, me])
+  const pay = useMemo(() => payoutOf(p.owner, me), [p.owner, me])
   const label = PERIODS.find(x => x[0] === period)
   const realSpan = useAdmSource() === 'real'
   return (
@@ -222,9 +222,9 @@ export function AMoney() {
       <div className="ma-plan am-profitline ma-rise" style={rise(3)}>
         <span className="ma-grow"><small>Profit</small><b className="tp-money">{money(p.profit)}</b></span>
       </div>
-      <p className="ma-cap is-out">The split</p>
+      <p className="ma-cap is-out">Owner payout</p>
       <div className="ma-glass ma-list ma-rise" style={rise(4)}>
-        {halves.map(h => <Line key={h.id} k={`${h.label} · ${h.pct}%`} sub={`Paid ${money(h.paid)} · ${money(h.owed)} still to pay · payday ${m.payday}`} v={money(h.amount)} />)}
+        {pay && <Line k={pay.label} sub={`All of the profit · paid ${money(pay.paid)} · ${money(pay.owed)} still to pay · payday ${m.payday}`} v={money(pay.amount)} />}
       </div>
       <p className="ma-note">Lead spend ({money(p.leadSpend)}) is the agents’ money passed to Meta. It’s never in revenue or profit.</p>
     </SubPage>

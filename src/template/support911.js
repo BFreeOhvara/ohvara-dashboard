@@ -1,4 +1,4 @@
-// P911 — Ohvara Support: the admin team (Brayden and Jordan) as one contact, pinned at the top of every agent's and
+// P911 — Ohvara Support: the admin team as one contact, pinned at the top of every agent's and
 // VA's Messages list. It looks like any thread (avatar, name, last message) but can't be deleted or hidden: it shows
 // even when a search matches nothing else. Admins answer it from admin Messages, as Ohvara Support.
 export const SUPPORT_THREAD = 'ohvara-support'

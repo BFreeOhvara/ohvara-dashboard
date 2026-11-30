@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
-  Home, Users, Headset, PhoneIncoming, BookUser, Landmark, Plug, Settings, Search, Bell, Sun, Moon, MessageSquare, ChevronRight, LogOut,
+  Home, Users, Headset, PhoneIncoming, BookUser, Landmark, Settings, Search, Bell, Sun, Moon, MessageSquare, ChevronRight, LogOut,
   Ellipsis, CircleHelp, Mail, Keyboard, UserPlus, Shuffle, Bug, History, TriangleAlert, Wallet, CalendarDays, CalendarOff,
   ShieldCheck, CircleDollarSign, CheckCircle2, Radio, Copy, Plus, Rocket, BadgeCheck, Hourglass,
   PhoneCall, Scale, Smartphone,
@@ -25,8 +25,6 @@ import {
   useAdmDay, useAdmAgents, useAdmVas, useAdmLeads, useAdmClients, useAdmSettings, useAdmMoney, useAdmActions,
   useAdmInvites, useAdmPeriod, useAdmSetup, useAdmSource,
 } from './data'
-import { useGhlRow } from './useGhlRow'
-import { syncFailed } from './engine'
 import MoreBelow from '../template/MoreBelow'
 import { ap, ADM_TABS, ADM_LABELS, admPageOf, admTitleOf } from './paths'
 import { STAGE_WORD } from './words'
@@ -50,9 +48,9 @@ import '@fontsource/urbanist/700.css'
 // P849 — the Admin frame, built from the agent and VA shells (TemplateFrame, FulFrame): glass pill tabs up top, the
 // floating rail of actions, the rolling title with three headline numbers, a live clock with its time zone, the photo
 // backdrop, light and dark. Same pieces (template kit, motion, Palette, flow.css), imported and never edited; admin
-// content. Sample info only (./data), at /preview/admin and the real admin URLs. P867: there is no partner view; Jordan
-// is a full admin, identical to Brayden (decision Q12).
-const ICONS = { overview: Home, agents: Users, setup: Rocket, team: Headset, leads: PhoneIncoming, clients: BookUser, billing: Landmark, connect: Plug }
+// content. Sample info only (./data), at /preview/admin and the real admin URLs. P867: there is no partner view; every
+// admin is a full admin (decision Q12).
+const ICONS = { overview: Home, agents: Users, setup: Rocket, team: Headset, leads: PhoneIncoming, clients: BookUser, billing: Landmark }
 const money = usd()
 
 // P1023: the bell is notifications only (Brayden's list for admins). P913's unmatched-lead alert stays on top (it's a
@@ -177,9 +175,7 @@ function useHeadStats(page) {
     team: [S(Headset, day.onShift.length, 'on shift today'), S(CalendarOff, settings.daysOffPerMonth ?? 3, 'days off a month each'), S(Wallet, vas.reduce((t, v) => t + v.week.verified + v.week.checking, 0), 'VA pay this week', { fmt: money })],
     leads: [S(PhoneIncoming, day.week.in, 'leads this week'), S(Shuffle, route, 'not matched', { chip: route ? ['Pick an agent', 'warn'] : null }), S(CheckCircle2, day.week.sold, 'sold this week')],
     clients: [S(BookUser, clients.length, 'clients'), S(TriangleAlert, att, 'need attention', { chip: att ? ['See who', 'warn'] : null }), S(CalendarDays, clients.reduce((n, c) => n + c.steps.length, 0), 'servicing steps open')],
-    billing: [S(CircleDollarSign, wk.inTotal, 'brought in this week', { fmt: money }), S(Wallet, wk.profit, 'profit this week', { fmt: money, chip: [`${wk.split[0].pct}/${wk.split[1].pct} split`, 'blue'] }), S(TriangleAlert, m.failed.length, 'failed payments', { chip: m.failed.length ? ['Follow up', 'warn'] : null })],
-    // P1018: Connect is one numbered checklist with its own progress ("3 of 9 done"); no old counts up here.
-    connect: [],
+    billing: [S(CircleDollarSign, wk.inTotal, 'brought in this week', { fmt: money }), S(Wallet, wk.profit, 'profit this week', { fmt: money }), S(TriangleAlert, m.failed.length, 'failed payments', { chip: m.failed.length ? ['Follow up', 'warn'] : null })],
     settings: [S(Users, agents.length + vas.length, 'people with a login'), S(Bug, day.openBugs, 'open bug reports')],
   }[page] || []
 }
@@ -203,7 +199,6 @@ export default function AdminFrame() {
   const { data: vas } = useAdmVas()
   const { data: leads } = useAdmLeads()
   const { data: clients } = useAdmClients()
-  const ghlRow = useGhlRow()
   const close = useCallback(() => setPanel(null), [])
   const open = which => e => { wig.onClick(e); setPanel(which) }
   // P914: the avatar toggles its menu (a second click closes it, with the menu's close animation), as on the agent side
@@ -226,7 +221,7 @@ export default function AdminFrame() {
     ],
     leads: leads.map(l => ({ id: `l-${l.id}`, name: l.name, sub: `${l.agent_id ? STAGE_WORD[l.stage] : 'Not matched'} · ${l.agent || 'no agent'}`, hay: `${l.name} ${l.phone} ${l.city} ${l.agent || ''}`, go: () => ap('leads', l.id) })),
   }), [clients, agents, vas, leads])
-  const pages = [...tabs.map(([k, label]) => ({ to: () => ap(k), label })), { to: () => ap('messages'), label: 'Messages' }, { to: () => ap('connect'), label: 'Connect' }, { to: () => ap('settings'), label: 'Settings' }]
+  const pages = [...tabs.map(([k, label]) => ({ to: () => ap(k), label })), { to: () => ap('messages'), label: 'Messages' }, { to: () => ap('settings'), label: 'Settings' }]
 
   const appRef = useRef(null)
   useLayoutEffect(() => {
@@ -288,7 +283,6 @@ export default function AdminFrame() {
         <Link to={calTo} className={`fx-ri tp-wig${calOn ? ' active' : ''}`} aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></Link>
         <i className="fx-hair" />
         <NavLink to={ap('messages')} className="fx-ri tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} />{day.unread > 0 && <span className="fx-badge">{day.unread}</span>}</NavLink>
-        <NavLink to={ap('connect')} className="fx-ri tp-wig" aria-label="Connect" data-tip={syncFailed(ghlRow) ? 'Connect · the last sync failed' : 'Connect'} {...wig}><Plug size={18} />{syncFailed(ghlRow) && <span className="adm-warndot" aria-label="The last sync failed" />}</NavLink>
         <i className="fx-hair" />
         {/* P934: the working pages that left Settings, each its own page (screens/Work934.jsx). */}
         <NavLink to={ap('bugs')} className="fx-ri tp-wig" aria-label="Bug reports" data-tip="Bug reports" {...wig}><Bug size={18} /></NavLink>

@@ -3,7 +3,7 @@ import { PRICES, bandText } from '../lib/priceBook.js'
 // node --test runs them). Screens: Fulfillment team (Live desk, Time off, Hours & pay, Quality, Records, Holidays),
 // the agent drawer (Campaign), Leads (consent proof, Unassigned), Settings
 // (Compliance), Overview (ad alerts). Sample only: nothing here is read from or written to the backend yet (858/852
-// wire it). GoHighLevel-powered pieces carry the engine-slot pill.
+// wire it).
 
 // ---------- VA statuses and the live desk (N-F-04, N-J-01, N-B-28, N-F-32) ----------
 export const VA_STATUS = {
@@ -64,13 +64,13 @@ export const QA_RUBRIC = ['Greeting and Deedstone name', 'Consent line read wher
 export const QA_MIN_PER_WEEK = 5
 export const QA_REVIEWS = [
   { id: 'qa-1', va: 'va-maya', call: 'Gloria Santos · cancel the old policy', when: 'Thu 2:10 PM', scores: [2, 2, 2, 2, 1], by: 'Brayden', flagged: false, dispute: null },
-  { id: 'qa-2', va: 'va-keisha', call: 'Tom Alvarez · speed to lead', when: 'Thu 11:42 AM', scores: [2, 1, 2, 1, 2], by: 'Jordan', flagged: true, dispute: { at: 'Fri 9:05 AM', text: 'The consent line was read at 0:41, before the booking.', status: 'open', reviewer: null } },
+  { id: 'qa-2', va: 'va-keisha', call: 'Tom Alvarez · speed to lead', when: 'Thu 11:42 AM', scores: [2, 1, 2, 1, 2], by: 'Sam Ellis', flagged: true, dispute: { at: 'Fri 9:05 AM', text: 'The consent line was read at 0:41, before the booking.', status: 'open', reviewer: null } },
   { id: 'qa-3', va: 'va-andre', call: 'Rita Moss · no-show rebook', when: 'Wed 4:30 PM', scores: [2, 2, 1, 2, 2], by: 'Brayden', flagged: false, dispute: null },
 ]
 export const qaScore = r => Math.round((r.scores.reduce((t, x) => t + x, 0) / (r.scores.length * 2)) * 100)
 export const qaDone = (reviews, vaId) => reviews.filter(r => r.va === vaId).length
 // Another admin re-reviews a dispute: never the one who scored it.
-export const reReviewerFor = (r, admins = ['Brayden', 'Jordan']) => admins.find(a => a !== r.by) || null
+export const reReviewerFor = (r, admins = ['Brayden', 'Sam Ellis']) => admins.find(a => a !== r.by) || null
 
 // ---------- Hours and hourly pay (N-F-23, N-G-24; Q75/Q76: hourly only) ----------
 // P945 (Brayden, Nov 10): VAs are paid on their set scheduled hours minus days off; correction requests are gone.
@@ -130,7 +130,7 @@ export const trend = xs => (xs.length < 2 ? 0 : xs.at(-1) - xs[0])
 // P901: the three packages from the price book (version 2).
 export const PAID_PLANS = PRICES.tiers.map(t => ({ value: t.label, label: `${t.label} · ${bandText(t)} · $${t.monthly.toLocaleString('en-US')} a month` }))
 
-// ---------- Campaign status and ad alerts, engine slots (N-A-02, N-A-04) ----------
+// ---------- Campaign status and ad alerts (N-A-02, N-A-04) ----------
 export const CAMPAIGN = {
   'ag-dana': { status: 'live', at: 'Oct 27, 9:14 AM', reason: '' },
   'ag-priya': { status: 'in_review', at: 'Nov 5, 9:40 AM', reason: '' },
@@ -190,7 +190,7 @@ export const INCIDENTS = [
   { id: 'inc-1', when: 'Nov 4, 2:20 PM', va: 'Omar Haddad', call: 'Rita Moss · review call', said: 'Told the client the policy "covers everything"', fix: 'Coached on the unlicensed line', callback: true },
 ]
 export const COMPLAINTS = [
-  { id: 'cmp-1', who: 'Linda Park', channel: 'Call', summary: 'Called three times in one day', owner: 'Jordan', due: 'Mon, Nov 9', status: 'open', cause: 'Retry calls not spaced' },
+  { id: 'cmp-1', who: 'Linda Park', channel: 'Call', summary: 'Called three times in one day', owner: 'Sam Ellis', due: 'Mon, Nov 9', status: 'open', cause: 'Retry calls not spaced' },
   { id: 'cmp-2', who: 'Agent: Ben Carter', channel: 'App', summary: 'Booked outside his hours', owner: 'Brayden', due: 'Fri, Nov 6', status: 'resolved', cause: 'Hours not saved', resolution: 'Hours fixed, lead rebooked' },
 ]
 export const LEGAL = [

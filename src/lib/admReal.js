@@ -1,7 +1,7 @@
 // P858 — the Admin portal on real data: pure mappers from the tables and RPCs that already exist to the record shapes
 // the admin screens read (src/adminshell/data.js, the sample door). No React, no Supabase: hooks/admRealData.js runs
 // the queries and hands the rows here. Anything with no backend yet comes back empty (a designed empty state), never
-// sample: GoHighLevel-fed pieces read as "not connected" (engine slots).
+// sample.
 import { PRICES } from './priceBook.js'
 import { rememberPerson } from '../template/avatarHue.js'
 import { tierOf } from '../template/spendPlan.js'
@@ -247,33 +247,20 @@ export function switchesOf(app = {}, rc = {}) {
     submit_live: !!app.submit_live, carrier_lookup_live: !!app.carrier_lookup_live, signup_open: !!app.self_signup_open,
   }
 }
-// Connect on real data: GoHighLevel isn't connected until the bridge is on, so every engine piece reads empty.
-export function connectOf(ghl, keySaved, campaigns = []) {
+// The ad accounts' shape the Money numbers read (ad spend this week). P1099: no texting tool is plugged in here any
+// more (the old texting tool is gone; Ohvara's own texting comes later), so texting and lead sources read empty.
+export function connectOf() {
   return {
-    ghl: { keySaved: !!keySaved, keyEnd: '', locationId: ghl?.location_id || '', workflows: { newLead: ghl?.workflow_new_inbound || '', reminder: ghl?.workflow_appointment_reminder || '', noShow: ghl?.workflow_no_show || '' }, saved: ghl?.updated_at ? whenText(ghl.updated_at) : '' },
     texting: { number: '', brand: 'not_started', campaign: 'not_started', sender: '' },
     ads: [
-      { kind: 'appointment', label: 'Appointments', account: '', budget: 0, spent: 0, status: ghl?.ad_spend_enabled ? 'live' : 'not_set' },
+      { kind: 'appointment', label: 'Appointments', account: '', budget: 0, spent: 0, status: 'not_set' },
       { kind: 'live', label: 'Live calls', account: '', budget: 0, spent: 0, status: 'not_set' },
     ],
     sources: { domain: '', forms: [] },
-    campaigns, engine: { connected: !!ghl?.enabled, lastSync: ghl?.last_sync_at || null, status: ghl?.last_sync_status || null, adSync: ghl?.ad_spend_last_at || null },
     real: true,
   }
 }
 
-// Campaign → agent: the suggestion is the agent whose name appears in the campaign's name (one Meta campaign per agent).
-export function suggestAgent(campaignName, agents = []) {
-  const n = String(campaignName || '').toLowerCase()
-  if (!n) return null
-  const full = agents.filter(a => n.includes(a.name.toLowerCase()))
-  if (full.length === 1) return full[0].id
-  const last = agents.filter(a => { const l = a.name.split(' ').slice(-1)[0]?.toLowerCase(); return l && l.length > 2 && new RegExp(`\\b${l}\\b`).test(n) })
-  return last.length === 1 ? last[0].id : null
-}
-export function toCampaign(c, agents = []) {
-  return { id: c.campaign_id, name: c.campaign_name || c.campaign_id, agent_id: c.agent_id || null, lead_type: c.lead_type || 'appts', status: c.status || '', suggested: c.agent_id ? null : suggestAgent(c.campaign_name, agents), seen: c.last_seen_at ? whenText(c.last_seen_at) : '' }
-}
 // admin_ad_costs rows → per-agent cost per lead / booked / sale (dollars, null where there's nothing to divide by).
 export function costsOf(rows = []) {
   const per = (c, n) => (n > 0 ? Math.round(c / n) / 100 : null)
@@ -284,9 +271,9 @@ export function costsOf(rows = []) {
 }
 
 // ── Setup pipeline ───────────────────────────────────────────────────────────
-// An agent's setup steps from their real records; Jordan's and Ohvara's steps from agent_setup_ticks (232).
+// An agent's setup steps from their real records; Ohvara's steps (done by an admin) from agent_setup_ticks (232).
 // lead: 'live' when they have a live-transfer phone (a live-calls plan), else 'appointment'.
-export function setupDone(p, { settings = [], ticks = [], mapped = new Set(), ghl = null } = {}) {
+export function setupDone(p, { settings = [], ticks = [] } = {}) {
   const s = settings.find(x => x.agent_id === p.id)
   const done = ['invite']
   if ((s?.states || []).length && p.npn) done.push('profile')
@@ -296,8 +283,6 @@ export function setupDone(p, { settings = [], ticks = [], mapped = new Set(), gh
   if (p.caller_id_verified_at) done.push('callerId')
   if (p.no_answer_sms_opt_in) done.push('alerts')
   if (p.live_transfer_phone) done.push('transfers')
-  if (mapped.has(p.id)) done.push('mapped')
-  if (ghl?.workflow_new_inbound) done.push('workflows')
   for (const t of ticks) if (t.agent_id === p.id && !done.includes(t.step)) done.push(t.step)
   return done
 }
@@ -322,7 +307,7 @@ export function toOnboard(p, ctx = {}) {
 }
 
 // P915: one agent's row of admin_launch_view: { checks: { ok, failed, facts }, push: [control rows] } -> the ticket's
-// launch facts, 'on' when the campaign is turned on, and the last send of campaign on/off to GoHighLevel per side.
+// launch facts and 'on' when the campaign is turned on.
 export function launchOf(row, done = [], now = Date.now()) {
   const f = row?.checks?.facts
   if (!f) return {}
@@ -350,18 +335,7 @@ export function launchOf(row, done = [], now = Date.now()) {
   }
   if (f.state === 'on') out.done = [...new Set([...done, 'on'])]
   if (f.state === 'paused') out.pausedKey = f.pausedKey || ''
-  out.push = (row.push || []).map(c => pushOf(c, now))
   return out
-}
-
-// The last send of one campaign on/off row: sent, waiting, or failing (with the error and the next try).
-export function pushOf(c, now = Date.now()) {
-  const side = c.lead_type === 'live' ? 'Call ads' : 'Form ads'
-  const what = c.run ? `on, $${Math.round((c.daily_budget_cents || 0) / 100)}/day` : `off (${c.reason || 'off'})`
-  const pending = !c.pushed_at || Date.parse(c.pushed_at) < Date.parse(c.changed_at)
-  if (c.error) return { side, what, tone: 'warn', text: `Failed ${c.attempts}x · ${c.error}${c.next_at ? ` · next try ${whenText(c.next_at, now)}` : ''}` }
-  if (pending) return { side, what, tone: 'mute', text: 'Waiting to send to GoHighLevel' }
-  return { side, what, tone: 'green', text: `Sent ${whenText(c.pushed_at, now)}${c.engine_state ? ` · GoHighLevel: ${c.engine_state}` : ''}` }
 }
 
 // ── the whole admin store on real data ───────────────────────────────────────
@@ -402,19 +376,17 @@ export function buildAdmState(raw = {}, { now = Date.now(), clock = realClock(no
     .sort((a, b) => String(a.time).localeCompare(String(b.time)))
   const dayOff = (raw.dayOff || []).filter(r => notTest(r.va_id)).map(r => ({ id: r.id, va_id: r.va_id, date: Number(String(r.off_date || '').slice(8, 10)) || null, reason: r.reason || '', asked: whenText(r.created_at, now), status: r.status || 'pending' }))
   const audit = (raw.audit || []).map(r => toAudit(r, now))
-  const mapped = new Set((raw.campaigns || []).filter(c => c.agent_id).map(c => c.agent_id))
   const agentProfiles = profiles.filter(p => p.role === 'agent' && !idle(p))
   const ticks = raw.ticks || []
   const onboard = agentProfiles.filter(p => !ticks.some(t => t.agent_id === p.id && t.step === 'live'))
-    .map(p => toOnboard(p, { settings, ticks, mapped, ghl: raw.ghl, launch: Object.fromEntries((raw.launch || []).map(r => [r.agent_id, r])), now }))
+    .map(p => toOnboard(p, { settings, ticks, launch: Object.fromEntries((raw.launch || []).map(r => [r.agent_id, r])), now }))
   const app = raw.app || {}
   const rc = raw.rc || {}
   const meP = profiles.find(p => p.id === me?.id) || me || {}
   const runs = (raw.runs || []).map(r => ({ id: r.id, week: r.period_start ? `Week of ${shortDate(r.period_start)}` : '', paid: whenText(r.pay_date, now) || shortDate(r.pay_date), amount: Math.round((r.paid_cents || 0) / 100), people: r.paid_reps || 0, status: r.status || 'paid', payIso: r.pay_date ? String(r.pay_date).slice(0, 10) : null }))
-  const campaigns = (raw.campaigns || []).filter(c => notTest(c.agent_id)).map(c => toCampaign(c, agents))
   const costs = costsOf(raw.costsWeek || [])
   const weekSpend = Object.values(costs).reduce((t, c) => t + c.spend, 0)
-  const connect = connectOf(raw.ghl, raw.keySaved, campaigns)
+  const connect = connectOf()
   connect.ads[0].spent = Math.round(weekSpend)
   return {
     agents, idleSignups, vas, admins, invites: (raw.invites || []).map(r => toInvite(r, now)), leads, clients, steps, calls,
@@ -426,7 +398,6 @@ export function buildAdmState(raw = {}, { now = Date.now(), clock = realClock(no
       tz: meP.timezone || base.settings?.tz || TZ,
       billing: { ...(base.settings?.billing || {}), maxOverride: {} },
       switches: switchesOf(app, rc), payoutsPaused: !!rc.payouts_paused, liveRoom: app.daily_room_url || '',
-      split: base.settings?.split || { brayden: 50, changed: null },
       daysOffPerMonth: app.va_days_off_per_month ?? base.settings?.daysOffPerMonth, // P915: the server's allowance
     },
     bugs: (raw.bugs || []).map(b => toBug(b, now)), audit, connect, setupFees: [], draws: [], onboard, setupLog: {},

@@ -23,7 +23,7 @@ export const LEAD_TEXTS = {
 }
 
 // P878 — new automatic texts the front end shows as previews. DRAFT wording: not in the workflow drafts yet and not
-// approved (client-facing wording is Brayden's call); GoHighLevel sends them once Jordan wires the workflow.
+// approved (client-facing wording is Brayden's call); Ohvara's own texting sends them once it is built.
 export const DRAFT_TEXTS = {
   // No-show: the moment the agent marks it (after the short Undo), a one-tap rebook link. Replaces no_show_rebook.
   no_show_link: "Hi [Lead first name], sorry we missed you today. Pick a new time with [Agent first name] here, it takes one tap: [Rebook link]",

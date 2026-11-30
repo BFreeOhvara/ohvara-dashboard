@@ -1,19 +1,17 @@
 // P902 — after the speed-to-lead call, the right texts for each outcome (brain/ohvara/Lead Text Workflows.md).
 // One outcome per first call → the right flow; any action stops the flow and starts the right one; no text before the
-// first call; the AI never hands a new lead to a VA; the GoHighLevel event carries the outcome; P696 is switched off.
+// first call; the AI never hands a new lead to a VA; P696 is switched off. (P1099: the old texting tool's push is gone.)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   FIRST_CALL_OUTCOMES, FLOWS, flowFor, landingFor, fromVaOutcome, planFlow, onAction, ACTIONS, FLOW_STEPS, TEXT_STEPS,
-  GHL_OUTCOME_FIELDS, ghlOutcomeDetail, outcomeTag, OUTCOME_TAGS, fillWords, nextInWindow,
+  fillWords, nextInWindow,
 } from './lib/leadFlows.js'
 import { runCall, OUTCOMES, SAMPLE_AI_CALLS, SAMPLE_BAD_LEADS, agentPrompt } from './lib/aiCaller.js'
 import { seedEvents } from './template/leadLifecycle.js'
 import { agentEvents } from './template/agentView.js'
 import { LEAD_TEXTS } from './template/leadTexts.js'
-import { tagsFor, workflowFor, customFieldsFor, run } from '../supabase/functions/ghl-push/core.ts'
-import { ghlClient, GHL_BASE } from '../supabase/functions/ghl-push/api.ts'
 
 const SQL = readFileSync('supabase/migrations/248_lead_outcomes.sql', 'utf8')
 const DEFAULT_DATE = '2026-11-02T14:14'
@@ -86,7 +84,7 @@ test('any action stops the current flow and starts the right one', () => {
   assert.equal(p.find(s => s.key === 'na_text_now').state, 'done')
 })
 
-test('the SQL stops the flow on a reply, a booking, an opt-out or a later answer, and queues flow_stop for GoHighLevel', () => {
+test('the SQL stops the flow on a reply, a booking, an opt-out or a later answer, and queues flow_stop', () => {
   for (const s of ["'text_received'", "'booked_link'", 'sms_opt_outs', 'lead_flow_on_va_result', "'flow_stop'", "'call_outcome'"]) assert.ok(SQL.includes(s), s)
   assert.match(SQL, /create trigger inbound_events_lead_flow/)
   assert.match(SQL, /create trigger sms_opt_outs_lead_flow/)
@@ -160,41 +158,6 @@ test('admin lead quality: wrong numbers listed per agent, admins only', () => {
   const fn = SQL.slice(SQL.indexOf('create or replace function public.admin_lead_quality_view'))
   assert.match(fn, /is_admin\(\)/)
   assert.match(fn, /bad_lead_at/)
-})
-
-// ── GoHighLevel: the call_outcome event ─────────────────────────────────────────────────────────────────────────
-const ROW = (o = {}) => ({ id: 9, event: 'call_outcome', lead_id: 'l1', stage: 'contacting', contact_id: null, contact_name: 'Pat Lee', phone: '+15125550123', email: null, state: 'TX', ...o })
-
-test('GoHighLevel call_outcome: the fields, one outcome tag, the no-answer workflow only for the no-answer flow', () => {
-  const detail = ghlOutcomeDetail({ lead_id: 'l1', outcome: 'no_answer', flow: 'no_answer', by: 'ai', secs: 8, agent: 'Dana Reyes', agent_phone: '+15125550100' })
-  assert.deepEqual(Object.keys(detail).sort(), GHL_OUTCOME_FIELDS.map(([k]) => k).sort())
-  const t = tagsFor(ROW({ detail }))
-  assert.ok(t.add.includes('ohvara-call-no-answer'))
-  for (const x of OUTCOME_TAGS.filter(x => x !== 'ohvara-call-no-answer')) assert.ok(t.remove.includes(x), x)
-  assert.ok(t.remove.includes('ohvara-stage-new')) // the stage tags still move with it
-  assert.equal(outcomeTag('wrong_number'), 'ohvara-call-wrong-number')
-  assert.equal(workflowFor(ROW({ detail })), 'workflow_no_answer')
-  assert.equal(workflowFor(ROW({ detail: { ...detail, text_flow: 'booked' } })), null) // booked rides on appointment_reminder
-  assert.equal(workflowFor(ROW({ detail: { ...detail, text_flow: 'none' } })), null)
-  const cf = customFieldsFor(ROW({ detail }))
-  assert.ok(cf.some(f => f.key === 'first_call_outcome' && f.field_value === 'no_answer'))
-  assert.ok(cf.every(f => typeof f.field_value === 'string'))
-  assert.ok(tagsFor(ROW({ event: 'flow_stop', detail: null })).add.includes('ohvara-flow-stopped'))
-})
-
-test('GoHighLevel flow_stop takes the contact out of the no-answer workflow', async () => {
-  const sent = []
-  const fetchFn = async (url, init) => {
-    sent.push(`${init.method} ${url.slice(GHL_BASE.length)}`)
-    const body = url.endsWith('/contacts/upsert') ? JSON.stringify({ contact: { id: 'c1' } }) : '{}'
-    return { ok: true, status: 200, text: async () => body }
-  }
-  const S = { enabled: true, location_id: 'l1C08ntBrFjLS0elLIYU', workflow_new_inbound: null, workflow_appointment_reminder: null, workflow_no_show: null, workflow_opt_out: null, workflow_no_answer: 'wf-na-000001', texts_live: true } // P954: workflows only while texts are on
-  const rows = [ROW({ id: 1, event: 'flow_stop', detail: { reason: 'replied' } }), ROW({ id: 2, detail: { first_call_outcome: 'no_answer', text_flow: 'no_answer' } })]
-  await run({ apiKey: 'k', ghl: k => ghlClient(k, fetchFn), settings: async () => ({ data: S, error: null }), rpc: async fn => ({ data: fn === 'ghl_claim_outbox' ? rows : null, error: null }), log: () => {} })
-  assert.ok(sent.includes('DELETE /contacts/c1/workflow/wf-na-000001'))
-  assert.ok(sent.includes('POST /contacts/c1/workflow/wf-na-000001'))
-  assert.ok(sent.indexOf('DELETE /contacts/c1/workflow/wf-na-000001') < sent.indexOf('POST /contacts/c1/workflow/wf-na-000001'))
 })
 
 // ── P696 retired ────────────────────────────────────────────────────────────────────────────────────────────────

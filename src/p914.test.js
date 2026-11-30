@@ -1,4 +1,4 @@
-// P914 — last polish before Jordan connects: the same header and drawer feel in every shell, admin Setup colours,
+// P914 — last polish before go-live: the same header and drawer feel in every shell, admin Setup colours,
 // Revenue box, read-only lead status, To-dos, the Billing spend slider, and no pilot anywhere.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -29,8 +29,8 @@ test('every shell shares one avatar, Messages icon and drawer motion', () => {
   assert.match(read('./template/motion.js'), /export const useKeep/)
 })
 
-test('admin Setup colours: no purple; grey, blue, yellow, green', () => {
-  assert.deepEqual(SETUP_STAGES.map(s => s.tone), ['mute', 'blue', 'teal', 'green'])
+test('admin Setup colours: no purple; grey, yellow, green', () => {
+  assert.deepEqual(SETUP_STAGES.map(s => s.tone), ['mute', 'teal', 'green'])
   assert.ok(!SETUP_STAGES.some(s => s.tone === 'violet'))
 })
 

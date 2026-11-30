@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, CircleCheck, Landmark, ArrowUpRight, CreditCard, MessageSquare, RotateCw, Wallet, Megaphone, Headset, Receipt, BadgeDollarSign, PiggyBank, Lock, Bot } from 'lucide-react'
-import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, useAdmSettings, useAdmSource, useAdmAgentResults, useAdmRevTrend, ownerOf, OWNERS, PLANS, PERIODS, periodSpan, SETUP_FEE, CARD_FEE, AI_RATE } from '../data'
+import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, useAdmSettings, useAdmSource, useAdmAgentResults, useAdmRevTrend, ownerFor, PLANS, PERIODS, periodSpan, SETUP_FEE, CARD_FEE, AI_RATE } from '../data'
 import { PRICES } from '../../lib/priceBook.js'
 import { deskAdminLabel } from '../../lib/bookingDesk'
 import { RecentCharges } from './Billing933'
@@ -18,6 +18,7 @@ import { planLineOf, planPriceOf } from '../products955'
 import '../p879.css'
 import '../p964.css'
 import { useAuth } from '../../hooks/useAuth'
+import { useIsOwner } from '../owner'
 import { invokeConnect, usePayoutAccounts, useRefreshPayouts } from '../../hooks/useFulfillmentPayouts'
 import { bankText } from '../../lib/adminPayouts'
 
@@ -25,8 +26,8 @@ import { bankText } from '../../lib/adminPayouts'
 const ConnectEmbed = lazy(() => import('../../components/fulfillment/ConnectEmbeds'))
 
 // P866 — the tab and page read Revenue (Brayden didn't like Money). P864 — Money (it was Billing & revenue): at the top, for This week / This month / Last month, what came in (what agents
-// paid), what it cost (ad spend, VA payouts, card fees, tools), the profit, and the owners' split (Brayden and Jordan,
-// P934: fixed at 50/50, read-only). Both admins see everything, each other's payouts too. Below it, kept:
+// paid), what it cost (ad spend, VA payouts, card fees, tools), the profit, and the owner's payout (P1099: all of
+// the profit goes to the owner, Brayden; there is no split). Every admin sees everything. Below it, kept:
 // P849 — Billing & revenue: money in (agents' plans and lead spend, by week, each agent's bill and the failed
 // payments) and money out (the Monday VA pay run: scheduled hours minus days off x the hourly rate, P890: no per-cancel pay;
 // past runs, the Stripe balance and the pause switch). Sample amounts and prices.
@@ -116,29 +117,29 @@ const Line = ({ icon: Icon, label, sub, n, extra, neg }) => (
   <li><Icon size={14} aria-hidden="true" /><span className="tp-grow">{label}{sub && <small>{sub}</small>}{extra}</span><b className="tp-money">{neg && n > 0 ? '−' : ''}{money(n)}</b></li>
 )
 
-// P934: the profit split is fixed at 50 / 50 and read-only for both admins. Changing it is a code and migration change.
-function Split({ p }) {
-  const sum = p.split.reduce((t, o) => t + o.amount, 0)
+// P1099: the owner's payout is all of the profit, read-only. There is no split.
+function OwnerPayout({ p }) {
+  const o = p.owner
   return (
-    <Tile className="adm-split" i={1} title="Profit split" sub={`${p.split.map(o => `${o.name} ${o.pct}%`).join(' · ')} · adds up to ${money(sum)}`}
-      aside={<Chip tone="blue">Split 50 / 50</Chip>}>
-      <ul className="tp-list adm-owners">{p.split.map(o => (
+    <Tile className="adm-split" i={1} title="Owner payout" sub={`All of the profit to ${o.name} · ${money(o.amount)}`}
+      aside={<Chip tone="blue">All of the profit</Chip>}>
+      <ul className="tp-list adm-owners">{[o].map(o => (
         <li key={o.id} className="adm-owner">
           <Avatar name={o.name} />
-          <span className="tp-grow"><b>{o.name} · {o.pct}%</b><small>{money(o.paid)} paid out · {money(o.owed)} owed</small>
+          <span className="tp-grow"><b>{o.name} · owner</b><small>{money(o.paid)} paid out · {money(o.owed)} owed</small>
             <span className="fx-meter" role="img" aria-label={`${money(o.paid)} of ${money(Math.max(0, o.amount))} paid`}><i style={{ '--w': o.amount > 0 ? Math.min(1, o.paid / o.amount) : 0 }} /></span>
           </span>
           <b className="tp-money adm-owner-n">{money(o.amount)}</b>
         </li>
       ))}</ul>
-      <p className="adm-audit-line"><Lock size={13} aria-hidden="true" />Fixed at 50 / 50 for Brayden and Jordan. It isn't a setting.</p>
+      <p className="adm-audit-line"><Lock size={13} aria-hidden="true" />The owner is paid all of the profit. It isn't a setting.</p>
     </Tile>
   )
 }
 
 // P913 — the headline numbers. P934: on the agent side's look: two coloured tiles, a big number with a small label and
 // inner panels below it (agent Billing's "Your plan"). Revenue (green) = plan fees + the booking desk + setup fees;
-// Profit (blue) = revenue minus costs, with the fixed 50 / 50 split. Agent lead spend is set apart (not Ohvara's money).
+// Profit (blue) = revenue minus costs, all of it the owner's payout. Agent lead spend is set apart (not Ohvara's money).
 function Headline({ p, label }) {
   const margin = p.inTotal ? Math.round((p.profit / p.inTotal) * 100) : 0
   return (
@@ -158,7 +159,7 @@ function Headline({ p, label }) {
         <div className="adm-hero-big"><b className="tp-money"><CountUp value={p.profit} format={money} /></b><small>after costs</small></div>
         <div className="adm-inner is-two">
           <span><small>Costs</small><b className="tp-money">−{money(p.costTotal)}</b></span>
-          <span><small>Split 50 / 50</small><b className="tp-money">{money(p.split[0].amount)}<small> each</small></b></span>
+          <span><small>Owner payout</small><b className="tp-money">{money(p.owner.amount)}</b></span>
         </div>
         <p className="adm-hero-foot"><Headset size={13} aria-hidden="true" />Costs: VA pay, AI minutes and card fees</p>
       </section>
@@ -166,7 +167,7 @@ function Headline({ p, label }) {
   )
 }
 
-// P913 — the breakdown, last: where revenue came from, what it cost, the profit, and the owners' split.
+// P913 — the breakdown, last: where revenue came from, what it cost, the profit, and the owner's payout.
 // P955: plus the split by product (Leads · Servicing · Reactivation · Setup) beside where revenue came from.
 function Breakdown({ p, period }) {
   return (
@@ -271,38 +272,38 @@ function AgentBills() {
   )
 }
 
-// P945 — Your payouts: each admin sees only their own. Connect the bank their share goes to through Stripe Connect
-// Express (Stripe's own form holds the bank details and identity checks; Ohvara stores nothing), the next payout (their
-// 50% of this week's profit, in Monday's pay run) and their payout history. Nothing is paid until Ohvara turns on
+// P945 — Your payouts: only the owner is paid. Connect the bank the payout goes to through Stripe Connect
+// Express (Stripe's own form holds the bank details and identity checks; Ohvara stores nothing), the next payout (all
+// of this week's profit, in Monday's pay run, P1099) and their payout history. Nothing is paid until Ohvara turns on
 // Owner payouts with Brayden's yes (P950: no switch in the portal).
 function YourPayouts() {
   const src = useAdmSource()
-  const { profile } = useAuth()
+  const isOwner = useIsOwner()
   const { data: owners } = useAdmDraws()
   const { data: week } = useAdmPeriod('week')
   const { data: m } = useAdmMoney()
   const { data: settings } = useAdmSettings()
   const note = useNote()
-  // Sample: you see Brayden's side (the sample admin isn't an owner); real: the owner whose first name you sign in with.
-  const me = ownerOf(profile?.full_name) || (src === 'real' ? null : OWNERS[0])
+  // Sample: you see the owner's side; real: only the owner (profiles.is_owner).
+  const me = ownerFor(isOwner || src !== 'real')
   const live = !!settings.switches?.owner_payouts_live
   if (!me) {
     return (
-      <Tile i={4} title="Your payouts" sub="For the owners">
-        <p className="fx-calm">Only the owners (Brayden and Jordan) are paid from the profit. Your login isn&apos;t one of them.</p>
+      <Tile i={4} title="Your payouts" sub="For the owner">
+        <p className="fx-calm">Only the owner is paid from the profit. Your login isn&apos;t the owner.</p>
       </Tile>
     )
   }
   const mine = owners.find(o => o.id === me.id) || { draws: [], total: 0 }
-  const share = week.split.find(o => o.id === me.id)
+  const share = week.owner
   const next = Math.max(0, share?.amount || 0)
   return (
-    <Tile i={4} className="adm-yourpay" title="Your payouts" sub={`${me.name} · ${share?.pct ?? 50}% of the profit, in the Monday pay run`} aside={src !== 'real' ? <SampleTag>Sample</SampleTag> : null}>
+    <Tile i={4} className="adm-yourpay" title="Your payouts" sub={`${me.name} · all of the profit, in the Monday pay run`} aside={src !== 'real' ? <SampleTag>Sample</SampleTag> : null}>
       <div className="adm-yp-top">
         <div className="adm-yp-next">
           <small>Next payout · {m.payday}</small>
           <b className="fx-huge tp-money"><CountUp value={next} format={money} /></b>
-          <small>{share ? `Half of this week's ${money(week.profit)} profit` : 'Nothing kept this week yet'}</small>
+          <small>{share ? `All of this week's ${money(week.profit)} profit` : 'Nothing kept this week yet'}</small>
         </div>
         <ul className="adm-sum adm-yp-bank">
           {src === 'real'
@@ -399,8 +400,8 @@ export default function Billing() {
         <small className="tp-sub">{periodSpan(span[0], src === 'real')} · {src === 'real' ? 'from billing' : 'sample numbers'}</small>
       </div>
       <Headline p={p} label={span[1]} />
-      {/* P964: the profit split sits right under the revenue numbers, above the By week / Agent results box. */}
-      <Split p={p} />
+      {/* P964: the owner's payout sits right under the revenue numbers, above the By week / Agent results box. */}
+      <OwnerPayout p={p} />
       <section className="fx-tile adm-rev-stage" style={{ '--i': 1 }} aria-label="Revenue views">
         <PillTabs label="Revenue details" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => put('tab', t, 'revenue')}
           items={VIEWS.map(([k, label]) => ({ key: k, label, count: k === 'agents' && m.failed.length ? m.failed.length : undefined }))} />

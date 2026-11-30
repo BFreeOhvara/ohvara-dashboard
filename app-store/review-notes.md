@@ -33,7 +33,7 @@ Billing is read-only in the app: the lead spend can't be changed there, and plan
 EXTERNAL SERVICES AND WHAT EACH DOES
 - Supabase: accounts, sign-in and the app's data.
 - Stripe: agent billing on the website, and payouts to VAs (Stripe Connect). No payments inside the app.
-- Twilio and GoHighLevel: phone calls and text messages with leads and clients. VAs' calls use the microphone only during a call they start.
+- Twilio: phone calls and text messages with leads and clients. VAs' calls use the microphone only during a call they start.
 - Retell: the AI voice assistant for calls with leads.
 - Anthropic (Claude): checks call recordings for our team.
 - Apple Push Notification service, and Firebase on Android: notifications.

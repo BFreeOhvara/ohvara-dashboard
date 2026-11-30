@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAdmDay, useAdmThreads, useAdmSource, OWNERS, ownerOf } from '../data'
+import { useAdmDay, useAdmThreads, useAdmSource, ownerFor } from '../data'
+import { useIsOwner } from '../owner'
 import { useAccount } from '../../template/kit'
 import { useApp } from '../../template/m/AppKit'
 import { useLater, useAdmChats, admChats } from './admStore'
@@ -19,10 +20,11 @@ export function useNeeds() {
   }, [day, later])
 }
 
+// P1099: the owner (profiles.is_owner) on real data; the sample owner on sample data. Null for any other admin.
 export function useOwnerMe() {
-  const account = useAccount()
+  const isOwner = useIsOwner()
   const src = useAdmSource()
-  return ownerOf(account?.name) || (src === 'real' ? null : OWNERS[0])
+  return ownerFor(isOwner || src !== 'real')
 }
 
 // The name the app shows for the signed-in admin: their own name when they are an owner or on real data; on sample
@@ -31,7 +33,7 @@ export function useAdmName() {
   const account = useAccount()
   const src = useAdmSource()
   const me = useOwnerMe()
-  if (ownerOf(account?.name) || src === 'real') return account?.name || ''
+  if (src === 'real') return account?.name || ''
   return me?.name || account?.name || ''
 }
 

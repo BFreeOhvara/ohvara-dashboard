@@ -1,10 +1,10 @@
-// P915 — the GoHighLevel gaps' front-end twins: DS-XXXX and full IDs both match (leadMatch.js, the twin of agent_by_ref
-// in migration 253), the server's launch facts turn into the Setup ticket (admReal.js launchOf), the last GoHighLevel
-// send per side (pushOf), the VA day-off allowance (dayOff.js), and the VA lead lanes (leadLifecycle.js).
+// P915 — front-end twins: DS-XXXX and full IDs both match (leadMatch.js, the twin of agent_by_ref in migration 253),
+// the server's launch facts turn into the Setup ticket (admReal.js launchOf), the VA day-off allowance (dayOff.js), and
+// the VA lead lanes (leadLifecycle.js). P1099: the campaign on/off send to the old texting tool (pushOf) is gone.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { matchAgent, refMatches, codeOf } from './leadMatch.js'
-import { launchOf, pushOf } from './admReal.js'
+import { launchOf } from './admReal.js'
 import { canBookDayOff } from './dayOff.js'
 import { launchChecks } from '../adminshell/setup.js'
 import { LEAD_LANES, STAGE_KEYS, laneOwner } from '../template/leadLifecycle.js'
@@ -44,18 +44,6 @@ test('the server\'s launch facts pass the same six checks on the Setup page', ()
   const on = launchOf({ checks: { facts: facts({ state: 'on' }) } }, ['paid'])
   assert.deepEqual(on.done, ['paid', 'on'])
   assert.deepEqual(launchOf(null), {})
-})
-
-test('the last GoHighLevel send per side: sent, waiting, failing', () => {
-  const now = Date.parse('2026-11-09T16:00:00Z')
-  assert.equal(pushOf({ lead_type: 'appts', run: true, daily_budget_cents: 2500, changed_at: '2026-11-09T15:00:00Z', pushed_at: '2026-11-09T15:01:00Z' }, now).tone, 'green')
-  const wait = pushOf({ lead_type: 'live', run: false, reason: 'paused by agent', changed_at: '2026-11-09T15:00:00Z', pushed_at: null }, now)
-  assert.equal(wait.tone, 'mute')
-  assert.equal(wait.side, 'Call ads')
-  assert.match(wait.what, /paused by agent/)
-  const bad = pushOf({ lead_type: 'appts', run: false, changed_at: '2026-11-09T15:00:00Z', error: 'GHL hook: HTTP 503', attempts: 3 }, now)
-  assert.equal(bad.tone, 'warn')
-  assert.match(bad.text, /Failed 3x · GHL hook: HTTP 503/)
 })
 
 test('a VA can\'t book a 3rd day off at a 2-day allowance', () => {

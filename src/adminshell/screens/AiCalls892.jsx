@@ -20,7 +20,7 @@ import '../ai942.css'
 const money = usd(true)
 let saved = { ...SAMPLE_AI_SETTINGS } // this visit's saved settings (sample)
 
-// The engine-slot pill for the AI caller (same look as EngineSlot).
+// The status pill for the AI caller.
 export const AiSlot = ({ provider = 'none' }) => <span className="adm-engine"><i aria-hidden="true" />{provider === 'none' ? 'AI caller · not connected yet' : `AI caller · ${providerOf(provider)?.name} picked, not connected yet`}</span>
 
 const LENGTHS = [120, 180, 300, 480, 600].map(s => ({ value: s, label: `${s / 60} minutes` }))
@@ -211,7 +211,7 @@ export function AiCallsView() {
         })}</ul>
       )}
       <CallSheet c={open} real={real} onClose={() => setOpen(null)} />
-      <p className="tp-sub"><Clock3 size={12} aria-hidden="true" /> Speed is from the form arriving to the first dial. Only no answer and booked start texts; the rest are recorded and sent to GoHighLevel.</p>
+      <p className="tp-sub"><Clock3 size={12} aria-hidden="true" /> Speed is from the form arriving to the first dial. Only no answer and booked start texts; the rest are recorded with no texts.</p>
       <LeadFlows />
       <LeadQuality rows={real ? [] : SAMPLE_BAD_LEADS} real={real} />
     </section>
@@ -241,8 +241,8 @@ export function LeadQuality({ rows = SAMPLE_BAD_LEADS, real = false }) {
 }
 
 
-// P902: what each first-call outcome starts. Only no answer and booked send texts (GoHighLevel sends them once it is
-// connected); the rest are recorded and sent to GoHighLevel with no texts. Planned on sample times from the shared
+// P902: what each first-call outcome starts. Only no answer and booked send texts (P1099: Ohvara's own texting sends
+// them once it is built); the rest are recorded with no texts. Planned on sample times from the shared
 // rules (src/lib/leadFlows.js), draft wording.
 const FLOW_SAMPLE = { start: '2026-11-02T10:00', appt: '2026-11-05T15:00', now: '2026-11-02T10:00' }
 const FLOW_WORDS = { first: 'Pat', agent: 'Dana', day: 'Thu, Nov 5', time: '3:00 PM', zone: 'CT', number: '(737) 555-0100', link: 'deedstone.com/b/sample' }
@@ -258,7 +258,7 @@ export function LeadFlows() {
   return (
     <section className="ai-quality" aria-label="Texts after the first call">
       <div className="tp-row tp-wrap ai-view-h"><h2 className="fx-h3"><MessageSquareText size={17} aria-hidden="true" />Texts after the first call</h2><span className="tp-grow" /><SampleTag>Sample</SampleTag></div>
-      <p className="tp-sub">{FIRST_CALL_OUTCOMES.map(o => `${OUTCOME_LABEL[o]}: ${flowFor(o) ? FLOW_NAME[flowFor(o)] : 'no texts'}`).join(' · ')} · Not now with a time: {FLOW_NAME.booked}. Anything they do (answer, reply, book, STOP) stops the current texts. GoHighLevel sends them; nothing is sent yet.</p>
+      <p className="tp-sub">{FIRST_CALL_OUTCOMES.map(o => `${OUTCOME_LABEL[o]}: ${flowFor(o) ? FLOW_NAME[flowFor(o)] : 'no texts'}`).join(' · ')} · Not now with a time: {FLOW_NAME.booked}. Anything they do (answer, reply, book, STOP) stops the current texts. Waits on Ohvara texting; nothing is sent yet.</p>
       <div className="ai-flows">{flows.map(f => (
         <div key={f} className="ai-flow">
           <h3 className="fx-h3">{FLOW_NAME[f]}</h3>

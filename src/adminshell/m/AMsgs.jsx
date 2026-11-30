@@ -6,13 +6,13 @@ import { useKeyboard, useNoAutoKeyboard } from '../../template/m/useKeyboard'
 import { runsOf } from '../../template/m/appModel'
 import { shortAt } from '../../template/m/threadStore'
 import { firstName } from '../../template/m/va/vaModel'
-import { useAdmChats, admChats, isLocalChat, JORDAN_THREAD } from './admStore'
+import { useAdmChats, admChats, isLocalChat } from './admStore'
 import { NO_CONV, NO_CONV_SUB } from '../../template/msgsEmptyText.js'
 
 // P986 — Messages, the same as the agent and VA apps: threads straight on the page, a chat opens from the right with
-// bubbles, tails and the send button inside the field. Jordan (the other admin) is pinned at the top, then the team
-// group, then every agent and VA line (what they see as "Ohvara Support": you answer as Ohvara Support).
-// P1001: Jordan and the team group are gone (desktop has neither); a chat started with someone new still pins first.
+// bubbles, tails and the send button inside the field. Every agent and VA line (what they see as "Ohvara Support":
+// you answer as Ohvara Support). P1001: no sample admin DM or team group (desktop has neither); a chat started with
+// someone new still pins first.
 // P1002: Find someone (by name), the All / Agents / VAs filter and Open (a chat's person) as on the desktop's Messages.
 // P1018 (Brayden, Nov 15): admins see everyone and every conversation, with real names: the other admin (pinned
 // first, you write as yourself), every Support line, every client conversation (titled by the client, the agent
@@ -26,7 +26,7 @@ function useAllThreads() {
   const local = useAdmChats()
   const lines = threads.map(t => ({ ...t, about: aboutOf(t), tone: toneOfRole(t.role) }))
   const pinned = local.filter(t => !t.fresh || t.messages.length)
-  return [...lines.filter(t => t.role === 'Admin'), ...pinned.filter(t => t.id === JORDAN_THREAD), ...pinned.filter(t => t.id !== JORDAN_THREAD), ...lines.filter(t => t.role !== 'Admin')]
+  return [...lines.filter(t => t.role === 'Admin'), ...pinned, ...lines.filter(t => t.role !== 'Admin')]
 }
 
 export default function AMsgs() {
@@ -47,7 +47,7 @@ export default function AMsgs() {
           const last = t.messages?.at(-1)
           const unread = t.unread > 0
           return (
-            <button key={t.id} type="button" className={`ma-thread va-thread${unread ? ' is-unread' : ''}${t.id === JORDAN_THREAD || t.role === 'Admin' ? ' is-pinned' : ''}`} onClick={() => app.openSub('thread', { t: t.id })}>
+            <button key={t.id} type="button" className={`ma-thread va-thread${unread ? ' is-unread' : ''}${t.role === 'Admin' ? ' is-pinned' : ''}`} onClick={() => app.openSub('thread', { t: t.id })}>
               <Ini person name={t.name} size={48} />
               <span className="ma-grow">
                 <span className="ma-thread-top"><b>{t.name}</b><small>{shortAt(last?.at)}</small></span>

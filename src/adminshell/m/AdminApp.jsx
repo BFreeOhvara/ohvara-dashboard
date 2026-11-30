@@ -17,11 +17,11 @@ import AHomeAdm, { AMoney } from './AHomeAdm'
 import AAgents, { AAgent } from './AAgents'
 import ATeam, { AVa } from './ATeam'
 import AMsgs, { AThreadAdm } from './AMsgs'
-import AYou, { AUnassigned, AAi, ALeadsAll, ALeadAdm, AClientsAll, AClientAdm, AReports, ABugs, ABug, ASetupView, APayouts, APlans, ASettingsAdm, AProfileAdm } from './AYou'
+import AYou, { AUnassigned, AAi, ALeadsAll, ALeadAdm, AClientsAll, AClientAdm, AReports, ABugs, ABug, APayouts, APlans, ASettingsAdm, AProfileAdm } from './AYou'
 import { ANotif, ASearch } from './ASubsAdm'
 import { ADeedstone, ACompliance, ATickets, ATicket } from './APages'
 import { AHelpAdm } from './AHelpAdm'
-import { AAudit } from './AGhlAudit'
+import { AAudit } from './AAudit'
 import '../../template/glass.css'
 import '../../template/flow.css'
 import '../../template/palette.css'
@@ -35,7 +35,7 @@ import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
 import '@fontsource/urbanist/800.css'
 
-// P986 — the admin app on a phone (below 768 px, and inside the native app), for Brayden and Jordan (both full
+// P986 — the admin app on a phone (below 768 px, and inside the native app), for every admin (all full
 // admins). The agent and VA apps' frame and rules: five tabs side by side you swipe between (Home · Agents · Team ·
 // Messages · You), the floating glass pill bar, sub-screens from the right and Notifications from the left that swipe
 // away the way they came (one screen at a time), bottom sheets that swipe down, nothing pinned at the top. Same admin
@@ -62,7 +62,6 @@ function SubScreen({ route }) {
     case 'reports': return <AReports />
     case 'bugs': return <ABugs />
     case 'bug': return <ABug id={route.id} />
-    case 'setup': return <ASetupView />
     case 'payouts': return <APayouts />
     case 'plans': return <APlans />
     case 'settings': return <ASettingsAdm section={route.id} />

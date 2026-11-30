@@ -6,11 +6,11 @@ import { admPageOf, isAdminPreviewPath, PREVIEW_BASE } from '../paths.js'
 export const ADM_TABS = ['home', 'agents', 'team', 'messages', 'you']
 export const ADM_LABEL = { home: 'Home', agents: 'Agents', team: 'Team', messages: 'Messages', you: 'You' }
 // Sub-screens opened with ?s= over the current tab (the agent and VA apps' way). t = the record's id.
-export const ADM_SUBS = ['notif', 'search', 'money', 'agent', 'va', 'thread', 'unassigned', 'ai', 'leads', 'lead', 'clients', 'client', 'reports', 'bugs', 'bug', 'setup', 'payouts', 'plans', 'settings', 'profile', 'tickets', 'ticket', 'deedstone', 'compliance', 'help', 'audit']
+export const ADM_SUBS = ['notif', 'search', 'money', 'agent', 'va', 'thread', 'unassigned', 'ai', 'leads', 'lead', 'clients', 'client', 'reports', 'bugs', 'bug', 'payouts', 'plans', 'settings', 'profile', 'tickets', 'ticket', 'deedstone', 'compliance', 'help', 'audit']
 // Screens with their own bottom (a chat box or Message + Call): the tab bar slides away under them.
 export const ADM_OWN_BAR = ['thread', 'search', 'agent', 'va', 'lead', 'client', 'bug', 'ticket']
-// P1002: 'setup' is still the internal key of the Connect page (every connection, view only); the Setup TICKETS page is
-// 'tickets' (one ticket: 'ticket'), Deedstone numbers 'deedstone', Compliance 'compliance', Help and support 'help'.
+// P1002: the Setup TICKETS page is 'tickets' (one ticket: 'ticket'), Deedstone numbers 'deedstone', Compliance
+// 'compliance', Help and support 'help'. P1099: the phone's Connect page ('setup') is gone.
 // Which tab a sub-screen belongs to when it's opened from an address (not from a tab).
 const HOME_OF = { money: 'home', agent: 'agents', va: 'team', thread: 'messages' }
 
@@ -19,7 +19,7 @@ const idOf = (pathname, base) => { const m = new RegExp(`^${base}/([^/]+)/?$`).e
 
 // Where an address lands in the app: { tab, sub, id }. The desktop admin addresses keep working on the phone:
 // /admin/agents/<id> is an agent, /admin/fulfillment/<id> a VA, /admin/inbounds is All leads, /admin/pipeline All clients,
-// /admin/billing Reports, /admin/bugs Bug reports, /admin/connect Connect, /admin/setup Setup tickets, /admin/numbers Deedstone, /admin/compliance Compliance, /admin/settings the You tab.
+// /admin/billing Reports, /admin/bugs Bug reports, /admin/setup Setup tickets, /admin/numbers Deedstone, /admin/compliance Compliance, /admin/settings the You tab.
 export function admRouteOf(pathname, search = '') {
   const q = new URLSearchParams(search || '')
   const page = admPageOf(pathname)
@@ -33,7 +33,6 @@ export function admRouteOf(pathname, search = '') {
     case 'clients': Object.assign(r, { tab: 'you', sub: rec('/admin/pipeline') ? 'client' : 'clients', id: rec('/admin/pipeline') }); break
     case 'billing': Object.assign(r, { tab: 'you', sub: 'reports' }); break
     case 'bugs': Object.assign(r, { tab: 'you', sub: 'bugs' }); break
-    case 'connect': Object.assign(r, { tab: 'you', sub: 'setup' }); break
     case 'messages': r.tab = 'messages'; break
     case 'numbers': Object.assign(r, { tab: 'you', sub: 'deedstone' }); break
     case 'compliance': Object.assign(r, { tab: 'you', sub: 'compliance' }); break
@@ -56,11 +55,11 @@ export function changeWords(now, before, what = 'last month') {
 }
 // Bars for a few numbers: each as a % of the largest (at least 6 % so a small one still shows).
 export const barsOf = vals => { const max = Math.max(1, ...vals.map(v => Math.max(0, v))); return vals.map(v => Math.max(6, Math.round((Math.max(0, v) / max) * 100))) }
-// The two halves: you first (when you're an owner), then the other owner. `me` = the owner signed in, or null.
-export function halvesOf(split = [], me = null) {
-  const mine = me ? split.find(o => o.id === me.id) : null
-  const rest = split.filter(o => o !== mine)
-  return [...(mine ? [{ ...mine, label: 'Your half' }] : []), ...rest.map(o => ({ ...o, label: `${o.name}’s half` }))]
+// P1099: the owner's payout is all of the profit (no split). "Your payout" for the owner, "Owner payout" for any other
+// admin. `owner` = the period's owner line (moneyFor), `me` = the owner signed in, or null.
+export function payoutOf(owner = null, me = null) {
+  if (!owner) return null
+  return { ...owner, label: me && me.id === owner.id ? 'Your payout' : 'Owner payout' }
 }
 
 // ── Agents ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -251,20 +250,3 @@ export const pageOf = b => {
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
-// ── Setup (connections, view only) ───────────────────────────────────────────────────────────────────────────────
-// Every outside service and whether it's connected, from the same settings and Connect data the desktop reads.
-// Changes are made on the desktop; nothing here switches anything.
-export function connectionsOf({ connect = {}, settings = {} } = {}) {
-  const sw = settings.switches || {}
-  const ads = connect.ads || []
-  const C = (key, name, what, on, note) => ({ key, name, what, on: !!on, note })
-  return [
-    C('stripe', 'Stripe', 'Cards, plans and setup fees', true, sw.billing_enforced ? 'Charging live' : 'Connected · charging is off until launch'),
-    C('ghl', 'GoHighLevel', 'Lead intake, texts, reminders', !!connect.ghl?.keySaved, connect.ghl?.keySaved ? `Location ${connect.ghl.locationId}` : 'Key not saved yet'),
-    C('twilio', 'Phone numbers (Twilio)', 'Calls and texts', connect.texting?.campaign === 'approved' && sw.sms_live, connect.texting?.campaign === 'approved' ? (sw.sms_live ? `Live on ${connect.texting.number}` : 'Approved · texting is off until launch') : 'Texting campaign in review'),
-    C('retell', 'Retell AI caller', 'The AI that calls and books', sw.ai_caller_live, sw.ai_caller_live ? 'Calling live' : 'Off until launch'),
-    C('elevenlabs', 'ElevenLabs', 'The AI caller’s voice', sw.ai_caller_live, sw.ai_caller_live ? 'Voice live' : 'Off until the AI caller goes live'),
-    C('meta', 'Meta ads (Deedstone)', 'One campaign per agent', ads.length > 0 && ads.every(a => a.account), ads.every(a => a.account) ? 'Ad accounts linked' : `${ads.filter(a => !a.account).length} ad account${ads.filter(a => !a.account).length === 1 ? '' : 's'} not linked`),
-    C('stores', 'App Store and Google Play', 'The phone app', true, 'Updates go out over the air'),
-  ]
-}

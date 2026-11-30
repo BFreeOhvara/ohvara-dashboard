@@ -6,16 +6,16 @@
 // checks its own secret):
 //   npx.cmd supabase functions deploy ai-caller --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-// Secrets: AI_PROVIDER (retell | vapi | ghl; unset = not connected, every lead goes to a VA), AI_WEBHOOK_SECRET
+// Secrets: AI_PROVIDER (retell | vapi; unset = not connected, every lead goes to a VA), AI_WEBHOOK_SECRET
 // (the provider sends it as ?k= on our webhook URL), AI_FROM_NUMBER (the fallback Deedstone caller ID; P916: each lead's
 // agent's Deedstone number is used when the pool has one), and
 // per provider (P902: no bridge number any more, the AI never hands a new lead to a VA):
-// RETELL_API_KEY + RETELL_AGENT_ID, or VAPI_API_KEY + VAPI_ASSISTANT_ID + VAPI_PHONE_NUMBER_ID, or GHL_AI_WORKFLOW_ID.
+// RETELL_API_KEY + RETELL_AGENT_ID, or VAPI_API_KEY + VAPI_ASSISTANT_ID + VAPI_PHONE_NUMBER_ID.
 // Plus the push keys notify-push uses (APNS_*, FCM_SERVICE_ACCOUNT). Needs migrations p892 then p902 (and p880, p882,
 // p889).
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store, type CheckRow } from './core.ts'
-import { noProvider, retell, vapi, ghl, type Provider } from './providers.ts'
+import { noProvider, retell, vapi, type Provider } from './providers.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 import { sendersFromEnv } from '../notify-push/senders.ts'
 import { checkPush, clearPush, sendAll } from '../notify-push/transfer.ts'
@@ -38,7 +38,6 @@ function provider(): Provider {
   switch (env('AI_PROVIDER')) {
     case 'retell': return retell(env('RETELL_API_KEY'), env('RETELL_AGENT_ID'), f)
     case 'vapi': return vapi(env('VAPI_API_KEY'), env('VAPI_ASSISTANT_ID'), env('VAPI_PHONE_NUMBER_ID'), f)
-    case 'ghl': return ghl(env('GHL_AI_WORKFLOW_ID') ? async body => { await admin.functions.invoke('ghl-push', { body }) } : null, env('GHL_AI_WORKFLOW_ID') || null)
     default: return noProvider()
   }
 }

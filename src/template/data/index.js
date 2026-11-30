@@ -205,7 +205,7 @@ const seedClients = [
 ]
 
 const seedThreads = [
-  // P911: Ohvara Support, pinned at the top of Messages: the admin team (Brayden and Jordan) answers here as Ohvara
+  // P911: Ohvara Support, pinned at the top of Messages: the admin team answers here as Ohvara
   // Support. It can't be deleted or hidden. Matches Dana's line in admin Messages.
   { id: SUPPORT_THREAD, support: true, client_id: null, name: 'Ohvara Support', unread: 1, messages: [
     { id: 's1', from: 'team', text: 'Welcome to Ohvara Support. Anything about your account, billing or leads, write here. We answer, usually the same day.', at: 'Mon, Oct 26, 9:00 AM' },
