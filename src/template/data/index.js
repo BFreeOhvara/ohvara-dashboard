@@ -1,6 +1,6 @@
 import { useSyncExternalStore, useMemo, createContext, useContext, createElement } from 'react'
 import { instantOf, clockOf, dateOf, zoneOf } from '../../lib/callSlots.js'
-import { checkLists, CHECK_DEFAULTS } from '../../lib/clientCheck.js'
+import { checkLists, CHECK_DEFAULTS, withEmailCover } from '../../lib/clientCheck.js'
 import { seedEvents, applyMove, rebookLead, closeCallTask, whenLabel, needsYouNow, forYourInfo, addMin, STAGES, SAMPLE_NOW, aiRebookAt } from '../leadLifecycle.js'
 import { canMove, clientCards, unsubmittedSales, followUpPick, agentStatusOf } from '../agentView.js'
 import { wallOf } from '../../lib/agentReal.js'
@@ -16,7 +16,7 @@ import { answerCheck, markLapsed } from '../../lib/clientCheck.js'
 import { SUPPORT_THREAD } from '../support911.js'
 import { SAMPLE_DEEDSTONE } from '../deedstone.js'
 import { SAMPLE_REACTIVATION } from '../reactivation.js'
-import { SAMPLE_CARRIER_EMAILS } from '../carrierEmails.js'
+import { SAMPLE_CARRIER_EMAILS, SAMPLE_CONNECTED } from '../carrierEmails.js'
 import { norm, afterRemove, PRODUCTS, canServe } from '../../lib/products.js'
 import { pickedOf, productsWord, sampleQuote, dayWords } from '../productsView.js'
 import { weekShare } from '../weekPace.js'
@@ -404,7 +404,7 @@ function useLeadSample(id) { const s = useStore(); return ok(s.leads.find(l => l
 // P918: Clients shows clients with a draft date only (agentView.js clientCards), worked out once per store change.
 let clientsMemo = { clients: null, leads: null, out: [] }
 const clientsOf = s => {
-  if (clientsMemo.clients !== s.clients || clientsMemo.leads !== s.leads) clientsMemo = { clients: s.clients, leads: s.leads, out: clientCards(s.clients) }
+  if (clientsMemo.clients !== s.clients || clientsMemo.leads !== s.leads) clientsMemo = { clients: s.clients, leads: s.leads, out: withEmailCover(clientCards(s.clients), { carriers: SAMPLE_CONNECTED }) }
   return clientsMemo.out
 }
 function useClientsSample() { const s = useStore(); return ok(clientsOf(s)) }

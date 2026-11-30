@@ -63,8 +63,9 @@ export function isCheckDraft(k, s = CHECK_DEFAULTS) {
 // The check a client owes today: { draft, askOn, k } for the newest checked draft whose ask day has come and that
 // isn't answered yet, or null. c: { draft_day, check_from (first day the policy is on the books), checked_through
 // (the newest draft date answered) }. Only the newest unanswered draft is asked: one question per client.
+// P1106: a policy whose carrier emails come through (c.email_covered) is never asked: the emails catch it.
 export function dueCheck(c, today, s = CHECK_DEFAULTS) {
-  if (!c || !validDay(c.draft_day) || !c.check_from || !today) return null
+  if (!c || c.email_covered || !validDay(c.draft_day) || !c.check_from || !today) return null
   const delay = Math.max(0, s.delayDays | 0)
   const drafts = draftDates(Number(c.draft_day), c.check_from, addDays(today, -delay))
   for (let k = drafts.length - 1; k >= 0; k--) {
@@ -78,7 +79,7 @@ export function dueCheck(c, today, s = CHECK_DEFAULTS) {
 // When the next check is asked (for the drawer's "Next check" line): the ask day of the next checked draft after
 // the newest one asked or answered.
 export function nextCheck(c, today, s = CHECK_DEFAULTS) {
-  if (!c || !validDay(c.draft_day) || !c.check_from || !today) return null
+  if (!c || c.email_covered || !validDay(c.draft_day) || !c.check_from || !today) return null
   const delay = Math.max(0, s.delayDays | 0)
   const drafts = draftDates(Number(c.draft_day), c.check_from, addDays(today, 31 * 4 + delay))
   for (let k = 0; k < drafts.length; k++) {
@@ -124,6 +125,21 @@ export function workingWhy(c) {
   if (c?.fromLead) return 'Sold. Add the policy details on Submit and our team takes it from there.'
   return 'Setting up the new policy. Nothing needed from you.'
 }
+
+// P1106 — carrier emails cover the check. A carrier counts as connected once one notice from it has come through the
+// agent's forwarding address (server: migration 289 notice_carriers_for). Per carrier: only that carrier's policies
+// stop being asked. covered = policy ids the server says are covered (real), carriers = connected carrier names
+// (sample, matched on the client's carrier, any case).
+export const carrierKey = n => String(n || '').trim().toLowerCase()
+export function withEmailCover(clients, { covered = [], carriers = [] } = {}) {
+  const ids = new Set(covered)
+  const names = new Set(carriers.map(x => carrierKey(x?.name ?? x)).filter(Boolean))
+  if (!ids.size && !names.size) return clients
+  return (clients || []).map(c => (ids.has(c.id) || names.has(carrierKey(c.carrier_name)) ? { ...c, email_covered: true } : c))
+}
+// The tip under an ask, once per ask: the key is the set of draft dates asked about.
+export const TIP_TEXT = 'Tip: connect your carrier emails and we’ll catch this for you, so we won’t need to ask.'
+export const tipKey = drafts => `ohv.checkTip.${[...(drafts || [])].sort().join(',')}`
 
 // ── The monthly lists: one per draft date ──────────────────────────────────────────────────────────────────────
 const SUFFIX = { 1: 'st', 2: 'nd', 3: 'rd' }

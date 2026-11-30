@@ -16,6 +16,7 @@ import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag, 
 import { stagesOf, dateWord } from '../../lib/clientStages.js'
 import { StageBlock } from '../Stages911'
 import '../p899.css'
+import { CheckTip } from '../CheckTip'
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
 // (Working, Needs attention, Protected; Closed behind a switch) and once a month confirms it's still on the books.
@@ -106,6 +107,7 @@ function CheckBox({ m }) {
           : <button type="button" className="tp-primary fx-accent" onClick={save}><Check size={16} aria-hidden="true" />Save: {off.length} fell off{m.rows.length - off.length ? `, ${m.rows.length - off.length} still on` : ''}</button>}
         <small>{off.length ? 'Our team calls each one that fell off to save it.' : 'Tick only the ones that fell off.'}</small>
       </footer>
+      <CheckTip drafts={m.drafts} to={`${paths.settings()}?tab=email`} />
     </section>
   )
 }

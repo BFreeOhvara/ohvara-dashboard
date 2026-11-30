@@ -13,7 +13,7 @@ import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
 import { canServe } from '../lib/products.js'
 import { zoneOf } from '../lib/callSlots'
-import { checkLists } from '../lib/clientCheck'
+import { checkLists, withEmailCover } from '../lib/clientCheck'
 import { nightly as nightlyOf, expected } from '../template/spendPlan'
 import { DEFAULT_LIVE_HOURS } from '../lib/leadSplit'
 import { useNote } from '../template/kit'
@@ -102,13 +102,16 @@ function useClientRows() {
     queryFn: async () => {
       // P891: agent_added_clients is the Added → Welcomed → Serviced status of clients the agent brought in; until
       // migration p891 is applied it is missing and reads as none.
-      const [policies, status, tasks, added] = await Promise.all([
+      // P1106: my_notice_carriers (migration 289) = which policies' carrier emails come through; those skip the check.
+      const [policies, status, tasks, added, notices] = await Promise.all([
         soft(supabase.from('policies').select(POLICY_COLS).eq('agent_id', profile.id).is('archived_at', null).order('created_at', { ascending: false })),
         soft(supabase.from('policy_servicing_status').select('policy_id, stage, next_step, next_date, open_requests, is_sample').eq('agent_id', profile.id)),
         soft(supabase.rpc('agent_servicing_items')),
         soft(supabase.rpc('agent_added_clients')),
+        // Never blocks the list: any error reads as "nothing covered", so the check is asked as before.
+        supabase.rpc('my_notice_carriers').then(r => (r.error ? null : r.data), () => null),
       ])
-      return { policies, status, tasks, added }
+      return { policies, status, tasks, added, notices }
     },
   })
 }
@@ -125,10 +128,10 @@ export function useClientsReal() {
   const tz = useTz()
   const q = useClientRows()
   const data = useMemo(() => {
-    const { policies = [], status = [], tasks = [], added = [] } = q.data || {}
+    const { policies = [], status = [], tasks = [], added = [], notices = null } = q.data || {}
     const st = Object.fromEntries(status.filter(r => !r.is_sample).map(r => [r.policy_id, r]))
     const book = Object.fromEntries((added || []).map(r => [r.policy_id, r]))
-    return policies.map(p => withBook(toClient(p, st[p.id], tasks, tz), book[p.id], tz))
+    return withEmailCover(policies.map(p => withBook(toClient(p, st[p.id], tasks, tz), book[p.id], tz)), { covered: notices?.covered || [] })
   }, [q.data, tz])
   return { data, isLoading: q.isLoading, error: q.error || null, refetch: q.refetch }
 }

@@ -12,6 +12,8 @@ import { Sheet, ActionSheet, ActRow } from './Sheet'
 import { CallBtn, PersonRow, Sec } from './bits'
 import { mp } from './mpaths'
 import '../p899.css'
+import { CheckTip } from '../CheckTip'
+import { useApp } from './AppKit'
 import { targetOf } from '../../lib/deedstoneCall'
 
 // P908 — Clients on a phone: one list with status chips on top (All · Working · Needs attention · Protected · Closed).
@@ -36,6 +38,8 @@ export function useAnswer() {
 // and one button for all of them.
 export function CheckCard({ m }) {
   const answer = useAnswer()
+  // P1106: the app opens its own Settings screen; the phone portal links to Settings → Carrier emails.
+  const app = useApp()
   const n = m.rows.length
   const all = () => m.drafts.forEach(d => { const cs = m.rows.filter(r => r.draft === d).map(r => r.c); if (cs.length) answer(cs, d) })
   return (
@@ -52,6 +56,7 @@ export function CheckCard({ m }) {
       </ul>
       {n > 1 && <button type="button" className="mx-btn is-primary is-wide" onClick={all}><Check size={18} aria-hidden="true" />All {n} still on the books</button>}
       <p className="mx-sub">A No sends our team to save it. Nothing else for you to do.</p>
+      <CheckTip drafts={m.drafts} to={`${mp.settings()}?tab=email`} onOpen={app ? () => app.open(`${mp.settings()}?set=email`) : undefined} className="is-phone" />
     </section>
   )
 }
