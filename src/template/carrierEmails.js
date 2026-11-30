@@ -3,10 +3,15 @@
 // forwarding code once Gmail sends it, the Test check and the last few notices.
 import { useCallback, useState } from 'react'
 
+// P1106: carriers whose notices have come through (one notice each is the proof). Their policies skip "Still on
+// the books?" (lib/clientCheck withEmailCover); the sample book's other carriers are still asked, so a mixed day shows.
+export const SAMPLE_CONNECTED = [{ name: 'Harborline Life', last_notice_at: '2026-11-16T15:38:00Z' }]
+
 const SAMPLE_DATA = {
   address: 'dana-7k2f@notices.ohvara.com',
-  carriers: [{ name: 'Ethos', domain: 'ethos-agents.com' }, { name: 'Americo', domain: null }],
-  suggested: [{ name: 'Americo', domain: null }, { name: 'Ethos', domain: 'ethos-agents.com' }, { name: 'Transamerica', domain: 'transamerica.com' }],
+  carriers: [{ name: 'Harborline Life', domain: 'harborlinelife.com' }, { name: 'Americo', domain: null }],
+  connected: SAMPLE_CONNECTED,
+  suggested: [{ name: 'Americo', domain: null }, { name: 'Foresters', domain: 'foresters.com' }, { name: 'Harborline Life', domain: 'harborlinelife.com' }, { name: 'Mutual of Omaha', domain: 'mutualofomaha.com' }, { name: 'Pinecrest Assurance', domain: null }],
   all: [{ name: 'Corebridge', domain: 'corebridgefinancial.com' }, { name: 'Ethos', domain: 'ethos-agents.com' }, { name: 'Mutual of Omaha', domain: 'mutualofomaha.com' }, { name: 'Transamerica', domain: 'transamerica.com' }, { name: 'Americo', domain: null }],
   gmail: null,
   test_started_at: null,

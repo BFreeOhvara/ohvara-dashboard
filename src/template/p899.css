@@ -23,6 +23,14 @@
 .ck-off:has(input:focus-visible) { outline: 2px solid var(--cs); outline-offset: 2px; }
 .ck-f { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .ck-f small { font-size: 12px; color: var(--ov-mid); }
+/* P1106: the carrier-email tip under an ask. Quiet: small, muted, one line, a link and a close. */
+.ck-tip { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--ov-line); font-size: 12.5px; line-height: 1.4; color: var(--ov-mid); }
+.ck-tip > svg { flex: none; }
+.ck-tip-a { padding: 0; border: 0; background: none; font: inherit; color: var(--ov-hi); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ck-tip-x { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--ov-mid); cursor: pointer; }
+.ck-tip-x:hover { background: var(--ov-line); color: var(--ov-hi); }
+.ck-tip-a:focus-visible, .ck-tip-x:focus-visible { outline: 2px solid var(--cs); outline-offset: 2px; }
+.ck-tip.is-phone { margin-top: 10px; }
 
 /* Cards */
 .fx-ccard .ck-req { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: auto; min-height: 22px; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
