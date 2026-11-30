@@ -51,6 +51,7 @@ end $$;
 
 select pg_temp.as_owner();
 insert into public.recovery_config (id) values (true) on conflict do nothing;
+update public.reactivation_settings set channel = 'ai_call';  -- P1100: these test the AI-caller path (kept, CC-only)
 update public.recovery_config set reactivation_live = false, sms_live = false;
 insert into public.state_call_rules (state, tz) values ('TX', array['America/Chicago']) on conflict do nothing;
 insert into public.agent_lead_settings (agent_id, states, licensed_states, licensed_at)

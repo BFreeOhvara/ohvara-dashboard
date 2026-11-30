@@ -31,6 +31,7 @@ $$;
 -- Setup: licensed in TX, GA, FL; one existing lead; one number on our do-not-call list; a 100-minimum.
 select pg_temp.as_owner();
 insert into public.recovery_config (id) values (true) on conflict do nothing;
+update public.reactivation_settings set channel = 'ai_call';  -- P1100: these test the AI-caller path (kept, CC-only)
 update public.recovery_config set reactivation_live = false, ai_caller_live = false;
 insert into public.agent_lead_settings (agent_id, states, licensed_states, licensed_at)
 values ('a9520000-0000-4000-8000-00000000000a', '{TX,GA,FL}', '{TX,GA,FL}', now())

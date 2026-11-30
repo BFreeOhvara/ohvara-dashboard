@@ -13,6 +13,7 @@
 // Logs carry error text only, never the phone or the message body.
 import { readTwilioRequest } from '../_shared/twilio.ts'
 import { inboundIntent } from '../recovery-sms/core.ts'
+import type { Sorted } from '../_shared/replySort.ts'
 
 export const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
 export const MAX_BODY = 1600   // Twilio's longest inbound message
@@ -28,6 +29,34 @@ export type Deps = {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: DbError }>
   insertReply(row: ReplyRow): PromiseLike<{ error: DbError }>
   log(msg: string): void
+  // P1100: sorts a reply to an aged-lead text (keywords + Claude, _shared/replySort.ts). Absent = keywords only.
+  sort?(body: string, tz: string, optOutType?: string | null): Promise<Sorted>
+}
+
+// P1100: a reply from someone our aged-lead text campaign texted is sorted and routed (reactivation_text_reply):
+// the agent as a hot lead, one booking link, booked, paused, or do-not-contact. It never goes to the VA queue and we
+// never answer it. Returns null when the number isn't one we texted (the old path takes it), or when the 286
+// functions aren't there yet (logged; the old path takes it). 'retry' = a database error: Twilio retries.
+async function reactivationReply(form: Record<string, string>, intent: ReturnType<typeof inboundIntent>, deps: Deps): Promise<'done' | 'retry' | null> {
+  // "YES" is one of Twilio's opt-in words, but to our campaign it's an interested reply: it still counts as a START
+  // above (harmless: the internal DNC stays) and is routed here. START / UNSTOP / HELP / INFO are not replies.
+  const word = (form.Body || '').trim().toUpperCase().replace(/[^A-Z]/g, '')
+  if (intent === 'help' || (intent === 'start' && word !== 'YES') || !form.From) return null
+  const target = await deps.rpc('reactivation_reply_target', { p_phone: form.From })
+  if (target.error) { deps.log(`[twilio-sms-webhook] reactivation_reply_target ${target.error.message}`); return null }
+  const t = target.data as { contact_id?: string; tz?: string } | null
+  if (!t?.contact_id) return null
+  const body = (form.Body || '').slice(0, MAX_BODY)
+  let sorted: Sorted
+  if (intent === 'stop') sorted = { kind: 'stop', at: null, method: 'keyword' }
+  else if (deps.sort) sorted = await deps.sort(body, t.tz || 'America/Chicago', form.OptOutType)
+  else sorted = { kind: 'question', at: null, method: 'fallback', note: 'no sorter' }
+  const r = await deps.rpc('reactivation_text_reply', {
+    p_phone: form.From, p_sid: (form.MessageSid || form.SmsSid || '').trim(), p_body: body, p_kind: sorted.kind,
+    p_at: sorted.at, p_method: sorted.method, p_note: sorted.note ?? null,
+  })
+  if (r.error) { deps.log(`[twilio-sms-webhook] reactivation_text_reply ${r.error.message}`); return 'retry' }
+  return (r.data as { handled?: boolean } | null)?.handled ? 'done' : null
 }
 
 // The reply to save for an inbound text, or null when it isn't one: STOP /
@@ -60,6 +89,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return retry()
     }
   }
+
+  const rx = await reactivationReply(form, intent, deps)
+  if (rx === 'retry') return retry()
+  if (rx === 'done') return twiml()
 
   const reply = replyToSave(form, intent)
   if (reply) {

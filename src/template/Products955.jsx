@@ -196,7 +196,7 @@ function useStartList() {
       const w = addResultWords(r, 'Your own leads')
       setBusy(false)
       if (!w.ok) return note(w.text)
-      note('Your own leads added. Free to upload: you pay per appointment or live call we deliver')
+      note('Your own leads added. Free to upload: you pay per appointment or hot lead we deliver')
       go()
     } catch (e) { setBusy(false); note(failWords(e)) }
   }
@@ -287,7 +287,7 @@ export function PlanProductRows({ onManage, charged = '' }) {
         // the old Change button (opens ManageDrawer: the confirm step, then removes Your own leads).
         <div data-row="own" data-state={rx.kind}><dt>Your own leads</dt><dd className="bl-own">
           <span className="bl-own-text">
-            <b className="tp-money">{rx.kind === 'starting' ? `From ${dayWords(rx.on)}` : `${cr.big} or live call`}</b>
+            <b className="tp-money">{rx.kind === 'starting' ? `From ${dayWords(rx.on)}` : `${cr.big} or hot lead`}</b>
             <small>Nothing monthly. Free to upload{rx.kind === 'starting' ? '' : charged}</small>
           </span>
           <span className="bl-own-acts">

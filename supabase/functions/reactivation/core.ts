@@ -126,3 +126,25 @@ export async function textsRun(store: Store, send: Send | null, limit = 20) {
   }
   return { sent, failed, claimed: jobs.length }
 }
+
+// -- P1100: Ohvara's own texting engine. pg_cron (sms_outbox_kick, every minute while sms_live) -> { action: 'outbox' }:
+// sms_outbox_claim hands back what may go now (nothing unless sms_live; the daily cap, priority, the spread across
+// the day, quiet hours, STOP and the pool number are all decided in SQL), we send each through Twilio and report it.
+export type OutboxJob = { id: string; to: string; from: string; body: string; purpose?: string }
+
+export async function outboxRun(store: Store, send: Send | null, limit = 30) {
+  if (!send) return { sent: 0, failed: 0, skipped: 'no_twilio' }
+  const jobs: OutboxJob[] = (await store.rpc('sms_outbox_claim', { p_limit: limit })) ?? []
+  let sent = 0, failed = 0
+  for (const j of jobs) {
+    try {
+      const r = await send(j.to, j.from, j.body)
+      await store.rpc('sms_outbox_sent', { p_id: j.id, p_ok: r.ok, p_provider_id: r.id ?? null, p_failure: r.ok ? null : (r.error ?? 'send failed') })
+      if (r.ok) sent++; else failed++
+    } catch (e) {
+      await store.rpc('sms_outbox_sent', { p_id: j.id, p_ok: false, p_provider_id: null, p_failure: String((e as Error)?.message || e).slice(0, 200) })
+      failed++
+    }
+  }
+  return { sent, failed, claimed: jobs.length }
+}

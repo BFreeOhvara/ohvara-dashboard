@@ -14,9 +14,12 @@
 // two replies. Requests must carry Twilio's signature. Logic: core.ts.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle } from './core.ts'
+import { sortReply, claudeAi } from '../_shared/replySort.ts'
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const TOKEN = Deno.env.get('RECOVERY_TWILIO_AUTH_TOKEN') ?? Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
+// P1100: replies to aged-lead texts are sorted with keywords, then Claude Haiku for times and unclear ones.
+const AI = claudeAi(Deno.env.get('ANTHROPIC_API_KEY') ?? '', fetch)
 const PUBLIC_URL = `${Deno.env.get('SUPABASE_URL')!.replace(/\/$/, '')}/functions/v1/twilio-sms-webhook`
 
 Deno.serve(req => handle(req, {
@@ -25,4 +28,5 @@ Deno.serve(req => handle(req, {
   rpc: (fn, args) => supabase.rpc(fn, args),
   insertReply: row => supabase.from('lead_sms_replies').insert(row),
   log: msg => console.error(msg),
+  sort: (body, tz, optOutType) => sortReply(body, { tz, ai: AI, optOutType }),
 }))

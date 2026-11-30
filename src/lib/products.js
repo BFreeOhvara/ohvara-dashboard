@@ -6,7 +6,7 @@
 //   Leads         a plan by daily spend band + the booking desk + $299 setup. Servicing of what's sold through
 //                 Ohvara is included (+50 added clients).
 //   Servicing     $499 a month up to 100 clients, +$200 per extra 100. $299 setup (once per account).
-//   Reactivation  P957: free to upload, $20 per appointment or live call we deliver. No monthly plan, no setup fee.
+//   Reactivation  P1100: free to upload, $20 per appointment or hot lead we deliver (texting). No monthly plan, no setup fee.
 // Everyone gets the portal. Leads + Servicing = both plans, one $299 setup, 150 added clients included.
 
 import { PRICES } from './priceBook.js'
@@ -32,7 +32,7 @@ export const PRODUCTS = {
   reactivation: {
     key: 'reactivation', label: 'Your own leads',
     line: 'Got your own leads? Import them and we\'ll call every one.',
-    price: `${money(REACT_DEFAULTS.deliveredCents / 100)} per appointment or live call`,
+    price: `${money(REACT_DEFAULTS.deliveredCents / 100)} per appointment or hot lead`,
     sub: 'free to upload · no monthly plan, no setup fee',
   },
 }
