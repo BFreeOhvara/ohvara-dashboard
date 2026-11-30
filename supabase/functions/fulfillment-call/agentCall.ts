@@ -1,11 +1,11 @@
-// fulfillment-call, P916 — an agent's Call through Deedstone, and connecting the agent's phone. core.ts is the
+// fulfillment-call, P916 — an agent's Call through Kinward, and connecting the agent's phone. core.ts is the
 // cancellation phone, lines.ts the VA lines; this file is the agent path ({ action: 'agent_*' }).
-//   agent_call    tap Call on a lead or client: the agent's connected phone rings first (from their Deedstone
+//   agent_call    tap Call on a lead or client: the agent's connected phone rings first (from their Kinward
 //                 number); when they answer and press 1, help-voice dials the client from that same number. The
 //                 lead or client is the agent's own, and the pre-dial check runs (consent, do not call, the state's
 //                 hours, the attempt cap) before anything rings. No recording (Q51).
 //   agent_hangup  end the call (the agent's leg; the client's leg ends with it)
-//   verify_phone  "Your phone for Deedstone calls": a short voice call that reads a 6-digit code (works while
+//   verify_phone  "Your phone for Kinward calls": a short voice call that reads a 6-digit code (works while
 //                 texting is off). The agent types it in Settings (deedstone_code_confirm, an RPC).
 // Nothing rings while recovery_config.voice_live is off.
 
@@ -47,14 +47,14 @@ const refuse = (message: string, status: number, code?: string, extra?: Record<s
 
 // Why a Call can't go now, in the agent's words.
 export const AGENT_WORDS: Record<string, string> = {
-  not_agent: 'Only agents can call through Deedstone.',
+  not_agent: 'Only agents can call through Kinward.',
   demo: 'This is a sample account: no real calls are placed.',
   not_yours: 'This lead or client isn\'t yours.',
   no_task: 'Pick a lead or client to call.',
   no_phone: 'No valid phone number on file for them.',
   no_agent_phone: 'Connect your phone in Settings first.',
-  no_number: 'Deedstone calling isn\'t set up yet.',
-  busy: 'You\'re already on a Deedstone call.',
+  no_number: 'Kinward calling isn\'t set up yet.',
+  busy: 'You\'re already on a Kinward call.',
   opted_out: 'They opted out. No calls or texts.',
   dnc: 'They asked not to be called.',
   national_dnc: 'On the national Do Not Call list with no written consent.',
@@ -67,7 +67,7 @@ export const AGENT_WORDS: Record<string, string> = {
 // The code read slowly, twice.
 export function codeTwiml(code: string) {
   const said = code.split('').join(', ')
-  return `<Response><Pause length="1"/><Say>Your Deedstone code is ${said}.</Say><Pause length="1"/>` +
+  return `<Response><Pause length="1"/><Say>Your Kinward code is ${said}.</Say><Pause length="1"/>` +
     `<Say>Again, your code is ${said}.</Say></Response>`
 }
 
@@ -75,10 +75,10 @@ const bridgeUrl = (env: AgentEnv, event: string, id: string) => `${env.helpUrl}?
 
 export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv, userId: string, body: any) {
   const role = await store.role(userId)
-  if (role !== 'agent') refuse('Only agents can call through Deedstone.', 403, 'not_agent')
+  if (role !== 'agent') refuse('Only agents can call through Kinward.', 403, 'not_agent')
   const action = body?.action
   if (!AGENT_ACTIONS.includes(action)) refuse('Unknown action', 400)
-  if (!(await store.voiceLive())) refuse('Calling through Deedstone isn\'t on yet.', 409, 'voice_off')
+  if (!(await store.voiceLive())) refuse('Calling through Kinward isn\'t on yet.', 409, 'voice_off')
   if (!env.configured) refuse('Calling isn\'t set up yet.', 503, 'not_configured')
 
   if (action === 'verify_phone') {
@@ -92,7 +92,7 @@ export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv,
       refuse('Couldn\'t start the code call.', 409, 'code')
     }
     const from = (await store.numberFor(userId)) || env.from
-    if (!from) refuse('Deedstone calling isn\'t set up yet.', 503, 'no_number')
+    if (!from) refuse('Kinward calling isn\'t set up yet.', 503, 'no_number')
     const res = await twilio('POST', '/Calls.json', { To: phone!, From: from!, Twiml: codeTwiml(code), Timeout: '30' })
     if (res.status >= 400) refuse('The code call didn\'t go through. Check the number and try again.', 502, 'twilio')
     return { ok: true, calling: phone }

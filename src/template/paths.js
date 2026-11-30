@@ -29,7 +29,7 @@ export const paths = {
   more: both('/more', '/agent/more'),
   signup: () => '/signup',
   welcome: () => '/welcome',
-  // P878: the pages a lead sees (Deedstone). Template only: the real ones live on Deedstone's own address.
+  // P878: the pages a lead sees (Kinward). Template only: the real ones live on Kinward's own address.
   deedstone: (page = 'book') => `/d/${page}`,
 }
 

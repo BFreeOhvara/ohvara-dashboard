@@ -34,7 +34,7 @@ import { useNotifPrefs } from '../../hooks/useBell'
 
 // P986 — You: a dark card (you, Admin, your next payout and payday, how many agents), two tiles (Unassigned leads,
 // AI caller), then All leads, All clients, Reports, Bug reports, Setup (the tickets), Connect (every connection, view
-// only; P1002: it was called Setup), Deedstone numbers, Compliance, Payouts, Plans and prices, Add a VA, Help and
+// only; P1002: it was called Setup), Kinward numbers, Compliance, Payouts, Plans and prices, Add a VA, Help and
 // support, Theme, Settings, and Sign out (P989: a glass button with red text). P989: Edit profile on the card, no glow. Everything here is the desktop admin's data; changes that need the desktop (plans,
 // prices, live switches, connections) say so instead of offering a switch.
 const shortPay = p => String(p || '').replace(/^(\w{3}), \w{3} (\d+)$/, '$1 $2')
@@ -92,7 +92,7 @@ export default function AYou() {
         <Row onClick={() => app.openSub('reports')} lead={<Sym tone="butter" Icon={BarChart3} />} title="Reports" sub="This week and this month" />
         <Row onClick={() => app.openSub('bugs')} lead={<Sym tone="coral" Icon={Bug} />} title="Bug reports" sub={openBugs ? `${openBugs} open` : 'Nothing open'} />
         <Row onClick={() => app.openSub('tickets')} lead={<Sym tone="apricot" Icon={Rocket} />} title="Setup" sub={`${tickets.filter(c => c.stage !== 'live').length} open tickets · paid agents to live`} />
-        <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Deedstone numbers" sub="Lines and the VAs on each" />
+        <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Kinward numbers" sub="Lines and the VAs on each" />
         <Row onClick={() => app.openSub('compliance')} lead={<Sym tone="butter" Icon={Scale} />} title="Compliance" sub="Do not call, complaints, legal holds" />
       </div>
       <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(3)}>

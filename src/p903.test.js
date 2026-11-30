@@ -89,7 +89,7 @@ test('beat 4, Yes → "connecting you with Dana", whisper to the agent alone, co
   const r = await f.tool('check_status')
   assert.equal(r.say, AI_CALL_WORDS.connecting) // P940
   assert.deepEqual([r.transfer_to, r.cold, r.ring_secs, r.if_not_answered], ['+15125550100', true, AI_RULES.ringSecs, 'transfer_failed'])
-  assert.equal(r.whisper, 'Deedstone live caller: Pat, 55 to 64, TX, mortgage protection.')
+  assert.equal(r.whisper, 'Kinward live caller: Pat, 55 to 64, TX, mortgage protection.')
   const [, to, o] = f.log.find(x => x[0] === 'transfer')
   assert.equal(to, '+15125550100')
   assert.deepEqual(o, { say: r.say, whisper: r.whisper, ringSecs: 20, bounceSay: AI_CALL_WORDS.bounce })
@@ -171,14 +171,14 @@ test('the push: "Live caller ready: {first}, {age band}, {state}. Take the call?
 })
 
 test('the whisper (P880 whisperWords, AI variant): one line, the caller can\'t hear it, no "press 1"', () => {
-  assert.equal(whisperWords(SUMMARY, false, 'ai'), 'Deedstone live caller: Pat, 55 to 64, TX, mortgage protection.')
+  assert.equal(whisperWords(SUMMARY, false, 'ai'), 'Kinward live caller: Pat, 55 to 64, TX, mortgage protection.')
   assert.match(whisperWords(SUMMARY, false), /Press 1/) // the VA's transfer keeps press 1
 })
 
 test('Vapi: warm-transfer-say-message = whisper to the agent only, 20 s ring, back to the assistant on no answer', () => {
-  const d = vapiDestination('+15125550100', { say: 'connecting', whisper: 'Deedstone live caller: Pat.', ringSecs: 20, bounceSay: 'bounce' })
+  const d = vapiDestination('+15125550100', { say: 'connecting', whisper: 'Kinward live caller: Pat.', ringSecs: 20, bounceSay: 'bounce' })
   assert.deepEqual(d, { type: 'number', number: '+15125550100', message: 'connecting',
-    transferPlan: { mode: 'warm-transfer-say-message', message: 'Deedstone live caller: Pat.', timeout: 20, fallbackPlan: { message: 'bounce', endCallEnabled: false } } })
+    transferPlan: { mode: 'warm-transfer-say-message', message: 'Kinward live caller: Pat.', timeout: 20, fallbackPlan: { message: 'bounce', endCallEnabled: false } } })
   assert.equal(vapiDestination('+1').transferPlan.mode, 'blind-transfer')
 })
 

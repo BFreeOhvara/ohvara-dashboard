@@ -32,7 +32,7 @@ insert into public.ai_consent_versions (version, covers_ai) values ('ds-ai-v1', 
 update public.recovery_config set ai_caller_live = false;
 update public.ai_caller_settings set all_agents = true where id;
 
--- A Deedstone form lead: consent covering AI calls, in an open state, on Gina.
+-- A Kinward form lead: consent covering AI calls, in an open state, on Gina.
 create temp table p1014_n (k text primary key, id uuid);
 create or replace function pg_temp.lead(k text, st text, ver text, agent boolean default true, ph text default null, typ text default 'mortgage_protection')
 returns uuid language plpgsql as $$

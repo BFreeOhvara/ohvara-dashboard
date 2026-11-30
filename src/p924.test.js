@@ -43,11 +43,11 @@ test('a client text becomes a booked call or a pod task with one automatic reply
   assert.match(autoReply({ intent: 'question', va: 'Sarah', when: 'tomorrow at 9 AM', afterHours: true }), /closed for the night\. Sarah will call you tomorrow at 9 AM\./)
 })
 
-test('the welcome text carries a Deedstone Insurance contact card', () => {
+test('the welcome text carries a Kinward Protection contact card', () => {
   const v = contactCard('(214) 555-0101')
-  assert.match(v, /^BEGIN:VCARD\r\nVERSION:3\.0\r\nFN:Deedstone Insurance\r\n/)
+  assert.match(v, /^BEGIN:VCARD\r\nVERSION:3\.0\r\nFN:Kinward Protection\r\n/)
   assert.match(v, /TEL;TYPE=VOICE,TEXT:2145550101/)
-  assert.match(fill(CLIENT_LINE_WORDS.welcome_card, { first: 'Ann' }), /^Welcome to Deedstone Insurance, Ann!.*Contact card attached\. Reply STOP to stop\.$/)
+  assert.match(fill(CLIENT_LINE_WORDS.welcome_card, { first: 'Ann' }), /^Welcome to Kinward Protection, Ann!.*Contact card attached\. Reply STOP to stop\.$/)
   assert.match(src('src/template/screens/Submit.jsx'), /CLIENT_LINE_WORDS\.welcome_card/)
 })
 

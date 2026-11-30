@@ -73,7 +73,7 @@ export const canDispute = r => !r.dispute // once per score
 // N-B-02, N-B-50: how we got your number, from the consent proof.
 export function sourceOf(l) {
   const n = String(l.id || '').replace(/\D/g, '').slice(-2) || '18'
-  return { said: `You asked about ${String(l.type || 'mortgage protection').toLowerCase()} on our Deedstone page`, at: l.came, page: 'deedstone.com/protect', cert: `TF-00${n}-8C1E` }
+  return { said: `You asked about ${String(l.type || 'mortgage protection').toLowerCase()} on our Kinward page`, at: l.came, page: 'deedstone.com/protect', cert: `TF-00${n}-8C1E` }
 }
 // Lead states that change what the VA may do (N-B-17, N-B-42).
 export const LEAD_FLAGS = {
@@ -81,7 +81,7 @@ export const LEAD_FLAGS = {
   'vq-4': { optedOut: true, callIn: true }, // opted out, then called in: answer, but no texts and no outbound calls
 }
 export const flagsOf = l => ({ optedOut: !!l.opted_out, closed: !!l.closed, callIn: false, ...(LEAD_FLAGS[l.id] || {}) })
-export const CONSENT_LINE = 'Is it OK if Deedstone texts you about your request and your appointment? You can reply STOP at any time.'
+export const CONSENT_LINE = 'Is it OK if Kinward Protection texts you about your request and your appointment? You can reply STOP at any time.'
 
 // N-C-01, N-C-22: Check agent is on only when every rule passes; the first failing rule is shown.
 // P889: "takes live transfers" and "inside their live-call hours" come from the agent's How you take leads setting
@@ -144,7 +144,7 @@ export const SOMEONE_ELSE = { canCallback: true, canBook: false, canConsent: fal
 // unlicensed line, and the coverage cue (transfer or book).
 export const SCRIPTS = {
   lead: { title: 'Speed to lead', lines: [
-    ['hello', 'Hi, this is {me} with Deedstone. You asked about mortgage protection a moment ago.', true],
+    ['hello', 'Hi, this is {me} with Kinward Protection. You asked about mortgage protection a moment ago.', true],
     ['consent', 'Read the consent line if they called in.', false],
     ['age', 'Ask their age and state.', true],
     ['need', 'Ask what they want to protect (mortgage, family, final costs).', true],
@@ -155,8 +155,8 @@ export const BOUNDARY = "I'm not licensed to talk about coverage, price or wheth
 export const COVERAGE_CUE = 'Coverage, price or "do I qualify"? Check the agent to transfer now, or book them.'
 export const requiredLeft = (lines, ticked) => lines.filter(([k, , req]) => req && !ticked[k]).length
 
-// N-B-27: one tap leaves the approved Deedstone voicemail with the callback number; it counts as a try.
-export const VOICEMAIL = { name: 'Deedstone callback v2', text: 'Hi, this is Deedstone returning your request about mortgage protection. Call us back at (800) 555-0110. Thank you.', approved: 'Oct 28' }
+// N-B-27: one tap leaves the approved Kinward voicemail with the callback number; it counts as a try.
+export const VOICEMAIL = { name: 'Kinward callback v2', text: 'Hi, this is Kinward Protection returning your request about mortgage protection. Call us back at (800) 555-0110. Thank you.', approved: 'Oct 28' }
 
 // N-C-55: a best number, formatted, checked against other leads, used by the reminders.
 export const formatPhone = raw => { const d = String(raw || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : null }

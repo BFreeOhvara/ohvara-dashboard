@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark']) {
 
     // Rail: no Training, Wording to approve, Carrier playbook; old addresses land on Overview
     const rail = await page.evaluate(() => [...document.querySelectorAll('.fx-ri')].map(a => a.getAttribute('aria-label')))
-    ok(`${tag} rail`, !rail.some(l => /Training|Wording|Carrier playbook/.test(l)) && rail.includes('Deedstone numbers'), rail.join(', '))
+    ok(`${tag} rail`, !rail.some(l => /Training|Wording|Carrier playbook/.test(l)) && rail.includes('Kinward numbers'), rail.join(', '))
     if (tag === '1440-light') {
       for (const k of ['wording', 'training', 'playbook']) {
         await page.goto(`${BASE}/preview/admin/${k}`); await page.waitForTimeout(600)

@@ -1,4 +1,4 @@
-// P1016 — starter static ads: 3 per lead type, 1080×1080 and 1080×1350, Deedstone Insurance branding.
+// P1016 — starter static ads: 3 per lead type, 1080×1080 and 1080×1350, Kinward Protection branding.
 // Honest claims only: no rates, no "you qualify", no guaranteed approval, no government or lender look, and no copy
 // that asserts the viewer's personal traits (Meta's personal-attributes rule; insurance runs in the Financial products
 // and services special ad category). RUN: node scripts/p1016-ads.mjs <outDir>  → <outDir>/<type>/<type>-<n>-<size>.png
@@ -12,7 +12,7 @@ const FONTS = new URL('../node_modules/@fontsource/', import.meta.url)
 const font = (fam, w) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/woff2;base64,${readFileSync(new URL(`${fam.toLowerCase()}/files/${fam.toLowerCase()}-latin-${w}-normal.woff2`, FONTS)).toString('base64')}) format('woff2')}`
 const FACES = [font('Urbanist', 700), font('Urbanist', 800), font('Manrope', 500), font('Manrope', 600), font('Manrope', 700)].join('')
 
-// Deedstone Insurance look (ads only; the app keeps its own tokens): ink navy, warm stone, muted gold.
+// Kinward Protection look (ads only; the app keeps its own tokens): ink navy, warm stone, muted gold.
 const C = { ink: '#13233d', ink2: '#1d3354', stone: '#f3efe7', stone2: '#e6dfd2', gold: '#c49a3a', text: '#13233d', mute: '#55627a', onInk: '#f3efe7', onInkMute: '#b9c2d3' }
 
 const ICON = {
@@ -29,7 +29,7 @@ const TYPES = [
   { key: 'mortgage_protection', name: 'Mortgage protection', icon: 'house',
     a: { h: 'Keep the house in the family.', s: 'Mortgage protection is life insurance that can help pay off your home if you pass away.' },
     b: { h: 'Mortgage protection, in plain words', items: ['Life cover sized to what you owe on your home', 'Paid to the people you name if you pass away', 'They choose how to use it, like paying off the mortgage'] },
-    fine: 'Deedstone Insurance is not your lender or a government program. Coverage depends on eligibility and underwriting.' },
+    fine: 'Kinward Protection is not your lender or a government program. Coverage depends on eligibility and underwriting.' },
   { key: 'final_expense', name: 'Final expense', icon: 'candle',
     a: { h: 'Spare your family the funeral bill.', s: 'Final expense life insurance helps cover funeral costs and final bills.' },
     b: { h: 'Final expense, in plain words', items: ['A smaller policy made for end-of-life costs', 'Paid to the person you name', 'A licensed agent helps you find an amount that fits your budget'] },
@@ -45,7 +45,7 @@ const TYPES = [
   { key: 'veterans', name: 'Veterans', icon: 'star',
     a: { h: 'Life insurance options for veterans and military families.', s: 'Compare private life insurance with a licensed agent, by phone.' },
     b: { h: 'Private coverage, explained simply', items: ['Private life insurance, not a VA program', 'Can sit alongside coverage you already have', 'A licensed agent walks you through it by phone'] },
-    fine: 'Deedstone Insurance is not affiliated with the VA or any government agency. Coverage depends on eligibility and underwriting.' },
+    fine: 'Kinward Protection is not affiliated with the VA or any government agency. Coverage depends on eligibility and underwriting.' },
   { key: 'term_life', name: 'Term life', icon: 'calendar',
     a: { h: 'Coverage for the years your family needs it most.', s: 'Term life insurance pays the people you name if you pass away during the term you choose.' },
     b: { h: 'Term life, in plain words', items: ['Pick a term, like 10, 20 or 30 years', 'A set amount paid to the people you name', 'Simple to compare with a licensed agent'] },
@@ -89,7 +89,7 @@ li b{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items
 .cta{margin-top:44px;padding-top:0}
 .gold{color:${C.gold}}`
 
-const brand = '<div class="brand"><i>D</i>Deedstone<small>Insurance</small></div>'
+const brand = '<div class="brand"><i>K</i>Kinward<small>Protection</small></div>'
 const art = t => `<div class="art"><svg viewBox="0 0 64 64">${ICON[t.icon]}</svg></div>`
 const cta = (label = 'See your options') => `<div class="cta"><div class="btn">${label}</div><span>No cost to ask. No obligation.</span></div>`
 const ads = t => [

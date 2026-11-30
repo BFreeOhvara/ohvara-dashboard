@@ -1,6 +1,6 @@
 // P945 — a booked call nobody started is handled automatically, so it never sits on an admin's To-dos (Brayden,
 // Nov 10). At the booked time + 5 minutes with no call started, the VA who has it gets a ping. At + 10 minutes it is
-// offered to the next free VA (the agent's Deedstone number pod first, then anyone free) and the first VA is told. If
+// offered to the next free VA (the agent's Kinward number pod first, then anyone free) and the first VA is told. If
 // nobody can take it, the AI front desk (P932) texts or calls the client to rebook. Pure, so the admin sample, the
 // VA side and node --test share one rule; migration 265 (booked_call_escalation_sweep) runs the same steps on the
 // server every minute.

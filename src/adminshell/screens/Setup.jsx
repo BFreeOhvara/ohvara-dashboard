@@ -49,7 +49,7 @@ function CampaignStep({ c }) {
   return (
     <div className="adm-req">
       <Megaphone size={16} aria-hidden="true" />
-      <span className="tp-grow"><b>{c.campaignReq?.name || `Deedstone · ${c.name} · ${c.agentRef}`}</b>
+      <span className="tp-grow"><b>{c.campaignReq?.name || `Kinward · ${c.name} · ${c.agentRef}`}</b>
         <small>{c.req === 'none' ? 'Make it in Meta Ads Manager from the template, with their agent ID in the ad link' : `${word}${c.campaignReq?.at ? ` · ${c.campaignReq.at}` : ''}`}</small></span>
       <Chip tone={tone}>{word}</Chip>
       {c.req === 'none' && <CampaignButton c={c} primary />}

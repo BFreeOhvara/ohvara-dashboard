@@ -32,7 +32,7 @@ import { NotifSettings } from '../../components/notifications/NotifSettings'
 // Pay rules, Audit log (append-only, every admin action), Bug reports, Preferences. Sample only: the
 // real switches stay on today's /settings page until the backend step, and this page says so.
 // P934 (Brayden, Nov 10): the tabs fit one row at 1440 wide. Settings holds only what is set: the working pages (Bug
-// reports, Deedstone numbers and VA pods (with the P932 hold line), Carrier playbook, Wording to approve, Training,
+// reports, Kinward numbers and VA pods (with the P932 hold line), Carrier playbook, Wording to approve, Training,
 // Compliance) are their own rail pages
 // (screens/Work934.jsx); Lead split and the Call ads switch are gone; there is no Go live card (P950: CC turns live things on with Brayden's yes); Stripe's
 // setup checks are their own tab so no section scrolls. Old ?tab= links land where the section went (MOVED).

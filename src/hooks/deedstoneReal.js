@@ -1,4 +1,4 @@
-// P916 — Deedstone calling for the agent portal, the real side (same shape as template/deedstone.js SAMPLE_DEEDSTONE).
+// P916 — Kinward calling for the agent portal, the real side (same shape as template/deedstone.js SAMPLE_DEEDSTONE).
 // fulfillment-call places the calls; the phone and the call rows come from migration 255's functions and RLS.
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'

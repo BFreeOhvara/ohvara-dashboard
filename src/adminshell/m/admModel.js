@@ -9,7 +9,7 @@ export const ADM_LABEL = { home: 'Home', agents: 'Agents', team: 'Team', message
 export const ADM_SUBS = ['notif', 'search', 'money', 'agent', 'va', 'thread', 'unassigned', 'ai', 'leads', 'lead', 'clients', 'client', 'reports', 'bugs', 'bug', 'payouts', 'plans', 'settings', 'profile', 'tickets', 'ticket', 'deedstone', 'compliance', 'help', 'audit']
 // Screens with their own bottom (a chat box or Message + Call): the tab bar slides away under them.
 export const ADM_OWN_BAR = ['thread', 'search', 'agent', 'va', 'lead', 'client', 'bug', 'ticket']
-// P1002: the Setup TICKETS page is 'tickets' (one ticket: 'ticket'), Deedstone numbers 'deedstone', Compliance
+// P1002: the Setup TICKETS page is 'tickets' (one ticket: 'ticket'), Kinward numbers 'deedstone', Compliance
 // 'compliance', Help and support 'help'. P1099: the phone's Connect page ('setup') is gone.
 // Which tab a sub-screen belongs to when it's opened from an address (not from a tab).
 const HOME_OF = { money: 'home', agent: 'agents', va: 'team', thread: 'messages' }
@@ -19,7 +19,7 @@ const idOf = (pathname, base) => { const m = new RegExp(`^${base}/([^/]+)/?$`).e
 
 // Where an address lands in the app: { tab, sub, id }. The desktop admin addresses keep working on the phone:
 // /admin/agents/<id> is an agent, /admin/fulfillment/<id> a VA, /admin/inbounds is All leads, /admin/pipeline All clients,
-// /admin/billing Reports, /admin/bugs Bug reports, /admin/setup Setup tickets, /admin/numbers Deedstone, /admin/compliance Compliance, /admin/settings the You tab.
+// /admin/billing Reports, /admin/bugs Bug reports, /admin/setup Setup tickets, /admin/numbers Kinward, /admin/compliance Compliance, /admin/settings the You tab.
 export function admRouteOf(pathname, search = '') {
   const q = new URLSearchParams(search || '')
   const page = admPageOf(pathname)

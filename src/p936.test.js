@@ -94,5 +94,5 @@ test('Lines & pods: one card per number, details in a slide-in, settings in thei
   for (const w of ['<Switch', 'dn-meter', 'Chip', 'caller_name']) assert.ok(!card.includes(w), w)
   assert.equal((n.match(/<Drawer\b/g) || []).length, 3)
   assert.match(n, /<HoldLineSettings \/>/)
-  assert.match(src('./adminshell/screens/Work934.jsx'), /NumbersPage = \(\) => <Page label="Deedstone numbers"><DeedstoneNumbers \/><\/Page>/)
+  assert.match(src('./adminshell/screens/Work934.jsx'), /NumbersPage = \(\) => <Page label="Kinward numbers"><DeedstoneNumbers \/><\/Page>/)
 })

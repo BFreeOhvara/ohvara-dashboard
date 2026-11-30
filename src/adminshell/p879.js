@@ -60,7 +60,7 @@ export const VA_METRICS = [
   { id: 'va-andre', name: 'Andre Lewis', ringS: 5, firstCallS: 34, missedRings: 2, handleM: 8.2, wrapS: 62, adherence: 0.88, tasks: 22, transfers: 2, bookings: 6, showRate: 0.5 },
   { id: 'va-omar', name: 'Omar Haddad', ringS: 9, firstCallS: 41, missedRings: 3, handleM: 9.4, wrapS: 131, adherence: 0.81, tasks: 18, transfers: 1, bookings: 4, showRate: 0.5 },
 ]
-export const QA_RUBRIC = ['Greeting and Deedstone name', 'Consent line read where needed', 'Stayed inside the unlicensed line', 'Required lines for the call type', 'Clear next step and outcome saved']
+export const QA_RUBRIC = ['Greeting and Kinward name', 'Consent line read where needed', 'Stayed inside the unlicensed line', 'Required lines for the call type', 'Clear next step and outcome saved']
 export const QA_MIN_PER_WEEK = 5
 export const QA_REVIEWS = [
   { id: 'qa-1', va: 'va-maya', call: 'Gloria Santos · cancel the old policy', when: 'Thu 2:10 PM', scores: [2, 2, 2, 2, 1], by: 'Brayden', flagged: false, dispute: null },
@@ -163,11 +163,11 @@ export const ownerOk = t => t.revenue > 0 && t.vaCost / t.revenue <= OWNER_LIMIT
 export function consentOf(lead) {
   const n = String(lead.id || '').replace(/\D/g, '').padStart(4, '0').slice(-4)
   return {
-    at: `${lead.came}`, wording: 'Deedstone consent v3 (Oct 20)', landing: 'Mortgage protection page v5', page: 'https://deedstone.com/protect',
+    at: `${lead.came}`, wording: 'Kinward consent v3 (Oct 20)', landing: 'Mortgage protection page v5', page: 'https://deedstone.com/protect',
     ip: `72.14.${Number(n.slice(0, 2)) || 18}.${Number(n.slice(2)) || 40}`, cert: `TF-${n}-8C1E-41D2`, keepUntil: 'Nov 2031 (5 years)',
   }
 }
-export const SOURCE_AD = { campaign: 'Deedstone · Mortgage protection', adset: 'TX broad 30-65', ad: 'Napkin math v2', agentId: 'missing' }
+export const SOURCE_AD = { campaign: 'Kinward · Mortgage protection', adset: 'TX broad 30-65', ad: 'Napkin math v2', agentId: 'missing' }
 // Who can take an Unassigned lead: licensed in its state with that lead type switched on. None → "No agent for state".
 export function assignable(agents, lead) {
   return agents.filter(a => a.access && a.states.includes(lead.state) && (lead.kind !== 'live' || a.active))

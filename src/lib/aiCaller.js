@@ -9,13 +9,13 @@ export * from '../../supabase/functions/ai-caller/rules.js'
 
 // DRAFT wording, for Brayden and a lawyer. Nothing here is said to a lead until he approves it and switches the AI on.
 export const DRAFT_WORDS = {
-  opening: 'Hi {first}, this is Deedstone’s virtual assistant, calling about the request you just sent us. Is now a good time for two quick questions?',
+  opening: 'Hi {first}, this is Kinward Protection’s virtual assistant, calling about the request you just sent us. Is now a good time for two quick questions?',
   hold: TRANSFER_WORDS.check, // P903: then light questions while the agent decides (WAIT_QUESTIONS)
   connecting: TRANSFER_WORDS.connecting,
   bounce: TRANSFER_WORDS.bounce,
   agentWill: TRANSFER_WORDS.agentWill, // P902: asks for a person, coverage or price → then Check agent
   noTimes: TRANSFER_WORDS.noTimes,
-  consent: 'The Deedstone form’s consent line must name calls “using an artificial or prerecorded voice” before any lead is called by the AI.',
+  consent: 'The Kinward form’s consent line must name calls “using an artificial or prerecorded voice” before any lead is called by the AI.',
   recording: 'Recording and transcripts: no notice wording yet. The AI runs with recording off until Brayden picks a notice.',
 }
 
@@ -102,7 +102,7 @@ export const AI_QUESTIONS = SCRIPTS.lead.lines.filter(([k, , req]) => req && !['
 // The provider's agent prompt (pasted into Retell / Vapi when Brayden connects one). Draft.
 export function agentPrompt(words = DRAFT_WORDS) {
   return [
-    `You are Deedstone's virtual assistant. Open with exactly: "${words.opening}"`,
+    `You are Kinward Protection's virtual assistant. Open with exactly: "${words.opening}"`,
     `Ask only these, one at a time: ${AI_QUESTIONS.join(' ')}`,
     'Never discuss coverage, prices, carriers or whether they qualify. Never hand the caller to anyone but their agent.',
     `If they ask about coverage or price, or ask for a person: say "${words.agentWill}" and call ask_agent with reason ${Object.keys(ASK_AGENT_REASONS).join(' or ')}. Then follow what it returns, exactly as after qualified.`,

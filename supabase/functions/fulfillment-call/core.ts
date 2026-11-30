@@ -4,7 +4,7 @@
 // One Twilio Conference per call, named for the policy (policy-<id>). The
 // rep's browser is already in it (fulfillment-voice answered the TwiML App);
 // this adds and steers the two outside parties:
-//   ring_client   add the client from the agent's Deedstone number (P916; the
+//   ring_client   add the client from the agent's Kinward number (P916; the
 //                 old single number when the pool is empty).
 //   ring_carrier  add the carrier's service_phone from Ohvara's number.
 //                 Either way, the party already talking is put on hold.
@@ -50,7 +50,7 @@ export interface Store {
   voiceLive(): Promise<boolean>
   openLegs(policyId: string): Promise<Leg[]>
   saveLeg(leg: Partial<Leg> & { call_sid: string }): Promise<void>
-  // P916: the agent's Deedstone number for a call about their client (logs one call on it); null = the old number.
+  // P916: the agent's Kinward number for a call about their client (logs one call on it); null = the old number.
   deedstoneFrom?(agentId: string, kind: string | null, ref: string): Promise<string | null>
 }
 
@@ -153,7 +153,7 @@ export async function act(store: Store, twilio: Twilio, env: Env, userId: string
     if (who === 'client') {
       to = toE164(p!.client_phone)
       if (!to) refuse('No valid client phone on file.', 400, 'no_client_phone')
-      // P916: the client sees their agent's Deedstone number (the same one on every call about them).
+      // P916: the client sees their agent's Kinward number (the same one on every call about them).
       callerId = (await store.deedstoneFrom?.(p!.agent_id, 'va_call', p!.id)) || env.from
     } else {
       to = toE164(await store.carrierPhone(p!.carrier_id))
@@ -220,7 +220,7 @@ export async function act(store: Store, twilio: Twilio, env: Env, userId: string
 
 // P882: the line path (any call type, lines.ts) and the sweep's cron path ride on the same function.
 export type Lines = { store: LineStore; isCron(secret: string): Promise<boolean> }
-// P916: an agent's Call through Deedstone and the phone code call (agentCall.ts).
+// P916: an agent's Call through Kinward and the phone code call (agentCall.ts).
 export type Agents = { store: AgentStore; env: AgentEnv }
 
 export async function handle(req: Request, store: Store, twilio: Twilio, env: Env, lines?: Lines, agents?: Agents): Promise<Response> {

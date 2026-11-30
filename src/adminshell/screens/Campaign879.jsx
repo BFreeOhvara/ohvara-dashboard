@@ -14,7 +14,7 @@ export function CampaignBlock({ agent }) {
   const [w, tone] = CAMPAIGN_STATE[c.status]
   const slow = c.status === 'in_review' && reviewHours(c) > 24
   return (
-    <Block title="Campaign" sub="One campaign per agent in the Deedstone ad account">
+    <Block title="Campaign" sub="One campaign per agent in the Kinward ad account">
       <div className="fx-form-row"><Megaphone size={16} aria-hidden="true" /><span className="tp-grow"><b>{w}</b><small className="tp-sub">{c.at ? `Since ${c.at}` : 'No campaign yet'}{c.reason ? ` · ${c.reason}` : ''}</small></span><Chip tone={tone}>{w}</Chip></div>
       {(c.status === 'rejected' || slow) && <p className="adm-warn-t"><TriangleAlert size={13} aria-hidden="true" />{c.status === 'rejected' ? 'Rejected. An admin fixes it and resubmits.' : `In review ${Math.floor(reviewHours(c))} h. Admins are alerted after 24 h.`}</p>}
     </Block>

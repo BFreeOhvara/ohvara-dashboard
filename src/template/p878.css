@@ -1,5 +1,5 @@
 /* P878 — agent and client screens from the hole check: lead spend sliders and tiers, billing, the five-status
-   board, automatic replies and call tasks, the no-show Undo, setup, results, and the Deedstone pages. Tokens only. */
+   board, automatic replies and call tasks, the no-show Undo, setup, results, and the Kinward pages. Tokens only. */
 
 /* ── Lead spend ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .sp { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -111,7 +111,7 @@
 .wz-stop { padding: 16px; border-radius: 18px; background: var(--ov-stub); }
 .wz-stop b { display: block; font-size: 16px; color: var(--ov-hi); }
 
-/* ── Deedstone pages (what a lead sees) ─────────────────────────────────────────────────────────────────────── */
+/* ── Kinward pages (what a lead sees) ─────────────────────────────────────────────────────────────────────── */
 .dd { min-height: 100vh; padding: 24px 16px 48px; background: var(--ov-page, var(--bg-surface)); color: var(--ov-hi); }
 .dd-in { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .dd-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 20px; font-weight: 700; }

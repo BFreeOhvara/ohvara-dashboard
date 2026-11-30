@@ -1,6 +1,6 @@
--- p916_deedstone — pgTAP checks for supabase/migrations/255_deedstone_numbers.sql (Prompt 916): the Deedstone
+-- p916_deedstone — pgTAP checks for supabase/migrations/255_deedstone_numbers.sql (Prompt 916): the Kinward
 -- number pool (fill to the limit, sticky, hot warning), connect-your-phone codes, an agent's Call checks, calls in
--- finding the right agent, and admin Settings → Deedstone numbers.
+-- finding the right agent, and admin Settings → Kinward numbers.
 --
 -- RUN: `npm run test:sql -- supabase/tests/p916_deedstone.sql` (PGlite, in memory). One transaction, rolled back.
 -- Never run it against Ohvara's live database.
@@ -59,7 +59,7 @@ select is((select count(*)::int from public.deedstone_numbers), 0, 'b3 an agent 
 select pg_temp.as_user('d9160000-0000-4000-8000-000000000001');
 select is((public.admin_deedstone_numbers() ->> 'add_number')::boolean, true, 'b4 empty pool says add a number');
 select is((public.admin_deedstone_number_save(null, '(214) 555-0001', 'Dallas 1')).phone, '+12145550001', 'b5 admin adds a number (E.164)');
-select is((select caller_name from public.deedstone_numbers where phone = '+12145550001'), 'DEEDSTONE INS', 'b6 caller name defaults to DEEDSTONE INS');
+select is((select caller_name from public.deedstone_numbers where phone = '+12145550001'), 'KINWARD PROTECT', 'b6 caller name defaults to KINWARD PROTECT');
 select ok((public.admin_deedstone_number_save(null, '2145550002', 'Dallas 2')).id is not null, 'b7 second number');
 select throws_ok($$ select public.admin_deedstone_number_save(null, '555') $$, '22023', null, 'b8 a bad number is refused');
 select is((public.admin_deedstone_settings(60, 30) ->> 'daily_limit')::int, 60, 'b9 admin sets the limit (60 → two agents a number)');
@@ -109,7 +109,7 @@ select is(public.deedstone_code_confirm((select lpad(((c::int + 1) % 1000000)::t
           'wrong_code', 'd5 a wrong code is refused');
 select is((public.deedstone_code_confirm((select c from code_a))) ->> 'ok', 'true', 'd6 the right code connects the phone');
 select is(public.my_deedstone_phone() ->> 'phone', '+12145550100', 'd7 Settings shows the connected phone');
-select ok(public.my_deedstone_phone() ->> 'number' is null, 'd8 the agent never sees their Deedstone number');
+select ok(public.my_deedstone_phone() ->> 'number' is null, 'd8 the agent never sees their Kinward number');
 select pg_temp.as_owner();
 select public.deedstone_code_begin('d9160000-0000-4000-8000-00000000000b', '2145550200');
 select public.deedstone_code_begin('d9160000-0000-4000-8000-00000000000b', '2145550200');
@@ -132,7 +132,7 @@ select is(public.deedstone_call_begin('d9160000-0000-4000-8000-00000000000b', 'a
           'no_agent_phone', 'e3 Call needs a connected phone');
 create temp table call_a as
   select public.deedstone_call_begin('d9160000-0000-4000-8000-00000000000a', 'a9160000-0000-4000-8000-000000000001', null) as r;
-select is((select r ->> 'from' from call_a), '+12145550001', 'e4 the client sees the agent''s Deedstone number');
+select is((select r ->> 'from' from call_a), '+12145550001', 'e4 the client sees the agent''s Kinward number');
 select is((select r ->> 'agent_phone' from call_a), '+12145550100', 'e5 the agent''s own phone rings first');
 select is(public.deedstone_call_begin('d9160000-0000-4000-8000-00000000000a', 'a9160000-0000-4000-8000-000000000001', null) ->> 'reason',
           'busy', 'e6 one call at a time');

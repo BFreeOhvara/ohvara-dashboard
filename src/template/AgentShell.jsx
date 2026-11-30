@@ -55,7 +55,7 @@ export default function AgentShell({ account }) {
     <AccountProvider value={live}>
       <DataProvider key={mode} impl={real ? REAL : null}>
         <NoteProvider>
-          {/* P916: every Call in the agent portal goes through Deedstone (one call sheet for the whole portal). */}
+          {/* P916: every Call in the agent portal goes through Kinward (one call sheet for the whole portal). */}
           <DeedstoneCallProvider>
           <Routes>
             <Route element={<ShellFrame />}>

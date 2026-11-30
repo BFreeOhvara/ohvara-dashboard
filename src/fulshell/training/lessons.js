@@ -72,7 +72,7 @@ export const LESSONS = [
     script: {
       title: 'Opening a booked call',
       lines: [
-        say('Hi [first name], this is [your first name] with Deedstone, calling at the time we set up. Is now still a good time?', { approve: true }),
+        say('Hi [first name], this is [your first name] with Kinward Protection, calling at the time we set up. Is now still a good time?', { approve: true }),
         hear('Yes, go ahead.'),
         tip('Then the reason for the call: the hand-off, the old policy, the change they asked for.'),
       ],
@@ -98,7 +98,7 @@ export const LESSONS = [
     steps: [
       'When an agent adds clients from their own book, each one gets a Welcome call on your Calendar.',
       'Open it and read who added them and the agent\'s note. Press Start, then Call.',
-      'Say who you are: their agent\'s client care team at Deedstone.',
+      'Say who you are: their agent\'s client care team at Kinward Protection.',
       'Read every detail back (name, phone, email, policy, draft day). Anything wrong: note it and pick Details fixed.',
       'Ask about text updates, word for word. Yes: press Yes, texts are fine (it logs their consent). No: press No texts.',
       'A wrong policy, a payment problem or a coverage question: pick Problem → agent and say what in your note.',
@@ -107,7 +107,7 @@ export const LESSONS = [
     script: {
       title: 'Saying hello',
       lines: [
-        say('Hi [first name], this is [your first name] with [agent]\'s client care team at Deedstone. [Agent] asked us to look after your [carrier] policy from now on: payments, changes, your yearly review. Do you have two minutes so I can check we have your details right?', { approve: true }),
+        say('Hi [first name], this is [your first name] with [agent]\'s client care team at Kinward Protection. [Agent] asked us to look after your [carrier] policy from now on: payments, changes, your yearly review. Do you have two minutes so I can check we have your details right?', { approve: true }),
         tip('Then read each detail back, and ask the text question word for word, from the step.'),
       ],
     },
@@ -141,7 +141,7 @@ export const LESSONS = [
     script: {
       title: 'The cancel call',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone. We\'re cancelling your old [old carrier] policy today. Stay near your phone. You can hold, or hang up and I\'ll ring you back when I reach [old carrier].', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection. We\'re cancelling your old [old carrier] policy today. Stay near your phone. You can hold, or hang up and I\'ll ring you back when I reach [old carrier].', { approve: true }),
         tip('Call the old carrier and hold. When they answer:'),
         say('I\'m helping my friend, who\'s on the other line, cancel their policy.', { approve: true }),
         tip('Merge the client in. They do the talking; you stay on.'),
@@ -175,7 +175,7 @@ export const LESSONS = [
     script: {
       title: 'Opening a save call',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone. I saw you might want to cancel your [carrier] policy. Can I ask what\'s going on? Sometimes there\'s an easy fix.', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection. I saw you might want to cancel your [carrier] policy. Can I ask what\'s going on? Sometimes there\'s an easy fix.', { approve: true }),
       ],
     },
     dos: ['Listen before anything else', 'Fix payment problems on the spot', 'Hand them to their agent live, or book the agent'],
@@ -207,7 +207,7 @@ export const LESSONS = [
     script: {
       title: 'Starting a change call',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone. [Agent] asked me to help you update your [beneficiary / address / draft date] with [carrier]. Is now a good time?', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection. [Agent] asked me to help you update your [beneficiary / address / draft date] with [carrier]. Is now a good time?', { approve: true }),
       ],
     },
     dos: ['Use the carrier\'s easiest way shown on the call', 'Record the exact result'],
@@ -237,7 +237,7 @@ export const LESSONS = [
     script: {
       title: 'Calling back',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone, calling back like you asked. Is now still a good time?', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection, calling back like you asked. Is now still a good time?', { approve: true }),
       ],
     },
     dos: ['Call at the booked time', 'Move it when they ask', 'Say you are calling back like they asked'],
@@ -265,7 +265,7 @@ export const LESSONS = [
     script: {
       title: 'Packet check',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone. Quick check: has your policy packet from [carrier] arrived yet, by mail or email?', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection. Quick check: has your policy packet from [carrier] arrived yet, by mail or email?', { approve: true }),
       ],
     },
     dos: ['Check mail AND email', 'Resend through the carrier', 'Tell the client what the carrier said'],
@@ -295,7 +295,7 @@ export const LESSONS = [
     script: {
       title: 'Failed payment call',
       lines: [
-        say('Hi [first name], it\'s [your first name] with Deedstone. I\'m calling because your [carrier] payment didn\'t go through on [date]. These things happen. I can help you sort it out with them now.', { approve: true }),
+        say('Hi [first name], it\'s [your first name] with Kinward Protection. I\'m calling because your [carrier] payment didn\'t go through on [date]. These things happen. I can help you sort it out with them now.', { approve: true }),
       ],
     },
     dos: ['Call within one business day', 'Keep the carrier on the line for payment changes', 'Note what was changed, never the numbers'],
@@ -333,13 +333,13 @@ export const LESSONS = [
     id: 'inbound',
     quiz: true,
     title: 'Answering a call that comes in',
-    job: 'A call rings in: answer as Deedstone, find out what they need, and route it.',
+    job: 'A call rings in: answer as Kinward Protection, find out what they need, and route it.',
     minutes: 6,
     why: 'The first ten seconds decide whether a caller trusts us. A clear, warm greeting keeps them on the line.',
     steps: [
       'A call rings in the phone on the left rail. It slides open by itself. Answer quickly: after 15 seconds it rings the next free VA.',
-      'Clients call our team, not their agent. A call rings the VA who last talked with that caller first, then the VAs on that Deedstone number, then any free VA. Nobody free: a callback is booked.',
-      'Greet with the Deedstone greeting and your first name.',
+      'Clients call our team, not their agent. A call rings the VA who last talked with that caller first, then the VAs on that Kinward number, then any free VA. Nobody free: a callback is booked.',
+      'Greet with the Kinward greeting and your first name.',
       'Find out what they need. A payment, a change or a packet is yours to help with.',
       'Coverage or price question: press Check agent and hand them over live (a warm hand-off). If the agent can\'t take it, book the agent\'s calendar.',
       'Log the result straight after (see Logging every call).',
@@ -348,7 +348,7 @@ export const LESSONS = [
     script: {
       title: 'The greeting',
       lines: [
-        say('Thanks for calling Deedstone, this is [your first name]. How can I help you today?', { approve: true }),
+        say('Thanks for calling Kinward Protection, this is [your first name]. How can I help you today?', { approve: true }),
         hear('My payment didn\'t go through this month.'),
         say('I can help with that. Let me pull up your policy.', { approve: true }),
       ],
@@ -357,7 +357,7 @@ export const LESSONS = [
     donts: ['Don\'t say Ohvara', 'Don\'t quote or advise', 'Don\'t put a caller on hold without asking first'],
     portal: { shot: 'phone-ring', clicks: [{ spot: 'answer', text: 'Answer. The call keeps its time and notes here' }, { spot: 'opencall', text: 'Open the call, to see the full record' }] },
     check: [
-      ok('How do you answer a call that comes in?', ['"Hello?"', '"Thanks for calling Deedstone, this is [name]. How can I help you today?"', '"Ohvara insurance, go ahead"', '"Who is this?"'], 1, 'Deedstone, your first name, and an open question.'),
+      ok('How do you answer a call that comes in?', ['"Hello?"', '"Thanks for calling Kinward Protection, this is [name]. How can I help you today?"', '"Ohvara insurance, go ahead"', '"Who is this?"'], 1, 'Kinward Protection, your first name, and an open question.'),
       ok('You slide the phone away during a call. What happens?', ['The call ends', 'The call keeps going. The phone tucks into the left rail with a green timer', 'The caller is put on hold', 'The call moves to another VA'], 1, 'Sliding it away never hangs up. The red button does.'),
       ok('The caller has a question about their existing policy. Next step?', ['Answer it yourself', 'Add caller, pick their agent, then Merge: a warm hand-off', 'Tell them to call the carrier', 'Take a message and forget it'], 1, 'Policy questions are the agent\'s. Bring them onto the call.'),
       ok('A call rings you and you don\'t answer. What happens?', ['It rings until you answer', 'After 15 seconds it rings the next free VA', 'The caller gets voicemail at once', 'The call is dropped'], 1, 'After 15 seconds it moves to the next free VA.'),
@@ -488,7 +488,7 @@ export const LESSONS = [
       'Never promise anything: not approval, not a price, not a date a policy will start.',
       'Never give advice. Which policy, how much cover, whether to keep or drop a policy: all of that goes to the agent.',
       'Never tell anyone to drop or stop paying a policy.',
-      'To clients we are Deedstone. Never name Ohvara to a client.',
+      'To clients we are Kinward Protection. Never name Ohvara to a client.',
       'When a question is outside your role, say so kindly and pass it to the agent (Send to agent).',
     ],
     script: {
@@ -500,12 +500,12 @@ export const LESSONS = [
         say('That\'s one for your licensed agent, so you get the right answer for you. I\'ll pass that to your agent, so they can go over it with you.', { approve: true }),
       ],
     },
-    dos: ['Say "I\'ll pass that to your agent"', 'Use Send to agent for coverage or advice questions', 'Say Deedstone to clients'],
+    dos: ['Say "I\'ll pass that to your agent"', 'Use Send to agent for coverage or advice questions', 'Say Kinward Protection to clients'],
     donts: ['No prices or "around about" numbers', 'No promises of approval or start dates', 'Never tell someone to drop a policy', 'Never name Ohvara to a client'],
     portal: { shot: 'task', clicks: [{ spot: 'sendagent', text: 'Send to agent: for any coverage, price or advice question' }] },
     check: [
       ok('A client asks roughly how much more cover would cost. You say:', ['"Usually about $40 a month"', '"That\'s one for your agent. I\'ll pass it to them."', '"It\'s cheaper than your current one"', '"I can\'t tell you that"'], 1, 'Never quote, even roughly. Pass it to the agent kindly.'),
-      ok('What company name do clients hear from you?', ['Ohvara', 'Deedstone', 'The carrier\'s name', 'Your agent\'s agency'], 1, 'Clients only ever hear Deedstone.'),
+      ok('What company name do clients hear from you?', ['Ohvara', 'Kinward Protection', 'The carrier\'s name', 'Your agent\'s agency'], 1, 'Clients only ever hear Kinward Protection.'),
       ok('A client asks if they should stop paying their old policy. You:', ['Tell them yes, to save money', 'Tell them no', 'Pass it to their agent with Send to agent', 'Hang up'], 2, 'Advice goes to the licensed agent. Never tell anyone to drop a policy.'),
       ok('Which of these is fine to say?', ['"You\'re sure to be approved"', '"Your policy starts Monday"', '"I\'ll pass that to your agent, so they can go over it with you"', '"This is the best policy for you"'], 2, 'No promises and no advice. Passing it on is always fine.'),
     ],

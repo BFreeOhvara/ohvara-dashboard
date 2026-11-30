@@ -1,6 +1,6 @@
 -- p929_test_accounts — pgTAP checks for supabase/migrations/260_test_accounts.sql + 261 (Prompt 929): the test accounts are a
 -- sandbox. A test agent's work only reaches test VAs, real work never reaches a test VA, the AI caller and GoHighLevel
--- never see a test agent's leads, test VAs can't be on a Deedstone number, and nobody signed in can change is_test.
+-- never see a test agent's leads, test VAs can't be on a Kinward number, and nobody signed in can change is_test.
 --
 -- RUN: `npm run test:sql -- supabase/tests/p929_test_accounts.sql` (PGlite, in memory). One transaction, rolled back.
 -- Never run it against Ohvara's live database.
@@ -114,7 +114,7 @@ insert into public.deedstone_numbers (id, phone, label) values ('f9290000-0000-4
 select pg_temp.as_user('d9290000-0000-4000-8000-000000000001');
 select throws_ok($$ select public.admin_set_number_pod('f9290000-0000-4000-8000-000000000001',
     array['e9290000-0000-4000-8000-000000000001', 'e9290000-0000-4000-8000-000000000002']::uuid[]) $$,
-  '22023', 'Test accounts can''t be on a number', 'e2 a test VA cannot be on a Deedstone number');
+  '22023', 'Test accounts can''t be on a number', 'e2 a test VA cannot be on a Kinward number');
 select pg_temp.as_owner();
 
 select * from finish();

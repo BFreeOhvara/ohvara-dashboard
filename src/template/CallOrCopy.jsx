@@ -2,9 +2,9 @@ import { Phone, Copy } from 'lucide-react'
 import { useNote } from './kit'
 import './leads873.css'
 
-// P898/P899: the number with a copy button, in every lead and client pop-up. P916: Call goes through Deedstone at
+// P898/P899: the number with a copy button, in every lead and client pop-up. P916: Call goes through Kinward at
 // every width (it was tap-to-call on phones only): the agent's own phone rings first, then the client is dialed from
-// the agent's Deedstone number (DeedstoneCall.jsx). target = lib/deedstoneCall targetOf('lead' | 'client', item).
+// the agent's Kinward number (DeedstoneCall.jsx). target = lib/deedstoneCall targetOf('lead' | 'client', item).
 import { DeedstoneCallButton } from './DeedstoneCall'
 export function CallOrCopy({ phone, target, closed, onCall, label = 'Call' }) {
   const note = useNote()

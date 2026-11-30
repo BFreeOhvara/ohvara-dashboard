@@ -1,4 +1,4 @@
--- p924_client_line — pgTAP checks for supabase/migrations/258_client_line.sql (Prompt 924): a call to a Deedstone
+-- p924_client_line — pgTAP checks for supabase/migrations/258_client_line.sql (Prompt 924): a call to a Kinward
 -- number rings the VA who last talked with the caller, then the number's pod, then any free VA; client texts become a
 -- task and a drafted reply; the check is the day after the draft; a save call that can't be saved closes the client
 -- with the reason; one set of hours.

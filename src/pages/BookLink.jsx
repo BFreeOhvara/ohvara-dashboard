@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 // P1100 — the booking link in the aged-lead texts (portal.ohvara.com/b/<token>). No login: the token is the key, and
 // the page only ever gets the person's first name, the agent's first name and open times (book_link_view). Picking a
 // time books it on the agent's calendar (book_link_pick → reactivation_text_book). Times show in the visitor's zone.
-// The page says Deedstone (the name the texts use), never Ohvara.
+// The page says Kinward (the name the texts use), never Ohvara.
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)'
 const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -107,7 +107,7 @@ export default function BookLink() {
 
   return (
     <div style={shell}>
-      <p style={{ margin: '0 0 24px', fontSize: 18, fontWeight: 600, letterSpacing: '0.02em', color: 'var(--text-primary)' }}>Deedstone</p>
+      <p style={{ margin: '0 0 24px', fontSize: 18, fontWeight: 600, letterSpacing: '0.02em', color: 'var(--text-primary)' }}>Kinward Protection</p>
       <div style={panel}>{body}</div>
     </div>
   )

@@ -65,7 +65,7 @@ export interface Store extends Pick<VoiceStore, 'voiceLive' | 'helpCall' | 'upda
   // The lead goes back to the VA queue as a callback in 5 minutes (va_outcome callback).
   scheduleCallback(leadId: string): Promise<void>
   setLeadTransferStatus(leadId: string, status: 'connected' | 'dropped'): Promise<void>
-  // P916: the agent's Deedstone number (kind logs one call on it; null = no log); null = HELP_TRACKING_NUMBER.
+  // P916: the agent's Kinward number (kind logs one call on it; null = no log); null = HELP_TRACKING_NUMBER.
   deedstoneFrom?(agentId: string, kind: string | null, ref: string): Promise<string | null>
 }
 
@@ -166,7 +166,7 @@ async function clearOthers(store: Store, env: Env, c: Check, why: keyof typeof C
 }
 
 // The agent's phone leg, for a real transfer or the Setup test call.
-// P916: from = the agent's Deedstone number, so the transfer rings their phone as Deedstone.
+// P916: from = the agent's Kinward number, so the transfer rings their phone as Kinward.
 export function agentCallParams(env: Env, to: string, checkId: string, from?: string | null): Record<string, string | string[]> {
   const q = (event: string) => `${env.voiceUrl}?${new URLSearchParams({ event, check: checkId })}`
   return {
@@ -500,7 +500,7 @@ export function whisperWords(s: Summary, test: boolean, via: 'va' | 'ai' = 'va')
   if (test) return 'This is your Ohvara test transfer. Press 1 to pass the test.'
   if (via === 'ai') {
     const bits = [s.name || 'a caller', s.age ? `${s.age}` : null, s.state || null, s.need ? String(s.need).toLowerCase() : null].filter(Boolean)
-    return `Deedstone live caller: ${bits.join(', ')}.`
+    return `Kinward live caller: ${bits.join(', ')}.`
   }
   const bits = [s.name || 'A lead', s.age ? `${s.age}` : null, s.state ? `from ${s.state}` : null, s.need ? `looking for ${s.need}` : null].filter(Boolean)
   return `Ohvara live transfer${s.your_client ? ', your client' : ''}. ${bits.join(', ')}. Press 1 to take the call.`

@@ -1,12 +1,12 @@
-// P916 — admin Settings → Deedstone numbers, as plain logic (no React, no network). The pool of Ohvara's Twilio
-// numbers, all branded "Deedstone Insurance" (CNAM DEEDSTONE INS). Each agent is quietly given one and keeps it;
+// P916 — admin Settings → Kinward numbers, as plain logic (no React, no network). The pool of Ohvara's Twilio
+// numbers, all branded "Kinward Protection" (CNAM KINWARD PROTECT). Each agent is quietly given one and keeps it;
 // a number takes agents until its daily calls would pass the limit, then the next agent gets the next number.
 // Real rows: admin_deedstone_numbers() (supabase/migrations/255_deedstone_numbers.sql). Agents never see any of this.
 
 export const DEFAULT_LIMIT = 120
 export const DEFAULT_ESTIMATE = 30
 export const HOT_SHARE = 0.9
-export const CALLER_NAME = 'DEEDSTONE INS'
+export const CALLER_NAME = 'KINWARD PROTECT'
 
 const day = (back, now = new Date('2026-11-09T12:00:00-06:00')) => {
   const d = new Date(now); d.setDate(d.getDate() - back); return d.toISOString().slice(0, 10)
@@ -32,10 +32,10 @@ export const isFull = (n, limit, estimate) => n.load + estimate > limit
 export function poolWarning(pool) {
   // P952: reactivation numbers aren't given to agents, so they don't count here.
   const act = (pool.numbers || []).filter(n => n.active && n.pool !== 'reactivation')
-  if (!act.length) return { tone: 'warn', text: 'No Deedstone numbers yet. Calls go out from the old single number until you add one.' }
+  if (!act.length) return { tone: 'warn', text: 'No Kinward numbers yet. Calls go out from the old single number until you add one.' }
   const hot = act.filter(n => isHot(n, pool.limit))
   const room = act.filter(n => !isHot(n, pool.limit) && !isFull(n, pool.limit, pool.estimate))
-  if (!room.length) return { tone: 'warn', text: 'Add a number: every Deedstone number is near its daily limit. New agents are being doubled up.' }
+  if (!room.length) return { tone: 'warn', text: 'Add a number: every Kinward number is near its daily limit. New agents are being doubled up.' }
   if (hot.length) return { tone: 'warn', text: `${hot.map(n => shownPhone(n.phone)).join(', ')} ${hot.length === 1 ? 'is' : 'are'} running hot today. Add a number soon.` }
   return null
 }
@@ -50,9 +50,9 @@ export const barOf = (calls, limit) => Math.min(1, (Number(calls) || 0) / Math.m
 
 // Branding steps for the owner (nothing is signed up for from the portal).
 export const BRANDING_STEPS = [
-  ['Twilio business profile + STIR/SHAKEN', 'Trust Hub: register Ohvara (Deedstone) and put every pool number on it, so calls are signed "A" (fully attested).'],
+  ['Twilio business profile + STIR/SHAKEN', 'Trust Hub: register Ohvara (Kinward) and put every pool number on it, so calls are signed "A" (fully attested).'],
   ['Caller name (CNAM)', `Register ${CALLER_NAME} on each number (Twilio CNAM, after the business profile is approved). Landlines and some carriers show this.`],
-  ['Branded calling on cell phones', 'A branded-calling service (Twilio Branded Calls, or First Orion / Hiya) so "Deedstone Insurance" shows on mobiles.'],
+  ['Branded calling on cell phones', 'A branded-calling service (Twilio Branded Calls, or First Orion / Hiya) so "Kinward Protection" shows on mobiles.'],
   ['Keep the numbers off spam lists', 'Register every number free at the Free Caller Registry (freecallerregistry.com: AT&T, T-Mobile, Verizon).'],
-  ['One number for calls and texts', 'Check whether these same numbers can send texts under the approved A2P campaign, so each client has one Deedstone contact.'],
+  ['One number for calls and texts', 'Check whether these same numbers can send texts under the approved A2P campaign, so each client has one Kinward contact.'],
 ]

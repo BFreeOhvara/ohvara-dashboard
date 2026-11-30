@@ -1,6 +1,6 @@
-// P916 — an agent's Call through Deedstone, as plain logic (no React; the network only in callDeedstone, which takes
+// P916 — an agent's Call through Kinward, as plain logic (no React; the network only in callDeedstone, which takes
 // the client). Tapping Call rings the agent's own connected phone first; when they answer and press 1, the client is
-// dialed from the agent's Deedstone number, so the client only ever sees "Deedstone Insurance". The agent never sees
+// dialed from the agent's Kinward number, so the client only ever sees "Kinward Protection". The agent never sees
 // that number. Screens: template/DeedstoneCall.jsx (the call sheet), Settings → Hours and calls (connect your phone).
 
 // fulfillment-call, with the error body unwrapped (supabase.functions.invoke hides it behind error.context).
@@ -17,9 +17,9 @@ export async function callDeedstone(db, action, body = {}) {
 
 // What the call sheet says at each step (deedstone_calls.status).
 export const CALL_STEPS = {
-  calling_agent: { title: 'Calling your phone', sub: 'Answer it, then press 1. We’ll dial {first} from Deedstone.' },
-  agent_on: { title: 'Press 1 on your phone', sub: 'Then we dial {first}. They’ll see Deedstone Insurance.' },
-  calling_client: { title: 'Ringing {first}', sub: 'From your Deedstone number. Stay on your phone.' },
+  calling_agent: { title: 'Calling your phone', sub: 'Answer it, then press 1. We’ll dial {first} from Kinward.' },
+  agent_on: { title: 'Press 1 on your phone', sub: 'Then we dial {first}. They’ll see Kinward Protection.' },
+  calling_client: { title: 'Ringing {first}', sub: 'From your Kinward number. Stay on your phone.' },
   live: { title: 'On the call with {first}', sub: 'Talk on your phone. Hang up there or here when you’re done.' },
   ended: { title: 'Call ended', sub: '' },
 }
@@ -39,7 +39,7 @@ export const END_WORDS = {
   stale: 'Call ended.',
 }
 
-// Refusals that mean Deedstone calling isn't on yet (pre-launch): the sheet offers the old tap-to-call so agents
+// Refusals that mean Kinward calling isn't on yet (pre-launch): the sheet offers the old tap-to-call so agents
 // aren't stuck until calling goes live.
 export const NOT_ON_YET = ['voice_off', 'not_configured', 'no_number']
 

@@ -1,4 +1,4 @@
-// P916 — admin Settings → Deedstone numbers, the real side (migration 255). Not applied yet → the page says so and
+// P916 — admin Settings → Kinward numbers, the real side (migration 255). Not applied yet → the page says so and
 // shows nothing real, never an error.
 import { supabase } from '../lib/supabase'
 
@@ -26,7 +26,7 @@ export async function savePoolSettings(limit, estimate) {
   if (error) throw fail(error, 'Couldn’t save.')
   return data
 }
-// Every Deedstone number's Voice URL in Twilio (calls in, and the agent-call bridge).
+// Every Kinward number's Voice URL in Twilio (calls in, and the agent-call bridge).
 export const VOICE_URL = `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/help-voice`
 
 // P924 — the VA pod on each number (258): who answers clients who call or text it.

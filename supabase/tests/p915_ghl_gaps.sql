@@ -63,7 +63,7 @@ select is((select count(*)::int from public.notifications n join public.profiles
           0, 'b9 only admins hear about unmatched leads');
 
 -- ── c. "Campaign created" from GoHighLevel ──────────────────────────────────
-select is(public.ghl_campaign_created('{"agent_id":"DS-OWEN","campaign_id":"ghlc-owen-1","fb_campaign_id":"120210001","campaign_name":"Deedstone · Owen Fisher · DS-OWEN","lead_type":"booked_appointment"}')->>'agent_id',
+select is(public.ghl_campaign_created('{"agent_id":"DS-OWEN","campaign_id":"ghlc-owen-1","fb_campaign_id":"120210001","campaign_name":"Kinward · Owen Fisher · DS-OWEN","lead_type":"booked_appointment"}')->>'agent_id',
           'f9150000-0000-4000-8000-00000000000b', 'c1 the campaign is saved on Owen');
 select is((select link_ref || '|' || fb_campaign_id || '|' || lead_type from public.ghl_campaign_agents where campaign_id = 'ghlc-owen-1'),
           'DS-OWEN|120210001|appts', 'c2 with the link ref, the Meta ID and the lead type');

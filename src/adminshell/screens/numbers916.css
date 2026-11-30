@@ -1,4 +1,4 @@
-/* P916 — admin Settings → Deedstone numbers (Numbers916.jsx). Tokens only (DESIGN.md). */
+/* P916 — admin Settings → Kinward numbers (Numbers916.jsx). Tokens only (DESIGN.md). */
 .dn-head .tp-row { gap: 10px; align-items: center; }
 .dn-info { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; color: var(--ov-mid); line-height: 1.45; }
 .dn-info > svg { flex: none; margin-top: 2px; color: var(--ov-mute); }

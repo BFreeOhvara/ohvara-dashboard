@@ -45,7 +45,7 @@ export function AiCallerSettings() {
   const [words, setWords] = useState(false)
   return (
     <>
-      <header className="fx-form-h"><h2>AI caller</h2><p>An AI calls every new form lead within {AI_RULES.firstCallSecs} seconds, says it{'’'}s Deedstone{'’'}s virtual assistant, then books it or checks the agent for a transfer. It never hands a new lead to a VA; calls people make to us still ring a VA.</p></header>
+      <header className="fx-form-h"><h2>AI caller</h2><p>An AI calls every new form lead within {AI_RULES.firstCallSecs} seconds, says it{'’'}s Kinward{'’'}s virtual assistant, then books it or checks the agent for a transfer. It never hands a new lead to a VA; calls people make to us still ring a VA.</p></header>
       {/* P950: no on/off switch in the portal (Ohvara turns it on with Brayden's yes); this section is how it calls. Two columns, no scroll:
           the wording and the call rules open in a slide-in. */}
       <div className="tp-row tp-wrap"><AiSlot provider={d.provider} /><SampleTag>Sample</SampleTag><span className="ai-golive"><Power size={14} aria-hidden="true" />The AI caller is {live ? 'on' : 'off'}. Ohvara turns it on with Brayden{'’'}s yes.</span></div>

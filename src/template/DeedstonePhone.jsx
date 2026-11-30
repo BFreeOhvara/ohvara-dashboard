@@ -7,9 +7,9 @@ import { CODE_WORDS, codeOk, shown } from '../lib/deedstoneCall'
 import { SAMPLE_CODE } from './deedstone.js'
 import './deedstone916.css'
 
-// P916 — Settings → Hours and calls: "Your phone for Deedstone calls". Calls through Deedstone ring this phone first,
-// then dial the client from Deedstone, so the client never sees it. Confirmed by a short voice call that reads a
-// 6-digit code (works while texting is off). Required before Call works. The agent never sees a Deedstone number.
+// P916 — Settings → Hours and calls: "Your phone for Kinward calls". Calls through Kinward ring this phone first,
+// then dial the client from Kinward, so the client never sees it. Confirmed by a short voice call that reads a
+// 6-digit code (works while texting is off). Required before Call works. The agent never sees a Kinward number.
 export function DeedstonePhone() {
   const ds = useDeedstone()
   const sample = useDataSource() === 'sample'
@@ -51,8 +51,8 @@ export function DeedstonePhone() {
     <section className="ds-phone" aria-labelledby="ds-phone-h">
       <div className="ds-phone-h">
         <div className="tp-grow">
-          <b id="ds-phone-h">Your phone for Deedstone calls</b>
-          <p className="tp-sub">Tap Call on a lead or client: this phone rings, you press 1, and we dial them. They see Deedstone Insurance, never your number.</p>
+          <b id="ds-phone-h">Your phone for Kinward calls</b>
+          <p className="tp-sub">Tap Call on a lead or client: this phone rings, you press 1, and we dial them. They see Kinward Protection, never your number.</p>
         </div>
         {me.loading ? null : me.phone ? <Chip tone="green">Connected</Chip> : <Chip tone="warn">Needed to call</Chip>}
       </div>

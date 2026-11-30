@@ -29,7 +29,7 @@ export async function retellSetup(f: Fetch, key: string, webhookUrl: string, a: 
 
 export async function retellNumber(f: Fetch, key: string, agentId: string, areaCode: number) {
   const r = await call(f, key, 'POST', '/create-phone-number', {
-    area_code: areaCode, country_code: 'US', nickname: 'Deedstone AI (tests)', outbound_agents: [{ agent_id: agentId, weight: 1 }], allowed_outbound_country_list: ['US'],
+    area_code: areaCode, country_code: 'US', nickname: 'Kinward Protection AI (tests)', outbound_agents: [{ agent_id: agentId, weight: 1 }], allowed_outbound_country_list: ['US'],
   })
   return { phone_number: r.phone_number, pretty: r.phone_number_pretty ?? null }
 }
@@ -50,7 +50,7 @@ export async function retellNumbers(f: Fetch, key: string) {
 // call's variables and metadata, sends each turn, and returns a compact log: agent words, function calls and replies.
 export async function retellChat(f: Fetch, key: string, a: { llmId: string; chatAgentId: string | null; vars: Record<string, unknown>; metadata: Record<string, string>;
   turns: string[]; onChat: (chatId: string) => Promise<void>; onTurn: (log: string[]) => Promise<void> }) {
-  const chatAgentId = a.chatAgentId || (await call(f, key, 'POST', '/create-chat-agent', { agent_name: 'Deedstone VA (chat tests)', response_engine: { type: 'retell-llm', llm_id: a.llmId } })).agent_id
+  const chatAgentId = a.chatAgentId || (await call(f, key, 'POST', '/create-chat-agent', { agent_name: 'Kinward Protection VA (chat tests)', response_engine: { type: 'retell-llm', llm_id: a.llmId } })).agent_id
   const vars = Object.fromEntries(Object.entries(a.vars).map(([k, v]) => [k, v == null ? '' : String(v)]))
   const chat = await call(f, key, 'POST', '/create-chat', { agent_id: chatAgentId, metadata: a.metadata, retell_llm_dynamic_variables: vars })
   await a.onChat(chat.chat_id)

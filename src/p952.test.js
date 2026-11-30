@@ -34,7 +34,7 @@ test('a reactivation call: own switch (not the fresh-lead one), reactivation ope
   const f = fakes({ live: false })
   const r = await core.start(f.store, f.provider, f.env, f.call.id)
   assert.equal(r.ok, true)
-  assert.match(f.got().vars.opening, /^Hey Ann, this is Max with Deedstone Insurance\. A while back you’d asked about mortgage protection/)
+  assert.match(f.got().vars.opening, /^Hey Ann, this is Max with Kinward Protection\. A while back you’d asked about mortgage protection/)
   assert.equal(f.got().vars.reactivation, 'yes')
   assert.equal(f.got().vars.leave_voicemail, 'yes')
   assert.equal(f.got().from, '+15125550199')

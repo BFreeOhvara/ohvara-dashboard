@@ -35,8 +35,8 @@ export function NeedList({ items, onDone, empty = 'Nothing waiting on you. We te
   )
 }
 
-// A Call button, 44 px round (or wide). P916: with `to` (lib/deedstoneCall targetOf) it calls through Deedstone: the
-// agent's phone rings first, then the client is dialed and sees Deedstone Insurance. Without `to`, tap-to-call.
+// A Call button, 44 px round (or wide). P916: with `to` (lib/deedstoneCall targetOf) it calls through Kinward: the
+// agent's phone rings first, then the client is dialed and sees Kinward Protection. Without `to`, tap-to-call.
 export const CallBtn = ({ phone, to, label = 'Call', big = false }) => {
   if (!phone) return null
   const cls = big ? 'mx-btn is-primary is-wide' : 'mx-call'

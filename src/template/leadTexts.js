@@ -1,25 +1,25 @@
 // P873 — the texts a lead gets, word for word from the drafts the text workflow will send
-// (the lead-workflow-sms templates). Leads see Deedstone, so the sender name reads Deedstone here;
+// (the lead-workflow-sms templates). Leads see Kinward, so the sender name reads Kinward here;
 // the opt-out line is still pending lawyer review, so it is left off and the timeline says so once.
 // src/leadLifecycle.test.js keeps these in step with the workflow drafts. Agents see them as previews: nothing sends until
 // the texting is switched on.
 
-export const SENDER = 'Deedstone'
+export const SENDER = 'Kinward Protection'
 
 export const LEAD_TEXTS = {
   // P902: no welcome text on arrival. A new lead gets a call first; these start from the call's outcome.
-  not_reached_d0: "Hi [Lead first name], it's Deedstone. We just tried to call about the life insurance info you asked for. Pick a time that works for you: [Reschedule link]",
+  not_reached_d0: "Hi [Lead first name], it's Kinward Protection. We just tried to call about the life insurance info you asked for. Pick a time that works for you: [Reschedule link]",
   not_reached_d1: 'Hi [Lead first name], following up on your mortgage protection request. When is a good time for a quick call with a licensed agent?',
   not_reached_d3: "Hi [Lead first name], we're still happy to help with mortgage protection. Reply with a day and time that works and we'll set it up.",
   not_reached_d7: 'Hi [Lead first name], one more check-in on your mortgage protection request. Reply any time and a licensed agent will reach out.',
-  not_reached_monthly: "Hi [Lead first name], checking in from Deedstone. If you still want help with mortgage protection, reply here and we'll set up a call.",
+  not_reached_monthly: "Hi [Lead first name], checking in from Kinward Protection. If you still want help with mortgage protection, reply here and we'll set up a call.",
   confirm: "You're set, [Lead first name]. [Agent first name] will call you on [Appointment time]. Reply C to confirm or change it here: [Reschedule link]",
   reminder_day_before: 'Hi [Lead first name], a reminder: [Agent first name] calls you tomorrow, [Appointment time]. Reply C to confirm or change it here: [Reschedule link]',
   reminder_morning: 'Good morning [Lead first name]! [Agent first name] calls you today, [Appointment time]. Need a different time? [Reschedule link]',
   reminder_1h: 'Hi [Lead first name], your call with [Agent first name] starts in about an hour, at [Appointment time]. Need to reschedule? [Reschedule link]',
   no_show_rebook: "Hi [Lead first name], sorry we missed you. We'll call shortly to find a new time, or reply here with one that works for you.",
   // Not in the workflow drafts yet: the one text after STOP (P873 draft, same shape as recovery-sms STOP_REPLY).
-  stop_confirm: "Deedstone: You're opted out and won't get more texts. Reply START to opt back in.",
+  stop_confirm: "Kinward Protection: You're opted out and won't get more texts. Reply START to opt back in.",
 }
 
 // P878 — new automatic texts the front end shows as previews. DRAFT wording: not in the workflow drafts yet and not
@@ -30,7 +30,7 @@ export const DRAFT_TEXTS = {
   // The agent can't make a booked appointment: an apology and the same rebook link.
   cant_make_it: "Hi [Lead first name], [Agent first name] can't make your call on [Appointment time] and is sorry for the change. Pick a new time here: [Rebook link]",
   // Follow up: the agent sends a link so the client books on the agent's calendar.
-  booking_link: 'Hi [Lead first name], [Agent first name] here from Deedstone. Pick a time that suits you for our next call: [Booking link]',
+  booking_link: 'Hi [Lead first name], [Agent first name] here from Kinward Protection. Pick a time that suits you for our next call: [Booking link]',
   // P910 (Lead Text Workflows section 7): the agent's follow-up call, the day before and the morning of.
   follow_day_before: '[Agent first name] will give you a call tomorrow at [Appointment time].',
   follow_morning: 'Good morning [Lead first name]! [Agent first name] calls you today at [Appointment time]. Need a different time? [Reschedule link]',

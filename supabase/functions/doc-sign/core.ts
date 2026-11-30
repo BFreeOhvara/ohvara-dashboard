@@ -11,7 +11,7 @@ export const CONSENT_VERSION = 'esign-v1'
 // DRAFT wording, needs Brayden's OK before going live (legal wording people read).
 export const CONSENT_TEXT =
   'I agree to sign this form electronically. My typed name is my signature and has the same effect as signing ' +
-  'on paper. I can ask Deedstone for a paper copy at no cost, and I can choose not to sign.'
+  'on paper. I can ask Kinward Protection for a paper copy at no cost, and I can choose not to sign.'
 
 export const MAX_UPLOAD = 10 * 1024 * 1024
 export const UPLOAD_TYPES: Record<string, string> = {

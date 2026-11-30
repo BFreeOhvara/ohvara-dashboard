@@ -160,12 +160,12 @@ test('Submit matches the agent\'s leads and clients by name or phone and fills t
   assert.equal(stageChipOf({ stage: 'calling', tries: 2 }), 'Calling, try 2 of 3')
 })
 
-test('lead texts are the workflow drafts word for word, with Deedstone as the sender', () => {
+test('lead texts are the workflow drafts word for word, with Kinward as the sender', () => {
   const ts = readFileSync('supabase/functions/lead-workflow-sms/templates.ts', 'utf8')
   const drafts = Object.fromEntries([...ts.matchAll(/export const DRAFT_(\w+) =\s*\n\s*[`'"](.*?)[`'"]\r?\n/g)].map(([, k, v]) => [k.toLowerCase(), v]))
   assert.equal(Object.keys(drafts).length, 10)
   for (const [k, v] of Object.entries(drafts)) {
-    const want = v.replace(' ${OPT_OUT_PLACEHOLDER}', '').replace('This is Ohvara', 'This is Deedstone').replace('from Ohvara', 'from Deedstone')
+    const want = v.replace(' ${OPT_OUT_PLACEHOLDER}', '').replace('This is Ohvara', 'This is Kinward Protection').replace('from Ohvara', 'from Kinward Protection')
     assert.equal(LEAD_TEXTS[k], want, k)
   }
 })

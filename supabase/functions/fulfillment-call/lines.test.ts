@@ -36,7 +36,7 @@ function world(over: { line?: Partial<Line>; legs?: LineLeg[]; predial?: { ok: b
     async agentCallerId() { return { caller_id_number: '+15559998888', caller_id_enabled: true } },
     async agentPhone() { return '555-444-0000' },
     async carrierPhone(id) { return id === 'car' || id === 'car-2' ? '1-800-555-0100' : null },
-    async voicemailText() { return over.vm === undefined ? 'Hi, this is Deedstone returning your call.' : over.vm },
+    async voicemailText() { return over.vm === undefined ? 'Hi, this is Kinward Protection returning your call.' : over.vm },
     async lineLegs() { return legs.filter(l => l.status !== 'ended').map(l => ({ ...l })) },
     async saveLineLeg(p) { const had = legs.find(l => l.call_sid === p.call_sid); if (had) Object.assign(had, p); else legs.push(p as LineLeg) },
     async lineOpen(va, lead, pol) { log.push(['open', va, lead, pol]); if (va === VA2) throw new Error('Take this lead from your queue first'); return LINE },
@@ -87,7 +87,7 @@ test('ring_client runs the pre-dial check first; a block says why and when, and 
   assert.ok(res.call_sid)
   const add = posts(ok.calls)[0]
   assert.equal(add.params.To, '+15552223333')
-  assert.equal(add.params.From, ENV.from, 'a lead sees Deedstone (Ohvara) caller ID')
+  assert.equal(add.params.From, ENV.from, 'a lead sees Kinward Protection (Ohvara) caller ID')
   assert.equal(add.params.Label, 'lead')
   assert.deepEqual(ok.log.find(l => l[0] === 'predial'), ['predial', '+15552223333', 'TX', LEAD, null])
   assert.ok(ok.log.some(l => l[0] === 'attempt'), 'the attempt is logged for the cap')
@@ -135,7 +135,7 @@ test('voicemail drop: says the set message and drops that leg; refused until the
   await actLine(w.store, w.twilio, ENV, VA, { line_id: LINE, action: 'voicemail' })
   const vm = posts(w.calls).at(-1)
   assert.equal(vm.path, '/Calls/CA-lead.json')
-  assert.match(vm.params.Twiml, /<Say>Hi, this is Deedstone returning your call\.<\/Say><Hangup\/>/)
+  assert.match(vm.params.Twiml, /<Say>Hi, this is Kinward Protection returning your call\.<\/Say><Hangup\/>/)
   assert.equal(w.legs[0].status, 'ended')
   const none = world({ legs: [leg('lead')], vm: null })
   await assert.rejects(actLine(none.store, none.twilio, ENV, VA, { line_id: LINE, action: 'voicemail' }), { code: 'no_voicemail_words' })

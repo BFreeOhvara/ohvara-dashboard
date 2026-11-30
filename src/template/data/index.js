@@ -301,8 +301,8 @@ const seed = {
     calendarSync: { provider: null, status: 'not_connected' },
     // P848: the states the agent picked (3 to 10, never NY) and the one tick, logged with its time and the states.
     licence: { states: ['AZ', 'FL', 'GA', 'TX'], licensed: { at: 'Oct 12, 9:14 AM', states: ['AZ', 'FL', 'GA', 'TX'] } },
-    // P847: the Overview clock's zone (profiles.timezone values). P916: agents call through Deedstone (their phone
-    // rings first, the client sees Deedstone Insurance); the phone for that lives in template/deedstone.js.
+    // P847: the Overview clock's zone (profiles.timezone values). P916: agents call through Kinward (their phone
+    // rings first, the client sees Kinward Protection); the phone for that lives in template/deedstone.js.
     timeZone: 'America/Chicago',
     // P885: the forwarding address for carrier missed-payment emails, and what happened to the last few.
     paymentIntake: {
@@ -825,7 +825,7 @@ const SAMPLE = {
   useSignup: useSignupSample,
   useOverview: useOverviewSample,
   useActions: useActionsSample,
-  // P916: Call through Deedstone and Connect your phone (template/deedstone.js; real: hooks/deedstoneReal.js).
+  // P916: Call through Kinward and Connect your phone (template/deedstone.js; real: hooks/deedstoneReal.js).
   deedstone: SAMPLE_DEEDSTONE,
   // P952: Reactivate old leads (template/reactivation.js; real: hooks/reactivationReal.js).
   reactivation: SAMPLE_REACTIVATION,
@@ -865,7 +865,7 @@ export function useSampleNeeds(...a) { return useImpl().useNeeds(...a) }
 export function useSampleSignup(...a) { return useImpl().useSignup(...a) }
 export function useSampleOverview(...a) { return useImpl().useOverview(...a) }
 export function useSampleActions(...a) { return useImpl().useActions(...a) }
-// P916: the Deedstone calling side for this mode (sample or real).
+// P916: the Kinward calling side for this mode (sample or real).
 export const useDeedstone = () => useImpl().deedstone || SAMPLE_DEEDSTONE
 // P952: the reactivation side for this mode (sample or real).
 export const useReactivation = () => useImpl().reactivation || SAMPLE_REACTIVATION

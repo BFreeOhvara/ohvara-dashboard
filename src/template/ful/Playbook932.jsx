@@ -67,7 +67,7 @@ export function EsignTrack({ itemId, carrier, first, action, via, to, wetInk = f
   const note = useNote()
   const stage = s.esign[itemId]?.stage || 0
   const go = (k, msg) => { playbookActions.esign(itemId, k); if (msg) note(msg) }
-  const doneText = `Deedstone Insurance: your ${ACTION_WORD[action].toLowerCase()} change with ${carrier} is done. Questions? Call us at this number.`
+  const doneText = `Kinward Protection: your ${ACTION_WORD[action].toLowerCase()} change with ${carrier} is done. Questions? Call us at this number.`
   return (
     <div className="pb-esign">
       <ol className="pb-track" aria-label="E-sign progress">

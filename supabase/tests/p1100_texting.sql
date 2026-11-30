@@ -67,7 +67,7 @@ update public.state_call_rules set call_start = '10:00' where state = 'TX';
 select ok(not public.sms_window_ok('TX', '2026-12-01 15:00+00'), 'a12 a stricter state rule (10 AM) wins over our 8 AM');
 
 -- ── b. nothing goes out while texts are off ────────────────────────────────────────────────────────────────────────
-select isnt(public.sms_enqueue('+15127100091', 'TX', null, null, 4, 'test_first', 'Hi from Deedstone. Reply STOP to opt out.', now(), 'b1'), null, 'b1 queued');
+select isnt(public.sms_enqueue('+15127100091', 'TX', null, null, 4, 'test_first', 'Hi from Kinward. Reply STOP to opt out.', now(), 'b1'), null, 'b1 queued');
 select is((select count(*)::int from public.sms_outbox_claim(30)), 0, 'b2 sms_live off: nothing is handed to Twilio');
 
 -- ── c. the cap and the priority queue (texts on, every hour open, cap 5) ──────────────────────────────────────────
@@ -123,8 +123,8 @@ update public.recovery_config set reactivation_live = true;
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 6, 'e6 six first texts queued');
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id is not null), 0, 'e7 nobody is dialed');
 select is((select count(*)::int from public.sms_outbox
-            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, it''s Ana with Deedstone%final expense%Reply STOP to opt out.'),
-          6, 'e8 each first text: priority 4, names Deedstone and the lead type, says Reply STOP to opt out');
+            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, it''s Ana with Kinward%final expense%Reply STOP to opt out.'),
+          6, 'e8 each first text: priority 4, names Kinward and the lead type, says Reply STOP to opt out');
 select is((select status || ':' || txt_step from pg_temp.c(1)), 'texting:1', 'e9 the person is in the campaign, step 1');
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 0, 'e10 nothing more until the day-1 text is due');
 update public.sms_outbox set status = 'sent', sent_at = now() where purpose = 'rx_d0';

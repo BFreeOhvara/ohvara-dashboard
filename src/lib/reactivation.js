@@ -32,7 +32,7 @@ export const REACT_DEFAULTS = {
 
 // The responsibility line the agent ticks before paying (wording is Brayden's; ship note).
 // P1100: DRAFT, legal text: Brayden approves before reactivation_live goes on (286 stores the same words on the list).
-export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and they agreed to be contacted by phone and text. I have the right to have Deedstone text them for me, and I’m responsible for this list.'
+export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and they agreed to be contacted by phone and text. I have the right to have Kinward Protection text them for me, and I’m responsible for this list.'
 export const REACT_ATTEST_VERSION = 'p1100-draft'
 export const REACT_ATTEST_CALLS_P957 = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
 
@@ -58,7 +58,7 @@ export const HOT_WAIT_MINS = 15
 export const TEXT_ASK = 'Can I text you the confirmation?'
 
 // The AI's first words on a reactivation call (P940 script otherwise unchanged; {first} = first name).
-export const REACT_OPENER = 'Hey {first}, this is Max with Deedstone Insurance. A while back you’d asked about mortgage protection, I’m just following up to see if that’s still something you’re looking into.'
+export const REACT_OPENER = 'Hey {first}, this is Max with Kinward Protection. A while back you’d asked about mortgage protection, I’m just following up to see if that’s still something you’re looking into.'
 export const reactOpener = first => REACT_OPENER.replace('{first}', String(first || '').trim() || 'there')
 
 // ── CSV / paste ─────────────────────────────────────────────────────────────────────────────────────────────────

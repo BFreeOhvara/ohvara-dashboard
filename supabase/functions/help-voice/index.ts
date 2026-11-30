@@ -10,7 +10,7 @@
 // CALLER_ID_TWILIO_ACCOUNT_SID (rings the VAs), HELP_TRACKING_NUMBER (the
 // tracking number, read-only: the VA legs' From).
 // The tracking number's Voice URL = https://jjextitmbptoaolacocs.supabase.co/functions/v1/help-voice
-// P916: every Deedstone number's Voice URL is the same address (Settings → Deedstone numbers says so).
+// P916: every Kinward number's Voice URL is the same address (Settings → Kinward numbers says so).
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store, type RouteStore } from './core.ts'
 import type { BridgeStore } from './deedstone.ts'
@@ -91,7 +91,7 @@ const route: RouteStore = {
     const { data } = await admin.rpc('fulfillment_cron_ok', { p_secret: secret })
     return data === true
   },
-  // P916: a call to a Deedstone number rings the caller's own agent first.
+  // P916: a call to a Kinward number rings the caller's own agent first.
   deedstone: {
     inboundStart: async (callSid, caller, to) => (await rpc('deedstone_inbound_start', { p_call_sid: callSid, p_caller: caller, p_to: to }))
       ?? { agent: false, phone: null, name: null },
@@ -119,7 +119,7 @@ const route: RouteStore = {
   },
 }
 
-// P916: an agent's Call through Deedstone (fulfillment-call agent_call rang their phone; this answers it).
+// P916: an agent's Call through Kinward (fulfillment-call agent_call rang their phone; this answers it).
 const bridge: BridgeStore = {
   async bridgeCall(id) {
     const { data } = await admin.from('deedstone_calls').select('id, status, client_name, ended_at').eq('id', id).maybeSingle()
