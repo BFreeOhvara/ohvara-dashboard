@@ -11,9 +11,9 @@ import { noProvider } from '../supabase/functions/ai-caller/providers.ts'
 const HOOK = 'https://x.supabase.co/functions/v1/ai-caller?k=secret'
 const NOW = Date.parse('2026-11-10T21:00:00Z') // Tue 3 PM CT
 
-test('prompt: Deedstone virtual assistant, the VA questions, never coverage or price, wait questions, bounce words', () => {
+test('prompt: Kinward virtual assistant, the VA questions, never coverage or price, wait questions, bounce words', () => {
   const p = retellPrompt()
-  assert.match(p, /the virtual assistant with Deedstone/)
+  assert.match(p, /the virtual assistant with Kinward/)
   assert.match(p, /Never discuss coverage, prices, carriers/)
   assert.match(p, /Thinking is not confusion/)
   assert.match(p, /call ask_agent/)

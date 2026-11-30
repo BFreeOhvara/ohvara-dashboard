@@ -8,9 +8,9 @@
 //
 // Secrets: CALLER_ID_TWILIO_ACCOUNT_SID, CALLER_ID_TWILIO_AUTH_TOKEN,
 // CALLER_ID_TWILIO_FROM_NUMBER (Ohvara's old single number: carriers, and the
-// fallback while the Deedstone pool is empty).
-// P916: calls about an agent's lead or client go out from the agent's Deedstone
-// number (deedstone_from); agents call through Deedstone ({ action: 'agent_*' },
+// fallback while the Kinward pool is empty).
+// P916: calls about an agent's lead or client go out from the agent's Kinward
+// number (deedstone_from); agents call through Kinward ({ action: 'agent_*' },
 // agentCall.ts), and help-voice runs that call's TwiML.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store, type Twilio } from './core.ts'
@@ -24,7 +24,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 
 const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
-// P916: the agent's Deedstone number (assigned the first time, kept); kind logs one outbound call on it.
+// P916: the agent's Kinward number (assigned the first time, kept); kind logs one outbound call on it.
 async function deedstoneFrom(agentId: string, kind: string | null, ref: string): Promise<string | null> {
   const { data, error } = await admin.rpc('deedstone_from', { p_agent: agentId, p_kind: kind, p_ref: ref })
   if (error) { console.error('deedstone_from', error.message); return null }
@@ -146,7 +146,7 @@ const lineStore: LineStore = {
   deedstoneFrom,
 }
 
-// P916 — an agent's Call through Deedstone, and the phone code call.
+// P916 — an agent's Call through Kinward, and the phone code call.
 const agentStore: AgentStore = {
   role: store.role,
   voiceLive: store.voiceLive,

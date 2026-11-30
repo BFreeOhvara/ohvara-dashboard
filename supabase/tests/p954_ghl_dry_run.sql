@@ -33,7 +33,7 @@ create temp table p954 as select (select agent_code from public.profiles where i
 
 -- ── 1. Campaign created ───────────────────────────────────────────────────────
 select is(public.ghl_campaign_created(jsonb_build_object('agent_id', (select code from p954), 'campaign_id', 'ghlc-gina-1',
-            'fb_campaign_id', '120954001', 'campaign_name', 'Deedstone · Gina Holt', 'lead_type', 'booked_appointment'))->>'agent_id',
+            'fb_campaign_id', '120954001', 'campaign_name', 'Kinward · Gina Holt', 'lead_type', 'booked_appointment'))->>'agent_id',
           'f9540000-0000-4000-8000-00000000000b', '1a campaign created is saved on Gina');
 select is((select count(*)::int from public.agent_setup_ticks where agent_id = 'f9540000-0000-4000-8000-00000000000b' and step in ('campaign', 'mapped')),
           2, '1b Setup''s campaign and mapped steps tick');
@@ -86,7 +86,7 @@ select is(public.sms_is_opted_out('+12145550154'), false, '4d START opts it back
 
 -- ── 5. Spend feed ─────────────────────────────────────────────────────────────
 select public.ghl_ad_spend_save(jsonb_build_array(jsonb_build_object('campaign_id', 'ghlc-gina-1', 'fb_campaign_id', '120954001',
-         'campaign_name', 'Deedstone · Gina Holt', 'date', current_date::text, 'spend_cents', 4321, 'impressions', 900, 'clicks', 40, 'leads', 3)), 'ok');
+         'campaign_name', 'Kinward · Gina Holt', 'date', current_date::text, 'spend_cents', 4321, 'impressions', 900, 'clicks', 40, 'leads', 3)), 'ok');
 select is((select sum(spend_cents)::int from public.ad_spend_daily where agent_id = 'f9540000-0000-4000-8000-00000000000b'), 4321, '5 spend lands on Gina by campaign');
 
 -- ── 6. Campaign on/off ────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import { Select } from '../Select'
 import { agentSlots, clockMin, clocksBetween, zoneAbbr, ZONE_CHOICES } from '../../lib/callSlots'
 import '../p878.css'
 
-// P878 — what a lead sees (N-C-34, N-C-42, N-C-45, N-B-56, N-H-28): Deedstone pages only, never Ohvara. A self-booking
+// P878 — what a lead sees (N-C-34, N-C-42, N-C-45, N-B-56, N-H-28): Kinward pages only, never Ohvara. A self-booking
 // page (the link a follow-up or a form lead gets), the rebook page (no-show or the agent can't make it), the callback
 // page (after hours), and opt-out. Times show in the lead's own zone; slots are 30 minutes inside the agent's hours.
 // Sample only: nothing is booked or sent. Consent and privacy wording stays a placeholder.
@@ -70,7 +70,7 @@ function OptOut() {
         <h1>You won{'’'}t get any more texts from us</h1>
         <p>If you change your mind, reply START to any of our texts.</p>
       </> : <>
-        <h1>Stop texts from Deedstone?</h1>
+        <h1>Stop texts from Kinward Protection?</h1>
         <p>We{'’'}ll stop texting this number. You can also reply STOP to any text.</p>
         <button type="button" className="tp-primary fx-accent" onClick={() => setDone(true)}><BellOff size={15} />Stop texts</button>
       </>}
@@ -88,9 +88,9 @@ export default function Deedstone() {
   return (
     <div className="dd">
       <div className="dd-in">
-        <div className="dd-brand"><i aria-hidden="true">D</i>Deedstone</div>
+        <div className="dd-brand"><i aria-hidden="true">D</i>Kinward Protection</div>
         {which === 'opt-out' ? <OptOut /> : <Picker key={which} page={which} agent={agent} agentTz={settings.timeZone} week={settings.week} first={first} />}
-        <p className="dd-foot">Deedstone · Reply STOP to any text to opt out · Sample page: nothing is booked or sent</p>
+        <p className="dd-foot">Kinward Protection · Reply STOP to any text to opt out · Sample page: nothing is booked or sent</p>
       </div>
     </div>
   )

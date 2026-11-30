@@ -10,9 +10,9 @@ import { loadPool, saveNumber, savePoolSettings, loadPods, savePod, VOICE_URL } 
 import { POD_MIN, POD_MAX } from '../../lib/clientLine'
 import './numbers916.css'
 
-// P916 — Lines & pods (Deedstone numbers) (admins only; agents never see any of this). Every call a client gets shows
-// "Deedstone Insurance": the AI's first call, the live transfer, VA calls and the agent's own calls all go out from
-// the agent's Deedstone number. Each agent is quietly given one and keeps it; a number fills up to the daily limit,
+// P916 — Lines & pods (Kinward numbers) (admins only; agents never see any of this). Every call a client gets shows
+// "Kinward Protection": the AI's first call, the live transfer, VA calls and the agent's own calls all go out from
+// the agent's Kinward number. Each agent is quietly given one and keeps it; a number fills up to the daily limit,
 // then the next agent gets the next number. Calls per number per day, and a warning when one runs hot.
 let sample = structuredClone(SAMPLE_POOL)   // this visit's sample pool
 const DN_SERIES = [{ key: 'calls', label: 'Calls', color: 'var(--ox-1)' }]
@@ -87,7 +87,7 @@ export function DeedstoneNumbers() {
 
   if (src === 'real' && !pool) return <><Head /><p className="tp-sub">Loading…</p></>
   if (pool?.missing) {
-    return <><Head /><Empty title="Not set up yet" sub="The Deedstone numbers start once migration 255 is applied. Until then calls go out from the old single number." /></>
+    return <><Head /><Empty title="Not set up yet" sub="The Kinward numbers start once migration 255 is applied. Until then calls go out from the old single number." /></>
   }
   const warn = poolWarning(pool)
   const dirtyLimits = String(pool.limit) !== limit || String(pool.estimate) !== estimate
@@ -120,8 +120,8 @@ export function DeedstoneNumbers() {
       </Head>
       {warn && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" />{warn.text}</p>}
 
-      {pool.numbers.length === 0 ? <Empty title="No numbers yet" sub="Add Ohvara’s Twilio numbers with Add a number. Each shows as Deedstone Insurance." /> : (
-        <ul className="dn-grid" aria-label="Deedstone numbers">{pool.numbers.map((n, i) => {
+      {pool.numbers.length === 0 ? <Empty title="No numbers yet" sub="Add Ohvara’s Twilio numbers with Add a number. Each shows as Kinward Protection." /> : (
+        <ul className="dn-grid" aria-label="Kinward numbers">{pool.numbers.map((n, i) => {
           const pod = podOf(n)
           const hot = isHot(n, pool.limit)
           return (
@@ -166,7 +166,7 @@ export function DeedstoneNumbers() {
         )}
       </Drawer>
 
-      <Drawer open={panel === 'add'} onClose={() => setPanel(null)} title="Add a number" sub="An Ohvara Twilio number. It shows as Deedstone Insurance.">
+      <Drawer open={panel === 'add'} onClose={() => setPanel(null)} title="Add a number" sub="An Ohvara Twilio number. It shows as Kinward Protection.">
         <div className="dn-detail">
           <div className="dn-add">
             <Field label="Twilio number"><PhoneInput value={add.phone} onChange={d => setAdd({ ...add, phone: d })} /></Field>
@@ -176,7 +176,7 @@ export function DeedstoneNumbers() {
             <Field label="AI caller number id" hint="Only if the AI caller runs on Vapi"><input value={add.provider} maxLength={120} onChange={e => setAdd({ ...add, provider: e.target.value })} /></Field>
             <button type="button" className="tp-primary fx-accent" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={16} aria-hidden="true" />Add number</button>
           </div>
-          {pool.agents_without_phone > 0 && <p className="dn-info"><Smartphone size={15} aria-hidden="true" /><span><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Deedstone.</span></p>}
+          {pool.agents_without_phone > 0 && <p className="dn-info"><Smartphone size={15} aria-hidden="true" /><span><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Kinward.</span></p>}
           <p className="dn-info"><Link2 size={15} aria-hidden="true" /><span>In Twilio, set each number’s Voice URL (POST) to <code>{VOICE_URL}</code>. Calls in ring the VA who last talked with the caller, then this number’s VAs, then any free VA; if nobody can take it, a callback is booked. Clients reach our team, not the agent.</span></p>
           <h3 className="fx-h3 dn-h"><ListChecks size={16} aria-hidden="true" />So the name shows</h3>
           <ol className="dn-steps">{BRANDING_STEPS.map(([t, s2]) => <li key={t}><b>{t}</b><small>{s2}</small></li>)}</ol>
@@ -200,8 +200,8 @@ export function DeedstoneNumbers() {
 function Head({ sample = false, children = null }) {
   return (
     <header className="fx-form-h dn-head">
-      <div className="tp-row tp-wrap"><h2>Deedstone numbers</h2>{sample && <SampleTag>Sample</SampleTag>}{children && <span className="dn-head-acts">{children}</span>}</div>
-      <p>Every call a client gets shows Deedstone Insurance. Each agent keeps one of these numbers, and 2 or 3 VAs answer each one. Click a number for its details. Agents never see this page.</p>
+      <div className="tp-row tp-wrap"><h2>Kinward numbers</h2>{sample && <SampleTag>Sample</SampleTag>}{children && <span className="dn-head-acts">{children}</span>}</div>
+      <p>Every call a client gets shows Kinward Protection. Each agent keeps one of these numbers, and 2 or 3 VAs answer each one. Click a number for its details. Agents never see this page.</p>
     </header>
   )
 }

@@ -162,14 +162,14 @@ const seedOnboard = [
     since: 'Tue, Nov 3', launch: { linkRef: 'DS-HANN', licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Eastern', card: 'Mastercard •••• 3391' } }),
   // Every check passes but the test call: Place test call unlocks Turn campaign on.
   mkNew('ob-owen', 'Owen Fisher', { city: 'Raleigh', state: 'NC', states: ['NC', 'SC', 'VA'], lead: 'live', spend: 220, done: ['paid', 'campaign'], paid: { on: 'Mon, Nov 2', short: 'Nov 2', days: 2 },
-    campaignReq: made('Deedstone · Owen Fisher · DS-OWEN', 'Wed, Nov 4'), since: 'Mon, Nov 2', launch: launchOk('DS-OWEN', { tz: 'Eastern', testCall: null }) }),
+    campaignReq: made('Kinward · Owen Fisher · DS-OWEN', 'Wed, Nov 4'), since: 'Mon, Nov 2', launch: launchOk('DS-OWEN', { tz: 'Eastern', testCall: null }) }),
   // Was on; the card failed last night, so the campaign paused and the ticket reopened on that tick.
   mkNew('ob-derek', 'Derek Shaw', { city: 'Tulsa', state: 'OK', states: ['OK', 'KS', 'MO'], lead: 'live', spend: 130, done: ['paid', 'campaign', 'on'], paid: { on: 'Fri, Oct 30', short: 'Oct 30', days: 2 },
-    campaignReq: made('Deedstone · Derek Shaw · DS-DERE', 'Mon, Nov 2'), since: 'Fri, Oct 30', launch: launchOk('DS-DERE', { cardFailed: 'declined Thu, Nov 5, 8:00 PM' }) }),
+    campaignReq: made('Kinward · Derek Shaw · DS-DERE', 'Mon, Nov 2'), since: 'Fri, Oct 30', launch: launchOk('DS-DERE', { cardFailed: 'declined Thu, Nov 5, 8:00 PM' }) }),
   mkNew('ob-ivy', 'Ivy Morgan', { city: 'Scottsdale', state: 'AZ', states: ['AZ', 'NV', 'NM'], spend: 55, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Thu, Oct 29', short: 'Oct 29', days: 2 },
-    campaignReq: made('Deedstone · Ivy Morgan · DS-IVY', 'Fri, Oct 30'), liveOn: 'Wed, Nov 4', since: 'Thu, Oct 29', launch: launchOk('DS-IVY', { tz: 'Mountain', testCall: { at: 'Fri, Oct 30, 11:02 AM', by: 'VA' } }) }),
+    campaignReq: made('Kinward · Ivy Morgan · DS-IVY', 'Fri, Oct 30'), liveOn: 'Wed, Nov 4', since: 'Thu, Oct 29', launch: launchOk('DS-IVY', { tz: 'Mountain', testCall: { at: 'Fri, Oct 30, 11:02 AM', by: 'VA' } }) }),
   mkNew('ob-paul', 'Paul Novak', { city: 'Columbus', state: 'OH', states: ['OH', 'IN', 'KY'], lead: 'live', spend: 110, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Tue, Oct 27', short: 'Oct 27', days: 2 },
-    campaignReq: made('Deedstone · Paul Novak · DS-PAUL', 'Wed, Oct 28'), liveOn: 'Mon, Nov 2', since: 'Tue, Oct 27', launch: launchOk('DS-PAUL', { tz: 'Eastern' }) }),
+    campaignReq: made('Kinward · Paul Novak · DS-PAUL', 'Wed, Oct 28'), liveOn: 'Mon, Nov 2', since: 'Tue, Oct 27', launch: launchOk('DS-PAUL', { tz: 'Eastern' }) }),
 ]
 // What a ticket's agent paid to open it: the setup fee plus their first days of spend and its 12%.
 export const paidFor = c => {
@@ -184,8 +184,8 @@ const seedSetupLog = {
   'ob-tom': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Added Leads in Billing and paid: setup, first month and 2 days of leads' }],
   'ob-luis': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
   'ob-hannah': [{ at: 'Tue, Nov 3', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
-  'ob-owen': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Campaign made: Deedstone · Owen Fisher · DS-OWEN' }],
-  'ob-derek': [{ at: 'Today, 8:40 AM', who: 'Sam Ellis', what: 'Ticked Campaign on' }, { at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Campaign made: Deedstone · Derek Shaw · DS-DERE' }],
+  'ob-owen': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Campaign made: Kinward · Owen Fisher · DS-OWEN' }],
+  'ob-derek': [{ at: 'Today, 8:40 AM', who: 'Sam Ellis', what: 'Ticked Campaign on' }, { at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Campaign made: Kinward · Derek Shaw · DS-DERE' }],
   'ob-ivy': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Marked done' }],
   'ob-paul': [{ at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Marked done' }],
 }
@@ -939,7 +939,7 @@ const SAMPLE_ACTIONS = {
     markCampaignMade: id => set(s => {
       const c = s.onboard.find(x => x.id === id)
       if (!c || (c.done || []).includes('campaign')) return {}
-      const name = `Deedstone · ${c.name} · ${c.agentRef}`
+      const name = `Kinward · ${c.name} · ${c.agentRef}`
       const campaignId = `12021${String(Date.now()).slice(-9)}`
       return { onboard: patchById(s.onboard, id, { campaignReq: { status: 'created', at: `Today, ${stamp()}`, name }, done: [...new Set([...c.done, 'campaign'])], launch: { ...c.launch, linkRef: c.agentRef, campaignId, campaignRef: c.agentRef } }), ...setupLogAdd(s, id, `Campaign made: ${name} · campaign ID ${campaignId}`), ...audit(s, 'Marked a campaign made', c.name) }
     }),

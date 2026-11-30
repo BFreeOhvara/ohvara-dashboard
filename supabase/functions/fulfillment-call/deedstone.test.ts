@@ -1,8 +1,8 @@
 /**
- * P916 — Deedstone on every call, simulated (mocked Twilio REST, in-memory stores, no real calls):
- * an agent's Call (their phone first, then the client from their Deedstone number), the phone code call, the
+ * P916 — Kinward on every call, simulated (mocked Twilio REST, in-memory stores, no real calls):
+ * an agent's Call (their phone first, then the client from their Kinward number), the phone code call, the
  * bridge TwiML in help-voice, calls in finding the right agent (→ a VA → a booked callback), and VA calls,
- * the live transfer and the AI caller using the agent's Deedstone number.
+ * the live transfer and the AI caller using the agent's Kinward number.
  * Run: node --test supabase/functions/fulfillment-call/deedstone.test.ts
  */
 import { test } from 'node:test'
@@ -22,7 +22,7 @@ const LEAD = '55555555-5555-4555-8555-555555555555'
 const POL = '44444444-4444-4444-8444-444444444444'
 const CALL = '66666666-6666-4666-8666-666666666666'
 const LINE = '77777777-7777-4777-8777-777777777777'
-const DS = '+12145550001'       // the agent's Deedstone number
+const DS = '+12145550001'       // the agent's Kinward number
 const OLD = '+15550001111'      // the old single number
 const MYPHONE = '+12145550100'  // the agent's connected phone
 const TOKEN = 'test-token'
@@ -54,7 +54,7 @@ function agentWorld(over: { begin?: Begin; live?: boolean; role?: string; tooMan
 const refused = async (p: Promise<unknown>) => { try { await p } catch (e) { return e as any } ; assert.fail('expected a refusal') }
 
 // ── an agent's Call ──────────────────────────────────────────────────────────────────────────────────────────
-test('Call: the agent\'s phone rings first, from their Deedstone number, and help-voice answers it', async () => {
+test('Call: the agent\'s phone rings first, from their Kinward number, and help-voice answers it', async () => {
   const w = agentWorld()
   const out = await actAgent(w.store, w.twilio as any, ENV, AGENT, { action: 'agent_call', lead_id: LEAD })
   assert.deepEqual(out, { ok: true, call_id: CALL, name: 'Lou Lead' })
@@ -63,7 +63,7 @@ test('Call: the agent\'s phone rings first, from their Deedstone number, and hel
   const p = w.calls[0].params
   assert.equal(w.calls[0].path, '/Calls.json')
   assert.equal(p.To, MYPHONE, 'the agent\'s own phone')
-  assert.equal(p.From, DS, 'shows as Deedstone')
+  assert.equal(p.From, DS, 'shows as Kinward Protection')
   assert.equal(p.Url, `${HURL}?event=ds_bridge&dc=${CALL}`)
   assert.equal(p.StatusCallback, `${HURL}?event=ds_agent_leg&dc=${CALL}`)
   assert.ok(!('Record' in p), 'no recording (Q51)')
@@ -173,14 +173,14 @@ const env = { authToken: TOKEN, publicUrl: HURL }
 const run = async (w: ReturnType<typeof helpWorld>, q: string, form: Record<string, string>) =>
   (await help(await signed(q, form), w.store, null, env, w.route, w.bridge)).text()
 
-test('bridge: the agent answers → press 1 → the client is dialed from the agent\'s Deedstone number', async () => {
+test('bridge: the agent answers → press 1 → the client is dialed from the agent\'s Kinward number', async () => {
   const w = helpWorld()
   const ask = await run(w, `?event=ds_bridge&dc=${CALL}`, { CallSid: 'CAagent' })
   assert.match(ask, /<Gather numDigits="1"[^>]*event=ds_bridge_go&amp;dc=/)
-  assert.match(ask, /Deedstone call to Lou\. Press 1 to connect\./)
+  assert.match(ask, /Kinward call to Lou\. Press 1 to connect\./)
   assert.equal(w.log[0][2].status, 'agent_on')
   const dial = await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
-  assert.match(dial, new RegExp(`<Dial callerId="\\${DS}"`), 'the client sees the Deedstone number')
+  assert.match(dial, new RegExp(`<Dial callerId="\\${DS}"`), 'the client sees the Kinward number')
   assert.match(dial, />\+12145550301<\/Number><\/Dial>/)
   assert.ok(!/record/i.test(dial), 'no recording')
   assert.deepEqual(w.log.find(l => l[0] === 'connect'), ['connect', CALL])
@@ -204,7 +204,7 @@ test('bridge: no key (voicemail) cancels; a pre-dial refusal at the dial is said
   assert.equal((await help(forged, w.store, null, env, w.route, w.bridge)).status, 403)
 })
 
-test('P924 calls in: a Deedstone number rings our team (last VA → pod → any VA), never the agent first', async () => {
+test('P924 calls in: a Kinward number rings our team (last VA → pod → any VA), never the agent first', async () => {
   const w = helpWorld()
   const xml = await run(w, '', { CallSid: 'CAin', From: '(214) 555-0301', To: DS })
   assert.match(xml, /startConferenceOnEnter="false"/, 'waits for a VA on hold music')
@@ -218,7 +218,7 @@ test('P924 calls in: a Deedstone number rings our team (last VA → pod → any 
   assert.deepEqual(unknown.log.find(l => l[0] === 'route'), ['route', 'CAnew', '+19725559999', DS])
 })
 
-// ── the same Deedstone number everywhere ─────────────────────────────────────────────────────────────────────
+// ── the same Kinward number everywhere ─────────────────────────────────────────────────────────────────────
 function lineWorld(withPool = true) {
   const calls: any[] = []
   const log: any[] = []
@@ -246,7 +246,7 @@ function lineWorld(withPool = true) {
   return { store, twilio, calls, log }
 }
 
-test('VA calls about the agent\'s lead use the agent\'s Deedstone number; carriers keep the old one; no pool = old', async () => {
+test('VA calls about the agent\'s lead use the agent\'s Kinward number; carriers keep the old one; no pool = old', async () => {
   const lineEnv = { from: OLD, voiceUrl: 'https://x/fulfillment-voice', configured: true }
   const w = lineWorld()
   await actLine(w.store, w.twilio as any, lineEnv, VA, { action: 'ring_client', line_id: LINE })
@@ -265,13 +265,13 @@ test('VA calls about the agent\'s lead use the agent\'s Deedstone number; carrie
   assert.equal(none.calls.find((x: any) => x.method === 'POST').params.From, OLD)
 })
 
-test('the live transfer rings the agent from their Deedstone number', () => {
+test('the live transfer rings the agent from their Kinward number', () => {
   const env = { from: OLD, voiceUrl: 'https://x/transfer-voice', configured: true, senders: {} as any }
   assert.equal(agentCallParams(env, MYPHONE, 'chk', DS).From, DS)
   assert.equal(agentCallParams(env, MYPHONE, 'chk', null).From, OLD)
 })
 
-test('the AI\'s first call goes out from the agent\'s Deedstone number (Vapi gets that number\'s id)', async () => {
+test('the AI\'s first call goes out from the agent\'s Kinward number (Vapi gets that number\'s id)', async () => {
   const started: any[] = []
   const store: any = {
     async live() { return { on: true, maxSecs: 300 } },

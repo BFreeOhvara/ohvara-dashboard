@@ -1,7 +1,7 @@
-// P932 — the hold line and the AI front desk on a Deedstone number (help-voice owns the numbers: Twilio).
+// P932 — the hold line and the AI front desk on a Kinward number (help-voice owns the numbers: Twilio).
 // A caller rings the VA desk as before (route_inbound: the last VA → the pod → any free VA). While nobody has taken
 // the call they wait on the HOLD LINE, outside the conference, so they can talk and press keys:
-//   0–20 s      "Thanks for calling Deedstone Insurance", then our hold music.
+//   0–20 s      "Thanks for calling Kinward Protection", then our hold music.
 //   ~20 s       still nobody: the AI front desk (needs recovery_config.ai_caller_live and hold_line_settings
 //               .front_desk_on). It knows a client by their number (else asks name and date of birth), asks what
 //               they need and one follow-up, writes the 2–3 line summary the VA sees, says the estimated wait and

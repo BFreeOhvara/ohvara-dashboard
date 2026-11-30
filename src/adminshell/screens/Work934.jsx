@@ -9,7 +9,7 @@ import { Compliance } from './Compliance879'
 import { DeedstoneNumbers } from './Numbers916'
 
 // P934 (Brayden, Nov 10): the admin's working pages left Settings for their own page on the left rail, so Settings is
-// only things that are set: Bug reports, Deedstone numbers (and the VA pods), Wording to approve, Training and
+// only things that are set: Bug reports, Kinward numbers (and the VA pods), Wording to approve, Training and
 // Compliance, plus P932's Carrier playbook. Each is the same section it was; old Settings links (?tab=bugs ...) land here (Settings.jsx MOVED).
 // P936: Training, Wording to approve and Carrier playbook left the rail (paths.js ADM_OLD sends their old addresses to Overview).
 const Page = ({ label, children }) => (
@@ -49,5 +49,5 @@ export function BugsPage() {
 }
 
 // The numbers page also holds the P932 hold line (its music and the AI front desk), the same phone lines.
-export const NumbersPage = () => <Page label="Deedstone numbers"><DeedstoneNumbers /></Page>
+export const NumbersPage = () => <Page label="Kinward numbers"><DeedstoneNumbers /></Page>
 export const CompliancePage = () => <Page label="Compliance"><Compliance /></Page>

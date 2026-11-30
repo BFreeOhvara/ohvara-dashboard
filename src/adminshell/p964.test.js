@@ -17,9 +17,9 @@ test('Overview: To-dos has no header and no Show all; Calendar sits at the botto
   assert.match(wave, /\.fx-wk-ev:hover, \.adm-todo:hover, \.adm-agent:hover \{ translate: 0 -3px;/)
 })
 
-test('admin rail: Give a call is replaced by a Calendar shortcut to the same calendar as the To-dos button; the Deedstone numbers phone icon stays', () => {
+test('admin rail: Give a call is replaced by a Calendar shortcut to the same calendar as the To-dos button; the Kinward numbers phone icon stays', () => {
   const f = src('./AdminFrame.jsx')
-  assert.match(f, /aria-label="Deedstone numbers"[^>]*><PhoneCall/)
+  assert.match(f, /aria-label="Kinward numbers"[^>]*><PhoneCall/)
   assert.doesNotMatch(f, /Give a call|GiveCall/)
   assert.match(f, /const calTo = `\$\{ap\('team'\)\}\?tab=calendar`/)
   assert.match(f, /aria-label="Calendar" data-tip="Calendar"/)

@@ -58,7 +58,7 @@ export interface Store {
   // check that ran out is replaced on the agent's phones ("Missed. We're booking them on your calendar").
   markCheck(id: string, patch: Record<string, unknown>, whenStatus?: string[]): Promise<void>
   clearCheck(check: CheckRow, agentId: string, why: 'booking' | 'gone'): Promise<void>
-  // P916: the agent's Deedstone number (logs one call on it), so the AI's first call shows the number the lead will
+  // P916: the agent's Kinward number (logs one call on it), so the AI's first call shows the number the lead will
   // see from their agent ever after. null = AI_FROM_NUMBER.
   endStats?(callId: string, patch: Record<string, unknown>): Promise<void>
   deedstoneFrom?(agentId: string, callId: string): Promise<{ phone: string; providerId: string | null; pool?: string } | null>

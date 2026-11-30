@@ -101,7 +101,7 @@ select is((public.front_desk_state('CAp932b') ->> 'ahead')::int * 10 + (public.f
 select public.front_desk_save('CAp932b', '{"need":"beneficiary","summary":"Gloria Hayes · Foresters\nBeneficiary change","status":"holding"}');
 select is((select detail ->> 'front_desk' from public.call_queue where help_call_sid = 'CAp932b'), E'Gloria Hayes · Foresters\nBeneficiary change',
   'e4 the summary rides on the queue item to the VA who takes it');
-select ok((public.front_desk_callback('CAp932b', 'pressed_1') ->> 'text') ~ '^Deedstone Insurance: a specialist will call you back at ',
+select ok((public.front_desk_callback('CAp932b', 'pressed_1') ->> 'text') ~ '^Kinward Protection: a specialist will call you back at ',
   'e5 press 1 → callback booked and the text drafted');
 select is((select count(*)::int from public.call_queue where kind = 'callback' and detail ->> 'help_call_sid' = 'CAp932b' and status in ('waiting', 'offered', 'held')),
   1, 'e6 … one callback on the queue, the wait ended');

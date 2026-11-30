@@ -12,7 +12,7 @@ import { SAMPLE_POOL, CALLER_NAME, DEFAULT_LIMIT, DEFAULT_ESTIMATE, isHot, isFul
 import { loadPool, saveNumber, savePoolSettings, loadPods, savePod, VOICE_URL } from '../../hooks/deedstoneAdmin'
 import { POD_MIN, POD_MAX } from '../../lib/clientLine'
 
-// P1002 — three desktop pages on the admin phone, the desktop's words and data: Deedstone numbers (screens/Numbers916),
+// P1002 — three desktop pages on the admin phone, the desktop's words and data: Kinward numbers (screens/Numbers916),
 // Compliance (screens/Compliance879) and the Setup tickets (screens/Setup.jsx). Same hooks and data helpers as the
 // desktop; the phone's own look. The hold line (its music and the AI front desk)
 // stays on the desktop. P1099: the setup-engine panels and the phone's Connect page are gone.
@@ -21,8 +21,8 @@ const cents = usd(true)
 const first = n => String(n || '').split(' ')[0]
 const Sym = ({ tone, Icon }) => <span className={`ma-sym is-${tone}`}><Icon size={16} aria-hidden="true" /></span>
 
-// ── Deedstone numbers ───────────────────────────────────────────────────────────────────────────────────────────
-// Every call a client gets shows Deedstone Insurance. Each agent keeps one of these numbers and 2 or 3 VAs answer each.
+// ── Kinward numbers ───────────────────────────────────────────────────────────────────────────────────────────
+// Every call a client gets shows Kinward Protection. Each agent keeps one of these numbers and 2 or 3 VAs answer each.
 let samplePool = structuredClone(SAMPLE_POOL) // this visit's sample pool
 const dayAbbr = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
 
@@ -95,12 +95,12 @@ export function ADeedstone() {
 
   const head = (
     <>
-      <p className="ma-hint">Every call a client gets shows Deedstone Insurance. Each agent keeps one of these numbers, and 2 or 3 VAs answer each one. Agents never see this page.</p>
+      <p className="ma-hint">Every call a client gets shows Kinward Protection. Each agent keeps one of these numbers, and 2 or 3 VAs answer each one. Agents never see this page.</p>
     </>
   )
-  if (src === 'real' && !pool) return <SubPage title="Deedstone numbers" line="Loading…" big>{head}</SubPage>
+  if (src === 'real' && !pool) return <SubPage title="Kinward numbers" line="Loading…" big>{head}</SubPage>
   if (pool?.missing) {
-    return <SubPage title="Deedstone numbers" big>{head}<p className="ma-empty is-glass">Not set up yet. The Deedstone numbers start once migration 255 is applied. Until then calls go out from the old single number.</p></SubPage>
+    return <SubPage title="Kinward numbers" big>{head}<p className="ma-empty is-glass">Not set up yet. The Kinward numbers start once migration 255 is applied. Until then calls go out from the old single number.</p></SubPage>
   }
   const warn = poolWarning(pool)
   const dirtyLimits = String(pool.limit) !== limit || String(pool.estimate) !== estimate
@@ -108,14 +108,14 @@ export function ADeedstone() {
   const stateOf = n => (!n.active ? ['stone', 'Off'] : isHot(n, pool.limit) ? ['apricot', 'Running hot'] : isFull(n, pool.limit, pool.estimate) ? ['sky', 'Full: no new agents'] : ['sage', 'Taking agents'])
   const close = () => { setOpenId(null); setEditing(null) }
   return (
-    <SubPage title="Deedstone numbers" line={src !== 'real' ? 'Sample' : `${pool.numbers.length} numbers`} big>
+    <SubPage title="Kinward numbers" line={src !== 'real' ? 'Sample' : `${pool.numbers.length} numbers`} big>
       {head}
       <div className="am-twobtn ma-rise">
         <button type="button" className="ma-btn is-soft is-tall ma-press" onClick={() => setPanel('limits')}>Limits</button>
         <button type="button" className="ma-btn is-solid is-tall ma-press" onClick={() => setPanel('add')}><Plus size={18} aria-hidden="true" />Add a number</button>
       </div>
       {warn && <div className="ma-need is-apricot am-flag ma-rise" role="status"><div className="ma-need-top"><span className="ma-need-ic" aria-hidden="true"><ShieldAlert size={19} /></span><span className="ma-grow"><b>{warn.text}</b></span></div></div>}
-      <div className="ma-glass ma-list ma-rise" style={rise(1)} aria-label="Deedstone numbers">
+      <div className="ma-glass ma-list ma-rise" style={rise(1)} aria-label="Kinward numbers">
         {pool.numbers.map(n => {
           const pod = podOf(n)
           const [tone, word] = stateOf(n)
@@ -130,7 +130,7 @@ export function ADeedstone() {
             </button>
           )
         })}
-        {!pool.numbers.length && <p className="ma-empty">No numbers yet. Add Ohvara’s Twilio numbers with Add a number. Each shows as Deedstone Insurance.</p>}
+        {!pool.numbers.length && <p className="ma-empty">No numbers yet. Add Ohvara’s Twilio numbers with Add a number. Each shows as Kinward Protection.</p>}
       </div>
 
       <BottomSheet open={!!openN} onClose={close} label={openN ? shownPhone(openN.phone) : 'Number'} tall>
@@ -187,7 +187,7 @@ export function ADeedstone() {
 
       <BottomSheet open={panel === 'add'} onClose={() => setPanel(null)} label="Add a number" tall>
         <p className="ma-sheet-t">Add a number</p>
-        <p className="ma-sheet-s">An Ohvara Twilio number. It shows as Deedstone Insurance.</p>
+        <p className="ma-sheet-s">An Ohvara Twilio number. It shows as Kinward Protection.</p>
         <label className="va-field"><span>Twilio number</span><PhoneInput value={add.phone} onChange={d => setAdd({ ...add, phone: d })} /></label>
         <label className="va-field"><span>Label</span><input value={add.label} placeholder="Dallas 3" maxLength={60} onChange={e => setAdd({ ...add, label: e.target.value })} /></label>
         <p className="ma-cap is-out">Used for</p>
@@ -196,7 +196,7 @@ export function ADeedstone() {
         </div>
         <label className="va-field"><span>AI caller number id (only if the AI caller runs on Vapi)</span><input value={add.provider} maxLength={120} onChange={e => setAdd({ ...add, provider: e.target.value })} /></label>
         <button type="button" className="ma-btn is-solid is-tall ma-press am-wide" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={18} aria-hidden="true" />Add number</button>
-        {pool.agents_without_phone > 0 && <p className="ma-hint"><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Deedstone.</p>}
+        {pool.agents_without_phone > 0 && <p className="ma-hint"><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Kinward.</p>}
         <p className="ma-hint">In Twilio, set each number’s Voice URL (POST) to <code>{VOICE_URL}</code>. Calls in ring the VA who last talked with the caller, then this number’s VAs, then any free VA; if nobody can take it, a callback is booked. Clients reach our team, not the agent.</p>
         <p className="ma-cap is-out">So the name shows</p>
         <ol className="am-steps">{BRANDING_STEPS.map(([t, s2]) => <li key={t}><b>{t}</b><small>{s2}</small></li>)}</ol>
@@ -373,7 +373,7 @@ function CampaignRequest({ c }) {
   }
   return (
     <div className="ma-row am-reqrow">
-      <span className="ma-grow"><b>{c.campaignReq?.name || `Deedstone · ${c.name} · ${c.agentRef}`}</b>
+      <span className="ma-grow"><b>{c.campaignReq?.name || `Kinward · ${c.name} · ${c.agentRef}`}</b>
         <small>{c.req === 'none' ? 'Make it in Meta Ads Manager from the template, with their agent ID in the ad link' : `${word}${c.campaignReq?.at ? ` · ${c.campaignReq.at}` : ''}`}</small></span>
       {c.req === 'none'
         ? <button type="button" className="ma-nb ma-press am-nb is-solidnb" onClick={mark}><Check size={15} aria-hidden="true" />Mark campaign made</button>

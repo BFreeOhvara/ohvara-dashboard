@@ -1,15 +1,15 @@
-// help-voice, P916 — Deedstone's TwiML. Two jobs, both on Twilio webhooks this function already signs-checks:
+// help-voice, P916 — Kinward's TwiML. Two jobs, both on Twilio webhooks this function already signs-checks:
 //
-// 1. An agent's Call (fulfillment-call agent_call rang the agent's phone from their Deedstone number):
-//    ds_bridge      the agent answered: "Deedstone call to {name}. Press 1 to connect." (a voicemail can't press 1,
+// 1. An agent's Call (fulfillment-call agent_call rang the agent's phone from their Kinward number):
+//    ds_bridge      the agent answered: "Kinward call to {name}. Press 1 to connect." (a voicemail can't press 1,
 //                   so the client is never dialed into an agent's voicemail)
 //    ds_bridge_go   pressed 1: the pre-dial check once more (deedstone_call_connect), then <Dial> the client with
-//                   callerId = the agent's Deedstone number. No recording (Q51).
+//                   callerId = the agent's Kinward number. No recording (Q51).
 //    ds_client_leg  the client's leg status (answered → live)
 //    ds_bridge_done the <Dial> ended: the call row closes with why
 //    ds_agent_leg   the agent's leg status (no answer, busy, failed, hung up → the row closes)
 //
-// 2. Calls in: someone rang any Deedstone number. deedstone_inbound_start looks them up by their phone number (a
+// 2. Calls in: someone rang any Kinward number. deedstone_inbound_start looks them up by their phone number (a
 //    client's policy, else a lead). Their agent, inside the agent's working hours with a connected phone → the
 //    agent's phone rings ~20 s with a whisper ("press 1 to take it"). Not taken, unknown caller, or the agent can't
 //    → the VA desk (P882: the next free VA, after hours the greeting and a booked callback, nobody in 2 minutes →
@@ -62,7 +62,7 @@ export async function bridgeEvent(event: string, q: URLSearchParams, form: Recor
     if (!c || c.status === 'ended') return twiml('<Hangup/>')
     await store.bridgeSave(id, { status: 'agent_on', agent_on_at: nowIso() }, true)
     return twiml(`<Gather numDigits="1" timeout="8" action="${xmlEsc(url(publicUrl, { event: 'ds_bridge_go', dc: id }))}" method="POST">` +
-      `<Say>Deedstone call to ${xmlEsc(first(c.client_name))}. Press 1 to connect.</Say></Gather>` +
+      `<Say>Kinward call to ${xmlEsc(first(c.client_name))}. Press 1 to connect.</Say></Gather>` +
       `<Say>No key pressed. The call is cancelled.</Say><Hangup/>`)
   }
 
@@ -121,7 +121,7 @@ export async function screen(ds: DeedstoneInbound, publicUrl: string, callSid: s
   const raw = await ds.inboundName(callSid).catch(() => null)
   const name = raw ? first(raw) : ''
   return twiml(`<Gather numDigits="1" timeout="6" action="${xmlEsc(url(publicUrl, { event: 'ds_take', call: callSid }))}" method="POST">` +
-    `<Say>Deedstone call from ${xmlEsc(name || 'a client')}. Press 1 to take it.</Say></Gather><Hangup/>`)
+    `<Say>Kinward call from ${xmlEsc(name || 'a client')}. Press 1 to take it.</Say></Gather><Hangup/>`)
 }
 
 export async function take(ds: DeedstoneInbound, callSid: string, form: Record<string, string>) {

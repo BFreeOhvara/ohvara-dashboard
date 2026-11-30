@@ -9,9 +9,9 @@ import { stepOf, endWords, NOT_ON_YET } from '../lib/deedstoneCall'
 import { DeedstoneCallCtx as Ctx, useDeedstoneCall } from './deedstoneCtx'
 import './deedstone916.css'
 
-// P916 — Call through Deedstone, for every Call in the agent portal (lead and client pop-ups on desktop, the phone
+// P916 — Call through Kinward, for every Call in the agent portal (lead and client pop-ups on desktop, the phone
 // build's Call buttons). Tapping Call rings the agent's own connected phone first; they answer and press 1, and the
-// client is dialed from the agent's Deedstone number, so the client only ever sees "Deedstone Insurance". One sheet
+// client is dialed from the agent's Kinward number, so the client only ever sees "Kinward Protection". One sheet
 // shows where the call is. No phone connected → the sheet says so and links to Settings. Before calling goes live
 // (voice_live off) the sheet offers the old tap-to-call so agents are never stuck.
 
@@ -51,11 +51,11 @@ export function DeedstoneCallProvider({ children }) {
     const code = cur.err.code
     if (code === 'no_agent_phone') {
       title = 'Connect your phone first'
-      sub = `Deedstone calls ring your phone, then dial ${t?.name?.split(' ')[0] || 'them'}.`
-      body = <p className="ds-note">They see Deedstone Insurance, never your own number. It takes a minute: we call you with a code.</p>
+      sub = `Kinward calls ring your phone, then dial ${t?.name?.split(' ')[0] || 'them'}.`
+      body = <p className="ds-note">They see Kinward Protection, never your own number. It takes a minute: we call you with a code.</p>
       footer = <Link to={settingsCalls()} className="tp-primary fx-accent" onClick={close}><Smartphone size={16} aria-hidden="true" />Connect your phone</Link>
     } else if (NOT_ON_YET.includes(code)) {
-      title = 'Deedstone calling isn’t on yet'
+      title = 'Kinward calling isn’t on yet'
       sub = 'Until it is, call from your own phone.'
       footer = t?.phone ? <a href={telOf(t.phone)} className="tp-primary fx-accent ds-tel" onClick={close}><Phone size={16} aria-hidden="true" />Call from my phone</a> : null
     } else {
@@ -85,13 +85,13 @@ export function DeedstoneCallProvider({ children }) {
       {children}
       <Drawer open={!!cur?.open} onClose={close} center title={title} sub={sub} footer={footer}>
         {body}
-        {!cur?.err && <p className="ds-brand"><Phone size={13} aria-hidden="true" />They see <b>Deedstone Insurance</b></p>}
+        {!cur?.err && <p className="ds-brand"><Phone size={13} aria-hidden="true" />They see <b>Kinward Protection</b></p>}
       </Drawer>
     </Ctx.Provider>
   )
 }
 
-// A Call button that goes through Deedstone (falls back to tap-to-call outside the agent shell).
+// A Call button that goes through Kinward (falls back to tap-to-call outside the agent shell).
 export function DeedstoneCallButton({ target, className, children, label, onCall, stop = false }) {
   const start = useDeedstoneCall()
   if (!target?.phone) return null

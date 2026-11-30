@@ -40,7 +40,7 @@ export function HoldLineSettings() {
   }
   return (
     <>
-      <header className="fx-form-h"><h2>Hold line</h2><p>When every VA is on a call, the caller hears our music. After {h.ai_after_sec} seconds the AI front desk answers as Deedstone Insurance, finds who they are and what they need, says the wait and offers hold, a callback or the e-sign link. The first free VA (their pod first) gets the summary on screen. Waits over {h.max_wait_min} minutes and after hours become a booked callback. The same music plays when a VA holds a merge call.</p></header>
+      <header className="fx-form-h"><h2>Hold line</h2><p>When every VA is on a call, the caller hears our music. After {h.ai_after_sec} seconds the AI front desk answers as Kinward Protection, finds who they are and what they need, says the wait and offers hold, a callback or the e-sign link. The first free VA (their pod first) gets the summary on screen. Waits over {h.max_wait_min} minutes and after hours become a booked callback. The same music plays when a VA holds a merge call.</p></header>
       <div className="tp-row tp-wrap">
         <Chip tone={sw.voice_live ? 'green' : 'mute'}>Calls {sw.voice_live ? 'on' : 'off'}</Chip>
         <Chip tone={sw.ai_caller_live ? 'green' : 'mute'}>AI {sw.ai_caller_live ? 'on' : 'off'}</Chip>

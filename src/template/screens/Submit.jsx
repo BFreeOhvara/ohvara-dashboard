@@ -188,7 +188,7 @@ export default function Submit() {
           <div className="fx-sub-welcome" aria-label="The welcome text we send">
             <small>The welcome text we send {done.name.split(' ')[0]}</small>
             <p>{fill(CLIENT_LINE_WORDS.welcome_card, { first: done.name.split(' ')[0] })}</p>
-            <span className="fx-sub-vcard"><Contact size={16} aria-hidden="true" /><b>{CONTACT_NAME}</b><small>Contact card · your Deedstone number</small></span>
+            <span className="fx-sub-vcard"><Contact size={16} aria-hidden="true" /><b>{CONTACT_NAME}</b><small>Contact card · your Kinward number</small></span>
           </div>
           <div className="tp-row tp-wrap fx-sub-okacts">
             <Link to={paths.clients()} className="tp-primary fx-accent">See your clients</Link>

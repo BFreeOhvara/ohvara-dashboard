@@ -1,5 +1,5 @@
-// P916 — Deedstone on every call: the agent's Call (their phone first, the client sees Deedstone), Connect your phone,
-// admin Settings → Deedstone numbers, and the pool warning. Logic is tested directly; screens by their source.
+// P916 — Kinward on every call: the agent's Call (their phone first, the client sees Kinward), Connect your phone,
+// admin Settings → Kinward numbers, and the pool warning. Logic is tested directly; screens by their source.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -10,7 +10,7 @@ import { SAMPLE_DEEDSTONE, SAMPLE_CODE, SAMPLE_STEPS } from './template/deedston
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 test('call steps say where the call is, in the agent\'s words', () => {
-  assert.deepEqual(stepOf('calling_agent', 'Lou Lead'), { title: 'Calling your phone', sub: 'Answer it, then press 1. We’ll dial Lou from Deedstone.' })
+  assert.deepEqual(stepOf('calling_agent', 'Lou Lead'), { title: 'Calling your phone', sub: 'Answer it, then press 1. We’ll dial Lou from Kinward.' })
   assert.equal(stepOf('calling_client', 'Lou Lead').title, 'Ringing Lou')
   assert.equal(stepOf('live', 'Lou Lead').title, 'On the call with Lou')
   assert.equal(endWords('client_no_answer', 'Lou Lead'), 'Lou didn’t answer.')
@@ -64,16 +64,16 @@ test('the pool: hot at 90% of the limit, full when a new agent would pass it, on
   assert.equal(isFull(n2, 120, 30), false)
   assert.equal(isFull({ load: 100 }, 120, 30), true)
   assert.match(poolWarning(SAMPLE_POOL).text, /\(214\) 555-0101 is running hot/)
-  assert.match(poolWarning({ ...SAMPLE_POOL, numbers: [] }).text, /No Deedstone numbers yet/)
+  assert.match(poolWarning({ ...SAMPLE_POOL, numbers: [] }).text, /No Kinward numbers yet/)
   assert.match(poolWarning({ ...SAMPLE_POOL, numbers: [n1] }).text, /^Add a number/)
   assert.equal(poolWarning({ ...SAMPLE_POOL, numbers: [n3] }), null)
   assert.equal(shownPhone('+14695550103'), '(469) 555-0103')
   assert.equal(barOf(240, 120), 1)
-  assert.equal(CALLER_NAME, 'DEEDSTONE INS')
+  assert.equal(CALLER_NAME, 'KINWARD PROTECT')
   assert.ok(BRANDING_STEPS.some(([t]) => /STIR\/SHAKEN/.test(t)) && BRANDING_STEPS.some(([, s]) => /Free Caller Registry/.test(s)))
 })
 
-test('every agent Call goes through Deedstone: desktop drawers, phone build, the call-me nudges', () => {
+test('every agent Call goes through Kinward: desktop drawers, phone build, the call-me nudges', () => {
   assert.match(src('./template/CallOrCopy.jsx'), /DeedstoneCallButton/)
   // P929: no Call on a desktop drawer (calls go out from the agent's phone); the number and Copy stay.
   for (const f of ['Clients', 'Leads']) assert.match(src(`./template/screens/${f}.jsx`), /<CallOr(Copy)? phone=\{[^}]+\} target=\{null\}/, f)
@@ -83,23 +83,23 @@ test('every agent Call goes through Deedstone: desktop drawers, phone build, the
   for (const f of ['MLeads', 'MClients', 'MCalendar', 'MOverview']) assert.match(src(`./template/m/${f}.jsx`), /<CallBtn [^>]*to=\{targetOf\(/, f)
   assert.equal(/href=\{`tel:/.test(src('./template/m/MLeads.jsx')), false, 'no raw tap-to-call on the lead sheet')
   assert.match(src('./template/AgentShell.jsx'), /<DeedstoneCallProvider>/)
-  // The agent never sees the Deedstone number or the pool.
+  // The agent never sees the Kinward number or the pool.
   for (const f of ['./template/DeedstoneCall.jsx', './template/DeedstonePhone.jsx']) assert.equal(/from_number|number_id|admin_deedstone/.test(src(f)), false, f)
 })
 
-test('Settings: "Your phone for Deedstone calls" on Hours and calls; ?tab=calls opens it', () => {
+test('Settings: "Your phone for Kinward calls" on Hours and calls; ?tab=calls opens it', () => {
   const s = src('./template/screens/Settings.jsx')
   assert.match(s, /<DeedstonePhone \/>/)
   assert.match(s, /get\('tab'\)/)
   const p = src('./template/DeedstonePhone.jsx')
-  assert.match(p, /Your phone for Deedstone calls/)
+  assert.match(p, /Your phone for Kinward calls/)
   assert.match(p, /Call me with a code/)
   assert.match(p, /autoComplete="one-time-code"/)
 })
 
-test('admin Settings → Deedstone numbers: tab, sample tag, limits, add, voice URL, branding steps', () => {
+test('admin Settings → Kinward numbers: tab, sample tag, limits, add, voice URL, branding steps', () => {
   const s = src('./adminshell/screens/Settings.jsx')
-  // P934: Deedstone numbers is its own page on the rail; the old Settings tab link lands there.
+  // P934: Kinward numbers is its own page on the rail; the old Settings tab link lands there.
   assert.match(s, /numbers: 'numbers'/)
   assert.match(src('./adminshell/screens/Work934.jsx'), /<DeedstoneNumbers \/>/)
   assert.match(src('./adminshell/paths.js'), /numbers: '\/admin\/numbers'/)

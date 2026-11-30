@@ -89,10 +89,10 @@ test('Follow up asks for a day: the next ten weekdays, the reminder on that day'
   assert.equal(followDays('2026-11-06T16:00')[0].label, 'Mon, Nov 9') // Friday skips the weekend
 })
 
-test('Leads page: no team bar, no "Five statuses" line; Call goes through Deedstone (P916), number + copy beside it', () => {
+test('Leads page: no team bar, no "Five statuses" line; Call goes through Kinward (P916), number + copy beside it', () => {
   const leads = readFileSync(new URL('./template/screens/Leads.jsx', import.meta.url), 'utf8')
   assert.equal(/TeamLine|teamLine|Five statuses/.test(leads), false)
-  // P899: Call or copy is one component, shared with the client drawer. P916: Call is a Deedstone call at every width.
+  // P899: Call or copy is one component, shared with the client drawer. P916: Call is a Kinward call at every width.
   assert.match(leads, /<CallOr phone=\{lead\.phone\} target=\{null\}/)
   const call = readFileSync(new URL('./template/CallOrCopy.jsx', import.meta.url), 'utf8')
   assert.match(call, /<DeedstoneCallButton target=\{target\}/)

@@ -227,7 +227,7 @@ const agoText = iso => { const m = minsAgo(iso); return m < 1 ? 'just now' : m <
 const hotWord = h => h.status === 'booked' ? 'Booked' : !h.called_at && !h.link_sent_at ? 'Call now'
   : h.retext_at ? 'Re-texted their booking link' : h.link_sent_at ? 'Sent their booking link' : 'Called'
 
-// P1100: people who replied to the texts wanting to talk, charged as delivered. Call from your Deedstone number
+// P1100: people who replied to the texts wanting to talk, charged as delivered. Call from your Kinward number
 // (calling marks them called); "Mark called" stops the booking link; "Couldn't reach" sends one free re-text with
 // their booking link. Called ones drop off after a day.
 export function HotLeads({ rx: given }) {

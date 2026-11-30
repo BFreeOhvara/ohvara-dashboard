@@ -56,13 +56,13 @@ export function CheckCard({ m }) {
   )
 }
 
-// Send app link: their own Deedstone page. Texted for you once texting is live; today, share it from your phone.
+// Send app link: their own Kinward page. Texted for you once texting is live; today, share it from your phone.
 export function AppLinkSheet({ c, open, onClose }) {
   const note = useNote()
   const link = `${window.location.origin}/template/d/client?c=${c.id}`
   const share = async () => {
     onClose()
-    try { if (navigator.share) { await navigator.share({ title: 'Your Deedstone page', text: `Hi ${c.client_first_name}, here’s your policy page:`, url: link }); return } } catch { return }
+    try { if (navigator.share) { await navigator.share({ title: 'Your Kinward page', text: `Hi ${c.client_first_name}, here’s your policy page:`, url: link }); return } } catch { return }
     try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note('Couldn’t copy the link') }
   }
   const copy = async () => { onClose(); try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note('Couldn’t copy the link') } }

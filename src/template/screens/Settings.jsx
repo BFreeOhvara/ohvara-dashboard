@@ -184,7 +184,7 @@ export default function Settings() {
             <Head title="Hours and calls" sub="One set of hours. Inside them, booked calls land on your calendar and live calls ring your phone. Outside them, we book callers for your next open time." />
             {/* P924: one set of hours for booked calls and live calls; no second schedule. */}
             <HoursEditor week={cDraft.week} onChange={week => setCDraft({ ...cDraft, week })} tz={s.timeZone} />
-            {/* P916: calls go out as Deedstone from the agent's own phone (connected here, with a code call). */}
+            {/* P916: calls go out as Kinward from the agent's own phone (connected here, with a code call). */}
             <DeedstonePhone />
             <FormFoot dirty={!same(cDraft, callsSaved)} onDiscard={() => setCDraft(callsSaved)} onSave={() => {
               saveWeek(cDraft.week)

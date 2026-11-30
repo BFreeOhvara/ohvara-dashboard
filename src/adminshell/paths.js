@@ -108,13 +108,13 @@ export const ADM_TABS = [
   ['overview', 'Overview'], ['agents', 'Agents'], ['team', 'Fulfillment'], ['leads', 'Leads'], ['clients', 'Clients'], ['setup', 'Setup'], ['billing', 'Revenue'],
 ]
 // Every page's short name (tabs, the phone bar, search), including the rail-only pages.
-export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Deedstone numbers', compliance: 'Compliance' }
+export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance' }
 
 const TITLES = {
   overview: ['The business', 'Overview'], agents: ['Who sells', 'Agents'], setup: ['Paid agents to live', 'Setup'], team: ['Who serves', 'Fulfillment team'],
   leads: ['Every agent', 'Leads'], clients: ['Every book', 'Clients'], billing: ['In, out and profit', 'Revenue'],
   messages: ['Admin lines', 'Messages'], settings: ['Run the portal', 'Settings'],
-  bugs: ['What people sent', 'Bug reports'], numbers: ['Lines and pods', 'Deedstone numbers'],
+  bugs: ['What people sent', 'Bug reports'], numbers: ['Lines and pods', 'Kinward numbers'],
   compliance: ['Kept on record', 'Compliance'],
 }
 export const admTitleOf = page => TITLES[page] || TITLES.overview

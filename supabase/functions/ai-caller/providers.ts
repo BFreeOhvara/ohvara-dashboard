@@ -16,7 +16,7 @@ export type Ev =
 
 export type StartArgs = {
   callId: string; to: string; from: string; maxSecs: number
-  // P916: the provider's own id for the agent's Deedstone number (Vapi), when the number came from the pool.
+  // P916: the provider's own id for the agent's Kinward number (Vapi), when the number came from the pool.
   fromId?: string | null
   // P976: the Retell agent for this call's voice (the voice split); none = the provider's one agent.
   agentId?: string | null

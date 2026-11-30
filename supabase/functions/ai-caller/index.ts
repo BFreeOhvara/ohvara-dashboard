@@ -7,8 +7,8 @@
 //   npx.cmd supabase functions deploy ai-caller --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
 // Secrets: AI_PROVIDER (retell | vapi; unset = not connected, every lead goes to a VA), AI_WEBHOOK_SECRET
-// (the provider sends it as ?k= on our webhook URL), AI_FROM_NUMBER (the fallback Deedstone caller ID; P916: each lead's
-// agent's Deedstone number is used when the pool has one), and
+// (the provider sends it as ?k= on our webhook URL), AI_FROM_NUMBER (the fallback Kinward caller ID; P916: each lead's
+// agent's Kinward number is used when the pool has one), and
 // per provider (P902: no bridge number any more, the AI never hands a new lead to a VA):
 // RETELL_API_KEY + RETELL_AGENT_ID, or VAPI_API_KEY + VAPI_ASSISTANT_ID + VAPI_PHONE_NUMBER_ID.
 // Plus the push keys notify-push uses (APNS_*, FCM_SERVICE_ACCOUNT). Needs migrations p892 then p902 (and p880, p882,
@@ -30,7 +30,7 @@ const senders = sendersFromEnv()
 // The transfer beats' words (check, connecting, bounce, hold) live in rules.js TRANSFER_WORDS (P903).
 const WORDS = {
   // P940 (Brayden, Nov 10): who it is and why it's calling, no small talk.
-  opening: 'Hey {first}, this is Max, the virtual assistant with Deedstone Insurance. I’m calling about the {product} coverage you looked at.', // P1016: {product} = the lead type
+  opening: 'Hey {first}, this is Max, the virtual assistant with Kinward Protection. I’m calling about the {product} coverage you looked at.', // P1016: {product} = the lead type
 }
 
 function provider(): Provider {
@@ -138,7 +138,7 @@ const store: Store = {
     const { error } = await admin.from('ai_calls').update(row).eq('id', id).eq('status', 'done').is('duration_secs', null)
     if (error) console.error('ai-caller endStats', id, error.message)
   },
-  // P916: the agent's Deedstone number (Retell dials from_number; Vapi needs that number's id on Vapi).
+  // P916: the agent's Kinward number (Retell dials from_number; Vapi needs that number's id on Vapi).
   async deedstoneFrom(agentId, callId) {
     const { data, error } = await admin.rpc('deedstone_from', { p_agent: agentId, p_kind: 'ai_call', p_ref: callId })
     if (error || !data) return null
@@ -205,7 +205,7 @@ async function retellAction(action: string, body: any, d: { store: Store; provid
       if (transferTo && !E164.test(transferTo)) throw Object.assign(new Error('transfer_to must be +1XXXXXXXXXX'), { status: 400 })
       const { data: ag } = await admin.from('profiles').select('id').eq('full_name', 'Test Agent').eq('is_test', true).maybeSingle()
       if (!ag) throw Object.assign(new Error('no Test Agent'), { status: 400 })
-      // The same answers the Deedstone form (submit-mp-lead) collects, so the AI confirms them (P940).
+      // The same answers the Kinward form (submit-mp-lead) collects, so the AI confirms them (P940).
       // P976: voice hope | mark picks the voice; none = the next in the split.
       const voice = ['hope', 'mark'].includes(String(body?.voice)) ? String(body.voice) : null
       const qa = { tz: 'America/Chicago', age_band: '45-54', homeowner: true, mortgage_balance_band: '200-300k', smoker: false, test: { check: SCENARIOS[scenario], transferTo, scenario, voice } }

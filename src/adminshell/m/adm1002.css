@@ -1,4 +1,4 @@
-/* P1002 — the admin phone's pages and tabs that came over from the desktop (Team tabs, Setup tickets, Deedstone,
+/* P1002 — the admin phone's pages and tabs that came over from the desktop (Team tabs, Setup tickets, Kinward,
    Compliance, Help, Add a VA, Home numbers, Messages and Agents tools). Tokens only (--ma-*, --sh-*, tone tokens), light
    and dark, 390 px wide, tap targets 44 px and up. Built on app.css / va.css / adm.css. */
 
@@ -52,7 +52,7 @@ button.ma-textbtn.am-wide { justify-content: center; }
 .am-twobtn { display: flex; gap: 10px; margin: 12px 0; }
 .am-twobtn > * { flex: 1; min-width: 0; }
 
-/* Deedstone numbers */
+/* Kinward numbers */
 .am-numrow { align-items: flex-start; }
 .am-numrow .ma-grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .am-numrow .ma-grow > b { font-size: 17px; }

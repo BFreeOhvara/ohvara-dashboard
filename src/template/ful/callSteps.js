@@ -68,15 +68,15 @@ export function whyLine(x) {
 function scriptOf(t, type) {
   const first = firstOf(t.client, t.name)
   const ag = agentFirst(t.agent)
-  if (type === 'handoff') return `Hi ${first}, this is (your name) with Deedstone, part of ${ag}’s client care team. Congratulations on your new ${t.carrier ? `${t.carrier} ` : ''}policy. I’m calling to check your details and tell you who to call for anything you need.`
-  if (type === 'save') return `Hi ${first}, this is (your name) with Deedstone, calling for ${ag}. A payment on your ${t.carrier ? `${t.carrier} ` : ''}policy didn’t go through${t.missed?.due ? ` on ${t.missed.due}` : ''}. Let’s fix it together now so your coverage stays in place.`
-  if (type === 'change') return `Hi ${first}, this is (your name) with Deedstone. ${ag} let us know you’d like a ${(CHANGE_WORD[t.kind] || 'change').toLowerCase()}. I can help with that now.`
-  if (type === 'cancel_request') return `Hi ${first}, this is (your name) with Deedstone. You asked about cancelling your ${t.carrier ? `${t.carrier} ` : ''}policy. Before anything changes, can I ask what’s going on? There may be a way to keep your coverage.`
-  if (type === 'welcome') return `Hi ${first}, this is (your name) with ${ag}’s client care team at Deedstone. ${ag} asked us to look after your ${t.carrier ? `${t.carrier} ` : ''}policy: payments, changes, your yearly review. Do you have two minutes so I can check we have your details right?`
-  if (type === 'review') return `Hi ${first}, this is (your name) with Deedstone, calling for your yearly review for ${ag}. It takes five minutes: I’ll check your policy still fits and your details are right.`
-  if (t.why === 'missed_call') return `Hi ${first}, this is (your name) with Deedstone, returning your call. How can I help?`
-  if (t.why === 'client_text') return `Hi ${first}, this is (your name) with Deedstone. You texted us${t.text ? ` about “${t.text}”` : ''}. I’m calling to sort it out.`
-  return `Hi ${first}, this is (your name) with Deedstone, calling you back as promised. How can I help?`
+  if (type === 'handoff') return `Hi ${first}, this is (your name) with Kinward Protection, part of ${ag}’s client care team. Congratulations on your new ${t.carrier ? `${t.carrier} ` : ''}policy. I’m calling to check your details and tell you who to call for anything you need.`
+  if (type === 'save') return `Hi ${first}, this is (your name) with Kinward Protection, calling for ${ag}. A payment on your ${t.carrier ? `${t.carrier} ` : ''}policy didn’t go through${t.missed?.due ? ` on ${t.missed.due}` : ''}. Let’s fix it together now so your coverage stays in place.`
+  if (type === 'change') return `Hi ${first}, this is (your name) with Kinward Protection. ${ag} let us know you’d like a ${(CHANGE_WORD[t.kind] || 'change').toLowerCase()}. I can help with that now.`
+  if (type === 'cancel_request') return `Hi ${first}, this is (your name) with Kinward Protection. You asked about cancelling your ${t.carrier ? `${t.carrier} ` : ''}policy. Before anything changes, can I ask what’s going on? There may be a way to keep your coverage.`
+  if (type === 'welcome') return `Hi ${first}, this is (your name) with ${ag}’s client care team at Kinward Protection. ${ag} asked us to look after your ${t.carrier ? `${t.carrier} ` : ''}policy: payments, changes, your yearly review. Do you have two minutes so I can check we have your details right?`
+  if (type === 'review') return `Hi ${first}, this is (your name) with Kinward Protection, calling for your yearly review for ${ag}. It takes five minutes: I’ll check your policy still fits and your details are right.`
+  if (t.why === 'missed_call') return `Hi ${first}, this is (your name) with Kinward Protection, returning your call. How can I help?`
+  if (t.why === 'client_text') return `Hi ${first}, this is (your name) with Kinward Protection. You texted us${t.text ? ` about “${t.text}”` : ''}. I’m calling to sort it out.`
+  return `Hi ${first}, this is (your name) with Kinward Protection, calling you back as promised. How can I help?`
 }
 
 // At most 3 steps for this call: [{ key, title, say?, sub?, part? }]. part names a piece the panel adds under the step
@@ -177,6 +177,6 @@ export function textsOf(x, bookedWhen = '') {
   const out = []
   if (t.text) out.push({ id: 'in', from: 'them', text: t.text })
   if (t.reply) out.push({ id: 'auto', from: 'us', text: t.reply })
-  if (bookedWhen) out.push({ id: 'booked', from: 'us', text: `Your call with Deedstone is booked for ${bookedWhen}. Reply C to change it.` })
+  if (bookedWhen) out.push({ id: 'booked', from: 'us', text: `Your call with Kinward Protection is booked for ${bookedWhen}. Reply C to change it.` })
   return out
 }

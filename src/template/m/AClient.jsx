@@ -21,7 +21,7 @@ import './p1002.css'
 // P972 — one client, as its own screen (it used to be a sheet). A coloured hero with where they stand (Protected /
 // Working / Needs attention), the policy, what our team is doing now in one plain line, a timeline of what happened,
 // and "Message the team about {name}", which opens that client's chat. Agents don't work clients: the portal's
-// client drawer already has Call (through Deedstone), so it stays as a small button on the hero, nothing more.
+// client drawer already has Call (through Kinward), so it stays as a small button on the hero, nothing more.
 const fullName = c => `${c.client_first_name} ${c.client_last_name}`
 const TONE = { working: 'sky', needs_attention: 'apricot', protected: 'sage', closed: 'stone' }
 const ICON = { protected: ShieldCheck, working: Wrench, needs_attention: ShieldAlert, closed: ShieldAlert }

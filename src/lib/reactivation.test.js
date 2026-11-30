@@ -117,7 +117,7 @@ test('progress and the auto-pause on stops', () => {
 })
 
 test('opener and window', () => {
-  assert.match(reactOpener('Ann'), /^Hey Ann, this is Max with Deedstone Insurance\. A while back/)
+  assert.match(reactOpener('Ann'), /^Hey Ann, this is Max with Kinward Protection\. A while back/)
   assert.match(reactOpener(''), /^Hey there,/)
   assert.equal(inWindow('07:59'), false)
   assert.equal(inWindow('08:00'), true)

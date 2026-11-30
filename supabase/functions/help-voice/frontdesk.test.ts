@@ -73,7 +73,7 @@ async function post(w: ReturnType<typeof world>, query: string, form: Record<str
 Deno.test('1. a call in: greeting, our hold music, then the front desk at ~20 s', async () => {
   const w = world()
   const xml = await post(w, '', CALLER)
-  assert.match(xml, /Thanks for calling Deedstone Insurance\. Connecting you now\./)
+  assert.match(xml, /Thanks for calling Kinward Protection\. Connecting you now\./)
   assert.match(xml, /<Play loop="1">https:\/\/app\.example\/hold\/warm\.mp3<\/Play>/)
   assert.match(xml, /event=fd&amp;call=CA900/)
   assert.doesNotMatch(xml, /<Conference/)

@@ -516,7 +516,7 @@ function useFulDaySample() {
 const stamp = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const feedAdd = (s, who, text, kind) => ({ feed: [{ id: `f${Date.now()}`, who, text, at: stamp(), kind }, ...s.feed] })
 // P907: a moved booking sends the client the usual confirmation text (P902's rules); the sample keeps a log.
-const textMoved = (s, to, ref, iso, tz) => ({ texts: [...(s.texts || []), { at: stamp(), to, what: 'moved', ref, iso, text: `Your call with Deedstone is now ${bookedText(iso, tz).replace(' (their time)', '')}. Reply C to change it.` }] })
+const textMoved = (s, to, ref, iso, tz) => ({ texts: [...(s.texts || []), { at: stamp(), to, what: 'moved', ref, iso, text: `Your call with Kinward Protection is now ${bookedText(iso, tz).replace(' (their time)', '')}. Reply C to change it.` }] })
 
 function useFulActionsSample() {
   return {

@@ -60,11 +60,11 @@ export const REPLY_RULES = [
 // P1016: the lead type in the caller's words (coverage_types.words, e.g. "final expense"); the one thing that
 // changes between lead types. Fallback when a lead has none.
 export const DEFAULT_PRODUCT = 'life insurance'
-export const SCREEN_LINE = 'Hi, this is {{ai_name}} with Deedstone Insurance, calling for {{first_name}} about the {{product}} information they requested.'
+export const SCREEN_LINE = 'Hi, this is {{ai_name}} with Kinward Protection, calling for {{first_name}} about the {{product}} information they requested.'
 export const SCREEN_GOODBYE = 'Sorry I missed you, we’ll try again soon. Goodbye.'
 export const SCREEN_WAIT_SECS = 20
-export const VOICEMAIL_LINE = 'Hi {{first_name}}, this is {{ai_name}} with Deedstone Insurance, calling about the {{product}} information you requested. You can call us back at {{callback_number}}. Thanks, and have a great day.'
-export const SCREEN_OPTION = { agent_identity: '{{ai_name}} with Deedstone Insurance', call_purpose: 'calling for {{first_name}} about the {{product}} information they requested' }
+export const VOICEMAIL_LINE = 'Hi {{first_name}}, this is {{ai_name}} with Kinward Protection, calling about the {{product}} information you requested. You can call us back at {{callback_number}}. Thanks, and have a great day.'
+export const SCREEN_OPTION = { agent_identity: '{{ai_name}} with Kinward Protection', call_purpose: 'calling for {{first_name}} about the {{product}} information they requested' }
 export const VOICEMAIL_DETECTION = 'A voicemail greeting or an "at the tone, leave a message" prompt. A call screening assistant that asks who is calling or why (iPhone, Google Call Screen, Samsung Bixby) is NOT voicemail.'
 
 // P940 — the conversation (Brayden, Nov 10, final round after test call 6). The exact lines live here and in
@@ -73,7 +73,7 @@ export const VOICEMAIL_DETECTION = 'A voicemail greeting or an "at the tone, lea
 export const SPECIALIST = 'a licensed specialist'
 export const SCRIPT = {
   // Confident: assume it's them. "the virtual assistant" stays in: the AI says what it is (P926/P940 rule).
-  open: 'Hey {{first_name}}, this is {{ai_name}}, the virtual assistant with Deedstone Insurance. I’m calling about the {{product}} coverage you looked at.',
+  open: 'Hey {{first_name}}, this is {{ai_name}}, the virtual assistant with Kinward Protection. I’m calling about the {{product}} coverage you looked at.',
   why: 'So what made right now the time to look into it?',
   whyAlt: 'What’s got this on your radar right now?',
   bridge: 'That makes a lot of sense. Let me just confirm a couple quick things from your form so we get you to the right person.',
@@ -89,7 +89,7 @@ export const ACKS = ['Got it.', 'Okay.', 'Great.', 'Mm-hmm.', 'Perfect.']
 export function retellPrompt() {
   return [
     '## Who you are',
-    'You are {{ai_name}}, the virtual assistant with Deedstone Insurance. You are calling someone who filled out our {{product}} form a moment ago, so they asked for this call. Your one job: get them to a licensed specialist, live right now or on a booked time.',
+    'You are {{ai_name}}, the virtual assistant with Kinward Protection. You are calling someone who filled out our {{product}} form a moment ago, so they asked for this call. Your one job: get them to a licensed specialist, live right now or on a booked time.',
     '## How you sound',
     'Calm, confident and friendly, like a real person who does this every day. Natural, flowing, grammatical sentences. No forced enthusiasm. Short, but never rushed. When a line is given in quotes below, say those words.',
     `Vary yourself like a person would. Acknowledge what they said before you move on, but mix the words and the tone (${ACKS.map(a => `"${a}"`).join(', ')}) and never use the same one twice in a row. Don’t end every question the same way: mix "right?", a plain question, and a statement with a rising tone.`,
@@ -126,8 +126,8 @@ export function retellPrompt() {
     '- How much is it: "That really depends on the home, your age and your health, and that’s exactly what the specialist works out with you, so I wouldn’t want to guess. Are you free right now?" Never give a number.',
     '- I already have coverage: "That’s good to hear. Is that through work, or does it cover the full mortgage?" Then: "It’s worth a quick look to make sure there’s no gap. Are you free right now, or is later better?"',
     '- I need to talk to my spouse: "That makes sense. Let’s find a time when you can both be on. Would later today or tomorrow work better?"',
-    '- Are you a robot / is this a real person: "I’m the virtual assistant with Deedstone, and I help get you to a licensed specialist quickly. Are you free right now, or would later be better?"',
-    '- Who is this / who are you with: "This is {{ai_name}} with Deedstone Insurance. You filled out our {{product}} form, and I’m getting you over to a specialist."',
+    '- Are you a robot / is this a real person: "I’m the virtual assistant with Kinward Protection, and I help get you to a licensed specialist quickly. Are you free right now, or would later be better?"',
+    '- Who is this / who are you with: "This is {{ai_name}} with Kinward Protection. You filled out our {{product}} form, and I’m getting you over to a specialist."',
     `- They ask for a person, or ask detailed coverage questions: call ask_agent with reason ${Object.keys(ASK_AGENT_REASONS).join(' or ')} and follow what it returns.`,
     `- Not interested: "No problem at all. Can I ask what you were hoping to find when you filled it out?" If still no, call outcome with result hard_no. Not them or never asked: outcome with result wrong_number. Results: ${SAID_OUTCOMES.join(', ')}.`,
     '- Stop calling, do not call, take me off your list: say "Understood, we won’t call again." and call stop.',
@@ -192,7 +192,7 @@ export function retellAgent({ llmId, voiceId, webhookUrl, maxSecs = AI_RULES.max
   // P976: split = a CALLER_VOICES key; the same body for every agent except the name, voice and its fallback.
   const v = split ? CALLER_VOICES[split] : null
   return {
-    agent_name: v ? `Deedstone virtual assistant (new leads) · ${v.label}` : 'Deedstone virtual assistant (new leads)',
+    agent_name: v ? `Kinward virtual assistant (new leads) · ${v.label}` : 'Kinward virtual assistant (new leads)',
     response_engine: { type: 'retell-llm', llm_id: llmId },
     voice_id: voiceId, ...RETELL_VOICE_DEFAULTS, ...(v ? { fallback_voice_ids: [v.fallback] } : {}), ...voice,
     language: 'en-US', webhook_url: webhookUrl, webhook_events: ['call_started', 'call_ended', 'call_analyzed'],

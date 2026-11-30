@@ -96,7 +96,7 @@ export function Row({ to, onClick, lead, title, sub, right, chev = true, classNa
   return <div className={cls}>{inner}</div>
 }
 
-// Call: through Deedstone when we know who (lib/deedstoneCall targetOf), else plain tap-to-call.
+// Call: through Kinward when we know who (lib/deedstoneCall targetOf), else plain tap-to-call.
 export function CallButton({ phone, to, label = 'Call', className = 'ma-btn is-solid', children }) {
   if (!phone && !to?.phone) return null
   const inner = children || <><Phone size={18} aria-hidden="true" />{label}</>

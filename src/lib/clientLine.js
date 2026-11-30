@@ -1,4 +1,4 @@
-// P924 — clients reach our team, not the agent. Plain rules shared by the VA desk, the admin Deedstone numbers page,
+// P924 — clients reach our team, not the agent. Plain rules shared by the VA desk, the admin Kinward numbers page,
 // the sample store and the tests; migration 258 (route_offer / client_text_task) mirrors them on the server.
 //
 // Calls: the VA who last talked with that caller (if on shift) → the rest of the number's pod → any free VA → a
@@ -7,7 +7,7 @@
 export const POD_MIN = 2
 export const POD_MAX = 3
 
-// Who a call to a Deedstone number rings, in order. `vas` = [{ id, onShift, busy }]; `pod` = VA ids on the number;
+// Who a call to a Kinward number rings, in order. `vas` = [{ id, onShift, busy }]; `pod` = VA ids on the number;
 // `lastVa` = the VA who last talked with this caller. Returns { ring: [ids…], then: 'callback' }.
 export function ringOrder({ vas = [], pod = [], lastVa = null } = {}) {
   const free = new Set(vas.filter(v => v.onShift && !v.busy).map(v => v.id))
@@ -55,8 +55,8 @@ export const CLIENT_LINE_WORDS = {
   reply_call: 'Got it. {va} from our care team will call you {when}.',
   reply_task: 'Got it. {va} from our care team is on it and will text or call you {when} if they need anything.',
   reply_after_hours: 'Got it. Our care team is closed for the night. {va} will call you {when}.',
-  welcome_card: 'Welcome to Deedstone Insurance, {first}! Save our number: for any question about your policy, call or text us here and our care team will help. Contact card attached. Reply STOP to stop.',
-  still_on_books: 'Hi {first}, this is {va} from Deedstone Insurance. Just checking: did your first payment go through OK?',
+  welcome_card: 'Welcome to Kinward Protection, {first}! Save our number: for any question about your policy, call or text us here and our care team will help. Contact card attached. Reply STOP to stop.',
+  still_on_books: 'Hi {first}, this is {va} from Kinward Protection. Just checking: did your first payment go through OK?',
 }
 
 export const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m))
@@ -75,7 +75,7 @@ export function textToWork({ body, va, when, afterHours = false }) {
 }
 
 // The contact card sent with the welcome text after Submit (a vCard the phone saves with one tap).
-export const CONTACT_NAME = 'Deedstone Insurance'
+export const CONTACT_NAME = 'Kinward Protection'
 export function contactCard(phone = '') {
   const tel = String(phone).replace(/[^\d+]/g, '')
   return ['BEGIN:VCARD', 'VERSION:3.0', `FN:${CONTACT_NAME}`, `ORG:${CONTACT_NAME}`, `TEL;TYPE=VOICE,TEXT:${tel}`, 'NOTE:Your policy care team. Call or text any time.', 'END:VCARD'].join('\r\n')

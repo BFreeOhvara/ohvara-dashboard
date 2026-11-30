@@ -5,13 +5,13 @@ import { useByToken, docActions } from '../template/docs886/data'
 import { SIGNER_ROLE } from '../lib/documents'
 import '../template/p886.css'
 
-// P886 — /sign/<token>: the client's private link (N-E-30 e-sign, N-E-31 uploads). No login; leads see Deedstone.
+// P886 — /sign/<token>: the client's private link (N-E-30 e-sign, N-E-31 uploads). No login; leads see Kinward.
 // Real links call the doc-sign edge function (GET the form, POST sign / decline / upload). /sign/sample, or a link
 // made on sample data in this browser, plays the same page on sample data (nothing leaves the browser).
 // The consent wording is DRAFT until Brayden approves it (doc-sign core.ts CONSENT_TEXT is the one the server records).
 
 const FN = `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/doc-sign`
-const CONSENT = 'I agree to sign this form electronically. My typed name is my signature and has the same effect as signing on paper. I can ask Deedstone for a paper copy at no cost, and I can choose not to sign.'
+const CONSENT = 'I agree to sign this form electronically. My typed name is my signature and has the same effect as signing on paper. I can ask Kinward Protection for a paper copy at no cost, and I can choose not to sign.'
 const SAMPLE = { state: 'sign', mode: 'sign', title: 'Mutual of Omaha change of beneficiary', carrier: 'Mutual of Omaha', name: 'Denise Walker', role: 'Policy owner',
   others: [{ role: 'Irrevocable beneficiary', name: 'Marcus Walker', signed: false }], facts: [['Owner', 'Denise Walker'], ['Policy', 'MO-2291804'], ['New beneficiary', 'Marcus Walker, son']] }
 
@@ -77,7 +77,7 @@ export default function SignLink() {
   let body
   if (!view && !error) body = <div className="sg-center"><Loader2 size={22} className="animate-spin" aria-label="Loading" /></div>
   else if (done === 'sign') body = <Plain ok title="Signed. Thank you" text={view?.others?.some(o => !o.signed) ? 'We’ll send it to the carrier once everyone has signed. We’ll be in touch.' : 'We’ll send it to the carrier and let you know when they have it.'} />
-  else if (done === 'decline') body = <Plain title="Got it" text="We won’t send this form. Someone from Deedstone will call you." />
+  else if (done === 'decline') body = <Plain title="Got it" text="We won’t send this form. Someone from Kinward Protection will call you." />
   else if (done === 'upload') body = <Plain ok title="Received. Thank you" text="It’s saved with your policy. We’ll take it from here." />
   else if (!view) body = <Plain title="Something went wrong" text={error} />
   else if (view.state === 'not_found') body = <Plain title="This link isn’t valid" text="Check that you opened the full link from the text message." />
@@ -120,7 +120,7 @@ export default function SignLink() {
   return (
     <main className="sg-page">
       <div className="sg-card">
-        <p className="sg-brand"><Lock size={13} aria-hidden="true" />Deedstone · private link{sample ? ' · sample' : ''}</p>
+        <p className="sg-brand"><Lock size={13} aria-hidden="true" />Kinward Protection · private link{sample ? ' · sample' : ''}</p>
         {body}
       </div>
     </main>

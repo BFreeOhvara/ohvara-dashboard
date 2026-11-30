@@ -261,7 +261,7 @@ export function applyMove(lead, stage, extra = {}, now = clockNow()) {
 const OUTCOME_STAGES = ['showed', 'no_show', 'sold', 'follow_up', 'not_interested']
 
 // P894: a no-show (or a lead whose time the agent moved) picked a new time from the one-tap link: back to Booked, with
-// the new time and its reminders. Nobody does this by hand; the rebook page (Deedstone) or the team's booking does.
+// the new time and its reminders. Nobody does this by hand; the rebook page (Kinward) or the team's booking does.
 export function rebookLead(lead, apptAt, now = clockNow()) {
   if (!['no_show', 'rebooking'].includes(lead.stage)) throw new Error(`Only a no-show or a rebooking lead can be rebooked, not ${lead.stage}`)
   if (!apptAt || apptAt <= now) throw new Error('A rebook needs a time later than now')

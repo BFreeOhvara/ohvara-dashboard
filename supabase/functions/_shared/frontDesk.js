@@ -91,5 +91,5 @@ export function callbackLine({ deskOpen = true, minutes = 15 } = {}) {
     ? `A specialist will call you back in ${minutesWord(Math.max(minutes, 10))}. You’ll get a text to confirm.`
     : 'Our team is away right now. A specialist will call you back after 8 AM Central on the next business day. You’ll get a text to confirm.'
 }
-export const GREETING = 'Thanks for calling Deedstone Insurance.'
+export const GREETING = 'Thanks for calling Kinward Protection.'
 export const BUSY_LINE = 'All our specialists are helping other clients right now. I can get things ready so you don’t have to repeat yourself.'

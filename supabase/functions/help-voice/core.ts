@@ -19,9 +19,9 @@
 //
 // help-transfer reuses helpConferenceName, helpConference, HelpCall and Store.
 //
-// P916 — every Deedstone number's Voice URL is this function. A caller is looked up by their phone number and
+// P916 — every Kinward number's Voice URL is this function. A caller is looked up by their phone number and
 // rings their own agent first (inside the agent's hours, ~20 s, press 1 to take it), else the VA desk below. An
-// agent's Call through Deedstone runs its TwiML here too (deedstone.ts: ds_* events).
+// agent's Call through Kinward runs its TwiML here too (deedstone.ts: ds_* events).
 //
 // P882 — ring the next free VA, never everyone. With the routing store on (Store.route), a caller is put on
 // call_queue (route_inbound) and waits in the conference on hold music; the queue offers the call to ONE VA
@@ -90,7 +90,7 @@ export interface RouteStore {
   // The VA's leg on a caller's line left without End: starts the rescue. The line id, or null.
   vaLeftLine(callSid: string, vaLegSid: string): Promise<boolean>
   isCron(secret: string): Promise<boolean>
-  // P916: a call to a Deedstone number tries the caller's own agent first (deedstone.ts).
+  // P916: a call to a Kinward number tries the caller's own agent first (deedstone.ts).
   deedstone?: DeedstoneInbound
   // P932: the hold line and the AI front desk (frontdesk.ts). Without it callers wait in the conference as before.
   frontDesk?: FrontDeskStore & { settings(): Promise<Parameters<typeof trackUrl>[0]> }
@@ -191,7 +191,7 @@ async function inbound(store: Store, twilio: Twilio | null, env: Env, form: Reco
   if (!(await store.voiceLive())) return twiml('<Hangup/>')
   const callSid = form.CallSid || ''
   if (!SID.test(callSid)) return twiml('<Hangup/>')
-  // P924: clients reach our team, not the agent. A Deedstone number no longer rings the agent first (P916's
+  // P924: clients reach our team, not the agent. A Kinward number no longer rings the agent first (P916's
   // inboundToAgent stays for the agent's own outbound bridge); the VA live-transfers or books the agent instead.
   if (route) return inboundRouted(store, route, env, form)
   const caller = toE164(form.From || '')
@@ -489,7 +489,7 @@ export async function handle(req: Request, store: Store, twilio: Twilio | null, 
 
   const event = q.get('event')
   if (!event) return inbound(store, twilio, env, form, route)
-  // P916: an agent's Call through Deedstone (the agent's leg, then the client).
+  // P916: an agent's Call through Kinward (the agent's leg, then the client).
   if (event.startsWith('ds_bridge') || event === 'ds_client_leg' || event === 'ds_agent_leg') {
     return bridge ? bridgeEvent(event, q, form, bridge, env.publicUrl) : twiml('<Hangup/>')
   }
