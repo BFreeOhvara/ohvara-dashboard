@@ -438,11 +438,11 @@ export default function Billing() {
         </div>
         {face && leads && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{next.big}</b><span>{next.sub}</span></div>}
         {face && !leads && has('servicing') && <div className="bl-next" data-row="next"><small>Next bill</small><b>{b.nextBill || 'With your first month'}</b><span>Servicing, every month</span></div>}
-        {face && !leads && !has('servicing') && <div className="bl-next" data-row="next"><small>How you pay</small><b>Per appointment</b><span>Free to upload. $20 per appointment or live call we deliver. Nothing monthly</span></div>}
+        {face && !leads && !has('servicing') && <div className="bl-next" data-row="next"><small>How you pay</small><b>Per appointment</b><span>Free to upload. $20 per appointment or hot lead we deliver. Nothing monthly</span></div>}
       </section>
 
       <section className="fx-tile fx-s7 bl-ch" style={{ '--i': 2 }} aria-label="Charges">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month (and the difference when you move up), the ${money(SETUP_FEE)} setup fee once.` : has('servicing') ? `Servicing each month, the ${money(SETUP_FEE)} setup fee once, and each appointment or live call we deliver for your own leads.` : '$20 for each appointment or live call we deliver. Nothing monthly.'} Sample amounts.</p></span></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month (and the difference when you move up), the ${money(SETUP_FEE)} setup fee once.` : has('servicing') ? `Servicing each month, the ${money(SETUP_FEE)} setup fee once, and each appointment or hot lead we deliver for your own leads.` : '$20 for each appointment or hot lead we deliver. Nothing monthly.'} Sample amounts.</p></span></header>
         <Charges rows={leads ? chargesOf(b) : chargesOf(b).filter(c => c.kind !== 'lead' && !c.tonight)} />
       </section>
 

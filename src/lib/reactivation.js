@@ -9,6 +9,11 @@
 // their time → each booked appointment or live call (30 s+) is charged $20, and only then does that person land on
 // the Leads board tagged Reactivated (P957, migration 269). No cold texts: only someone who booked AND said yes to
 // "Can I text you the confirmation?" gets the booking texts.
+//
+// P1100 (Nov 29, migration 286): reactivation is now a TEXT campaign (Ohvara's own texting engine), not AI calls.
+// Each list has a lead type; we text days 0, 1, 3, 7, 14 and 21 and stop on any reply. An interested reply goes to
+// the agent as a hot lead ("call now") if they can call now, otherwise the person gets one booking link. $20 per
+// delivered = a booking or a hot lead, once per person. The AI-caller rules below stay for channel 'ai_call' (off).
 
 export const REACT_DEFAULTS = {
   deliveredCents: 2000,     // P957: per booked appointment or live call (admin setting). Upload is free.
@@ -26,13 +31,29 @@ export const REACT_DEFAULTS = {
 }
 
 // The responsibility line the agent ticks before paying (wording is Brayden's; ship note).
-export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
-export const REACT_ATTEST_VERSION = 'p957-v1'
+// P1100: DRAFT, legal text: Brayden approves before reactivation_live goes on (286 stores the same words on the list).
+export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and they agreed to be contacted by phone and text. I have the right to have Deedstone text them for me, and I’m responsible for this list.'
+export const REACT_ATTEST_VERSION = 'p1100-draft'
+export const REACT_ATTEST_CALLS_P957 = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
 
-// P957: the one price line, everywhere (site, sign-up, Billing, the upload screen).
-export const REACT_PRICE_LINE = 'Free to upload. $20 per appointment or live call we deliver.'
+// The one price line, everywhere (site, sign-up, Billing, the upload screen). P1100: a hot lead counts like a booking.
+export const REACT_PRICE_LINE = 'Free to upload. $20 per appointment or hot lead we deliver.'
 export const reactPriceLine = (cents = REACT_DEFAULTS.deliveredCents) =>
-  cents === 2000 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or live call we deliver.`
+  cents === 2000 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or hot lead we deliver.`
+
+// P1100: the six lead types a list can be (each has its own text campaign; words in sms_templates, all drafts).
+export const LEAD_TYPES = [
+  { key: 'mortgage_protection', label: 'Mortgage protection' },
+  { key: 'final_expense', label: 'Final expense' },
+  { key: 'iul', label: 'IUL' },
+  { key: 'truckers', label: 'Truckers' },
+  { key: 'veterans', label: 'Veterans' },
+  { key: 'term_life', label: 'Term life' },
+]
+export const leadTypeLabel = k => LEAD_TYPES.find(t => t.key === k)?.label || 'Mortgage protection'
+// Texts on these days after the first one; any reply stops them (reactivation_settings.text_days).
+export const TEXT_DAYS = [0, 1, 3, 7, 14, 21]
+export const HOT_WAIT_MINS = 15
 // What the AI asks after booking (ai-caller/reactivation.js says the same). Only a yes sends the booking texts.
 export const TEXT_ASK = 'Can I text you the confirmation?'
 
@@ -213,12 +234,12 @@ export function listFit(callable, limits = null) {
 export const usd0 = c => `$${(Math.round(c) / 100).toLocaleString('en-US', { minimumFractionDigits: (c % 100) ? 2 : 0, maximumFractionDigits: 2 })}`
 // Billing lines. A delivery: "Reactivation · appointment booked · $20" / "· live call · $20" (+ "· paid back" when a
 // live call turned out under 30 s). Old P952 per-list charges keep their own line.
-export const deliveryLine = d => `Your own leads · ${d.kind === 'transferred' ? 'live call' : 'appointment booked'} · ${usd0(d.amount_cents ?? REACT_DEFAULTS.deliveredCents)}${d.refunded_cents ? ' · paid back' : ''}`
-export const billingLine = l => (l.kind === 'booked' || l.kind === 'transferred' ? deliveryLine(l)
+export const deliveryLine = d => `Your own leads · ${d.kind === 'transferred' ? 'live call' : d.kind === 'hot_lead' ? 'hot lead' : 'appointment booked'} · ${usd0(d.amount_cents ?? REACT_DEFAULTS.deliveredCents)}${d.refunded_cents ? ' · paid back' : ''}`
+export const billingLine = l => (l.kind === 'booked' || l.kind === 'transferred' || l.kind === 'hot_lead' ? deliveryLine(l)
   : `Your own leads · ${l.callable ?? l.n} leads · ${usd0(l.amount_cents ?? l.cents)}${l.refunded_cents ? ` · ${usd0(l.refunded_cents)} back` : ''}`)
 // The limits in words for a new account.
 export const limitsLine = (lim = {}) => (lim.is_new
-  ? `New accounts: up to ${lim.max_callable ?? REACT_DEFAULTS.newMaxCallable} people and ${lim.daily_calls ?? REACT_DEFAULTS.newDailyCalls} calls a day until ${lim.until_paid ?? REACT_DEFAULTS.newUntilPaid} appointments are paid.`
+  ? `New accounts: up to ${lim.max_callable ?? REACT_DEFAULTS.newMaxCallable} people in campaigns until ${lim.until_paid ?? REACT_DEFAULTS.newUntilPaid} appointments are paid.`
   : '')
 // The card check's refusals, in words (lead-spend reactivation_start codes).
 export const CARD_WORDS = {
@@ -273,7 +294,7 @@ export function listProgress(people = []) {
     if (x.status === 'transferred') p.transferred++
     if (x.status === 'stop' || x.complaint) p.stop++
     if (x.status === 'wrong_number') p.wrong++
-    if (['queued', 'calling', 'waiting_scrub'].includes(x.status)) p.remaining++
+    if (['queued', 'calling', 'waiting_scrub', 'texting'].includes(x.status)) p.remaining++
   }
   return p
 }
@@ -299,7 +320,7 @@ export const LIST_STATUS = {
   waiting_payment: ['warn', 'Paying'],     // P952 lists only
   payment_failed: ['rose', 'Card declined'],
   waiting_scrub: ['blue', 'Checking the list'],
-  working: ['green', 'Calling'],
+  working: ['green', 'Texting'],          // P1100: reactivation is a text campaign
   paused: ['warn', 'Paused'],
   card: ['rose', 'Paused: card declined'], // P957: pause_kind 'card'
   done: ['mute', 'Finished'],

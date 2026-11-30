@@ -96,12 +96,13 @@ test('the Retell script has the text_ok tool and the ask_text rule', () => {
 })
 
 test('portal words: one price line, free upload, limits, card refusals', () => {
-  assert.equal(REACT_PRICE_LINE, 'Free to upload. $20 per appointment or live call we deliver.')
+  // P1100: texting, so "hot lead" replaces "live call"; the attestation is the texting draft.
+  assert.equal(REACT_PRICE_LINE, 'Free to upload. $20 per appointment or hot lead we deliver.')
   assert.equal(reactPriceLine(2000), REACT_PRICE_LINE)
-  assert.equal(reactPriceLine(2500), 'Free to upload. $25 per appointment or live call we deliver.')
+  assert.equal(reactPriceLine(2500), 'Free to upload. $25 per appointment or hot lead we deliver.')
   assert.equal(REACT_DEFAULTS.deliveredCents, 2000)
-  assert.equal(REACT_ATTEST_VERSION, 'p957-v1')
-  assert.equal(PRODUCTS.reactivation.price, '$20 per appointment or live call')
+  assert.equal(REACT_ATTEST_VERSION, 'p1100-draft')
+  assert.equal(PRODUCTS.reactivation.price, '$20 per appointment or hot lead')
   assert.match(PRODUCTS.reactivation.sub, /free to upload/)
   assert.deepEqual(listFit(480, { room: 300 }), { n: 480, fits: 300, over: 180, empty: false })
   assert.deepEqual(listFit(120, null), { n: 120, fits: 120, over: 0, empty: false })
@@ -109,7 +110,7 @@ test('portal words: one price line, free upload, limits, card refusals', () => {
   assert.equal(deliveryLine({ kind: 'booked', amount_cents: 2000 }), 'Your own leads · appointment booked · $20')
   assert.equal(billingLine({ kind: 'transferred', amount_cents: 2000, refunded_cents: 2000 }), 'Your own leads · live call · $20 · paid back')
   assert.equal(billingLine({ callable: 480, amount_cents: 96000 }), 'Your own leads · 480 leads · $960')
-  assert.match(limitsLine({ is_new: true, max_callable: 300, daily_calls: 100, until_paid: 3 }), /up to 300 people and 100 calls a day until 3 appointments are paid/)
+  assert.match(limitsLine({ is_new: true, max_callable: 300, daily_calls: 100, until_paid: 3 }), /up to 300 people in campaigns until 3 appointments are paid/) // P1100: no daily calls (texting)
   assert.equal(limitsLine({ is_new: false }), '')
   assert.deepEqual(statusOf({ status: 'paused', pause_kind: 'card' }), ['rose', 'Paused: card declined'])
   assert.deepEqual(statusOf({ status: 'draft' }), ['mute', 'Not started'])

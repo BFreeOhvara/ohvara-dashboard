@@ -59,7 +59,7 @@ test('the products words carry the price book prices', () => {
   assert.match(PRODUCTS.leads.sub, new RegExp(`\\${m(PRICES.setupFee)} setup`))
   assert.equal(PRODUCTS.servicing.price, `${m(PRICES.servicingOnly)} a month`)
   assert.match(PRODUCTS.servicing.sub, new RegExp(`up to ${PRICES.servicingBase} clients`))
-  assert.equal(PRODUCTS.reactivation.price, `${m(REACT_DEFAULTS.deliveredCents / 100)} per appointment or live call`)
+  assert.equal(PRODUCTS.reactivation.price, `${m(REACT_DEFAULTS.deliveredCents / 100)} per appointment or hot lead`)  // P1100: texting
   assert.match(PRODUCTS.reactivation.sub, /free to upload/)
   // The decided prices (P955): $299 setup, Servicing $499 up to 100 clients. Reactivation (P957): free to upload,
   // $20 per delivered appointment or live call.

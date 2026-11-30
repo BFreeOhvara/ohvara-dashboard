@@ -44,8 +44,9 @@ export const REAL_REACTIVATION = {
     }, [refresh])
     return { ...s, refresh }
   },
-  async create(name, rows, attest) {
-    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION })
+  async create(name, rows, attest, _existing, leadType = 'mortgage_protection') {
+    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION,
+      p_lead_type: leadType })
     if (error) throw err(error, 'Couldn’t check the list. Try again.')
     bump()
     return data
@@ -83,4 +84,30 @@ export const REAL_REACTIVATION = {
     if (error) throw err(error, 'Couldn’t remove the list.')
     bump()
   },
+  // P1100 (286): hot leads from the text campaign, only once their charge went through.
+  useHotLeads() {
+    const [s, setS] = useState({ leads: [], loading: true })
+    const refresh = useCallback(async () => {
+      const { data, error } = await supabase.rpc('my_hot_leads')
+      setS({ leads: error ? [] : data || [], loading: false })
+    }, [])
+    useEffect(() => {
+      refresh()
+      hotSubs.add(refresh)
+      const t = setInterval(refresh, 30_000)
+      return () => { clearInterval(t); hotSubs.delete(refresh) }
+    }, [refresh])
+    return { ...s, refresh }
+  },
+  async called(leadId) {
+    const { error } = await supabase.rpc('reactivation_hot_called', { p_lead: leadId })
+    if (error) throw err(error, 'Couldn’t save that.')
+    hotSubs.forEach(f => f())
+  },
+  async unreached(leadId) {
+    const { error } = await supabase.rpc('reactivation_hot_unreached', { p_lead: leadId })
+    if (error) throw err(error, 'Couldn’t send the text.')
+    hotSubs.forEach(f => f())
+  },
 }
+const hotSubs = new Set()

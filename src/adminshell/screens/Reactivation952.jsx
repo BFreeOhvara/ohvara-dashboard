@@ -4,6 +4,7 @@ import { Chip, Drawer, Empty, Field, SampleTag, useNote } from '../../template/k
 import { useAdmSource } from '../data'
 import { useAdmReactivation, qualityOf } from '../reactivation952'
 import { statusOf, pctText, usd0 } from '../../lib/reactivation.js'
+import { TextingPanel } from './Texting1100'
 import '../../template/react952.css'
 
 // P952 — admin Leads › Reactivation. Every agent's old-lead list with its quality: contact rate (reached ÷ worked),
@@ -35,15 +36,16 @@ export function ReactivationView() {
     && n('max') >= n('newMax') && n('daily') >= 1 && n('watch') >= 1 && n('tries') >= 1 && n('tries') <= 10 && n('rate') > 0 && n('rate') <= 100 && n('reached') >= 1
   return (
     <section className="rx-adm" aria-label="Imported lists">
+      <TextingPanel />
       <div className="rx-adm-top">
         <span className="rx-adm-facts">
-          <Chip tone={s.live ? 'green' : 'mute'}>{s.live ? 'Calling is on' : 'Calling is off'}</Chip>
+          <Chip tone={s.live ? 'green' : 'mute'}>{s.live ? 'Importing is on' : 'Importing is off'}</Chip>
           <Chip tone={s.scrub_provider !== 'none' ? 'green' : 'warn'}>{s.scrub_provider !== 'none' ? 'Do Not Call check connected' : 'Do Not Call check not connected'}</Chip>
           <Chip tone={s.numbers ? 'blue' : 'warn'}>{s.numbers} reactivation number{s.numbers === 1 ? '' : 's'}</Chip>
           {src !== 'real' && <SampleTag>Sample</SampleTag>}
         </span>
         <span className="tp-grow" />
-        <span className="rx-adm-price"><b className="tp-money">{usd0(s.delivered_cents)}</b> per appointment or live call · {s.max_attempts} tries</span>
+        <span className="rx-adm-price"><b className="tp-money">{usd0(s.delivered_cents)}</b> per appointment or hot lead · texts on days 1, 2, 4, 8, 15, 22</span>
         <button type="button" className="tp-btn ov-ghost" onClick={open}><SlidersHorizontal size={15} aria-hidden="true" />Settings</button>
       </div>
       {(v.accounts || []).length > 0 && (
@@ -97,7 +99,7 @@ export function ReactivationView() {
       <Drawer open={!!edit} onClose={() => setEdit(null)} title="Your own leads settings" sub="The price applies to appointments and live calls from now on; limits, tries and the pause limit to every list."
         footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={save}>Save settings</button>}>
         {edit && <>
-          <Field label="Price per appointment or live call ($)" hint="Upload is free. A no-show rebook is free."><input inputMode="decimal" value={edit.price} onChange={e => setEdit({ ...edit, price: e.target.value })} /></Field>
+          <Field label="Price per appointment or hot lead ($)" hint="Upload is free. A no-show rebook is free."><input inputMode="decimal" value={edit.price} onChange={e => setEdit({ ...edit, price: e.target.value })} /></Field>
           <Field label="A live call counts after (seconds connected)"><input inputMode="numeric" value={edit.secs} onChange={e => setEdit({ ...edit, secs: e.target.value })} /></Field>
           <Field label="New accounts: limits until this many appointments are paid"><input inputMode="numeric" value={edit.untilPaid} onChange={e => setEdit({ ...edit, untilPaid: e.target.value })} /></Field>
           <Field label="New accounts: people being called, at most"><input inputMode="numeric" value={edit.newMax} onChange={e => setEdit({ ...edit, newMax: e.target.value })} /></Field>

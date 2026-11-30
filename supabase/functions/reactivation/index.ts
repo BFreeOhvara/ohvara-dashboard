@@ -2,11 +2,12 @@
 // verification (pg_cron calls it with the x-ohvara-cron secret; nothing else is accepted):
 //   npx.cmd supabase functions deploy reactivation --no-verify-jwt --project-ref jjextitmbptoaolacocs
 // Secret: SCRUB_API_KEY (the scrub provider's key; Brayden adds it in Supabase himself, never in chat).
+// P1100 { action: 'outbox' } sends Ohvara's own texting engine's queue (sms_outbox, migration 286).
 // P957 { action: 'texts' } uses the existing TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN; nothing is claimed unless
 // sms_live AND reactivation_live are both on.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
-import { scrubRun, scrubberFor, textsRun } from './core.ts'
+import { scrubRun, scrubberFor, textsRun, outboxRun } from './core.ts'
 import { twilioClient } from '../_shared/twilio.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
@@ -24,14 +25,15 @@ Deno.serve(async req => {
       return data
     },
   }
-  if (body.action === 'texts') {
+  if (body.action === 'texts' || body.action === 'outbox') {
     const sid = Deno.env.get('TWILIO_ACCOUNT_SID') ?? '', token = Deno.env.get('TWILIO_AUTH_TOKEN') ?? ''
     const tw = sid && token ? twilioClient(sid, token) : null
     const send = tw ? async (to: string, from: string, text: string) => {
       const r = await tw('POST', '/Messages.json', { To: to, From: from, Body: text })
       return r.status < 300 ? { ok: true, id: r.data?.sid } : { ok: false, error: String(r.data?.message || `Twilio ${r.status}`) }
     } : null
-    return json(await textsRun(store, send))
+    // P1100 'outbox': every text Ohvara sends (sms_outbox). 'texts': P957's AI-call booking texts (channel ai_call).
+    return json(body.action === 'outbox' ? await outboxRun(store, send) : await textsRun(store, send))
   }
   if (body.action !== 'scrub') return json({ error: 'Unknown action' }, 400)
   const { data: s } = await admin.from('reactivation_settings').select('scrub_provider').eq('id', true).maybeSingle()

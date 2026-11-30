@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react'
+import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, Check } from 'lucide-react'
 import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
   parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, usd0, reactPriceLine, limitsLine, CARD_WORDS,
-  REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, statusOf, normalizePhone,
+  REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, statusOf, normalizePhone, LEAD_TYPES, leadTypeLabel,
 } from '../lib/reactivation.js'
+import { CallOrCopy } from './CallOrCopy'
+import { targetOf } from '../lib/deedstoneCall'
 import { isNativeApp } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import './p891.css'
@@ -19,13 +21,16 @@ import './react952.css'
 // checks the national Do Not Call and litigator lists, then our AI calls each person. Each booked appointment or live
 // call is $20, and only once it's paid does the person land on the board tagged Reactivated.
 // Lists show as progress cards above the board (ReactivationCards).
+// P1100: it's a TEXT campaign now (Ohvara's own texting engine). The agent picks the lead type; we text days 0, 1, 3,
+// 7, 14, 21 and stop on any reply. An interested reply = a hot lead ("call now", HotLeads below) or one booking link.
+// $20 per appointment or hot lead, once per person.
 
 const FIELD_LABEL = Object.fromEntries(REACT_FIELDS.map(f => [f.key, f.label]))
 const OPTIONAL = new Set(['age', 'mortgage', 'lead_date', 'source'])
 const WHY = {
   ...CARD_WORDS,
   attest: 'Tick the line about the list first.',
-  empty: 'Nobody is left to call in this list.',
+  empty: 'Nobody is left to text in this list.',
   too_many: 'Up to 5,000 people per list. Split it in two.',
 }
 // Server words first (they carry the card and amounts), our words when there are none.
@@ -50,12 +55,13 @@ export function ReactivateDrawer({ open, onClose }) {
   const [head, setHead] = useState(true)
   const [map, setMap] = useState({})
   const [attest, setAttest] = useState(false)
+  const [type, setType] = useState('mortgage_protection')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const [draft, setDraft] = useState(null) // the server's count once checked
   const [done, setDone] = useState(null)
 
-  const reset = () => { setName(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
+  const reset = () => { setName(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setType('mortgage_protection'); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
   const close = () => {
     // A list checked but not started is thrown away, so nothing is left half-made.
     if (draft && !done) rx.discard(draft.list_id).catch(() => {})
@@ -89,7 +95,7 @@ export function ReactivateDrawer({ open, onClose }) {
   const removed = draft ? draft.removed : clean?.counts
   const tooMany = body.length > 5000
   const owed = (terms.owed || 0) > 0
-  // Real accounts: closed until Ohvara turns calling on (reactivation_live). Sample always lets you try it.
+  // Real accounts: closed until Ohvara turns texting on (reactivation_live). Sample always lets you try it.
   const closed = terms.unavailable || (source === 'real' && !terms.loading && !terms.live)
   const canStart = !!clean && !fit.empty && attest && !busy && !tooMany && !closed && !owed && !terms.loading
 
@@ -100,7 +106,7 @@ export function ReactivateDrawer({ open, onClose }) {
       if (!d) {
         const rows = (clean.kept.concat(clean.removed)).map(c => ({ first: c.first, last: c.last, phone: c.phone || c.rawPhone, state: c.state || c.rawState,
           age: c.age, mortgage_cents: c.mortgage_cents, lead_date: c.lead_date, source: c.source }))
-        d = await rx.create(name.trim() || 'Old leads', rows, attest, existing)
+        d = await rx.create(name.trim() || 'Old leads', rows, attest, existing, type)
         setDraft(d)
       }
       const r = await rx.start(d.list_id)
@@ -118,21 +124,26 @@ export function ReactivateDrawer({ open, onClose }) {
     : read && !read.error && clean ? <>
       <label className="tp-check rx-attest"><input type="checkbox" checked={attest} onChange={e => setAttest(e.target.checked)} /><span>{REACT_ATTEST}</span></label>
       <button type="button" className="tp-primary fx-accent" disabled={!canStart} onClick={start}>
-        <ShieldCheck size={16} aria-hidden="true" />{busy ? 'Checking your card…' : fit.empty ? 'Nobody left to call' : 'Check card & start'}
+        <ShieldCheck size={16} aria-hidden="true" />{busy ? 'Checking your card…' : fit.empty ? 'Nobody left to text' : 'Check card & start'}
       </button>
-      <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. You’re charged <span className="tp-money">{usd0(each)}</span> only when we book an appointment or connect a live call. Shows as OHVARA LEADS.</small>
+      <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call (a hot lead). Shows as OHVARA LEADS.</small>
     </> : null
 
   return (
-    <Drawer open={open} onClose={close} title="Import leads" sub={`Got your own leads? Import them and we’ll call every one. Each one is booked on your calendar, put through to you live, or taken off your list. ${reactPriceLine(each)}`} footer={footer}>
+    <Drawer open={open} onClose={close} title="Import leads" sub={`Got your own leads? Import them and we’ll text every one for you. Anyone who wants to talk comes to you as a hot lead or books on your calendar. ${reactPriceLine(each)}`} footer={footer}>
       {done ? (
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
-          <b>{done.callable.toLocaleString('en-US')} people ready to call</b>
-          <p>We check every number against the national Do Not Call and litigator lists first. Calls start after that, from 8 AM to 8 PM in each person’s time zone. Each appointment or live call is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
+          <b>{done.callable.toLocaleString('en-US')} people ready to text</b>
+          <p>We check every number against the national Do Not Call and litigator lists first. Texts start after that, from 8 AM to 8 PM in each person’s time zone. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
         </div>
       ) : <>
         {closed && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />Importing opens soon. You can’t send a list yet.</p>}
+        <Field label="Lead type" hint="Each type gets its own texts.">
+          <select value={type} onChange={e => { setType(e.target.value); setDraft(null) }}>
+            {LEAD_TYPES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+          </select>
+        </Field>
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
         <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>
@@ -168,17 +179,17 @@ export function ReactivateDrawer({ open, onClose }) {
           </section>
 
           {clean && (
-            <section className="rx-preview" aria-label="What we’ll call">
+            <section className="rx-preview" aria-label="Who we’ll text">
               <div className="rx-row is-total"><span>People in the list</span><b className="tp-money">{(draft?.uploaded ?? clean.total).toLocaleString('en-US')}</b></div>
               {[...REMOVED_ORDER, 'over_limit'].filter(k => removed?.[k]).map(k => (
                 <div key={k} className="rx-row is-off"><span>{REMOVED_LABEL[k]}</span><b className="tp-money">−{removed[k].toLocaleString('en-US')}</b></div>
               ))}
               {!draft && fit.over > 0 && <div className="rx-row is-off"><span>{REMOVED_LABEL.over_limit}</span><b className="tp-money">−{fit.over.toLocaleString('en-US')}</b></div>}
-              <div className="rx-row is-left"><span>We’ll call</span><b className="tp-money">{fit.fits.toLocaleString('en-US')}</b></div>
+              <div className="rx-row is-left"><span>We’ll text</span><b className="tp-money">{fit.fits.toLocaleString('en-US')}</b></div>
               <div className="rx-row is-price"><span>Upload</span><b className="tp-money">Free</b></div>
-              <div className="rx-row is-price"><span>Each appointment or live call</span><b className="tp-money">{usd0(each)}</b></div>
-              {fit.empty && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to call in this list.</p>}
-              <p className="rx-note">A no-show gets a free rebook from our AI, and the same person is never charged twice. A live call counts once you’ve been connected {terms.transfer_min_secs ?? 30} seconds. No texts go to your list: only people who book and say yes to a confirmation text get one.</p>
+              <div className="rx-row is-price"><span>Each appointment or hot lead</span><b className="tp-money">{usd0(each)}</b></div>
+              {fit.empty && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to text in this list.</p>}
+              <p className="rx-note">We text your {leadTypeLabel(type).toLowerCase()} leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and you’re on duty, you get a “Hot lead, call now” alert; if you can’t call, they get a link to book a time. The same person is never charged twice. Anyone who says no or texts STOP is never texted again.</p>
             </section>
           )}
         </>}
@@ -189,21 +200,69 @@ export function ReactivateDrawer({ open, onClose }) {
 }
 
 const HOVER = {
-  waiting_scrub: 'Checking every number against the Do Not Call lists. Calls start after that.',
+  waiting_scrub: 'Checking every number against the Do Not Call lists. Texts start after that.',
   paused: 'Paused by our team while we look at it.',
-  card: 'A $20 charge was declined. Update your card in Billing and calls start again.',
+  card: 'A $20 charge was declined. Update your card in Billing and texts start again.',
 }
 
-// One card per list: worked / reached / booked / transferred / remaining.
+// One card per list: texted / replied / hot leads / booked / remaining. P1100: hot leads sit on top (HotLeads).
 export function ReactivationCards() {
   const rx = useReactivation()
   const { lists = [] } = rx.useLists()
   const shown = lists.filter(l => l.status !== 'cancelled')
-  if (!shown.length) return null
   return (
-    <div className="rx-cards" role="region" aria-label="Your imported lists">
-      {shown.map(l => <ListCard key={l.id} l={l} rx={rx} />)}
-    </div>
+    <>
+      <HotLeads rx={rx} />
+      {shown.length > 0 && (
+        <div className="rx-cards" role="region" aria-label="Your imported lists">
+          {shown.map(l => <ListCard key={l.id} l={l} rx={rx} />)}
+        </div>
+      )}
+    </>
+  )
+}
+
+const minsAgo = iso => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+const agoText = iso => { const m = minsAgo(iso); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
+const hotWord = h => h.status === 'booked' ? 'Booked' : !h.called_at && !h.link_sent_at ? 'Call now'
+  : h.retext_at ? 'Re-texted their booking link' : h.link_sent_at ? 'Sent their booking link' : 'Called'
+
+// P1100: people who replied to the texts wanting to talk, charged as delivered. Call from your Deedstone number
+// (calling marks them called); "Mark called" stops the booking link; "Couldn't reach" sends one free re-text with
+// their booking link. Called ones drop off after a day.
+export function HotLeads({ rx: given }) {
+  const own = useReactivation()
+  const rx = given || own
+  const { leads = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
+  const note = useNote()
+  const [busy, setBusy] = useState(null)
+  const open = leads.filter(h => !h.called_at || minsAgo(h.hot_at) < 24 * 60)
+  if (!open.length) return null
+  const act = async (id, fn, ok) => { setBusy(id); try { await fn(id); note(ok) } catch (e) { note(e.message) } finally { setBusy(null) } }
+  return (
+    <section className="rx-hot" role="region" aria-label="Hot leads">
+      <header><Flame size={16} aria-hidden="true" /><b>Hot leads</b><small>They replied to your old-lead texts and want to talk.</small></header>
+      <ul>
+        {open.map(h => {
+          const now = !h.called_at && !h.link_sent_at && h.status !== 'booked'
+          return (
+            <li key={h.lead_id} className={`fx-tile rx-hot-row${now ? ' is-now' : ''}`}>
+              <div className="rx-hot-who">
+                <span className="rx-hot-name"><b>{h.name || 'Your lead'}</b><Chip tone={h.status === 'booked' ? 'green' : now ? 'rose' : 'mute'}>{hotWord(h)}</Chip></span>
+                <small>{leadTypeLabel(h.lead_type)} · {h.state} · {agoText(h.hot_at)}</small>
+                {h.reply && <q>{h.reply}</q>}
+              </div>
+              <div className="rx-hot-acts">
+                <CallOrCopy phone={h.phone} target={targetOf('lead', { id: h.lead_id, name: h.name, phone: h.phone })}
+                  onCall={() => { if (!h.called_at) rx.called(h.lead_id).catch(() => {}) }} />
+                {!h.called_at && <button type="button" className="tp-btn ov-ghost" disabled={busy === h.lead_id} onClick={() => act(h.lead_id, rx.called, 'Marked called. No booking link will go out')}><Check size={15} aria-hidden="true" />Mark called</button>}
+                {!h.retext_at && h.status !== 'booked' && <button type="button" className="tp-btn ov-ghost" disabled={busy === h.lead_id} onClick={() => act(h.lead_id, rx.unreached, 'We texted them their booking link (free, once)')}><PhoneOff size={15} aria-hidden="true" />Couldn’t reach</button>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -214,7 +273,7 @@ function ListCard({ l, rx }) {
   const [tone, word] = statusOf(l)
   const cardPaused = l.status === 'paused' && l.pause_kind === 'card'
   const total = p.total || l.callable || 0
-  const pct = total ? Math.round(((p.worked || 0) / total) * 100) : 0
+  const pct = total ? Math.round(((p.texted ?? p.worked ?? 0) / total) * 100) : 0
   const unstarted = l.status === 'draft'
   const start = async () => {
     setBusy(true)
@@ -224,7 +283,7 @@ function ListCard({ l, rx }) {
     } catch (e) { note(why(e)) } finally { setBusy(false) }
   }
   const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note(e.message) } finally { setBusy(false) } }
-  const N = [['Worked', p.worked], ['Reached', p.reached], ['Booked', p.booked], ['Transferred', p.transferred], ['Remaining', p.remaining]]
+  const N = [['Texted', p.texted ?? p.worked], ['Replied', p.replied ?? p.reached], ['Hot leads', p.hot], ['Booked', p.booked], ['Remaining', p.remaining]]
   return (
     <article className="fx-tile rx-card">
       <header title={HOVER[cardPaused ? 'card' : l.status] || undefined}><span className="rx-ic" aria-hidden="true"><RotateCcw size={15} /></span><b title={l.name}>{l.name}</b><Chip tone={tone}>{word}</Chip></header>
@@ -240,7 +299,7 @@ function ListCard({ l, rx }) {
         </div>
       ) : <>
         <dl className="rx-n">{N.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{(v || 0).toLocaleString('en-US')}</dd></div>)}</dl>
-        <div className="rx-prog"><div className="rx-bar" role="progressbar" aria-label={`${pct}% worked`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div><small className="tp-num">{pct}% worked</small></div>
+        <div className="rx-prog"><div className="rx-bar" role="progressbar" aria-label={`${pct}% texted`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div><small className="tp-num">{pct}% texted</small></div>
         {l.delivered > 0 && <small className="rx-fine">{l.delivered} delivered · <span className="tp-money">{usd0(l.charged_cents || 0)}</span> charged</small>}
       </>}
     </article>
