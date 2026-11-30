@@ -353,7 +353,7 @@ export default function Inbounds() {
         {isEmpty && <StartHero />}
 
         <div className="inb-top">
-          <nav ref={tabsRef} className="inb-tabs" aria-label="Lead type">
+          <nav ref={tabsRef} className="inb-tabs" aria-label="Booked or live">
             <InbTab to={tabTo('booked', params)} on={tab === 'booked'} icon={CalendarDays} name="Booked appointments" n={nA} line={lineA} />
             <InbTab to={tabTo('live', params)} on={tab === 'live'} live icon={Phone} name="Live calls" n={nB} line={lineB} />
           </nav>

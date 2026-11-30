@@ -71,7 +71,7 @@ function FlowSample() {
         </div>
         <div className="lg-fl-title">Take this call?</div>
         <div className="lg-fl-name">Marcus Bell, 58</div>
-        <div className="lg-fl-sub">Final expense · Tampa, FL · ready now</div>
+        <div className="lg-fl-sub">Homeowner · Tampa, FL · ready now</div>
         <div className="lg-fl-acts"><span className="lg-fl-yes">Yes, ring me</span><span className="lg-fl-no">Not now</span></div>
       </div>
       <div className="lg-fl-card lg-fl-booked">

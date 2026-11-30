@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { realClock, keyOf, whenText, toCall, callStatus, toQueueLead, toTask, dueOf, toThreads, toPay, toAgents, dayOf, scheduleOf, callResultRpc, feedKind } from './fulReal.js'
+import { realClock, keyOf, whenText, toCall, callStatus, toQueueLead, toTask, dueOf, toThreads, toPay, toAgents, dayOf, scheduleOf, callResultRpc, feedKind, typeOf } from './fulReal.js'
 import { licensedIn } from '../template/ful/p879.js'
 
 const TZ = 'America/Chicago'
@@ -44,7 +44,7 @@ test('a policy assigned to the VA is a cancellation call with the sample call sh
 test('va_queue rows become queue people; a claim only counts while it lasts', () => {
   const r = { lead_id: 'l1', contact_name: ' Angela Moore ', phone: '2105550147', city: 'San Antonio', state: 'TX', lead_type: 'mortgage_protection', bucket: 'callback_due', va_attempts: 1, va_callback_at: '2026-11-07T19:45:00Z', claimed_by_me: true, claim_expires_at: '2026-11-07T18:10:00Z', created_at: '2026-11-07T15:00:00Z', va_checklist: { carrier: 'Globe Life' } }
   const l = toQueueLead(r, NOW, TZ, 'me')
-  assert.equal(l.name, 'Angela Moore'); assert.equal(l.type, 'Mortgage protection'); assert.equal(l.callback, 'Today, 1:45 PM'); assert.equal(l.checklist.carrier, 'Globe Life'); assert.equal(l.checklist.state, '')
+  assert.equal(l.name, 'Angela Moore'); assert.equal(l.type, ''); assert.equal(typeOf('policy_help'), 'Policy help'); assert.equal(l.callback, 'Today, 1:45 PM'); assert.equal(l.checklist.carrier, 'Globe Life'); assert.equal(l.checklist.state, '')
   assert.equal(l.held_until, Date.parse('2026-11-07T18:10:00Z'))
   assert.equal(toQueueLead({ ...r, claim_expires_at: '2026-11-07T17:00:00Z' }, NOW, TZ).held_until, null)
 })

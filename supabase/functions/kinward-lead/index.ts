@@ -3,7 +3,7 @@
 // Deployed with verify_jwt OFF (a public form; deploying is a manual step after Brayden's yes):
 //   supabase functions deploy kinward-lead --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-//   POST { coverage (mp|fe|iul|tr|vet|term), state, age_band, mortgage_band (mortgage protection only), first_name,
+//   POST { state, age_band, mortgage_band, first_name,
 //          last_name, phone, email, consent: true, consent_version, agent? (code from ?a=), page_url?, utm_*?,
 //          website (honeypot, leave empty) }
 //     → { ok: true }                stored (or quietly dropped), nothing else, ever

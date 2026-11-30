@@ -44,9 +44,9 @@ export const REAL_REACTIVATION = {
     }, [refresh])
     return { ...s, refresh }
   },
-  async create(name, rows, attest, _existing, leadType = 'mortgage_protection') {
-    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION,
-      p_lead_type: leadType })
+  // P1108: every list is mortgage protection, so no lead type is sent (reactivation_create defaults to it).
+  async create(name, rows, attest) {
+    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION })
     if (error) throw err(error, 'Couldn’t check the list. Try again.')
     bump()
     return data

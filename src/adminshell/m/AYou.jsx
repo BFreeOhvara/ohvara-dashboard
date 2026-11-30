@@ -133,7 +133,7 @@ export function AUnassigned() {
       <div className="ma-glass ma-list ma-rise">
         {day.unassigned.map(l => (
           <div key={l.id} className="ma-row am-unrow">
-            <span className="ma-grow"><b>{l.name}</b><small>{l.state} · {l.product} · {l.came}</small></span>
+            <span className="ma-grow"><b>{l.name}</b><small>{[l.state, l.product, l.came].filter(Boolean).join(' · ')}</small></span>
             <button type="button" className="ma-nb is-main ma-press" onClick={() => setGive([l])}>Give to an agent</button>
           </div>
         ))}
@@ -261,7 +261,7 @@ export function ALeadAdm({ id }) {
       </div>
       <div className="ma-glass ma-pad va-facts is-glass ma-rise" style={rise(1)}>
         <F k="Phone" v={l.phone} /><F k="Lives in" v={[l.city, l.state].filter(Boolean).join(', ')} />
-        <F k="Wants" v={l.product} /><F k="Came in" v={l.came} />
+        <F k="Came in" v={l.came} />
         <F k="How" v={leadKind(l)} /><F k="Appointment" v={l.appt} />
         <F k="Source" v={l.source} /><F k="Agent ID" v={l.agentRef || (l.campaignId ? 'From the campaign' : '')} />
       </div>

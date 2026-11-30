@@ -10,7 +10,7 @@ import { phoneText } from '../../lib/policyFormat'
 import { addDaysStr, carrierDaySlots, clientSlotISO, dateLabel, dayGone, dayIn, fmtBooking, slotState } from '../../lib/scheduling'
 import {
   CHECKLIST_ITEMS, QUESTION_TYPES, URGENCIES, callbackOk, callbackPresets, checklistProgress, clockText, countdown,
-  displayName, holdGone, itemDone, leadTypeLabel, secondsLeft, stateName, timeSince, toLocalInput,
+  displayName, holdGone, itemDone, callKind, secondsLeft, stateName, timeSince, toLocalInput,
 } from '../../lib/vaQueue'
 import './vaDesk.css'
 
@@ -84,7 +84,7 @@ function Hero({ row, expiresAt, now, onRelease, releasing, releaseErr, onRetryRe
       <h2 className="va-hero-name">{displayName(row)}</h2>
       <div className="va-hchips">
         {row.state && <span className="ov-hero-chip">{stateName(row.state)}</span>}
-        <span className="ov-hero-chip">{leadTypeLabel(row.lead_type)}</span>
+        {callKind(row.lead_type) && <span className="ov-hero-chip">{callKind(row.lead_type)}</span>}
         <span className="ov-hero-chip">Arrived {timeSince(row.created_at, now)}</span>
         <span className="ov-hero-chip">{tries === 0 ? 'First try' : `${tries} ${tries === 1 ? 'try' : 'tries'} so far`}</span>
       </div>

@@ -110,10 +110,10 @@ select pg_temp.as_user('a1100000-0000-4000-8000-00000000000a');
 select is((public.reactivation_terms() ->> 'channel'), 'text', 'e2 the agent''s terms say texting');
 create temp table p1100_l as select public.reactivation_create('FE pack',
   (select jsonb_agg(jsonb_build_object('first', 'P' || chr(64 + g), 'last', 'Q', 'phone', '512710000' || g, 'state', 'TX')) from generate_series(1, 6) g),
-  true, 'p1100-draft', 'final_expense') as r;
+  true, 'p1100-draft', 'mortgage_protection') as r;
 select pg_temp.as_owner();
 grant select on p1100_l to authenticated;
-select is((select lead_type from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p1100_l)), 'final_expense', 'e3 the list keeps its lead type');
+select is((select lead_type from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p1100_l)), 'mortgage_protection', 'e3 the list keeps its lead type');
 select ok((select attest_text like '%text%' from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p1100_l)), 'e4 the tick-box words cover texting');
 select public.reactivation_card_record('a1100000-0000-4000-8000-00000000000a', 'pm_a', 'fp_p1100', 'credit', 'visa', '4242', 'ok');
 select public.reactivation_start_list((select (r ->> 'list_id')::uuid from p1100_l), 'a1100000-0000-4000-8000-00000000000a');
@@ -123,7 +123,7 @@ update public.recovery_config set reactivation_live = true;
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 6, 'e6 six first texts queued');
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id is not null), 0, 'e7 nobody is dialed');
 select is((select count(*)::int from public.sms_outbox
-            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, it''s Ana with Kinward%final expense%Reply STOP to opt out.'),
+            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, it''s Ana with Kinward%mortgage protection%Reply STOP to opt out.'),
           6, 'e8 each first text: priority 4, names Kinward and the lead type, says Reply STOP to opt out');
 select is((select status || ':' || txt_step from pg_temp.c(1)), 'texting:1', 'e9 the person is in the campaign, step 1');
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 0, 'e10 nothing more until the day-1 text is due');

@@ -99,7 +99,7 @@ export const saveBillingSettings = (db, st) => rpc(db, 'admin_billing_settings_s
 export const setMaxDaily = (db, agentId, dollars) => rpc(db, 'admin_billing_max_daily_set', { p_agent: agentId, p_cents: dollars == null ? null : toCents(dollars) })
 export const adminRevenue = (db, from, to) => rpc(db, 'admin_billing_revenue', { p_from: from, p_to: to })
 
-// The server view → the sample billing fields (dollars). Fields the server doesn't have yet (what each lead type
+// The server view → the sample billing fields (dollars). Fields the server doesn't have yet (what each kind of lead
 // bought, saved policies, invoice history) stay with their owners: P848 fills bought/history, P852 saved.
 export function toSampleBilling(view) {
   if (!view) return null

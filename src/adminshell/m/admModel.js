@@ -155,7 +155,7 @@ export const LEAD_HINT = {
   not_interested: 'The agent marked them not interested. Calls and texts stopped.',
   sold: 'Sold. Each one goes on to servicing.',
 }
-// The lead type on a row: booked or live (a lead the team never reached has neither yet).
+// What kind of lead a row is: booked or live (a lead the team never reached has neither yet).
 export const leadKind = l => (l.kind === 'live' ? 'Live transfer' : l.kind === 'appointment' ? 'Booked appointment' : 'Not reached yet')
 // The bold line on a row, like the agent page's "when": what kind of lead and when it came in, or what happened.
 export function leadWhen(l) {

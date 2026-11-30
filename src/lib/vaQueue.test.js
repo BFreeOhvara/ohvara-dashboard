@@ -208,7 +208,7 @@ test('a callback must be in the future and within 90 days', () => {
   assert.equal(callbackOk(null, NOW), false)
 })
 
-test('a queue row reads "State · Lead type · time" and adds tries only in Not reached', () => {
+test('a queue row reads "State · Policy help · time" and adds tries only in Not reached', () => {
   const base = { state: 'TX', lead_type: 'policy_help', created_at: ago(300), va_attempts: 1 }
   assert.equal(rowMeta({ ...base, bucket: 'not_reached' }, NOW), 'Texas · Policy help · 5 h ago · 1 try')
   assert.equal(rowMeta({ ...base, bucket: 'new' }, NOW), 'Texas · Policy help · 5 h ago')
