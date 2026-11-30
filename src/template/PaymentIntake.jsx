@@ -96,6 +96,8 @@ function CarrierList({ ce }) {
   const chosen = useMemo(() => d.carriers || [], [d.carriers])
   // P1106: connected = a notice from that carrier has come through (my_carrier_emails.connected). Those carriers'
   // policies skip "Still on the books?". The book's carriers not on the list yet are named so the agent can add them.
+  // Until migration 289 is live, connected is missing: show no status rather than a wrong "Not connected yet".
+  const known = Array.isArray(d.connected)
   const live = useMemo(() => new Map((d.connected || []).map(c => [String(c.name).trim().toLowerCase(), c])), [d.connected])
   const liveOf = name => live.get(String(name).trim().toLowerCase())
   const notYet = useMemo(() => (d.suggested || []).filter(x => !chosen.some(c => c.name.toLowerCase() === x.name.toLowerCase()) && !live.has(x.name.trim().toLowerCase())).map(x => x.name), [d.suggested, chosen, live])
@@ -128,7 +130,7 @@ function CarrierList({ ce }) {
       {chosen.length > 0 && (
         <ul className="pi-carriers">{chosen.map(c => (
           <li key={c.name}><b>{c.name}</b><code>{c.domain || 'add its email domain'}</code>
-            {liveOf(c.name)
+            {!known ? null : liveOf(c.name)
               ? <Chip tone="green"><CircleCheck size={13} aria-hidden="true" />Connected{liveOf(c.name).last_notice_at ? ` · last notice ${dayOf(liveOf(c.name).last_notice_at)}` : ''}</Chip>
               : <Chip tone="mute">Not connected yet</Chip>}
             <button type="button" className="pi-x" aria-label={`Remove ${c.name}`} disabled={busy} onClick={() => save(chosen.filter(x => x.name !== c.name))}><X size={14} /></button></li>
@@ -141,7 +143,7 @@ function CarrierList({ ce }) {
         <input placeholder="Email domain, e.g. carrier.com" aria-label="Carrier email domain" value={dom} onChange={e => setDom(e.target.value)} />
         <button type="button" className="tp-btn ov-ghost" disabled={busy || !pick.trim()} onClick={add}><Plus size={15} />Add</button>
       </div>
-      {notYet.length > 0 && <p className="tp-sub" data-carrier-notyet>Also in your book, not connected yet: {notYet.join(', ')}.</p>}
+      {known && notYet.length > 0 && <p className="tp-sub" data-carrier-notyet>Also in your book, not connected yet: {notYet.join(', ')}.</p>}
       {live.size > 0 && <p className="tp-sub">Connected carriers{'’'} policies skip the monthly {'“'}Still on the books?{'”'} question. Their emails tell us.</p>}
       <small className="tp-sub">Don{'’'}t know the domain? Open any email from that carrier: it{'’'}s the part after the @ in the sender{'’'}s address.</small>
     </div>

@@ -74,6 +74,7 @@ test('P1106: setup card shows connected carriers (✓, last notice) and the ones
   const s = src('./template/PaymentIntake.jsx')
   assert.match(s, /Connected\{liveOf\(c\.name\)\.last_notice_at \? ` · last notice \$\{dayOf/)
   assert.match(s, /Not connected yet/)
+  assert.match(s, /const known = Array\.isArray\(d\.connected\)/, 'no status before migration 289 is live')
   assert.match(s, /Also in your book, not connected yet:/)
   const sql = src('../supabase/migrations/289_p1106_email_covered_checks.sql')
   assert.match(sql, /public\.client_checkable\(p\) and not public\.client_email_covered\(p\)/)
