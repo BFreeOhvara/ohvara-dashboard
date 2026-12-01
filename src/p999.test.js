@@ -19,6 +19,7 @@ test('the return link gives a session or a plain-words error', () => {
   assert.equal(parseAuthReturn('https://portal.ohvara.com/login'), null)
   assert.match(oauthErrorText('Database error saving new user'), /no Ohvara account for that email/)
   assert.equal(oauthErrorText('access_denied'), 'Sign-in was cancelled.')
+  assert.equal(oauthErrorText('Database error saving new user', { app: true }), 'No Ohvara account for this email. Create your account on the Ohvara website first.')
 })
 
 test('only a self-signup agent without terms gets the terms step', () => {

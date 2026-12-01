@@ -13,7 +13,7 @@ import { supabase } from './supabase'
 import { isNativeApp, webUrl, opening } from './native'
 import { versionAtLeast, parseAuthReturn, oauthErrorText } from './oauthCore'
 
-export { versionAtLeast, parseAuthReturn, oauthErrorText, needsTerms } from './oauthCore'
+export { versionAtLeast, parseAuthReturn, oauthErrorText, needsTerms, APP_NO_ACCOUNT } from './oauthCore'
 
 export const NATIVE_REDIRECT = 'ohvara://auth'
 export const MIN_NATIVE_VERSION = '1.2'
@@ -56,9 +56,9 @@ export async function finishNativeOAuth(url) {
   try { const { Browser } = await import('@capacitor/browser'); await Browser.close() } catch { /* Android: nothing to close */ }
   const r = parseAuthReturn(url)
   if (!r) return { error: oauthErrorText('failed') }
-  if (r.error) return { error: oauthErrorText(r.error) }
+  if (r.error) return { error: oauthErrorText(r.error, { app: true }) }
   const { error } = await supabase.auth.setSession(r)
-  return error ? { error: oauthErrorText(error.message) } : { ok: true }
+  return error ? { error: oauthErrorText(error.message, { app: true }) } : { ok: true }
 }
 
 // A refused app sign-in: kept for /login to show (it may not be mounted yet) and announced to it if it is.

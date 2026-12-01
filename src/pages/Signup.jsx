@@ -24,7 +24,8 @@ import { joinName } from '../lib/personName'
 // One message for every failed sign-up (an email that already has an account
 // included), so the page can't be used to learn whether an email is registered.
 //
-// P999: the phone app makes accounts too now (same server switch, same rules); paying stays on the website. Phones
+// P999 let the phone app make accounts; P1007 (Dec 1) took that back: the app is sign-in only and /signup there goes
+// to /login. Paying stays on the website. Phones
 // get the approved mockup's card (PhoneAuth), with Apple / Google under the form. A throwaway email is refused and,
 // once its key is set, the bot check runs on every sign-up.
 //
@@ -136,6 +137,8 @@ export default function Signup() {
   }
 
   if (!loading && session) return <Navigate to="/" replace />
+  // P1007 (Brayden, Dec 1): the phone app is sign-in only; accounts are made on the website.
+  if (isNativeApp()) return <Navigate to="/login" replace />
 
   const waiting = loading || (!serverClosed && !early && open === null)
   const showForm = !serverClosed && (open === true || early)

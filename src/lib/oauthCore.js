@@ -24,10 +24,14 @@ export function parseAuthReturn(url) {
 }
 
 // Plain words for what Supabase sends back when a sign-in is refused.
-export function oauthErrorText(raw) {
+// P1007 (Brayden, Dec 1): the phone app is sign-in only. Accounts are made on the website, and the app never links to it.
+export const APP_NO_ACCOUNT = 'No Ohvara account for this email. Create your account on the Ohvara website first.'
+
+export function oauthErrorText(raw, { app = false } = {}) {
   const m = String(raw || '').replace(/\+/g, ' ')
   if (!m) return ''
   if (/database error saving new user|invite only/i.test(m)) {
+    if (app) return APP_NO_ACCOUNT
     return 'There’s no Ohvara account for that email yet. Sign-up isn’t open right now, so use the email you joined with.'
   }
   if (/access.?denied|cancel/i.test(m)) return 'Sign-in was cancelled.'

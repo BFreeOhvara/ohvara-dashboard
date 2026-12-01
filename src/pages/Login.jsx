@@ -13,7 +13,7 @@ import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
 import { Captcha } from '../components/auth/Captcha'
 import { TermsLine } from '../components/auth/TermsLine'
-import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere } from '../lib/oauth'
+import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT } from '../lib/oauth'
 import { failWait, noteFail, clearFails } from '../lib/signinBackoff'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
@@ -316,9 +316,18 @@ export default function Login() {
   const codeStep = session && mfaRequired && !loading
   const termsStep = !codeStep && !loading && needsTerms(profile)
 
-  const label = termsStep ? 'Confirm your name' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
+  const label = termsStep && !isNativeApp() ? 'Confirm your name' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
 
-  const body = termsStep ? (
+  // P1007: the app is sign-in only. A Google / Apple account that was never finished on the website (or was just
+  // made while sign-up is open) is signed straight back out with the website message; nothing is deleted, so it can
+  // still finish on the website.
+  const appBlocked = termsStep && isNativeApp()
+  useEffect(() => {
+    if (!appBlocked) return
+    signOut().finally(() => setError(APP_NO_ACCOUNT))
+  }, [appBlocked, signOut])
+
+  const body = termsStep && !appBlocked ? (
     <ConfirmNameStep phone={phone} session={session} profile={profile} refreshProfile={refreshProfile} onSwitch={switchAccount} />
   ) : codeStep ? (
     <>
@@ -392,7 +401,7 @@ export default function Login() {
           : phone ? 'Sign in' : <>Sign in<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
       <SocialButtons phone={phone} onError={setError} />
-      {phone ? (
+      {isNativeApp() ? null : phone ? (
         <p className="pa-alt">New to Ohvara? <Link to="/signup">Create account</Link></p>
       ) : (
         <div className="sx-invite-note lg-join">
