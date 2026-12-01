@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, Plus, MessageSquare, MapPin, Users, UserPlus, Archive, CalendarCheck, Check, ShieldCheck, ShieldAlert, Wrench, Send, Inbox, Copy, ChevronRight } from 'lucide-react'
+import { useProducts } from '../useProducts'
 import { useDataSource, useSampleClients, useSampleClient, useSampleThreads, useSampleActions, useSampleActivity, useSampleLeads } from '../data'
 import { clientTimeline, leadOfClient } from '../m/appModel'
 import { Avatar, Chip, Drawer, Money, Empty, Switch, useNote } from '../kit'
@@ -152,7 +153,7 @@ function ClientCard({ c, i, today, settings, onLapsed }) {
           <button type="button" className="tp-primary sm fx-accent fx-over" onClick={() => answer([c], due.draft)}>Yes</button>
           <button type="button" className="tp-btn ov-ghost sm fx-over" onClick={() => answer([c], due.draft, [c.id])}>No</button>
         </>}
-        {!due && canLapse && <button type="button" className="tp-btn ov-ghost sm fx-over ck-lapse" onClick={() => onLapsed(c)}>Lapsed</button>}
+        {!due && canLapse && onLapsed && <button type="button" className="tp-btn ov-ghost sm fx-over ck-lapse" onClick={() => onLapsed(c)}>Lapsed</button>}
         <span className="tp-grow" />
         <Link to={paths.messages()} className="fx-mini fx-over" aria-label={`Message the team about ${name}`}><MessageSquare size={14} /></Link>
       </div>
@@ -201,7 +202,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
         <CallOrCopy phone={c.client_phone} target={null} closed={st === 'closed'} /> {/* P929: no Call on a desktop */}
         <span className="tp-grow" />
         {st !== 'closed' && <button type="button" className="tp-btn ov-ghost" onClick={() => setAppLink(true)}><Send size={14} aria-hidden="true" />Send app link</button>}
-        {st !== 'closed' && !c.fixing && !due && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}
+        {st !== 'closed' && !c.fixing && !due && onLapsed && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}
       </>}>
       {due && (
         <section className="fx-blk fx-attn ck-ask">
@@ -248,6 +249,8 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
 
 export default function Clients() {
   const { id } = useParams()
+  // P1107: Add clients, Lapsed and the first-run Submit only with a plan that includes servicing.
+  const { serve } = useProducts()
   const navigate = useNavigate()
   const { data: clients } = useSampleClients()
   const { markLapsed } = useSampleActions()
@@ -287,16 +290,16 @@ export default function Clients() {
         <FilterPills label="Status" value={stage} onChange={setStage} items={options} />
         <label className="lc-closedsw"><Archive size={15} aria-hidden="true" /><span>Show closed</span><Switch on={showClosed} label="Show closed clients" onChange={setClosed} /></label>
         <span className="tp-grow" />
-        <button type="button" className="tp-btn ov-ghost" onClick={() => setAdding(true)}><UserPlus size={16} />Add clients</button>
+        {serve && <button type="button" className="tp-btn ov-ghost" onClick={() => setAdding(true)}><UserPlus size={16} />Add clients</button>}
         <Link to={paths.submit()} className="tp-primary fx-accent"><Plus size={16} />Submit a policy</Link>
       </div>
 
       {showLists && <div className="ck-lists is-one" aria-label="Monthly check"><CheckBox key={merged.drafts.join()} m={merged} /></div>}
 
       <div className="fx-cgrid ck-grid" aria-label="Clients">
-        {rows.map((c, i) => <ClientCard key={c.id} c={c} i={i} today={today} settings={settings} onLapsed={setLapsing} />)}
+        {rows.map((c, i) => <ClientCard key={c.id} c={c} i={i} today={today} settings={settings} onLapsed={serve ? setLapsing : null} />)}
         {rows.length === 0 && clients.length > 0 && <section className="fx-tile"><Empty title={stage === 'needs_attention' ? 'Nothing to check' : 'No clients match'} sub={stage === 'needs_attention' ? 'Every policy is confirmed on the books. The next check comes 3 days after each draft.' : 'Check the spelling, or show every status.'} /></section>}
-        {clients.length === 0 && <FirstRun icon={Users} title="Your clients show here" sub="Submit a sale and our team takes it from there. You just see whether each policy is safe, and once a month confirm it’s still on the books."><Link to={paths.submit()} className="tp-primary fx-accent"><Plus size={16} />Submit your first policy</Link><button type="button" className="tp-btn ov-ghost" onClick={() => setAdding(true)}><UserPlus size={16} />Add clients you already have</button></FirstRun>}
+        {clients.length === 0 && serve && <FirstRun icon={Users} title="Your clients show here" sub="Submit a sale and our team takes it from there. You just see whether each policy is safe, and once a month confirm it’s still on the books."><Link to={paths.submit()} className="tp-primary fx-accent"><Plus size={16} />Submit your first policy</Link><button type="button" className="tp-btn ov-ghost" onClick={() => setAdding(true)}><UserPlus size={16} />Add clients you already have</button></FirstRun>}
       </div>
 
       <AddClients open={adding} onClose={() => setAdding(false)} />
@@ -304,7 +307,7 @@ export default function Clients() {
         footer={<button type="button" className="tp-primary fx-accent" onClick={lapse}>Yes, it lapsed</button>}>
         <p className="tp-mid">It moves to Working and our team calls {lapsing?.client_first_name} to get it back on. Nothing else for you to do.</p>
       </Drawer>
-      {id && (source === 'sample' || clients.some(c => c.id === id)) && <ClientDrawer id={id} today={today} settings={settings} onLapsed={setLapsing} onClose={() => navigate(paths.clients(stage === 'all' ? undefined : stage))} />}
+      {id && (source === 'sample' || clients.some(c => c.id === id)) && <ClientDrawer id={id} today={today} settings={settings} onLapsed={serve ? setLapsing : null} onClose={() => navigate(paths.clients(stage === 'all' ? undefined : stage))} />}
     </div>
   )
 }

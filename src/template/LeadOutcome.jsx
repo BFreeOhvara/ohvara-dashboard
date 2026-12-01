@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, Check } from 'lucide-react'
 import { Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
-import { useSampleActions, useSampleBilling, useSampleAppointments, useSampleSettings } from './data'
+import { useSampleActions, useSampleAppointments, useSampleSettings } from './data'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
-import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, needsResult, resultsFor, RESULT_LABEL, RESULT_MEANING, RESULT_STATUS } from './agentView'
+import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL, RESULT_MEANING, RESULT_STATUS } from './agentView'
 import { whenLabel, timeLabel, followReminders, clockNow } from './leadLifecycle'
 import { clocksBetween } from '../lib/callSlots'
 import { laneOf } from './stages'
@@ -46,19 +46,19 @@ const SAVE = { sold: 'Mark sold', no_show: 'Mark no show', follow_up: 'Set follo
 // P898 — the status picker: one clean sheet (centred on desktop and tablet, sliding up from the bottom on a phone). The
 // lead's name on top, then only the results its status allows (agentView.js resultsFor) as large choices in each
 // status's colour with a one-line meaning; the Follow up day, the Not interested reason and the No show text show
-// inline under the picked choice. Sold offers "Submit for servicing" when the plan has servicing. start: open at that result.
+// inline under the picked choice. Sold offers "Submit for servicing" when the plan has servicing (P1107: never a
+// "turn it on" button in its place). start: open at that result.
 // P910: Follow up is the agent's own call on their calendar. A day and time are optional: with none, the system books
 // the lead's best window (else afternoon), 30 minutes clear of other calls (agentView.js followUpPick), shown before
 // saving. The lead gets the two reminder texts. Sold opens Submit with what we already have filled in.
 const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
 export function OutcomePrompt({ lead, start = null, onClose }) {
   const { moveLead, markNoShow } = useSampleActions()
-  const { data: billing } = useSampleBilling()
   const { data: appts } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
   const note = useNote()
   const { serve } = useProducts()
-  const allowed = lead ? resultsFor(lead) : []
+  const allowed = lead ? resultsFor(lead, clockNow()) : []
   const [how, setHow] = useState(allowed.includes(start) ? start : allowed.length === 1 ? allowed[0] : null)
   const [day, setDay] = useState(null)
   const [time, setTime] = useState('')
@@ -69,7 +69,6 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
   const [sold, setSold] = useState(false)
   if (!lead || oneTapNo) return null
   const name = `${lead.first_name} ${lead.last_name}`
-  const plan = billing.servicing?.status === 'active'
   const live = isLiveCall(lead)
   const days = followDays()
   const picked = days.find(d => d.at === day)
@@ -94,7 +93,7 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
         footer={<button type="button" className="tp-primary fx-accent" onClick={onClose}>Done</button>}>
         <div className="rs" data-sheet="result">
           <p className="tp-mid">Nice work.</p>
-          <p className="tp-sub">{lead.first_name} stays on your Leads board under Sold. Want us to keep these on the books? <Link to={`${paths.billing()}?add=servicing`} className="tp-link" onClick={onClose}>Add Servicing</Link></p>
+          <p className="tp-sub">{lead.first_name} stays on your Leads board under Sold.</p>
         </div>
       </Drawer>
     )
@@ -103,22 +102,18 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
   if (sold) {
     return (
       <Drawer open center onClose={onClose} title="Marked sold" sub={name}
-        footer={<>{plan
-          ? <Link to={paths.submit(lead.id)} className="tp-primary fx-accent" onClick={onClose}>Submit for servicing</Link>
-          : <Link to={paths.billing()} className="tp-primary fx-accent" onClick={onClose}>Turn on servicing</Link>}
+        footer={<><Link to={paths.submit(lead.id)} className="tp-primary fx-accent" onClick={onClose}>Submit for servicing</Link>
           <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Later</button></>}>
         <div className="rs" data-sheet="result">
           <p className="tp-mid">Nice work.</p>
-          {plan
-            ? <p className="tp-sub">Submit the policy and the team takes it from here: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
-            : <p className="tp-sub">Your plan does not include policy servicing yet. Turn it on in Billing and the team handles {lead.first_name}{'’'}s policy for you.</p>}
+          <p className="tp-sub">Submit the policy and the team takes it from here: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
         </div>
       </Drawer>
     )
   }
 
   const now = agentStatus(agentStatusOf(lead))
-  const sub = live ? 'Live call · how did it go?' : needsResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`
+  const sub = live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`
   return (
     <Drawer open center onClose={onClose} title={name} sub={sub}
       footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how ? SAVE[how] : 'Pick a result'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
@@ -138,9 +133,9 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
               )
             })}
           </div>
-          : <p className="tp-sub">Nothing to mark on this lead.</p>}
+          : <p className="tp-sub">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
 
-        {how === 'sold' && <p className="rs-note">{plan ? 'Next you can submit it for servicing. The details fill in for you.' : 'Your plan does not include policy servicing yet.'}</p>}
+        {how === 'sold' && serve && <p className="rs-note">Next you can submit it for servicing. The details fill in for you.</p>}
         {how === 'follow_up' && <div className="rs-more is-teal">
           <b className="rs-h">When do you call {lead.first_name} again? Optional</b>
           <div className="rs-days" role="radiogroup" aria-label="Follow up day">
@@ -164,7 +159,6 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
               : <p className="tp-sub" data-follow-texts="none">It{'’'}s today, so no reminder text goes out.</p>
           })()}
         </div>}
-        {how === 'booked' && <p className="rs-note">{lead.first_name} goes on Booked. Send a booking link from the lead if they still need to pick a time.</p>}
         {how === 'no_show' && <div className="rs-more is-warn">
           <p className="rs-note">{lead.first_name} gets a text right away with a one-tap link to pick a new time, and our team is booked to call and book them again (the next open time in their best window). When they rebook, they go back to Booked on your calendar. You have {UNDO_SECONDS} seconds to undo.</p>
           <div className="tp-chat"><div className="tp-bub me">{leadText('no_show_link', { lead: lead.first_name })}<small>Kinward · sends when your leads go live</small></div></div>

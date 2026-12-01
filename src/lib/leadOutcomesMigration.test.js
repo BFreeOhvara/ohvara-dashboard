@@ -31,7 +31,8 @@ test('there is one lead outcomes migration, after 212, and no later file replace
   assert.equal(files.length, 1)
   assert.ok(files[0] > '212_', '212 stops if the five arguments are already there')
   assert.match(code, /to_regproc\('public\.servicing_seed_steps'\) is null/)
-  const later = readdirSync(MIGRATIONS).filter(f => f > files[0])
+  // P1107: 290 replaces it on purpose (the agent's result locks), with the same body otherwise.
+  const later = readdirSync(MIGRATIONS).filter(f => f > files[0] && f !== '290_p1107_result_locks.sql')
   for (const f of later) {
     assert.doesNotMatch(readFileSync(`${MIGRATIONS}${f}`, 'utf8'), /function public\.set_inbound_outcome\(/, f)
   }

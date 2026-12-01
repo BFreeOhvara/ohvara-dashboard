@@ -443,7 +443,7 @@ const SAMPLE_LAUNCH = {
 function useLaunchSample() { return ok(SAMPLE_LAUNCH) }
 function useSettingsSample() { const s = useStore(); return ok(s.settings) }
 // P910: Your to-dos (calls to mark, the monthly check) and, apart, billing notices (a declined card: Fix card).
-function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: needsYouNow({ leads: s.leads, checks: checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS), toSubmit: canServe(pickedOf(s.billing)) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
+function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: needsYouNow({ leads: s.leads, checks: canServe(pickedOf(s.billing)) ? checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS) : [], toSubmit: canServe(pickedOf(s.billing)) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
 function useSignupSample() {
   return useMemo(() => ok({
     covers: ['Booked appointments and live calls, at a daily spend you set', 'An AI caller that calls every new lead within seconds and books them on your calendar', 'Servicing that keeps your policies on the books', 'Your own portal and phone app'],
@@ -554,12 +554,6 @@ function useActionsSample() {
     }),
     // P878: nobody texts a lead by hand. A call task from the automatic replier closes when the agent calls back.
     callBack: id => set(s => ({ ...s, leads: s.leads.map(l => (l.id === id ? closeCallTask(l, SAMPLE_NOW) : l)) })),
-    // "Ask our team to call": a call task for the team, on the timeline.
-    askTeamToCall: (id, why) => set(s => {
-      const lead = s.leads.find(l => l.id === id)
-      const row = { id: `${id}-t${lead.events.length + 1}`, kind: 'call_task', at: SAMPLE_NOW, label: `You asked our team to call${why ? `: ${why.toLowerCase()}` : ''}`, state: 'done', by: 'You', role: 'you', task: 'team' }
-      return { ...s, leads: s.leads.map(l => (l.id === id ? { ...l, events: [...l.events, row] } : l)), activity: log(s, `${lead.first_name} ${lead.last_name}`, 'You asked our team to call.', 'call') }
-    }),
     // No-show with a short Undo (N-C-45): the lead keeps a copy of itself until the rebook text goes.
     // P931: a no-show is an unsold lead, so the AI caller (not a VA) calls to book them again, same rules as speed to
     // lead, right after the short Undo. Undo stops it; so does the lead rebooking from the link first.
@@ -591,12 +585,6 @@ function useActionsSample() {
     },
     undoNoShow: id => { set(s => ({ ...s, leads: s.leads.map(l => (l.id === id && l.undo ? { ...l.undo, events: [...l.undo.events, { id: `${id}-u${l.events.length + 1}`, kind: 'outcome', at: SAMPLE_NOW, label: 'Undid the no-show. No text went out', state: 'done', by: 'You', role: 'you', audit: true }] } : l)) })) },
     sendNoShowText: id => set(s => ({ ...s, leads: s.leads.map(l => (l.id === id && l.undo ? { ...l, undo: null, events: l.events.map(e => (e.step === 'no_show_link' && e.state === 'scheduled' ? { ...e, label: 'Text', state: 'done' } : e)) } : l)) })),
-    // Follow up: an automatic text with a link to book on the agent's calendar (N-D-22).
-    sendBookingLink: id => set(s => {
-      const lead = s.leads.find(l => l.id === id)
-      const row = { id: `${id}-b${lead.events.length + 1}`, kind: 'text_sent', step: 'booking_link', at: SAMPLE_NOW, label: 'Booking link', state: 'done', text: leadText('booking_link', { lead: lead.first_name }), by: SENDER, role: 'auto' }
-      return { ...s, leads: s.leads.map(l => (l.id === id ? { ...l, linkSent: true, events: [...l.events, row] } : l)), activity: log(s, `${lead.first_name} ${lead.last_name}`, 'Booking link sent. They pick a time on your calendar.', 'text') }
-    }),
     // The agent can't make an appointment: an automatic apology and a rebook link; it comes off the calendar (N-C-36).
     cantMakeIt: apptId => set(s => {
       const a = s.appointments.find(x => x.id === apptId)
@@ -622,8 +610,6 @@ function useActionsSample() {
     saveWeek: week => set(s => ({ ...s, settings: { ...s.settings, week, hours: { ...s.settings.hours, days: Object.keys(week).filter(d => week[d].on) } } })),
     connectCalendar: provider => set(s => ({ ...s, settings: { ...s.settings, calendarSync: provider ? { provider, status: 'sample' } : { provider: null, status: 'not_connected' } } })),
     saveLicence: licence => set(s => ({ ...s, settings: { ...s.settings, licence } })),
-    // Talk to someone (N-I-01): a call request for admin, with a promised time the agent sees.
-    talk: req => set(s => ({ ...s, talks: [{ id: `talk-${s.talks.length + 1}`, at: 'Today, 2:14 PM', status: 'Requested', promised: req.when === 'Now' ? 'We call you by 2:45 PM today' : `We call you ${req.when.toLowerCase()}`, ...req }, ...s.talks] })),
     // Feedback on the team (N-F-43), linked to the lead; admin answers in the app.
     // It opens a thread in Messages with Ohvara, so the answer lands where the agent already reads the team.
     sendFeedback: fb => set(s => ({

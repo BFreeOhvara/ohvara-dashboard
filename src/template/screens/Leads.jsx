@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, Users, Link2, MessageSquareWarning, PhoneForwarded, Inbox, CalendarX2 } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, Inbox, CalendarX2, CalendarClock, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments } from '../data'
 import { CantMakeIt } from './Calendar'
-import { Avatar, Chip, Seg, Drawer, Empty, useNote } from '../kit'
+import { Avatar, Chip, Drawer, Empty, useNote } from '../kit'
 import { stageChip, OutcomeDrawer, OutcomePrompt, NoShowUndo } from '../LeadOutcome'
-import { RecordDrawer, Stepper, Block } from '../Record'
+import { RecordDrawer, Block } from '../Record'
 import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
-import { agentCallTask, confirmedByText, atLabel, clockNow, needsOutcome } from '../leadLifecycle'
-import { agentStatusOf, agentStatus, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, canMove, isLiveCall, liveCalls, RESULT_LABEL, RESULT_STATUS } from '../agentView'
+import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
+import { agentStatusOf, agentStatus, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
 import { LiveCalls } from '../LiveCall'
 import { useResultDrag } from '../ResultDrag'
 import { canDrag, DRAG_REFUSED } from '../leadDrag'
@@ -62,7 +62,8 @@ function LeadCard({ l, i, onResult, onGrab }) {
   const tone = laneOf(l).tone
   const { serve } = useProducts()
   const tag = tagOf(l, serve)
-  const result = l.stage !== 'ringing' && needsResult(l, clockNow())
+  // P1107: results open at the appointment start time (agentView.js awaitingResult), not before.
+  const result = awaitingResult(l, clockNow())
   // P978: only a lead waiting for its result can be picked up, and only onto a column its Mark result menu offers.
   const drag = canDrag(l)
   return (
@@ -114,11 +115,13 @@ function Thread({ lead, events }) {
   )
 }
 
+const RES_ICON = { sold: Check, no_show: CalendarX2, follow_up: CalendarClock, not_interested: X }
+
 // P949: also the pop-up a booking opens on Calendar (`extra` = the calendar's own buttons, e.g. Can't make it).
 export function LeadDrawer({ id, onClose, extra = null }) {
   const { data: lead } = useSampleLead(id)
   const { serve } = useProducts()
-  const { moveLead, addLeadNote, askTeamToCall, sendBookingLink, rebookLead } = useSampleActions()
+  const { addLeadNote, rebookLead } = useSampleActions()
   const source = useDataSource()
   const note = useNote()
   const [params, setParams] = useSearchParams()
@@ -131,17 +134,19 @@ export function LeadDrawer({ id, onClose, extra = null }) {
   const { data: appts } = useSampleAppointments()
   const [cant, setCant] = useState(false)
   const appt = extra === null ? appts.find(a => a.kind !== 'client' && a.ref === id) : null
-  const canCant = !!appt && ['booked', 'showed'].includes(lead.stage) && !needsOutcome(lead, clockNow())
+  // P1107: only while the appointment is still ahead (from its start time the results open instead).
+  const canCant = !!appt && lead.stage === 'booked' && resultsLocked(lead, clockNow())
   useEffect(() => {
     if (params.get('outcome') || params.get('call')) setParams({}, { replace: true })
   }, [params, setParams])
   const name = `${lead.first_name} ${lead.last_name}`
   const lane = laneOf(lead)
-  // P894: the drawer's buttons are the results this lead's status allows, nothing else.
-  const steps = resultsFor(lead).map(k => ({ key: k, label: RESULT_LABEL[k], tone: agentStatus(RESULT_STATUS[k]).tone })) // P929: board colours
+  // P1107: one place for results: the bottom bar, only the ones this lead allows right now (agentView.js resultsFor).
+  // No stage chevrons on top; the status shows as the small chip in the hero.
+  const allowed = resultsFor(lead, clockNow())
+  const why = lockedWhy(lead, clockNow())
   const chip = stageChip(lead.stage, lead, { noServicing: !serve })
   const asks = [['Mortgage balance', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner ? 'Yes' : 'No'], ['Smoker', lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone]]
-  const pick = k => (k === 'booked' ? (moveLead(lead.id, 'booked'), note(`${name} moved to Booked`)) : setOutcome(k))
   const status = agentStatusOf(lead)
   const events = leadMessages(lead)
   const closed = lane.key === 'closed'
@@ -154,20 +159,18 @@ export function LeadDrawer({ id, onClose, extra = null }) {
         <p><MapPin size={13} aria-hidden="true" />{lead.city}, {lead.state} · {lead.kind === 'live_call' ? 'Live call' : 'Appointment'}</p>
         <div className="fx-hero-bot"><b className="fx-hero-big">{lead.mortgage_balance_band.replace(' to ', '–')}</b><Avatar name={name} tone={lane.tone} /></div>
       </>}
-      stepper={steps.length ? <Stepper label="Pick the result" steps={steps} current={null} onPick={pick} /> : null}
       actions={<>
         <CallOrCopy lead={lead} closed={closed} />
-        <button type="button" className="tp-btn ov-ghost" disabled={closed} onClick={() => setPanel('team')}><Users size={14} />Ask our team to call</button>
-        {lead.stage === 'follow_up' && <button type="button" className="tp-btn ov-ghost" disabled={lead.linkSent} onClick={() => { sendBookingLink(lead.id); note(`Booking link sent. ${lead.first_name} picks a time on your calendar`) }}><Link2 size={14} />{lead.linkSent ? 'Link sent' : 'Send booking link'}</button>}
         {extra}
         {canCant && <button type="button" className="tp-btn ov-ghost" onClick={() => setCant(true)}><CalendarX2 size={14} />Can{'’'}t make it</button>}
-        <span className="tp-grow" />
-        {canMove(lead, 'sold') && <button type="button" className={`tp-btn is-res is-${agentStatus('sold').tone}`} onClick={() => setOutcome('sold')}><Check size={14} />Sold</button>}
-        {canMove(lead, 'not_interested') && <button type="button" className={`tp-btn is-res is-${agentStatus('not_interested').tone}`} onClick={() => setOutcome('not_interested')}><X size={14} />Not interested</button>}
+        {(why || allowed.length > 0) && <div className="lc-res">
+          {why && <span className="lc-lock" data-locked="results"><Lock size={13} aria-hidden="true" />{why}</span>}
+          {allowed.map(k => { const Icon = RES_ICON[k]; return <button key={k} type="button" data-result={k} className={`tp-btn is-res is-${agentStatus(RESULT_STATUS[k]).tone}`} onClick={() => setOutcome(k)}><Icon size={14} />{RESULT_LABEL[k]}</button> })}
+        </div>}
       </>}>
       <NoShowUndo lead={lead} />
       {task && <div className="lc-nudge is-static"><PhoneForwarded size={16} aria-hidden="true" /><span className="tp-grow"><b>{lead.first_name} asked you to call</b><small>{'“'}{lead.reply.text}{'”'} We told them someone calls shortly.</small></span><span className="lc-nudge-go">Call from your phone</span></div>}
-      {needsResult(lead, clockNow()) && <button type="button" className="lc-nudge" onClick={() => setPrompt(true)}><ClipboardCheck size={16} aria-hidden="true" /><span className="tp-grow"><b>How did it go?</b><small>{isLiveCall(lead) ? 'You took the live call. Pick the result' : `The appointment at ${lead.appt} has passed`}</small></span><span className="lc-nudge-go">Mark result</span></button>}
+      {awaitingResult(lead, clockNow()) && <button type="button" className="lc-nudge" onClick={() => setPrompt(true)}><ClipboardCheck size={16} aria-hidden="true" /><span className="tp-grow"><b>How did it go?</b><small>{isLiveCall(lead) ? 'You took the live call. Pick the result' : `The appointment at ${lead.appt} ${needsResult(lead, clockNow()) ? 'has passed' : 'has started'}`}</small></span><span className="lc-nudge-go">Mark result</span></button>}
       {serve && lead.stage === 'sold' && !lead.submitted && <Link to={paths.submit(lead.id)} className="fx-nudge">Finish the servicing details. The team takes it from there.</Link>}
       {closed && <p className="lc-closed"><b>{closedReason(lead)}.</b> {lead.stage === 'opted_out' ? 'All calls and texts stopped.' : 'No more calls or texts.'} A reply from them brings them back as a new lead.</p>}
       {status === 'team' && <p className="lc-closed">Our team is calling {lead.first_name}. Nothing for you to do yet: they land on Booked.</p>}
@@ -189,7 +192,6 @@ export function LeadDrawer({ id, onClose, extra = null }) {
       <button type="button" className="tp-link lc-fb" onClick={() => setPanel('feedback')}><MessageSquareWarning size={14} aria-hidden="true" />Feedback on how our team handled {lead.first_name}</button>
       <OutcomeDrawer lead={outcome ? lead : null} kind={outcome} onClose={() => setOutcome(null)} />
       {prompt && <OutcomePrompt lead={lead} onClose={() => setPrompt(false)} />}
-      <AskTeamDrawer open={panel === 'team'} lead={lead} onClose={() => setPanel(null)} onSend={why => { askTeamToCall(lead.id, why); note(`Our team calls ${lead.first_name}. You see it here`) }} />
       <FeedbackDrawer open={panel === 'feedback'} lead={lead} onClose={() => setPanel(null)} />
       {cant && appt && <CantMakeIt appt={appt} lead={lead} onClose={() => setCant(false)} />}
     </RecordDrawer>
@@ -313,19 +315,6 @@ function SpendDrawer({ open, onClose }) {
     <Drawer open={open} onClose={onClose} title="Daily lead spend" sub="A change starts tomorrow at 12:00 AM your time"
       footer={<button type="button" className="tp-primary fx-accent" disabled={!spendOk(billing.plan, spend)} onClick={() => { setSpend(spend); note('Lead spend saved. Starts tomorrow. Sample only, nothing was charged'); onClose() }}>Save lead spend</button>}>
       <SpendSliders spend={spend} onSpend={setDraft} plan={billing.plan} mode="both" id="leads-spend" openSlots={openSlotsPerWeek(settings.week)} band={{ tier: planOf(billing), ...bandOf(planOf(billing)) }} />
-    </Drawer>
-  )
-}
-
-// Ask our team to call: a call task for the team on this lead, with a reason.
-const ASK_WHY = ['I can’t reach them', 'They want a different time', 'Check their details', 'Something else']
-function AskTeamDrawer({ open, lead, onClose, onSend }) {
-  const [why, setWhy] = useState(ASK_WHY[0])
-  return (
-    <Drawer open={open} onClose={onClose} title="Ask our team to call" sub={`${lead.first_name} ${lead.last_name} · ${lead.phone}`}
-      footer={<><button type="button" className="tp-primary fx-accent" onClick={() => { onSend(why); onClose() }}><Users size={15} />Ask our team</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
-      <Seg role="radiogroup" label="Why" className="lc-why" value={why} onChange={setWhy} options={ASK_WHY.map(w => ({ key: w, label: w }))} />
-      <p className="tp-sub">The next free person on our team calls {lead.first_name} right away (at 8 AM if it{'’'}s after hours). It shows on this lead.</p>
     </Drawer>
   )
 }

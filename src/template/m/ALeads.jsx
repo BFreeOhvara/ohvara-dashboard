@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Upload, Users, Link2, PhoneForwarded, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, PhoneIncoming } from 'lucide-react'
+import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, PhoneIncoming } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings } from '../data'
 import { whenBoth, theirTime } from './zoneTime'
 import { CantMakeIt } from '../screens/Calendar'
 import { useNote } from '../kit'
 import { NoShowUndo } from '../LeadOutcome'
 import { FeedbackDrawer } from '../Talk'
-import { agentStatusOf, leadMessages, resultsFor, isLiveCall, liveAt, liveCalls, liveFacts, notInterestedLine } from '../agentView'
+import { agentStatusOf, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, liveFacts, notInterestedLine } from '../agentView'
 import { agentCallTask, atLabel, clockNow, timeLabel, dayLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
@@ -172,7 +172,6 @@ export function ALeadsSub() {
 }
 
 // ── One lead ──────────────────────────────────────────────────────────────────────────────────────────────────
-const ASK_WHY = ['I can’t reach them', 'They want a different time', 'Check their details', 'Something else']
 export function ALead({ id }) {
   const source = useDataSource()
   const { data: leads } = useSampleLeads()
@@ -184,11 +183,10 @@ function LeadScreen({ id }) {
   const app = useApp()
   const { data: lead } = useSampleLead(id)
   const { serve } = useProducts()
-  const { addLeadNote, askTeamToCall, sendBookingLink, callBack, rebookLead } = useSampleActions()
+  const { addLeadNote, callBack, rebookLead } = useSampleActions()
   const source = useDataSource()
   const note = useNote()
   const [fb, setFb] = useState(false)
-  const [ask, setAsk] = useState(false)
   const [draft, setDraft] = useState('')
   const [cant, setCant] = useState(false)
   const { data: appts } = useSampleAppointments()
@@ -198,7 +196,9 @@ function LeadScreen({ id }) {
   const status = agentStatusOf(lead)
   const name = nameOf(lead)
   const first = lead.first_name
-  const canPick = resultsFor(lead).length > 0
+  const canPick = resultsFor(lead, now).length > 0
+  // P1107: why there's nothing to mark yet (booked, time not reached) or ever (final), shown where the button would be.
+  const why = lockedWhy(lead, now)
   const task = agentCallTask(lead)
   const closed = status === 'closed'
   const said = lead.reply?.text || lead.text || ''
@@ -223,6 +223,7 @@ function LeadScreen({ id }) {
       </div>
 
       <NoShowUndo lead={lead} />
+      {why && status !== 'no_show' && <p className="ma-card-note ma-lock" data-locked="results"><Lock size={14} aria-hidden="true" />{why}</p>}
       {task && (
         <DeedstoneCallButton target={targetOf('lead', lead)} className="ma-nudge is-apricot ma-press" onCall={() => callBack(lead.id)}>
           <PhoneForwarded size={18} aria-hidden="true" /><span className="ma-grow"><b>{first} asked you to call</b>{lead.reply?.text && <small>“{lead.reply.text}”</small>}</span><ChevronRight size={18} aria-hidden="true" />
@@ -257,9 +258,7 @@ function LeadScreen({ id }) {
 
       {!closed && (
         <div className="ma-glass ma-list">
-          <button type="button" className="ma-row" onClick={() => setAsk(true)}><span className="ma-sym is-sky"><Users size={17} aria-hidden="true" /></span><span className="ma-grow"><b>Ask our team to call</b><small>The next free person calls right away</small></span><ChevronRight size={18} className="ma-chev" aria-hidden="true" /></button>
-          {lead.stage === 'follow_up' && <button type="button" className="ma-row" disabled={lead.linkSent} onClick={() => { sendBookingLink(lead.id); note(`Booking link sent to ${first}`) }}><span className="ma-sym is-butter"><Link2 size={17} aria-hidden="true" /></span><span className="ma-grow"><b>{lead.linkSent ? 'Booking link sent' : 'Send booking link'}</b><small>They pick a time on your calendar</small></span></button>}
-          {st === 'booked' && appt && <button type="button" className="ma-row" onClick={() => setCant(true)}><span className="ma-sym is-apricot"><CalendarX size={17} aria-hidden="true" /></span><span className="ma-grow"><b>Can’t make it</b><small>We move {first} to another time</small></span><ChevronRight size={18} className="ma-chev" aria-hidden="true" /></button>}
+          {st === 'booked' && appt && resultsLocked(lead, now) && <button type="button" className="ma-row" onClick={() => setCant(true)}><span className="ma-sym is-apricot"><CalendarX size={17} aria-hidden="true" /></span><span className="ma-grow"><b>Can’t make it</b><small>We move {first} to another time</small></span><ChevronRight size={18} className="ma-chev" aria-hidden="true" /></button>}
           <button type="button" className="ma-row" onClick={() => setFb(true)}><span className="ma-sym is-stone"><MessageSquareWarning size={17} aria-hidden="true" /></span><span className="ma-grow"><b>Feedback on our team</b><small>How we handled {first}</small></span><ChevronRight size={18} className="ma-chev" aria-hidden="true" /></button>
         </div>
       )}
@@ -273,11 +272,6 @@ function LeadScreen({ id }) {
 
       {cant && appt && <CantMakeIt appt={appt} lead={lead} onClose={() => setCant(false)} />}
       <FeedbackDrawer open={fb} lead={lead} onClose={() => setFb(false)} />
-      <BottomSheet open={ask} onClose={() => setAsk(false)} label="Ask our team to call">
-        <p className="ma-sheet-t">Ask our team to call</p>
-        <p className="ma-sheet-s">{name} · {lead.phone}</p>
-        {ASK_WHY.map(w => <button key={w} type="button" className="ma-pick" onClick={() => { askTeamToCall(lead.id, w); setAsk(false); note(`Our team calls ${first}. You see it here`) }}><span className="ma-pick-ic is-sky" aria-hidden="true"><Users size={18} /></span><span className="ma-grow"><b>{w}</b></span></button>)}
-      </BottomSheet>
     </SubPage>
   )
 }

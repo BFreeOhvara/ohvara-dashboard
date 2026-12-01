@@ -18,7 +18,7 @@ export const MESSAGES = {
   mismatch: 'The name on that licence doesn’t match your account, so an admin will check it by hand.',
   duplicate: 'That NPN is already on another Ohvara account, so an admin will check it by hand.',
   review: 'Sent for a manual check. We’ll tell you when it’s done, usually within a day.',
-  rejected: 'We couldn’t verify that licence. Check your NPN and try again, or talk to us.',
+  rejected: 'We couldn’t verify that licence. Check your NPN and try again, or message Ohvara support.',
 }
 
 export const EMPTY_LICENCE = { npn: '', status: 'unchecked', name: null, checkedAt: null, licences: [], states: [], attested: {}, review: null }

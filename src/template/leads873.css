@@ -117,3 +117,8 @@
 .lt-row.is-us .lt-bub { background: var(--ov-data-a-tint); border-bottom-right-radius: 6px; }
 .lt-at { padding: 0 6px; font-size: 11px; color: var(--ov-mute); }
 .lt-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* P1107: where the result buttons would be, a quiet line saying when they open (or that the result is final). */
+.lc-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ov-mid); }
+.lc-lock svg { flex: none; opacity: .8; }
+/* P1107: the allowed results (or the lock line) on their own row of the drawer's bottom bar, together on the right. */
+.lc-res { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { paths } from '../paths'
-import { Layers, CreditCard, Check, PauseCircle, PlayCircle, LogOut, Phone, CalendarClock, Clock, CircleAlert, Wallet, CalendarCheck2, Users, BadgeCheck, Target, SlidersHorizontal, Clock3, MapPin, RotateCcw, ArrowUpCircle, ShieldCheck } from 'lucide-react'
+import { Layers, CreditCard, Check, PauseCircle, PlayCircle, LogOut, CalendarClock, Clock, CircleAlert, Wallet, CalendarCheck2, Users, BadgeCheck, Target, SlidersHorizontal, Clock3, MapPin, RotateCcw, ArrowUpCircle, ShieldCheck, MessageSquare } from 'lucide-react'
 import { useSampleBilling, useSampleActions, useSampleAppointments, useDataSource } from '../data'
 import { Chip, Drawer, Field, SampleTag, Seg, useNote } from '../kit'
 import { Select } from '../Select'
@@ -11,7 +11,6 @@ import { deskBreakdown, deskParts, monthlyEstimate, deskLines, deskOfSpend, toAd
 import { bought, planOf, dailyTotal, spendOk, nightlyFor, monthlyBill, feeWords, LEAD_FEE, SETUP_FEE, PAID_MIN_DAILY, TIERS, bandOf, bandText, switchDaily } from '../spendPlan'
 import { planChange, changeWords } from '../../lib/planChange'
 import { liveHoursText } from '../../lib/leadSplit'
-import { TalkDrawer } from '../Talk'
 import { cardOf, chargesOf } from '../billing917'
 import '../p878.css'
 import '../p893.css'
@@ -106,7 +105,7 @@ function PauseDrawer({ open, onClose, appts }) {
 
 // Cancel (N-I-05): why, an option that fits the reason, when it takes effect, the final bill, what happens, confirm.
 const REASONS = ['It costs too much', 'Not enough appointments', 'Not closing enough', 'Taking a break', 'Leaving insurance', 'Something else']
-function CancelDrawer({ open, onClose, b, onPause, onTalk }) {
+function CancelDrawer({ open, onClose, b, onPause, onTalk }) { // P1107: onTalk opens Messages (Ohvara support), no call request
   const bd = useBillDates()
   const { cancelPlan, setSpend, setProducts } = useSampleActions()
   const note = useNote()
@@ -114,11 +113,11 @@ function CancelDrawer({ open, onClose, b, onPause, onTalk }) {
   const [sure, setSure] = useState(false)
   const offer = {
     'It costs too much': ['Lower your daily spend', () => { setSpend({ daily: 25 }); note('Lead spend lowered to $25 a day. Starts tomorrow'); onClose() }],
-    'Not enough appointments': ['Talk to someone first', () => { onClose(); onTalk() }],
-    'Not closing enough': ['Talk to someone first', () => { onClose(); onTalk() }],
+    'Not enough appointments': ['Message Ohvara support first', () => { onClose(); onTalk() }],
+    'Not closing enough': ['Message Ohvara support first', () => { onClose(); onTalk() }],
     'Taking a break': ['Pause instead', () => { onClose(); onPause() }],
     'Leaving insurance': null,
-    'Something else': ['Talk to someone first', () => { onClose(); onTalk() }],
+    'Something else': ['Message Ohvara support first', () => { onClose(); onTalk() }],
   }[why]
   const svcOnly = why === 'It costs too much' && b.products !== 'servicing'
   const done = () => { cancelPlan({ why, on: bd.weekEnd }); note('Cancelled. A confirmation email is on its way'); onClose() }
@@ -321,6 +320,7 @@ export default function Billing() {
   const [spend, setDraft] = useState({ daily: Math.max(PAID_MIN_DAILY, dailyTotal(b.spend)) })
   const [range, setRange] = useState('week')
   const [panel, setPanel] = useState(null)
+  const navigate = useNavigate()
   const [prod, setProd, closeProd] = useProductPanel()
   const manage = k => setProd(`manage-${k}`)
   const st = useAgentStates()
@@ -510,7 +510,7 @@ export default function Billing() {
         <header className="fx-tile-h"><span className="tp-grow"><h2>Pause or cancel</h2><p>{money(daily)} a day · {liveHoursText(b.take.hours)}</p></span></header>
         <ul className="tp-list">
           <li><button type="button" className="fx-mrow" onClick={() => setPanel('pause')} disabled={!!b.cancel}><PauseCircle size={17} aria-hidden="true" /><span className="tp-grow"><b>{b.paused ? 'Change the pause' : 'Pause leads'}</b><small>Holidays, a full calendar, a break</small></span></button></li>
-          <li><button type="button" className="fx-mrow" onClick={() => setPanel('talk')}><Phone size={17} aria-hidden="true" /><span className="tp-grow"><b>Talk to someone</b><small>About your spend, your plan, anything</small></span></button></li>
+          <li><Link to={paths.messages()} className="fx-mrow"><MessageSquare size={17} aria-hidden="true" /><span className="tp-grow"><b>Message Ohvara support</b><small>About your spend, your plan, anything</small></span></Link></li>
           <li><button type="button" className="fx-mrow" onClick={() => setPanel('cancel')} disabled={!!b.cancel}><LogOut size={17} aria-hidden="true" /><span className="tp-grow"><b>Cancel your plan</b><small>Unspent credit is refunded; the {money(SETUP_FEE)} setup fee isn’t</small></span></button></li>
         </ul>
       </section>
@@ -528,8 +528,7 @@ export default function Billing() {
       <StatesDrawer open={panel === 'states'} onClose={() => setPanel(null)} />
       <CardDrawer open={panel === 'card'} onClose={() => setPanel(null)} face={face} />
       <PauseDrawer open={panel === 'pause'} onClose={() => setPanel(null)} appts={appts} />
-      <CancelDrawer open={panel === 'cancel'} onClose={() => setPanel(null)} b={b} onPause={() => setPanel('pause')} onTalk={() => setPanel('talk')} />
-      <TalkDrawer open={panel === 'talk'} onClose={() => setPanel(null)} topic="My plan or billing" />
+      <CancelDrawer open={panel === 'cancel'} onClose={() => setPanel(null)} b={b} onPause={() => setPanel('pause')} onTalk={() => navigate(paths.messages())} />
     </div>
   )
 }

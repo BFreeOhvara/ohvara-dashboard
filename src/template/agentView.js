@@ -1,4 +1,4 @@
-import { STAGES, needsOutcome, confirmedByText, applyMove, clockNow, dayLabel } from './leadLifecycle.js'
+import { STAGES, needsOutcome, confirmedByText, applyMove, clockNow, dayLabel, timeLabel, minutesFrom } from './leadLifecycle.js'
 import { followUpSlot, instantOf, zoneOf, minuteOf, dateOf } from '../lib/callSlots.js'
 
 // P878 — what an agent sees of a lead (How Ohvara Works, "What each role sees of a lead"). Five statuses, Closed under a
@@ -12,10 +12,10 @@ import { followUpSlot, instantOf, zoneOf, minuteOf, dateOf } from '../lib/callSl
 // the Overview (status 'live', liveCalls) with everything the AI collected, until the agent picks Sold, Follow up or
 // Not interested. Unmarked after its day, it's also a to-do (leadLifecycle.js needsYouNow).
 export const AGENT_STATUSES = [
-  { key: 'booked', label: 'Booked', tone: 'blue', empty: 'No appointments booked yet.', explain: 'On your calendar, plus live calls waiting for a result. Once the time has passed, mark the result.' },
+  { key: 'booked', label: 'Booked', tone: 'blue', empty: 'No appointments booked yet.', explain: 'On your calendar. Before the time, you can call them or say you can’t make it. From the appointment time, mark the result.' },
   { key: 'no_show', label: 'No show', tone: 'mute', empty: 'No missed appointments.', explain: 'They didn’t pick up at the booked time. We text them a one-tap link to rebook and call to book them again; when they rebook, they go back to Booked.' },
   { key: 'follow', label: 'Follow up', tone: 'teal', empty: 'No follow-ups set.', explain: 'Not sold yet. Your follow-up call is on your calendar; they get a reminder text the day before and that morning.' },
-  { key: 'not_interested', label: 'Not interested', tone: 'warn', empty: 'No one said no.', explain: 'They said no. Calls and texts stop. If they change their mind, move them to Follow up.' },
+  { key: 'not_interested', label: 'Not interested', tone: 'warn', empty: 'No one said no.', explain: 'They said no. Calls and texts stop. This result is final.' },
   { key: 'sold', label: 'Sold', tone: 'green', empty: 'Sales you mark show here.', explain: 'Sold. Each one is on Clients as Setting up.' },
 ]
 // P913: No show is grey, Not interested took its apricot, Closed is coral, a live call is Booked's blue (P920: it is a booking that happened right now).
@@ -55,18 +55,25 @@ export function agentStatusOf(l) {
 }
 
 // ── Results ────────────────────────────────────────────────────────────────────────────────────────────────────
-// The results an agent can pick (P898). By status; `live` is a live call they took (P910: pinned, not a column; "No
-// show" makes no sense for a call that happened). A no-show goes back to Booked on its own when they
-// rebook (leadLifecycle.js rebookLead), never by the agent. Not interested can come back to Follow up if they change
-// their mind. Sold and Closed are the end. Answering a ringing transfer ('showed') is taking the call, not a result.
+// The results an agent can pick (P898), by status. P1107 (Brayden, Nov 29: "an agent should never be able to do
+// something that doesn't make sense yet"): results are locked until they make sense, and the database refuses the
+// same moves (migration 290, lead_result_block):
+//  - Booked: nothing until the appointment start time (before it, only calling the lead and Can't make it). From the
+//    start time: Sold, No show, Follow up, Not interested.
+//  - A live call (ringing or taken, P910/P917): Sold, Follow up, Not interested ("No show" makes no sense for it).
+//  - No show: Ohvara rebooks it (leadLifecycle.js rebookLead); the agent can't give it another result.
+//  - Follow up: the only result that can change, to Sold or Not interested.
+//  - Sold, Not interested and Closed are final. The agent can still open them and see everything.
+// Answering a ringing transfer ('showed') is taking the call, not a result.
 export const AGENT_RESULTS = {
   booked: ['sold', 'no_show', 'follow_up', 'not_interested'],
   live: ['sold', 'follow_up', 'not_interested'],
-  no_show: ['not_interested'],
-  follow: ['sold', 'booked', 'not_interested'],
-  not_interested: ['follow_up'],
+  no_show: [],
+  follow: ['sold', 'not_interested'],
+  not_interested: [],
   sold: [], closed: [], team: [],
 }
+export const FINAL_STATUSES = ['sold', 'not_interested', 'closed']
 export const RESULT_LABEL = { sold: 'Sold', no_show: 'No show', follow_up: 'Follow up', not_interested: 'Not interested', booked: 'Booked' }
 // The one-line meaning under each choice in the status picker.
 export const RESULT_MEANING = {
@@ -78,13 +85,35 @@ export const RESULT_MEANING = {
 }
 // The status each result lands on (its colour in the picker).
 export const RESULT_STATUS = { sold: 'sold', no_show: 'no_show', follow_up: 'follow', not_interested: 'not_interested', booked: 'booked' }
+// P1107: a booked appointment's results open at its start time (a taken booked call, 'showed', is already open).
+export const apptStarted = (l, now = clockNow()) => l.stage === 'showed' || (!!l.apptAt && minutesFrom(l.apptAt, now) >= 0)
+// Booked, the time not reached yet: the only actions are calling the lead and Can't make it.
+export const resultsLocked = (l, now = clockNow()) => agentStatusOf(l) === 'booked' && !isLiveCall(l) && !apptStarted(l, now)
 // P917: a ringing transfer takes the same results as a taken live call (the agent answers on their phone; the card is
 // only for the result).
-export const resultsFor = l => (l.stage === 'ringing' || isLiveCall(l) ? AGENT_RESULTS.live : AGENT_RESULTS[agentStatusOf(l)] || [])
-export const canMove = (l, stage) => (stage === 'showed' ? l.stage === 'ringing' : resultsFor(l).includes(stage))
+export function resultsFor(l, now = clockNow()) {
+  if (!l) return []
+  if (l.stage === 'ringing' || isLiveCall(l)) return AGENT_RESULTS.live
+  const key = agentStatusOf(l)
+  if (key === 'booked' && !apptStarted(l, now)) return []
+  return AGENT_RESULTS[key] || []
+}
+// P1107: the call happened (or is happening) and no result is marked yet: a live call they took, or a booked appointment
+// from its start time. The card's Mark result, the drawer's How did it go? and the board drag read this.
+export const awaitingResult = (l, now = clockNow()) => !!l && l.stage !== 'ringing' && (isLiveCall(l) || (agentStatusOf(l) === 'booked' && apptStarted(l, now)))
+// Why a lead has no result to pick right now (the drawer's quiet line where the buttons would be), or null.
+export function lockedWhy(l, now = clockNow()) {
+  if (!l || resultsFor(l, now).length) return null
+  const key = agentStatusOf(l)
+  if (key === 'booked') return l.apptAt ? `Results open at ${timeLabel(l.apptAt)}${l.apptAt.slice(0, 10) === now.slice(0, 10) ? '' : `, ${dayLabel(l.apptAt)}`}` : 'Results open at the appointment time'
+  if (key === 'no_show') return 'Ohvara is rebooking them. They come back to Booked when they pick a new time'
+  if (key === 'sold' || key === 'not_interested' || key === 'closed') return 'This result is final'
+  return null
+}
+export const canMove = (l, stage, now = clockNow()) => (stage === 'showed' ? l.stage === 'ringing' : resultsFor(l, now).includes(stage))
 // The one way the agent's screens move a lead: refused (throws) unless the move is allowed from its status.
 export function agentMove(l, stage, extra = {}, now = clockNow()) {
-  if (!canMove(l, stage)) throw new Error(`A lead on ${agentStatus(agentStatusOf(l)).label} can’t be moved to ${RESULT_LABEL[stage] || stage}`)
+  if (!canMove(l, stage, now)) throw new Error(`A lead on ${agentStatus(agentStatusOf(l)).label} can’t be moved to ${RESULT_LABEL[stage] || stage}`)
   return applyMove(l, stage, extra, now)
 }
 // The lead needs a result from the agent now: a live call they took, or a booked time that has passed.

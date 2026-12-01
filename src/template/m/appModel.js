@@ -2,7 +2,7 @@
 // (Home · Leads · Calendar · Messages · Account) you swipe between, with sub-screens that slide in from the right and
 // Notifications from the left. The addresses are the portal's own (paths.js), so a link works on the phone, the
 // desktop and in the native app; the small sub-screens with no page of their own ride in ?s= so Back closes them.
-import { agentStatusOf, needsResult, isLiveCall } from '../agentView.js'
+import { agentStatusOf, apptStarted, isLiveCall } from '../agentView.js'
 import { layoutOf } from '../paths.js'
 import { shortDate } from '../../lib/clientCheck.js'
 import { navFor } from '../../lib/products.js'
@@ -58,7 +58,7 @@ export const TONE = { mark: 'apricot', booked: 'sky', follow: 'butter', sold: 's
 
 export function stageOf(l, now) {
   const st = agentStatusOf(l)
-  if (l.stage === 'ringing' || isLiveCall(l) || (st === 'booked' && needsResult(l, now))) return 'mark'
+  if (l.stage === 'ringing' || isLiveCall(l) || (st === 'booked' && apptStarted(l, now))) return 'mark' // P1107: results open at the start time
   if (st === 'booked') return 'booked'
   if (st === 'follow') return 'follow'
   if (st === 'sold') return 'sold'
