@@ -4,8 +4,8 @@
 //
 // How it works (brain/ohvara/Reactivation.md): an agent uploads or pastes an aged-lead list on Leads → we clean it
 // (duplicates, people already theirs, states they aren't licensed in, bad numbers, our do-not-call list) → they tick
-// the responsibility line → a card check ($1 hold, released) starts it free → the national Do Not Call + litigator
-// scrub runs → our AI calls each person from the separate reactivation numbers, day 1, 2, 4, 7 and 14, 8 AM–8 PM
+// the responsibility line → a card check ($1 hold, released) starts it free → (P1109: no outside DNC/litigator scrub,
+// the list starts at once; it waits for one only if scrub_required is switched on) → our AI calls each person from the separate reactivation numbers, day 1, 2, 4, 7 and 14, 8 AM–8 PM
 // their time → each booked appointment or live call (30 s+) is charged $20, and only then does that person land on
 // the Leads board tagged Reactivated (P957, migration 269). No cold texts: only someone who booked AND said yes to
 // "Can I text you the confirmation?" gets the booking texts.
@@ -309,7 +309,7 @@ export const LIST_STATUS = {
   draft: ['mute', 'Not started'],
   waiting_payment: ['warn', 'Paying'],     // P952 lists only
   payment_failed: ['rose', 'Card declined'],
-  waiting_scrub: ['blue', 'Checking the list'],
+  waiting_scrub: ['blue', 'Getting ready'],
   working: ['green', 'Texting'],          // P1100: reactivation is a text campaign
   paused: ['warn', 'Paused'],
   card: ['rose', 'Paused: card declined'], // P957: pause_kind 'card'

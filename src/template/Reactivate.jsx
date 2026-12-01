@@ -17,8 +17,9 @@ import './react952.css'
 // P952 — Leads → Reactivate old leads. The agent brings a list of their own old leads (a CSV or a paste), says which
 // column is which, sees what we take off (bad numbers, duplicates, people already theirs, states they aren't licensed
 // in, our do-not-call list), ticks that the list is theirs to call, and starts it. P957: uploading is free. Starting
-// checks the card ($1 hold, released; prepaid/gift and cards on another account refused). Our side cleans it again,
-// checks the national Do Not Call and litigator lists, then our AI calls each person. Each booked appointment or live
+// checks the card ($1 hold, released; prepaid/gift and cards on another account refused). Our side cleans it again
+// (our own do-not-contact list included), then the list starts. P1109: no outside DNC/litigator scrub (Brayden's
+// decision), so nothing here says we check national lists. Each booked appointment or live
 // call is $20, and only once it's paid does the person land on the board tagged Reactivated.
 // Lists show as progress cards above the board (ReactivationCards).
 // P1100: it's a TEXT campaign now (Ohvara's own texting engine). Every list is mortgage protection; we text days 0, 1, 3,
@@ -110,7 +111,7 @@ export function ReactivateDrawer({ open, onClose }) {
       }
       const r = await rx.start(d.list_id)
       setDone({ ...d, card: r?.card })
-      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : 'Card checked. We’re checking the list now')
+      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : 'Card checked. Your list has started')
     } catch (e) {
       setErr(why(e))
     } finally { setBusy(false) }
@@ -134,7 +135,7 @@ export function ReactivateDrawer({ open, onClose }) {
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
           <b>{done.callable.toLocaleString('en-US')} people ready to text</b>
-          <p>We check every number against the national Do Not Call and litigator lists first. Texts start after that, from 8 AM to 8 PM in each person’s time zone. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
+          <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
         </div>
       ) : <>
         {closed && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />Importing opens soon. You can’t send a list yet.</p>}
@@ -194,7 +195,7 @@ export function ReactivateDrawer({ open, onClose }) {
 }
 
 const HOVER = {
-  waiting_scrub: 'Checking every number against the Do Not Call lists. Texts start after that.',
+  waiting_scrub: 'Getting your list ready. Texts start soon.',
   paused: 'Paused by our team while we look at it.',
   card: 'A $20 charge was declined. Update your card in Billing and texts start again.',
 }
@@ -273,7 +274,7 @@ function ListCard({ l, rx }) {
     setBusy(true)
     try {
       await rx.start(l.id)
-      note('Card checked. We’re checking the list now')
+      note('Card checked. Your list has started')
     } catch (e) { note(why(e)) } finally { setBusy(false) }
   }
   const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note(e.message) } finally { setBusy(false) } }

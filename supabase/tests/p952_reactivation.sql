@@ -77,6 +77,7 @@ select is((select count(*)::int from public.reactivation_contacts), 0, 'b8 the a
 select is((select jsonb_array_length(public.my_reactivation_lists())), 1, 'b9 the agent sees their list');
 select pg_temp.as_owner();
 select is((select status from public.reactivation_lists), 'draft', 'b10 a new list waits for the card check');
+update public.reactivation_settings set scrub_required = true;   -- P1109: off by default; these checks walk the dormant scrub path
 
 -- ── c. the start: a card check, no charge (P957) ───────────────────────────────────────────────────────────────────
 select throws_ok($$ select public.reactivation_start_list((select id from public.reactivation_lists), 'a9520000-0000-4000-8000-00000000000a') $$, 'P0001', 'Check your card first', 'c1 no card check, no start');

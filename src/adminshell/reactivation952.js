@@ -8,7 +8,7 @@ import { listQuality, REACT_DEFAULTS } from '../lib/reactivation.js'
 const p = o => ({ total: 0, worked: 0, reached: 0, booked: 0, transferred: 0, stop: 0, not_interested: 0, wrong: 0, remaining: 0, removed: 0, ...o })
 const SEED = {
   settings: { delivered_cents: 2000, transfer_min_secs: 30, new_until_paid: 3, new_max_callable: 300, new_daily_calls: 100, max_callable: 5000,
-    daily_calls: 1000, watch_calls: 60, max_attempts: 5, pause_stop_rate: 0.05, pause_min_reached: 20, scrub_provider: 'none', live: false, numbers: 1 },
+    daily_calls: 1000, watch_calls: 60, max_attempts: 5, pause_stop_rate: 0.05, pause_min_reached: 20, scrub_provider: 'none', scrub_required: false, live: false, numbers: 1 },
   accounts: [
     { agent_id: 'ag-1', agent: 'Marcus Webb', calls: 436, cost_cents: 10400, paid: 27, paid_cents: 54000, owed: 0, free_rebooks: 2, dupes: 0,
       card: { status: 'ok', brand: 'visa', last4: '4242', funding: 'credit' }, shared_card: false, limits: { is_new: false }, watch: false },
@@ -33,6 +33,10 @@ const snap = () => sample
 
 // Settings in the shape lib/reactivation.js reads.
 export const rulesOf = s => ({ ...REACT_DEFAULTS, deliveredCents: s?.delivered_cents, maxAttempts: s?.max_attempts, pauseStopRate: Number(s?.pause_stop_rate), pauseMinReached: s?.pause_min_reached })
+// P1109 (Brayden, 2026-11-30, risk accepted): no outside DNC/litigator scrub. scrub_required is CC-only; on, lists wait
+// for the scrub provider (P952), so "on, not connected" means nothing would start.
+export const scrubChip = s => !s?.scrub_required ? ['mute', 'Outside DNC scrub: off']
+  : s.scrub_provider && s.scrub_provider !== 'none' ? ['green', 'Outside DNC scrub: on'] : ['warn', 'Outside DNC scrub: on, not connected']
 export const qualityOf = (l, s) => listQuality(l.progress || p(), rulesOf(s))
 
 export function useAdmReactivation(src) {

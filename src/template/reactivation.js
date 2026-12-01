@@ -5,7 +5,7 @@
 //   useLists()            { lists: [{ id, name, status, pause_kind, uploaded, removed, callable, delivered, charged_cents,
 //                           owed, progress }], refresh }
 //   create(name, rows, attest)  cleans again on our side (free) → { list_id, uploaded, callable, removed, dupes, limits }
-//   start(listId)         the card check, then calling → { status: 'waiting_scrub', card } or throws { code }
+//   start(listId)         the card check, then the list starts → { status: 'working', card } or throws { code }
 //   discard(listId)       throws away a list that hasn't started
 //   useHotLeads()         P1100 { leads: [{ lead_id, name, phone, state, hot_at, called_at, link_sent_at, retext_at,
 //                           status, appt_at, reply }], refresh }   (only paid ones: before that the agent can't see who)
@@ -84,8 +84,8 @@ export const SAMPLE_REACTIVATION = {
     await wait(500)
     const f = CARD_FAIL[cardPreview()]
     if (f) fail(f[0], f[1])
-    put(lists.map(l => (l.id === id ? { ...l, status: 'waiting_scrub', started_at: new Date().toISOString() } : l)))
-    return { ok: true, status: 'waiting_scrub', card: 'Visa ending 4242', sample: true }
+    put(lists.map(l => (l.id === id ? { ...l, status: 'working', started_at: new Date().toISOString() } : l)))
+    return { ok: true, status: 'working', card: 'Visa ending 4242', sample: true }
   },
   async discard(id) { put(lists.filter(l => l.id !== id)) },
   useHotLeads() { return { leads: useSyncExternalStore(hotSub, hotSnap), refresh: () => {}, loading: false } },

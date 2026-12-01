@@ -1,7 +1,7 @@
 // P952 — the reactivation scrub (core.ts). Run: node --test supabase/functions/reactivation/core.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { scrubRun, scrubberFor, stubScrubber, parseBlacklist, blacklistAlliance, textsRun, reactivationTextBody } from './core.ts'
+import { scrubRun, scrubberFor, scrubProviderFor, stubScrubber, parseBlacklist, blacklistAlliance, textsRun, reactivationTextBody } from './core.ts'
 
 const store = (claims: any[]) => {
   const calls: any[] = []
@@ -83,4 +83,19 @@ test('P959: a no-show after a yes to texts gets the normal rebook text, no link'
   assert.match(b, /^Hi Dana, sorry we missed you\. We'll call shortly to find a new time/)
   assert.match(b, /Reply STOP to opt out\.$/)
   assert.doesNotMatch(b, /\{|http/)
+})
+
+test('P1109: no outside scrub unless scrub_required is on', async () => {
+  assert.equal(scrubProviderFor({ scrub_required: false, scrub_provider: 'blacklist_alliance' }), 'none')
+  assert.equal(scrubProviderFor({ scrub_provider: 'stub' }), 'none')
+  assert.equal(scrubProviderFor(null), 'none')
+  assert.equal(scrubProviderFor({ scrub_required: true, scrub_provider: 'none' }), 'none')
+  assert.equal(scrubProviderFor({ scrub_required: true, scrub_provider: 'stub' }), 'stub')
+  const calls: string[] = []
+  const s = { rpc: async (n: string) => { calls.push(n); return [] } }
+  const p = scrubProviderFor({ scrub_required: false, scrub_provider: 'stub' })
+  // deno-lint-ignore no-explicit-any
+  const r: any = await scrubRun(s as any, p, scrubberFor(p, { key: '' }, fetch as any))
+  assert.equal(r.lists, 0)
+  assert.deepEqual(calls, [], 'the scrub never claims a list while it is off')
 })
