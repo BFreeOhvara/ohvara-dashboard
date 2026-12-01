@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Mail, Lock, ShieldCheck, Loader2, ArrowRight, ArrowLeft, MailCheck, Check } from 'lucide-react'
+import { Mail, Lock, ShieldCheck, Loader2, ArrowRight, ArrowLeft, MailCheck, Check, User } from 'lucide-react'
+import { joinName, splitName, personName, hasRealName } from '../lib/personName'
 import { useAuth } from '../hooks/useAuth'
 import { usePublicTheme } from '../hooks/useTheme'
 import { supabase, setKeepSignedIn, keepSignedIn } from '../lib/supabase'
@@ -53,6 +54,65 @@ function Story() {
       <h1 className="lg-h1">Every lead called <span className="lg-grad">in seconds.</span></h1>
       <p className="lg-lede">Ready now, they ring your phone. Not yet, they’re on your calendar.</p>
     </div>
+  )
+}
+
+// P1007 (Brayden, Dec 1): an Apple / Google sign-up confirms its first and last name here, pre-filled from the
+// provider when it sent one, before anything else opens. Only these sign-ups reach this step (email sign-ups type
+// their name and accept the terms on Create account), so it shows exactly once, right after sign-up. Ticked the terms
+// on Create account before choosing Apple / Google: the box starts ticked (the step still shows, for the name).
+function prefillName(session, profile) {
+  const meta = session?.user?.user_metadata || {}
+  const given = [meta.given_name, meta.first_name].find(hasRealName)
+  const family = [meta.family_name, meta.last_name].find(hasRealName)
+  if (given || family) return [given?.trim() || '', family?.trim() || '']
+  return splitName(personName(profile?.full_name, meta.full_name, meta.name))
+}
+
+function ConfirmNameStep({ phone, session, profile, refreshProfile, onSwitch }) {
+  const [start] = useState(() => prefillName(session, profile))
+  const [first, setFirst] = useState(start[0])
+  const [last, setLast] = useState(start[1])
+  const [agree, setAgree] = useState(termsAgreedHere)
+  const [agreeErr, setAgreeErr] = useState(false)
+  const [nameErr, setNameErr] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function finish() {
+    const nameBad = !first.trim() || !last.trim()
+    if (nameBad) setNameErr('Type your first and last name.')
+    else if (joinName(first, last).includes('@')) return setNameErr('Type your name, not an email address.')
+    if (!agree) setAgreeErr(true)
+    if (nameBad || !agree) return
+    setSaving(true); setError(''); setNameErr('')
+    try {
+      // Name first: if the terms save fails, the step shows again with the name already kept.
+      const { error: nameFail } = await supabase.from('profiles').update({ full_name: joinName(first, last) }).eq('id', profile.id)
+      if (nameFail) throw nameFail
+      await acceptTerms(); await refreshProfile()
+    } catch { setError('Couldn’t save that. Try again.') } finally { setSaving(false) }
+  }
+
+  return (
+    <>
+      <span className={`sx-big-ico sx-big-ico--ok${phone ? ' pa-center-ico' : ''}`}><User size={24} strokeWidth={2} /></span>
+      <h2>Confirm your name</h2>
+      <p className="sx-card-sub">This is how your team and clients will see you. Fix it if it’s not right.</p>
+      {error && <AuAlert>{error}</AuAlert>}
+      {nameErr && <AuAlert>{nameErr}</AuAlert>}
+      <div className="sx-two">
+        <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
+          value={first} onChange={e => { setFirst(e.target.value); setNameErr('') }} placeholder="First name" error={!!nameErr && !first.trim()} />
+        <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"
+          value={last} onChange={e => { setLast(e.target.value); setNameErr('') }} placeholder="Last name" error={!!nameErr && !last.trim()} />
+      </div>
+      <TermsLine checked={agree} onChange={v => { setAgree(v); setAgreeErr(false) }} error={agreeErr} />
+      <button type="button" className="sx-btn" style={{ marginTop: 16 }} onClick={finish} disabled={saving}>
+        {saving ? <Loader2 size={18} className="animate-spin" /> : <>Continue<ArrowRight size={17} strokeWidth={2.4} /></>}
+      </button>
+      <div className={phone ? 'pa-alt' : 'sx-center-note'}><button type="button" className="sx-link" onClick={onSwitch}>Use a different account</button></div>
+    </>
   )
 }
 
@@ -145,9 +205,6 @@ export default function Login() {
   // P999: the bot check (on once its key is set), Google / Apple errors, and the one-time terms step.
   const [captcha, setCaptcha] = useState('')
   const captchaApi = useRef(null)
-  const [agree, setAgree] = useState(false)
-  const [agreeErr, setAgreeErr] = useState(false)
-  const [accepting, setAccepting] = useState(false)
 
   // The app's link handler announces a refused Apple / Google sign-in.
   useEffect(() => {
@@ -256,37 +313,13 @@ export default function Login() {
     await signOut()
   }
 
-  async function finishTerms() {
-    if (!agree) { setAgreeErr(true); return }
-    setAccepting(true); setError('')
-    try { await acceptTerms(); await refreshProfile() } catch { setError('Couldn’t save that. Try again.') } finally { setAccepting(false) }
-  }
-
   const codeStep = session && mfaRequired && !loading
   const termsStep = !codeStep && !loading && needsTerms(profile)
-  // Ticked on Create account before choosing Apple / Google: accept without asking again.
-  const autoTerms = useRef(false)
-  useEffect(() => {
-    if (!termsStep || autoTerms.current || !termsAgreedHere()) return
-    autoTerms.current = true
-    setAccepting(true)
-    acceptTerms().then(() => refreshProfile()).catch(() => {}).finally(() => setAccepting(false))
-  }, [termsStep, refreshProfile])
 
-  const label = termsStep ? 'Finish your account' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
+  const label = termsStep ? 'Confirm your name' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
 
   const body = termsStep ? (
-    <>
-      <span className={`sx-big-ico sx-big-ico--ok${phone ? ' pa-center-ico' : ''}`}><ShieldCheck size={24} strokeWidth={2} /></span>
-      <h2>One more step</h2>
-      <p className="sx-card-sub">Agree to how Ohvara works, then pick what you want to start with.</p>
-      {error && <AuAlert>{error}</AuAlert>}
-      <TermsLine checked={agree} onChange={v => { setAgree(v); setAgreeErr(false) }} error={agreeErr} />
-      <button type="button" className="sx-btn" style={{ marginTop: 16 }} onClick={finishTerms} disabled={accepting}>
-        {accepting ? <Loader2 size={18} className="animate-spin" /> : <>Continue<ArrowRight size={17} strokeWidth={2.4} /></>}
-      </button>
-      <div className={phone ? 'pa-alt' : 'sx-center-note'}><button type="button" className="sx-link" onClick={switchAccount}>Use a different account</button></div>
-    </>
+    <ConfirmNameStep phone={phone} session={session} profile={profile} refreshProfile={refreshProfile} onSwitch={switchAccount} />
   ) : codeStep ? (
     <>
       <span className={`sx-big-ico sx-big-ico--ok${phone ? ' pa-center-ico' : ''}`}><ShieldCheck size={24} strokeWidth={2} /></span>

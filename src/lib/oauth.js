@@ -88,7 +88,7 @@ export async function listenNativeOAuth(onError = holdOauthError) {
 }
 
 // Create account's Apple / Google buttons only start once the terms box is ticked; the account that comes back
-// then accepts them by itself (Login) instead of asking again.
+// then finds the box already ticked on Login's "Confirm your name" step (P1007: the step always shows, for the name).
 const AGREED = 'ohvara-terms-agreed'
 export function markTermsAgreed() { try { localStorage.setItem(AGREED, String(Date.now())) } catch { /* blocked */ } }
 export function termsAgreedHere() {

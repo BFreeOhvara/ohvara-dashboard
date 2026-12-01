@@ -102,7 +102,7 @@ const lookAgain = portal => async () => {
 // the browser sheet; back in the app, Check again opens the portal once the payment shows.
 const PICKS = [
   ['leads', Phone, 'Leads', 'People to sell to, brought to you.'],
-  ['servicing', ShieldCheck, 'Servicing', 'We keep every policy you submit on the books.'],
+  ['servicing', ShieldCheck, 'Servicing', 'If you’d like, we keep the policies you submit on the books.'],
   ['reactivation', Upload, 'Your own leads', 'Upload the leads you already have and we work them.'],
 ]
 const openPlans = pick => openExternal(webUrl(`/agent?pick=${pick}#plans`))

@@ -24,7 +24,7 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // What an agent gets (Sign-up and an agent's invite). [icon, title, line].
 export const AGENT_PERKS = [
-  [ShieldCheck, 'Servicing', 'Submit every deal you close and we keep each policy on the books.'],
-  [Phone, 'Leads', 'Opens soon. Set a weekly spend and we bring you people to sell to.'],
-  [Check, 'Opens right away', 'Pick a plan and your portal opens as soon as your payment is confirmed.'],
+  [ShieldCheck, 'Servicing', 'Optional. If you’d like, we keep the policies you close on the books.'],
+  [Phone, 'Leads', 'Opens soon. If you want them, set a weekly spend and we bring you people to sell to.'],
+  [Check, 'Opens right away', 'Pick what you want and your portal opens as soon as your payment is confirmed.'],
 ]
