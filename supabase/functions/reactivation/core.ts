@@ -6,6 +6,9 @@
 // provider, and reports the flagged ones (reactivation_scrub_done): they come off the list, their price is paid back
 // (lead-spend's cron), national DNC numbers are remembered in dnc_numbers, and the list starts calling.
 // A provider error leaves the list waiting; nothing is ever dialed before its list is scrubbed.
+// P1109 (Brayden, 2026-11-30, risk accepted): no outside scrub. reactivation_settings.scrub_required defaults to false,
+// lists start texting straight after cleaning, and this runner does nothing (scrubProviderFor → 'none'). The code stays,
+// dormant, so setting scrub_required = true (CC, with Brayden's yes) brings the scrub back without a rebuild.
 //
 // Providers (brain/ohvara/Reactivation.md, "What Brayden signs up for"):
 //   blacklist_alliance  Blacklist Alliance lookup API (federal DNC + litigators + state DNC). Secret SCRUB_API_KEY.
@@ -54,6 +57,11 @@ export function blacklistAlliance(key: string, f: Fetch, concurrency = 8): Scrub
       return flags
     },
   }
+}
+
+// The provider to scrub with: 'none' unless an outside scrub is required (P1109) and a provider is set.
+export function scrubProviderFor(s: { scrub_required?: boolean | null; scrub_provider?: string | null } | null | undefined): string {
+  return s?.scrub_required === true && s.scrub_provider ? s.scrub_provider : 'none'
 }
 
 export function scrubberFor(provider: string, env: { key: string }, f: Fetch): Scrubber | null {

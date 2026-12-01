@@ -52,7 +52,7 @@ export const REAL_REACTIVATION = {
     return data
   },
   // P957: lists are free. Start = the card check ($1 hold, released; 3-D Secure when the bank asks), then calling.
-  // Returns { status: 'waiting_scrub', card } or throws { code: prepaid | shared_card | declined | no_card | card_owed … }.
+  // Returns { status: 'working', card } ('waiting_scrub' only if an outside scrub is switched back on, P1109) or throws { code: prepaid | shared_card | declined | no_card | card_owed … }.
   async start(listId) {
     const call = async pi => {
       const { data, error } = await supabase.functions.invoke('lead-spend', { body: { action: 'reactivation_start', list_id: listId, ...(pi ? { pi } : {}) } })

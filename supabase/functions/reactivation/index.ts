@@ -7,7 +7,7 @@
 // sms_live AND reactivation_live are both on.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
-import { scrubRun, scrubberFor, textsRun, outboxRun } from './core.ts'
+import { scrubRun, scrubberFor, scrubProviderFor, textsRun, outboxRun } from './core.ts'
 import { twilioClient } from '../_shared/twilio.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
@@ -36,8 +36,9 @@ Deno.serve(async req => {
     return json(body.action === 'outbox' ? await outboxRun(store, send) : await textsRun(store, send))
   }
   if (body.action !== 'scrub') return json({ error: 'Unknown action' }, 400)
-  const { data: s } = await admin.from('reactivation_settings').select('scrub_provider').eq('id', true).maybeSingle()
-  const provider = s?.scrub_provider ?? 'none'
+  // P1109: no outside scrub unless scrub_required is on (default off) — then this does nothing.
+  const { data: s } = await admin.from('reactivation_settings').select('scrub_provider, scrub_required').eq('id', true).maybeSingle()
+  const provider = scrubProviderFor(s)
   // deno-lint-ignore no-explicit-any
   return json(await scrubRun(store, provider, scrubberFor(provider, { key: Deno.env.get('SCRUB_API_KEY') ?? '' }, fetch as any)))
 })

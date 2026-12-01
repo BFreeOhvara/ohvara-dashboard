@@ -52,6 +52,7 @@
 .rx-adm { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .rx-adm-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rx-adm-facts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.rx-adm-scrub > :nth-child(2) { align-self: flex-start; }
 .rx-adm-price { font-size: 13px; color: var(--ov-mid); }
 .rx-adm-price b { color: var(--ov-hi); }
 .rx-adm-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }

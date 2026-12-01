@@ -66,6 +66,7 @@ create temp table p957_a1 as select public.reactivation_create('Big pack', pg_te
 select is((select (r ->> 'callable')::int || ':' || (r -> 'removed' ->> 'over_limit') || ':' || (r ->> 'amount_cents') from p957_a1), '300:50:0',
           'a3 350 uploaded → 300 kept, 50 over the new-account limit, nothing charged');
 select pg_temp.as_owner();
+update public.reactivation_settings set scrub_required = true;   -- P1109: off by default; these checks walk the dormant scrub path
 select throws_ok($$ select public.reactivation_start_list((select (r ->> 'list_id')::uuid from p957_a1), 'a9570000-0000-4000-8000-00000000000a') $$,
                  'P0001', 'Check your card first', 'a4 no card check → no start');
 

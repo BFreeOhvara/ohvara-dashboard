@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { RotateCcw, PauseCircle, PlayCircle, SlidersHorizontal, ShieldAlert } from 'lucide-react'
 import { Chip, Drawer, Empty, Field, SampleTag, useNote } from '../../template/kit'
 import { useAdmSource } from '../data'
-import { useAdmReactivation, qualityOf } from '../reactivation952'
+import { useAdmReactivation, qualityOf, scrubChip } from '../reactivation952'
 import { statusOf, pctText, usd0 } from '../../lib/reactivation.js'
 import { TextingPanel } from './Texting1100'
 import '../../template/react952.css'
@@ -12,6 +12,7 @@ import '../../template/react952.css'
 // pauses itself and lands on Needs you; an admin can pause or resume any list here. P957: the price per delivered
 // appointment or live call, the new-account limits, tries and the pause limit are admin settings; Accounts shows each
 // agent's calls vs paid appointments (many calls, nothing paid = watch, also a to-do), their card and duplicate leads. The switch (reactivation_live) and the scrub provider are CC-only.
+// P1109: no outside DNC scrub (scrub_required off, CC-only); the chip and the settings say so.
 export function ReactivationView() {
   const src = useAdmSource()
   const v = useAdmReactivation(src)
@@ -40,7 +41,7 @@ export function ReactivationView() {
       <div className="rx-adm-top">
         <span className="rx-adm-facts">
           <Chip tone={s.live ? 'green' : 'mute'}>{s.live ? 'Importing is on' : 'Importing is off'}</Chip>
-          <Chip tone={s.scrub_provider !== 'none' ? 'green' : 'warn'}>{s.scrub_provider !== 'none' ? 'Do Not Call check connected' : 'Do Not Call check not connected'}</Chip>
+          <Chip tone={scrubChip(s)[0]}>{scrubChip(s)[1]}</Chip>
           <Chip tone={s.numbers ? 'blue' : 'warn'}>{s.numbers} reactivation number{s.numbers === 1 ? '' : 's'}</Chip>
           {src !== 'real' && <SampleTag>Sample</SampleTag>}
         </span>
@@ -99,6 +100,8 @@ export function ReactivationView() {
       <Drawer open={!!edit} onClose={() => setEdit(null)} title="Your own leads settings" sub="The price applies to appointments and live calls from now on; limits, tries and the pause limit to every list."
         footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={save}>Save settings</button>}>
         {edit && <>
+          <div className="tp-field rx-adm-scrub"><span>Outside DNC scrub</span><Chip tone={scrubChip(s)[0]}>{scrubChip(s)[1].replace('Outside DNC scrub: ', '')}</Chip>
+            <small>Lists start texting after our own cleaning and do-not-contact list. Changed by Ohvara only, with Brayden’s yes.</small></div>
           <Field label="Price per appointment or hot lead ($)" hint="Upload is free. A no-show rebook is free."><input inputMode="decimal" value={edit.price} onChange={e => setEdit({ ...edit, price: e.target.value })} /></Field>
           <Field label="A live call counts after (seconds connected)"><input inputMode="numeric" value={edit.secs} onChange={e => setEdit({ ...edit, secs: e.target.value })} /></Field>
           <Field label="New accounts: limits until this many appointments are paid"><input inputMode="numeric" value={edit.untilPaid} onChange={e => setEdit({ ...edit, untilPaid: e.target.value })} /></Field>

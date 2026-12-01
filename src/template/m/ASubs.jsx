@@ -110,7 +110,7 @@ export function AToday() {
 // separate numbers), unchanged.
 const STEPS = [
   ['Upload your list', 'A spreadsheet (CSV or Excel) of past leads: name and phone, more if you have it.'],
-  ['We check it', 'We remove numbers on Do Not Call lists and anyone already yours, and show you the count and price first.'],
+  ['We check it', 'We remove bad numbers, anyone already yours and anyone who asked us not to contact them, and show you the count and price first.'],
   ['We text them', 'From their own number, with your name. Anyone who answers interested is booked on your calendar.'],
 ]
 export function AImport() {

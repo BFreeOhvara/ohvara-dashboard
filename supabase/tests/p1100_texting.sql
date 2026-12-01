@@ -118,7 +118,7 @@ select ok((select attest_text like '%text%' from public.reactivation_lists where
 select public.reactivation_card_record('a1100000-0000-4000-8000-00000000000a', 'pm_a', 'fp_p1100', 'credit', 'visa', '4242', 'ok');
 select public.reactivation_start_list((select (r ->> 'list_id')::uuid from p1100_l), 'a1100000-0000-4000-8000-00000000000a');
 select is((public.reactivation_tick() ->> 'off'), 'true', 'e5 reactivation_live off: the tick does nothing');
-select public.reactivation_scrub_done((select (r ->> 'list_id')::uuid from p1100_l), '[]'::jsonb, 'stub');
+-- P1109: no outside scrub, the list started working straight away (was: reactivation_scrub_done with the stub)
 update public.recovery_config set reactivation_live = true;
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 6, 'e6 six first texts queued');
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id is not null), 0, 'e7 nobody is dialed');
