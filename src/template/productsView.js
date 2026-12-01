@@ -54,7 +54,7 @@ export const canRemove = (b, key) => stateOf(b, key).kind === 'on' && !(key === 
 
 // The remove confirm, in plain words. ends = the next bill date (iso), for Leads or Servicing.
 export function removeWords(b, key, ends = b?.planMonth?.next || b?.nextFrom) {
-  if (key === 'reactivation') return { title: 'Remove Your own leads?', lines: ['Lists already started keep calling, and each appointment or live call is still charged.', 'You can add it again any time.'], button: 'Remove now' }
+  if (key === 'reactivation') return { title: 'Remove Your own leads?', lines: ['Lists already started keep texting, and each appointment or hot lead is still charged.', 'You can add it again any time.'], button: 'Remove now' }
   const left = afterRemove(Array.isArray(b?.next) ? b.next : pickedOf(b), key)
   const lines = [`Ends on ${dayWords(ends)}. You keep it until then.`]
   if (!monthly(left)) lines.push('After that nothing is charged monthly. You keep your portal and Your own leads: free to upload, you pay per appointment or hot lead we deliver.')

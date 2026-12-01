@@ -186,7 +186,7 @@ export const REMOVED_LABEL = {
   dnc: 'On our do-not-call list',
   national_dnc: 'On the national Do Not Call list',
   litigator: 'Known TCPA litigators',
-  over_limit: 'Past your limit for now (kept off, not called)',
+  over_limit: 'Past your limit for now (kept off, not texted)',
 }
 
 // rows: parsed rows WITHOUT the header. ctx: { licensed: ['TX', …], existing: Set|array of +1 phones,

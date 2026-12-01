@@ -227,7 +227,7 @@ export function ManageDrawer({ product, open, onClose }) {
     setBusy(true)
     try {
       const r = await removeProduct(key)
-      if (key === 'reactivation') note(`Your own leads removed. Lists already started keep calling.${sampleWords(src)}`)
+      if (key === 'reactivation') note(`Your own leads removed. Lists already started keep texting.${sampleWords(src)}`)
       else note(`${p.label} ends on ${dayWords(r?.ends)}. You keep it until then.${src === 'sample' ? ' Sample only' : ''}`)
       onClose()
     } catch (e) { note(failWords(e).replace(' Nothing was charged.', '')) }

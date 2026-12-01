@@ -222,7 +222,7 @@ export function SignupCheckout({ portal, sectionRef }) {
             <SignupDetails value={details} onChange={setDetails} notTaking={notTaking} missing={missing} />
           </>}
           {needs.clientsAfter && <p className="ov-card sc-next"><Users size={16} aria-hidden="true" /><span><b>Servicing:</b> you’ll add your clients right after you pay (import a list or add them one by one). The first {P.servicingBase} are included.</span></p>}
-          {picked.includes('reactivation') && <p className="ov-card sc-next"><RotateCcw size={16} aria-hidden="true" /><span><b>Your own leads:</b> import your first list any time from Leads. {REACT_PRICE_LINE} We check your card first, and you confirm you’re allowed to have them called.</span></p>}
+          {picked.includes('reactivation') && <p className="ov-card sc-next"><RotateCcw size={16} aria-hidden="true" /><span><b>Your own leads:</b> import your first list any time from Leads. {REACT_PRICE_LINE} We check your card first, and you confirm you’re allowed to have them texted.</span></p>}
         </div>
         <section className="ov-card lk-co sc-co" aria-label="Checkout">
           <div className="lk-co-top"><h3>{needs.charge ? 'Pay and open your portal' : 'Open your portal'}</h3></div>

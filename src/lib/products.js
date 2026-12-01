@@ -31,7 +31,7 @@ export const PRODUCTS = {
   },
   reactivation: {
     key: 'reactivation', label: 'Your own leads',
-    line: 'Got your own leads? Import them and we\'ll call every one.',
+    line: 'Got your own leads? Import them and we\'ll text every one for you.',
     price: `${money(REACT_DEFAULTS.deliveredCents / 100)} per appointment or hot lead`,
     sub: 'free to upload · no monthly plan, no setup fee',
   },

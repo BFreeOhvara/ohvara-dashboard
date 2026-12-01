@@ -103,7 +103,7 @@ const lookAgain = portal => async () => {
 const PICKS = [
   ['leads', Phone, 'Leads', 'People to sell to, brought to you.'],
   ['servicing', ShieldCheck, 'Servicing', 'If you’d like, we keep the policies you submit on the books.'],
-  ['reactivation', Upload, 'Your own leads', 'Upload the leads you already have and we work them.'],
+  ['reactivation', Upload, 'Your own leads', 'Upload the leads you already have and we text every one.'],
 ]
 const openPlans = pick => openExternal(webUrl(`/agent?pick=${pick}#plans`))
 

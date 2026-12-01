@@ -72,7 +72,7 @@ export const SAMPLE_REACTIVATION = {
     if (rows.length > 5000) fail('Up to 5,000 people per list', 'too_many')
     await wait(350)
     const { removed, callable } = sampleClean(rows, { existing })
-    if (!callable) fail('After cleaning, nobody is left to call.', 'empty')
+    if (!callable) fail('After cleaning, nobody is left to text.', 'empty')
     const fits = Math.min(callable, TERMS.limits.room)
     removed.over_limit = callable - fits
     const id = `rl-${Date.now()}`
