@@ -59,8 +59,8 @@ test('wired in: the agent shell saves to the server, the preview does not, Help 
   assert.match(read('./template/m/AHelp.jsx'), /\{intro\?\.available && </)
 })
 
-test('migration 291: switch off by default, once per person, only moves forward, existing agents skipped', () => {
-  const sql = read('../supabase/migrations/291_p1110_agent_intro.sql')
+test('migration 292: switch off by default, once per person, only moves forward, existing agents skipped', () => {
+  const sql = read('../supabase/migrations/292_p1110_agent_intro.sql')
   assert.match(sql, /agent_intro_video_live boolean not null default false/)
   assert.match(sql, /user_id\s+uuid primary key references auth\.users\(id\) on delete cascade/)
   assert.match(sql, /No insert\/update\/delete policies/)

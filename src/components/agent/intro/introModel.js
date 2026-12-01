@@ -22,7 +22,7 @@ export function shouldAutoplay({ live, state }) {
   return state.live === true && state.seen === false
 }
 
-// Server: agent_intro_state() -> { live, seen }  (migration 291). Errors -> null (never autoplay on doubt).
+// Server: agent_intro_state() -> { live, seen }  (migration 292). Errors -> null (never autoplay on doubt).
 export async function loadIntroState(supabase) {
   try {
     const { data, error } = await supabase.rpc('agent_intro_state')
