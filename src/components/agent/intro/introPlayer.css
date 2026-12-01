@@ -1,0 +1,21 @@
+/* P1110 — agent onboarding video: full screen, the video centred, close top right. A video player is dark on both
+   themes (like the training player), so the backdrop is near-black on purpose. */
+.ai-intro { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center;
+  background: var(--ov-scrim); backdrop-filter: blur(6px); padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.ai-intro-frame { position: relative; width: min(100%, calc((100vh - 96px) * 16 / 9)); max-height: calc(100vh - 96px);
+  border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.ai-intro.is-phone { padding: 0; background: #000; }
+.ai-intro.is-phone .ai-intro-frame { width: min(100vw, calc(100dvh * 9 / 16)); max-height: 100dvh; border-radius: 0; box-shadow: none; }
+.ai-intro-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.ai-intro-x { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 999px;
+  display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(20, 24, 32, 0.72); color: #fff; cursor: pointer;
+  animation: ai-intro-in 0.25s ease-out; }
+.ai-intro-x:focus-visible, .ai-intro-tap:focus-visible, .ai-intro-go:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.ai-intro-tap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  border: 0; background: rgba(0, 0, 0, 0.35); color: #fff; font: 700 18px var(--font-display); cursor: pointer; }
+.ai-intro-tap-ic { width: 76px; height: 76px; border-radius: 999px; display: grid; place-items: center; background: #fff; color: #0b0f17; padding-left: 4px; }
+.ai-intro-go { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 14px 30px; border-radius: 999px; border: 0;
+  background: #fff; color: #0b0f17; font: 700 17px var(--font-display); cursor: pointer; animation: ai-intro-go-in 0.3s ease-out; }
+@keyframes ai-intro-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes ai-intro-go-in { from { opacity: 0; transform: translate(-50%, 6px) } to { opacity: 1; transform: translate(-50%, 0) } }
+@media (prefers-reduced-motion: reduce) { .ai-intro-x, .ai-intro-go { animation: none; } }

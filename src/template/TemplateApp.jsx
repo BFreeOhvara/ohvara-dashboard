@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './template.css'
 import { NoteProvider, AccountProvider } from './kit'
+import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ShellFrame, Pick } from './m/usePhone'
 import Overview from './screens/Overview'
 import Leads from './screens/Leads'
@@ -54,7 +55,8 @@ export default function TemplateApp() {
           <Route path="welcome" element={<Welcome />} />
           <Route path="d/:page" element={<Deedstone />} />
           {/* P908: below 768 px the phone build (src/template/m) at the same addresses; desktop unchanged */}
-          <Route element={<ShellFrame />}>
+          {/* P1110: Watch the intro works in the preview too (never opens by itself here, nothing saved) */}
+          <Route element={<IntroProvider><ShellFrame /></IntroProvider>}>
             <Route index element={<Pick d={Overview} m={MOverview} />} />
             <Route path="leads" element={<Pick d={Leads} m={MLeads} />} />
             <Route path="leads/:id" element={<Pick d={Leads} m={MLeads} />} />

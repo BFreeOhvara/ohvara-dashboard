@@ -3,9 +3,10 @@ import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
   Home, PhoneIncoming, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown,
+  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle,
 } from 'lucide-react'
 import { FAQ } from './helpFaq'
+import { useIntro } from '../components/agent/intro/IntroPlayer'
 import './help1002.css'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
@@ -217,6 +218,7 @@ export function GetApp({ open, onClose }) {
 // Ohvara support (no "talk to someone" call request, no support email).
 export function Help({ open, onClose, onBug }) {
   const keep = useKeep(open)
+  const intro = useIntro() // P1110: agent side only (the VA side has no intro video)
   if (!keep) return null
   return (
     <Drawer open={open} center onClose={onClose} title="Help and support" sub="Message Ohvara support about anything: a client, a lead or your account.">
@@ -224,6 +226,7 @@ export function Help({ open, onClose, onBug }) {
         <li><Link to={paths.messages()} className="fx-mrow" onClick={onClose}><MessageSquare size={17} aria-hidden="true" /><span className="tp-grow"><b>Message Ohvara support</b><small>In Messages. We answer in minutes</small></span><ChevronRight size={15} aria-hidden="true" /></Link></li>
         {/* P876: Report a bug, the same pop-up in all three portals (ReportBug) */}
         <li><button type="button" className="fx-mrow" onClick={() => { onClose(); onBug() }}><Bug size={17} aria-hidden="true" /><span className="tp-grow"><b>Report a bug</b><small>Something broken or not working right</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>
+        {intro?.available && <li><button type="button" className="fx-mrow" onClick={() => { onClose(); intro.open() }}><PlayCircle size={17} aria-hidden="true" /><span className="tp-grow"><b>Watch the intro</b><small>How Ohvara works, in about a minute</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>}
         <li className="fx-mrow"><Keyboard size={17} aria-hidden="true" /><span className="tp-grow"><b>Search anything</b><small>Press Ctrl K (Cmd K on a Mac)</small></span></li>
       </ul>
       {/* P1002: the phone's Common questions */}

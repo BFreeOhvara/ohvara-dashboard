@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { MessageCircle, Bug, Download, ChevronDown } from 'lucide-react'
+import { MessageCircle, Bug, Download, ChevronDown, PlayCircle } from 'lucide-react'
+import { useIntro } from '../../components/agent/intro/IntroPlayer'
 import { GetApp } from '../TemplateFrame'
 import { ReportBug } from '../ReportBug'
 import { isNativeApp } from '../../lib/native'
@@ -20,6 +21,7 @@ export function AHelp() {
   const support = threads.find(isSupport)
   const [panel, setPanel] = useState(null)
   const [open, setOpen] = useState(null)
+  const intro = useIntro() // P1110
   const close = () => setPanel(null)
   return (
     <SubPage big title="Help" line="We answer in minutes">
@@ -30,6 +32,7 @@ export function AHelp() {
         </button>
       )}
       <div className="ma-glass ma-list ma-rise" style={rise(1)}>
+        {intro?.available && <Row onClick={() => intro.open()} lead={<span className="ma-sym is-sky"><PlayCircle size={16} aria-hidden="true" /></span>} title="Watch the intro" sub="How Ohvara works, in about a minute" />}
         <Row onClick={() => setPanel('bug')} lead={<span className="ma-sym is-coral"><Bug size={16} aria-hidden="true" /></span>} title="Report a problem" sub="Something broken or looks wrong" />
         {!native && <Row onClick={() => setPanel('app')} lead={<span className="ma-sym is-sky"><Download size={16} aria-hidden="true" /></span>} title="Get the phone app" sub="Alerts the moment a lead comes in" />}
       </div>

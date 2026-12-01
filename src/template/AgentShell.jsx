@@ -28,6 +28,7 @@ import { DeedstoneCallProvider } from './DeedstoneCall'
 import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
+import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 
 // P956: no payments inside the phone app (P775 rule). Billing there is one line: it's managed on the website.
 function NativeBilling() {
@@ -58,7 +59,8 @@ export default function AgentShell({ account }) {
           {/* P916: every Call in the agent portal goes through Kinward (one call sheet for the whole portal). */}
           <DeedstoneCallProvider>
           <Routes>
-            <Route element={<ShellFrame />}>
+            {/* P1110: the onboarding video (opens by itself once per person; Help → Watch the intro) */}
+            <Route element={<IntroProvider live={!!account?.live}><ShellFrame /></IntroProvider>}>
               {Object.entries(SHELL_ROUTES).map(([key, path]) => {
                 const Screen = key === 'billing' && isNativeApp() ? NativeBilling : SCREENS[key]
                 // P924: Request a service is gone; its old address lands on Clients.
