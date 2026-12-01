@@ -498,6 +498,9 @@ select public.p_ae_policy('h_call');
 update public.policies set call_live_since = now(), call_attempts = 1 where id = public.p_ae_i('h_call');
 update public.policies set call_live_since = null, last_call_outcome = 'no_answer' where id = public.p_ae_i('h_call');
 update public.policies set fulfillment_stage = 'Complete' where id = public.p_ae_i('h_call');
+-- P1107: b_mine was closed Not interested in section b (final for an agent). Reopen it as the owner (the call
+-- happened: stage met, no outcome) so the agent's Follow up below is a result that is open.
+update public.leads set outcome = null, inbound_stage = 'met' where id = public.p_ae_i('b_mine');
 select public.p_ae_as('A');
 select public.set_inbound_outcome(public.p_ae_i('b_mine'), 'follow_up', null, now() + interval '2 days');
 select public.p_ae_as('Z');

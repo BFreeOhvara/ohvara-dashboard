@@ -7,7 +7,6 @@ import { clockNow } from '../leadLifecycle'
 import { paths } from '../paths'
 import { HoursDrawer, BlockDrawer } from '../screens/Calendar'
 import { BookCall } from '../TemplateFrame'
-import { useNote } from '../kit'
 import { useStretchPill } from '../../hooks/useStretchPill'
 import { BottomSheet, rise } from './AppKit'
 import MonthDay from './MonthDay'
@@ -194,7 +193,6 @@ export default function ACalendar() {
 // "Ask the team to move it" (the team makes the change and tells the client).
 function ClientCallSheet({ e, todayIso, tz, onClose }) {
   const navigate = useNavigate()
-  const note = useNote()
   const p = e?.person
   const theirs = e ? theirTime(e, tz) : ''
   return (
@@ -205,11 +203,8 @@ function ClientCallSheet({ e, todayIso, tz, onClose }) {
         <p className="ma-cdet"><CalendarClock size={16} aria-hidden="true" />{e.label}</p>
         {p?.client_phone && <p className="ma-cdet"><Phone size={16} aria-hidden="true" />{p.client_phone}</p>}
         {p?.city && <p className="ma-cdet"><MapPin size={16} aria-hidden="true" />Lives in {p.city}, {p.state}</p>}
-        <p className="ma-sheet-s">The team makes the change and tells the client. You see it here.</p>
-        <div className="ma-two">
-          <button type="button" className="ma-btn is-soft ma-press" onClick={() => { note('Asked the team to move it. They call the client'); onClose() }}>Ask the team to move it</button>
-          <button type="button" className="ma-btn is-solid ma-press" onClick={() => { onClose(); navigate(paths.client(e.ref), { state: { tab: 'calendar' } }) }}>Open client</button>
-        </div>
+        {/* P1107: no "Ask the team to move it" (it sent nothing); a change goes through Messages -> Ohvara support */}
+        <button type="button" className="ma-btn is-solid ma-press" onClick={() => { onClose(); navigate(paths.client(e.ref), { state: { tab: 'calendar' } }) }}>Open client</button>
       </>}
     </BottomSheet>
   )

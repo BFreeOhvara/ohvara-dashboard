@@ -39,9 +39,9 @@ test('every allowed result moves, every other one is refused', () => {
   const allowed = {
     booked: ['sold', 'no_show', 'follow_up', 'not_interested'],
     live: ['sold', 'follow_up', 'not_interested'],
-    no_show: ['not_interested'],
-    follow: ['sold', 'booked', 'not_interested'],
-    not_interested: ['follow_up'],
+    no_show: [], // P1107: Ohvara rebooks a no-show; the agent can't give it another result
+    follow: ['sold', 'not_interested'], // P1107: Follow up only to Sold or Not interested
+    not_interested: [], // P1107: final
     sold: [], closed: [], team: [],
   }
   assert.deepEqual(AGENT_RESULTS, allowed)

@@ -15,9 +15,11 @@ const CASES = {
   booked: [mk('b', 'booked', { apptAt: '2026-11-02T13:00' }), ['sold', 'no_show', 'follow_up', 'not_interested']],
   live: [mk('l', 'showed', { kind: 'live_call' }), ['sold', 'follow_up', 'not_interested']],
   ringing: [mk('r', 'ringing', { kind: 'live_call' }), ['sold', 'follow_up', 'not_interested']], // P917
-  no_show: [mk('n', 'no_show', { apptAt: '2026-11-02T11:00' }), ['not_interested']],
-  follow: [mk('f', 'follow_up', { follow: 'Mon, Nov 9' }), ['sold', 'booked', 'not_interested']],
-  not_interested: [mk('x', 'not_interested', { reason: 'Already covered' }), ['follow_up']],
+  // P1107: a booked appointment still ahead has no result; a no-show and Not interested take none (final / Ohvara's).
+  booked_ahead: [mk('a', 'booked', { apptAt: '2026-11-02T15:00' }), []],
+  no_show: [mk('n', 'no_show', { apptAt: '2026-11-02T11:00' }), []],
+  follow: [mk('f', 'follow_up', { follow: 'Mon, Nov 9' }), ['sold', 'not_interested']],
+  not_interested: [mk('x', 'not_interested', { reason: 'Already covered' }), []],
   sold: [mk('s', 'sold', { submitted: true }), []],
   closed: [mk('u', 'unreachable', { tries: 3 }), []],
   wrong: [mk('w', 'not_interested', { reason: 'Wrong number' }), []],
@@ -46,18 +48,18 @@ test('every allowed move works, every other one is refused', () => {
       else assert.throws(() => agentMove(l, r, {}, SAMPLE_NOW), /can’t be moved/, `${name} -> ${r}`)
     }
   }
-  assert.deepEqual(AGENT_RESULTS.not_interested, ['follow_up'])
+  assert.deepEqual(AGENT_RESULTS.not_interested, [])
   // Every result has a one-line meaning and a colour for the picker.
   for (const r of ALL) { assert.ok(RESULT_MEANING[r], r); assert.ok(AGENT_STATUSES.some(s => s.key === RESULT_STATUS[r]), r) }
   assert.match(RESULT_MEANING.sold, /bought a policy/)
 })
 
-test('Not interested back to Follow up stays on the record', () => {
-  const back = agentMove(CASES.not_interested[0], 'follow_up', { follow: 'Thu, Nov 5', followAt: '2026-11-05T09:00' }, SAMPLE_NOW)
-  assert.equal(agentStatusOf(back), 'follow')
-  assert.equal(back.follow, 'Thu, Nov 5')
-  const row = back.events.find(e => e.audit) // P910: the follow-up call and its reminder texts follow it
-  assert.match(row.label, /^Changed from Not interested to Follow up Thu, Nov 5/)
+test('P1107: Not interested is final; Follow up to Sold stays on the record as a change', () => {
+  assert.throws(() => agentMove(CASES.not_interested[0], 'follow_up', { follow: 'Thu, Nov 5', followAt: '2026-11-05T09:00' }, SAMPLE_NOW), /can’t be moved/)
+  const sold = agentMove(CASES.follow[0], 'sold', {}, SAMPLE_NOW)
+  assert.equal(agentStatusOf(sold), 'sold')
+  const row = sold.events.find(e => e.audit)
+  assert.match(row.label, /^Changed from Follow up to Sold/)
   assert.equal(row.audit, true)
 })
 

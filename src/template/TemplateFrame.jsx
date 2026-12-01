@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
   Home, PhoneIncoming, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Mail, Keyboard, Bug, ChevronDown,
+  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown,
 } from 'lucide-react'
 import { FAQ } from './helpFaq'
 import './help1002.css'
@@ -15,7 +15,7 @@ import {
 import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
 import { useNavKeys, useProducts } from './useProducts'
-import { liveCalls } from './agentView'
+import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
 import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
 import { ReportBug } from './ReportBug'
@@ -43,11 +43,9 @@ import { isSearchKey } from '../lib/searchKey'
 import { needsResult } from './agentView'
 import { appLink, loadAppConfig } from '../lib/appConfig'
 import { openExternal, isNativeApp } from '../lib/native'
-import { label as productsLabel } from '../lib/products.js'
+import { label as productsLabel, createItems } from '../lib/products.js'
 import { STORES, STORES_SOON, appQr } from '../lib/appStores'
 import { dailyTotal, rangeWords, tierOf, planOf } from './spendPlan'
-import { TalkDrawer, TalkStatus } from './Talk'
-import { SUPPORT_EMAIL } from '../components/auth/authUtils'
 import './glass.css'
 import './p911.css'
 import { useMessagesToggle } from './msgToggle'
@@ -95,11 +93,16 @@ export function BookCall({ open, onClose }) {
   const { data: events } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
   const { bookCall, bookFulfillmentCall } = useSampleActions()
+  const { serve } = useProducts()
   const note = useNote()
+  // P1107: only people a call makes sense for: clients, and leads on Follow up (a booked lead already has its time, a
+  // no-show is Ohvara's to rebook, a lead our team is calling isn't the agent's yet, Sold / Not interested are final).
   const people = useMemo(() => [
     ...clients.map(c => ({ ref: c.id, kind: 'client', who: `${c.client_first_name} ${c.client_last_name}`, label: 'Check-in call', state: c.state, city: c.city, carrier: c.carrier_name })),
-    ...leads.filter(l => !['sold', 'not_interested'].includes(l.stage)).map(l => ({ ref: l.id, kind: 'lead', who: `${l.first_name} ${l.last_name}`, label: 'Appointment', state: l.state, city: l.city })),
+    ...leads.filter(l => agentStatusOf(l) === 'follow').map(l => ({ ref: l.id, kind: 'lead', who: `${l.first_name} ${l.last_name}`, label: 'Appointment', state: l.state, city: l.city })),
   ], [clients, leads])
+  // Service and cancellation calls are Fulfillment's servicing work: only with a plan that includes servicing.
+  const kinds = serve ? CALL_KINDS : CALL_KINDS.filter(k => k.key === 'appt')
   const [kind, setKind] = useState('appt')
   const [ref, setRef] = useState('')
   const [date, setDate] = useState(3)
@@ -141,7 +144,7 @@ export function BookCall({ open, onClose }) {
     <Drawer open={open} center onClose={onClose} title="Book a call" sub={sub}
       footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}><CalendarCheck size={16} />{forFul && ct.mode !== 'exact' ? 'Send to fulfillment' : 'Book it'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="tp-field"><span>What call</span>
-        <Seg label="What call" role="radiogroup" className="fx-callkinds" value={kind} onChange={k => { setKind(k); setRef('') }} options={CALL_KINDS} />
+        <Seg label="What call" role="radiogroup" className="fx-callkinds" value={kind} onChange={k => { setKind(k); setRef('') }} options={kinds} />
       </div>
       <Field label="Who"><Select label="Who" value={who.ref} onChange={setRef} search={forFul || undefined} allowCustom={forFul}
         options={list.map(p => ({ value: p.ref, label: p.who, sub: p.kind === 'lead' ? 'Lead' : 'Client' }))} /></Field>
@@ -210,20 +213,17 @@ export function GetApp({ open, onClose }) {
   )
 }
 
-// Help and support: where to ask, and the one shortcut worth knowing.
-export function Help({ open, onClose, onBug, onTalk }) {
+// Help and support: where to ask, and the one shortcut worth knowing. P1107: agents reach Ohvara only through Messages ->
+// Ohvara support (no "talk to someone" call request, no support email).
+export function Help({ open, onClose, onBug }) {
   const keep = useKeep(open)
   if (!keep) return null
   return (
-    <Drawer open={open} center onClose={onClose} title="Help and support" sub="Ask the team anything about a client or your account.">
-      <TalkStatus />
+    <Drawer open={open} center onClose={onClose} title="Help and support" sub="Message Ohvara support about anything: a client, a lead or your account.">
       <ul className="tp-list">
-        {/* P878 (N-I-01): a real person calls back, from any screen */}
-        <li><button type="button" className="fx-mrow" onClick={() => { onClose(); onTalk() }}><PhoneCall size={17} aria-hidden="true" /><span className="tp-grow"><b>Talk to someone</b><small>Pick a time and a person from Ohvara calls you</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>
+        <li><Link to={paths.messages()} className="fx-mrow" onClick={onClose}><MessageSquare size={17} aria-hidden="true" /><span className="tp-grow"><b>Message Ohvara support</b><small>In Messages. We answer in minutes</small></span><ChevronRight size={15} aria-hidden="true" /></Link></li>
         {/* P876: Report a bug, the same pop-up in all three portals (ReportBug) */}
         <li><button type="button" className="fx-mrow" onClick={() => { onClose(); onBug() }}><Bug size={17} aria-hidden="true" /><span className="tp-grow"><b>Report a bug</b><small>Something broken or not working right</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>
-        <li><Link to={paths.messages()} className="fx-mrow" onClick={onClose}><MessageSquare size={17} aria-hidden="true" /><span className="tp-grow"><b>Message the team</b><small>Fastest for anything about a client</small></span><ChevronRight size={15} aria-hidden="true" /></Link></li>
-        <li><a href={`mailto:${SUPPORT_EMAIL}`} className="fx-mrow"><Mail size={17} aria-hidden="true" /><span className="tp-grow"><b>Email support</b><small>{SUPPORT_EMAIL}</small></span><ChevronRight size={15} aria-hidden="true" /></a></li>
         <li className="fx-mrow"><Keyboard size={17} aria-hidden="true" /><span className="tp-grow"><b>Search anything</b><small>Press Ctrl K (Cmd K on a Mac)</small></span></li>
       </ul>
       {/* P1002: the phone's Common questions */}
@@ -235,8 +235,9 @@ export function Help({ open, onClose, onBug, onTalk }) {
   )
 }
 
-// The + menu: everything an agent can start, in one place. On a desktop it opens beside the rail.
-function CreateMenu({ open, onClose, at, pick }) {
+// The + menu: everything an agent can start, in one place. On a desktop it opens beside the rail. P1107: only what the
+// agent's plan includes (createItems); with nothing, there is no + at all.
+function CreateMenu({ open, onClose, at, pick, items }) {
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -252,10 +253,10 @@ function CreateMenu({ open, onClose, at, pick }) {
       <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
       <section className="fx-menu fx-cmenu" role="menu" aria-label="Create" style={at || undefined}>
         <p className="fx-cmenu-h">Create</p>
-        <Link to={paths.submit()} role="menuitem" className="fx-mrow" onClick={onClose}>{row(FileUp, 'Submit a policy', 'A sale for servicing')}</Link>
-        <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('book')}>{row(PhoneCall, 'Book a call', 'Puts it on your calendar')}</button>
-        <i className="fx-mline" />
-        <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('note')}>{row(StickyNote, 'Add a note to a client', 'Shows on their page')}</button>
+        {items.includes('submit') && <Link to={paths.submit()} role="menuitem" className="fx-mrow" onClick={onClose}>{row(FileUp, 'Submit a policy', 'A sale for servicing')}</Link>}
+        {items.includes('book') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('book')}>{row(PhoneCall, 'Book a call', 'Puts it on your calendar')}</button>}
+        {items.includes('note') && <><i className="fx-mline" />
+          <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('note')}>{row(StickyNote, 'Add a note to a client', 'Shows on their page')}</button></>}
       </section>
     </div>
   )
@@ -350,6 +351,10 @@ export default function TemplateFrame() {
   const { data: billing } = useSampleBilling()
   // P955: tabs for what they bought (lib/products.js navFor); Overview, Calendar, Activity and Billing always.
   const navKeys = useNavKeys()
+  // P1107: the + offers only what this agent's plan includes; none, no +.
+  const { serve, has: hasProduct } = useProducts()
+  const { data: allClients } = useSampleClients()
+  const creates = createItems({ serve, clients: navKeys.has('clients') ? (allClients || []).length : 0 })
   const stats = useHeadStats(layout)
   // P911/P914: the top-right Messages icon shows selected while Messages is open; a second click goes back to Overview
   // with the same page swap as a nav tab.
@@ -436,13 +441,14 @@ export default function TemplateFrame() {
       <aside className="tp-rail fx-rail" aria-label="Actions">
         <button type="button" className="tp-ri fx-ri tp-wig" aria-label="Search (Ctrl K)" data-tip="Search  Ctrl K" {...wig} onClick={open('search')}><Search size={20} /></button>
         <i className="fx-hair" />
-        <button type="button" className="fx-ri fx-rplus tp-wig" aria-label="Create" aria-haspopup="menu" aria-expanded={panel === 'create'} data-tip="Create" {...wig} onClick={openCreate}><Plus size={20} /></button>
+        {creates.length > 0 && <button type="button" className="fx-ri fx-rplus tp-wig" aria-label="Create" aria-haspopup="menu" aria-expanded={panel === 'create'} data-tip="Create" {...wig} onClick={openCreate}><Plus size={20} /></button>}
         <button type="button" className="tp-ri fx-ri tp-wig" aria-label="Book a call" data-tip="Book a call" {...wig} onClick={open('book')}><PhoneCall size={18} /></button>
         <i className="fx-hair" />
         <NavLink to={paths.messages()} className="fx-ri tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
         <NavLink to={paths.calendar()} className="fx-ri tp-wig" aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></NavLink>
         <i className="fx-hair" />
-        <NavLink to={`${paths.settings()}?tab=calls`} className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-label={duty ? 'Live transfers ring you now' : 'Live transfers off now: we book callers'} data-tip={duty ? 'Live transfers: on now' : 'Live transfers: off now'} {...wig}><Radio size={18} /><i aria-hidden="true" /></NavLink>
+        {/* P1107: live transfers only exist with Leads */}
+        {hasProduct('leads') && <NavLink to={`${paths.settings()}?tab=calls`} className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-label={duty ? 'Live transfers ring you now' : 'Live transfers off now: we book callers'} data-tip={duty ? 'Live transfers: on now' : 'Live transfers: off now'} {...wig}><Radio size={18} /><i aria-hidden="true" /></NavLink>}
         <i className="fx-hair" />
         <button type="button" className="fx-ri tp-wig" aria-label="Get the phone app" aria-expanded={panel === 'app'} data-tip="Get the phone app" {...wig} onClick={open('app')}><Smartphone size={18} /></button>
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>
@@ -481,7 +487,7 @@ export default function TemplateFrame() {
       <nav className="tp-bar fx-bar" aria-label="Actions">
         <button type="button" className="fx-btab" aria-label="Search" onClick={open('search')}><Search size={21} aria-hidden="true" />Search</button>
         <button type="button" className="fx-btab" onClick={open('book')}><PhoneCall size={20} aria-hidden="true" />Book</button>
-        <button type="button" className="fx-btab is-plus" aria-label="Create" aria-haspopup="menu" aria-expanded={panel === 'create'} onClick={openCreate}><span className="fx-bplus"><Plus size={24} aria-hidden="true" /></span>Create</button>
+        {creates.length > 0 && <button type="button" className="fx-btab is-plus" aria-label="Create" aria-haspopup="menu" aria-expanded={panel === 'create'} onClick={openCreate}><span className="fx-bplus"><Plus size={24} aria-hidden="true" /></span>Create</button>}
         <Link to={paths.messages()} className="fx-btab"><MessageSquare size={20} aria-hidden="true" />Messages</Link>
         <Link to={paths.settings()} className="fx-btab"><Settings size={20} aria-hidden="true" />Settings</Link>
       </nav>
@@ -489,11 +495,10 @@ export default function TemplateFrame() {
       {panel === 'search' && <Palette onClose={close} pages={PAGES.filter(x => !x.key || navKeys.has(x.key))} />}
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <BookCall open={panel === 'book'} onClose={close} />
-      <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} />
+      {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}
       <AddNote open={panel === 'note'} onClose={close} />
       <GetApp open={panel === 'app'} onClose={close} />
-      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} onTalk={() => setPanel('talk')} />
-      <TalkDrawer open={panel === 'talk'} onClose={close} />
+      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />
       <AccountMenu open={panel === 'menu'} onClose={close} theme={theme} setTheme={setTheme} onApp={() => setPanel('app')} />
       <MoreBelow page={layout} />

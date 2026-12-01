@@ -74,6 +74,9 @@ values
    'aaaaaaaa-aaaa-4aaa-8181-00000000000c', now() - interval '4 days', now() - interval '4 days'),
   ('cccccccc-cccc-4ccc-8181-0000000000ee', 'Lead ee', 'Lead ee', '+15125551815', 'TX', 'mortgage_protection', 'meta',
    null, null, now() - interval '5 days');
+-- P1107: A's two leads have had their call (stage met), so A's results are open on them.
+update public.leads set inbound_stage = 'met'
+ where id in ('cccccccc-cccc-4ccc-8181-0000000000a1', 'cccccccc-cccc-4ccc-8181-0000000000a2');
 
 -- C's access goes off after C's lead is in place (173 only lets an active agent
 -- take a typed lead).
@@ -91,8 +94,8 @@ select is(
                      coalesce(p.is_active::text, '-') || ':' || l.inbound_stage, ',' order by l.id)
      from public.leads l left join public.profiles p on p.id = l.assigned_rep_id
     where l.id::text like 'cccccccc-cccc-4ccc-8181-%'),
-  'a1:a:true:new,a2:a:true:new,b1:b:true:new,c1:c:false:new,ee:-:-:new',
-  'p1 seed: a1/a2 are A''s, b1 is B''s, c1 is inactive C''s, ee has no agent; all start new');
+  'a1:a:true:met,a2:a:true:met,b1:b:true:new,c1:c:false:new,ee:-:-:new',
+  'p1 seed: a1/a2 are A''s (met), b1 is B''s, c1 is inactive C''s, ee has no agent; the rest start new');
 
 -- ── a. Visibility as A ──────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8181-00000000000a","role":"authenticated"}', true),
@@ -182,8 +185,9 @@ select is(
 
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8181-00000000000a","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.set_inbound_outcome('cccccccc-cccc-4ccc-8181-0000000000a2', 'sold'), 'sold',
-          'c5 pressing sold on a2 a second time still works');
+-- P1107: Sold is final for an agent, so pressing sold a second time is refused (55000).
+select throws_ok($$ select public.set_inbound_outcome('cccccccc-cccc-4ccc-8181-0000000000a2', 'sold') $$,
+                 '55000', null, 'c5 pressing sold on a2 a second time is refused: Sold is final');
 reset role;
 select is(
   (select (select count(*) from public.servicing_tasks where lead_id = 'cccccccc-cccc-4ccc-8181-0000000000a2') || '/' ||

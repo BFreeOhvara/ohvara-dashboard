@@ -337,7 +337,8 @@ export function useNeedsReal() {
   const billing = useBillingReal()
   const now = useWallNow()
   const data = useMemo(() => ({
-    now: needsYouNow({ leads: leads.data, checks: checkLists(clients.data, now.slice(0, 10)), toSubmit: canServe(billing.data?.picked) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
+    // P1107: the servicing checks only with a plan that includes servicing.
+    now: needsYouNow({ leads: leads.data, checks: canServe(billing.data?.picked) ? checkLists(clients.data, now.slice(0, 10)) : [], toSubmit: canServe(billing.data?.picked) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
     fyi: forYourInfo({ leads: leads.data }),
     notices: billingNeedsOf(billing.data),
   }), [leads.data, clients.data, billing.data, now])
@@ -492,8 +493,6 @@ export function useActionsReal() {
       sendNoShowText: () => {},
       addLeadNote: (id, text) => rpc('add_inbound_note', { p_lead: id, p_note: text }),
       callBack: soon('Closing a call task'),
-      askTeamToCall: soon('Asking our team to call'),
-      sendBookingLink: soon('The booking link text'),
       cantMakeIt: soon('Can’t make it'),
       blockDay: soon('Blocking a day'),
       unblockDay: soon('Blocking a day'),
@@ -508,7 +507,6 @@ export function useActionsReal() {
         const q = supabase.from('agent_lead_settings')
         await run(row ? q.update({ states, updated_at: new Date().toISOString() }).eq('agent_id', me) : q.insert({ agent_id: me, states }), 'Could not save your states')
       },
-      talk: soon('Talk to someone'),
       sendFeedback: soon('Feedback on the team'),
       setSpend: soon('Changing your lead spend here'),
       // P921: lead-spend plan_change (src/lib/leadSpend.js changePlan) is built and tested; wired with the rest of real Billing.

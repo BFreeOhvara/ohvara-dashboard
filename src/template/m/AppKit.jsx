@@ -2,12 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ChevronRight, ChevronLeft, Phone, LogOut } from 'lucide-react'
-import { useSampleActions, useSampleAppointments, useSampleSettings, useSampleBilling } from '../data'
+import { useSampleActions, useSampleAppointments, useSampleSettings } from '../data'
 import { useNote, useAccount } from '../kit'
 import { avatarHue, isSupportPerson } from '../avatarHue'
 import { SupportAvatar } from '../../components/ui/SupportAvatar'
 import { useExit, still } from '../motion'
-import { resultsFor, followUpPick } from '../agentView'
+import { resultsFor, lockedWhy, followUpPick } from '../agentView'
 import { whenLabel, clockNow } from '../leadLifecycle'
 import { OutcomeDrawer } from '../LeadOutcome'
 import { DeedstoneCallButton } from '../DeedstoneCall'
@@ -181,7 +181,7 @@ export function ResultSheet({ lead, onClose }) {
           )
         })}
         {allowed.includes('follow_up') && <button type="button" className="ma-link-btn" onClick={() => { onClose(); app.pickFollow(lead) }}>Follow up on a day you pick</button>}
-        {!allowed.length && <p className="ma-sheet-s">Nothing to mark on this lead.</p>}
+        {!allowed.length && <p className="ma-sheet-s">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
       </>}
     </BottomSheet>
   )
@@ -189,24 +189,21 @@ export function ResultSheet({ lead, onClose }) {
 
 // After Sold: submit it for servicing (or how to get servicing). Mirrors LeadOutcome's "Marked sold".
 export function SoldSheet({ lead, onClose }) {
-  const { data: billing } = useSampleBilling()
   const { serve } = useProducts()
-  const plan = billing.servicing?.status === 'active'
   return (
     <BottomSheet open={!!lead} onClose={onClose} label="Marked sold">
       {lead && <>
         <p className="ma-sheet-t">Nice work.</p>
-        {!serve
-          ? <p className="ma-sheet-s">{lead.first_name} stays on Leads under Sold. Want us to keep these on the books? Add Servicing in Billing.</p>
-          : plan
-            ? <p className="ma-sheet-s">Submit the policy and our team takes it from there: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
-            : <p className="ma-sheet-s">Your plan doesn’t include policy servicing yet. Turn it on in Billing and our team handles {lead.first_name}{'’'}s policy.</p>}
-        <div className="ma-two">
-          <button type="button" className="ma-btn is-soft ma-press" onClick={onClose}>Later</button>
-          {serve && plan
-            ? <Link to={paths.submit(lead.id)} className="ma-btn is-solid ma-press" onClick={onClose}>Submit for servicing</Link>
-            : <Link to={`${paths.billing()}${serve ? '' : '?add=servicing'}`} className="ma-btn is-solid ma-press" onClick={onClose}>{serve ? 'Turn on servicing' : 'Add Servicing'}</Link>}
-        </div>
+        {/* P1107: plan-aware. With servicing, Submit; without it, no submit and no "turn it on" button. */}
+        {serve
+          ? <p className="ma-sheet-s">Submit the policy and our team takes it from there: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
+          : <p className="ma-sheet-s">{lead.first_name} stays on Leads under Sold.</p>}
+        {serve
+          ? <div className="ma-two">
+            <button type="button" className="ma-btn is-soft ma-press" onClick={onClose}>Later</button>
+            <Link to={paths.submit(lead.id)} className="ma-btn is-solid ma-press" onClick={onClose}>Submit for servicing</Link>
+          </div>
+          : <button type="button" className="ma-btn is-solid ma-press" onClick={onClose}>Done</button>}
       </>}
     </BottomSheet>
   )

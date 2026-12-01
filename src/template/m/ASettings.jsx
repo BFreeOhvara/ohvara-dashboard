@@ -69,11 +69,11 @@ function useSettingsBits() {
   const app = useApp()
   const { data: s } = useSampleSettings()
   const { data: b } = useSampleBilling()
-  const { has, picked } = useProducts()
+  const { has, picked, serve } = useProducts()
   const [theme] = useThemePref()
   const go = k => app.open(`${paths.settings()}?set=${k}`)
   const leads = has('leads')
-  return { app, s, b, go, leads, picked, theme }
+  return { app, s, b, go, leads, picked, theme, serve }
 }
 const themeWordOf = theme => (THEMES.find(([k]) => k === theme) || THEMES[2])[1]
 
@@ -97,7 +97,7 @@ function SettingsList() {
 
 // One section's own screen.
 function GroupScreen({ k }) {
-  const { s, b, go, app, leads, picked, theme } = useSettingsBits()
+  const { s, b, go, app, leads, picked, theme, serve } = useSettingsBits()
   const account = useAccount()
   const note = useNote()
   const money = usd()
@@ -124,7 +124,7 @@ function GroupScreen({ k }) {
     return (
       <div className="ma-glass ma-list ma-set ma-rise">
         <Row onClick={() => go('calls')} title="Call hours" sub={leads ? (duty ? 'Live calls ring you now' : 'Outside your hours we book callers') : undefined} right={<Val>{weekWords(s.week)}</Val>} />
-        <Row onClick={() => go('email')} title="Carrier emails" right={<Val>Forwarding</Val>} />
+        {serve && <Row onClick={() => go('email')} title="Carrier emails" right={<Val>Forwarding</Val>} />}
         {leads && <Row onClick={() => go('setup')} title="Your setup" right={<Val>Steps</Val>} />}
       </div>
     )

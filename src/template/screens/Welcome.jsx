@@ -10,7 +10,6 @@ import { pickReady, asPick, EMPTY_PICK } from '../licenceModel'
 import { HoursEditor, CalendarConnect } from '../Hours'
 import { SpendSliders, SpendSummary } from '../PlanBuilder'
 import { DEFAULT_LIVE_HOURS, PITCH, takeOk } from '../../lib/leadSplit'
-import { TalkDrawer } from '../Talk'
 import { CarrierEmails } from '../PaymentIntake'
 import '../p885.css'
 import { DeskInfo } from '../../components/agent/DeskInfo'
@@ -84,7 +83,6 @@ export default function Welcome() {
   const { data: settings } = useSampleSettings()
   const { data: bill } = useSampleBilling()
   const { saveSetup } = useSampleActions()
-  const [talk, setTalk] = useState(false)
   const note = useNote()
   const [s, setS] = useState(() => saved || load() || {
     step: 'video', watched: 0, captions: true, lowData: false,
@@ -184,12 +182,11 @@ export default function Welcome() {
                 ? <button type="button" className="tp-primary fx-accent" disabled={!passed(cur)} onClick={() => go(STEPS[at + 1].key)}>Next</button>
                 : <Link to={paths.home()} className={`tp-primary fx-accent${allDone ? '' : ' wz-off'}`} aria-disabled={!allDone} onClick={e => { if (!allDone) e.preventDefault() }}>Open my portal</Link>}
             </footer>
-            <p className="wz-saved">Your progress is saved. {allDone ? 'All set: your portal opens now, no approval needed.' : `${STEPS.filter(x => x.done).length} of ${STEPS.length} done.`} <button type="button" className="tp-link" onClick={() => setTalk(true)}><MessageCircleQuestion size={13} /> Talk to someone</button></p>
+            <p className="wz-saved">Your progress is saved. {allDone ? 'All set: your portal opens now, no approval needed.' : `${STEPS.filter(x => x.done).length} of ${STEPS.length} done.`} <Link to={paths.messages()} className="tp-link"><MessageCircleQuestion size={13} /> Message Ohvara support</Link></p>
           </div>
         </section>
         <p className="tp-sub" style={{ textAlign: 'center' }}><Link to={paths.signup()} className="tp-link">Back to sign-up</Link></p>
       </div>
-      <TalkDrawer open={talk} onClose={() => setTalk(false)} topic="Setting up" />
     </div>
   )
 }

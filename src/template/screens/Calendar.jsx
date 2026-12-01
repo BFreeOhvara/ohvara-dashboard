@@ -12,6 +12,7 @@ import { leadText } from '../leadTexts'
 import '../p878.css'
 import { needsOutcome, clockNow } from '../leadLifecycle'
 import { stageChip } from '../LeadOutcome'
+import { resultsLocked } from '../agentView'
 import { paths } from '../paths'
 import { DayBox, WeekList } from '../DayBox'
 import { CalBar } from '../CalBar'
@@ -116,7 +117,6 @@ const monthOf = e => (e.on ? MONS[Number(e.on.slice(5, 7)) - 1] : e.mon || '')
 export function CallDrawer({ open, onClose }) {
   const { data: leads } = useSampleLeads()
   const { data: clients } = useSampleClients()
-  const note = useNote()
   const [cant, setCant] = useState(null)
   const ref = open && (open.kind === 'lead' ? leads.find(l => l.id === open.ref) : clients.find(c => c.id === open.ref))
   const phone = ref && (ref.phone || ref.client_phone)
@@ -128,12 +128,11 @@ export function CallDrawer({ open, onClose }) {
     <>
       {/* P949: a lead's booking opens the same pop-up as on Leads (details, status, messages, actions) */}
       {open?.kind === 'lead' && leadRef && <LeadDrawer id={open.ref} onClose={() => onClose()}
-        extra={!ask && ['booked', 'showed'].includes(leadRef.stage) ? <button type="button" className="tp-btn ov-ghost" data-cant onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button> : null} />}
+        extra={leadRef.stage === 'booked' && resultsLocked(leadRef, clockNow()) ? <button type="button" className="tp-btn ov-ghost" data-cant onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button> : null} />}
       <Drawer open={!!open && open.kind !== 'lead'} onClose={() => onClose()} title={open?.who || ''} sub={open && `${open.day}, ${monthOf(open)} ${open.date}, ${open.time} your time${open.iso && open.tz && clockOf(open.iso, open.tz) !== open.time ? ` · ${clockOf(open.iso, open.tz)} ${zoneAbbr(open.tz, open.iso)} for them` : ''}`}
         footer={<><Link to={open?.kind === 'lead' ? paths.lead(open.ref) : paths.client(open?.ref)} className="tp-primary fx-accent" onClick={() => onClose()}>{open?.kind === 'lead' ? 'Open lead' : 'Open client'}</Link>
-          {open?.kind === 'lead'
-            ? <button type="button" className="tp-btn ov-ghost" onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button>
-            : <button type="button" className="tp-btn ov-ghost" onClick={() => { note('Asked the team to move it. They call the client'); onClose() }}>Ask the team to move it</button>}</>}>
+          {/* P1107: no "Ask the team to move it" (it sent nothing); agents reach Ohvara through Messages */}
+          {open?.kind === 'lead' && leadRef && leadRef.stage === 'booked' && resultsLocked(leadRef, clockNow()) && <button type="button" className="tp-btn ov-ghost" onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button>}</>}>
         {open && <>
           <p className="tp-mid">{open.label}</p>
           {leadRef && <p className="tp-row"><Chip tone={stageChip(leadRef.stage, leadRef)[0]}>{stageChip(leadRef.stage, leadRef)[1]}</Chip></p>}

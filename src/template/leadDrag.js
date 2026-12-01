@@ -1,4 +1,4 @@
-import { needsResult, resultsFor, RESULT_STATUS } from './agentView.js'
+import { resultsFor, RESULT_STATUS, awaitingResult } from './agentView.js'
 import { clockNow } from './leadLifecycle.js'
 
 // P978 — drag a lead that's waiting for its result onto the result's column (desktop Leads board only). Pure, no React.
@@ -10,7 +10,8 @@ import { clockNow } from './leadLifecycle.js'
 //     offers (agentView.js resultsFor), so No show only for a booked call.
 export const DRAG_REFUSED = 'Use Mark result for this one'
 
-export const dragResults = (l, now = clockNow()) => (l && l.stage !== 'ringing' && needsResult(l, now) ? resultsFor(l) : [])
+// P1107: a booked lead is waiting for its result from its appointment start time (agentView.js resultsFor), not before.
+export const dragResults = (l, now = clockNow()) => (awaitingResult(l, now) ? resultsFor(l, now) : [])
 export const canDrag = (l, now) => dragResults(l, now).length > 0
 // board column (agentView status key) -> the result a drop there means, or null when that column refuses this lead
 export const laneResults = (l, now) => Object.fromEntries(dragResults(l, now).map(k => [RESULT_STATUS[k], k]))

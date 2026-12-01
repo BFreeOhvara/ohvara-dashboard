@@ -171,6 +171,10 @@ select public.p_arr_new('ns_sold', 'mortgage_protection', 'A', null, null, 'sold
 select public.p_arr_new('ns_help', 'policy_help', 'A', null, 'booked', 'booked');
 select public.p_arr_new('no_hours', 'mortgage_protection', 'N', null, null, 'booked');
 select public.p_arr_new('bad_zone', 'mortgage_protection', 'B', null, null, 'booked');
+-- P1107: the leads agent A marks a no-show on have an appointment whose time has come (an agent can't mark a
+-- no-show before the appointment starts, or on a booking with no time).
+update public.leads set appointment_at = now() - interval '1 hour'
+ where id in (public.p_arr_lead('ns_agent'), public.p_arr_lead('ns_two_a'), public.p_arr_lead('ns_two_b'), public.p_arr_lead('ns_help'));
 
 -- Text steps as lead-workflow-sms writes them: scheduled (one past due, one future), done, skipped.
 insert into public.inbound_events (lead_id, kind, state, at, label, detail, actor_name, actor_role)
@@ -491,6 +495,10 @@ select public.p_arr_due('stop_transfer', 'retry_d0');
 select public.p_arr_as('V1');
 select lives_ok($$ select public.p_arr_work('stop_booked', 'booked', 'A') $$, 'e1 a VA books a lead with steps');
 select lives_ok($$ select public.p_arr_work('stop_transfer', 'transferred', 'A') $$, 'e2 a VA transfers a lead with steps');
+-- P1107: the agent's three leads have had their call (stage met; not a stop value), so a result is open. As the owner.
+select public.p_arr_as('owner');
+update public.leads set inbound_stage = 'met'
+ where id in (public.p_arr_lead('stop_sold'), public.p_arr_lead('stop_not_interested'), public.p_arr_lead('stop_follow_up'));
 select public.p_arr_as('A');
 select is(public.set_inbound_outcome(public.p_arr_lead('stop_sold'), 'sold'), 'sold', 'e3 the signed-in agent marks a lead sold');
 select is(public.set_inbound_outcome(public.p_arr_lead('stop_not_interested'), 'not_interested', null, null, 'Has a policy elsewhere'), 'lost', 'e4 the signed-in agent marks a lead not interested');
@@ -669,7 +677,8 @@ select ok((select abs(extract(epoch from a.at - b.at)) >= 1800
           'g22 the second lead was pushed off the first one''s slot');
 
 select public.p_arr_as('A');
-select is(public.p_arr_no_show('ns_sold'), '{"recorded": false}'::jsonb, 'g23 a sold lead is not a no-show');
+-- P1107: Sold is final, so the agent's no-show on a sold lead is now refused (55000) instead of recorded false.
+select throws_ok($$ select public.p_arr_no_show('ns_sold') $$, '55000', null, 'g23 a sold lead is not a no-show: the agent is refused');
 select is(public.p_arr_no_show('ns_help'), '{"recorded": false}'::jsonb, 'g24 nor is another lead type');
 select public.p_arr_as('owner');
 select is((select inbound_stage from public.leads where id = public.p_arr_lead('ns_sold')), 'sold', 'g25 the sold lead keeps its stage');

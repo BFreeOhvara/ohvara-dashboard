@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, Clock, MapPin, Search, Wallet, ChevronRight, Users, Link2, ClipboardCheck, PhoneForwarded, X, MessageSquareWarning } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, Clock, MapPin, Search, Wallet, ChevronRight, ClipboardCheck, PhoneForwarded, X, MessageSquareWarning } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useDataSource } from '../data'
 import { Avatar, Chip, useNote } from '../kit'
 import { stageChip, OutcomeDrawer, NoShowUndo } from '../LeadOutcome'
 import { FeedbackDrawer } from '../Talk'
 import { LANES, laneOf } from '../stages'
 import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
-import { agentStatusOf, leadMessages, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, RESULT_LABEL, RESULT_MEANING, RESULT_STATUS, agentStatus } from '../agentView'
+import { agentStatusOf, leadMessages, closedReason, needsResult, resultsFor, lockedWhy, isLiveCall, liveCalls, RESULT_LABEL, RESULT_MEANING, RESULT_STATUS, agentStatus } from '../agentView'
 import { dailyTotal } from '../spendPlan'
 import { usd } from '../motion'
 import { paths } from '../paths'
@@ -100,17 +100,15 @@ export function StatusPicker({ lead, open, onClose }) {
   )
 }
 
-const ASK_WHY = ['I can’t reach them', 'They want a different time', 'Check their details', 'Something else']
 function LeadSheet({ id, onClose }) {
   const { data: lead } = useSampleLead(id)
   const { serve } = useProducts()
-  const { addLeadNote, askTeamToCall, sendBookingLink, callBack, rebookLead } = useSampleActions()
+  const { addLeadNote, callBack, rebookLead } = useSampleActions()
   const source = useDataSource()
   const [fb, setFb] = useState(false)
   const note = useNote()
   const [params, setParams] = useSearchParams()
   const [pick, setPick] = useState(params.get('outcome') === '1')
-  const [ask, setAsk] = useState(false)
   const [draft, setDraft] = useState('')
   useEffect(() => { if (params.get('outcome')) setParams({}, { replace: true }) }, [params, setParams])
   const name = nameOf(lead)
@@ -118,7 +116,8 @@ function LeadSheet({ id, onClose }) {
   const chip = stageChip(lead.stage, lead, { noServicing: !serve })
   const closed = lane.key === 'closed'
   const task = agentCallTask(lead)
-  const canPick = resultsFor(lead).length > 0
+  const canPick = resultsFor(lead, clockNow()).length > 0
+  const why = lockedWhy(lead, clockNow()) // P1107: when results open, or that the result is final
   const events = leadMessages(lead)
   const facts = [['Mortgage', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner ? 'Yes' : 'No'], ['Smoker', lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone]]
   return (
@@ -141,12 +140,7 @@ function LeadSheet({ id, onClose }) {
         <div className="mx-note"><b>No show{lead.appt ? ` at ${lead.appt}` : ''}.</b> We sent {lead.first_name} a one-tap link to rebook. If they haven’t picked a time, our AI caller calls them to book again.
           {source === 'sample' && <button type="button" className="mx-btn is-wide mx-gap" onClick={() => { rebookLead(lead.id); note(`${lead.first_name} picked a new time. Back on Booked`) }}>Sample: they pick a new time</button>}</div>
       )}
-      {!closed && (
-        <ul className="mx-list">
-          <li><ActRow icon={Users} label="Ask our team to call" sub="The next free person calls right away" onClick={() => setAsk(true)} /></li>
-          {lead.stage === 'follow_up' && <li><ActRow icon={Link2} label={lead.linkSent ? 'Booking link sent' : 'Send booking link'} sub="They pick a time on your calendar" disabled={lead.linkSent} onClick={() => { sendBookingLink(lead.id); note(`Booking link sent to ${lead.first_name}`) }} /></li>}
-        </ul>
-      )}
+      {why && agentStatusOf(lead) !== 'no_show' && <p className="mx-note" data-locked="results">{why}.</p>}
       <section className="mx-card">
         <h3>What they told us</h3>
         <dl className="mx-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -166,9 +160,6 @@ function LeadSheet({ id, onClose }) {
       <button type="button" className="mx-btn is-ghost is-wide" onClick={() => setFb(true)}><MessageSquareWarning size={18} aria-hidden="true" />Feedback on how our team handled {lead.first_name}</button>
       <FeedbackDrawer open={fb} lead={lead} onClose={() => setFb(false)} />
       <StatusPicker lead={lead} open={pick} onClose={() => setPick(false)} />
-      <ActionSheet open={ask} onClose={() => setAsk(false)} title="Ask our team to call" sub={`${name} · ${lead.phone}`}>
-        {ASK_WHY.map(w => <ActRow key={w} icon={Users} label={w} onClick={() => { askTeamToCall(lead.id, w); setAsk(false); note(`Our team calls ${lead.first_name}. You see it here`) }} />)}
-      </ActionSheet>
     </Sheet>
   )
 }

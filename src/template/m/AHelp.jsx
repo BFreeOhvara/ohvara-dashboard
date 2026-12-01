@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { MessageCircle, Headphones, Bug, Download, ChevronDown, ChevronRight, Mail } from 'lucide-react'
-import { SUPPORT_EMAIL } from '../../components/auth/authUtils'
+import { MessageCircle, Bug, Download, ChevronDown } from 'lucide-react'
 import { GetApp } from '../TemplateFrame'
-import { TalkDrawer } from '../Talk'
 import { ReportBug } from '../ReportBug'
 import { isNativeApp } from '../../lib/native'
 import { AppAbout } from '../../components/native/AppAbout'
@@ -11,8 +9,8 @@ import { useApp, SubPage, Row, rise } from './AppKit'
 import { useThreadList } from './AMessages'
 import { FAQ } from '../helpFaq'
 
-// P972 — Help as its own screen (it was the portal's drawer): message Ohvara Support first, then a call with the
-// team, report a problem, get the phone app, and short answers to what agents ask most. P974: the app's version sits at
+// P972 — Help as its own screen (it was the portal's drawer): message Ohvara Support first (P1107: the only way to reach
+// Ohvara; no call request, no support email), report a problem, get the phone app, and short answers to what agents ask most. P974: the app's version sits at
 // the very foot here, small and grey, for support (it's no longer on Account or Settings).
 
 export function AHelp() {
@@ -32,10 +30,7 @@ export function AHelp() {
         </button>
       )}
       <div className="ma-glass ma-list ma-rise" style={rise(1)}>
-        <Row onClick={() => setPanel('talk')} lead={<span className="ma-sym is-sage"><Headphones size={16} aria-hidden="true" /></span>} title="Talk to the team" sub="Pick a time for a quick call" />
         <Row onClick={() => setPanel('bug')} lead={<span className="ma-sym is-coral"><Bug size={16} aria-hidden="true" /></span>} title="Report a problem" sub="Something broken or looks wrong" />
-        {/* P1002: the desktop Help's "Email support" */}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="ma-row"><span className="ma-sym is-butter"><Mail size={16} aria-hidden="true" /></span><span className="ma-grow"><b>Email support</b><small>{SUPPORT_EMAIL}</small></span><ChevronRight size={18} className="ma-chev" aria-hidden="true" /></a>
         {!native && <Row onClick={() => setPanel('app')} lead={<span className="ma-sym is-sky"><Download size={16} aria-hidden="true" /></span>} title="Get the phone app" sub="Alerts the moment a lead comes in" />}
       </div>
       <p className="ma-cap is-out">Common questions</p>
@@ -51,7 +46,6 @@ export function AHelp() {
       </div>
       <AppAbout style={{ margin: '22px 12px 0', textAlign: 'center', fontSize: 11 }} />
       <GetApp open={panel === 'app'} onClose={close} />
-      <TalkDrawer open={panel === 'talk'} onClose={close} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />
     </SubPage>
   )

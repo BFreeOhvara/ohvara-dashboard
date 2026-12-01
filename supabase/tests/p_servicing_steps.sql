@@ -344,10 +344,15 @@ values ('aaaaaaaa-aaaa-4aaa-8212-00000000000a', 'Direct', 'Forged', 'bbbbbbbb-bb
 select public.p_st_owner();
 select is((select concat_ws('|', servicing_va_id is null, servicing_va_assigned_at is null) from public.policies where client_last_name = 'Forged'), 't|t',
           'd18 an agent''s direct insert can''t set the owner');
+-- Since 279 (P1017) a VA can't see an unlisted (non-paying) agent's profile, so policies_insert_va's
+-- agent check is false for A and the wall refuses the row before the guard runs. Same as the update
+-- below: a permissive insert policy for just this statement, so the guard is what's checked.
+create policy p_st_any_insert on public.policies for insert to authenticated with check (true);
 select public.p_st_as('bbbbbbbb-bbbb-4bbb-8212-000000000011');
 insert into public.policies (agent_id, client_first_name, client_last_name, servicing_va_id, servicing_va_assigned_at)
 values ('aaaaaaaa-aaaa-4aaa-8212-00000000000a', 'Direct', 'ForgedByVA', 'bbbbbbbb-bbbb-4bbb-8212-000000000011', now());
 select public.p_st_owner();
+drop policy p_st_any_insert on public.policies;
 select is((select concat_ws('|', servicing_va_id is null, servicing_va_assigned_at is null) from public.policies where client_last_name = 'ForgedByVA'), 't|t',
           'd19 nor can a VA''s');
 

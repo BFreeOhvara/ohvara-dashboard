@@ -137,10 +137,11 @@ select public.p_m12_policy('SoldWins', null, 'In Effect', null, (current_date - 
 select public.p_m12_task('SoldWins');
 
 -- ── Sold: seeds with no policy, linked afterward ────────────────────────────
-insert into public.leads (id, business_name, contact_name, phone, state, lead_type, assigned_rep_id)
-values ('dddddddd-dddd-4ddd-8214-000000000001', 'Lead Linked', 'Lead Linked', '+15125550401', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a'),
-       ('dddddddd-dddd-4ddd-8214-000000000002', 'Lead Alone', 'Lead Alone', '+15125550402', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a'),
-       ('dddddddd-dddd-4ddd-8214-000000000003', 'Lead Mixed', 'Lead Mixed', '+15125550403', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a');
+-- P1107: inbound_stage 'met' (the call happened), so the agent's Sold is a result that is open.
+insert into public.leads (id, business_name, contact_name, phone, state, lead_type, assigned_rep_id, inbound_stage)
+values ('dddddddd-dddd-4ddd-8214-000000000001', 'Lead Linked', 'Lead Linked', '+15125550401', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a', 'met'),
+       ('dddddddd-dddd-4ddd-8214-000000000002', 'Lead Alone', 'Lead Alone', '+15125550402', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a', 'met'),
+       ('dddddddd-dddd-4ddd-8214-000000000003', 'Lead Mixed', 'Lead Mixed', '+15125550403', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8214-00000000000a', 'met');
 
 select public.p_m12_as('aaaaaaaa-aaaa-4aaa-8214-00000000000a');
 select is(public.set_inbound_outcome('dddddddd-dddd-4ddd-8214-000000000001', 'sold'), 'sold', 'sold1 A marks the unlinked lead sold');

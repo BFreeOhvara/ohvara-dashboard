@@ -390,9 +390,10 @@ insert into public.servicing_tasks (agent_id, policy_id, kind, note)
 select 'aaaaaaaa-aaaa-4aaa-8193-00000000000d', id, 'address_change', 'demo task in D''s name' from public.policies where client_last_name = 'DemoCase';
 select is((select is_demo from public.policies where client_last_name = 'DemoCase'), true, 'c30 the fixture is a demo policy');
 
-insert into public.leads (id, business_name, contact_name, phone, state, lead_type, assigned_rep_id)
-values ('dddddddd-dddd-4ddd-8193-00000000000a', 'Lead A', 'Lead A', '+15125550190', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8193-00000000000a'),
-       ('dddddddd-dddd-4ddd-8193-00000000000d', 'Lead D', 'Lead D', '+15125550191', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8193-00000000000d');
+-- P1107: inbound_stage 'met' (the call happened), so the agent's Sold in section e is a result that is open.
+insert into public.leads (id, business_name, contact_name, phone, state, lead_type, assigned_rep_id, inbound_stage)
+values ('dddddddd-dddd-4ddd-8193-00000000000a', 'Lead A', 'Lead A', '+15125550190', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8193-00000000000a', 'met'),
+       ('dddddddd-dddd-4ddd-8193-00000000000d', 'Lead D', 'Lead D', '+15125550191', 'TX', 'policy_help', 'aaaaaaaa-aaaa-4aaa-8193-00000000000d', 'met');
 insert into public.servicing_tasks (agent_id, lead_id, policy_id, kind) values
   ('aaaaaaaa-aaaa-4aaa-8193-00000000000a', 'dddddddd-dddd-4ddd-8193-00000000000a', null, 'carrier_call'),
   ('aaaaaaaa-aaaa-4aaa-8193-00000000000d', 'dddddddd-dddd-4ddd-8193-00000000000d', null, 'carrier_call');

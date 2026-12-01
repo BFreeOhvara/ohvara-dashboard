@@ -79,3 +79,7 @@ export const signupNeeds = picked => ({
   clientsAfter: has(picked, 'servicing'),
   charge: monthly(picked),
 })
+
+// P1107: the agent's + (Create) menu: only what their plan includes. Submit a policy with servicing (canServe), Book a
+// call always (their own calendar), Add a note to a client once they have clients. Empty = no + at all.
+export const createItems = ({ serve, clients = 0 }) => [serve && 'submit', 'book', clients > 0 && 'note'].filter(Boolean)

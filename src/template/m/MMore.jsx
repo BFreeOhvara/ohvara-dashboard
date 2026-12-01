@@ -11,7 +11,6 @@ import { dailyTotal, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendP
 import { usd } from '../motion'
 import { paths, isTemplateAddress } from '../paths'
 import { GetApp, Help } from '../TemplateFrame'
-import { TalkDrawer } from '../Talk'
 import { ReportBug } from '../ReportBug'
 import { Sheet } from './Sheet'
 import { mp } from './mpaths'
@@ -47,7 +46,7 @@ export default function MMore() {
   const unread = threads.reduce((n, t) => n + t.unread, 0)
   const days = s.hours?.days?.length
   // P955: without Leads there's no plan by spend, nightly charge or live transfers to show here.
-  const { picked, has } = useProducts()
+  const { picked, has, serve } = useProducts()
   const leads = has('leads')
   return (
     <div className="mx-page">
@@ -70,9 +69,9 @@ export default function MMore() {
       </ul>
       <ul className="mx-stack">
         <MoreRow to={paths.messages()} icon={MessageSquare} label="Messages" sub="You and our team" right={unread > 0 ? <span className="mx-count">{unread}</span> : null} />
-        <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />
+        {serve && <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />}
         {!native && <MoreRow icon={Smartphone} label="Get the phone app" sub="Alerts the moment a lead comes in" onClick={() => setPanel('app')} />}
-        <MoreRow icon={CircleHelp} label="Help and support" sub="Talk to someone, or report a bug" onClick={() => setPanel('help')} />
+        <MoreRow icon={CircleHelp} label="Help and support" sub="Message Ohvara support, or report a bug" onClick={() => setPanel('help')} />
       </ul>
       {isTemplateAddress() && (
         <ul className="mx-stack">
@@ -89,8 +88,7 @@ export default function MMore() {
       <AppAbout style={{ margin: '4px 8px 12px' }} />
 
       <GetApp open={panel === 'app'} onClose={close} />
-      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} onTalk={() => setPanel('talk')} />
-      <TalkDrawer open={panel === 'talk'} onClose={close} />
+      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />
       {panel === 'delete' && DeleteDialog && <DeleteDialog onClose={close} />}
     </div>

@@ -91,8 +91,9 @@ export default function Settings() {
   // P916: ?tab=calls opens Hours and calls (the call sheet's "Connect your phone" link).
   const loc = useLocation()
   // P955: Your setup (the Leads setup steps) only with Leads.
-  const { has } = useProducts()
-  const tabs = TABS.filter(([k]) => k !== 'setup' || has('leads'))
+  // P1107: Carrier emails only with a plan that includes servicing (they feed the servicing checks).
+  const { has, serve } = useProducts()
+  const tabs = TABS.filter(([k]) => (k !== 'setup' || has('leads')) && (k !== 'email' || serve))
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(loc.search).get('tab'); return tabs.some(([k]) => k === t) ? t : 'profile' })
   const [panel, setPanel] = useState(null)
 

@@ -19,7 +19,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(80);
+select plan(82);
 
 -- ── seed (as the table owner) ───────────────────────────────────────────────
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -37,20 +37,21 @@ select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authentic
 update public.profiles set role = 'admin' where id = 'dddddddd-dddd-4ddd-8207-000000000001';
 update public.profiles set is_demo = true where id = 'aaaaaaaa-aaaa-4aaa-8207-00000000000d';
 
-insert into public.leads (id, business_name, contact_name, phone, state, lead_type, lead_source, assigned_rep_id, is_sample)
-select ('cccccccc-cccc-4ccc-8207-0000000000' || l.k)::uuid, 'Lead ' || l.k, 'Lead ' || l.k, l.phone, 'TX', l.t, 'meta', l.rep::uuid, l.sample
+-- P1107: the leads an agent marks start at inbound_stage 'met' (the call happened), so a result is open for them.
+insert into public.leads (id, business_name, contact_name, phone, state, lead_type, lead_source, assigned_rep_id, is_sample, inbound_stage)
+select ('cccccccc-cccc-4ccc-8207-0000000000' || l.k)::uuid, 'Lead ' || l.k, 'Lead ' || l.k, l.phone, 'TX', l.t, 'meta', l.rep::uuid, l.sample, l.stage
   from (values
-    ('a1', '+15125552071', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('a2', '+15125552072', 'policy_help',         'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('a3', '+15125552073', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('a4', '+15125552074', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('a5', '+15125552075', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('a6', '+15125552076', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false),
-    ('b1', '+15125552077', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000b', false),
-    ('c1', '+15125552078', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000c', false),
-    ('d1', '+15125552079', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000d', true),
-    ('ee', '+15125552080', 'mortgage_protection', null, false)
-  ) as l(k, phone, t, rep, sample);
+    ('a1', '+15125552071', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'met'),
+    ('a2', '+15125552072', 'policy_help',         'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'met'),
+    ('a3', '+15125552073', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'met'),
+    ('a4', '+15125552074', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'met'),
+    ('a5', '+15125552075', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'met'),
+    ('a6', '+15125552076', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000a', false, 'new'),
+    ('b1', '+15125552077', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000b', false, 'new'),
+    ('c1', '+15125552078', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000c', false, 'new'),
+    ('d1', '+15125552079', 'mortgage_protection', 'aaaaaaaa-aaaa-4aaa-8207-00000000000d', true,  'met'),
+    ('ee', '+15125552080', 'mortgage_protection', null, false, 'new')
+  ) as l(k, phone, t, rep, sample, stage);
 insert into public.leads (id, business_name, phone, state)
 values ('cccccccc-cccc-4ccc-8207-0000000000f1', 'Lead f1', '+15125552081', 'TX');
 
@@ -116,17 +117,18 @@ select is((select count(*) from public.inbound_events where kind = 'became_clien
           'b6 no became_client row');
 select is((select string_agg(kind || ':' || label || ':' || (detail ->> 'outcome') || ':' || (detail ->> 'from_stage') || ':' || coalesce(detail ->> 'note', '-') || ':' || actor_role, ',')
              from public.inbound_events where lead_id = 'cccccccc-cccc-4ccc-8207-0000000000a1'),
-          'outcome:Sold:sold:new:Signed today:agent', 'b7 one outcome event, with the note');
+          'outcome:Sold:sold:met:Signed today:agent', 'b7 one outcome event, with the note');
 select is((select count(*) from public.inbound_events
             where lead_id = 'cccccccc-cccc-4ccc-8207-0000000000a1' and detail ?| array['follow_up_at', 'reason']), 0::bigint,
           'b8 and no date or reason on it');
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8207-00000000000a","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0000000000a1', 'sold', null, now() + interval '1 day', 'Ignored'), 'sold',
-          'b9 Sold with a stray date and reason still works');
+-- P1107: Sold is final for an agent, so pressing Sold again is now refused (55000).
+select throws_ok($$ select public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0000000000a1', 'sold', null, now() + interval '1 day', 'Ignored') $$,
+                 '55000', null, 'b9 Sold again (with a stray date and reason) is refused: Sold is final');
 reset role;
 select is((select (follow_up_at is null) || ':' || (outcome_reason is null) from public.leads where id = 'cccccccc-cccc-4ccc-8207-0000000000a1'),
-          'true:true', 'b10 and stores neither');
+          'true:true', 'b10 and nothing is stored');
 select is((select count(*) from public.servicing_tasks), (select tasks from before_all), 'b11 pressing Sold again seeds nothing either');
 
 -- ── c. Follow up takes a date in the future ─────────────────────────────────
@@ -142,7 +144,7 @@ select throws_ok($$ select public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0
                  '22023', 'Pick a follow up date in the future', 'c4 and so is right now');
 reset role;
 select is((select concat_ws(':', coalesce(outcome, '-'), inbound_stage, follow_up_at is null) from public.leads where id = 'cccccccc-cccc-4ccc-8207-0000000000a3'),
-          '-:new:t', 'c5 the refused calls changed nothing');
+          '-:met:t', 'c5 the refused calls changed nothing');
 select is((select count(*) from public.inbound_events where lead_id = 'cccccccc-cccc-4ccc-8207-0000000000a3'), 0::bigint, 'c6 and logged nothing');
 
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8207-00000000000a","role":"authenticated"}', true),
@@ -173,7 +175,7 @@ select throws_ok(format('select public.set_inbound_outcome(%L, %L, null, null, %
                  '22023', 'Keep the reason to 500 characters', 'd5 501 characters is refused');
 reset role;
 select is((select concat_ws(':', coalesce(outcome, '-'), inbound_stage, outcome_reason is null) from public.leads where id = 'cccccccc-cccc-4ccc-8207-0000000000a4'),
-          '-:new:t', 'd6 the refused calls changed nothing');
+          '-:met:t', 'd6 the refused calls changed nothing');
 select is((select count(*) from public.inbound_events where lead_id = 'cccccccc-cccc-4ccc-8207-0000000000a4'), 0::bigint, 'd7 and logged nothing');
 
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8207-00000000000a","role":"authenticated"}', true),
@@ -189,6 +191,13 @@ select is((select concat_ws(':', kind, label, detail ->> 'outcome', detail ->> '
           'outcome:Not interested:not_interested:Has a policy elsewhere', 'd10 and on the one event it logs');
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8207-00000000000a","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
+-- P1107: Not interested is final for an agent, so the agent can't mark it again (55000).
+select throws_ok(format('select public.set_inbound_outcome(%L, %L, null, null, %L)', 'cccccccc-cccc-4ccc-8207-0000000000a4', 'not_interested', 'Again'),
+                 '55000', null, 'd10b the agent can''t mark Not interested again: it is final');
+reset role;
+-- P1107: the 500-character check runs as admin Z (admins are not limited by the locks).
+select set_config('request.jwt.claims', '{"sub":"dddddddd-dddd-4ddd-8207-000000000001","role":"authenticated"}', true),
+       set_config('role', 'authenticated', true);
 select is(public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0000000000a4', 'not_interested', null, null, '   ' || repeat('y', 500) || '   '), 'lost',
           'd11 exactly 500 after trimming is taken');
 reset role;
@@ -203,6 +212,13 @@ reset role;
 select is((select concat_ws(':', follow_up_at is null, outcome_reason) from public.leads where id = 'cccccccc-cccc-4ccc-8207-0000000000a5'),
           't:Changed their mind', 'e1 Not interested clears the follow up date');
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8207-00000000000a","role":"authenticated"}', true),
+       set_config('role', 'authenticated', true);
+-- P1107: Not interested is final for an agent: Not interested -> Follow up is refused (55000).
+select throws_ok($$ select public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0000000000a5', 'follow_up', null, now() + interval '2 days') $$,
+                 '55000', null, 'e1b the agent can''t change Not interested back to Follow up');
+reset role;
+-- P1107: the correction back to Follow up is an admin's (admin Z), so the chain below still runs.
+select set_config('request.jwt.claims', '{"sub":"dddddddd-dddd-4ddd-8207-000000000001","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
 select public.set_inbound_outcome('cccccccc-cccc-4ccc-8207-0000000000a5', 'follow_up', null, now() + interval '2 days');
 reset role;

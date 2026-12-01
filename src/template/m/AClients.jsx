@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Search, X, UserPlus, StickyNote, ChevronRight, ShieldAlert, Wrench, ShieldCheck } from 'lucide-react'
 import { useSampleClients, useDataSource } from '../data'
+import { useProducts } from '../useProducts'
 import { useCheckSettings, todayFor } from '../checkSettings'
 import { clientStatusOf, checkLists, mergeLists, nextCheck } from '../../lib/clientCheck.js'
 import { stagesOf } from '../../lib/clientStages.js'
@@ -98,9 +99,9 @@ function ClientsBody({ tab = false }) {
   )
 }
 
-const actions = setPanel => (
+const actions = (setPanel, serve) => (
   <span className="ma-sub-acts">
-    <button type="button" className="ma-round is-soft ma-press" aria-label="Add clients" onClick={() => setPanel('add')}><UserPlus size={19} aria-hidden="true" /></button>
+    {serve && <button type="button" className="ma-round is-soft ma-press" aria-label="Add clients" onClick={() => setPanel('add')}><UserPlus size={19} aria-hidden="true" /></button>}
     <button type="button" className="ma-round is-soft ma-press" aria-label="Add a note to a client" onClick={() => setPanel('note')}><StickyNote size={19} aria-hidden="true" /></button>
   </span>
 )
@@ -108,10 +109,11 @@ const lineOf = clients => `${clients.length} client${clients.length === 1 ? '' :
 
 // From Account (agents with a lead product).
 export function AClients() {
+  const { serve } = useProducts() // P1107: Add clients only with servicing
   const { data: clients } = useSampleClients()
   const [panel, setPanel] = useState(null)
   return (
-    <SubPage big title="Clients" line={lineOf(clients)} right={actions(setPanel)} className="is-clients">
+    <SubPage big title="Clients" line={lineOf(clients)} right={actions(setPanel, serve)} className="is-clients">
       <ClientsBody />
       <AddClients open={panel === 'add'} onClose={() => setPanel(null)} />
       <AddNote open={panel === 'note'} onClose={() => setPanel(null)} />
@@ -121,13 +123,14 @@ export function AClients() {
 
 // The second tab, for servicing-only agents.
 export function AClientsTab() {
+  const { serve } = useProducts()
   const { data: clients } = useSampleClients()
   const [panel, setPanel] = useState(null)
   return (
     <div className="ma-tabpage">
       <div className="ma-top ma-rise">
         <span className="ma-grow"><h1>Clients</h1><small>{lineOf(clients)}</small></span>
-        {actions(setPanel)}
+        {actions(setPanel, serve)}
       </div>
       <ClientsBody tab />
       <AddClients open={panel === 'add'} onClose={() => setPanel(null)} />
