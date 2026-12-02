@@ -3,6 +3,7 @@ import { AuthContext } from './authContext'
 import { supabase } from '../lib/supabase'
 import { stopPush } from '../lib/push'
 import { isNativeApp } from '../lib/native'
+import { SERVER_DOWN } from '../lib/serverDown'
 import {
   SESSION_LIMITS, LIMIT_KEYS, ACTIVITY_EVENTS, limitsApply, limitBroken, mustWait, ensureStamps, markLogin,
   noteActivity, clearStamps, safeReturnPath,
@@ -232,6 +233,9 @@ export function AuthProvider({ children }) {
       const { data: tokens, error: fnErr } = await supabase.functions.invoke('username-sign-in', {
         body: { username: input, password, captcha_token: captchaToken || undefined },
       })
+      // Dec 2: only the function's own refusal (400) means a wrong password. A network failure, a relay error or a
+      // 5xx (the server down or paused) used to show "don't match" too; now it says Ohvara can't be reached.
+      if (fnErr && fnErr.context?.status !== 400) throw new Error(SERVER_DOWN)
       if (fnErr || !tokens?.access_token) throw new Error('Invalid login credentials')
       const { data, error } = await supabase.auth.setSession(tokens)
       if (error) throw error

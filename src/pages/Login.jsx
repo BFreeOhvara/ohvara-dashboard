@@ -15,6 +15,7 @@ import { Captcha } from '../components/auth/Captcha'
 import { TermsLine } from '../components/auth/TermsLine'
 import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT } from '../lib/oauth'
 import { failWait, noteFail, clearFails } from '../lib/signinBackoff'
+import { SERVER_DOWN, isServerDown } from '../lib/serverDown'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL } from '../components/auth/authUtils'
@@ -253,7 +254,9 @@ export default function Login() {
       clearFails(identifier)
     } catch (err) {
       const m = err.message || ''
-      if (/invalid login credentials/i.test(m) || !m) { noteFail(identifier); setWrong(true); setError(WRONG) }
+      // Server down or paused: not a wrong password, so no fail is counted toward the wait.
+      if (isServerDown(err)) setError(SERVER_DOWN)
+      else if (/invalid login credentials/i.test(m) || !m) { noteFail(identifier); setWrong(true); setError(WRONG) }
       else if (/captcha/i.test(m)) setError('We couldn’t check you’re a person. Try again.')
       else if (/rate limit|too many/i.test(m)) setError('Too many tries from here. Wait a few minutes and try again.')
       else setError(m)

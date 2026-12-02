@@ -70,6 +70,9 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { data, error } = await auth.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined })
+  // Dec 2: auth itself failing (5xx, or no status: unreachable) is not a wrong password; say so with a 503 so the
+  // portal shows "can't reach Ohvara" instead of "don't match".
+  if (error && (!error.status || error.status >= 500)) return json({ error: 'Unavailable' }, 503)
   if (error || !data.session) return refuse()
 
   return json({
