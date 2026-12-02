@@ -3,6 +3,7 @@ import { Plus, Copy, Power, Lock, ExternalLink, PhoneOutgoing, Check, CircleChec
 import { useAdmSetup, useAdmActions, useAdmSource, useAdmVas, PLANS } from '../data'
 import { useNote } from '../../template/kit'
 import { usd } from '../../template/motion'
+import { firstDays } from '../../lib/priceBook.js'
 import { useApp, SubPage, BottomSheet, Ini, Toggle, rise } from '../../template/m/AppKit'
 import { PhoneInput } from '../../template/PhoneInput'
 import { CAMPAIGN_REQ, OWNERS, SETUP_STAGES, signupOf } from '../setup'
@@ -452,7 +453,7 @@ export function ATicket({ id }) {
         <span className="is-wide"><small>Products</small><b>{s.products.map(x => x.label).join(' · ')} · Leads paid: {s.via}</b></span>
         <span><small>Daily spend</small><b><span className="tp-money">{money(s.daily)}</span> a day</b></span>
         <span><small>Paid</small><b>{s.paid ? <>On {s.paid.short} · <span className="tp-money">{cents(s.paid.total)}</span></> : s.paidOn ? `On ${s.paidOn}` : 'Not yet'}</b></span>
-        {s.paid && <span className="is-wide"><small>What was paid</small><b>Setup <span className="tp-money">{money(s.paid.setup)}</span> · first month <span className="tp-money">{money(s.paid.plan)}</span> · first 2 days of leads <span className="tp-money">{cents(s.paid.leads)}</span></b></span>}
+        {s.paid && <span className="is-wide"><small>What was paid</small><b>Setup <span className="tp-money">{money(s.paid.setup)}</span> · first month <span className="tp-money">{money(s.paid.plan)}</span> · {firstDays()} of leads <span className="tp-money">{cents(s.paid.leads)}</span></b></span>}
         <span className="is-wide"><small>Licensed states</small><b>{s.states.length ? s.states.join(', ') : 'None picked'}</b></span>
         <span><small>Hours</small><b>{s.hours || 'Not set'}</b></span>
         <span><small>Time zone</small><b>{s.tz || 'Not set'}</b></span>

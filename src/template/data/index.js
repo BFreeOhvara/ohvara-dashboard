@@ -6,6 +6,7 @@ import { canMove, clientCards, unsubmittedSales, followUpPick, agentStatusOf } f
 import { wallOf } from '../../lib/agentReal.js'
 import { leadText, SENDER } from '../leadTexts.js'
 import { nightly as nightlyOf, expected, startsText, TIERS, SETUP_FEE } from '../spendPlan.js'
+import { SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { planChange, upgradeLabel, shortDate } from '../../lib/planChange.js'
 
 // P901: sample invoices use the price book's plan price, never a number of their own (P1116: the one Fresh leads plan).
@@ -352,12 +353,14 @@ const seed = {
     nightly: {
       // P910: one paid day ahead. Today (Mon) and tomorrow (Tue) are paid; tonight charges the day after tomorrow
       // (Wed). ?billing=failed: last night's charge for Tue was declined, so Tue runs no ads unless it's paid first.
-      at: 'Tonight, 8 PM', today: 'Mon, Nov 2', tomorrow: 'Tue, Nov 3', forDay: 'Wed, Nov 4',
+      // P1116: days_ahead 1: tonight charges Tue (tomorrow); ?billing=failed: tonight's charge for Tue was declined.
+      at: 'Tonight, 8 PM', today: 'Mon, Nov 2', tomorrow: 'Tue, Nov 3', forDay: SETTINGS.daysAhead > 1 ? 'Wed, Nov 4' : 'Tue, Nov 3',
       nights: [
         { day: 'Sat, Oct 31', spend: 100, delivered: 100, status: 'paid' },
         { day: 'Sun, Nov 1', spend: 100, delivered: 96, status: 'paid' },
         { day: 'Mon, Nov 2', spend: 100, delivered: null, status: 'paid' },
-        { day: 'Tue, Nov 3', spend: 100, delivered: null, status: param('billing') === 'failed' ? 'failed' : 'paid' },
+        ...(SETTINGS.daysAhead > 1 || param('billing') === 'failed'
+          ? [{ day: 'Tue, Nov 3', spend: 100, delivered: null, status: param('billing') === 'failed' ? 'failed' : 'paid' }] : []),
       ],
     },
     card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: param('card') !== 'none' && !SAMPLE_NONE },
@@ -427,8 +430,8 @@ function billingView(b, submitted) {
 // Billing items that need the agent (N-K-01): a declined card (tomorrow's leads are off), no card on file.
 function billingNeeds(b) {
   const out = []
-  if (b.payment.failed || nightlyOf(b.nightly, b.spend, b.plan).failed) out.push({ key: 'failed', title: 'Card declined', name: 'Fix your card', what: 'Tomorrow is paid and still runs. The day after brings no new leads unless it’s paid first. We try again at 8 AM.', when: 'Now' })
-  if (b.card && !b.card.onFile && b.products !== 'servicing') out.push({ key: 'card', title: 'No card on file', name: 'Add a card', what: 'Your leads start once a card is on file. We charge your first two days, then one day ahead each night.', when: 'Now' })
+  if (b.payment.failed || nightlyOf(b.nightly, b.spend, b.plan).failed) out.push({ key: 'failed', title: 'Card declined', name: 'Fix your card', what: SETTINGS.daysAhead > 1 ? 'Tomorrow is paid and still runs. The day after brings no new leads unless it’s paid first. We try again at 8 AM.' : 'Tomorrow brings no new leads unless it’s paid before it starts. We try again at 8 AM.', when: 'Now' })
+  if (b.card && !b.card.onFile && b.products !== 'servicing') out.push({ key: 'card', title: 'No card on file', name: 'Add a card', what: `Your leads start once a card is on file. We charge your ${firstDays()}, then each evening the next day.`, when: 'Now' })
   return out
 }
 function useTalksSample() { const s = useStore(); return ok(s.talks) }
@@ -654,7 +657,7 @@ function useActionsSample() {
     setProducts: products => set(s => ({ ...s, billing: { ...s.billing, products } })),
     // P955: Billing → Your products (sample: nothing is charged). The quote is the server's shape (productsView.js
     // sampleQuote); add charges the setup if due + the full first month (or, Leads while Servicing runs, the difference;
-    // Servicing then stops) + the first 2 days of leads; a new monthly plan renews on today's date (P990); ?pay=declined
+    // Servicing then stops) + the first paid day(s) of leads; a new monthly plan renews on today's date (P990); ?pay=declined
     // previews a declined card. Remove waits for the next bill date (Reactivation at once); Keep undoes it.
     quoteProduct: async q => { await wait(250); return sampleQuote(state.billing, q) },
     addProduct: async ({ product, tier = null, daily = null }) => {
@@ -679,7 +682,7 @@ function useActionsSample() {
         const rows = product === 'reactivation' ? [] : [
           q.setup_cents > 0 && { id: `ch-su-${id}`, at: 'Today', label: 'Setup fee, one time', kind: 'setup', amount: q.setup_cents / 100, status: 'paid' },
           { id: `ch-pl-${id}`, at: 'Today', label: q.upgrade ? `${q.label}, the difference from Servicing` : `${q.label}, first month`, kind: 'plan', amount: q.plan_cents / 100, status: 'paid' },
-          q.spend_cents > 0 && { id: `ch-ld-${id}`, at: 'Today', label: 'First 2 days of leads', kind: 'lead', amount: (q.spend_cents + q.fee_cents) / 100, spend: q.spend_cents / 100, fee: q.fee_cents / 100, status: 'paid' },
+          q.spend_cents > 0 && { id: `ch-ld-${id}`, at: 'Today', label: `${firstDays()[0].toUpperCase()}${firstDays().slice(1)} of leads`, kind: 'lead', amount: (q.spend_cents + q.fee_cents) / 100, spend: q.spend_cents / 100, fee: q.fee_cents / 100, status: 'paid' },
         ].filter(Boolean)
         return {
           ...s,

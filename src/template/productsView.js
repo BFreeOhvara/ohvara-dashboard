@@ -111,7 +111,7 @@ export function billState(picked) {
 
 // The sample's quote, in the server's shape (273_no_proration.sql). Nothing monthly running: the full price today,
 // renewing on today's date each month. v3 only: Leads while Servicing runs was the difference, same billing day.
-// P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (2).
+// P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (1 since Dec 2).
 export function sampleQuote(b, { product, tier = null, daily = null }, now = new Date()) {
   if (product === 'reactivation') return { product, label: 'Your own leads', setup_cents: 0, plan_cents: 0, monthly_cents: 0, days: [], spend_cents: 0, fee_cents: 0, total_cents: 0, prorated: false, upgrade: false }
   const picked = pickedOf(b)

@@ -8,6 +8,7 @@
 // No React, so tests read it under node --test. The agent's own setup progress uses the same launchChecks words.
 import { hoursText, zoneWord } from '../lib/signupDetails.js'
 import { needsTicket, productChips } from './products955.js'
+import { SETTINGS, firstDays } from '../lib/priceBook.js'
 
 // Who does a step. Ohvara = an admin on the ticket. P1099: every step after sign-up is Ohvara's (no outside engine).
 export const OWNERS = {
@@ -55,7 +56,7 @@ export const stepsFor = () => SETUP_STEPS
 // c.launch (sample; the backend fills the same shape): { linkRef, campaignId, campaignRef, testLead: { at, matchedRef,
 // by }, licence, hours, tz, card, cardFailed, app: { installed, pushAnswered }, testCall: { at, by } }.
 export const LAUNCH_CHECKS = [
-  { key: 'paid', label: 'Paid: setup + first 2 days' },
+  { key: 'paid', label: `Paid: setup + ${firstDays()}` },
   { key: 'states', label: 'States picked' },
   { key: 'hours', label: 'Hours set' },
   { key: 'link', label: 'Ad link + campaign saved' },
@@ -65,7 +66,7 @@ export const LAUNCH_CHECKS = [
 ]
 // The agent sees the same steps, about themselves (and never the words ad or Meta: "Your lead link").
 export const AGENT_WORDS = {
-  paid: 'Paid: setup + first 2 days', states: 'States picked', hours: 'Hours set', link: 'Your lead link saved',
+  paid: `Paid: setup + ${firstDays()}`, states: 'States picked', hours: 'Hours set', link: 'Your lead link saved',
   testLead: 'Test lead arrived for you', testCall: 'Test call reached you', app: 'App installed + test push answered',
 }
 export const MIN_STATES = 3
@@ -82,7 +83,7 @@ function checkOne(key, c) {
     case 'paid':
       if (L.cardFailed) return `The card failed: ${L.cardFailed}.`
       if (!L.card) return 'Not paid yet: no card on file.'
-      if ((c.paid?.days || 0) < 2) return `Only ${c.paid?.days || 0} of the first 2 days paid.`
+      if ((c.paid?.days || 0) < SETTINGS.daysAhead) return `Only ${c.paid?.days || 0} of the ${firstDays()} paid.`
       return null
     case 'states': {
       const n = (c.states || []).length
@@ -123,7 +124,7 @@ const okText = (key, c) => {
   const L = c.launch || {}
   const p = paidLine(c)
   return {
-    paid: p ? `Setup ${usd0(p.setup)} · first month ${usd0(p.plan)} · 2 days of leads ${usd0(p.leads)}${L.card && L.card !== 'Card on file' ? ` · ${L.card}` : ''}` : 'Setup and the first 2 days paid',
+    paid: p ? `Setup ${usd0(p.setup)} · first month ${usd0(p.plan)} · ${firstDays()} of leads ${usd0(p.leads)}${L.card && L.card !== 'Card on file' ? ` · ${L.card}` : ''}` : `Setup and the ${firstDays()} paid`,
     states: 'Licence box ticked',
     hours: [c.signup?.hours?.length ? hoursText(c.signup.hours) : L.hours, zoneWord(c.signup?.tz) || L.tz].filter(Boolean).join(' · '),
     link: `${c.agentRef} in the link · campaign ${L.campaignId}`,

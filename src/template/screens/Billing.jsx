@@ -23,7 +23,7 @@ import { billState } from '../productsView'
 import { billDay } from '../../lib/planChange'
 import { useProductPanel } from '../useProductPanel'
 import { useProducts } from '../useProducts'
-import { PRICES } from '../../lib/priceBook.js'
+import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
 
 // P959: every agent sees the full Billing layout. What they don't use shows $0 with one quiet line, not nothing.
@@ -41,7 +41,7 @@ function NotOn({ add = 'leads' }) {
 // nightly charge (spend + 12%) and the monthly plan live; Save applies it from the next charge.
 // P910: rebuilt simple for the final model: plan, daily spend + 12%, the paid-ahead days, card on file, next charge,
 // setup fee, founding lock; the results (spent, booked, shows, sold, cost per sale) as colour-coded tiles. One paid day
-// is always in hand: each evening the day after tomorrow is charged (spendPlan.js nightly).
+// is always in hand: each evening the day after tomorrow is charged (spendPlan.js nightly). P1116: days_ahead 1 = tomorrow.
 // P917: looks like real billing: Your plan (current plan, daily spend, Change plan opens the spend slider; P990: Edit plan), Payment
 // method (brand, last 4, expiry, Update card) with the next charge, Charges (nightly lead spend, monthly plan, setup
 // fee: date, amount, status), Paid ahead, Results, How you take leads, Pause or cancel. Founding lock in the plan.
@@ -342,7 +342,7 @@ export default function Billing() {
   // P1114: nothing on yet (a new agent): every button says Start, and the card is added in its own drawer.
   const nothing = picked.length === 0
   const real = useDataSource() === 'real'
-  const openCard = () => { if (real) { setPanel('card'); return } addCard(); note('Card added. Your first two days are charged tonight. Sample only') }
+  const openCard = () => { if (real) { setPanel('card'); return } addCard(); note(`Card added. Your ${firstDays()} ${SETTINGS.daysAhead === 1 ? 'is' : 'are'} charged tonight. Sample only`) }
   // P959: what "Your own leads" has charged ($15 per delivered appointment or hot lead, once paid)
   const ownRows = chargesOf(b).filter(c => c.kind === 'reactivation' || c.kind === 'reactivation_delivery')
   const ownTotal = ownRows.reduce((t, c) => t + (Number(c.amount) || 0), 0)
@@ -394,7 +394,9 @@ export default function Billing() {
   }
   const undo = () => { undoPlanChange(); note(`You stay on ${tierNow.label}. The change on ${b.planNext.on} is cancelled. Sample only`) }
   const next = unpaid
-    ? { big: `${unpaid.day} first`, sub: `We try ${unpaid.day} again at 8 AM. ${n.forDay} is charged once it goes through` }
+    ? (unpaid.day === n.forDay
+      ? { big: `${unpaid.day} not paid`, sub: `We try again at 8 AM. ${unpaid.day} brings no new leads until it goes through` }
+      : { big: `${unpaid.day} first`, sub: `We try ${unpaid.day} again at 8 AM. ${n.forDay} is charged once it goes through` })
     : { big: money2(n.tonight.total), sub: `${b.nightly.at} · lead spend for ${n.forDay} · ${deskParts(n.tonight.net, n.tonight.fee)}${n.tonight.credit > 0 ? ` · ${money(n.tonight.credit)} credit used` : ''}` }
   return (
     <div className="tp-page fx-page fx-grid bl910">
@@ -412,7 +414,7 @@ export default function Billing() {
       )}
       {noCard && (
         <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert">
-          <span className="tp-grow"><b>Add a card to start your leads</b><small>We charge your first two days when it{'’'}s on, then one day ahead each evening. It shows as OHVARA LEADS.</small></span>
+          <span className="tp-grow"><b>Add a card to start your leads</b><small>We charge your {firstDays()} when it{'’'}s on, then each evening the next day. It shows as OHVARA LEADS.</small></span>
           <button type="button" className="tp-primary fx-accent" onClick={openCard}><CreditCard size={15} />Add card</button>
         </section>
       )}
@@ -468,7 +470,7 @@ export default function Billing() {
       {!leads && <>
       <div className="fx-s5 bl-side">
       <section className="fx-tile bl-paid" style={{ '--i': 3 }} aria-label="Paid ahead">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>Lead spend paid a day in hand</p></span></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>Each day is paid the evening before</p></span></header>
         <p className="bl-zero"><b className="tp-money">$0</b></p>
         <NotOn />
       </section>
@@ -490,9 +492,11 @@ export default function Billing() {
       {leads && <>
       <div className="fx-s5 bl-side">
       <section className="fx-tile bl-paid" style={{ '--i': 3 }} aria-label="Paid ahead">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>One paid day always in hand</p></span><Chip tone={running && !unpaid ? 'green' : 'mute'}>{b.cancel ? `Ending ${b.cancel.on}` : b.paused ? 'Paused' : noCard ? 'No card' : unpaid ? 'Fix card' : 'Leads running'}</Chip></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>{SETTINGS.daysAhead > 1 ? 'One paid day always in hand' : 'Each day is paid the evening before'}</p></span><Chip tone={running && !unpaid ? 'green' : 'mute'}>{b.cancel ? `Ending ${b.cancel.on}` : b.paused ? 'Paused' : noCard ? 'No card' : unpaid ? 'Fix card' : 'Leads running'}</Chip></header>
         <PaidAhead days={n.ahead} />
-        <p className="pb-note">Each evening at 8 PM we charge the day after tomorrow, so tomorrow is always paid. If a card is declined, tomorrow still runs; a day that isn{'’'}t paid by the time it starts brings no new leads. Spend a day didn{'’'}t use comes off the next charge.</p>
+        <p className="pb-note">{SETTINGS.daysAhead > 1
+          ? <>Each evening at 8 PM we charge the day after tomorrow, so tomorrow is always paid. If a card is declined, tomorrow still runs; a day that isn{'’'}t paid by the time it starts brings no new leads.</>
+          : <>Each evening at 8 PM we charge tomorrow. If your card is declined, we try again at 8 AM; a day that isn{'’'}t paid by the time it starts brings no new leads.</>} Spend a day didn{'’'}t use comes off the next charge.</p>
         {b.paused && <div className="sp-paused"><b>Paused {b.paused.until ? `until ${b.paused.until}` : 'until you resume'}</b><small>{b.paused.until ? 'It resumes by itself. We remind you 2 days before.' : 'New leads start the day after you resume.'}</small>
           <span className="tp-row tp-wrap">{b.paused.until && <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('pause')}>Extend</button>}<button type="button" className="tp-primary fx-accent" onClick={() => { resume(); note('Resumed. New leads start tomorrow') }}><PlayCircle size={15} />Resume now</button></span></div>}
         {b.cancel && <div className="sp-paused"><b>Your plan ends {b.cancel.on}</b><small>Changed your mind? Nothing stops until then.</small><button type="button" className="tp-primary fx-accent fx-self" onClick={() => { keepPlan(); note('Welcome back. Nothing changes') }}>Keep my account</button></div>}

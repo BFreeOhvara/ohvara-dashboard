@@ -6,6 +6,7 @@ import { useAdmSetup, useAdmActions, PLANS } from '../data'
 import { Chip, Empty, useNote } from '../../template/kit'
 import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
+import { firstDays } from '../../lib/priceBook.js'
 import { ap } from '../paths'
 import { OWNERS, SETUP_STAGES, CAMPAIGN_REQ, signupOf } from '../setup'
 import '../p941.css'
@@ -111,7 +112,7 @@ function SignupBlock({ c }) {
         <div className="is-wide"><dt>Products</dt><dd className="adm-su-chips" data-testid="adm-signup-products">{s.products.map(x => <Chip key={x.key} tone={x.tone}>{x.label}</Chip>)}<small>Leads paid: {s.via}</small></dd></div>
         <div><dt>Plan</dt><dd>{s.plan}</dd></div>
         <div><dt>Daily spend</dt><dd><span className="tp-money">{money(s.daily)}</span> a day</dd></div>
-        <div><dt>Paid</dt><dd>{s.paid ? <>On {s.paid.short} · <span className="tp-money">{cents(s.paid.total)}</span><small>Setup <span className="tp-money">{money(s.paid.setup)}</span> · first month <span className="tp-money">{money(s.paid.plan)}</span> · first 2 days of leads <span className="tp-money">{cents(s.paid.leads)}</span></small></> : s.paidOn ? `On ${s.paidOn}` : 'Not yet'}</dd></div>
+        <div><dt>Paid</dt><dd>{s.paid ? <>On {s.paid.short} · <span className="tp-money">{cents(s.paid.total)}</span><small>Setup <span className="tp-money">{money(s.paid.setup)}</span> · first month <span className="tp-money">{money(s.paid.plan)}</span> · {firstDays()} of leads <span className="tp-money">{cents(s.paid.leads)}</span></small></> : s.paidOn ? `On ${s.paidOn}` : 'Not yet'}</dd></div>
         <div className="is-wide"><dt>Licensed states</dt><dd className="adm-su-chips">{s.states.length ? s.states.map(x => <Chip key={x} tone="blue">{x}</Chip>) : 'None picked'}</dd></div>
         <div><dt>Hours</dt><dd>{s.hours || 'Not set'}</dd></div>
         <div><dt>Time zone</dt><dd>{s.tz || 'Not set'}</dd></div>

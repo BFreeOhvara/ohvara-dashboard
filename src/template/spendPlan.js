@@ -156,11 +156,20 @@ export function bought(rows) {
 
 // P909: lead spend is charged night by night. nights = [{ day, spend, delivered, status }] the last few days; credit =
 // what was charged and not spent (comes off tonight's charge, with its 12%).
-// P910: one paid day ahead. Today and tomorrow are paid; tonight charges the day after tomorrow (forDay). ahead = the
+// P910 (days_ahead 2): today and tomorrow are paid; tonight charges the day after tomorrow (forDay). P1116: days_ahead 1,
+// tonight charges tomorrow. ahead = the
 // three days as the agent sees them: today, tomorrow (paid, or 'failed' = not paid, so no ads that day), tonight's.
 export const paidAhead = n => {
   const st = day => (n?.nights || []).find(x => x.day === day)?.status || 'unpaid'
   const today = st(n?.today) === 'paid' ? 'paid' : 'failed'
+  // P1116: one day ahead (days_ahead 1): tonight's charge is for tomorrow, so the list is today + tomorrow.
+  if (n?.forDay && n.forDay === n?.tomorrow) {
+    const t = st(n.tomorrow)
+    return [
+      { key: 'today', label: 'Today', day: n.today, status: today },
+      { key: 'tonight', label: 'Tomorrow', day: n.tomorrow, status: t === 'paid' ? 'paid' : t === 'failed' ? 'failed' : 'tonight' },
+    ].filter(d => d.day)
+  }
   const tomorrow = st(n?.tomorrow) === 'paid' ? 'paid' : 'failed'
   // While a declined day is open, no new day is charged (its retries come first): the day after waits ('held').
   return [

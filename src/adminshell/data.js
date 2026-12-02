@@ -4,7 +4,7 @@ import { addDays, buildDays, isoFromText, rolling, sampleHistory, spreadWeek } f
 import { useSampleBugs, setSampleBugStatus } from '../template/bugReport.js'
 import { SETUP_STEPS, setupOf, hasTicket } from './setup.js'
 import { hasLeads, planPriceOf, planLineOf, NO_PLAN, sampleSplit } from './products955.js'
-import { PRICES, SETTINGS, bandText, nightlyCharge } from '../lib/priceBook.js'
+import { PRICES, SETTINGS, bandText, nightlyCharge, firstDays } from '../lib/priceBook.js'
 import { tierOf } from '../template/spendPlan.js'
 import { TIMESHEET, HOURLY, sheetTotals } from './p879.js'
 import { matchAgent } from '../lib/leadMatch.js'
@@ -111,7 +111,7 @@ const seedInvites = [
 // spend = daily lead spend; lead = 'appointment' or 'live' (Appointments + live transfers); paid = when and for how
 // many days of leads; campaignReq = the campaign an admin made for them (P1099: made by an admin, marked on the ticket).
 // P941: a paid ticket carries its sign-up (signupFor): plan, daily spend, the one sign-up charge (setup + first month +
-// the first 2 days of leads with the booking desk), hours by day and time zone, live transfers yes/no.
+// the first paid day(s) of leads with the booking desk), hours by day and time zone, live transfers yes/no.
 const WEEKDAY_ROWS = (start, end, days = [1, 2, 3, 4, 5]) => days.map(weekday => ({ weekday, start, end }))
 const TZ = { Central: 'America/Chicago', Eastern: 'America/New_York', Mountain: 'America/Denver', Pacific: 'America/Los_Angeles' }
 const signupFor = (o, plan) => {
@@ -175,10 +175,10 @@ export const paidFor = c => {
 }
 // Each ticket's history, newest first (the drawer's audit lines).
 const seedSetupLog = {
-  'ob-rachel': [{ at: 'Today, 9:12 AM', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
-  'ob-tom': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Added Leads in Billing and paid: setup, first month and 2 days of leads' }],
-  'ob-luis': [{ at: 'Wed, Nov 4', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
-  'ob-hannah': [{ at: 'Tue, Nov 3', who: 'Stripe', what: 'Signed up and paid: setup, first month and 2 days of leads' }],
+  'ob-rachel': [{ at: 'Today, 9:12 AM', who: 'Stripe', what: `Signed up and paid: setup, first month and ${firstDays()} of leads` }],
+  'ob-tom': [{ at: 'Wed, Nov 4', who: 'Stripe', what: `Added Leads in Billing and paid: setup, first month and ${firstDays()} of leads` }],
+  'ob-luis': [{ at: 'Wed, Nov 4', who: 'Stripe', what: `Signed up and paid: setup, first month and ${firstDays()} of leads` }],
+  'ob-hannah': [{ at: 'Tue, Nov 3', who: 'Stripe', what: `Signed up and paid: setup, first month and ${firstDays()} of leads` }],
   'ob-owen': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Campaign made: Kinward · Owen Fisher · DS-OWEN' }],
   'ob-derek': [{ at: 'Today, 8:40 AM', who: 'Sam Ellis', what: 'Ticked Campaign on' }, { at: 'Mon, Nov 2', who: 'Sam Ellis', what: 'Campaign made: Kinward · Derek Shaw · DS-DERE' }],
   'ob-ivy': [{ at: 'Wed, Nov 4', who: 'Sam Ellis', what: 'Marked done' }],

@@ -201,6 +201,6 @@ const SAMPLE = [
   { id: 's2', at: '2026-11-09T14:12:00', agent: 'Marcus Lee', kind: 'signup', cents: 121800, spend_cents: 20000, fee_cents: 2000, setup_cents: 29900, plan_cents: 69900, status: 'paid' },
   { id: 's3', at: '2026-11-09T09:30:00', agent: 'Brayden', kind: 'live_check', cents: 100, refunded_cents: 100, status: 'paid' },
   { id: 's4', at: '2026-11-08T20:00:00', agent: 'Sam Patel', kind: 'nightly', for_day: '2026-11-10', cents: 5500, spend_cents: 5000, fee_cents: 500, status: 'failed' },
-  { id: 's7', at: '2026-11-04T10:20:00', agent: 'Tom Alvarez', kind: 'product_add', products: ['leads'], note: `Added ${PRICES.tiers[0].label} · setup $${PRICES.setupFee}.00 · first month $${PRICES.tiers[0].monthly}.00 · first 2 days: $140.00 to your ads · $14.00 booking desk`,
-    cents: 115200, spend_cents: 14000, fee_cents: 1400, setup_cents: 29900, plan_cents: 69900, status: 'paid' },
+  { id: 's7', at: '2026-11-04T10:20:00', agent: 'Tom Alvarez', kind: 'product_add', products: ['leads'], note: `Added ${PRICES.tiers[0].label} · setup $${PRICES.setupFee}.00 · first month $${PRICES.tiers[0].monthly}.00 · first day: $70.00 to your ads · $7.00 booking desk`,
+    cents: 107500, spend_cents: 7000, fee_cents: 700, setup_cents: 29900, plan_cents: 69900, status: 'paid' },
 ]

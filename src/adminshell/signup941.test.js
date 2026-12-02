@@ -22,12 +22,12 @@ const ticket = (o = {}, launch = {}) => ({
 
 test('the launch checks are the plain steps, in order; no "checked" jargon anywhere', () => {
   assert.deepEqual(LAUNCH_CHECKS.map(x => x.label), [
-    'Paid: setup + first 2 days', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
+    'Paid: setup + first day', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
     'Test call reached the agent', 'App installed + test push answered',
   ])
   const all = launchChecks(ticket())
   assert.equal(all.ok, true)
-  assert.equal(all.list[0].label, 'Paid: setup + first 2 days ($1,141, Nov 10)')
+  assert.equal(all.list[0].label, 'Paid: setup + first day ($1,141, Nov 10)')
   assert.equal(all.list[1].label, 'States picked: LA, OK, TX')
   assert.equal(all.list[2].text, 'Mon–Fri 9:00 AM to 5:00 PM · Central')
   for (const f of ['./setup.js', './screens/Setup.jsx', './data.js']) assert.doesNotMatch(src(f), /States and spend checked/, f)

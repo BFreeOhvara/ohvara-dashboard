@@ -9,9 +9,9 @@
 --   * Servicing: $499 a month up to 100 clients (every client counts), +$299 per extra 100 (was +$200), counted on the
 --     bill date. $299 setup.
 --   * One $299 setup per account, whatever they take.
---   * First Fresh leads charge = setup + first month + the first paid days of spend (billing_settings.days_ahead, still
---     2: tomorrow is always paid, so a declined card never stops tomorrow's ads) + 10%. Brayden's spec said one day;
---     moving to 1 is a separate decision (it changes the decline rule and ~15 screen texts), not made here.
+--   * First Fresh leads charge = setup + first month + ONE day of spend + 10% (Brayden, Dec 2: billing_settings.days_ahead
+--     2 -> 1). Each evening at 8 PM tomorrow is charged; a declined card is retried at 8 AM and a day not paid when it
+--     starts brings no new leads (lead_spend_charge_result_p910 already words the notice by the charge's date).
 --
 -- How: price book version 4 (append-only: versions 1-3 stay; v4 is in effect from the day this runs). The engine
 -- already reads every price from the book; the functions below change only where v3's "Leads includes servicing"
@@ -38,6 +38,23 @@ insert into public.billing_price_book (version, effective_from, status, book, no
 
 -- 2. Your own leads: $15 per appointment or hot lead -----------------------------------------------------------------
 update public.reactivation_settings set delivered_cents = 1500, updated_at = now() where id;
+
+-- One day of lead spend ahead (Brayden, Dec 2). The engine reads it through lead_spend_days_ahead().
+update public.billing_settings set days_ahead = 1 where id;
+create or replace function public.launch_check_words(k text)
+ returns text language sql immutable set search_path to 'public'
+as $function$
+  select case k
+    when 'paid' then 'Paid: setup + first day'
+    when 'states' then 'States picked'
+    when 'hours' then 'Hours set'
+    when 'link' then 'Ad link + campaign saved'
+    when 'testLead' then 'Test lead arrived for this agent'
+    when 'testCall' then 'Test call reached the agent'
+    when 'app' then 'App installed + test push answered'
+    when 'profile' then 'States picked'
+    else k end
+$function$;
 
 -- 3. Upgrade nudge for uploaders --------------------------------------------------------------------------------------
 alter table public.billing_settings

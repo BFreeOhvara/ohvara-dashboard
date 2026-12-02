@@ -121,7 +121,7 @@ function Summary({ quote, rate, picked }) {
       {lines.map(l => <div key={l.key} className="lk-sum"><span>{l.label}</span><span className="lk-money">{cents(l.cents)}</span></div>)}
       {days > 0 && (
         <div className="lk-sum sc-lead">
-          <span>First {days} days of leads<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
+          <span>{days === 1 ? 'First day' : `First ${days} days`} of leads<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
           <span className="lk-money">{cents(quote.spend_cents + quote.fee_cents)}</span>
         </div>
       )}

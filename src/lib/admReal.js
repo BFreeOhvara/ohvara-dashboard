@@ -2,7 +2,7 @@
 // the admin screens read (src/adminshell/data.js, the sample door). No React, no Supabase: hooks/admRealData.js runs
 // the queries and hands the rows here. Anything with no backend yet comes back empty (a designed empty state), never
 // sample.
-import { PRICES } from './priceBook.js'
+import { PRICES, SETTINGS } from './priceBook.js'
 import { rememberPerson } from '../template/avatarHue.js'
 import { tierOf } from '../template/spendPlan.js'
 import { isTestProfile } from './testAccounts.js'
@@ -297,7 +297,7 @@ export function toOnboard(p, ctx = {}) {
       licence: !!p.npn, hours: p.working_hours_start || '', tz: p.timezone || '',
       card: ['active', 'trialing'].includes(p.billing_status) ? 'Card on file' : '', cardFailed: p.billing_status === 'past_due' ? 'past due' : '',
     },
-    paid: done.includes('paid') ? { on: shortDate(p.created_at), days: 2 } : null,
+    paid: done.includes('paid') ? { on: shortDate(p.created_at), days: SETTINGS.daysAhead } : null,
     ...launchOf(ctx.launch?.[p.id], done, ctx.now),
   }
 }
