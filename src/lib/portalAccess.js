@@ -7,9 +7,11 @@
 //   Not an agent, or comped:        open.
 //   Invited (signup_source missing or 'invite'): billingAccess, exactly as before
 //     self-signup existed: locked only when agent_billing_enforced is on.
-//   Self-signup: open only when agent_portal_access says unlocked. A Leads-only
-//     payer is open but can't submit (needsServicing). If the answer is unknown
-//     (the RPC is missing or errored) it stays locked.
+//   Self-signup (P1114): never locked out. They land on the real portal with
+//     nothing on and pay when they turn something on. servicing / leads come from
+//     agent_portal_access; without paid servicing (Servicing, or Leads which
+//     includes it) they can't submit or add clients (needsServicing). If the answer
+//     is unknown (the RPC is missing or errored) it reads as nothing on.
 
 const future = (iso, now) => !!iso && new Date(iso).getTime() > now
 
@@ -46,34 +48,26 @@ export function portalState(profile, access, settings, now = Date.now()) {
     return { ...open, locked, grace, servicing: !locked }
   }
 
-  if (!access || typeof access !== 'object' || typeof access.unlocked !== 'boolean') {
-    return { ...open, locked: true, servicing: false, self: true, unknown: true }
-  }
-  const locked = !access.unlocked
-  const servicing = !!access.servicing
+  const known = !!access && typeof access === 'object'
+  const servicing = known && !!access.servicing
   return {
     ...open,
-    locked,
     // A self-signup's failed renewal gets the same banner while the grace lasts.
-    grace: !locked && billingAccess(profile, true, now).grace,
+    grace: billingAccess(profile, true, now).grace,
     servicing,
-    leads: !!access.leads,
-    needsServicing: !locked && !servicing,
+    leads: known && !!access.leads,
+    needsServicing: !servicing,
     self: true,
+    unknown: !known,
   }
 }
 
-// Billing and Settings stay reachable so paying is always one click away. More
-// too for a self-signup: on a phone it's the way to Billing, Settings and Sign out.
+// A paused invited agent: Billing and Settings stay reachable so paying is always one click away.
 const PAUSED_PASS = ['/settings', '/agent/billing', '/agent/leads']
-const WELCOME_PASS = [...PAUSED_PASS, '/agent/more']
 const SERVICING_PAGES = ['/agent/submit', '/agent/book', '/agent/clients']
 
-// What a page shows for a portalState: 'open' | 'welcome' | 'paused' | 'servicing'.
+// What a page shows for a portalState: 'open' | 'paused' | 'servicing'.
 export function gateView(state, pathname) {
-  if (state.locked) {
-    if (state.self) return WELCOME_PASS.includes(pathname) ? 'open' : 'welcome'
-    return PAUSED_PASS.includes(pathname) ? 'open' : 'paused'
-  }
+  if (state.locked) return PAUSED_PASS.includes(pathname) ? 'open' : 'paused'
   return state.needsServicing && (SERVICING_PAGES.includes(pathname) || pathname.startsWith('/agent/clients/')) ? 'servicing' : 'open'
 }

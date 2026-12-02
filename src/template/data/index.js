@@ -280,7 +280,9 @@ const PACE_NOW = PACE_PREVIEW ? '2026-11-06T12:00' : SAMPLE_NOW
 export const DEFAULT_WEEK = Object.fromEntries(WEEK.map(d => [d, { on: !['Sat', 'Sun'].includes(d), start: '9:00 AM', end: d === 'Fri' ? '5:00 PM' : '6:00 PM' }]))
 // P955: what the sample agent bought. Default Leads + Reactivation (the screens as before); preview the other kinds with
 // ?products=reactivation (reactivation only), ?products=servicing (servicing only) or a mix (?products=servicing,reactivation).
-const SAMPLE_PICKED = (() => { const v = param('products'); const p = v ? norm(v.split(/[\s,+]+/)) : []; return p.length ? p : ['leads', 'reactivation'] })()
+// P1114: ?products=none previews a new self-signup with nothing on (no card either).
+const SAMPLE_NONE = param('products') === 'none'
+const SAMPLE_PICKED = (() => { if (SAMPLE_NONE) return []; const v = param('products'); const p = v ? norm(v.split(/[\s,+]+/)) : []; return p.length ? p : ['leads', 'reactivation'] })()
 const SAMPLE_LEADS = SAMPLE_PICKED.includes('leads')
 const SAMPLE_MONTHLY = SAMPLE_LEADS || SAMPLE_PICKED.includes('servicing')
 // The sample's past charges for what it bought: no lead spend or Growth plan without Leads, Servicing's plan with it.
@@ -334,7 +336,7 @@ const seed = {
     plan: 'paid', products: productsWord(SAMPLE_PICKED),
     // P955: picked = what they bought; next/nextFrom = a removal waiting for the next bill date (iso). leadsSetupPaid:
     // the Leads setup was paid (adding Leads again charges no setup); setupPaid (below): any setup was paid.
-    picked: SAMPLE_PICKED, next: null, nextFrom: null, leadsSetupPaid: SAMPLE_LEADS,
+    picked: SAMPLE_PICKED, ...(SAMPLE_NONE ? { self: true, signedUp: false } : {}), next: null, nextFrom: null, leadsSetupPaid: SAMPLE_LEADS,
     spend: { daily: 100 }, pending: null,
     // P921: the plan is saved (it no longer follows the spend). planMonth = this billing month (Nov 1 to Dec 1; the
     // sample's today is Nov 2). planNext = a scheduled move down ({ key, on }); ?plan=down previews one to Starter.
@@ -356,7 +358,7 @@ const seed = {
         { day: 'Tue, Nov 3', spend: 100, delivered: null, status: param('billing') === 'failed' ? 'failed' : 'paid' },
       ],
     },
-    card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: param('card') !== 'none' },
+    card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: param('card') !== 'none' && !SAMPLE_NONE },
     setupPaid: SAMPLE_MONTHLY ? 'Mon, Sep 28' : null,
     // P917: past charges (Billing shows tonight's on top): nightly lead spend + 12%, the monthly plan, the setup fee.
     charges: chargesFor([
@@ -443,7 +445,7 @@ const SAMPLE_LAUNCH = {
 function useLaunchSample() { return ok(SAMPLE_LAUNCH) }
 function useSettingsSample() { const s = useStore(); return ok(s.settings) }
 // P910: Your to-dos (calls to mark, the monthly check) and, apart, billing notices (a declined card: Fix card).
-function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: needsYouNow({ leads: s.leads, checks: canServe(pickedOf(s.billing)) ? checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS) : [], toSubmit: canServe(pickedOf(s.billing)) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
+function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: needsYouNow({ leads: s.leads, checks: canServe(pickedOf(s.billing), { strict: !!s.billing?.self }) ? checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS) : [], toSubmit: canServe(pickedOf(s.billing), { strict: !!s.billing?.self }) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
 function useSignupSample() {
   return useMemo(() => ok({
     covers: ['Booked appointments and live calls, at a daily spend you set', 'An AI caller that calls every new lead within seconds and books them on your calendar', 'Servicing that keeps your policies on the books', 'Your own portal and phone app'],

@@ -197,7 +197,7 @@ export function SignupCheckout({ portal, sectionRef }) {
       const r = await signupPay(supabase, { tier: lead ? plan : 'servicing', daily: lead ? daily : null, products: picked })
       if (r.status === 'paid') {
         setState({ busy: false, error: '', result: 'paid' })
-        await portal.unlock()
+        await portal.refreshAll()
       } else if (r.status === 'failed') {
         setState({ busy: false, error: r.failure || 'Your card was declined. Nothing was charged. Try another card.', result: 'failed' })
         setCard(null)

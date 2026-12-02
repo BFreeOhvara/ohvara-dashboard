@@ -1,5 +1,8 @@
 -- self_signup_lock — pgTAP checks for 190_self_signup_lock.sql: a self-signup agent
 -- who has paid for nothing is locked out in the database, not only in the UI.
+-- P1114 (migration 293): the lock now covers only other people's work and the servicing desk. Reference data
+-- (settings, carriers, training videos, wording, commission schedule) is open, and the agent's own workspace
+-- tables lost the write trigger. The checks below were turned around for those; see p1114_pay_wall.sql.
 --
 -- ROLLBACK-ONLY. CC runs this after migration 190 is applied, signed in as a test
 -- agent. It changes nothing: the whole file is one transaction that ends in
@@ -82,10 +85,11 @@ grant execute on function public.sl_rows(text) to authenticated;
 -- closed = a locked self-signup must see none of it (profiles: only itself).
 create temp table chk (t text primary key, closed boolean not null, n bigint);
 insert into chk (t, closed)
-select t, true from unnest(array['profiles', 'commission_schedule', 'recovery_config', 'training_videos', 'carriers',
-                                 'app_settings', 'notification_types', 'sms_consent_scripts', 'clients']) t;
+select t, true from unnest(array['profiles', 'clients']) t;
 insert into chk (t, closed)
-select t, false from unnest(array['agent_billing_tiers', 'membership_tiers', 'lead_prices', 'prepaid_topup_options']) t
+select t, false from unnest(array['agent_billing_tiers', 'membership_tiers', 'lead_prices', 'prepaid_topup_options',
+                                  'commission_schedule', 'recovery_config', 'training_videos', 'carriers',     -- P1114: open
+                                  'app_settings', 'notification_types', 'sms_consent_scripts']) t
  where to_regclass('public.' || t) is not null;
 update chk set n = public.sl_rows(t);
 grant select on chk to authenticated;
@@ -122,10 +126,9 @@ select ok(not has_function_privilege('authenticated', 'public.servicing_active(u
 select is((
   select count(*) from unnest(array[
     'policies', 'policy_fulfillment_details', 'policy_messages', 'policy_message_reads',
-    'direct_messages', 'direct_message_reads', 'messages', 'team_conversations', 'team_messages',
-    'agent_lead_settings', 'agent_duty', 'agent_licenses', 'agent_carrier_appointments', 'agent_monthly_goals',
+    'messages', 'team_conversations', 'team_messages', 'agent_duty',
     'leads', 'inbound_events', 'servicing_tasks', 'fulfillment_cancels',
-    'appointments', 'calls', 'closer_followups', 'training_progress', 'bug_reports']) t
+    'appointments', 'calls']) t   -- P1114: the agent's own workspace tables lost the trigger
    where to_regclass('public.' || t) is not null
      and not exists (select 1 from pg_trigger g
                       where g.tgrelid = to_regclass('public.' || t) and g.tgname = 'a0_block_locked_self_signup' and not g.tgisinternal)
@@ -136,8 +139,11 @@ select is((select count(*) from pg_trigger where tgrelid = 'public.policies'::re
 
 -- Every read policy the migration lists was closed (a policy renamed on the live
 -- database would be skipped by 190 and show up here).
-select ok(coalesce(p.qual, '') like '%is_locked_self_signup%',
-          format('a11 policy %s on %s is closed to a locked self-signup', l.pol, l.tbl))
+select ok((coalesce(p.qual, '') like '%is_locked_self_signup%') = (l.tbl not in ('commission_schedule', 'recovery_config',
+              'training_videos', 'carriers', 'app_settings', 'notification_types', 'sms_consent_scripts')),
+          format('a11 policy %s on %s is %s', l.pol, l.tbl, case when l.tbl in ('commission_schedule', 'recovery_config',
+              'training_videos', 'carriers', 'app_settings', 'notification_types', 'sms_consent_scripts')
+              then 'open again (P1114)' else 'closed to a locked self-signup' end))
   from (values
     ('profiles', 'profiles_select'), ('commission_schedule', 'commission_schedule_select_authenticated'),
     ('recovery_config', 'recovery_config_read'), ('training_videos', 'training_videos_select'),
@@ -253,12 +259,12 @@ select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-0000000
        set_config('role', 'authenticated', true);
 select throws_ok($$ insert into public.policies (agent_id, client_first_name, client_last_name)
                     values ('5e1f0000-0000-4000-8000-000000000001', 'No', 'Plan') $$,
-                 '42501', 'Choose a plan to unlock your portal.', 'd1 L cannot insert a policy');
+                 '42501', 'Turn on Leads or Servicing in Billing to use this.', 'd1 L cannot insert a policy');
 select throws_ok($$ insert into public.policies (agent_id, client_first_name, client_last_name, fulfillment_assigned)
                     values ('5e1f0000-0000-4000-8000-000000000001', 'No', 'Plan', true) $$,
-                 '42501', 'Choose a plan to unlock your portal.', 'd2 L cannot submit a deal either');
+                 '42501', 'Turn on Leads or Servicing in Billing to use this.', 'd2 L cannot submit a deal either');
 select throws_ok($$ select public.agent_set_booking_carrier('b00c0000-0000-4000-8000-000000000001', 'c0c0c0c0-0000-4000-8000-000000000001') $$,
-                 '42501', 'Choose a plan to unlock your portal.', 'd3 L cannot change their own policy through an agent RPC (security definer)');
+                 '42501', 'Turn on Leads or Servicing in Billing to use this.', 'd3 L cannot change their own policy through an agent RPC (security definer)');
 reset role;
 select is((select count(*) || '|' || coalesce(min(carrier_name), 'none') from public.policies where agent_id = '5e1f0000-0000-4000-8000-000000000001'), '1|none',
           'd4 nothing of L''s was saved or changed');
@@ -267,7 +273,7 @@ select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-0000000
        set_config('role', 'authenticated', true);
 select throws_ok($$ insert into public.policies (agent_id, client_first_name, client_last_name)
                     values ('5e1f0000-0000-4000-8000-000000000004', 'Lapsed', 'Plan') $$,
-                 '42501', 'Choose a plan to unlock your portal.', 'd5 P (lapsed) cannot insert a policy');
+                 '42501', 'Turn on Leads or Servicing in Billing to use this.', 'd5 P (lapsed) cannot insert a policy');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-000000000003","role":"authenticated"}', true),
@@ -319,7 +325,7 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-000000000004","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.sl_rows('commission_schedule') + public.sl_rows('training_videos') + public.sl_rows('clients'), 0::bigint,
+select is(public.sl_rows('clients'), 0::bigint,
           'e5 P (lapsed) is closed out of the same tables');
 select is((select count(*) from public.team_activity()), 0::bigint, 'e6 P gets no rows from team_activity');
 reset role;

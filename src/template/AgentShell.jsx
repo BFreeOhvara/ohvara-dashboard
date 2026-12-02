@@ -29,6 +29,8 @@ import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
+import { usePortal } from '../hooks/usePortalAccess'
+import { ServicingNeeded } from './Products955'
 
 // P956: no payments inside the phone app (P775 rule). Billing there is one line: it's managed on the website.
 function NativeBilling() {
@@ -44,6 +46,14 @@ const SCREENS = {
 }
 // P908: below 768 px these pages are the phone build (src/template/m); the rest keep their screen inside the phone frame.
 const PHONE = { overview: MOverview, leads: MLeads, lead: MLeads, calendar: MCalendar, clients: MClients, client: MClients, more: MMore }
+
+// P1114: Submit a sale and Clients need paid servicing (Servicing, or Leads which includes it); until then they show
+// the Start Servicing card. The rule is portalAccess.js gateView ('servicing'); invited agents never see it.
+const NEEDS_SERVICING = new Set(['submit', 'clients', 'client'])
+function ServicingGate({ children }) {
+  const { view } = usePortal()
+  return view === 'servicing' ? <ServicingNeeded /> : children
+}
 
 export default function AgentShell({ account }) {
   const { mode, canPreview, setView } = useDataMode()
@@ -66,7 +76,8 @@ export default function AgentShell({ account }) {
                 // P924: Request a service is gone; its old address lands on Clients.
                 if (key === 'requestService') return <Route key={key} path={path} element={<Navigate to={SHELL_ROUTES.clients} replace />} />
                 // Screens read the id as :id (the /template routes); the real client URL calls it :clientId.
-                return <Route key={key} path={path.replace(':clientId', ':id')} element={<Pick d={Screen} m={Screen === NativeBilling ? NativeBilling : PHONE[key]} />} />
+                const page = <Pick d={Screen} m={Screen === NativeBilling ? NativeBilling : PHONE[key]} />
+                return <Route key={key} path={path.replace(':clientId', ':id')} element={NEEDS_SERVICING.has(key) ? <ServicingGate>{page}</ServicingGate> : page} />
               })}
             </Route>
             <Route path="*" element={<Navigate to={SHELL_ROUTES.overview} replace />} />

@@ -242,10 +242,7 @@ function InboundTitle() {
 
 // What the header says over a gated page (usePortal's view), for a self-signup.
 const GATE_TITLES = {
-  welcome: { group: 'Today', label: 'Welcome', icon: Home, line: 'Pick what you need to open your portal' },
-  confirm: { group: 'Today', label: 'Welcome', icon: Home, line: 'Confirming your payment' },
-  unlocked: { line: 'Servicing is on' },
-  servicing: { line: 'Servicing plan needed to submit deals' },
+  servicing: { line: 'Servicing needed to submit sales' },
 }
 
 function PageTitle({ pathname }) {
@@ -271,7 +268,7 @@ function PageTitle({ pathname }) {
             {entry?.group && <><span className="ov-hgroup">{entry.group}</span><span className="ov-hgroup" aria-hidden="true">/</span></>}
             <h1 className="ov-hname">{name}</h1>
           </div>
-          <div className="ov-hline"><Plain>{view === 'servicing' && key === '/agent/clients' ? 'Servicing plan needed' : gate.line}</Plain></div>
+          <div className="ov-hline"><Plain>{view === 'servicing' && key === '/agent/clients' ? 'Servicing needed' : gate.line}</Plain></div>
         </div>
       </div>
     )

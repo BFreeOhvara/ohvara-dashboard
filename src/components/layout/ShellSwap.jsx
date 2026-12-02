@@ -94,8 +94,9 @@ function AdminOnly() {
   return <AdminBoundary><Suspense fallback={<Spinner />}><AdminShell account={account} /></Suspense></AdminBoundary>
 }
 
-// A locked, paused or welcome-step agent keeps today's gate (BillingGate on the old pages): the shell only
-// shows once the portal is open. usePortal only reads (the same check the old pages run).
+// A paused invited agent keeps today's gate (BillingGate on the old pages). P1114: everyone else gets the shell,
+// a new self-signup straight onto Overview with nothing on (the intro video opens on top once the shell mounts).
+// Without paid servicing, Submit and Clients show ServicingNeeded inside the shell (AgentShell). usePortal only reads.
 function OpenOnly({ old }) {
   const portal = usePortal()
   const { profile, signOut } = useAuth()
@@ -109,6 +110,6 @@ function OpenOnly({ old }) {
   }), [profile?.id, profile?.full_name, signOut, navigate])
   rememberPerson(account.id, account.name)
   if (portal.view === 'loading') return <Spinner />
-  if (portal.view !== 'open') return old
+  if (portal.view === 'paused') return old
   return <Suspense fallback={<Spinner />}><AgentShell account={account} /></Suspense>
 }

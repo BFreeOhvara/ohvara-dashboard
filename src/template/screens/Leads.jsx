@@ -259,7 +259,7 @@ export default function Leads() {
       <div className="fx-tools">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} /></label>
         <span className="tp-grow" />
-        {/* P952: bring a list of old leads; our AI calls them (Reactivate.jsx) */}
+        {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>
         {has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
       </div>

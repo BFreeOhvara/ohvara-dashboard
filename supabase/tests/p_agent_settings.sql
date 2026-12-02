@@ -398,9 +398,10 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9700000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select ok(public.is_locked_self_signup(), 'f10 L is locked');
 select is(public.my_agent_settings() ->> 'timezone', 'America/Chicago', 'f11 a locked self-signup can read its own settings');
-select is(public.pas_try('{"timezone":"America/Denver","on_duty_default":true}'), '42501|same', 'f12 a locked self-signup cannot save');
-select throws_ok($$ select public.save_my_agent_settings('{"on_duty_default":true}'::jsonb) $$,
-          '42501', 'Choose a plan to unlock your portal.', 'f13 and is told to choose a plan');
+-- P1114: no pay wall. An agent who hasn't turned anything on can still set up their own settings.
+select is(public.pas_try('{"timezone":"America/Denver","on_duty_default":true}'), 'saved', 'f12 a self-signup with nothing on can save');
+select lives_ok($$ select public.save_my_agent_settings('{"on_duty_default":false}'::jsonb) $$,
+          'f13 and is not told to choose a plan');
 reset role;
 update public.profiles set billing_status = 'active' where id = 'a9700000-0000-4000-8000-000000000001';
 set local role authenticated;

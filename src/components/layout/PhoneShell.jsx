@@ -169,7 +169,7 @@ export function PhoneShell({ children }) {
   const portal = usePortal()
   // Book a call hides the tab bar because it has its own back arrow. When the gate
   // replaces that page the arrow is gone, so the tab bar stays.
-  const gatedBook = pathname === '/agent/submit' && (portal.view === 'welcome' || portal.view === 'servicing')
+  const gatedBook = pathname === '/agent/submit' && portal.view === 'servicing'
   const tabs = (pathname !== '/agent/submit' || gatedBook) && !inChat
   const selfLocked = portal.self && portal.locked && !portal.loading
   const sub = SUB_PAGES[role][pathname]

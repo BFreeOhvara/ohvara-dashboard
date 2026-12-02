@@ -192,7 +192,7 @@ export function ADeedstone() {
         <label className="va-field"><span>Label</span><input value={add.label} placeholder="Dallas 3" maxLength={60} onChange={e => setAdd({ ...add, label: e.target.value })} /></label>
         <p className="ma-cap is-out">Used for</p>
         <div className="ma-seg am-seg" role="radiogroup" aria-label="Used for">
-          {[['main', 'Agents and new leads'], ['reactivation', 'Reactivation calls']].map(([k, w]) => <button key={k} type="button" role="radio" aria-checked={add.pool === k} className={`is-sky${add.pool === k ? ' is-on' : ''}`} onClick={() => setAdd({ ...add, pool: k })}>{w}</button>)}
+          {[['main', 'Agents and new leads'], ['reactivation', 'Own leads texts']].map(([k, w]) => <button key={k} type="button" role="radio" aria-checked={add.pool === k} className={`is-sky${add.pool === k ? ' is-on' : ''}`} onClick={() => setAdd({ ...add, pool: k })}>{w}</button>)}
         </div>
         <label className="va-field"><span>AI caller number id (only if the AI caller runs on Vapi)</span><input value={add.provider} maxLength={120} onChange={e => setAdd({ ...add, provider: e.target.value })} /></label>
         <button type="button" className="ma-btn is-solid is-tall ma-press am-wide" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={18} aria-hidden="true" />Add number</button>

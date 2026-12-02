@@ -8,7 +8,7 @@ import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../templat
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
 import { invokeBilling } from '../lib/billing'
-import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep } from '../lib/leadSpend'
+import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
 import { canServe } from '../lib/products.js'
@@ -274,6 +274,9 @@ export function useActivityReal() {
   return { data, isLoading: q.isLoading, error: q.error || null }
 }
 
+// P1114: a self-signup (not comped) pays per product: nothing on until they start something.
+const isSelf = profile => profile?.role === 'agent' && profile?.signup_source === 'self' && !profile?.billing_exempt
+
 // ── Billing (interim, until P884's my_billing is on the database): spend per type, nightly charge (P909), card state ───
 export function useBillingReal() {
   const { profile } = useAuth()
@@ -305,10 +308,13 @@ export function useBillingReal() {
     const daily = t => Math.round(((spend.find(r => r.inbound_type === t && !r.paused)?.weekly_cents || 0) / 7) / 100)
     const pr = q.data?.products
     const month = q.data?.plan?.month
+    const self = isSelf(profile)
     const b = {
-      plan: 'paid', products: pr ? productsWord(pr.picked) : profile?.has_servicing === false ? 'leads' : 'both',
+      plan: 'paid', products: pr?.picked?.length ? productsWord(pr.picked) : self ? 'none' : profile?.has_servicing === false ? 'leads' : 'both',
       // P955: picked + a removal waiting (next from nextFrom), the setups paid, the bill month.
       ...(pr ? { picked: pr.picked, next: pr.next, nextFrom: pr.nextFrom, setupPaid: pr.setupPaid, leadsSetupPaid: pr.leadsSetupPaid, signedUp: pr.signedUp } : {}),
+      // P1114: a self-signup's picks are exactly what's on (empty = nothing yet; pickedOf reads b.self).
+      ...(self ? { self: true, picked: pr?.picked || [], signedUp: !!pr?.signedUp } : {}),
       ...(month?.next ? { planMonth: { today: now.slice(0, 10), start: month.start, next: month.next } } : {}),
       ...(q.data?.plan?.tier ? { tier: q.data.plan.tier } : {}),
       // P889: one daily spend (the old per-type rows add up until p889's lead_product_set is live).
@@ -317,12 +323,14 @@ export function useBillingReal() {
       take: { mode: 'both', hours: settings.data?.week || DEFAULT_LIVE_HOURS, tz: settings.data?.timeZone || profile?.timezone || DEFAULT_TZ },
       // P909: lead spend is charged nightly; until the P909 reads are live, the balance stands in as credit.
       nightly: { at: 'Tonight, 8 PM', forDay: 'tomorrow', nights: [], credit: Math.max(0, (balance?.balance_cents || 0) / 100) },
-      card: { label: null, onFile: true },
+      // P1114: the real card (card_check's "Visa ending 4242"). A self-signup without one has no card; an invited
+      // agent's card lives on their old Stripe subscription, so it reads as on file as before.
+      card: pr?.card || (self ? { label: null, onFile: false } : { label: null, onFile: true }),
       va: { on: false, hours: 0, rate: 0 }, bought: { week: boughtOf(leads.data, weekFrom), month: boughtOf(leads.data, monthFrom) }, saved: [], paused: pausedOf(q.data?.pause), cancel: null,
       payment: { card: null, failed: profile?.billing_status === 'past_due' || profile?.billing_status === 'unpaid' },
       next_charge: 'Tonight, 8 PM', nextBill: month?.next ? dayWord(month.next) : null, servicing: { status: 'active', next: null }, cancellations: null, history: [], real: true,
     }
-    return { ...b, submitted: clients.data.length, nightNow: nightlyOf(b.nightly, b.spend, b.plan), expected: expected(b.spend, b.take.mode), servicing: { ...b.servicing, status: b.products === 'leads' ? 'off' : 'active' } }
+    return { ...b, submitted: clients.data.length, nightNow: nightlyOf(b.nightly, b.spend, b.plan), expected: expected(b.spend, b.take.mode), servicing: { ...b.servicing, status: b.products === 'leads' || b.products === 'none' ? 'off' : 'active' } }
   }, [q.data, profile, now, clients.data.length, leads.data, settings.data])
   return { data, isLoading: q.isLoading, error: q.error || null }
 }
@@ -338,7 +346,7 @@ export function useNeedsReal() {
   const now = useWallNow()
   const data = useMemo(() => ({
     // P1107: the servicing checks only with a plan that includes servicing.
-    now: needsYouNow({ leads: leads.data, checks: canServe(billing.data?.picked) ? checkLists(clients.data, now.slice(0, 10)) : [], toSubmit: canServe(billing.data?.picked) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
+    now: needsYouNow({ leads: leads.data, checks: canServe(billing.data?.picked, { strict: !!billing.data?.self }) ? checkLists(clients.data, now.slice(0, 10)) : [], toSubmit: canServe(billing.data?.picked, { strict: !!billing.data?.self }) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
     fyi: forYourInfo({ leads: leads.data }),
     notices: billingNeedsOf(billing.data),
   }), [leads.data, clients.data, billing.data, now])
@@ -446,7 +454,7 @@ export function useLaunchReal() {
 // ── Actions: the writes that already have a backend, exactly as the old pages made them. Everything else says it
 // starts soon and changes nothing (the door list in brain/ohvara/agent-backend-map.md). ─────────────────────────
 export function useActionsReal() {
-  const { profile } = useAuth()
+  const { profile, refreshProfile } = useAuth()
   const me = profile?.id
   const qc = useQueryClient()
   const note = useNote()
@@ -458,6 +466,17 @@ export function useActionsReal() {
     const later = text => setTimeout(() => note(text), 60)
     const soon = what => () => later(`${what} starts soon. Nothing changed yet`)
     const again = () => qc.invalidateQueries({ queryKey: ['p848'] })
+    // P1114: after a Start (paid or not), the profile and the portal's access are read again too, so what was paid
+    // opens (Submit, Clients) without a reload.
+    const afterPay = async () => {
+      again()
+      try { await refreshProfile?.() } catch { /* the next read catches up */ }
+      qc.invalidateQueries({ queryKey: ['portal-access'] })
+    }
+    // P1114: a self-signup who never signed up starts their first product through the sign-up charge
+    // (lead-spend signup → billing_signup_start, products [one]); everyone else adds it (lead-spend product_add).
+    const fresh = () => isSelf(profile) && !qc.getQueryData(['p848', 'billing', me])?.products?.signedUp
+    const asSignup = x => ({ tier: x.product === 'leads' ? x.tier : 'servicing', daily: x.product === 'leads' ? x.daily : null, products: [x.product] })
     const run = async (p, fail = 'Could not save. Nothing changed') => {
       try { const { error } = await p; if (error) throw error; again() } catch (e) { later(e?.message && !/fetch|network/i.test(e.message) ? `${fail}: ${e.message}` : fail) }
     }
@@ -517,8 +536,10 @@ export function useActionsReal() {
       setProducts: soon('Switching products here'),
       // P955: Billing → Your products. The server quotes and charges (lead-spend product_add); errors keep their code
       // (lead-spend: .code, the RPCs: .hint) for the screen's words. Every add, remove and keep reloads billing.
-      quoteProduct: q => productQuote(supabase, q),
-      addProduct: async q => { try { return await productAdd(supabase, q) } finally { again() } },
+      quoteProduct: q => (fresh() ? signupQuote(supabase, asSignup(q)) : productQuote(supabase, q)),
+      addProduct: async q => { try { return fresh() ? await signupPay(supabase, asSignup(q)) : await productAdd(supabase, q) } finally { await afterPay() } },
+      // P1114: the card form saved a card (agent-billing set_default_card): record brand + last 4, then reload billing.
+      cardSaved: async () => { try { await cardCheck(supabase) } catch { /* the label shows on the next check */ } finally { again() } },
       removeProduct: async p => { try { return await productRemove(supabase, p) } finally { again() } },
       keepProduct: async p => { try { return await productKeep(supabase, p) } finally { again() } },
       loadDetails: () => loadSignupDetails(supabase),
@@ -569,7 +590,7 @@ export function useActionsReal() {
       },
       bookFulfillmentCall: soon('Booking a team call from here'),
     }
-  }, [me, qc, note, clients, leads, tz])
+  }, [me, qc, note, clients, leads, tz, profile, refreshProfile])
 }
 
 export const useSignupReal = () => ({ data: { covers: ['Booked appointments and live calls, at a daily spend you set', 'An AI caller that calls every new lead within seconds and books them on your calendar', 'Servicing that keeps your policies on the books', 'Your own portal and phone app'] }, isLoading: false, error: null })

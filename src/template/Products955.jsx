@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight } from 'lucide-react'
+import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, CreditCard, ExternalLink } from 'lucide-react'
 import { useSampleActions, useDataSource } from './data'
 import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
@@ -11,6 +11,8 @@ import { deskParts } from '../lib/bookingDesk'
 import { DeskInfo } from '../components/agent/DeskInfo'
 import { SignupDetails } from '../components/agent/SignupDetails'
 import { emptyDetails, fromSaved, detailsMissing, NOT_TAKING } from '../lib/signupDetails'
+import { isNativeApp, openExternal, webUrl } from '../lib/native'
+import { FirstRun } from './DataState'
 import { stateOf, costOf, canRemove, removeWords, quoteLines, chargeSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
 import '../components/agent/signupCheckout.css'
 import './bill910.css'
@@ -18,12 +20,62 @@ import './products955.css'
 
 // P955 — Billing → Your products: Leads, Servicing, Reactivation, in any mix. Each shows its one-liner, its price and
 // its state: On (what it costs), Not added (Add) or Ends <date> (Keep). Remove is a quiet text button with a confirm:
-// Leads and Servicing end on the next bill date, Reactivation at once (lists already paid keep calling). Adding
+// Leads and Servicing end on the next bill date, Reactivation at once (lists already started keep texting). Adding
 // Servicing or Leads opens a drawer with the server's quote (productsView.js quoteLines) and Pay; Leads also asks the
 // sign-up details (states, hours, live transfers) and saves them first. Reactivation is free to add and takes them to
 // Leads → Import leads. Sample: nothing is charged (?pay=declined previews a declined card).
 
 const sampleWords = src => (src === 'sample' ? ' Sample only, nothing was charged.' : '')
+
+// P1114: the card is asked for at the moment something is turned on: Stripe's own fields (StripeForms CardForm:
+// agent-billing setup_card → Payment Element → set_default_card), then lead-spend card_check records brand + last 4.
+const CardForm = lazy(() => import('../components/agent/StripeForms').then(m => ({ default: m.CardForm })))
+
+// The secure card form, open. onDone runs after the card is saved (real: card_check + reload) or on Cancel.
+export function CardFormInline({ onDone }) {
+  const { cardSaved } = useSampleActions()
+  const note = useNote()
+  return (
+    <Suspense fallback={<p className="pb-note"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Opening the secure card form…</p>}>
+      <CardForm onCancel={onDone} onSaved={async () => { await cardSaved?.(); note('Card saved'); onDone() }} />
+    </Suspense>
+  )
+}
+
+// The card step inside a Start drawer: nothing when a card is on file, else Add your card (the secure form opens
+// in place). Sample: Add your card fills in a sample card.
+export function CardStep({ line = 'Add a card to start. Nothing is charged until you press Pay.' }) {
+  const { b } = useProducts()
+  const { addCard } = useSampleActions()
+  const src = useDataSource()
+  const note = useNote()
+  const [adding, setAdding] = useState(false)
+  if (b.card?.onFile && !adding) return null
+  return (
+    <div className="pr-card" data-step="card">
+      {adding ? <CardFormInline onDone={() => setAdding(false)} /> : <>
+        <p className="pb-note">{line}</p>
+        <button type="button" className="tp-btn ov-ghost" onClick={() => {
+          if (src === 'sample') { addCard?.(); note('Card added. Sample only'); return }
+          setAdding(true)
+        }}><CreditCard size={15} aria-hidden="true" />Add your card</button>
+      </>}
+    </div>
+  )
+}
+
+// P1114: every Start opens Billing with that product's drawer. In the phone app nothing is sold (P775): it opens the
+// Ohvara website's Billing page instead.
+const billingAdd = product => `${paths.billing()}?add=${product}`
+export function StartLink({ product, className = 'tp-btn ov-ghost', children }) {
+  if (isNativeApp()) {
+    return (
+      <button type="button" className={className} data-start={product}
+        onClick={() => openExternal(webUrl(billingAdd(product)))}>{children}<ExternalLink size={14} aria-hidden="true" /></button>
+    )
+  }
+  return <Link to={billingAdd(product)} className={className} data-start={product}>{children}</Link>
+}
 
 // The quote as rows; the last is the total.
 function QuoteRows({ q, err }) {
@@ -93,17 +145,16 @@ function PayButton({ busy, q, ok, onPay, word = 'add' }) {
   )
 }
 
-const NoCard = () => <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />Add a card first, in Payment method. Nothing is charged until you pay.</p>
 
 export function ServicingDrawer({ open, onClose }) {
-  const { b } = useProducts()
+  const { b, picked } = useProducts()
   const quote = useQuote(open, { product: 'servicing' })
   const [st, pay, reset] = usePay('Servicing', onClose)
   const [was, setWas] = useState(open)
   if (open !== was) { setWas(open); if (open) reset() }
   const noCard = b.card && !b.card.onFile
   return (
-    <Drawer open={open} onClose={onClose} title="Add Servicing" sub={PRODUCTS.servicing.line}
+    <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Servicing' : 'Start Servicing'} sub={PRODUCTS.servicing.line}
       footer={<><PayButton busy={st.busy} q={quote.q} ok={!noCard} onPay={() => pay({ product: 'servicing' })} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <ul className="pr-facts">
         <li>{PRODUCTS.servicing.price}, up to {PRICES.servicingBase} clients. Then <span className="tp-money">${PRICES.servicingStepPrice}</span> a month for each {PRICES.servicingStep} more.</li>
@@ -111,7 +162,7 @@ export function ServicingDrawer({ open, onClose }) {
         <li>Month to month. Remove it any time; it ends on your next bill date.</li>
       </ul>
       <QuoteRows q={quote.q} err={quote.err} />
-      {noCard && <NoCard />}
+      {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
     </Drawer>
   )
@@ -119,7 +170,7 @@ export function ServicingDrawer({ open, onClose }) {
 
 // Add Leads: the plan band and daily spend (SignupCheckout's PlanPicker pattern), the sign-up details, the quote, Pay.
 export function LeadsDrawer({ open, onClose }) {
-  const { b } = useProducts()
+  const { b, picked } = useProducts()
   const { loadDetails, saveDetails } = useSampleActions()
   const [tier, setTier] = useState('growth')
   const [daily, setDaily] = useState(100)
@@ -149,7 +200,7 @@ export function LeadsDrawer({ open, onClose }) {
 
   const pick = k => { setTier(k); setDaily(d => clampDaily(PRICES.tiers.find(x => x.key === k), d)) }
   return (
-    <Drawer open={open} onClose={onClose} title="Add Leads" sub={PRODUCTS.leads.line}
+    <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Leads' : 'Start Leads'} sub={PRODUCTS.leads.line}
       footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0 && !noCard} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="bl910 pr-leads">
         <div className="pr-tiers">
@@ -170,25 +221,29 @@ export function LeadsDrawer({ open, onClose }) {
       </div>
       <SignupDetails value={details} onChange={setDetails} notTaking={notTaking} missing={missing} />
       <QuoteRows q={quote.q} err={quote.err} />
+      <p className="pb-note" data-line="leads-start">Leads start once your first payment goes through.</p>
       {missing.length > 0 && (
         <div className="sc-miss" data-testid="pr-missing"><b>Before you pay</b><ul>{missing.map(m => <li key={m.key + m.text}>{m.text}</li>)}</ul></div>
       )}
-      {noCard && <NoCard />}
+      {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
     </Drawer>
   )
 }
 
-// Import leads: adds Your own leads (no charge) when it isn't on, then opens Leads → Import leads.
-function useStartList() {
+// Import leads: opens Leads → Import leads when Your own leads is on. P1114: adding it needs a card on file first; without
+// one it opens the Your own leads drawer on Billing (card, then add). Drafts stay free; Start list keeps its card check.
+function useStartList(onAdd) {
   const { addProduct } = useSampleActions()
-  const { has } = useProducts()
+  const { has, b } = useProducts()
   const navigate = useNavigate()
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const go = () => navigate(`${paths.leads()}?react=1`)
   const start = async () => {
     if (has('reactivation')) return go()
+    if (isNativeApp()) return openExternal(webUrl(billingAdd('reactivation')))
+    if (b.card && !b.card.onFile) return onAdd ? onAdd('reactivation') : navigate(billingAdd('reactivation'))
     setBusy(true)
     try {
       const r = await addProduct({ product: 'reactivation' })
@@ -200,6 +255,41 @@ function useStartList() {
     } catch (e) { setBusy(false); note(failWords(e)) }
   }
   return [busy, start]
+}
+
+// Add Your own leads (P1114): free to add and to upload, but a card goes on file first.
+export function ReactivationDrawer({ open, onClose }) {
+  const { b } = useProducts()
+  const { addProduct } = useSampleActions()
+  const navigate = useNavigate()
+  const note = useNote()
+  const src = useDataSource()
+  const [st, setSt] = useState({ busy: false, err: '' })
+  const noCard = b.card && !b.card.onFile
+  const add = async () => {
+    setSt({ busy: true, err: '' })
+    try {
+      const r = await addProduct({ product: 'reactivation' })
+      const w = addResultWords(r, 'Your own leads')
+      if (!w.ok) { setSt({ busy: false, err: w.text }); return }
+      setSt({ busy: false, err: '' })
+      note(`Your own leads added. Import your first list from Leads.${sampleWords(src)}`)
+      onClose()
+      navigate(`${paths.leads()}?react=1`)
+    } catch (e) { setSt({ busy: false, err: failWords(e) }) }
+  }
+  return (
+    <Drawer open={open} onClose={onClose} title="Upload your own leads" sub={PRODUCTS.reactivation.line}
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={noCard || st.busy} onClick={add} data-testid="pr-add-own">{st.busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Adding…</> : 'Add Your own leads'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      <ul className="pr-facts">
+        <li>Free to upload. Nothing monthly, no setup fee.</li>
+        <li><span className="tp-money">{PRODUCTS.reactivation.price}</span>. We text every lead for you.</li>
+        <li>When you start a list we check your card with a <span className="tp-money">$1</span> hold.</li>
+      </ul>
+      {noCard && <CardStep line="Add a card first. Nothing is charged today." />}
+      {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
+    </Drawer>
+  )
 }
 
 // P969 — products live inside the Billing plan card (no separate box). The rows show what this agent has (Servicing, Your
@@ -261,9 +351,9 @@ export function ManageDrawer({ product, open, onClose }) {
 }
 
 // The plan card's product lines: only what this agent has (or is about to have). Leads is the card's hero.
-export function PlanProductRows({ onManage, charged = '' }) {
+export function PlanProductRows({ onManage, onAdd, charged = '' }) {
   const { b } = useProducts()
-  const [listBusy, startList] = useStartList()
+  const [listBusy, startList] = useStartList(onAdd)
   const sv = stateOf(b, 'servicing')
   const rx = stateOf(b, 'reactivation')
   const ld = stateOf(b, 'leads')
@@ -301,26 +391,27 @@ export function PlanProductRows({ onManage, charged = '' }) {
 // The plan card's quiet adds and the one removal that has no other home: Add servicing, Import leads, Remove Leads.
 export function PlanProductActions({ onAdd, onManage, noServicing = false }) {
   const { b, picked } = useProducts()
-  const [listBusy, startList] = useStartList()
+  const [listBusy, startList] = useStartList(onAdd)
   const sv = stateOf(b, 'servicing')
   const rx = stateOf(b, 'reactivation')
   const ld = stateOf(b, 'leads')
   return (
     <>
       {!noServicing && sv.kind === 'off' && ld.kind === 'off' && <button type="button" className="tp-btn ov-ghost" onClick={() => onAdd('servicing')} data-add="servicing"><ShieldCheck size={15} aria-hidden="true" />Add servicing</button>}
-      {rx.kind === 'off' && <button type="button" className="tp-btn ov-ghost" disabled={listBusy} onClick={startList} data-import="own"><RotateCcw size={15} aria-hidden="true" />Import leads</button>}
+      {rx.kind === 'off' && <button type="button" className="tp-btn ov-ghost" disabled={listBusy} onClick={startList} data-import="own"><RotateCcw size={15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
       {ld.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => onManage('leads')} data-manage="leads">Remove Leads</button>}
     </>
   )
 }
 
-// The drawers Billing opens for products. panel: 'leads' | 'servicing' (add) or 'manage-<product>'.
+// The drawers Billing opens for products. panel: 'leads' | 'servicing' | 'reactivation' (add) or 'manage-<product>'.
 export function ProductDrawers({ panel, close }) {
   const manage = typeof panel === 'string' && panel.startsWith('manage-') ? panel.slice(7) : null
   return (
     <>
       <LeadsDrawer open={panel === 'leads'} onClose={close} />
       <ServicingDrawer open={panel === 'servicing'} onClose={close} />
+      <ReactivationDrawer open={panel === 'reactivation'} onClose={close} />
       <ManageDrawer product={manage} open={!!manage} onClose={close} />
     </>
   )
@@ -332,21 +423,51 @@ export function ProductDrawers({ panel, close }) {
 export function AddServicingCard({ leads = [], className = '' }) {
   const { serve } = useProducts()
   if (serve || !leads.some(l => l.stage === 'sold')) return null
-  return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="servicing">Want us to keep these on the books? <Link to={`${paths.billing()}?add=servicing`} className="tp-link">Add Servicing<ArrowRight size={14} aria-hidden="true" /></Link></p>
+  return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="servicing">Want us to keep these on the books? <StartLink product="servicing" className="tp-link">Add Servicing<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
 }
 
 export function AddLeadsCard({ compact = false, className = '' }) {
-  const { suggest } = useProducts()
+  const { suggest, picked } = useProducts()
+  if (!compact && picked.length === 0) return <NothingOnCard className={className} />
   if (suggest !== 'leads') return null
-  const to = `${paths.billing()}?add=leads`
   if (compact) {
-    return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="leads">Want new people too? <Link to={to} className="tp-link">Add Leads<ArrowRight size={14} aria-hidden="true" /></Link></p>
+    return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="leads">Want new people too? <StartLink product="leads" className="tp-link">Add Leads<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
   }
   return (
     <section className={`fx-tile pr-suggest ${className}`.trim()} aria-label="Add Leads" data-suggest="leads">
       <span className="pr-ic is-leads"><PhoneIncoming size={17} aria-hidden="true" /></span>
       <span className="tp-grow"><b>Add Leads</b><small>{PRODUCTS.leads.line} <span className="tp-money">{PRODUCTS.leads.price}</span>.</small></span>
-      <Link to={to} className="tp-btn ov-ghost">See Leads</Link>
+      <StartLink product="leads">See Leads</StartLink>
     </section>
+  )
+}
+
+// P1114: a new agent lands on Overview with nothing on. One calm card with the three ways to start; they pay only then.
+export function NothingOnCard({ className = '' }) {
+  return (
+    <section className={`fx-tile pr-nothing ${className}`.trim()} aria-label="Nothing on yet" data-suggest="start">
+      <span className="pr-nothing-t"><b>Nothing is on yet</b><small>Your portal is ready. Start what you need. You only pay when you start something.</small></span>
+      <div className="tp-row tp-wrap">
+        <StartLink product="leads" className="tp-primary fx-accent"><PhoneIncoming size={15} aria-hidden="true" />Start Leads</StartLink>
+        <StartLink product="servicing"><ShieldCheck size={15} aria-hidden="true" />Start Servicing</StartLink>
+        <StartLink product="reactivation"><RotateCcw size={15} aria-hidden="true" />Upload your own leads</StartLink>
+      </div>
+    </section>
+  )
+}
+
+// P1114: Submit a sale and Clients need Servicing (or Leads, which includes servicing of what's sold). Shown in their
+// place until one is paid.
+export function ServicingNeeded() {
+  return (
+    <div className="tp-page fx-page">
+      <FirstRun icon={ShieldCheck} title="Start Servicing to submit sales"
+        sub="Servicing keeps the policies you submit on the books: payments, changes and cancellations. Leads includes it for the leads you sell.">
+        <div className="tp-row tp-wrap">
+          <StartLink product="servicing" className="tp-primary fx-accent">Start Servicing</StartLink>
+          <StartLink product="leads">Start Leads</StartLink>
+        </div>
+      </FirstRun>
+    </div>
   )
 }

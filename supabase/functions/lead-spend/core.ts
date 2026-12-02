@@ -411,7 +411,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
       }
       case 'reactivation_pay':
         // P952's pay-per-list is retired (P957): lists are free; each delivered appointment or live call is charged.
-        return json({ error: 'Lists are free to start now. You pay for each appointment or live call we deliver.', code: 'retired' }, 410)
+        return json({ error: 'Lists are free to start now. You pay for each booking or hot lead our texts deliver.', code: 'retired' }, 410)
       case 'reactivation_start': {
         if (typeof body.list_id !== 'string' || !/^[0-9a-f-]{36}$/.test(body.list_id)) return json({ error: 'Pick a list' }, 400)
         const pi = typeof body.pi === 'string' && /^pi_[A-Za-z0-9_]+$/.test(body.pi) ? body.pi : null

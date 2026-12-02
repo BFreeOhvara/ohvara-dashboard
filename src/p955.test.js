@@ -98,7 +98,7 @@ test('removeWords: next bill date for monthly products, at once for Reactivation
   assert.match(w.lines.join(' '), /keep your portal and Your own leads/)
   const two = removeWords({ ...b, picked: ['leads', 'servicing'] }, 'servicing')
   assert.doesNotMatch(two.lines.join(' '), /portal and Your own leads/)
-  assert.deepEqual(removeWords(b, 'reactivation').lines[0], 'Lists already started keep calling, and each appointment or live call is still charged.')
+  assert.deepEqual(removeWords(b, 'reactivation').lines[0], 'Lists already started keep texting, and each appointment or hot lead is still charged.')
 })
 
 test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today next month. Leads on Servicing: the difference', () => {

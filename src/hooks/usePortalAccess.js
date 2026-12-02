@@ -1,14 +1,14 @@
-import { useCallback, useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useCallback } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { invokeBilling, portalState, gateView } from '../lib/billing'
-import { isNativeApp } from '../lib/native'
 import { useAuth } from './useAuth'
 import { useAppSettings } from './useAppSettings'
 
-// Dev only: ?portalstub=none|servicing|leads|leads_only|unknown|invited feeds the
-// rule without a database, and sticks for the tab so links keep the state
+// Dev only: ?portalstub=none|servicing|leads|unknown|invited feeds the
+// rule without a database (none = a fresh self-signup with nothing on; leads = paid
+// Leads, which includes servicing of what's sold), and sticks for the tab so links keep the state
 // (?portalstub=off clears it). The whole branch drops out of a production build.
 function devStub() {
   if (!import.meta.env.DEV) return null
@@ -20,7 +20,6 @@ function devStub() {
     none: { access: access(false, false) },
     servicing: { access: access(true, false) },
     leads: { access: access(true, true) },
-    leads_only: { access: access(false, true) },
     unknown: { access: 'unknown' },
     invited: { invited: true, access: null },
   }[stub] || null
@@ -63,56 +62,27 @@ export function usePortalAccess(realProfile) {
   return { profile, access: q.isError ? 'unknown' : q.data ?? null, loading: q.isPending, check }
 }
 
-// The "You're in" moment: one time, in memory, so a reload shows the normal Overview.
-const momentKey = id => ['portal-unlocked-moment', id]
-
 // The rule, the view for this page and the moves the gate needs. view:
-//   open | paused | welcome | servicing   gateView
+//   open | paused | servicing   gateView
 //   loading    a self-signup's answer isn't in yet: nothing rather than a flash
-//   confirm    back from Stripe (?session_id on /agent)
-//   unlocked   the "You're in" moment
+// P1114: no welcome, confirm or "You're in" views any more: a self-signup lands on the real portal with nothing on.
 export function usePortal() {
   const { profile: realProfile, refreshProfile } = useAuth()
-  const { pathname, search } = useLocation()
-  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const qc = useQueryClient()
   const { profile, access, loading, check } = usePortalAccess(realProfile)
   const { data: settings } = useAppSettings()
   const state = portalState(profile, access, settings)
 
-  const { data: moment } = useQuery({
-    queryKey: momentKey(profile?.id), queryFn: () => false, initialData: false, enabled: false,
-  })
-  const setMoment = useCallback(on => qc.setQueryData(momentKey(profile?.id), on), [qc, profile?.id])
-
-  const onHome = pathname === '/agent' && state.self
   let view = gateView(state, pathname)
-  if (onHome && moment) view = 'unlocked'
-  else if (onHome && !isNativeApp() && new URLSearchParams(search).has('session_id')) view = 'confirm'
-  else if (loading) view = 'loading'
+  if (loading) view = 'loading'
 
-  // Paid: pick up the new profile and whatever was closed while locked (no reload).
+  // Paid: pick up the new profile and whatever opened (no reload).
   const refreshAll = useCallback(async () => {
     await refreshProfile()
     await qc.invalidateQueries()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qc])
 
-  // Back from checkout and it went through: the moment, on a clean /agent.
-  const unlock = useCallback(async () => {
-    setMoment(true)
-    navigate('/agent', { replace: true })
-    await refreshAll()
-  }, [setMoment, navigate, refreshAll])
-
-  return { ...state, profile, loading, view, check, unlock, refreshAll, setMoment, moment }
-}
-
-// Leaving the moment for another page ends it.
-export function useEndMomentOffHome(portal) {
-  const { pathname } = useLocation()
-  const { moment, setMoment } = portal
-  useEffect(() => {
-    if (moment && pathname !== '/agent') setMoment(false)
-  }, [moment, setMoment, pathname])
+  return { ...state, profile, loading, view, check, refreshAll }
 }

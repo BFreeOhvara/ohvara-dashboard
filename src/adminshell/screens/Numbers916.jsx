@@ -172,7 +172,7 @@ export function DeedstoneNumbers() {
             <Field label="Twilio number"><PhoneInput value={add.phone} onChange={d => setAdd({ ...add, phone: d })} /></Field>
             <Field label="Label"><input value={add.label} placeholder="Dallas 3" maxLength={60} onChange={e => setAdd({ ...add, label: e.target.value })} /></Field>
             {/* P952: reactivation numbers call only old-lead lists, so a complaint there never touches the agents' numbers */}
-            <div className="tp-field"><span>Used for</span><Seg label="Used for" value={add.pool} onChange={v => setAdd({ ...add, pool: v })} options={[{ key: 'main', label: 'Agents and new leads' }, { key: 'reactivation', label: 'Reactivation calls' }]} /></div>
+            <div className="tp-field"><span>Used for</span><Seg label="Used for" value={add.pool} onChange={v => setAdd({ ...add, pool: v })} options={[{ key: 'main', label: 'Agents and new leads' }, { key: 'reactivation', label: 'Own leads texts' }]} /></div>
             <Field label="AI caller number id" hint="Only if the AI caller runs on Vapi"><input value={add.provider} maxLength={120} onChange={e => setAdd({ ...add, provider: e.target.value })} /></Field>
             <button type="button" className="tp-primary fx-accent" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={16} aria-hidden="true" />Add number</button>
           </div>

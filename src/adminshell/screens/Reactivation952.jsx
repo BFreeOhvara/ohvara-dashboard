@@ -20,7 +20,7 @@ export function ReactivationView() {
   const [edit, setEdit] = useState(null)
   const [busy, setBusy] = useState(false)
   const s = v.settings
-  if (v.missing) return <Empty title="Importing leads isn’t set up yet" sub="It needs migration 267. Nothing is called until then." />
+  if (v.missing) return <Empty title="Importing leads isn’t set up yet" sub="It needs migration 267. Nothing is texted until then." />
   if (!s) return null
   const run = async (fn, ok) => { setBusy(true); try { await fn(); note(ok + (src === 'real' ? '' : ' (sample)')) } catch (e) { note(e.message) } finally { setBusy(false) } }
   const open = () => setEdit({ price: String(s.delivered_cents / 100), secs: String(s.transfer_min_secs), untilPaid: String(s.new_until_paid),
@@ -90,14 +90,14 @@ export function ReactivationView() {
                 <div className="rx-adm-acts">
                   {l.status === 'working'
                     ? <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(() => v.pause(l.id, true), `${l.name} paused`)}><PauseCircle size={15} aria-hidden="true" />Pause</button>
-                    : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(() => v.pause(l.id, false), `${l.name} calling again`)}><PlayCircle size={15} aria-hidden="true" />Resume</button>}
+                    : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(() => v.pause(l.id, false), `${l.name} texting again`)}><PlayCircle size={15} aria-hidden="true" />Resume</button>}
                 </div>
               )}
             </li>
           )
         })}
       </ul>
-      <Drawer open={!!edit} onClose={() => setEdit(null)} title="Your own leads settings" sub="The price applies to appointments and live calls from now on; limits, tries and the pause limit to every list."
+      <Drawer open={!!edit} onClose={() => setEdit(null)} title="Your own leads settings" sub="The price applies to appointments and hot leads from now on; limits, tries and the pause limit to every list."
         footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={save}>Save settings</button>}>
         {edit && <>
           <div className="tp-field rx-adm-scrub"><span>Outside DNC scrub</span><Chip tone={scrubChip(s)[0]}>{scrubChip(s)[1].replace('Outside DNC scrub: ', '')}</Chip>
@@ -105,13 +105,13 @@ export function ReactivationView() {
           <Field label="Price per appointment or hot lead ($)" hint="Upload is free. A no-show rebook is free."><input inputMode="decimal" value={edit.price} onChange={e => setEdit({ ...edit, price: e.target.value })} /></Field>
           <Field label="A live call counts after (seconds connected)"><input inputMode="numeric" value={edit.secs} onChange={e => setEdit({ ...edit, secs: e.target.value })} /></Field>
           <Field label="New accounts: limits until this many appointments are paid"><input inputMode="numeric" value={edit.untilPaid} onChange={e => setEdit({ ...edit, untilPaid: e.target.value })} /></Field>
-          <Field label="New accounts: people being called, at most"><input inputMode="numeric" value={edit.newMax} onChange={e => setEdit({ ...edit, newMax: e.target.value })} /></Field>
+          <Field label="New accounts: people in campaigns, at most"><input inputMode="numeric" value={edit.newMax} onChange={e => setEdit({ ...edit, newMax: e.target.value })} /></Field>
           <Field label="New accounts: AI calls a day"><input inputMode="numeric" value={edit.newDaily} onChange={e => setEdit({ ...edit, newDaily: e.target.value })} /></Field>
-          <Field label="Everyone else: people being called, at most"><input inputMode="numeric" value={edit.max} onChange={e => setEdit({ ...edit, max: e.target.value })} /></Field>
+          <Field label="Everyone else: people in campaigns, at most"><input inputMode="numeric" value={edit.max} onChange={e => setEdit({ ...edit, max: e.target.value })} /></Field>
           <Field label="Everyone else: AI calls a day"><input inputMode="numeric" value={edit.daily} onChange={e => setEdit({ ...edit, daily: e.target.value })} /></Field>
           <Field label="Flag an account after this many calls with nothing paid"><input inputMode="numeric" value={edit.watch} onChange={e => setEdit({ ...edit, watch: e.target.value })} /></Field>
           <Field label="Tries per person" hint="Day 1, 2, 4, 7 and 14. Up to 10."><input inputMode="numeric" value={edit.tries} onChange={e => setEdit({ ...edit, tries: e.target.value })} /></Field>
-          <Field label="Pause a list when the stop rate is over (%)" hint="Stop calling ÷ people reached."><input inputMode="decimal" value={edit.rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></Field>
+          <Field label="Pause a list when the stop rate is over (%)" hint="Asked to stop ÷ people reached."><input inputMode="decimal" value={edit.rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></Field>
           <Field label="…once this many people were reached"><input inputMode="numeric" value={edit.reached} onChange={e => setEdit({ ...edit, reached: e.target.value })} /></Field>
         </>}
       </Drawer>

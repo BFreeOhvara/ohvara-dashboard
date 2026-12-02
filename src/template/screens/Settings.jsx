@@ -12,6 +12,8 @@ import { PhoneInput } from '../PhoneInput'
 import { CountUp, usd } from '../motion'
 import { paths } from '../paths'
 import { dailyTotal, rangeWords, planOf } from '../spendPlan'
+import { label as productsLabel } from '../../lib/products.js'
+import { pickedOf } from '../productsView'
 import { BookedMeter } from '../PlanBuilder'
 import { inLiveHours } from '../../lib/leadSplit'
 import '../settings929.css'
@@ -196,7 +198,7 @@ export default function Settings() {
             <Head title="Billing" sub="Your plan and where receipts go. Change your lead spend on the Billing page." />
             <div className="fx-billsum">
               <div><small>Lead spend a day</small><b className="tp-money">{money(dailyTotal(billing.spend))}</b></div>
-              <div><small>Membership</small><b>{planOf(billing).label}</b></div>
+              <div><small>Membership</small><b>{has('leads') ? planOf(billing).label : productsLabel(pickedOf(billing))}</b></div>
               <div><small>Next bill</small><b>{billing.nextBill}</b></div>
             </div>
             <div className="fx-form-grid">

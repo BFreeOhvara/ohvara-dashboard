@@ -40,7 +40,7 @@ function Story() {
     <>
       <span className="sx-pill"><i />For licensed life insurance agents</span>
       <h1 className="sx-h1" style={{ marginTop: 20 }}>Create your <span className="sx-grad">Ohvara</span> account.</h1>
-      <p className="sx-lede">Make your account, pick a plan, and your portal opens right away.</p>
+      <p className="sx-lede">Make your account and your portal opens right away.</p>
       <div className="sx-perks">
         {AGENT_PERKS.map(([Icon, t, s]) => (
           <div className="sx-perk" key={t}>

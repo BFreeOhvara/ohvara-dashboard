@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { Lock, AlertTriangle } from 'lucide-react'
 import { useBillingTiers } from '../../hooks/useBillingTiers'
-import { usePortal, useEndMomentOffHome } from '../../hooks/usePortalAccess'
+import { usePortal } from '../../hooks/usePortalAccess'
 import { formatBillingDate, formatWeekly } from '../../lib/billing'
 import { card, primaryBtn, sectionTitle, MONO } from '../../lib/exportStyles'
 import { isNativeApp } from '../../lib/native'
 import { NATIVE_BILLING_TEXT } from '../native/NativeBillingNote'
-import { LockedWelcome, ConfirmPayment, UnlockedMoment, AddServicingCard } from '../agent/LockedWelcome'
+import { AddServicingCard } from '../agent/AddServicingCard'
 
 // Prompt 673 — wraps every page's content. For an invited agent it's inert
 // unless app_settings.agent_billing_enforced is on (it's off until Stripe is live).
@@ -16,20 +16,15 @@ import { LockedWelcome, ConfirmPayment, UnlockedMoment, AddServicingCard } from 
 // existing clients are still being worked by Fulfillment regardless. Billing
 // (and Settings) stay reachable so paying is always one click away. The
 // sidebar stays too. Prompt 691 — Billing is its own page, /agent/billing.
-// Self-signup agents are locked until they pay, whatever the flag says, and see
-// the welcome instead of the paused card. The rules: lib/portalAccess.js.
+// P1114: self-signup agents are never locked out (they pay when they start a product);
+// without paid servicing they see AddServicingCard on Book, Submit and Clients. The rules: lib/portalAccess.js.
 export function BillingGate({ children }) {
-  const portal = usePortal()
-  useEndMomentOffHome(portal)
-  const { profile, grace, view } = portal
+  const { profile, grace, view } = usePortal()
   const { data: tiers = [] } = useBillingTiers()
 
   const price = formatWeekly(tiers[0]?.weekly_cents)
 
   if (view === 'loading') return null
-  if (view === 'welcome') return <LockedWelcome portal={portal} />
-  if (view === 'confirm') return <ConfirmPayment portal={portal} />
-  if (view === 'unlocked') return <UnlockedMoment portal={portal} />
   if (view === 'servicing') return <AddServicingCard />
   if (view === 'paused') {
     return (

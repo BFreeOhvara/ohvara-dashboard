@@ -17,8 +17,8 @@ select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authentic
   from (values ('94100000-0000-4000-8000-000000000001'::uuid, 'locked'),
                ('94100000-0000-4000-8000-000000000002'::uuid, 'paid')) u(id, n);
 update public.profiles set is_active = true where id in ('94100000-0000-4000-8000-000000000001', '94100000-0000-4000-8000-000000000002');
-insert into public.agent_billing_plans (agent_id, setup_paid_at) values ('94100000-0000-4000-8000-000000000002', now())
-on conflict (agent_id) do update set setup_paid_at = now();
+insert into public.agent_billing_plans (agent_id, setup_paid_at, picked) values ('94100000-0000-4000-8000-000000000002', now(), '{leads}')
+on conflict (agent_id) do update set setup_paid_at = now(), picked = '{leads}';  -- P1114: picked no longer defaults to Leads
 
 -- ── a. before anything is saved ─────────────────────────────────────────────
 select is(public.signup_details_missing('94100000-0000-4000-8000-000000000001'), array['states', 'licence', 'timezone', 'hours'],
@@ -56,8 +56,9 @@ select is((public.my_signup_details() ->> 'licensed')::boolean, true, 'b14 licen
 select is((public.my_signup_details() ->> 'timezone'), 'America/Chicago', 'b15 time zone saved');
 select is(jsonb_array_length(public.my_signup_details() -> 'workingHours'), 2, 'b16 two days of hours');
 select is((public.my_signup_details() ->> 'phone'), '+15125550142', 'b17 transfer phone saved');
-select throws_ok($$ insert into public.agent_lead_settings (agent_id, states) values (auth.uid(), '{TX}') on conflict (agent_id) do update set states = '{TX}' $$,
-                 '42501', NULL, 'b18 the locked guard still blocks a direct write');
+-- P1114: the write lock is off the agent's own lead settings, but leads can't be switched on before Leads is paid.
+select throws_ok($$ insert into public.agent_lead_settings (agent_id, states, active) values (auth.uid(), '{}', true) on conflict (agent_id) do update set active = true $$,
+                 'P0001', 'Start Leads in Billing first.', 'b18 an unpaid agent can''t switch leads on');
 select lives_ok($$ select public.save_signup_details((select p from good) || '{"live_transfers": false, "live_transfer_phone": null}') $$, 'b19 appointments only saves');
 select is((public.my_signup_details() ->> 'liveTransfers')::boolean, false, 'b20 no live transfers clears the phone');
 reset role;

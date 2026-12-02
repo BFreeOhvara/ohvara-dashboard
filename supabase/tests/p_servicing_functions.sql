@@ -490,7 +490,7 @@ update public.profiles set is_active = true, signup_source = 'self' where id = '
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8195-00000000000b","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
 select throws_ok(format('select public.add_servicing_note(%L, %L)', (select id from ids where name = 't_b'), 'x'),
-                 '42501', 'Choose a plan to unlock your portal.', 'h25 a locked self-signup is stopped by the trigger');
+                 '42501', 'Turn on Leads or Servicing in Billing to use this.', 'h25 a locked self-signup is stopped by the trigger');
 reset role;
 select set_config('request.jwt.claims', '', true);
 update public.profiles set signup_source = 'invite' where id = 'aaaaaaaa-aaaa-4aaa-8195-00000000000b';

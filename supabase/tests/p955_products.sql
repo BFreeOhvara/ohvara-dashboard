@@ -65,7 +65,8 @@ select throws_ok($$ select public.billing_signup_start(null, null, pg_temp.c(), 
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9550000-%' and role = 'agent';
 select is((public.billing_signup_start(null, null, pg_temp.c(), '{reactivation}'))->>'free', 'true', 'b2 Cy signs up for Reactivation only');
 select is((select count(*)::int from public.lead_spend_charges where agent_id = pg_temp.c()), 0, 'b3 nothing charged');
-select ok(public.servicing_active(pg_temp.c()) and not public.leads_active(pg_temp.c()), 'b4 the portal opens; no leads');
+select ok(public.billing_paid(pg_temp.c()) and not public.servicing_active(pg_temp.c()) and not public.leads_active(pg_temp.c()),
+          'b4 own leads only: the account is on, no servicing (P1114), no leads');
 select is((pg_temp.pl(pg_temp.c())).picked, '{reactivation}'::text[], 'b5 picked: reactivation');
 select is((pg_temp.pl(pg_temp.c())).products, 'servicing', 'b6 the old column says no lead spend');
 select is((public.agent_membership_due(pg_temp.c()))->>'membership_cents', '0', 'b7 no monthly charge');

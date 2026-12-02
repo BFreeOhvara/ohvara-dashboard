@@ -56,12 +56,16 @@ export const signupPay = (db, { tier, daily = null, products = null }) =>
 // P955 — the products an agent bought (agent_billing_plans: picked, a removal waiting for the next bill date) and
 // adding/removing one in Billing. Adding a paid product charges through lead-spend; removing ends at the next bill
 // date (reactivation at once); keep undoes a removal.
+// P1114: no Leads default. No row yet = nothing picked, never signed up (the first Start runs the sign-up charge).
+// The card on file (brand + last 4, as card_check recorded it) rides along for Billing.
 export async function loadProducts(db, agentId) {
   const { data, error } = await db.from('agent_billing_plans')
-    .select('picked, picked_next, picked_next_from, signed_up_at, setup_paid_at, leads_setup_at').eq('agent_id', agentId).maybeSingle()
+    .select('picked, picked_next, picked_next_from, signed_up_at, setup_paid_at, leads_setup_at, card_label, card_on_file_at').eq('agent_id', agentId).maybeSingle()
   if (error) throw error
-  return data ? { picked: data.picked || ['leads'], next: data.picked_next, nextFrom: data.picked_next_from, signedUp: !!(data.signed_up_at || data.setup_paid_at),
-    setupPaid: !!data.setup_paid_at, leadsSetupPaid: !!data.leads_setup_at } : null
+  if (!data) return { picked: [], next: null, nextFrom: null, signedUp: false, setupPaid: false, leadsSetupPaid: false, card: null }
+  return { picked: data.picked || [], next: data.picked_next, nextFrom: data.picked_next_from, signedUp: !!(data.signed_up_at || data.setup_paid_at),
+    setupPaid: !!data.setup_paid_at, leadsSetupPaid: !!data.leads_setup_at,
+    card: data.card_label || data.card_on_file_at ? { label: data.card_label || null, onFile: !!(data.card_on_file_at || data.card_label) } : null }
 }
 export const productQuote = (db, { product, tier = null, daily = null }) =>
   rpc(db, 'billing_product_quote', { p_product: product, p_tier: tier, p_daily_cents: daily == null ? null : toCents(daily) })

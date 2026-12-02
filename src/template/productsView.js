@@ -8,8 +8,9 @@ import { REACT_DEFAULTS } from '../lib/reactivation.js'
 import { billDay } from '../lib/planChange.js'
 
 // What the agent bought. A record from before P955 has only products (one word): servicing = Servicing only.
+// P1114: a self-signup's picks are exactly what's on (b.self): nothing on = [], never a Leads default.
 export function pickedOf(b) {
-  if (Array.isArray(b?.picked) && b.picked.length) return norm(b.picked)
+  if (Array.isArray(b?.picked) && (b.picked.length || b.self)) return norm(b.picked)
   return b?.products === 'servicing' ? ['servicing'] : ['leads']
 }
 // The old one-word products, as the server's trigger keeps it (Leads in = both, else servicing).

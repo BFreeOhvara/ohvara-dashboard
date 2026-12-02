@@ -124,7 +124,7 @@ export default function More() {
         {isNativeApp() ? (
           <p style={{ margin: '14px 0 0', fontSize: 13.5, color: 'var(--ov-mute)' }}>{NATIVE_BILLING_TEXT}</p>
         ) : (
-          <button type="button" className="ov-ghost" onClick={() => navigate(selfLocked ? '/agent#plans' : subscribed ? '/agent/billing?manage=1' : '/agent/billing')}
+          <button type="button" className="ov-ghost" onClick={() => navigate(subscribed ? '/agent/billing?manage=1' : '/agent/billing')}
             style={{ marginTop: 14, width: '100%', height: 46, borderRadius: 999, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
             {subscribed ? 'Manage billing' : 'Choose a plan'}
           </button>

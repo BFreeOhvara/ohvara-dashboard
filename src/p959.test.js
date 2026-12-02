@@ -8,7 +8,7 @@ const read = f => readFileSync(f, 'utf8')
 
 test('the product is "Your own leads" with its one line', () => {
   assert.equal(PRODUCTS.reactivation.label, 'Your own leads')
-  assert.equal(PRODUCTS.reactivation.line, "Got your own leads? Import them and we'll call every one.")
+  assert.equal(PRODUCTS.reactivation.line, "Got your own leads? Import them and we'll text every one for you.")
 })
 
 test('only Your own leads = no servicing: sold leads stay on the board, Clients hidden', () => {
@@ -21,7 +21,7 @@ test('only Your own leads = no servicing: sold leads stay on the board, Clients 
 })
 
 test('no reactivate wording on the agent screens', () => {
-  for (const f of ['src/template/screens/Leads.jsx', 'src/template/Reactivate.jsx', 'src/template/Products955.jsx', 'src/components/agent/SignupCheckout.jsx', 'src/components/agent/LockedWelcome.jsx']) {
+  for (const f of ['src/template/screens/Leads.jsx', 'src/template/Reactivate.jsx', 'src/template/Products955.jsx', 'src/components/agent/SignupCheckout.jsx', 'src/components/agent/AddServicingCard.jsx']) {
     const s = read(f).split('\n').filter(l => !/^\s*(\/\/|\*|\{\/\*)/.test(l)).join('\n')
     assert.doesNotMatch(s.replace(/import .*\n/g, '').replace(/[A-Za-z_.']*[Rr]eactivat[A-Za-z_']*/g, ''), /[Rr]eactivat/, f)
   }

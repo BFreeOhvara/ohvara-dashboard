@@ -56,7 +56,9 @@ export function navFor(picked, { clients = 0 } = {}) {
 
 // P959: sold leads can go to Servicing only with Leads (it includes servicing of what's sold) or Servicing. Without
 // either (Your own leads only) a sold lead stays on the Leads board, Sold. Unknown picks (old accounts) = can serve.
-export const canServe = picked => !Array.isArray(picked) || picked.length === 0 || has(picked, 'leads') || has(picked, 'servicing')
+// P1114: strict (a self-signup) = only Leads or Servicing; nothing on can't serve.
+export const canServe = (picked, { strict = false } = {}) =>
+  (!strict && (!Array.isArray(picked) || picked.length === 0)) || has(picked, 'leads') || has(picked, 'servicing')
 
 // The small "Add …" suggestion for an account (none when they have everything worth adding). Not pushy: one card.
 export function suggestion(picked) {

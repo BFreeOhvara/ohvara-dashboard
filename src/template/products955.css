@@ -80,3 +80,18 @@
   .bl-rows dd.bl-own { flex-wrap: wrap; }
   .bl-own-text { flex-basis: 100%; }
 }
+
+/* P1114 — nothing on yet (Overview), the card step inside a Start drawer */
+.pr-nothing { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.pr-nothing-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pr-nothing-t b { font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.pr-nothing-t small { font-size: 13px; line-height: 1.45; color: var(--ov-mute); }
+.pr-nothing .tp-row { gap: 8px; }
+.pr-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.pr-card > div, .pr-card form { width: 100%; }
+/* Overview desktop (fit867's grid areas): the nothing-on card leads the page, full width, above the hero. */
+@media (min-width: 1000px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(.pr-nothing) { grid-template-areas: "start start" "hero needs" "pair mix" "week week"; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl .pr-nothing { grid-area: start; flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl .pr-nothing .pr-nothing-t { flex: 1 1 260px; }
+}

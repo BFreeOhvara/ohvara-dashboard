@@ -9,7 +9,7 @@ export function useProducts() {
   const { data: b } = useSampleBilling()
   const picked = pickedOf(b)
   const key = picked.join(',')
-  return useMemo(() => ({ b, picked, has: k => has(picked, k), suggest: suggestion(picked), serve: canServe(picked) }), [b, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ b, picked, has: k => has(picked, k), suggest: suggestion(picked), serve: canServe(picked, { strict: !!b?.self }) }), [b, key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export function useNavKeys() {

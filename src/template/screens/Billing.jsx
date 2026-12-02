@@ -18,7 +18,7 @@ import '../bill910.css'
 import { StatesDrawer } from '../YourStates'
 import { useAgentStates, statesText } from '../useStates'
 import { dayWords } from '../adStates'
-import { ProductDrawers, PlanProductRows, PlanProductActions } from '../Products955'
+import { ProductDrawers, PlanProductRows, PlanProductActions, CardFormInline } from '../Products955'
 import { billState } from '../productsView'
 import { billDay } from '../../lib/planChange'
 import { useProductPanel } from '../useProductPanel'
@@ -297,9 +297,19 @@ function CardFace({ face }) {
   )
 }
 
-// Update card: sample only. The real form is the payment provider's own secure page; nothing is typed in here.
+// Update card. P1114: real accounts get Stripe's own card fields here (StripeForms CardForm: setup_card →
+// set_default_card, then card_check records brand + last 4). Sample: a note only, nothing changes.
 function CardDrawer({ open, onClose, face }) {
   const note = useNote()
+  const src = useDataSource()
+  if (src === 'real') {
+    return (
+      <Drawer open={open} onClose={onClose} title={face ? 'Update card' : 'Add your card'} sub={face ? 'Your next charge uses the new card' : 'Nothing is charged until you start something'}>
+        {face && <div className="bl910"><CardFace face={face} /></div>}
+        {open && <CardFormInline onDone={onClose} />}
+      </Drawer>
+    )
+  }
   return (
     <Drawer open={open} onClose={onClose} title="Update card" sub="Your next charge uses the new card"
       footer={<><button type="button" className="tp-primary fx-accent" onClick={() => { note('The secure card form opens here once billing is live. Sample only, nothing changed'); onClose() }}><CreditCard size={15} />Continue to the secure card form</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
@@ -328,6 +338,10 @@ export default function Billing() {
   // desk, results or hours here: Servicing pays its month, Reactivation pays per delivered appointment (P957).
   const { has, picked } = useProducts()
   const leads = has('leads')
+  // P1114: nothing on yet (a new agent): every button says Start, and the card is added in its own drawer.
+  const nothing = picked.length === 0
+  const real = useDataSource() === 'real'
+  const openCard = () => { if (real) { setPanel('card'); return } addCard(); note('Card added. Your first two days are charged tonight. Sample only') }
   // P959: what "Your own leads" has charged ($20 per delivered appointment or live call, once paid)
   const ownRows = chargesOf(b).filter(c => c.kind === 'reactivation' || c.kind === 'reactivation_delivery')
   const ownTotal = ownRows.reduce((t, c) => t + (Number(c.amount) || 0), 0)
@@ -398,7 +412,7 @@ export default function Billing() {
       {noCard && (
         <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert">
           <span className="tp-grow"><b>Add a card to start your leads</b><small>We charge your first two days when it{'’'}s on, then one day ahead each evening. It shows as OHVARA LEADS.</small></span>
-          <button type="button" className="tp-primary fx-accent" onClick={() => { addCard(); note('Card added. Your first two days are charged tonight. Sample only') }}><CreditCard size={15} />Add card</button>
+          <button type="button" className="tp-primary fx-accent" onClick={openCard}><CreditCard size={15} />Add card</button>
         </section>
       )}
 
@@ -406,7 +420,7 @@ export default function Billing() {
           Servicing only: Servicing, $499, renew date; Upgrade plan + Edit plan. No plan: None (or Reactivation only);
           Upgrade plan + Add servicing. */}
       <section className="fx-tile is-fill is-blue fx-s7 bl-plan" style={{ '--i': 0 }} aria-label="Your plan" data-state={state}>
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Your plan</h2><p>{state === 'none' ? 'Nothing monthly. Add a plan any time' : 'Month to month. Cancel anytime'}</p></span><SampleTag /></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Your plan</h2><p>{nothing ? 'Nothing on yet. You only pay when you start something' : state === 'none' ? 'Nothing monthly. Add a plan any time' : 'Month to month. Cancel anytime'}</p></span><SampleTag /></header>
         <div className={`bl-plan-hero is-${hero.length}`}>
           {hero.map(h => <span key={h.k} data-box={h.k}><small>{h.label}</small><b className={h.name ? 'bl-plan-name' : 'tp-money'}>{h.big}{h.unit && <small>{h.unit}</small>}</b>{h.sub && <em className="bl-plan-sub">{h.sub}</em>}</span>)}
         </div>
@@ -414,13 +428,13 @@ export default function Billing() {
           {leads && pendingTo && <div data-row="plan-next"><dt>Plan change</dt><dd><b>Changes to {pendingTo.label} on {b.planNext.on}</b><small>{money(pendingTo.monthly)} a month from then. You keep {tierNow.label} until then</small><button type="button" className="tp-btn ov-ghost bl-undo" onClick={undo}>Undo</button></dd></div>}
           {/* P949: the one campaign setting agents change themselves */}
           {leads && <div data-row="states"><dt>Your states</dt><dd><b>{statesText(st.states)}</b><small>{st.waiting ? `Changing ${dayWords(st.waiting.starts)}` : 'Your leads only come from these states'}</small></dd></div>}
-          <PlanProductRows onManage={manage} charged={ownCharged} />
+          <PlanProductRows onManage={manage} onAdd={setProd} charged={ownCharged} />
         </dl>
         <div className="tp-row tp-wrap bl-plan-acts">
-          {state !== 'lead' && <button type="button" className="tp-primary fx-accent" data-act="upgrade" onClick={() => setProd('leads')}><ArrowUpCircle size={15} />Upgrade plan</button>}
+          {state !== 'lead' && <button type="button" className="tp-primary fx-accent" data-act="upgrade" onClick={() => setProd('leads')}><ArrowUpCircle size={15} />{nothing ? 'Start Leads' : 'Upgrade plan'}</button>}
           {state === 'lead' && <button type="button" className="tp-primary fx-accent" data-act="edit" onClick={() => setPanel('plan')}><SlidersHorizontal size={15} />Edit plan</button>}
           {state === 'servicing' && <button type="button" className="tp-btn ov-ghost" data-act="edit" onClick={() => manage('servicing')}><SlidersHorizontal size={15} />Edit plan</button>}
-          {state === 'none' && <button type="button" className="tp-btn ov-ghost" data-act="add-servicing" onClick={() => setProd('servicing')}><ShieldCheck size={15} />Add servicing</button>}
+          {state === 'none' && <button type="button" className="tp-btn ov-ghost" data-act="add-servicing" onClick={() => setProd('servicing')}><ShieldCheck size={15} />{nothing ? 'Start Servicing' : 'Add servicing'}</button>}
           {leads && <button type="button" className="tp-btn ov-ghost" data-open="states" onClick={() => setPanel('states')}><MapPin size={15} />Your states</button>}
           <PlanProductActions onAdd={setProd} onManage={manage} noServicing />
           {leads && b.pending && <small className="bl-pending">{b.pending.starts}</small>}
@@ -429,12 +443,12 @@ export default function Billing() {
 
       {/* Payment method and the next charge */}
       <section className="fx-tile fx-s5 bl-pay" style={{ '--i': 1 }} aria-label="Payment method">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Payment method</h2><p>{face ? 'Shows on your statement as OHVARA LEADS' : 'No card on file yet'}</p></span></header>
-        {face ? <CardFace face={face} /> : <p className="fx-calm">{leads ? 'Leads start once a card is on file.' : 'Add a card before you add a product or send a list.'}</p>}
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Payment method</h2><p>{face ? 'Shows on your statement as OHVARA LEADS' : 'No card'}</p></span></header>
+        {face ? <CardFace face={face} /> : <p className="fx-calm">{leads ? 'Leads start once a card is on file.' : 'Add a card before you start a product or send a list.'}</p>}
         <div className="tp-row tp-wrap">
           {face
             ? <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('card')}><CreditCard size={15} />Update card</button>
-            : <button type="button" className="tp-primary fx-accent" onClick={() => { addCard(); note('Card added. Your first two days are charged tonight. Sample only') }}><CreditCard size={15} />Add card</button>}
+            : <button type="button" className="tp-primary fx-accent" onClick={openCard}><CreditCard size={15} />Add card</button>}
         </div>
         {face && leads && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{next.big}</b><span>{next.sub}</span></div>}
         {face && !leads && has('servicing') && <div className="bl-next" data-row="next"><small>Next bill</small><b>{b.nextBill || 'With your first month'}</b><span>Servicing, every month</span></div>}
