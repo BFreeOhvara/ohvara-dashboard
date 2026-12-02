@@ -45,6 +45,10 @@
 .sc-count { flex: none; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--ov-line); color: var(--ov-mid); font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .sc-count.is-ok { border-color: var(--ov-st-booked-edge); background: var(--ov-st-booked-tint); color: var(--ov-st-booked); }
 .sc-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+/* P1114b: inside the portal (template.css :where(.tp) button = no padding, text left) the codes sat on each button's
+   left edge. Centre each code, and centre a fixed-width grid in its card with room around it. */
+.sc-states { grid-template-columns: repeat(auto-fill, 56px); justify-content: center; padding: 4px 0; }
+.sc-st { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; text-align: center; }
 .sc-st { min-height: 36px; border-radius: 9px; border: 1px solid var(--ov-line); background: var(--ov-surface-tint); color: var(--ov-mid); font-size: 13px; font-weight: 600; letter-spacing: .02em; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
 .sc-st:hover:not(:disabled) { border-color: var(--ov-data-a); color: var(--ov-hi); }
 .sc-st.is-on { background: var(--ov-data-a); border-color: var(--ov-data-a); color: var(--ov-white); }

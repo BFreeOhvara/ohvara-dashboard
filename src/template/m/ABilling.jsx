@@ -45,6 +45,7 @@ function BillingSummary({ app, native }) {
   const changed = daily !== saved
   // P990: the plan rows and buttons follow what the agent has (lead plan / Servicing only / none).
   const state = billState(picked)
+  const nothing = picked.length === 0
   const renewSub = b.planMonth?.next ? `Every month on the ${billDay(b.planMonth.next)}` : 'Every month'
   const plan = state === 'lead'
     ? { name: `${tier.label} plan`, sub: `Up to ${money(hi)} a day in lead spend · Servicing included`, price: `${money(tier.monthly)}/mo`, renew: b.nextBill, renewSub }
@@ -81,10 +82,14 @@ function BillingSummary({ app, native }) {
         <div className="ma-row"><span className="ma-sym is-sky"><CreditCard size={16} aria-hidden="true" /></span><span className="ma-grow"><b>Card</b><small>{b.payment?.failed ? 'Declined. Fix it to keep leads coming' : `Next charge ${String(b.next_charge || b.nextBill || '').toLowerCase()}`}</small></span><span className={`ma-val${b.payment?.failed ? ' is-bad' : ''}`}>{b.card?.onFile === false ? 'No card' : `${b.card?.brand || 'Card'} ${b.card?.last4 || ''}`.trim()}</span></div>
       </div>
       {!native && (
-        <div className="ma-plan-acts" data-acts={state}>
-          {state !== 'lead' && <button type="button" className="ma-btn is-solid is-grow ma-press" data-act="upgrade" onClick={() => go('add=leads')}>Upgrade plan</button>}
+        <div className={`ma-plan-acts${nothing ? ' is-start' : ''}`} data-acts={state}>
+          {/* P1114b: nothing on: Upload your own leads first and biggest, then Get fresh leads and Start Servicing */}
+          {nothing && <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" data-act="own" onClick={() => go('add=reactivation')}>Upload your own leads</button>}
+          {nothing && <button type="button" className="ma-btn is-soft is-grow ma-press" data-act="upgrade" onClick={() => go('add=leads')}>Get fresh leads</button>}
+          {nothing && <button type="button" className="ma-btn is-soft is-grow ma-press" data-act="add-servicing" onClick={() => go('add=servicing')}>Start Servicing</button>}
+          {!nothing && state !== 'lead' && <button type="button" className="ma-btn is-solid is-grow ma-press" data-act="upgrade" onClick={() => go('add=leads')}>Upgrade plan</button>}
           {state !== 'none' && <button type="button" className={`ma-btn ${state === 'lead' ? 'is-solid' : 'is-soft'} is-grow ma-press`} data-act="edit" onClick={() => go('edit=1')}>Edit plan</button>}
-          {state === 'none' && <button type="button" className="ma-btn is-soft is-grow ma-press" data-act="add-servicing" onClick={() => go('add=servicing')}>Add servicing</button>}
+          {!nothing && state === 'none' && <button type="button" className="ma-btn is-soft is-grow ma-press" data-act="add-servicing" onClick={() => go('add=servicing')}>Add servicing</button>}
         </div>
       )}
 

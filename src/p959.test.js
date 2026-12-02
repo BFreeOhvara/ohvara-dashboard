@@ -11,12 +11,12 @@ test('the product is "Your own leads" with its one line', () => {
   assert.equal(PRODUCTS.reactivation.line, "Got your own leads? Import them and we'll text every one for you.")
 })
 
-test('only Your own leads = no servicing: sold leads stay on the board, Clients hidden', () => {
+test('only Your own leads = no servicing: sold leads stay on the board; P1114b: Clients still shows (Start Servicing)', () => {
   assert.equal(canServe(['reactivation']), false)
   assert.equal(canServe(['leads']), true)
   assert.equal(canServe(['servicing', 'reactivation']), true)
   assert.equal(canServe(undefined), true)
-  assert.equal(navFor(['reactivation']).has('clients'), false)
+  assert.equal(navFor(['reactivation']).has('clients'), true)
   assert.equal(navFor(['reactivation']).has('leads'), true)
 })
 

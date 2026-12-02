@@ -31,8 +31,9 @@ test('back target: P982 brought the arrow back (a plain 44 px chevron; "Close no
   assert.match(css, /\.ma-grab \{/) // bottom sheets keep their handle
 })
 
-test('servicing-only agents: Clients takes Leads\' place in the bar; any lead product keeps Leads', () => {
-  assert.deepEqual(tabsFor(['servicing']), ['home', 'clients', 'calendar', 'messages', 'account'])
+test('P1114b: every agent keeps Leads in the bar, servicing only and nothing on too', () => {
+  assert.deepEqual(tabsFor(['servicing']), ['home', 'leads', 'calendar', 'messages', 'account'])
+  assert.deepEqual(tabsFor([]), ['home', 'leads', 'calendar', 'messages', 'account'])
   assert.deepEqual(tabsFor(['leads']), ['home', 'leads', 'calendar', 'messages', 'account'])
   assert.deepEqual(tabsFor(['reactivation']), ['home', 'leads', 'calendar', 'messages', 'account'])
   assert.deepEqual(tabsFor(['servicing', 'reactivation']), ['home', 'leads', 'calendar', 'messages', 'account'])
@@ -41,8 +42,9 @@ test('servicing-only agents: Clients takes Leads\' place in the bar; any lead pr
   assert.deepEqual(tabsFromNav(navFor(['servicing', 'leads'])), tabsFor(['leads']))
 })
 
-test('servicing-only routes: /clients is the tab, a client sits on it, /leads opens from Account', () => {
-  const tabs = tabsFor(['servicing'])
+test('a bar with Clients in Leads\' place: /clients is the tab, a client sits on it, /leads opens from Account', () => {
+  const tabs = tabsFromNav(new Set(['overview', 'clients', 'calendar', 'activity', 'billing']))
+  assert.deepEqual(tabs, ['home', 'clients', 'calendar', 'messages', 'account'])
   assert.deepEqual(routeForTabs(routeOf('/agent/clients', ''), tabs), { tab: 'clients', sub: null, id: null, over: null, overId: null })
   const c = routeForTabs(routeOf('/agent/clients/c1', ''), tabs)
   assert.equal(c.sub, 'clients'); assert.equal(c.id, 'c1')

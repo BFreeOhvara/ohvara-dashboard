@@ -28,7 +28,9 @@ const SEED = [
     removed: { bad_number: 4, duplicate: 3, existing: 2, unlicensed: 5, dnc: 0 }, amount_cents: 0, delivered: 7, charged_cents: 14000, owed: 0,
     progress: prog({ total: 124, worked: 124, texted: 124, reached: 41, replied: 41, hot: 2, booked: 5, stop: 1, not_interested: 9, wrong: 4, remaining: 0 }) },
 ]
-let lists = SEED
+// P1114b: ?products=none previews a brand-new agent: no lists or hot leads yet.
+const NONE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('products') === 'none'
+let lists = NONE ? [] : SEED
 const subs = new Set()
 const put = next => { lists = next; subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }
@@ -105,7 +107,7 @@ const HOT_SEED = [
   { lead_id: 'hot-2', name: 'Ray Holloway', phone: '(480) 555-0193', state: 'AZ', hot_at: ago(95), called_at: ago(80),
     link_sent_at: null, retext_at: null, status: 'hot', appt_at: null, reply: 'Is this the one through my bank?' },
 ]
-let hot = HOT_SEED
+let hot = NONE ? [] : HOT_SEED
 const hotSubs = new Set()
 const hotPut = next => { hot = next; hotSubs.forEach(f => f()) }
 const hotSub = f => { hotSubs.add(f); return () => hotSubs.delete(f) }

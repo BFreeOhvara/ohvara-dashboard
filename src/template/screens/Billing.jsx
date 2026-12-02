@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { paths } from '../paths'
-import { Layers, CreditCard, Check, PauseCircle, PlayCircle, LogOut, CalendarClock, Clock, CircleAlert, Wallet, CalendarCheck2, Users, BadgeCheck, Target, SlidersHorizontal, Clock3, MapPin, RotateCcw, ArrowUpCircle, ShieldCheck, MessageSquare } from 'lucide-react'
+import { Layers, CreditCard, Check, PauseCircle, PlayCircle, LogOut, CalendarClock, Clock, CircleAlert, Wallet, CalendarCheck2, Users, BadgeCheck, Target, SlidersHorizontal, Clock3, MapPin, RotateCcw, ArrowUpCircle, ShieldCheck, MessageSquare, PhoneIncoming } from 'lucide-react'
 import { useSampleBilling, useSampleActions, useSampleAppointments, useDataSource } from '../data'
 import { Chip, Drawer, Field, SampleTag, Seg, useNote } from '../kit'
 import { Select } from '../Select'
@@ -431,12 +431,16 @@ export default function Billing() {
           <PlanProductRows onManage={manage} onAdd={setProd} charged={ownCharged} />
         </dl>
         <div className="tp-row tp-wrap bl-plan-acts">
-          {state !== 'lead' && <button type="button" className="tp-primary fx-accent" data-act="upgrade" onClick={() => setProd('leads')}><ArrowUpCircle size={15} />{nothing ? 'Start Leads' : 'Upgrade plan'}</button>}
+          {/* P1114b: nothing on: Upload your own leads first and biggest, then Get fresh leads and Start Servicing */}
+          {nothing && <PlanProductActions onAdd={setProd} onManage={manage} noServicing ownFirst />}
+          {state !== 'lead' && (nothing
+            ? <button type="button" className="tp-btn ov-ghost" data-act="upgrade" onClick={() => setProd('leads')}><PhoneIncoming size={15} />Get fresh leads</button>
+            : <button type="button" className="tp-primary fx-accent" data-act="upgrade" onClick={() => setProd('leads')}><ArrowUpCircle size={15} />Upgrade plan</button>)}
           {state === 'lead' && <button type="button" className="tp-primary fx-accent" data-act="edit" onClick={() => setPanel('plan')}><SlidersHorizontal size={15} />Edit plan</button>}
           {state === 'servicing' && <button type="button" className="tp-btn ov-ghost" data-act="edit" onClick={() => manage('servicing')}><SlidersHorizontal size={15} />Edit plan</button>}
           {state === 'none' && <button type="button" className="tp-btn ov-ghost" data-act="add-servicing" onClick={() => setProd('servicing')}><ShieldCheck size={15} />{nothing ? 'Start Servicing' : 'Add servicing'}</button>}
           {leads && <button type="button" className="tp-btn ov-ghost" data-open="states" onClick={() => setPanel('states')}><MapPin size={15} />Your states</button>}
-          <PlanProductActions onAdd={setProd} onManage={manage} noServicing />
+          {!nothing && <PlanProductActions onAdd={setProd} onManage={manage} noServicing />}
           {leads && b.pending && <small className="bl-pending">{b.pending.starts}</small>}
         </div>
       </section>

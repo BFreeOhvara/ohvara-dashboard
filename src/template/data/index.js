@@ -290,8 +290,9 @@ const chargesFor = rows => rows.filter(c => (SAMPLE_LEADS || !['lead', 'plan'].i
   .concat(!SAMPLE_LEADS && SAMPLE_PICKED.includes('servicing') ? [{ id: 'ch-sv', at: 'Sun, Nov 1', label: 'Servicing, November', kind: 'plan', amount: 499, status: 'paid' }] : [])
 const seed = {
   // P955: no clients without Leads or Servicing (the reactivation-only sample), so its nav shows what it would.
-  leads: seedLeads, clients: SAMPLE_MONTHLY ? seedClients : [], threads: seedThreads, activity: seedActivity,
-  appointments: SAMPLE_MONTHLY ? seedAppointments : seedAppointments.filter(a => a.kind !== 'client'),
+  // P1114b: ?products=none = a brand-new agent: no leads or appointments yet, so every page shows its empty state.
+  leads: SAMPLE_NONE ? [] : seedLeads, clients: SAMPLE_MONTHLY ? seedClients : [], threads: seedThreads, activity: seedActivity,
+  appointments: SAMPLE_NONE ? [] : SAMPLE_MONTHLY ? seedAppointments : seedAppointments.filter(a => a.kind !== 'client'),
   tasks: { t1: false, t2: false, t3: false },
   // P878: Talk to someone requests (N-I-01), feedback on the team (N-F-43), blocked days (N-C-38), setup progress (N-H-05).
   talks: [], feedback: [], blocks: [], setup: null,

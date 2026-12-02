@@ -7,13 +7,12 @@ import { paths } from './paths'
 import { useProducts } from './useProducts'
 import { PRODUCTS } from '../lib/products.js'
 import { PRICES, bandText } from '../lib/priceBook.js'
-import { deskParts } from '../lib/bookingDesk'
 import { DeskInfo } from '../components/agent/DeskInfo'
 import { SignupDetails } from '../components/agent/SignupDetails'
 import { emptyDetails, fromSaved, detailsMissing, NOT_TAKING } from '../lib/signupDetails'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { FirstRun } from './DataState'
-import { stateOf, costOf, canRemove, removeWords, quoteLines, chargeSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
+import { stateOf, costOf, canRemove, removeWords, quoteLines, thenSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
 import '../components/agent/signupCheckout.css'
 import './bill910.css'
 import './products955.css'
@@ -77,22 +76,24 @@ export function StartLink({ product, className = 'tp-btn ov-ghost', children }) 
   return <Link to={billingAdd(product)} className={className} data-start={product}>{children}</Link>
 }
 
-// The quote as rows; the last is the total.
+// The quote as rows under "What you pay today"; the last is the total, then one line on what comes next.
 function QuoteRows({ q, err }) {
   if (err) return <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{err}</p>
   if (!q) return <div className="pr-quote" aria-busy="true"><span className="pr-skel" style={{ height: 14, width: '70%' }} /><span className="pr-skel" style={{ height: 14, width: '50%' }} /></div>
+  const then = thenSentence(q)
   return (
-    <>
+    <section className="pr-pay" aria-labelledby="pr-pay-h" data-testid="pr-pay-today">
+    <b className="pr-h" id="pr-pay-h">What you pay today</b>
     <dl className="pr-quote" data-testid="pr-quote">
       {quoteLines(q).map(r => (
         <div key={r.key} className={`pr-q${r.key === 'total' ? ' is-total' : ''}`} data-line={r.key}>
-          <dt>{r.label}{r.sub && <small>{r.sub}</small>}{r.desk && <small>{deskParts(q.spend_cents / 100, q.fee_cents / 100)}</small>}</dt>
+          <dt>{r.label}{r.sub && <small>{r.sub}</small>}</dt>
           <dd className="tp-money">{cents(r.cents)}</dd>
         </div>
       ))}
     </dl>
-    <p className="pr-renew" data-testid="pr-renew">{chargeSentence(q)}</p>
-    </>
+    {then && <p className="pr-renew" data-testid="pr-renew">{then}</p>}
+    </section>
   )
 }
 
@@ -137,10 +138,10 @@ function usePay(label, onDone) {
   return [st, pay, () => setSt({ busy: false, err: '' })]
 }
 
-function PayButton({ busy, q, ok, onPay, word = 'add' }) {
+function PayButton({ busy, q, ok, onPay }) {
   return (
     <button type="button" className="tp-primary fx-accent" disabled={!ok || busy || !q} onClick={onPay} data-testid="pr-pay">
-      {busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Paying…</> : q ? `Pay ${cents(q.total_cents)} and ${word}` : 'Pay'}
+      {busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Paying…</> : q ? `Pay ${cents(q.total_cents)} today` : 'Pay'}
     </button>
   )
 }
@@ -161,9 +162,9 @@ export function ServicingDrawer({ open, onClose }) {
         <li>Payments, changes and cancellations: our team calls your clients and keeps their policies on the books.</li>
         <li>Month to month. Remove it any time; it ends on your next bill date.</li>
       </ul>
-      <QuoteRows q={quote.q} err={quote.err} />
       {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
+      <QuoteRows q={quote.q} err={quote.err} />
     </Drawer>
   )
 }
@@ -220,13 +221,14 @@ export function LeadsDrawer({ open, onClose }) {
         </div>
       </div>
       <SignupDetails value={details} onChange={setDetails} notTaking={notTaking} missing={missing} />
-      <QuoteRows q={quote.q} err={quote.err} />
-      <p className="pb-note" data-line="leads-start">Leads start once your first payment goes through.</p>
       {missing.length > 0 && (
         <div className="sc-miss" data-testid="pr-missing"><b>Before you pay</b><ul>{missing.map(m => <li key={m.key + m.text}>{m.text}</li>)}</ul></div>
       )}
       {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
+      {/* P1114b: what they pay today sits last, right above Pay */}
+      <QuoteRows q={quote.q} err={quote.err} />
+      <p className="pb-note" data-line="leads-start">Leads start once your first payment goes through.</p>
     </Drawer>
   )
 }
@@ -389,7 +391,8 @@ export function PlanProductRows({ onManage, onAdd, charged = '' }) {
 }
 
 // The plan card's quiet adds and the one removal that has no other home: Add servicing, Import leads, Remove Leads.
-export function PlanProductActions({ onAdd, onManage, noServicing = false }) {
+// P1114b: ownFirst (nothing on) = Upload your own leads is the main button; Billing puts it first.
+export function PlanProductActions({ onAdd, onManage, noServicing = false, ownFirst = false }) {
   const { b, picked } = useProducts()
   const [listBusy, startList] = useStartList(onAdd)
   const sv = stateOf(b, 'servicing')
@@ -398,7 +401,7 @@ export function PlanProductActions({ onAdd, onManage, noServicing = false }) {
   return (
     <>
       {!noServicing && sv.kind === 'off' && ld.kind === 'off' && <button type="button" className="tp-btn ov-ghost" onClick={() => onAdd('servicing')} data-add="servicing"><ShieldCheck size={15} aria-hidden="true" />Add servicing</button>}
-      {rx.kind === 'off' && <button type="button" className="tp-btn ov-ghost" disabled={listBusy} onClick={startList} data-import="own"><RotateCcw size={15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
+      {rx.kind === 'off' && <button type="button" className={ownFirst ? 'tp-primary fx-accent pr-start-main' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-import="own"><RotateCcw size={ownFirst ? 16 : 15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
       {ld.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => onManage('leads')} data-manage="leads">Remove Leads</button>}
     </>
   )
@@ -428,7 +431,8 @@ export function AddServicingCard({ leads = [], className = '' }) {
 
 export function AddLeadsCard({ compact = false, className = '' }) {
   const { suggest, picked } = useProducts()
-  if (!compact && picked.length === 0) return <NothingOnCard className={className} />
+  // P1114b: nothing on: no banner on Overview; the lead pages (compact) show the ways to start instead.
+  if (picked.length === 0) return compact ? <StartLeadsCard className={className} /> : null
   if (suggest !== 'leads') return null
   if (compact) {
     return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="leads">Want new people too? <StartLink product="leads" className="tp-link">Add Leads<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
@@ -442,16 +446,24 @@ export function AddLeadsCard({ compact = false, className = '' }) {
   )
 }
 
-// P1114: a new agent lands on Overview with nothing on. One calm card with the three ways to start; they pay only then.
-export function NothingOnCard({ className = '' }) {
+// P1114b: the ways to start, always in this order. Upload your own leads first and biggest (free to upload, pay per
+// booking), then Get fresh leads (Start Leads) and Start Servicing, smaller.
+export function StartButtons({ servicing = true }) {
   return (
-    <section className={`fx-tile pr-nothing ${className}`.trim()} aria-label="Nothing on yet" data-suggest="start">
-      <span className="pr-nothing-t"><b>Nothing is on yet</b><small>Your portal is ready. Start what you need. You only pay when you start something.</small></span>
-      <div className="tp-row tp-wrap">
-        <StartLink product="leads" className="tp-primary fx-accent"><PhoneIncoming size={15} aria-hidden="true" />Start Leads</StartLink>
-        <StartLink product="servicing"><ShieldCheck size={15} aria-hidden="true" />Start Servicing</StartLink>
-        <StartLink product="reactivation"><RotateCcw size={15} aria-hidden="true" />Upload your own leads</StartLink>
-      </div>
+    <div className="tp-row tp-wrap pr-start" data-start-group>
+      <StartLink product="reactivation" className="tp-primary fx-accent pr-start-main"><RotateCcw size={16} aria-hidden="true" />Upload your own leads</StartLink>
+      <StartLink product="leads"><PhoneIncoming size={15} aria-hidden="true" />Get fresh leads</StartLink>
+      {servicing && <StartLink product="servicing"><ShieldCheck size={15} aria-hidden="true" />Start Servicing</StartLink>}
+    </div>
+  )
+}
+
+// The Leads page's empty state while nothing is on (desktop Leads, phone Leads).
+export function StartLeadsCard({ className = '' }) {
+  return (
+    <section className={`fx-tile pr-nothing ${className}`.trim()} aria-label="Get leads" data-suggest="start">
+      <span className="pr-nothing-t"><b>Get leads to work</b><small>Upload your own list for free and pay only when we book one. Or get fresh leads from us.</small></span>
+      <StartButtons />
     </section>
   )
 }
@@ -465,7 +477,7 @@ export function ServicingNeeded() {
         sub="Servicing keeps the policies you submit on the books: payments, changes and cancellations. Leads includes it for the leads you sell.">
         <div className="tp-row tp-wrap">
           <StartLink product="servicing" className="tp-primary fx-accent">Start Servicing</StartLink>
-          <StartLink product="leads">Start Leads</StartLink>
+          <StartLink product="leads">Get fresh leads</StartLink>
         </div>
       </FirstRun>
     </div>

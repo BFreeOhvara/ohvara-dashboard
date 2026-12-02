@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { PRODUCTS, ORDER, norm, has, monthly, label, navFor, suggestion, afterRemove, signupNeeds } from './lib/products.js'
 import { PRICES } from './lib/priceBook.js'
 import { REACT_DEFAULTS } from './lib/reactivation.js'
-import { pickedOf, productsWord, stateOf, canRemove, removeWords, quoteLines, chargeSentence, billState, nextMonth, sampleQuote, tabsFor, failWords, addResultWords, clampDaily, bandRange, dayWords, costOf } from './template/productsView.js'
+import { pickedOf, productsWord, stateOf, canRemove, removeWords, quoteLines, thenSentence, billState, nextMonth, sampleQuote, tabsFor, failWords, addResultWords, clampDaily, bandRange, dayWords, costOf } from './template/productsView.js'
 
 const keys = s => [...s].sort()
 
@@ -27,16 +27,12 @@ test('monthly: Leads or Servicing; Reactivation alone is nothing monthly', () =>
   assert.deepEqual(signupNeeds(['leads', 'servicing']), { plan: true, details: true, clientsAfter: true, charge: true })
 })
 
-test('navFor: tabs for what they bought', () => {
-  const always = ['activity', 'billing', 'calendar', 'overview']
-  assert.deepEqual(keys(navFor(['leads'])), keys([...always, 'leads', 'clients']))
-  assert.deepEqual(keys(navFor(['reactivation'])), keys([...always, 'leads']))
-  assert.deepEqual(keys(navFor(['reactivation'], { clients: 2 })), keys([...always, 'leads', 'clients']))
-  assert.deepEqual(keys(navFor(['servicing'])), keys([...always, 'clients']))
-  assert.deepEqual(keys(navFor([])), keys(always))
+test('navFor: P1114b every tab for every agent, whatever they bought', () => {
+  const all = ['activity', 'billing', 'calendar', 'overview', 'leads', 'clients']
+  for (const p of [['leads'], ['reactivation'], ['servicing'], [], ['servicing', 'reactivation']]) assert.deepEqual(keys(navFor(p)), keys(all), p.join(','))
   const TABS = [{ key: 'overview' }, { key: 'leads' }, { key: 'clients' }, { key: 'calendar' }, { label: 'More' }]
-  assert.deepEqual(tabsFor(TABS, ['servicing']).map(t => t.key || t.label), ['overview', 'clients', 'calendar', 'More'])
-  assert.deepEqual(tabsFor(TABS, ['reactivation']).map(t => t.key || t.label), ['overview', 'leads', 'calendar', 'More'])
+  assert.deepEqual(tabsFor(TABS, ['servicing']).map(t => t.key || t.label), ['overview', 'leads', 'clients', 'calendar', 'More'])
+  assert.deepEqual(tabsFor(TABS, []).map(t => t.key || t.label), ['overview', 'leads', 'clients', 'calendar', 'More'])
 })
 
 test('suggestion: Add Leads for anyone without it, nothing otherwise', () => {
@@ -112,7 +108,7 @@ test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today
   assert.equal(sv.plan_cents, 49900, 'Nov 13: $499, not $482.37')
   assert.equal(sv.bill_from, '2026-11-13')
   assert.equal(sv.bill_to, '2026-12-13')
-  assert.equal(chargeSentence({ ...sv, setup_cents: 0, total_cents: 49900 }), 'Charged today $499 · then $499 every month on the 13th.')
+  assert.equal(thenSentence({ ...sv, setup_cents: 0, total_cents: 49900 }), 'Then $499 a month on the 13th.')
   const ld = sampleQuote(rx, { product: 'leads', tier: 'growth', daily: 100 }, now)
   assert.equal(ld.setup_cents, 29900)
   assert.equal(ld.plan_cents, 149900)
@@ -133,11 +129,20 @@ test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today
 test('P990 quoteLines: setup, the first month (or the difference), first days of leads, total; no days left', () => {
   const q = { label: 'Growth', setup_cents: 29900, plan_cents: 149900, monthly_cents: 149900, prorated: false, bill_to: '2026-12-13', days: ['a', 'b'], spend_cents: 20000, fee_cents: 2400, total_cents: 202200 }
   const rows = quoteLines(q)
-  assert.deepEqual(rows.map(r => r.key), ['setup', 'plan', 'leads', 'total'])
-  assert.equal(rows[1].label, 'Growth, first month')
-  assert.equal(rows[2].cents, 22400)
-  assert.equal(rows[3].label, 'Charged today')
-  assert.equal(chargeSentence(q), 'Charged today $2,022 · then $1,499 every month on the 13th.')
+  // P1114b: the leads row split into lead spend and the booking desk
+  assert.deepEqual(rows.map(r => r.key), ['setup', 'plan', 'spend', 'desk', 'total'])
+  assert.equal(rows[1].label, 'Growth plan, first month')
+  assert.equal(rows[2].label, 'Lead spend, first 2 days')
+  assert.equal(rows[2].cents, 20000)
+  assert.equal(rows[3].label, 'Booking desk (12% of lead spend)')
+  assert.equal(rows[3].cents, 2400)
+  assert.equal(rows[4].label, 'Charged today')
+  assert.equal(thenSentence(q), 'Then $1,499 a month on the 13th, plus your daily lead spend and booking desk each night.')
+  // the sign-up quote (billing_signup_quote): no monthly_cents, no bill_to: the lead plan, renewing on today's date
+  const sq = { label: 'Growth', setup_cents: 29900, plan_cents: 149900, lead_plan_cents: 149900, days: ['2026-12-02', '2026-12-03'], spend_cents: 20000, fee_cents: 2400, total_cents: 202200 }
+  assert.deepEqual(quoteLines(sq).map(r => r.cents), [29900, 149900, 20000, 2400, 202200])
+  assert.equal(thenSentence(sq, new Date(2026, 11, 1, 12)), 'Then $1,499 a month on the 1st, plus your daily lead spend and booking desk each night.')
+  assert.equal(thenSentence({ label: 'Servicing', plan_cents: 0, monthly_cents: 0, total_cents: 0, days: [] }), '')
   const u = quoteLines({ ...q, upgrade: true, from_label: 'Servicing', from_cents: 49900, plan_cents: 100000, setup_cents: 0, days: [] })
   assert.equal(u[0].label, 'Growth, the difference from Servicing')
   assert.match(u[0].sub, /Servicing stops/)

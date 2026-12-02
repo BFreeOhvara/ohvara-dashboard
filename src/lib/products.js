@@ -44,14 +44,12 @@ export const has = (picked, key) => norm(picked).includes(key)
 export const monthly = picked => has(picked, 'leads') || has(picked, 'servicing')
 export const label = picked => norm(picked).map(k => PRODUCTS[k].label).join(' + ') || 'Nothing yet'
 
-// Which agent tabs show for what they bought. Overview, Calendar, Activity and Billing always. Leads: with Leads or
-// Your own leads (the imported leads land there). Clients: with Leads or Servicing, or once they have a client.
-export function navFor(picked, { clients = 0 } = {}) {
-  const p = norm(picked)
-  const out = new Set(['overview', 'calendar', 'activity', 'billing'])
-  if (p.includes('leads') || p.includes('reactivation')) out.add('leads')
-  if (p.includes('leads') || p.includes('servicing') || clients > 0) out.add('clients')
-  return out
+// Which agent tabs show. P1114b (Brayden): every tab for every agent, whatever they bought, even with nothing on; each
+// page shows its own empty state (Submit a sale and Clients show Start Servicing until they can serve). Kept as a
+// function so the screens keep one door; picked and clients no longer change it.
+export const NAV_KEYS = ['overview', 'leads', 'clients', 'calendar', 'activity', 'billing']
+export function navFor() {
+  return new Set(NAV_KEYS)
 }
 
 // P959: sold leads can go to Servicing only with Leads (it includes servicing of what's sold) or Servicing. Without

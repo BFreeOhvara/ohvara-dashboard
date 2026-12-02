@@ -13,7 +13,8 @@ test('a self-signup with nothing on has no products: no Leads default', () => {
   assert.deepEqual(pickedOf({ self: true, picked: [] }), [])
   assert.deepEqual(pickedOf({ self: true, picked: ['servicing'] }), ['servicing'])
   assert.equal(billState(pickedOf({ self: true, picked: [] })), 'none')
-  assert.deepEqual([...navFor([])].sort(), ['activity', 'billing', 'calendar', 'overview'])
+  // P1114b: every tab even with nothing on; each page shows its empty state
+  assert.deepEqual([...navFor([])].sort(), ['activity', 'billing', 'calendar', 'clients', 'leads', 'overview'])
 })
 
 test('invited agents keep the old fallback (an empty or missing pick reads from the one-word products)', () => {

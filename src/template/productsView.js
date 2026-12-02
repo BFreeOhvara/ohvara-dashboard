@@ -73,19 +73,31 @@ export function quoteLines(q) {
     out.push(q.upgrade
       ? { key: 'plan', label: `${q.label}, the difference from ${q.from_label || 'Servicing'}`, cents: q.plan_cents,
           sub: `${q.label} ${cents(q.monthly_cents)} − ${q.from_label || 'Servicing'} ${cents(q.from_cents || 0)}. ${q.from_label || 'Servicing'} stops: it’s included` }
-      : { key: 'plan', label: `${q.label}, first month`, cents: q.plan_cents })
+      : { key: 'plan', label: `${q.label}${/servicing$/i.test(q.label || '') ? '' : ' plan'}, first month`, cents: q.plan_cents })
   }
+  // P1114b: the leads row split in two: the lead spend for the first days, and the booking desk on it. (P878: never
+  // "ads" to an agent: it's lead spend.)
   const days = q.days?.length || 0
-  if (days > 0) out.push({ key: 'leads', label: `First ${days} days of leads`, cents: (q.spend_cents || 0) + (q.fee_cents || 0), desk: true })
+  if (days > 0) {
+    const spend = q.spend_cents || 0
+    const fee = q.fee_cents || 0
+    const rate = Number(q.fee_rate) > 0 ? Number(q.fee_rate) : spend > 0 ? fee / spend : 0
+    out.push({ key: 'spend', label: `Lead spend, first ${days === 1 ? 'day' : `${days} days`}`, cents: spend })
+    if (fee > 0) out.push({ key: 'desk', label: `Booking desk (${Math.round(rate * 100)}% of lead spend)`, cents: fee })
+  }
   out.push({ key: 'total', label: 'Charged today', cents: q.total_cents || 0 })
   return out
 }
 
-// P990: every sheet says it plainly: "Charged today $499 · then $499 every month on the 13th."
-export function chargeSentence(q) {
+// P1114b: under the total, what comes next: "Then <the plan> a month on the 1st, plus your daily lead spend and booking
+// desk each night." The sign-up quote has no monthly_cents or bill_to: the lead plan (lead_plan_cents, else plan_cents) is
+// the monthly price, and it renews on today's date next month. Nothing monthly: no line.
+export function thenSentence(q, now = new Date()) {
   if (!q) return ''
-  if (!(q.monthly_cents > 0)) return `Charged today ${cents(q.total_cents || 0)}.`
-  return `Charged today ${cents(q.total_cents || 0)} · then ${cents(q.monthly_cents)} every month on the ${billDay(q.bill_to)}.`
+  const monthlyC = q.monthly_cents > 0 ? q.monthly_cents : q.lead_plan_cents > 0 ? q.lead_plan_cents : q.plan_cents > 0 ? q.plan_cents : 0
+  if (!monthlyC) return ''
+  const day = billDay(q.bill_to || nextMonth(iso(now)))
+  return `Then ${cents(monthlyC)} a month on the ${day}${q.days?.length ? ', plus your daily lead spend and booking desk each night' : ''}.`
 }
 
 // P990: which of the three Billing states an agent is in. lead = a lead plan (Servicing included); servicing = Servicing
