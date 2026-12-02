@@ -17,11 +17,11 @@ test('opens by itself only for a real agent, switch on, never shown before', () 
 
 test('phone plays the 9:16 render, desktop the 16:9 one, both from the training bucket', () => {
   const d = introVideo(false), m = introVideo(true)
-  assert.equal(d.src, `${INTRO_BASE}agent-intro.mp4`)
-  assert.equal(m.src, `${INTRO_BASE}agent-intro-phone.mp4`)
+  assert.equal(d.src, `${INTRO_BASE}agent-intro-v4.mp4`)
+  assert.equal(m.src, `${INTRO_BASE}agent-intro-v4-phone.mp4`)
   assert.equal(d.ratio, '16 / 9')
   assert.equal(m.ratio, '9 / 16')
-  assert.match(INTRO_BASE, /\/storage\/v1\/object\/public\/training\/agent-intro\/v1110\/$/)
+  assert.match(INTRO_BASE, /\/storage\/v1\/object\/public\/training\/agent-intro\/v4\/$/)
 })
 
 test('the close button waits a few seconds the first time', () => {
