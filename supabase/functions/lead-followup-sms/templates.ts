@@ -1,7 +1,6 @@
 // The lead follow-up texts, one per stage, copied word for word from the vault
-// note ohvara/leads/text-stage-map.md ("Drafts", stages 1-3). Each names the
-// assigned agent and says Ohvara texts with them, as consent draft A in
-// brain/ohvara/research/Texting On Behalf.md does; none starts "Ohvara: Hi".
+// note ohvara/leads/text-stage-map.md ("Drafts", stages 1-3). Dec 2 (A2P):
+// no agent names; each names Kinward Protection inside the sentence.
 // The opted_out stage has no text: nothing is ever sent to it.
 // No Deno APIs, so node --test can load it.
 
@@ -12,15 +11,15 @@ export type Template = { body: string; needsLink: boolean }
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_JUST_SUBMITTED =
-  'Hi [Lead first name], this is [Agent first name], a licensed agent, texting with Ohvara about the mortgage protection info you asked for. Reply STOP to opt out.'
+  'Hi [Lead first name], this is Kinward Protection about the mortgage protection info you asked for. A licensed agent will be in touch. Reply STOP to opt out.'
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_NOT_REACHED =
-  'Hi [Lead first name], [Agent first name] here, a licensed agent texting with Ohvara. Still want help with mortgage protection? Reply here for the next step. Reply STOP to opt out.'
+  "Hi [Lead first name], it's Kinward Protection. Still want help with mortgage protection? Reply here and a licensed agent will reach out. Reply STOP to opt out."
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_REACHED =
-  'Hi [Lead first name], [Agent first name] here, a licensed agent texting with Ohvara. Good to talk. If you have more questions, reply here. Reply STOP to opt out.'
+  'Hi [Lead first name], thanks for talking with a licensed agent with Kinward Protection. If you have more questions, reply here. Reply STOP to opt out.'
 
 // No draft has a link yet (question 2 in the note). A template that adds
 // "[Booking link]" must set needsLink so a missing LEAD_BOOKING_URL skips it.

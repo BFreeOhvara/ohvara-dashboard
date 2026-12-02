@@ -13,10 +13,10 @@ export const LEAD_TEXTS = {
   not_reached_d3: "Hi [Lead first name], we're still happy to help with mortgage protection. Reply with a day and time that works and we'll set it up.",
   not_reached_d7: 'Hi [Lead first name], one more check-in on your mortgage protection request. Reply any time and a licensed agent will reach out.',
   not_reached_monthly: "Hi [Lead first name], checking in from Kinward Protection. If you still want help with mortgage protection, reply here and we'll set up a call.",
-  confirm: "You're set, [Lead first name]. [Agent first name] will call you on [Appointment time]. Reply C to confirm or change it here: [Reschedule link]",
-  reminder_day_before: 'Hi [Lead first name], a reminder: [Agent first name] calls you tomorrow, [Appointment time]. Reply C to confirm or change it here: [Reschedule link]',
-  reminder_morning: 'Good morning [Lead first name]! [Agent first name] calls you today, [Appointment time]. Need a different time? [Reschedule link]',
-  reminder_1h: 'Hi [Lead first name], your call with [Agent first name] starts in about an hour, at [Appointment time]. Need to reschedule? [Reschedule link]',
+  confirm: "You're set, [Lead first name]. A licensed agent with Kinward Protection will call you on [Appointment time]. Reply C to confirm or change it here: [Reschedule link]",
+  reminder_day_before: 'Hi [Lead first name], a reminder: a licensed agent with Kinward Protection calls you tomorrow, [Appointment time]. Reply C to confirm or change it here: [Reschedule link]',
+  reminder_morning: 'Good morning [Lead first name]! A licensed agent with Kinward Protection calls you today, [Appointment time]. Need a different time? [Reschedule link]',
+  reminder_1h: 'Hi [Lead first name], your call with a licensed agent with Kinward Protection starts in about an hour, at [Appointment time]. Need to reschedule? [Reschedule link]',
   no_show_rebook: "Hi [Lead first name], sorry we missed you. We'll call shortly to find a new time, or reply here with one that works for you.",
   // Not in the workflow drafts yet: the one text after STOP (P873 draft, same shape as recovery-sms STOP_REPLY).
   stop_confirm: "Kinward Protection: You're opted out and won't get more texts. Reply START to opt back in.",
@@ -26,14 +26,14 @@ export const LEAD_TEXTS = {
 // approved (client-facing wording is Brayden's call); Ohvara's own texting sends them once it is built.
 export const DRAFT_TEXTS = {
   // No-show: the moment the agent marks it (after the short Undo), a one-tap rebook link. Replaces no_show_rebook.
-  no_show_link: "Hi [Lead first name], sorry we missed you today. Pick a new time with [Agent first name] here, it takes one tap: [Rebook link]",
+  no_show_link: "Hi [Lead first name], sorry we missed you today. Pick a new time with a licensed agent with Kinward Protection here, it takes one tap: [Rebook link]",
   // The agent can't make a booked appointment: an apology and the same rebook link.
-  cant_make_it: "Hi [Lead first name], [Agent first name] can't make your call on [Appointment time] and is sorry for the change. Pick a new time here: [Rebook link]",
+  cant_make_it: "Hi [Lead first name], your licensed agent with Kinward Protection can't make your call on [Appointment time] and is sorry for the change. Pick a new time here: [Rebook link]",
   // Follow up: the agent sends a link so the client books on the agent's calendar.
-  booking_link: 'Hi [Lead first name], [Agent first name] here from Kinward Protection. Pick a time that suits you for our next call: [Booking link]',
+  booking_link: 'Hi [Lead first name], this is Kinward Protection. Pick a time that suits you for your next call with a licensed agent: [Booking link]',
   // P910 (Lead Text Workflows section 7): the agent's follow-up call, the day before and the morning of.
-  follow_day_before: '[Agent first name] will give you a call tomorrow at [Appointment time].',
-  follow_morning: 'Good morning [Lead first name]! [Agent first name] calls you today at [Appointment time]. Need a different time? [Reschedule link]',
+  follow_day_before: 'Hi [Lead first name], a licensed agent with Kinward Protection will give you a call tomorrow at [Appointment time].',
+  follow_morning: 'Good morning [Lead first name]! A licensed agent with Kinward Protection calls you today at [Appointment time]. Need a different time? [Reschedule link]',
   // The automatic replier: anything that needs a person gets a holding reply and a call task.
   holding_reply: "Thanks [Lead first name]! Someone will call you shortly.",
   holding_reply_after_hours: "Thanks [Lead first name]! We're closed for the night. Someone will call you after 8 AM tomorrow.",

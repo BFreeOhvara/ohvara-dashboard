@@ -232,12 +232,12 @@ test('Twilio error → failed is logged with the error', async () => {
 
 // ── happy path ──────────────────────────────────────────────────────────────
 const WANT: Record<string, string> = {
-  just_submitted: 'Hi Maria, this is Sam, a licensed agent, texting with Ohvara about the mortgage protection info you asked for. Reply STOP to opt out.',
-  not_reached: 'Hi Maria, Sam here, a licensed agent texting with Ohvara. Still want help with mortgage protection? Reply here for the next step. Reply STOP to opt out.',
-  reached: 'Hi Maria, Sam here, a licensed agent texting with Ohvara. Good to talk. If you have more questions, reply here. Reply STOP to opt out.',
+  just_submitted: "Hi Maria, this is Kinward Protection about the mortgage protection info you asked for. A licensed agent will be in touch. Reply STOP to opt out.",
+  not_reached: "Hi Maria, it's Kinward Protection. Still want help with mortgage protection? Reply here and a licensed agent will reach out. Reply STOP to opt out.",
+  reached: "Hi Maria, thanks for talking with a licensed agent with Kinward Protection. If you have more questions, reply here. Reply STOP to opt out.",
 }
 for (const stage of SENDABLE) {
-  test(`${stage}: sends once, from the agent's number, naming the agent, not "Ohvara: Hi"`, async () => {
+  test(`${stage}: sends once, from the agent's number, naming Kinward Protection, no agent name, not "Ohvara: Hi"`, async () => {
     const t = make(stage)
     assert.deepEqual(body(await t.run()), { status: 'sent', stage })
     assert.equal(t.sent.length, 1)
@@ -246,7 +246,8 @@ for (const stage of SENDABLE) {
     assert.equal(s.from.from_number, '+13125550100')
     assert.equal(s.from.messaging_service_sid, 'MGagent')
     assert.equal(s.body, WANT[stage])
-    assert.ok(s.body.includes('Sam'))
+    assert.ok(s.body.includes('Kinward Protection'))
+    assert.ok(!s.body.includes('Sam'))
     assert.ok(!s.body.startsWith('Ohvara:'))
     assert.ok(!s.body.includes('Ohvara: Hi'))
     assert.ok(s.body.endsWith('Reply STOP to opt out.'))
@@ -279,14 +280,14 @@ test('words are only kept for a text that went: failed and skipped rows have non
 test('no lead first name → "Hi, …"', async () => {
   const t = make('not_reached', {}, { contact_name: null })
   await t.run()
-  assert.ok(t.sent[0].body.startsWith('Hi, Sam here, a licensed agent'))
+  assert.ok(t.sent[0].body.startsWith("Hi, it's Kinward Protection."))
 })
 
 // ── the drafts and the switch ───────────────────────────────────────────────
 test('templates are the vault drafts word for word (ohvara/leads/text-stage-map.md)', () => {
-  assert.equal(DRAFT_JUST_SUBMITTED, 'Hi [Lead first name], this is [Agent first name], a licensed agent, texting with Ohvara about the mortgage protection info you asked for. Reply STOP to opt out.')
-  assert.equal(DRAFT_NOT_REACHED, 'Hi [Lead first name], [Agent first name] here, a licensed agent texting with Ohvara. Still want help with mortgage protection? Reply here for the next step. Reply STOP to opt out.')
-  assert.equal(DRAFT_REACHED, 'Hi [Lead first name], [Agent first name] here, a licensed agent texting with Ohvara. Good to talk. If you have more questions, reply here. Reply STOP to opt out.')
+  assert.equal(DRAFT_JUST_SUBMITTED, "Hi [Lead first name], this is Kinward Protection about the mortgage protection info you asked for. A licensed agent will be in touch. Reply STOP to opt out.")
+  assert.equal(DRAFT_NOT_REACHED, "Hi [Lead first name], it's Kinward Protection. Still want help with mortgage protection? Reply here and a licensed agent will reach out. Reply STOP to opt out.")
+  assert.equal(DRAFT_REACHED, "Hi [Lead first name], thanks for talking with a licensed agent with Kinward Protection. If you have more questions, reply here. Reply STOP to opt out.")
   assert.deepEqual(Object.keys(TEMPLATES).sort(), ['just_submitted', 'not_reached', 'reached'])
 })
 

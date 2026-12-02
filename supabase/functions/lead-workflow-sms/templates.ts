@@ -34,23 +34,23 @@ export const DRAFT_NOT_REACHED_D7 =
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_NOT_REACHED_MONTHLY =
-  `Hi [Lead first name], checking in from Ohvara. If you still want help with mortgage protection, reply here and we'll set up a call. ${OPT_OUT_PLACEHOLDER}`
+  `Hi [Lead first name], checking in from Kinward Protection. If you still want help with mortgage protection, reply here and we'll set up a call. ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_CONFIRM =
-  `You're set, [Lead first name]. [Agent first name] will call you on [Appointment time]. Reply C to confirm or change it here: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+  `You're set, [Lead first name]. A licensed agent with Kinward Protection will call you on [Appointment time]. Reply C to confirm or change it here: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_REMINDER_DAY_BEFORE =
-  `Hi [Lead first name], a reminder: [Agent first name] calls you tomorrow, [Appointment time]. Reply C to confirm or change it here: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+  `Hi [Lead first name], a reminder: a licensed agent with Kinward Protection calls you tomorrow, [Appointment time]. Reply C to confirm or change it here: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered (P902)
 export const DRAFT_REMINDER_MORNING =
-  `Good morning [Lead first name]! [Agent first name] calls you today, [Appointment time]. Need a different time? [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+  `Good morning [Lead first name]! A licensed agent with Kinward Protection calls you today, [Appointment time]. Need a different time? [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_REMINDER_1H =
-  `Hi [Lead first name], your call with [Agent first name] starts in about an hour, at [Appointment time]. Need to reschedule? [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+  `Hi [Lead first name], your call with a licensed agent with Kinward Protection starts in about an hour, at [Appointment time]. Need to reschedule? [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_NO_SHOW_REBOOK =

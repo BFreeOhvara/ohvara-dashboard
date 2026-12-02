@@ -69,7 +69,7 @@ export function fromVaOutcome(vaOutcome, { reason = null } = {}) {
   }
 }
 
-// ── The flows, step by step (DRAFT words; {first} {agent} {day} {time} {zone} {number} {link}) ──────────────────────
+// ── The flows, step by step (DRAFT words; no agent names, Dec 2 A2P; {first} {day} {time} {zone} {number} {link}) ──────────────────────
 // at: when, on the lead's own wall clock. { mins } from the flow's start; { day, time } a day after the start's date at a
 // local time; for the booked flow { apptDay, time } (days before the appointment's date) or { apptMins } (before it).
 // kind: text (GoHighLevel sends it) | call (a call task for our team) | close (the flow ends the lead).
@@ -96,13 +96,13 @@ export const FLOW_STEPS = {
   ],
   booked: [
     { key: 'bk_confirm', kind: 'text', at: { mins: 0 }, label: 'Booking text',
-      words: "You're set, {first}. {agent} will call you {day} at {time} ({zone}) from {number}. Reply C to confirm or change it here: {link}" },
+      words: "You're set, {first}. A licensed agent with Kinward Protection will call you {day} at {time} ({zone}) from {number}. Reply C to confirm or change it here: {link}" },
     { key: 'bk_day_before', kind: 'text', at: { apptDay: 1, time: '18:30' }, label: 'Reminder, the evening before',
-      words: 'Hi {first}, a reminder: {agent} calls you tomorrow at {time} ({zone}). Reply C to confirm or change it here: {link}' },
+      words: 'Hi {first}, a reminder: a licensed agent with Kinward Protection calls you tomorrow at {time} ({zone}). Reply C to confirm or change it here: {link}' },
     { key: 'bk_morning', kind: 'text', at: { apptDay: 0, time: '08:30' }, label: 'Reminder, the morning of',
-      words: 'Good morning {first}! {agent} calls you today at {time} ({zone}). Need a different time? {link}' },
+      words: 'Good morning {first}! A licensed agent with Kinward Protection calls you today at {time} ({zone}). Need a different time? {link}' },
     { key: 'bk_1h', kind: 'text', at: { apptMins: 60 }, label: 'Reminder, 1 hour before',
-      words: '{agent} calls you in about an hour, at {time} ({zone}). Need a different time? {link}' },
+      words: 'A licensed agent with Kinward Protection calls you in about an hour, at {time} ({zone}). Need a different time? {link}' },
   ],
 }
 export const TEXT_STEPS = Object.values(FLOW_STEPS).flat().filter(s => s.kind === 'text')
