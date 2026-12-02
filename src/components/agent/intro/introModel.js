@@ -1,11 +1,11 @@
 // P1110 — the agent onboarding video: which file to play, when it opens by itself, and the server calls.
 // No imports on purpose (runs under node --test); the Supabase client is passed in.
 
-// The two renders live in the public "training" bucket (ohvara-reels/training-video, lessons agent-intro + agent-intro-phone).
-export const INTRO_BASE = 'https://jjextitmbptoaolacocs.supabase.co/storage/v1/object/public/training/agent-intro/v1110/'
+// The two renders live in the public "training" bucket (ohvara-reels/training-video, lessons agent-intro-v4 + agent-intro-v4-phone, Brayden's OK Dec 1).
+export const INTRO_BASE = 'https://jjextitmbptoaolacocs.supabase.co/storage/v1/object/public/training/agent-intro/v4/'
 export const INTRO_FILES = {
-  desktop: { src: 'agent-intro.mp4', poster: 'agent-intro-poster.jpg', ratio: '16 / 9' },
-  phone: { src: 'agent-intro-phone.mp4', poster: 'agent-intro-phone-poster.jpg', ratio: '9 / 16' },
+  desktop: { src: 'agent-intro-v4.mp4', poster: 'agent-intro-v4-poster.jpg', ratio: '16 / 9' },
+  phone: { src: 'agent-intro-v4-phone.mp4', poster: 'agent-intro-v4-phone-poster.jpg', ratio: '9 / 16' },
 }
 export const introVideo = phone => {
   const f = phone ? INTRO_FILES.phone : INTRO_FILES.desktop
