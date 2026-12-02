@@ -8,11 +8,11 @@ import { DEFAULT_PRODUCT, SCRIPT, SCREEN_LINE, retellLlm, retellPrompt } from '.
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 test('AI caller: one script, one variable names the product', () => {
-  assert.equal(DEFAULT_PRODUCT, 'life insurance')
+  assert.equal(DEFAULT_PRODUCT, 'mortgage protection')
   assert.match(SCRIPT.open, /about the \{\{product\}\} coverage you looked at\.$/)
   assert.match(SCREEN_LINE, /about the \{\{product\}\} information/)
   assert.doesNotMatch(retellPrompt(), /mortgage protection (form|information)/)
-  assert.equal(retellLlm({ prompt: 'x', url: 'https://x.test/h' }).default_dynamic_variables.product, 'life insurance')
+  assert.equal(retellLlm({ prompt: 'x', url: 'https://x.test/h' }).default_dynamic_variables.product, 'mortgage protection')
   assert.match(src('../supabase/functions/ai-caller/index.ts'), /coverage_words_for_lead/)
 })
 

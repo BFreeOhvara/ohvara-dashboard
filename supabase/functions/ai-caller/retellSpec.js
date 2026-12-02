@@ -59,7 +59,7 @@ export const REPLY_RULES = [
 // (Brayden's words, Nov 10). {{first_name}} and {{callback_number}} come from core.ts start().
 // P1016: the lead type in the caller's words (coverage_types.words, e.g. "final expense"); the one thing that
 // changes between lead types. Fallback when a lead has none.
-export const DEFAULT_PRODUCT = 'life insurance'
+export const DEFAULT_PRODUCT = 'mortgage protection' // P926: Kinward is mortgage protection only
 export const SCREEN_LINE = 'Hi, this is {{ai_name}} with Kinward Protection, calling for {{first_name}} about the {{product}} information they requested.'
 export const SCREEN_GOODBYE = 'Sorry I missed you, we’ll try again soon. Goodbye.'
 export const SCREEN_WAIT_SECS = 20
