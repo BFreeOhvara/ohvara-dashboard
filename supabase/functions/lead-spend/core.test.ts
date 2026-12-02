@@ -107,7 +107,7 @@ test('P933: sign-up refusals come back as codes (test account, no card, already 
     assert.equal(res.status, 409)
     assert.equal((await res.json()).code, hint)
   }
-  const bad = await handle(userReq({ action: 'signup', tier: 'gold', daily_cents: 5000 }), world([]).store, null, 'sk_test_x')
+  const bad = await handle(userReq({ action: 'signup', tier: 'Gold plan!', daily_cents: 5000 }), world([]).store, null, 'sk_test_x')
   assert.equal(bad.status, 400)
 })
 
@@ -352,9 +352,10 @@ test('plan_change down or undo: nothing charged, no Stripe call', async () => {
   assert.ok(!w.rpcs.some(r => r.name === 'lead_spend_claim_charges'))
 })
 
+// P1116: the function checks a plan key's shape (isTierKey); the database checks it against the book (bad_tier).
 test('plan_change: a bad plan is 400; busy is 409; over the band says over_plan', async () => {
   const w = world([])
-  assert.equal((await handle(userReq({ action: 'plan_change', tier: 'scale' }), w.store, null, 'sk_test_x')).status, 400)
+  assert.equal((await handle(userReq({ action: 'plan_change', tier: 'servicing' }), w.store, null, 'sk_test_x')).status, 400)
   assert.equal((await handle(userReq({ action: 'plan_change', tier: 'pro', daily_cents: -5 }), w.store, null, 'sk_test_x')).status, 400)
   const busy = world([], { changeError: { message: 'Your last plan change is still going through.', hint: 'busy' } })
   const r = await handle(userReq({ action: 'plan_change', tier: 'pro' }), busy.store, null, 'sk_test_x')

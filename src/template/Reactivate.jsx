@@ -4,7 +4,7 @@ import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
-  parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, usd0, reactPriceLine, limitsLine, CARD_WORDS,
+  parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, usd0, reactPriceLine, reactPer, limitsLine, CARD_WORDS,
   REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, statusOf, normalizePhone,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
@@ -20,11 +20,11 @@ import './react952.css'
 // checks the card ($1 hold, released; prepaid/gift and cards on another account refused). Our side cleans it again
 // (our own do-not-contact list included), then the list starts. P1109: no outside DNC/litigator scrub (Brayden's
 // decision), so nothing here says we check national lists. Each booked appointment or live
-// call is $20, and only once it's paid does the person land on the board tagged Reactivated.
+// call is $15 (P1116), and only once it's paid does the person land on the board tagged Reactivated.
 // Lists show as progress cards above the board (ReactivationCards).
 // P1100: it's a TEXT campaign now (Ohvara's own texting engine). Every list is mortgage protection; we text days 0, 1, 3,
 // 7, 14, 21 and stop on any reply. An interested reply = a hot lead ("call now", HotLeads below) or one booking link.
-// $20 per appointment or hot lead, once per person.
+// $15 per appointment or hot lead, once per person.
 
 const FIELD_LABEL = Object.fromEntries(REACT_FIELDS.map(f => [f.key, f.label]))
 const OPTIONAL = new Set(['age', 'mortgage', 'lead_date', 'source'])
@@ -197,7 +197,7 @@ export function ReactivateDrawer({ open, onClose }) {
 const HOVER = {
   waiting_scrub: 'Getting your list ready. Texts start soon.',
   paused: 'Paused by our team while we look at it.',
-  card: 'A $20 charge was declined. Update your card in Billing and texts start again.',
+  card: `A ${reactPer()} charge was declined. Update your card in Billing and texts start again.`,
 }
 
 // One card per list: texted / replied / hot leads / booked / remaining. P1100: hot leads sit on top (HotLeads).

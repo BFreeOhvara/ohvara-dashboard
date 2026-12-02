@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, CreditCard, ExternalLink } from 'lucide-react'
+import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, CreditCard, ExternalLink, X } from 'lucide-react'
 import { useSampleActions, useDataSource } from './data'
 import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
 import { PRODUCTS } from '../lib/products.js'
-import { PRICES, bandText } from '../lib/priceBook.js'
+import { PRICES, bandText, tierFor } from '../lib/priceBook.js'
 import { DeskInfo } from '../components/agent/DeskInfo'
 import { SignupDetails } from '../components/agent/SignupDetails'
 import { emptyDetails, fromSaved, detailsMissing, NOT_TAKING } from '../lib/signupDetails'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { FirstRun } from './DataState'
+import { useUpgradeNudge, nudgeLine, NUDGE_ASK } from '../hooks/useUpgradeNudge'
 import { stateOf, costOf, canRemove, removeWords, quoteLines, thenSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
 import '../components/agent/signupCheckout.css'
 import './bill910.css'
@@ -169,18 +170,19 @@ export function ServicingDrawer({ open, onClose }) {
   )
 }
 
-// Add Leads: the plan band and daily spend (SignupCheckout's PlanPicker pattern), the sign-up details, the quote, Pay.
+// Add Leads: the daily spend (P1116: one plan, one $50-$500 slider; a band picker only if a book has several plans),
+// the sign-up details, the quote, Pay.
 export function LeadsDrawer({ open, onClose }) {
   const { b, picked } = useProducts()
   const { loadDetails, saveDetails } = useSampleActions()
-  const [tier, setTier] = useState('growth')
+  const [tier, setTier] = useState(() => tierFor(null).key)
   const [daily, setDaily] = useState(100)
   const [details, setDetails] = useState(() => emptyDetails())
   const [notTaking, setNotTaking] = useState(NOT_TAKING)
   const [st, pay, reset] = usePay('Leads', onClose)
   const [was, setWas] = useState(open)
   if (open !== was) { setWas(open); if (open) reset() }
-  const t = PRICES.tiers.find(x => x.key === tier)
+  const t = tierFor(tier)
   const { lo, hi } = bandRange(t)
   const v = clampDaily(t, daily)
   const quote = useQuote(open, { product: 'leads', tier, daily: v })
@@ -199,15 +201,15 @@ export function LeadsDrawer({ open, onClose }) {
     return () => { live = false }
   }, [open, loadDetails])
 
-  const pick = k => { setTier(k); setDaily(d => clampDaily(PRICES.tiers.find(x => x.key === k), d)) }
+  const pick = k => { setTier(k); setDaily(d => clampDaily(tierFor(k), d)) }
   return (
     <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Leads' : 'Start Leads'} sub={PRODUCTS.leads.line}
       footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0 && !noCard} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="bl910 pr-leads">
         <div className="pr-tiers">
           <b className="pr-h">Your plan</b>
-          <Seg role="radiogroup" label="Plan" value={tier} onChange={pick} options={PRICES.tiers.map(x => ({ key: x.key, label: x.label }))} />
-          <p className="pr-tier-l"><span>{t.label}: {bandText(t)}</span><b className="tp-money">${t.monthly.toLocaleString('en-US')}<small> a month</small></b></p>
+          {!PRICES.oneTier && <Seg role="radiogroup" label="Plan" value={tier} onChange={pick} options={PRICES.tiers.map(x => ({ key: x.key, label: x.label }))} />}
+          <p className="pr-tier-l"><span>{PRICES.oneTier ? `${t.label}, any spend from $${t.from} to $${t.to} a day` : `${t.label}: ${bandText(t)}`}</span><b className="tp-money">${t.monthly.toLocaleString('en-US')}<small> a month</small></b></p>
         </div>
         <div className="bl-spend">
           <div className="bl-spend-h">
@@ -215,7 +217,7 @@ export function LeadsDrawer({ open, onClose }) {
             <b className="tp-money" aria-live="polite">${v}<small> / day</small></b>
           </div>
           <input id="pr-daily" className="pb-range bl-range" type="range" min={lo} max={hi} step={5} value={v}
-            style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={`$${v} a day, ${t.label} plan`} onChange={e => setDaily(Number(e.target.value))} />
+            style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={PRICES.oneTier ? `$${v} a day` : `$${v} a day, ${t.label} plan`} onChange={e => setDaily(Number(e.target.value))} />
           <div className="bl-spend-scale" aria-hidden="true"><small>${lo}</small><small>${hi}</small></div>
           <p className="pb-note">Charged each night for the next day. Change it any time in Billing. <DeskInfo rate={PRICES.leadFee} /></p>
         </div>
@@ -429,8 +431,24 @@ export function AddServicingCard({ leads = [], className = '' }) {
   return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="servicing">Want us to keep these on the books? <StartLink product="servicing" className="tp-link">Add Servicing<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
 }
 
+// P1116: the upgrade nudge. An uploader who has booked about 20 appointments from their own leads (admin setting) and
+// has no Fresh leads sees it in place of the quiet Add Leads card, on Overview and Leads (desktop and phone). Dismiss
+// hides it; it comes back at most once a month (hooks/useUpgradeNudge.js).
+function UpgradeNudge({ nudge, compact, className }) {
+  return (
+    <section className={`fx-tile pr-suggest pr-nudge${compact ? ' is-compact' : ''} ${className}`.trim()} aria-label="Fresh leads" data-suggest="nudge">
+      <span className="pr-ic is-leads"><PhoneIncoming size={17} aria-hidden="true" /></span>
+      <span className="tp-grow"><b>{nudgeLine(nudge.booked)}</b><small>{NUDGE_ASK} <span className="tp-money">{PRODUCTS.leads.price}</span> plus your daily spend.</small></span>
+      <StartLink product="leads" className="tp-primary sm fx-accent">Start Leads</StartLink>
+      <button type="button" className="fx-ib pr-nudge-x" aria-label="Not now" onClick={nudge.dismiss}><X size={15} aria-hidden="true" /></button>
+    </section>
+  )
+}
+
 export function AddLeadsCard({ compact = false, className = '' }) {
-  const { suggest, picked } = useProducts()
+  const { suggest, picked, has } = useProducts()
+  const nudge = useUpgradeNudge({ real: useDataSource() === 'real', hasLeads: has('leads') })
+  if (nudge.show) return <UpgradeNudge nudge={nudge} compact={compact} className={className} />
   // P1114b: nothing on: no banner on Overview; the lead pages (compact) show the ways to start instead.
   if (picked.length === 0) return compact ? <StartLeadsCard className={className} /> : null
   if (suggest !== 'leads') return null
@@ -468,13 +486,13 @@ export function StartLeadsCard({ className = '' }) {
   )
 }
 
-// P1114: Submit a sale and Clients need Servicing (or Leads, which includes servicing of what's sold). Shown in their
+// P1114: Submit a sale and Clients need Servicing (P1116: on price book v4 Leads no longer includes it). Shown in their
 // place until one is paid.
 export function ServicingNeeded() {
   return (
     <div className="tp-page fx-page">
       <FirstRun icon={ShieldCheck} title="Start Servicing to submit sales"
-        sub="Servicing keeps the policies you submit on the books: payments, changes and cancellations. Leads includes it for the leads you sell.">
+        sub={`Servicing keeps the policies you submit on the books: payments, changes and cancellations.${PRICES.leadsIncludeServicing ? ' Leads includes it for the leads you sell.' : ` ${PRODUCTS.servicing.price}.`}`}>
         <div className="tp-row tp-wrap">
           <StartLink product="servicing" className="tp-primary fx-accent">Start Servicing</StartLink>
           <StartLink product="leads">Get fresh leads</StartLink>

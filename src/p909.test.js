@@ -1,12 +1,15 @@
 // P909 — final pricing (model B): plans by daily spend band + 12% of lead spend, $500 a day max, a nightly card charge,
 // servicing by book size, the founding lock. Price book version 3 lives in the migration and in src/lib/priceBook.js,
-// number for number; the screens read it and nothing else.
+// number for number; the screens read it and nothing else. P1116: version 4 replaced it (src/p1116.test.js); version 3
+// stays as BOOK_V3 (founding locks), so its parity and its band/12%/+50 rules are checked here on BOOK_V3 explicitly.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, globSync } from 'node:fs'
-import { BOOK, BILLING_SETTINGS, PRICES, SETTINGS, bandText, nightlyCharge, servicingOnlyPrice } from './lib/priceBook.js'
+import { BOOK_V3 as BOOK, BILLING_SETTINGS, PRICES, SETTINGS, bandText, nightlyCharge, servicingOnlyPrice, pricesOf, extraClients } from './lib/priceBook.js'
 import { tierOf, monthlyBill, spendOk, nightlyFor, addedQuote, MAX_DAILY, SLIDER, INCLUDED_ADDED } from './template/spendPlan.js'
-import { PLANS, moneyFor, admSnapshot, PERIODS, agentResults } from './adminshell/data.js'
+import { moneyFor, admSnapshot, PERIODS, agentResults } from './adminshell/data.js'
+
+const V3 = pricesOf(BOOK)
 
 const SQL = readFileSync('supabase/migrations/249_final_pricing.sql', 'utf8')
 
@@ -34,12 +37,13 @@ test('the client price book is the migration\'s version 3, number for number, an
   assert.match(SQL, new RegExp(`charge_mode\\s+text not null default '${BILLING_SETTINGS.charge_mode}'`))
 })
 
-test('the plan follows the daily spend band: $50/75/76/100/200/201/500', () => {
-  assert.deepEqual([50, 75, 76, 100, 200, 201, 500].map(d => tierOf(d).key), ['starter', 'starter', 'growth', 'growth', 'growth', 'pro', 'pro'])
-  assert.deepEqual(PRICES.tiers.map(t => [t.label, t.monthly, bandText(t)]),
+test('v3: the plan follows the daily spend band: $50/75/76/100/200/201/500', () => {
+  // P1116: version 4 has one plan for any spend (src/p1116.test.js); the band logic is checked on v3's bands.
+  assert.deepEqual([50, 75, 76, 100, 200, 201, 500].map(d => tierOf(d, V3.tiers).key), ['starter', 'starter', 'growth', 'growth', 'growth', 'pro', 'pro'])
+  assert.deepEqual(V3.tiers.map(t => [t.label, t.monthly, bandText(t)]),
     [['Starter', 699, '$50 to $75 a day'], ['Growth', 1499, '$76 to $200 a day'], ['Pro', 2999, '$201 to $500 a day']])
-  assert.deepEqual(Object.values(PLANS).map(p => p.price), [699, 1499, 2999, 499])
-  assert.equal(PRICES.leadFee, 0.12)
+  assert.equal(V3.leadFee, 0.12)
+  assert.equal(V3.leadsIncludeServicing, true)
   assert.equal(PRICES.setupFee, 299)
   assert.equal(PRICES.setupRefundable, false)
 })
@@ -60,11 +64,13 @@ test('spend is $50 to $500 a day; an admin can raise one agent', () => {
 })
 
 test('each night the card is charged tomorrow\'s spend x 1.12; what wasn\'t spent comes off with its 12%', () => {
-  assert.deepEqual(nightlyCharge({ daily: 100 }), { spend: 100, credit: 0, net: 100, fee: 12, total: 112, rate: 0.12 })
-  assert.equal(nightlyFor('paid', 100).total, 112)
-  assert.equal(nightlyFor('pilot', 100).total, 112, 'P914: no pilot, every agent pays the 12%')
-  // True-up: $10 not spent yesterday → tonight is $90 + 12% = $100.80.
-  assert.equal(nightlyFor('paid', 100, 10).total, 100.8)
+  // v3's 12% (a locked book passes its rate); P1116: the book in effect charges 10% (src/p1116.test.js).
+  assert.deepEqual(nightlyCharge({ daily: 100, rate: V3.leadFee }), { spend: 100, credit: 0, net: 100, fee: 12, total: 112, rate: 0.12 })
+  assert.equal(nightlyCharge({ daily: 100, credit: 10, rate: V3.leadFee }).total, 100.8)
+  assert.equal(nightlyFor('paid', 100).total, 110)
+  assert.equal(nightlyFor('pilot', 100).total, 110, 'P914: no pilot, every agent pays the booking desk')
+  // True-up: $10 not spent yesterday → tonight is $90 + 10% = $99.
+  assert.equal(nightlyFor('paid', 100, 10).total, 99)
   assert.equal(nightlyFor('paid', 50, 60).total, 0, 'credit covers the night')
   // The server: decline → off next day → morning retry; a cleared failure for a passed day is never owed.
   assert.match(SQL, /create or replace function public\.lead_spend_nightly\(/)
@@ -72,20 +78,26 @@ test('each night the card is charged tomorrow\'s spend x 1.12; what wasn\'t spen
   assert.match(readFileSync('supabase/functions/lead-spend/core.ts', 'utf8'), /DESCRIPTOR_SUFFIX = 'LEADS'/)
 })
 
-test('servicing only: $499 up to 100 clients, +$200 for each extra 100', () => {
-  assert.deepEqual([80, 100, 101, 200, 201, 250].map(n => servicingOnlyPrice(n)), [499, 499, 699, 699, 899, 899])
-  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 0 }, products: 'servicing', clients: { total: 250 } }).total, 899)
+test('servicing only: $499 up to 100 clients, +$200 for each extra 100 (v3; P1116: +$299)', () => {
+  assert.deepEqual([80, 100, 101, 200, 201, 250].map(n => servicingOnlyPrice(n, V3)), [499, 499, 699, 699, 899, 899])
+  assert.deepEqual([80, 100, 101, 200, 201, 250].map(n => servicingOnlyPrice(n)), [499, 499, 798, 798, 1097, 1097])
+  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 0 }, products: 'servicing', clients: { total: 250 } }).total, 1097)
   assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 0 }, products: 'servicing', clients: { total: 80 } }).total, 499)
 })
 
-test('lead plans include every policy sold plus 50 added clients; Add clients shows the cost first', () => {
-  assert.equal(INCLUDED_ADDED, 50)
+test('lead plans include every policy sold plus 50 added clients (v3); Add clients shows the cost first', () => {
+  // v3: Leads included servicing of what's sold + 50 added clients, +$200 per started 100 over that.
+  assert.equal(BOOK.included_added_clients, 50)
+  const v3 = (now, n) => extraClients(now + n, V3.includedAdded, V3).extra - extraClients(now, V3.includedAdded, V3).extra
+  assert.deepEqual([v3(40, 10), v3(40, 11), v3(40, 110), v3(40, 111)], [0, 200, 200, 400])
+  // P1116 (v4): Leads includes no servicing; every client counts against Servicing's 100, +$299 per started 100.
+  assert.equal(INCLUDED_ADDED, null)
   const b = { plan: 'paid', products: 'both', clients: { total: 70, sold: 30, added: 40 } }
-  assert.deepEqual([addedQuote(b, 10).change, addedQuote(b, 11).change, addedQuote(b, 110).change], [0, 200, 200])
-  assert.equal(addedQuote(b, 111).change, 400)
-  assert.equal(addedQuote({ ...b, products: 'servicing', clients: { total: 95 } }, 10).change, 200)
+  assert.deepEqual([addedQuote(b, 30).change, addedQuote(b, 31).change, addedQuote(b, 130).change, addedQuote(b, 131).change], [0, 299, 299, 598])
+  assert.equal(addedQuote(b, 31).included, 100)
+  assert.equal(addedQuote({ ...b, products: 'servicing', clients: { total: 95 } }, 10).change, 299)
   const bill = monthlyBill({ plan: 'paid', spend: { daily: 100 }, clients: { added: 120 } })
-  assert.deepEqual([bill.over, bill.extra], [70, 200])
+  assert.deepEqual([bill.over, bill.extra], [0, 0], 'the lead plan bills no clients; Servicing is its own plan')
   assert.match(readFileSync('src/template/AddClients891.jsx', 'utf8'), /<AddedCost billing=\{billing\} adding=\{ready\} \/>/)
 })
 
@@ -96,11 +108,11 @@ test('P959: no founding price on the portal: no lock row on Billing, no founding
   assert.doesNotMatch(billing, /Founding price lock|b.founding/)
 })
 
-test('admin revenue and Agent results keep the plan fee and the 12% apart', () => {
+test('admin revenue and Agent results keep the plan fee and the booking desk (P1116: 10%) apart', () => {
   const s = admSnapshot()
   for (const [period] of PERIODS) {
     const p = moneyFor(s, period)
-    assert.equal(p.leadFee, Math.round(p.budgets * 0.12), period)
+    assert.equal(p.leadFee, Math.round(p.budgets * PRICES.leadFee), period)
     assert.equal(p.inTotal, p.leadFee + p.servicing + p.setup, period) // P913: lead spend passes to Meta, in no total
   }
   // P914: Agent results (was Pilot results). Per agent: what they paid, minus VA, AI and card fees = what Ohvara kept;

@@ -1,0 +1,28 @@
+/* P1116 — Revenue › VA time per client. Tokens only (DESIGN v16). */
+.va1116 { display: flex; flex-direction: column; gap: 14px; }
+.va1116-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.va1116-h .tp-grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.va1116-h b { font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.va1116-h small { font-size: 12.5px; color: var(--ov-mute); }
+.va1116-tot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.va1116-tot > div { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ov-line); }
+.va1116-tot dt { font-size: 11.5px; color: var(--ov-mute); }
+.va1116-tot dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; color: var(--ov-hi); }
+.va1116 .is-neg { color: var(--ov-warn); }
+.va1116-t .adm-tr { grid-template-columns: minmax(200px, 1.5fr) repeat(5, minmax(90px, .8fr)); width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; }
+.va1116-row + .va1116-row { border-top: 1px solid var(--ov-line); }
+.va1116-t .va1116-row .adm-tr + * { border-top: 0; }
+.va1116-clients { list-style: none; margin: 0; padding: 4px 16px 12px 64px; display: flex; flex-direction: column; gap: 6px; }
+.va1116-clients li { display: flex; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ov-mid); }
+.va1116-clients b { font-weight: 600; color: var(--ov-hi); }
+.va1116-clients small { font-size: 12px; color: var(--ov-mute); min-width: 64px; text-align: right; }
+.va1116-none { padding: 14px 16px; margin: 0; }
+@media (max-width: 999.98px) {
+  .va1116-tot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .va1116-t .adm-tr { grid-template-columns: minmax(160px, 1.4fr) repeat(3, minmax(80px, .8fr)); }
+  .va1116-t .adm-tr > :nth-child(2), .va1116-t .adm-tr > :nth-child(5) { display: none; }
+  .va1116-clients { padding-left: 16px; }
+}
+@media (min-width: 1000px) and (max-width: 1279.98px) {
+  .va1116-t .adm-tr > :nth-child(5) { display: flex; }
+}

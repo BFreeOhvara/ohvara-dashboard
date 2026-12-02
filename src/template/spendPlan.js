@@ -1,11 +1,11 @@
 // P878 — lead spend and membership tiers (brain/ohvara/How Ohvara Works.md "Pricing direction" and the
 // P875 decisions). Pure functions, no imports, so Billing, Setup, Results and the tests share one set of numbers.
-// P909: the prices are final (price book version 3, src/lib/priceBook.js): a plan by daily spend band, plus 12% of
-// lead spend, charged nightly to the card on file. The planning estimates stay drafts until real data replaces them.
+// P1116: the prices are final (price book version 4, src/lib/priceBook.js): one Fresh leads plan for any spend, plus the
+// booking desk (10%) on top of the spend, charged nightly to the card on file. The planning estimates stay drafts.
 //
 // The model (P889, one lead product): the agent sets ONE daily spend and How you take leads (Appointments only, or
 // Appointments + live transfers with live-call hours). 100% of it goes to finding their leads. P914: no pilot,
-// every agent pays from day one: a monthly plan by daily spend band plus 12% of the spend. Spend is charged each night
+// every agent pays from day one: the monthly plan plus the booking desk on the spend. Spend is charged each night
 // for the next day (P909); what the ads didn't spend comes off the next night's charge. The form/call split behind it is admin only (src/lib/leadSplit.js); at
 // launch call ads are off (P901), so all spend goes to form ads and live transfers come from form leads.
 // spend = { daily } dollars a day. The old per-type shape { appts, live } still reads (dailyTotal adds them up).
@@ -21,8 +21,8 @@ export const EST = {
   live: { perCall: 55, delivered: 0.7, close: 0.3 },
 }
 
-// Plans by total daily spend: Starter, Growth, Pro (P909, final). The prices come from the one price source
-// (src/lib/priceBook.js = billing_price_book version 3), never from here.
+// Plans by total daily spend (P1116: one plan, Fresh leads, $50-$500). The prices come from the one price source
+// (src/lib/priceBook.js = billing_price_book version 4), never from here.
 export const TIERS = PRICES.tiers
 export const SERVICING_ONLY = PRICES.servicingOnly
 export const PAID_MIN_DAILY = PRICES.paidMinDaily
@@ -31,7 +31,7 @@ export const LEAD_FEE = PRICES.leadFee
 export const MAX_DAILY = SETTINGS.maxDaily
 export const INCLUDED_ADDED = PRICES.includedAdded
 export const SLIDER = { min: 0, max: MAX_DAILY, step: 5 }
-// P933: the 12% is the Booking desk on the agent side, never a bare "+12%" (src/lib/bookingDesk.js has the words).
+// P933: the fee (P1116: 10%) is the Booking desk on the agent side, never a bare "+10%" (src/lib/bookingDesk.js).
 export const feeWords = 'booking desk'
 export const FEE_WHY = 'pays for the AI calling every lead in seconds, the texts, booking, reminders and our team'
 export const RECOMMENDED = 'Most full-time agents spend $100 to $150 a day. Starting out or part-time: $50 to $75.'
@@ -39,10 +39,11 @@ export const RECOMMENDED = 'Most full-time agents spend $100 to $150 a day. Star
 export const dailyTotal = spend => (spend?.daily != null ? Number(spend.daily) || 0 : (spend?.appts || 0) + (spend?.live || 0))
 export const weeklyTotal = spend => dailyTotal(spend) * 7
 
-// Under the first band reads as the first plan, over the last (an admin raise) as the last.
-export function tierOf(daily) {
+// Under the first band reads as the first plan, over the last (an admin raise) as the last. tiers: another book's
+// plans (a founding lock, or v3's bands in the tests); the book in effect by default.
+export function tierOf(daily, tiers = TIERS) {
   const d = Math.round(daily)
-  return TIERS.find(t => d >= t.from && (t.to == null || d <= t.to)) || (d > (TIERS.at(-1).to ?? Infinity) ? TIERS.at(-1) : TIERS[0])
+  return tiers.find(t => d >= t.from && (t.to == null || d <= t.to)) || (d > (tiers.at(-1).to ?? Infinity) ? tiers.at(-1) : tiers[0])
 }
 
 // P920: Change plan. The spend slider only moves inside the current plan's band, so dragging can never change the
@@ -100,8 +101,8 @@ export function openSlotsPerWeek(week) {
 }
 export const roomFor = (spend, week, booked = 0, mode) => openSlotsPerWeek(week) - booked >= slotsNeeded(spend, mode)
 
-// The monthly bill, about a month (30.4 days): plan + lead spend + 12% of it, plus extra
-// clients (lead plans: added clients over 50; servicing only: clients over 100). clients = { added, total }.
+// The monthly bill, about a month (30.4 days): plan + lead spend + the booking desk on it, plus extra clients
+// (v3 lead plans: added clients over 50; servicing: clients over 100). clients = { added, total }.
 export function monthlyBill({ spend, products = 'both', clients = null }) {
   const leadSpend = Math.round(dailyTotal(spend) * 30.4)
   if (products === 'servicing') {
@@ -117,7 +118,8 @@ export function monthlyBill({ spend, products = 'both', clients = null }) {
 // Add clients (P909): what adding n more does to the bill.
 export function addedQuote(b, n) {
   if (!b) return null
-  const svc = b.products === 'servicing'
+  // P1116 (v4): Servicing counts every client against 100, with or without Leads (Leads includes no servicing).
+  const svc = b.products === 'servicing' || INCLUDED_ADDED == null
   const included = svc ? PRICES.servicingBase : INCLUDED_ADDED
   const now = svc ? b.clients?.total ?? 0 : b.clients?.added ?? 0
   const after = now + (Number(n) || 0)
@@ -125,7 +127,7 @@ export function addedQuote(b, n) {
   return { servicingOnly: svc, included, now, after, change, step: PRICES.servicingStep, stepPrice: PRICES.servicingStepPrice }
 }
 
-// Tonight's charge for tomorrow at a daily spend: the spend + 12%. (plan is kept in the signature; every plan is paid.)
+// Tonight's charge for tomorrow at a daily spend: the spend + the booking desk. (plan is kept in the signature.)
 export const nightlyFor = (plan, daily, credit = 0) => nightlyCharge({ daily, credit, rate: LEAD_FEE })
 
 // Lead spend can't go under the daily minimum. Nobody goes over the max (an admin can raise one agent).

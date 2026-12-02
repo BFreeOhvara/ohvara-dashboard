@@ -24,6 +24,7 @@ import { billDay } from '../../lib/planChange'
 import { useProductPanel } from '../useProductPanel'
 import { useProducts } from '../useProducts'
 import { PRICES } from '../../lib/priceBook.js'
+import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
 
 // P959: every agent sees the full Billing layout. What they don't use shows $0 with one quiet line, not nothing.
 function NotOn({ add = 'leads' }) {
@@ -165,8 +166,8 @@ function ResultTiles({ rows }) {
   )
 }
 
-// P914 — the plan section's spend slider: $50 to $500 a day. As it moves, the plan follows its band, and the nightly
-// charge (spend + 12%) and the monthly plan update live. Nothing changes until Save; it applies from the next charge.
+// P914 — the plan section's spend slider: $50 to $500 a day. As it moves, the nightly charge (spend + the booking desk,
+// P1116: 10%) and the monthly total update live (P1116: one plan for any spend; bands only if a book has several). Nothing changes until Save; it applies from the next charge.
 // P920: the slider only moves inside the current plan's band (`tier`), so dragging can never change the monthly price.
 function PlanSpend({ tier, daily, onDaily, dirty, ok, onSave, onReset, forDay }) {
   const { lo, hi } = bandOf(tier)
@@ -180,9 +181,9 @@ function PlanSpend({ tier, daily, onDaily, dirty, ok, onSave, onReset, forDay })
         <b className="tp-money" aria-live="polite">{money(v)}<small> / day</small></b>
       </div>
       <input id="bl-daily" className="pb-range bl-range" type="range" min={lo} max={hi} step={5} value={v}
-        style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={`${money(v)} a day, ${tier.label} plan`} onChange={e => onDaily(Number(e.target.value))} />
+        style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={TIERS.length > 1 ? `${money(v)} a day, ${tier.label} plan` : `${money(v)} a day`} onChange={e => onDaily(Number(e.target.value))} />
       <div className="bl-spend-scale" aria-hidden="true"><small>{money(lo)}</small><small>{money(hi)}</small></div>
-      <p className="bl-band-note">The {tier.label} plan covers {bandText(tier)} a day. To spend outside that, switch plan below.</p>
+      {TIERS.length > 1 && <p className="bl-band-note">The {tier.label} plan covers {bandText(tier)} a day. To spend outside that, switch plan below.</p>}
       <dl className="bl-spend-live">
         <div className="bl-night"><dt>Charged each night</dt><dd><b className="tp-money">{money(night.total)} a night</b>{deskLines(night.net, night.fee).map(t => <small key={t}>{t}</small>)}</dd></div>
         <div><dt>Your plan</dt><dd><b>{tier.label}</b><small>{money(tier.monthly)} a month</small></dd></div>
@@ -342,7 +343,7 @@ export default function Billing() {
   const nothing = picked.length === 0
   const real = useDataSource() === 'real'
   const openCard = () => { if (real) { setPanel('card'); return } addCard(); note('Card added. Your first two days are charged tonight. Sample only') }
-  // P959: what "Your own leads" has charged ($20 per delivered appointment or live call, once paid)
+  // P959: what "Your own leads" has charged ($15 per delivered appointment or hot lead, once paid)
   const ownRows = chargesOf(b).filter(c => c.kind === 'reactivation' || c.kind === 'reactivation_delivery')
   const ownTotal = ownRows.reduce((t, c) => t + (Number(c.amount) || 0), 0)
   const ownCharged = ownRows.length ? ` · ${money2(ownTotal)} charged so far` : ''
@@ -371,7 +372,7 @@ export default function Billing() {
          { k: 'price', label: 'Plan price', big: money(PRICES.servicingOnly), unit: ' / month' },
          { k: 'renew', label: 'Renews', big: b.nextBill || 'With your first month', name: true, sub: renew }]
       : [{ k: 'plan', label: 'Current plan', big: has('reactivation') ? 'Reactivation only' : 'None', name: true },
-         { k: 'price', label: has('reactivation') ? 'You pay' : 'Plan price', big: has('reactivation') ? '$20' : '$0', unit: has('reactivation') ? ' per booked' : ' / month' }]
+         { k: 'price', label: has('reactivation') ? 'You pay' : 'Plan price', big: has('reactivation') ? reactPer() : '$0', unit: has('reactivation') ? ' per booked' : ' / month' }]
   const save = () => {
     if (!spendOk('paid', spend)) return
     setSpend(spend)
@@ -456,11 +457,11 @@ export default function Billing() {
         </div>
         {face && leads && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{next.big}</b><span>{next.sub}</span></div>}
         {face && !leads && has('servicing') && <div className="bl-next" data-row="next"><small>Next bill</small><b>{b.nextBill || 'With your first month'}</b><span>Servicing, every month</span></div>}
-        {face && !leads && !has('servicing') && <div className="bl-next" data-row="next"><small>How you pay</small><b>Per appointment</b><span>Free to upload. $20 per appointment or hot lead we deliver. Nothing monthly</span></div>}
+        {face && !leads && !has('servicing') && <div className="bl-next" data-row="next"><small>How you pay</small><b>Per appointment</b><span>{REACT_PRICE_LINE.replace(/\.$/, '')}. Nothing monthly</span></div>}
       </section>
 
       <section className="fx-tile fx-s7 bl-ch" style={{ '--i': 2 }} aria-label="Charges">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month (and the difference when you move up), the ${money(SETUP_FEE)} setup fee once.` : has('servicing') ? `Servicing each month, the ${money(SETUP_FEE)} setup fee once, and each appointment or hot lead we deliver for your own leads.` : '$20 for each appointment or hot lead we deliver. Nothing monthly.'} Sample amounts.</p></span></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month${PRICES.oneTier ? '' : ' (and the difference when you move up)'}, the ${money(SETUP_FEE)} setup fee once.` : has('servicing') ? `Servicing each month, the ${money(SETUP_FEE)} setup fee once, and each appointment or hot lead we deliver for your own leads.` : `${reactPer()} for each appointment or hot lead we deliver. Nothing monthly.`} Sample amounts.</p></span></header>
         <Charges rows={leads ? chargesOf(b) : chargesOf(b).filter(c => c.kind !== 'lead' && !c.tonight)} />
       </section>
 
@@ -534,11 +535,11 @@ export default function Billing() {
       </section>
       </>}
 
-      <Drawer open={panel === 'plan'} onClose={() => setPanel(null)} title="Edit plan" sub={`Now ${tierNow.label}, ${money(tierNow.monthly)} a month, ${money(daily)} a day. The slider stays inside this plan`}>
+      <Drawer open={panel === 'plan'} onClose={() => setPanel(null)} title="Edit plan" sub={`Now ${tierNow.label}, ${money(tierNow.monthly)} a month, ${money(daily)} a day.${TIERS.length > 1 ? ' The slider stays inside this plan' : ' Any spend keeps the same plan price'}`}>
         <div className="bl910">
           <PlanSpend tier={tierNow} daily={dailyTotal(spend)} onDaily={d => setDraft({ daily: d })} dirty={dailyTotal(spend) !== daily} ok={spendOk('paid', spend)}
             onSave={() => { save(); setPanel(null) }} onReset={() => setDraft({ daily: Math.max(PAID_MIN_DAILY, daily) })} forDay={n.forDay} />
-          <OtherPlans tierNow={tierNow} daily={daily} month={b.planMonth || { today: '2026-11-02', start: '2026-11-01', next: '2026-12-01' }} pending={b.planNext} onSwitch={switchPlan} />
+          {TIERS.length > 1 && <OtherPlans tierNow={tierNow} daily={daily} month={b.planMonth || { today: '2026-11-02', start: '2026-11-01', next: '2026-12-01' }} pending={b.planNext} onSwitch={switchPlan} />}
           <p className="pb-note bl-edit-cancel">Want to stop? <button type="button" className="tp-link" data-act="cancel-plan" onClick={() => setPanel('cancel')} disabled={!!b.cancel}>Cancel your plan</button></p>
         </div>
       </Drawer>

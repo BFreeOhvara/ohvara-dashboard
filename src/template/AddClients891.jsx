@@ -52,8 +52,8 @@ function Review({ result, only, setOnly }) {
   )
 }
 
-// P909: the count and the cost before saving. Lead plans include every client sold through Ohvara plus 50 added;
-// servicing only includes 100 clients; each started 100 over is +$200 a month from the next bill.
+// P909: the count and the cost before saving. P1116 (v4): Servicing includes 100 clients; each started 100 over is
+// +$299 a month from the next bill (v3 lead plans included sold clients + 50 added; amounts come from the price book).
 const money = usd()
 export function AddedCost({ billing, adding }) {
   const q = addedQuote(billing, adding)

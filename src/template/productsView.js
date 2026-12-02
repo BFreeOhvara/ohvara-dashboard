@@ -2,7 +2,7 @@
 // from src/lib/products.js; this works out each product's state for one billing record, the quote lines, the remove
 // confirm words, the sample quote (the server's billing_product_quote shape, in cents) and the nav filter.
 
-import { PRICES, servicingOnlyPrice } from '../lib/priceBook.js'
+import { PRICES, SETTINGS, servicingOnlyPrice, tierFor } from '../lib/priceBook.js'
 import { ORDER, PRODUCTS, norm, monthly, navFor, afterRemove } from '../lib/products.js'
 import { REACT_DEFAULTS } from '../lib/reactivation.js'
 import { billDay } from '../lib/planChange.js'
@@ -37,8 +37,8 @@ export const cents = c => money((Number(c) || 0) / 100)
 // What an On product costs, in the words of its row.
 export function costOf(b, key) {
   if (key === 'leads') {
-    const t = PRICES.tiers.find(x => x.key === b?.tier) || PRICES.tiers[1]
-    return { big: `${money(t.monthly)} a month`, sub: `${t.label} plan, plus your daily lead spend` }
+    const t = tierFor(b?.tier)
+    return { big: `${money(t.monthly)} a month`, sub: PRICES.oneTier ? 'Plus your daily lead spend and the booking desk' : `${t.label} plan, plus your daily lead spend` }
   }
   if (key === 'servicing') {
     const n = b?.clients?.total || 0
@@ -100,7 +100,7 @@ export function thenSentence(q, now = new Date()) {
   return `Then ${cents(monthlyC)} a month on the ${day}${q.days?.length ? ', plus your daily lead spend and booking desk each night' : ''}.`
 }
 
-// P990: which of the three Billing states an agent is in. lead = a lead plan (Servicing included); servicing = Servicing
+// P990: which of the three Billing states an agent is in. lead = a lead plan (P1116: Servicing apart); servicing = Servicing
 // only; none = no monthly plan (Your own leads only, or just the portal).
 export function billState(picked) {
   const p = norm(picked)
@@ -110,11 +110,12 @@ export function billState(picked) {
 }
 
 // The sample's quote, in the server's shape (273_no_proration.sql). Nothing monthly running: the full price today,
-// renewing on today's date each month. Leads while Servicing runs: the difference, same billing day.
+// renewing on today's date each month. v3 only: Leads while Servicing runs was the difference, same billing day.
+// P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (2).
 export function sampleQuote(b, { product, tier = null, daily = null }, now = new Date()) {
   if (product === 'reactivation') return { product, label: 'Your own leads', setup_cents: 0, plan_cents: 0, monthly_cents: 0, days: [], spend_cents: 0, fee_cents: 0, total_cents: 0, prorated: false, upgrade: false }
   const picked = pickedOf(b)
-  if (product === 'servicing' && picked.includes('leads')) throw Object.assign(new Error('Servicing is included in your lead plan'), { code: 'included' })
+  if (product === 'servicing' && picked.includes('leads') && PRICES.leadsIncludeServicing) throw Object.assign(new Error('Servicing is included in your lead plan'), { code: 'included' })
   const m = b?.planMonth || { start: '2026-11-01', next: '2026-12-01' }
   const today = iso(now)
   const svcC = Math.round(PRICES.servicingOnly * 100)
@@ -124,14 +125,15 @@ export function sampleQuote(b, { product, tier = null, daily = null }, now = new
     monthlyC = svcC; label = 'Servicing'
     setup = b?.setupPaid ? 0 : setupC
   } else {
-    const t = PRICES.tiers.find(x => x.key === tier) || PRICES.tiers[1]
+    const t = tierFor(tier)
     tierKey = t.key; monthlyC = Math.round(t.monthly * 100); label = t.label
-    setup = b?.leadsSetupPaid ? 0 : setupC
+    setup = b?.leadsSetupPaid || (!PRICES.leadsIncludeServicing && b?.setupPaid) ? 0 : setupC
     const d = Math.max(PRICES.paidMinDaily, Math.min(t.to, Number(daily) || t.from))
-    const spend = d * 100 * 2
-    extra = { days: [1, 2].map(k => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + k))), spend_cents: spend, fee_cents: Math.round(spend * PRICES.leadFee), daily_cents: d * 100 }
+    const ahead = SETTINGS.daysAhead
+    const spend = d * 100 * ahead
+    extra = { days: Array.from({ length: ahead }, (_, i) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1))), spend_cents: spend, fee_cents: Math.round(spend * PRICES.leadFee), daily_cents: d * 100 }
   }
-  const up = product === 'leads' && picked.includes('servicing')
+  const up = product === 'leads' && picked.includes('servicing') && PRICES.leadsIncludeServicing
   const plan = up ? Math.max(0, monthlyC - svcC) : monthlyC
   const to = up ? m.next : nextMonth(today)
   return { product, tier: tierKey, label, monthly_cents: monthlyC, plan_cents: plan, prorated: false, upgrade: up,

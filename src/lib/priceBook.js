@@ -40,11 +40,10 @@ export const BOOK_V2 = {
   low_days: 2,
 }
 
-// P909 (Brayden, Nov 8, model B): version 3 is FINAL and the prices in effect. Plans by daily spend band, plus 12% of
-// lead spend (charged nightly with the spend), servicing only by book size, $299 setup once (not refunded).
-// supabase/migrations/249_final_pricing.sql adds it; src/p909.test.js checks this file matches it number for number.
-// card_fee_rate is what Stripe costs Ohvara (the admin Money page); agents pay no card fee.
-export const BOOK = {
+// P909 (Brayden, Nov 8, model B): version 3 was FINAL until P1116. Plans by daily spend band, plus 12% of lead spend,
+// Leads included servicing (+50 added clients), servicing only by book size, $299 setup once. Kept for its parity test
+// (src/p909.test.js) and for any agent whose founding lock holds version 3.
+export const BOOK_V3 = {
   version: 3, status: 'final', effective_from: null,
   tiers: [
     { key: 'starter', label: 'Starter', from: 50, to: 75, monthly_cents: 69900 },
@@ -64,9 +63,32 @@ export const BOOK = {
   low_days: 2,
 }
 
+// P1116 (Brayden, Dec 2): version 4 is FINAL and the prices in effect. ONE Fresh leads plan: $699 a month + the daily
+// spend the agent picks on one slider ($50-$500) + 10% on top of the spend. Servicing is its own plan now (not included
+// with Fresh leads): $499 up to 100 clients (all clients count), +$299 per extra 100. One $299 setup per account.
+// supabase/migrations/295_p1116_new_pricing.sql adds it; src/p1116.test.js checks this file matches it.
+// card_fee_rate is what Stripe costs Ohvara (the admin Money page); agents pay no card fee.
+export const BOOK = {
+  version: 4, status: 'final', effective_from: null,
+  tiers: [
+    { key: 'leads', label: 'Fresh leads', from: 50, to: 500, monthly_cents: 69900 },
+  ],
+  lead_fee_rate: 0.10,
+  servicing_only_cents: 49900,
+  servicing_base_clients: 100,
+  servicing_step_clients: 100,
+  servicing_step_cents: 29900,
+  included_added_clients: null,
+  paid_min_daily_cents: 5000,
+  setup: { mode: 'fee', fee_cents: 29900, min_months: 0, refundable: false },
+  grace_days: 3,
+  card_fee_rate: 0.03,
+  low_days: 2,
+}
+
 // The admin billing settings (billing_settings, one row) as the migration seeds them.
 export const BILLING_SETTINGS = {
-  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8,
+  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 2, upgrade_nudge_after: 20,
 }
 
 const dollars = c => (c == null ? null : c / 100)
@@ -92,11 +114,18 @@ export const pricesOf = (book = BOOK) => ({
   servicingStep: book.servicing_step_clients ?? 100,
   servicingStepPrice: dollars(book.servicing_step_cents ?? 0),
   includedAdded: book.included_added_clients ?? null,
+  // v3 and earlier: Leads included servicing of what's sold (+ included added clients). v4: two separate plans.
+  leadsIncludeServicing: book.included_added_clients != null,
+  oneTier: (book.tiers || []).length === 1,
 })
 
 export const settingsOf = (st = BILLING_SETTINGS) => ({
   maxDaily: st.max_daily_cents / 100, chargeHour: st.charge_hour, retryHour: st.retry_hour,
+  daysAhead: st.days_ahead ?? 2, nudgeAfter: st.upgrade_nudge_after ?? null,
 })
+
+// The plan for a saved tier key; an old key (v3's starter/growth/pro) reads as the first plan.
+export const tierFor = (key, p = PRICES) => p.tiers.find(t => t.key === key) || p.tiers[0]
 export const SETTINGS = settingsOf(BILLING_SETTINGS)
 
 export const PRICES = pricesOf(BOOK)

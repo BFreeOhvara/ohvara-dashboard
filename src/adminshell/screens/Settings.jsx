@@ -26,6 +26,8 @@ import { useCallOpenMin, saveCallOpenMin } from '../../hooks/useCallOpen'
 import { AppAbout } from '../../components/native/AppAbout'
 import { AppReviewLogins } from './AppReview962'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
+import { PRICES } from '../../lib/priceBook.js'
+import { useNudgeAfter, saveNudgeAfter } from '../../hooks/useUpgradeNudge'
 
 // P849 — admin Settings on the agent page's shape: the profile card and Sign out on the left, one panel whose stretch
 // tabs switch sections. Sections: Profile, People & access (everyone with a login, as Users does today), Switches,
@@ -72,6 +74,30 @@ function CallOpenSetting() {
   )
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// P1116: after how many booked appointments from their own leads an uploader is asked "Want fresh leads too?".
+function UpgradeNudgeSetting() {
+  const real = useAdmSource() === 'real'
+  const note = useNote()
+  const cur = useNudgeAfter(real)
+  const [saved, setSaved] = useState(undefined) // what this page last saved (real reads once)
+  const now = saved !== undefined ? saved : cur
+  const [draft, setV] = useState(null)
+  const v = draft ?? (now == null ? '' : String(now))
+  const n = v === '' ? null : Math.min(500, Math.max(1, Number(v) || 1))
+  const save = async () => {
+    try { const r = await saveNudgeAfter(n, real); setSaved(r); setV(null); note(real ? 'Upgrade nudge saved' : 'Upgrade nudge saved (sample)') } catch (e) { note(e.message) }
+  }
+  return (
+    <>
+      <Head title="Upgrade nudge" sub="Agents who only upload their own leads see “Want fresh mortgage protection leads too?” on Overview and Leads after this many booked appointments. They can dismiss it; it comes back at most once a month. Empty = off." />
+      <div className="fx-form-grid">
+        <Field label="Show after (booked appointments)" hint="1 to 500 · default 20 · empty = off"><input className="tp-num" inputMode="numeric" value={v} disabled={now === undefined} onChange={e => setV(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} /></Field>
+      </div>
+      <FormFoot dirty={now !== undefined && n !== now} onDiscard={() => setV(null)} onSave={save} />
+    </>
+  )
+}
 
 function ProfileCard({ name, email }) {
   const { data: day } = useAdmDay()
@@ -195,13 +221,14 @@ function PayRules() {
       <CallOpenSetting />
       </div><div>
       {/* P909: lead billing. Lead spend is charged each night for the next day; a decline turns the next day's ads off. */}
-      <Head title="Lead billing" sub="Each evening agents' cards are charged the next day's lead spend plus the booking desk (12%). A decline keeps the next day's ads off and retries in the morning." />
+      <Head title="Lead billing" sub={`Each evening agents' cards are charged the next day's lead spend plus the booking desk (${Math.round(PRICES.leadFee * 100)}%). A decline keeps the next day's ads off and retries in the morning.`} />
       <div className="fx-form-grid">
         <Field label="Max daily lead spend ($)" hint="Per agent. Raise one agent on Revenue › Agent billing"><input className="tp-money" inputMode="numeric" value={b.maxDaily} onChange={bnum('maxDaily', 50, 1000)} /></Field>
         <Field label="Nightly charge (hour, Central)" hint={`24-hour clock · ${b.chargeHour > 12 ? b.chargeHour - 12 : b.chargeHour} ${b.chargeHour >= 12 ? 'PM' : 'AM'}`}><input className="tp-num" inputMode="numeric" value={b.chargeHour} onChange={bnum('chargeHour', 12, 23)} /></Field>
         <Field label="Morning retry (hour, Central)" hint={`${b.retryHour} AM`}><input className="tp-num" inputMode="numeric" value={b.retryHour} onChange={bnum('retryHour', 5, 11)} /></Field>
       </div>
       <FormFoot dirty={!bsame} onDiscard={() => setB(s.billing)} onSave={() => { saveBilling(b); note('Lead billing saved (sample)') }} />
+      <UpgradeNudgeSetting />
       </div></div>
     </>
   )

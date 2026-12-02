@@ -33,26 +33,27 @@ test('the client price book is the migration\'s version 2, number for number, an
   assert.equal(BOOK_V1.version, 1)
 })
 
-// P909: version 3 replaced these prices; the screens now read version 3 (src/p909.test.js checks it number for number).
-test('Brayden\'s prices: three plans, servicing only $499, $299 setup once, month to month', () => {
-  assert.deepEqual(TIERS.map(t => [t.key, t.from, t.to, t.monthly]), [['starter', 50, 75, 699], ['growth', 76, 200, 1499], ['pro', 201, 500, 2999]])
-  assert.deepEqual([50, 75, 76, 200, 201, 500].map(d => tierOf(d).key), ['starter', 'starter', 'growth', 'growth', 'pro', 'pro'])
+// P909: version 3 replaced these prices; P1116: version 4 replaced those, and the screens now read version 4 (one Fresh
+// leads plan; src/p1116.test.js checks it number for number). Servicing $499, $299 setup once, month to month still hold.
+test('Brayden\'s prices: one plan (P1116), servicing only $499, $299 setup once, month to month', () => {
+  assert.deepEqual(TIERS.map(t => [t.key, t.from, t.to, t.monthly]), [['leads', 50, 500, 699]])
+  assert.deepEqual([50, 75, 76, 200, 201, 500].map(d => tierOf(d).key), Array(6).fill('leads'))
   assert.equal(SERVICING_ONLY, 499)
   assert.equal(SETUP_FEE, 299)
   assert.equal(PRICES.setupMode, 'fee')
   assert.equal(PRICES.minMonths, 0)
   assert.equal(PRICES.paidMinDaily, 50)
   assert.equal(PRICES.draft, false)
-  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 250 } }).membership, 2999)
-  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 250 } }).total, Math.round(250 * 30.4) + Math.round(Math.round(250 * 30.4) * 0.12) + 2999)
-  assert.deepEqual(TIERS.map(bandText), ['$50 to $75 a day', '$76 to $200 a day', '$201 to $500 a day'])
+  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 250 } }).membership, 699)
+  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 250 } }).total, Math.round(250 * 30.4) + Math.round(Math.round(250 * 30.4) * 0.10) + 699)
+  assert.deepEqual(TIERS.map(bandText), ['$50 to $500 a day'])
 })
 
 test('admin plan pickers and plan labels read the price book', () => {
-  assert.deepEqual(PAID_PLANS.map(p => p.value), ['Starter', 'Growth', 'Pro'])
-  assert.equal(PAID_PLANS[1].label, 'Growth · $76 to $200 a day · $1,499 a month')
-  assert.deepEqual(Object.keys(PLANS), ['starter', 'growth', 'pro', 'servicing'])
-  assert.deepEqual(Object.values(PLANS).map(p => p.price), [699, 1499, 2999, 499])
+  assert.deepEqual(PAID_PLANS.map(p => p.value), ['Fresh leads'])
+  assert.equal(PAID_PLANS[0].label, 'Fresh leads · $50 to $500 a day · $699 a month')
+  assert.deepEqual(Object.keys(PLANS), ['leads', 'servicing'])
+  assert.deepEqual(Object.values(PLANS).map(p => p.price), [699, 499])
 })
 
 test('no old price, Scale tier, draft price label or minimum term is left on a screen', () => {

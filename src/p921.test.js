@@ -5,11 +5,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { diffCents, planChange, changeWords, upgradeLabel, ordinal, billDay } from './lib/planChange.js'
-import { BOOK, BOOK_V1, tiersOf } from './lib/priceBook.js'
+import { BOOK_V3, BOOK_V1, tiersOf } from './lib/priceBook.js'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 const cents = book => tiersOf(book).map(t => ({ ...t, monthly_cents: Math.round(t.monthly * 100) }))
-const V3 = cents(BOOK)
+// P1116: version 4 has one plan (nothing to move between); a v3 founding lock still moves between its three plans.
+const V3 = cents(BOOK_V3)
 const up = (nextBill, from = 'growth', to = 'pro', tiers = V3) => planChange({ tiers, fromKey: from, toKey: to, nextBill })
 
 test('P990: the billing day in words', () => {

@@ -13,7 +13,9 @@ test('the product is "Your own leads" with its one line', () => {
 
 test('only Your own leads = no servicing: sold leads stay on the board; P1114b: Clients still shows (Start Servicing)', () => {
   assert.equal(canServe(['reactivation']), false)
-  assert.equal(canServe(['leads']), true)
+  // P1116: Leads no longer includes servicing, so Leads alone keeps sold leads on the board too.
+  assert.equal(canServe(['leads']), false)
+  assert.equal(canServe(['leads', 'servicing']), true)
   assert.equal(canServe(['servicing', 'reactivation']), true)
   assert.equal(canServe(undefined), true)
   assert.equal(navFor(['reactivation']).has('clients'), true)

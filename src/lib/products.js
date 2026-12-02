@@ -3,11 +3,11 @@
 // is the one that counts (migration 268_products.sql: agent_billing_plans.picked, billing_product_* functions); this
 // file holds the words, the order and the rules the screens share.
 //
-//   Leads         a plan by daily spend band + the booking desk + $299 setup. Servicing of what's sold through
-//                 Ohvara is included (+50 added clients).
-//   Servicing     $499 a month up to 100 clients, +$200 per extra 100. $299 setup (once per account).
-//   Reactivation  P1100: free to upload, $20 per appointment or hot lead we deliver (texting). No monthly plan, no setup fee.
-// Everyone gets the portal. Leads + Servicing = both plans, one $299 setup, 150 added clients included.
+//   Leads         P1116 (price book v4): one plan a month + the daily spend ($50-$500, one slider) + the booking desk (10%
+//                 on top) + $299 setup. Servicing is NOT included any more.
+//   Servicing     $499 a month up to 100 clients (all count), +$299 per extra 100. $299 setup (once per account).
+//   Reactivation  free to upload, $15 per appointment or hot lead we deliver (texting). No monthly plan, no setup fee.
+// Everyone gets the portal. Leads + Servicing = both plans, one $299 setup.
 
 import { PRICES } from './priceBook.js'
 import { REACT_DEFAULTS } from './reactivation.js'
@@ -20,7 +20,7 @@ export const PRODUCTS = {
   leads: {
     key: 'leads', label: 'Leads',
     line: 'New people who asked about mortgage protection, booked on your calendar or sent to you live.',
-    price: `from ${money(PRICES.tiers[0].monthly)} a month`,
+    price: `${PRICES.oneTier ? '' : 'from '}${money(PRICES.tiers[0].monthly)} a month`,
     sub: `plus your daily lead spend · ${money(PRICES.setupFee)} setup`,
   },
   servicing: {
@@ -52,17 +52,18 @@ export function navFor() {
   return new Set(NAV_KEYS)
 }
 
-// P959: sold leads can go to Servicing only with Leads (it includes servicing of what's sold) or Servicing. Without
-// either (Your own leads only) a sold lead stays on the Leads board, Sold. Unknown picks (old accounts) = can serve.
-// P1114: strict (a self-signup) = only Leads or Servicing; nothing on can't serve.
+// P959: sold leads go to Servicing only with Servicing (v3: Leads included servicing of what's sold). Without it a sold
+// lead stays on the Leads board, Sold. Unknown picks (old accounts) = can serve.
+// P1114: strict (a self-signup) = nothing on can't serve. P1116: Leads alone serves only on a v3 book.
 export const canServe = (picked, { strict = false } = {}) =>
-  (!strict && (!Array.isArray(picked) || picked.length === 0)) || has(picked, 'leads') || has(picked, 'servicing')
+  (!strict && (!Array.isArray(picked) || picked.length === 0)) || has(picked, 'servicing') || (PRICES.leadsIncludeServicing && has(picked, 'leads'))
 
 // The small "Add …" suggestion for an account (none when they have everything worth adding). Not pushy: one card.
 export function suggestion(picked) {
   const p = norm(picked)
   if (!p.includes('leads')) return 'leads'
-  if (!p.includes('servicing')) return null
+  // P1116: Servicing is sold apart now, so a Leads agent without it gets the one small Servicing card.
+  if (!p.includes('servicing')) return PRICES.leadsIncludeServicing ? null : 'servicing'
   return null
 }
 

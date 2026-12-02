@@ -8,7 +8,7 @@ import { useAppSettings } from './useAppSettings'
 
 // Dev only: ?portalstub=none|servicing|leads|unknown|invited feeds the
 // rule without a database (none = a fresh self-signup with nothing on; leads = paid
-// Leads, which includes servicing of what's sold), and sticks for the tab so links keep the state
+// Leads; P1116: v4 Leads no longer includes servicing), and sticks for the tab so links keep the state
 // (?portalstub=off clears it). The whole branch drops out of a production build.
 function devStub() {
   if (!import.meta.env.DEV) return null
@@ -19,7 +19,7 @@ function devStub() {
   return {
     none: { access: access(false, false) },
     servicing: { access: access(true, false) },
-    leads: { access: access(true, true) },
+    leads: { access: access(false, true) },
     unknown: { access: 'unknown' },
     invited: { invited: true, access: null },
   }[stub] || null

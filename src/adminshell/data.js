@@ -28,13 +28,13 @@ export const NEXT_WEEK = [9, 10, 11, 12, 13, 14, 15]
 
 export const ME = { name: 'Sam Ellis', email: 'sam@ohvara.com', phone: '(512) 555-0100', role: 'Admin' }
 
-// P909: the plans and their monthly prices, from the one price source (price book version 3). An agent's plan
-// follows their daily lead spend band (P906: `spend` is the daily spend in dollars everywhere on the admin side);
-// servicing only has its own price. price = dollars a month.
-// Lead plans also pay 12% of their lead spend (PRICES.leadFee), shown apart from the plan fee in Revenue.
+// P909/P1116: the plans and their monthly prices, from the one price source (price book version 4: one Fresh leads plan
+// for any spend; P906: `spend` is the daily spend in dollars everywhere on the admin side); Servicing has its own price
+// and is no longer included with Leads. price = dollars a month.
+// Lead plans also pay the booking desk on their lead spend (PRICES.leadFee, 10%), shown apart from the plan fee in Revenue.
 export const PLANS = {
   ...Object.fromEntries(PRICES.tiers.map(t => [t.key, { label: t.label, price: t.monthly, sub: bandText(t) }])),
-  servicing: { label: 'Servicing only', price: PRICES.servicingOnly, sub: 'No leads' },
+  servicing: { label: 'Servicing', price: PRICES.servicingOnly, sub: `Up to ${PRICES.servicingBase} clients` },
 }
 const planFor = o => o.plan ?? (o.spend ? tierOf(o.spend ?? 0).key : null)
 // A month's membership counted against one week.
@@ -61,7 +61,6 @@ const mkAgent = (id, name, o) => ({
 })
 const seedAgents = [
   mkAgent('ag-dana', 'Dana Walker', { city: 'Austin', state: 'TX', phone: '(512) 555-0143', spend: 120, onDuty: true, states: ['TX', 'OK'], joined: 'Aug 30', picked: ['leads', 'reactivation'],
-    planNext: { key: 'starter', on: 'Tue, Dec 1' },
     billing: { credit: 14, setup: { paid: 'Aug 30', amount: PRICES.setupFee } } }),
   mkAgent('ag-marcus', 'Marcus Reed', { city: 'Phoenix', state: 'AZ', phone: '(602) 555-0118', spend: 60, active: false, states: ['AZ', 'NV'], lastOn: 'Wed',
     billing: { method: 'Visa •••• 1881', card: 'Visa •••• 1881' } }),
@@ -71,7 +70,6 @@ const seedAgents = [
     billing: { next: 'Retry Fri, 8:00 AM', method: 'Visa •••• 7310', card: 'Visa •••• 7310', paidAhead: 0, last: { when: 'Thu, Nov 5, 8:00 PM', result: 'declined', why: 'Card declined' },
       failed: { what: 'Nightly lead charge', when: 'Thu, Nov 5', why: 'Card declined', amount: 56 }, setup: { paid: 'Oct 12', amount: PRICES.setupFee } } }),
   mkAgent('ag-james', 'James Okafor', { city: 'Atlanta', state: 'GA', phone: '(404) 555-0126', spend: 85, onDuty: true, states: ['GA', 'SC'], joined: 'Sep 28', picked: ['leads', 'reactivation'],
-    lastUpgrade: { from: 'starter', to: 'growth', on: 'Mon, Nov 2', amount: 773.33, days: 29 },
     billing: { method: 'Mastercard •••• 6022', card: 'Mastercard •••• 6022', setup: { paid: 'Sep 28', amount: PRICES.setupFee } } }),
   mkAgent('ag-grace', 'Grace Kim', { city: 'Denver', state: 'CO', phone: '(303) 555-0164', spend: 65, active: false, comped: true, states: ['CO'], lastOn: 'Tue',
     billing: { status: 'comped', next: 'Comped to Dec 1', method: 'None needed', card: null, last: null, paidAhead: 0, setup: null } }),
@@ -88,7 +86,7 @@ const seedAgents = [
   mkAgent('ag-webb', 'Marcus Webb', { city: 'Little Rock', state: 'AR', phone: '(501) 555-0133', spend: 0, plan: null, picked: ['reactivation'], active: false, states: ['AR'], joined: 'Oct 26', lastOn: 'Mon',
     billing: { next: 'Pays per list', method: 'Visa •••• 9035', card: 'Visa •••• 9035', paidAhead: 0, last: { when: 'Wed, Oct 28', result: 'approved' }, setup: null } }),
 ]
-// Tonight's charge for an agent: tomorrow's spend minus credit, plus 12% (nothing while paused or comped).
+// Tonight's charge for an agent: tomorrow's spend minus credit, plus the booking desk (nothing while paused or comped).
 export const chargeFor = a => (a.comped || a.paused || !hasLeads(a) ? null : nightlyCharge({ daily: a.spend, credit: a.billing?.credit || 0 }))
 
 const mkVa = (id, name, o) => ({
@@ -168,7 +166,7 @@ const seedOnboard = [
   mkNew('ob-paul', 'Paul Novak', { city: 'Columbus', state: 'OH', states: ['OH', 'IN', 'KY'], lead: 'live', spend: 110, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Tue, Oct 27', short: 'Oct 27', days: 2 },
     campaignReq: made('Kinward · Paul Novak · DS-PAUL', 'Wed, Oct 28'), liveOn: 'Mon, Nov 2', since: 'Tue, Oct 27', launch: launchOk('DS-PAUL', { tz: 'Eastern' }) }),
 ]
-// What a ticket's agent paid to open it: the setup fee plus their first days of spend and its 12%.
+// What a ticket's agent paid to open it: the setup fee plus their first days of spend and its booking desk.
 export const paidFor = c => {
   if (!c.paid) return null
   const days = c.paid.days || 1
@@ -625,11 +623,11 @@ export function useAdmMoney() {
   const plans = weekShare(s.agents.filter(a => !a.comped && a.billing.status !== 'past_due').reduce((t, a) => t + planPriceOf(a, PLANS), 0))
   const leadsCharged = s.leads.filter(l => l.agent_id).reduce((t, l) => t + (LEAD_PRICE[l.kind] ?? LEAD_PRICE.appointment), 0)
   const leadFee = Math.round(leadsCharged * PRICES.leadFee)
-  // P913: revenue = plan fees + the 12% fee + setup fees. Lead spend (leads) rides along only to show it apart.
+  // P913: revenue = plan fees + the booking desk fee + setup fees. Lead spend (leads) rides along only to show it apart.
   const setupWeek = (s.setupFees || []).filter(f => f.period !== 'last').length * SETUP_FEE
   const revOf = w => w.plans + Math.round(w.leads * PRICES.leadFee) + (w.setup || 0)
   const weeks = [...s.revenue, { wk: 'Nov 2', plans, leads: leadsCharged, setup: setupWeek, now: true }].map(w => ({ ...w, fee: Math.round(w.leads * PRICES.leadFee), revenue: revOf(w) }))
-  // This week by day, Mon to Sun: plan fees accrue evenly, the 12% fee from that day's leads, setup fees the day paid.
+  // This week by day, Mon to Sun: plan fees accrue evenly, the booking desk fee from that day's leads, setup fees the day paid.
   const week = s.clock?.week || WEEK
   const today = s.clock?.today ?? TODAY
   const days = week.map(d => {
@@ -716,10 +714,10 @@ export function moneyFor(s, period) {
   const setup = s.setupFees.filter(f => (f.period === 'last') === (cur === 'last')).reduce(t => t + SETUP_FEE, 0)
   const budgets = cur === 'last' ? oct.reduce((t, w) => t + w.leads, 0) : weekLeads
   const servicing = cur === 'last' ? oct.reduce((t, w) => t + w.plans, 0) : period === 'month' ? monthPlans : weekPlans
-  // P909: 12% of lead spend on every lead plan, kept apart from the plan fee.
+  // P909: the booking desk (P1116: 10%) on every lead plan, kept apart from the plan fee.
   const leadFee = Math.round(budgets * PRICES.leadFee)
   // P913: lead spend is the agents' money passed to Meta, never Ohvara's: it's shown on its own, never inside revenue,
-  // profit or totals. Revenue = plan fees + the 12% fee + setup fees.
+  // profit or totals. Revenue = plan fees + the booking desk fee + setup fees.
   const leadSpend = budgets
   const inTotal = leadFee + servicing + setup
   const weekAds = s.connect.ads.reduce((t, a) => t + a.spent, 0)
@@ -746,10 +744,10 @@ export function moneyFor(s, period) {
   }
 }
 // P914 — Agent results (was Pilot results; there is no pilot, every agent pays from day one). Per agent for the period:
-// what they paid Ohvara (their plan fee + 12% of their lead spend + a setup fee if they joined then), their lead spend
+// what they paid Ohvara (their plan fee + the booking desk on their lead spend + a setup fee if they joined then), their lead spend
 // passed to Meta (in no total), the VA and AI cost of working their leads and clients, card fees, and what Ohvara kept.
 // Every column is the period's total (moneyFor) shared out, so the rows add up to the Revenue page: plan fees by plan
-// price, the 12% and lead spend by each agent's leads, VA pay and AI minutes by each agent's leads + clients worked.
+// price, the booking desk and lead spend by each agent's leads, VA pay and AI minutes by each agent's leads + clients worked.
 export function agentResults(s, period) {
   const p = moneyFor(s, period)
   const cur = period === 'last' ? 'last' : 'now'

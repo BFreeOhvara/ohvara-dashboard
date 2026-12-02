@@ -82,9 +82,10 @@ test('real rows: agent_billing_plans merged onto agents and tickets', () => {
   assert.ok(pipelineOf({ ...paidLater, setupLog: {} }).some(c => c.id === 'a3'))
 })
 
-test('plan fees by product: Leads by band, Servicing its own price, Reactivation nothing monthly', () => {
-  assert.equal(planPriceOf({ picked: ['leads'], plan: 'growth' }, PLANS), PLANS.growth.price)
-  assert.equal(planPriceOf({ picked: ['leads', 'servicing'], plan: 'growth' }, PLANS), PLANS.growth.price + PRICES.servicingOnly)
+test('plan fees by product: Leads its plan (P1116: one), Servicing its own price, Reactivation nothing monthly', () => {
+  assert.equal(planPriceOf({ picked: ['leads'], plan: 'leads' }, PLANS), PLANS.leads.price)
+  assert.equal(PLANS.leads.price, 699)
+  assert.equal(planPriceOf({ picked: ['leads', 'servicing'], plan: 'leads' }, PLANS), PLANS.leads.price + PRICES.servicingOnly)
   assert.equal(planPriceOf({ picked: ['servicing'], plan: 'servicing' }, PLANS), PRICES.servicingOnly)
   assert.equal(planPriceOf({ picked: ['reactivation'], plan: null }, PLANS), 0)
   assert.equal(planLineOf({ picked: ['reactivation'], plan: null }, PLANS).label, 'No monthly plan')
@@ -104,7 +105,7 @@ test('the revenue split sums: sample Leads + Servicing + Setup = the period reve
   }
   assert.deepEqual(productCounts(s.agents), { leads: 7, servicing: 2, reactivation: 4 })
   // the split never invents money: a store with only lead plans puts all plan fees on Leads
-  const only = sampleSplit({ p: { servicing: 1000, leadFee: 120, setup: 299 }, agents: [{ picked: ['leads'], plan: 'growth', billing: {} }], plans: PLANS })
+  const only = sampleSplit({ p: { servicing: 1000, leadFee: 120, setup: 299 }, agents: [{ picked: ['leads'], plan: 'leads', billing: {} }], plans: PLANS })
   assert.deepEqual(only.amounts, { leads: 1120, servicing: 0, reactivation: 0, setup: 299 })
 })
 

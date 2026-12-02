@@ -80,13 +80,14 @@ test('agent Billing: the plan section has a $50 to $500 spend slider; plan and c
   assert.match(b, /type="range" min=\{lo\} max=\{hi\}/)
   assert.match(b, /Applies from the next charge/)
   assert.equal(PAID_MIN_DAILY, 50); assert.equal(MAX_DAILY, 500)
-  assert.equal(nightlyFor('paid', 120).total, 134.4) // spend + 12%
-  assert.equal(tierOf(50).key, 'starter'); assert.equal(tierOf(150).key, 'growth'); assert.equal(tierOf(500).key, 'pro')
-  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 150 } }).membership, 1499)
+  assert.equal(nightlyFor('paid', 120).total, 132) // spend + 10% (P1116)
+  // P1116: one plan for the whole slider, so moving it never changes the monthly price.
+  for (const d of [50, 150, 500]) assert.equal(tierOf(d).key, 'leads')
+  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 150 } }).membership, 699)
 })
 
 test('no pilot: every agent pays from day one; no pilot wording or team-time line on any screen', () => {
-  assert.equal(nightlyFor('pilot', 100).total, 112) // an old 'pilot' value still pays the 12%
+  assert.equal(nightlyFor('pilot', 100).total, 110) // an old 'pilot' value still pays the booking desk (10%)
   assert.equal(spendOk('pilot', { daily: 20 }), false) // and the $50 floor
   assert.ok(monthlyBill({ plan: 'pilot', spend: { daily: 100 } }).membership > 0)
   const root = fileURLToPath(new URL('.', import.meta.url))

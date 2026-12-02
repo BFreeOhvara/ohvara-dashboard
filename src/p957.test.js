@@ -97,12 +97,13 @@ test('the Retell script has the text_ok tool and the ask_text rule', () => {
 
 test('portal words: one price line, free upload, limits, card refusals', () => {
   // P1100: texting, so "hot lead" replaces "live call"; the attestation is the texting draft.
-  assert.equal(REACT_PRICE_LINE, 'Free to upload. $20 per appointment or hot lead we deliver.')
-  assert.equal(reactPriceLine(2000), REACT_PRICE_LINE)
+  // P1116: $15 per appointment or hot lead (was $20); a delivery already made keeps its own amount (lines below).
+  assert.equal(REACT_PRICE_LINE, 'Free to upload. $15 per appointment or hot lead we deliver.')
+  assert.equal(reactPriceLine(1500), REACT_PRICE_LINE)
   assert.equal(reactPriceLine(2500), 'Free to upload. $25 per appointment or hot lead we deliver.')
-  assert.equal(REACT_DEFAULTS.deliveredCents, 2000)
+  assert.equal(REACT_DEFAULTS.deliveredCents, 1500)
   assert.equal(REACT_ATTEST_VERSION, 'p1100-draft')
-  assert.equal(PRODUCTS.reactivation.price, '$20 per appointment or hot lead')
+  assert.equal(PRODUCTS.reactivation.price, '$15 per appointment or hot lead')
   assert.match(PRODUCTS.reactivation.sub, /free to upload/)
   assert.deepEqual(listFit(480, { room: 300 }), { n: 480, fits: 300, over: 180, empty: false })
   assert.deepEqual(listFit(120, null), { n: 120, fits: 120, over: 0, empty: false })

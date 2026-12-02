@@ -96,7 +96,7 @@ export const setupSet = (db, agentId, { mode, fee = null, months = null }) =>
   rpc(db, 'admin_billing_setup_set', { p_agent: agentId, p_mode: mode, p_fee_cents: fee == null ? null : toCents(fee), p_min_months: months })
 export const adjustBalance = (db, agentId, dollars, reason) => rpc(db, 'admin_lead_spend_adjust', { p_agent: agentId, p_cents: toCents(dollars), p_reason: reason })
 export const savePriceBook = (db, book, effective, note) => rpc(db, 'admin_price_book_save', { p_book: book, p_effective: effective, p_note: note })
-// P909 admin: billing settings (max daily, charge hours), one agent's max, revenue with the 12% apart.
+// P909 admin: billing settings (max daily, charge hours), one agent's max, revenue with the booking desk apart.
 export const saveBillingSettings = (db, st) => rpc(db, 'admin_billing_settings_save', {
   p_settings: { max_daily_cents: st.maxDaily == null ? null : toCents(st.maxDaily), charge_hour: st.chargeHour, retry_hour: st.retryHour },
 })

@@ -11,10 +11,11 @@ import { PRODUCTS, ORDER, norm, signupNeeds } from '../../lib/products'
 import { REACT_PRICE_LINE } from '../../lib/reactivation'
 import './signupCheckout.css'
 
-// P933 — sign-up on the final prices (replaces the weekly Embedded Checkout). Pick a plan (Starter / Growth / Pro by
-// daily spend band, or Servicing only), add a card (Stripe's own fields), then one charge: setup + the first month of
-// the plan + the first 2 days of lead spend + the booking desk. Statement: OHVARA LEADS. The amounts on the summary
-// come from the server (billing_signup_quote, price book v3); the picker's bands and prices come from the same book's
+// P933 — sign-up on the final prices (replaces the weekly Embedded Checkout). P1116 (price book v4): one Fresh leads
+// plan (one monthly price, any spend $50-$500 a day); the band picker shows only if a book has several plans. Add a card
+// (Stripe's own fields), then one charge: setup + the first month + the first paid days of lead spend + the booking desk.
+// Statement: OHVARA LEADS. The amounts on the summary come from the server (billing_signup_quote); the slider's ends
+// and the price come from the same book's
 // mirror (src/lib/priceBook.js, checked number for number against the database). Paid: the portal opens.
 // P941: a lead plan also asks for everything the campaign needs before the card is charged (SignupDetails: 3 to 10
 // licensed states + the tick, time zone and hours, live transfers yes/no). Pay saves them first
@@ -63,13 +64,18 @@ function ProductPicker({ picked, onPick }) {
 }
 
 function PlanPicker({ plan, onPlan, daily, onDaily, rate }) {
-  const t = PLANS.find(x => x.key === plan)
+  const t = PLANS.find(x => x.key === plan) || PLANS[0]
   const lo = Math.max(t.from, P.paidMinDaily)
   const hi = t.to
   const est = monthlyEstimate(daily, rate)
   return (
     <div className="sc-plans">
-      <div className="sc-grid sc-grid3" role="radiogroup" aria-label="Leads plan">
+      {PLANS.length === 1 ? (
+        <p className="ov-card lk-pl sc-pl is-on" data-testid="sc-one-plan">
+          <span className="lk-pl-main"><b>{t.label}</b><small>Any spend from {money(lo)} to {money(hi)} a day</small></span>
+          <span className="lk-pl-price"><span className="lk-money">{money(t.monthly)}</span><small>a month</small></span>
+        </p>
+      ) : <div className="sc-grid sc-grid3" role="radiogroup" aria-label="Leads plan">
         {PLANS.map(x => (
           <label key={x.key} className={`ov-card lk-pl sc-pl${x.key === plan ? ' is-on' : ''}`}>
             <input type="radio" name="sc-plan" className="sr-only" checked={x.key === plan} onChange={() => onPlan(x.key)} />
@@ -78,7 +84,7 @@ function PlanPicker({ plan, onPlan, daily, onDaily, rate }) {
             <span className="lk-pl-price"><span className="lk-money">{money(x.monthly)}</span><small>a month</small></span>
           </label>
         ))}
-      </div>
+      </div>}
       {(
         <div className="ov-card sc-spend">
           <label className="sc-spend-top" htmlFor="sc-daily">
@@ -136,7 +142,7 @@ const FAIL_WORDS = {
 export function SignupCheckout({ portal, sectionRef }) {
   const [picked, setPicked] = useState(['leads'])
   const needs = signupNeeds(picked)
-  const [plan, setPlan] = useState('growth')
+  const [plan, setPlan] = useState(PLANS[0].key)
   const [daily, setDaily] = useState(100)
   // The quote belongs to one plan + spend; a stale one reads as loading.
   const [quoted, setQuoted] = useState({ key: '', q: null, err: '' })

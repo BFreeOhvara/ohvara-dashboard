@@ -23,10 +23,11 @@ test('invited agents keep the old fallback (an empty or missing pick reads from 
   assert.deepEqual(pickedOf(undefined), ['leads'])
 })
 
-test('canServe: strict (self-signup) needs Leads or Servicing; old accounts with unknown picks still serve', () => {
+test('canServe: strict (self-signup) needs Servicing (P1116: Leads no longer includes it); old accounts with unknown picks still serve', () => {
   assert.equal(canServe([], { strict: true }), false)
   assert.equal(canServe(['reactivation'], { strict: true }), false)
-  assert.equal(canServe(['leads'], { strict: true }), true)
+  assert.equal(canServe(['leads'], { strict: true }), false)
+  assert.equal(canServe(['leads', 'servicing'], { strict: true }), true)
   assert.equal(canServe(['servicing'], { strict: true }), true)
   assert.equal(canServe([]), true)
   assert.equal(canServe(undefined), true)

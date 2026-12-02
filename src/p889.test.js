@@ -108,7 +108,7 @@ test('VA flow, fresh form lead: out of hours → book; Appointments only → boo
 test('one daily spend: the bill and the estimates read one number', () => {
   assert.equal(dailyTotal({ daily: 100 }), 100)
   assert.equal(dailyTotal({ appts: 60, live: 40 }), 100) // older saved shape
-  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 100 } }).tier.key, 'growth')
+  assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 100 } }).tier.key, 'leads') // P1116: one plan
   const both = expected({ daily: 100 }, 'both')
   const appts = expected({ daily: 100 }, 'appts')
   assert.ok(both.live.delivered.mid > 0)

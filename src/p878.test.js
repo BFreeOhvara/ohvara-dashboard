@@ -5,6 +5,7 @@ import { seedEvents, applyMove, SAMPLE_NOW } from './template/leadLifecycle.js'
 import { TIERS, tierOf, expected, monthlyBill, spendOk, nightly, bought, slotsNeeded, openSlotsPerWeek, weekVsUsual, dailyTotal } from './template/spendPlan.js'
 import { EMPTY_SUBMIT, EMPTY_SPOUSE, missingFields, buildSubmission } from './template/submitModel.js'
 import { clearUnknownCarriers } from './lib/carriers/catalog.js'
+import { BOOK_V3, tiersOf } from './lib/priceBook.js'
 
 // P878 — the agent's five statuses, the spend plan, and the policy fields on Submit.
 // Words an agent never sees (N-K-14). It lives here, outside src/template, so the template scan doesn't read it.
@@ -55,15 +56,18 @@ test('the audit row on a changed outcome is on the agent timeline', () => {
 })
 
 test('membership tiers follow total daily spend; every agent pays from day one (P914: no pilot)', () => {
-  // P909: three plans by daily spend band, final prices (price book version 3), plus 12% of lead spend.
-  assert.deepEqual([0, 50, 75, 76, 100, 200, 201, 500].map(d => tierOf(d).key), ['starter', 'starter', 'starter', 'growth', 'growth', 'growth', 'pro', 'pro'])
-  assert.deepEqual(TIERS.map(t => t.monthly), [699, 1499, 2999])
+  // P1116: one Fresh leads plan for any spend (price book version 4), plus 10% of lead spend.
+  assert.deepEqual([0, 50, 75, 76, 100, 200, 201, 500, 750].map(d => tierOf(d).key), Array(9).fill('leads'))
+  assert.deepEqual(TIERS.map(t => t.monthly), [699])
+  // The band logic still holds for a book with bands (v3: three plans by daily spend), e.g. a founding lock.
+  const v3 = tiersOf(BOOK_V3)
+  assert.deepEqual([0, 50, 75, 76, 100, 200, 201, 500].map(d => tierOf(d, v3).key), ['starter', 'starter', 'starter', 'growth', 'growth', 'growth', 'pro', 'pro'])
   const spend = { appts: 60, live: 40 }
   assert.equal(dailyTotal(spend), 100)
   const paid = monthlyBill({ plan: 'paid', spend })
-  assert.equal(paid.tier.key, 'growth')
-  assert.equal(paid.fee, Math.round(paid.leadSpend * 0.12))
-  assert.equal(paid.total, paid.leadSpend + paid.fee + 1499)
+  assert.equal(paid.tier.key, 'leads')
+  assert.equal(paid.fee, Math.round(paid.leadSpend * 0.10))
+  assert.equal(paid.total, paid.leadSpend + paid.fee + 699)
   assert.equal(monthlyBill({ plan: 'paid', spend, products: 'servicing' }).total, 499)
   assert.equal(spendOk('paid', { appts: 5, live: 0 }), false) // P914: the $50 floor holds for everyone
   assert.equal(spendOk('paid', { appts: 30, live: 15 }), false)
@@ -81,12 +85,12 @@ test('what the spend is expected to buy is a range, and zero buys nothing', () =
 })
 
 test('the nightly charge and what each type bought', () => {
-  // P909: tonight's charge is tomorrow's spend + 12%; what Meta didn't spend comes off it.
+  // P909: tonight's charge is tomorrow's spend + the fee (P1116: 10%); what Meta didn't spend comes off it.
   const n = nightly({ nights: [{ spend: 100, delivered: 90, status: 'paid' }, { spend: 100, status: 'failed' }] }, { daily: 100 }, 'paid')
   assert.equal(n.credit, 10)
-  assert.equal(n.tonight.total, 100.8)
+  assert.equal(n.tonight.total, 99)
   assert.equal(n.failed, true)
-  assert.equal(nightly({ nights: [] }, { daily: 100 }, 'paid').tonight.total, 112)
+  assert.equal(nightly({ nights: [] }, { daily: 100 }, 'paid').tonight.total, 110)
   // P889: one line. Booked and transferred apart; old per-type rows add up.
   const r = bought({ spent: 500, leads: 16, booked: 4, offered: 4, transferred: 2, showed: 2, sold: 2, premium: 1900 })
   assert.deepEqual([r.perLead, r.perHandled, r.perSale, r.showRate, r.pickup, r.closeRate], [31.25, 500 / 6, 250, 0.5, 0.5, 0.5])

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { moneyFor, admSnapshot, PERIODS, OWNER, OWNERS } from './data.js'
 import { ADM_TABS, ADM_LABELS, admTitleOf, admPageOf } from './paths.js'
+import { PRICES } from '../lib/priceBook.js'
 
 // P864: Billing became Money (P866: Revenue) (totals, costs, profit, P1099: the owner's payout, all of the profit);
 // the clock shows on Overview only; Get the app is on both the agent and VA rails.
@@ -26,7 +27,8 @@ test('Money adds up for every period: brought in minus costs is profit, and the 
     // P913: lead spend is the agents' money passed to Meta, never in revenue, profit or totals.
     assert.equal(p.inTotal, p.leadFee + p.servicing + p.setup, period)
     assert.equal(p.leadSpend, p.budgets, period)
-    assert.equal(p.leadFee, Math.round(p.budgets * 0.12), `${period}: 12% of lead spend, apart from the plan fees (P909)`)
+    assert.equal(PRICES.leadFee, 0.1) // P1116: the booking desk is 10% (v3: 12%)
+    assert.equal(p.leadFee, Math.round(p.budgets * PRICES.leadFee), `${period}: the booking desk on lead spend, apart from the plan fees (P909)`)
     // Profit = revenue minus VA pay, AI minutes and card fees.
     assert.equal(p.costTotal, p.vaPay + p.ai + p.fees, period)
     assert.equal(p.profit, p.inTotal - p.costTotal, period)

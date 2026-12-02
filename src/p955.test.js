@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PRODUCTS, ORDER, norm, has, monthly, label, navFor, suggestion, afterRemove, signupNeeds } from './lib/products.js'
-import { PRICES } from './lib/priceBook.js'
+import { PRICES, BOOK_V3, tiersOf } from './lib/priceBook.js'
 import { REACT_DEFAULTS } from './lib/reactivation.js'
 import { pickedOf, productsWord, stateOf, canRemove, removeWords, quoteLines, thenSentence, billState, nextMonth, sampleQuote, tabsFor, failWords, addResultWords, clampDaily, bandRange, dayWords, costOf } from './template/productsView.js'
 
@@ -35,10 +35,12 @@ test('navFor: P1114b every tab for every agent, whatever they bought', () => {
   assert.deepEqual(tabsFor(TABS, []).map(t => t.key || t.label), ['overview', 'leads', 'clients', 'calendar', 'More'])
 })
 
-test('suggestion: Add Leads for anyone without it, nothing otherwise', () => {
+test('suggestion: Add Leads for anyone without it; P1116: then Servicing (no longer included), nothing otherwise', () => {
   assert.equal(suggestion(['reactivation']), 'leads')
   assert.equal(suggestion(['servicing']), 'leads')
-  assert.equal(suggestion(['leads']), null)
+  assert.equal(suggestion(['leads']), 'servicing')
+  assert.equal(suggestion(['leads', 'reactivation']), 'servicing')
+  assert.equal(suggestion(['leads', 'servicing']), null)
   assert.equal(suggestion(['leads', 'servicing', 'reactivation']), null)
 })
 
@@ -51,19 +53,20 @@ test('afterRemove: removing the last monthly product leaves Reactivation', () =>
 
 test('the products words carry the price book prices', () => {
   const m = n => `$${Number(n).toLocaleString('en-US')}`
-  assert.equal(PRODUCTS.leads.price, `from ${m(PRICES.tiers[0].monthly)} a month`)
+  // P1116: one plan, so no "from"
+  assert.equal(PRODUCTS.leads.price, `${m(PRICES.tiers[0].monthly)} a month`)
   assert.match(PRODUCTS.leads.sub, new RegExp(`\\${m(PRICES.setupFee)} setup`))
   assert.equal(PRODUCTS.servicing.price, `${m(PRICES.servicingOnly)} a month`)
   assert.match(PRODUCTS.servicing.sub, new RegExp(`up to ${PRICES.servicingBase} clients`))
   assert.equal(PRODUCTS.reactivation.price, `${m(REACT_DEFAULTS.deliveredCents / 100)} per appointment or hot lead`)  // P1100: texting
   assert.match(PRODUCTS.reactivation.sub, /free to upload/)
-  // The decided prices (P955): $299 setup, Servicing $499 up to 100 clients. Reactivation (P957): free to upload,
-  // $20 per delivered appointment or live call.
+  // The decided prices (P955): $299 setup, Servicing $499 up to 100 clients (P1116: +$299 per extra 100, was $200).
+  // Reactivation (P957): free to upload; P1116: $15 per delivered appointment or hot lead (was $20).
   assert.equal(PRICES.setupFee, 299)
   assert.equal(PRICES.servicingOnly, 499)
   assert.equal(PRICES.servicingBase, 100)
-  assert.equal(PRICES.servicingStepPrice, 200)
-  assert.equal(REACT_DEFAULTS.deliveredCents, 2000)
+  assert.equal(PRICES.servicingStepPrice, 299)
+  assert.equal(REACT_DEFAULTS.deliveredCents, 1500)
   assert.equal(REACT_DEFAULTS.minLeads, undefined)
 })
 
@@ -97,10 +100,12 @@ test('removeWords: next bill date for monthly products, at once for Reactivation
   assert.deepEqual(removeWords(b, 'reactivation').lines[0], 'Lists already started keep texting, and each appointment or hot lead is still charged.')
 })
 
-test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today next month. Leads on Servicing: the difference', () => {
+test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today next month. P1116: Leads and Servicing apart', () => {
   const m = { today: '2026-11-02', start: '2026-11-01', next: '2026-12-01' }
   const now = new Date(2026, 10, 13, 12)
-  assert.throws(() => sampleQuote({ picked: ['leads'], planMonth: m, setupPaid: 'Mon, Sep 28', leadsSetupPaid: true }, { product: 'servicing' }, now), e => e.code === 'included', 'a lead plan includes Servicing')
+  // P1116: Servicing is its own plan beside Leads (v3 refused it as 'included'); one setup per account, already paid.
+  const onLeads = sampleQuote({ picked: ['leads'], planMonth: m, setupPaid: 'Mon, Sep 28', leadsSetupPaid: true }, { product: 'servicing' }, now)
+  assert.deepEqual([onLeads.setup_cents, onLeads.plan_cents, onLeads.upgrade, onLeads.total_cents], [0, 49900, false, 49900])
   const rx = { picked: ['reactivation'], planMonth: m, setupPaid: null, leadsSetupPaid: false }
   const sv = sampleQuote(rx, { product: 'servicing' }, now)
   assert.equal(sv.setup_cents, 29900)
@@ -109,18 +114,26 @@ test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today
   assert.equal(sv.bill_from, '2026-11-13')
   assert.equal(sv.bill_to, '2026-12-13')
   assert.equal(thenSentence({ ...sv, setup_cents: 0, total_cents: 49900 }), 'Then $499 a month on the 13th.')
-  const ld = sampleQuote(rx, { product: 'leads', tier: 'growth', daily: 100 }, now)
+  const ld = sampleQuote(rx, { product: 'leads', tier: 'leads', daily: 100 }, now)
+  assert.equal(ld.tier, 'leads')
+  assert.equal(ld.label, 'Fresh leads')
   assert.equal(ld.setup_cents, 29900)
-  assert.equal(ld.plan_cents, 149900)
-  assert.equal(ld.days.length, 2)
+  assert.equal(ld.plan_cents, 69900)
+  assert.equal(ld.days.length, 2, 'first paid days = SETTINGS.daysAhead')
   assert.equal(ld.spend_cents, 20000)
-  assert.equal(ld.fee_cents, 2400)
-  assert.equal(ld.total_cents, 29900 + 149900 + 20000 + 2400)
+  assert.equal(ld.fee_cents, 2000)
+  assert.equal(ld.total_cents, 29900 + 69900 + 20000 + 2000)
+  // An old saved key (v3's 'growth') reads as the one plan.
+  assert.equal(sampleQuote(rx, { product: 'leads', tier: 'growth', daily: 100 }, now).plan_cents, 69900)
+  // P1116: Leads while Servicing runs is the full Leads price (no difference), and no second setup.
   const svc = { picked: ['servicing'], planMonth: m, setupPaid: 'Mon, Nov 1', leadsSetupPaid: false }
-  const upq = sampleQuote(svc, { product: 'leads', tier: 'growth', daily: 100 }, now)
-  assert.equal(upq.upgrade, true)
-  assert.equal(upq.plan_cents, 149900 - 49900, 'Servicing → Growth: the difference')
-  assert.equal(upq.bill_to, '2026-12-01', 'same billing day')
+  const upq = sampleQuote(svc, { product: 'leads', tier: 'leads', daily: 100 }, now)
+  assert.equal(upq.upgrade, false)
+  assert.equal(upq.from_label, null)
+  assert.equal(upq.setup_cents, 0, 'one setup per account')
+  assert.equal(upq.plan_cents, 69900, 'the full $699, not the difference from Servicing')
+  assert.equal(upq.total_cents, 69900 + 20000 + 2000)
+  assert.equal(upq.bill_to, '2026-12-13', 'its own billing day, a month from today')
   assert.equal(sampleQuote(rx, { product: 'reactivation' }).total_cents, 0)
   assert.equal(nextMonth('2027-01-31'), '2027-02-28', 'the 31st renews on the last day of a short month')
   assert.equal(nextMonth('2026-12-13'), '2027-01-13')
@@ -169,13 +182,16 @@ test('failure words always say nothing was charged', () => {
 })
 
 test('the daily spend stays inside the band, never under the paid minimum', () => {
-  const growth = PRICES.tiers.find(t => t.key === 'growth')
+  // v3's Growth band (a founding lock); P1116's one plan runs $50-$500.
+  const growth = tiersOf(BOOK_V3).find(t => t.key === 'growth')
   assert.deepEqual(bandRange(growth), { lo: 76, hi: 200 })
   assert.equal(clampDaily(growth, 500), 200)
   assert.equal(clampDaily(growth, 10), 76)
+  assert.deepEqual(bandRange(PRICES.tiers[0]), { lo: 50, hi: 500 })
   assert.equal(clampDaily(PRICES.tiers[0], 20), Math.max(PRICES.tiers[0].from, PRICES.paidMinDaily))
-  assert.equal(costOf({ tier: 'pro' }, 'leads').big, '$2,999 a month')
-  assert.equal(costOf({ clients: { total: 250 } }, 'servicing').big, `$${PRICES.servicingOnly + 2 * PRICES.servicingStepPrice} a month`)
+  assert.equal(costOf({ tier: 'leads' }, 'leads').big, '$699 a month')
+  assert.equal(costOf({ tier: 'pro' }, 'leads').big, '$699 a month', 'an old v3 key reads as the one plan')
+  assert.equal(costOf({ clients: { total: 250 } }, 'servicing').big, `$${(PRICES.servicingOnly + 2 * PRICES.servicingStepPrice).toLocaleString('en-US')} a month`)
 })
 
 test('agent screens for products never name the ad side or the vendors', () => {

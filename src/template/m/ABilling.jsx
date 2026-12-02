@@ -11,6 +11,7 @@ import { label as productsLabel } from '../../lib/products.js'
 import { billState } from '../productsView'
 import { billDay } from '../../lib/planChange'
 import { PRICES } from '../../lib/priceBook.js'
+import { reactPer } from '../../lib/reactivation.js'
 import Billing from '../screens/Billing'
 import { CreditCard, Receipt, Wallet, CalendarClock } from 'lucide-react'
 import { useApp, SubPage, Row } from './AppKit'
@@ -51,7 +52,7 @@ function BillingSummary({ app, native }) {
     ? { name: `${tier.label} plan`, sub: `Up to ${money(hi)} a day in lead spend · Servicing included`, price: `${money(tier.monthly)}/mo`, renew: b.nextBill, renewSub }
     : state === 'servicing'
       ? { name: 'Servicing', sub: `Up to ${PRICES.servicingBase} clients`, price: `${money(PRICES.servicingOnly)}/mo`, renew: b.nextBill, renewSub }
-      : { name: has('reactivation') ? 'Reactivation only' : 'None', sub: has('reactivation') ? 'Nothing monthly' : 'No plan yet', price: has('reactivation') ? '$20 per booked' : '$0' }
+      : { name: has('reactivation') ? 'Reactivation only' : 'None', sub: has('reactivation') ? 'Nothing monthly' : 'No plan yet', price: has('reactivation') ? `${reactPer()} per booked` : '$0' }
   const go = q => app.open(`${window.location.pathname}?full=1&${q}`)
   const save = () => { setSpend({ daily }); note('Lead spend saved. It starts with the next day not yet paid') }
   const foot = changed && !native ? <><button type="button" className="ma-btn is-soft is-grow is-tall ma-press" onClick={() => setDaily(saved)}>Undo</button><button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={save}>Save {money(daily)} a day</button></> : null

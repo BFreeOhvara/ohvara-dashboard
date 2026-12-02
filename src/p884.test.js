@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, globSync } from 'node:fs'
-import { BOOK_V1 as DRAFT_BOOK, BOOK, PRICES, pricesOf, tiersOf } from './lib/priceBook.js'
+import { BOOK_V1 as DRAFT_BOOK, BOOK_V3, BOOK, PRICES, pricesOf, tiersOf } from './lib/priceBook.js'
 import { TIERS, SERVICING_ONLY, PAID_MIN_DAILY, tierOf, monthlyBill } from './template/spendPlan.js'
 import { SETUP_FEE, CARD_FEE } from './adminshell/data.js'
 import { toSampleBilling, setSpend, loadBilling, adjustBalance } from './lib/leadSpend.js'
@@ -24,18 +24,19 @@ test('the client price book is the migration\'s version 1, number for number', (
   assert.match(SQL, /values \(1, date '2026-11-01', 'draft'/)
 })
 
-test('every old price set now reads the one source (P909: version 3)', () => {
+test('every old price set now reads the one source (P1116: version 4)', () => {
   assert.deepEqual(TIERS, tiersOf(BOOK))
   assert.equal(SERVICING_ONLY, 499)
   assert.equal(PAID_MIN_DAILY, 50)
   assert.equal(SETUP_FEE, PRICES.setupFee)
   assert.equal(CARD_FEE, PRICES.cardFee)
-  assert.equal(tierOf(75).key, 'starter')
-  assert.equal(monthlyBill({ plan: 'paid', spend: { appts: 100, live: 50 } }).membership, 1499)
+  assert.equal(tierOf(75).key, 'leads')
+  assert.equal(tierOf(75, tiersOf(BOOK_V3)).key, 'starter', 'a banded book (v3) still reads by band')
+  assert.equal(monthlyBill({ plan: 'paid', spend: { appts: 100, live: 50 } }).membership, 699)
 })
 
 test('no component carries a membership price of its own', () => {
-  const prices = [...DRAFT_BOOK.tiers, ...BOOK.tiers].filter(t => t.monthly_cents).map(t => String(t.monthly_cents / 100))
+  const prices = [...DRAFT_BOOK.tiers, ...BOOK_V3.tiers, ...BOOK.tiers].filter(t => t.monthly_cents).map(t => String(t.monthly_cents / 100))
   const allowed = ['src/lib/priceBook.js']
   for (const f of globSync('src/**/*.{js,jsx}').map(p => p.replaceAll('\\', '/'))) {
     if (allowed.includes(f) || f.endsWith('.test.js')) continue
@@ -48,10 +49,13 @@ test('no component carries a membership price of its own', () => {
 })
 
 test('a price book from the database shapes the same way', () => {
-  const p = pricesOf({ ...BOOK, version: 4 })
+  const p = pricesOf({ ...BOOK, version: 5 })
   assert.equal(p.draft, false)
   assert.equal(p.tiers[0].monthly, 699)
-  assert.equal(p.tiers.length, 3)
+  assert.equal(p.tiers.length, 1)
+  assert.equal(p.oneTier, true)
+  assert.equal(pricesOf(BOOK_V3).tiers.length, 3)
+  assert.equal(pricesOf(BOOK_V3).oneTier, false)
   assert.equal(pricesOf(DRAFT_BOOK).draft, true)
   assert.equal(pricesOf(DRAFT_BOOK).tiers[3].monthly, null)
 })
@@ -80,7 +84,8 @@ test('toSampleBilling maps the server view onto the Billing page shape (dollars)
   assert.equal(b.va, undefined) // P914: no VA cost line
   assert.equal(b.payment.failed, false)
   assert.equal(b.charges[0].amount, 665)
-  assert.equal(b.prices.tiers[1].monthly, 1499)
+  assert.equal(b.prices.tiers[0].monthly, 699)
+  assert.equal(toSampleBilling({ ...view, price_book: { ...BOOK_V3 } }).prices.tiers[1].monthly, 1499, 'a locked v3 book maps too')
   assert.equal(toSampleBilling({ ...view, state: { status: 'past_due', lead_spend: 'stopped_payment' } }).payment.failed, true)
   assert.equal(toSampleBilling(null), null)
 })

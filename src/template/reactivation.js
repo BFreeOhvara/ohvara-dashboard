@@ -36,7 +36,7 @@ const put = next => { lists = next; subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }
 const snap = () => lists
 const wait = ms => new Promise(r => setTimeout(r, ms))
-const TERMS = { model: 'per_delivered', channel: 'text', text_days: [0, 1, 3, 7, 14, 21], hot_wait_mins: 15, delivered_cents: 2000, transfer_min_secs: 30, max_attempts: 5, cadence_days: [0, 1, 3, 6, 13], live: false,
+const TERMS = { model: 'per_delivered', channel: 'text', text_days: [0, 1, 3, 7, 14, 21], hot_wait_mins: 15, delivered_cents: 1500, transfer_min_secs: 30, max_attempts: 5, cadence_days: [0, 1, 3, 6, 13], live: false,
   scrub_connected: false, licensed: SAMPLE_LICENSED, owed: 0, card: { status: 'ok', brand: 'visa', last4: '4242' },
   limits: { is_new: false, paid: 27, until_paid: 3, active: 168, max_callable: 5000, room: 4832, daily_calls: 1000, calls_today: 0 },
   loading: false, unavailable: false }

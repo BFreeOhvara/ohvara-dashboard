@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { addDays, buildDays, rolling, rangeRows, headline, spreadWeek, sampleHistory, isoFromText, RANGES } from './revTrend.js'
 import { leadSpendTrendOf, realClock } from '../lib/admReal.js'
+import { PRICES } from '../lib/priceBook.js'
 
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -102,7 +103,8 @@ test('real store: 91 days of leads priced, plan fees from each agent\'s join day
   assert.equal(t.days.at(-1).date, '2026-11-05', 'the days run to today')
   const d22 = t.days.find(d => d.date === '2026-10-22')
   assert.equal(d22.leadSpend, 45)
-  assert.ok(Math.abs(d22.fee - 45 * 0.12) < 1e-6)
+  assert.ok(Math.abs(d22.fee - 45 * PRICES.leadFee) < 1e-6) // P1116: the book's 10% (v3: 12%)
+  assert.equal(PRICES.leadFee, 0.1)
   assert.equal(t.days.find(d => d.date === '2026-10-26').va, 120)
   const before = t.days.find(d => d.date === '2026-10-19')
   assert.ok(!before || before.plans === 0, 'no plan fee before the agent joined')

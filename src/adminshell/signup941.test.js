@@ -13,7 +13,7 @@ const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 const ticket = (o = {}, launch = {}) => ({
   name: 'Rachel Nguyen', agentRef: 'DS-R', states: ['LA', 'OK', 'TX'], lead: 'live', done: ['paid', 'campaign'], paid: { on: 'Today', days: 2 },
-  signup: { tier: 'growth', dailyCents: 6500, paidCents: 202200, setupCents: 29900, planCents: 149900, leadCents: 22400, paidOn: 'Today, 9:12 AM', paidShort: 'Nov 10',
+  signup: { tier: 'leads', dailyCents: 6500, paidCents: 114100, setupCents: 29900, planCents: 69900, leadCents: 14300, paidOn: 'Today, 9:12 AM', paidShort: 'Nov 10',
     tz: 'America/Chicago', hours: [1, 2, 3, 4, 5].map(weekday => ({ weekday, start: '09:00', end: '17:00' })), live: true },
   launch: { linkRef: 'DS-R', campaignId: '1202', campaignRef: 'DS-R', testLead: { at: 'now', matchedRef: 'DS-R', by: 'link' }, licence: true, hours: '9:00 AM', tz: 'America/Chicago',
     card: 'Visa •••• 5120', app: { installed: true, pushAnswered: true }, testCall: { at: 'now', by: 'AI' }, ...launch },
@@ -27,7 +27,7 @@ test('the launch checks are the plain steps, in order; no "checked" jargon anywh
   ])
   const all = launchChecks(ticket())
   assert.equal(all.ok, true)
-  assert.equal(all.list[0].label, 'Paid: setup + first 2 days ($2,022, Nov 10)')
+  assert.equal(all.list[0].label, 'Paid: setup + first 2 days ($1,141, Nov 10)')
   assert.equal(all.list[1].label, 'States picked: LA, OK, TX')
   assert.equal(all.list[2].text, 'Mon–Fri 9:00 AM to 5:00 PM · Central')
   for (const f of ['./setup.js', './screens/Setup.jsx', './data.js']) assert.doesNotMatch(src(f), /States and spend checked/, f)
@@ -54,9 +54,11 @@ test('a ticket is the finished sign-up: no states tick, read-only sign-up block 
   assert.equal(c.stage, 'new')
   assert.equal(c.next.key, 'campaign')
   const s = signupOf(ticket(), { plans: PLANS })
-  assert.equal(s.plan, PLANS.growth.label)
+  assert.equal(s.plan, PLANS.leads.label)
+  // a ticket signed up on v3 still names its plan (P1116: the key isn't in the book any more)
+  assert.equal(signupOf(ticket({ signup: { ...ticket().signup, tier: 'growth' } }), { plans: PLANS }).plan, 'Growth')
   assert.equal(s.daily, 65)
-  assert.deepEqual(paidLine(ticket()), { total: 2022, setup: 299, plan: 1499, leads: 224, on: 'Today, 9:12 AM', short: 'Nov 10' })
+  assert.deepEqual(paidLine(ticket()), { total: 1141, setup: 299, plan: 699, leads: 143, on: 'Today, 9:12 AM', short: 'Nov 10' })
   assert.equal(s.tz, 'Central')
   assert.equal(s.live, true)
   const ui = src('./screens/Setup.jsx')
@@ -73,7 +75,7 @@ test('real data: the sign-up block from agent_launch_facts lands on the ticket',
   const facts = {
     agentRef: 'DS-R', lead: 'live', states: ['LA', 'OK', 'TX'], state: 'off', paidDays: 2,
     launch: { licence: true, hours: '09:00:00', tz: 'America/Chicago', card: 'Visa •••• 5120', app: {} },
-    signup: { tier: 'growth', dailyCents: 6500, paidAt: '2026-11-10T15:12:00Z', paidCents: 202200, setupCents: 29900, planCents: 149900, leadCents: 22400,
+    signup: { tier: 'leads', dailyCents: 6500, paidAt: '2026-11-10T15:12:00Z', paidCents: 114100, setupCents: 29900, planCents: 69900, leadCents: 14300,
       tz: 'America/Chicago', hours: [{ weekday: 1, start: '09:00', end: '17:00' }], live: true },
   }
   const out = launchOf({ checks: { facts } }, ['paid'], Date.parse('2026-11-10T18:00:00Z'))

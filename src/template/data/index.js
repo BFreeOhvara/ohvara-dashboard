@@ -8,8 +8,9 @@ import { leadText, SENDER } from '../leadTexts.js'
 import { nightly as nightlyOf, expected, startsText, TIERS, SETUP_FEE } from '../spendPlan.js'
 import { planChange, upgradeLabel, shortDate } from '../../lib/planChange.js'
 
-// P901: sample invoices use the price book's Growth price, never a number of their own.
-const GROWTH = TIERS.find(t => t.key === 'growth').monthly
+// P901: sample invoices use the price book's plan price, never a number of their own (P1116: the one Fresh leads plan).
+const PLAN = TIERS[0]
+const GROWTH = PLAN.monthly
 import { DEFAULT_LIVE_HOURS } from '../../lib/leadSplit.js'
 import { formatPhone } from '../phoneMask.js'
 import { answerCheck, markLapsed } from '../../lib/clientCheck.js'
@@ -297,7 +298,7 @@ const seed = {
   // P878: Talk to someone requests (N-I-01), feedback on the team (N-F-43), blocked days (N-C-38), setup progress (N-H-05).
   talks: [], feedback: [], blocks: [], setup: null,
   settings: {
-    profile: { name: 'Dana Whitfield', email: 'dana.whitfield@example.com', phone: '(214) 555-0100', plan: 'Growth plan' },
+    profile: { name: 'Dana Whitfield', email: 'dana.whitfield@example.com', phone: '(214) 555-0100', plan: `${PLAN.label} plan` },
     hours: { start: '9:00 AM', end: '6:00 PM', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
     // P878: hours per weekday on the agent's confirmed zone; the calendar link (busy times both ways); the licence.
     week: DEFAULT_WEEK, zoneConfirmed: true,
@@ -329,7 +330,7 @@ const seed = {
     ],
   },
   // cancellations: the old cancellation plan, shown only for an agent already on one (this sample agent is not).
-  // P878/P914: one way to pay, from day one: a plan by daily spend + lead spend + 12% (no pilot). P909: prices are final
+  // P878/P914: one way to pay, from day one: a plan + lead spend + booking desk (P1116: 10%) (no pilot). P909: prices are final
   // (price book v3) and lead spend is charged each night for the next day; nights = the last charges (spend charged,
   // what the ads spent; today's isn't in yet). ?billing=failed: last night's card was declined. P889: one daily spend + how they take leads (take); bought = what the spend
   // bought this week and this month, booked and transferred apart. ?take=appts previews Appointments only.
@@ -342,8 +343,8 @@ const seed = {
     // P921: the plan is saved (it no longer follows the spend). planMonth = this billing month (Nov 1 to Dec 1; the
     // sample's today is Nov 2). planNext = a scheduled move down ({ key, on }); ?plan=down previews one to Starter.
     // upgradeFailed = the last upgrade was declined (nothing changed); ?upgrade=declined makes the next upgrade decline.
-    tier: 'growth', planMonth: { today: '2026-11-02', start: '2026-11-01', next: '2026-12-01' },
-    planNext: param('plan') === 'down' ? { key: 'starter', on: 'Tue, Dec 1' } : null, upgradeFailed: null,
+    tier: PLAN.key, planMonth: { today: '2026-11-02', start: '2026-11-01', next: '2026-12-01' },
+    planNext: param('plan') === 'down' && TIERS.length > 1 ? { key: TIERS[0].key, on: 'Tue, Dec 1' } : null, upgradeFailed: null,
     take: { mode: param('take') === 'appts' ? 'appts' : 'both', hours: DEFAULT_LIVE_HOURS, tz: 'America/Chicago' },
     // P923: live = live calls that reached the agent this week (bought.week.transferred); delivered = booked + live.
     // P991: ?pace=ahead | on | behind previews the card on Friday noon with 13, 6 or 3 delivered.
@@ -361,17 +362,17 @@ const seed = {
     },
     card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: param('card') !== 'none' && !SAMPLE_NONE },
     setupPaid: SAMPLE_MONTHLY ? 'Mon, Sep 28' : null,
-    // P917: past charges (Billing shows tonight's on top): nightly lead spend + 12%, the monthly plan, the setup fee.
+    // P917: past charges (Billing shows tonight's on top): nightly lead spend + booking desk, the monthly plan, the setup fee.
     charges: chargesFor([
-      { id: 'ch1', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', kind: 'lead', amount: 112, spend: 100, fee: 12, status: param('billing') === 'failed' ? 'declined' : 'paid' },
-      { id: 'ch2', at: 'Sun, Nov 1', label: 'Plan, Growth, November', kind: 'plan', amount: GROWTH, status: 'paid' },
-      { id: 'ch3', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', kind: 'lead', amount: 112, spend: 100, fee: 12, status: 'paid' },
-      { id: 'ch4', at: 'Fri, Oct 30, 8 PM', label: 'Lead spend for Sun, Nov 1', kind: 'lead', amount: 112, spend: 100, fee: 12, status: 'paid' },
+      { id: 'ch1', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', kind: 'lead', amount: 110, spend: 100, fee: 10, status: param('billing') === 'failed' ? 'declined' : 'paid' },
+      { id: 'ch2', at: 'Sun, Nov 1', label: `Plan, ${PLAN.label}, November`, kind: 'plan', amount: GROWTH, status: 'paid' },
+      { id: 'ch3', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', kind: 'lead', amount: 110, spend: 100, fee: 10, status: 'paid' },
+      { id: 'ch4', at: 'Fri, Oct 30, 8 PM', label: 'Lead spend for Sun, Nov 1', kind: 'lead', amount: 110, spend: 100, fee: 10, status: 'paid' },
       { id: 'ch5', at: 'Thu, Oct 29, 8 PM', label: 'Lead spend for Sat, Oct 31', kind: 'lead', amount: 107.52, spend: 96, fee: 11.52, status: 'paid' },
       // P952: an old-lead list (Import leads), charged when it was sent.
-      { id: 'ch-rx', at: 'Wed, Oct 28', label: 'Your own leads · appointment booked · $20', kind: 'reactivation_delivery', amount: 20, status: 'paid' },
-      { id: 'ch-rx2', at: 'Fri, Oct 30', label: 'Your own leads · live call · $20', kind: 'reactivation_delivery', amount: 20, status: 'paid' },
-      { id: 'ch6', at: 'Thu, Oct 1', label: 'Plan, Growth, October', kind: 'plan', amount: GROWTH, status: 'paid' },
+      { id: 'ch-rx', at: 'Wed, Oct 28', label: 'Your own leads · appointment booked · $15', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
+      { id: 'ch-rx2', at: 'Fri, Oct 30', label: 'Your own leads · hot lead · $15', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
+      { id: 'ch6', at: 'Thu, Oct 1', label: `Plan, ${PLAN.label}, October`, kind: 'plan', amount: GROWTH, status: 'paid' },
       { id: 'ch7', at: 'Mon, Sep 28', label: 'Setup fee, one time', kind: 'setup', amount: SETUP_FEE, status: 'paid' },
     ]),
     clients: SAMPLE_MONTHLY ? { total: 38, sold: 26, added: 12 } : { total: 0, sold: 0, added: 0 },
@@ -385,7 +386,7 @@ const seed = {
     next_charge: 'Tonight, 8 PM', nextBill: 'Tue, Dec 1',
     servicing: { status: 'active', next: 'Tue, Dec 1' }, cancellations: null,
     history: param('plan') === 'paid'
-      ? [{ id: 'inv0', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 112 }, { id: 'inv1', at: 'Sun, Nov 1', label: 'Plan, Growth, November', amount: GROWTH }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 112 }, { id: 'inv3', at: 'Thu, Oct 1', label: 'Plan, Growth, October', amount: GROWTH }]
+      ? [{ id: 'inv0', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 110 }, { id: 'inv1', at: 'Sun, Nov 1', label: `Plan, ${PLAN.label}, November`, amount: GROWTH }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 110 }, { id: 'inv3', at: 'Thu, Oct 1', label: `Plan, ${PLAN.label}, October`, amount: GROWTH }]
       : [{ id: 'inv1', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 100 }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 100 }, { id: 'inv3', at: 'Fri, Oct 30, 8 PM', label: 'Lead spend for Sun, Nov 1', amount: 100 }],
   },
   submitted: 11,
@@ -438,7 +439,7 @@ function useSetupSample() { const s = useStore(); return ok(s.setup) }
 // every check passed, leads live since Nov 4.
 const SAMPLE_LAUNCH = {
   agentRef: 'DS-SAMP', lead: 'live', states: ['LA', 'OK', 'TX'], launchState: 'on', paid: { on: 'Mon, Oct 26', short: 'Oct 26', days: 2 },
-  signup: { tier: 'growth', dailyCents: 10000, paidCents: 202200, setupCents: 29900, planCents: 149900, leadCents: 22400, paidOn: 'Mon, Oct 26', paidShort: 'Oct 26',
+  signup: { tier: PLAN.key, dailyCents: 10000, paidCents: 29900 + Math.round(GROWTH * 100) + 22000, setupCents: 29900, planCents: Math.round(GROWTH * 100), leadCents: 22000, paidOn: 'Mon, Oct 26', paidShort: 'Oct 26',
     tz: 'America/Chicago', hours: [1, 2, 3, 4, 5].map(weekday => ({ weekday, start: '09:00', end: '17:00' })), live: true },
   launch: { linkRef: 'DS-SAMP', campaignId: '120210000880', campaignRef: 'DS-SAMP', testLead: { at: 'Tue, Nov 3, 2:10 PM', matchedRef: 'DS-SAMP', by: 'link' },
     licence: true, hours: '9:00 AM', tz: 'America/Chicago', card: 'Visa •••• 4242', app: { installed: true, pushAnswered: true }, testCall: { at: 'Tue, Nov 3, 2:14 PM', by: 'AI' } },

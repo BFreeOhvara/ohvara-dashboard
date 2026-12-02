@@ -6,17 +6,17 @@
 // (duplicates, people already theirs, states they aren't licensed in, bad numbers, our do-not-call list) → they tick
 // the responsibility line → a card check ($1 hold, released) starts it free → (P1109: no outside DNC/litigator scrub,
 // the list starts at once; it waits for one only if scrub_required is switched on) → our AI calls each person from the separate reactivation numbers, day 1, 2, 4, 7 and 14, 8 AM–8 PM
-// their time → each booked appointment or live call (30 s+) is charged $20, and only then does that person land on
+// their time → each booked appointment or live call (30 s+) is charged (P1116: $15), and only then does that person land on
 // the Leads board tagged Reactivated (P957, migration 269). No cold texts: only someone who booked AND said yes to
 // "Can I text you the confirmation?" gets the booking texts.
 //
 // P1100 (Nov 29, migration 286): reactivation is now a TEXT campaign (Ohvara's own texting engine), not AI calls.
 // Every list is mortgage protection (P1108); we text days 0, 1, 3, 7, 14 and 21 and stop on any reply. An interested reply goes to
-// the agent as a hot lead ("call now") if they can call now, otherwise the person gets one booking link. $20 per
+// the agent as a hot lead ("call now") if they can call now, otherwise the person gets one booking link. $15 per
 // delivered = a booking or a hot lead, once per person. The AI-caller rules below stay for channel 'ai_call' (off).
 
 export const REACT_DEFAULTS = {
-  deliveredCents: 2000,     // P957: per booked appointment or live call (admin setting). Upload is free.
+  deliveredCents: 1500,     // P1116 (was $20): per booked appointment or hot lead (admin setting). Upload is free.
   transferMinSecs: 30,      // a live call counts once the agent was connected this long
   newUntilPaid: 3,          // new accounts: limits until this many appointments are paid (admin settings)
   newMaxCallable: 300,      // new accounts: callable people across their lists
@@ -37,9 +37,11 @@ export const REACT_ATTEST_VERSION = 'p1100-draft'
 export const REACT_ATTEST_CALLS_P957 = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
 
 // The one price line, everywhere (site, sign-up, Billing, the upload screen). P1100: a hot lead counts like a booking.
-export const REACT_PRICE_LINE = 'Free to upload. $20 per appointment or hot lead we deliver.'
+export const REACT_PRICE_LINE = 'Free to upload. $15 per appointment or hot lead we deliver.'
 export const reactPriceLine = (cents = REACT_DEFAULTS.deliveredCents) =>
-  cents === 2000 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or hot lead we deliver.`
+  cents === 1500 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or hot lead we deliver.`
+// "$15": the price of one delivered appointment or hot lead, for short labels.
+export const reactPer = (cents = REACT_DEFAULTS.deliveredCents) => usd0(cents)
 
 // Texts on these days after the first one; any reply stops them (reactivation_settings.text_days).
 export const TEXT_DAYS = [0, 1, 3, 7, 14, 21]
@@ -222,7 +224,7 @@ export function listFit(callable, limits = null) {
   return { n, fits, over: n - fits, empty: fits === 0 }
 }
 export const usd0 = c => `$${(Math.round(c) / 100).toLocaleString('en-US', { minimumFractionDigits: (c % 100) ? 2 : 0, maximumFractionDigits: 2 })}`
-// Billing lines. A delivery: "Reactivation · appointment booked · $20" / "· live call · $20" (+ "· paid back" when a
+// Billing lines. A delivery: "Reactivation · appointment booked · $15" / "· live call · $15" (+ "· paid back" when a
 // live call turned out under 30 s). Old P952 per-list charges keep their own line.
 export const deliveryLine = d => `Your own leads · ${d.kind === 'transferred' ? 'live call' : d.kind === 'hot_lead' ? 'hot lead' : 'appointment booked'} · ${usd0(d.amount_cents ?? REACT_DEFAULTS.deliveredCents)}${d.refunded_cents ? ' · paid back' : ''}`
 export const billingLine = l => (l.kind === 'booked' || l.kind === 'transferred' || l.kind === 'hot_lead' ? deliveryLine(l)

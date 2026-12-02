@@ -7,7 +7,7 @@ import { listQuality, REACT_DEFAULTS } from '../lib/reactivation.js'
 
 const p = o => ({ total: 0, worked: 0, reached: 0, booked: 0, transferred: 0, stop: 0, not_interested: 0, wrong: 0, remaining: 0, removed: 0, ...o })
 const SEED = {
-  settings: { delivered_cents: 2000, transfer_min_secs: 30, new_until_paid: 3, new_max_callable: 300, new_daily_calls: 100, max_callable: 5000,
+  settings: { delivered_cents: 1500, transfer_min_secs: 30, new_until_paid: 3, new_max_callable: 300, new_daily_calls: 100, max_callable: 5000,
     daily_calls: 1000, watch_calls: 60, max_attempts: 5, pause_stop_rate: 0.05, pause_min_reached: 20, scrub_provider: 'none', scrub_required: false, live: false, numbers: 1 },
   accounts: [
     { agent_id: 'ag-1', agent: 'Marcus Webb', calls: 436, cost_cents: 10400, paid: 27, paid_cents: 54000, owed: 0, free_rebooks: 2, dupes: 0,
@@ -71,7 +71,7 @@ export function useAdmReactivation(src) {
   return { ...view, refresh, save, pause }
 }
 
-// Admin to-dos: a list that paused itself (too many "stop calling", or a declined $20), and (P957) an account with lots
+// Admin to-dos: a list that paused itself (too many "stop calling", or a declined $15), and (P957) an account with lots
 // of AI calls and no paid appointment yet (watch).
 export const pausedLists = view => [
   ...(view?.lists || []).filter(l => l.status === 'paused'),

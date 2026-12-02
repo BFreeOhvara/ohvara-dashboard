@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 const ago = m => new Date(Date.now() - m * 60_000).toISOString()
 const SEED = {
   settings: { daily_cap: 1000, send_start: '08:00:00', send_end: '20:00:00', link_domain: 'portal.ohvara.com', max_per_run: 30 },
-  reactivation: { channel: 'text', text_days: [0, 1, 3, 7, 14, 21], hot_wait_mins: 15, checkin_days: 30, delivered_cents: 2000, intro_on: false, intro_cents: 1000, intro_count: 5 },
+  reactivation: { channel: 'text', text_days: [0, 1, 3, 7, 14, 21], hot_wait_mins: 15, checkin_days: 30, delivered_cents: 1500, intro_on: false, intro_cents: 1000, intro_count: 5 },
   switches: { sms_live: false, reactivation_live: false, numbers: 1 },
   today: { cap: 1000, sent: 412, held: 0, queued: 188, failed: 2, replies: 37, opt_outs: 6, by_priority: { 1: 1, 2: 4, 3: 61, 4: 122 } },
   week: { texted: 2310, stops: 41, stop_rate: 0.0177 },

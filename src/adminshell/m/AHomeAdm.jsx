@@ -10,6 +10,7 @@ import { greetingOf, firstName } from '../../template/m/va/vaModel'
 import AreaTrend from '../../template/AreaTrend'
 import LiveStatus from '../LiveStatus'
 import { money, barsOf, payoutOf } from './admModel'
+import { PRICES } from '../../lib/priceBook.js'
 import { useNeeds, useOwnerMe } from './useAdm'
 import { LATER } from './admStore'
 import { AssignSheet } from './ASubsAdm'
@@ -208,7 +209,7 @@ export function AMoney() {
       <p className="ma-cap is-out">Brought in</p>
       <div className="ma-glass ma-list ma-rise" style={rise(1)}>
         <Line k="Plans" sub="Monthly plan fees" v={money(p.servicing)} />
-        <Line k="Lead fee" sub="12% of lead spend" v={money(p.leadFee)} />
+        <Line k="Lead fee" sub={`${Math.round(PRICES.leadFee * 100)}% of lead spend`} v={money(p.leadFee)} />
         <Line k="Setup fees" sub={`${p.setupCount} new ${p.setupCount === 1 ? 'agent' : 'agents'}`} v={money(p.setup)} />
         <Line k="Total" v={money(p.inTotal)} strong />
       </div>

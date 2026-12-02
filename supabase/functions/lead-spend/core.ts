@@ -6,7 +6,7 @@
 // has already made (lead_spend_charges), and reports each result back (lead_spend_charge_result).
 //
 // P909 (final pricing): the database makes one 'nightly' charge per agent each evening (8 PM Central): tomorrow's
-// spend minus their credit, plus 12% on lead plans. No weekly or mid-week raise charges are made any more, and no bank
+// spend minus their credit, plus the booking desk (P1116: 10%) on lead plans. No weekly or mid-week raise charges are made any more, and no bank
 // transfer: cards only. The statement descriptor reads OHVARA LEADS (the account prefix OHVARA + suffix LEADS).
 //
 //   POST (signed-in agent, Bearer JWT)
@@ -36,7 +36,7 @@
 // only while live charging is on. Test accounts (profiles.is_demo) are never claimed (lead_spend_claim_charges).
 //
 // P933 actions (signed-in agent):
-//     { action: 'signup_quote', tier, daily_cents }     billing_signup_quote: setup + first month + first 2 days + booking desk.
+//     { action: 'signup_quote', tier, daily_cents }     billing_signup_quote: setup + first month + first paid days + booking desk.
 //     { action: 'signup', tier, daily_cents }           billing_signup_start, then the charge runs straight away:
 //                                                       { status: paid | failed | processing | due, skipped? }.
 //   P955 (signed-in agent): signup_quote / signup take products: ['leads'|'servicing'|'reactivation', ...] (any mix;
@@ -49,7 +49,7 @@
 //                                                       On a live key it needs recovery_config.reactivation_live too.
 //   Cron 'run' also pays back what the reactivation scrub took off a paid list (reactivation_refunds_due), on the
 //   same PaymentIntent, idempotent per list and amount.
-//   P957 (final model): uploading a list is free; each DELIVERED appointment or live call is one $20
+//   P957 (final model): uploading a list is free; each DELIVERED appointment or hot lead is one $15 (P1116)
 //   'reactivation_delivery' charge made by the database (reactivation_bill), which pg_net hands straight to
 //     cron { action: 'reactivation_charge', agent_id }  runs that agent's due charges now (the 15-minute 'run' is the
 //                                                       fallback). The lead shows only once it's paid (269).
@@ -115,7 +115,11 @@ export const DESCRIPTOR_SUFFIX = 'LEADS'
 // P933: the monthly plan shows as OHVARA PLAN too; the sign-up as OHVARA LEADS, the live check as OHVARA CHECK.
 export const suffixOf = (c: Charge) => (c.kind === 'plan_upgrade' || c.kind === 'plan_month' ? 'PLAN' : c.kind === 'live_check' ? 'CHECK' : DESCRIPTOR_SUFFIX)
 const usd = (cents: number | null | undefined) => `$${((cents ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-// The receipt line. P933: the 12% is the "booking desk", never a bare "+ 12%".
+// P1116: a plan key from the price book (v4: 'leads'; v3: starter/growth/pro). The shape is checked here; the database
+// checks it against the agent's book (bad_tier) so a new price book never needs this file changed.
+export const isTierKey = (t: unknown) => typeof t === 'string' && /^[a-z][a-z_]{1,19}$/.test(t) && t !== 'servicing'
+
+// The receipt line. P933: the fee (P1116: 10%) is the "booking desk", never a bare "+ 10%".
 export const words = (c: Charge) =>
   c.kind === 'plan_upgrade' ? (c.note || `Upgrade to ${c.tier_to}`)
   : c.kind === 'va_cost' ? 'Team time (pilot)'
@@ -351,7 +355,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         return json({ retried, charged: await runCharges(store, stripe, key, me) })
       }
       case 'plan_change': {
-        if (!['starter', 'growth', 'pro'].includes(body.tier)) return json({ error: 'Pick a plan' }, 400)
+        if (!isTierKey(body.tier)) return json({ error: 'Pick a plan' }, 400)
         const d = body.daily_cents == null ? null : cents(body.daily_cents)
         if (body.daily_cents != null && d == null) return json({ error: 'Spend must be whole cents, $0 to $1,000 a day' }, 400)
         const q = await store.rpc('billing_plan_change', { p_tier: body.tier, p_daily_cents: d, p_agent: me })
@@ -370,8 +374,8 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         const products = productsOf(body.products)
         if (products === false) return json({ error: 'Pick Leads, Servicing or Reactivation' }, 400)
         const leads = products ? products.includes('leads') : body.tier !== 'servicing'
-        if (leads && !['starter', 'growth', 'pro'].includes(body.tier)) return json({ error: 'Pick a plan' }, 400)
-        if (!products && !['starter', 'growth', 'pro', 'servicing'].includes(body.tier)) return json({ error: 'Pick a plan' }, 400)
+        if (leads && !isTierKey(body.tier)) return json({ error: 'Pick a plan' }, 400)
+        if (!products && !(isTierKey(body.tier) || body.tier === 'servicing')) return json({ error: 'Pick a plan' }, 400)
         const d = leads ? cents(body.daily_cents) : null
         if (leads && d == null) return json({ error: 'Spend must be whole cents, $0 to $1,000 a day' }, 400)
         // P941: a lead plan is charged only once the sign-up has everything the campaign needs (states + licence tick,
@@ -394,7 +398,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         // Reactivation is added with no charge. Leads needs the sign-up details saved first (states, hours).
         if (!['leads', 'servicing', 'reactivation'].includes(body.product)) return json({ error: 'Pick a product' }, 400)
         const leads = body.product === 'leads'
-        if (leads && !['starter', 'growth', 'pro'].includes(body.tier)) return json({ error: 'Pick a plan' }, 400)
+        if (leads && !isTierKey(body.tier)) return json({ error: 'Pick a plan' }, 400)
         const d = leads ? cents(body.daily_cents) : null
         if (leads && d == null) return json({ error: 'Spend must be whole cents, $0 to $1,000 a day' }, 400)
         if (leads) {

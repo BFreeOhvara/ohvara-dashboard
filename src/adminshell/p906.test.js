@@ -5,6 +5,7 @@ import { admSnapshot, chargeFor, PLANS } from './data.js'
 import { ADM_TABS } from './paths.js'
 import { LEAD_LANES, LEAD_STAGES, CLIENT_ORDER, CLIENT_STAGE, isUnassigned, awaitsResult } from './words.js'
 import { tierOf } from '../template/spendPlan.js'
+import { PRICES } from '../lib/priceBook.js'
 
 // P906 — admin catch-up: nav order, lead statuses + the Unassigned list, the plan and budget panel, client statuses,
 // tonight's switches in Settings, and no AI → VA hand-off anywhere on admin.
@@ -30,7 +31,7 @@ test('lead statuses are the five (P913), and a lead with no agent is an alert, n
   assert.doesNotMatch(leadsJsx, /Needs routing|Not sold|'Transferred'/)
 })
 
-test('the plan panel: plan from the spend band, tonight = spend + 12%, every sample plan covered', () => {
+test('the plan panel: plan from the spend band, tonight = spend + the booking desk (P1116: 10%), every sample plan covered', () => {
   // P955: the band plan is for agents with Leads; Servicing-only and Reactivation-only agents have no lead spend.
   const agents = admSnapshot().agents.filter(a => (a.picked || ['leads']).includes('leads'))
   for (const a of agents) assert.equal(a.plan, tierOf(a.spend).key, a.name)
@@ -38,7 +39,8 @@ test('the plan panel: plan from the spend band, tonight = spend + 12%, every sam
   for (const k of Object.keys(PLANS).filter(k => k !== 'servicing')) assert.ok(plans.has(k), `no sample agent on ${k}`)
   const paying = agents.find(a => !a.comped && !a.paused)
   const c = chargeFor(paying)
-  assert.equal(Math.round(c.total * 100), Math.round((paying.spend - (paying.billing.credit || 0)) * 1.12 * 100)) // credit comes off before the 12%
+  assert.equal(PRICES.leadFee, 0.1)
+  assert.equal(Math.round(c.total * 100), Math.round((paying.spend - (paying.billing.credit || 0)) * 1.1 * 100)) // credit comes off before the 10%
   assert.equal(chargeFor(agents.find(a => a.paused)), null)
   assert.equal(chargeFor(agents.find(a => a.comped)), null)
   const panel = src('./screens/Agents.jsx')

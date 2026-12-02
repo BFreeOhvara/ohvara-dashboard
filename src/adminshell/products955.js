@@ -4,7 +4,7 @@
 // the data from migration 268 (agent_billing_plans.picked / picked_next / picked_next_from / leads_setup_at, and
 // admin_billing_revenue's by_product + counts).
 import { ORDER, PRODUCTS, norm, has, monthly } from '../lib/products.js'
-import { PRICES } from '../lib/priceBook.js'
+import { PRICES, tierFor } from '../lib/priceBook.js'
 
 // One tone per product, from the chip tones the kit already has.
 export const PRODUCT_TONE = { leads: 'blue', servicing: 'teal', reactivation: 'violet' }
@@ -43,7 +43,7 @@ export const endingLines = a => productChips(a).filter(c => c.ends).map(c => `${
 // Reactivation has no monthly. plans = data.js PLANS.
 export function planPriceOf(a, plans) {
   const p = pickedOf(a)
-  const lead = p.includes('leads') ? plans[a.plan]?.price || 0 : 0
+  const lead = p.includes('leads') ? (plans[a.plan] || plans[tierFor(a.plan).key])?.price || 0 : 0 // P1116: an old v3 key → the one plan
   const svc = p.includes('servicing') ? (p.includes('leads') ? PRICES.servicingOnly : plans.servicing?.price ?? PRICES.servicingOnly) : 0
   return lead + svc
 }

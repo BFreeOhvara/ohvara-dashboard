@@ -1042,7 +1042,7 @@ export function catalogFrom(version: number, book: any): CatalogItem[] {
     ...(book.tiers || []).map((t: any) => ({
       product: `ohvara_plan_${t.key}`, name: `Ohvara ${t.label} plan`, cents: t.monthly_cents, interval: 'month' as const, lookup: `ohvara_plan_${t.key}_${v}`,
     })),
-    { product: 'ohvara_plan_servicing', name: 'Ohvara Servicing only', cents: book.servicing_only_cents ?? null, interval: 'month', lookup: `ohvara_plan_servicing_${v}` },
+    { product: 'ohvara_plan_servicing', name: 'Ohvara Servicing', cents: book.servicing_only_cents ?? null, interval: 'month', lookup: `ohvara_plan_servicing_${v}` },
     { product: 'ohvara_servicing_extra', name: `Extra clients (each ${book.servicing_step_clients ?? 100})`, cents: book.servicing_step_cents ?? null, interval: 'month', lookup: `ohvara_servicing_extra_${v}` },
     { product: 'ohvara_lead_spend', name: 'Lead spend', cents: null, interval: null, lookup: null, note: 'Amount varies each night' },
     { product: 'ohvara_booking_desk', name: 'Booking desk', cents: null, interval: null, lookup: null, note: `${Math.round((book.lead_fee_rate ?? 0) * 100)}% of lead spend` },

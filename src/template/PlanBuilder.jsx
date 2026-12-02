@@ -5,7 +5,8 @@ import { usd } from './motion'
 import './p878.css'
 import './p889.css'
 
-// P909: up to $500 a day (an admin can raise one agent); a paid plan adds 12% of the spend, charged with it each night.
+// P909: up to $500 a day (an admin can raise one agent); the booking desk (P1116: 10%) is added on top, charged with the
+// spend each night.
 // P878 + P889 — the lead spend builder: ONE daily spend ($50 a day minimum, P914: no pilot) and
 // (P924: no How you take leads: one set of hours, set in Settings, covers booked and live calls). Under it, what it buys
 // in a week; the tier bands and the membership tier, live as the slider moves. Used by Billing, the
@@ -15,6 +16,7 @@ const money = usd()
 
 // The tier bands under the total: where today's total daily spend sits.
 export function TierBands({ daily }) {
+  if (TIERS.length < 2) return null // P1116: one plan for any spend, no bands to show
   const tier = tierOf(daily)
   return (
     <div className="sp-bands" aria-label={`Total ${money(daily)} a day: ${tier.label} tier`}>
@@ -51,7 +53,7 @@ export function SpendSliders({ spend, onSpend, plan, mode = 'both', id = 'sp', o
       <div className="sp-total">
         <span className="tp-grow"><small>Charged each night for the next day</small><b className="tp-money">{money(night.total)}<small> = {deskParts(night.net, night.fee)}</small></b><small>About {rangeWords(ex.soldMonth)} sales a month · up to {money(max)} a day</small></span>
       </div>
-      {band ? <p className="bl-band-note">Your {band.tier.label} plan covers ${band.tier.from}–{band.tier.to ?? max} a day. To spend more, switch plan in Billing.</p> : <TierBands daily={daily} />}
+      {band && TIERS.length > 1 ? <p className="bl-band-note">Your {band.tier.label} plan covers ${band.tier.from}–{band.tier.to ?? max} a day. To spend more, switch plan in Billing.</p> : !band && <TierBands daily={daily} />}
       {low && <p className="sp-warn" role="alert">Paid plans start at {money(PAID_MIN_DAILY)} a day. Pause instead if you need a break.</p>}
       {tight && <p className="sp-warn" role="alert">Your calendar has {openSlots} open half-hours a week. This spend books up to {ex.appts.booked.high} appointments, so open about {need}.</p>}
       {daily > 0 && <p className="sc-est" data-testid="pb-estimate">{monthlyEstimate(daily, LEAD_FEE).text}</p>}
@@ -60,7 +62,7 @@ export function SpendSliders({ spend, onSpend, plan, mode = 'both', id = 'sp', o
   )
 }
 
-// The monthly picture beside the sliders: plan + lead spend + 12%, month to
+// The monthly picture beside the sliders: plan + lead spend + booking desk (P1116: 10%), month to
 // month. setup = show the one-time setup fee (sign-up / setup only), separate from the monthly total (P901, P909).
 // clients = { added, total } for the extra-clients line.
 export function SpendSummary({ spend, plan, products = 'both', children, setup = false, clients = null }) {

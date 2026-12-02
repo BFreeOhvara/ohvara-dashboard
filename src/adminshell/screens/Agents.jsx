@@ -61,7 +61,7 @@ function AgentCosts({ id }) {
   return <dl className="fx-facts">{[['Ad spend', money(c.spend)], ['Per lead', f(c.perLead)], ['Per booked', f(c.perBooked)], ['Per sale', f(c.perSale)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{v}</dd></div>)}</dl>
 }
 
-// P906 — plan and budget, on the final pricing (P909): the plan from the daily spend band, daily spend + 12%, days paid
+// P906 — plan and budget, on the final pricing (P909): the plan (P1116: one for any spend), daily spend + the booking desk, days paid
 // ahead, the card on file and its last charge, Pause, the setup fee, the founding lock and the next charge. An admin can
 // change the daily spend (up to the max, or raise the max for this one agent), pause lead spend, and comp the account.
 // P914: no pilot, every agent pays from day one. Sample until the billing backend is wired.

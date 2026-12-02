@@ -6,6 +6,7 @@ import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, us
 import { PRICES } from '../../lib/priceBook.js'
 import { deskAdminLabel } from '../../lib/bookingDesk'
 import { RecentCharges } from './Billing933'
+import { VaMinutes } from './VaMinutes1116'
 import { Avatar, Chip, Drawer, PillTabs, SampleTag, Seg, Switch, useNote } from '../../template/kit'
 import { CountUp, usd } from '../../template/motion'
 import { Tile } from '../kit'
@@ -174,7 +175,7 @@ function Breakdown({ p, period }) {
     <div className="adm-rev-break">
       <Tile i={2} title="Revenue" sub="What Ohvara earned">
         <ul className="adm-sum">
-          <Line icon={BadgeDollarSign} label="Plan fees" sub="Starter, Growth, Pro and servicing only, month to month" n={p.servicing} />
+          <Line icon={BadgeDollarSign} label="Plan fees" sub="Fresh leads and Servicing, month to month" n={p.servicing} />
           <Line icon={BadgeDollarSign} label={deskAdminLabel(PRICES.leadFee)} sub="Of lead spend: the AI calling every lead, texts, booking, reminders and the team" n={p.leadFee} />
           <Line icon={Receipt} label="Setup fees" sub={p.setupCount ? `${p.setupCount} new ${p.setupCount === 1 ? 'agent' : 'agents'} · ${money(SETUP_FEE)} each` : 'No new agents'} n={p.setup} />
           <li className="is-total"><BadgeDollarSign size={14} aria-hidden="true" /><span className="tp-grow">Revenue</span><b className="tp-money">{money(p.inTotal)}</b></li>
@@ -381,7 +382,7 @@ function Payouts() {
 // P913 — one page, top to bottom: the period, the headline numbers, one stage that holds the main chart (By week) or
 // another view (Agent results, Agent billing, Payouts), then the breakdown. P914: the stage's top stays put and it grows
 // to fit the view (Grow), so nothing scrolls inside it.
-const VIEWS = [['revenue', 'By week'], ['results', 'Agent results'], ['agents', 'Agent billing'], ['charges', 'Charges'], ['payouts', 'Payouts']]
+const VIEWS = [['revenue', 'By week'], ['results', 'Agent results'], ['agents', 'Agent billing'], ['va', 'VA time'], ['charges', 'Charges'], ['payouts', 'Payouts']]
 export default function Billing() {
   const [sp, setSp] = useSearchParams()
   const { data: m } = useAdmMoney()
@@ -410,6 +411,7 @@ export default function Billing() {
             {tab === 'revenue' && <Revenue />}
             {tab === 'results' && <AgentResults period={period} />}
             {tab === 'agents' && <AgentBills />}
+            {tab === 'va' && <VaMinutes />}
             {tab === 'charges' && <RecentCharges />}
             {tab === 'payouts' && <Payouts />}
           </div>
