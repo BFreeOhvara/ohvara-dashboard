@@ -35,7 +35,8 @@ insert into push_devices (profile_id, token, platform) values ('a1023000-0000-40
 -- ── 1. the catalog ──────────────────────────────────────────────────────────
 select set_eq($$ select type from notification_types where fires and 'agent' = any(roles) $$,
   array['live_transfer','appointment_booked','appointment_soon','transfer_missed','appointment_rebooked',
-        'client_payment_failed','billing_charge_failed','message','reactivation_hot_lead'], 'agent: exactly the 8 + P1100''s hot lead alert');
+        'client_payment_failed','billing_charge_failed','message','reactivation_hot_lead',
+        'team_join_request','team_joined','team_text','team_voicemail'], 'agent: exactly the 8 + P1100''s hot lead alert + P1120''s 4 team alerts');
 select set_eq($$ select type from notification_types where fires and 'fulfillment' = any(roles) $$,
   array['va_ring','new_client','task_due','va_save_call','call_soon','call_handed_to_you','call_not_started','message',
         'client_request','shift_soon','missed_strike','paid','pay_problem'], 'VA: the 12 (booked call starting covers two types)');
@@ -87,7 +88,7 @@ select matches((select title || ' ' || detail from notifications where type = 't
 -- ── 4. mute ─────────────────────────────────────────────────────────────────
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a1023000-0000-4000-8000-00000000000a","role":"authenticated"}';
-select is(jsonb_array_length(public.my_notification_list()), 9, 'agent settings list has the 8 + the hot lead alert (P1100)');
+select is(jsonb_array_length(public.my_notification_list()), 13, 'agent settings list has the 8 + the hot lead alert (P1100) + 4 team alerts (P1120)');
 select lives_ok($$ select public.set_notification_mute('appointment_booked', true) $$, 'agent mutes New appointment booked');
 select throws_ok($$ select public.set_notification_mute('billing_charge_failed', true) $$, '22023', 'This one can''t be muted', 'payment failed can''t be muted');
 select throws_ok($$ select public.set_notification_mute('job_failed', true) $$, '22023', 'Not a notification you get', 'not another role''s type');
