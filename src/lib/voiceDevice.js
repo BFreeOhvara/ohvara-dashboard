@@ -18,19 +18,21 @@ const label = d => (d?.label || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, 
  * from a task or an accepted ring). Resolves once Twilio has the call; `onAccept` fires when the rep is in the
  * conference, `onEnd` when the rep's line drops.
  */
-export const voiceParams = ({ policyId, lineId }) => (lineId ? { line_id: lineId } : { policy_id: policyId })
-export async function connectVoice({ policyId, lineId, onAccept, onEnd, onError }) {
+// P1120: a Team Leader drops in on a team call (teamCallId + mode listen | whisper | join).
+export const voiceParams = ({ policyId, lineId, teamCallId, mode }) => (teamCallId ? { team_call_id: teamCallId, mode: mode || 'listen' } : lineId ? { line_id: lineId } : { policy_id: policyId })
+export async function connectVoice({ policyId, lineId, teamCallId, mode, onAccept, onEnd, onError }) {
   const { Device } = await import('@twilio/voice-sdk')
   const device = new Device(await token(), { codecPreferences: ['opus', 'pcmu'], closeProtection: true, logLevel: 'error' })
   device.on('tokenWillExpire', async () => { try { device.updateToken(await token()) } catch { /* the call keeps its media */ } })
   device.on('error', e => onError?.(e))
-  const call = await device.connect({ params: voiceParams({ policyId, lineId }) })
+  const call = await device.connect({ params: voiceParams({ policyId, lineId, teamCallId, mode }) })
   call.on('accept', () => onAccept?.())
   for (const ev of ['disconnect', 'cancel', 'reject']) call.on(ev, () => onEnd?.())
   call.on('error', e => onError?.(e))
 
   return {
     mute: on => call.mute(on),
+    sid: () => call.parameters?.CallSid || null,
     hangUp: () => { try { call.disconnect() } catch { /* already gone */ } },
     destroy: () => { try { device.destroy() } catch { /* already gone */ } },
     devices() {

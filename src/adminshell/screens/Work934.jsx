@@ -7,6 +7,7 @@ import '../../template/reportbug.css'
 import '../../template/settings929.css'
 import { Compliance } from './Compliance879'
 import { DeedstoneNumbers } from './Numbers916'
+import { AgentTeams } from './Teams1120'
 
 // P934 (Brayden, Nov 10): the admin's working pages left Settings for their own page on the left rail, so Settings is
 // only things that are set: Bug reports, Kinward numbers (and the VA pods), Wording to approve, Training and
@@ -50,4 +51,6 @@ export function BugsPage() {
 
 // The numbers page also holds the P932 hold line (its music and the AI front desk), the same phone lines.
 export const NumbersPage = () => <Page label="Kinward numbers"><DeedstoneNumbers /></Page>
+// P1120: agent teams (Team Leaders, team prices, team numbers and their registration).
+export const TeamsPage = () => <Page label="Agent teams"><AgentTeams /></Page>
 export const CompliancePage = () => <Page label="Compliance"><Compliance /></Page>

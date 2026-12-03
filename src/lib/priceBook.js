@@ -117,6 +117,8 @@ export const pricesOf = (book = BOOK) => ({
   // v3 and earlier: Leads included servicing of what's sold (+ included added clients). v4: two separate plans.
   leadsIncludeServicing: book.included_added_clients != null,
   oneTier: (book.tiers || []).length === 1,
+  // P1120: a team agent's book (billing_book_for overlays the team prices).
+  team: !!book.team,
 })
 
 export const settingsOf = (st = BILLING_SETTINGS) => ({

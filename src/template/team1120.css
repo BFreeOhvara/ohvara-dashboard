@@ -1,0 +1,31 @@
+/* P1120 — the Team tier, agent side (Team1120.jsx). Tokens only (DESIGN.md). Money and numbers in JetBrains Mono. */
+.tm-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--ov-line); }
+.tm-card-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tm-card-h b { font-size: 14.5px; color: var(--ov-hi); }
+.tm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-row input { flex: 1 1 220px; min-width: 0; max-width: 320px; }
+.tm-mono, .tm-stats td.tm-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tm-prices, .tm-stats { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tm-prices th, .tm-prices td, .tm-stats th, .tm-stats td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--ov-line); color: var(--ov-mid); font-weight: 500; }
+.tm-prices thead th, .tm-stats thead th { font-size: 12px; color: var(--ov-mute); font-weight: 600; }
+.tm-prices tbody th, .tm-stats tbody th { color: var(--ov-hi); font-weight: 600; }
+.tm-prices td.tp-money { color: var(--ov-hi); font-weight: 600; }
+.tm-prices td.tm-pub { color: var(--ov-mute); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--ov-line); }
+.tm-scroll { overflow-x: auto; margin-top: 10px; }
+.tm-stats { min-width: 720px; }
+.tm-who { display: inline-flex; align-items: center; gap: 8px; }
+.tm-list { margin-top: 10px; }
+.tm-list li.is-on { border-color: var(--accent); background: var(--ov-data-a-tint); }
+.tm-coach { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.tm-coach .fx-pillbtn.is-on { border-color: var(--accent); color: var(--accent); }
+.tm-hint { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
+.tm-invite { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.tm-inbox { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.tm-audio { display: block; width: 100%; max-width: 320px; margin-top: 6px; }
+.tm-dial { font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--ov-hi); letter-spacing: .02em; }
+/* Admin Agent teams (adminshell/screens/Teams1120.jsx). */
+.tm-h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ov-hi); }
+.tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.tm-reg { display: flex; flex-wrap: wrap; gap: 4px; }
+.tm-acts { white-space: nowrap; }
+.tm-acts .fx-pillbtn + .fx-pillbtn { margin-left: 6px; }

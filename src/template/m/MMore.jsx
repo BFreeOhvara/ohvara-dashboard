@@ -18,6 +18,8 @@ import { isNativeApp } from '../../lib/native'
 import { NATIVE_BILLING_TEXT } from '../../components/native/NativeBillingNote'
 import { useProducts } from '../useProducts'
 import { AppAbout } from '../../components/native/AppAbout'
+import { useMyTeam } from '../useMyTeam'
+import { UsersRound } from 'lucide-react'
 import { label as productsLabel } from '../../lib/products.js'
 
 // P908 — More on a phone: you, live-transfer status, then stacked rows for Billing, Activity and Settings (their full
@@ -34,6 +36,7 @@ export default function MMore() {
   const native = isNativeApp()
   const [theme, setTheme] = useTheme()
   const { data: b } = useSampleBilling()
+  const myTeam = useMyTeam()   // P1120: the Team Leader's Team page
   const { data: s } = useSampleSettings()
   const { data: act } = useSampleActivity()
   const { data: threads } = useSampleThreads()
@@ -68,6 +71,7 @@ export default function MMore() {
         <MoreRow to={mp.settings()} icon={Settings} label="Settings" sub={s.hours ? `${s.hours.start} to ${s.hours.end}${days ? ` · ${days} days` : ''}` : 'Your hours, alerts and account'} />
       </ul>
       <ul className="mx-stack">
+        {myTeam.data?.leader && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub="Your agents, requests and live calls" />}
         <MoreRow to={paths.messages()} icon={MessageSquare} label="Messages" sub="You and our team" right={unread > 0 ? <span className="mx-count">{unread}</span> : null} />
         {serve && <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />}
         {!native && <MoreRow icon={Smartphone} label="Get the phone app" sub="Alerts the moment a lead comes in" onClick={() => setPanel('app')} />}

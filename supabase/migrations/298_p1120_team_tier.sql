@@ -350,7 +350,7 @@ begin
     if was is not null then
       insert into agent_team_log (team_id, agent_id, what, by_id) values (was, p_agent, 'left', p_by);
       perform notify(p_agent, 'team_joined', 'You''re off the team',
-        'Public prices apply from your next bill.', '/billing', false, 'team_left:' || p_agent || ':' || now()::text, '{}'::jsonb);
+        'Public prices apply from your next bill.', '/agent/billing', false, 'team_left:' || p_agent || ':' || now()::text, '{}'::jsonb);
     end if;
     return;
   end if;
@@ -364,7 +364,7 @@ begin
   if was is distinct from p_team then
     select name into tname from agent_teams where id = p_team;
     perform notify(p_agent, 'team_joined', 'You''re on ' || coalesce(tname, 'the team'),
-      'Team prices apply: $10 per appointment now, team plan prices from your next bill.', '/billing', false,
+      'Team prices apply: $10 per appointment now, team plan prices from your next bill.', '/agent/billing', false,
       'team_joined:' || p_agent || ':' || p_team, '{}'::jsonb);
   end if;
 end; $$;
@@ -453,7 +453,7 @@ begin
   end if;
   insert into agent_team_requests (agent_id, team_id) values (me, tid) returning id into rid;
   select coalesce(nullif(btrim(full_name), ''), 'An agent') into nm from profiles where id = me;
-  perform notify(lead_id, 'team_join_request', 'Join request: ' || nm, nm || ' asked to join your team.', '/team?tab=requests',
+  perform notify(lead_id, 'team_join_request', 'Join request: ' || nm, nm || ' asked to join your team.', '/agent/team?tab=requests',
                  true, 'team_req:' || rid, jsonb_build_object('request_id', rid));
   return jsonb_build_object('ok', true, 'request_id', rid);
 end; $$;

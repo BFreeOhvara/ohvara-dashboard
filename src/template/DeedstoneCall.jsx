@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Phone, PhoneOff, Smartphone } from 'lucide-react'
 import { Drawer } from './kit'
@@ -8,6 +8,16 @@ import { telOf } from './phoneMask.js'
 import { stepOf, endWords, NOT_ON_YET } from '../lib/deedstoneCall'
 import { DeedstoneCallCtx as Ctx, useDeedstoneCall } from './deedstoneCtx'
 import './deedstone916.css'
+import './team1120.css'
+import { TEAM as team } from '../hooks/teamReal'
+import { teamStep, canDial, telLink, shownPhone } from '../lib/team1120'
+import { useDataSource } from './data'
+
+// P1120: team agents call through their own Kinward number (call-through): Call records the client for about a
+// minute and opens the phone app dialing that number; Twilio knows the agent's cell and connects the client in a
+// conference the Team Leader can drop in on. On a desktop the sheet shows the number to dial instead.
+const TEAM_AT = { dial_wait: 0, calling_client: 1, live: 2 }
+const NOT_TEAM = ['not_team', 'routing_off', 'no_team_number']
 
 // P916 — Call through Kinward, for every Call in the agent portal (lead and client pop-ups on desktop, the phone
 // build's Call buttons). Tapping Call rings the agent's own connected phone first; they answer and press 1, and the
@@ -22,19 +32,39 @@ const STEP_AT = { calling_agent: 0, agent_on: 0, calling_client: 1, live: 2 }
 
 export function DeedstoneCallProvider({ children }) {
   const ds = useDeedstone()
-  const [cur, setCur] = useState(null)   // { target, id, err, starting, open }
+  const [cur, setCur] = useState(null)   // { target, id, err, starting, open, team?, dial? }
   const row = ds.useCall(cur?.id ?? null)
+  const real = useDataSource() === 'real'
+  const teamReady = useRef({ at: 0, ready: false })
 
   const start = useCallback(async target => {
     if (!target) return
     setCur({ target, id: null, err: null, starting: true, open: true })
+    // P1120: is this agent on a team with their own number and a confirmed phone? (checked at most every 5 minutes)
+    if (real && Date.now() - teamReady.current.at > 300000) {
+      try { const l = await team.line(); teamReady.current = { at: Date.now(), ready: !!l?.ready } } catch { teamReady.current = { at: Date.now(), ready: false } }
+    }
+    if (real && teamReady.current.ready) {
+      try {
+        const r = await team.call(target)
+        setCur(c => (c && c.target === target ? { ...c, id: r.call_id, starting: false, team: true, dial: r.dial } : c))
+        if (canDial()) window.location.href = telLink(r.dial)
+        return
+      } catch (e) {
+        if (!NOT_TEAM.includes(e.code)) {
+          setCur(c => (c && c.target === target ? { ...c, starting: false, err: { code: e.code || 'error', message: e.message, next_at: null } } : c))
+          return
+        }
+        teamReady.current = { at: Date.now(), ready: false }   // not routed after all: the usual Call
+      }
+    }
     try {
       const r = await ds.call(target)
       setCur(c => (c && c.target === target ? { ...c, id: r.call_id, starting: false } : c))
     } catch (e) {
       setCur(c => (c && c.target === target ? { ...c, starting: false, err: { code: e.code || 'error', message: e.message, next_at: e.next_at ?? null } } : c))
     }
-  }, [ds])
+  }, [ds, real])
 
   const close = useCallback(() => setCur(c => (c ? { ...c, open: false } : c)), [])
   const hangup = async () => {
@@ -63,6 +93,23 @@ export function DeedstoneCallProvider({ children }) {
       sub = cur.err.message?.replace(/^Can't call now: /, '') || 'Try again in a moment.'
       if (cur.err.next_at) body = <p className="ds-note">It can go after <b>{new Date(cur.err.next_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</b> your time.</p>
     }
+  } else if (cur?.team) {
+    const st = ended ? { title: 'Call ended', sub: endWords(row.end_reason, t?.name) } : teamStep(row?.status || 'dial_wait', t?.name)
+    title = st.title
+    sub = st.sub
+    const at = ended ? 3 : TEAM_AT[row?.status] ?? 0
+    body = (
+      <>
+        {!ended && at === 0 && !canDial() && <p className="ds-note">From your phone, call <b className="tm-dial">{shownPhone(cur.dial)}</b> in the next minute. We know it’s you and connect {t?.name?.split(' ')[0] || 'them'}.</p>}
+        <ol className="ds-steps" aria-label="Call progress">
+          {['Your phone', t?.name?.split(' ')[0] || 'Them', 'Talking'].map((label, i) => <li key={label} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}><i aria-hidden="true">{i + 1}</i>{label}</li>)}
+        </ol>
+        <p className="ds-hint">Calls on your team line may be coached by your Team Leader.</p>
+      </>
+    )
+    footer = !ended && at === 0 && canDial()
+      ? <><a href={telLink(cur.dial)} className="tp-primary fx-accent ds-tel"><Phone size={16} aria-hidden="true" />Dial again</a><button type="button" className="tp-btn ov-ghost" onClick={close}>Close</button></>
+      : <button type="button" className="tp-btn ov-ghost" onClick={close}>{ended ? 'Done' : 'Close'}</button>
   } else if (cur) {
     const st = cur.starting || !row ? stepOf('calling_agent', t?.name) : ended ? { title: 'Call ended', sub: endWords(row.end_reason, t?.name) } : stepOf(row.status, t?.name)
     title = st.title

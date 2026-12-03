@@ -93,6 +93,10 @@ export default function Join() {
   const [error, setError] = useState('')
   const [bad, setBad] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  // P1120: a team invite sent by text only works for that phone: a 6-digit code texted to it.
+  const [code, setCode] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
+  const [sending, setSending] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -101,7 +105,7 @@ export default function Join() {
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'check', token } })
       if (cancelled) return
       if (!fnError && data?.valid) {
-        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null })
+        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, needsCode: !!data.needs_code, phoneEnd: data.phone_end || null })
         // Prompt 731: an email invite an agent sent only works for that address.
         if (data.email) setForm(f => ({ ...f, email: data.email }))
       } else {
@@ -126,12 +130,13 @@ export default function Join() {
     if (!form.first.trim() || !form.last.trim()) { setBad({ name: true }); return setError('Type your first and last name.') }
     if (!EMAIL_RE.test(email)) { setBad({ email: true }); return setError('Type a valid email address.') }
     if (!has8 || !hasNum) { setBad({ pw: true }); return setError('Your password needs 8 or more characters and a number.') }
+    if (invite?.needsCode && code.replace(/\D/g, '').length !== 6) { setBad({ code: true }); return setError(codeSent ? 'Type the 6-digit code we texted you.' : 'Send yourself a code first.') }
     if (!agree) { setBad({ agree: true }); return setError('Agree to the Terms and Privacy Policy to continue.') }
     setBad({})
     setSubmitting(true)
     try {
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', {
-        body: { action: 'claim', token, full_name: name, email, password: pw },
+        body: { action: 'claim', token, full_name: name, email, password: pw, ...(invite?.needsCode ? { code: code.replace(/\D/g, '') } : {}) },
       })
       // supabase-js surfaces non-2xx as fnError with the body unread — pull
       // the function's real error message out of the response when present.
@@ -156,6 +161,21 @@ export default function Join() {
     }
   }
 
+  async function sendCode() {
+    setError('')
+    setSending(true)
+    try {
+      const { error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'code', token } })
+      if (fnError) {
+        let msg = 'Couldn’t text the code. Try again.'
+        try { const body = await fnError.context?.json(); if (body?.error) msg = body.error } catch { /* keep generic */ }
+        throw new Error(msg)
+      }
+      setCodeSent(true)
+    } catch (err) { setError(err.message) }
+    setSending(false)
+  }
+
   const role = invite?.role === 'fulfillment' || invite?.role === 'admin' ? invite.role : 'agent'
 
   return (
@@ -169,7 +189,7 @@ export default function Join() {
           <DeadInvite reason={reason} />
         ) : (
           <form onSubmit={handleSubmit} onFocus={keepSubmitVisible} noValidate>
-            <span className={`sx-role sx-role--${role}`}><i />Invited as {role === 'fulfillment' ? 'Fulfillment' : role === 'admin' ? 'an admin' : 'an agent'}</span>
+            <span className={`sx-role sx-role--${role}`}><i />Invited as {role === 'fulfillment' ? 'Fulfillment' : role === 'admin' ? 'an admin' : invite.team ? `an agent on ${invite.team}` : 'an agent'}</span>
             <h2>Create your account</h2>
             <p className="sx-card-sub">You’ll sign in with your email.</p>
             {error && <AuAlert>{error}</AuAlert>}
@@ -194,6 +214,13 @@ export default function Join() {
               <span className={hasNum ? 'is-on' : ''}>{hasNum ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A number<span className="sx-sr">{hasNum ? ' (done)' : ' (needed)'}</span></span>
               <span className={hasSym ? 'is-on' : ''}>{hasSym ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A symbol (optional)</span>
             </div>
+            {invite.needsCode && (
+              <div className="sx-code">
+                <AuField label={`Code texted to the phone ending ${invite.phoneEnd || ''}`} icon={Lock} inputMode="numeric" name="one-time-code" autoComplete="one-time-code"
+                  value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" error={!!bad.code} />
+                <button type="button" className="sx-link sx-link--soft" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : codeSent ? 'Text me a new code' : 'Text me a code'}</button>
+              </div>
+            )}
             <AuCheck terms checked={agree} onChange={setAgree} error={!!bad.agree}>
               I agree to the <a className="sx-link sx-link--soft" href="https://ohvara.com/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="sx-link sx-link--soft" href="https://ohvara.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
             </AuCheck>

@@ -108,9 +108,9 @@ test('isShellPath', () => {
   const real = {
     overview: '/agent', leads: '/agent/leads', lead: '/agent/inbounds/abc', calendar: '/agent/calendar', clients: '/agent/clients',
     client: '/agent/clients/c1', submit: '/agent/submit', requestService: '/agent/request-service', activity: '/agent/activity',
-    billing: '/agent/billing', more: '/agent/more', settings: '/settings', messages: '/messages',
+    billing: '/agent/billing', more: '/agent/more', settings: '/settings', messages: '/messages', team: '/agent/team',
   }
-  assert.equal(Object.keys(SHELL_ROUTES).length, 13)
+  assert.equal(Object.keys(SHELL_ROUTES).length, 14)
   for (const key of Object.keys(SHELL_ROUTES)) {
     assert.ok(isShellPath(real[key]), real[key])
     assert.ok(isShellPath(real[key] + '/'), real[key] + '/')
@@ -134,9 +134,9 @@ test('showShell', () => {
 test('showShell: every shell URL for an agent on the web, trailing slash and ids included', () => {
   const s = (role, pathname, native = false) => showShell({ role, pathname, native })
   for (const p of ['/agent/', '/agent/leads', '/agent/inbounds/abc-123', '/agent/calendar', '/agent/clients', '/agent/clients/b-9', '/agent/submit',
-    '/agent/request-service', '/agent/activity', '/agent/billing', '/agent/more', '/messages', '/settings/']) assert.equal(s('agent', p), true, p)
+    '/agent/request-service', '/agent/activity', '/agent/billing', '/agent/more', '/agent/team', '/messages', '/settings/']) assert.equal(s('agent', p), true, p)
   // Not a shell URL, or not an agent on the web: today's pages.
-  for (const p of ['/agent/clients/a/b', '/agent/team', '/admin', '/fulfillment', '/login', '/protect']) assert.equal(s('agent', p), false, p)
+  for (const p of ['/agent/clients/a/b', '/agent/teams', '/admin', '/fulfillment', '/login', '/protect']) assert.equal(s('agent', p), false, p)
   for (const role of ['admin', 'fulfillment', 'va', undefined, '']) assert.equal(s(role, '/agent/leads'), false, String(role))
   assert.equal(s('agent', '/messages', true), true) // P956
 })

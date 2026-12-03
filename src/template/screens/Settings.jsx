@@ -21,6 +21,7 @@ import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
 import { PaymentIntakeCard } from '../PaymentIntake'
 import { DeedstonePhone } from '../DeedstonePhone'
+import { KinwardLineCard, TeamCard } from '../Team1120'
 import { useProducts } from '../useProducts'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
@@ -211,6 +212,8 @@ export default function Settings() {
             <HoursEditor week={cDraft.week} onChange={week => setCDraft({ ...cDraft, week })} tz={s.timeZone} />
             {/* P916: calls go out as Kinward from the agent's own phone (connected here, with a code call). */}
             <DeedstonePhone />
+            {/* P1120: a team agent's own Kinward number (calls back ring their phone; where missed calls go). */}
+            <KinwardLineCard />
             <FormFoot dirty={!same(cDraft, callsSaved)} onDiscard={() => setCDraft(callsSaved)} onSave={() => {
               saveWeek(cDraft.week)
               note('Hours and calls saved. Clashes with booked appointments show on Calendar')
@@ -219,6 +222,7 @@ export default function Settings() {
 
           {tab === 'billing' && <>
             <Head title="Billing" sub="Your plan and where receipts go. Change your lead spend on the Billing page." />
+            {real && <TeamCard />}
             <div className="fx-billsum">
               <div><small>Lead spend a day</small><b className="tp-money">{money(dailyTotal(billing.spend))}</b></div>
               <div><small>Membership</small><b>{has('leads') ? planOf(billing).label : productsLabel(pickedOf(billing))}</b></div>

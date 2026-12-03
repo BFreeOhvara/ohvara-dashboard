@@ -227,7 +227,7 @@ export default function App() {
               </ProtectedRoute>
             } />
             {/* Prompt 693 — Team removed; old links land on Overview. */}
-            <Route path="/agent/team" element={<Navigate to="/" replace />} />
+            {/* P1120: /agent/team is the Team Leader's page now (agent shell, SHELL_ROUTES.team). */}
             {/* Prompt 678 — Training and Performance removed; old links land on Overview. */}
             <Route path="/agent/training" element={<Navigate to="/" replace />} />
             <Route path="/agent/performance" element={<Navigate to="/" replace />} />

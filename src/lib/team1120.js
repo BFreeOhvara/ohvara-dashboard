@@ -1,0 +1,127 @@
+// P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
+// client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
+// Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
+
+// supabase.functions.invoke with the refusal's own words (it hides the body behind error.context).
+async function invoke(db, fn, body) {
+  const { data, error } = await db.functions.invoke(fn, { body })
+  if (!error) return data
+  let payload = null
+  try { payload = await error.context?.json() } catch { /* not JSON */ }
+  const err = new Error(payload?.error || error.message || 'Request failed')
+  err.code = payload?.code
+  throw err
+}
+async function rpc(db, fn, args) {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) { const e = new Error(error.message || 'Something went wrong. Try again.'); e.code = error.hint || error.code; throw e }
+  return data
+}
+
+export const teamApi = db => ({
+  mine: () => rpc(db, 'my_team'),
+  requestJoin: teamId => rpc(db, 'team_request_join', teamId ? { p_team: teamId } : {}),
+  cancelRequest: () => rpc(db, 'team_request_cancel'),
+  requests: () => rpc(db, 'team_requests'),
+  decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
+  stats: days => rpc(db, 'team_stats', { p_days: days }),
+  live: () => rpc(db, 'team_live_calls'),
+  invite: (channel, to) => invoke(db, 'send-agent-invite', { action: 'send', channel, to, team: true }),
+  line: () => rpc(db, 'my_team_line'),
+  missedTo: to => rpc(db, 'team_line_missed_set', { p_to: to }),
+  textsRead: () => rpc(db, 'team_texts_read'),
+  voicemail: callId => invoke(db, 'fulfillment-call', { action: 'team_voicemail', call_id: callId }),
+  call: target => invoke(db, 'fulfillment-call', { action: 'team_call', ...(target.kind === 'client' ? { policy_id: target.id } : { lead_id: target.id }) }),
+  coach: (callId, mode, callSid) => invoke(db, 'fulfillment-call', { action: 'team_coach', call_id: callId, mode, call_sid: callSid }),
+  ensureNumber: agentId => invoke(db, 'team-numbers', { action: 'ensure', ...(agentId ? { agent_id: agentId } : {}) }),
+  // admin
+  admin: () => rpc(db, 'admin_teams'),
+  setLeader: (userId, on, name) => rpc(db, 'admin_team_leader_set', { p_user: userId, p_on: on, p_name: name || null }),
+  setMember: (agentId, teamId) => rpc(db, 'admin_team_member_set', { p_agent: agentId, p_team: teamId }),
+  saveSettings: s => rpc(db, 'admin_team_settings_save', { p: s }),
+  register: numberId => invoke(db, 'team-numbers', { action: 'register', number_id: numberId }),
+  trust: () => invoke(db, 'team-numbers', { action: 'status' }),
+})
+
+// ── Words and numbers ──────────────────────────────────────────────────────────────────────────────────────────
+export const dollars = c => (c == null ? null : Number(c) / 100)
+export const money = (c, cents = false) => {
+  const v = dollars(c)
+  return v == null ? '' : `$${v.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`
+}
+// Per-minute costs are fractions of a cent: show them to the tenth of a cent.
+export const perMin = v => `$${Number(v || 0).toFixed(4).replace(/0+$/, '').replace(/\.$/, '.00')}`
+
+export function shownPhone(e) {
+  const d = String(e || '').replace(/\D/g, '').slice(-10)
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : ''
+}
+export const telLink = e => `tel:${String(e || '').replace(/[^\d+]/g, '')}`
+
+export function rate(n) {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return `${Math.round(Number(n) * 100)}%`
+}
+
+export function ago(at, now = Date.now()) {
+  if (!at) return 'Never'
+  const m = Math.max(0, Math.round((now - Date.parse(at)) / 60000))
+  if (m < 2) return 'Just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  const d = Math.round(h / 24)
+  return d === 1 ? 'Yesterday' : `${d} days ago`
+}
+
+export function since(at, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - Date.parse(at)) / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// Team prices next to public ones (my_team().prices against the public book). Cap null = no client cap.
+export function priceRows(team, pub) {
+  if (!team) return []
+  const cap = team.servicing_cap_clients
+  return [
+    { key: 'own', label: 'Own leads', team: `${money(team.delivered_cents)} a booked appointment or hot lead`, pub: `${money(pub.delivered_cents)} each` },
+    { key: 'fresh', label: 'Fresh leads', team: `${money(team.leads_monthly_cents)} a month`, pub: `${money(pub.leads_monthly_cents)} a month` },
+    { key: 'setup', label: 'Setup', team: team.setup_fee_cents ? money(team.setup_fee_cents) : 'Waived', pub: money(pub.setup_fee_cents) },
+    { key: 'serv', label: 'Servicing', team: `${money(team.servicing_cents)} a month${cap ? ` up to ${cap} clients` : ', no client cap'}`, pub: `${money(pub.servicing_cents)} up to 100 clients` },
+  ]
+}
+
+// The leader's coaching modes.
+export const COACH = [
+  { key: 'listen', label: 'Listen', sub: 'Nobody hears you' },
+  { key: 'whisper', label: 'Whisper', sub: 'Only your agent hears you' },
+  { key: 'join', label: 'Join', sub: 'Both hear you' },
+]
+
+export const CALL_STATUS = { calling_client: 'Ringing', ringing_agent: 'Ringing agent', live: 'Live' }
+
+// Team call-through: what the sheet says while the agent's phone dials their own Kinward number.
+export const TEAM_STEPS = {
+  dial_wait: { title: 'Dialing your Kinward line', sub: 'Your phone app opens. Press call, and we connect {first} from your number.' },
+  calling_client: { title: 'Ringing {first}', sub: 'From your Kinward number. Stay on your phone.' },
+  live: { title: 'On the call with {first}', sub: 'Talk on your phone. Hang up there when you’re done.' },
+}
+const firstOf = name => String(name || '').trim().split(/\s+/)[0] || 'them'
+export const teamStep = (status, name) => {
+  const s = TEAM_STEPS[status] || TEAM_STEPS.dial_wait
+  return { title: s.title.replaceAll('{first}', firstOf(name)), sub: s.sub.replaceAll('{first}', firstOf(name)) }
+}
+
+// Phones and tablets open the dialer; a desktop shows the number to dial instead.
+export function canDial(nav = globalThis.navigator) {
+  const ua = String(nav?.userAgent || '')
+  return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (nav?.maxTouchPoints > 1 && /Macintosh/.test(ua))
+}
+
+// Registration layers for the admin page, in order, with plain words.
+export const REG_LAYERS = [['profile', 'Business profile'], ['shaken', 'SHAKEN/STIR'], ['voice_integrity', 'Voice Integrity'], ['cnam', 'CNAM'], ['branded', 'Branded Calling']]
+export const regTone = s => (s === 'done' ? 'green' : String(s || '').startsWith('error') ? 'red' : 'warn')
+export const regWord = s => (s === 'done' ? 'Done' : String(s || '').startsWith('error') ? 'Error' : 'Waiting')
+
+// Answer rate of a team number (calls the agent placed that connected).
+export const answerRate = m => (m?.calls_30d ? m.answered_30d / m.calls_30d : null)

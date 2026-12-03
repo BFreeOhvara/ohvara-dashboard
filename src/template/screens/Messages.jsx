@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useDmMessages, useSendDm } from '../../hooks/useDirectMessages'
 import { SUPPORT_NAME, isSupport, pinSupport, emptySupport } from '../support911'
 import { ListEmpty, PickConversation } from '../msgsEmpty'
+import { KinwardInbox } from '../Team1120'
 
 // Messages between the agent and Ohvara fulfillment, one thread per client (the client never sees them). On a desktop the page holds still: the thread list and the
 // conversation each scroll inside their own pane, and the box to write in stays put at the bottom.
@@ -27,7 +28,8 @@ function RealSupport({ children }) {
 export default function Messages() {
   const source = useDataSource()
   if (source === 'sample') return <Inbox />
-  return <RealSupport>{(thread, sendReal) => <Inbox realSupport={thread} sendReal={sendReal} />}</RealSupport>
+  // P1120: a team agent's Kinward number texts and voicemails sit above the support thread.
+  return <><KinwardInbox /><RealSupport>{(thread, sendReal) => <Inbox realSupport={thread} sendReal={sendReal} />}</RealSupport></>
 }
 
 function Inbox({ realSupport = null, sendReal = null }) {

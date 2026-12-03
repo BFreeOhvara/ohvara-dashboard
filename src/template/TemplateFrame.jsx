@@ -19,6 +19,8 @@ import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
 import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
+import { useMyTeam } from './useMyTeam'
+import { UsersRound } from 'lucide-react'
 import { ReportBug } from './ReportBug'
 import { avatarHue } from './avatarHue'
 import { useDataBody } from './useDataBody'
@@ -282,6 +284,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   const note = useNote()
   const { data: b } = useSampleBilling()
   const { picked, has } = useProducts()
+  const myTeam = useMyTeam()   // P1120: a Team Leader gets a Team row
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -297,6 +300,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
     ? `${planOf(b).label} plan · ${money(dailyTotal(b.spend))} a day${b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
     : `${productsLabel(picked)}${has('servicing') && b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
   const links = [[paths.billing, 'Billing', CreditCard], [paths.settings, 'Settings', Settings], [paths.activity, 'Activity', History], [paths.messages, 'Help', CircleHelp]]
+  if (myTeam.data?.leader) links.unshift([paths.team, 'Team', UsersRound])
   if (isTemplateAddress()) links.push([paths.signup, 'Sign-up preview', ShieldCheck], [paths.welcome, 'Welcome preview', Home])
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">

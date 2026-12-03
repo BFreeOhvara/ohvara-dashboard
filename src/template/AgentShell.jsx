@@ -13,6 +13,7 @@ import Activity from './screens/Activity'
 import Billing from './screens/Billing'
 import Settings from './screens/Settings'
 import More from './screens/More'
+import TeamPage from './Team1120'
 import { SHELL_ROUTES } from './paths'
 import { DataProvider } from './data'
 import { REAL, realClock, useTz } from '../hooks/agentRealData'
@@ -42,7 +43,7 @@ function NativeBilling() {
 // every screen reads the agent's own rows (hooks/agentRealData.js). The tree is keyed on the mode, so a switch remounts it.
 const SCREENS = {
   overview: Overview, leads: Leads, lead: Leads, calendar: Calendar, clients: Clients, client: Clients, submit: Submit,
-  activity: Activity, billing: Billing, more: More, settings: Settings, messages: Messages,
+  activity: Activity, billing: Billing, more: More, settings: Settings, messages: Messages, team: TeamPage,
 }
 // P908: below 768 px these pages are the phone build (src/template/m); the rest keep their screen inside the phone frame.
 const PHONE = { overview: MOverview, leads: MLeads, lead: MLeads, calendar: MCalendar, clients: MClients, client: MClients, more: MMore }

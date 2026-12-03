@@ -71,7 +71,7 @@ test('Billing: the confirm, the pending move down with Undo, the declined upgrad
   assert.match(b, /Changes to \{pendingTo\.label\} on \{b\.planNext\.on\}/)
   assert.match(b, /onClick=\{undo\}>Undo<\/button>/)
   assert.match(b, /Your upgrade to \{b\.upgradeFailed\.to\} didn/)
-  assert.match(b, /const tierNow = planOf\(b\)/)
+  assert.match(b, /const tierNow = tb \? \{ \.\.\.planOf\(b\)[^\n]*: planOf\(b\)/)   // P1120: a team agent's plan price
   const data = read('./template/data/index.js')
   assert.match(data, /label: upgradeLabel\(c\.to\.label, c\.from\.label\)/)
   assert.match(data, /param\('upgrade'\) === 'declined'/)

@@ -25,6 +25,12 @@ import { useProductPanel } from '../useProductPanel'
 import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
+import { TeamCard } from '../Team1120'
+
+// P1120: a team agent's own book (billing_book_for, team: true) wins over the public list prices on screen.
+const teamBook = b => (b?.prices?.team ? b.prices : null)
+const setupOf = b => teamBook(b)?.setupFee ?? SETUP_FEE
+const setupLine = (b, words) => (setupOf(b) ? words(money(setupOf(b))) : '')
 
 // P959: every agent sees the full Billing layout. What they don't use shows $0 with one quiet line, not nothing.
 function NotOn({ add = 'leads' }) {
@@ -138,7 +144,7 @@ function CancelDrawer({ open, onClose, b, onPause, onTalk }) { // P1107: onTalk 
         </div>
         <div className="pb-row"><span>Final bill</span><b className="tp-money">This month, as usual</b></div>
         <div className="pb-row"><span>Unspent lead spend credit, refunded</span><b className="tp-money">{money(b.nightNow.credit * (1 + b.nightNow.tonight.rate))}</b></div>
-        <p className="tp-sub">The {money(SETUP_FEE)} setup fee isn{'’'}t refunded.</p>
+        {setupOf(b) > 0 && <p className="tp-sub">The {money(setupOf(b))} setup fee isn{'’'}t refunded.</p>}
         <label className="tp-check"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /><span>I understand my leads and servicing stop on {ends}.</span></label>
         <p className="tp-sub">We email you a confirmation. You can come back any time.</p>
       </>}
@@ -176,7 +182,9 @@ function PlanSpend({ tier, daily, onDaily, dirty, ok, onSave, onReset, forDay })
   const { lo, hi } = bandOf(tier)
   const v = Math.max(lo, Math.min(hi, daily))
   const night = nightlyFor('paid', v)
-  const month = monthlyBill({ plan: 'paid', spend: { daily: v } })
+  const m0 = monthlyBill({ plan: 'paid', spend: { daily: v } })
+  // P1120: the plan price is the agent's own (team prices), not the public list's.
+  const month = { ...m0, total: m0.total == null ? null : m0.total - (m0.membership ?? 0) + (tier.monthly ?? 0) }
   return (
     <div className="bl-spend">
       <div className="bl-spend-h">
@@ -352,7 +360,8 @@ export default function Billing() {
   const ownCharged = ownRows.length ? ` · ${money2(ownTotal)} charged so far` : ''
   const n = b.nightNow
   const noCard = leads && b.card && !b.card.onFile && b.products !== 'servicing'
-  const tierNow = planOf(b)
+  const tb = teamBook(b)
+  const tierNow = tb ? { ...planOf(b), monthly: tb.tiers[0]?.monthly ?? planOf(b).monthly } : planOf(b)
   const pendingTo = b.planNext ? TIERS.find(t => t.key === b.planNext.key) : null
   const daily = dailyTotal(b.spend)
   const unpaid = leads ? n.ahead.find(d => d.status === 'failed') : null
@@ -372,7 +381,7 @@ export default function Billing() {
        { k: 'spend', label: 'Daily lead spend', big: money(daily), unit: ' / day', sub: `+ ${feeWords}` }]
     : state === 'servicing'
       ? [{ k: 'plan', label: 'Current plan', big: 'Servicing', name: true },
-         { k: 'price', label: 'Plan price', big: money(PRICES.servicingOnly), unit: ' / month' },
+         { k: 'price', label: 'Plan price', big: money(tb?.servicingOnly ?? PRICES.servicingOnly), unit: ' / month' },
          { k: 'renew', label: 'Renews', big: b.nextBill || 'With your first month', name: true, sub: renew }]
       : [{ k: 'plan', label: 'Current plan', big: has('reactivation') ? 'Reactivation only' : 'None', name: true },
          { k: 'price', label: has('reactivation') ? 'You pay' : 'Plan price', big: has('reactivation') ? reactPer() : '$0', unit: has('reactivation') ? ' per booked' : ' / month' }]
@@ -455,6 +464,8 @@ export default function Billing() {
           {leads && b.pending && <small className="bl-pending">{b.pending.starts}</small>}
         </div>
       </section>
+      {/* P1120: Join the team (public agents) or Team prices (team agents). Real data only. */}
+      {real && <section className="fx-tile fx-s7" aria-label="Team"><TeamCard /></section>}
 
       {/* Payment method and the next charge */}
       <section className="fx-tile fx-s5 bl-pay" style={{ '--i': 1 }} aria-label="Payment method">
@@ -471,7 +482,7 @@ export default function Billing() {
       </section>
 
       <section className="fx-tile fx-s7 bl-ch" style={{ '--i': 2 }} aria-label="Charges">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month${PRICES.oneTier ? '' : ' (and the difference when you move up)'}, the ${money(SETUP_FEE)} setup fee once.` : has('servicing') ? `Servicing each month, the ${money(SETUP_FEE)} setup fee once, and each appointment or hot lead we deliver for your own leads.` : `${reactPer()} for each appointment or hot lead we deliver. Nothing monthly.`} Sample amounts.</p></span></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Charges</h2><p>{leads ? `Lead spend each night, your plan each month${PRICES.oneTier ? '' : ' (and the difference when you move up)'}${setupLine(b, f => `, the ${f} setup fee once`)}.` : has('servicing') ? `Servicing each month${setupLine(b, f => `, the ${f} setup fee once`)}, and each appointment or hot lead we deliver for your own leads.` : `${reactPer()} for each appointment or hot lead we deliver. Nothing monthly.`} Sample amounts.</p></span></header>
         <Charges rows={leads ? chargesOf(b) : chargesOf(b).filter(c => c.kind !== 'lead' && !c.tonight)} />
       </section>
 
@@ -542,7 +553,7 @@ export default function Billing() {
         <ul className="tp-list">
           <li><button type="button" className="fx-mrow" onClick={() => setPanel('pause')} disabled={!!b.cancel}><PauseCircle size={17} aria-hidden="true" /><span className="tp-grow"><b>{b.paused ? 'Change the pause' : 'Pause leads'}</b><small>Holidays, a full calendar, a break</small></span></button></li>
           <li><Link to={paths.messages()} className="fx-mrow"><MessageSquare size={17} aria-hidden="true" /><span className="tp-grow"><b>Message Ohvara support</b><small>About your spend, your plan, anything</small></span></Link></li>
-          <li><button type="button" className="fx-mrow" onClick={() => setPanel('cancel')} disabled={!!b.cancel}><LogOut size={17} aria-hidden="true" /><span className="tp-grow"><b>Cancel your plan</b><small>Unspent credit is refunded; the {money(SETUP_FEE)} setup fee isn’t</small></span></button></li>
+          <li><button type="button" className="fx-mrow" onClick={() => setPanel('cancel')} disabled={!!b.cancel}><LogOut size={17} aria-hidden="true" /><span className="tp-grow"><b>Cancel your plan</b><small>Unspent credit is refunded{setupOf(b) ? `; the ${money(setupOf(b))} setup fee isn’t` : ''}</small></span></button></li>
         </ul>
       </section>
       </>}
