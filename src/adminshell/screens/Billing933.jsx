@@ -86,7 +86,7 @@ function Catalog({ mode }) {
       {run && (
         <table className="b933-tbl" data-testid="catalog">
           <thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">{run.apply ? 'Done' : 'Would'}</th></tr></thead>
-          <tbody>{run.items.map(i => (
+          <tbody>{(run.items || []).map(i => (
             <tr key={i.product}><td>{i.name}</td><td className="tp-money">{i.cents == null ? (i.note || 'Varies') : `${cents(i.cents)}${i.interval ? ' / month' : ''}`}</td><td>{i.action === 'create' ? (run.apply ? 'Made' : 'Make') : i.action === 'exists' ? 'Already there' : i.action || '—'}</td></tr>
           ))}</tbody>
         </table>
