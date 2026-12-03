@@ -860,7 +860,7 @@ const SAMPLE_ACTIONS = {
       return { leads: patchById(s.leads, id, { agent_id: agentId, stage, kind, matchedBy: l.agent_id ? l.matchedBy : 'admin', log: [...l.log, `Assigned to ${nameOf(s, agentId)} at ${stamp()}`] }), ...audit(s, l.agent_id ? 'Moved a lead' : 'Assigned a lead', `${l.name} to ${nameOf(s, agentId)}`) }
     }),
     // Agents
-    setAgentActive: (id, on) => set(s => ({ agents: patchById(s.agents, id, { active: on, onDuty: on && s.agents.find(a => a.id === id).onDuty }), ...audit(s, on ? 'Turned live transfers on' : 'Turned live transfers off', nameOf(s, id)) })),
+    setAgentActive: (id, on) => set(s => ({ agents: patchById(s.agents, id, { active: on, onDuty: on && !!s.agents.find(a => a.id === id)?.onDuty }), ...audit(s, on ? 'Turned live transfers on' : 'Turned live transfers off', nameOf(s, id)) })),
     // P906: daily lead spend (the plan follows its band from the next monthly bill), and pausing lead spend.
     setAgentSpend: (id, spend) => set(s => ({ agents: patchById(s.agents, id, { spend }), ...audit(s, 'Changed a daily lead spend', `${nameOf(s, id)}: $${spend} a day`) })),
     setAgentPaused: (id, on) => set(s => ({

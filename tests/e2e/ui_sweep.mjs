@@ -19,6 +19,11 @@ const SB = 'https://mock.supabase.co'
 const PORT = Number(process.env.PORT) || 5700 + Math.floor(Math.random() * 200)
 const CLICKS = process.env.CLICKS !== '0'
 const MAX_BUTTONS = Number(process.env.MAX_BUTTONS || 80)
+// PAGES=0 skips the page pass; ROLES=agent,va limits both passes to those roles (to split a run across processes).
+const PAGE_PASS = process.env.PAGES !== '0'
+const ROLES = process.env.ROLES ? process.env.ROLES.split(',') : null
+// ONLY=/preview/admin/agents,... limits both passes to those paths (to re-check one page after a fix).
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 
 const PAGES = {
   agent: ['/template', '/template/leads', '/template/calendar', '/template/clients', '/template/submit', '/template/messages',
@@ -80,7 +85,9 @@ const pageFacts = page => page.evaluate(() => ({
 try {
   // 1. every page x every view
   for (const [role, paths] of Object.entries(PAGES)) {
+    if (!PAGE_PASS || (ROLES && !ROLES.includes(role))) continue
     for (const path of paths) {
+      if (ONLY && !ONLY.includes(path)) continue
       for (const view of VIEWS) {
         const { ctx, page, errors, requests } = await open(view, path)
         const f = await pageFacts(page)
@@ -104,8 +111,9 @@ try {
   // 2. every visible button, clicked once
   if (CLICKS) {
     for (const [role, paths] of Object.entries(PAGES)) {
-      if (role === 'public') continue
+      if (role === 'public' || (ROLES && !ROLES.includes(role))) continue
       for (const path of paths) {
+        if (ONLY && !ONLY.includes(path)) continue
         for (const view of VIEWS.filter(v => v.theme === 'light')) {
           const { ctx, page, errors, requests } = await open(view, path)
           const n = Math.min(MAX_BUTTONS, await page.locator('button:visible').count())
@@ -135,7 +143,7 @@ try {
 } finally {
   await browser.close(); await server.close()
   const summary = { ran: new Date().toISOString(), checks: results.length, failed: fail.length }
-  writeFileSync(join(OUT, 'sweep.json'), JSON.stringify({ summary, fail, results }, null, 1))
+  writeFileSync(join(OUT, `sweep${ROLES ? '-' + ROLES.join('-') : ''}${PAGE_PASS ? '' : '-clicks'}.json`), JSON.stringify({ summary, fail, results }, null, 1))
   console.log(JSON.stringify(summary))
   process.exitCode = fail.length ? 1 : 0
 }

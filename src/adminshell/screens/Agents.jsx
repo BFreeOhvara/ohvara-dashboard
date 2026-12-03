@@ -240,7 +240,8 @@ export default function Agents() {
               {line.leads
                 ? <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{money(a.spend)} a day + {feeWords}{a.paused ? ' · paused' : ''}{a.planNext ? ` · ${PLANS[a.planNext.key].label} from ${a.planNext.on.replace(/^\w+, /, '')}` : ''}</small></span>
                 : <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{line.sub}</small></span>}
-              {line.leads
+              {/* P1006: signed-up-not-paying agents aren't in the live list, so they get no live-transfer switch (it crashed) */}
+              {line.leads && !a.idle
                 ? <span className="adm-cell adm-sw"><Switch on={a.active} label={`${a.name} takes live transfers`} onChange={v => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }} /><small>{a.active ? (a.onDuty ? 'On duty' : 'Off duty') : 'Booking only'}</small></span>
                 : <span className="adm-cell"><small>No Leads</small></span>}
               <span className="adm-cell"><Funnel w={a.week} /></span>
