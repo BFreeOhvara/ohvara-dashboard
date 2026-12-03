@@ -7,6 +7,7 @@
 export type Step =
   | 'not_reached_d0' | 'not_reached_d1' | 'not_reached_d3' | 'not_reached_d7'
   | 'not_reached_monthly' | 'confirm' | 'reminder_day_before' | 'reminder_morning' | 'reminder_1h' | 'no_show_rebook'
+  | 'cant_make_it'
 
 export type Template = { body: string; needsLink: boolean }
 
@@ -56,6 +57,11 @@ export const DRAFT_REMINDER_1H =
 export const DRAFT_NO_SHOW_REBOOK =
   `Hi [Lead first name], sorry we missed you. We'll call shortly to find a new time, or reply here with one that works for you. ${OPT_OUT_PLACEHOLDER}`
 
+// DRAFT: not approved, not A2P-registered (P1118: the agent pressed "Can't make it"; the wording is the portal's
+// src/template/leadTexts.js cant_make_it line)
+export const DRAFT_CANT_MAKE_IT =
+  `Hi [Lead first name], your licensed agent with Kinward Protection can't make your call on [Appointment time] and is sorry for the change. Pick a new time here: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+
 // A template with "[Reschedule link]" sets needsLink, so a missing
 // LEAD_RESCHEDULE_URL skips it (reason 'no_link') instead of sending a bracket.
 export const TEMPLATES: Record<Step, Template> = {
@@ -69,6 +75,7 @@ export const TEMPLATES: Record<Step, Template> = {
   reminder_morning: { body: DRAFT_REMINDER_MORNING, needsLink: true },
   reminder_1h: { body: DRAFT_REMINDER_1H, needsLink: true },
   no_show_rebook: { body: DRAFT_NO_SHOW_REBOOK, needsLink: false },
+  cant_make_it: { body: DRAFT_CANT_MAKE_IT, needsLink: true },
 }
 
 export type FillValues = {

@@ -296,12 +296,15 @@ function Rota() {
     put(v, d)
   }
   const short = days.filter(d => (data.rota[d] || []).length < SHIFT_MIN)
+  // P1118 (P1006-2): a VA with no shift in either week; they can still book a day off, but their days aren't planned.
+  const noShifts = data.live ? vas.filter(v => !data.weeks.flat().some(d => (data.rota[d] || []).some(x => (x?.id ?? x) === v.id))) : []
   return (
     <section className="fx-tile adm-rota" style={{ '--i': 0 }} aria-label="Rota">
       <header className="fx-tile-h">
         <span className="tp-grow"><h2>Weekly rota</h2><p>{SHIFT_MIN} or {SHIFT_MAX} on shift every day. Tap an empty day to put someone on; tap a shift to see the hours or take them off.</p></span>
         <Seg label="Week" value={week} onChange={w => { setWeek(w); setMenu(null) }} options={[{ key: 'this', label: data.weekLabels[0] }, { key: 'next', label: data.weekLabels[1] }]} />
       </header>
+      {noShifts.length > 0 && <p className="adm-warn"><TriangleAlert size={14} aria-hidden="true" />No shifts yet for {noShifts.map(first).join(', ')}. Build {noShifts.length === 1 ? 'their' : 'each one’s'} rota below so their days are planned.</p>}
       {short.length > 0 && <p className="adm-warn"><TriangleAlert size={14} aria-hidden="true" />{short.map(dn).join(', ')} {short.length === 1 ? 'has' : 'have'} fewer than {SHIFT_MIN} on shift.</p>}
       <div className="adm-rt-sc">
         <table className="adm-rt">

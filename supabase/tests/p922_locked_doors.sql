@@ -17,8 +17,10 @@ select plan(10);
 select is(
   (select string_agg(p.proname, ', ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prokind in ('f', 'p') and has_function_privilege('anon', p.oid, 'execute')
-      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
-  null, 'signed out runs no public function');
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+      -- P1118: the lead's one-tap rebook link (286_p1100_texting_engine) is opened signed out, by a token only.
+      and p.proname not in ('book_link_view', 'book_link_pick')),
+  null, 'signed out runs no public function (the rebook link''s two token functions aside)');
 
 select is(
   (select string_agg(p.proname, ', ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -51,7 +53,9 @@ select ok(has_function_privilege('authenticated', 'public.get_my_profile()', 'ex
       and has_function_privilege('authenticated', 'public.is_admin()', 'execute'),
   'signed-in people keep the app''s functions');
 
--- A self sign-up asking for admin in its user data becomes an agent; asking in app data is refused.
+-- A self sign-up asking for admin in its user data becomes an agent. App data is set only by the server: since 275
+-- (P1004, owner-only admin invites) claim-invite writes role admin there, so app data asking for admin is an owner's
+-- invite and is let in (P1118, Brayden's yes). A sign-up with no invite, no pending row and no role is refused.
 insert into public.pending_signups (email, role, source) values ('p922_self@example.invalid', 'agent', 'self');
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'a9220000-0000-4000-8000-00000000000a', 'authenticated', 'authenticated',
@@ -61,8 +65,8 @@ select is((select role::text || ' ' || signup_source from public.profiles where 
 select throws_ok($$
   insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', 'a9220000-0000-4000-8000-00000000000b', 'authenticated', 'authenticated',
-          'p922_admin@example.invalid', '{"provider":"email","role":"admin"}', '{}', now(), now())
-$$, '42501', null, 'an account asking for admin is refused');
+          'p922_admin@example.invalid', '{"provider":"email"}', '{"role":"admin"}', now(), now())
+$$, '42501', null, 'an account with no invite is refused, whatever its user data asks for');
 
 -- The tightened rules.
 select ok((select qual from pg_policies where schemaname = 'public' and tablename = 'leads' and policyname = 'leads_rep_update')

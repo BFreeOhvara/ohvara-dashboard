@@ -274,9 +274,10 @@ export function useFulActionsReal() {
       // Messages (policy_messages: the agent and the VA about one client)
       sendMessage: (threadId, text) => run(async () => { const { error } = await supabase.from('policy_messages').insert({ policy_id: threadId, sender_id: me.id, body: text }); if (error) throw error }, [T]),
       readThread: threadId => run(async () => { const { error } = await supabase.from('policy_message_reads').upsert({ policy_id: threadId, profile_id: me.id, last_read_at: new Date().toISOString() }, { onConflict: 'policy_id,profile_id' }); if (error) throw error }, [T]),
-      // Shift: the rota tables (231) aren't on the database yet.
-      requestDayOff: () => notYet('Asking for a day off'),
-      cancelDayOff: () => notYet('Taking back a day off'),
+      // P1118 (P1006-2): a VA with no rota rows yet still books a day off on the server (va_request_day_off); with
+      // rota rows useDayOffActions goes through useVaShifts instead. date = YYYY-MM-DD.
+      requestDayOff: (day, why, date) => (date ? run(() => rpc('va_request_day_off', { p_day: date, p_reason: why || null }), [['va-shifts']]) : notYet('Asking for a day off')),
+      cancelDayOff: (day, date) => (date ? run(() => rpc('va_cancel_day_off', { p_day: date }), [['va-shifts']]) : notYet('Taking back a day off')),
       showLive: ui.showLive, hideLive: ui.hideLive,
       // Settings: name, phone and time zone on the VA's own profile; email alerts per type. Bank details go through the
       // payout service's own form (fulfillment-connect-session), never typed here.

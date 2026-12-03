@@ -163,7 +163,7 @@ test('Submit matches the agent\'s leads and clients by name or phone and fills t
 test('lead texts are the workflow drafts word for word, with Kinward as the sender', () => {
   const ts = readFileSync('supabase/functions/lead-workflow-sms/templates.ts', 'utf8')
   const drafts = Object.fromEntries([...ts.matchAll(/export const DRAFT_(\w+) =\s*\n\s*[`'"](.*?)[`'"]\r?\n/g)].map(([, k, v]) => [k.toLowerCase(), v]))
-  assert.equal(Object.keys(drafts).length, 10)
+  assert.equal(Object.keys(drafts).length, 11) // P1118: + cant_make_it
   for (const [k, v] of Object.entries(drafts)) {
     const want = v.replace(' ${OPT_OUT_PLACEHOLDER}', '').replace('This is Ohvara', 'This is Kinward Protection').replace('from Ohvara', 'from Kinward Protection')
     assert.equal(LEAD_TEXTS[k], want, k)

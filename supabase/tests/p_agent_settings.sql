@@ -151,7 +151,7 @@ select throws_ok($$ insert into public.agent_working_hours values ('a9700000-000
 -- Nothing saved yet: the registry's defaults.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9700000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
-select is(public.my_agent_settings(),
+select is(public.my_agent_settings() - array['full_name','phone','carriers'],  -- P1118 profile keys: p1118_agent_actions
   '{"timezone":"America/Chicago","working_hours":[],"live_transfer_phone":null,"on_duty_default":false,"notifications":[
     {"type":"new_lead","label":"New lead","fires":false,"email_on":false,"push_on":true},
     {"type":"live_call_ringing","label":"Live call ringing","fires":false,"email_on":false,"push_on":true},
@@ -198,7 +198,7 @@ select public.save_my_agent_settings('{
     {"type":"request_done","email":true,"push":false},
     {"type":"payment_failed","email":false,"push":false}]
 }'::jsonb) as doc;
-select is(public.my_agent_settings(),
+select is(public.my_agent_settings() - array['full_name','phone','carriers'],
   '{"timezone":"America/New_York",
     "working_hours":[
       {"weekday":1,"start":"09:00","end":"17:00"},

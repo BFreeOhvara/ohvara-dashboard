@@ -8,13 +8,13 @@ import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../templat
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
 import { invokeBilling } from '../lib/billing'
-import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck } from '../lib/leadSpend'
+import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
 import { canServe } from '../lib/products.js'
 import { zoneOf } from '../lib/callSlots'
 import { checkLists, withEmailCover } from '../lib/clientCheck'
-import { nightly as nightlyOf, expected } from '../template/spendPlan'
+import { nightly as nightlyOf, expected, TIERS } from '../template/spendPlan'
 import { DEFAULT_LIVE_HOURS } from '../lib/leadSplit'
 import { useNote } from '../template/kit'
 import { REAL_DEEDSTONE } from './deedstoneReal'
@@ -22,6 +22,8 @@ import { REAL_REACTIVATION } from './reactivationReal'
 import { REAL_CARRIER_EMAILS } from './carrierEmailsReal'
 import { launchOf } from '../lib/admReal'
 import { isNotReadyError } from '../lib/clientPageLog'
+import { verifyPassword } from '../lib/verifyPassword'
+import { webUrl } from '../lib/native'
 import { weekShare, weekAgo } from '../template/weekPace.js'
 
 // P848 — the agent portal on real data. The same names and record shapes as the sample door (src/template/data/index.js), read through
@@ -212,7 +214,8 @@ export function useSettingsReal() {
     const week = weekToPortal(n.week)
     const server = Array.isArray(raw?.notifications) ? raw.notifications : []
     return {
-      profile: { name: profile?.full_name || '', email: profile?.email || '', phone: profile?.phone || '', plan: 'Your plan shows here once billing is set up' },
+      profile: { name: raw?.full_name ?? profile?.full_name ?? '', email: profile?.email || '', phone: raw?.phone ?? profile?.phone ?? '', plan: 'Your plan shows here once billing is set up',
+        ...(Array.isArray(raw?.carriers) ? { carriers: raw.carriers } : {}) },
       hours: { start: week.Mon.start, end: week.Mon.end, days: Object.keys(week).filter(d => week[d].on) },
       week, zoneConfirmed: !!profile?.timezone_confirmed_at, calendarSync: { provider: null, status: 'not_connected' },
       licence: { states: (states?.states || licences.map(l => l.state)).filter(x => x !== 'NY'), licensed: null }, // the tick's log is a door: ticked again after a reload
@@ -226,13 +229,27 @@ export function useSettingsReal() {
 }
 
 // ── Calendar: lead appointments + the team's client calls (review calls, packet checks) on the agent's clock ────
+// P1118: the agent's own calendar calls (agent_calendar_calls: a check-in call with a client), from yesterday on.
+function useCalendarCalls() {
+  const { profile } = useAuth()
+  return useQuery({
+    queryKey: ['p848', 'calendar-calls', profile?.id], enabled: !!profile?.id, ...LIVE,
+    queryFn: () => soft(supabase.from('agent_calendar_calls').select('id, policy_id, at, label').eq('agent_id', profile.id).is('cancelled_at', null)
+      .gte('at', new Date(Date.now() - 86400000).toISOString()).order('at')),
+  })
+}
 export function useAppointmentsReal() {
   const leads = useLeadsReal()
   const clients = useClientsReal()
   const tasks = useServicingTasks()
+  const calls = useCalendarCalls()
   const tz = useTz()
   const data = useMemo(() => {
     const out = []
+    ;(calls.data || []).forEach(k => {
+      const c = clients.data.find(x => x.id === k.policy_id)
+      out.push({ id: `ap-c-${k.id}`, ...clockParts(wallOf(k.at, tz)), who: c ? `${c.client_first_name} ${c.client_last_name}`.trim() : 'Client', label: k.label || 'Check-in call', kind: 'client', ref: k.policy_id, iso: k.at, tz: c ? zoneOf(c.state, c.city) : tz })
+    })
     leads.data.forEach(l => {
       if (!l.apptAt || !['booked', 'showed'].includes(l.stage)) return
       const ev = l.apptAt
@@ -244,7 +261,7 @@ export function useAppointmentsReal() {
       out.push({ id: `ap-t-${t.task_id}`, ...clockParts(w), who: c ? `${c.client_first_name} ${c.client_last_name}`.trim() : t.client_name || 'Client', label: t.kind === 'review_call' ? 'Review call' : t.kind === 'check_in' ? 'Check-in call' : 'Packet check', kind: 'client', ref: t.policy_id, iso: t.due_at, tz: c ? zoneOf(c.state, c.city) : null })
     })
     return out.sort((a, b) => (a.iso < b.iso ? -1 : 1))
-  }, [leads.data, clients.data, tasks, tz])
+  }, [leads.data, clients.data, tasks, tz, calls.data])
   return { data, isLoading: leads.isLoading || clients.isLoading, error: leads.error || clients.error || null }
 }
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -284,7 +301,7 @@ export function useBillingReal() {
   const q = useQuery({
     queryKey: ['p848', 'billing', profile?.id], enabled: !!profile?.id,
     queryFn: async () => {
-      const [spend, balance, pause, products, plan] = await Promise.all([
+      const [spend, balance, pause, products, plan, view] = await Promise.all([
         soft(supabase.from('agent_inbound_spend').select(['inbound_type', 'weekly_cents', 'paused'].join(',')).eq('agent_id', profile.id)),
         soft(supabase.from('agent_lead_balance').select('balance_cents').eq('agent_id', profile.id).maybeSingle(), null),
         // P890: Pause leads (p890_cleanup.sql). Missing until it's applied: never paused.
@@ -293,8 +310,10 @@ export function useBillingReal() {
         // on the database yet reads as nothing: the screens fall back to the old one-word products.
         loadProducts(supabase, profile.id).catch(() => null),
         planState(supabase).catch(() => null),
+        // P1118: the real spend (one daily total, what starts tomorrow), how they take leads.
+        loadBilling(supabase).catch(() => null),
       ])
-      return { spend, balance, pause, products, plan }
+      return { spend, balance, pause, products, plan, view }
     },
   })
   const clients = useClientsReal()
@@ -328,11 +347,27 @@ export function useBillingReal() {
       card: pr?.card || (self ? { label: null, onFile: false } : { label: null, onFile: true }),
       va: { on: false, hours: 0, rate: 0 }, bought: { week: boughtOf(leads.data, weekFrom), month: boughtOf(leads.data, monthFrom) }, saved: [], paused: pausedOf(q.data?.pause), cancel: null,
       payment: { card: null, failed: profile?.billing_status === 'past_due' || profile?.billing_status === 'unpaid' },
+      ...billingFromServer(q.data, pr),
       next_charge: 'Tonight, 8 PM', nextBill: month?.next ? dayWord(month.next) : null, servicing: { status: 'active', next: null }, cancellations: null, history: [], real: true,
     }
     return { ...b, submitted: clients.data.length, nightNow: nightlyOf(b.nightly, b.spend, b.plan), expected: expected(b.spend, b.take.mode), servicing: { ...b.servicing, status: b.products === 'leads' || b.products === 'none' ? 'off' : 'active' } }
   }, [q.data, profile, now, clients.data.length, leads.data, settings.data])
   return { data, isLoading: q.isLoading, error: q.error || null }
+}
+// P1118: what the server says (my_billing, my_plan_state, the products row) over the interim fields above.
+const tierLabel = k => TIERS.find(t => t.key === k)?.label || k
+function billingFromServer(d, pr) {
+  const out = {}
+  const v = d?.view
+  if (v?.spend && v.spend.daily != null) out.spend = { daily: Math.round(v.spend.daily / 100) }
+  if (v?.spend?.next != null && v.spend.next_from && v.spend.next !== v.spend.daily) out.pending = { daily: Math.round(v.spend.next / 100), starts: `${Math.round(v.spend.next / 100) > Math.round((v.spend.daily || 0) / 100) ? 'Up' : 'Down'} to $${Math.round(v.spend.next / 100)} a day from ${dayWord(v.spend.next_from)}` }
+  if (v?.lead_product?.mode) out.take = { mode: v.lead_product.mode, hours: v.lead_product.hours, tz: v.lead_product.tz }
+  const p = d?.plan
+  if (p?.pending?.tier) out.planNext = { key: p.pending.tier, on: p.pending.from ? dayWord(p.pending.from) : 'the next bill' }
+  if (p?.upgrade?.status === 'failed') out.upgradeFailed = { to: tierLabel(p.upgrade.to), amount: (p.upgrade.cents || 0) / 100 }
+  const monthly = k => k === 'leads' || k === 'servicing'
+  if (pr?.next && pr.picked?.some(monthly) && !pr.next.some(monthly)) out.cancel = { on: pr.nextFrom ? dayWord(pr.nextFrom) : 'the next bill date' }
+  return out
 }
 function billingNeedsOf(b) {
   return b.payment.failed ? [{ key: 'failed', title: 'Payment failed', name: 'Update your card', what: 'Your leads are stopped until it goes through. Servicing keeps going for 3 days.', when: 'Now' }] : []
@@ -427,10 +462,20 @@ export function useOverviewReal() {
   return { data, isLoading: leads.isLoading || clients.isLoading || settings.isLoading, error: leads.error || clients.error || null }
 }
 
-// Not on the database yet (doors): blocked days, setup progress, talk requests, feedback. Empty in real mode.
+// Not on the database (doors): setup progress, talk requests, the feedback list. Empty in real mode.
 const EMPTY = { data: [], isLoading: false, error: null }
 const NONE = { data: null, isLoading: false, error: null }
-export const useBlocksReal = () => EMPTY
+// P1118: the agent's blocked days (agent_blocked_days), as the day names of this week's Mon-Fri (the Calendar's week).
+export function useBlocksReal() {
+  const { profile } = useAuth()
+  const now = useWallNow()
+  const q = useQuery({
+    queryKey: ['p848', 'blocks', profile?.id], enabled: !!profile?.id, ...LIVE,
+    queryFn: () => soft(supabase.from('agent_blocked_days').select('day').eq('agent_id', profile.id).gte('day', now.slice(0, 10))),
+  })
+  const data = useMemo(() => { const days = weekOf(now).days; return (q.data || []).map(r => days.find(d => d[3] === r.day)?.[0]).filter(Boolean) }, [q.data, now])
+  return { data, isLoading: q.isLoading, error: q.error || null }
+}
 export const useTalksReal = () => EMPTY
 export const useFeedbackReal = () => EMPTY
 export const useSetupReal = () => NONE
@@ -460,7 +505,9 @@ export function useActionsReal() {
   const note = useNote()
   const clients = useClientsReal().data
   const leads = useLeadsReal().data
+  const billing = useBillingReal().data
   const tz = useTz()
+  const nowWall = useWallNow()
   return useMemo(() => {
     // The screen shows its own confirmation first; ours lands just after, so "starts soon" or a failure is what stays.
     const later = text => setTimeout(() => note(text), 60)
@@ -502,22 +549,44 @@ export function useActionsReal() {
       const { data } = await supabase.from('carriers').select('id, name').ilike('name', name).limit(1)
       return data?.[0]?.id || null
     }
+    // P1118: an appointment id → its lead ('ap-<lead id>'; client calls and team tasks aren't leads).
+    const leadOfAppt = id => (/^ap-(t|c)-/.test(String(id)) ? null : String(id).replace(/^ap-/, ''))
+    const dateOfDay = day => weekOf(nowWall).days.find(d => d[0] === day)?.[3] || null
+    // A call that gives back a result for the screen: the error's words (the database's own) when it fails.
+    const ask = async (fn, args, fail) => {
+      const { data, error } = await supabase.rpc(fn, args)
+      if (error) { later(error.message && !/fetch|network/i.test(error.message) ? `${fail}: ${error.message}` : fail); return null }
+      again(); return data ?? true
+    }
+    // P1118 Billing: one daily spend + how they take leads (lead_product_set). The new spend starts tomorrow and is
+    // charged tonight with the nightly charge (one day ahead); nothing is charged now.
+    const take = () => billing?.take || { mode: 'both', hours: null, tz }
+    const spendSave = async (daily, t = take()) => {
+      try { await setLeadProduct(supabase, { daily, mode: t.mode === 'appts' ? 'appts' : 'both', hours: t.hours, tz: t.tz || tz }); again(); return true } catch (e) { later(e?.message ? `Lead spend not saved: ${e.message}` : 'Lead spend not saved'); return false }
+    }
     const KIND = { 'Change address': 'address_change', 'Change beneficiary': 'beneficiary_change', 'Change billing date': 'draft_date_change', 'Reinstate policy': 'lapse_save' }
     return {
       moveLead: outcome,
       markNoShow: id => outcome(id, 'no_show'),
       // A rebook comes from the lead's one-tap link or the team's booking, never the agent.
       rebookLead: () => {},
-      undoNoShow: soon('Undo for a no-show'),
+      undoNoShow: id => ask('lead_undo_no_show', { p_lead: id }, 'Not undone'),
       sendNoShowText: () => {},
       addLeadNote: (id, text) => rpc('add_inbound_note', { p_lead: id, p_note: text }),
-      callBack: soon('Closing a call task'),
-      cantMakeIt: soon('Can’t make it'),
-      blockDay: soon('Blocking a day'),
-      unblockDay: soon('Blocking a day'),
-      moveAppts: soon('Moving appointments'),
+      callBack: id => ask('lead_call_back', { p_lead: id }, 'Could not close the call task'),
+      // P1118: the time frees, the lead gets an apology and a rebook link (texts start when texting goes live), and our
+      // VA calls if they don't pick a time.
+      cantMakeIt: apptId => { const lead = leadOfAppt(apptId); return lead ? ask('agent_cant_make_it', { p_lead: lead }, 'Not moved') : later('That call is our team’s. Nothing changed') },
+      blockDay: (day, moves = []) => {
+        const date = dateOfDay(day)
+        if (!date) return later('Pick a day this week. Nothing changed')
+        return ask('agent_block_day', { p_day: date, p_move: moves.map(leadOfAppt).filter(Boolean) }, `${day} not blocked`)
+      },
+      unblockDay: day => { const date = dateOfDay(day); return date ? ask('agent_unblock_day', { p_day: date }, `${day} not opened`) : later('Pick a day this week. Nothing changed') },
+      moveAppts: ids => { const ls = ids.map(leadOfAppt).filter(Boolean); return ls.length ? ask('agent_move_appointments', { p_leads: ls, p_why: 'hours' }, 'Not moved') : null },
       saveWeek: week => saveSettings({ working_hours: portalToRows(week) }, 'Could not save your hours'),
-      connectCalendar: soon('Calendar connect'),
+      // P1118: Google / Outlook linking needs its own sign-in app (not set up); the picker is hidden on real data.
+      connectCalendar: () => {},
       // P848 licence states: the picked states go on agent_lead_settings.states (the agent's own row, as the old Leads
       // settings page saved it). The tick's log (time + states) needs a table: door.
       saveLicence: async v => {
@@ -526,14 +595,30 @@ export function useActionsReal() {
         const q = supabase.from('agent_lead_settings')
         await run(row ? q.update({ states, updated_at: new Date().toISOString() }).eq('agent_id', me) : q.insert({ agent_id: me, states }), 'Could not save your states')
       },
-      sendFeedback: soon('Feedback on the team'),
-      setSpend: soon('Changing your lead spend here'),
-      // P921: lead-spend plan_change (src/lib/leadSpend.js changePlan) is built and tested; wired with the rest of real Billing.
-      changePlan: soon('Changing your plan here'),
-      undoPlanChange: soon('Changing your plan here'),
-      setTake: soon('Changing how you take leads here'),
-      topUp: soon('Topping up here'),
-      setProducts: soon('Switching products here'),
+      // P1118: feedback goes to Ohvara on the agent's standing line with admin (direct_messages, peer admin): they
+      // answer in Messages.
+      sendFeedback: fb => run(supabase.from('direct_messages').insert({ agent_id: me, peer_id: null, sender_id: me,
+        body: `Feedback on how the team handled ${fb.who} · ${fb.mood === 'good' ? 'Praise' : 'To fix'} · ${fb.about}: ${fb.text}` }), 'Feedback not sent'),
+      setSpend: spend => spendSave(Number(spend?.daily ?? ((spend?.appts || 0) + (spend?.live || 0)))),
+      // P921/P990 lead-spend plan_change: up = the difference charged now (paid / failed / due), down = from the next
+      // bill, the plan they're on = Undo. Returns the sample's shape for the screen's words.
+      changePlan: async (toKey, daily) => {
+        try {
+          const r = await planChange(supabase, { tier: toKey, daily })
+          again()
+          const from = TIERS.find(t => t.key === billing?.tier) || null
+          const to = TIERS.find(t => t.key === toKey) || null
+          const direction = r?.direction || (r?.charge_id ? 'up' : r?.from ? 'down' : 'same')
+          return { ...r, direction, from, to, chargeCents: r?.charge_cents ?? r?.amount_cents ?? 0, nextBill: r?.next_bill || billing?.planMonth?.next || null,
+            result: direction === 'up' ? (r?.result === 'paid' ? 'paid' : r?.result === 'failed' ? 'failed' : 'due') : null }
+        } catch (e) { later(e?.message ? `Plan not changed: ${e.message}` : 'Plan not changed'); return null }
+      },
+      undoPlanChange: async () => { if (!billing?.tier) return later('Could not find your plan. Nothing changed'); try { await planChange(supabase, { tier: billing.tier }); again() } catch (e) { later(e?.message || 'Not undone') } },
+      setTake: t => spendSave(billing?.spend?.daily || 0, { ...take(), ...t }),
+      // P1114: the wallet top-up is gone (lead spend is charged nightly, one day ahead); no screen offers it.
+      topUp: () => {},
+      // Cancel's "Keep servicing only": Leads ends on the next bill date, Servicing goes on.
+      setProducts: async products => { if (products !== 'servicing') return later('Change products in Your products. Nothing changed'); try { await productRemove(supabase, 'leads') } catch (e) { later(e?.message || 'Not switched') } finally { again() } },
       // P955: Billing → Your products. The server quotes and charges (lead-spend product_add); errors keep their code
       // (lead-spend: .code, the RPCs: .hint) for the screen's words. Every add, remove and keep reloads billing.
       quoteProduct: q => (fresh() ? signupQuote(supabase, asSignup(q)) : productQuote(supabase, q)),
@@ -547,17 +632,21 @@ export function useActionsReal() {
       // P890: lead_pause_set / lead_pause_resume (p890_cleanup.sql). Until applied they say "starts soon".
       pause: p => rpcOrSoon('lead_pause_set', { p_resume_on: p?.untilIso || null }, 'Pausing here'),
       resume: () => rpcOrSoon('lead_pause_resume', {}, 'Resuming here'),
-      cancelPlan: soon('Cancelling here'),
-      keepPlan: soon('Keeping your plan'),
+      // P1118: every monthly product ends on the next bill date (Reactivation stays, pay per list); admins are told why.
+      cancelPlan: c => ask('billing_cancel_plan', { p_why: c?.why || null }, 'Not cancelled'),
+      keepPlan: () => ask('billing_keep_plan', {}, 'Could not keep your plan'),
       // Gap 1: the real card form (Stripe's own page) for a failed or late payment.
       fixCard: async () => {
         try { const r = await invokeBilling('portal'); if (r?.url) window.location.assign(r.url); else later('Could not open the card form') } catch (e) { later(e.message || 'Could not open the card form') }
       },
-      saveSetup: soon('Saving setup'),
+      // The setup preview keeps its place on this device (Welcome's own keep()); the real setup is the launch checks.
+      saveSetup: () => {},
       doneTask: () => {},
       clientAction: (id, action) => {
         if (action === 'confirm') { const c = clients.find(x => x.id === id); return rpc('agent_confirm_recovery_number', { p_policy: id, p_phone: c?.client_phone ? c.client_phone.replace(/\D/g, '').replace(/^(\d{10})$/, '+1$1') : null }) }
-        return later('That change starts soon. Nothing changed yet')
+        // P1118: a note on the client (policies.notes, dated).
+        if (typeof action === 'string' && action.startsWith('Note: ')) return rpc('agent_add_client_note', { p_policy: id, p_note: action.slice(6) }, 'Note not saved')
+        return later('That change isn’t something you can make here. Nothing changed')
       },
       sendMessage: (threadId, text) => run(supabase.from('policy_messages').insert({ policy_id: threadId, sender_id: me, body: text }), 'Message not sent'),
       readThread: threadId => run(supabase.from('policy_message_reads').upsert({ policy_id: threadId, profile_id: me, last_read_at: new Date().toISOString() }, { onConflict: 'policy_id,profile_id' }), 'Could not mark it read'),
@@ -577,20 +666,51 @@ export function useActionsReal() {
         if (!c) return later('Pick the client again. Nothing was sent')
         return rpc('agent_submit_service_request', { p_policy: c.id, p_kind: KIND[form.kind] || 'other', p_note: form.kind, p_best_time: null }, 'Request not sent')
       },
-      rotateIntake: soon('The forwarding address'),
+      rotateIntake: () => rpc('rotate_my_payment_intake_address', {}, 'Could not make a new address'),
+      // P1118 Settings › Password: the current password is checked on a throwaway client first (verifyPassword), then
+      // changed. Returns the words for the screen; ok true only when it changed.
+      changePassword: async (current, next) => {
+        if (String(next || '').length < 8) return { ok: false, text: 'Your new password needs at least 8 characters' }
+        const email = profile?.email
+        if (!email || !(await verifyPassword(email, current).catch(() => false))) return { ok: false, text: 'That isn’t your current password' }
+        const { error } = await supabase.auth.updateUser({ password: next })
+        return error ? { ok: false, text: error.message || 'Password not changed. Try again' } : { ok: true, text: 'Password changed' }
+      },
+      sendPasswordReset: async () => {
+        const email = String(profile?.email || '').trim().toLowerCase()
+        const { error } = await supabase.functions.invoke('account-email', { body: { action: 'reset', email, redirect_to: webUrl('/reset-password') } })
+        return error ? 'Couldn’t send that. Try again' : `A reset link is on its way to ${email}`
+      },
       setNotification: (key, field, on) => {
         const type = NOTE_TYPE[key]
         if (!type) return later('That alert starts soon. Nothing changed yet')
         return saveSettings({ notifications: [{ type, [field === 'push' ? 'push' : 'email']: !!on }] }, 'Could not save the alert')
       },
-      bookCall: soon('Booking from here'),
+      // P1118: a Follow-up lead's appointment (agent_book_lead) or a check-in call with a client (agent_calendar_calls).
+      bookCall: w => (w?.kind === 'lead'
+        ? ask('agent_book_lead', { p_lead: w.ref, p_at: w.iso }, 'Not booked')
+        : ask('agent_book_client_call', { p_policy: w?.ref, p_at: w?.iso, p_label: w?.label || 'Check-in call' }, 'Not booked')),
       saveSettings: patch => {
         if (patch?.timeZone) return saveSettings({ timezone: patch.timeZone }, 'Could not save your time zone')
-        return later('That setting starts soon. Nothing changed yet')
+        // P1118: name, phone, carriers (save_my_profile). The sign-in email changes through Ohvara (it's the login).
+        if (patch?.profile) {
+          const p = patch.profile
+          const body = { ...(p.name != null ? { full_name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}), ...(Array.isArray(p.carriers) ? { carriers: p.carriers } : {}) }
+          return Object.keys(body).length ? run(supabase.rpc('save_my_profile', { p: body }).then(async r => { if (!r.error) { try { await refreshProfile?.() } catch { /* next read */ } } return r }), 'Profile not saved') : null
+        }
+        return later('That setting isn’t saved here. Nothing changed')
       },
-      bookFulfillmentCall: soon('Booking a team call from here'),
+      // P1118: a service or cancellation call with our team = a service request (agent_submit_service_request); the
+      // team calls at the time asked for, or sets it.
+      bookFulfillmentCall: w => {
+        const c = clients.find(x => `${x.client_first_name} ${x.client_last_name}`.trim() === String(w?.who || '').trim())
+        if (!c) return later('Pick the client from the list. Nothing was sent')
+        const best = w.mode === 'exact' ? `${w.day || ''} ${w.time || ''}`.trim() : w.mode === 'window' ? w.window : null
+        const note = w.kind === 'cancellation' ? `Cancel the old policy${w.oldCarrier ? ` with ${w.oldCarrier}` : ''}` : w.what || 'Service call'
+        return ask('agent_submit_service_request', { p_policy: c.id, p_kind: w.kind === 'cancellation' ? 'carrier_call' : (KIND[w.what] || 'other'), p_note: note, p_best_time: best }, 'Call not sent')
+      },
     }
-  }, [me, qc, note, clients, leads, tz, profile, refreshProfile])
+  }, [me, qc, note, clients, leads, tz, profile, refreshProfile, billing, nowWall])
 }
 
 export const useSignupReal = () => ({ data: { covers: ['Booked appointments and live calls, at a daily spend you set', 'An AI caller that calls every new lead within seconds and books them on your calendar', 'Servicing that keeps your policies on the books', 'Your own portal and phone app'] }, isLoading: false, error: null })

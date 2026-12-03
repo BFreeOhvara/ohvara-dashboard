@@ -15,8 +15,8 @@ import '../ai942.css'
 
 // P892 — AI speed to lead, admin only. Settings › AI caller holds the switch (ai_caller_live, off), which agents it
 // calls for, the longest call, and the provider (an engine slot: nothing is connected or paid for). Leads › AI calls
-// shows the numbers. Sample only until 858 wires admin_ai_caller_save / admin_ai_calls_view
-// (supabase/migrations/244_ai_caller.sql). Agents never see any of this.
+// shows the numbers. P1118: on real data the settings load from ai_caller_settings and Save calls admin_ai_caller_save
+// (supabase/migrations/244_ai_caller.sql), which also writes the admin audit log row. Agents never see any of this.
 const money = usd(true)
 let saved = { ...SAMPLE_AI_SETTINGS } // this visit's saved settings (sample)
 
@@ -35,12 +35,33 @@ export function AiCallerSettings() {
   const { data: s } = useAdmSettings()
   const { data: agents } = useAdmAgents()
   const note = useNote()
+  const real = useAdmSource() === 'real'
+  const [base, setBase] = useState(saved)
   const [d, setD] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!real) return undefined
+    let on = true
+    supabase.from('ai_caller_settings').select('all_agents, agent_ids, max_call_secs, provider').maybeSingle().then(({ data }) => {
+      if (!on || !data) return
+      const v = { ...saved, agents: data.all_agents ? 'all' : (data.agent_ids || []), maxCallSecs: data.max_call_secs, provider: data.provider || 'none' }
+      setBase(v); setD(v)
+    })
+    return () => { on = false }
+  }, [real])
+  const save = async () => {
+    if (!real) { saved = { ...d }; setBase(saved); setD(saved); note('AI caller settings saved (sample)'); return }
+    setBusy(true)
+    const { error } = await supabase.rpc('admin_ai_caller_save', { p: { all_agents: d.agents === 'all', agent_ids: d.agents === 'all' ? [] : d.agents, max_call_secs: d.maxCallSecs, provider: d.provider } })
+    setBusy(false)
+    if (error) { note(`AI caller settings not saved: ${error.message}`); return }
+    setBase({ ...d }); note('AI caller settings saved')
+  }
   const live = !!s.switches.ai_caller_live
   const all = d.agents === 'all'
   const picked = id => all || d.agents.includes(id)
   const toggle = id => setD({ ...d, agents: all ? agents.map(a => a.id).filter(x => x !== id) : picked(id) ? d.agents.filter(x => x !== id) : [...d.agents, id] })
-  const dirty = JSON.stringify(d) !== JSON.stringify(saved)
+  const dirty = JSON.stringify(d) !== JSON.stringify(base)
   const prov = providerOf(d.provider)
   const [words, setWords] = useState(false)
   return (
@@ -48,7 +69,7 @@ export function AiCallerSettings() {
       <header className="fx-form-h"><h2>AI caller</h2><p>An AI calls every new form lead within {AI_RULES.firstCallSecs} seconds, says it{'’'}s Kinward{'’'}s virtual assistant, then books it or checks the agent for a transfer. It never hands a new lead to a VA; calls people make to us still ring a VA.</p></header>
       {/* P950: no on/off switch in the portal (Ohvara turns it on with Brayden's yes); this section is how it calls. Two columns, no scroll:
           the wording and the call rules open in a slide-in. */}
-      <div className="tp-row tp-wrap"><AiSlot provider={d.provider} /><SampleTag>Sample</SampleTag><span className="ai-golive"><Power size={14} aria-hidden="true" />The AI caller is {live ? 'on' : 'off'}. Ohvara turns it on with Brayden{'’'}s yes.</span></div>
+      <div className="tp-row tp-wrap"><AiSlot provider={d.provider} />{!real && <SampleTag>Sample</SampleTag>}<span className="ai-golive"><Power size={14} aria-hidden="true" />The AI caller is {live ? 'on' : 'off'}. Ohvara turns it on with Brayden{'’'}s yes.</span></div>
       <div className="adm-set-two">
       <div>
       <div className="adm-warn ai-stops" role="note"><ShieldAlert size={15} aria-hidden="true" /><div><b>Before it goes on (Brayden{'’'}s yes)</b>
@@ -85,8 +106,8 @@ export function AiCallerSettings() {
       </ul>
       </Drawer>
       <footer className="fx-form-f">
-        <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={() => setD(saved)}>Discard</button>
-        <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={() => { saved = { ...d }; setD(saved); note('AI caller settings saved (sample)') }}>Save</button>
+        <button type="button" className="tp-btn ov-ghost" disabled={!dirty || busy} onClick={() => setD(base)}>Discard</button>
+        <button type="button" className="tp-primary fx-accent" disabled={!dirty || busy} onClick={save}>Save</button>
       </footer>
     </>
   )

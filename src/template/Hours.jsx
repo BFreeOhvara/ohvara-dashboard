@@ -1,4 +1,5 @@
 import { Switch } from './kit'
+import { useDataSource } from './data'
 import { Select } from './Select'
 import { zoneAbbr } from '../lib/callSlots'
 import { WEEKDAYS, minOf } from './hoursModel'
@@ -58,7 +59,10 @@ const PROVIDERS = [
   { key: 'outlook', label: 'Outlook', sub: 'Microsoft 365 or Outlook.com' },
   { key: null, label: 'Ohvara only', sub: 'Use the calendar here' },
 ]
+// P1118: linking an outside calendar needs its own sign-in app, which isn't set up, so on real data the picker isn't
+// shown (the Ohvara calendar is the calendar). The sample still previews it.
 export function CalendarConnect({ value, onPick }) {
+  if (useDataSource() === 'real') return null
   return (
     <div className="tp-field"><span>Your calendar</span>
       <div className="hr-connect" role="radiogroup" aria-label="Your calendar">

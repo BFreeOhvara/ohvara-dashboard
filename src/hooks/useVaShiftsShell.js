@@ -33,8 +33,8 @@ export function useDayOffActions() {
     request: async (d, why) => {
       const c = check(d)
       if (!c.ok) throw new Error(c.why)
-      return s.live ? ask.mutateAsync({ day: d.date, reason: why }) : sample.requestDayOff(d.day, why)
+      return s.live ? ask.mutateAsync({ day: d.date, reason: why }) : sample.requestDayOff(d.day, why, d.date)
     },
-    cancel: async o => (s.live ? take.mutateAsync({ day: o.date }) : sample.cancelDayOff(o.day)),
+    cancel: async o => (s.live ? take.mutateAsync({ day: o.date }) : sample.cancelDayOff(o.day, o.date)),
   }
 }

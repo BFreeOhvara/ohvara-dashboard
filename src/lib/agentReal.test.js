@@ -88,3 +88,13 @@ test('boughtOf counts the agent leads in the range: booked and transferred apart
   assert.deepEqual([r.leads, r.reached, r.booked, r.showed, r.sold, r.premium, r.spent], [3, 3, 2, 1, 1, 80, 0])
   assert.deepEqual([r.offered, r.transferred], [1, 1])
 })
+
+test('P1118: "You called them back" closes the call task for the reply before it, not a later one', () => {
+  const base = { lead_id: 'l2', inbound_product: 'booked_appointment', inbound_stage: 'booked', contact_name: 'Ray Example', phone: '+15125550149', state: 'TX', delivered_at: '2026-11-02T16:52:00Z' }
+  const reply = { id: 'r1', lead_id: 'l2', kind: 'text_received', state: 'done', at: '2026-11-03T15:00:00Z', label: 'Text in', detail: { text: 'Can you call me?' } }
+  const called = { id: 'o1', lead_id: 'l2', kind: 'outcome', state: 'done', at: '2026-11-03T15:20:00Z', label: 'You called them back', detail: { call_back: true } }
+  assert.equal(toLead(base, [reply], 'America/Chicago').reply.called, false)
+  assert.equal(toLead(base, [reply, called], 'America/Chicago').reply.called, true)
+  const later = { ...reply, id: 'r2', at: '2026-11-03T16:00:00Z', detail: { text: 'Call me again please' } }
+  assert.equal(toLead(base, [reply, called, later], 'America/Chicago').reply.called, false)
+})

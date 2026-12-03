@@ -4,7 +4,7 @@ import { User, Bell, Radio, CreditCard, SunMoon, Mail, LogOut, Trash2, ChevronRi
 import { CarrierSelect } from '../CarrierSelect'
 import { SetupProgress } from '../SetupProgress'
 import { useLaunchView } from '../launchView'
-import { useSampleSettings, useSampleActions, useSampleBilling, useSampleClients, useSampleLeads, useSampleOverview } from '../data'
+import { useSampleSettings, useSampleActions, useSampleBilling, useSampleClients, useSampleLeads, useSampleOverview, useDataSource } from '../data'
 import { useThemePref, previewTheme } from '../../hooks/useTheme'
 import { Drawer, Field, Seg, Switch, PillTabs, useNote, useAccount, initials } from '../kit'
 import { TimeZoneSelect } from '../Clock'
@@ -86,7 +86,7 @@ function ProfileCard({ profile }) {
 export default function Settings() {
   const { data: s } = useSampleSettings()
   const { data: billing } = useSampleBilling()
-  const { saveSettings, saveWeek } = useSampleActions()
+  const { saveSettings, saveWeek, changePassword: pwChange, sendPasswordReset } = useSampleActions()
   const [saved, saveTheme] = useThemePref()
   const note = useNote()
   const account = useAccount()
@@ -98,6 +98,22 @@ export default function Settings() {
   const tabs = TABS.filter(([k]) => (k !== 'setup' || has('leads')) && (k !== 'email' || serve))
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(loc.search).get('tab'); return tabs.some(([k]) => k === t) ? t : 'profile' })
   const [panel, setPanel] = useState(null)
+  // P1118: on real data the profile saves (save_my_profile), the sign-in email stays as it is (it's the login), and the
+  // password changes for real (current one checked first).
+  const real = useDataSource() === 'real'
+  const [pw, setPw] = useState({ current: '', next: '', busy: false })
+  const changePassword = async () => {
+    if (!real) { note('Password changes are not open yet'); setPanel(null); return }
+    setPw(x => ({ ...x, busy: true }))
+    const r = await pwChange(pw.current, pw.next)
+    setPw(x => (r.ok ? { current: '', next: '', busy: false } : { ...x, busy: false }))
+    note(r.text)
+    if (r.ok) setPanel(null)
+  }
+  const sendReset = async () => {
+    if (!real) { note('A reset link would be sent here'); return }
+    note(await sendPasswordReset())
+  }
 
   // Saved values and the drafts the forms edit
   const [profile, setProfile] = useState(s.profile)
@@ -147,7 +163,7 @@ export default function Settings() {
             <Head title="Profile" sub="How you show up to the team and on everything we send for you." />
             <div className="fx-form-grid">
               <Field label="Full name"><input value={pDraft.name} onChange={e => setPDraft({ ...pDraft, name: e.target.value })} /></Field>
-              <Field label="Email"><input type="email" value={pDraft.email} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
+              <Field label="Email" hint={real ? 'This is how you sign in. Message Ohvara support to change it' : undefined}><input type="email" value={pDraft.email} readOnly={real} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
               <Field label="Phone"><PhoneInput value={pDraft.phone} onChange={(d, e164, shown) => setPDraft({ ...pDraft, phone: shown })} /></Field>
               <Field label="Plan" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
               <Field label="Time zone" hint="The clock on your Overview uses it"><TimeZoneSelect value={tz} onChange={setTz} /></Field>
@@ -167,7 +183,14 @@ export default function Settings() {
               <span className="tp-grow" />
               <button type="button" className="tp-btn ov-ghost tp-danger" onClick={() => (DeleteDialog ? setPanel('delete') : note('Delete my account works once you sign in for real'))}><Trash2 size={15} />Delete my account</button>
             </div>
-            <FormFoot dirty={!same(pDraft, profile) || tz !== s.timeZone || !same(cs, carriersSaved)} onDiscard={() => { setPDraft(profile); setTz(s.timeZone); setCs(carriersSaved) }} onSave={() => { setProfile(pDraft); if (tz !== s.timeZone) saveSettings({ timeZone: tz }); if (!same(cs, carriersSaved)) saveSettings({ profile: { ...(s.profile || {}), carriers: cs } }); note('Profile saved') }} />
+            <FormFoot dirty={!same(pDraft, profile) || tz !== s.timeZone || !same(cs, carriersSaved)} onDiscard={() => { setPDraft(profile); setTz(s.timeZone); setCs(carriersSaved) }} onSave={() => {
+              setProfile(pDraft)
+              if (tz !== s.timeZone) saveSettings({ timeZone: tz })
+              // P1118: real = one save for name, phone and carriers; the sample keeps carriers as before.
+              if (real) { if (!same(pDraft, profile) || !same(cs, carriersSaved)) saveSettings({ profile: { name: pDraft.name, phone: pDraft.phone, carriers: cs } }) }
+              else if (!same(cs, carriersSaved)) saveSettings({ profile: { ...(s.profile || {}), carriers: cs } })
+              note('Profile saved')
+            }} />
           </>}
 
           {tab === 'licence' && <LicenceCard />}
@@ -202,11 +225,12 @@ export default function Settings() {
               <div><small>Next bill</small><b>{billing.nextBill}</b></div>
             </div>
             <div className="fx-form-grid">
-              <Field label="Receipts go to"><input type="email" value={bDraft.email} onChange={e => setBDraft({ ...bDraft, email: e.target.value })} /></Field>
+              <Field label="Receipts go to" hint={real ? 'Your sign-in email. Every charge is listed on the Billing page' : undefined}><input type="email" value={bDraft.email} readOnly={real} onChange={e => setBDraft({ ...bDraft, email: e.target.value })} /></Field>
             </div>
-            <div className="fx-form-row fx-form-sw"><div className="tp-grow"><b>Email me each receipt</b><p className="tp-sub">Sent the day you're charged</p></div><Switch on={bDraft.receipts} label="Email me each receipt" onChange={v => setBDraft({ ...bDraft, receipts: v })} /></div>
+            {/* P1118: no receipt setting on the server yet, so on real data the switch and Save aren't shown. */}
+            {!real && <div className="fx-form-row fx-form-sw"><div className="tp-grow"><b>Email me each receipt</b><p className="tp-sub">Sent the day you're charged</p></div><Switch on={bDraft.receipts} label="Email me each receipt" onChange={v => setBDraft({ ...bDraft, receipts: v })} /></div>}
             <Link to={paths.billing()} className="tp-btn ov-ghost fx-self"><CreditCard size={15} />Open Billing</Link>
-            <FormFoot dirty={!same(bDraft, bill)} onDiscard={() => setBDraft(bill)} onSave={() => { setBill(bDraft); note('Billing settings saved') }} />
+            {!real && <FormFoot dirty={!same(bDraft, bill)} onDiscard={() => setBDraft(bill)} onSave={() => { setBill(bDraft); note('Billing settings saved') }} />}
           </>}
 
           {tab === 'look' && <>
@@ -217,10 +241,10 @@ export default function Settings() {
         </div>
       </section>
 
-      <Drawer open={panel === 'password'} onClose={() => setPanel(null)} title="Change password" footer={<button type="button" className="tp-primary fx-accent" onClick={() => { note('Password changes are not open yet'); setPanel(null) }}>Continue</button>}>
-        <Field label="Current password"><input type="password" /></Field>
-        <Field label="New password"><input type="password" /></Field>
-        <button type="button" className="tp-link" onClick={() => note('A reset link would be sent here')}>Forgot password?</button>
+      <Drawer open={panel === 'password'} onClose={() => setPanel(null)} title="Change password" footer={<button type="button" className="tp-primary fx-accent" disabled={pw.busy || (real && (!pw.current || !pw.next))} onClick={changePassword}>{real ? 'Change password' : 'Continue'}</button>}>
+        <Field label="Current password"><input type="password" autoComplete="current-password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} /></Field>
+        <Field label="New password" hint={real ? 'At least 8 characters' : undefined}><input type="password" autoComplete="new-password" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} /></Field>
+        <button type="button" className="tp-link" onClick={sendReset}>Forgot password?</button>
       </Drawer>
       {panel === 'delete' && DeleteDialog && <DeleteDialog onClose={() => setPanel(null)} />}
     </div>

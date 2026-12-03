@@ -161,7 +161,7 @@ function SpendSheet({ open, onClose }) {
       <div className="ma-embed">
         <SpendSliders spend={spend} onSpend={setDraft} plan={billing.plan} mode="both" id="leads-spend" openSlots={openSlotsPerWeek(settings.week)} band={{ tier: planOf(billing), ...bandOf(planOf(billing)) }} />
       </div>
-      <button type="button" className="ma-btn is-solid is-tall is-grow ma-press" disabled={!spendOk(billing.plan, spend)} onClick={() => { setSpend(spend); note('Lead spend saved. Starts tomorrow. Sample only, nothing was charged'); onClose() }}>Save lead spend</button>
+      <button type="button" className="ma-btn is-solid is-tall is-grow ma-press" disabled={!spendOk(billing.plan, spend)} onClick={() => { setSpend(spend); note('Lead spend saved. It starts tomorrow'); onClose() }}>Save lead spend</button>
     </BottomSheet>
   )
 }

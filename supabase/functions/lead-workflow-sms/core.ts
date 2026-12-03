@@ -99,6 +99,7 @@ export const STEPS: Record<Step, StepInfo> = {
   reminder_morning: { kind: 'reminder', label: 'Reminder text, the morning of', summary: 'The morning of the appointment, with a reschedule link.' },
   reminder_1h: { kind: 'reminder', label: 'Reminder text, 1 hour before', summary: 'An hour before the appointment, with a reschedule link.' },
   no_show_rebook: { kind: 'text_sent', label: 'Rebook text', summary: 'Says sorry we missed them and that a new time is coming.' },
+  cant_make_it: { kind: 'text_sent', label: 'Agent can’t make it text', summary: 'Says sorry, the agent can’t make the call, with a link to pick a new time.' },
 }
 
 const REASON_TEXT: Record<Reason, string> = {
@@ -360,6 +361,14 @@ export async function tick(deps: Deps): Promise<Result> {
           ms(b.created_at ?? b.at) > after)
         if (rebooked) { await skip('stopped_booked'); continue }
       }
+      // P1118: the agent freed the time (agent_cant_make_it / agent_move_appointments / agent_block_day). Already
+      // rebooked since → no apology needed.
+      if (step === 'cant_make_it') {
+        const after = ms(String(e.created_at ?? e.at))
+        const rebooked = events.some(b => (b.kind === 'booked' || b.kind === 'rebooked') && b.state !== 'skipped' &&
+          ms(b.created_at ?? b.at) > after)
+        if (rebooked) { await skip('stopped_booked'); continue }
+      }
 
       // 2. The gate: with sms_live off nothing below runs, so nothing is sent.
       if (!live) { await skip('sms_off'); continue }
@@ -383,7 +392,8 @@ export async function tick(deps: Deps): Promise<Result> {
       const body = fill(template, {
         leadFirst: firstName(lead.contact_name),
         agentFirst: firstName(lead.agent_name),
-        appointment: appt ? apptWords(appt, lead.state) : null,
+        appointment: appt ? apptWords(appt, lead.state)
+          : step === 'cant_make_it' && e.detail.appointment_at ? apptWords(String(e.detail.appointment_at), lead.state) : null,
         link: deps.rescheduleUrl,
       })
       if (body.includes(OPT_OUT_PLACEHOLDER) || /\[(Lead first name|Agent first name|Appointment time|Reschedule link)\]/.test(body)) {

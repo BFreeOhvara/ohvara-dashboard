@@ -175,7 +175,7 @@ const MField = ({ label, hint, children }) => <label className="ma-field"><span>
 function Section({ k }) {
   const app = useApp()
   const { data: s } = useSampleSettings()
-  const { saveSettings, saveWeek } = useSampleActions()
+  const { saveSettings, saveWeek, changePassword, sendPasswordReset } = useSampleActions()
   const [theme, saveTheme] = useThemePref()
   const note = useNote()
   const setupView = useLaunchView()
@@ -184,6 +184,8 @@ function Section({ k }) {
   const [week, setWeek] = useState(s.week)
   const [rc, setRc] = useState({ email: s.profile?.email || '', receipts: true })
   const source = useDataSource()
+  const real = source === 'real'
+  const [pw, setPw] = useState({ current: '', next: '', busy: false })
   const carriers = useCarriers()
   const [cs, setCs] = useState(carriers)
   const done = text => { note(text); app.back() }
@@ -210,10 +212,11 @@ function Section({ k }) {
         <div className="ma-glass ma-fields">
           <MField label="Full name"><input value={p.name || ''} autoComplete="name" onChange={e => setP({ ...p, name: e.target.value })} /></MField>
           <MField label="Phone"><PhoneInput value={p.phone || ''} onChange={(d, e164, shown) => setP({ ...p, phone: shown })} /></MField>
-          <MField label="Email"><input type="email" value={p.email || ''} autoComplete="email" onChange={e => setP({ ...p, email: e.target.value })} /></MField>
+          <MField label="Email"><input type="email" value={p.email || ''} autoComplete="email" readOnly={real} onChange={e => setP({ ...p, email: e.target.value })} /></MField>
         </div>
         <ProfileWork />
-        {save(dirty, () => { if (source === 'sample') saveSettings({ profile: p }); done('Profile saved') })}
+        {real && <p className="ma-hint">Your email is how you sign in. Message Ohvara support to change it.</p>}
+        {save(dirty, () => { saveSettings({ profile: real ? { name: p.name, phone: p.phone } : p }); done('Profile saved') })}
       </div>
     )
   }
@@ -230,7 +233,7 @@ function Section({ k }) {
           {!cs.length && <p className="ma-empty">No carriers yet.</p>}
         </div>
         <div className="ma-glass ma-fields"><div className="ma-field"><CarrierSelect label="Add a carrier" value="" onChange={v => { if (v && !cs.includes(v)) setCs([...cs, v].sort()) }} /></div></div>
-        {save(dirty, () => { if (source === 'sample') saveSettings({ profile: { ...(s.profile || {}), carriers: cs } }); done('Carriers saved') })}
+        {save(dirty, () => { saveSettings({ profile: real ? { carriers: cs } : { ...(s.profile || {}), carriers: cs } }); done('Carriers saved') })}
       </div>
     )
   }
@@ -260,10 +263,11 @@ function Section({ k }) {
   if (k === 'receipts') {
     return (
       <div className="ma-form">
-        {intro('Where your receipts go. Change your lead spend on the Billing page.')}
-        <div className="ma-glass ma-fields"><MField label="Receipts go to"><input type="email" value={rc.email} onChange={e => setRc({ ...rc, email: e.target.value })} /></MField></div>
-        <div className="ma-glass ma-list ma-set"><div className="ma-row"><span className="ma-grow"><b>Email me each receipt</b><small>Sent the day you’re charged</small></span><Toggle on={rc.receipts} label="Email me each receipt" onChange={v => setRc({ ...rc, receipts: v })} /></div></div>
-        {save(true, () => done('Billing settings saved'))}
+        {intro(real ? 'Receipts go to the email you sign in with. Every charge is listed on the Billing page.' : 'Where your receipts go. Change your lead spend on the Billing page.')}
+        <div className="ma-glass ma-fields"><MField label="Receipts go to"><input type="email" value={rc.email} readOnly={real} onChange={e => setRc({ ...rc, email: e.target.value })} /></MField></div>
+        {/* P1118: no receipt setting on the server yet, so real data shows where they go and nothing to save. */}
+        {!real && <div className="ma-glass ma-list ma-set"><div className="ma-row"><span className="ma-grow"><b>Email me each receipt</b><small>Sent the day you’re charged</small></span><Toggle on={rc.receipts} label="Email me each receipt" onChange={v => setRc({ ...rc, receipts: v })} /></div></div>}
+        {!real && save(true, () => done('Billing settings saved'))}
       </div>
     )
   }
@@ -287,11 +291,21 @@ function Section({ k }) {
       <div className="ma-form">
         {intro('Change the password you sign in with.')}
         <div className="ma-glass ma-fields">
-          <MField label="Current password"><input type="password" autoComplete="current-password" /></MField>
-          <MField label="New password"><input type="password" autoComplete="new-password" /></MField>
+          <MField label="Current password"><input type="password" autoComplete="current-password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} /></MField>
+          <MField label="New password"><input type="password" autoComplete="new-password" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} /></MField>
         </div>
-        <button type="button" className="ma-link-btn" onClick={() => note('A reset link would be sent here')}>Forgot password?</button>
-        {save(true, () => done('Password changes are not open yet'))}
+        {real && <p className="ma-hint">At least 8 characters.</p>}
+        <button type="button" className="ma-link-btn" onClick={async () => {
+          if (!real) { note('A reset link would be sent here'); return }
+          note(await sendPasswordReset())
+        }}>Forgot password?</button>
+        {save(!pw.busy && (!real || (pw.current && pw.next)), async () => {
+          if (!real) { done('Password changes are not open yet'); return }
+          setPw(x => ({ ...x, busy: true }))
+          const r = await changePassword(pw.current, pw.next)
+          setPw(x => (r.ok ? { current: '', next: '', busy: false } : { ...x, busy: false }))
+          if (r.ok) done(r.text); else note(r.text)
+        })}
       </div>
     )
   }

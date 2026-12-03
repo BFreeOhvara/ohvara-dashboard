@@ -30,10 +30,12 @@ select is((select role::text || '/' || signup_source || '/' || full_name from pu
 select ok((select terms_accepted_at is null from public.profiles where id = '99900000-0000-4000-8000-000000000002'), 'a4 terms not yet accepted');
 select lives_ok($$ select pg_temp.mk('99900000-0000-4000-8000-000000000003', 'a_open', '{"provider":"apple","providers":["apple"]}', '{}') $$,
   'a5 Apple sign-up works while sign-up is on');
-select is((select full_name from public.profiles where id = '99900000-0000-4000-8000-000000000003'), 'p999_a_open@example.invalid', 'a6 no name from Apple: the email stands in');
+select is((select full_name from public.profiles where id = '99900000-0000-4000-8000-000000000003'), 'New user', 'a6 no name from Apple: ''New user'' until they type it (283, P1024: never the email)');
 select throws_ok($$ select pg_temp.mk('99900000-0000-4000-8000-000000000004', 'mail', '{"provider":"email","providers":["email"]}', '{"iss":"https://accounts.google.com","full_name":"Sneaky"}') $$,
   '42501', NULL, 'a7 an email sign-up straight to Auth is still refused, even claiming Google in user_metadata');
-select throws_ok($$ select pg_temp.mk('99900000-0000-4000-8000-000000000004', 'mail', '{"provider":"email","providers":["email"],"role":"admin"}', '{}') $$,
+-- P1118: app data is server-set only; since 275 (P1004) role admin there is an owner's invite (claim-invite). A sign-up
+-- can only reach user data, and asking for admin there gets nothing (here: no invite → refused).
+select throws_ok($$ select pg_temp.mk('99900000-0000-4000-8000-000000000004', 'mail', '{"provider":"email","providers":["email"]}', '{"role":"admin"}') $$,
   '42501', NULL, 'a8 no admin accounts from a sign-up');
 
 -- ── b. Terms step ───────────────────────────────────────────────────────────

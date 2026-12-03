@@ -94,6 +94,7 @@ export function BookCall({ open, onClose }) {
   const { data: events } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
   const { bookCall, bookFulfillmentCall } = useSampleActions()
+  const real = useDataSource() === 'real'
   const { serve } = useProducts()
   const note = useNote()
   // P1107: only people a call makes sense for: clients, and leads on Follow up (a booked lead already has its time, a
@@ -123,12 +124,22 @@ export function BookCall({ open, onClose }) {
   const keep = useKeep(open)
   if (!keep) return null
   const ready = forFul ? callTimeReady(ct) && (kind !== 'cancellation' || oldCarrier.trim()) : !!pick
-  const save = () => {
+  const save = async () => {
     if (!forFul) {
       const day = DAYS.find(d => d[1] === date)[0]
       const clientText = timeLines(pick.iso, zone.tz, null, place).client
-      bookCall({ ...who, iso: pick.iso, tz: zone.tz, clientText })
+      // P1118: on real data the server books it (agent_book_lead / agent_book_client_call) and checks your hours; a
+      // refusal shows its reason and the drawer stays open.
+      const ok = await bookCall({ ...who, iso: pick.iso, tz: zone.tz, clientText })
+      if (real && !ok) return
       note(`${who.label} with ${who.who} booked for ${day} at ${time}, the client's time`)
+    } else if (real) {
+      // P1118: real = a service request to our team (agent_submit_service_request) with the time asked for.
+      const day = BOOK_DAYS.find(d => d[1] === ct.day)?.[0]
+      const ok = await bookFulfillmentCall({ who: who.who, kind, what, oldCarrier, mode: ct.mode, day, date: ct.day, time: ct.time, window: ct.window })
+      if (!ok) return
+      const label = kind === 'cancellation' ? 'Cancellation call' : 'Service call'
+      note(`${label} with ${who.who} sent to our team. ${ct.mode === 'exact' ? `Asked for ${callTimeText(ct)}` : ct.mode === 'window' ? `Best time: ${ct.window.toLowerCase()}` : 'They set the time'}`)
     } else {
       const va = agentBooksCall({ who: who.who, state: who.state, city: who.city, oldCarrier, kind, mode: ct.mode, day: ct.day, time: ct.time, iso: ct.iso, tz: ct.tz, vaId: ct.vaId, window: ct.window })
       const day = BOOK_DAYS.find(d => d[1] === ct.day)?.[0]
@@ -162,7 +173,7 @@ export function BookCall({ open, onClose }) {
 
 // Everyone an agent can call or write about: clients and open leads.
 
-// Add a note to a client: it shows on the client's page (sample only).
+// Add a note to a client: it shows on the client's page (real: agent_add_client_note adds a dated line to the policy's notes).
 export function AddNote({ open, onClose }) {
   const { data: clients } = useSampleClients()
   const { clientAction } = useSampleActions()

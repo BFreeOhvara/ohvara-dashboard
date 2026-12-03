@@ -534,3 +534,34 @@ test('P902: an afternoon booking gets the evening-before, morning-of and 1-hour 
   assert.equal(f.at('reminder_1h').toISOString(), iso(APPT_PM.getTime() - HOUR))
   assert.equal(f.of('not_reached_d0').length, 0)
 })
+
+// P1118: the agent pressed "Can't make it": the database adds a scheduled cant_make_it row with the freed time.
+function cantMakeIt(f: ReturnType<typeof make>, created: Date) {
+  f.rows.push({ id: 'cm1', lead_id: LEAD, agent_id: AGENT, kind: 'text_sent', state: 'scheduled', at: iso(created), label: 'Agent can’t make it text',
+    detail: { step: 'cant_make_it', seq: 1, appointment_at: iso(APPT) }, created_at: iso(created) } as Row)
+}
+
+test('P1118: cant_make_it sends the apology with the freed time and the link', async () => {
+  const f = make({ live: true, templates: CLEAN, lead: { text_flow: 'booked' } })
+  cantMakeIt(f, NOON)
+  await f.tick()
+  assert.equal(f.sent.length, 1)
+  assert.match(f.sent[0].body, /can't make your call on Fri, Oct 30, 10:00 AM/)
+  assert.match(f.sent[0].body, /example\.test\/reschedule/)
+  assert.equal(f.of('cant_make_it')[0].state, 'done')
+})
+
+test('P1118: cant_make_it is skipped once the lead rebooked, and as a draft while the opt-out line is a placeholder', async () => {
+  const f = make({ live: true, templates: CLEAN, lead: { text_flow: 'booked' } })
+  cantMakeIt(f, new Date(NOON.getTime() - HOUR))
+  f.rows.push({ id: 'b9', lead_id: LEAD, kind: 'booked', state: 'done', at: iso(NOON.getTime() - 30 * 60000), detail: { appointment_at: iso(APPT_PM) }, created_at: iso(NOON.getTime() - 30 * 60000) } as Row)
+  await f.tick()
+  assert.equal(f.sent.length, 0)
+  assert.equal(f.of('cant_make_it')[0].detail.reason, 'stopped_booked')
+
+  const g = make({ live: true, lead: { text_flow: 'booked' } })
+  cantMakeIt(g, NOON)
+  await g.tick()
+  assert.equal(g.sent.length, 0)
+  assert.equal(g.of('cant_make_it')[0].detail.reason, 'draft_copy')
+})

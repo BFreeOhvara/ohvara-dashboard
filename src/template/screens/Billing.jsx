@@ -110,10 +110,13 @@ function CancelDrawer({ open, onClose, b, onPause, onTalk }) { // P1107: onTalk 
   const bd = useBillDates()
   const { cancelPlan, setSpend, setProducts } = useSampleActions()
   const note = useNote()
+  // P1118: on real data a cancel ends every monthly product on the next bill date (billing_cancel_plan).
+  const real = useDataSource() === 'real'
+  const ends = real ? (b.nextBill || 'your next bill date') : bd.weekEnd
   const [why, setWhy] = useState('')
   const [sure, setSure] = useState(false)
   const offer = {
-    'It costs too much': ['Lower your daily spend', () => { setSpend({ daily: 25 }); note('Lead spend lowered to $25 a day. Starts tomorrow'); onClose() }],
+    'It costs too much': [`Lower your daily spend to ${money(PAID_MIN_DAILY)}`, () => { setSpend({ daily: PAID_MIN_DAILY }); note(`Lead spend lowered to ${money(PAID_MIN_DAILY)} a day. Starts tomorrow`); onClose() }],
     'Not enough appointments': ['Message Ohvara support first', () => { onClose(); onTalk() }],
     'Not closing enough': ['Message Ohvara support first', () => { onClose(); onTalk() }],
     'Taking a break': ['Pause instead', () => { onClose(); onPause() }],
@@ -121,22 +124,22 @@ function CancelDrawer({ open, onClose, b, onPause, onTalk }) { // P1107: onTalk 
     'Something else': ['Message Ohvara support first', () => { onClose(); onTalk() }],
   }[why]
   const svcOnly = why === 'It costs too much' && b.products !== 'servicing'
-  const done = () => { cancelPlan({ why, on: bd.weekEnd }); note('Cancelled. A confirmation email is on its way'); onClose() }
+  const done = () => { cancelPlan({ why, on: ends }); note(real ? `Cancelled. Your plan ends on ${ends}. Everything keeps running until then` : 'Cancelled. A confirmation email is on its way'); onClose() }
   return (
     <Drawer open={open} onClose={onClose} title="Cancel your plan" sub="We’re sorry to see you go"
       footer={<><button type="button" className="tp-btn ov-ghost tp-danger" disabled={!why || !sure} onClick={done}>Cancel my plan</button><button type="button" className="tp-primary fx-accent" onClick={onClose}>Keep my account</button></>}>
       <Field label="Why are you leaving?"><Select label="Why are you leaving?" placeholder="Pick a reason" value={why} onChange={v => { setWhy(v); setSure(false) }} options={REASONS} /></Field>
       {offer && <button type="button" className="lc-nudge" onClick={offer[1]}><span className="tp-grow"><b>{offer[0]}</b><small>Most agents who pick this stay.</small></span><span className="lc-nudge-go">Try it</span></button>}
-      {svcOnly && <button type="button" className="lc-nudge" onClick={() => { setProducts('servicing'); note(`Switched to servicing only. Leads stop on ${bd.weekEnd}`); onClose() }}><span className="tp-grow"><b>Keep servicing only</b><small>Your clients stay looked after. No new leads.</small></span><span className="lc-nudge-go">Switch</span></button>}
+      {svcOnly && <button type="button" className="lc-nudge" onClick={() => { setProducts('servicing'); note(`Switched to servicing only. Leads stop on ${ends}`); onClose() }}><span className="tp-grow"><b>Keep servicing only</b><small>Your clients stay looked after. No new leads.</small></span><span className="lc-nudge-go">Switch</span></button>}
       {why && <>
         <div className="sp-effects">
-          <div><h3>When</h3><ul><li>Ends {bd.weekEnd}, the end of this week</li><li>New leads stop then; booked appointments stay on your calendar</li></ul></div>
+          <div><h3>When</h3><ul><li>Ends {ends}{real ? ", your next bill date" : ", the end of this week"}</li><li>New leads stop then; booked appointments stay on your calendar</li></ul></div>
           <div><h3>After that</h3><ul><li>The team stops servicing your clients</li><li>Your portal stays open for 30 days to download your book</li></ul></div>
         </div>
         <div className="pb-row"><span>Final bill</span><b className="tp-money">This month, as usual</b></div>
         <div className="pb-row"><span>Unspent lead spend credit, refunded</span><b className="tp-money">{money(b.nightNow.credit * (1 + b.nightNow.tonight.rate))}</b></div>
         <p className="tp-sub">The {money(SETUP_FEE)} setup fee isn{'’'}t refunded.</p>
-        <label className="tp-check"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /><span>I understand my leads and servicing stop on {bd.weekEnd}.</span></label>
+        <label className="tp-check"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /><span>I understand my leads and servicing stop on {ends}.</span></label>
         <p className="tp-sub">We email you a confirmation. You can come back any time.</p>
       </>}
     </Drawer>
@@ -375,24 +378,29 @@ export default function Billing() {
          { k: 'price', label: has('reactivation') ? 'You pay' : 'Plan price', big: has('reactivation') ? reactPer() : '$0', unit: has('reactivation') ? ' per booked' : ' / month' }]
   const save = () => {
     if (!spendOk('paid', spend)) return
+    // P1118: real = lead_product_set; the new spend starts tomorrow and is charged tonight. A refusal shows its own note.
+    if (real) { Promise.resolve(setSpend(spend)).then(ok => { if (ok) note(`Lead spend set to ${money(dailyTotal(spend))} a day from tomorrow. It's charged tonight, one day ahead`) }); return }
     setSpend(spend)
     note(`Lead spend set to ${money(dailyTotal(spend))} a day. Starts with the next unpaid day. Sample only, nothing was charged`)
   }
   // P921: switching plan. Up: charged now, the plan changes once it's paid (declined: nothing changes). Down: from the
   // next bill. Back to the plan they're on: Undo.
-  const switchPlan = (to, start) => {
-    const r = changePlan(to.key, start)
+  // P1118: real = lead-spend plan_change (awaited); the sample answers at once. tag = the sample's words.
+  const tag = real ? '' : ' Sample only'
+  const switchPlan = async (to, start) => {
+    const r = await changePlan(to.key, start)
     if (!r) return
-    if (r.direction === 'up' && r.result === 'failed') { note(`Your card was declined. Nothing changed: you’re still on ${tierNow.label}. Sample only`); return }
+    if (r.direction === 'up' && r.result === 'failed') { note(`Your card was declined. Nothing changed: you’re still on ${tierNow.label}.${tag}`); return }
+    if (r.direction === 'up' && r.result === 'due') { note(`Moving to ${to.label}: the ${money00(r.chargeCents / 100)} difference is being charged. Your plan changes once it goes through`); return }
     if (r.direction === 'up') {
       setDraft({ daily: start })
-      note(`You’re on ${to.label}. Charged today ${money00(r.chargeCents / 100)}, the difference · then ${money(to.monthly)} every month on the ${billDay(r.nextBill)}. Sample only, nothing was charged`)
+      note(`You’re on ${to.label}. Charged today ${money00(r.chargeCents / 100)}, the difference · then ${money(to.monthly)} every month on the ${billDay(r.nextBill)}.${real ? '' : ' Sample only, nothing was charged'}`)
       return
     }
-    if (r.direction === 'down') note(`Your plan changes to ${to.label} on ${b.nextBill}. You keep ${tierNow.label} until then. Sample only`)
-    else note(`You stay on ${tierNow.label}. Sample only`)
+    if (r.direction === 'down') note(`Your plan changes to ${to.label} on ${b.nextBill}. You keep ${tierNow.label} until then.${tag}`)
+    else note(`You stay on ${tierNow.label}.${tag}`)
   }
-  const undo = () => { undoPlanChange(); note(`You stay on ${tierNow.label}. The change on ${b.planNext.on} is cancelled. Sample only`) }
+  const undo = () => { undoPlanChange(); note(`You stay on ${tierNow.label}. The change on ${b.planNext.on} is cancelled.${tag}`) }
   const next = unpaid
     ? (unpaid.day === n.forDay
       ? { big: `${unpaid.day} not paid`, sub: `We try again at 8 AM. ${unpaid.day} brings no new leads until it goes through` }
@@ -403,13 +411,13 @@ export default function Billing() {
       {unpaid && (
         <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert">
           <span className="tp-grow"><b>Your card didn{'’'}t go through</b><small>{unpaid.day} isn{'’'}t paid, so it brings no new leads unless it{'’'}s paid before it starts. Today is paid and runs. We try again at 8 AM. Servicing keeps going.</small></span>
-          <button type="button" className="tp-primary fx-accent" onClick={() => { fixCard(); note(`Card updated and charged. ${unpaid.day} is paid. Sample only`) }}><CreditCard size={15} />Fix card</button>
+          <button type="button" className="tp-primary fx-accent" onClick={() => { fixCard(); if (!real) note(`Card updated and charged. ${unpaid.day} is paid. Sample only`) }}><CreditCard size={15} />Fix card</button>
         </section>
       )}
       {leads && b.upgradeFailed && (
         <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert" data-alert="upgrade">
           <span className="tp-grow"><b>Your upgrade to {b.upgradeFailed.to} didn{'’'}t go through</b><small>Nothing changed: you{'’'}re still on {tierNow.label}, with its spend range. Fix your card, then switch again.</small></span>
-          <button type="button" className="tp-primary fx-accent" onClick={() => { fixCard(); note('Card updated. Switch plan again to upgrade. Sample only') }}><CreditCard size={15} />Fix card</button>
+          <button type="button" className="tp-primary fx-accent" onClick={() => { fixCard(); if (!real) note('Card updated. Switch plan again to upgrade. Sample only') }}><CreditCard size={15} />Fix card</button>
         </section>
       )}
       {noCard && (
