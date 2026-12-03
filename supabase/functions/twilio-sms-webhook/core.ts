@@ -90,6 +90,19 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
   }
 
+  // P1120: a text to a team agent's own Kinward number goes to that agent (portal + push), not the lead desk.
+  if (intent === null && form.To) {
+    const sid = (form.MessageSid || form.SmsSid || '').trim()
+    if (sid && form.From) {
+      const tm = await deps.rpc('team_text_in', { p_to: form.To, p_from: form.From, p_body: (form.Body || '').slice(0, MAX_BODY), p_sid: sid })
+      if (tm.error) {
+        deps.log(`[twilio-sms-webhook] team_text_in ${tm.error.message}`)
+        return retry()
+      }
+      if (tm.data) return twiml()
+    }
+  }
+
   const rx = await reactivationReply(form, intent, deps)
   if (rx === 'retry') return retry()
   if (rx === 'done') return twiml()

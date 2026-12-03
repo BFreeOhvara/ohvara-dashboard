@@ -92,6 +92,12 @@ create policy agent_team_requests_read on public.agent_team_requests for select 
 
 -- A leader's invite puts the new account on the team (claim-invite reads it).
 alter table public.rep_invites add column if not exists team_id uuid references public.agent_teams(id) on delete set null;
+-- A team invite sent by text only works for that phone: the Join page texts a 6-digit code to it (claim-invite keeps a
+-- hash of code + invite id here, 10 minutes, 5 tries). The confirmed phone becomes the agent's Kinward cell.
+alter table public.rep_invites add column if not exists code_hash text;
+alter table public.rep_invites add column if not exists code_expires_at timestamptz;
+alter table public.rep_invites add column if not exists code_tries int not null default 0;
+alter table public.rep_invites add column if not exists code_sent int not null default 0;
 
 -- Every change to a team goes in the audit log like other money/role changes.
 create table if not exists public.agent_team_log (

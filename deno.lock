@@ -81,12 +81,15 @@
         "npm:@fontsource/jetbrains-mono@^5.2.8",
         "npm:@fontsource/manrope@^5.3.0",
         "npm:@fontsource/space-grotesk@^5.3.0",
+        "npm:@fontsource/urbanist@^5.3.0",
         "npm:@stripe/connect-js@3.4.6",
         "npm:@stripe/react-connect-js@3.4.4",
         "npm:@stripe/react-stripe-js@6.12.0",
         "npm:@stripe/stripe-js@9.17.0",
         "npm:@supabase/supabase-js@^2.107.0",
         "npm:@tanstack/react-query@^5.101.0",
+        "npm:@testing-library/dom@^10.4.2",
+        "npm:@testing-library/react@^16.3.3",
         "npm:@twilio/voice-sdk@^2.18.3",
         "npm:@types/react-dom@^19.2.3",
         "npm:@types/react@^19.2.14",
@@ -94,12 +97,14 @@
         "npm:autoprefixer@^10.5.0",
         "npm:clsx@^2.1.1",
         "npm:dotenv@^16.6.1",
+        "npm:driver.js@1.10.2",
         "npm:eslint-plugin-react-hooks@^7.1.1",
         "npm:eslint-plugin-react-refresh@~0.5.2",
         "npm:eslint@^10.3.0",
         "npm:fflate@~0.8.3",
         "npm:globals@^17.6.0",
         "npm:jotai@^2.20.2",
+        "npm:jsdom@^30.1.3",
         "npm:lucide-react@^1.17.0",
         "npm:playwright@^1.60.0",
         "npm:postcss@^8.5.15",
@@ -112,7 +117,8 @@
         "npm:retell-client-js-sdk@^2.0.8",
         "npm:tailwind-merge@^3.6.0",
         "npm:tailwindcss@^3.4.19",
-        "npm:vite@^8.0.12"
+        "npm:vite@^8.0.12",
+        "npm:vitest@^5.0.5"
       ]
     }
   }

@@ -72,6 +72,11 @@ const lines: LineVoiceStore = {
 
 const store: Store = {
   lines,
+  async teamCoach(userId, callId) {
+    const { data, error } = await admin.rpc('team_coach_check', { p_user: userId, p_call: callId })
+    if (error) { console.error('team_coach_check', error.message); return { ok: false } }
+    return data ?? { ok: false }
+  },
   async role(id) {
     const { data } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
     return data?.role ?? null

@@ -6,7 +6,8 @@
 //   supabase functions deploy send-agent-invite --project-ref jjextitmbptoaolacocs
 //
 //   { action: 'status' }                    → { email, sms } — which channels can send
-//   { action: 'send', channel, to, role? }  → { ok: true } (nothing else, ever); role: admin only (P762);
+//   { action: 'send', channel, to, role?, team? } → { ok: true } (nothing else, ever); role: admin only (P762);
+//                                             team: true = a Team Leader's invite onto their team (P1120)
 //                                             role 'admin' only from the owner (P1004)
 //
 // Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL on a Resend-verified domain).
@@ -82,6 +83,11 @@ const deps: Deps = {
   async deleteInvite(id) {
     const { error } = await db.from('rep_invites').delete().eq('id', id)
     if (error) console.error('[send-agent-invite] cleanup failed:', error.message)
+  },
+  async teamLedBy(userId) {
+    const { data, error } = await db.rpc('agent_team_led_by', { p_user: userId })
+    if (error) throw error
+    return (data as string | null) ?? null
   },
   fetch: (...a) => fetch(...a),
   randomBytes(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return b },

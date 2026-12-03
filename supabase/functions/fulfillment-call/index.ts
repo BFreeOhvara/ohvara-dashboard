@@ -161,6 +161,26 @@ const agentStore: AgentStore = {
   },
   codeBegin: async (agentId, phone) => String(await rpc('deedstone_code_begin', { p_agent: agentId, p_phone: phone })),
   numberFor: agentId => deedstoneFrom(agentId, null, 'code'),
+  // P1120
+  teamIntent: async (agentId, leadId, policyId) => await rpc('team_call_intent', { p_agent: agentId, p_lead: leadId, p_policy: policyId }),
+  coachCheck: async (userId, callId) => (await rpc('team_coach_check', { p_user: userId, p_call: callId })) ?? { ok: false },
+  async voicemail(callId) {
+    const { data } = await admin.from('deedstone_calls').select('agent_id, voicemail_sid').eq('id', callId).maybeSingle()
+    return data
+  },
+}
+
+// P1120: a voicemail's audio, base64 (Twilio media needs the account key).
+async function fetchRecording(sid: string) {
+  if (!/^RE[0-9a-f]{32}$/.test(sid)) return null
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID}/Recordings/${sid}.mp3`, {
+    headers: { Authorization: `Basic ${btoa(`${SID}:${TOKEN}`)}` },
+  }).catch(() => null)
+  if (!res?.ok) return null
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
 }
 
 const twilio: Twilio = async (method, path, params) => {
@@ -191,5 +211,5 @@ Deno.serve(req => handle(req, store, twilio, {
   },
 }, {
   store: agentStore,
-  env: { from: FROM, helpUrl: `${SUPABASE_URL}/functions/v1/help-voice`, configured: !!(SID && TOKEN) },
+  env: { from: FROM, helpUrl: `${SUPABASE_URL}/functions/v1/help-voice`, configured: !!(SID && TOKEN), fetchRecording },
 }))

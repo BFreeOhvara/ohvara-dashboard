@@ -44,6 +44,9 @@ function fakeDb(o: { leads?: Record<string, string>; rpcError?: string; insertEr
   }
   return { deps, calls, rows, logs }
 }
+// The lookups that find nothing on a plain lead text (P1100 reactivation replies, P1120 team numbers) are left out.
+const LOOKUPS = ['reactivation_reply_target', 'team_text_in']
+const main = (calls: Call[]) => calls.filter(c => !LOOKUPS.includes(c.fn))
 
 async function signed(params: Record<string, string>, opts: { badSig?: boolean } = {}) {
   const sig = opts.badSig ? 'not-the-signature' : await twilioSignature(TOKEN, URL_, params)
@@ -86,21 +89,21 @@ function test(name: string, fn: () => Promise<void> | void) {
 test('STOP calls sms_set_opt with the same arguments as before and saves no reply', async () => {
   const db = fakeDb({ leads: { [PHONE]: LEAD } })
   await assertEmptyTwiml(await handle(await signed(inbound({ Body: 'STOP' })), db.deps))
-  assert.deepEqual(db.calls, [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: true, p_source: 'STOP' } }])
+  assert.deepEqual(main(db.calls), [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: true, p_source: 'STOP' } }])
   assert.equal(db.rows.length, 0)
 })
 
 test('START calls sms_set_opt with the same arguments as before and saves no reply', async () => {
   const db = fakeDb({ leads: { [PHONE]: LEAD } })
   await assertEmptyTwiml(await handle(await signed(inbound({ Body: 'start' })), db.deps))
-  assert.deepEqual(db.calls, [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: false, p_source: 'START' } }])
+  assert.deepEqual(main(db.calls), [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: false, p_source: 'START' } }])
   assert.equal(db.rows.length, 0)
 })
 
 test("Twilio's OptOutType still wins over the words (unchanged)", async () => {
   const db = fakeDb()
   await assertEmptyTwiml(await handle(await signed(inbound({ Body: 'please stop texting me', OptOutType: 'STOP' })), db.deps))
-  assert.deepEqual(db.calls, [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: true, p_source: 'STOP' } }])
+  assert.deepEqual(main(db.calls), [{ fn: 'sms_set_opt', args: { p_phone: PHONE, p_opted_out: true, p_source: 'STOP' } }])
   assert.equal(db.rows.length, 0)
 })
 
@@ -114,12 +117,12 @@ test('sms_set_opt failing still returns 500 so Twilio retries (unchanged)', asyn
 test('a normal reply is saved with the matched lead_id', async () => {
   const db = fakeDb({ leads: { [PHONE]: LEAD } })
   await assertEmptyTwiml(await handle(await signed(inbound()), db.deps))
-  assert.equal(db.calls[0].fn, 'lead_sms_match')
+  assert.equal(main(db.calls)[0].fn, 'lead_sms_match')
   // P890: a reply we can't read becomes a call task (VA callback), no reply inbox.
-  assert.equal(db.calls[1].fn, 'route_enqueue')
-  assert.equal(db.calls[1].args.p_kind, 'callback')
-  assert.equal(db.calls[1].args.p_lead, LEAD)
-  assert.equal(db.calls.length, 2)
+  assert.equal(main(db.calls)[1].fn, 'route_enqueue')
+  assert.equal(main(db.calls)[1].args.p_kind, 'callback')
+  assert.equal(main(db.calls)[1].args.p_lead, LEAD)
+  assert.equal(main(db.calls).length, 2)
   assert.deepEqual(db.rows, [{
     twilio_sid: 'SM00000000000000000000000000000001', from_phone: PHONE, body: 'Yes call me after 5', lead_id: LEAD,
   }])
@@ -205,4 +208,19 @@ test('replyToSave: opt words and texts without a sender or sid are not replies; 
   assert.equal(replyToSave(inbound({ From: '' }), null), null)
   assert.deepEqual(replyToSave(inbound(), 'help'), { twilio_sid: 'SM00000000000000000000000000000001', from_phone: PHONE, body: 'Yes call me after 5' })
   assert.equal(replyToSave(inbound({ Body: 'x'.repeat(MAX_BODY + 50) }), null)!.body.length, MAX_BODY)
+})
+
+// P1120: a text to a team agent's own number goes to that agent and nowhere else.
+test('a text to a team number is kept for the agent: no lead match, no call task', async () => {
+  const db = fakeDb({ leads: { [PHONE]: LEAD } })
+  const rpc = db.deps.rpc
+  db.deps.rpc = (fn, args) => {
+    if (fn === 'team_text_in') { db.calls.push({ fn, args }); return Promise.resolve({ data: { ok: true, agent_id: 'a' }, error: null }) }
+    return rpc(fn, args)
+  }
+  await assertEmptyTwiml(await handle(await signed(inbound()), db.deps))
+  assert.equal(db.calls[0].fn, 'team_text_in')
+  assert.equal(db.calls[0].args.p_to, '+18175550199')
+  assert.ok(!db.calls.some(c => c.fn === 'lead_sms_match' || c.fn === 'route_enqueue'))
+  assert.equal(db.rows.length, 0)
 })

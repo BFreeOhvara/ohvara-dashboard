@@ -103,6 +103,27 @@ const route: RouteStore = {
     inboundDone: async callSid => !!(await rpc('deedstone_inbound_done', { p_call_sid: callSid })),
   },
   // P932: the hold line and the AI front desk (migration 262).
+  team: {
+    throughTake: async (from, to, callSid) => (await rpc('team_through_take', { p_from: from, p_to: to, p_call_sid: callSid })) ?? {},
+    inboundStart: async (callSid, from, to) => (await rpc('team_inbound_start', { p_call_sid: callSid, p_caller: from, p_to: to })) ?? {},
+    async call(id) {
+      const { data } = await admin.from('deedstone_calls')
+        .select('id, status, client_name, conference, agent_call_sid, inbound_sid, client_phone, from_number, agent_phone, direction')
+        .eq('id', id).maybeSingle()
+      return data
+    },
+    async save(id, patch, whenOpen) {
+      let q = admin.from('deedstone_calls').update(patch).eq('id', id)
+      if (whenOpen) q = q.neq('status', 'ended')
+      const { error } = await q
+      if (error) console.error('deedstone_calls team', id, error.message)
+    },
+    voicemailSaved: async (id, sid, secs) => { await rpc('team_voicemail_saved', { p_call: id, p_recording_sid: sid, p_secs: secs }) },
+    async notice() {
+      const { data } = await admin.from('agent_team_settings').select('monitor_notice').limit(1).maybeSingle()
+      return data?.monitor_notice || 'This call may be monitored for quality.'
+    },
+  },
   frontDesk: {
     start: async callSid => (await rpc('front_desk_start', { p_call_sid: callSid })) ?? null,
     state: async callSid => (await rpc('front_desk_state', { p_call_sid: callSid })) ?? null,
@@ -139,4 +160,6 @@ Deno.serve(req => handle(req, store, SID && TOKEN ? twilioClient(SID, TOKEN) : n
   publicUrl: `${SUPABASE_URL}/functions/v1/help-voice`,
   trackingNumber: Deno.env.get('HELP_TRACKING_NUMBER') ?? null,
   holdBase: Deno.env.get('HOLD_MUSIC_BASE') ?? null,   // P932: default https://ohvara-dashboard.vercel.app/hold
+  // P1120: what a team caller hears while the other side picks up (US ringback, public/hold/ringback.mp3).
+  ringbackUrl: `${(Deno.env.get('HOLD_MUSIC_BASE') ?? 'https://ohvara-dashboard.vercel.app/hold').replace(/\/$/, '')}/ringback.mp3`,
 }, route, bridge))

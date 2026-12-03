@@ -89,6 +89,8 @@ export interface LineVoiceStore {
 
 export interface Store {
   lines?: LineVoiceStore
+  // P1120: may this user coach this team call (the agent's Team Leader)? → the conference + the agent's leg.
+  teamCoach?(userId: string, callId: string): Promise<{ ok: boolean; reason?: string; conference?: string; agent_call_sid?: string | null }>
   role(userId: string): Promise<string | null>
   policy(id: string): Promise<Policy | null>
   voiceLive(): Promise<boolean>
@@ -197,7 +199,23 @@ export async function lineVaLeft(lines: LineVoiceStore | undefined, twilio: Twil
   return true
 }
 
+// P1120: the Team Leader drops in on a team call from the portal (browser). Starts muted (Listen) unless he picked
+// Whisper or Join; switching after that is fulfillment-call team_coach. Never starts or ends the conference.
+async function teamJoin(store: Store, form: Record<string, string>) {
+  const who = (form.From || '').replace(/^client:/, '')
+  const callId = form.team_call_id || ''
+  if (!store.teamCoach || !UUID.test(who) || !UUID.test(callId)) return twiml(say('This call could not be joined.'))
+  if (!(await store.voiceLive())) return twiml(say('Calling in the portal is not on yet.'))
+  const c = await store.teamCoach(who, callId)
+  if (!c.ok || !c.conference) return twiml(say(c.reason === 'ended' ? 'This call has ended.' : 'This is not one of your team calls.'))
+  const mode = form.mode === 'whisper' || form.mode === 'join' ? form.mode : 'listen'
+  const extra = mode === 'listen' ? ' muted="true"' : mode === 'whisper' && c.agent_call_sid ? ` coach="${xmlEsc(c.agent_call_sid)}"` : ' muted="true"'
+  return twiml(`<Dial><Conference beep="false" startConferenceOnEnter="false" endConferenceOnExit="false"${extra}>` +
+    `${xmlEsc(c.conference)}</Conference></Dial>`)
+}
+
 async function joinRequest(store: Store, env: Env, form: Record<string, string>) {
+  if (form.team_call_id) return teamJoin(store, form)
   if (form.line_id) return lineJoin(store, env, form)
   const who = (form.From || '').replace(/^client:/, '')
   const policyId = form.policy_id || ''

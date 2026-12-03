@@ -20,6 +20,7 @@ function fake(caller: Caller, locked: boolean) {
     async expireLive() { note('expireLive') },
     async insertInvite() { note('insertInvite'); return 'inv' },
     async deleteInvite() { note('deleteInvite') },
+    async teamLedBy() { return null },
     fetch: (async () => { note('fetch'); return new Response('{}') }) as typeof fetch,
     randomBytes: n => new Uint8Array(n),
     now: () => new Date('2026-10-30T18:00:00Z'),
@@ -148,4 +149,33 @@ test('a non-owner admin still invites Agents and Fulfillment', async () => {
     assert.equal((await handle(d, 'jwt', { ...send, role })).status, 200)
     assert.equal(made, role)
   }
+})
+
+// P1120: a Team Leader's invite carries their team; anyone else asking for a team invite is refused.
+test('a Team Leader invite carries the team and says team prices', async () => {
+  const { d } = fake(agent, false)
+  let row: Record<string, unknown> = {}
+  let mail = ''
+  d.teamLedBy = async () => 'team-1'
+  d.insertInvite = async r => { row = r; return 'inv' }
+  d.fetch = (async (_u: string, init: RequestInit) => { mail = String(init.body); return new Response('{}') }) as typeof fetch
+  assert.equal((await handle(d, 'jwt', { ...send, team: true })).status, 200)
+  assert.equal(row.team_id, 'team-1')
+  assert.equal(row.invited_email, 'friend@example.com')
+  assert.ok(mail.includes('on their team (team prices)'))
+})
+
+test('a team invite from someone who leads no team is refused before anything is made', async () => {
+  const { d, touched } = fake(agent, false)
+  assert.deepEqual(await handle(d, 'jwt', { ...send, team: true }), { status: 403, body: { error: 'Only a Team Leader can invite to a team.' } })
+  assert.ok(!touched.includes('insertInvite'))
+})
+
+test('a plain agent invite carries no team', async () => {
+  const { d } = fake(agent, false)
+  let row: Record<string, unknown> = {}
+  d.teamLedBy = async () => 'team-1'
+  d.insertInvite = async r => { row = r; return 'inv' }
+  assert.equal((await handle(d, 'jwt', send)).status, 200)
+  assert.ok(!('team_id' in row))
 })

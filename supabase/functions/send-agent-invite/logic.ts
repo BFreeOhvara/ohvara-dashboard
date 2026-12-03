@@ -39,7 +39,10 @@ export type Deps = {
   insertInvite(row: {
     token: string; role: InviteRole; created_by: string; expires_at: string
     channel: Channel; invited_email: string | null; invited_phone: string | null
+    team_id?: string | null
   }): Promise<string>
+  // P1120: the active team this agent leads (agent_team_led_by), else null.
+  teamLedBy(userId: string): Promise<string | null>
   deleteInvite(id: string): Promise<void>
   fetch: typeof fetch
   randomBytes(n: number): Uint8Array
@@ -50,6 +53,7 @@ export type Deps = {
 export type Result = { status: number; body: Record<string, unknown> }
 
 export const DAILY_LIMIT = 10
+export const TEAM_DAILY_LIMIT = 40   // P1120: a Team Leader recruits
 export const PER_DEST_LIMIT = 3
 const DAY_MS = 24 * 3600e3
 const WEEK_MS = 7 * DAY_MS
@@ -65,6 +69,7 @@ export const MSG = {
   tooMany: "You've sent a lot of invites today. Try again tomorrow.",
   hasAccount: 'That person already has an account.',
   ownerOnly: 'Only the owner can invite an admin.',
+  leaderOnly: 'Only a Team Leader can invite to a team.',
   failed: "Couldn't send that. Try again.",
 }
 
@@ -97,18 +102,19 @@ const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 // Prompt 781 — the role line both the text and the email use.
-export const roleLine = (role: InviteRole) => (role === 'fulfillment' ? 'as part of the Fulfillment team' : role === 'admin' ? 'as an admin' : 'as an agent')
+export const roleLine = (role: InviteRole, team = false) => (team ? 'as an agent on their team (team prices)'
+  : role === 'fulfillment' ? 'as part of the Fulfillment team' : role === 'admin' ? 'as an admin' : 'as an agent')
 
 // Prompt 781 — the short /j/<code> link, written without https:// so the text
 // reads "portal.ohvara.com/j/…" (phones still make it a link).
-export function smsBody(inviter: string, shortLink: string, role: InviteRole = 'agent') {
-  return `Ohvara: ${inviter} invited you to join Ohvara ${roleLine(role)}. Create your account: ${shortLink} (expires in 7 days). Reply STOP to opt out.`
+export function smsBody(inviter: string, shortLink: string, role: InviteRole = 'agent', team = false) {
+  return `Ohvara: ${inviter} invited you to join Ohvara ${roleLine(role, team)}. Create your account: ${shortLink} (expires in 7 days). Reply STOP to opt out.`
 }
 
-export function emailContent(inviter: string, link: string, appUrl?: string, role: InviteRole = 'agent') {
+export function emailContent(inviter: string, link: string, appUrl?: string, role: InviteRole = 'agent', team = false) {
   const who = escapeHtml(inviter)
   const href = escapeHtml(link)
-  const invitedLine = `${who} invited you to join Ohvara ${roleLine(role)}.`
+  const invitedLine = `${who} invited you to join Ohvara ${roleLine(role, team)}.`
   const logoUrl = `${(appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')}/email/ohvara-logo-email.png`
   const font = "font-family:'Segoe UI',Helvetica,Arial,sans-serif;"
   return {
@@ -142,7 +148,7 @@ export function emailContent(inviter: string, link: string, appUrl?: string, rol
       `</td></tr></table>` +
       `<div style="${font}font-size:12px;color:#8A94A6;text-align:center;margin-top:18px">Sent by Ohvara · Questions? <a href="mailto:support@ohvara.com" style="color:#8A94A6">support@ohvara.com</a></div>` +
       `</td></tr></table></body></html>`,
-    text: `${inviter} invited you to join Ohvara ${roleLine(role)}.
+    text: `${inviter} invited you to join Ohvara ${roleLine(role, team)}.
 
 Create your account: ${link}
 
@@ -154,11 +160,11 @@ Questions? support@ohvara.com`,
   }
 }
 
-async function deliver(deps: Deps, channel: Channel, to: string, inviter: string, link: string, appUrl: string, role: InviteRole, shortLink: string): Promise<boolean> {
+async function deliver(deps: Deps, channel: Channel, to: string, inviter: string, link: string, appUrl: string, role: InviteRole, shortLink: string, team = false): Promise<boolean> {
   const { env } = deps
   try {
     if (channel === 'email') {
-      const c = emailContent(inviter, link, appUrl, role)
+      const c = emailContent(inviter, link, appUrl, role, team)
       // No reply_to: the inviting agent's email is never exposed.
       const res = await deps.fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -178,7 +184,7 @@ async function deliver(deps: Deps, channel: Channel, to: string, inviter: string
         Authorization: `Basic ${btoa(`${env.twilioSid}:${env.twilioToken}`)}`,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ To: to, MessagingServiceSid: env.twilioService!, Body: smsBody(inviter, shortLink, role) }),
+      body: new URLSearchParams({ To: to, MessagingServiceSid: env.twilioService!, Body: smsBody(inviter, shortLink, role, team) }),
     })
     // Only the status and Twilio's error code: its message can quote the number.
     if (!res.ok) {
@@ -207,8 +213,14 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
     return { status: 403, body: { error: MSG.ownerOnly } }
   }
 
-  if (body.action === 'status') return { status: 200, body: await status(deps) }
+  // P1120: a Team Leader's invite puts the new account on their team (team prices). Only for their own active team.
+  const teamId = body.team === true && role === 'agent' && !isAdmin ? await deps.teamLedBy(caller.id) : null
+  if (body.action === 'status') {
+    const st = await status(deps)
+    return { status: 200, body: body.team === true ? { ...st, team: !!teamId } : st }
+  }
   if (body.action !== 'send') return { status: 400, body: { error: 'Unknown action' } }
+  if (body.team === true && !teamId) return { status: 403, body: { error: MSG.leaderOnly } }
 
   // Before anything is made or sent: a free account can't use Ohvara's email
   // and text senders (the inviter's name goes in the subject line). 'status'
@@ -234,7 +246,7 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   const now = deps.now()
   const since = new Date(now.getTime() - DAY_MS).toISOString()
   const dest: { channel: Channel; to: string } = { channel, to }
-  if ((await deps.countSent(caller.id, since)) >= DAILY_LIMIT) return { status: 429, body: { error: MSG.tooMany } }
+  if ((await deps.countSent(caller.id, since)) >= (teamId ? TEAM_DAILY_LIMIT : DAILY_LIMIT)) return { status: 429, body: { error: MSG.tooMany } }
   if ((await deps.countSent(caller.id, since, dest)) >= PER_DEST_LIMIT) return { status: 429, body: { error: MSG.tooMany } }
 
   // Reveals that an address is registered; accepted (agents invite people they know).
@@ -249,13 +261,14 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
     token, role, created_by: caller.id,
     expires_at: new Date(now.getTime() + WEEK_MS).toISOString(),
     channel, invited_email: channel === 'email' ? to : null, invited_phone: channel === 'sms' ? to : null,
+    ...(teamId ? { team_id: teamId } : {}),
   })
 
   const appUrl = (deps.env.appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')
   // Prompt 781 — /join?t=<token>; texts use the short /j/<token> (same page).
   const link = `${appUrl}/join?t=${token}`
   const shortLink = `${appUrl.replace(/^https?:\/\//, '')}/j/${token}`
-  const ok = await deliver(deps, channel, to, firstName(caller.full_name), link, appUrl, role, shortLink)
+  const ok = await deliver(deps, channel, to, firstName(caller.full_name), link, appUrl, role, shortLink, !!teamId)
   if (!ok) {
     // Never leave a live token that nobody received.
     await deps.deleteInvite(id)

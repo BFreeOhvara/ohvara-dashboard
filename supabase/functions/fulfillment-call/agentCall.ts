@@ -7,11 +7,18 @@
 //   agent_hangup  end the call (the agent's leg; the client's leg ends with it)
 //   verify_phone  "Your phone for Kinward calls": a short voice call that reads a 6-digit code (works while
 //                 texting is off). The agent types it in Settings (deedstone_code_confirm, an RPC).
+// P1120 (team agents, Team Leader):
+//   team_call       a team agent's Call: the pre-dial check, then the client waits 60 s for the agent's dial
+//                   (team_call_intent). Returns the agent's own Kinward number; the app opens the phone dialer on it
+//                   and help-voice connects the client from that number in a conference (team.ts). Last tap wins.
+//   team_coach      the Team Leader, already in the call's conference from the browser (fulfillment-voice
+//                   team_call_id): Listen (muted), Whisper (only the agent hears) or Join (both hear).
+//   team_voicemail  play a voicemail left on the agent's own number (the recording, fetched with our Twilio key).
 // Nothing rings while recovery_config.voice_live is off.
 
 import { toE164, type Twilio } from './core.ts'
 
-export const AGENT_ACTIONS = ['agent_call', 'agent_hangup', 'verify_phone'] as const
+export const AGENT_ACTIONS = ['agent_call', 'agent_hangup', 'verify_phone', 'team_call', 'team_coach', 'team_voicemail'] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type Begin = {
@@ -28,10 +35,14 @@ export interface AgentStore {
   saveAgentCall(id: string, patch: Record<string, unknown>): Promise<void>
   codeBegin(agentId: string, phone: string): Promise<string>   // deedstone_code_begin (raises bad_phone / too_many)
   numberFor(agentId: string): Promise<string | null>           // deedstone_from with no log
+  // P1120
+  teamIntent(agentId: string, leadId: string | null, policyId: string | null): Promise<Begin & { dial?: string; conference?: string }>
+  coachCheck(userId: string, callId: string): Promise<{ ok: boolean; reason?: string; conference?: string; agent_call_sid?: string | null }>
+  voicemail(callId: string): Promise<{ agent_id: string; voicemail_sid: string | null } | null>
 }
 // helpUrl: help-voice (it answers the agent's leg and dials the client). from: the old single number (fallback for
 // the code call when the pool is empty).
-export type AgentEnv = { from: string | null; helpUrl: string; configured: boolean }
+export type AgentEnv = { from: string | null; helpUrl: string; configured: boolean; fetchRecording?: (sid: string) => Promise<string | null> }
 
 export class Refused extends Error {
   status: number
@@ -48,6 +59,9 @@ const refuse = (message: string, status: number, code?: string, extra?: Record<s
 // Why a Call can't go now, in the agent's words.
 export const AGENT_WORDS: Record<string, string> = {
   not_agent: 'Only agents can call through Kinward.',
+  not_team: 'Team calling is for team agents.',
+  routing_off: 'Team calling is off right now. Call from your own phone.',
+  no_team_number: 'Your Kinward number isn\'t ready yet.',
   demo: 'This is a sample account: no real calls are placed.',
   not_yours: 'This lead or client isn\'t yours.',
   no_task: 'Pick a lead or client to call.',
@@ -78,8 +92,23 @@ export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv,
   if (role !== 'agent') refuse('Only agents can call through Kinward.', 403, 'not_agent')
   const action = body?.action
   if (!AGENT_ACTIONS.includes(action)) refuse('Unknown action', 400)
+  if (action === 'team_voicemail') return teamVoicemail(store, env, userId, body)
   if (!(await store.voiceLive())) refuse('Calling through Kinward isn\'t on yet.', 409, 'voice_off')
   if (!env.configured) refuse('Calling isn\'t set up yet.', 503, 'not_configured')
+
+  if (action === 'team_call') {
+    const leadId = UUID.test(body.lead_id ?? '') ? body.lead_id : null
+    const policyId = UUID.test(body.policy_id ?? '') ? body.policy_id : null
+    if (!leadId && !policyId) refuse('Pick a lead or client to call.', 400, 'no_task')
+    const b = await store.teamIntent(userId, leadId, policyId)
+    if (!b.ok) {
+      const why = b.reason || 'refused'
+      refuse(AGENT_WORDS[why] ? `Can't call now: ${AGENT_WORDS[why]}` : 'Can\'t call now.', 409, why, { next_at: b.next_at ?? null })
+    }
+    return { ok: true, call_id: b.call_id, dial: b.dial, name: b.name ?? null, wait_secs: TEAM_DIAL_SECS }
+  }
+
+  if (action === 'team_coach') return teamCoach(store, twilio, userId, body)
 
   if (action === 'verify_phone') {
     const phone = toE164(body.phone)
@@ -129,4 +158,47 @@ export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv,
   }
   await store.saveAgentCall(id, { agent_call_sid: res.data.sid })
   return { ok: true, call_id: id, name: b.name ?? null }
+}
+
+// ── P1120: team calls ────────────────────────────────────────────────────────────────────────────────────────────
+export const TEAM_DIAL_SECS = 60
+const MODES = ['listen', 'whisper', 'join'] as const
+
+async function conferenceSid(twilio: Twilio, name: string) {
+  const q = new URLSearchParams({ FriendlyName: name, Status: 'in-progress' })
+  const res = await twilio('GET', `/Conferences.json?${q}`)
+  return res.status < 400 ? (res.data?.conferences?.[0]?.sid ?? null) : null
+}
+
+// The leader's browser leg is already in the conference (joined muted by fulfillment-voice); this switches the mode.
+export async function teamCoach(store: AgentStore, twilio: Twilio, userId: string, body: any) {
+  if (!UUID.test(body?.call_id ?? '')) refuse('call_id required', 400)
+  const mode = body?.mode
+  if (!MODES.includes(mode)) refuse('mode must be listen, whisper or join', 400)
+  const me = String(body?.call_sid ?? '')
+  if (!/^CA[0-9a-zA-Z]{1,64}$/.test(me)) refuse('call_sid required', 400)
+  const c = await store.coachCheck(userId, body.call_id)
+  if (!c.ok) refuse(c.reason === 'ended' ? 'This call has ended.' : 'Not one of your team\'s calls.', c.reason === 'ended' ? 409 : 403, c.reason)
+  if (mode === 'whisper' && !c.agent_call_sid) refuse('The agent isn\'t on the line yet.', 409, 'no_agent')
+  const conf = await conferenceSid(twilio, c.conference!)
+  if (!conf) refuse('The call isn\'t connected yet.', 409, 'no_conference')
+  const res = await twilio('POST', `/Conferences/${conf}/Participants/${me}.json`, mode === 'listen'
+    ? { Muted: 'true', Coaching: 'false' }
+    : mode === 'whisper'
+      ? { Muted: 'false', Coaching: 'true', CallSidToCoach: c.agent_call_sid! }
+      : { Muted: 'false', Coaching: 'false' })
+  if (res.status >= 400) refuse('Couldn\'t switch. Try again.', 502, 'twilio')
+  await store.saveAgentCall(body.call_id, { coach_id: userId, coach_call_sid: me, coach_mode: mode })
+  return { ok: true, mode }
+}
+
+// A voicemail on the agent's own number, as an audio data URL (the recording needs our Twilio key to fetch).
+async function teamVoicemail(store: AgentStore, env: AgentEnv, userId: string, body: any) {
+  if (!UUID.test(body?.call_id ?? '')) refuse('call_id required', 400)
+  const v = await store.voicemail(body.call_id)
+  if (!v || v.agent_id !== userId || !v.voicemail_sid) refuse('Voicemail not found', 404)
+  if (!env.fetchRecording) refuse('Calling isn\'t set up yet.', 503, 'not_configured')
+  const audio = await env.fetchRecording!(v!.voicemail_sid!)
+  if (!audio) refuse('Couldn\'t load the voicemail. Try again.', 502, 'twilio')
+  return { ok: true, audio: `data:audio/mpeg;base64,${audio}` }
 }

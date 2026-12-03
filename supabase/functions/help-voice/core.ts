@@ -35,6 +35,7 @@ import { readTwilioRequest, xmlEsc, type Twilio } from '../_shared/twilio.ts'
 import { bridgeEvent, screen, take, type BridgeStore, type DeedstoneInbound } from './deedstone.ts'
 import { intro, frontDesk, frontDeskStep, frontDeskChoice, hold, key, joinWords, trackUrl, type FrontDeskStore } from './frontdesk.ts'
 import { callbackLine } from '../_shared/frontDesk.js'
+import { teamInbound, teamEvent, TEAM_EVENTS, type TeamStore } from './team.ts'
 export { twilioSignature } from '../_shared/twilio.ts'
 
 export type HelpStatus = 'ringing' | 'live' | 'transferring' | 'transferred' | 'no_answer' | 'ended'
@@ -92,6 +93,7 @@ export interface RouteStore {
   isCron(secret: string): Promise<boolean>
   // P916: a call to a Kinward number tries the caller's own agent first (deedstone.ts).
   deedstone?: DeedstoneInbound
+  team?: TeamStore   // P1120: team agents' own numbers (team.ts)
   // P932: the hold line and the AI front desk (frontdesk.ts). Without it callers wait in the conference as before.
   frontDesk?: FrontDeskStore & { settings(): Promise<Parameters<typeof trackUrl>[0]> }
 }
@@ -101,7 +103,7 @@ export interface RouteStore {
 export const AFTER_HOURS = 'Thanks for calling. Our team is away for the night. We will call you back after 8 AM Central.'
 
 // trackingNumber: HELP_TRACKING_NUMBER (read-only config), the VA legs' From.
-export type Env = { authToken: string | null; publicUrl: string; trackingNumber?: string | null; holdBase?: string | null }
+export type Env = { authToken: string | null; publicUrl: string; trackingNumber?: string | null; holdBase?: string | null; ringbackUrl?: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SID = /^CA[0-9a-zA-Z]{1,64}$/
@@ -191,6 +193,11 @@ async function inbound(store: Store, twilio: Twilio | null, env: Env, form: Reco
   if (!(await store.voiceLive())) return twiml('<Hangup/>')
   const callSid = form.CallSid || ''
   if (!SID.test(callSid)) return twiml('<Hangup/>')
+  // P1120: a team agent's own number: their call-through dial, or a client calling them back (team.ts).
+  if (route?.team && twilio) {
+    const t = await teamInbound(route.team, twilio, teamEnv(env), form)
+    if (t) return t
+  }
   // P924: clients reach our team, not the agent. A Kinward number no longer rings the agent first (P916's
   // inboundToAgent stays for the agent's own outbound bridge); the VA live-transfers or books the agent instead.
   if (route) return inboundRouted(store, route, env, form)
@@ -472,6 +479,8 @@ async function cronTimeout(store: Store, twilio: Twilio | null, callSid: string)
   return Response.json({ ok: true, ended: !!ended })
 }
 
+const teamEnv = (env: Env) => ({ publicUrl: env.publicUrl, ringbackUrl: env.ringbackUrl || 'https://portal.ohvara.com/audio/ringback.mp3' })
+
 export async function handle(req: Request, store: Store, twilio: Twilio | null, env: Env, route?: RouteStore, bridge?: BridgeStore): Promise<Response> {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
   const cron = req.headers.get('x-ohvara-cron')
@@ -492,6 +501,13 @@ export async function handle(req: Request, store: Store, twilio: Twilio | null, 
   // P916: an agent's Call through Kinward (the agent's leg, then the client).
   if (event.startsWith('ds_bridge') || event === 'ds_client_leg' || event === 'ds_agent_leg') {
     return bridge ? bridgeEvent(event, q, form, bridge, env.publicUrl) : twiml('<Hangup/>')
+  }
+
+  // P1120: team calls (team.ts). Servicing agents' missed calls go to the VA desk.
+  if (TEAM_EVENTS.includes(event)) {
+    if (!route?.team) return twiml('<Hangup/>')
+    return teamEvent(event, q, form, route.team, twilio, teamEnv(env), async () =>
+      (await store.voiceLive()) ? inboundRouted(store, route, env, form) : twiml('<Hangup/>'))
   }
 
   // P932: the hold music, for a VA's hold on a merge call (fulfillment-call HoldUrl) and any other participant hold.

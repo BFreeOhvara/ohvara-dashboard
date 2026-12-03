@@ -15,7 +15,8 @@
 //   { action: 'check', token }  → { valid, role, email, by_text, pay_per_cancel_cents } (role: agent | fulfillment | admin, P1004)
 //     or { valid: false, reason: 'expired' | 'used' | 'invalid' } — the signup page's load gate
 //     (email = the address an agent-sent email invite is locked to, else null)
-//   { action: 'claim', token, full_name, email, password[, username] }
+//   { action: 'code', token } → texts a 6-digit code to the phone a Team Leader's text invite went to (P1120)
+//   { action: 'claim', token, full_name, email, password[, username][, code] }
 //     → validates the token again, creates the auth user with the REAL email
 //       (not the legacy @ohvara.internal synthetic), marks the invite used.
 //       Prompt 720: the Join form no longer asks for a username, so it's
@@ -45,7 +46,7 @@ function json(body: unknown, status = 200) {
 async function fetchInvite(adminClient: ReturnType<typeof createClient>, token: string) {
   const { data, error } = await adminClient
     .from('rep_invites')
-    .select('id, role, expires_at, used_at, created_by, channel, invited_email')
+    .select('id, role, expires_at, used_at, created_by, channel, invited_email, invited_phone, team_id, code_hash, code_expires_at, code_tries, code_sent')
     .eq('token', token)
     .maybeSingle()
   if (error || !data) return { invite: null, reason: 'invalid' }
@@ -57,7 +58,37 @@ async function fetchInvite(adminClient: ReturnType<typeof createClient>, token: 
     const { data: by } = await adminClient.from('profiles').select('*').eq('id', data.created_by).maybeSingle()
     if (!(by?.role === 'admin' && by?.is_active && by?.is_owner === true)) return { invite: null, reason: 'invalid' }
   }
-  return { invite: data, reason: null }
+  // P1120: a Team Leader's invite counts only while the person who sent it still leads that team; otherwise it's a
+  // plain agent invite (no team).
+  let team: { id: string; name: string } | null = null
+  if (data.team_id && data.role === 'agent') {
+    const { data: led } = await adminClient.rpc('agent_team_led_by', { p_user: data.created_by })
+    if (led === data.team_id) {
+      const { data: t } = await adminClient.from('agent_teams').select('id, name').eq('id', data.team_id).maybeSingle()
+      if (t) team = t as { id: string; name: string }
+    }
+  }
+  return { invite: { ...data, team, needs_code: !!team && data.channel === 'sms' && !!data.invited_phone }, reason: null }
+}
+
+// P1120: the code that proves the person joining holds the phone a team text invite went to.
+const CODE_MINS = 10, CODE_TRIES = 5, CODE_SENDS = 5
+async function codeHash(code: string, inviteId: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${code}:${inviteId}`))
+  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('')
+}
+async function sendCode(adminClient: ReturnType<typeof createClient>, to: string, code: string) {
+  const sid = Deno.env.get('RECOVERY_TWILIO_ACCOUNT_SID') ?? Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
+  const tok = Deno.env.get('RECOVERY_TWILIO_AUTH_TOKEN') ?? Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
+  const svc = Deno.env.get('TWILIO_MESSAGING_SERVICE_SID')
+  const { data: cfg } = await adminClient.from('recovery_config').select('sms_live, invite_sms_live').maybeSingle()
+  if (!sid || !tok || !svc || !cfg?.sms_live || !cfg?.invite_sms_live) return false
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${btoa(`${sid}:${tok}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ To: to, MessagingServiceSid: svc, Body: `Ohvara: your code to join is ${code}. It expires in ${CODE_MINS} minutes.` }),
+  }).catch(() => null)
+  return !!res?.ok
 }
 
 Deno.serve(async (req) => {
@@ -105,7 +136,23 @@ Deno.serve(async (req) => {
     return json({
       valid: true, role: invite.role, email: invite.invited_email ?? null,
       by_text: invite.channel === 'sms', pay_per_cancel_cents: pay,
+      team: invite.team?.name ?? null, needs_code: invite.needs_code,
+      phone_end: invite.needs_code ? String(invite.invited_phone).slice(-4) : null,
     })
+  }
+
+  if (action === 'code') {
+    if (!invite) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    if (!invite.needs_code) return json({ error: 'No code needed for this invite.' }, 400)
+    if ((invite.code_sent ?? 0) >= CODE_SENDS) return json({ error: 'Too many codes. Ask your team leader for a new invite.' }, 429)
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0')
+    const { error: upErr } = await adminClient.from('rep_invites').update({
+      code_hash: await codeHash(code, invite.id), code_expires_at: new Date(Date.now() + CODE_MINS * 60e3).toISOString(),
+      code_tries: 0, code_sent: (invite.code_sent ?? 0) + 1,
+    }).eq('id', invite.id).is('used_at', null)
+    if (upErr) return json({ error: 'Couldn’t send the code. Try again.' }, 500)
+    if (!(await sendCode(adminClient, invite.invited_phone, code))) return json({ error: 'Couldn’t text the code. Try again in a minute.' }, 502)
+    return json({ ok: true })
   }
 
   if (action === 'claim') {
@@ -123,6 +170,18 @@ Deno.serve(async (req) => {
     }
     if (password.length < 8) {
       return json({ error: 'Password must be at least 8 characters' }, 400)
+    }
+    // P1120: a team text invite only works for the phone it went to: the code texted there.
+    if (invite.needs_code) {
+      const code = String(body.code ?? '').replace(/\D/g, '')
+      if (!invite.code_hash || !invite.code_expires_at || new Date(invite.code_expires_at) <= new Date()) {
+        return json({ error: 'Send yourself a code first.', code: 'code_needed' }, 400)
+      }
+      if ((invite.code_tries ?? 0) >= CODE_TRIES) return json({ error: 'Too many tries. Send a new code.', code: 'code_needed' }, 400)
+      if (code.length !== 6 || (await codeHash(code, invite.id)) !== invite.code_hash) {
+        await adminClient.from('rep_invites').update({ code_tries: (invite.code_tries ?? 0) + 1 }).eq('id', invite.id)
+        return json({ error: 'That code isn’t right.', code: 'bad_code' }, 400)
+      }
     }
     // Prompt 731: an invite an agent sent by email only works for that address.
     if (invite.invited_email && email.trim().toLowerCase() !== invite.invited_email.toLowerCase()) {
@@ -211,6 +270,20 @@ Deno.serve(async (req) => {
         .update({ upline_id: invite.created_by })
         .eq('id', data.user.id)
       if (uplineError) console.error('profiles upline_id update failed:', uplineError.message)
+    }
+
+    // P1120: a Team Leader's invite puts the account on the team (team prices from the start). A text invite proved
+    // the phone with the code, so it's the agent's Kinward cell already. Non-fatal: admin can fix it on Teams.
+    if (invite.team) {
+      const { error: teamErr } = await adminClient.rpc('agent_team_put', {
+        p_agent: data.user.id, p_team: invite.team.id, p_how: 'invite', p_by: invite.created_by,
+      })
+      if (teamErr) console.error('agent_team_put failed:', teamErr.message)
+      if (invite.needs_code) {
+        const { error: cellErr } = await adminClient.from('deedstone_agent_lines')
+          .upsert({ agent_id: data.user.id, call_phone: invite.invited_phone, call_phone_at: new Date().toISOString() }, { onConflict: 'agent_id' })
+        if (cellErr) console.error('team cell save failed:', cellErr.message)
+      }
     }
 
     // Prompt 781: a text invite never knew this email, so it starts
