@@ -42,10 +42,13 @@ create function pg_temp.pl(x uuid) returns public.agent_billing_plans language s
   select * from public.agent_billing_plans where agent_id = x
 $$;
 
+-- P1116 (295_p1116_new_pricing.sql): v4 replaced the Starter/Growth/Pro bands (v3) with ONE Fresh leads plan, servicing apart, 10% fee, and
+-- set days_ahead 2 -> 1. This file tests the v3 rules (bands, servicing included, 2 days of spend up front, 12%), which still serve
+-- agents on v1-v3 books, so v4 is dated far in the future and days_ahead is set back to 2 here.
 alter table public.billing_price_book disable trigger billing_price_book_block;
-update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' else date '2026-11-02' end;
+update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' when 3 then date '2026-11-02' else date '2030-01-01' end;
 alter table public.billing_price_book enable trigger billing_price_book_block;
-update public.billing_settings set founding_count = 0, charge_mode = 'nightly';
+update public.billing_settings set founding_count = 0, charge_mode = 'nightly', days_ahead = 2;
 select pg_temp.day('2026-11-09');
 
 -- ── a. quotes for each mix (prices unchanged) ───────────────────────────────
@@ -137,8 +140,10 @@ select throws_ok($$ select public.billing_product_remove('reactivation', pg_temp
 
 -- ── h. revenue by product; doors ────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"a9550000-0000-4000-8000-00000000000e","role":"authenticated"}', true), set_config('role', 'authenticated', true);
-select is((public.admin_billing_revenue('2026-11-01', '2026-11-30'))->'by_product'->>'servicing', (49900 + 49900 + 49900)::text, 'h1 November servicing: Ann, Ben, Cy');
-select is((public.admin_billing_revenue('2026-11-01', '2026-11-30'))->'by_product'->>'setup', (29900 * 5)::text, 'h2 setup: Ann, Ben (x2: servicing, then Leads), Cy, Dee');
+-- Stale-test fix: revenue by product filters on the charge's updated_at (the real clock, not ohvara.today), so a fixed Nov 2026 range
+-- stopped matching once the real date left November. The whole test timeline is paid in this file, so the range is wide open.
+select is((public.admin_billing_revenue('2000-01-01', '2100-01-01'))->'by_product'->>'servicing', (49900 + 49900 + 49900)::text, 'h1 November servicing: Ann, Ben, Cy');
+select is((public.admin_billing_revenue('2000-01-01', '2100-01-01'))->'by_product'->>'setup', (29900 * 5)::text, 'h2 setup: Ann, Ben (x2: servicing, then Leads), Cy, Dee');
 reset role;
 select set_config('request.jwt.claims', '', true);
 select ok(not has_function_privilege('authenticated', 'public.billing_product_add(text,text,integer,uuid)', 'execute'), 'h3 adding goes through lead-spend only');

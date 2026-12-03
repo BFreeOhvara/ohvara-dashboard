@@ -114,8 +114,9 @@ begin
   update recovery_config set ai_caller_live = false;
   ok := coalesce(t_reason, '') <> 'agent_not_on';
   res := res || ('AI caller past the agent check for paid: ' || case when ok then 'ok' else 'FAIL (' || coalesce(t_by, '') || '/' || coalesce(t_reason, '') || ')' end); if ok then pass := pass + 1; else fail := fail + 1; end if;
-  ok := servicing_active(me);
-  res := res || ('paid Leads has servicing: ' || case when ok then 'ok' else 'FAIL' end); if ok then pass := pass + 1; else fail := fail + 1; end if;
+  -- P1116 (295_p1116_new_pricing.sql): "Servicing is no longer included with Fresh leads" (v4 sells it apart), so paid Leads alone is NOT servicing.
+  ok := not servicing_active(me);
+  res := res || ('paid Leads has no servicing (sold apart since P1116): ' || case when ok then 'ok' else 'FAIL' end); if ok then pass := pass + 1; else fail := fail + 1; end if;
 
   raise exception 'P1114 RESULTS (% failed):%', fail,
     (select string_agg(chr(10) || case when e like '%: ok' then 'PASS ' || left(e, -4) else 'FAIL ' || e end, '' order by n)

@@ -1,7 +1,7 @@
--- p909_final_pricing — pgTAP checks for p909_final_pricing.sql: price book version 3 (plans by daily spend band, 12% of
--- lead spend, servicing by book size), the $500 max and admin override, the nightly card charge (spend x 1.12, the
--- true-up credit, declined → ads off the next day → morning retry → a passed day let go), the 50 included added
--- clients, the founding lock, the admin revenue split and the grants.
+-- p909_final_pricing — pgTAP checks for the P909 billing engine, now run against price book v4 (P1116, 295_p1116_new_pricing.sql: one Fresh
+-- leads plan, 10% of lead spend, servicing by book size at +$299 per 100), the $500 max and admin override, the nightly card charge
+-- (spend x 1.10, the true-up credit, declined → ads off the next day → morning retry → a passed day let go), the founding lock,
+-- the admin revenue split and the grants.
 --
 -- RUN: `npm run test:sql -- supabase/tests/p909_final_pricing.sql` (PGlite, in memory). Never against live.
 
@@ -34,9 +34,9 @@ $$;
 create function pg_temp.as_owner() returns void language sql as $$
   select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
 $$;
--- Days counted from the day version 3 took effect (the day the migration was applied).
+-- P1116 (295_p1116_new_pricing.sql): price book v4 is now in effect, so days are counted from the day version 4 took effect.
 create function pg_temp.e(n int) returns date language sql as $$
-  select effective_from + n from public.billing_price_book where version = 3
+  select effective_from + n from public.billing_price_book where version = 4
 $$;
 create function pg_temp.day(n int) returns void language sql as $$ select set_config('ohvara.today', pg_temp.e(n)::text, true) $$;
 create function pg_temp.runs(a uuid, k text) returns text language sql as $$ select public.billing_runs(a)->>k $$;
@@ -60,16 +60,18 @@ update public.billing_settings set days_ahead = 1 where id;
 
 
 -- ── a. price book version 3 ─────────────────────────────────────────────────
-select is((public.price_book()->>'version')::int, 3, 'a1 version 3 is in effect from the day it was applied');
+-- P1116 (295): v4 is the book in effect; v1-v3 are kept (append-only).
+select is((public.price_book()->>'version')::int, 4, 'a1 version 4 is in effect from the day it was applied');
 select is(public.price_book()->>'status', 'final', 'a2 final');
-select is((select count(*)::int from public.billing_price_book where version in (1, 2)), 2, 'a3 versions 1 and 2 are kept');
+select is((select count(*)::int from public.billing_price_book where version in (1, 2, 3)), 3, 'a3 versions 1, 2 and 3 are kept');
+-- P1116 (295): one 'leads' plan for every spend ($50-$500 slider), no Starter/Growth/Pro bands.
 select is((select string_agg(public.billing_tier_for(c)->>'key', ',' order by c) from unnest(array[5000, 7500, 7600, 10000, 20000, 20100, 50000]) c),
-          'starter,starter,growth,growth,growth,pro,pro', 'a4 bands: $50 $75 Starter, $76 $100 $200 Growth, $201 $500 Pro');
+          'leads,leads,leads,leads,leads,leads,leads', 'a4 one Fresh leads plan at every spend from $50 to $500');
 select is((select string_agg(public.billing_tier_for(c)->>'monthly_cents', ',' order by c) from unnest(array[5000, 7600, 20100]) c),
-          '69900,149900,299900', 'a5 $699, $1,499, $2,999 a month');
-select is(public.billing_tier_for(3000)->>'key', 'starter', 'a6 under $50 reads as Starter');
-select is(public.billing_tier_for(60000)->>'key', 'pro', 'a7 over $500 (an admin raise) reads as Pro');
-select is((public.price_book()->>'lead_fee_rate')::numeric, 0.12, 'a8 12% of lead spend');
+          '69900,69900,69900', 'a5 $699 a month at any spend');
+select is(public.billing_tier_for(3000)->>'key', 'leads', 'a6 under $50 reads as the one plan');
+select is(public.billing_tier_for(60000)->>'key', 'leads', 'a7 over $500 (an admin raise) reads as the one plan');
+select is((public.price_book()->>'lead_fee_rate')::numeric, 0.10, 'a8 10% of lead spend (P1116, was 12%)');
 select is(public.price_book()->'setup', '{"mode": "fee", "fee_cents": 29900, "min_months": 0, "refundable": false}'::jsonb, 'a9 $299 setup once, not refunded');
 
 -- ── b. grants ───────────────────────────────────────────────────────────────
@@ -94,19 +96,19 @@ select pg_temp.as_user('a9090000-0000-4000-8000-000000000001');
 select is(public.admin_billing_max_daily_set('a9090000-0000-4000-8000-00000000000c', 60000), 60000, 'c7 admin raises one agent to $600');
 select pg_temp.as_owner();
 select is((public.lead_spend_set(60000, 0, 'a9090000-0000-4000-8000-00000000000c'))->>'from', pg_temp.e(1)::text, 'c8 and that agent can now set $600');
-select is((select tier_key from public.agent_billing_plans where agent_id = 'a9090000-0000-4000-8000-00000000000a'), 'growth', 'c9 $100 a day is Growth');
+select is((select tier_key from public.agent_billing_plans where agent_id = 'a9090000-0000-4000-8000-00000000000a'), 'leads', 'c9 $100 a day is the one Fresh leads plan (P1116, 295: no bands)');
 select public.lead_spend_set(10000, 0, 'a9090000-0000-4000-8000-00000000000b');
 select public.lead_spend_set(10000, 0, 'a9090000-0000-4000-8000-00000000000f');
 
 -- ── d. the nightly charge ───────────────────────────────────────────────────
 select is(public.lead_spend_nightly(), 3, 'd1 tonight: one charge each for the three agents with a card and a spend');
-select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).amount_cents, 11200, 'd2 $100 a day is charged $112');
-select is(((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).spend_cents, (pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).fee_cents), (10000, 1200), 'd3 $100 spend + $12 (12%)');
-select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000b', 1)).amount_cents, 11200, 'd4 agent B has no pilot (252): spend plus the 12% like everyone');
+select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).amount_cents, 11000, 'd2 $100 a day is charged $110 (P1116, 295: 10% fee)');
+select is(((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).spend_cents, (pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 1)).fee_cents), (10000, 1000), 'd3 $100 spend + $10 (10%)');
+select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000b', 1)).amount_cents, 11000, 'd4 agent B has no pilot (252): spend plus the 10% like everyone');
 select is((select count(*)::int from public.lead_spend_charges where agent_id = 'a9090000-0000-4000-8000-00000000000c'), 0, 'd5 no card: nothing charged');
 select is(public.lead_spend_nightly(), 0, 'd6 running it again makes no second charge');
 select is((pg_temp.pay('a9090000-0000-4000-8000-00000000000a', 1, 'paid'))->>'status', 'paid', 'd7 approved');
-select is(public.lead_spend_balance('a9090000-0000-4000-8000-00000000000a'), 10000, 'd8 the spend lands in the wallet, the 12% doesn''t');
+select is(public.lead_spend_balance('a9090000-0000-4000-8000-00000000000a'), 10000, 'd8 the spend lands in the wallet, the 10% doesn''t');
 select is(pg_temp.runs('a9090000-0000-4000-8000-00000000000a', 'lead_spend'), 'off', 'd9 today stays off: the new spend starts tomorrow');
 select pg_temp.pay('a9090000-0000-4000-8000-00000000000b', 1, 'paid');
 select pg_temp.day(1);
@@ -121,7 +123,7 @@ select pg_temp.day(2);
 select public.lead_spend_record_delivered('a9090000-0000-4000-8000-00000000000a', 'appts', pg_temp.e(1), 9000);
 select is(public.lead_spend_credit('a9090000-0000-4000-8000-00000000000a'), 1000, 'e1 $10 credit from yesterday');
 select is(public.lead_spend_nightly() >= 1, true, 'e2 tonight''s charges are made');
-select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 3)).amount_cents, 10080, 'e3 tonight: $90 + 12% = $100.80 ($11.20 less)');
+select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 3)).amount_cents, 9900, 'e3 tonight: $90 + 10% = $99.00 ($11.00 less; P1116, 295)');
 select is((pg_temp.ch('a9090000-0000-4000-8000-00000000000a', 3)).credit_cents, 1000, 'e4 with the $10 credit shown');
 select pg_temp.pay('a9090000-0000-4000-8000-00000000000a', 3, 'paid');
 
@@ -169,21 +171,22 @@ select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000d')->
 select pg_temp.added('a9090000-0000-4000-8000-00000000000d', 20, 'agent_added');
 select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000d')->>'membership_cents')::int, 49900, 'h2 100 clients: $499');
 select pg_temp.added('a9090000-0000-4000-8000-00000000000d', 150, 'ohvara');
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000d')->>'membership_cents')::int, 89900, 'h3 250 clients: $499 + 2 x $200 = $899');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000d')->>'membership_cents')::int, 109700, 'h3 250 clients: $499 + 2 x $299 = $1,097 (P1116, 295: +$299 per extra 100)');
 select is(jsonb_array_length(public.agent_membership_due('a9090000-0000-4000-8000-00000000000d')->'lines') >= 2, true, 'h4 the extra clients are their own line');
 
--- Lead plans: sold clients are included, plus 50 the agent adds.
+-- P1116 (295): Fresh leads no longer includes servicing or counts clients, so added clients on a lead plan cost nothing extra;
+-- the per-100 steps (+$299) are Servicing's, tested below on agent D (250 clients: 150 over the 100 included = 2 steps).
 select public.lead_spend_set(10000, 0, 'a9090000-0000-4000-8000-00000000000e');
 select pg_temp.added('a9090000-0000-4000-8000-00000000000e', 120, 'ohvara');
 select pg_temp.added('a9090000-0000-4000-8000-00000000000e', 50, 'agent_added');
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'extra_clients_cents')::int, 0, 'h5 sold clients + 50 added: nothing extra');
-select pg_temp.as_user('a9090000-0000-4000-8000-00000000000e');
-select is(public.billing_added_clients_quote(1)->>'change_cents', '20000', 'h6 Add clients: the 51st costs +$200 a month');
-select is(public.billing_added_clients_quote(100)->>'change_cents', '20000', 'h7 100 more (150 added) is still +$200');
-select is(public.billing_added_clients_quote(101)->>'change_cents', '40000', 'h8 101 more (151 added) is +$400');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'extra_clients_cents')::int, 0, 'h5 lead plan: sold clients + added clients, nothing extra');
+select pg_temp.as_user('a9090000-0000-4000-8000-00000000000d');
+select is(public.billing_added_clients_quote(50)->>'change_cents', '0', 'h6 Servicing: 50 more (300 total) is still inside the 2 paid steps');
+select is(public.billing_added_clients_quote(51)->>'change_cents', '29900', 'h7 51 more (301 total) is +$299 a month (P1116, 295)');
+select is(public.billing_added_clients_quote(151)->>'change_cents', '59800', 'h8 151 more (401 total) is +$598');
 select pg_temp.as_owner();
 select pg_temp.added('a9090000-0000-4000-8000-00000000000e', 1, 'agent_added');
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'membership_cents')::int, 149900 + 20000, 'h9 Growth + one extra 100');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'membership_cents')::int, 69900, 'h9 Fresh leads: $699 flat however many clients are added (P1116, 295)');
 
 -- ── i. founding agents ──────────────────────────────────────────────────────
 select is((select founding_no from public.agent_billing_plans where agent_id = 'a9090000-0000-4000-8000-00000000000a'), 1, 'i1 the first paying agent is founding agent 1');
@@ -194,15 +197,15 @@ select is((public.admin_billing_settings_save('{"founding_count": 1}'::jsonb)->>
 select pg_temp.as_owner();
 update public.agent_billing_plans set paid_start = pg_temp.e(5) where agent_id = 'a9090000-0000-4000-8000-00000000000e';
 select is((select founding_no from public.agent_billing_plans where agent_id = 'a9090000-0000-4000-8000-00000000000e'), null::int, 'i5 past the count: no founding place');
--- A later price (version 4: Growth $1,599) doesn't reach the founding agent until their lock ends.
+-- P1116 (295): there is one Fresh leads plan now (tiers[0]). A later price (version 5: $799) doesn't reach the founding agent until their lock ends.
 select pg_temp.as_user('a9090000-0000-4000-8000-000000000001');
-select public.admin_price_book_save(jsonb_set(public.price_book(), '{tiers,1,monthly_cents}', '159900'), pg_temp.e(6), 'test: higher Growth');
+select public.admin_price_book_save(jsonb_set(public.price_book(), '{tiers,0,monthly_cents}', '79900'), pg_temp.e(6), 'test: higher Fresh leads price');
 select pg_temp.as_owner();
 select pg_temp.day(6);
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000a')->>'plan_cents')::int, 149900, 'i6 the founding agent keeps $1,499');
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'plan_cents')::int, 159900, 'i7 a later agent pays the new price');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000a')->>'plan_cents')::int, 69900, 'i6 the founding agent keeps $699');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000e')->>'plan_cents')::int, 79900, 'i7 a later agent pays the new price');
 select set_config('ohvara.today', ((select founding_until from public.agent_billing_plans where agent_id = 'a9090000-0000-4000-8000-00000000000a') + 1)::text, true);
-select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000a')->>'plan_cents')::int, 159900, 'i8 after the lock ends, the new price');
+select is((public.agent_membership_due('a9090000-0000-4000-8000-00000000000a')->>'plan_cents')::int, 79900, 'i8 after the lock ends, the new price');
 select pg_temp.day(6);
 
 -- ── j. reads ────────────────────────────────────────────────────────────────
@@ -213,9 +216,9 @@ select is(public.my_billing()->'card'->>'label', 'Visa ending 4242', 'j3 and the
 select ok(public.my_billing()->'next_charge' ? 'total_cents', 'j4 and tonight''s charge');
 select pg_temp.as_user('a9090000-0000-4000-8000-000000000001');
 select is((select (r->>'lead_fee_cents')::int from jsonb_array_elements(public.admin_billing_revenue(pg_temp.e(0), pg_temp.e(10))->'agents') r where r->>'agent_id' = 'a9090000-0000-4000-8000-00000000000a'),
-          (select sum(fee_cents)::int from public.lead_spend_charges where agent_id = 'a9090000-0000-4000-8000-00000000000a' and kind = 'nightly' and status = 'paid'), 'j5 admin revenue: the 12% on its own');
+          (select sum(fee_cents)::int from public.lead_spend_charges where agent_id = 'a9090000-0000-4000-8000-00000000000a' and kind = 'nightly' and status = 'paid'), 'j5 admin revenue: the 10% on its own');
 select is((select (r->>'lead_fee_cents')::int from jsonb_array_elements(public.admin_billing_revenue(pg_temp.e(0), pg_temp.e(10))->'agents') r where r->>'agent_id' = 'a9090000-0000-4000-8000-00000000000b'),
-          (select sum(fee_cents)::int from public.lead_spend_charges where agent_id = 'a9090000-0000-4000-8000-00000000000b' and kind = 'nightly' and status = 'paid'), 'j6 B (no pilot, 252) pays the 12% like everyone');
+          (select sum(fee_cents)::int from public.lead_spend_charges where agent_id = 'a9090000-0000-4000-8000-00000000000b' and kind = 'nightly' and status = 'paid'), 'j6 B (no pilot, 252) pays the 10% like everyone');
 select ok((select (r->>'plan_fee_cents')::int from jsonb_array_elements(public.admin_billing_revenue(pg_temp.e(0), pg_temp.e(10))->'agents') r where r->>'agent_id' = 'a9090000-0000-4000-8000-00000000000a') > 0,
           'j7 and the plan fee apart');
 select pg_temp.as_user('a9090000-0000-4000-8000-00000000000a');

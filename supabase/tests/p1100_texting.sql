@@ -122,8 +122,9 @@ select is((public.reactivation_tick() ->> 'off'), 'true', 'e5 reactivation_live 
 update public.recovery_config set reactivation_live = true;
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 6, 'e6 six first texts queued');
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id is not null), 0, 'e7 nobody is dialed');
+-- 294_kinward_a2p_texts.sql: the first text now opens "Hi {first}, this is Kinward Protection." (the lead-facing name, no rep name).
 select is((select count(*)::int from public.sms_outbox
-            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, it''s Ana with Kinward%mortgage protection%Reply STOP to opt out.'),
+            where purpose = 'rx_d0' and priority = 4 and body like 'Hi P_, this is Kinward Protection.%mortgage protection%Reply STOP to opt out.'),
           6, 'e8 each first text: priority 4, names Kinward and the lead type, says Reply STOP to opt out');
 select is((select status || ':' || txt_step from pg_temp.c(1)), 'texting:1', 'e9 the person is in the campaign, step 1');
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 0, 'e10 nothing more until the day-1 text is due');
@@ -137,7 +138,7 @@ select is((select count(*)::int from public.sms_outbox where purpose = 'rx_d1' a
 select is((public.reactivation_text_reply('+15127100001', 'SMf1', 'Yes call me', 'interested', null, 'keyword') ->> 'action'), 'hot_lead', 'f1 interested + agent can call now → hot lead');
 select is((select count(*)::int from public.sms_outbox where contact_id = (pg_temp.c(1)).id and purpose in ('rx_link', 'rx_retext')), 0, 'f2 no booking link with a hot lead');
 select is((select status from public.sms_outbox where contact_id = (pg_temp.c(1)).id and purpose = 'rx_d1'), 'cancelled', 'f3 any reply stops the campaign');
-select is((select kind || ':' || status || ':' || amount_cents from public.reactivation_deliveries where contact_id = (pg_temp.c(1)).id), 'hot_lead:charging:2000', 'f4 a hot lead is a $20 delivery');
+select is((select kind || ':' || status || ':' || amount_cents from public.reactivation_deliveries where contact_id = (pg_temp.c(1)).id), 'hot_lead:charging:1500', 'f4 a hot lead is a $15 delivery (P1116, 295_p1116_new_pricing.sql: was $20)');
 select pg_temp.as_user('a1100000-0000-4000-8000-00000000000a');
 select is(jsonb_array_length(public.my_hot_leads()), 0, 'f5 the agent can''t see who it is before the charge goes through');
 select pg_temp.as_owner();
@@ -166,7 +167,7 @@ select is((select inbound_stage || ':' || (appointment_at = (select s from p1100
 
 -- P1 again: already paid as a hot lead, now books → free. Charged once, ever.
 select is((public.reactivation_text_reply('+15127100001', 'SMf4', 'ok 2pm', 'time', (select s from public.reactivation_text_slots((pg_temp.c(1)).id, 3, 3) s offset 2 limit 1), 'ai') ->> 'action'), 'booked', 'f18 the hot lead books');
-select is((select string_agg(status || ':' || amount_cents, ',' order by created_at) from public.reactivation_deliveries where contact_id = (pg_temp.c(1)).id), 'paid:2000,free_rebook:0', 'f19 the booking is free: one charge per person');
+select is((select string_agg(status || ':' || amount_cents, ',' order by created_at) from public.reactivation_deliveries where contact_id = (pg_temp.c(1)).id), 'paid:1500,free_rebook:0', 'f19 ($15 delivery, P1116) the booking is free: one charge per person');
 select is((select count(*)::int from public.lead_spend_charges c join public.reactivation_deliveries d on d.charge_id = c.id where d.contact_id = (pg_temp.c(1)).id), 1, 'f20 one charge row');
 
 -- P3: not now → paused, one check-in after 30 days; then STOP.

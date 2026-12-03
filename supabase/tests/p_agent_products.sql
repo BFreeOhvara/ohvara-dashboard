@@ -298,6 +298,11 @@ reset role;
 drop policy p_ap_agent_update on public.policies;
 
 -- ── f. The VA path: a fulfillment user inserting for the agent ──────────────
+-- 276 (P1013, hidden accounts) narrowed profiles_select: a non-admin sees an agent only once the agent is "listed" (paying or
+-- paid before). policies_insert_va (175) still exists, but its "active agent" subquery reads profiles as the VA, so a VA can only
+-- insert for a listed agent. The test agent here is unpaid and so hidden; make it listed (billing_status 'active') for section f/g.
+reset role;
+update public.profiles set billing_status = 'active' where id = 'aaaaaaaa-aaaa-4aaa-8a01-00000000000a';
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8a01-000000000001","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
 select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'policies' and policyname = 'policies_insert_va'),

@@ -1,4 +1,4 @@
--- p957_reactivation — pgTAP checks for 269_reactivation_per_delivered.sql: free to upload, $20 per delivered
+-- p957_reactivation — pgTAP checks for 269_reactivation_per_delivered.sql: free to upload, per delivered ($15 since P1116; was $20)
 -- appointment or live call, the card check (prepaid, shared card), pay before the lead shows, a declined charge pauses
 -- every list until it's paid, transfers under 30 s are free, one charge per person (free rebook after a no-show),
 -- new-account limits, duplicate people flagged, texts only after a yes on the call, and the admin's watch list.
@@ -60,7 +60,8 @@ on conflict (agent_id) do update set states = excluded.states, licensed_states =
 
 -- ── a. free upload, new-account limits ─────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
-select is((public.reactivation_terms() ->> 'delivered_cents')::int, 2000, 'a1 $20 per delivered');
+-- P1116 (295_p1116_new_pricing.sql): reactivation_settings.delivered_cents 2000 -> 1500 ($15 per booked appointment or hot lead).
+select is((public.reactivation_terms() ->> 'delivered_cents')::int, 1500, 'a1 $15 per delivered (P1116, was $20)');
 select is((public.reactivation_terms() -> 'limits' ->> 'max_callable')::int, 300, 'a2 a new account: up to 300 people');
 create temp table p957_a1 as select public.reactivation_create('Big pack', pg_temp.rows(350, 0), true) as r;
 select is((select (r ->> 'callable')::int || ':' || (r -> 'removed' ->> 'over_limit') || ':' || (r ->> 'amount_cents') from p957_a1), '300:50:0',
@@ -102,7 +103,7 @@ create temp table p957_ppl as select id, row_number() over (order by phone) n fr
 create temp table p957_c as select pg_temp.dial((select id from p957_ppl where n = 1)) as call1;
 select is((public.ai_caller_result((select call1 from p957_c), 'booked', jsonb_build_object('booked_for', now() + interval '2 days')) -> 'delivery' ->> 'status'), 'pending', 'd1 booked → a delivery');
 select is((select kind || ':' || amount_cents || ':' || status from public.lead_spend_charges where agent_id = 'a9570000-0000-4000-8000-00000000000a'),
-          'reactivation_delivery:2000:due', 'd2 one $20 charge made at once');
+          'reactivation_delivery:1500:due', 'd2 one $15 charge made at once (P1116, 295)');
 select is((select status from public.reactivation_deliveries where call_id = (select call1 from p957_c)), 'charging', 'd3 the delivery waits for it');
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
 select is((select count(*)::int from public.leads where reactivation_id is not null), 0, 'd4 before the charge is paid the agent sees nobody');

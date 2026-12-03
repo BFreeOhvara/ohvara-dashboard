@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', 'p910_' || u.n || '@example.invalid',
@@ -20,7 +20,7 @@ update public.profiles set role = 'agent', is_active = true, billing_status = 'a
 update public.profiles set is_active = false where role = 'agent' and id::text not like 'a9100000-%';
 
 create function pg_temp.e(n int) returns date language sql as $$
-  select effective_from + n from public.billing_price_book where version = 3
+  select effective_from + n from public.billing_price_book where version = 4
 $$;
 create function pg_temp.day(n int) returns void language sql as $$ select set_config('ohvara.today', pg_temp.e(n)::text, true) $$;
 create function pg_temp.runs(a uuid, k text) returns text language sql as $$ select public.billing_runs(a)->>k $$;
@@ -41,11 +41,15 @@ create function pg_temp.n(a uuid) returns int language sql as $$
 $$;
 
 select pg_temp.day(0);
+-- P1116 (295_p1116_new_pricing.sql): the default is now ONE day ahead (billing_settings.days_ahead 2 -> 1). The setting still
+-- works, so this file sets it back to 2 to keep testing the two-days-ahead engine.
+select is(public.lead_spend_days_ahead(), 1, 'a0 one day ahead by default (P1116, 295)');
+update public.billing_settings set days_ahead = 2 where id;
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9100000-%';
 select public.lead_spend_set(10000, 0, id) from public.profiles where id::text like 'a9100000-%';
 
 -- ── a. the start: two days paid ─────────────────────────────────────────────
-select is(public.lead_spend_days_ahead(), 2, 'a1 two days ahead by default');
+select is(public.lead_spend_days_ahead(), 2, 'a1 two days ahead when the setting is 2');
 select is(public.lead_spend_nightly(), 4, 'a2 the first evening charges tomorrow and the day after, for each agent');
 select ok((pg_temp.ch('a9100000-0000-4000-8000-00000000000a', 1)).id is not null and (pg_temp.ch('a9100000-0000-4000-8000-00000000000a', 2)).id is not null, 'a3 day 1 and day 2');
 select is(public.lead_spend_nightly(), 0, 'a4 running it again makes no second charge');

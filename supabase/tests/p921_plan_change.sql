@@ -37,8 +37,11 @@ end; $$;
 create function pg_temp.spend(x uuid) returns int language sql as $$ select public.lead_spend_daily_total(x, public.billing_today() + 1) $$;
 
 -- The books dated so v3 (final) is in effect from Nov 2 (they're dated the replay day otherwise), no founding places except where set.
+-- P1116 (295_p1116_new_pricing.sql): v4 replaced the Starter/Growth/Pro bands with ONE Fresh leads plan, so plan changes between
+-- bands no longer exist on the live book. This file tests the band-change engine, which still serves agents on v1-v3 books, so v4 is
+-- dated far in the future here and the v3 book stays the one in effect on the test's days (Nov 2026).
 alter table public.billing_price_book disable trigger billing_price_book_block;
-update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' else date '2026-11-02' end;
+update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' when 3 then date '2026-11-02' else date '2030-01-01' end;
 alter table public.billing_price_book enable trigger billing_price_book_block;
 update public.billing_settings set founding_count = 0;
 -- Every agent's month runs from the 1st (paid since Nov 1); today is Nov 16 (15 days left of 30).

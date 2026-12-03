@@ -57,6 +57,9 @@ update public.profiles set role = 'admin' where id = 'ad110000-0000-4000-8000-00
 update public.app_settings set agent_billing_enforced = false, submit_live = true where id = 1;
 update public.profiles set billing_status = 'active' where id = '5e1f0000-0000-4000-8000-000000000002';
 update public.profiles set leads_status = 'active' where id = '5e1f0000-0000-4000-8000-000000000003';
+-- 276 (P1013, hidden accounts): an agent is only shown to others once paying or paid before (profile_listed). The invited
+-- agent, whose booked deal feeds team_activity() below, is made a paying agent so it is listed.
+update public.profiles set billing_status = 'active' where id = '1a110000-0000-4000-8000-000000000001';
 update public.profiles set billing_status = 'past_due', billing_grace_until = now() - interval '1 day'
  where id = '5e1f0000-0000-4000-8000-000000000004';
 
@@ -83,7 +86,7 @@ $f$;
 grant execute on function public.sl_rows(text) to authenticated;
 
 -- closed = a locked self-signup must see none of it (profiles: only itself).
-create temp table chk (t text primary key, closed boolean not null, n bigint);
+create temp table chk (t text primary key, closed boolean not null, n bigint, seen bigint);
 insert into chk (t, closed)
 select t, true from unnest(array['profiles', 'clients']) t;
 insert into chk (t, closed)
@@ -92,6 +95,10 @@ select t, false from unnest(array['agent_billing_tiers', 'membership_tiers', 'le
                                   'app_settings', 'notification_types', 'sms_consent_scripts']) t
  where to_regclass('public.' || t) is not null;
 update chk set n = public.sl_rows(t);
+-- seen = what a signed-in non-admin may read. Since 276 (P1013, hidden accounts; narrowing on top of 112's column grant) the
+-- staff directory hides agents who have never paid (profile_listed), so profiles is every row minus those.
+update chk set seen = n;
+update chk set seen = n - (select count(*) from public.profiles p where not public.profile_listed(p.id)) where t = 'profiles';
 grant select on chk to authenticated;
 
 -- ── a. the shape ────────────────────────────────────────────────────────────
@@ -333,7 +340,7 @@ reset role;
 -- ── f. reads: everyone else still sees their normal rows ────────────────────
 select set_config('request.jwt.claims', '{"sub":"1a110000-0000-4000-8000-000000000001","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.sl_rows(c.t), c.n, format('f1 an invited agent reads all %s rows of %s', c.n, c.t)) from chk c order by c.t;
+select is(public.sl_rows(c.t), c.seen, format('f1 an invited agent reads all %s rows of %s', c.seen, c.t)) from chk c order by c.t;
 select cmp_ok((select count(*) from public.team_activity()), '>=', 1::bigint, 'f2 an invited agent still gets team_activity');
 select is((select count(*) from public.my_standing_threads() where peer_id is not null), 0::bigint,
               'f3 an invited agent has no direct VA lines (P1018: agents talk to VAs in client conversations)');
@@ -341,7 +348,7 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-000000000002","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.sl_rows(c.t), c.n, format('f4 an unlocked self-signup (Servicing) reads all %s rows of %s', c.n, c.t)) from chk c order by c.t;
+select is(public.sl_rows(c.t), c.seen, format('f4 an unlocked self-signup (Servicing) reads all %s rows of %s', c.seen, c.t)) from chk c order by c.t;
 select cmp_ok((select count(*) from public.team_activity()), '>=', 1::bigint, 'f5 an unlocked self-signup still gets team_activity');
 select is((select count(*) from public.my_standing_threads() where peer_id is not null), 0::bigint,
               'f6 an unlocked self-signup has no direct VA lines (P1018: agents talk to VAs in client conversations)');
@@ -349,7 +356,7 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"5e1f0000-0000-4000-8000-000000000003","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.sl_rows(c.t), c.n, format('f7 a Leads-only payer reads all %s rows of %s', c.n, c.t)) from chk c order by c.t;
+select is(public.sl_rows(c.t), c.seen, format('f7 a Leads-only payer reads all %s rows of %s', c.seen, c.t)) from chk c order by c.t;
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"ad110000-0000-4000-8000-000000000001","role":"authenticated"}', true),
@@ -360,7 +367,7 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"fa110000-0000-4000-8000-000000000001","role":"authenticated"}', true),
        set_config('role', 'authenticated', true);
-select is(public.sl_rows('profiles'), (select n from chk where t = 'profiles'), 'f10 fulfillment still reads the whole staff directory');
+select is(public.sl_rows('profiles'), (select seen from chk where t = 'profiles'), 'f10 fulfillment still reads the whole staff directory (listed accounts only, 276)');
 select is(public.sl_rows('commission_schedule'), (select n from chk where t = 'commission_schedule'), 'f11 fulfillment still reads commission_schedule');
 reset role;
 

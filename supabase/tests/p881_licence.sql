@@ -134,7 +134,8 @@ select is(public.licence_daily_sweep(), 1, 'f3 expired FL lapses');
 select is(public.licence_verified_states('a8810000-0000-4000-8000-00000000000a'), '{}'::text[], 'f4 nothing left');
 select ok(not public.licence_ready('a8810000-0000-4000-8000-00000000000a') and exists (select 1 from public.profiles where id = 'a8810000-0000-4000-8000-00000000000a'),
   'f5 no leads, account kept');
-select ok(exists (select 1 from public.notifications where profile_id = 'a8810000-0000-4000-8000-00000000000a' and type = 'licence_lapsed' and detail like '%paused%'), 'f6 told leads are paused');
+-- 282 (P1023): licence_lapsed is no longer on Brayden's notification lists (fires = false), so no bell row is written; the pause itself is f5.
+select ok(not exists (select 1 from public.notifications where profile_id = 'a8810000-0000-4000-8000-00000000000a' and type = 'licence_lapsed'), 'f6 no lapse notification (P1023 / 282: not on the list)');
 
 -- ── g. other account, mismatch, no life line ────────────────────────────────
 select is((public.licence_apply_check('a8810000-0000-4000-8000-00000000000b', '1234567', 'verified', 'JANE DOE', jsonb_build_array(pg_temp.lic('TX', true, true, null))))->>'status',

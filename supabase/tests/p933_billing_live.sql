@@ -43,10 +43,13 @@ create function pg_temp.last(x uuid, k text) returns public.lead_spend_charges l
   select * from public.lead_spend_charges where agent_id = x and kind = k order by created_at desc, id desc limit 1
 $$;
 
+-- P1116 (295_p1116_new_pricing.sql): v4 replaced the Starter/Growth/Pro bands (v3) with ONE Fresh leads plan, servicing apart, 10% fee, and
+-- set days_ahead 2 -> 1. This file tests the v3 rules (bands, servicing included, 2 days of spend up front, 12%), which still serve
+-- agents on v1-v3 books, so v4 is dated far in the future and days_ahead is set back to 2 here.
 alter table public.billing_price_book disable trigger billing_price_book_block;
-update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' else date '2026-11-02' end;
+update public.billing_price_book set effective_from = case version when 1 then date '2026-10-01' when 2 then date '2026-10-15' when 3 then date '2026-11-02' else date '2030-01-01' end;
 alter table public.billing_price_book enable trigger billing_price_book_block;
-update public.billing_settings set founding_count = 0, charge_mode = 'nightly';
+update public.billing_settings set founding_count = 0, charge_mode = 'nightly', days_ahead = 2;
 select pg_temp.day('2026-11-09');
 
 -- ── a. the quote ────────────────────────────────────────────────────────────

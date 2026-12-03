@@ -65,9 +65,12 @@ select ok((select reason is null or reason not in ('not_form', 'test_account', '
 update public.recovery_config set ai_caller_live = false;
 
 -- ── 3. Ohvara → GHL push ──────────────────────────────────────────────────────
-select ok((select count(*) from public.ghl_outbox where lead_id = (select lead_id from p954_lead)) >= 1, '3a bridge on: the lead is queued for GHL');
-select ok(exists (select 1 from public.ghl_claim_outbox(50) c where c.lead_id = (select lead_id from p954_lead) and c.phone = '+12145550154'),
-          '3b ghl-push claims it with the phone in E.164');
+-- 285 (P1099, Nov 29) retired the GHL bridge on purpose: the triggers that queued leads for GoHighLevel are dropped,
+-- so even with the bridge on nothing is queued and nothing is claimed. (Was: queued + claimed in E.164.)
+select is((select count(*)::int from public.ghl_outbox where lead_id = (select lead_id from p954_lead)), 0,
+          '3a bridge on, but retired (285): the lead is NOT queued for GHL');
+select is((select count(*)::int from public.ghl_claim_outbox(50) c where c.lead_id = (select lead_id from p954_lead)), 0,
+          '3b retired (285): ghl-push has nothing to claim for the lead');
 update public.ghl_settings set enabled = false where id;
 select is((public.ghl_intake_lead('{"intake_key":"p954-lead-2","phone":"(214) 555-0155","state":"TX"}')->>'lead_id') is not null, true, '3c bridge off: a lead still saves');
 select is((select count(*)::int from public.ghl_outbox o join public.lead_intake i on i.lead_id = o.lead_id where i.intake_key = 'p954-lead-2'),
