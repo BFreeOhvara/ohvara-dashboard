@@ -86,6 +86,14 @@ export const BOOK = {
   low_days: 2,
 }
 
+// P1120: team prices (agent_team_settings as migration 298 seeds them; admin can change them on Agent teams). A team
+// agent's bills use them automatically (billing_book_for overlays them). ohvara.com's "Join our team" reads these.
+// servicing_cap_clients null = no client cap (the default).
+export const TEAM_PRICES = {
+  delivered_cents: 1000, leads_monthly_cents: 49900, setup_fee_cents: 0, servicing_cents: 39900,
+  servicing_cap_clients: null, servicing_step_cents: 29900,
+}
+
 // The admin billing settings (billing_settings, one row) as the migration seeds them.
 export const BILLING_SETTINGS = {
   charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 1, upgrade_nudge_after: 20,

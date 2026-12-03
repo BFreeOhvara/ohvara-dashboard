@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { teamApi, priceRows, money, perMin, teamStep, canDial, regTone, regWord, answerRate, rate, ago } from './lib/team1120.js'
-import { pricesOf, BOOK } from './lib/priceBook.js'
+import { pricesOf, BOOK, TEAM_PRICES } from './lib/priceBook.js'
 import { SHELL_ROUTES, isShellPath } from './template/paths.js'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
@@ -104,5 +104,13 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   const sql = read('../supabase/migrations/298_p1120_team_tier.sql')
   for (const link of sql.matchAll(/'(\/[a-z][a-z/?=_-]*)'/g)) {
     if (/^\/(agent|messages|settings)/.test(link[1])) assert.ok(isShellPath(link[1].split('?')[0]), link[1])
+  }
+})
+
+test('the site team prices match what migration 298 seeds', () => {
+  const sql = read('../supabase/migrations/298_p1120_team_tier.sql')
+  for (const [k, v] of Object.entries(TEAM_PRICES)) {
+    if (v == null) continue
+    assert.match(sql, new RegExp(k + String.raw`\s+int not null default ` + v + String.raw`\b`), k)
   }
 })
