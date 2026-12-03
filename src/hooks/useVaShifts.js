@@ -16,9 +16,12 @@ import {
 // Phase 2: the template previews (/template/...) render without the app's QueryClientProvider. There these hooks sit
 // idle on a client of their own (nothing is fetched) and the pages keep the sample rota.
 const idle = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } })
+// P1006: /template/fulfillment now renders inside a QueryClientProvider, so the provider check alone let these fire
+// (va_shift_week, day_off_allowance) from the signed-out sample preview. The path keeps the previews network-free.
+const inPreview = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/template')
 function useClient() {
   const qc = useContext(QueryClientContext)
-  return qc ? [qc, true] : [idle, false]
+  return qc && !inPreview() ? [qc, true] : [idle, false]
 }
 
 // P915: the days off a month each VA may book (app_settings.va_days_off_per_month via day_off_allowance, migration
