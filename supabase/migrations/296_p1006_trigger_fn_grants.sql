@@ -2,7 +2,7 @@
 -- signed-in callers on live, against the P922 rule (supabase/tests/p922_locked_doors.sql, check 2).
 -- Postgres refuses to run a trigger function outside a trigger, so nothing was exposed; this just shuts the doors.
 -- Triggers keep firing: a trigger does not check the caller's EXECUTE on its function.
--- NOT APPLIED: needs Brayden's yes (P1006 hard stop on database changes).
+-- Applied on live 2026-12-03 with Brayden's yes (P1118).
 revoke execute on function public.agent_lead_settings_paid_guard() from public, anon, authenticated;
 revoke execute on function public.leads_paid_agents_only() from public, anon, authenticated;
 revoke execute on function public.profiles_guard_data_view() from public, anon, authenticated;
