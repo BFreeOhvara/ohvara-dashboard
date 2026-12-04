@@ -57,7 +57,9 @@ const tagOf = (l, serve = true) => {
   return null
 }
 
-function LeadCard({ l, i, onResult, onGrab }) {
+// P1123: the lead type shows on cards once the board holds more than one type (on a mortgage-protection-only board it
+// would say the same thing on every card); the lead drawer always shows it.
+function LeadCard({ l, i, onResult, onGrab, showType = false }) {
   const live = l.kind === 'live_call'
   const tone = laneOf(l).tone
   const { serve } = useProducts()
@@ -73,7 +75,8 @@ function LeadCard({ l, i, onResult, onGrab }) {
       <Link to={paths.lead(l.id)} className="fx-cover" aria-label={`Open ${l.first_name} ${l.last_name}`} />
       <div className="fx-lcard-top"><span className="fx-kind">{live ? <PhoneIncoming size={13} aria-hidden="true" /> : <CalendarDays size={13} aria-hidden="true" />}{live ? 'Live call' : 'Appointment'}</span>{tag && <span className="fx-tag">{tag[1]}</span>}</div>
       <h3>{l.first_name} {l.last_name}</h3>
-      <p>{l.city}, {l.state} · {l.age_band}</p>
+      <p>{[[l.city, l.state].filter(Boolean).join(', '), l.age_band].filter(Boolean).join(' · ')}</p>
+      {showType && l.product && <small className="fx-lprod">{l.product}</small>}
       <div className="fx-lcard-bot">
         <span className="fx-big">{shortWhen(l, serve)}</span>
         {result
@@ -146,7 +149,7 @@ export function LeadDrawer({ id, onClose, extra = null }) {
   const allowed = resultsFor(lead, clockNow())
   const why = lockedWhy(lead, clockNow())
   const chip = stageChip(lead.stage, lead, { noServicing: !serve })
-  const asks = [['Mortgage balance', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner ? 'Yes' : 'No'], ['Smoker', lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone]]
+  const asks = [...(lead.product ? [['Lead type', lead.product]] : []), ['Mortgage balance', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner ? 'Yes' : 'No'], ['Smoker', lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone]]
   const status = agentStatusOf(lead)
   const events = leadMessages(lead)
   const closed = lane.key === 'closed'
@@ -239,7 +242,10 @@ export default function Leads() {
   const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
   const setLane = k => setParam('lane', k)
   const n = q.trim().toLowerCase()
-  const shown = leads.filter(l => !n || `${l.first_name} ${l.last_name} ${l.city} ${l.phone}`.toLowerCase().includes(n))
+  // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
+  const types = [...new Map(leads.filter(l => l.productKey).map(l => [l.productKey, l.product])).entries()]
+  const typeKey = types.some(([k]) => k === params.get('type')) ? params.get('type') : 'all'
+  const shown = leads.filter(l => (typeKey === 'all' || l.productKey === typeKey) && (!n || `${l.first_name} ${l.last_name} ${l.city} ${l.phone}`.toLowerCase().includes(n)))
   const live = liveCalls(shown)
   const liveRef = useLiveRoom()
   const inLane = (lane, l) => agentStatusOf(l) === lane.key
@@ -277,6 +283,8 @@ export default function Leads() {
 
       {/* P893: each status pill in its own colour with its count, like the Clients page; the picked one goes darker */}
       <FilterPills label="Status" value={laneKey} onChange={setLane} items={[{ key: 'all', label: 'All', count: shown.filter(x => ALL.some(l => inLane(l, x))).length }, ...ALL.map(l => ({ key: l.key, label: l.label, tone: l.tone, count: shown.filter(x => inLane(l, x)).length }))]} />
+      {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
+        items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
       {laneKey !== 'all' && <p className="lc-explain">{ALL.find(l => l.key === laneKey).explain}</p>}
 
       {leads.length === 0 && <FirstRun icon={Inbox} title="Your leads show here" sub="Each lead lands here the moment it comes in. Our AI caller calls it within seconds, books it on your calendar or rings you live, and you see every step." />}
@@ -287,7 +295,7 @@ export default function Leads() {
             <section key={lane.key} data-lane={lane.key} className={`fx-lane is-${lane.tone}${dragUi ? (dragUi.lanes.includes(lane.key) ? ' is-target' : ' is-nodrop') : ''}${dragUi?.over === lane.key ? ' is-over' : ''}`} style={{ '--i': li }} aria-label={`${lane.label}, ${rows.length}`}>
               <header className="fx-lane-h"><i aria-hidden="true" /><b>{lane.label}</b><span>{rows.length}</span></header>
               <div className="fx-lane-b">
-                {rows.map(l => <LeadCard key={l.id} l={l} i={card++} onResult={result} onGrab={grab} />)}
+                {rows.map(l => <LeadCard key={l.id} l={l} i={card++} onResult={result} onGrab={grab} showType={types.length > 1} />)}
                 {rows.length === 0 && <Empty title="Nothing here" sub={n ? 'No lead matches that search.' : lane.empty} />}
               </div>
             </section>

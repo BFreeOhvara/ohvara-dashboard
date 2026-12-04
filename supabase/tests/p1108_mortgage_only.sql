@@ -13,11 +13,13 @@ select is((select column_default from information_schema.columns where table_sch
           '''mortgage_protection''::text', 'a2 lead_intake.coverage_type defaults to mortgage protection');
 select is((select array_agg(key) from public.coverage_types where not hidden), array['mortgage_protection'], 'b1 only mortgage protection is visible');
 select is(public.coverage_popular(), 'mortgage_protection', 'b2 mortgage protection is Most popular');
-select is((select array_agg(distinct lead_type order by lead_type) from public.sms_templates), array['any', 'mortgage_protection'],
-          'c1 only the mortgage protection campaign (plus shared steps) is left');
+-- P1123 (300): agents' own lists can be any type again, each with its own texts; only mortgage protection's are on.
+-- Fresh leads (coverage_types above) stay mortgage protection only.
+select is((select array_agg(key order by key) from public.upload_lead_types where texts_live), array['mortgage_protection'],
+          'c1 only the mortgage protection texts are switched on (P1123: other types wait)');
 select ok((select count(*) from public.sms_templates where lead_type = 'mortgage_protection' and step = 'd0') = 1, 'c2 the first text is still there');
-select ok(not exists (select 1 from public.sms_templates where body ~* 'final expense|trucker|veteran|term life|indexed universal'),
-          'c3 no text names another lead type');
+select ok(not exists (select 1 from public.sms_templates where approved and lead_type not in ('mortgage_protection', 'any')),
+          'c3 no other type''s text is approved (P1123: drafts until Brayden''s OK)');
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'f1108000-0000-4000-8000-00000000000b', 'authenticated', 'authenticated',

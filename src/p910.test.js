@@ -45,7 +45,8 @@ test('P917: every unmarked live call is a to-do (today or older); the to-do box 
   // P1004: the empty to-do box is the shared All caught up panel (template/AllClear.jsx), not a grey line.
   assert.match(ui, /<AllClear line=/)
   assert.match(read('./template/AllClear.jsx'), /title = 'All caught up'/)
-  assert.doesNotMatch(read('./template/screens/Leads.jsx'), /Live call · Mark result|label="Lead type"/)
+  // P1123: the lead type is back on Leads (a filter + the drawer) for agents' own lists of other types.
+  assert.doesNotMatch(read('./template/screens/Leads.jsx'), /Live call · Mark result/)
 })
 
 test('follow-up auto-booking: the lead’s window, else afternoon, never within 30 minutes of another call', () => {

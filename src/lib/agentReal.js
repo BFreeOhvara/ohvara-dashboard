@@ -3,6 +3,7 @@
 // clock ('YYYY-MM-DDTHH:MM'), the same form the lifecycle rules (template/leadLifecycle.js) use for the sample.
 import { whenLabel } from '../template/leadLifecycle.js'
 import { SUPPORT_NAME } from '../template/support911.js'
+import { leadTypeLabel } from './reactivation.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -90,6 +91,7 @@ export function apptInstant(events) {
 }
 
 // agent_inbounds() row (+ its inbound_events) to the portal's lead record (same fields as the sample mkLead).
+const productOf = k => { const label = leadTypeLabel(k, true); return label ? { productKey: k, product: label } : { productKey: null, product: '' } }
 export function toLead(r, events = [], tz = DEFAULT_TZ) {
   const qa = r.qualifier_answers || {}
   const [first, last] = splitName(r.contact_name)
@@ -113,6 +115,8 @@ export function toLead(r, events = [], tz = DEFAULT_TZ) {
     wants: qa.wants || qa.goal || qa.looking_for || '', note: [...notes, ...rows.filter(e => e.summary).slice(-1).map(e => e.summary)].join('\n'), reply: lastReply ? { text: lastReply.detail?.text || lastReply.label, at: wallOf(lastReply.at, tz), seen: true, called: (events || []).some(e => e.kind === 'outcome' && e.detail?.call_back && new Date(e.at) >= new Date(lastReply.at)) } : null,
     // P952: a person from one of the agent's reactivation lists (booked or transferred by the AI).
     reactivated: qa.reactivation === true || qa.reactivation === 'true',
+    // P1123: what they looked into. Their own list's lead type for an imported lead; our product otherwise.
+    ...productOf(qa.reactivation === true || qa.reactivation === 'true' ? r.lead_type : r.coverage_type || 'mortgage_protection'),
     tries, submitted: !!r.client_policy_id, clientId: r.client_policy_id || null, fresh: false, events: rows, real: true,
   }
 }

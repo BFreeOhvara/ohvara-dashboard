@@ -32,7 +32,8 @@ import { useEdgeFade } from './useEdgeFade'
 // A lead opens as its own screen: a coloured hero, their text, what they told us,
 // what happened, and Call / How did it go? at the bottom.
 const nameOf = l => `${l.first_name} ${l.last_name}`
-const placeOf = l => [[l.city, l.state].filter(Boolean).join(', '), l.age_band].filter(Boolean).join(' · ')
+// P1123: an imported lead of another type says which (fresh leads are all mortgage protection).
+const placeOf = l => [[l.city, l.state].filter(Boolean).join(', '), l.age_band, l.productKey && l.productKey !== 'mortgage_protection' ? l.product : ''].filter(Boolean).join(' · ')
 const timeOf = at => (at && at.length >= 16 ? timeLabel(at) : '')
 
 export function whenOf(l, stage) {
@@ -203,7 +204,7 @@ function LeadScreen({ id }) {
   const closed = status === 'closed'
   const said = lead.reply?.text || lead.text || ''
   const events = leadMessages(lead)
-  const facts = [['Mortgage', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner == null ? null : lead.homeowner ? 'Yes' : 'No'],
+  const facts = [['Lead type', lead.product], ['Mortgage', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner == null ? null : lead.homeowner ? 'Yes' : 'No'],
     ['Smoker', lead.smoker == null ? null : lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone], ['Wants', lead.wants]].filter(([, v]) => v != null && String(v).trim())
   const kind = lead.stage === 'ringing' || isLiveCall(lead) || lead.kind === 'live_call' ? 'Live call' : lead.stage === 'follow_up' ? 'Follow-up call' : 'Booked call'
   const tag = st === 'mark' ? 'Needs your result' : TAG[st]

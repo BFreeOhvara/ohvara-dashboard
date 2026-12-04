@@ -141,7 +141,7 @@ test('outbox: sends what the claim hands out and reports each result; no Twilio 
   assert.deepEqual(await outboxRun(store, null), { sent: 0, failed: 0, skipped: 'no_twilio' })
 })
 
-test('portal words: texting, no lead type (mortgage protection only), hot lead price, the attestation is a draft', () => {
+test('portal words: texting, a lead type per imported list (P1123), hot lead price, the attestation is a draft', () => {
   assert.deepEqual(TEXT_DAYS, [0, 1, 3, 7, 14, 21])
   assert.equal(HOT_WAIT_MINS, 15)
   assert.match(REACT_ATTEST, /text/)
@@ -151,7 +151,7 @@ test('portal words: texting, no lead type (mortgage protection only), hot lead p
   const ui = readFileSync(new URL('./template/Reactivate.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(ui, /we’ll call every one|people ready to call|Each appointment or live call/)
   assert.match(ui, /Hot leads/); assert.match(ui, /Mark called/); assert.match(ui, /Couldn’t reach/)
-  assert.doesNotMatch(ui, /Lead type|lead_type|LEAD_TYPES/) // P1108
+  assert.match(ui, /label="Lead type"/) // P1123: one type per imported list (P1108 had removed it)
   for (const f of ['./template/Reactivate.jsx', './pages/BookLink.jsx', './adminshell/screens/Texting1100.jsx']) {
     assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /GoHighLevel|\bGHL\b|\bMeta\b/, f)
   }

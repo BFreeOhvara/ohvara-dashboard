@@ -318,3 +318,29 @@ export const LIST_STATUS = {
   done: ['mute', 'Finished'],
   cancelled: ['mute', 'Cancelled'],
 }
+
+// P1123: an agent's own list can be any of these lead types (one per list, picked on upload). Each type has its own
+// text set (migration 300). Only switched-on types are texted (upload_lead_types.texts_live; mortgage protection now):
+// a list of another type uploads and starts, then waits until Ohvara turns its texts on. Fresh leads from our ads stay
+// mortgage protection only (P1108).
+export const LEAD_TYPES = [
+  { key: 'mortgage_protection', label: 'Mortgage protection', short: 'Mortgage protection' },
+  { key: 'final_expense', label: 'Final expense', short: 'Final expense' },
+  { key: 'term_life', label: 'Term life', short: 'Term life' },
+  { key: 'iul', label: 'IUL', short: 'IUL' },
+  { key: 'veterans', label: 'Veterans', short: 'Veterans' },
+  { key: 'truckers', label: 'Truckers', short: 'Truckers' },
+  { key: 'general_life', label: 'General life insurance / not sure', short: 'General life' },
+]
+export const LIVE_LEAD_TYPES = ['mortgage_protection']
+export const leadTypeLabel = (k, short = false) => { const t = LEAD_TYPES.find(x => x.key === k); return t ? (short ? t.short : t.label) : '' }
+// Server rows ({ key, label, texts_live }) over our list; our list (mortgage protection on) when the table isn't there.
+export const mergeLeadTypes = (rows = null) => LEAD_TYPES.map(t => {
+  const r = (rows || []).find(x => x.key === t.key)
+  return { ...t, live: r ? !!r.texts_live : LIVE_LEAD_TYPES.includes(t.key) }
+})
+export const TEXTS_WAIT = 'Texts start once approved'
+export const textsWaitLine = k => `${leadTypeLabel(k)} texts start once approved. You can upload and start this list now; nobody is texted or charged until then.`
+// The list's status words, with a list of a type whose texts aren't on yet saying so.
+export const listStatusOf = (l, live = true) => (!live && ['working', 'waiting_scrub'].includes(l?.status) ? ['blue', TEXTS_WAIT] : statusOf(l))
+export const waitCardLine = k => `${leadTypeLabel(k)} texts start once approved. Nobody on this list is texted or charged until then.`

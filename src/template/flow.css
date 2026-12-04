@@ -1343,3 +1343,7 @@ button.fx-step:hover { color: var(--ov-hi); background: color-mix(in srgb, var(-
 :is(.fx-av, .fx-prof-av, .mx-me, .ma-ini)[class*="av-"]:is(.av-sky, .av-apricot, .av-sage, .av-butter):not(.ov-support-av):not(.has-photo) {
   color: var(--avi); background-color: var(--av);
 }
+
+/* P1123: the lead type on a lead card (boards with more than one type) */
+.fx-lcard .fx-lprod { font-size: 11px; font-weight: 600; color: var(--ov-mute); }
+.lc-types { margin-top: -4px; }

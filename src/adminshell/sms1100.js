@@ -3,6 +3,7 @@
 // reactivation_live) are CC-only and only shown here.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
+import { mergeLeadTypes } from '../lib/reactivation.js'
 
 const ago = m => new Date(Date.now() - m * 60_000).toISOString()
 const SEED = {
@@ -19,6 +20,7 @@ const SEED = {
     { at: ago(71), kind: 'question', method: 'ai', action: 'hot', body: 'Is this the one through my bank?', agent: 'Tasha Greene' },
   ],
   templates: [],
+  types: mergeLeadTypes(null),
 }
 let sample = structuredClone(SEED)
 const subs = new Set()
@@ -37,8 +39,9 @@ export function useAdmTexting(src) {
   const [real, setReal] = useState({ loading: true })
   const refresh = useCallback(async () => {
     if (src !== 'real') return
-    const { data, error } = await supabase.rpc('admin_sms_engine')
-    setReal(error ? { missing: true } : { ...data, loading: false })
+    const [{ data, error }, ty] = await Promise.all([supabase.rpc('admin_sms_engine'),
+      supabase.from('upload_lead_types').select('key, label, texts_live').order('sort')])
+    setReal(error ? { missing: true } : { ...data, types: ty.error ? null : mergeLeadTypes(ty.data), loading: false })
   }, [src])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh() }, [refresh])
@@ -54,6 +57,13 @@ export function useAdmTexting(src) {
     if (error) throw new Error(error.message || 'Couldn’t save.')
     await refresh()
   }
-  return { ...view, refresh, save }
+  // P1123: turn one lead type's texts on (approves its texts) or off (pauses its campaigns). Admins only (server checks).
+  const setTypeLive = async (key, on) => {
+    if (src !== 'real') { put({ ...sample, types: sample.types.map(t => (t.key === key ? { ...t, live: on } : t)) }); return }
+    const { error } = await supabase.rpc('admin_upload_type_texts', { p_key: key, p_on: on })
+    if (error) throw new Error(error.message || 'Couldn’t change it.')
+    await refresh()
+  }
+  return { ...view, refresh, save, setTypeLive }
 }
 export const resetAdmTexting = () => put(structuredClone(SEED))

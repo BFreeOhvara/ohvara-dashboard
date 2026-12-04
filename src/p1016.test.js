@@ -20,7 +20,9 @@ test('P1108: no lead type picker or label in the portal', () => {
   for (const f of ['./template/LeadTypeCard.jsx', './components/agent/LeadTypePicker.jsx', './adminshell/screens/LeadTypes1016.jsx', './lib/coverageTypes.js', './hooks/useLeadTypes.js']) {
     assert.equal(existsSync(new URL(f, import.meta.url)), false, `${f} is gone`)
   }
-  for (const f of ['./components/agent/SignupDetails.jsx', './template/screens/Leads.jsx', './template/screens/Settings.jsx', './template/m/ASettings.jsx', './template/Reactivate.jsx', './adminshell/screens/Leads.jsx', './adminshell/screens/Agents.jsx']) {
+  // P1123: Leads and Import leads show a lead type again (agents' own lists can be any type); sign-up, settings and the
+  // fresh-lead admin screens still don't (fresh leads stay mortgage protection only).
+  for (const f of ['./components/agent/SignupDetails.jsx', './template/screens/Settings.jsx', './template/m/ASettings.jsx', './adminshell/screens/Leads.jsx', './adminshell/screens/Agents.jsx']) {
     assert.doesNotMatch(src(f), /Lead type|lead-type|LeadType|coverage_type/, f)
   }
 })

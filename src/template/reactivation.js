@@ -13,7 +13,7 @@
 //   unreached(leadId)     "Couldn't reach": one free re-text with their booking link (still charged)
 // Sample: nothing is charged and nobody is texted. ?card=prepaid|declined|shared previews a refused card.
 import { useSyncExternalStore } from 'react'
-import { normalizePhone, REMOVED_ORDER } from '../lib/reactivation.js'
+import { normalizePhone, REMOVED_ORDER, mergeLeadTypes } from '../lib/reactivation.js'
 
 export const SAMPLE_LICENSED = ['AZ', 'FL', 'GA', 'TX']
 // Numbers our side knows not to call (the sample's do-not-call list): shows the "on our do-not-call list" line.
@@ -21,10 +21,13 @@ export const SAMPLE_LICENSED = ['AZ', 'FL', 'GA', 'TX']
 export const SAMPLE_DNC = ['+14805552144', '+16025552177']
 const prog = (o = {}) => ({ total: 0, worked: 0, texted: 0, reached: 0, replied: 0, hot: 0, booked: 0, transferred: 0, stop: 0, not_interested: 0, wrong: 0, remaining: 0, removed: 0, ...o })
 const SEED = [
-  { id: 'rl-1', name: '2024 mortgage leads', status: 'working', created_at: '2026-10-28T15:00:00Z', uploaded: 512, callable: 480,
+  { id: 'rl-1', name: '2024 mortgage leads', lead_type: 'mortgage_protection', status: 'working', created_at: '2026-10-28T15:00:00Z', uploaded: 512, callable: 480,
     removed: { bad_number: 9, duplicate: 11, existing: 4, unlicensed: 6, dnc: 2 }, amount_cents: 0, delivered: 20, charged_cents: 40000, owed: 0,
     progress: prog({ total: 480, worked: 312, texted: 312, reached: 96, replied: 96, hot: 9, booked: 14, stop: 3, not_interested: 21, wrong: 7, remaining: 168 }) },
-  { id: 'rl-2', name: 'Spring aged leads', status: 'done', created_at: '2026-09-14T15:00:00Z', uploaded: 140, callable: 126,
+  { id: 'rl-3', name: 'Final expense pack', lead_type: 'final_expense', status: 'working', created_at: '2026-12-02T15:00:00Z', uploaded: 220, callable: 204,
+    removed: { bad_number: 6, duplicate: 4, existing: 1, unlicensed: 5, dnc: 0 }, amount_cents: 0, delivered: 0, charged_cents: 0, owed: 0,
+    progress: prog({ total: 204, remaining: 204 }) },
+  { id: 'rl-2', name: 'Spring aged leads', lead_type: 'mortgage_protection', status: 'done', created_at: '2026-09-14T15:00:00Z', uploaded: 140, callable: 126,
     removed: { bad_number: 4, duplicate: 3, existing: 2, unlicensed: 5, dnc: 0 }, amount_cents: 0, delivered: 7, charged_cents: 14000, owed: 0,
     progress: prog({ total: 124, worked: 124, texted: 124, reached: 41, replied: 41, hot: 2, booked: 5, stop: 1, not_interested: 9, wrong: 4, remaining: 0 }) },
 ]
@@ -64,11 +67,15 @@ export function sampleClean(rows, { licensed = SAMPLE_LICENSED, existing = [], d
   return { removed, callable }
 }
 
+// P1123: sample types, mortgage protection's texts on (as live).
+const SAMPLE_TYPES = mergeLeadTypes(null)
+
 export const SAMPLE_REACTIVATION = {
   source: 'sample',
   useTerms: () => TERMS,
   useLists() { return { lists: useSyncExternalStore(subscribe, snap), refresh: () => {}, loading: false } },
-  async create(name, rows, attest, existing = []) {
+  useLeadTypes: () => SAMPLE_TYPES,
+  async create(name, rows, attest, existing = [], leadType = 'mortgage_protection') {
     if (!attest) fail('Tick the line about the list first', 'attest')
     if (!rows?.length) fail('The list is empty', 'empty')
     if (rows.length > 5000) fail('Up to 5,000 people per list', 'too_many')
@@ -78,9 +85,10 @@ export const SAMPLE_REACTIVATION = {
     const fits = Math.min(callable, TERMS.limits.room)
     removed.over_limit = callable - fits
     const id = `rl-${Date.now()}`
-    put([{ id, name: name || 'Old leads', status: 'draft', created_at: new Date().toISOString(), uploaded: rows.length, callable: fits, removed,
+    put([{ id, name: name || 'Old leads', status: 'draft', lead_type: leadType, created_at: new Date().toISOString(), uploaded: rows.length, callable: fits, removed,
       amount_cents: 0, delivered: 0, charged_cents: 0, owed: 0, progress: prog({ total: fits, remaining: fits }) }, ...lists])
-    return { list_id: id, uploaded: rows.length, callable: fits, removed, dupes: 0, delivered_cents: TERMS.delivered_cents, amount_cents: 0, limits: TERMS.limits }
+    return { list_id: id, uploaded: rows.length, callable: fits, removed, dupes: 0, delivered_cents: TERMS.delivered_cents, amount_cents: 0, limits: TERMS.limits,
+      lead_type: leadType, texts_live: !!SAMPLE_TYPES.find(t => t.key === leadType)?.live }
   },
   async start(id) {
     await wait(500)

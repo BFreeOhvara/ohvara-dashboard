@@ -3,7 +3,7 @@
 // Each delivered appointment or live call is charged by the database itself (269 reactivation_bill).
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { REACT_ATTEST_VERSION } from '../lib/reactivation.js'
+import { REACT_ATTEST_VERSION, mergeLeadTypes } from '../lib/reactivation.js'
 
 // Any change (a list made, paid or removed) refreshes every open list view.
 const subs = new Set()
@@ -44,9 +44,22 @@ export const REAL_REACTIVATION = {
     }, [refresh])
     return { ...s, refresh }
   },
-  // P1108: every list is mortgage protection, so no lead type is sent (reactivation_create defaults to it).
-  async create(name, rows, attest) {
-    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION })
+  // P1123: the lead types and whether each one's texts are on (upload_lead_types, migration 300). Not applied yet →
+  // our own list with mortgage protection on.
+  useLeadTypes() {
+    const [t, setT] = useState(() => mergeLeadTypes(null))
+    useEffect(() => {
+      let on = true
+      supabase.from('upload_lead_types').select('key, label, texts_live').order('sort').then(({ data, error }) => {
+        if (on && !error) setT(mergeLeadTypes(data))
+      })
+      return () => { on = false }
+    }, [])
+    return t
+  },
+  // P1123: one lead type per list (required by the drawer; the server refuses an unknown one).
+  async create(name, rows, attest, _existing, leadType = 'mortgage_protection') {
+    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION, p_lead_type: leadType })
     if (error) throw err(error, 'Couldn’t check the list. Try again.')
     bump()
     return data

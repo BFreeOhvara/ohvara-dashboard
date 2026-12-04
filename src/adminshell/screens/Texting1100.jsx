@@ -62,6 +62,7 @@ export function TextingPanel() {
           </table>
         </div>
       )}
+      {v.types && <TypeSwitches types={v.types} onSet={v.setTypeLive} sample={src !== 'real'} />}
       <Drawer open={!!edit} onClose={() => setEdit(null)} title="Texting settings" sub="The cap counts every text we send in a day, reset at midnight Pacific."
         footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={save}>Save settings</button>}>
         {edit && <>
@@ -75,5 +76,38 @@ export function TextingPanel() {
         </>}
       </Drawer>
     </section>
+  )
+}
+
+// P1123: agents can import lists of any lead type; each type has its own texts and its own switch. Only turn a type on
+// once Brayden has approved its texts (brain/ohvara/Aged Leads Text Drafts.md) AND the Twilio campaign covers it: the
+// campaign is registered for mortgage protection. On = its texts are approved and its waiting lists start; off = that
+// type's campaigns pause where they are.
+function TypeSwitches({ types, onSet, sample }) {
+  const note = useNote()
+  const [ask, setAsk] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const go = async () => {
+    setBusy(true)
+    try { await onSet(ask.key, !ask.live); note(`${ask.label} texts ${ask.live ? 'off' : 'on'}${sample ? ' (sample)' : ''}`); setAsk(null) }
+    catch (e) { note(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="rx-types" role="region" aria-label="Texts by lead type">
+      <header><b>Texts by lead type</b><small>Agents can import any type. A type is only texted once it’s on.</small></header>
+      <ul>
+        {types.map(t => (
+          <li key={t.key}>
+            <span>{t.label}</span>
+            <Chip tone={t.live ? 'green' : 'mute'}>{t.live ? 'Texting' : 'Waiting for approval'}</Chip>
+            <button type="button" className="tp-btn ov-ghost sm" onClick={() => setAsk(t)}>{t.live ? 'Turn off' : 'Turn on'}</button>
+          </li>
+        ))}
+      </ul>
+      <Drawer open={!!ask} onClose={() => setAsk(null)} title={ask ? `${ask.live ? 'Turn off' : 'Turn on'} ${ask.label} texts?` : ''}
+        sub={ask?.live ? 'Lists of this type stop where they are. Nobody new is texted until you turn it back on.'
+          : 'Only once its texts are approved and the Twilio campaign covers this type (it’s registered for mortgage protection). Waiting lists of this type start on the next run.'}
+        footer={<button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}>{ask?.live ? 'Turn off' : 'Turn on'}</button>} />
+    </div>
   )
 }

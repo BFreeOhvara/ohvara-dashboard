@@ -5,7 +5,7 @@ import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from
 import { SAMPLE_DNC } from './reactivation.js'
 import {
   parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, usd0, reactPriceLine, reactPer, limitsLine, CARD_WORDS,
-  REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, statusOf, normalizePhone,
+  REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
 import { targetOf } from '../lib/deedstoneCall'
@@ -22,9 +22,12 @@ import './react952.css'
 // decision), so nothing here says we check national lists. Each booked appointment or live
 // call is $15 (P1116), and only once it's paid does the person land on the board tagged Reactivated.
 // Lists show as progress cards above the board (ReactivationCards).
-// P1100: it's a TEXT campaign now (Ohvara's own texting engine). Every list is mortgage protection; we text days 0, 1, 3,
-// 7, 14, 21 and stop on any reply. An interested reply = a hot lead ("call now", HotLeads below) or one booking link.
-// $15 per appointment or hot lead, once per person.
+// P1100: it's a TEXT campaign now (Ohvara's own texting engine). We text days 0, 1, 3, 7, 14, 21 and stop on any reply.
+// An interested reply = a hot lead ("call now", HotLeads below) or one booking link. $15 per appointment or hot lead,
+// once per person, any type.
+// P1123: the agent picks the list's lead type (one per file, required) and the texts match it. Only types whose texts
+// Ohvara has turned on are texted (mortgage protection now); another type uploads and starts, then waits, labelled
+// "Texts start once approved".
 
 const FIELD_LABEL = Object.fromEntries(REACT_FIELDS.map(f => [f.key, f.label]))
 const OPTIONAL = new Set(['age', 'mortgage', 'lead_date', 'source'])
@@ -47,10 +50,12 @@ export function ReactivateDrawer({ open, onClose }) {
   const rx = useReactivation()
   const source = useDataSource()
   const terms = rx.useTerms()
+  const types = rx.useLeadTypes ? rx.useLeadTypes() : mergeLeadTypes(null)
   const existing = useExisting()
   const note = useNote()
   const file = useRef(null)
   const [name, setName] = useState('')
+  const [ltype, setLtype] = useState('')
   const [paste, setPaste] = useState('')
   const [read, setRead] = useState(null) // { rows, from, error }
   const [head, setHead] = useState(true)
@@ -61,7 +66,7 @@ export function ReactivateDrawer({ open, onClose }) {
   const [draft, setDraft] = useState(null) // the server's count once checked
   const [done, setDone] = useState(null)
 
-  const reset = () => { setName(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
+  const reset = () => { setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
   const close = () => {
     // A list checked but not started is thrown away, so nothing is left half-made.
     if (draft && !done) rx.discard(draft.list_id).catch(() => {})
@@ -97,7 +102,8 @@ export function ReactivateDrawer({ open, onClose }) {
   const owed = (terms.owed || 0) > 0
   // Real accounts: closed until Ohvara turns texting on (reactivation_live). Sample always lets you try it.
   const closed = terms.unavailable || (source === 'real' && !terms.loading && !terms.live)
-  const canStart = !!clean && !fit.empty && attest && !busy && !tooMany && !closed && !owed && !terms.loading
+  const picked = types.find(t => t.key === ltype)
+  const canStart = !!clean && !fit.empty && attest && !!picked && !busy && !tooMany && !closed && !owed && !terms.loading
 
   const start = async () => {
     setBusy(true); setErr(null)
@@ -106,12 +112,12 @@ export function ReactivateDrawer({ open, onClose }) {
       if (!d) {
         const rows = (clean.kept.concat(clean.removed)).map(c => ({ first: c.first, last: c.last, phone: c.phone || c.rawPhone, state: c.state || c.rawState,
           age: c.age, mortgage_cents: c.mortgage_cents, lead_date: c.lead_date, source: c.source }))
-        d = await rx.create(name.trim() || 'Old leads', rows, attest, existing)
+        d = await rx.create(name.trim() || 'Old leads', rows, attest, existing, ltype)
         setDraft(d)
       }
       const r = await rx.start(d.list_id)
-      setDone({ ...d, card: r?.card })
-      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : 'Card checked. Your list has started')
+      setDone({ ...d, card: r?.card, waits: picked && !picked.live })
+      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : picked && !picked.live ? 'Card checked. Your list is in, waiting for its texts' : 'Card checked. Your list has started')
     } catch (e) {
       setErr(why(e))
     } finally { setBusy(false) }
@@ -135,12 +141,20 @@ export function ReactivateDrawer({ open, onClose }) {
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
           <b>{done.callable.toLocaleString('en-US')} people ready to text</b>
+          {done.waits && <p>{textsWaitLine(ltype)}</p>}
           <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
         </div>
       ) : <>
         {closed && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />Importing opens soon. You can’t send a list yet.</p>}
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
+        <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
+          <select value={ltype} onChange={e => { setLtype(e.target.value); setDraft(null) }} aria-required="true">
+            <option value="" disabled>Pick the lead type</option>
+            {types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+          </select>
+        </Field>
+        {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
         <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>
         <div className="bi-import">
           <div className="bi-ways">
@@ -169,6 +183,7 @@ export function ReactivateDrawer({ open, onClose }) {
                 </label>
               ))}
             </div>
+            {!picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
             {missing.length > 0 && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the column for {missing.map(k => (k === 'name' ? 'the name' : FIELD_LABEL[k].toLowerCase())).join(' and ')}.</p>}
             {tooMany && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Up to 5,000 people per list. Split it in two.</p>}
           </section>
@@ -204,13 +219,14 @@ const HOVER = {
 export function ReactivationCards() {
   const rx = useReactivation()
   const { lists = [] } = rx.useLists()
+  const types = rx.useLeadTypes ? rx.useLeadTypes() : mergeLeadTypes(null)
   const shown = lists.filter(l => l.status !== 'cancelled')
   return (
     <>
       <HotLeads rx={rx} />
       {shown.length > 0 && (
         <div className="rx-cards" role="region" aria-label="Your imported lists">
-          {shown.map(l => <ListCard key={l.id} l={l} rx={rx} />)}
+          {shown.map(l => <ListCard key={l.id} l={l} rx={rx} live={types.find(t => t.key === (l.lead_type || 'mortgage_protection'))?.live ?? true} />)}
         </div>
       )}
     </>
@@ -244,7 +260,7 @@ export function HotLeads({ rx: given }) {
             <li key={h.lead_id} className={`fx-tile rx-hot-row${now ? ' is-now' : ''}`}>
               <div className="rx-hot-who">
                 <span className="rx-hot-name"><b>{h.name || 'Your lead'}</b><Chip tone={h.status === 'booked' ? 'green' : now ? 'rose' : 'mute'}>{hotWord(h)}</Chip></span>
-                <small>{h.state} · {agoText(h.hot_at)}</small>
+                <small>{[h.state, leadTypeLabel(h.lead_type, true), agoText(h.hot_at)].filter(Boolean).join(' · ')}</small>
                 {h.reply && <q>{h.reply}</q>}
               </div>
               <div className="rx-hot-acts">
@@ -261,11 +277,12 @@ export function HotLeads({ rx: given }) {
   )
 }
 
-function ListCard({ l, rx }) {
+function ListCard({ l, rx, live = true }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const p = l.progress || {}
-  const [tone, word] = statusOf(l)
+  const [tone, word] = listStatusOf(l, live)
+  const waits = !live && ['working', 'waiting_scrub'].includes(l.status)
   const cardPaused = l.status === 'paused' && l.pause_kind === 'card'
   const total = p.total || l.callable || 0
   const pct = total ? Math.round(((p.texted ?? p.worked ?? 0) / total) * 100) : 0
@@ -282,7 +299,9 @@ function ListCard({ l, rx }) {
   return (
     <article className="fx-tile rx-card">
       <header title={HOVER[cardPaused ? 'card' : l.status] || undefined}><span className="rx-ic" aria-hidden="true"><RotateCcw size={15} /></span><b title={l.name}>{l.name}</b><Chip tone={tone}>{word}</Chip></header>
+      {l.lead_type && <small className="rx-type">{leadTypeLabel(l.lead_type)}</small>}
       {cardPaused && <p className="rx-note" role="status">{HOVER.card}</p>}
+      {waits && <p className="rx-note" role="status">{waitCardLine(l.lead_type)}</p>}
       {unstarted && isNativeApp() ? <p className="rx-note">{l.callable} people · {NATIVE_BILLING_TEXT} Start this list there.</p>
       : unstarted ? (
         <div className="rx-unpaid">

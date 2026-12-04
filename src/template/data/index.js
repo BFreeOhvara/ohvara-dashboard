@@ -65,6 +65,7 @@ const mkLead = (id, p, o) => {
     id, first_name: p.first, last_name: p.last, phone: p.phone, state: p.state, city: p.city,
     age_band: '45 to 54', mortgage_balance_band: '$200,000 to $300,000', homeowner: true, smoker: false,
     best_time: 'Evenings', status: 'assigned', outcome: null, kind: 'appointment', appt: null, apptAt: null, note: '', reply: null, fresh: false,
+    productKey: 'mortgage_protection', product: 'Mortgage protection',
     ...o,
   }
   l.dbStage = STAGES[l.stage].db
@@ -99,7 +100,7 @@ const seedLeads = [
   // Lena said not now with no time (Follow up, no texts); Ray said no; Brian was a wrong number (Closed, admin's Lead
   // quality list). Only no answer and booked send texts.
   // P952: Gloria came from one of the agent's old-lead lists (Import leads): the AI reached her and booked her.
-  mkLead('sample-lead-17', people.gloriap, { stage: 'booked', reactivated: true, firstCall: 'not_now', came: '2026-11-02T11:20', apptAt: '2026-11-03T17:30' }),
+  mkLead('sample-lead-17', people.gloriap, { stage: 'booked', reactivated: true, productKey: 'final_expense', product: 'Final expense', firstCall: 'not_now', came: '2026-11-02T11:20', apptAt: '2026-11-03T17:30' }),
   mkLead('sample-lead-18', people.lena, { stage: 'follow_up', status: 'contacted', outcome: 'follow_up', firstCall: 'not_now', came: '2026-11-02T09:05', follow: 'Wed, Nov 4', followAt: '2026-11-04T16:00' }),
   mkLead('sample-lead-19', people.ray, { stage: 'not_interested', status: 'bad', outcome: 'not_interested', firstCall: 'hard_no', reason: 'Not interested on the first call', came: '2026-11-02T09:47' }),
   // P910: live calls the AI collected and the agent took. Wes: this afternoon, still to mark (pinned on Leads and the
