@@ -5,7 +5,7 @@ import {
   Ellipsis, CircleHelp, Mail, Keyboard, UserPlus, Shuffle, Bug, History, TriangleAlert, Wallet, CalendarDays, CalendarOff,
   ShieldCheck, CircleDollarSign, CheckCircle2, Radio, Copy, Plus, Rocket, BadgeCheck, Hourglass,
   PhoneCall, Scale, Smartphone,
-  UsersRound,
+  UsersRound, Megaphone, Images,
 } from 'lucide-react'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
@@ -289,6 +289,9 @@ export default function AdminFrame() {
         <NavLink to={ap('bugs')} className="fx-ri tp-wig" aria-label="Bug reports" data-tip="Bug reports" {...wig}><Bug size={18} /></NavLink>
         <NavLink to={ap('numbers')} className="fx-ri tp-wig" aria-label="Kinward numbers" data-tip="Kinward numbers and VA pods" {...wig}><PhoneCall size={18} /></NavLink>
         <NavLink to={ap('teams')} className="fx-ri tp-wig" aria-label="Agent teams" data-tip="Agent teams" {...wig}><UsersRound size={18} /></NavLink>
+        {/* P1119: the fresh leads engine and its creatives */}
+        <NavLink to={ap('ads')} className="fx-ri tp-wig" aria-label="Ads" data-tip="Ads: fresh leads engine" {...wig}><Megaphone size={18} /></NavLink>
+        <NavLink to={ap('creatives')} className="fx-ri tp-wig" aria-label="Creatives" data-tip="Creatives" {...wig}><Images size={18} /></NavLink>
         <NavLink to={ap('compliance')} className="fx-ri tp-wig" aria-label="Compliance" data-tip="Compliance" {...wig}><Scale size={18} /></NavLink>
         <i className="fx-hair" />
         <button type="button" className="fx-ri tp-wig" aria-label="Get the phone app" aria-expanded={panel === 'app'} data-tip="Get the phone app" {...wig} onClick={open('app')}><Smartphone size={18} /></button>

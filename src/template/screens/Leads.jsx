@@ -24,6 +24,7 @@ import '../p878.css'
 import { FilterPills } from '../FilterPills'
 import { ReactivateDrawer, ReactivationCards } from '../Reactivate'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
+import { FreshLeadsCard } from '../FreshLeads1119'
 import { useProducts } from '../useProducts'
 import { SUPPORT_NAME } from '../support911'
 
@@ -275,6 +276,8 @@ export default function Leads() {
       <div ref={liveRef} className="lc-above">
         <ReactivationCards />
         <AddLeadsCard compact />
+        {/* P1119: what the agent's lead spend brought in, 7 or 30 days (real data only) */}
+        {has('leads') && <FreshLeadsCard />}
         <AddServicingCard leads={leads} />
         {/* P910: live calls pinned on top, ringing first, each with Sold · Follow up · Not interested. P917: the board
             keeps its full size below them and the page scrolls */}

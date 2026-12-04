@@ -1,0 +1,10 @@
+/* P1119 — Your fresh leads card (FreshLeads1119.jsx), Overview and Leads. Tokens only (DESIGN.md). Money in JetBrains Mono. */
+.fl-card { display: flex; flex-direction: column; gap: 10px; }
+.fl-card .fx-tile-h { flex-wrap: wrap; gap: 8px; }
+.fl-span { flex: none; }
+.fl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fl-stats li { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ov-line); min-width: 0; }
+.fl-stats small { font-size: 12px; color: var(--ov-mute); }
+.fl-stats b { font-size: 18px; color: var(--ov-hi); overflow-wrap: anywhere; }
+.fl-stats b.fl-none { font-size: 13px; font-weight: 500; color: var(--ov-mute); }
+.lc-above .fl-card { margin-bottom: 10px; }

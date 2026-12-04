@@ -18,6 +18,9 @@ export const ADM = {
   bugs: '/admin/bugs',
   numbers: '/admin/numbers',
   teams: '/admin/teams',
+  // P1119: the fresh leads engine (Admin › Ads) and its creative library.
+  ads: '/admin/ads',
+  creatives: '/admin/creatives',
   compliance: '/admin/compliance',
 }
 // Old admin addresses that now land on a page of the shell (Users is a Settings section, Payouts a Billing tab).
@@ -109,7 +112,7 @@ export const ADM_TABS = [
   ['overview', 'Overview'], ['agents', 'Agents'], ['team', 'Fulfillment'], ['leads', 'Leads'], ['clients', 'Clients'], ['setup', 'Setup'], ['billing', 'Revenue'],
 ]
 // Every page's short name (tabs, the phone bar, search), including the rail-only pages.
-export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance', teams: 'Agent teams' }
+export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance', teams: 'Agent teams', ads: 'Ads', creatives: 'Creatives' }
 
 const TITLES = {
   overview: ['The business', 'Overview'], agents: ['Who sells', 'Agents'], setup: ['Paid agents to live', 'Setup'], team: ['Who serves', 'Fulfillment team'],
@@ -118,5 +121,6 @@ const TITLES = {
   bugs: ['What people sent', 'Bug reports'], numbers: ['Lines and pods', 'Kinward numbers'],
   compliance: ['Kept on record', 'Compliance'],
   teams: ['Leaders and lines', 'Agent teams'],
+  ads: ['Fresh leads engine', 'Ads'], creatives: ['What the ads show', 'Creatives'],
 }
 export const admTitleOf = page => TITLES[page] || TITLES.overview
