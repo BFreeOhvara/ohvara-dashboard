@@ -67,6 +67,12 @@ export type IntakePayload = {
   consent_at: string
   consent_text_version: string
   answers: Record<string, string | null>
+  // P1119: Meta's campaign and ad IDs from the ad link ({{campaign.id}} / {{ad.id}} in utm_campaign / utm_content), and
+  // what the Conversions API needs to match the lead (the browser's Lead event ID + Meta's click cookies). Only kept
+  // when well-formed; the Lead event itself is queued by web_intake_lead (300) while meta_ads_live is on.
+  campaign_id?: string | null
+  ad_id?: string | null
+  meta?: { event_id: string | null; fbc: string | null; fbp: string | null }
 }
 
 // Stored with the lead in the same transaction (web_intake_lead, 287).
@@ -144,6 +150,13 @@ export function validate(body: Record<string, unknown>, now: Date, key: string):
   // The agent code is never echoed and never an error: a bad or missing one becomes the admin "unmatched" alert.
   const agent = typeof body.agent === 'string' && AGENT_RE.test(body.agent.trim()) ? body.agent.trim() : null
   const utm = Object.fromEntries(UTM.map(k => [k, text(body[k], 200)]))
+  const metaId = (v: string | null) => (v && /^[0-9]{6,25}$/.test(v) ? v : null)
+  const fmt = (v: unknown, re: RegExp) => (typeof v === 'string' && re.test(v) ? v : null)
+  const meta = {
+    event_id: fmt(body.event_id, /^[A-Za-z0-9._-]{8,80}$/),
+    fbc: fmt(body.fbc, /^fb\.[0-9]\.[0-9]{10,16}\.[A-Za-z0-9_-]{10,400}$/),
+    fbp: fmt(body.fbp, /^fb\.[0-9]\.[0-9]{10,16}\.[0-9]{5,25}$/),
+  }
 
   return {
     intake_key: key,
@@ -155,6 +168,8 @@ export function validate(body: Record<string, unknown>, now: Date, key: string):
     consent_at: now.toISOString(),
     consent_text_version: KW_CONSENT_VERSION,
     answers: { age_band: age, mortgage_balance_band: mortgage, source: 'kinward_web', ...utm },
+    campaign_id: metaId(utm.utm_campaign), ad_id: metaId(utm.utm_content),
+    ...(meta.event_id || meta.fbc || meta.fbp ? { meta } : {}),
   }
 }
 
