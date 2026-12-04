@@ -186,10 +186,9 @@ function NextAppointment({ appts, now, tz, evMap, loading, failed, onRetry }) {
 function DutyCard() {
   return (
     <section className="ov-card tc-card tc-a-duty" aria-label="Live call transfers">
-      <Head icon={Zap} title="Live call transfers" sub="Inside your live-call hours" />
+      <Head icon={Zap} title="Live call transfers" sub="Follows your Taking live transfers switch" />
       <p className="tc-body">
-        Live transfers ring you inside your live-call hours. Outside them, we book callers on your calendar.{' '}
-        <Link to="/agent/billing">Set your hours</Link>
+        Live transfers ring you while Taking live transfers is on. When it’s off, we book callers on your calendar.
       </p>
     </section>
   )
@@ -328,7 +327,7 @@ export function TodayStrip() {
         <span className="tcs-tile"><Zap size={16} strokeWidth={2} aria-hidden="true" /></span>
         <div className="tcs-t">
           <b>Live call transfers</b>
-          <span>Live transfers ring you inside your live-call hours. Outside them, we book callers on your calendar. <Link to="/agent/billing">Set your hours</Link></span>
+          <span>Live transfers ring you while Taking live transfers is on. When it’s off, we book callers on your calendar.</span>
         </div>
       </div>
 

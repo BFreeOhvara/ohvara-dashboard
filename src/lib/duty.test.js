@@ -13,13 +13,12 @@ test('a missing table or function is told apart from a real failure', () => {
   assert.equal(isDutyMissing(null), false)
 })
 
-test('agents have no duty switch; the cards point to live-call hours on Billing', () => {
+test('old cards: no switch of their own; P1126 words point to the Taking live transfers switch', () => {
   const today = src('../components/agent/TodayCards.jsx')
   const inbounds = src('../pages/agent/v2/Inbounds.jsx')
   for (const file of [today, inbounds]) {
     assert.doesNotMatch(file, /useAgentDuty|role="switch"|<Switch/)
-    assert.match(file, /Live transfers ring you inside your live-call hours/)
-    assert.match(file, /to="\/agent\/billing"/)
+    assert.match(file, /Live transfers ring you while Taking live transfers is on/)
   }
   assert.doesNotMatch(src('../hooks/useAgentDuty.js'), /function useAgentDuty/)
 })

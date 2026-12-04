@@ -274,7 +274,7 @@ function DutySwitch() {
   return (
     <section className="ov-card inb-duty" aria-label="Live call transfers">
       <span className="pv-tile"><Ico icon={Zap} size={20} /></span>
-      <div className="pv-grow"><h3>Live call transfers</h3><p className="pv-sub">Live transfers ring you inside your live-call hours. Outside them, we book callers on your calendar. <Link to="/agent/billing">Set your hours</Link></p></div>
+      <div className="pv-grow"><h3>Live call transfers</h3><p className="pv-sub">Live transfers ring you while Taking live transfers is on. When it’s off, we book callers on your calendar.</p></div>
     </section>
   )
 }
