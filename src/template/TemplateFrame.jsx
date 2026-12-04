@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
   Home, PhoneIncoming, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle,
+  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle, UserPlus, Upload, ShieldPlus,
 } from 'lucide-react'
 import { FAQ } from './helpFaq'
 import { useIntro } from '../components/agent/intro/IntroPlayer'
@@ -39,7 +39,10 @@ import { SlotPick } from './SlotPick'
 import { useClientZone } from './useClientZone'
 import { AGENT_TZ } from './data'
 import { SpendFailedBanner } from './SpendFailed'
-import { inLiveHours } from '../lib/leadSplit'
+import { useLiveSwitch } from './liveSwitch'
+import { LiveSwitchMenu } from './LiveToggle'
+import { ReactivateDrawer } from './Reactivate'
+import { AddClients } from './AddClients891'
 import { agentSlots, clocksBetween, timeLines } from '../lib/callSlots'
 import { LiveClock } from './Clock'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
@@ -252,8 +255,9 @@ export function Help({ open, onClose, onBug }) {
   )
 }
 
-// The + menu: everything an agent can start, in one place. On a desktop it opens beside the rail. P1107: only what the
-// agent's plan includes (createItems); with nothing, there is no + at all.
+// The + menu: quick ways to add people, beside the rail on a desktop. P1126 (Brayden): nothing the rail already has (no
+// Book a call, it sits right under +): Add a lead (one by hand), Import leads (a list), Add a client (a policy they
+// already have, with Servicing). Notes live on the client's page; a sale goes through Sold. lib/products.js createItems.
 function CreateMenu({ open, onClose, at, pick, items }) {
   useEffect(() => {
     if (!open) return undefined
@@ -268,12 +272,12 @@ function CreateMenu({ open, onClose, at, pick, items }) {
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">
       <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
-      <section className="fx-menu fx-cmenu" role="menu" aria-label="Create" style={at || undefined}>
-        <p className="fx-cmenu-h">Create</p>
-        {items.includes('submit') && <Link to={paths.submit()} role="menuitem" className="fx-mrow" onClick={onClose}>{row(FileUp, 'Submit a policy', 'A sale for servicing')}</Link>}
-        {items.includes('book') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('book')}>{row(PhoneCall, 'Book a call', 'Puts it on your calendar')}</button>}
-        {items.includes('note') && <><i className="fx-mline" />
-          <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('note')}>{row(StickyNote, 'Add a note to a client', 'Shows on their page')}</button></>}
+      <section className="fx-menu fx-cmenu" role="menu" aria-label="Add" style={at || undefined}>
+        <p className="fx-cmenu-h">Add</p>
+        {items.includes('lead') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('addlead')}>{row(UserPlus, 'Add a lead', 'One person, by hand. We text them for you')}</button>}
+        {items.includes('import') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('import')}>{row(Upload, 'Import leads', 'A list from a file or a sheet')}</button>}
+        {items.includes('client') && <><i className="fx-mline" />
+          <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('client')}>{row(ShieldPlus, 'Add a client', 'A policy you already have, for servicing')}</button></>}
       </section>
     </div>
   )
@@ -367,13 +371,11 @@ export default function TemplateFrame() {
   const title = titleOfLayout(layout)
   const { data: threads } = useSampleThreads()
   const { data: settings } = useSampleSettings()
-  const { data: billing } = useSampleBilling()
   // P955: tabs for what they bought (lib/products.js navFor); Overview, Calendar, Activity and Billing always.
   const navKeys = useNavKeys()
   // P1107: the + offers only what this agent's plan includes; none, no +.
-  const { serve, has: hasProduct } = useProducts()
-  const { data: allClients } = useSampleClients()
-  const creates = createItems({ serve, clients: navKeys.has('clients') ? (allClients || []).length : 0 })
+  const { serve } = useProducts()
+  const creates = createItems({ serve })
   const stats = useHeadStats(layout)
   // P911/P914: the top-right Messages icon shows selected while Messages is open; a second click goes back to Overview
   // with the same page swap as a nav tab.
@@ -397,9 +399,15 @@ export default function TemplateFrame() {
   const toggleMenu = e => { wig.onClick(e); setPanel(p => (p === 'menu' ? null : 'menu')) }
   const menuOn = panel === 'menu'
   const flipTheme = e => { wig.onClick(e); setTheme(theme === 'dark' ? 'light' : 'dark') }
-  // P890: no Active switch. P924: live transfers ring the agent inside their hours (one set, Settings → Hours and calls).
-  const take = billing.take
-  const duty = take?.mode === 'both' && inLiveHours(take.hours, take.tz)
+  // P1126: live transfers are an on/off switch (liveSwitch.js), not hours. The rail button opens it; it shows its state.
+  const duty = useLiveSwitch().on
+  const [liveAt, setLiveAt] = useState(null)
+  const openLive = e => {
+    wig.onClick(e)
+    const r = e.currentTarget.getBoundingClientRect()
+    setLiveAt(window.innerWidth >= 1000 ? { left: `${Math.round(r.right + 14)}px`, top: `${Math.round(Math.max(12, Math.min(r.top - 8, window.innerHeight - 360)))}px` } : null)
+    setPanel(p => (p === 'live' ? null : 'live'))
+  }
   // The + menu opens beside the rail button on a desktop (a bottom sheet on a phone).
   const [menuAt, setMenuAt] = useState(null)
   const openCreate = e => {
@@ -467,7 +475,7 @@ export default function TemplateFrame() {
         <NavLink to={paths.calendar()} className="fx-ri tp-wig" aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></NavLink>
         <i className="fx-hair" />
         {/* P1107: live transfers only exist with Leads */}
-        {hasProduct('leads') && <NavLink to={`${paths.settings()}?tab=calls`} className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-label={duty ? 'Live transfers ring you now' : 'Live transfers off now: we book callers'} data-tip={duty ? 'Live transfers: on now' : 'Live transfers: off now'} {...wig}><Radio size={18} /><i aria-hidden="true" /></NavLink>}
+        <button type="button" className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'live'} aria-label={duty ? 'Taking live transfers: on' : 'Taking live transfers: off'} data-tip={duty ? 'Live transfers: on' : 'Live transfers: off'} {...wig} onClick={openLive}><Radio size={18} /><i aria-hidden="true" /></button>
         <i className="fx-hair" />
         <button type="button" className="fx-ri tp-wig" aria-label="Get the phone app" aria-expanded={panel === 'app'} data-tip="Get the phone app" {...wig} onClick={open('app')}><Smartphone size={18} /></button>
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>
@@ -517,7 +525,9 @@ export default function TemplateFrame() {
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <BookCall open={panel === 'book'} onClose={close} />
       {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}
-      <AddNote open={panel === 'note'} onClose={close} />
+      <LiveSwitchMenu open={panel === 'live'} onClose={close} at={liveAt} />
+      <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />
+      {serve && <AddClients open={panel === 'client'} onClose={close} />}
       <GetApp open={panel === 'app'} onClose={close} />
       <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />

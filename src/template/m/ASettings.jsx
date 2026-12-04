@@ -5,11 +5,11 @@ import { useSampleSettings, useSampleActions, useSampleBilling, useSampleClients
 import { useThemePref } from '../../hooks/useTheme'
 import { useNote, useAccount } from '../kit'
 import { TimeZoneSelect } from '../Clock'
-import { PhoneInput } from '../PhoneInput'
 import { dailyTotal, planOf } from '../spendPlan'
 import { usd } from '../motion'
 import { paths } from '../paths'
-import { inLiveHours } from '../../lib/leadSplit'
+import { useLiveSwitch } from '../liveSwitch'
+import { useMyTeam } from '../useMyTeam'
 import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
 import { PaymentIntakeCard } from '../PaymentIntake'
@@ -37,7 +37,7 @@ import { weekWords } from './appModel'
 const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my phone']]
 const TITLE = {
   account: 'Account', notify: 'Notifications', calendar: 'Calls and calendar', billing: 'Plan and billing', privacy: 'Privacy and security',
-  profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with', setup: 'Your setup', calls: 'Call hours',
+  profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with', setup: 'Your setup', calls: 'Booking hours and cell',
   email: 'Carrier emails', receipts: 'Receipts', appearance: 'Theme', password: 'Password',
 }
 export const PRIVACY_URL = 'https://ohvara.com/privacy'
@@ -103,7 +103,7 @@ function GroupScreen({ k }) {
   const money = usd()
   const native = isNativeApp()
   const [panel, setPanel] = useState(null)
-  const duty = !!b.take && inLiveHours(b.take.hours, b.take.tz)
+  const duty = useLiveSwitch().on
   const card = b.card?.onFile === false ? 'No card' : `${b.card?.brand || ''} ${b.card?.last4 || ''}`.trim()
   const DeleteDialog = account?.DeleteDialog
   if (k === 'account') {
@@ -123,7 +123,7 @@ function GroupScreen({ k }) {
   if (k === 'calendar') {
     return (
       <div className="ma-glass ma-list ma-set ma-rise">
-        <Row onClick={() => go('calls')} title="Call hours" sub={leads ? (duty ? 'Live calls ring you now' : 'Outside your hours we book callers') : undefined} right={<Val>{weekWords(s.week)}</Val>} />
+        <Row onClick={() => go('calls')} title="Booking hours and cell" sub={leads ? (duty ? 'Taking live transfers' : 'Not taking live transfers') : undefined} right={<Val>{weekWords(s.week)}</Val>} />
         {serve && <Row onClick={() => go('email')} title="Carrier emails" right={<Val>Forwarding</Val>} />}
         {leads && <Row onClick={() => go('setup')} title="Your setup" right={<Val>Steps</Val>} />}
       </div>
@@ -189,6 +189,8 @@ function Section({ k }) {
   const carriers = useCarriers()
   const [cs, setCs] = useState(carriers)
   const done = text => { note(text); app.back() }
+  const go = key => app.open(`${paths.settings()}?set=${key}`)
+  const { data: myTeam } = useMyTeam()
   const save = (on, fn) => <div className="ma-savebar"><button type="button" className="ma-btn is-solid is-tall ma-press" disabled={!on} onClick={fn}>Save</button></div>
   const intro = text => <p className="ma-hint">{text}</p>
 
@@ -211,7 +213,8 @@ function Section({ k }) {
         </div>
         <div className="ma-glass ma-fields">
           <MField label="Full name"><input value={p.name || ''} autoComplete="name" onChange={e => setP({ ...p, name: e.target.value })} /></MField>
-          <MField label="Phone"><PhoneInput value={p.phone || ''} onChange={(d, e164, shown) => setP({ ...p, phone: shown })} /></MField>
+          {/* P1126: one cell, added and confirmed once under Booking hours and cell. */}
+          <MField label="Your cell"><input value={p.phone || 'Not added yet'} readOnly onClick={() => go('calls')} /></MField>
           <MField label="Email"><input type="email" value={p.email || ''} autoComplete="email" readOnly={real} onChange={e => setP({ ...p, email: e.target.value })} /></MField>
         </div>
         <ProfileWork />
@@ -253,9 +256,9 @@ function Section({ k }) {
     const dirty = JSON.stringify(week) !== JSON.stringify(s.week)
     return (
       <div className="ma-embed">
-        {intro('One set of hours. Inside them, booked calls land on your calendar and live calls ring your phone. Outside them, we book callers for your next open time.')}
+        {intro('When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on.')}
         <HoursEditor week={week} onChange={setWeek} tz={s.timeZone} />
-        <DeedstonePhone />
+        <DeedstonePhone team={!!myTeam?.team} />
         {save(dirty, () => { saveWeek(week); done('Hours saved. Clashes with booked calls show on Calendar') })}
       </div>
     )

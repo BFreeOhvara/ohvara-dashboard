@@ -53,7 +53,8 @@ test('Messages: only texts sent and received, nothing planned or skipped', () =>
     { kind: 'stage', label: 'Booked', at: '2026-11-01T11:00:00' },
   ] }
   assert.deepEqual(leadMessages(l, '2026-11-02T00:00:00').map(e => e.text), ['Hi', 'Yes'])
-  assert.match(src('./template/screens/Leads.jsx'), /No messages yet\./)
+  // P1126: empty sections are hidden, so Messages shows only when there are texts.
+  assert.match(src('./template/screens/Leads.jsx'), /events\.length > 0 && /)
 })
 
 test('Not interested: one tap, no reason, card and drawer show the date', () => {

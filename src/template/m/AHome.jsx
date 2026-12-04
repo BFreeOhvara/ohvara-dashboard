@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Search, ChevronRight, ShieldCheck, Wallet, FileUp } from 'lucide-react'
+import { Bell, Search, ChevronRight, ShieldCheck, Wallet, FileUp, Radio } from 'lucide-react'
+import { Switch, useNote } from '../kit'
+import { Sheet } from './Sheet'
+import { useLiveSwitch } from '../liveSwitch'
+import { LiveSwitchPanel } from '../LiveToggle'
 import { useSampleOverview, useSampleNeeds, useSampleLeads, useSampleClients, useSampleBilling, useDataSource, useSampleSettings } from '../data'
 import { PhoneClock } from './zone'
 import { whenBoth, theirTime } from './zoneTime'
@@ -19,7 +23,7 @@ import { AllClear } from '../AllClear'
 import { useAnswer } from './MClients'
 import { greeting, minutesOf, untilWords, stageOf, TONE, RESULT } from './appModel'
 import { clockNow } from '../leadLifecycle'
-import { SetupTile, LeadMixTile, WeekStripTile, BookTile } from './HomeTiles1002'
+import { LeadMixTile, WeekStripTile, BookTile } from './HomeTiles1002'
 
 // P967 — Home: what an agent sees first. The bell (left), the ohvara wordmark, search (right); the date and hello;
 // Up next (who, when, how long until, one white Call); Later today; Needs you (the top two, one-tap answers);
@@ -29,6 +33,26 @@ export function useNow(o) {
 }
 
 const leadName = l => `${l.first_name} ${l.last_name}`
+
+// P1126: "Taking live transfers" one tap from Home: the switch flips it at once; the words open the quick options
+// (off for 30 minutes, an hour, or until turned back on). Same store as the desktop rail (liveSwitch.js).
+function LiveRow() {
+  const sw = useLiveSwitch()
+  const note = useNote()
+  const [open, setOpen] = useState(false)
+  const flip = async v => note((await sw.set(v)) || (v ? 'Live transfers on. They ring your phone' : 'Live transfers off. We book callers instead'))
+  return (
+    <>
+      <div className={`ma-lt${sw.on ? ' is-on' : ''}`} data-live={sw.on ? 'on' : 'off'}>
+        <button type="button" className="ma-lt-t ma-press" onClick={() => setOpen(true)}>
+          <Radio size={16} aria-hidden="true" /><span><b>Taking live transfers</b><small>{sw.on ? 'On' : 'Off'}</small></span>
+        </button>
+        <Switch on={sw.on} label="Taking live transfers" onChange={flip} />
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Live transfers"><LiveSwitchPanel onDone={() => setOpen(false)} /></Sheet>
+    </>
+  )
+}
 
 // One to-do card with its one-tap answers. Leads to mark: Sold / Not sold / No show (a live call: Call back).
 // Still on the books: All N still on / Pick. A sale to finish: Add details. Billing: its one button.
@@ -145,10 +169,9 @@ export default function AHome() {
 
       <div className="ma-hello ma-rise" style={rise(0)}>
         <PhoneClock tz={zoneSet?.timeZone} />
+        <LiveRow />
         <h1>{greeting(hour)}, {o.name}</h1>
       </div>
-
-      <SetupTile />
 
       {next
         ? (

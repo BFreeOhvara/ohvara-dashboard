@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useSampleClients, useSampleLeads, useWeek } from '../data'
-import { SetupProgress } from '../SetupProgress'
-import { useLaunchView } from '../launchView'
-import { useProducts } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
 import { countByStatus } from '../agentView'
 import { paths } from '../paths'
@@ -15,13 +12,7 @@ import './p1002.css'
 // P1002 — the Home tiles the desktop Overview has and the phone lacked (scr/Overview.jsx): Getting your leads live, Lead
 // mix, This week (Mon to Fri) and Your book. Same data, same words; drawn the phone's way.
 
-// Until their leads are live, the setup steps lead the page (desktop: only with the Leads product).
-export function SetupTile() {
-  const { has } = useProducts()
-  const setup = useLaunchView()
-  if (!has('leads') || !setup || setup.live) return null
-  return <section className="ma-glass ma-pad ma-embed ma-tile" aria-label="Getting your leads live"><SetupProgress view={setup} compact /></section>
-}
+// P1126: no "Getting your leads live" tile on Home any more (Brayden). Settings › Your setup still shows the steps.
 
 // A tile's title row: its name and line, and an arrow to the page it opens (a 44 px target).
 function TileHead({ title, sub, to, label, state }) {

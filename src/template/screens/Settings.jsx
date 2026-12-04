@@ -8,14 +8,14 @@ import { useSampleSettings, useSampleActions, useSampleBilling, useSampleClients
 import { useThemePref, previewTheme } from '../../hooks/useTheme'
 import { Drawer, Field, Seg, Switch, PillTabs, useNote, useAccount, initials } from '../kit'
 import { TimeZoneSelect } from '../Clock'
-import { PhoneInput } from '../PhoneInput'
 import { CountUp, usd } from '../motion'
 import { paths } from '../paths'
 import { dailyTotal, rangeWords, planOf } from '../spendPlan'
 import { label as productsLabel } from '../../lib/products.js'
 import { pickedOf } from '../productsView'
 import { BookedMeter } from '../PlanBuilder'
-import { inLiveHours } from '../../lib/leadSplit'
+import { useLiveSwitch } from '../liveSwitch'
+import { useMyTeam } from '../useMyTeam'
 import '../settings929.css'
 import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
@@ -28,7 +28,7 @@ import { NotifSettings } from '../../components/notifications/NotifSettings'
 
 // P929: Settings back to the pre-P924 layout (profile card on the left, tabs on the right). Notifications is only the
 // switches; the carrier-email forwarding address that sat under it has its own Email tab, so no section is long.
-const TABS = [['profile', 'Profile', User], ['setup', 'Your setup', Rocket], ['licence', 'Licence', BadgeCheck], ['alerts', 'Notifications', Bell], ['calls', 'Hours and calls', Radio], ['email', 'Carrier emails', Mail], ['billing', 'Billing', CreditCard], ['look', 'Appearance', SunMoon]]
+const TABS = [['profile', 'Profile', User], ['setup', 'Your setup', Rocket], ['licence', 'Licence', BadgeCheck], ['alerts', 'Notifications', Bell], ['calls', 'Booking hours and cell', Radio], ['email', 'Carrier emails', Mail], ['billing', 'Billing', CreditCard], ['look', 'Appearance', SunMoon]]
 const NEEDS = ['ringing', 'showed']
 const PRIVACY_URL = 'https://ohvara.com/privacy'
 const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your device)' }
@@ -50,7 +50,7 @@ function Head({ title, sub }) {
 // Left: who you are, this week's budget and how many it has booked, three numbers, what's next.
 function ProfileCard({ profile }) {
   const { data: billing } = useSampleBilling()
-  const duty = !!billing.take && inLiveHours(billing.take.hours, billing.take.tz)
+  const duty = useLiveSwitch().on
   const { data: clients } = useSampleClients()
   const { data: leads } = useSampleLeads()
   const { data: ov } = useSampleOverview()
@@ -62,7 +62,7 @@ function ProfileCard({ profile }) {
     <aside className="fx-tile fx-prof" aria-label="Your profile">
       <div className="fx-prof-av" aria-hidden="true">{initials(profile.name).toUpperCase()}<i className={duty ? 'on' : ''} /></div>
       <h2>{profile.name}</h2>
-      <p>Agent · {duty ? 'Inside your hours now' : 'Outside your hours now'}</p>
+      <p>Agent · {duty ? 'Taking live transfers' : 'Not taking live transfers'}</p>
       <span className="fx-prof-mail"><Mail size={13} aria-hidden="true" />{profile.email}</span>
       <div className="fx-usage is-teal">
         <div className="tp-row tp-between"><b>Lead spend {money(dailyTotal(billing.spend))} a day</b><b className="fx-usage-n"><CountUp value={billing.booked} /></b></div>
@@ -91,7 +91,7 @@ export default function Settings() {
   const [saved, saveTheme] = useThemePref()
   const note = useNote()
   const account = useAccount()
-  // P916: ?tab=calls opens Hours and calls (the call sheet's "Connect your phone" link).
+  // P916: ?tab=calls opens Booking hours and cell.
   const loc = useLocation()
   // P955: Your setup (the Leads setup steps) only with Leads.
   // P1107: Carrier emails only with a plan that includes servicing (they feed the servicing checks).
@@ -102,6 +102,7 @@ export default function Settings() {
   // P1118: on real data the profile saves (save_my_profile), the sign-in email stays as it is (it's the login), and the
   // password changes for real (current one checked first).
   const real = useDataSource() === 'real'
+  const { data: myTeam } = useMyTeam()
   const [pw, setPw] = useState({ current: '', next: '', busy: false })
   const changePassword = async () => {
     if (!real) { note('Password changes are not open yet'); setPanel(null); return }
@@ -165,7 +166,8 @@ export default function Settings() {
             <div className="fx-form-grid">
               <Field label="Full name"><input value={pDraft.name} onChange={e => setPDraft({ ...pDraft, name: e.target.value })} /></Field>
               <Field label="Email" hint={real ? 'This is how you sign in. Message Ohvara support to change it' : undefined}><input type="email" value={pDraft.email} readOnly={real} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
-              <Field label="Phone"><PhoneInput value={pDraft.phone} onChange={(d, e164, shown) => setPDraft({ ...pDraft, phone: shown })} /></Field>
+              {/* P1126: one cell, added and confirmed once under Booking hours and cell (live transfers ring it). */}
+              <Field label="Your cell" hint="Add or change it under Booking hours and cell"><input value={pDraft.phone || 'Not added yet'} readOnly /></Field>
               <Field label="Plan" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
               <Field label="Time zone" hint="The clock on your Overview uses it"><TimeZoneSelect value={tz} onChange={setTz} /></Field>
             </div>
@@ -207,16 +209,16 @@ export default function Settings() {
           </>}
 
           {tab === 'calls' && <>
-            <Head title="Hours and calls" sub="One set of hours. Inside them, booked calls land on your calendar and live calls ring your phone. Outside them, we book callers for your next open time." />
-            {/* P924: one set of hours for booked calls and live calls; no second schedule. */}
+            <Head title="Booking hours" sub="When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on." />
+            {/* P1126: hours are for booking only; live transfers follow the switch (rail / phone Home). */}
             <HoursEditor week={cDraft.week} onChange={week => setCDraft({ ...cDraft, week })} tz={s.timeZone} />
-            {/* P916: calls go out as Kinward from the agent's own phone (connected here, with a code call). */}
-            <DeedstonePhone />
+            {/* P1126: the agent's own cell, added and confirmed once. No calling-number step. */}
+            <DeedstonePhone team={!!myTeam?.team} />
             {/* P1120: a team agent's own Kinward number (calls back ring their phone; where missed calls go). */}
             <KinwardLineCard />
             <FormFoot dirty={!same(cDraft, callsSaved)} onDiscard={() => setCDraft(callsSaved)} onSave={() => {
               saveWeek(cDraft.week)
-              note('Hours and calls saved. Clashes with booked appointments show on Calendar')
+              note('Booking hours saved. Clashes with booked appointments show on Calendar')
             }} />
           </>}
 

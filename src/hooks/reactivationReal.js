@@ -117,6 +117,14 @@ export const REAL_REACTIVATION = {
     if (error) throw err(error, 'Couldn’t save that.')
     hotSubs.forEach(f => f())
   },
+  // P1126 No answer: off Hot leads, back to the follow-up texts (migration 303). A reply wanting to talk makes them hot again.
+  async noAnswer(leadId) {
+    const { error } = await supabase.rpc('reactivation_hot_no_answer', { p_lead: leadId })
+    if (error) throw err(error, 'Couldn’t save that.')
+    hotSubs.forEach(f => f())
+  },
+  // Follow up / Not interested / Sold went through set_inbound_outcome; my_hot_leads leaves them out now.
+  async resolved() { hotSubs.forEach(f => f()) },
   async unreached(leadId) {
     const { error } = await supabase.rpc('reactivation_hot_unreached', { p_lead: leadId })
     if (error) throw err(error, 'Couldn’t send the text.')

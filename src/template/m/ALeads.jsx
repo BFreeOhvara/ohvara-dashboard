@@ -7,7 +7,7 @@ import { CantMakeIt } from '../screens/Calendar'
 import { useNote } from '../kit'
 import { NoShowUndo } from '../LeadOutcome'
 import { FeedbackDrawer } from '../Talk'
-import { agentStatusOf, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, liveFacts, notInterestedLine } from '../agentView'
+import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, liveFacts, notInterestedLine } from '../agentView'
 import { agentCallTask, atLabel, clockNow, timeLabel, dayLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
@@ -204,8 +204,7 @@ function LeadScreen({ id }) {
   const closed = status === 'closed'
   const said = lead.reply?.text || lead.text || ''
   const events = leadMessages(lead)
-  const facts = [['Lead type', lead.product], ['Mortgage', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner == null ? null : lead.homeowner ? 'Yes' : 'No'],
-    ['Smoker', lead.smoker == null ? null : lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone], ['Wants', lead.wants]].filter(([, v]) => v != null && String(v).trim())
+  const facts = knownFacts(lead).filter(([k]) => k !== 'Lives in') // P1126: only what we know; the place is in the hero
   const kind = lead.stage === 'ringing' || isLiveCall(lead) || lead.kind === 'live_call' ? 'Live call' : lead.stage === 'follow_up' ? 'Follow-up call' : 'Booked call'
   const tag = st === 'mark' ? 'Needs your result' : TAG[st]
   const appt = appts.find(a => a.kind !== 'client' && a.ref === lead.id)
@@ -245,10 +244,10 @@ function LeadScreen({ id }) {
         </div>
       )}
 
-      <section className="ma-glass ma-pad">
-        <p className="ma-sec-t">What they told us</p>
+      {facts.length > 0 && <section className="ma-glass ma-pad">
+        <p className="ma-sec-t">What we know</p>
         <dl className="ma-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      </section>
+      </section>}
 
       <section className="ma-glass ma-pad">
         <p className="ma-sec-t">What happened</p>

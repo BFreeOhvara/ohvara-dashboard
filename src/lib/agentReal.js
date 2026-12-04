@@ -106,7 +106,10 @@ export function toLead(r, events = [], tz = DEFAULT_TZ) {
   const tries = (events || []).filter(e => e.kind === 'va_call' && e.state === 'done').length
   return {
     id: r.lead_id, first_name: first, last_name: last, phone: phoneText(r.phone), rawPhone: r.phone || '', state: r.state || '', city: r.city || '',
-    age_band: qa.age_band || qa.age_range || '', mortgage_balance_band: qa.mortgage_balance_band || qa.mortgage_range || '', homeowner: yesNo(qa.homeowner), smoker: yesNo(qa.smoker),
+    // P1126: an uploaded lead carries only its file's columns (age, mortgage in cents); show those, never a blank.
+    age_band: qa.age_band || qa.age_range || (qa.age ? String(qa.age) : ''),
+    mortgage_balance_band: qa.mortgage_balance_band || qa.mortgage_range || (Number(qa.mortgage_balance_cents) > 0 ? `$${Math.round(Number(qa.mortgage_balance_cents) / 100).toLocaleString('en-US')}` : ''),
+    homeowner: yesNo(qa.homeowner), smoker: yesNo(qa.smoker), email: r.email || '',
     best_time: qa.best_time || '', status: r.inbound_stage || 'new', outcome: r.outcome || null, reason: r.outcome_reason || null,
     kind: r.inbound_product === 'live_call' ? 'live_call' : 'appointment', stage, dbStage: r.inbound_stage || 'new',
     came, apptAt, appt: apptAt ? whenLabel(apptAt) : null, follow: followAt ? whenLabel(followAt).replace(/, \d+:\d+ [AP]M$/, '') : null, followAt,

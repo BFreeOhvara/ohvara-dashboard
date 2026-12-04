@@ -154,7 +154,7 @@ export function PlanV2Parts() {
               'If you’re active, the VA transfers the call to you live. Your portal rings and we call your phone.',
               'If you’re not active, the VA books them on your calendar at the first open time within the hour.',
             ]}
-            youDo={['Turn on Active when you can take calls. You must be active to get live transfers.', 'Pick up when it rings.', 'Mark each one Sold, Follow up or Not interested.']}
+            youDo={['Turn on Taking live transfers when you can take calls. Live transfers only ring you while it’s on.', 'Pick up when it rings.', 'Mark each one Sold, Follow up or Not interested.']}
           />
           <How
             icon={CalendarDays} tone="is-a" title="Booked Appointments" sub="Homeowners asking about mortgage protection"

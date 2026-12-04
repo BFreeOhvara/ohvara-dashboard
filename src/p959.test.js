@@ -39,7 +39,9 @@ test('Billing keeps its full layout for an agent without Leads: $0 tiles with a 
 
 test('a sold lead without Servicing has no Submit and no to-do', () => {
   const o = read('src/template/LeadOutcome.jsx')
-  assert.match(o, /sold && !serve/)
+  // P1126: with Servicing Sold goes straight to Submit (one Sold flow); without it, the Marked sold sheet.
+  assert.match(o, /how === 'sold' && serve\) \{ onClose\(\); go\(paths\.submit/)
+  assert.match(o, /if \(sold\) \{/)
   const l = read('src/template/screens/Leads.jsx')
   assert.match(l, /serve && lead\.stage === 'sold' && !lead\.submitted/)
 })

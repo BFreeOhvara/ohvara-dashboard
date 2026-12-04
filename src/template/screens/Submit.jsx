@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Check, Contact, ChevronLeft, ChevronRight, Pencil, User, ShieldCheck, ClipboardCheck, PhoneCall, Activity as ActivityIcon, Clock3, CalendarClock, UserPlus, Trash2 } from 'lucide-react'
 import { useSampleActions, useSampleSettings, useSampleLeads, useSampleClients } from '../data'
 import { Field, Seg, Chip, useNote, initials } from '../kit'
@@ -46,7 +46,7 @@ function AutoBooked({ state, city, window: win }) {
 }
 const STEPS = [
   { key: 'client', label: 'The client', sub: 'Who you sold to', Icon: User, needs: ['name', 'phone', 'city', 'state', 'licence', 'booking'] },
-  { key: 'policy', label: 'The policy', sub: 'Carrier, draft day, before we call', Icon: ShieldCheck, needs: ['carrier', 'draftDay', 'replacing', 'oldCarrier', 'oldDraftDay', 'spouse'] },
+  { key: 'policy', label: 'The policy', sub: 'Carrier, draft day, before we call', Icon: ShieldCheck, needs: ['carrier', 'draftDay', 'premium', 'replacing', 'oldCarrier', 'oldDraftDay', 'spouse'] },
   { key: 'review', label: 'Review', sub: 'Check and submit', Icon: ClipboardCheck, needs: [] },
 ]
 const NEXT = [
@@ -120,13 +120,15 @@ export default function Submit() {
   const { data: leads } = useSampleLeads()
   const { data: clients } = useSampleClients()
   const [params, setParams] = useSearchParams()
+  // P1126: a hot lead (Your own leads) may not be on the board yet, so its Sold passes who it is in the route state.
+  const given = useLocation().state?.lead || null
   // Opened from a sold lead (paths.submit(leadId)): the form starts filled in from that lead. P910: everything Ohvara
   // already has (name, phone, city, state, and the AI's notes: what they want and what they said), for live calls and
   // booked calls alike. The agent only adds the carrier, premium, draft date and when the client is easiest to reach.
   const [f, setF] = useState(() => {
-    const l = leads.find(x => x.id === params.get('lead'))
+    const l = leads.find(x => x.id === params.get('lead')) || (given && given.id === params.get('lead') ? given : null)
     const notes = l ? [l.wants && `Wants: ${l.wants}`, l.note].filter(Boolean).join('\n') : ''
-    return l ? { ...EMPTY, ...fillFromMatch({ kind: 'lead', id: l.id, name: `${l.first_name} ${l.last_name}`, phone: l.phone, city: l.city, state: l.state, stage: chipWords(l) }), notes } : EMPTY
+    return l ? { ...EMPTY, ...fillFromMatch({ kind: 'lead', id: l.id, name: `${l.first_name} ${l.last_name}`.trim(), phone: l.phone, city: l.city, state: l.state, stage: l.hot ? 'Hot' : chipWords(l) }), email: l.email || '', notes } : EMPTY
   })
   useEffect(() => { if (params.get('lead')) setParams({}, { replace: true }) }, [params, setParams])
   const [tried, setTried] = useState(false)
@@ -214,7 +216,8 @@ export default function Submit() {
             <p className="tp-sub">Name, phone, city and state. That’s all our team needs to reach them.</p>
             <div className="fx-form-grid">
               <Field label="Full name" hint="Type a name or number to find your lead."><input className={bad('name') ? 'tp-danger' : ''} value={f.name} onChange={e => { setF({ ...f, name: e.target.value, linked: null }); setTyped('name'); setActive(0) }} onKeyDown={onMatchKey} onBlur={() => setTyped(null)} placeholder="First and last name" autoComplete="off" {...(typed === 'name' ? combo : {})} /></Field>
-              <Field label="Phone"><PhoneInput invalid={bad('phone')} value={f.phone} onChange={d => { setF({ ...f, phone: d, linked: null }); setTyped('phone'); setActive(0) }} onKeyDown={onMatchKey} onBlur={() => setTyped(null)} {...(typed === 'phone' ? combo : {})} /></Field>
+              <Field label="Best phone"><PhoneInput invalid={bad('phone')} value={f.phone} onChange={d => { setF({ ...f, phone: d, linked: null }); setTyped('phone'); setActive(0) }} onKeyDown={onMatchKey} onBlur={() => setTyped(null)} {...(typed === 'phone' ? combo : {})} /></Field>
+              <Field label="Email, optional"><input type="email" value={f.email} onChange={set('email')} autoComplete="off" /></Field>
             </div>
             <Suggestions matches={matches} active={Math.min(active, Math.max(matches.length - 1, 0))} onPick={pickMatch} query={shownQuery} />
             {f.linked && <p className="lc-linked"><Check size={15} aria-hidden="true" /><span>{f.linked.kind === 'lead' ? `Your lead · ${f.linked.stage}. Submitting makes them a client.` : 'Your client. This adds a policy to their record.'}</span><button type="button" onClick={() => setF({ ...f, linked: null })}>Not them</button></p>}
@@ -236,7 +239,8 @@ export default function Submit() {
             <div className="fx-form-grid">
               <Field label="Carrier" hint="Start typing: every US life carrier is listed. Not there? Type its name."><CarrierSelect invalid={bad('carrier')} value={f.carrier} onChange={v => setF({ ...f, carrier: v })} by="agent" /></Field>
               <Field label="Draft day" hint="The day of the month the premium comes out."><Select label="Draft day" invalid={bad('draftDay')} placeholder="Pick a day" value={f.draftDay} onChange={v => setF({ ...f, draftDay: v })} options={DRAFT_DAYS} /></Field>
-              <Field label="Monthly premium, optional"><input value={f.premium} onChange={set('premium')} inputMode="decimal" placeholder="$86.40" /></Field>
+              <Field label="Monthly premium"><input className={bad('premium') ? 'tp-danger' : ''} value={f.premium} onChange={set('premium')} inputMode="decimal" placeholder="$86.40" /></Field>
+              <Field label="Policy number, if it’s issued" hint="Leave it if the carrier hasn’t issued it yet. Our team adds it."><input value={f.policyNumber} onChange={set('policyNumber')} autoComplete="off" /></Field>
             </div>
             {/* P923: one section the VA reads before the first call. Replacing is a Yes / No the agent must answer; Yes
                 books the cancel-the-old-policy call by itself, before the old draft, once the new policy is issued. */}

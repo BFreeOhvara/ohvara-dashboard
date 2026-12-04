@@ -116,10 +116,11 @@ test('Submit: the policy details, a licensed state, a replacement and a spouse',
   assert.deepEqual(missingFields(EMPTY_SUBMIT), ['name', 'phone', 'carrier'])
   // P899: city, state and draft day are needed; the premium is optional; no date of birth, policy number or face amount.
   // P923: "Replacing an old policy?" needs a Yes or a No.
-  assert.deepEqual(missingFields(base, { policy: true }), ['draftDay', 'replacing'])
-  assert.deepEqual(missingFields({ ...base, city: '', state: '' }, { policy: true }), ['city', 'state', 'draftDay', 'replacing'])
+  // P1126: the monthly premium is required again (servicing checks each payment).
+  assert.deepEqual(missingFields(base, { policy: true }), ['draftDay', 'premium', 'replacing'])
+  assert.deepEqual(missingFields({ ...base, city: '', state: '' }, { policy: true }), ['city', 'state', 'draftDay', 'premium', 'replacing'])
   const lean = buildSubmission({ ...base, replacing: false, premium: '52', draftDay: '15', notes: ' Wants a call after 5 ' }, 'agent', { policy: true })
-  assert.deepEqual(lean.policy, { premium: 52, draftDay: 15 })
+  assert.deepEqual(lean.policy, { premium: 52, draftDay: 15, number: null })
   assert.equal('dob' in lean, false)
   assert.equal(lean.notes, 'Wants a call after 5')
   assert.deepEqual(missingFields(policy, { policy: true, licensed: ['TX'] }), [])
@@ -127,7 +128,7 @@ test('Submit: the policy details, a licensed state, a replacement and a spouse',
   assert.deepEqual(missingFields({ ...policy, replacing: true }, { policy: true }), ['oldCarrier', 'oldDraftDay'])
   assert.deepEqual(missingFields({ ...policy, spouse: { ...EMPTY_SPOUSE } }, { policy: true }), ['spouse'])
   const s = buildSubmission({ ...policy, replacing: true, oldCarrier: 'Mutual of Omaha', oldDraftDay: '3', spouse: { name: 'Tom Ellison', premium: '41' } }, 'agent', { policy: true, licensed: ['TX'] })
-  assert.deepEqual(s.policy, { premium: 86.4, draftDay: 3 })
+  assert.deepEqual(s.policy, { premium: 86.4, draftDay: 3, number: null })
   assert.equal(s.replaces.cancelWhen, 'after_new_issued_before_old_draft')
   assert.equal(s.household.length, 1)
   assert.equal(s.household[0].carrier, 'Globe Life')

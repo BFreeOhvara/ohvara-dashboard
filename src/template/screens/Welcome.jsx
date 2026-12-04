@@ -146,7 +146,7 @@ export default function Welcome() {
               <p className="tp-sub">{s.products === 'servicing' ? 'Our team keeps your policies on the books: payments, changes, cancellations. No lead spend.' : s.products === 'leads' ? 'Booked appointments and live calls. You service your own policies.' : 'Booked appointments and live calls, and our team keeps every policy you sell on the books.'}</p>
             </>}
             {cur.key === 'calendar' && <>
-              <header className="fx-form-h"><h2>Calendar and hours</h2><p>One set of hours, in your time zone: booked calls land and live calls ring inside them.</p></header>
+              <header className="fx-form-h"><h2>Calendar and booking hours</h2><p>When clients can book a call with you, in your time zone. Live transfers ring you whenever Taking live transfers is on.</p></header>
               <Field label="Your time zone"><Select label="Your time zone" value={s.tz} onChange={v => stable(x => ({ ...x, tz: v, tzOk: true }))} options={ZONES} /></Field>
               {!s.tzOk && <div className="fx-form-row fx-form-sw"><b className="tp-grow">Is {ZONES.find(z => z.value === s.tz)?.label} right?</b><button type="button" className="tp-btn ov-ghost sm" onClick={() => stable(x => ({ ...x, tzOk: true }))}>Yes, that{'’'}s mine</button></div>}
               <HoursEditor week={s.week} onChange={w => stable(x => ({ ...x, week: w }))} tz={s.tz} />

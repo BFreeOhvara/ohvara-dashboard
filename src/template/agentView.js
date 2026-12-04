@@ -38,6 +38,15 @@ export const liveCalls = (leads = []) => leads.filter(l => l.stage === 'ringing'
 // What the AI collected on the call, for the live-call card: [label, value] rows with something in them.
 export const liveFacts = l => [['Phone', l.phone], ['Age', l.age_band], ['Lives in', [l.city, l.state].filter(Boolean).join(', ')], ['Wants', l.wants], ['Notes', l.note]]
   .filter(([, v]) => v != null && String(v).trim())
+// P1126: what we actually know about a lead, for the lead panel (desktop drawer and phone page). Each source carries
+// different things: a Kinward form lead its state, age range, mortgage amount, email (and homeowner / smoker / best time
+// when the form asked); an uploaded lead only the columns in its file; an AI call what the person said. An answer we
+// never got is left out, never shown as "No" or empty. The phone number sits on the Call / Copy row, not here.
+const yn = v => (v === true ? 'Yes' : v === false ? 'No' : null)
+export const knownFacts = l => [['Lead type', l.product], ['Lives in', [l.city, l.state].filter(Boolean).join(', ')], ['Age', l.age_band],
+  ['Mortgage', l.mortgage_balance_band], ['Homeowner', yn(l.homeowner)], ['Smoker', yn(l.smoker)], ['Best time to call', l.best_time],
+  ['Wants', l.wants], ['Email', l.email]]
+  .filter(([, v]) => v != null && String(v).trim())
 
 // Which of the five (or Closed, Live, or the team's) a lead is in for its agent. A ringing transfer and a live call the
 // agent took are Live (pinned, P910); an appointment whose time has passed stays on Booked with "Mark result". A sale
@@ -93,7 +102,8 @@ export const resultsLocked = (l, now = clockNow()) => agentStatusOf(l) === 'book
 // only for the result).
 export function resultsFor(l, now = clockNow()) {
   if (!l) return []
-  if (l.stage === 'ringing' || isLiveCall(l)) return AGENT_RESULTS.live
+  // P1126: a hot lead from Your own leads: they wanted to talk and the agent called, so the live-call results.
+  if (l.hot || l.stage === 'ringing' || isLiveCall(l)) return AGENT_RESULTS.live
   const key = agentStatusOf(l)
   if (key === 'booked' && !apptStarted(l, now)) return []
   return AGENT_RESULTS[key] || []

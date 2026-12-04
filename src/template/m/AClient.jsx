@@ -59,13 +59,14 @@ export function AClient({ id }) {
   const closed = st === 'closed'
   const since = clientSince(c, st, stages, due)
   const when = [c.track?.next && !stages.current?.next ? `When: ${c.track.next}` : null, st === 'working' && stages.current ? `Step ${stages.at} of ${stages.of} · ${stages.label}` : null, next?.askOn ? `Next check ${shortDate(next.askOn)}` : null].filter(Boolean).join(' · ')
+  // P1126: only what we actually know (entered by the agent or found by the team); nothing guessed, no "Not given" rows.
   const policy = [
-    ['Carrier', c.carrier_name || 'Not given yet'],
-    ['Type', c.product_name || 'Life insurance'],
-    ['Premium', Number(c.monthly_premium) > 0 ? <span className="tp-money" key="p">{money(Number(c.monthly_premium))}<em> a month</em></span> : 'Not given yet'],
-    ['Draft day', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : 'Not given yet'],
-    ['Policy', last4(c.policy_number) || 'Number not in yet'],
-  ]
+    ['Carrier', c.carrier_name],
+    ['Type', c.product_name],
+    ['Premium', Number(c.monthly_premium) > 0 ? <span className="tp-money" key="p">{money(Number(c.monthly_premium))}<em> a month</em></span> : null],
+    ['Draft day', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : null],
+    ['Policy', last4(c.policy_number)],
+  ].filter(([, v]) => v)
   const chat = () => app.openSub('thread', { t: threadIdFor(threads, c) })
   // P1002: the desktop client drawer's Messages block: this client's chat with the team, and a box to write in.
   const thread = threads.find(t => t.client_id === c.id)

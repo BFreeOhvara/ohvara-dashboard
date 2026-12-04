@@ -9,7 +9,7 @@ import { RecordDrawer, Block } from '../Record'
 import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
 import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
-import { agentStatusOf, agentStatus, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
+import { agentStatusOf, agentStatus, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
 import { LiveCalls } from '../LiveCall'
 import { useResultDrag } from '../ResultDrag'
 import { canDrag, DRAG_REFUSED } from '../leadDrag'
@@ -150,7 +150,9 @@ export function LeadDrawer({ id, onClose, extra = null }) {
   const allowed = resultsFor(lead, clockNow())
   const why = lockedWhy(lead, clockNow())
   const chip = stageChip(lead.stage, lead, { noServicing: !serve })
-  const asks = [...(lead.product ? [['Lead type', lead.product]] : []), ['Mortgage balance', lead.mortgage_balance_band], ['Age', lead.age_band], ['Homeowner', lead.homeowner ? 'Yes' : 'No'], ['Smoker', lead.smoker ? 'Yes' : 'No'], ['Best time', lead.best_time], ['Phone', lead.phone]]
+  // P1126: only what we actually know about this lead (agentView.js knownFacts); nothing empty, nothing guessed.
+  const asks = knownFacts(lead)
+  const where = [[lead.city, lead.state].filter(Boolean).join(', '), lead.kind === 'live_call' ? 'Live call' : 'Appointment'].filter(Boolean).join(' · ')
   const status = agentStatusOf(lead)
   const events = leadMessages(lead)
   const closed = lane.key === 'closed'
@@ -160,8 +162,8 @@ export function LeadDrawer({ id, onClose, extra = null }) {
       hero={<>
         <div className="fx-hero-top"><span className="fx-when"><Clock size={13} aria-hidden="true" />{whenOf(lead)}</span><Chip tone={chip[0]}>{chip[1]}</Chip></div>
         <h2>{name}</h2>
-        <p><MapPin size={13} aria-hidden="true" />{lead.city}, {lead.state} · {lead.kind === 'live_call' ? 'Live call' : 'Appointment'}</p>
-        <div className="fx-hero-bot"><b className="fx-hero-big">{lead.mortgage_balance_band.replace(' to ', '–')}</b><Avatar name={name} tone={lane.tone} /></div>
+        <p><MapPin size={13} aria-hidden="true" />{where}</p>
+        <div className="fx-hero-bot"><b className="fx-hero-big">{(lead.mortgage_balance_band || '').replace(' to ', '–')}</b><Avatar name={name} tone={lane.tone} /></div>
       </>}
       actions={<>
         <CallOrCopy lead={lead} closed={closed} />
@@ -180,14 +182,12 @@ export function LeadDrawer({ id, onClose, extra = null }) {
       {status === 'team' && <p className="lc-closed">Our team is calling {lead.first_name}. Nothing for you to do yet: they land on Booked.</p>}
       {status === 'no_show' && !lead.undo && <div className="lc-closed"><p><b>No show{lead.appt ? ` at ${lead.appt}` : ''}.</b> We sent {lead.first_name} a one-tap link to rebook. If they haven’t picked a time, our AI caller calls them to book again. When they rebook, they go back to Booked on your calendar.</p>
         {source === 'sample' && <button type="button" className="tp-btn ov-ghost sm" onClick={() => { rebookLead(lead.id); note(`${lead.first_name} picked a new time. Back on Booked`) }}>Sample: they pick a new time</button>}</div>}
-      <Block title="What they told us">
+      {asks.length > 0 && <Block title="What we know">
         <dl className="fx-facts">{asks.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      </Block>
-      <Block title="Messages" sub="The texts sent to and from them">
-        {events.length
-          ? <Thread lead={lead} events={events} />
-          : <p className="fx-calm" data-empty="messages">No messages yet.</p>}
-      </Block>
+      </Block>}
+      {events.length > 0 && <Block title="Messages" sub="The texts sent to and from them">
+        <Thread lead={lead} events={events} />
+      </Block>}
       <Block title="Notes" sub="Only you and our team see these">
         {lead.note && <p className="fx-note">{lead.note}</p>}
         <textarea className="tp-input fx-ta" aria-label="Add a note" placeholder="Add a note" value={draft} onChange={e => setDraft(e.target.value)} />
@@ -239,9 +239,7 @@ export default function Leads() {
   const closeReact = () => { setReact(false); if (params.get('react')) { const p = new URLSearchParams(params); p.delete('react'); setParams(p, { replace: true }) } }
   // P924: no Closed on Leads. A lead that never reached the agent is never on their side (useSampleLeads).
   const ALL = LANES
-  const laneKey = ALL.some(l => l.key === params.get('lane')) ? params.get('lane') : 'all'
   const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
-  const setLane = k => setParam('lane', k)
   const n = q.trim().toLowerCase()
   // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
   const types = [...new Map(leads.filter(l => l.productKey).map(l => [l.productKey, l.product])).entries()]
@@ -251,7 +249,8 @@ export default function Leads() {
   const liveRef = useLiveRoom()
   const inLane = (lane, l) => agentStatusOf(l) === lane.key
   const result = l => navigate(`${paths.lead(l.id)}?outcome=1`)
-  const lanes = laneKey === 'all' ? ALL : ALL.filter(l => l.key === laneKey)
+  // P1126: no status chips; the board's columns already split by status. Only the lead type chips filter.
+  const lanes = ALL
   const money = usd()
   // P978: a drop opens the same result prompt the Mark result button opens, started on that result (Sold: the submit
   // step; Follow up: the day; No show: the rebook text with its Undo; Not interested: one tap). A refused drop says so.
@@ -284,11 +283,8 @@ export default function Leads() {
         <div className="lc-live"><LiveCalls calls={live} onGrab={grab} /></div>
       </div>
 
-      {/* P893: each status pill in its own colour with its count, like the Clients page; the picked one goes darker */}
-      <FilterPills label="Status" value={laneKey} onChange={setLane} items={[{ key: 'all', label: 'All', count: shown.filter(x => ALL.some(l => inLane(l, x))).length }, ...ALL.map(l => ({ key: l.key, label: l.label, tone: l.tone, count: shown.filter(x => inLane(l, x)).length }))]} />
       {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
         items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
-      {laneKey !== 'all' && <p className="lc-explain">{ALL.find(l => l.key === laneKey).explain}</p>}
 
       {leads.length === 0 && <FirstRun icon={Inbox} title="Your leads show here" sub="Each lead lands here the moment it comes in. Our AI caller calls it within seconds, books it on your calendar or rings you live, and you see every step." />}
       <div className={`fx-board lc-board${lanes.length === 1 ? ' is-one' : ''}${dragUi ? ' is-dragging' : ''}`} style={{ '--lanes': lanes.length }} role="region" aria-label="Leads by stage">

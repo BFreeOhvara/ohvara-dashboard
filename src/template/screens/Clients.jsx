@@ -181,9 +181,10 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
   const thread = threads.find(t => t.client_id === c.id)
   const send = () => { if (thread) sendMessage(thread.id, msg.trim()); setMsg(''); note('Message sent to the team') }
   // P911: premium is optional; it shows only when it was entered.
-  const facts = [['Name', name], ['Phone', c.client_phone], ['City', c.city || 'Not given'], ['State', c.state || 'Not given'], ['Carrier', c.carrier_name || 'Not given'],
-    ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))} of each month` : 'Not given'], [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted) || 'Not given'],
-    ...(Number(c.monthly_premium) > 0 ? [['Monthly premium', <Money key="p" v={c.monthly_premium} />]] : []), ['Notes', c.notes || 'None']]
+  // P1126: only what we actually know; a field nobody entered isn't shown at all.
+  const facts = [['Name', name], ['Phone', c.client_phone], ['City', c.city], ['State', c.state], ['Carrier', c.carrier_name],
+    ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))} of each month` : null], [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted)],
+    ...(Number(c.monthly_premium) > 0 ? [['Monthly premium', <Money key="p" v={c.monthly_premium} />]] : []), ['Notes', c.notes]].filter(([, v]) => v)
   const onTrack = st === 'working' || (st === 'closed' && c.track?.closed)
   // P1002: what the phone already had. A timeline of what happened, the lead this client came from, and their app link.
   const timeline = clientTimeline(c, act, stagesOf(c))

@@ -70,10 +70,10 @@ test('drag and drop follows the same rules: only a lead waiting for its result c
   assert.equal(awaitingResult(LEADS.upcoming, SAMPLE_NOW), false)
 })
 
-test('the + offers only what the plan includes; nothing, no +', () => {
-  assert.deepEqual(createItems({ serve: true, clients: 3 }), ['submit', 'book', 'note'])
-  assert.deepEqual(createItems({ serve: false, clients: 0 }), ['book'])
-  assert.equal(createItems({ serve: false, clients: 0 }).includes('submit'), false)
+test('the + adds people (P1126): Add a lead, Import leads, Add a client with Servicing; never Book a call', () => {
+  assert.deepEqual(createItems({ serve: true }), ['lead', 'import', 'client'])
+  assert.deepEqual(createItems({ serve: false }), ['lead', 'import'])
+  assert.equal(createItems({ serve: true }).includes('book'), false)
 })
 
 // Source scans: the removed buttons stay gone on the agent side (desktop and phone), and results live in one place.

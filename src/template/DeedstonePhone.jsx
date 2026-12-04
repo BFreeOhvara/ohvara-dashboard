@@ -7,10 +7,11 @@ import { CODE_WORDS, codeOk, shown } from '../lib/deedstoneCall'
 import { SAMPLE_CODE } from './deedstone.js'
 import './deedstone916.css'
 
-// P916 — Settings → Hours and calls: "Your phone for Kinward calls". Calls through Kinward ring this phone first,
-// then dial the client from Kinward, so the client never sees it. Confirmed by a short voice call that reads a
-// 6-digit code (works while texting is off). Required before Call works. The agent never sees a Kinward number.
-export function DeedstonePhone() {
+// P1126 (Brayden, Dec 3) — Settings: "Your cell". Agents don't connect a calling number any more: they add their own
+// cell and confirm it once (a short voice call reads a 6-digit code; works while texting is off). Live transfers ring
+// it, and for a team agent it's how a call to their Kinward number knows it's them (migration 303
+// deedstone_code_confirm sets both). Agents without a team call clients from their own phone.
+export function DeedstonePhone({ team = false }) {
   const ds = useDeedstone()
   const sample = useDataSource() === 'sample'
   const me = ds.usePhone()
@@ -36,14 +37,9 @@ export function DeedstonePhone() {
     setBusy(true); setErr('')
     try {
       const r = await ds.confirm(code)
-      if (r?.ok) { setEditing(false); setCode(''); setPhone(''); await me.refresh(); note('Your phone is connected') }
+      if (r?.ok) { setEditing(false); setCode(''); setPhone(''); await me.refresh(); note('Your cell is confirmed') }
       else setErr(CODE_WORDS[r?.reason] || 'That didn’t work. Try again.')
     } catch (e) { setErr(e.message) }
-    setBusy(false)
-  }
-  const disconnect = async () => {
-    setBusy(true)
-    try { await ds.disconnect(); await me.refresh(); note('Phone disconnected') } catch (e) { setErr(e.message) }
     setBusy(false)
   }
 
@@ -51,23 +47,22 @@ export function DeedstonePhone() {
     <section className="ds-phone" aria-labelledby="ds-phone-h">
       <div className="ds-phone-h">
         <div className="tp-grow">
-          <b id="ds-phone-h">Your phone for Kinward calls</b>
-          <p className="tp-sub">Tap Call on a lead or client: this phone rings, you press 1, and we dial them. They see Kinward Protection, never your number.</p>
+          <b id="ds-phone-h">Your cell</b>
+          <p className="tp-sub">{team ? 'Live transfers ring it, and when you call your Kinward number from it we know it’s you. Add it once.' : 'Live transfers ring it. Add it once; you call clients from it like any call.'}</p>
         </div>
-        {me.loading ? null : me.phone ? <Chip tone="green">Connected</Chip> : <Chip tone="warn">Needed to call</Chip>}
+        {me.loading ? null : me.phone ? <Chip tone="green">Confirmed</Chip> : <Chip tone="warn">Add your cell</Chip>}
       </div>
 
       {me.phone && !asking && (
         <div className="ds-phone-row">
           <Smartphone size={16} aria-hidden="true" /><span className="ds-phone-n">{shown(me.phone)}</span>
           <button type="button" className="tp-btn ov-ghost sm" onClick={() => { setEditing(true); setErr('') }} disabled={busy}>Change</button>
-          <button type="button" className="tp-btn ov-ghost sm" onClick={disconnect} disabled={busy}>Disconnect</button>
         </div>
       )}
 
       {asking && !waiting && (
         <div className="ds-phone-row">
-          <PhoneInput value={phone} onChange={d => setPhone(d)} aria-label="Your phone number" />
+          <PhoneInput value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" />
           <button type="button" className="tp-primary fx-accent" onClick={send} disabled={busy || phone.length !== 10}><PhoneCall size={16} aria-hidden="true" />Call me with a code</button>
           {editing && <button type="button" className="tp-btn ov-ghost" onClick={() => { setEditing(false); setErr('') }}>Cancel</button>}
         </div>

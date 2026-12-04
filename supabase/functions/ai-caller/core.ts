@@ -77,7 +77,7 @@ export type Env = { now(): number; from: string | null; words: Record<string, st
 const refuse = (code: string, status = 400) => Object.assign(new Error(code), { status, code })
 
 // P926: on a test call the agent takes live calls all day and their phone is the test transfer number.
-const ALL_DAY = Object.fromEntries(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => [d, { on: true, start: '12:00 AM', end: '11:59 PM' }]))
+export const ALL_DAY = Object.fromEntries(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => [d, { on: true, start: '12:00 AM', end: '11:59 PM' }]))
 export function testAgent(agent: Agent | null, lead: Lead | null): Agent | null {
   if (!agent || !lead?.test) return agent
   const t = lead.test

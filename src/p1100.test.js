@@ -150,17 +150,19 @@ test('portal words: texting, a lead type per imported list (P1123), hot lead pri
   assert.equal(deliveryLine({ kind: 'hot_lead', amount_cents: 2000 }), 'Your own leads · hot lead · $20')
   const ui = readFileSync(new URL('./template/Reactivate.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(ui, /we’ll call every one|people ready to call|Each appointment or live call/)
-  assert.match(ui, /Hot leads/); assert.match(ui, /Mark called/); assert.match(ui, /Couldn’t reach/)
+  // P1126: Hot leads take four results after Call (No answer, Follow up, Not interested, Sold); no Mark called.
+  assert.match(ui, /Hot leads/); assert.doesNotMatch(ui, /Mark called|Couldn’t reach/)
+  for (const w of ['No answer', 'Follow up', 'Not interested', 'Sold', 'How did it go?']) assert.ok(ui.includes(w), w)
   assert.match(ui, /label="Lead type"/) // P1123: one type per imported list (P1108 had removed it)
   for (const f of ['./template/Reactivate.jsx', './pages/BookLink.jsx', './adminshell/screens/Texting1100.jsx']) {
     assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /GoHighLevel|\bGHL\b|\bMeta\b/, f)
   }
 })
 
-test('sample hot leads: Mark called, one free re-text only', async () => {
+test('sample hot leads: Call, then No answer (back to texts) or a result takes them off Hot leads (P1126)', async () => {
   resetSampleReactivation()
-  await SAMPLE_REACTIVATION.unreached('hot-1')
-  await assert.rejects(SAMPLE_REACTIVATION.unreached('hot-1'), /one free re-text/)
-  await SAMPLE_REACTIVATION.called('hot-2')
+  await SAMPLE_REACTIVATION.called('hot-1')
+  await SAMPLE_REACTIVATION.noAnswer('hot-1')
+  await SAMPLE_REACTIVATION.resolved('hot-2', 'follow_up')
   resetSampleReactivation()
 })

@@ -1,0 +1,22 @@
+/* P1126 — the live-transfer switch panel (desktop rail menu + phone sheet). Tokens only. */
+.lt-menu { width: 320px; padding: 14px; }
+@media (max-width: 999.98px) { .lt-menu { width: auto; } }
+.lt-panel { display: flex; flex-direction: column; gap: 10px; }
+.lt-head { display: flex; align-items: center; gap: 10px; }
+.lt-head b { display: block; font-size: 14px; color: var(--ov-hi); }
+.lt-head small { display: block; font-size: 12px; color: var(--ov-mid); }
+.lt-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: var(--ov-faint); background: var(--ov-stub); }
+.lt-ic.is-on { color: var(--ov-up); background: color-mix(in srgb, var(--ov-up) 14%, transparent); }
+.lt-line { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ov-mid); }
+.lt-line.is-warn { color: var(--ov-warn, var(--ov-mid)); }
+.lt-opts { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--ov-line); padding-top: 6px; }
+.lt-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 12px; text-align: left; font-size: 13.5px; font-weight: 500; color: var(--ov-hi); background: none; border: 0; cursor: pointer; transition: background-color .2s; }
+.lt-opt:hover, .lt-opt:focus-visible { background: var(--ov-stub); }
+.lt-opt > svg { flex: none; color: var(--ov-mid); }
+.lt-on { align-self: stretch; justify-content: center; }
+/* Phone Home: the one-tap switch row under the greeting. */
+.ma-lt { display: flex; flex-direction: row; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px 8px 12px; border-radius: 16px; background: var(--ma-glass); border: 1px solid var(--ma-glass-b); }
+.ma-lt-t { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; background: none; border: 0; padding: 0; text-align: left; color: var(--ma-ink2); }
+.ma-lt-t b { display: block; font-size: 14px; color: var(--ma-ink); }
+.ma-lt-t small { display: block; font-size: 12px; color: var(--ma-ink3); }
+.ma-lt.is-on .ma-lt-t > svg { color: var(--ov-up); }

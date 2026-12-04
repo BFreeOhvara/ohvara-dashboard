@@ -89,7 +89,7 @@ export function KinwardLineCard() {
           <b id="tm-line-h">Your Kinward number</b>
           <p className="tp-sub">Your calls go out from it, and clients can call or text it back. It rings your phone; texts land in Messages.</p>
         </div>
-        {line.number ? <Chip tone="green">Yours</Chip> : <Chip tone="warn">{line.cell ? 'Setting up' : 'Connect your phone first'}</Chip>}
+        {line.number ? <Chip tone="green">Yours</Chip> : <Chip tone="warn">{line.cell ? 'Setting up' : 'Add your cell first'}</Chip>}
       </div>
       {line.number && <div className="ds-phone-row"><PhoneCall size={16} aria-hidden="true" /><span className="ds-phone-n">{shownPhone(line.number)}</span></div>}
       {line.number && (

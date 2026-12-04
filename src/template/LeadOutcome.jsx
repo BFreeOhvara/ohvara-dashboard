@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, Check } from 'lucide-react'
 import { Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
@@ -52,8 +52,14 @@ const SAVE = { sold: 'Mark sold', no_show: 'Mark no show', follow_up: 'Set follo
 // the lead's best window (else afternoon), 30 minutes clear of other calls (agentView.js followUpPick), shown before
 // saving. The lead gets the two reminder texts. Sold opens Submit with what we already have filled in.
 const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
-export function OutcomePrompt({ lead, start = null, onClose }) {
-  const { moveLead, markNoShow } = useSampleActions()
+// P1126 (Brayden, Dec 3): one Sold flow. With Servicing, Sold opens Submit (carrier, policy number, draft day, premium,
+// best phone, email); submitting it marks them Sold and starts servicing. Without it, Sold is one tap with an optional
+// note. onSaved(result) tells the caller what was saved (the Hot leads card drops the lead).
+export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
+  const { moveLead: move, markNoShow } = useSampleActions()
+  const go = useNavigate()
+  const [soldNote, setSoldNote] = useState('')
+  const moveLead = (id, stage, extra = {}) => { move(id, stage, lead?.hot ? { ...extra, hot: true } : extra); onSaved?.(stage) }
   const { data: appts } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
   const note = useNote()
@@ -69,7 +75,7 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
   const [sold, setSold] = useState(false)
   if (!lead || oneTapNo) return null
   const name = `${lead.first_name} ${lead.last_name}`
-  const live = isLiveCall(lead)
+  const live = isLiveCall(lead) || !!lead.hot
   const days = followDays()
   const picked = days.find(d => d.at === day)
   const pickDate = picked ? picked.at.slice(0, 10) : null
@@ -80,14 +86,15 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
   const save = () => {
     if (how === 'no_show') { markNoShow(lead.id); onClose(); return }
     if (how === 'booked') { moveLead(lead.id, 'booked'); note(`${name} moved to Booked`); onClose(); return }
-    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso } : {})
+    if (how === 'sold' && serve) { onClose(); go(paths.submit(lead.id), lead.hot ? { state: { lead } } : undefined); return }
+    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso } : how === 'sold' && soldNote.trim() ? { note: soldNote.trim() } : {})
     if (how === 'sold') { setSold(true); note(`${name} marked sold`); return }
     note(how === 'follow_up' ? `Follow up on your calendar: ${whenLabel(slot.at)}. ${lead.first_name} gets a reminder the day before and that morning` : `${name} marked not interested`)
     onClose()
   }
 
-  if (sold && !serve) {
-    // P959: Your own leads only: no Submit. The lead stays on the Leads board under Sold.
+  if (sold) {
+    // P959: without Servicing, no Submit. The lead stays on the Leads board under Sold.
     return (
       <Drawer open center onClose={onClose} title="Marked sold" sub={name}
         footer={<button type="button" className="tp-primary fx-accent" onClick={onClose}>Done</button>}>
@@ -99,24 +106,11 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
     )
   }
 
-  if (sold) {
-    return (
-      <Drawer open center onClose={onClose} title="Marked sold" sub={name}
-        footer={<><Link to={paths.submit(lead.id)} className="tp-primary fx-accent" onClick={onClose}>Submit for servicing</Link>
-          <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Later</button></>}>
-        <div className="rs" data-sheet="result">
-          <p className="tp-mid">Nice work.</p>
-          <p className="tp-sub">Submit the policy and the team takes it from here: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
-        </div>
-      </Drawer>
-    )
-  }
-
   const now = agentStatus(agentStatusOf(lead))
-  const sub = live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`
+  const sub = lead.hot ? 'Hot lead · how did it go?' : live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`
   return (
     <Drawer open center onClose={onClose} title={name} sub={sub}
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how ? SAVE[how] : 'Pick a result'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how === 'sold' && serve ? 'Next: the policy' : how ? SAVE[how] : 'Pick a result'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="rs" data-sheet="result">
         {allowed.length
           ? <div className="rs-opts" role="radiogroup" aria-label="Result">
@@ -135,7 +129,8 @@ export function OutcomePrompt({ lead, start = null, onClose }) {
           </div>
           : <p className="tp-sub">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
 
-        {how === 'sold' && serve && <p className="rs-note">Next you can submit it for servicing. The details fill in for you.</p>}
+        {how === 'sold' && serve && <p className="rs-note">Next: the policy details our servicing team needs (carrier, draft day, premium). Submitting them marks {lead.first_name} Sold.</p>}
+        {how === 'sold' && !serve && <Field label="A note, optional"><textarea className="tp-input fx-ta" value={soldNote} onChange={e => setSoldNote(e.target.value)} placeholder="e.g. Term 20, $45 a month with Mutual" /></Field>}
         {how === 'follow_up' && <div className="rs-more is-teal">
           <b className="rs-h">When do you call {lead.first_name} again? Optional</b>
           <div className="rs-days" role="radiogroup" aria-label="Follow up day">

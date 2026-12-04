@@ -535,7 +535,7 @@ export default function Billing() {
       {/* P924: one set of hours. No Appointments only and no separate live-call hours: the hours in Settings are when
           booked calls land and live calls ring. */}
       <section className="fx-tile fx-s8 pb-tile" style={{ '--i': 5 }} aria-label="Your hours">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Your hours</h2><p>Booked calls land and live calls ring inside these hours. Outside them, we book callers for your next open time.</p></span></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Your booking hours</h2><p>When clients can book a call with you. Live transfers ring you whenever Taking live transfers is on; when it’s off, we book callers for your next open time.</p></span></header>
         <p className="bl-hours"><Clock3 size={16} aria-hidden="true" /><b>{liveHoursText(b.take.hours)}</b></p>
         <div className="tp-row tp-wrap bl-take-save">
           <p className="pb-note tp-grow">{money(dailyTotal(b.spend))} a day plus the {feeWords}, charged a day ahead. Change the spend with Edit plan.</p>

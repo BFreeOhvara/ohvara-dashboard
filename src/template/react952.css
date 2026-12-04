@@ -91,6 +91,11 @@
 .rx-hot-who small { font-size: 12px; color: var(--ov-mute); }
 .rx-hot-who q { font-size: 13px; color: var(--ov-mid); font-style: italic; overflow-wrap: anywhere; }
 .rx-hot-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* P1126: the four results; after Call the row asks "How did it go?" until one is picked. */
+.rx-hot-res { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--ov-line); }
+.rx-hot-res .tp-btn { gap: 6px; }
+.rx-hot-q { flex-basis: 100%; font-size: 13px; color: var(--ov-hi); }
+.fx-tile.rx-hot-row.is-ask { border-color: color-mix(in srgb, var(--ov-up) 45%, transparent); }
 
 /* P1100 admin texting panel (Leads › Reactivation). */
 .rx-tx { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; min-width: 0; }

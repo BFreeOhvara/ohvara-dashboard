@@ -14,8 +14,6 @@ import '../cal958.css'
 import { Avatar } from '../kit'
 import { AllClear } from '../AllClear'
 import { CountUp } from '../motion'
-import { SetupProgress } from '../SetupProgress'
-import { useLaunchView } from '../launchView'
 import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { useProducts } from '../useProducts'
@@ -180,15 +178,13 @@ export default function Overview() {
   const weekDays = useWeekCalls()
   const weekCalls = weekDays.reduce((n, d) => n + d.list.length, 0)
   const [call, setCall] = useState(null)
-  // P941: until their leads are live, the setup steps (the admin's Setup ticket, in the same words) lead the page.
-  const setup = useLaunchView()
+  // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has } = useProducts()
 
   return (
     <div className="tp-page fx-page fx-ovl">
       <div className="fx-ovl-main">
-        {has('leads') && setup && !setup.live && <section className="fx-tile fx-ovl-setup" style={{ '--i': 0 }} aria-label="Getting your leads live"><SetupProgress view={setup} compact /></section>}
         {/* P867: the hero fills the window (data-fold) so the Your book / Next up / Lead mix row peeks a third */}
         <Tile className="fx-ovl-hero" i={0} data-fold data-fold-next=".fx-ovl-book" title="Delivered this week" sub={`Your lead spend delivers about ${rangeWords(wk)} a week: booked calls and live calls`} to={paths.calendar()} label="Open Calendar">
           {/* P843: the number is the hero; the range already sits in the subtitle, so the side line only says what it is */}

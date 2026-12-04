@@ -17,7 +17,7 @@
 // Plus the push keys notify-push uses (APNS_*, FCM_SERVICE_ACCOUNT). Needs migrations p892 then p902 (and p880, p882,
 // p889).
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, inbound, type Store, type CheckRow } from './core.ts'
+import { handle, inbound, ALL_DAY, type Store, type CheckRow } from './core.ts'
 import { noProvider, retell, vapi, type Provider } from './providers.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 import { sendersFromEnv } from '../notify-push/senders.ts'
@@ -97,14 +97,20 @@ const store: Store = {
       homeowner: typeof qa.homeowner === 'boolean' ? qa.homeowner : null, mortgage: (qa.mortgage_balance_band as string) ?? null }
   },
   async agent(id) {
-    const [{ data: p }, { data: lp }, reach] = await Promise.all([
+    const [{ data: p }, { data: lp }, reach, live] = await Promise.all([
       admin.from('profiles').select('id, full_name, phone, timezone').eq('id', id).maybeSingle(),
       admin.from('agent_lead_product').select('mode, live_hours, tz').eq('agent_id', id).maybeSingle(),
       admin.rpc('transfer_reach_for', { p_agent: id }),
+      admin.rpc('agent_live_now', { p_agent: id }),
     ])
     if (!p) return null
     const r = Array.isArray(reach.data) ? reach.data[0] : reach.data
-    return { id: p.id, first: String(p.full_name ?? '').split(' ')[0], phone: p.phone, mode: lp?.mode ?? 'appts', hours: lp?.live_hours ?? {},
+    // P1126 (Brayden, Dec 3): live transfers follow the agent's "Taking live transfers" switch (agent_live_now, migration
+    // 303), not working hours. On = transfer any time (the switch is the hours); off = book. Working hours only decide
+    // when appointments can be booked. If the check fails, fall back to the old hours.
+    const on = live.error ? null : live.data === true
+    return { id: p.id, first: String(p.full_name ?? '').split(' ')[0], phone: p.phone,
+      mode: on == null ? (lp?.mode ?? 'appts') : on ? 'both' : 'appts', hours: on ? ALL_DAY : (lp?.live_hours ?? {}),
       tz: lp?.tz ?? p.timezone ?? 'America/Chicago', reachable: r?.ready !== false }
   },
   async takes(leadId) { const r = await rpc<{ by: 'ai' | 'wait' | 'blocked' | 'none'; reason: string | null; state: string | null }[]>('ai_caller_takes', { p_lead: leadId }); return r[0] ?? { by: 'wait', reason: 'rules', state: 'wait_retry' } },

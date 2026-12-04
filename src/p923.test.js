@@ -10,7 +10,7 @@ import { SAMPLE_CLIENTS } from './template/data/index.js'
 import { readFileSync } from 'node:fs'
 
 // P923 — Submit for servicing tells the VA everything before the first call; "Delivered this week" counts live calls.
-const base = { ...EMPTY_SUBMIT, name: 'Ruth Ellison', phone: '5125550188', city: 'Austin', state: 'TX', carrier: 'Americo', draftDay: '3' }
+const base = { ...EMPTY_SUBMIT, name: 'Ruth Ellison', phone: '5125550188', city: 'Austin', state: 'TX', carrier: 'Americo', draftDay: '3', premium: '48' }
 const states = c => stagesOf(c).steps.map(s => s.state)
 
 test('Submit: "Replacing an old policy?" must be answered; Yes needs the old carrier and draft date', () => {

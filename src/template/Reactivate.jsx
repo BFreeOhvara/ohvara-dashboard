@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, Check } from 'lucide-react'
+import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, CalendarClock, Ban, BadgeCheck } from 'lucide-react'
+import { OutcomePrompt } from './LeadOutcome'
 import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
 import { SAMPLE_DNC } from './reactivation.js'
@@ -8,6 +9,8 @@ import {
   REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
+import { PhoneInput } from './PhoneInput'
+import { StateSelect } from './StateSelect'
 import { targetOf } from '../lib/deedstoneCall'
 import { isNativeApp } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
@@ -46,7 +49,10 @@ function useExisting() {
   return useMemo(() => [...leads, ...clients].map(x => normalizePhone(x.rawPhone || x.phone)).filter(Boolean), [leads, clients])
 }
 
-export function ReactivateDrawer({ open, onClose }) {
+// P1126: one = Add a lead (the + menu): one person typed in by hand, same texts, consent and price as a list.
+const ONE_MAP = { name: 0, phone: 1, state: 2, age: 3, mortgage: 4 }
+const ONE_EMPTY = { name: '', phone: '', state: '', age: '', mortgage: '' }
+export function ReactivateDrawer({ open, onClose, one = false }) {
   const rx = useReactivation()
   const source = useDataSource()
   const terms = rx.useTerms()
@@ -65,8 +71,12 @@ export function ReactivateDrawer({ open, onClose }) {
   const [err, setErr] = useState(null)
   const [draft, setDraft] = useState(null) // the server's count once checked
   const [done, setDone] = useState(null)
+  const [person, setPerson] = useState(ONE_EMPTY)
+  const typed = one && person.name.trim() && person.phone.trim() && person.state ? person : null
+  const oneRead = useMemo(() => (typed ? { rows: [[typed.name.trim(), typed.phone, typed.state, typed.age, typed.mortgage]], from: 'what you typed' } : null), [typed])
+  if (one && read !== oneRead && (oneRead || read)) { setRead(oneRead); setHead(false); setMap(ONE_MAP); setDraft(null) }
 
-  const reset = () => { setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
+  const reset = () => { setPerson(ONE_EMPTY); setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
   const close = () => {
     // A list checked but not started is thrown away, so nothing is left half-made.
     if (draft && !done) rx.discard(draft.list_id).catch(() => {})
@@ -112,7 +122,7 @@ export function ReactivateDrawer({ open, onClose }) {
       if (!d) {
         const rows = (clean.kept.concat(clean.removed)).map(c => ({ first: c.first, last: c.last, phone: c.phone || c.rawPhone, state: c.state || c.rawState,
           age: c.age, mortgage_cents: c.mortgage_cents, lead_date: c.lead_date, source: c.source }))
-        d = await rx.create(name.trim() || 'Old leads', rows, attest, existing, ltype)
+        d = await rx.create(name.trim() || (one ? `Added by hand: ${person.name.trim()}` : 'Old leads'), rows, attest, existing, ltype)
         setDraft(d)
       }
       const r = await rx.start(d.list_id)
@@ -136,11 +146,11 @@ export function ReactivateDrawer({ open, onClose }) {
     </> : null
 
   return (
-    <Drawer open={open} onClose={close} title="Import leads" sub={`Got your own leads? Import them and we’ll text every one for you. Anyone who wants to talk comes to you as a hot lead or books on your calendar. ${reactPriceLine(each)}`} footer={footer}>
+    <Drawer open={open} onClose={close} title={one ? 'Add a lead' : 'Import leads'} sub={one ? `Someone who asked about coverage? Add them and we’ll text them for you. If they want to talk they come to you as a hot lead or book on your calendar. ${reactPriceLine(each)}` : `Got your own leads? Import them and we’ll text every one for you. Anyone who wants to talk comes to you as a hot lead or books on your calendar. ${reactPriceLine(each)}`} footer={footer}>
       {done ? (
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
-          <b>{done.callable.toLocaleString('en-US')} people ready to text</b>
+          <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${done.callable.toLocaleString('en-US')} people ready to text`}</b>
           {done.waits && <p>{textsWaitLine(ltype)}</p>}
           <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
         </div>
@@ -155,6 +165,15 @@ export function ReactivateDrawer({ open, onClose }) {
           </select>
         </Field>
         {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
+        {one ? (
+          <div className="fx-form-grid rx-one">
+            <Field label="Full name"><input value={person.name} onChange={e => setPerson(p => ({ ...p, name: e.target.value }))} autoComplete="off" /></Field>
+            <Field label="Phone"><PhoneInput value={person.phone} onChange={d => setPerson(p => ({ ...p, phone: d }))} /></Field>
+            <Field label="State"><StateSelect value={person.state} onChange={v => setPerson(p => ({ ...p, state: v }))} /></Field>
+            <Field label="Age, optional"><input value={person.age} onChange={e => setPerson(p => ({ ...p, age: e.target.value.replace(/\D/g, '').slice(0, 3) }))} inputMode="numeric" /></Field>
+            <Field label="Mortgage amount, optional"><input value={person.mortgage} onChange={e => setPerson(p => ({ ...p, mortgage: e.target.value }))} inputMode="decimal" placeholder="$250,000" /></Field>
+          </div>
+        ) : <>
         <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>
         <div className="bi-import">
           <div className="bi-ways">
@@ -167,9 +186,10 @@ export function ReactivateDrawer({ open, onClose }) {
           {paste.trim() && <button type="button" className="tp-btn ov-ghost fx-self" onClick={() => take(paste, 'your paste')}><ClipboardPaste size={15} />Read the paste</button>}
           {read?.error && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{read.error}</p>}
         </div>
+        </>}
 
         {read && !read.error && <>
-          <section className="rx-map" aria-label="Which column is which">
+          {!one && <section className="rx-map" aria-label="Which column is which">
             <header><b>Which column is which</b><small>Read {body.length} row{body.length === 1 ? '' : 's'} from {read.from}</small></header>
             <label className="tp-check rx-head"><input type="checkbox" checked={head} onChange={e => { setHead(e.target.checked); setMap(e.target.checked ? guessMapping(read.rows[0]) : {}); setDraft(null) }} /><span>The first row is the column names</span></label>
             <div className="rx-fields">
@@ -186,7 +206,8 @@ export function ReactivateDrawer({ open, onClose }) {
             {!picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
             {missing.length > 0 && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the column for {missing.map(k => (k === 'name' ? 'the name' : FIELD_LABEL[k].toLowerCase())).join(' and ')}.</p>}
             {tooMany && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Up to 5,000 people per list. Split it in two.</p>}
-          </section>
+          </section>}
+          {one && !picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
 
           {clean && (
             <section className="rx-preview" aria-label="Who we’ll text">
@@ -199,7 +220,7 @@ export function ReactivateDrawer({ open, onClose }) {
               <div className="rx-row is-price"><span>Upload</span><b className="tp-money">Free</b></div>
               <div className="rx-row is-price"><span>Each appointment or hot lead</span><b className="tp-money">{usd0(each)}</b></div>
               {fit.empty && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to text in this list.</p>}
-              <p className="rx-note">We text your leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and you’re on duty, you get a “Hot lead, call now” alert; if you can’t call, they get a link to book a time. The same person is never charged twice. Anyone who says no or texts STOP is never texted again.</p>
+              <p className="rx-note">We text your leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and Taking live transfers is on, you get a hot lead alert to call them; if it’s off, they get a link to book a time. The same person is never charged twice. Anyone who says no or texts STOP is never texted again.</p>
             </section>
           )}
         </>}
@@ -235,44 +256,58 @@ export function ReactivationCards() {
 
 const minsAgo = iso => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
 const agoText = iso => { const m = minsAgo(iso); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
-const hotWord = h => h.status === 'booked' ? 'Booked' : !h.called_at && !h.link_sent_at ? 'Call now'
-  : h.retext_at ? 'Re-texted their booking link' : h.link_sent_at ? 'Sent their booking link' : 'Called'
-
-// P1100: people who replied to the texts wanting to talk, charged as delivered. Call from your Kinward number
-// (calling marks them called); "Mark called" stops the booking link; "Couldn't reach" sends one free re-text with
-// their booking link. Called ones drop off after a day.
+// P1126 (Brayden, Dec 3): Hot leads are simply marked Hot. Call (or copy the number), then one of four results:
+// No answer (off Hot leads, back to the follow-up texts; a reply wanting to talk makes them hot again), Follow up (a
+// day and time on the calendar), Not interested, Sold (the one Sold flow: Submit with Servicing, else one tap). After
+// Call the card asks how it went until they pick one.
+const HOT_RESULTS = [['no_answer', 'No answer', PhoneOff], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban], ['sold', 'Sold', BadgeCheck]]
+const hotLead = h => {
+  const [first, ...rest] = String(h.name || 'Your lead').trim().split(/\s+/)
+  return { id: h.lead_id, first_name: first, last_name: rest.join(' '), phone: h.phone, state: h.state, city: h.city || '', hot: true, stage: 'hot', product: h.lead_type }
+}
 export function HotLeads({ rx: given }) {
   const own = useReactivation()
   const rx = given || own
   const { leads = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
   const note = useNote()
   const [busy, setBusy] = useState(null)
-  const open = leads.filter(h => !h.called_at || minsAgo(h.hot_at) < 24 * 60)
-  if (!open.length) return null
-  const act = async (id, fn, ok) => { setBusy(id); try { await fn(id); note(ok) } catch (e) { note(e.message) } finally { setBusy(null) } }
+  const [asking, setAsking] = useState({})
+  const [prompt, setPrompt] = useState(null) // { h, start }
+  const open = leads.filter(h => (h.status || 'hot') === 'hot' && !h.outcome)
+  if (!open.length && !prompt) return null
+  const noAnswer = async h => {
+    setBusy(h.lead_id)
+    try { await rx.noAnswer(h.lead_id); note(`${h.name || 'They'}: back to the follow-up texts. If they reply wanting to talk, they’re hot again`) } catch (e) { note(e.message) } finally { setBusy(null) }
+  }
+  const pick = (h, k) => (k === 'no_answer' ? noAnswer(h) : setPrompt({ h, start: k }))
   return (
     <section className="rx-hot" role="region" aria-label="Hot leads">
-      <header><Flame size={16} aria-hidden="true" /><b>Hot leads</b><small>They replied to your old-lead texts and want to talk.</small></header>
+      <header><Flame size={16} aria-hidden="true" /><b>Hot leads</b><small>They replied to your texts and want to talk.</small></header>
       <ul>
         {open.map(h => {
-          const now = !h.called_at && !h.link_sent_at && h.status !== 'booked'
+          const ask = !!h.called_at || !!asking[h.lead_id]
           return (
-            <li key={h.lead_id} className={`fx-tile rx-hot-row${now ? ' is-now' : ''}`}>
+            <li key={h.lead_id} className={`fx-tile rx-hot-row${ask ? ' is-ask' : ' is-now'}`} data-hot={ask ? 'ask' : 'new'}>
               <div className="rx-hot-who">
-                <span className="rx-hot-name"><b>{h.name || 'Your lead'}</b><Chip tone={h.status === 'booked' ? 'green' : now ? 'rose' : 'mute'}>{hotWord(h)}</Chip></span>
+                <span className="rx-hot-name"><b>{h.name || 'Your lead'}</b><Chip tone="rose">Hot</Chip></span>
                 <small>{[h.state, leadTypeLabel(h.lead_type, true), agoText(h.hot_at)].filter(Boolean).join(' · ')}</small>
                 {h.reply && <q>{h.reply}</q>}
               </div>
               <div className="rx-hot-acts">
                 <CallOrCopy phone={h.phone} target={targetOf('lead', { id: h.lead_id, name: h.name, phone: h.phone })}
-                  onCall={() => { if (!h.called_at) rx.called(h.lead_id).catch(() => {}) }} />
-                {!h.called_at && <button type="button" className="tp-btn ov-ghost" disabled={busy === h.lead_id} onClick={() => act(h.lead_id, rx.called, 'Marked called. No booking link will go out')}><Check size={15} aria-hidden="true" />Mark called</button>}
-                {!h.retext_at && h.status !== 'booked' && <button type="button" className="tp-btn ov-ghost" disabled={busy === h.lead_id} onClick={() => act(h.lead_id, rx.unreached, 'We texted them their booking link (free, once)')}><PhoneOff size={15} aria-hidden="true" />Couldn’t reach</button>}
+                  onCall={() => { setAsking(a => ({ ...a, [h.lead_id]: true })); if (!h.called_at) rx.called(h.lead_id).catch(() => {}) }} />
+              </div>
+              <div className={`rx-hot-res${ask ? ' is-ask' : ''}`} role="group" aria-label={`How did it go with ${h.name || 'them'}?`}>
+                {ask && <b className="rx-hot-q">How did it go?</b>}
+                {HOT_RESULTS.map(([k, label, Icon]) => (
+                  <button key={k} type="button" className="tp-btn ov-ghost sm" data-result={k} disabled={busy === h.lead_id} onClick={() => pick(h, k)}><Icon size={14} aria-hidden="true" />{label}</button>
+                ))}
               </div>
             </li>
           )
         })}
       </ul>
+      {prompt && <OutcomePrompt lead={hotLead(prompt.h)} start={prompt.start} onClose={() => setPrompt(null)} onSaved={r => rx.resolved?.(prompt.h.lead_id, r)} />}
     </section>
   )
 }

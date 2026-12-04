@@ -83,4 +83,6 @@ export const signupNeeds = picked => ({
 
 // P1107: the agent's + (Create) menu: only what their plan includes. Submit a policy with servicing (canServe), Book a
 // call always (their own calendar), Add a note to a client once they have clients. Empty = no + at all.
-export const createItems = ({ serve, clients = 0 }) => [serve && 'submit', 'book', clients > 0 && 'note'].filter(Boolean)
+// P1126: the + menu adds people, never what the rail already has (Book a call sits right under +). Add a lead and Import
+// leads for everyone (uploading is free, P1114b); Add a client (a policy they already have) only with Servicing.
+export const createItems = ({ serve } = {}) => ['lead', 'import', serve && 'client'].filter(Boolean)

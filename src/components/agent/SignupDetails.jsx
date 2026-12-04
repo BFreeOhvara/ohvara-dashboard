@@ -7,7 +7,7 @@ import { STATE_CHOICES, FRESH_STATES, MAX_STATES, NOT_TAKING, LICENSED_WORDS, ON
 
 // P941 — the sign-up's details, filled in before paying for a lead plan: licensed states + the tick, time zone and
 // hours, live transfers yes/no. Every lead is mortgage protection (P1108), so there is no lead type to pick. Controlled: `value` is src/lib/signupDetails.js's shape, `onChange` gets the next one.
-// One set of hours (P924): booked calls land and live calls ring inside them.
+// P1126: hours are for booking only; live transfers follow the agent's Taking live transfers switch.
 
 const ZONES = SELECTABLE_TIMEZONES.map(z => ({ value: z.value, label: z.label }))
 
@@ -54,7 +54,7 @@ export function SignupDetails({ value: d, onChange, notTaking = NOT_TAKING, miss
       <section className={`ov-card sc-dcard${miss('timezone') || miss('hours') ? ' is-open' : ''}`} aria-labelledby="sc-hr-h">
         <header className="sc-dh">
           <span className="sc-dtile"><Clock size={17} aria-hidden="true" /></span>
-          <span className="sc-dh-t"><b id="sc-hr-h">Your hours</b><small>One set of hours in your time zone: booked calls land and live calls ring inside them.</small></span>
+          <span className="sc-dh-t"><b id="sc-hr-h">Your booking hours</b><small>When clients can book a call with you, in your time zone. Live transfers ring you whenever Taking live transfers is on.</small></span>
         </header>
         <div className="sc-tz">
           <span className="sc-lbl" id="sc-tz-l">Time zone</span>

@@ -543,7 +543,8 @@ export function useActionsReal() {
     const outcome = (id, stage, extra = {}) => {
       // P894: only the results the lead's status allows (agentView.js AGENT_RESULTS).
       const lead = leads.find(l => l.id === id)
-      if (lead && !canMove(lead, stage)) return later(`That lead can’t be moved to ${RESULT_LABEL[stage] || stage} from where it is. Nothing changed`)
+      // P1126: a hot lead (Your own leads) takes the live-call results whatever its board status (extra.hot).
+      if (lead && !extra.hot && !canMove(lead, stage)) return later(`That lead can’t be moved to ${RESULT_LABEL[stage] || stage} from where it is. Nothing changed`)
       if (stage === 'no_show') return rpc('lead_mark_no_show', { p_lead: id })
       const o = { sold: 'sold', follow_up: 'follow_up', not_interested: 'not_interested' }[stage]
       if (!o) return later('Only Sold, Follow up and Not interested save for now. The team moves the rest')
@@ -669,11 +670,21 @@ export function useActionsReal() {
       submitSale: async form => {
         const [first, ...rest] = String(form.name || '').trim().split(/\s+/)
         const [carrier, old] = await Promise.all([carrierId(form.carrier), carrierId(form.replaces?.carrier)])
-        await rpc('agent_submit_deal', {
+        const { data: policyId, error } = await supabase.rpc('agent_submit_deal', {
           p_first: first || '', p_last: rest.join(' '), p_phone: form.phone, p_city: form.city, p_state: form.state, p_timezone: form.booking?.tz || zoneOf(form.state, form.city) || tz,
           p_new_carrier: carrier, p_policy_number: form.policy?.number || null, p_replaced: !!form.replaces, p_old_carrier: old, p_at: form.booking?.iso || null, p_best_time: form.bestTime || null, p_sms_consent: false, p_effective_date: null,
-        }, 'Sale not submitted')
+        })
+        if (error) return later(error.message && !/fetch|network/i.test(error.message) ? `Sale not submitted: ${error.message}` : 'Sale not submitted')
+        // P1126: what servicing needs that agent_submit_deal doesn't keep (draft day, premium, email, notes, the old draft day).
+        if (policyId) {
+          const { error: e2 } = await supabase.rpc('agent_policy_details', {
+            p_policy: policyId, p_draft_day: form.policy?.draftDay || null, p_premium: form.policy?.premium || null, p_policy_number: form.policy?.number || null,
+            p_email: form.email || null, p_notes: form.notes || null, p_old_draft_day: form.replaces?.draftDay || null,
+          })
+          if (e2 && !isMissing(e2)) later(`Sale submitted, but some details didn’t save: ${e2.message}`)
+        }
         if (form.linked?.kind === 'lead') await rpc('set_inbound_outcome', outcomeArgs(form.linked.id, { outcome: 'sold' }))
+        else again()
       },
       // P891: rows = lib/bookImport checked rows (ok ones only); the server checks them again and skips duplicates.
       addClients: (rows, { ack } = {}) => rpc('agent_add_clients', { p_rows: rows, p_ack: !!ack }, 'Clients not added'),

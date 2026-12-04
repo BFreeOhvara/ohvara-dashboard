@@ -87,12 +87,12 @@ test('every agent Call goes through Kinward: desktop drawers, phone build, the c
   for (const f of ['./template/DeedstoneCall.jsx', './template/DeedstonePhone.jsx']) assert.equal(/from_number|number_id|admin_deedstone/.test(src(f)), false, f)
 })
 
-test('Settings: "Your phone for Kinward calls" on Hours and calls; ?tab=calls opens it', () => {
+test('Settings: "Your cell" on Booking hours and cell (P1126: no calling number to connect); ?tab=calls opens it', () => {
   const s = src('./template/screens/Settings.jsx')
-  assert.match(s, /<DeedstonePhone \/>/)
+  assert.match(s, /<DeedstonePhone team=/)
   assert.match(s, /get\('tab'\)/)
   const p = src('./template/DeedstonePhone.jsx')
-  assert.match(p, /Your phone for Kinward calls/)
+  assert.match(p, /Your cell/); assert.doesNotMatch(p, /Kinward calls|press 1|Disconnect/)
   assert.match(p, /Call me with a code/)
   assert.match(p, /autoComplete="one-time-code"/)
 })

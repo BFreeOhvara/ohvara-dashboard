@@ -9,8 +9,10 @@
 //   discard(listId)       throws away a list that hasn't started
 //   useHotLeads()         P1100 { leads: [{ lead_id, name, phone, state, hot_at, called_at, link_sent_at, retext_at,
 //                           status, appt_at, reply }], refresh }   (only paid ones: before that the agent can't see who)
-//   called(leadId)        "Mark called": no booking link goes out
-//   unreached(leadId)     "Couldn't reach": one free re-text with their booking link (still charged)
+//   called(leadId)        P1126: they tapped Call (no booking link goes out; the card asks how it went)
+//   noAnswer(leadId)      P1126 No answer: off Hot leads, back to the follow-up texts (a reply makes them hot again)
+//   resolved(leadId, r)   P1126 Follow up / Not interested / Sold saved: off Hot leads
+//   unreached(leadId)     (old, unused since P1126) one free re-text with their booking link
 // Sample: nothing is charged and nobody is texted. ?card=prepaid|declined|shared previews a refused card.
 import { useSyncExternalStore } from 'react'
 import { normalizePhone, REMOVED_ORDER, mergeLeadTypes } from '../lib/reactivation.js'
@@ -100,6 +102,8 @@ export const SAMPLE_REACTIVATION = {
   async discard(id) { put(lists.filter(l => l.id !== id)) },
   useHotLeads() { return { leads: useSyncExternalStore(hotSub, hotSnap), refresh: () => {}, loading: false } },
   async called(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, called_at: new Date().toISOString() } : h))) },
+  async noAnswer(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, status: 'texting', called_at: null } : h))) },
+  async resolved(leadId, result) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, outcome: result } : h))) },
   async unreached(leadId) {
     const h = hot.find(x => x.lead_id === leadId)
     if (h?.retext_at) fail('We already sent them one free re-text.', 'retext_used')
