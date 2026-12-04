@@ -74,7 +74,7 @@ export function AdsAdmin() {
         <span className="tp-grow"><b>Engine on</b><small className="tp-sub"> Off: nothing is made, changed or synced. Check connection still works.</small></span>
         <Switch on={!!d.live} label="Engine on" onChange={v => { if (!busy) flip(v) }} />
       </div>
-      {refusal && <p className="ads-refusal" role="alert">{refusal}</p>}
+      {refusal && <p className="kwa-refusal" role="alert">{refusal}</p>}
 
       <h3 className="tm-h3">Connection</h3>
       <div className="tm-grid">
@@ -86,7 +86,7 @@ export function AdsAdmin() {
         <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={saveConn}><Save size={15} aria-hidden="true" />Save</button>
         <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={check}><PlugZap size={15} aria-hidden="true" />Check connection</button>
       </div>
-      <dl className="ads-facts">
+      <dl className="kwa-facts">
         <dt>Token</dt><dd>{chk ? <Chip tone={chk.token ? 'green' : 'warn'}>{chk.token ? 'OK' : 'Failed'}</Chip> : s.token_ok == null ? 'Not checked yet' : <Chip tone={s.token_ok ? 'green' : 'warn'}>{s.token_ok ? 'OK' : 'Failed'}</Chip>}{s.token_checked_at && <small className="tp-sub"> checked {when(s.token_checked_at)}</small>}</dd>
         <dt>Ad account</dt><dd>{account ? `${account.name || '—'} · ${account.currency || '—'} · ${account.tz || '—'}` : '—'}</dd>
         <dt>Page</dt><dd>{tpl?.page || '—'}</dd>
@@ -94,9 +94,9 @@ export function AdsAdmin() {
         <dt>Template</dt><dd>{tpl?.campaign ? <>Found · <span className="tm-mono">{tpl.adsets ?? 0}</span> ad set{tpl.adsets === 1 ? '' : 's'}, <span className="tm-mono">{tpl.ads ?? 0}</span> ad{tpl.ads === 1 ? '' : 's'}</> : 'Not found yet'}</dd>
         <dt>Region keys</dt><dd className="tm-mono">{chk?.regions ?? d.regions ?? 0}</dd>
       </dl>
-      {chk?.missing?.length > 0 && <p className="ads-refusal">Missing: {chk.missing.join(', ')}</p>}
-      {chk?.error && <p className="ads-refusal" role="alert">{chk.error}</p>}
-      {chk?.errors?.length > 0 && <ul className="ads-errs">{chk.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
+      {chk?.missing?.length > 0 && <p className="kwa-refusal">Missing: {chk.missing.join(', ')}</p>}
+      {chk?.error && <p className="kwa-refusal" role="alert">{chk.error}</p>}
+      {chk?.errors?.length > 0 && <ul className="kwa-errs">{chk.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
 
       <h3 className="tm-h3">Compare to template</h3>
       {!tpl?.campaign ? <p className="tp-sub">Run Check connection once the template ID is saved.</p>
@@ -106,25 +106,25 @@ export function AdsAdmin() {
               <thead><tr><th scope="col">Agent</th><th scope="col">Level</th><th scope="col">Setting</th><th scope="col">Template</th><th scope="col">Campaign</th></tr></thead>
               <tbody>{drift.map((x, i) => (
                 <tr key={i}><th scope="row">{names[x.agent_id] || 'Agent'}</th><td>{x.level === 'adset' ? 'Ad set' : 'Campaign'}</td><td className="tm-mono">{x.setting}</td>
-                  <td className="tm-mono ads-json">{JSON.stringify(x.template)}</td><td className="tm-mono ads-json">{JSON.stringify(x.campaign)}</td></tr>
+                  <td className="tm-mono kwa-json">{JSON.stringify(x.template)}</td><td className="tm-mono kwa-json">{JSON.stringify(x.campaign)}</td></tr>
               ))}</tbody>
             </table>
           </div>
         )}
 
-      <details className="ads-tpl">
+      <details className="kwa-tpl">
         <summary>Template settings{s.template_checked_at ? ` (read ${when(s.template_checked_at)})` : ''}</summary>
         {tplRows.length === 0 ? <p className="tp-sub">Nothing read yet. Run Check connection.</p> : tplRows.map(([h, rows]) => (
-          <div key={h} className="ads-tpl-sec"><b>{h}</b>
-            <dl className="ads-facts">{rows.map(([l, v]) => <div key={l} className="ads-fact"><dt>{l}</dt><dd className="tm-mono ads-json">{v}</dd></div>)}</dl>
+          <div key={h} className="kwa-tpl-sec"><b>{h}</b>
+            <dl className="kwa-facts">{rows.map(([l, v]) => <div key={l} className="kwa-fact"><dt>{l}</dt><dd className="tm-mono kwa-json">{v}</dd></div>)}</dl>
           </div>
         ))}
       </details>
 
       <h3 className="tm-h3">Account spending limit</h3>
       {bar.cap ? (
-        <div className={`ads-limit${bar.warn ? ' is-warn' : ''}`}>
-          <div className="ads-bar" role="progressbar" aria-label="Spent of the account spending limit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.pct}><i style={{ width: `${bar.pct}%` }} /></div>
+        <div className={`kwa-limit${bar.warn ? ' is-warn' : ''}`}>
+          <div className="kwa-bar" role="progressbar" aria-label="Spent of the account spending limit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.pct}><i style={{ width: `${bar.pct}%` }} /></div>
           <p><b className="tp-money">{usd(bar.spent)}</b> spent of <b className="tp-money">{usd(bar.cap)}</b> ({bar.pct}%){bar.warn && <> · <Chip tone="warn">Over 80%: raise the limit in Billing</Chip></>}</p>
         </div>
       ) : <p className="tp-sub">{account ? 'No spending limit set on the account. Set one to about a month of total spend.' : 'Run Check connection to read it.'}</p>}
@@ -142,13 +142,13 @@ export function AdsAdmin() {
         <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={saveRules}><Save size={15} aria-hidden="true" />Save rules</button>
       </div>
 
-      <div className="tm-row ads-h-row">
+      <div className="tm-row kwa-h-row">
         <h3 className="tm-h3 tp-grow">Agent campaigns</h3>
         <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={sync}><RefreshCw size={15} aria-hidden="true" />Sync now</button>
       </div>
       {(d.campaigns || []).length === 0 ? <Empty title="No campaigns yet" sub="An agent's campaign is made once they pay for fresh leads." /> : (
         <div className="tm-scroll">
-          <table className="tm-stats ads-camps">
+          <table className="tm-stats kwa-camps">
             <thead><tr>
               <th scope="col">Agent</th><th scope="col">States</th><th scope="col">Status</th><th scope="col">Daily budget</th><th scope="col">Cap room</th>
               <th scope="col">Spent / collected</th><th scope="col">7 days</th><th scope="col">Creative</th><th scope="col">Last swap</th><th scope="col">Last error</th><th scope="col" />
@@ -169,7 +169,7 @@ export function AdsAdmin() {
                   <td><span className="tp-money">{usd(c.spend_7_cents)}</span> · <span className="tm-mono">{c.leads_7 ?? 0}</span> leads · <span className="tp-money">{cpl == null ? '—' : usd(cpl, true)}</span></td>
                   <td>{c.creative || '—'}</td>
                   <td>{when(c.last_swap)}</td>
-                  <td className="ads-err">{c.last_error ? <><span>{c.last_error}</span><small className="tp-sub"> {when(c.error_at)}</small></> : '—'}</td>
+                  <td className="kwa-err">{c.last_error ? <><span>{c.last_error}</span><small className="tp-sub"> {when(c.error_at)}</small></> : '—'}</td>
                   <td className="tm-acts">
                     {c.last_error && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => run(() => api.retry(c.agent_id), `Retrying ${c.name}`)}><RotateCcw size={13} aria-hidden="true" />Retry</button>}
                     {link && <a className="fx-pillbtn" href={link} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden="true" />Ads Manager</a>}
@@ -182,7 +182,7 @@ export function AdsAdmin() {
       )}
 
       <h3 className="tm-h3">Conversions API</h3>
-      <ul className="ads-counts">
+      <ul className="kwa-counts">
         <li><small>Waiting to send</small><b className="tp-num">{d.capi?.pending ?? 0}</b></li>
         <li><small>Sent, 7 days</small><b className="tp-num">{d.capi?.sent_7 ?? 0}</b></li>
         <li className={d.capi?.failed_7 ? 'is-warn' : ''}><small>Failed, 7 days</small><b className="tp-num">{d.capi?.failed_7 ?? 0}</b></li>
@@ -190,7 +190,7 @@ export function AdsAdmin() {
 
       <h3 className="tm-h3">Engine log</h3>
       {(d.log || []).length === 0 ? <p className="tp-sub">Nothing yet.</p> : (
-        <ul className="ads-log">{d.log.map(l => (
+        <ul className="kwa-log">{d.log.map(l => (
           <li key={l.id} className={l.ok ? '' : 'is-bad'}>
             <span className="tm-mono">{when(l.at)}</span><b>{l.kind}</b>{l.agent_id && <span>{names[l.agent_id] || ''}</span>}<span className="tp-grow">{l.detail}</span>
           </li>

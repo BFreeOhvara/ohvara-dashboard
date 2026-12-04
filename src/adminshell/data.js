@@ -140,30 +140,30 @@ const launchOk = (ref, o = {}) => ({
   app: { installed: true, pushAnswered: true }, testCall: { at: 'Wed, Nov 4, 2:14 PM', by: 'AI' }, ...o,
 })
 const seedOnboard = [
-  mkNew('ob-nadia', 'Nadia Brooks', { city: 'Dallas', state: 'TX', states: ['TX'], spend: 75, since: 'Wed, Nov 4' }),
+  mkNew('ob-nadia', 'Nadia Brooks', { city: 'Dallas', state: 'TX', states: ['TX', 'OK', 'AR', 'LA', 'NM'], spend: 75, since: 'Wed, Nov 4' }),
   // P955: paid, but no Leads: Servicing only and Reactivation only never get a Setup ticket.
   mkNew('ob-keith', 'Keith Lam', { city: 'Fresno', state: 'CA', states: ['CA'], picked: ['servicing'], done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 0 }, since: 'Wed, Nov 4' }),
   mkNew('ob-joan', 'Joan Pierce', { city: 'Boise', state: 'ID', states: ['ID'], picked: ['reactivation'], done: ['paid'], since: 'Tue, Nov 3' }),
   // Signed up for Servicing, then added Leads in Billing: the ticket opens once that charge is paid (its 'paid' step).
-  mkNew('ob-tom', 'Tom Alvarez', { city: 'Lubbock', state: 'TX', states: ['TX', 'NM', 'OK'], spend: 70, picked: ['leads', 'servicing'], done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 2 },
+  mkNew('ob-tom', 'Tom Alvarez', { city: 'Lubbock', state: 'TX', states: ['TX', 'NM', 'OK', 'AR', 'LA'], spend: 70, picked: ['leads', 'servicing'], done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 2 },
     leadsAdded: { on: 'Nov 4' }, since: 'Wed, Nov 4', launch: { licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Central', card: 'Visa •••• 6650' } }),
-  mkNew('ob-monique', 'Monique Price', { city: 'Orlando', state: 'FL', states: ['FL'], spend: 100, since: 'Tue, Nov 3' }),
-  mkNew('ob-carl', 'Carl Jensen', { city: 'Mesa', state: 'AZ', states: ['AZ', 'NM'], spend: 60, note: 'Card declined on the setup fee', since: 'Mon, Nov 2' }),
-  mkNew('ob-rachel', 'Rachel Nguyen', { city: 'Houston', state: 'TX', states: ['LA', 'OK', 'TX'], spend: 65, done: ['paid'], paid: { on: 'Today, 9:12 AM', short: 'Nov 10', days: 2 }, since: 'Thu, Nov 5',
+  mkNew('ob-monique', 'Monique Price', { city: 'Orlando', state: 'FL', states: ['FL', 'GA', 'AL', 'SC', 'TN'], spend: 100, since: 'Tue, Nov 3' }),
+  mkNew('ob-carl', 'Carl Jensen', { city: 'Mesa', state: 'AZ', states: ['AZ', 'NM', 'NV', 'UT', 'CO'], spend: 60, note: 'Card declined on the setup fee', since: 'Mon, Nov 2' }),
+  mkNew('ob-rachel', 'Rachel Nguyen', { city: 'Houston', state: 'TX', states: ['LA', 'OK', 'TX', 'AR', 'MS'], spend: 65, done: ['paid'], paid: { on: 'Today, 9:12 AM', short: 'Nov 10', days: 2 }, since: 'Thu, Nov 5',
     launch: { licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Central', card: 'Visa •••• 5120' } }),
-  mkNew('ob-luis', 'Luis Ortega', { city: 'El Paso', state: 'TX', states: ['TX', 'NM', 'AZ'], lead: 'live', spend: 150, done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 2 }, since: 'Wed, Nov 4', hours: WEEKDAY_ROWS('08:00', '17:00', [1, 2, 3, 4, 5, 6]),
+  mkNew('ob-luis', 'Luis Ortega', { city: 'El Paso', state: 'TX', states: ['TX', 'NM', 'AZ', 'OK', 'CO'], lead: 'live', spend: 150, done: ['paid'], paid: { on: 'Wed, Nov 4', short: 'Nov 4', days: 2 }, since: 'Wed, Nov 4', hours: WEEKDAY_ROWS('08:00', '17:00', [1, 2, 3, 4, 5, 6]),
     launch: { licence: true, hours: '8:00 AM to 5:00 PM', tz: 'Mountain', card: 'Visa •••• 7781', app: { installed: true, pushAnswered: false } } }),
-  mkNew('ob-hannah', 'Hannah Wright', { city: 'Savannah', state: 'GA', states: ['GA', 'FL', 'SC'], spend: 90, done: ['paid'], paid: { on: 'Tue, Nov 3', short: 'Nov 3', days: 2 },
+  mkNew('ob-hannah', 'Hannah Wright', { city: 'Savannah', state: 'GA', states: ['GA', 'FL', 'SC', 'AL', 'TN'], spend: 90, done: ['paid'], paid: { on: 'Tue, Nov 3', short: 'Nov 3', days: 2 },
     since: 'Tue, Nov 3', launch: { linkRef: 'DS-HANN', licence: true, hours: '9:00 AM to 5:00 PM', tz: 'Eastern', card: 'Mastercard •••• 3391' } }),
   // Every check passes but the test call: Place test call unlocks Turn campaign on.
-  mkNew('ob-owen', 'Owen Fisher', { city: 'Raleigh', state: 'NC', states: ['NC', 'SC', 'VA'], lead: 'live', spend: 220, done: ['paid', 'campaign'], paid: { on: 'Mon, Nov 2', short: 'Nov 2', days: 2 },
+  mkNew('ob-owen', 'Owen Fisher', { city: 'Raleigh', state: 'NC', states: ['NC', 'SC', 'VA', 'GA', 'TN'], lead: 'live', spend: 220, done: ['paid', 'campaign'], paid: { on: 'Mon, Nov 2', short: 'Nov 2', days: 2 },
     campaignReq: made('Kinward · Owen Fisher · DS-OWEN', 'Wed, Nov 4'), since: 'Mon, Nov 2', launch: launchOk('DS-OWEN', { tz: 'Eastern', testCall: null }) }),
   // Was on; the card failed last night, so the campaign paused and the ticket reopened on that tick.
-  mkNew('ob-derek', 'Derek Shaw', { city: 'Tulsa', state: 'OK', states: ['OK', 'KS', 'MO'], lead: 'live', spend: 130, done: ['paid', 'campaign', 'on'], paid: { on: 'Fri, Oct 30', short: 'Oct 30', days: 2 },
+  mkNew('ob-derek', 'Derek Shaw', { city: 'Tulsa', state: 'OK', states: ['OK', 'KS', 'MO', 'AR', 'NE'], lead: 'live', spend: 130, done: ['paid', 'campaign', 'on'], paid: { on: 'Fri, Oct 30', short: 'Oct 30', days: 2 },
     campaignReq: made('Kinward · Derek Shaw · DS-DERE', 'Mon, Nov 2'), since: 'Fri, Oct 30', launch: launchOk('DS-DERE', { cardFailed: 'declined Thu, Nov 5, 8:00 PM' }) }),
-  mkNew('ob-ivy', 'Ivy Morgan', { city: 'Scottsdale', state: 'AZ', states: ['AZ', 'NV', 'NM'], spend: 55, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Thu, Oct 29', short: 'Oct 29', days: 2 },
+  mkNew('ob-ivy', 'Ivy Morgan', { city: 'Scottsdale', state: 'AZ', states: ['AZ', 'NV', 'NM', 'UT', 'CO'], spend: 55, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Thu, Oct 29', short: 'Oct 29', days: 2 },
     campaignReq: made('Kinward · Ivy Morgan · DS-IVY', 'Fri, Oct 30'), liveOn: 'Wed, Nov 4', since: 'Thu, Oct 29', launch: launchOk('DS-IVY', { tz: 'Mountain', testCall: { at: 'Fri, Oct 30, 11:02 AM', by: 'VA' } }) }),
-  mkNew('ob-paul', 'Paul Novak', { city: 'Columbus', state: 'OH', states: ['OH', 'IN', 'KY'], lead: 'live', spend: 110, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Tue, Oct 27', short: 'Oct 27', days: 2 },
+  mkNew('ob-paul', 'Paul Novak', { city: 'Columbus', state: 'OH', states: ['OH', 'IN', 'KY', 'MI', 'PA'], lead: 'live', spend: 110, done: ['paid', 'campaign', 'on', 'live'], paid: { on: 'Tue, Oct 27', short: 'Oct 27', days: 2 },
     campaignReq: made('Kinward · Paul Novak · DS-PAUL', 'Wed, Oct 28'), liveOn: 'Mon, Nov 2', since: 'Tue, Oct 27', launch: launchOk('DS-PAUL', { tz: 'Eastern' }) }),
 ]
 // What a ticket's agent paid to open it: the setup fee plus their first days of spend and its booking desk.
