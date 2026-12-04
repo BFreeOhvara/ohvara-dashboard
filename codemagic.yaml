@@ -13,6 +13,8 @@
 #   - Environment groups:
 #       ohvara_web   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (the public
 #                    publishable key), VITE_PUBLIC_APP_URL=https://portal.ohvara.com
+#                    VITE_TURNSTILE_SITE_KEY (P1124: the public Turnstile site key, so store
+#                    builds carry the bot check; it stays hidden until TURNSTILE_SECRET is set)
 #       google_play  GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (Play service account
 #                    JSON, secret), GOOGLE_SERVICES_JSON (Firebase Android file, secret)
 # Keys and keystores live only in Codemagic. Never in git.
