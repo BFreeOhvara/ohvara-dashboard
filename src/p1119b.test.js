@@ -130,7 +130,7 @@ test('the banner sits on every agent page (desktop and phone), with Update card 
   assert.match(src('./hooks/agentRealData.js'), /spendFailed: spendFailedOf\(q\.data\?\.view/)
   assert.match(src('./template/data/index.js'), /spendFailed: failedNight\(b\.nightly\)/)
   // the database words (push + email), never a text
-  const sql = src('../supabase/migrations/301_p1119_states_buffer.sql')
+  const sql = src('../supabase/migrations/302_p1119_states_buffer.sql')
   assert.match(sql, /'Your card was declined\. Your leads keep running through ' \|\| to_char\(c\.for_day - 1, 'Dy, Mon FMDD'\)/)
   assert.match(sql, /update public\.billing_settings set days_ahead = 2/)
   assert.doesNotMatch(sql, /sms|twilio/i)

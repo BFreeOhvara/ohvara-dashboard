@@ -1,4 +1,4 @@
--- p1119_states_buffer — pgTAP checks for 301_p1119_states_buffer.sql: exactly 5 states (or every licensed state when
+-- p1119_states_buffer — pgTAP checks for 302_p1119_states_buffer.sql: exactly 5 states (or every licensed state when
 -- fewer), two days of lead spend paid at the start (tomorrow + the day after) + 10%, one more day each night, and a
 -- declined charge for a day still to come never stops a paid day (with the new push + email words).
 -- ROLLBACK-ONLY: its own test users (p1119b_*@example.invalid).

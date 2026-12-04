@@ -1,6 +1,6 @@
 // P1119 — the agent's "Your fresh leads" card as plain logic (no React, no network but the `db` handed in). Agents
 // never see the words of the engine behind it: only leads, booked, live transfers, lead spend and cost per lead.
-// my_lead_results() (migration 300) returns { d7: {...}, d30: {...} }; spent_cents is what they were billed for
+// my_lead_results() (migration 301) returns { d7: {...}, d30: {...} }; spent_cents is what they were billed for
 // delivered spend in that window.
 export const RESULT_SPANS = [{ key: 'd7', label: '7 days' }, { key: 'd30', label: '30 days' }]
 

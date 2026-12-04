@@ -12,7 +12,7 @@ import '../ads1119.css'
 
 // P1119 — Admin › Creatives: the library every agent's campaign runs from (one live creative per agent, different
 // agents on different ones), each creative's score across agents, the swaps waiting for an OK, and the next batch of
-// ChatGPT prompts built on what's winning. Real data only. Backend: migration 300 (ad_creatives, admin_creative_*,
+// ChatGPT prompts built on what's winning. Real data only. Backend: migration 301 (ad_creatives, admin_creative_*,
 // admin_swap_decide), images in the private 'ad-creatives' bucket.
 
 const Count = ({ n, max, rec }) => <span className={`kwa-count${n > max ? ' is-over' : rec && n > rec ? ' is-warn' : ''}`}>{n}/{rec || max}{rec ? ` (max ${max})` : ''}</span>
@@ -130,7 +130,7 @@ export function CreativesAdmin() {
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Creatives show on the real admin side." />
   if (!d) return <p className="tp-sub">Loading…</p>
-  if (d.error) return <Empty title="Not set up yet" sub="Creatives start once migration 300 is applied." />
+  if (d.error) return <Empty title="Not set up yet" sub="Creatives start once migration 301 is applied." />
 
   const add = (file, draft) => {
     const bad = imageProblem(file) || creativeProblem(draft)

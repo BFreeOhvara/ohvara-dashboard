@@ -1,4 +1,4 @@
--- p1119_meta_ads — pgTAP checks for 300_p1119_meta_ads.sql: the switch gates everything that goes to Meta, the web
+-- p1119_meta_ads — pgTAP checks for 301_p1119_meta_ads.sql: the switch gates everything that goes to Meta, the web
 -- form keeps Meta's match data, CRM stages are queued once each (and only for matchable web leads while on), the
 -- engine's campaign save ticks Setup and maps routing, and who can call / read what.
 --

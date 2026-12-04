@@ -13,7 +13,7 @@ import '../ads1119.css'
 // P1119 — Admin › Ads: the fresh leads engine on Meta. The switch (meta_ads_live), the connection (IDs, Check
 // connection, the template and how each agent's campaign compares to it), the account's spending limit, the scoring
 // and swap rules, every agent's campaign, the Conversions API queue and the engine's log. Real data only.
-// Backend: migration 300 (admin_meta_*), supabase/functions/meta-ads ('check' and 'tick' for admins).
+// Backend: migration 301 (admin_meta_*), supabase/functions/meta-ads ('check' and 'tick' for admins).
 
 export function AdsAdmin() {
   const { src, d, load } = useAdsData()
@@ -29,7 +29,7 @@ export function AdsAdmin() {
   }
   if (src !== 'real') return <Empty title="Real data only" sub="The fresh leads engine shows on the real admin side." />
   if (!d) return <p className="tp-sub">Loading…</p>
-  if (d.error) return <Empty title="Not set up yet" sub="The fresh leads engine starts once migration 300 is applied." />
+  if (d.error) return <Empty title="Not set up yet" sub="The fresh leads engine starts once migration 301 is applied." />
   const s = d.settings || {}
   // The forms start from what's saved; once edited, the draft wins.
   const conn = connDraft || Object.fromEntries(CONNECTION_FIELDS.map(([k]) => [k, s[k] || '']))

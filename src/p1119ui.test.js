@@ -37,7 +37,7 @@ test('the rail links to both pages', () => {
   assert.match(frame, /<NavLink to=\{ap\('creatives'\)\}[^>]*aria-label="Creatives"/)
 })
 
-test('admin pages: real data only, "Not set up yet" until migration 300, no supabase import in the screens', () => {
+test('admin pages: real data only, "Not set up yet" until migration 301, no supabase import in the screens', () => {
   for (const f of ['./adminshell/screens/Ads1119.jsx', './adminshell/screens/Creatives1119.jsx']) {
     const s = read(f)
     assert.match(s, /Real data only/)
@@ -49,7 +49,7 @@ test('admin pages: real data only, "Not set up yet" until migration 300, no supa
   assert.doesNotMatch(read('./adminshell/ads1119.css'), /#[0-9a-fA-F]{3,8}\b/)
 })
 
-test('the API sends what migration 300 and the meta-ads function expect', async () => {
+test('the API sends what migration 301 and the meta-ads function expect', async () => {
   const sent = []
   const db = {
     rpc: async (fn, args) => { sent.push(['rpc', fn, args]); return { data: { ok: true }, error: null } },

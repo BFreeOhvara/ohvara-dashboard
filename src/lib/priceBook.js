@@ -134,7 +134,7 @@ export const settingsOf = (st = BILLING_SETTINGS) => ({
   daysAhead: st.days_ahead ?? 2, nudgeAfter: st.upgrade_nudge_after ?? null,
 })
 
-// P1119 (Brayden, Dec 3; 301_p1119_states_buffer.sql): billing_settings.days_ahead = 2. Sign-up pays tomorrow and the
+// P1119 (Brayden, Dec 3; 302_p1119_states_buffer.sql): billing_settings.days_ahead = 2. Sign-up pays tomorrow and the
 // day after (today has no ads), then each evening pays one more day, so one full day is always paid ahead.
 // "first day" / "first 2 days" for the screens, from the setting.
 export const firstDays = (n = SETTINGS.daysAhead) => (n === 1 ? 'first day' : `first ${n} days`)
