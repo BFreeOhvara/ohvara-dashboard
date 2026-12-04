@@ -60,7 +60,7 @@ declare def text := replace(pg_get_functiondef('public.lead_spend_charge_result_
                         when c.kind = 'nightly' then 'Your card was declined. ' || day_words || ' leads are off. Update your card and we try again straight away.'$n$, E'\r', '');
 begin
   if position('Your leads keep running through' in def) > 0 then return; end if; -- already applied
-  if position(old_words in def) = 0 then raise exception 'lead_spend_charge_result_p910 changed; update P1119b (301) by hand'; end if;
+  if position(old_words in def) = 0 then raise exception 'lead_spend_charge_result_p910 changed; update P1119b (302) by hand'; end if;
   execute replace(def, old_words, new_words);
 end $$;
 
@@ -84,7 +84,7 @@ do $$
 declare def text := replace(pg_get_functiondef('public.signup_details_missing(uuid)'::regprocedure), E'\r', '');
 begin
   if position('fresh_states_needed' in def) > 0 then return; end if;
-  if position('if n < 3 or n > 10 or s.states' in def) = 0 then raise exception 'signup_details_missing changed; update P1119b (301) by hand'; end if;
+  if position('if n < 3 or n > 10 or s.states' in def) = 0 then raise exception 'signup_details_missing changed; update P1119b (302) by hand'; end if;
   execute replace(def, 'if n < 3 or n > 10 or s.states', 'if n = 0 or n <> public.fresh_states_needed(p_agent) or s.states');
 end $$;
 
@@ -93,7 +93,7 @@ do $$
 declare def text := replace(pg_get_functiondef('public.agent_launch_checks(uuid)'::regprocedure), E'\r', '');
 begin
   if position('fresh_states_needed' in def) > 0 then return; end if;
-  if position('if n < 3 or n > 10 or not coalesce' in def) = 0 then raise exception 'agent_launch_checks changed; update P1119b (301) by hand'; end if;
+  if position('if n < 3 or n > 10 or not coalesce' in def) = 0 then raise exception 'agent_launch_checks changed; update P1119b (302) by hand'; end if;
   execute replace(def, 'if n < 3 or n > 10 or not coalesce', 'if n = 0 or n <> public.fresh_states_needed(p_agent) or not coalesce');
 end $$;
 
@@ -103,7 +103,7 @@ declare def text := replace(pg_get_functiondef('public.agent_launch_facts(uuid)'
   old_s text := $o$'states', to_jsonb(coalesce(s.states, '{}'::text[])),$o$;
 begin
   if position('statesNeeded' in def) > 0 then return; end if;
-  if (length(def) - length(replace(def, old_s, ''))) / length(old_s) <> 1 then raise exception 'agent_launch_facts changed; update P1119b (301) by hand'; end if;
+  if (length(def) - length(replace(def, old_s, ''))) / length(old_s) <> 1 then raise exception 'agent_launch_facts changed; update P1119b (302) by hand'; end if;
   execute replace(def, old_s, old_s || $n$ 'statesNeeded', public.fresh_states_needed(p_agent),$n$);
 end $$;
 
@@ -113,7 +113,7 @@ declare def text := replace(pg_get_functiondef('public.my_signup_details()'::reg
   old_s text := $o$'licensedAt', s.licensed_at,$o$;
 begin
   if position('licensedAll' in def) > 0 then return; end if;
-  if (length(def) - length(replace(def, old_s, ''))) / length(old_s) <> 1 then raise exception 'my_signup_details changed; update P1119b (301) by hand'; end if;
+  if (length(def) - length(replace(def, old_s, ''))) / length(old_s) <> 1 then raise exception 'my_signup_details changed; update P1119b (302) by hand'; end if;
   execute replace(def, old_s, old_s || $n$ 'licensedAll', coalesce(s.licensed_all, false), 'statesNeeded', public.fresh_states_needed(p.id),$n$);
 end $$;
 
