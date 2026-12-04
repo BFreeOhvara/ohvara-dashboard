@@ -143,3 +143,23 @@ export function toSampleBilling(view) {
     prices: pricesOf(view.price_book || BOOK),
   }
 }
+
+// P1119 (Brayden, Dec 3): a declined nightly lead-spend charge, for the agent's banner. view = my_billing() (its
+// charges: kind, status, for_day); today = the agent's billing day (iso). The earliest declined night that hasn't
+// passed, and the last day already paid before it (null = nothing paid ahead: leads are off now). Leads keep running
+// through lastPaid and stop at midnight when the declined day starts (250 billing_runs / 249 lead_spend_charge_failed).
+export function failedNightOf(view, today) {
+  const nights = (view?.charges || []).filter(c => c && c.kind === 'nightly' && c.for_day)
+  const failed = nights.filter(c => c.status === 'failed' && c.for_day >= today).sort((a, b) => (a.for_day < b.for_day ? -1 : 1))[0]
+  if (!failed) return null
+  // The day before: paid (or covered by credit, which leaves no charge row), and not already over.
+  const prev = dayBefore(failed.for_day)
+  const prevRows = nights.filter(c => c.for_day === prev)
+  const lastPaid = prev >= today && (prevRows.length === 0 || prevRows.some(c => c.status === 'paid')) ? prev : null
+  return { forDay: failed.for_day, lastPaid, failure: failed.failure || null }
+}
+const dayBefore = iso => {
+  const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}

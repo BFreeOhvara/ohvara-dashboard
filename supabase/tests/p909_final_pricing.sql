@@ -135,7 +135,7 @@ select public.lead_spend_nightly();
 select is((pg_temp.pay('a9090000-0000-4000-8000-00000000000a', 4, 'failed'))->>'status', 'failed', 'f1 declined');
 select is(pg_temp.runs('a9090000-0000-4000-8000-00000000000a', 'ads'), 'true', 'f2 tonight''s ads (already paid) keep running');
 select is((select count(*)::int from public.notifications where profile_id = 'a9090000-0000-4000-8000-00000000000a' and type = 'billing_charge_failed'), 1, 'f3 the agent gets a Fix card notice');
-select ok((select coalesce(detail, '') || ' ' || coalesce(message, '') from public.notifications where profile_id = 'a9090000-0000-4000-8000-00000000000a' and type = 'billing_charge_failed') like '%Tomorrow''s leads are off%8 AM.%', 'f4 it says tomorrow''s leads are off and when we retry');
+select ok((select coalesce(detail, '') || ' ' || coalesce(message, '') from public.notifications where profile_id = 'a9090000-0000-4000-8000-00000000000a' and type = 'billing_charge_failed') like 'Your card was declined. Your leads keep running through ' || to_char(pg_temp.e(3), 'Dy, Mon FMDD') || '. Update your card%', 'f4 it says leads run through today, the last paid day (P1119 words)');
 select pg_temp.day(4);
 select is(pg_temp.runs('a9090000-0000-4000-8000-00000000000a', 'lead_spend'), 'stopped_payment', 'f5 the next day: ads off');
 select is(pg_temp.runs('a9090000-0000-4000-8000-00000000000a', 'ads'), 'false', 'f6 nothing runs');

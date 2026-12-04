@@ -2,6 +2,8 @@
 // (NIPR, through the nipr-check function); only states with an active life licence are verified, and only verified
 // states can be picked for leads. No New York agents for now (Brayden, Q61). Same rules as
 // the nipr-check function (core.ts) and licence_verified_states() in the P881 migration.
+import { FRESH_STATES, ONLY_LICENSED_WORDS } from '../lib/signupDetails.js'
+export { ONLY_LICENSED_WORDS }
 export const NOT_TAKING = ['NY']
 export const NPN_OK = /^\d{6,10}$/
 export const SAMPLE_TODAY = '2026-11-07'
@@ -106,14 +108,18 @@ export function sampleLookup(npn, accountName) {
 // are the defaults until the admin screen holds them), and ticks one box: licensed for life insurance in every state
 // picked. The tick is logged with its time and the states; changing the states clears it. Leads start at once: no
 // review wait, no upload. The NIPR check above (P881) stays built but off (licence_settings.gate_on = false).
-export const LICENCE_LIMITS = { min: 3, max: 10 }
-export const EMPTY_PICK = { states: [], licensed: null }
+// P1119 (Brayden, Dec 3): exactly 5 states; fewer only with allLicensed ("these are all the states I'm licensed in").
+export const LICENCE_LIMITS = { min: FRESH_STATES, max: FRESH_STATES }
+export const EMPTY_PICK = { states: [], licensed: null, allLicensed: false }
 const sameSet = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join()
 // Any older licence value (P881's registry shape, or a saved setup) as the picked-states shape.
-export const asPick = v => ({ states: (v?.states || []).filter(s => !NOT_TAKING.includes(s)), licensed: v?.licensed && sameSet(v.licensed.states, v.states) ? v.licensed : null })
+export const asPick = v => {
+  const states = (v?.states || []).filter(s => !NOT_TAKING.includes(s))
+  return { states, licensed: v?.licensed && sameSet(v.licensed.states, v.states) ? v.licensed : null, allLicensed: !!v?.allLicensed && states.length > 0 && states.length < FRESH_STATES }
+}
 export const pickCount = (v, lim = LICENCE_LIMITS) => {
   const n = (v?.states || []).length
-  return n < lim.min ? 'few' : n > lim.max ? 'many' : 'ok'
+  return n === 0 || (n < lim.min && !v?.allLicensed) ? 'few' : n > lim.max ? 'many' : 'ok'
 }
 export const pickReady = (v, lim = LICENCE_LIMITS) => pickCount(v, lim) === 'ok' && !(v.states || []).some(s => NOT_TAKING.includes(s)) && !!v.licensed && sameSet(v.licensed.states, v.states)
 export const LICENSED_WORDS = 'I’m licensed for life insurance in every state I picked'

@@ -38,6 +38,7 @@ import { agentBooksCall } from './ful/data'
 import { SlotPick } from './SlotPick'
 import { useClientZone } from './useClientZone'
 import { AGENT_TZ } from './data'
+import { SpendFailedBanner } from './SpendFailed'
 import { inLiveHours } from '../lib/leadSplit'
 import { agentSlots, clocksBetween, timeLines } from '../lib/callSlots'
 import { LiveClock } from './Clock'
@@ -477,6 +478,8 @@ export default function TemplateFrame() {
 
 
       <div className="tp-col fx-col">
+        {/* P1119: a declined lead-spend charge shows on every page until it's paid */}
+        <SpendFailedBanner />
         <div className={`tp-head fx-head${page.leaving ? ' is-leaving' : ''}${layout === 'messages' ? ' is-quiet' : ''}`} key={`h-${page.key}`}>
           <RollTitle lines={title} />
           {stats.length > 0 && layout !== 'messages' && (

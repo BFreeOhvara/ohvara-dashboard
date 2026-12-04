@@ -178,6 +178,14 @@ export const paidAhead = n => {
     { key: 'tonight', label: 'Day after', day: n?.forDay, status: tomorrow === 'failed' ? 'held' : 'tonight' },
   ].filter(d => d.day)
 }
+// P1119: the first declined night (the agent's banner): its day, and the paid day before it (null = none: leads are
+// off now). Leads keep running through lastPaid and stop when the declined day starts.
+export function failedNight(n) {
+  const nights = n?.nights || []
+  const i = nights.findIndex(x => x.status === 'failed')
+  if (i < 0) return null
+  return { day: nights[i].day, lastPaid: i > 0 && nights[i - 1].status === 'paid' ? nights[i - 1].day : null }
+}
 // Ads run on a day only if that day is paid (P910, never on an unpaid day).
 export const adsRunOn = (n, day) => (n?.nights || []).some(x => x.day === day && x.status === 'paid')
 export function nightly(n, spend, plan) {

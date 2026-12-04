@@ -72,7 +72,7 @@ test('an unmatched lead raises the admin alert with Assign, not an Unassigned se
 })
 
 const ticket = (o = {}) => ({
-  agentRef: 'DS-T', states: ['TX', 'OK', 'KS'], lead: 'live', done: ['paid', 'campaign'], paid: { days: 2 },
+  agentRef: 'DS-T', states: ['TX', 'OK', 'KS', 'NE', 'IA'], lead: 'live', done: ['paid', 'campaign'], paid: { days: 2 },
   launch: {
     linkRef: 'DS-T', campaignId: '1202', campaignRef: 'DS-T', testLead: { at: 'now', matchedRef: 'DS-T', by: 'link' }, licence: true, hours: '9 to 5', tz: 'Central',
     card: 'Visa', app: { installed: true, pushAnswered: true }, testCall: { at: 'now', by: 'AI' }, ...o,
@@ -92,8 +92,11 @@ test('the seatbelt: Turn campaign on stays locked until every check passes, each
     assert.equal(bad.key, key)
     assert.ok(bad.why.length > 10, `${key} says what's wrong`)
   }
-  // states 3 to 10; a test lead that went to someone else fails; appointments-only needs no app
+  // P1119: exactly 5 states (or every licensed state: statesNeeded); a test lead that went to someone else fails;
+  // appointments-only needs no app
   assert.equal(launchChecks({ ...ticket(), states: ['TX', 'OK'] }).ok, false)
+  assert.equal(launchChecks({ ...ticket(), states: ['TX', 'OK', 'KS', 'NE', 'IA', 'MO'] }).ok, false)
+  assert.equal(launchChecks({ ...ticket(), states: ['TX', 'OK'], statesNeeded: 2 }).ok, true)
   assert.match(launchChecks(ticket({ testLead: { matchedRef: 'DS-X' } })).failed[0].why, /DS-X/)
   assert.equal(launchChecks({ ...ticket({ app: null }), lead: 'appointment' }).ok, true)
 })

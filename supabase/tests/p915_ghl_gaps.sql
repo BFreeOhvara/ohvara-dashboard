@@ -43,8 +43,8 @@ select ok((select agent_code ~ '^DS-[0-9A-F]{4}$' from public.profiles where id 
 
 -- ── b. Intake: code and full ID both route; unmatched pushes admins ────────
 insert into public.agent_lead_settings (agent_id, active, states) values
-  ('f9150000-0000-4000-8000-00000000000b', true, '{TX,OK,LA}'),
-  ('f9150000-0000-4000-8000-00000000000c', true, '{TX,OK,LA}')
+  ('f9150000-0000-4000-8000-00000000000b', true, '{TX,OK,LA,AR,MS}'),
+  ('f9150000-0000-4000-8000-00000000000c', true, '{TX,OK,LA,AR,MS}')
 on conflict (agent_id) do update set active = excluded.active, states = excluded.states;
 select is(public.ghl_intake_lead('{"intake_key":"p915-int-1","phone":"(214) 555-0101","state":"TX","agent_id":"DS-OWEN","is_test":"true"}')->>'routing',
           'matched', 'b1 a lead with DS-OWEN in the link is matched');
@@ -113,7 +113,7 @@ select is((public.admin_place_test_call('f9150000-0000-4000-8000-00000000000b')-
 reset role;
 select is((select count(*)::int from public.notifications where type = 'va_test_call' and profile_id = 'f9150000-0000-4000-8000-00000000000f'),
           0, 'e4 no VA notice for the test call (P1023: not on the list)');
-update public.agent_lead_settings set states = '{TX,OK,LA}' where agent_id = 'f9150000-0000-4000-8000-00000000000b';
+update public.agent_lead_settings set states = '{TX,OK,LA,AR,MS}' where agent_id = 'f9150000-0000-4000-8000-00000000000b';
 update public.profiles set npn = '1234567', working_hours_start = '09:00', timezone = 'America/Chicago', billing_status = 'active'
  where id = 'f9150000-0000-4000-8000-00000000000b';
 update public.leads set first_call_at = now(), first_call_by = 'va'

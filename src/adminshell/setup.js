@@ -69,8 +69,8 @@ export const AGENT_WORDS = {
   paid: `Paid: setup + ${firstDays()}`, states: 'States picked', hours: 'Hours set', link: 'Your lead link saved',
   testLead: 'Test lead arrived for you', testCall: 'Test call reached you', app: 'App installed + test push answered',
 }
-export const MIN_STATES = 3
-export const MAX_STATES = 10
+export const MIN_STATES = 5 // P1119: exactly 5; fewer only when that's every licensed state (c.statesNeeded, 301)
+export const MAX_STATES = 5
 // Which checks a ticket has: the app check only with live transfers.
 export const checksFor = c => LAUNCH_CHECKS.filter(x => !x.liveOnly || c.lead === 'live')
 
@@ -87,8 +87,8 @@ function checkOne(key, c) {
       return null
     case 'states': {
       const n = (c.states || []).length
-      if (n < MIN_STATES) return `Only ${n} ${n === 1 ? 'state' : 'states'} picked (needs ${MIN_STATES} to ${MAX_STATES}).`
-      if (n > MAX_STATES) return `${n} states picked (at most ${MAX_STATES}).`
+      const need = c.statesNeeded || MIN_STATES
+      if (n !== need) return `${n} ${n === 1 ? 'state' : 'states'} picked (needs ${need}).`
       if (!L.licence) return 'The licence box isn’t ticked.'
       return null
     }

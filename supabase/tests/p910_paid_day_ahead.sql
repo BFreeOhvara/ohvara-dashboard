@@ -41,9 +41,8 @@ create function pg_temp.n(a uuid) returns int language sql as $$
 $$;
 
 select pg_temp.day(0);
--- P1116 (295_p1116_new_pricing.sql): the default is now ONE day ahead (billing_settings.days_ahead 2 -> 1). The setting still
--- works, so this file sets it back to 2 to keep testing the two-days-ahead engine.
-select is(public.lead_spend_days_ahead(), 1, 'a0 one day ahead by default (P1116, 295)');
+-- P1119 (301_p1119_states_buffer.sql): the default is two days ahead again (P1116 had set it to 1). The update below is a no-op.
+select is(public.lead_spend_days_ahead(), 2, 'a0 two days ahead by default (P1119, 301)');
 update public.billing_settings set days_ahead = 2 where id;
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9100000-%';
 select public.lead_spend_set(10000, 0, id) from public.profiles where id::text like 'a9100000-%';
@@ -76,7 +75,8 @@ select pg_temp.pay('a9100000-0000-4000-8000-00000000000a', 3, 'paid');
 select is((pg_temp.pay('a9100000-0000-4000-8000-00000000000b', 3, 'failed'))->>'status', 'failed', 'c1 Ben''s card is declined for day 3');
 select is(pg_temp.runs('a9100000-0000-4000-8000-00000000000b', 'ads'), 'true', 'c2 today (paid) keeps running');
 select ok((select coalesce(detail, '') from public.notifications where profile_id = 'a9100000-0000-4000-8000-00000000000b' and type = 'billing_charge_failed' order by created_at desc limit 1)
-          like 'Tomorrow is paid and still runs.%leads are off unless it''s paid before it starts.%8 AM.', 'c3 Fix card notice: tomorrow runs, the day after is off, we retry at 8 AM');
+          = 'Your card was declined. Your leads keep running through ' || to_char(pg_temp.e(2), 'Dy, Mon FMDD') || '. Update your card before then to keep them going.',
+          'c3 Fix card notice (P1119): leads keep running through day 2, the last paid day');
 select pg_temp.day(2);
 -- Day 1's spend is reported (the true-up), as each morning.
 select public.lead_spend_record_delivered(id, 'appts', pg_temp.e(1), 10000) from public.profiles where id::text like 'a9100000-%';

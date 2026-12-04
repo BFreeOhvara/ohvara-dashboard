@@ -82,11 +82,26 @@ export function quoteLines(q) {
     const spend = q.spend_cents || 0
     const fee = q.fee_cents || 0
     const rate = Number(q.fee_rate) > 0 ? Number(q.fee_rate) : spend > 0 ? fee / spend : 0
-    out.push({ key: 'spend', label: `Lead spend, first ${days === 1 ? 'day' : `${days} days`}`, cents: spend })
+    // P1119: the first charge pays tomorrow and the day after (campaigns start at the next midnight, so today has none).
+    const which = days === 1 ? 'first day (tomorrow)' : days === 2 ? 'first 2 days (tomorrow and the day after)' : `first ${days} days`
+    out.push({ key: 'spend', label: `Lead spend, ${which}`, cents: spend })
     if (fee > 0) out.push({ key: 'desk', label: `Booking desk (${Math.round(rate * 100)}% of lead spend)`, cents: fee })
   }
   out.push({ key: 'total', label: 'Charged today', cents: q.total_cents || 0 })
   return out
+}
+
+// P1119 (Brayden, Dec 3): under "Charged today" on a quote with lead spend: the nightly rhythm, and what a failed
+// payment means. Nothing when there's no lead spend (Servicing).
+export const FAIL_KEEPS_RUNNING = 'If a payment fails, your leads keep running through the day already paid while you fix it.'
+export function aheadLines(q) {
+  if (!q?.days?.length) return []
+  const spend = q.spend_cents || 0
+  const rate = Number(q.fee_rate) > 0 ? Number(q.fee_rate) : spend > 0 ? (q.fee_cents || 0) / spend : 0
+  return [
+    { key: 'nightly', text: `Then each night: 1 more day${rate > 0 ? ` + ${Math.round(rate * 100)}%` : ''}` },
+    { key: 'failed', text: FAIL_KEEPS_RUNNING },
+  ]
 }
 
 // P1114b: under the total, what comes next: "Then <the plan> a month on the 1st, plus your daily lead spend and booking
@@ -111,7 +126,7 @@ export function billState(picked) {
 
 // The sample's quote, in the server's shape (273_no_proration.sql). Nothing monthly running: the full price today,
 // renewing on today's date each month. v3 only: Leads while Servicing runs was the difference, same billing day.
-// P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (1 since Dec 2).
+// P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (2: P1119, Dec 3).
 export function sampleQuote(b, { product, tier = null, daily = null }, now = new Date()) {
   if (product === 'reactivation') return { product, label: 'Your own leads', setup_cents: 0, plan_cents: 0, monthly_cents: 0, days: [], spend_cents: 0, fee_cents: 0, total_cents: 0, prorated: false, upgrade: false }
   const picked = pickedOf(b)

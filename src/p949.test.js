@@ -43,18 +43,18 @@ test('P949: agent Overview is the P936 chart again; admin keeps the area chart',
   assert.match(src('./adminshell/screens/Overview.jsx'), /<AreaTrend\b/)
 })
 
-test('P949: Your states: 3 to 10, no New York, tick for added states, next-day start, admin to-do', () => {
+test('P949: Your states: 5 (P1119), no New York, tick for added states, next-day start, admin to-do', () => {
   assert.deepEqual(stateDiff(['AZ', 'FL', 'GA', 'TX'], ['FL', 'NC', 'GA', 'TX']), { added: ['NC'], removed: ['AZ'] })
   assert.equal(diffWords({ added: ['FL'], removed: ['GA'] }), '+FL, −GA')
   assert.deepEqual(flipState(['TX'], 'NY'), ['TX'])
-  const ten = ['AL', 'AZ', 'CA', 'CO', 'FL', 'GA', 'NC', 'OH', 'TX', 'WA']
-  assert.deepEqual(flipState(ten, 'UT'), ten)
-  const now = ['AZ', 'FL', 'GA', 'TX']
+  const five = ['AL', 'AZ', 'CA', 'CO', 'FL']
+  assert.deepEqual(flipState(five, 'UT'), five)
+  const now = ['AZ', 'FL', 'GA', 'NC', 'TX']
   assert.equal(statesBlock(now, now, false), 'Nothing changed yet')
-  assert.match(statesBlock(now, ['FL', 'TX'], false), /at least 3/)
-  assert.match(statesBlock(now, [...now, 'NC'], false), /Tick the box/)
-  assert.equal(statesBlock(now, [...now, 'NC'], true), null)
-  assert.equal(statesBlock(now, ['FL', 'GA', 'TX'], false), null) // removing needs no tick
+  assert.match(statesBlock(now, ['FL', 'TX'], false), /Pick 3 more states \(5 in all\)/)
+  assert.equal(statesBlock(now, ['FL', 'TX'], false, true), null) // licensed in only these 2
+  assert.match(statesBlock(now, ['AZ', 'FL', 'GA', 'OH', 'TX'], false), /Tick the box/)
+  assert.equal(statesBlock(now, ['AZ', 'FL', 'GA', 'OH', 'TX'], true), null)
   assert.equal(startsOn('2026-11-30'), '2026-12-01')
   const ch = makeChange({ agentId: 'ag-dana', agentName: 'Dana', from: ['GA', 'TX', 'AZ'], to: ['FL', 'TX', 'AZ'], todayIso: '2026-11-10', at: 'Nov 10, 9:00 AM' })
   const rows = adminTodos({ states: [{ ...ch, name: 'Dana Walker', diff: diffWords(ch), startsText: 'Wed, Nov 11', onDone: () => {} }], ap: (...a) => `/admin/${a.join('/')}` })

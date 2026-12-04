@@ -3,7 +3,7 @@
 export const FAQ = [
   ['How do I tell you how a call went?', 'Open Leads, tap Mark on the call and pick one result. Our team handles what comes next.'],
   ['Who works my clients?', 'Our team does: the review call, the carrier and every change after. You see where each one stands under Clients.'],
-  ['When am I charged?', 'Lead spend is charged each night, one day ahead. Your plan, card and receipts are in Billing.'],
+  ['When am I charged?', 'Your first payment covers tomorrow and the day after. Then each night we charge one more day, so you’re always a day ahead. If a payment fails, your leads keep running through the day already paid while you fix it. Your plan, card and receipts are in Billing.'],
   ['Can I change the hours I take calls?', 'Yes. Open Settings, then your call hours. We only book inside those hours.'],
   // P1120
   ['What is the team?', 'Agents on our team pay team prices and get live coaching from their Team Leader on calls. Ask with Join the team in Billing, or join from a Team Leader’s invite.'],

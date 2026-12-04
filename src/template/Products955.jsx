@@ -13,7 +13,7 @@ import { emptyDetails, fromSaved, detailsMissing, NOT_TAKING } from '../lib/sign
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { FirstRun } from './DataState'
 import { useUpgradeNudge, nudgeLine, NUDGE_ASK } from '../hooks/useUpgradeNudge'
-import { stateOf, costOf, canRemove, removeWords, quoteLines, thenSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
+import { stateOf, costOf, canRemove, removeWords, quoteLines, aheadLines, thenSentence, cents, dayWords, bandRange, clampDaily, failWords, addResultWords } from './productsView'
 import '../components/agent/signupCheckout.css'
 import './bill910.css'
 import './products955.css'
@@ -93,6 +93,11 @@ function QuoteRows({ q, err }) {
         </div>
       ))}
     </dl>
+    {aheadLines(q).length > 0 && (
+      <ul className="pr-ahead" data-testid="pr-ahead">
+        {aheadLines(q).map(l => <li key={l.key} data-line={l.key}>{l.text}</li>)}
+      </ul>
+    )}
     {then && <p className="pr-renew" data-testid="pr-renew">{then}</p>}
     </section>
   )
@@ -219,7 +224,7 @@ export function LeadsDrawer({ open, onClose }) {
           <input id="pr-daily" className="pb-range bl-range" type="range" min={lo} max={hi} step={5} value={v}
             style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={PRICES.oneTier ? `$${v} a day` : `$${v} a day, ${t.label} plan`} onChange={e => setDaily(Number(e.target.value))} />
           <div className="bl-spend-scale" aria-hidden="true"><small>${lo}</small><small>${hi}</small></div>
-          <p className="pb-note">Charged each night for the next day. Change it any time in Billing. <DeskInfo rate={PRICES.leadFee} /></p>
+          <p className="pb-note">Charged each night, one day ahead. Change it any time in Billing. <DeskInfo rate={PRICES.leadFee} /></p>
         </div>
       </div>
       <SignupDetails value={details} onChange={setDetails} notTaking={notTaking} missing={missing} />

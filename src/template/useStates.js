@@ -23,12 +23,13 @@ export function useSaveStates() {
   const { saveLicence } = useSampleActions()
   const note = useNote()
   const me = useAgentKey()
-  return (to, ticked) => {
+  return (to, ticked, allLicensed = false) => {
     const from = asPick(s.licence).states
     const { added } = stateDiff(from, to)
     const at = stampNow()
     // The tick covers every state now picked: the old ones were ticked before, the new ones just now.
-    saveLicence({ ...(s.licence || {}), states: [...to], licensed: { at: added.length && ticked ? at : (s.licence?.licensed?.at || at), states: [...to] } })
+    // P1119: fewer than 5 only with "these are all the states I'm licensed in".
+    saveLicence({ ...(s.licence || {}), states: [...to], allLicensed: !!allLicensed && to.length < 5, licensed: { at: added.length && ticked ? at : (s.licence?.licensed?.at || at), states: [...to] } })
     // First pick (setup, before the campaign exists): the Setup ticket carries the states, so no change row or to-do.
     if (!from.length) { note('States saved. Leads come from these states only'); return null }
     const c = makeChange({ agentId: me, agentName: s.profile?.name || 'Your agent', from, to, todayIso: todayIso(), at })

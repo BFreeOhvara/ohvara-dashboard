@@ -96,7 +96,7 @@ export const TEAM_PRICES = {
 
 // The admin billing settings (billing_settings, one row) as the migration seeds them.
 export const BILLING_SETTINGS = {
-  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 1, upgrade_nudge_after: 20,
+  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 2, upgrade_nudge_after: 20,
 }
 
 const dollars = c => (c == null ? null : c / 100)
@@ -131,11 +131,12 @@ export const pricesOf = (book = BOOK) => ({
 
 export const settingsOf = (st = BILLING_SETTINGS) => ({
   maxDaily: st.max_daily_cents / 100, chargeHour: st.charge_hour, retryHour: st.retry_hour,
-  daysAhead: st.days_ahead ?? 1, nudgeAfter: st.upgrade_nudge_after ?? null,
+  daysAhead: st.days_ahead ?? 2, nudgeAfter: st.upgrade_nudge_after ?? null,
 })
 
-// P1116 (Brayden, Dec 2): lead spend is paid one day ahead (billing_settings.days_ahead = 1): sign-up pays the first
-// day, then each evening pays tomorrow. "first day" / "first 2 days" for the screens, from the setting.
+// P1119 (Brayden, Dec 3; 301_p1119_states_buffer.sql): billing_settings.days_ahead = 2. Sign-up pays tomorrow and the
+// day after (today has no ads), then each evening pays one more day, so one full day is always paid ahead.
+// "first day" / "first 2 days" for the screens, from the setting.
 export const firstDays = (n = SETTINGS.daysAhead) => (n === 1 ? 'first day' : `first ${n} days`)
 
 // The plan for a saved tier key; an old key (v3's starter/growth/pro) reads as the first plan.

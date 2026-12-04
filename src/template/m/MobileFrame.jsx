@@ -5,6 +5,7 @@ import { useTheme } from '../../hooks/useTheme'
 import { useIsTestAccount } from '../../hooks/useIsTestAccount'
 import { useSampleLeads, useSampleThreads, useSampleClients, useDataSource, useDataStatus, useSampleSettings, useSampleActions } from '../data'
 import { PhoneZone } from './zone'
+import { SpendFailedBanner } from '../SpendFailed'
 import { useAccount } from '../kit'
 import { useNavKeys } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -200,6 +201,8 @@ function Frame() {
       <div className={`tp fx ma${still ? ' is-still' : ''}${route.sub ? ' has-sub' : ''}`} ref={frameRef}>
         <div className="tp-sky" aria-hidden="true" />
         {!body && <PhoneZone tz={zoneSet?.timeZone} save={tz => saveZone({ timeZone: tz })} real={source === 'real'} />}
+        {/* P1119: a declined lead-spend charge, on every page until it's paid */}
+        {!body && <SpendFailedBanner phone />}
         {wait}
         {body
           ? <main className="ma-solo">{body}</main>

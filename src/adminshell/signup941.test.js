@@ -12,7 +12,7 @@ import { setDay } from '../lib/agentSettings.js'
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 const ticket = (o = {}, launch = {}) => ({
-  name: 'Rachel Nguyen', agentRef: 'DS-R', states: ['LA', 'OK', 'TX'], lead: 'live', done: ['paid', 'campaign'], paid: { on: 'Today', days: 2 },
+  name: 'Rachel Nguyen', agentRef: 'DS-R', states: ['AR', 'LA', 'MS', 'OK', 'TX'], lead: 'live', done: ['paid', 'campaign'], paid: { on: 'Today', days: 2 },
   signup: { tier: 'leads', dailyCents: 6500, paidCents: 114100, setupCents: 29900, planCents: 69900, leadCents: 14300, paidOn: 'Today, 9:12 AM', paidShort: 'Nov 10',
     tz: 'America/Chicago', hours: [1, 2, 3, 4, 5].map(weekday => ({ weekday, start: '09:00', end: '17:00' })), live: true },
   launch: { linkRef: 'DS-R', campaignId: '1202', campaignRef: 'DS-R', testLead: { at: 'now', matchedRef: 'DS-R', by: 'link' }, licence: true, hours: '9:00 AM', tz: 'America/Chicago',
@@ -22,20 +22,21 @@ const ticket = (o = {}, launch = {}) => ({
 
 test('the launch checks are the plain steps, in order; no "checked" jargon anywhere', () => {
   assert.deepEqual(LAUNCH_CHECKS.map(x => x.label), [
-    'Paid: setup + first day', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
+    'Paid: setup + first 2 days', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
     'Test call reached the agent', 'App installed + test push answered',
   ])
   const all = launchChecks(ticket())
   assert.equal(all.ok, true)
-  assert.equal(all.list[0].label, 'Paid: setup + first day ($1,141, Nov 10)')
-  assert.equal(all.list[1].label, 'States picked: LA, OK, TX')
+  assert.equal(all.list[0].label, 'Paid: setup + first 2 days ($1,141, Nov 10)')
+  assert.equal(all.list[1].label, 'States picked: AR, LA, MS, OK, TX')
   assert.equal(all.list[2].text, 'Mon–Fri 9:00 AM to 5:00 PM · Central')
   for (const f of ['./setup.js', './screens/Setup.jsx', './data.js']) assert.doesNotMatch(src(f), /States and spend checked/, f)
   // appointments only: no app check at all
   assert.equal(launchChecks(ticket({ lead: 'appointment' })).list.some(x => x.key === 'app'), false)
   // each failure says what's missing
   assert.equal(launchChecks(ticket({}, { card: '' })).failed[0].why, 'Not paid yet: no card on file.')
-  assert.equal(launchChecks(ticket({ states: ['TX', 'OK'] })).failed[0].why, 'Only 2 states picked (needs 3 to 10).')
+  assert.equal(launchChecks(ticket({ states: ['TX', 'OK'] })).failed[0].why, '2 states picked (needs 5).')
+  assert.equal(launchChecks(ticket({ states: ['TX', 'OK'], statesNeeded: 2 })).failed.length, 0, 'licensed in only 2: both is enough (P1119)')
   assert.equal(launchChecks(ticket({}, { hours: '' })).failed[0].why, 'No hours set.')
 })
 
@@ -85,25 +86,31 @@ test('real data: the sign-up block from agent_launch_facts lands on the ticket',
   assert.equal(signupOf(out).hours, 'Mon 9:00 AM to 5:00 PM')
 })
 
-test('sign-up form: 3 to 10 states, no New York, the tick clears when states change, nothing missing = ready', () => {
+test('sign-up form: 5 states (fewer only with the all-licensed tick), no New York, the tick clears when states change, nothing missing = ready', () => {
   let d = emptyDetails('America/Chicago')
   assert.deepEqual(detailsMissing(d).map(m => m.key), ['states', 'licence', 'live'])
   d = toggleState(d, 'NY')
   assert.deepEqual(d.states, [])
   for (const s of ['TX', 'OK', 'LA']) d = toggleState(d, s)
   d = { ...d, licensed: true, live: true, phone: '(512) 555-0142' }
+  assert.deepEqual(detailsMissing(d).map(m => m.key), ['states'], 'P1119: 3 states is short of 5')
+  assert.deepEqual(detailsMissing({ ...d, allLicensed: true }), [], 'unless those are all their licensed states')
+  assert.equal(toPayload({ ...d, allLicensed: true }).licensed_all, true)
+  for (const s of ['AR', 'MS']) d = toggleState(d, s)
+  d = { ...d, licensed: true }
   assert.deepEqual(detailsMissing(d), [])
   assert.equal(toggleState(d, 'AR').licensed, false)
   const p = toPayload(d)
-  assert.deepEqual(p.states, ['LA', 'OK', 'TX'])
+  assert.deepEqual(p.states, ['AR', 'LA', 'MS', 'OK', 'TX'])
+  assert.equal(p.licensed_all, false)
   assert.equal(p.live_transfer_phone, '+15125550142')
   assert.equal(p.working_hours.length, 5)
   assert.equal(detailsMissing({ ...d, phone: '555' })[0].key, 'phone')
   assert.equal(toPayload({ ...d, live: false }).live_transfer_phone, null)
-  // eleven states can't be picked
+  // a sixth state can't be picked
   let many = emptyDetails('America/Chicago')
-  for (const s of ['AL', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'ID', 'IL']) many = toggleState(many, s)
-  assert.equal(many.states.length, 10)
+  for (const s of ['AL', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE']) many = toggleState(many, s)
+  assert.equal(many.states.length, 5)
   // hours: none on, or ending before they start
   const closed = DEFAULT_WEEK.map(x => ({ ...x, open: false }))
   assert.equal(detailsMissing({ ...d, week: closed })[0].key, 'hours')

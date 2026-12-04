@@ -25,7 +25,7 @@ test('DS-XXXX in any form and the full ID all match the same agent', () => {
 })
 
 const facts = (o = {}) => ({
-  agentRef: 'DS-OWEN', lead: 'appointment', states: ['TX', 'OK', 'LA'], state: 'off',
+  agentRef: 'DS-OWEN', lead: 'appointment', states: ['TX', 'OK', 'LA', 'AR', 'MS'], state: 'off', // P1119: 5 states
   launch: {
     linkRef: 'DS-OWEN', campaignId: '120210001', campaignRef: 'DS-OWEN',
     testLead: { at: '2026-11-09T15:00:00Z', matchedRef: 'DS-OWEN', by: 'link', leadId: 'l1' },

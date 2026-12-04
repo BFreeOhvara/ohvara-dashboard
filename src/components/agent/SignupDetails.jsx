@@ -3,7 +3,7 @@ import { Switch } from '../ui/Switch'
 import { OvField, OvSelect } from './AgentUI'
 import { WEEKDAYS, setDay, timeOptions } from '../../lib/agentSettings'
 import { SELECTABLE_TIMEZONES } from '../../lib/timezones'
-import { STATE_CHOICES, MIN_STATES, MAX_STATES, NOT_TAKING, LICENSED_WORDS, toggleState } from '../../lib/signupDetails'
+import { STATE_CHOICES, FRESH_STATES, MAX_STATES, NOT_TAKING, LICENSED_WORDS, ONLY_LICENSED_WORDS, toggleState, statesProblem } from '../../lib/signupDetails'
 
 // P941 — the sign-up's details, filled in before paying for a lead plan: licensed states + the tick, time zone and
 // hours, live transfers yes/no. Every lead is mortgage protection (P1108), so there is no lead type to pick. Controlled: `value` is src/lib/signupDetails.js's shape, `onChange` gets the next one.
@@ -13,7 +13,9 @@ const ZONES = SELECTABLE_TIMEZONES.map(z => ({ value: z.value, label: z.label })
 
 export function SignupDetails({ value: d, onChange, notTaking = NOT_TAKING, missing = [] }) {
   const n = d.states.length
-  const inRange = n >= MIN_STATES && n <= MAX_STATES
+  // P1119: exactly 5, or fewer when they tick that these are all the states they're licensed in.
+  const few = n > 0 && n < FRESH_STATES
+  const inRange = !statesProblem(n, d.allLicensed)
   const miss = key => missing.some(m => m.key === key)
   const set = patch => onChange({ ...d, ...patch })
   return (
@@ -21,8 +23,8 @@ export function SignupDetails({ value: d, onChange, notTaking = NOT_TAKING, miss
       <section className={`ov-card sc-dcard${miss('states') || miss('licence') ? ' is-open' : ''}`} aria-labelledby="sc-st-h">
         <header className="sc-dh">
           <span className="sc-dtile"><MapPin size={17} aria-hidden="true" /></span>
-          <span className="sc-dh-t"><b id="sc-st-h">Your licensed states</b><small>Pick 3 to 10. Your leads only come from these states.</small></span>
-          <span className={`sc-count${inRange ? ' is-ok' : ''}`} data-testid="sc-state-count">{n} of 3–10</span>
+          <span className="sc-dh-t"><b id="sc-st-h">Your licensed states</b><small>Pick {FRESH_STATES}. Your leads only come from these states. Licensed in fewer than {FRESH_STATES}? Pick them all.</small></span>
+          <span className={`sc-count${inRange ? ' is-ok' : ''}`} data-testid="sc-state-count">{n} of {FRESH_STATES}</span>
         </header>
         <div className="sc-states" role="group" aria-label="Licensed states">
           {STATE_CHOICES.map(s => {
@@ -36,6 +38,12 @@ export function SignupDetails({ value: d, onChange, notTaking = NOT_TAKING, miss
             )
           })}
         </div>
+        {few && (
+          <label className="sc-tick" data-testid="sc-only-licensed">
+            <input type="checkbox" checked={!!d.allLicensed} onChange={e => set({ allLicensed: e.target.checked, licensed: false })} />
+            <span>{ONLY_LICENSED_WORDS} ({n} {n === 1 ? 'state' : 'states'})</span>
+          </label>
+        )}
         <label className={`sc-tick${inRange ? '' : ' is-off'}`}>
           <input type="checkbox" checked={d.licensed} disabled={!inRange} onChange={e => set({ licensed: e.target.checked })} data-testid="sc-licensed" />
           <span>{LICENSED_WORDS}</span>

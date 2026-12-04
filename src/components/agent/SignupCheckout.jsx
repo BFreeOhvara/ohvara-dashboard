@@ -9,6 +9,7 @@ import { SignupDetails } from './SignupDetails'
 import { emptyDetails, fromSaved, detailsMissing, loadSignupDetails, saveSignupDetails, NOT_TAKING } from '../../lib/signupDetails'
 import { PRODUCTS, ORDER, norm, signupNeeds } from '../../lib/products'
 import { REACT_PRICE_LINE } from '../../lib/reactivation'
+import { aheadLines } from '../../template/productsView'
 import './signupCheckout.css'
 
 // P933 — sign-up on the final prices (replaces the weekly Embedded Checkout). P1116 (price book v4): one Fresh leads
@@ -17,8 +18,8 @@ import './signupCheckout.css'
 // Statement: OHVARA LEADS. The amounts on the summary come from the server (billing_signup_quote); the slider's ends
 // and the price come from the same book's
 // mirror (src/lib/priceBook.js, checked number for number against the database). Paid: the portal opens.
-// P941: a lead plan also asks for everything the campaign needs before the card is charged (SignupDetails: 3 to 10
-// licensed states + the tick, time zone and hours, live transfers yes/no). Pay saves them first
+// P941: a lead plan also asks for everything the campaign needs before the card is charged (SignupDetails: 5
+// licensed states (fewer only when that's all of them) + the tick, time zone and hours, live transfers yes/no). Pay saves them first
 // (save_signup_details), then charges; the server refuses the charge while one is missing. Servicing only skips them.
 // P955: sign-up starts with "What do you need?": Leads, Servicing, Reactivation, tick one or more. The rest asks only
 // what the picks need (Leads: plan + spend + details; Servicing: clients are added right after paying; Reactivation:
@@ -95,7 +96,7 @@ function PlanPicker({ plan, onPlan, daily, onDaily, rate }) {
             aria-valuetext={`${money(daily)} a day`} />
           <div className="sc-spend-ends"><span>{money(lo)}</span><span>{money(hi)}</span></div>
           <p className="sc-est" data-testid="sc-estimate">{est.text}</p>
-          <p className="sc-sub">Charged each night for the next day. Change it any time in Billing. <DeskInfo rate={rate} /></p>
+          <p className="sc-sub">Charged each night, one day ahead. Change it any time in Billing. <DeskInfo rate={rate} /></p>
         </div>
       )}
     </div>
@@ -121,11 +122,13 @@ function Summary({ quote, rate, picked }) {
       {lines.map(l => <div key={l.key} className="lk-sum"><span>{l.label}</span><span className="lk-money">{cents(l.cents)}</span></div>)}
       {days > 0 && (
         <div className="lk-sum sc-lead">
-          <span>{days === 1 ? 'First day' : `First ${days} days`} of leads<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
+          <span>{days === 1 ? 'First day of leads (tomorrow)' : days === 2 ? 'First 2 days of leads (tomorrow and the day after)' : `First ${days} days of leads`}<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
           <span className="lk-money">{cents(quote.spend_cents + quote.fee_cents)}</span>
         </div>
       )}
       <div className="lk-sum sc-total"><span>Charged today</span><span className="lk-money" data-testid="sc-total">{cents(quote.total_cents)}</span></div>
+      {/* P1119: then one more day each night; a failed payment never stops a paid day */}
+      {aheadLines({ ...quote, fee_rate: quote.fee_rate ?? rate }).map(l => <p key={l.key} className="sc-sub" data-line={l.key}>{l.text}</p>)}
       {days > 0 && <p className="sc-sub"><DeskInfo rate={rate} /></p>}
       {picked.includes('reactivation') && <p className="sc-sub">Your own leads: nothing today. {REACT_PRICE_LINE}</p>}
     </div>

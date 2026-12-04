@@ -8,7 +8,7 @@ import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../templat
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
 import { invokeBilling } from '../lib/billing'
-import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange } from '../lib/leadSpend'
+import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange, payNow as payNowCall, failedNightOf } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
 import { canServe } from '../lib/products.js'
@@ -347,6 +347,8 @@ export function useBillingReal() {
       card: pr?.card || (self ? { label: null, onFile: false } : { label: null, onFile: true }),
       va: { on: false, hours: 0, rate: 0 }, bought: { week: boughtOf(leads.data, weekFrom), month: boughtOf(leads.data, monthFrom) }, saved: [], paused: pausedOf(q.data?.pause), cancel: null,
       payment: { card: null, failed: profile?.billing_status === 'past_due' || profile?.billing_status === 'unpaid' },
+      // P1119: a declined nightly lead-spend charge (the banner on every page): the day it's for, the last paid day.
+      spendFailed: spendFailedOf(q.data?.view, now.slice(0, 10)),
       ...billingFromServer(q.data, pr),
       next_charge: 'Tonight, 8 PM', nextBill: month?.next ? dayWord(month.next) : null, servicing: { status: 'active', next: null }, cancellations: null, history: [], real: true,
     }
@@ -368,6 +370,10 @@ function billingFromServer(d, pr) {
   const monthly = k => k === 'leads' || k === 'servicing'
   if (pr?.next && pr.picked?.some(monthly) && !pr.next.some(monthly)) out.cancel = { on: pr.nextFrom ? dayWord(pr.nextFrom) : 'the next bill date' }
   return out
+}
+function spendFailedOf(view, today) {
+  const f = failedNightOf(view, today)
+  return f ? { day: dayWord(f.forDay), lastPaid: f.lastPaid ? dayWord(f.lastPaid) : null } : null
 }
 function billingNeedsOf(b) {
   return b.payment.failed ? [{ key: 'failed', title: 'Payment failed', name: 'Update your card', what: 'Your leads are stopped until it goes through. Servicing keeps going for 3 days.', when: 'Now' }] : []
@@ -635,6 +641,16 @@ export function useActionsReal() {
       // P1118: every monthly product ends on the next bill date (Reactivation stays, pay per list); admins are told why.
       cancelPlan: c => ask('billing_cancel_plan', { p_why: c?.why || null }, 'Not cancelled'),
       keepPlan: () => ask('billing_keep_plan', {}, 'Could not keep your plan'),
+      // P1119: after the card is fixed, charge the declined lead-spend day now (lead-spend pay_now → lead_spend_retry).
+      payNow: async () => {
+        try {
+          const r = await payNowCall(supabase)
+          again()
+          const res = (r?.charged?.results || []).map(x => x?.result?.status)
+          later(res.includes('failed') ? 'Your card was declined again. Update your card, then press Pay now' : res.includes('paid') ? 'Paid. Your leads keep running' : 'Payment sent. It shows here once it goes through')
+          return r
+        } catch (e) { later(e?.message && !/fetch|network/i.test(e.message) ? `Not paid: ${e.message}` : 'Not paid. Try again in a minute') }
+      },
       // Gap 1: the real card form (Stripe's own page) for a failed or late payment.
       fixCard: async () => {
         try { const r = await invokeBilling('portal'); if (r?.url) window.location.assign(r.url); else later('Could not open the card form') } catch (e) { later(e.message || 'Could not open the card form') }

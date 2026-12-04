@@ -67,10 +67,10 @@ test('the screens read version 4: one plan, the 10% booking desk, Servicing apar
   // Servicing: $499 up to 100 clients (all count, with or without Leads), +$299 per started 100.
   assert.deepEqual([0, 100, 101, 200, 201].map(n => servicingOnlyPrice(n)), [499, 499, 798, 798, 1097])
   assert.equal(addedQuote({ products: 'both', clients: { total: 100, added: 10 } }, 1).change, 299)
-  // billing_settings: one paid day ahead (Brayden, Dec 2), the upgrade nudge after 20 booked.
-  assert.equal(BILLING_SETTINGS.days_ahead, 1)
+  // billing_settings: two days paid at the start, then one more each night (P1119, Brayden Dec 3), the upgrade nudge after 20 booked.
+  assert.equal(BILLING_SETTINGS.days_ahead, 2)
   assert.equal(BILLING_SETTINGS.upgrade_nudge_after, 20)
-  assert.equal(SETTINGS.daysAhead, 1)
+  assert.equal(SETTINGS.daysAhead, 2)
   assert.equal(SETTINGS.nudgeAfter, 20)
   assert.match(SQL, /add column if not exists upgrade_nudge_after int default 20\b/)
   // The products card: no "from" with one plan.
@@ -108,22 +108,22 @@ test('sampleQuote: Leads with Servicing running is the full $699, setup only if 
   assert.equal(q.from_cents, null)
   assert.equal(q.plan_cents, 69900)
   assert.equal(q.setup_cents, 0, 'one $299 setup per account')
-  assert.deepEqual(q.days, ['2026-12-03'], 'first day = SETTINGS.daysAhead (1)')
-  assert.equal(q.spend_cents, 10000)
-  assert.equal(q.fee_cents, 1000)
-  assert.equal(q.total_cents, 69900 + 10000 + 1000)
+  assert.deepEqual(q.days, ['2026-12-03', '2026-12-04'], 'tomorrow and the day after = SETTINGS.daysAhead (2, P1119)')
+  assert.equal(q.spend_cents, 20000)
+  assert.equal(q.fee_cents, 2000)
+  assert.equal(q.total_cents, 69900 + 20000 + 2000)
   assert.equal(q.bill_from, '2026-12-02')
   assert.equal(q.bill_to, '2027-01-02')
   // Servicing on, setup not paid yet (an invited account): the setup is charged with Leads.
   const svcUnpaid = sampleQuote({ ...svcPaid, setupPaid: null }, { product: 'leads', tier: 'leads', daily: 100 }, now)
   assert.equal(svcUnpaid.setup_cents, 29900)
-  assert.equal(svcUnpaid.total_cents, 29900 + 69900 + 10000 + 1000)
+  assert.equal(svcUnpaid.total_cents, 29900 + 69900 + 20000 + 2000)
   // Servicing added to Leads: its own plan, no 'included' refusal, no second setup.
   const onLeads = sampleQuote({ picked: ['leads'], planMonth: m, setupPaid: 'Mon, Nov 2', leadsSetupPaid: true }, { product: 'servicing' }, now)
   assert.deepEqual([onLeads.plan_cents, onLeads.setup_cents, onLeads.total_cents], [49900, 0, 49900])
-  // Fresh account: setup + $699 + one day + 10%.
+  // Fresh account: setup + $699 + two days (tomorrow and the day after, P1119) + 10%.
   const fresh = sampleQuote({ picked: ['reactivation'], planMonth: m, setupPaid: null, leadsSetupPaid: false }, { product: 'leads', daily: 50 }, now)
-  assert.equal(fresh.total_cents, 29900 + 69900 + 5000 + 500)
+  assert.equal(fresh.total_cents, 29900 + 69900 + 10000 + 1000)
 })
 
 test('Your own leads: $15 per appointment or hot lead', () => {
@@ -153,6 +153,6 @@ test('one day ahead (Brayden, Dec 2): tonight charges tomorrow; the paid list is
   assert.deepEqual(paidAhead(declined).map(d => d.status), ['paid', 'failed'])
   // Two days ahead still reads the old way.
   assert.equal(paidAhead({ ...base, forDay: 'Wed' }).length, 3)
-  assert.equal(firstDays(), 'first day')
-  assert.equal(firstDays(2), 'first 2 days')
+  assert.equal(firstDays(), 'first 2 days')
+  assert.equal(firstDays(1), 'first day')
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { useSampleSettings } from './data'
 import { US_STATES } from '../lib/usStates'
-import { LICENCE_LIMITS, NOT_TAKING, LICENSED_WORDS, asPick, pickCount, pickReady } from './licenceModel'
+import { LICENCE_LIMITS, NOT_TAKING, LICENSED_WORDS, ONLY_LICENSED_WORDS, asPick, pickCount, pickReady } from './licenceModel'
 import './p878.css'
 import './p881.css'
 import { clockNow } from './leadLifecycle'
@@ -12,13 +12,15 @@ import { useSaveStates } from './useStates'
 // built but off for launch.
 // The tick's time on the agent's clock (sample: the sample clock).
 const stampNow = () => { const w = clockNow(); const h = Number(w.slice(11, 13)); return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(w.slice(5, 7)) - 1]} ${Number(w.slice(8, 10))}, ${h % 12 || 12}:${w.slice(14, 16)} ${h < 12 ? 'AM' : 'PM'}` }
-// P848 — Licence states (Brayden, Nov 7 16:04): the full state list (New York not taken yet), pick 3 to 10, then one
+// P848 — Licence states (Brayden, Nov 7 16:04): the full state list (New York not taken yet), pick 5 (P1119; fewer only
+// when those are all the states they're licensed in, with that tick), then one
 // required tick, logged with its time and the states. Leads start right away: no review wait, no upload.
 // The registry check and manual review above stay built but off (P881; licence_settings.gate_on stays false).
 export function LicenceForm({ value, onChange, limits = LICENCE_LIMITS }) {
   const v = asPick(value)
   const count = pickCount(v, limits)
-  const set = states => onChange({ ...v, states, licensed: null })
+  const set = states => onChange({ ...v, states, licensed: null, allLicensed: false })
+  const n = v.states.length
   const pick = code => {
     if (NOT_TAKING.includes(code)) return
     const on = v.states.includes(code)
@@ -38,8 +40,12 @@ export function LicenceForm({ value, onChange, limits = LICENCE_LIMITS }) {
               title={off ? `${x.name}: not taking agents yet` : full ? `Up to ${limits.max} states` : x.name} onClick={() => pick(x.code)}>{x.code}</button>
           })}
         </div>
-        <small>{v.states.length} picked · pick {limits.min} to {limits.max}. New York isn{'’'}t open yet.{count === 'few' && v.states.length > 0 ? ` Pick ${limits.min - v.states.length} more.` : ''}</small>
+        <small>{n} picked · pick {limits.max}. Licensed in fewer than {limits.max}? Pick them all and tick the box below. New York isn{'’'}t open yet.{count === 'few' && n > 0 ? ` Pick ${limits.min - n} more.` : ''}</small>
       </div>
+      {n > 0 && n < limits.min && (
+        <label className="tp-check lic-tick" data-only-licensed><input type="checkbox" checked={!!v.allLicensed} onChange={e => onChange({ ...v, allLicensed: e.target.checked, licensed: null })} />
+          <span>{ONLY_LICENSED_WORDS} ({n} {n === 1 ? 'state' : 'states'})</span></label>
+      )}
       <label className="tp-check lic-tick"><input type="checkbox" checked={!!v.licensed} disabled={count !== 'ok'} onChange={e => tick(e.target.checked)} />
         <span>{LICENSED_WORDS}{v.licensed ? ` · ticked ${v.licensed.at}` : ''}</span></label>
       <small className="tp-sub">Your leads start right away in these states, and only these. Change the states and you tick again.</small>
@@ -61,7 +67,7 @@ export function LicenceCard() {
       <LicenceForm value={draft} onChange={setDraft} />
       <footer className="fx-form-f">
         <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={() => setDraft(saved)}>Discard</button>
-        <button type="button" className="tp-primary fx-accent" disabled={!dirty || !ready} onClick={() => saveStates(draft.states, !!draft.licensed)}><BadgeCheck size={15} />Save states</button>
+        <button type="button" className="tp-primary fx-accent" disabled={!dirty || !ready} onClick={() => saveStates(draft.states, !!draft.licensed, draft.allLicensed)}><BadgeCheck size={15} />Save states</button>
       </footer>
     </>
   )

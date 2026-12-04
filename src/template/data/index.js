@@ -5,7 +5,7 @@ import { seedEvents, applyMove, rebookLead, closeCallTask, whenLabel, needsYouNo
 import { canMove, clientCards, unsubmittedSales, followUpPick, agentStatusOf } from '../agentView.js'
 import { wallOf } from '../../lib/agentReal.js'
 import { leadText, SENDER } from '../leadTexts.js'
-import { nightly as nightlyOf, expected, startsText, TIERS, SETUP_FEE } from '../spendPlan.js'
+import { nightly as nightlyOf, failedNight, expected, startsText, TIERS, SETUP_FEE } from '../spendPlan.js'
 import { SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { planChange, upgradeLabel, shortDate } from '../../lib/planChange.js'
 
@@ -305,8 +305,8 @@ const seed = {
     // P878: hours per weekday on the agent's confirmed zone; the calendar link (busy times both ways); the licence.
     week: DEFAULT_WEEK, zoneConfirmed: true,
     calendarSync: { provider: null, status: 'not_connected' },
-    // P848: the states the agent picked (3 to 10, never NY) and the one tick, logged with its time and the states.
-    licence: { states: ['AZ', 'FL', 'GA', 'TX'], licensed: { at: 'Oct 12, 9:14 AM', states: ['AZ', 'FL', 'GA', 'TX'] } },
+    // P848: the states the agent picked (P1119: exactly 5, never NY) and the one tick, logged with its time and the states.
+    licence: { states: ['AZ', 'FL', 'GA', 'NC', 'TX'], licensed: { at: 'Oct 12, 9:14 AM', states: ['AZ', 'FL', 'GA', 'NC', 'TX'] } },
     // P847: the Overview clock's zone (profiles.timezone values). P916: agents call through Kinward (their phone
     // rings first, the client sees Kinward Protection); the phone for that lives in template/deedstone.js.
     timeZone: 'America/Chicago',
@@ -426,12 +426,12 @@ export const oneHours = st => ({ mode: 'both', hours: st.week, tz: st.timeZone |
 // P878: the billing record plus what's worked out from it (P909: tonight's charge and the credit, the week's range).
 function billingView(b, submitted) {
   const n = nightlyOf(b.nightly, b.spend, b.plan)
-  return { ...b, submitted, nightNow: n, payment: { ...b.payment, failed: b.payment.failed || n.failed }, expected: expected(b.spend, b.take?.mode), servicing: { ...b.servicing, status: b.products === 'leads' ? 'off' : 'active' } }
+  return { ...b, submitted, nightNow: n, spendFailed: failedNight(b.nightly), payment: { ...b.payment, failed: b.payment.failed || n.failed }, expected: expected(b.spend, b.take?.mode), servicing: { ...b.servicing, status: b.products === 'leads' ? 'off' : 'active' } }
 }
 // Billing items that need the agent (N-K-01): a declined card (tomorrow's leads are off), no card on file.
 function billingNeeds(b) {
   const out = []
-  if (b.payment.failed || nightlyOf(b.nightly, b.spend, b.plan).failed) out.push({ key: 'failed', title: 'Card declined', name: 'Fix your card', what: SETTINGS.daysAhead > 1 ? 'Tomorrow is paid and still runs. The day after brings no new leads unless it’s paid first. We try again at 8 AM.' : 'Tomorrow brings no new leads unless it’s paid before it starts. We try again at 8 AM.', when: 'Now' })
+  if (b.payment.failed || nightlyOf(b.nightly, b.spend, b.plan).failed) out.push({ key: 'failed', title: 'Card declined', name: 'Fix your card', what: failedNight(b.nightly)?.lastPaid ? `Your leads keep running through ${failedNight(b.nightly).lastPaid}. Update your card before then to keep them going.` : 'New leads are off until it’s paid. Update your card, then press Pay now.', when: 'Now' })
   if (b.card && !b.card.onFile && b.products !== 'servicing') out.push({ key: 'card', title: 'No card on file', name: 'Add a card', what: `Your leads start once a card is on file. We charge your ${firstDays()}, then each evening the next day.`, when: 'Now' })
   return out
 }
@@ -733,6 +733,9 @@ function useActionsSample() {
     cancelPlan: c => set(s => ({ ...s, billing: { ...s.billing, cancel: c } })),
     keepPlan: () => set(s => ({ ...s, billing: { ...s.billing, cancel: null } })),
     fixCard: () => set(s => ({ ...s, billing: { ...s.billing, upgradeFailed: null, payment: { ...s.billing.payment, failed: false }, charges: (s.billing.charges || []).map(c => (c.status === 'declined' ? { ...c, status: 'paid' } : c)),
+      nightly: { ...s.billing.nightly, nights: s.billing.nightly.nights.map(x => (x.status === 'failed' ? { ...x, status: 'paid' } : x)) } } })),
+    // P1119: the banner's Pay now: the declined night is charged again (sample: it goes through).
+    payNow: () => set(s => ({ ...s, billing: { ...s.billing, payment: { ...s.billing.payment, failed: false }, charges: (s.billing.charges || []).map(c => (c.status === 'declined' ? { ...c, status: 'paid' } : c)),
       nightly: { ...s.billing.nightly, nights: s.billing.nightly.nights.map(x => (x.status === 'failed' ? { ...x, status: 'paid' } : x)) } } })),
     saveSetup: patch => set(s => ({ ...s, setup: { ...(s.setup || {}), ...patch } })),
     addLeadNote: (id, text) => set(s => ({ ...s, leads: s.leads.map(l => (l.id === id ? { ...l, note: l.note ? `${l.note}\n${text}` : text } : l)) })),

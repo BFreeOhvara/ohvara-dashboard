@@ -34,13 +34,13 @@ select set_config('request.jwt.claims', '{"sub":"94100000-0000-4000-8000-0000000
 select is(public.is_locked_self_signup(), true, 'b1 the test agent is a locked self-signup');
 
 create temp table good on commit drop as select jsonb_build_object(
-  'states', jsonb_build_array('tx', 'OK', 'LA'), 'licensed', true, 'timezone', 'America/Chicago',
+  'states', jsonb_build_array('tx', 'OK', 'LA', 'AR', 'MS'), 'licensed', true, 'timezone', 'America/Chicago',
   'working_hours', jsonb_build_array(jsonb_build_object('weekday', 1, 'start', '09:00', 'end', '17:00'),
                                      jsonb_build_object('weekday', 2, 'start', '08:30', 'end', '18:00')),
   'live_transfers', true, 'live_transfer_phone', '+15125550142') as p;
 
-select throws_ok($$ select public.save_signup_details((select p from good) || '{"states": ["TX", "OK"]}') $$, '22023', 'Pick 3 to 10 states', 'b2 two states refused');
-select throws_ok($$ select public.save_signup_details((select p from good) || '{"states": ["TX", "OK", "NY"]}') $$, '22023', 'We aren''t taking NY yet', 'b3 New York refused');
+select throws_ok($$ select public.save_signup_details((select p from good) || '{"states": ["TX", "OK", "LA", "AR"]}') $$, '22023', 'Pick 5 states, or tick the box if these are all the states you''re licensed in', 'b2 four states refused (P1119: exactly 5)');
+select throws_ok($$ select public.save_signup_details((select p from good) || '{"states": ["TX", "OK", "NY", "AR", "MS"]}') $$, '22023', 'We aren''t taking NY yet', 'b3 New York refused');
 select throws_ok($$ select public.save_signup_details((select p from good) || '{"licensed": false}') $$, '22023', NULL, 'b4 no licence tick refused');
 select throws_ok($$ select public.save_signup_details((select p from good) || '{"timezone": "Mars/Base"}') $$, '22023', 'Pick your time zone', 'b5 bad time zone refused');
 select throws_ok($$ select public.save_signup_details((select p from good) || '{"working_hours": []}') $$, '22023', 'Set the hours you take calls', 'b6 no hours refused');
@@ -51,7 +51,7 @@ select is((select count(*)::int from public.agent_working_hours where agent_id =
 
 select lives_ok($$ select public.save_signup_details((select p from good)) $$, 'b11 a complete sign-up saves while locked');
 select is((public.my_signup_details() ->> 'missing'), '[]', 'b12 nothing missing now');
-select is((public.my_signup_details() -> 'states'), '["LA", "OK", "TX"]'::jsonb, 'b13 states saved upper-case, sorted');
+select is((public.my_signup_details() -> 'states'), '["AR", "LA", "MS", "OK", "TX"]'::jsonb, 'b13 states saved upper-case, sorted');
 select is((public.my_signup_details() ->> 'licensed')::boolean, true, 'b14 licence tick saved');
 select is((public.my_signup_details() ->> 'timezone'), 'America/Chicago', 'b15 time zone saved');
 select is(jsonb_array_length(public.my_signup_details() -> 'workingHours'), 2, 'b16 two days of hours');

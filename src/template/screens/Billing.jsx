@@ -417,12 +417,7 @@ export default function Billing() {
     : { big: money2(n.tonight.total), sub: `${b.nightly.at} · lead spend for ${n.forDay} · ${deskParts(n.tonight.net, n.tonight.fee)}${n.tonight.credit > 0 ? ` · ${money(n.tonight.credit)} credit used` : ''}` }
   return (
     <div className="tp-page fx-page fx-grid bl910">
-      {unpaid && (
-        <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert">
-          <span className="tp-grow"><b>Your card didn{'’'}t go through</b><small>{unpaid.day} isn{'’'}t paid, so it brings no new leads unless it{'’'}s paid before it starts. Today is paid and runs. We try again at 8 AM. Servicing keeps going.</small></span>
-          <button type="button" className="tp-primary fx-accent" onClick={() => { fixCard(); if (!real) note(`Card updated and charged. ${unpaid.day} is paid. Sample only`) }}><CreditCard size={15} />Fix card</button>
-        </section>
-      )}
+      {/* P1119: a declined night shows as the shell's banner on every page (SpendFailed.jsx), so not again here. */}
       {leads && b.upgradeFailed && (
         <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert" data-alert="upgrade">
           <span className="tp-grow"><b>Your upgrade to {b.upgradeFailed.to} didn{'’'}t go through</b><small>Nothing changed: you{'’'}re still on {tierNow.label}, with its spend range. Fix your card, then switch again.</small></span>

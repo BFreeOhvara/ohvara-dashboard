@@ -101,7 +101,7 @@ select is((public.agent_membership_due(pg_temp.d()))->>'membership_cents', '6990
 select pg_temp.day('2026-11-19');
 select throws_ok($$ select public.billing_product_add('leads', 'starter', 6000, pg_temp.b()) $$, 'P0001', 'Finish your details first', 'e1 Leads needs states and hours first');
 select set_config('request.jwt.claims', '{"sub":"a9550000-0000-4000-8000-00000000000b","role":"authenticated"}', true), set_config('role', 'authenticated', true);
-select lives_ok($$ select public.save_signup_details(jsonb_build_object('states', jsonb_build_array('TX', 'OK', 'LA'), 'licensed', true,
+select lives_ok($$ select public.save_signup_details(jsonb_build_object('states', jsonb_build_array('TX', 'OK', 'LA', 'AR', 'MS'), 'licensed', true,
   'timezone', 'America/Chicago', 'working_hours', jsonb_build_array(jsonb_build_object('weekday', 1, 'start', '09:00', 'end', '17:00')),
   'live_transfers', false)) $$, 'e2 a servicing account can save the Leads details');
 select is((public.billing_product_quote('leads', 'starter', 6000))->>'total_cents', (29900 + 20000 + 12000 + 1440)::text, 'e3 quote: setup + (Starter − Servicing) + 2 days');
