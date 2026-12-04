@@ -2,24 +2,45 @@
 // database (public.public_form_attempts), so it holds across function
 // restarts and cold starts; nothing is kept in memory.
 //
-//   const ip = clientIp(req)                       // null → treat as blocked
+//   const ip = limitIp(req)                        // null → treat as blocked
 //   const ipHash = await hashIp(ip)                // throws if FORM_IP_SALT is unset
 //   const r = await checkAndRecord(serviceStore(db), ipHash, { limit: 5, windowMs: 3_600_000 })
 //   if (r.blocked) …
 //
 // Only the salted hash is ever stored. Never log or return the raw IP.
 
-// Supabase's gateway sets x-forwarded-for on every request to an edge
-// function. A caller can send their own x-forwarded-for, and proxies append
-// to it, so only the RIGHT-MOST entry (the one the gateway added) is
-// trusted; anything to its left is client-controlled and ignored. If the
-// gateway turns out to sit behind another appending proxy, every caller
-// would share one bucket (fails closed, never open). Other client-sent
-// headers (x-real-ip, cf-connecting-ip, true-client-ip, forwarded) are
-// ignored on purpose. Confirm on a real request before relying on it.
+// P1124: the caller's IP is cf-connecting-ip. Every *.supabase.co request comes in through Cloudflare, which sets
+// that header itself and refuses a request that tries to send its own (403, error 1000; tested Dec 3). Checked with
+// a probe function on live: cf-connecting-ip and the LEFT-most x-forwarded-for entry were the caller on every call
+// (a caller-sent x-forwarded-for was dropped), while the RIGHT-most entry, which this used to read, is an internal
+// hop that changed on every request. That is why one computer counted as several IPs in P1114's burst test.
+// x-real-ip and true-client-ip are not set by the gateway and stay ignored (anyone can send them).
 export function clientIp(req: Request): string | null {
-  const last = req.headers.get('x-forwarded-for')?.split(',').pop()?.trim()
-  return last ? last : null
+  const cf = req.headers.get('cf-connecting-ip')?.trim()
+  if (cf) return cf
+  const first = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  return first ? first : null
+}
+
+// The key a per-IP limit counts under. IPv4 as is; IPv6 cut to its /64, because one home or phone gets a whole
+// /64 and can hop between addresses inside it (privacy addresses), which would otherwise be a fresh bucket each time.
+export function ipBucket(ip: string | null): string | null {
+  if (!ip) return null
+  const v = ip.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]
+  if (!v.includes(':')) return v
+  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+  if (mapped) return mapped[1]
+  const [head, tail] = v.includes('::') ? v.split('::') : [v, null]
+  const h = head ? head.split(':') : []
+  const t = tail ? tail.split(':') : []
+  const groups = tail === null ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t]
+  if (groups.length < 4) return v
+  return groups.slice(0, 4).map(g => (parseInt(g || '0', 16) || 0).toString(16)).join(':') + '::/64'
+}
+
+// What every per-IP limit uses.
+export function limitIp(req: Request): string | null {
+  return ipBucket(clientIp(req))
 }
 
 // SHA-256 of salt + ip, hex. The salt is read at call time so a rotated

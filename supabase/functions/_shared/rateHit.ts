@@ -1,6 +1,6 @@
 // P999 — a durable rate limit for the public (signed-out) functions, on public.rate_hit() (migration 274).
 //
-//   if (await overLimit(db, 'reset-ip', clientIp(req), 5, 3600)) return sameAnswer()
+//   if (await overLimit(db, 'reset-ip', limitIp(req), 5, 3600)) return sameAnswer()
 //
 // The key is hashed with FORM_IP_SALT (same as ipLimit.ts); only the hash is stored. Fails OPEN (logs, returns
 // false) when the salt or the database is missing, so a broken limiter never locks real people out of signing in;

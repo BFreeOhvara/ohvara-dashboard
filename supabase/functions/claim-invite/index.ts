@@ -26,7 +26,7 @@
 //       2026-07-15).
 
 import { createClient } from 'npm:@supabase/supabase-js'
-import { clientIp } from '../_shared/ipLimit.ts'
+import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { sendConfirmEmail } from '../_shared/confirmEmail.ts'
 
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     return json({ error: 'Missing invite token' }, 400)
   }
   // P999: 30 invite checks/claims per IP an hour (a guessing guard; real people use one link a few times).
-  if (await overLimit(adminClient, 'invite-ip', clientIp(req), 30, 3600)) {
+  if (await overLimit(adminClient, 'invite-ip', limitIp(req), 30, 3600)) {
     return json({ error: 'Too many tries. Try again in an hour.' }, 429)
   }
 

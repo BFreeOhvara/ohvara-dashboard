@@ -16,7 +16,7 @@
 //   { action: 'resend' } + Authorization     → { ok: true } | { error } — the banner's "Send again"
 import { createClient } from 'npm:@supabase/supabase-js'
 import { sendConfirmEmail, sha256Hex, appUrl } from '../_shared/confirmEmail.ts'
-import { clientIp } from '../_shared/ipLimit.ts'
+import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 
 const corsHeaders = {
@@ -54,7 +54,7 @@ Deno.serve(async req => {
       const email = String(body.email ?? '').trim().toLowerCase()
       if (!EMAIL_RE.test(email)) return json({ error: "Enter your account's email" }, 400)
       // P999: 5 resets per IP and 3 per email an hour. Over the limit gets the same answer and sends nothing.
-      if (await overLimit(db, 'reset-ip', clientIp(req), 5, 3600) || await overLimit(db, 'reset-email', email, 3, 3600)) return json({ ok: true })
+      if (await overLimit(db, 'reset-ip', limitIp(req), 5, 3600) || await overLimit(db, 'reset-email', email, 3, 3600)) return json({ ok: true })
       const { data: rows } = await db.from('profiles')
         .select('id, email_confirm_pending, is_active').ilike('email', likeEscape(email)).limit(1)
       const p = rows?.[0]

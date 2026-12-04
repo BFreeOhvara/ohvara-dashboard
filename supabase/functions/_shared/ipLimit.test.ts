@@ -4,7 +4,7 @@
  * Run: deno test --allow-env supabase/functions/_shared/ipLimit.test.ts
  */
 import assert from 'node:assert/strict'
-import { checkAndRecord, clientIp, hashIp, serviceStore, type Store } from './ipLimit.ts'
+import { checkAndRecord, clientIp, hashIp, ipBucket, limitIp, serviceStore, type Store } from './ipLimit.ts'
 
 type Row = { id: number; ip_hash: string; created_at: string }
 
@@ -123,12 +123,26 @@ Deno.test('the raw IP is never stored or returned', () =>
     assert.ok(!JSON.stringify(r).includes(ip))
   }))
 
-Deno.test('clientIp reads only x-forwarded-for (right-most, gateway-added entry)', () => {
+Deno.test('P1124: clientIp is cf-connecting-ip, else the left-most x-forwarded-for', () => {
   const req = (h: Record<string, string>) => new Request('https://x.supabase.co/functions/v1/f', { headers: h })
-  assert.equal(clientIp(req({ 'x-forwarded-for': '203.0.113.7' })), '203.0.113.7')
-  // Spoofed: the caller sends a fake value, the gateway appends the real one.
-  assert.equal(clientIp(req({ 'x-forwarded-for': '6.6.6.6, 203.0.113.7' })), '203.0.113.7')
-  assert.equal(clientIp(req({ 'x-forwarded-for': '1.1.1.1,2.2.2.2 , 203.0.113.7 ' })), '203.0.113.7')
-  assert.equal(clientIp(req({ 'x-real-ip': '1.2.3.4', 'cf-connecting-ip': '1.2.3.4', 'true-client-ip': '1.2.3.4' })), null)
+  // What live sends (probe, Dec 3): caller, caller, then an internal hop that changes on every request.
+  const live = (hop: string) => req({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': `203.0.113.7, 203.0.113.7, ${hop}` })
+  assert.equal(clientIp(live('10.0.0.1')), '203.0.113.7')
+  assert.equal(clientIp(live('10.0.0.2')), clientIp(live('10.0.0.3')))
+  assert.equal(clientIp(req({ 'x-forwarded-for': '203.0.113.7, 10.0.0.9' })), '203.0.113.7')
+  // Headers the gateway doesn't set are ignored.
+  assert.equal(clientIp(req({ 'x-real-ip': '1.2.3.4', 'true-client-ip': '1.2.3.4' })), null)
   assert.equal(clientIp(req({ 'x-forwarded-for': ' ' })), null)
+})
+
+Deno.test('P1124: ipBucket keeps IPv4, cuts IPv6 to its /64', () => {
+  assert.equal(ipBucket('203.0.113.7'), '203.0.113.7')
+  assert.equal(ipBucket('2001:db8:abcd:12:1111:2222:3333:4444'), '2001:db8:abcd:12::/64')
+  assert.equal(ipBucket('2001:0DB8:abcd:0012::9'), '2001:db8:abcd:12::/64')
+  assert.equal(ipBucket('[2001:db8::1]'), '2001:db8:0:0::/64')
+  assert.equal(ipBucket('fe80::1%eth0'), 'fe80:0:0:0::/64')
+  assert.equal(ipBucket('::ffff:198.51.100.4'), '198.51.100.4')
+  assert.equal(ipBucket(null), null)
+  const req = new Request('https://x', { headers: { 'cf-connecting-ip': '2001:db8:abcd:12:aaaa::1' } })
+  assert.equal(limitIp(req), '2001:db8:abcd:12::/64')
 })

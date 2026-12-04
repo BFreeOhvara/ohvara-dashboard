@@ -7,6 +7,7 @@
 // request can change it, and an account made here has no upline.
 
 import { isDisposableEmail } from '../_shared/disposable.ts'
+import { ipBucket } from '../_shared/ipLimit.ts'
 
 export const ROLE = 'agent'
 // Which terms the person agreed to. Stamped on the account; the text lives elsewhere.
@@ -105,7 +106,8 @@ function invalid(body: Record<string, unknown>, fullName: string, email: string)
 // Counted again after writing, so a burst of requests at once can't all slip
 // through on the first count. Any database error throws, which refuses.
 async function overLimit(deps: Deps, ip: string, email: string, now: Date) {
-  const [ipHash, emailHash] = await Promise.all([deps.hash(ip), deps.hash(email)])
+  // P1124: IPv6 callers count per /64 (see ipBucket).
+  const [ipHash, emailHash] = await Promise.all([deps.hash(ipBucket(ip) ?? ip), deps.hash(email)])
   const since = new Date(now.getTime() - HOUR_MS).toISOString()
   const over = async (margin: number) => {
     const [byIp, byEmail] = await Promise.all([
@@ -120,7 +122,9 @@ async function overLimit(deps: Deps, ip: string, email: string, now: Date) {
 }
 
 export async function handle(deps: Deps, ip: string | null, body: Record<string, unknown>): Promise<Result> {
-  if (body.action === 'status') return { status: 200, body: { open: await isOpen(deps) } }
+  // P1124: bot_check tells the portal and app to show the Turnstile widget. It is on exactly when TURNSTILE_SECRET is
+  // set (that secret is the switch), so nothing shows until bot protection is switched on.
+  if (body.action === 'status') return { status: 200, body: { open: await isOpen(deps), bot_check: !!deps.verifyCaptcha } }
   if (body.action !== 'signup') return { status: 400, body: { error: 'Unknown action' } }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''

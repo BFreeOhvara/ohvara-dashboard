@@ -42,13 +42,27 @@ function fake(over: Partial<Deps> = {}, state: { accounts?: Record<string, Accou
   return { d, attempts, pending, created, sent, marked, slept, locked }
 }
 
-test('status answers { open } and nothing else', async () => {
+test('status answers { open, bot_check } and nothing else', async () => {
   const open = await handle(fake().d, IP, { action: 'status' })
-  assert.deepEqual(open, { status: 200, body: { open: true } })
+  assert.deepEqual(open, { status: 200, body: { open: true, bot_check: false } })
   const shut = await handle(fake({ async signupOpen() { return false } }).d, IP, { action: 'status' })
-  assert.deepEqual(shut.body, { open: false })
+  assert.deepEqual(shut.body, { open: false, bot_check: false })
   const broken = await handle(fake({ async signupOpen() { throw new Error('x') } }).d, IP, { action: 'status' })
-  assert.deepEqual(broken.body, { open: false })
+  assert.deepEqual(broken.body, { open: false, bot_check: false })
+  // P1124: bot_check is on exactly when the Turnstile check is wired (TURNSTILE_SECRET set).
+  const checked = await handle(fake({ async verifyCaptcha() { return true } }).d, IP, { action: 'status' })
+  assert.deepEqual(checked.body, { open: true, bot_check: true })
+})
+
+test('P1124: one IPv6 /64 is one bucket for the per-IP limit', async () => {
+  const f = fake()
+  const seen: string[] = []
+  const hash = f.d.hash
+  f.d.hash = async (v: string) => { seen.push(v); return hash(v) }
+  await handle(f.d, '2001:db8:abcd:12:1111:2222:3333:4444', { ...good, email: 'a@example.com' })
+  await handle(f.d, '2001:0db8:abcd:0012::9', { ...good, email: 'b@example.com' })
+  assert.equal(seen.filter(v => v.includes('::/64'))[0], '2001:db8:abcd:12::/64')
+  assert.equal(new Set(seen.filter(v => v.includes('::/64'))).size, 1)
 })
 
 test('closed means refused, with nothing written', async () => {

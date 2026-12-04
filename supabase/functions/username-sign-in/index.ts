@@ -19,7 +19,7 @@
 // deactivated-account check run exactly as after an email sign-in.
 
 import { createClient } from 'npm:@supabase/supabase-js'
-import { clientIp } from '../_shared/ipLimit.ts'
+import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 
 const corsHeaders = {
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   // P999: 10 tries per IP and per username in 10 minutes, then the same refusal as a wrong password.
-  const ip = clientIp(req)
+  const ip = limitIp(req)
   if (await overLimit(admin, 'username-ip', ip, 10, 600) || await overLimit(admin, 'username-name', username, 10, 600)) return refuse()
   const { data: profile } = await admin
     .from('profiles')
