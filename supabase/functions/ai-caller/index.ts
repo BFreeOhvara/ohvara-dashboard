@@ -9,17 +9,21 @@
 // Secrets: AI_PROVIDER (retell | vapi; unset = not connected, every lead goes to a VA), AI_WEBHOOK_SECRET
 // (the provider sends it as ?k= on our webhook URL), AI_FROM_NUMBER (the fallback Kinward caller ID; P916: each lead's
 // agent's Kinward number is used when the pool has one), and
+// P1122: AI_FROM_NUMBER is Ohvara's Twilio number +14698968416, imported into Retell over the Twilio SIP trunk
+// kinward-ai-calls (twilioSip.ts), so its SHAKEN/STIR, Voice Integrity and CNAM cover AI calls; callbacks to it reach
+// core.inbound() through Retell's inbound webhook (event call_inbound on the ?k= URL).
 // per provider (P902: no bridge number any more, the AI never hands a new lead to a VA):
 // RETELL_API_KEY + RETELL_AGENT_ID, or VAPI_API_KEY + VAPI_ASSISTANT_ID + VAPI_PHONE_NUMBER_ID.
 // Plus the push keys notify-push uses (APNS_*, FCM_SERVICE_ACCOUNT). Needs migrations p892 then p902 (and p880, p882,
 // p889).
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, type Store, type CheckRow } from './core.ts'
+import { handle, inbound, type Store, type CheckRow } from './core.ts'
 import { noProvider, retell, vapi, type Provider } from './providers.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 import { sendersFromEnv } from '../notify-push/senders.ts'
 import { checkPush, clearPush, sendAll } from '../notify-push/transfer.ts'
-import { retellVoices, retellSetup, retellNumber, retellNumbers, retellCall, retellChat, retellSplit, retellSplitCheck } from './retellAdmin.ts'
+import { retellVoices, retellSetup, retellNumber, retellNumbers, retellCall, retellChat, retellSplit, retellSplitCheck, retellImport, retellDeleteNumber, retellInbound } from './retellAdmin.ts'
+import { SIP, credSets, sipStatus, sipSetup, sipAttach, sipDebug, sipGeo } from './twilioSip.ts'
 import { retellPrompt } from './retellSpec.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -138,6 +142,31 @@ const store: Store = {
     const { error } = await admin.from('ai_calls').update(row).eq('id', id).eq('status', 'done').is('duration_secs', null)
     if (error) console.error('ai-caller endStats', id, error.message)
   },
+  // P1122: callbacks to the AI's number. The newest lead with that phone that has an agent (E.164 or 10 digits).
+  async inboundLead(phone) {
+    const d10 = phone.replace(/\D/g, '').slice(-10)
+    const { data } = await admin.from('leads').select('id, assigned_rep_id').in('phone', [phone, d10, `1${d10}`]).not('assigned_rep_id', 'is', null)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    return data ? { lead_id: data.id, agent_id: data.assigned_rep_id } : null
+  },
+  async inboundCall(leadId, agentId, providerCallId) {
+    const { data: was } = await admin.from('ai_calls').select('id').eq('provider', 'retell').eq('provider_call_id', providerCallId).maybeSingle()
+    if (was) return was.id
+    const { data: last } = await admin.from('ai_calls').select('attempt').eq('lead_id', leadId).order('attempt', { ascending: false }).limit(1).maybeSingle()
+    const attempt = (last?.attempt ?? 0) + 1
+    if (attempt > 30) return null
+    const now = new Date().toISOString()
+    const { data, error } = await admin.from('ai_calls').insert({ lead_id: leadId, agent_id: agentId, attempt, status: 'talking', purpose: 'inbound', provider: 'retell',
+      provider_call_id: providerCallId, lead_in_at: now, due_at: now, answered_at: now }).select('id').single()
+    if (error) { console.error('ai-caller inboundCall', leadId, error.message); return null }
+    return data.id
+  },
+  async inboundUnknown(phone, providerCallId) {
+    const { error } = await admin.rpc('route_notify_admins', { p_type: 'ai_inbound_unknown', p_title: 'Someone called the AI number',
+      p_detail: `${phone} called (469) 896-8416 and isn't a lead we know. The AI took their name and said a specialist will call back.`,
+      p_link: '/admin/settings', p_dedupe: `ai_inbound:${providerCallId}` })
+    if (error) console.error('ai-caller inboundUnknown', error.message)
+  },
   // P916: the agent's Kinward number (Retell dials from_number; Vapi needs that number's id on Vapi).
   async deedstoneFrom(agentId, callId) {
     const { data, error } = await admin.rpc('deedstone_from', { p_agent: agentId, p_kind: 'ai_call', p_ref: callId })
@@ -195,6 +224,26 @@ async function retellAction(action: string, body: any, d: { store: Store; provid
       return retellNumber(f, key, env('RETELL_AGENT_ID'), Number(body?.area_code) || 512)
     }
     case 'retell_numbers': return { numbers: await retellNumbers(f, key) }
+    // P1122: Twilio Elastic SIP trunk → Retell (twilioSip.ts). phone = the Twilio number, +1XXXXXXXXXX.
+    case 'retell_inbound': {
+      // P1122: answer callbacks on an imported number: inbound webhook = ours (lead lookup), fallback agent = the main one.
+      const phone = String(body?.phone ?? '')
+      if (!E164.test(phone)) throw Object.assign(new Error('phone must be +1XXXXXXXXXX'), { status: 400 })
+      return retellInbound(f, key, { phone, agentId: env('RETELL_AGENT_ID'), webhookUrl: hook })
+    }
+    case 'sip_status': case 'sip_debug': case 'sip_geo': case 'sip_setup': case 'sip_attach': case 'retell_import': case 'retell_delete_number': {
+      const phone = String(body?.phone ?? '')
+      if (!E164.test(phone)) throw Object.assign(new Error('phone must be +1XXXXXXXXXX'), { status: 400 })
+      const sets = credSets(env)
+      if (action === 'sip_status') return sipStatus(f, sets, phone)
+      if (action === 'sip_debug') return sipDebug(f, sets, phone)
+      if (action === 'sip_geo') return sipGeo(f, sets, phone, body?.enable === true)
+      if (action === 'sip_setup') return sipSetup(f, sets, phone)
+      if (action === 'sip_attach') return sipAttach(f, sets, phone)
+      if (action === 'retell_delete_number') return retellDeleteNumber(f, key, phone)
+      if (!env('RETELL_AGENT_ID')) throw Object.assign(new Error('set up the agent first'), { status: 400 })
+      return retellImport(f, key, { phone, terminationUri: SIP.termination, agentId: env('RETELL_AGENT_ID'), nickname: 'Kinward AI caller (Twilio)' })
+    }
     case 'retell_call': return retellCall(f, key, String(body?.provider_call_id ?? ''))
     case 'test_call': {
       // Dials ONLY the number given here, as a sample lead of the Test Agent. ai_caller_live is not read or changed.
@@ -217,7 +266,10 @@ async function retellAction(action: string, body: any, d: { store: Store; provid
       if (pe) throw pe
       const { data: call, error: ce } = await admin.from('ai_calls').insert({ lead_id: lead.id, agent_id: ag.id, attempt: 1, lead_in_at: new Date().toISOString(), provider: 'retell' }).select('id').single()
       if (ce) throw ce
-      return { lead_id: lead.id, call_id: call.id, start: await handle('start', { call_id: call.id }, d) }
+      // P1122: from = dial from this number instead of AI_FROM_NUMBER (to test an imported Twilio number before the switch).
+      const from = body?.from && E164.test(String(body.from)) ? String(body.from) : null
+      const dd = from ? { ...d, env: { ...d.env, from } } : d
+      return { lead_id: lead.id, call_id: call.id, from: dd.env.from, start: await handle('start', { call_id: call.id }, dd) }
     }
     case 'retell_chat': {
       // P940: Retell's own chat (no phone): the live LLM and prompt with our real functions, on a sample lead of the
@@ -266,6 +318,11 @@ Deno.serve(async req => {
     if (url.searchParams.get('k')) {
       // The provider's webhook and tool calls.
       if (!env('AI_WEBHOOK_SECRET') || url.searchParams.get('k') !== env('AI_WEBHOOK_SECRET')) return new Response('forbidden', { status: 403 })
+      // P1122: Retell's inbound webhook (a lead calling the AI's number back) comes to the same URL.
+      if (body?.event === 'call_inbound') {
+        const ci = body.call_inbound ?? {}
+        return new Response(JSON.stringify(await inbound(store, d.env, { providerCallId: String(ci.call_id ?? ''), from: String(ci.from_number ?? ''), to: String(ci.to_number ?? '') })), { headers: cors })
+      }
       return new Response(JSON.stringify(await handle('event', body, d)), { headers: cors })
     }
     if (!(await isCron(req, admin))) return new Response(JSON.stringify({ error: 'forbidden' }), { status: 403, headers: cors })

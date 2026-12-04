@@ -34,6 +34,23 @@ export async function retellNumber(f: Fetch, key: string, agentId: string, areaC
   return { phone_number: r.phone_number, pretty: r.phone_number_pretty ?? null }
 }
 
+// P1122: bring a Twilio number into Retell over the Elastic SIP trunk (twilioSip.ts). Retell then dials from it like
+// one of its own numbers; Twilio carries (and bills) the call. Re-import = delete-phone-number first.
+export async function retellImport(f: Fetch, key: string, a: { phone: string; terminationUri: string; agentId: string; nickname: string }) {
+  const r = await call(f, key, 'POST', '/import-phone-number', { phone_number: a.phone, termination_uri: a.terminationUri, nickname: a.nickname,
+    outbound_agents: [{ agent_id: a.agentId, weight: 1 }], allowed_outbound_country_list: ['US'] })
+  return { phone_number: r.phone_number, type: r.phone_number_type ?? null, trunk: r.sip_outbound_trunk_config ?? null }
+}
+export async function retellInbound(f: Fetch, key: string, a: { phone: string; agentId: string; webhookUrl: string }) {
+  const r = await call(f, key, 'PATCH', `/update-phone-number/${encodeURIComponent(a.phone)}`, { inbound_agents: [{ agent_id: a.agentId, weight: 1 }],
+    inbound_webhook_url: a.webhookUrl, allowed_inbound_country_list: ['US', 'CA'] })
+  return { phone_number: r.phone_number, inbound: r.inbound_agents ?? null, webhook: !!r.inbound_webhook_url }
+}
+export async function retellDeleteNumber(f: Fetch, key: string, phone: string) {
+  await call(f, key, 'DELETE', `/delete-phone-number/${encodeURIComponent(phone)}`)
+  return { deleted: phone }
+}
+
 export async function retellCall(f: Fetch, key: string, id: string) {
   const c = await call(f, key, 'GET', `/v2/get-call/${encodeURIComponent(id)}`)
   return { status: c.call_status, reason: c.disconnection_reason, secs: Math.round((c.duration_ms ?? 0) / 1000), cost_cents: c.call_cost?.combined_cost ?? null,
@@ -43,7 +60,7 @@ export async function retellCall(f: Fetch, key: string, id: string) {
 // Read-only: the numbers on the Retell account (a purchase reply can be lost to pg_net's 5 s timeout).
 export async function retellNumbers(f: Fetch, key: string) {
   const r = await call(f, key, 'GET', '/v2/list-phone-numbers?limit=100') // legacy /list-phone-numbers retired Jun 2026
-  return ((r.items ?? []) as Record<string, unknown>[]).map(n => ({ phone_number: n.phone_number, pretty: n.phone_number_pretty ?? null, nickname: n.nickname ?? null, outbound: n.outbound_agents ?? null }))
+  return ((r.items ?? []) as Record<string, unknown>[]).map(n => ({ phone_number: n.phone_number, pretty: n.phone_number_pretty ?? null, nickname: n.nickname ?? null, outbound: n.outbound_agents ?? null, type: n.phone_number_type ?? null, inbound: n.inbound_agents ?? null }))
 }
 
 // P940: a Retell chat on the live LLM (no phone call). Creates a chat agent once (reuse its id), starts a chat with the

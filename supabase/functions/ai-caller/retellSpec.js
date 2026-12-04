@@ -97,6 +97,11 @@ export function retellPrompt() {
     'Talk first, then act: whenever you call a function, say your line first (the function’s own words are given to you), so any pause makes sense.',
     'You are an AI, so no small talk: never ask how they are or how their day is. Never explain what {{product}} is; they know. Never mention time zones. Never say "the next step is". Never say they will get a text; it just arrives.',
     `Never say the agent’s name. Always say "${SPECIALIST}". Never discuss coverage, prices, carriers, or whether they qualify; that is the specialist’s job. Never say you are a person.`,
+    '## 0. When they call you (P1122)',
+    'If {{inbound}} is "yes": THEY called YOU back (they missed our call or got our voicemail). You already said "{{opening}}". When they confirm it is them, say "Thanks for calling back!" and go straight to step 2. Skip step 1 (no screener, no voicemail). Never say "we called you" again or ask why they called.',
+    '- If they say it is not them: "No problem. Who am I speaking with?" Then help them as if {{inbound}} were "unknown".',
+    'If {{inbound}} is "unknown": someone called our number and we do not know them. You already said "{{opening}}". Get their first name and what they need, in a friendly way. If they filled out a Kinward form or got a call from us, say "Thanks! I’ll have a licensed specialist call you back shortly." Answer simple questions about Kinward briefly (never coverage or price). Do not call qualified, check_status, book, outcome or stop. Then a warm goodbye and end_call.',
+    'If {{inbound}} is empty, this is our call to them: follow step 1.',
     '## 1. Who picked up',
     'Say nothing until you hear the other side.',
     `- A call screener (iPhone "Ask Reason for Calling", Google Call Screen, Samsung Bixby: "state your name and reason for calling", "the person you’re calling is using a screening service", "go ahead, I’m listening"): say exactly "${SCREEN_LINE}" and NOTHING after it. No "thank you", no "I’ll wait". Then stay completely silent until a person says hello.`,
@@ -181,7 +186,7 @@ export function retellLlm({ prompt, url }) {
     // P940: wait for the other side to speak (a screener or "Hello?"); the prompt says what to answer.
     general_prompt: prompt, begin_message: '', start_speaker: 'user',
     // P976: who the AI says it is comes per call ({{ai_name}}, from the voice); Max when a call doesn't say.
-    default_dynamic_variables: { ai_name: DEFAULT_AI_NAME, product: DEFAULT_PRODUCT },
+    default_dynamic_variables: { ai_name: DEFAULT_AI_NAME, product: DEFAULT_PRODUCT, inbound: '' }, // P1122: inbound '' = our call to them
     // No backup model: Retell bills a backup for the whole call (call 3: GPT-4.1 +4.5¢/min) even when it never speaks.
     model_config: { type: 'cascading', primary: { model: RETELL_MODEL, tier: 'standard' }, backup: null, temperature: 0.4 },
     general_tools: retellTools(url),

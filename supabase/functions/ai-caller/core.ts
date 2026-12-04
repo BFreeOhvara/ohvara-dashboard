@@ -65,6 +65,12 @@ export interface Store {
   // P957 (reactivation): a live transfer's connected seconds (under 30 s is free), and the yes/no to booking texts.
   transferSecs?(callId: string, secs: number): Promise<void>
   textOk?(callId: string, yes: boolean): Promise<unknown>
+  // P1122: a lead calls the AI's number back. inboundLead: the newest lead with that phone and an agent;
+  // inboundCall: the ai_calls row for it (purpose 'inbound', status 'talking'; same id on Retell's retries);
+  // inboundUnknown: tell admins a number we don't know called.
+  inboundLead?(phone: string): Promise<{ lead_id: string; agent_id: string } | null>
+  inboundCall?(leadId: string, agentId: string, providerCallId: string): Promise<string | null>
+  inboundUnknown?(phone: string, providerCallId: string): Promise<void>
 }
 export type Env = { now(): number; from: string | null; words: Record<string, string> ; pauseMs?: number }
 
@@ -120,11 +126,7 @@ export async function start(store: Store, provider: Provider, env: Env, callId: 
     const r = await provider.start({
       callId: c.id, to: lead.phone, from, fromId: ds?.phone ? ds.providerId : null, agentId: v?.agentId ?? null, maxSecs: Math.min(live.maxSecs || AI_RULES.maxCallSecs, 900),
       // P940: what the form already told us, so the AI confirms it instead of asking ('' = not on the form, ask it).
-      vars: { first_name: lead.first, state: lead.state ?? '', lead_tz: lead.tz ?? '', opening: (lead.reactivation ? reactOpener(lead.first) : env.words.opening.replace('{first}', lead.first).replace('{product}', lead.product || DEFAULT_PRODUCT)).replace(/\bMax\b/, name), ai_name: name,
-        product: lead.product || DEFAULT_PRODUCT, // P1016: the lead type in the caller's words
-        reactivation: lead.reactivation ? 'yes' : '', leave_voicemail: lead.reactivation?.voicemailLeft ? 'no' : 'yes',
-        form_state: lead.state ?? '', form_homeowner: lead.homeowner == null ? '' : lead.homeowner ? 'yes' : 'no', form_mortgage: lead.mortgage ?? '', form_age: lead.age ?? '', ...formLines(lead),
-        callback_number: spokenNumber(from) }, // P940: the voicemail message gives the number that called them
+      vars: callVars(lead, env, name, from),
     })
     if (v) await store.setVoice?.(c.id, v.voice)
     await store.status(c.id, 'dialing', { provider_call_id: r.providerCallId })
@@ -134,6 +136,48 @@ export async function start(store: Store, provider: Provider, env: Env, callId: 
     await store.result(c.id, 'no_answer', { summary: `start_failed: ${String((e as Error).message).slice(0, 80)}` })
     return { ok: false, code: 'start_failed' }
   }
+}
+
+// The call's dynamic variables (P940: what the form already told us, so the AI confirms it; '' = ask it).
+export function callVars(lead: Lead, env: Env, name: string, from: string): Record<string, string> {
+  return { first_name: lead.first, state: lead.state ?? '', lead_tz: lead.tz ?? '', opening: (lead.reactivation ? reactOpener(lead.first) : env.words.opening.replace('{first}', lead.first).replace('{product}', lead.product || DEFAULT_PRODUCT)).replace(/\bMax\b/, name), ai_name: name,
+    product: lead.product || DEFAULT_PRODUCT, // P1016: the lead type in the caller's words
+    reactivation: lead.reactivation ? 'yes' : '', leave_voicemail: lead.reactivation?.voicemailLeft ? 'no' : 'yes',
+    form_state: lead.state ?? '', form_homeowner: lead.homeowner == null ? '' : lead.homeowner ? 'yes' : 'no', form_mortgage: lead.mortgage ?? '', form_age: lead.age ?? '', ...formLines(lead),
+    callback_number: spokenNumber(from), // P940: the voicemail message gives the number that called them
+    inbound: '' } // P1122: 'yes' = a known lead called us back, 'unknown' = a number we don't know
+}
+
+// ── P1122: a lead calls back ────────────────────────────────────────────────────────────────────────────────────
+// Retell's inbound webhook on the AI's number. A known lead (newest lead with that phone and an agent) gets the same
+// voice as before, greeted by name, then the normal flow from "why now" (confirm, check the agent, transfer or book);
+// the result is logged as "They called us back". A number we don't know gets a short Kinward greeting, the AI takes
+// their name and need and says a specialist will call back, and admins are told. The AI speaks first (inbound).
+export const inboundOpening = (name: string, first: string) =>
+  first ? `Thanks for calling Kinward Protection, this is ${name}. Is this ${first}?` : `Thanks for calling Kinward Protection, this is ${name}. Who do I have the pleasure of speaking with?`
+export async function inbound(store: Store, env: Env, a: { providerCallId: string; from: string; to: string }) {
+  const agents = await store.voiceAgents?.().catch(() => null) ?? null
+  const split = agents && CALLER_SPLIT.every(k => agents[k]?.agent_id) ? agents : null
+  const live = await store.live().catch(() => ({ on: false, maxSecs: AI_RULES.maxCallSecs }))
+  const maxSecs = String(Math.min(live.maxSecs || AI_RULES.maxCallSecs, 900))
+  const out = (voice: string | null, vars: Record<string, string>, metadata: Record<string, string>, opening: string) => ({ call_inbound: {
+    ...(voice && split ? { override_agent_id: split[voice].agent_id } : {}),
+    dynamic_variables: { ...vars, opening, max_secs: maxSecs }, metadata,
+    agent_override: { retell_llm: { start_speaker: 'agent', begin_message: opening } } } })
+  const hit = await store.inboundLead?.(a.from).catch(() => null) ?? null
+  const lead = hit ? await store.lead(hit.lead_id) : null
+  if (!hit || !lead) {
+    await store.inboundUnknown?.(a.from, a.providerCallId).catch(() => {})
+    const voice = split ? pickVoice(await store.voiceCounts?.(false).catch(() => ({})) ?? {}) : null
+    const name = aiNameOf(voice)
+    return out(voice, { inbound: 'unknown', ai_name: name, first_name: '', product: DEFAULT_PRODUCT, callback_number: spokenNumber(a.to), form_lines: 'none', form_ask: 'none' }, {}, inboundOpening(name, ''))
+  }
+  const callId = await store.inboundCall?.(lead.id, hit.agent_id, a.providerCallId).catch(() => null) ?? null
+  const earlier = await store.leadVoice?.(lead.id, callId ?? '00000000-0000-0000-0000-000000000000').catch(() => null) ?? null
+  const voice = split ? (earlier && CALLER_SPLIT.includes(earlier) ? earlier : pickVoice(await store.voiceCounts?.(!!lead.test).catch(() => ({})) ?? {})) : null
+  if (voice && callId) await store.setVoice?.(callId, voice)
+  const name = aiNameOf(voice)
+  return out(voice, { ...callVars(lead, env, name, a.to), inbound: 'yes', leave_voicemail: 'no' }, callId ? { call_id: callId } : {}, inboundOpening(name, lead.first))
 }
 
 // P976: which voice this call uses. Only on Retell with every split voice set up; a test call may ask for one
