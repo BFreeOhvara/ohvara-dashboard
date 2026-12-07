@@ -124,6 +124,14 @@ const route: RouteStore = {
       return data?.monitor_notice || 'This call may be monitored for quality.'
     },
   },
+  // P1130: the Dialer's call-through (dialer_through_take, migration 307). Not applied yet → never matches.
+  dialer: {
+    async through(from, to, callSid) {
+      const { data, error } = await admin.rpc('dialer_through_take', { p_from: from, p_to: to, p_call_sid: callSid })
+      return error ? null : data
+    },
+    url: sessionId => `${SUPABASE_URL}/functions/v1/dialer-voice?step=agent&s=${sessionId}`,
+  },
   frontDesk: {
     start: async callSid => (await rpc('front_desk_start', { p_call_sid: callSid })) ?? null,
     state: async callSid => (await rpc('front_desk_state', { p_call_sid: callSid })) ?? null,

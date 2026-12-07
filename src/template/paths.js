@@ -29,6 +29,8 @@ export const paths = {
   more: both('/more', '/agent/more'),
   // P1120: the Team Leader's page.
   team: both('/team', '/agent/team'),
+  // P1130: the Dialer.
+  dialer: both('/dialer', '/agent/dialer'),
   signup: () => '/signup',
   welcome: () => '/welcome',
   // P878: the pages a lead sees (Kinward). Template only: the real ones live on Kinward's own address.
@@ -48,6 +50,7 @@ export const SHELL_ROUTES = {
   billing: '/agent/billing',
   more: '/agent/more',
   team: '/agent/team',
+  dialer: '/agent/dialer',
   settings: '/settings',
   messages: '/messages',
 }
@@ -81,7 +84,7 @@ const TITLES = {
   '/': ['Today', 'Overview'], '/leads': ['Your', 'Leads'], '/calendar': ['This week', 'Calendar'], '/clients': ['Your book', 'Clients'],
   '/submit': ['New sale', 'Submit'], '/request-service': ['Servicing', 'Request a service'], '/messages': ['Team', 'Messages'],
   '/activity': ['What happened', 'Activity'], '/billing': ['Your plan', 'Billing'], '/settings': ['Account', 'Settings'], '/more': ['Account', 'More'],
-  '/team': ['Your agents', 'Team'],
+  '/team': ['Your agents', 'Team'], '/dialer': ['One line', 'Dialer'],
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.

@@ -14,7 +14,7 @@ export const OWN_BAR = ['lead', 'thread', 'submit', 'import', 'search']
 export const QUERY_SUBS = ['search', 'needs', 'today', 'import', 'thread', 'notif', 'help']
 
 const TAB_OF = { overview: 'home', leads: 'leads', calendar: 'calendar', messages: 'messages', more: 'account' }
-const PAGE_SUBS = ['billing', 'activity', 'settings', 'submit']
+const PAGE_SUBS = ['billing', 'activity', 'settings', 'submit', 'dialer']
 
 // Where a phone address puts you: a tab, or a sub-screen (with its id) over a tab. The page comes from paths.js
 // layoutOf (both the real and the template addresses); one lead or one client carries its id last.

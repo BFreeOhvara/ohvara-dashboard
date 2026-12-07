@@ -26,6 +26,9 @@ import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
 import { TeamCard } from '../Team1120'
+import { useDialerSide } from '../data'
+import { usageOf, usd as dUsd, shortDay, priceLine } from '../../lib/dialer.js'
+import { PhoneOutgoing } from 'lucide-react'
 
 // P1120: a team agent's own book (billing_book_for, team: true) wins over the public list prices on screen.
 const teamBook = b => (b?.prices?.team ? b.prices : null)
@@ -277,7 +280,24 @@ function PaidAhead({ days }) {
 }
 
 const CHARGE_STATUS = { paid: ['green', 'Paid'], scheduled: ['blue', 'Scheduled'], waiting: ['mute', 'Waiting'], declined: ['rose', 'Declined'], refunded: ['mute', 'Refunded'] }
-const CHARGE_ICON = { lead: Wallet, plan: Layers, setup: BadgeCheck, reactivation: RotateCcw, reactivation_delivery: RotateCcw }
+const CHARGE_ICON = { lead: Wallet, plan: Layers, setup: BadgeCheck, reactivation: RotateCcw, reactivation_delivery: RotateCcw, dialer_month: PhoneOutgoing, dialer_overage: PhoneOutgoing }
+// P1130: the Dialer add-on on Billing: plan, hours used this month, and where to add or manage it.
+function DialerCard() {
+  const { data: d } = useDialerSide().useDialer()
+  if (!d || d.unavailable) return null
+  const sub = d.subscription && d.subscription.status !== 'ended' ? d.subscription : null
+  const u = usageOf(d.usage)
+  return (
+    <section className="fx-tile fx-s5 bl-dialer" aria-label="Dialer">
+      <header className="bl-dialer-h"><PhoneOutgoing size={16} aria-hidden="true" /><b>Dialer</b>{sub && <Chip tone={sub.status === 'past_due' ? 'rose' : sub.status === 'canceling' ? 'mute' : 'green'}>{sub.status === 'past_due' ? 'Payment failed' : sub.status === 'canceling' ? `Ends ${shortDay(sub.cancel_at)}` : 'On'}</Chip>}</header>
+      {sub ? <>
+        <p className="bl-dialer-l"><span className="tp-money">{dUsd(sub.price_cents)}</span>/mo · <span className="tp-num">{u.line}</span></p>
+        <small className="bl-dialer-f">Extra time <span className="tp-money">{dUsd(sub.overage_cents_per_hour)}</span> an hour, billed at month end. Renews {shortDay(sub.period_end)}.</small>
+      </> : <small className="bl-dialer-f">{priceLine(d.price)}.</small>}
+      <Link to={paths.dialer()} className="tp-btn ov-ghost sm">{sub ? 'Open the Dialer' : 'Add the Dialer'}</Link>
+    </section>
+  )
+}
 const money2 = v => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 })}`
 function Charges({ rows }) {
   return (
@@ -461,6 +481,7 @@ export default function Billing() {
       </section>
       {/* P1120: Join the team (public agents) or Team prices (team agents). Real data only. */}
       {real && <section className="fx-tile fx-s7" aria-label="Team"><TeamCard /></section>}
+      <DialerCard />
 
       {/* Payment method and the next charge */}
       <section className="fx-tile fx-s5 bl-pay" style={{ '--i': 1 }} aria-label="Payment method">

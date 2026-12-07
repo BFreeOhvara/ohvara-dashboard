@@ -4,7 +4,10 @@
 //                           owed, loading, unavailable }   (P957: no per-lead price, no minimum)
 //   useLists()            { lists: [{ id, name, status, pause_kind, uploaded, removed, callable, delivered, charged_cents,
 //                           owed, progress }], refresh }
-//   create(name, rows, attest)  cleans again on our side (free) → { list_id, uploaded, callable, removed, dupes, limits }
+//   create(name, rows, attest, existing, leadType, into)  cleans again on our side (free) → { list_id, uploaded, callable,
+//                         removed, dupes, duplicates, added, limits }   P1130: into = a running campaign of the same type
+//   merge(into, from[])   P1130: campaigns of one type become one → { list_id, moved, duplicates }
+//   setMode(listId, mode) P1130: 'texts' | 'dialer' | 'both' (Dialer and Both need the Dialer add-on)
 //   start(listId)         the card check, then the list starts → { status: 'working', card } or throws { code }
 //   discard(listId)       throws away a list that hasn't started
 //   useHotLeads()         P1100 { leads: [{ lead_id, name, phone, state, hot_at, called_at, link_sent_at, retext_at,
@@ -23,19 +26,27 @@ export const SAMPLE_LICENSED = ['AZ', 'FL', 'GA', 'TX']
 export const SAMPLE_DNC = ['+14805552144', '+16025552177']
 const prog = (o = {}) => ({ total: 0, worked: 0, texted: 0, reached: 0, replied: 0, hot: 0, booked: 0, transferred: 0, stop: 0, not_interested: 0, wrong: 0, remaining: 0, removed: 0, ...o })
 const SEED = [
-  { id: 'rl-1', name: '2024 mortgage leads', lead_type: 'mortgage_protection', status: 'working', created_at: '2026-10-28T15:00:00Z', uploaded: 512, callable: 480,
+  { id: 'rl-1', name: '2024 mortgage leads', lead_type: 'mortgage_protection', status: 'working', mode: 'both', dialer: { dialed: 58, connected: 11 }, created_at: '2026-10-28T15:00:00Z', uploaded: 512, callable: 480,
     removed: { bad_number: 9, duplicate: 11, existing: 4, unlicensed: 6, dnc: 2 }, amount_cents: 0, delivered: 20, charged_cents: 40000, owed: 0,
     progress: prog({ total: 480, worked: 312, texted: 312, reached: 96, replied: 96, hot: 9, booked: 14, stop: 3, not_interested: 21, wrong: 7, remaining: 168 }) },
-  { id: 'rl-3', name: 'Final expense pack', lead_type: 'final_expense', status: 'working', created_at: '2026-12-02T15:00:00Z', uploaded: 220, callable: 204,
+  { id: 'rl-4', name: 'November vendor bundle', lead_type: 'mortgage_protection', status: 'working', mode: 'texts', created_at: '2026-11-20T15:00:00Z', uploaded: 160, callable: 151,
+    removed: { bad_number: 3, duplicate: 4, existing: 0, unlicensed: 2, dnc: 0 }, amount_cents: 0, delivered: 2, charged_cents: 3000, owed: 0,
+    progress: prog({ total: 151, worked: 88, texted: 88, reached: 19, replied: 19, hot: 1, booked: 2, stop: 1, not_interested: 4, wrong: 1, remaining: 63 }) },
+  { id: 'rl-3', name: 'Final expense pack', lead_type: 'final_expense', status: 'working', mode: 'texts', created_at: '2026-12-02T15:00:00Z', uploaded: 220, callable: 204,
     removed: { bad_number: 6, duplicate: 4, existing: 1, unlicensed: 5, dnc: 0 }, amount_cents: 0, delivered: 0, charged_cents: 0, owed: 0,
     progress: prog({ total: 204, remaining: 204 }) },
-  { id: 'rl-2', name: 'Spring aged leads', lead_type: 'mortgage_protection', status: 'done', created_at: '2026-09-14T15:00:00Z', uploaded: 140, callable: 126,
+  { id: 'rl-2', name: 'Spring aged leads', lead_type: 'mortgage_protection', status: 'done', mode: 'texts', created_at: '2026-09-14T15:00:00Z', uploaded: 140, callable: 126,
     removed: { bad_number: 4, duplicate: 3, existing: 2, unlicensed: 5, dnc: 0 }, amount_cents: 0, delivered: 7, charged_cents: 14000, owed: 0,
     progress: prog({ total: 124, worked: 124, texted: 124, reached: 41, replied: 41, hot: 2, booked: 5, stop: 1, not_interested: 9, wrong: 4, remaining: 0 }) },
 ]
 // P1114b: ?products=none previews a brand-new agent: no lists or hot leads yet.
 const NONE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('products') === 'none'
 let lists = NONE ? [] : SEED
+// Phones already in the sample campaigns (P1130 dedupe across campaigns): the sample DNC numbers' neighbours.
+const samplePhones = new Set(['+14805552101', '+15125552102', '+16025552103'])
+// P1130: the Dialer sample (template/dialerSample.js) reads the campaigns' modes; ?dialer=none = no add-on.
+const sampleHasDialer = () => { try { return new URLSearchParams(window.location.search).get('dialer') !== 'none' } catch { return true } }
+export const sampleListModes = () => lists.filter(l => ['working', 'draft'].includes(l.status)).map(l => ({ id: l.id, name: l.name, mode: l.mode || 'texts', lead_type: l.lead_type }))
 const subs = new Set()
 const put = next => { lists = next; subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }
@@ -55,9 +66,10 @@ const CARD_FAIL = {
 const fail = (msg, code) => { const e = new Error(msg); e.code = code; throw e }
 
 // The same cleaning the server does (migration 267 reactivation_create), on the mapped rows.
-export function sampleClean(rows, { licensed = SAMPLE_LICENSED, existing = [], dnc = SAMPLE_DNC } = {}) {
+// P1130: inCampaigns = phones already in one of the agent's campaigns (any list): duplicates, skipped.
+export function sampleClean(rows, { licensed = SAMPLE_LICENSED, existing = [], dnc = SAMPLE_DNC, inCampaigns = [] } = {}) {
   const removed = Object.fromEntries(REMOVED_ORDER.map(k => [k, 0]))
-  const seen = new Set(), ex = new Set(existing), no = new Set(dnc), lic = new Set(licensed)
+  const seen = new Set(inCampaigns), ex = new Set(existing), no = new Set(dnc), lic = new Set(licensed)
   let callable = 0
   for (const r of rows) {
     const ph = normalizePhone(r.phone)
@@ -77,19 +89,30 @@ export const SAMPLE_REACTIVATION = {
   useTerms: () => TERMS,
   useLists() { return { lists: useSyncExternalStore(subscribe, snap), refresh: () => {}, loading: false } },
   useLeadTypes: () => SAMPLE_TYPES,
-  async create(name, rows, attest, existing = [], leadType = 'mortgage_protection') {
+  async create(name, rows, attest, existing = [], leadType = 'mortgage_protection', into = null) {
     if (!attest) fail('Tick the line about the list first', 'attest')
     if (!rows?.length) fail('The list is empty', 'empty')
     if (rows.length > 5000) fail('Up to 5,000 people per list', 'too_many')
     await wait(350)
-    const { removed, callable } = sampleClean(rows, { existing })
+    const target = into ? lists.find(l => l.id === into) : null
+    if (into && (!target || !['working', 'draft'].includes(target.status))) fail('That campaign isn’t running. Start a new one instead.', 'not_running')
+    if (target && target.lead_type !== leadType) fail('That campaign is for another lead type.', 'lead_type')
+    const { removed, callable } = sampleClean(rows, { existing, inCampaigns: [...samplePhones] })
     if (!callable) fail('After cleaning, nobody is left to text.', 'empty')
     const fits = Math.min(callable, TERMS.limits.room)
     removed.over_limit = callable - fits
+    rows.forEach(r => { const ph = normalizePhone(r.phone); if (ph) samplePhones.add(ph) })
+    if (target) {
+      const add = (a, b) => Object.fromEntries([...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map(k => [k, (a?.[k] || 0) + (b?.[k] || 0)]))
+      put(lists.map(l => (l.id === into ? { ...l, uploaded: l.uploaded + rows.length, callable: l.callable + fits, removed: add(l.removed, removed),
+        progress: { ...l.progress, total: (l.progress?.total || 0) + fits, remaining: (l.progress?.remaining || 0) + fits } } : l)))
+      return { list_id: into, added: true, status: target.status, uploaded: rows.length, callable: fits, removed, dupes: 0, duplicates: removed.duplicate || 0,
+        delivered_cents: TERMS.delivered_cents, amount_cents: 0, limits: TERMS.limits, lead_type: leadType, texts_live: !!SAMPLE_TYPES.find(t => t.key === leadType)?.live }
+    }
     const id = `rl-${Date.now()}`
-    put([{ id, name: name || 'Old leads', status: 'draft', lead_type: leadType, created_at: new Date().toISOString(), uploaded: rows.length, callable: fits, removed,
+    put([{ id, name: name || 'Old leads', status: 'draft', mode: 'texts', lead_type: leadType, created_at: new Date().toISOString(), uploaded: rows.length, callable: fits, removed,
       amount_cents: 0, delivered: 0, charged_cents: 0, owed: 0, progress: prog({ total: fits, remaining: fits }) }, ...lists])
-    return { list_id: id, uploaded: rows.length, callable: fits, removed, dupes: 0, delivered_cents: TERMS.delivered_cents, amount_cents: 0, limits: TERMS.limits,
+    return { list_id: id, added: false, uploaded: rows.length, callable: fits, removed, dupes: 0, duplicates: removed.duplicate || 0, delivered_cents: TERMS.delivered_cents, amount_cents: 0, limits: TERMS.limits,
       lead_type: leadType, texts_live: !!SAMPLE_TYPES.find(t => t.key === leadType)?.live }
   },
   async start(id) {
@@ -100,6 +123,29 @@ export const SAMPLE_REACTIVATION = {
     return { ok: true, status: 'working', card: 'Visa ending 4242', sample: true }
   },
   async discard(id) { put(lists.filter(l => l.id !== id)) },
+  // P1130: merge campaigns of one type. Sample: the numbers add up and a few shared phones come off as duplicates.
+  async merge(into, from) {
+    await wait(300)
+    const all = [into, ...from].map(id => lists.find(l => l.id === id))
+    if (all.some(l => !l || !['working', 'draft'].includes(l.status))) fail('Only running campaigns can be merged', 'not_running')
+    if (new Set(all.map(l => l.lead_type)).size > 1) fail('Only campaigns of the same lead type can be merged', 'lead_type')
+    const dups = from.length * 3
+    const sum = k => all.reduce((n, l) => n + (l.progress?.[k] || 0), 0)
+    const keep = lists.find(l => l.id === into)
+    const running = all.some(l => l.status === 'working')
+    put(lists.filter(l => !from.includes(l.id)).map(l => (l.id === into ? { ...keep, status: running ? 'working' : keep.status,
+      uploaded: all.reduce((n, x) => n + x.uploaded, 0), callable: all.reduce((n, x) => n + x.callable, 0) - dups,
+      delivered: all.reduce((n, x) => n + (x.delivered || 0), 0), charged_cents: all.reduce((n, x) => n + (x.charged_cents || 0), 0),
+      merged_count: (keep.merged_count || 0) + from.length,
+      progress: prog(Object.fromEntries(['total', 'worked', 'texted', 'reached', 'replied', 'hot', 'booked', 'stop', 'not_interested', 'wrong'].map(k => [k, sum(k)])
+        .concat([['remaining', Math.max(0, sum('remaining') - dups)]]))) } : l)))
+    return { list_id: into, moved: all.reduce((n, x) => n + x.callable, 0) - keep.callable - dups, duplicates: dups, merged: from.length }
+  },
+  async setMode(id, mode) {
+    if (mode !== 'texts' && !sampleHasDialer()) fail('Add the Dialer first', 'no_dialer')
+    put(lists.map(l => (l.id === id ? { ...l, mode } : l)))
+    return { list_id: id, mode }
+  },
   useHotLeads() { return { leads: useSyncExternalStore(hotSub, hotSnap), refresh: () => {}, loading: false } },
   async called(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, called_at: new Date().toISOString() } : h))) },
   async noAnswer(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, status: 'texting', called_at: null } : h))) },

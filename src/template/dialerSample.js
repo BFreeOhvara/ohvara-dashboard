@@ -1,0 +1,95 @@
+// P1130 — the Dialer, the sample side. Same shape as hooks/dialerReal.js (REAL_DIALER); DataProvider hands screens one
+// or the other (data/index.js SAMPLE.dialer, hooks/agentRealData.js REAL.dialer):
+//   useDialer({ fast })   { data: my_dialer shape (live, settings, price, subscription, usage, cell, session, call, ready,
+//                           campaigns, today, month), loading, refresh }   fast = poll every 2 s (the Dialer page)
+//   subscribe()  cancel()  start(via)  pause()  resume()  stop()  next(callId, outcome)
+// Sample: nobody is called and nothing is charged. A session plays out on timers: your phone connects, one machine is
+// skipped, then someone picks up. ?dialer=none = no add-on yet; ?dialer=80 / ?dialer=100 = the usage warnings.
+import { useSyncExternalStore } from 'react'
+import { sampleListModes } from './reactivation.js'
+
+const q = () => { try { return new URLSearchParams(window.location.search).get('dialer') } catch { return null } }
+const iso = d => d.toISOString().slice(0, 10)
+const today = new Date()
+const PEOPLE = [
+  { name: 'Marcus Webb', state: 'TX', age: 44, mortgage_cents: 21500000, lead_type: 'mortgage_protection', lead_date: '2024-03', source: 'Web form', machine: true },
+  { name: 'Denise Carter', state: 'TX', age: 51, mortgage_cents: 18900000, lead_type: 'mortgage_protection', lead_date: '2024-05', source: 'Web form', phone: '(512) 555-0148',
+    texts: [{ from: 'us', body: 'Hi Denise, this is Kinward Protection for Sam. You asked about mortgage protection. Still looking?', at: '2026-12-01T16:02:00Z' }] },
+  { name: 'Ray Holloway', state: 'AZ', age: 38, mortgage_cents: 32000000, lead_type: 'mortgage_protection', lead_date: '2023-11', source: 'Vendor list', machine: true },
+  { name: 'Lena Ortiz', state: 'FL', age: 60, mortgage_cents: 14500000, lead_type: 'mortgage_protection', lead_date: '2024-08', source: 'Web form', phone: '(305) 555-0172',
+    texts: [{ from: 'us', body: 'Hi Lena, this is Kinward Protection for Sam about the mortgage protection you asked about.', at: '2026-12-02T15:10:00Z' },
+            { from: 'them', body: 'what does it cost', at: '2026-12-02T18:44:00Z' }] },
+  { name: 'Grant Fuller', state: 'GA', age: 47, mortgage_cents: 26000000, lead_type: 'mortgage_protection', lead_date: '2024-01', source: 'Web form', phone: '(404) 555-0119' },
+]
+const NONE = q() === 'none'
+const used = q() === '100' ? 1520 : q() === '80' ? 1230 : 645
+let state = {
+  live: true,
+  settings: { lines_at_once: 1, max_tries: 3 },
+  price: { team: false, cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500 },
+  subscription: NONE ? null : { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
+    period_start: iso(new Date(today.getTime() - 12 * 864e5)), period_end: iso(new Date(today.getTime() + 18 * 864e5)), cancel_at: null },
+  usage: { minutes: NONE ? 0 : used, included: 1500, pct: NONE ? 0 : Math.round(used / 15) },
+  cell: '(512) 555-0101',
+  session: null, call: null, ready: PEOPLE.length,
+  campaigns: [],
+  today: { dials: 0, connects: 0, talk_secs: 0, sold: 0 },
+  month: { dials: 214, connects: 37, talk_secs: 21960, sold: 4 },
+}
+const subs = new Set()
+const put = patch => { state = { ...state, ...patch }; subs.forEach(f => f()) }
+const subscribe = f => { subs.add(f); return () => subs.delete(f) }
+const snap = () => state
+let timers = []
+const later = (ms, f) => { timers.push(setTimeout(f, ms)) }
+const clear = () => { timers.forEach(clearTimeout); timers = [] }
+let idx = 0
+let connectedAt = 0
+
+function campaigns() { return sampleListModes() }
+function dialOne() {
+  if (!state.session || state.session.status !== 'live') return
+  if (idx >= PEOPLE.length) { put({ call: null, ready: 0 }); return }
+  const p = PEOPLE[idx]
+  const id = `dc-${Date.now()}`
+  put({ call: { call_id: id, status: 'dialing', name: p.name, state: p.state, lead_type: p.lead_type, campaign: (campaigns().find(c => c.mode !== 'texts') || {}).name || '2024 mortgage leads', tries: 1 },
+    today: { ...state.today, dials: state.today.dials + 1 }, ready: PEOPLE.length - idx - 1 })
+  later(2600, () => {
+    if (state.call?.call_id !== id) return
+    idx += 1
+    if (p.machine) { put({ call: null }); later(500, dialOne); return }
+    connectedAt = Date.now()
+    put({ call: { ...state.call, status: 'connected', connected_at: new Date().toISOString(), lead_id: `dl-${idx}`, phone: p.phone, age: p.age,
+      mortgage_cents: p.mortgage_cents, lead_date: p.lead_date, source: p.source, texts: p.texts || [] },
+      today: { ...state.today, connects: state.today.connects + 1 } })
+  })
+}
+
+export const SAMPLE_DIALER = {
+  source: 'sample',
+  useDialer() {
+    const d = useSyncExternalStore(subscribe, snap)
+    return { data: { ...d, campaigns: campaigns() }, loading: false, refresh: () => {} }
+  },
+  async subscribe() { put({ subscription: { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
+    period_start: iso(today), period_end: iso(new Date(today.getTime() + 30 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 } }); return { status: 'active', sample: true } },
+  async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
+  async start(via = 'desktop') {
+    clear(); idx = 0
+    put({ session: { id: 'ds-1', status: via === 'app' ? 'dial_wait' : 'ringing_agent', via, dial: via === 'app' ? '(512) 555-0120' : null }, call: null, ready: PEOPLE.length })
+    later(1800, () => { put({ session: { ...state.session, status: 'live', live_at: new Date().toISOString() } }); later(600, dialOne) })
+    return { session_id: 'ds-1', via, dial: via === 'app' ? '+15125550120' : null, sample: true }
+  },
+  async pause() { put({ session: { ...state.session, status: 'paused' } }) },
+  async resume() { put({ session: { ...state.session, status: 'live' } }); if (!state.call) later(400, dialOne) },
+  async stop() { clear(); put({ session: null, call: null }) },
+  async next(callId, outcome) {
+    if (callId && state.call?.call_id === callId) {
+      const secs = connectedAt ? Math.round((Date.now() - connectedAt) / 1000) : 0
+      put({ call: null, today: { ...state.today, talk_secs: state.today.talk_secs + secs, sold: state.today.sold + (outcome === 'sold' ? 1 : 0) } })
+    }
+    if (state.session?.status === 'live') later(500, dialOne)
+    return { ok: true }
+  },
+}
+export const resetSampleDialer = () => { clear(); idx = 0; put({ session: null, call: null, ready: PEOPLE.length }) }

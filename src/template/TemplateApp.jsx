@@ -14,6 +14,7 @@ import Messages from './screens/Messages'
 import Activity from './screens/Activity'
 import Billing from './screens/Billing'
 import Settings from './screens/Settings'
+import DialerPage from './Dialer'
 import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
@@ -68,6 +69,7 @@ export default function TemplateApp() {
             <Route path="messages" element={<Messages />} />
             <Route path="activity" element={<Activity />} />
             <Route path="billing" element={<Billing />} />
+            <Route path="dialer" element={<DialerPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="more" element={<Pick d={More} m={MMore} />} />
           </Route>

@@ -58,8 +58,10 @@ export const REAL_REACTIVATION = {
     return t
   },
   // P1123: one lead type per list (required by the drawer; the server refuses an unknown one).
-  async create(name, rows, attest, _existing, leadType = 'mortgage_protection') {
-    const { data, error } = await supabase.rpc('reactivation_create', { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION, p_lead_type: leadType })
+  // P1130: into = add to a running campaign of the same type (migration 306); the answer says how many were duplicates.
+  async create(name, rows, attest, _existing, leadType = 'mortgage_protection', into = null) {
+    const args = { p_name: name, p_rows: rows, p_attest: !!attest, p_attest_version: REACT_ATTEST_VERSION, p_lead_type: leadType }
+    const { data, error } = await supabase.rpc('reactivation_create', into ? { ...args, p_into: into } : args)
     if (error) throw err(error, 'Couldn’t check the list. Try again.')
     bump()
     return data
@@ -91,6 +93,20 @@ export const REAL_REACTIVATION = {
       if (r?.ok === false) { const x = new Error(r.error || 'Couldn’t check the card.'); x.code = r.code; throw x }
       return r
     } finally { bump() }
+  },
+  // P1130 (306): campaigns of one type become one; everyone keeps their place in the texts.
+  async merge(into, from) {
+    const { data, error } = await supabase.rpc('reactivation_merge', { p_into: into, p_from: from })
+    if (error) throw err(error, 'Couldn’t merge them. Try again.')
+    bump()
+    return data
+  },
+  // P1130 (307): Texts / Dialer / Both.
+  async setMode(listId, mode) {
+    const { data, error } = await supabase.rpc('reactivation_set_mode', { p_list: listId, p_mode: mode })
+    if (error) throw err(error, 'Couldn’t switch it. Try again.')
+    bump()
+    return data
   },
   async discard(listId) {
     const { error } = await supabase.rpc('reactivation_discard', { p_list: listId })

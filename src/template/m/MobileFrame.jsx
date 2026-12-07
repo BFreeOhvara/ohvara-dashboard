@@ -6,6 +6,7 @@ import { useIsTestAccount } from '../../hooks/useIsTestAccount'
 import { useSampleLeads, useSampleThreads, useSampleClients, useDataSource, useDataStatus, useSampleSettings, useSampleActions } from '../data'
 import { PhoneZone } from './zone'
 import { SpendFailedBanner } from '../SpendFailed'
+import DialerPage, { DialerUsageBanner } from '../Dialer'
 import { useAccount } from '../kit'
 import { useNavKeys } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -13,7 +14,7 @@ import { clockNow } from '../leadLifecycle'
 import { paths } from '../paths'
 import { usePhoneBody } from '../useDataBody'
 import { NoShowUndo } from '../LeadOutcome'
-import { AppCtx, ResultSheet, SoldSheet, FollowPicker, Ini, useStill } from './AppKit'
+import { AppCtx, SubPage, ResultSheet, SoldSheet, FollowPicker, Ini, useStill } from './AppKit'
 import { SupportProvider, AThread } from './AMessages'
 import AHome from './AHome'
 import ALeads, { ALead, ALeadsSub } from './ALeads'
@@ -63,6 +64,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'clients': return route.id ? <AClient id={route.id} /> : <AClients />
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
+    case 'dialer': return <SubPage big title="Dialer" line="One call at a time"><DialerPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ASubmit root={root} nested={nested} />
     case 'search': return <ASearch />
@@ -203,6 +205,7 @@ function Frame() {
         {!body && <PhoneZone tz={zoneSet?.timeZone} save={tz => saveZone({ timeZone: tz })} real={source === 'real'} />}
         {/* P1119: a declined lead-spend charge, on every page until it's paid */}
         {!body && <SpendFailedBanner phone />}
+        {!body && route?.sub !== 'dialer' && <DialerUsageBanner phone />}
         {wait}
         {body
           ? <main className="ma-solo">{body}</main>

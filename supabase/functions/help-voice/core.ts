@@ -94,6 +94,8 @@ export interface RouteStore {
   // P916: a call to a Kinward number tries the caller's own agent first (deedstone.ts).
   deedstone?: DeedstoneInbound
   team?: TeamStore   // P1120: team agents' own numbers (team.ts)
+  // P1130: an agent's phone dialing in to start their Dialer (call-through). The call moves to dialer-voice.
+  dialer?: { through(from: string, to: string, callSid: string): Promise<{ ok?: boolean; session_id?: string } | null>; url(sessionId: string): string }
   // P932: the hold line and the AI front desk (frontdesk.ts). Without it callers wait in the conference as before.
   frontDesk?: FrontDeskStore & { settings(): Promise<Parameters<typeof trackUrl>[0]> }
 }
@@ -193,6 +195,11 @@ async function inbound(store: Store, twilio: Twilio | null, env: Env, form: Reco
   if (!(await store.voiceLive())) return twiml('<Hangup/>')
   const callSid = form.CallSid || ''
   if (!SID.test(callSid)) return twiml('<Hangup/>')
+  // P1130: the agent's phone dialing in for their Dialer goes to dialer-voice (before anything else, any Kinward number).
+  if (route?.dialer) {
+    const d = await route.dialer.through(form.From || '', form.To || '', callSid).catch(() => null)
+    if (d?.ok && d.session_id) return twiml(`<Redirect method="POST">${xmlEsc(route.dialer.url(d.session_id))}</Redirect>`)
+  }
   // P1120: a team agent's own number: their call-through dial, or a client calling them back (team.ts).
   if (route?.team && twilio) {
     const t = await teamInbound(route.team, twilio, teamEnv(env), form)

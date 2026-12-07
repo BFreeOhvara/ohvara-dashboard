@@ -1,0 +1,145 @@
+/**
+ * P1130 the Dialer: one line, machine detection skips machines, a human joins the agent's conference, the agent's
+ * taps (start / pause / resume / stop / next), call-through hand-over.
+ * Run: node --test supabase/functions/_shared/dialer.test.ts
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { voiceEvent, callAction, dialNext, Refusal, type CallStore } from './dialer.ts'
+
+const S = 'd1130000-0000-4000-8000-000000000001'
+const C = 'd1130000-0000-4000-8000-0000000000c1'
+const ME = 'a1130000-0000-4000-8000-00000000000a'
+const env = { voiceUrl: 'https://x/functions/v1/dialer-voice' }
+
+function fakes(answers: Record<string, any> = {}, opts: { voiceLive?: boolean; session?: any; twilioStatus?: number } = {}) {
+  const calls: { fn: string; args: any }[] = []
+  const rest: { method: string; path: string; params: any }[] = []
+  const queue: Record<string, any[]> = {}
+  for (const [k, v] of Object.entries(answers)) queue[k] = Array.isArray(v) ? [...v] : [v]
+  const store: CallStore = {
+    async rpc(fn, args) {
+      calls.push({ fn, args })
+      const q = queue[fn]
+      if (!q) return null
+      return q.length > 1 ? q.shift() : q[0]
+    },
+    voiceLive: async () => opts.voiceLive ?? true,
+    session: async () => (opts.session === undefined ? { id: S, agent_id: ME, status: 'live' } : opts.session),
+  }
+  const twilio = async (method: string, path: string, params?: any) => {
+    rest.push({ method, path, params })
+    return { status: opts.twilioStatus ?? 201, data: { sid: 'CAlead1' } }
+  }
+  return { store, twilio, calls, rest }
+}
+const body = async (r: Response) => await r.text()
+const q = (o: Record<string, string>) => new URLSearchParams(o)
+
+test('dialNext: one claimed lead, machine detection on, the callback and TwiML urls carry the call id', async () => {
+  const f = fakes({ dialer_claim_next: { ok: true, call_id: C, phone: '+15125550101', from: '+15125550120', ring_secs: 25 } })
+  const r = await dialNext(f.store, f.twilio, env, S)
+  assert.deepEqual(r, { dialing: true, call_id: C })
+  const call = f.rest[0]
+  assert.equal(call.path, '/Calls.json')
+  assert.equal(call.params.MachineDetection, 'Enable')
+  assert.equal(call.params.To, '+15125550101')
+  assert.equal(call.params.From, '+15125550120')
+  assert.match(call.params.Url, /step=lead&c=/)
+  assert.match(call.params.StatusCallback, /step=lead_leg&c=/)
+  assert.ok(f.calls.some(c => c.fn === 'dialer_call_sid' && c.args.p_sid === 'CAlead1'))
+})
+
+test('dialNext: nothing ready says why; a Twilio refusal marks the call failed and tries the next', async () => {
+  const none = fakes({ dialer_claim_next: { ok: false, reason: 'later', waiting: 4 } })
+  assert.deepEqual(await dialNext(none.store, none.twilio, env, S), { dialing: false, reason: 'later', waiting: 4 })
+  const bad = fakes({ dialer_claim_next: [{ ok: true, call_id: C, phone: '+1', from: '+2' }, { ok: false, reason: 'none' }] }, { twilioStatus: 400 })
+  const r = await dialNext(bad.store, bad.twilio, env, S)
+  assert.equal(r.dialing, false)
+  assert.ok(bad.calls.some(c => c.fn === 'dialer_call_done' && c.args.p_twilio_status === 'failed'))
+})
+
+test('voice agent: the agent goes live, the first dial starts, they sit in dialer-<session> and end it when they leave', async () => {
+  const f = fakes({ dialer_agent_on: { ok: true }, dialer_claim_next: { ok: true, call_id: C, phone: '+15125550101', from: '+15125550120' } })
+  const x = await body(await voiceEvent(f.store, f.twilio, env, q({ step: 'agent', s: S }), { CallSid: 'CAagent' }))
+  assert.match(x, new RegExp(`<Conference[^>]*endConferenceOnExit="true"[^>]*>dialer-${S}</Conference>`))
+  assert.match(x, /statusCallbackEvent="end"/)
+  assert.equal(f.rest.length, 1, 'one lead dialed')
+  const stale = fakes({ dialer_agent_on: { ok: false } })
+  assert.match(await body(await voiceEvent(stale.store, stale.twilio, env, q({ step: 'agent', s: S }), {})), /not waiting/)
+})
+
+test('voice lead: a machine is hung up without connecting; a human joins the conference (team notice first)', async () => {
+  const m = fakes({})
+  assert.match(await body(await voiceEvent(m.store, m.twilio, env, q({ step: 'lead', c: C }), { AnsweredBy: 'machine_start' })), /<Hangup\/>/)
+  assert.equal(m.calls.length, 0, 'a machine never reaches dialer_human')
+  const h = fakes({ dialer_human: { ok: true, conference: `dialer-${S}`, notice: 'This call may be monitored for quality.' } })
+  const x = await body(await voiceEvent(h.store, h.twilio, env, q({ step: 'lead', c: C }), { AnsweredBy: 'human' }))
+  assert.match(x, /<Say>This call may be monitored for quality.<\/Say><Dial><Conference[^>]*endConferenceOnExit="false"/)
+  const gone = fakes({ dialer_human: { ok: false, agent: 'Ana' } })
+  assert.match(await body(await voiceEvent(gone.store, gone.twilio, env, q({ step: 'lead', c: C }), { AnsweredBy: 'unknown' })),
+    /Kinward Protection calling for Ana.*<Hangup\/>/)
+})
+
+test('voice lead_leg: not connected + session live = the next dial; connected = wait for the agent', async () => {
+  const skip = fakes({ dialer_call_done: { ok: true, connected: false, session_status: 'live', session_id: S }, dialer_claim_next: { ok: false, reason: 'none' } })
+  await voiceEvent(skip.store, skip.twilio, env, q({ step: 'lead_leg', c: C }), { CallStatus: 'no-answer' })
+  assert.ok(skip.calls.some(c => c.fn === 'dialer_claim_next'))
+  const talk = fakes({ dialer_call_done: { ok: true, connected: true, session_status: 'live', session_id: S } })
+  await voiceEvent(talk.store, talk.twilio, env, q({ step: 'lead_leg', c: C }), { CallStatus: 'completed', CallDuration: '95' })
+  assert.ok(!talk.calls.some(c => c.fn === 'dialer_claim_next'))
+  assert.equal(talk.calls[0].args.p_secs, 95)
+  const paused = fakes({ dialer_call_done: { ok: true, connected: false, session_status: 'paused', session_id: S } })
+  await voiceEvent(paused.store, paused.twilio, env, q({ step: 'lead_leg', c: C }), { CallStatus: 'busy' })
+  assert.ok(!paused.calls.some(c => c.fn === 'dialer_claim_next'), 'paused: no next dial')
+})
+
+test('voice conf end: the session ends and a ringing lead is hung up', async () => {
+  const f = fakes({ dialer_session_end: { ok: true, lead_call_sids: ['CAring1'] } })
+  await voiceEvent(f.store, f.twilio, env, q({ step: 'conf', s: S }), { StatusCallbackEvent: 'conference-end' })
+  assert.deepEqual(f.rest.map(r => [r.path, r.params.Status]), [['/Calls/CAring1.json', 'completed']])
+  const other = fakes({})
+  await voiceEvent(other.store, other.twilio, env, q({ step: 'conf', s: S }), { StatusCallbackEvent: 'participant-join' })
+  assert.equal(other.calls.length, 0)
+})
+
+test('start: desktop rings the verified cell; app returns the number to dial; refusals in words', async () => {
+  const d = fakes({ dialer_session_open: { ok: true, session_id: S, cell: '+15125550199', from: '+15125550120', dial: null } })
+  const r = await callAction(d.store, d.twilio, env, ME, { action: 'start', via: 'desktop' })
+  assert.equal(r.session_id, S)
+  assert.equal(d.rest[0].params.To, '+15125550199')
+  assert.match(d.rest[0].params.Url, /step=agent&s=/)
+  const a = fakes({ dialer_session_open: { ok: true, session_id: S, dial: '+15125550120', wait_secs: 60 } })
+  const ra = await callAction(a.store, a.twilio, env, ME, { action: 'start', via: 'app' })
+  assert.equal(ra.dial, '+15125550120')
+  assert.equal(a.rest.length, 0, 'the app dials in itself')
+  const off = fakes({}, { voiceLive: false })
+  await assert.rejects(callAction(off.store, off.twilio, env, ME, { action: 'start' }), (e: Refusal) => e.code === 'calling_off')
+  const nod = fakes({ dialer_session_open: { ok: false, reason: 'no_dialer' } })
+  await assert.rejects(callAction(nod.store, nod.twilio, env, ME, { action: 'start' }), (e: Refusal) => e.code === 'no_dialer' && /Add the Dialer/.test(e.message))
+  const ring = fakes({ dialer_session_open: { ok: true, session_id: S, cell: '+1', from: '+2' } }, { twilioStatus: 500 })
+  await assert.rejects(callAction(ring.store, ring.twilio, env, ME, { action: 'start' }), (e: Refusal) => e.code === 'ring_failed')
+  assert.ok(ring.calls.some(c => c.fn === 'dialer_session_end'))
+})
+
+test('pause / resume / stop / next: own session only; next records the tap, hangs up a lead still on, dials again', async () => {
+  const notMine = fakes({}, { session: { id: S, agent_id: 'someone-else', status: 'live' } })
+  await assert.rejects(callAction(notMine.store, notMine.twilio, env, ME, { action: 'pause', session_id: S }), (e: Refusal) => e.status === 403)
+  const p = fakes({ dialer_session_set: { ok: true, status: 'paused' } })
+  assert.equal((await callAction(p.store, p.twilio, env, ME, { action: 'pause', session_id: S })).status, 'paused')
+  assert.ok(!p.calls.some(c => c.fn === 'dialer_claim_next'))
+  const res = fakes({ dialer_session_set: { ok: true, status: 'live' }, dialer_claim_next: { ok: false, reason: 'none' } })
+  await callAction(res.store, res.twilio, env, ME, { action: 'resume', session_id: S })
+  assert.ok(res.calls.some(c => c.fn === 'dialer_claim_next'))
+  const st = fakes({ dialer_session_end: { ok: true, agent_call_sid: 'CAagent', lead_call_sids: ['CAlead'] } })
+  await callAction(st.store, st.twilio, env, ME, { action: 'stop', session_id: S })
+  assert.deepEqual(st.rest.map(r => r.path).sort(), ['/Calls/CAagent.json', '/Calls/CAlead.json'])
+  const n = fakes({ dialer_call_outcome: { ok: true, call_sid: 'CAstillon' }, dialer_claim_next: { ok: true, call_id: C, phone: '+1', from: '+2' } })
+  const r = await callAction(n.store, n.twilio, env, ME, { action: 'next', session_id: S, call_id: C, outcome: 'follow_up' })
+  assert.equal(r.next.dialing, true)
+  assert.equal(n.rest[0].path, '/Calls/CAstillon.json')
+  await assert.rejects(callAction(n.store, n.twilio, env, ME, { action: 'next', session_id: S, call_id: C, outcome: 'maybe' }), (e: Refusal) => e.status === 400)
+  const pausedNext = fakes({ dialer_call_outcome: { ok: true } }, { session: { id: S, agent_id: ME, status: 'paused' } })
+  const rp = await callAction(pausedNext.store, pausedNext.twilio, env, ME, { action: 'next', session_id: S, call_id: C, outcome: 'sold' })
+  assert.deepEqual(rp.next, { dialing: false, reason: 'paused' })
+})

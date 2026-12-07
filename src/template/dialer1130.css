@@ -1,0 +1,100 @@
+/* P1130 — the Dialer (Dialer.jsx), the usage banner on every page and the Texts / Dialer / Both switch. Tokens only (DESIGN v16). */
+.dl-page { display: flex; flex-direction: column; gap: 16px; max-width: 880px; width: 100%; margin: 0 auto; }
+.dl-page.is-phone { gap: 12px; padding-bottom: 24px; }
+.dl-fine { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ov-mute); }
+
+/* 80% / 100% banner */
+.dl-usage { flex: none; display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 16px; border-radius: 16px;
+  border: 1px solid var(--ov-line); background: color-mix(in srgb, var(--ov-warn) 10%, var(--bg-surface)); }
+.dl-usage svg { flex: none; color: var(--ov-warn); }
+.dl-usage.is-over { background: color-mix(in srgb, var(--danger) 10%, var(--bg-surface)); }
+.dl-usage.is-over svg { color: var(--danger); }
+.dl-usage-t { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-usage-t b { font-size: 14px; font-weight: 600; color: var(--ov-hi); }
+.dl-usage-t small { font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
+.dl-usage.is-phone { position: fixed; left: 12px; right: 12px; bottom: var(--ma-end, 100px); z-index: 29; padding: 10px 12px; border-radius: 14px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ov-hi) 14%, transparent); }
+
+/* Meter */
+.dl-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dl-meter { flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dl-meter-l { display: flex; align-items: center; gap: 6px; color: var(--ov-hi); font-size: 14px; }
+.dl-meter-l svg { color: var(--ov-mute); }
+.dl-meter-bar { display: block; height: 8px; border-radius: 999px; background: var(--tp-tint, var(--ov-line)); overflow: hidden; }
+.dl-meter-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ov-up); transition: width .4s var(--fx-ease, ease); }
+.dl-meter.is-warn .dl-meter-bar i { background: var(--ov-warn); }
+.dl-meter.is-over .dl-meter-bar i { background: var(--danger); }
+.dl-meter small { font-size: 12.5px; color: var(--ov-mid); }
+.dl-lines { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.dl-lines small { font-size: 12px; color: var(--ov-mute); }
+
+/* Offer */
+.dl-offer { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.dl-offer header { display: flex; align-items: center; gap: 8px; color: var(--ov-hi); font-size: 16px; }
+.dl-offer p { margin: 0; color: var(--ov-mid); line-height: 1.5; font-size: 14px; }
+.dl-big { display: flex; align-items: baseline; gap: 4px; }
+.dl-big .tp-money { font-size: 32px; font-weight: 600; color: var(--ov-hi); }
+.dl-big small { color: var(--ov-mute); }
+.dl-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ov-mid); font-size: 13.5px; }
+.dl-offer > button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+
+/* The live tile */
+.dl-live { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.dl-live.is-on { border-color: color-mix(in srgb, var(--ov-up) 40%, var(--ov-line)); }
+.dl-start { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dl-ready { margin: 0; font-size: 15px; color: var(--ov-mid); }
+.dl-ready b { font-size: 22px; color: var(--ov-hi); margin-right: 4px; }
+.dl-go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 20px; }
+.dl-state { display: flex; align-items: flex-start; gap: 10px; }
+.dl-state > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dl-state b { color: var(--ov-hi); font-size: 15px; }
+.dl-state small { color: var(--ov-mid); font-size: 13px; line-height: 1.45; }
+.dl-dialin { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+
+/* The lead's card */
+.dl-lead { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ov-line); background: var(--bg-surface); }
+.dl-lead header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dl-lead header b { font-size: 17px; color: var(--ov-hi); }
+.dl-lead-type { font-size: 12.5px; color: var(--ov-mute); }
+.dl-lead-ph { font-size: 14px; color: var(--ov-hi); text-decoration: none; }
+.dl-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dl-facts li { font-size: 12.5px; color: var(--ov-mid); padding: 3px 8px; border-radius: 999px; background: var(--tp-tint, var(--ov-line)); }
+.dl-texts { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.dl-texts > b { font-size: 12.5px; color: var(--ov-mute); font-weight: 600; }
+.dl-texts > small { font-size: 13px; color: var(--ov-mute); }
+.dl-texts ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.dl-texts li { display: flex; flex-direction: column; gap: 2px; max-width: 90%; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; color: var(--ov-hi); background: var(--tp-tint, var(--ov-line)); }
+.dl-texts li small { font-size: 11.5px; color: var(--ov-mute); }
+.dl-texts li.is-them { align-self: flex-end; background: color-mix(in srgb, var(--ov-up) 12%, var(--bg-surface)); }
+
+/* Outcome taps + Pause / Stop */
+.dl-out { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dl-out button, .dl-ctl button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.dl-out button[data-result="sold"] { border-color: color-mix(in srgb, var(--ov-up) 50%, var(--ov-line)); color: var(--ov-hi); }
+.dl-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.dl-ctl button { flex: 1 1 140px; }
+.dl-ctl .dl-stop { color: var(--danger); }
+.dl-page.is-phone .dl-out { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .dl-out { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Campaigns, stats, plan */
+.dl-camps { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; }
+.dl-camps > b { color: var(--ov-hi); font-size: 14px; }
+.dl-camps > small { color: var(--ov-mute); font-size: 12.5px; }
+.dl-camps ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.dl-camps li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--ov-mid); }
+.dl-stats { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+.dl-stats-row { display: flex; flex-direction: column; gap: 6px; }
+.dl-stats-row > span { font-size: 12.5px; color: var(--ov-mute); font-weight: 600; }
+.dl-stats-row dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.dl-stats-row dl div { display: flex; flex-direction: column; gap: 2px; }
+.dl-stats-row dt { font-size: 12px; color: var(--ov-mute); }
+.dl-stats-row dd { margin: 0; font-size: 18px; color: var(--ov-hi); }
+.dl-manage { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; padding: 0 4px; }
+.dl-manage small { font-size: 12.5px; color: var(--ov-mute); }
+
+/* Texts / Dialer / Both on a campaign card */
+.dl-mode { display: flex; }
+.rx-dial { display: flex; gap: 12px; font-size: 12.5px; color: var(--ov-mute); }
+.rx-dial b { color: var(--ov-hi); }
+.dl-page.is-phone .dl-lines { flex-direction: row; align-items: center; gap: 8px; }

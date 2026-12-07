@@ -182,7 +182,7 @@ export function rowToContact(row, map) {
 export const REMOVED_ORDER = ['bad_number', 'duplicate', 'existing', 'unlicensed', 'dnc']
 export const REMOVED_LABEL = {
   bad_number: 'Bad or missing numbers',
-  duplicate: 'Duplicates in the list',
+  duplicate: 'Duplicates (twice in the list or already in a campaign)',
   existing: 'Already your leads or clients',
   unlicensed: 'States you’re not licensed in',
   dnc: 'On our do-not-call list',

@@ -1,0 +1,56 @@
+// P1130 — the Dialer, the real side (same shape as template/dialerSample.js SAMPLE_DIALER). my_dialer (migration 307) for
+// the page; dialer-call for the buttons that touch the phone line; dialer_subscribe / dialer_cancel for the add-on.
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+
+const subs = new Set()
+const bump = () => subs.forEach(f => f())
+let sessionId = null
+
+async function call(body) {
+  const { data, error } = await supabase.functions.invoke('dialer-call', { body })
+  if (error) {
+    let detail = null
+    try { detail = await error.context?.json?.() } catch { /* no body */ }
+    const x = new Error(detail?.error || 'Couldn’t reach the Dialer. Try again.')
+    x.code = detail?.code
+    throw x
+  }
+  bump()
+  return data
+}
+const rpc = async (fn, fallback) => {
+  const { data, error } = await supabase.rpc(fn)
+  if (error) { const x = new Error(error.message || fallback); x.code = error.hint || error.code; throw x }
+  bump()
+  return data
+}
+
+export const REAL_DIALER = {
+  source: 'real',
+  // fast = the Dialer page itself (every 2 s while a session is open); everywhere else once a minute (the banner).
+  useDialer({ fast = false } = {}) {
+    const [s, setS] = useState({ data: null, loading: true })
+    const refresh = useCallback(async () => {
+      const { data, error } = await supabase.rpc('my_dialer')
+      // Not applied yet (migration 307) reads as "opens soon", never an error on the page.
+      if (error) { setS({ data: { live: false, unavailable: true }, loading: false }); return }
+      sessionId = data?.session?.id || null
+      setS({ data, loading: false })
+    }, [])
+    useEffect(() => {
+      refresh()
+      subs.add(refresh)
+      const t = setInterval(refresh, fast ? 2000 : 60_000)
+      return () => { clearInterval(t); subs.delete(refresh) }
+    }, [refresh, fast])
+    return { ...s, refresh }
+  },
+  subscribe: () => rpc('dialer_subscribe', 'Couldn’t add the Dialer.'),
+  cancel: () => rpc('dialer_cancel', 'Couldn’t cancel the Dialer.'),
+  start: via => call({ action: 'start', via }).then(r => { sessionId = r?.session_id || sessionId; return r }),
+  pause: () => call({ action: 'pause', session_id: sessionId }),
+  resume: () => call({ action: 'resume', session_id: sessionId }),
+  stop: () => call({ action: 'stop', session_id: sessionId }),
+  next: (callId, outcome) => call({ action: 'next', session_id: sessionId, ...(callId ? { call_id: callId, outcome } : {}) }),
+}

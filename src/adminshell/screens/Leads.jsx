@@ -10,6 +10,7 @@ import { LEAD_LANES, STAGE_WORD, KIND_WORD, FOLLOW_OWNER, MATCH_WORD, stageTone,
 import { ConsentProof, UnassignedBlock } from './Compliance879'
 import { AiCallsView } from './AiCalls892'
 import { ReactivationView } from './Reactivation952'
+import { DialerAdmin } from './Dialer1130'
 import { knownFacts } from '../../template/agentView'
 
 // P849 — Leads (the inbounds page, on screen as Leads): every lead across every agent this week. P906: the board is
@@ -108,6 +109,7 @@ export default function Leads() {
       <div className="tp-page fx-page fx-leads adm-leads">
         <div className="fx-tools"><span className="tp-grow" />{viewSeg}</div>
         <ReactivationView />
+        <DialerAdmin />
       </div>
     )
   }

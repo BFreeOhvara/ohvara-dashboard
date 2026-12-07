@@ -66,7 +66,7 @@ import { type Stripe, StripeError } from '../_shared/fulfillmentPayouts.ts'
 
 export type Charge = {
   id: string; agent_id: string; key: string
-  kind: 'weekly' | 'change' | 'va_cost' | 'nightly' | 'plan_upgrade' | 'signup' | 'plan_month' | 'live_check' | 'reactivation' | 'product_add' | 'reactivation_delivery'; amount_cents: number
+  kind: 'weekly' | 'change' | 'va_cost' | 'nightly' | 'plan_upgrade' | 'signup' | 'plan_month' | 'live_check' | 'reactivation' | 'product_add' | 'reactivation_delivery' | 'dialer_month' | 'dialer_overage'; amount_cents: number
   attempts: number; stripe_pi: string | null; week_start: string; note: string | null; customer: string | null; recheck: boolean
   for_day?: string | null; spend_cents?: number | null; fee_cents?: number | null
   note?: string | null; tier_to?: string | null
@@ -113,7 +113,8 @@ export function outcomeOf(pi: any, liveOk = false): { status: 'paid' | 'processi
 export const DESCRIPTOR_SUFFIX = 'LEADS'
 // P921: a plan upgrade shows as OHVARA PLAN, its line "Upgrade to Pro, 15 days".
 // P933: the monthly plan shows as OHVARA PLAN too; the sign-up as OHVARA LEADS, the live check as OHVARA CHECK.
-export const suffixOf = (c: Charge) => (c.kind === 'plan_upgrade' || c.kind === 'plan_month' ? 'PLAN' : c.kind === 'live_check' ? 'CHECK' : DESCRIPTOR_SUFFIX)
+// P1130: the Dialer add-on (month and extra time) shows as OHVARA DIALER.
+export const suffixOf = (c: Charge) => (c.kind === 'dialer_month' || c.kind === 'dialer_overage' ? 'DIALER' : c.kind === 'plan_upgrade' || c.kind === 'plan_month' ? 'PLAN' : c.kind === 'live_check' ? 'CHECK' : DESCRIPTOR_SUFFIX)
 const usd = (cents: number | null | undefined) => `$${((cents ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 // P1116: a plan key from the price book (v4: 'leads'; v3: starter/growth/pro). The shape is checked here; the database
 // checks it against the agent's book (bad_tier) so a new price book never needs this file changed.
@@ -127,11 +128,14 @@ export const words = (c: Charge) =>
       : c.kind === 'signup' || c.kind === 'plan_month' || c.kind === 'product_add' ? (c.note || 'Ohvara plan')
         : c.kind === 'live_check' ? 'Ohvara live check ($1, refunded)'
           : c.kind === 'reactivation' || c.kind === 'reactivation_delivery' ? (c.note || 'Reactivation')
+          : c.kind === 'dialer_month' ? (c.note || 'Ohvara Dialer, one month')
+          : c.kind === 'dialer_overage' ? (c.note || 'Ohvara Dialer, extra time')
           : c.kind === 'change' ? 'Lead spend (raised this week)' : 'Lead spend, week of ' + c.week_start
 // Which catalog product a charge belongs to (P933 stripe_catalog), for Stripe's own reports.
 export const productOf = (c: Charge) =>
   c.kind === 'signup' || c.kind === 'product_add' ? 'ohvara_signup' : c.kind === 'plan_month' || c.kind === 'plan_upgrade' ? `ohvara_plan_${c.tier_to || 'servicing'}`
-    : c.kind === 'live_check' ? 'ohvara_live_check' : c.kind === 'reactivation' || c.kind === 'reactivation_delivery' ? 'ohvara_reactivation' : 'ohvara_lead_spend'
+    : c.kind === 'live_check' ? 'ohvara_live_check' : c.kind === 'reactivation' || c.kind === 'reactivation_delivery' ? 'ohvara_reactivation'
+    : c.kind === 'dialer_month' || c.kind === 'dialer_overage' ? 'ohvara_dialer' : 'ohvara_lead_spend'
 
 async function chargeOne(store: Store, stripe: Stripe, c: Charge, liveOk = false) {
   let pi: any = null

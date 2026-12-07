@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, CalendarClock, Ban, BadgeCheck } from 'lucide-react'
+import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, CalendarClock, Ban, BadgeCheck, Merge, Plus, PhoneOutgoing } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ModeSwitch } from './Dialer'
+import { paths } from './paths'
 import { OutcomePrompt } from './LeadOutcome'
 import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
@@ -31,6 +34,9 @@ import './react952.css'
 // P1123: the agent picks the list's lead type (one per file, required) and the texts match it. Only types whose texts
 // Ohvara has turned on are texted (mortgage protection now); another type uploads and starts, then waits, labelled
 // "Texts start once approved".
+// P1130: after the lead type, the upload asks "Add to a running campaign" (same type; the newest is picked) or "Start a
+// new campaign". Adding needs no card check (the campaign already passed one). Every upload and merge skips anyone
+// already in one of the agent's campaigns ("12 duplicates skipped"). Campaign cards get Texts / Dialer / Both and Merge.
 
 const FIELD_LABEL = Object.fromEntries(REACT_FIELDS.map(f => [f.key, f.label]))
 const OPTIONAL = new Set(['age', 'mortgage', 'lead_date', 'source'])
@@ -72,11 +78,17 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const [draft, setDraft] = useState(null) // the server's count once checked
   const [done, setDone] = useState(null)
   const [person, setPerson] = useState(ONE_EMPTY)
+  const [camp, setCamp] = useState(null) // null = the default (newest running campaign of the type), '' = a new campaign
+  const { lists: allLists = [] } = rx.useLists()
+  const running = useMemo(() => allLists.filter(l => l.status === 'working' && (l.lead_type || 'mortgage_protection') === ltype)
+    .sort((a, b) => String(b.started_at || b.created_at || '').localeCompare(String(a.started_at || a.created_at || ''))), [allLists, ltype])
+  const into = camp === null ? (running[0]?.id || '') : (running.some(l => l.id === camp) ? camp : '')
+  const target = running.find(l => l.id === into)
   const typed = one && person.name.trim() && person.phone.trim() && person.state ? person : null
   const oneRead = useMemo(() => (typed ? { rows: [[typed.name.trim(), typed.phone, typed.state, typed.age, typed.mortgage]], from: 'what you typed' } : null), [typed])
   if (one && read !== oneRead && (oneRead || read)) { setRead(oneRead); setHead(false); setMap(ONE_MAP); setDraft(null) }
 
-  const reset = () => { setPerson(ONE_EMPTY); setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
+  const reset = () => { setCamp(null); setPerson(ONE_EMPTY); setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
   const close = () => {
     // A list checked but not started is thrown away, so nothing is left half-made.
     if (draft && !done) rx.discard(draft.list_id).catch(() => {})
@@ -122,8 +134,14 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
       if (!d) {
         const rows = (clean.kept.concat(clean.removed)).map(c => ({ first: c.first, last: c.last, phone: c.phone || c.rawPhone, state: c.state || c.rawState,
           age: c.age, mortgage_cents: c.mortgage_cents, lead_date: c.lead_date, source: c.source }))
-        d = await rx.create(name.trim() || (one ? `Added by hand: ${person.name.trim()}` : 'Old leads'), rows, attest, existing, ltype)
+        d = await rx.create(name.trim() || (one ? `Added by hand: ${person.name.trim()}` : 'Old leads'), rows, attest, existing, ltype, into || null)
         setDraft(d)
+      }
+      // Added to a running campaign: it already passed its card check, so nothing more to start.
+      if (d.added) {
+        setDone({ ...d, into: target?.name || 'your campaign', waits: picked && !picked.live })
+        note(`Added to ${target?.name || 'your campaign'}`)
+        return
       }
       const r = await rx.start(d.list_id)
       setDone({ ...d, card: r?.card, waits: picked && !picked.live })
@@ -136,13 +154,15 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const footer = done
     ? <button type="button" className="tp-primary fx-accent" onClick={close}>Done</button>
     // P956: no payments inside the phone app (P775 rule); the card check happens on the website.
-    : read && !read.error && clean && isNativeApp() ? <small className="rx-fine">{NATIVE_BILLING_TEXT} Start this list there.</small>
+    : read && !read.error && clean && isNativeApp() && !into ? <small className="rx-fine">{NATIVE_BILLING_TEXT} Start this list there.</small>
     : read && !read.error && clean ? <>
       <label className="tp-check rx-attest"><input type="checkbox" checked={attest} onChange={e => setAttest(e.target.checked)} /><span>{REACT_ATTEST}</span></label>
       <button type="button" className="tp-primary fx-accent" disabled={!canStart} onClick={start}>
-        <ShieldCheck size={16} aria-hidden="true" />{busy ? 'Checking your card…' : fit.empty ? 'Nobody left to text' : 'Check card & start'}
+        {into ? <Plus size={16} aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />}
+        {busy ? (into ? 'Adding…' : 'Checking your card…') : fit.empty ? 'Nobody left to text' : into ? `Add to ${target?.name || 'campaign'}` : 'Check card & start'}
       </button>
-      <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call (a hot lead). Shows as OHVARA LEADS.</small>
+      {into ? <small className="rx-fine">Free to add. They join the campaign’s texts{target?.mode && target.mode !== 'texts' ? ' and Dialer' : ''}. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call. Shows as OHVARA LEADS.</small>
+      : <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call (a hot lead). Shows as OHVARA LEADS.</small>}
     </> : null
 
   return (
@@ -150,7 +170,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
       {done ? (
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
-          <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${done.callable.toLocaleString('en-US')} people ready to text`}</b>
+          <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${done.callable.toLocaleString('en-US')} people ${done.into ? `added to ${done.into}` : 'ready to text'}`}</b>
+          {done.duplicates > 0 && <p className="rx-dupes" data-testid="duplicates-skipped"><b className="tp-num">{done.duplicates.toLocaleString('en-US')}</b> {done.duplicates === 1 ? 'duplicate' : 'duplicates'} skipped.</p>}
           {done.waits && <p>{textsWaitLine(ltype)}</p>}
           <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
         </div>
@@ -159,12 +180,31 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
         <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
-          <select value={ltype} onChange={e => { setLtype(e.target.value); setDraft(null) }} aria-required="true">
+          <select value={ltype} onChange={e => { setLtype(e.target.value); setCamp(null); setDraft(null) }} aria-required="true">
             <option value="" disabled>Pick the lead type</option>
             {types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
           </select>
         </Field>
         {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
+        {picked && (
+          <fieldset className="rx-camp" aria-label="Which campaign">
+            <legend>Which campaign</legend>
+            <label className={`rx-camp-opt${into ? ' is-on' : ''}${running.length ? '' : ' is-off'}`}>
+              <input type="radio" name="rx-camp" checked={!!into} disabled={!running.length} onChange={() => { setCamp(running[0]?.id || ''); setDraft(null) }} />
+              <span><b>Add to a running campaign</b><small>{running.length ? 'They join its texts. Nobody already in it is added twice.' : `No running ${leadTypeLabel(ltype, true)} campaign yet.`}</small></span>
+            </label>
+            {into && running.length > 1 && (
+              <select className="rx-camp-pick" value={into} onChange={e => { setCamp(e.target.value); setDraft(null) }} aria-label="Running campaign">
+                {running.map(l => <option key={l.id} value={l.id}>{l.name} · {(l.callable || 0).toLocaleString('en-US')} people</option>)}
+              </select>
+            )}
+            {into && running.length === 1 && <small className="rx-camp-name">{target?.name}</small>}
+            <label className={`rx-camp-opt${!into ? ' is-on' : ''}`}>
+              <input type="radio" name="rx-camp" checked={!into} onChange={() => { setCamp(''); setDraft(null) }} />
+              <span><b>Start a new campaign</b><small>Its own card check and its own progress card.</small></span>
+            </label>
+          </fieldset>
+        )}
         {one ? (
           <div className="fx-form-grid rx-one">
             <Field label="Full name"><input value={person.name} onChange={e => setPerson(p => ({ ...p, name: e.target.value }))} autoComplete="off" /></Field>
@@ -174,7 +214,7 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
             <Field label="Mortgage amount, optional"><input value={person.mortgage} onChange={e => setPerson(p => ({ ...p, mortgage: e.target.value }))} inputMode="decimal" placeholder="$250,000" /></Field>
           </div>
         ) : <>
-        <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>
+        {!into && <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>}
         <div className="bi-import">
           <div className="bi-ways">
             <button type="button" className="bi-way" onClick={() => file.current?.click()}><Upload size={18} aria-hidden="true" /><b>Upload a CSV</b><small>Up to 5,000 people</small></button>
@@ -241,10 +281,21 @@ export function ReactivationCards() {
   const rx = useReactivation()
   const { lists = [] } = rx.useLists()
   const types = rx.useLeadTypes ? rx.useLeadTypes() : mergeLeadTypes(null)
-  const shown = lists.filter(l => l.status !== 'cancelled')
+  const shown = lists.filter(l => l.status !== 'cancelled' && l.status !== 'merged')
+  const [merging, setMerging] = useState(false)
+  // Merge needs two running (or not-yet-started) campaigns of one lead type.
+  const mergeable = Object.values(shown.filter(l => ['working', 'draft'].includes(l.status))
+    .reduce((m, l) => { const k = l.lead_type || 'mortgage_protection'; (m[k] = m[k] || []).push(l); return m }, {})).some(g => g.length > 1)
   return (
     <>
       <HotLeads rx={rx} />
+      {shown.length > 0 && (rx.merge || shown.some(l => l.mode && l.mode !== 'texts')) && (
+        <div className="rx-cards-bar">
+          {shown.some(l => l.mode && l.mode !== 'texts') && <Link to={paths.dialer()} className="tp-btn ov-ghost sm"><PhoneOutgoing size={14} aria-hidden="true" />Open the Dialer</Link>}
+          {rx.merge && mergeable && <button type="button" className="tp-btn ov-ghost sm" onClick={() => setMerging(true)}><Merge size={14} aria-hidden="true" />Merge campaigns</button>}
+        </div>
+      )}
+      {merging && <MergeDrawer rx={rx} lists={shown} onClose={() => setMerging(false)} />}
       {shown.length > 0 && (
         <div className="rx-cards" role="region" aria-label="Your imported lists">
           {shown.map(l => <ListCard key={l.id} l={l} rx={rx} live={types.find(t => t.key === (l.lead_type || 'mortgage_protection'))?.live ?? true} />)}
@@ -350,7 +401,73 @@ function ListCard({ l, rx, live = true }) {
         <dl className="rx-n">{N.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{(v || 0).toLocaleString('en-US')}</dd></div>)}</dl>
         <div className="rx-prog"><div className="rx-bar" role="progressbar" aria-label={`${pct}% texted`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div><small className="tp-num">{pct}% texted</small></div>
         {l.delivered > 0 && <small className="rx-fine">{l.delivered} delivered · <span className="tp-money">{usd0(l.charged_cents || 0)}</span> charged</small>}
+        {l.mode && l.mode !== 'texts' && l.dialer && <small className="rx-dial"><span>Dialed <b className="tp-num">{(l.dialer.dialed || 0).toLocaleString('en-US')}</b></span><span>Connected <b className="tp-num">{(l.dialer.connected || 0).toLocaleString('en-US')}</b></span></small>}
       </>}
+      {l.merged_count > 0 && <small className="rx-fine">{l.merged_count + 1} uploads merged into this campaign</small>}
+      {['working', 'draft', 'paused'].includes(l.status) && <ModeSwitch list={l} rx={rx} />}
     </article>
+  )
+}
+
+// P1130: Merge campaigns of one lead type. Everyone keeps their place in the texts; anyone in more than one is kept
+// once (furthest along) and never texted twice.
+function MergeDrawer({ rx, lists, onClose }) {
+  const note = useNote()
+  const groups = lists.filter(l => ['working', 'draft'].includes(l.status))
+    .reduce((m, l) => { const k = l.lead_type || 'mortgage_protection'; (m[k] = m[k] || []).push(l); return m }, {})
+  const typesWith = Object.keys(groups).filter(k => groups[k].length > 1)
+  const [type, setType] = useState(typesWith[0] || '')
+  const pool = (groups[type] || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+  const [picked, setPicked] = useState(() => new Set(pool.map(l => l.id)))
+  const [keep, setKeep] = useState(pool[0]?.id || '')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(null)
+  const chosen = pool.filter(l => picked.has(l.id))
+  const keepId = chosen.some(l => l.id === keep) ? keep : chosen[0]?.id
+  const toggle = id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const go = async () => {
+    setBusy(true)
+    try {
+      const r = await rx.merge(keepId, chosen.filter(l => l.id !== keepId).map(l => l.id))
+      setDone(r); note(r.duplicates ? `Merged. ${r.duplicates} duplicates skipped` : 'Merged')
+    } catch (e) { note(e.message) } finally { setBusy(false) }
+  }
+  const footer = done
+    ? <button type="button" className="tp-primary fx-accent" onClick={onClose}>Done</button>
+    : <button type="button" className="tp-primary fx-accent" disabled={busy || chosen.length < 2} onClick={go}><Merge size={16} aria-hidden="true" />{busy ? 'Merging…' : `Merge ${chosen.length} campaigns`}</button>
+  return (
+    <Drawer open onClose={onClose} title="Merge campaigns" sub="Campaigns of one lead type become one. Everyone keeps their place in the texts, and nobody gets a text twice." footer={footer}>
+      {done ? (
+        <div className="rx-done" role="status">
+          <CircleCheck size={28} aria-hidden="true" />
+          <b>Merged into {pool.find(l => l.id === keepId)?.name || 'one campaign'}</b>
+          <p className="rx-dupes" data-testid="duplicates-skipped"><b className="tp-num">{(done.duplicates || 0).toLocaleString('en-US')}</b> {done.duplicates === 1 ? 'duplicate' : 'duplicates'} skipped.</p>
+        </div>
+      ) : <>
+        {typesWith.length > 1 && (
+          <Field label="Lead type">
+            <select value={type} onChange={e => { const t = e.target.value; setType(t); const g = (groups[t] || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))); setPicked(new Set(g.map(l => l.id))); setKeep(g[0]?.id || '') }}>
+              {typesWith.map(k => <option key={k} value={k}>{leadTypeLabel(k)}</option>)}
+            </select>
+          </Field>
+        )}
+        <fieldset className="rx-merge" aria-label="Campaigns to merge">
+          <legend>Campaigns to merge</legend>
+          {pool.map(l => (
+            <label key={l.id} className="tp-check rx-merge-row">
+              <input type="checkbox" checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
+              <span><b>{l.name}</b><small>{(l.callable || 0).toLocaleString('en-US')} people · {l.status === 'draft' ? 'Not started' : 'Running'}</small></span>
+            </label>
+          ))}
+        </fieldset>
+        {chosen.length > 1 && (
+          <Field label="Keep the name and settings of" hint="Its Texts / Dialer / Both setting stays.">
+            <select value={keepId} onChange={e => setKeep(e.target.value)}>
+              {chosen.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </Field>
+        )}
+      </>}
+    </Drawer>
   )
 }

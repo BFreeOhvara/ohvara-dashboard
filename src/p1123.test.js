@@ -49,7 +49,7 @@ test('the drawer asks the type and sends it; nothing says every list is mortgage
   const drawer = readFileSync(new URL('./template/Reactivate.jsx', import.meta.url), 'utf8')
   const real = readFileSync(new URL('./hooks/reactivationReal.js', import.meta.url), 'utf8')
   assert.match(drawer, /label="Lead type"/)
-  assert.match(drawer, /rx\.create\(.*, ltype\)/)
+  assert.match(drawer, /rx\.create\(.*, ltype(, into \|\| null)?\)/) // P1130: + the running campaign it joins
   assert.match(drawer, /!!picked/, 'Start needs a picked type')
   assert.match(real, /p_lead_type: leadType/)
   assert.doesNotMatch(drawer, /Every list is mortgage protection/)

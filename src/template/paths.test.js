@@ -108,9 +108,9 @@ test('isShellPath', () => {
   const real = {
     overview: '/agent', leads: '/agent/leads', lead: '/agent/inbounds/abc', calendar: '/agent/calendar', clients: '/agent/clients',
     client: '/agent/clients/c1', submit: '/agent/submit', requestService: '/agent/request-service', activity: '/agent/activity',
-    billing: '/agent/billing', more: '/agent/more', settings: '/settings', messages: '/messages', team: '/agent/team',
+    billing: '/agent/billing', more: '/agent/more', settings: '/settings', messages: '/messages', team: '/agent/team', dialer: '/agent/dialer',
   }
-  assert.equal(Object.keys(SHELL_ROUTES).length, 14)
+  assert.equal(Object.keys(SHELL_ROUTES).length, 15)
   for (const key of Object.keys(SHELL_ROUTES)) {
     assert.ok(isShellPath(real[key]), real[key])
     assert.ok(isShellPath(real[key] + '/'), real[key] + '/')

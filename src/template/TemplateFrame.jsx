@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
-  Home, PhoneIncoming, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
+  Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
   Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle, UserPlus, Upload, ShieldPlus,
 } from 'lucide-react'
@@ -39,6 +39,7 @@ import { SlotPick } from './SlotPick'
 import { useClientZone } from './useClientZone'
 import { AGENT_TZ } from './data'
 import { SpendFailedBanner } from './SpendFailed'
+import { DialerUsageBanner } from './Dialer'
 import { useLiveSwitch } from './liveSwitch'
 import { LiveSwitchMenu } from './LiveToggle'
 import { ReactivateDrawer } from './Reactivate'
@@ -473,6 +474,8 @@ export default function TemplateFrame() {
         <i className="fx-hair" />
         <NavLink to={paths.messages()} className="fx-ri tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
         <NavLink to={paths.calendar()} className="fx-ri tp-wig" aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></NavLink>
+        {/* P1130: the Dialer */}
+        <NavLink to={paths.dialer()} className="fx-ri tp-wig" aria-label="Dialer" data-tip="Dialer" {...wig}><PhoneOutgoing size={18} /></NavLink>
         <i className="fx-hair" />
         {/* P1107: live transfers only exist with Leads */}
         <button type="button" className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'live'} aria-label={duty ? 'Taking live transfers: on' : 'Taking live transfers: off'} data-tip={duty ? 'Live transfers: on' : 'Live transfers: off'} {...wig} onClick={openLive}><Radio size={18} /><i aria-hidden="true" /></button>
@@ -488,6 +491,8 @@ export default function TemplateFrame() {
       <div className="tp-col fx-col">
         {/* P1119: a declined lead-spend charge shows on every page until it's paid */}
         <SpendFailedBanner />
+        {/* P1130: Dialer hours at 80% / 100%, on every page */}
+        {layout !== 'dialer' && <DialerUsageBanner />}
         <div className={`tp-head fx-head${page.leaving ? ' is-leaving' : ''}${layout === 'messages' ? ' is-quiet' : ''}`} key={`h-${page.key}`}>
           <RollTitle lines={title} />
           {stats.length > 0 && layout !== 'messages' && (

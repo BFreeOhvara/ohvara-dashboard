@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, Mail, MessageSquare, Voicemail, Smartphone, Play } from 'lucide-react'
 import { TEAM as api } from '../hooks/teamReal'
+import { talkTime } from '../lib/dialer.js'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
 import { REACT_DEFAULTS } from '../lib/reactivation'
@@ -176,12 +177,15 @@ function Stats() {
       {rows == null ? <p className="tp-sub">Loading…</p> : rows.length === 0 ? <Empty title="No agents yet" sub="Invite your first agent from the Invite tab." /> : (
         <div className="tm-scroll">
           <table className="tm-stats">
-            <thead><tr><th scope="col">Agent</th><th scope="col">Appointments</th><th scope="col">Live transfers</th><th scope="col">Show rate</th><th scope="col">Sales</th><th scope="col">Spend</th><th scope="col">Last active</th></tr></thead>
+            <thead><tr><th scope="col">Agent</th><th scope="col">Appointments</th><th scope="col">Live transfers</th><th scope="col">Show rate</th><th scope="col">Sales</th><th scope="col">Spend</th><th scope="col">Dials</th><th scope="col">Connects</th><th scope="col">Talk time</th><th scope="col">Dialer sold</th><th scope="col">Last active</th></tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.agent_id}>
                 <th scope="row"><span className="tm-who"><Avatar name={r.name} />{r.name}{r.leader && <Chip tone="blue">You</Chip>}</span></th>
                 <td className="tm-mono">{r.appointments}</td><td className="tm-mono">{r.transfers}</td><td className="tm-mono">{rate(r.show_rate)}</td>
-                <td className="tm-mono">{r.sales}</td><td className="tp-money">{money(r.spend_cents, true)}</td><td>{ago(r.last_active)}</td>
+                <td className="tm-mono">{r.sales}</td><td className="tp-money">{money(r.spend_cents, true)}</td>
+                {/* P1130: the Dialer's numbers for the period */}
+                <td className="tm-mono">{r.dialer?.dials ?? 0}</td><td className="tm-mono">{r.dialer?.connects ?? 0}</td>
+                <td className="tm-mono">{talkTime(r.dialer?.talk_secs)}</td><td className="tm-mono">{r.dialer?.sold ?? 0}</td><td>{ago(r.last_active)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -233,7 +237,7 @@ function LiveCalls() {
       <ul className="tp-list tm-list">{calls.map(c => (
         <li key={c.id} className={`fx-mrow${on?.id === c.id ? ' is-on' : ''}`}>
           <Avatar name={c.agent} />
-          <span className="tp-grow"><b>{c.agent} with {c.client}</b><small>{c.direction === 'in' ? 'Client called in' : 'Agent called out'} · <span className="tm-mono">{since(c.since)}</span></small></span>
+          <span className="tp-grow"><b>{c.agent} with {c.client}</b><small>{c.direction === 'in' ? 'Client called in' : c.direction === 'dialer' ? 'Dialer call' : 'Agent called out'} · <span className="tm-mono">{since(c.since)}</span></small></span>
           <Chip tone={c.status === 'live' ? 'green' : 'warn'}>{CALL_STATUS[c.status] || 'Ringing'}</Chip>
           <span className="tm-coach" role="group" aria-label={`Coach ${c.agent}`}>
             {COACH.map(m => (
