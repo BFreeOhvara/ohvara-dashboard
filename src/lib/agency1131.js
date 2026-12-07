@@ -1,0 +1,142 @@
+// P1131 — agency owners, as plain logic (no React). The network only goes through the `db` handed in (the supabase
+// client), so node --test can fake it. Screens: template/Agency1131.jsx (agent side), adminshell/screens/Agencies1131.jsx.
+// Migrations 308 (agencies, agency prices, the $299 plan) and 309 (the owner pays for things for his team) hold the rules.
+
+async function rpc(db, fn, args) {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) { const e = new Error(error.message || 'Something went wrong. Try again.'); e.code = error.hint || error.code; throw e }
+  return data
+}
+
+export const agencyApi = db => ({
+  mine: () => rpc(db, 'my_agency'),
+  teamPays: () => rpc(db, 'my_team_pays'),
+  start: ({ name, npn, size }) => rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size }),
+  cancel: () => rpc(db, 'agency_cancel'),
+  keep: () => rpc(db, 'agency_keep'),
+  retry: () => rpc(db, 'agency_retry'),
+  pay: (product, agentId, on) => rpc(db, 'agency_sponsor_set', { p_product: product, p_agent: agentId || null, p_on: on }),
+  remove: agentId => rpc(db, 'team_remove_member', { p_agent: agentId }),
+  leave: () => rpc(db, 'team_leave'),
+  find: contact => rpc(db, 'agency_find', { p_contact: contact }),
+  requestJoin: teamId => rpc(db, 'team_request_join', { p_team: teamId }),
+  // admin
+  admin: () => rpc(db, 'admin_agencies'),
+  adminSet: (teamId, action) => rpc(db, 'admin_agency_set', { p_team: teamId, p_action: action }),
+  saveSettings: s => rpc(db, 'admin_agency_settings_save', { p: s }),
+})
+
+// ── Words and numbers ──────────────────────────────────────────────────────────────────────────────────────────
+export const money = (c, cents = false) => (c == null ? '' : `$${(Number(c) / 100).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`)
+export const day = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')
+
+// Mirrors of the 308 seed (agency_settings). The server's values win wherever they're loaded.
+export const AGENCY_PRICES = {
+  plan_cents: 29900, delivered_cents: 1200, leads_monthly_cents: 59900, setup_fee_cents: 14900,
+  servicing_cents: 44900, servicing_base_clients: 100, servicing_step_cents: 29900, dialer_cents: 8900,
+}
+// The public and our-team columns (price book v4, migration 298 team settings, 307 Dialer) for the comparison table.
+export const PUBLIC_PRICES = { delivered_cents: 1500, leads_monthly_cents: 69900, setup_fee_cents: 29900, servicing_cents: 49900, servicing_step_cents: 29900, dialer_cents: 9900 }
+export const HOUSE_PRICES = { delivered_cents: 1000, leads_monthly_cents: 49900, setup_fee_cents: 0, servicing_cents: 39900, dialer_cents: 7900 }
+
+export const SIZES = [{ key: '1-5', label: '1 to 5' }, { key: '6-15', label: '6 to 15' }, { key: '16-50', label: '16 to 50' }, { key: '50+', label: 'More than 50' }]
+
+// What an owner can pay for. monthly = billed with each agent's month; the rest as they happen.
+export const PRODUCTS = [
+  { key: 'dialer', label: 'Dialer', team: 'Team dialer', monthly: true, price: p => p.dialer_cents, unit: 'a month' },
+  { key: 'leads_monthly', label: 'Fresh leads monthly', team: 'Fresh leads monthly', monthly: true, price: p => p.leads_monthly_cents, unit: 'a month', needs: 'leads' },
+  { key: 'servicing', label: 'Servicing', team: 'Servicing', monthly: true, price: p => p.servicing_cents, unit: 'a month', needs: 'servicing' },
+  { key: 'uploaded_appts', label: 'Uploaded-lead appointments', team: 'Uploaded-lead appointments', monthly: false, price: p => p.delivered_cents, unit: 'each' },
+  { key: 'leads_spend', label: 'Fresh leads daily spend', team: 'Fresh leads daily spend', monthly: false, price: () => null, unit: 'as spent, +10%' },
+  { key: 'leads_setup', label: 'Fresh leads setup', team: 'Fresh leads setup', monthly: false, price: p => p.setup_fee_cents, unit: 'once' },
+]
+export const productOf = k => PRODUCTS.find(p => p.key === k)
+
+// The three-column table on ohvara.com and in the portal: Public / Agency / Our team.
+export function priceColumns(agency = AGENCY_PRICES, pub = PUBLIC_PRICES, house = HOUSE_PRICES) {
+  const step = c => (c?.servicing_step_cents ? ` (+${money(c.servicing_step_cents)}/100)` : '')
+  return [
+    { key: 'own', label: 'Uploaded leads, per appt / hot lead', pub: money(pub.delivered_cents), agency: money(agency.delivered_cents), house: money(house.delivered_cents) },
+    { key: 'fresh', label: 'Fresh leads, monthly', pub: money(pub.leads_monthly_cents), agency: money(agency.leads_monthly_cents), house: money(house.leads_monthly_cents) },
+    { key: 'setup', label: 'Fresh leads, setup', pub: money(pub.setup_fee_cents), agency: money(agency.setup_fee_cents), house: house.setup_fee_cents ? money(house.setup_fee_cents) : 'Waived' },
+    { key: 'spend', label: 'Fresh leads, spend', pub: '+10%', agency: '+10%', house: '+10%' },
+    { key: 'serv', label: 'Servicing, 100 clients', pub: `${money(pub.servicing_cents)}${step(pub)}`, agency: `${money(agency.servicing_cents)}${step(agency)}`, house: `${money(house.servicing_cents)} flat` },
+    { key: 'dialer', label: 'Dialer', pub: money(pub.dialer_cents), agency: money(agency.dialer_cents), house: money(house.dialer_cents) },
+  ]
+}
+
+// "Team dialer: 8 agents × $89 = $712/mo" (monthly) · "Uploaded-lead appointments: Cara · $12 each · $96 last 30 days".
+export function lineText(l) {
+  const p = productOf(l.product)
+  const name = l.scope === 'team' ? p?.team || l.product : `${p?.label || l.product} for ${l.agent || 'one agent'}`
+  if (l.monthly) {
+    const n = Number(l.count || 0)
+    const who = `${n} ${n === 1 ? 'agent' : 'agents'}`
+    if (l.product === 'servicing' && l.monthly_cents !== n * (l.unit_cents || 0)) return `${name}: ${who} = ${money(l.monthly_cents)}/mo`
+    return `${name}: ${who} × ${money(l.unit_cents)} = ${money(l.monthly_cents)}/mo`
+  }
+  const each = l.unit_cents != null ? `${money(l.unit_cents)} ${p?.unit || ''}`.trim() : p?.unit || ''
+  return `${name}: ${each} · ${money(l.paid_30d_cents || 0)} last 30 days`
+}
+export const ROSTER_LINE = 'You’re billed for everyone on your team. Remove agents who leave.'
+
+export function billTotal(bill) {
+  const plan = Number(bill?.plan_cents || 0)
+  const items = Number(bill?.monthly_cents || 0)
+  return { plan, items, total: plan + items }
+}
+
+// Status of the owner's agency, in words, with the tone for its chip.
+export const STATUS = {
+  pending: ['warn', 'Not paid yet'], active: ['green', 'On'], past_due: ['rose', 'Card declined'], canceling: ['mute', 'Ending'],
+  paused: ['mute', 'Paused by Ohvara'], ended: ['mute', 'Off'], removed: ['rose', 'Turned off'],
+}
+export const isOn = s => s === 'active' || s === 'past_due' || s === 'canceling'
+
+export function statusLine(team) {
+  if (!team) return ''
+  switch (team.status) {
+    case 'pending': return 'Your first $299 hasn’t gone through yet. Check your card and try again.'
+    case 'active': return `Renews ${day(team.period_end)}.`
+    case 'past_due': return `Your card was declined. Update it by ${day(team.grace_until)} to keep your team on.`
+    case 'canceling': return `Ends ${day(team.period_end)}. Your agents were told; they go to public prices at their next bill.`
+    case 'paused': return 'Ohvara paused your team. Your team tools are locked. Contact support.'
+    case 'removed': return 'Ohvara turned your team off. Contact support.'
+    default: return 'Your team is off. Your agents pay public prices. Start it again any time.'
+  }
+}
+
+// Start a team: what's wrong with the form, field by field ({} = good to go).
+export function startErrors({ name, npn, size }) {
+  const e = {}
+  const n = String(name || '').trim()
+  if (n.length < 2 || n.length > 60) e.name = 'Give your team a name (2 to 60 characters).'
+  if (!/^\d{1,10}$/.test(String(npn || '').replace(/\D/g, '')) || !String(npn || '').trim()) e.npn = 'Enter your NPN (numbers only).'
+  if (!SIZES.some(s => s.key === size)) e.size = 'Pick about how many agents.'
+  return e
+}
+// The server's refusal (hint) in words for the Start a team form.
+export const START_REFUSAL = {
+  no_card: 'Add a card in Billing first. Your $299 goes on it.',
+  on_team: 'You’re on a team. Leave it first (Billing, Team), then start your own.',
+  leader: 'You already lead a team.',
+  on: 'Your team is already on.',
+  removed: 'Ohvara turned your team off. Contact support.',
+  paused: 'Ohvara paused your team. Contact support.',
+}
+
+// Who a product is paid for on the roster: 'team', 'agent' or null. The owner never (his own card pays his own).
+export function coverOf(bill, product, agentId) {
+  const lines = bill?.lines || []
+  if (lines.some(l => l.product === product && l.scope === 'team' && l.status !== 'ended')) return 'team'
+  if (lines.some(l => l.product === product && l.scope === 'agent' && l.agent_id === agentId && l.status !== 'ended')) return 'agent'
+  return null
+}
+
+// What an agent's team pays for them, as "Paid by <team>" words (Billing).
+export function paidByWords(pays) {
+  const items = (pays?.items || []).map(i => productOf(i.product)?.label || i.product)
+  if (!pays?.team || !items.length) return ''
+  return `${pays.team} pays for: ${items.join(', ')}.`
+}
+export const paysFor = (pays, product) => (pays?.items || []).some(i => i.product === product)

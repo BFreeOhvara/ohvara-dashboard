@@ -36,18 +36,18 @@ insert into push_devices (profile_id, token, platform) values ('a1023000-0000-40
 select set_eq($$ select type from notification_types where fires and 'agent' = any(roles) $$,
   array['live_transfer','appointment_booked','appointment_soon','transfer_missed','appointment_rebooked',
         'client_payment_failed','billing_charge_failed','message','reactivation_hot_lead',
-        'team_join_request','team_joined','team_text','team_voicemail','dialer_usage'], 'agent: exactly the 8 + P1100''s hot lead alert + P1120''s 4 team alerts + P1130''s Dialer hours');
+        'team_join_request','team_joined','team_text','team_voicemail','dialer_usage','agency_notice'], 'agent: exactly the 8 + P1100''s hot lead alert + P1120''s 4 team alerts + P1130''s Dialer hours + P1131''s team notices');
 select set_eq($$ select type from notification_types where fires and 'fulfillment' = any(roles) $$,
   array['va_ring','new_client','task_due','va_save_call','call_soon','call_handed_to_you','call_not_started','message',
         'client_request','shift_soon','missed_strike','paid','pay_problem'], 'VA: the 12 (booked call starting covers two types)');
 select set_eq($$ select type from notification_types where fires and 'admin' = any(roles) $$,
   array['agent_ready','billing_payment_problem','message','rep_strikes','payout_problem','job_failed','bug_report','time_to_hire'],
   'admin: exactly the 8');
-select set_eq($$ select type from notification_types where email_via is not null $$, array['billing_charge_failed','job_failed','dialer_usage'],
+select set_eq($$ select type from notification_types where email_via is not null $$, array['billing_charge_failed','job_failed','dialer_usage','agency_notice'],
   'email only for your payment failed, something broke and (P1130) Dialer hours at 80% / 100%');
 select set_eq($$ select type from notification_types where fires and not can_mute $$,
   array['live_transfer','va_ring','client_payment_failed','billing_charge_failed','va_save_call','call_not_started','billing_payment_problem',
-        'reactivation_hot_lead','dialer_usage'],
+        'reactivation_hot_lead','dialer_usage','agency_notice'],
   'urgent ones cannot be muted');
 select is((select count(*)::int from notification_types where fires and not in_bell), 2, 'only the two ringing calls skip the bell');
 
@@ -88,7 +88,7 @@ select matches((select title || ' ' || detail from notifications where type = 't
 -- ── 4. mute ─────────────────────────────────────────────────────────────────
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a1023000-0000-4000-8000-00000000000a","role":"authenticated"}';
-select is(jsonb_array_length(public.my_notification_list()), 14, 'agent settings list has the 8 + the hot lead alert (P1100) + 4 team alerts (P1120) + Dialer hours (P1130)');
+select is(jsonb_array_length(public.my_notification_list()), 15, 'agent settings list has the 8 + the hot lead alert (P1100) + 4 team alerts (P1120) + Dialer hours (P1130) + team notices (P1131)');
 select lives_ok($$ select public.set_notification_mute('appointment_booked', true) $$, 'agent mutes New appointment booked');
 select throws_ok($$ select public.set_notification_mute('billing_charge_failed', true) $$, '22023', 'This one can''t be muted', 'payment failed can''t be muted');
 select throws_ok($$ select public.set_notification_mute('job_failed', true) $$, '22023', 'Not a notification you get', 'not another role''s type');

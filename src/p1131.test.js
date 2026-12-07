@@ -1,0 +1,153 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import {
+  agencyApi, priceColumns, lineText, startErrors, statusLine, coverOf, paidByWords, paysFor, billTotal, AGENCY_PRICES,
+  PUBLIC_PRICES, HOUSE_PRICES, PRODUCTS, STATUS, isOn, ROSTER_LINE, START_REFUSAL,
+} from './lib/agency1131.js'
+import { sampleBill, sampleAgency, SAMPLE_SPONSORS } from './template/agencySample.js'
+
+const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
+const sql308 = read('../supabase/migrations/308_p1131_agencies.sql')
+const sql309 = read('../supabase/migrations/309_p1131_team_pays.sql')
+
+test('agency prices: the portal mirror matches the 308 seed (Brayden, Dec 6-7)', () => {
+  for (const [k, v] of Object.entries(AGENCY_PRICES)) {
+    const m = sql308.match(new RegExp(`\\b${k}\\s+int not null default (\\d+)`))
+    assert.ok(m, `${k} in agency_settings`)
+    assert.equal(Number(m[1]), v, k)
+  }
+  assert.equal(AGENCY_PRICES.plan_cents, 29900)
+  assert.equal(AGENCY_PRICES.delivered_cents, 1200)
+  assert.equal(AGENCY_PRICES.leads_monthly_cents, 59900)
+  assert.equal(AGENCY_PRICES.setup_fee_cents, 14900)
+  assert.equal(AGENCY_PRICES.servicing_cents, 44900)
+  assert.equal(AGENCY_PRICES.dialer_cents, 8900)
+})
+
+test('the three price columns: Public / Agency / Our team', () => {
+  const rows = Object.fromEntries(priceColumns().map(r => [r.key, r]))
+  assert.deepEqual([rows.own.pub, rows.own.agency, rows.own.house], ['$15', '$12', '$10'])
+  assert.deepEqual([rows.fresh.pub, rows.fresh.agency, rows.fresh.house], ['$699', '$599', '$499'])
+  assert.deepEqual([rows.setup.pub, rows.setup.agency, rows.setup.house], ['$299', '$149', 'Waived'])
+  assert.deepEqual([rows.spend.pub, rows.spend.agency, rows.spend.house], ['+10%', '+10%', '+10%'])
+  assert.equal(rows.serv.agency, '$449 (+$299/100)')
+  assert.equal(rows.serv.house, '$399 flat')
+  assert.deepEqual([rows.dialer.pub, rows.dialer.agency, rows.dialer.house], ['$99', '$89', '$79'])
+  assert.equal(PUBLIC_PRICES.dialer_cents, 9900)
+  assert.equal(HOUSE_PRICES.dialer_cents, 7900)
+})
+
+test('bill lines read the way Brayden wrote them', () => {
+  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, count: 8, unit_cents: 8900, monthly_cents: 71200 }), 'Team dialer: 8 agents × $89 = $712/mo')
+  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, count: 1, unit_cents: 8900, monthly_cents: 8900 }), 'Team dialer: 1 agent × $89 = $89/mo')
+  assert.equal(lineText({ product: 'servicing', scope: 'team', monthly: true, count: 2, unit_cents: 44900, monthly_cents: 119700 }), 'Servicing: 2 agents = $1,197/mo')
+  assert.equal(lineText({ product: 'uploaded_appts', scope: 'agent', agent: 'Cara', monthly: false, unit_cents: 1200, paid_30d_cents: 9600 }),
+    'Uploaded-lead appointments for Cara: $12 each · $96 last 30 days')
+  assert.equal(ROSTER_LINE, 'You’re billed for everyone on your team. Remove agents who leave.')
+  assert.deepEqual(billTotal({ plan_cents: 29900, monthly_cents: 71200 }), { plan: 29900, items: 71200, total: 101100 })
+})
+
+test('sample bill: team dialer for everyone but the owner, monthly items only for agents who have them', () => {
+  const b = sampleBill(SAMPLE_SPONSORS)
+  const dialer = b.lines.find(l => l.product === 'dialer')
+  assert.equal(dialer.count, 8)
+  assert.equal(dialer.monthly_cents, 8 * 8900)
+  const withLeads = sampleBill([{ id: 'x', product: 'leads_monthly', agent_id: null, status: 'active' }])
+  assert.equal(withLeads.lines[0].count, 5)   // Ana, Ben, Dev, Fay, Hana have Fresh leads
+  assert.equal(sampleAgency('none').team, null)
+  assert.equal(sampleAgency('past_due').failed, 1)
+})
+
+test('Start a team form: name, NPN, size', () => {
+  assert.deepEqual(startErrors({ name: 'Summit Life', npn: '1234567', size: '6-15' }), {})
+  const e = startErrors({ name: 'S', npn: 'abc', size: '' })
+  assert.ok(e.name && e.npn && e.size)
+  assert.ok(startErrors({ name: 'x'.repeat(61), npn: '1', size: '1-5' }).name)
+  for (const hint of ['no_card', 'on_team', 'leader', 'on', 'removed', 'paused']) {
+    assert.ok(sql308.includes(`hint = '${hint}'`), `server hint ${hint}`)
+    assert.ok(START_REFUSAL[hint], `words for ${hint}`)
+  }
+})
+
+test('status words and what counts as on', () => {
+  for (const s of ['pending', 'active', 'past_due', 'canceling', 'paused', 'ended', 'removed']) {
+    assert.ok(STATUS[s], s)
+    assert.ok(sql308.includes(`'${s}'`), `${s} in the status check`)
+  }
+  assert.deepEqual(['active', 'past_due', 'canceling'].map(isOn), [true, true, true])
+  assert.deepEqual(['pending', 'paused', 'ended', 'removed'].map(isOn), [false, false, false, false])
+  assert.match(statusLine({ status: 'past_due', grace_until: '2026-12-10' }), /declined/)
+  assert.match(statusLine({ status: 'canceling', period_end: '2026-12-20' }), /public prices/)
+})
+
+test('who is covered, and the agent’s "Paid by" words', () => {
+  const bill = { lines: [{ product: 'dialer', scope: 'team', status: 'active' }, { product: 'servicing', scope: 'agent', agent_id: 'b', status: 'ending' }] }
+  assert.equal(coverOf(bill, 'dialer', 'a'), 'team')
+  assert.equal(coverOf(bill, 'servicing', 'b'), 'agent')
+  assert.equal(coverOf(bill, 'servicing', 'c'), null)
+  const pays = { team: 'Summit', items: [{ product: 'dialer' }, { product: 'uploaded_appts' }] }
+  assert.equal(paidByWords(pays), 'Summit pays for: Dialer, Uploaded-lead appointments.')
+  assert.equal(paysFor(pays, 'dialer'), true)
+  assert.equal(paysFor(pays, 'servicing'), false)
+  assert.equal(paidByWords({ team: null, items: [] }), '')
+})
+
+test('every product an owner can pay for is one the server knows', () => {
+  for (const p of PRODUCTS) assert.ok(sql309.includes(`'${p.key}'`), p.key)
+  assert.equal(PRODUCTS.length, 6)
+})
+
+test('the API calls the 308/309 functions with their argument names', async () => {
+  const calls = []
+  const db = { rpc: async (fn, args) => { calls.push([fn, args]); return { data: { ok: true }, error: null } } }
+  const api = agencyApi(db)
+  await api.start({ name: 'S', npn: '1', size: '1-5' })
+  await api.pay('dialer', null, true)
+  await api.pay('servicing', 'a1', false)
+  await api.remove('a2')
+  await api.find('o@x.com')
+  await api.adminSet('t1', 'pause')
+  assert.deepEqual(calls, [
+    ['agency_start', { p_name: 'S', p_npn: '1', p_size: '1-5' }],
+    ['agency_sponsor_set', { p_product: 'dialer', p_agent: null, p_on: true }],
+    ['agency_sponsor_set', { p_product: 'servicing', p_agent: 'a1', p_on: false }],
+    ['team_remove_member', { p_agent: 'a2' }],
+    ['agency_find', { p_contact: 'o@x.com' }],
+    ['admin_agency_set', { p_team: 't1', p_action: 'pause' }],
+  ])
+  for (const [fn] of calls) assert.ok(sql308.includes(`function public.${fn}(`) || sql309.includes(`function public.${fn}(`), fn)
+  const bad = agencyApi({ rpc: async () => ({ data: null, error: { message: 'Add a card in Billing first', hint: 'no_card' } }) })
+  await assert.rejects(bad.start({}), e => e.code === 'no_card')
+})
+
+test('wiring: Billing, Settings, Team page, both shells and admin show the agency pieces', () => {
+  const billing = read('./template/screens/Billing.jsx')
+  assert.match(billing, /<TeamPaysCard \/><StartTeamCard \/>/)
+  assert.match(billing, /Paid by \{pays\.team\}/)
+  assert.match(read('./template/screens/Settings.jsx'), /<StartTeamCard \/>/)
+  const team = read('./template/Team1120.jsx')
+  assert.match(team, /key: 'billing', label: 'Billing'/)
+  assert.match(team, /<TeamBilling \/>/)
+  assert.match(team, /<JoinAgency \/>/)
+  assert.match(read('./template/TemplateFrame.jsx'), /<AgencyDueBanner \/>/)
+  assert.match(read('./template/m/MobileFrame.jsx'), /<AgencyDueBanner phone \/>/)
+  assert.match(read('./adminshell/screens/Agents.jsx'), /\['agencies', 'Agencies'\]/)
+  // No copyable invite link anywhere in the agency screens (invites by email or text only).
+  assert.doesNotMatch(read('./template/Agency1131.jsx'), /navigator\.clipboard|copy link/i)
+})
+
+test('server: no text messages for agency billing, the owner’s card pays, anon locked out', () => {
+  assert.doesNotMatch(sql308 + sql309, /sms_send|send_sms|send_text|twilio_send/i)
+  assert.match(sql309, /coalesce\(c\.payer_id, c\.agent_id\)/)
+  for (const fn of ['agency_start', 'agency_cancel', 'agency_keep', 'agency_retry', 'team_leave', 'team_remove_member', 'agency_find',
+    'admin_agencies', 'admin_agency_set', 'admin_agency_settings_save']) {
+    assert.match(sql308, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon;`), fn)
+  }
+  for (const fn of ['agency_sponsor_set', 'my_agency', 'my_team_pays']) {
+    assert.match(sql309, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon;`), fn)
+  }
+  for (const fn of ['agency_tick', 'agency_charge_result', 'agency_end', 'agency_sponsor_result', 'dialer_start_for', 'agency_covers']) {
+    assert.match(sql308 + sql309, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon, authenticated;`), fn)
+  }
+})

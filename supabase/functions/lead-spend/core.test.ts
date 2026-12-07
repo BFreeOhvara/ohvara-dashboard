@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handle, outcomeOf, runCharges, words, cardOf, type Charge, type Store } from './core.ts'
+import { handle, outcomeOf, runCharges, words, cardOf, suffixOf, productOf, type Charge, type Store } from './core.ts'
 import { StripeError, type Stripe } from '../_shared/fulfillmentPayouts.ts'
 
 const AGENT = 'a8840000-0000-4000-8000-00000000000a'
@@ -576,4 +576,14 @@ test('P955: product_add charges straight away; reactivation is added with no cha
   assert.equal(m.rpcs.filter(x => x.name === 'billing_product_add').length, 0)
   const bad = await handle(userReq({ action: 'product_add', product: 'crm' }), world([]).store, null, 'sk_test_x')
   assert.equal(bad.status, 400)
+})
+
+test('P1131: the Agency plan and what an owner pays for his team read OHVARA TEAM', () => {
+  const c = (kind: string, note: string | null = null) => ({ kind, note } as unknown as Charge)
+  assert.equal(suffixOf(c('agency_month')), 'TEAM')
+  assert.equal(suffixOf(c('agency_sponsor')), 'TEAM')
+  assert.equal(words(c('agency_month')), 'Ohvara Agency plan, one month')
+  assert.equal(words(c('agency_sponsor', 'Team dialer for Cara')), 'Team dialer for Cara')
+  assert.equal(productOf(c('agency_month')), 'ohvara_agency')
+  assert.equal(productOf(c('agency_sponsor')), 'ohvara_agency_team')
 })

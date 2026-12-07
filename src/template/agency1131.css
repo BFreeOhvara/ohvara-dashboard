@@ -1,0 +1,44 @@
+/* P1131 — agency owners (Agency1131.jsx, adminshell Agencies1131.jsx). Tokens only (DESIGN.md). Money in JetBrains Mono. */
+.ag-card .tm-row { margin-top: 2px; }
+.ag-scroll { overflow-x: auto; }
+.ag-prices { min-width: 420px; }
+.ag-prices td.tm-pub { text-decoration: none; }
+.ag-form { display: flex; flex-direction: column; gap: 14px; }
+.ag-refusal { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--danger); font-size: 13.5px; }
+.ag-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.ag-bill { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ag-status { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--ov-line); border-radius: 12px; }
+.ag-status.is-past_due { border-color: var(--danger-bd, var(--danger)); }
+.ag-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.ag-sum > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--ov-line); border-radius: 12px; }
+.ag-sum small { color: var(--ov-mute); font-size: 12px; }
+.ag-sum b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; color: var(--ov-hi); }
+.ag-sum em { font-style: normal; color: var(--ov-mid); font-size: 12.5px; }
+.ag-roster-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ov-mid); font-size: 13.5px; }
+
+.ag-items, .ag-charges, .ag-pays { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ag-items li, .ag-charges li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ov-line); border-radius: 12px; }
+.ag-items li.is-on { border-color: var(--accent); background: var(--ov-data-a-tint); }
+.ag-items li span, .ag-charges li span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-items b, .ag-charges b { color: var(--ov-hi); font-size: 14px; }
+.ag-items small, .ag-charges small { color: var(--ov-mid); font-size: 12.5px; }
+.ag-items small, .ag-charges .tp-money { font-variant-numeric: tabular-nums; }
+.ag-charges .tp-money { font-family: var(--font-mono); }
+.ag-ending { color: var(--ov-mute) !important; }
+.ag-pays li { color: var(--ov-mid); font-size: 13px; }
+
+.ag-roster { min-width: 640px; }
+.ag-roster th small.ag-joined { display: block; color: var(--ov-mute); font-weight: 500; font-size: 12px; }
+.ag-roster td .tp-chip { margin: 0 4px 4px 0; }
+.ag-roster .tm-acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.ag-payfor { min-width: 150px; }
+.ag-end { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+.ag-join { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+/* The owner's declined-card banner reuses the P1119 banner look (.sf-note, spendFailed1119.css). */
+
+@media (max-width: 560px) {
+  .ag-items li, .ag-charges li { flex-wrap: wrap; }
+  .ag-sum b { font-size: 18px; }
+}

@@ -26,6 +26,9 @@ import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
 import { TeamCard } from '../Team1120'
+import { StartTeamCard, TeamPaysCard } from '../Agency1131'
+import { useTeamPays } from '../useAgency'
+import { paysFor } from '../../lib/agency1131.js'
 import { useDialerSide } from '../data'
 import { usageOf, usd as dUsd, shortDay, priceLine } from '../../lib/dialer.js'
 import { PhoneOutgoing } from 'lucide-react'
@@ -284,15 +287,17 @@ const CHARGE_ICON = { lead: Wallet, plan: Layers, setup: BadgeCheck, reactivatio
 // P1130: the Dialer add-on on Billing: plan, hours used this month, and where to add or manage it.
 function DialerCard() {
   const { data: d } = useDialerSide().useDialer()
+  const pays = useTeamPays()
   if (!d || d.unavailable) return null
   const sub = d.subscription && d.subscription.status !== 'ended' ? d.subscription : null
   const u = usageOf(d.usage)
+  const team = paysFor(pays, 'dialer')
   return (
     <section className="fx-tile fx-s5 bl-dialer" aria-label="Dialer">
-      <header className="bl-dialer-h"><PhoneOutgoing size={16} aria-hidden="true" /><b>Dialer</b>{sub && <Chip tone={sub.status === 'past_due' ? 'rose' : sub.status === 'canceling' ? 'mute' : 'green'}>{sub.status === 'past_due' ? 'Payment failed' : sub.status === 'canceling' ? `Ends ${shortDay(sub.cancel_at)}` : 'On'}</Chip>}</header>
+      <header className="bl-dialer-h"><PhoneOutgoing size={16} aria-hidden="true" /><b>Dialer</b>{team && <Chip tone="blue">Paid by {pays.team}</Chip>}{sub && <Chip tone={sub.status === 'past_due' ? 'rose' : sub.status === 'canceling' ? 'mute' : 'green'}>{sub.status === 'past_due' ? 'Payment failed' : sub.status === 'canceling' ? `Ends ${shortDay(sub.cancel_at)}` : 'On'}</Chip>}</header>
       {sub ? <>
-        <p className="bl-dialer-l"><span className="tp-money">{dUsd(sub.price_cents)}</span>/mo · <span className="tp-num">{u.line}</span></p>
-        <small className="bl-dialer-f">Extra time <span className="tp-money">{dUsd(sub.overage_cents_per_hour)}</span> an hour, billed at month end. Renews {shortDay(sub.period_end)}.</small>
+        <p className="bl-dialer-l">{team ? <>Your team pays</> : <><span className="tp-money">{dUsd(sub.price_cents)}</span>/mo</>} · <span className="tp-num">{u.line}</span></p>
+        <small className="bl-dialer-f">Extra time <span className="tp-money">{dUsd(sub.overage_cents_per_hour)}</span>{team ? ' an hour, billed to your team at month end. ' : ' an hour, billed at month end. '}Renews {shortDay(sub.period_end)}.</small>
       </> : <small className="bl-dialer-f">{priceLine(d.price)}.</small>}
       <Link to={paths.dialer()} className="tp-btn ov-ghost sm">{sub ? 'Open the Dialer' : 'Add the Dialer'}</Link>
     </section>
@@ -479,8 +484,9 @@ export default function Billing() {
           {leads && b.pending && <small className="bl-pending">{b.pending.starts}</small>}
         </div>
       </section>
-      {/* P1120: Join the team (public agents) or Team prices (team agents). Real data only. */}
-      {real && <section className="fx-tile fx-s7" aria-label="Team"><TeamCard /></section>}
+      {/* P1120: Join the team (public agents) or Team prices (team agents). Real data only.
+          P1131: Build your own team / your agency (owners), Paid by your team (agency agents). */}
+      <section className="fx-tile fx-s7" aria-label="Team">{real && <TeamCard />}<TeamPaysCard /><StartTeamCard /></section>
       <DialerCard />
 
       {/* Payment method and the next charge */}

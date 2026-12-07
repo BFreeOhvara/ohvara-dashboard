@@ -1,0 +1,327 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, UserMinus, Check, Search, CircleAlert, Users } from 'lucide-react'
+import { paths } from './paths'
+import { Chip, Drawer, Field, Seg, Switch, useNote, Empty } from './kit'
+import { Select } from './Select'
+import { useAgency, useTeamPays } from './useAgency'
+import { useMyTeam } from './useMyTeam'
+import { useDataSource } from './data'
+import { sampleAgency } from './agencySample'
+import {
+  priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES,
+} from '../lib/agency1131.js'
+import './agency1131.css'
+
+// P1131 — agency owners, agent side. Any agent can Start a team ($299 a month): once paid they're an Agency Owner with
+// every Team Leader tool (P1120), agency prices for themselves and their agents, and a team billing page where they can
+// pay for things for one agent or the whole team. Agents on an agency see what their team pays for.
+
+// Public / Agency (and our own team, on the website) price table.
+export function AgencyPrices({ prices = AGENCY_PRICES, house = false }) {
+  const rows = priceColumns(prices)
+  return (
+    <div className="ag-scroll">
+      <table className="tm-prices ag-prices">
+        <thead><tr><th scope="col">Product</th><th scope="col">Public</th><th scope="col">Agency</th>{house && <th scope="col">Our team</th>}</tr></thead>
+        <tbody>{rows.map(r => (
+          <tr key={r.key}><th scope="row">{r.label}</th><td className="tp-money tm-pub">{r.pub}</td><td className="tp-money">{r.agency}</td>{house && <td className="tp-money">{r.house}</td>}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  )
+}
+
+// ── Start a team (Billing and Settings) ────────────────────────────────────────────────────────────────────────
+export function StartTeamCard() {
+  const { data: mine } = useMyTeam()
+  const { data: a, api, refresh, real } = useAgency()
+  const [open, setOpen] = useState(false)
+  const note = useNote()
+  const [busy, setBusy] = useState(false)
+  if (!a || a.member) return null
+  if (mine?.team && mine.team.kind !== 'agency') return null          // on our own team (TeamCard says so)
+  if (mine?.team && mine.team.kind === 'agency' && !mine.leader) return null   // an agent on someone's agency
+  const t = a.team
+  if (t && isOn(t.status)) {
+    const [tone, word] = STATUS[t.status]
+    return (
+      <section className="tm-card ag-card" aria-labelledby="ag-own-h">
+        <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b id="ag-own-h" className="tp-grow">{t.name}</b><Chip tone={tone}>{word}</Chip></div>
+        <p className="tp-sub">You{'’'}re an Agency Owner. {statusLine(t)}</p>
+        <div className="tm-row"><Link to={`${paths.team()}?tab=billing`} className="tp-btn ov-ghost sm">Team billing</Link><Link to={`${paths.team()}?tab=invite`} className="tp-btn ov-ghost sm">Invite agents</Link></div>
+      </section>
+    )
+  }
+  const again = t && (t.status === 'ended' || t.status === 'pending')
+  const locked = t && (t.status === 'paused' || t.status === 'removed')
+  const retry = async () => {
+    setBusy(true)
+    try { await api.start({ name: t.name, npn: t.npn, size: t.size }); await refresh(); note(real ? 'Trying your card again' : 'Paid. You’re an Agency Owner. Sample only') } catch (e) { note(START_REFUSAL[e.code] || e.message) }
+    setBusy(false)
+  }
+  return (
+    <section className="tm-card ag-card" aria-labelledby="ag-start-h">
+      <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b id="ag-start-h" className="tp-grow">{t ? t.name : 'Build your own team'}</b>
+        {t ? <Chip tone={STATUS[t.status][0]}>{STATUS[t.status][1]}</Chip> : <Chip tone="blue"><span className="tp-money">{money(a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents)}</span>/mo</Chip>}</div>
+      <p className="tp-sub">{t ? statusLine(t) : 'Run your own team on Ohvara. Invite your agents by email or text: everyone on your team, you included, gets agency prices, and you can pay for things for them, like the Dialer.'}</p>
+      {!t && <AgencyPrices prices={a.prices} />}
+      {!locked && (
+        <div className="tm-row">
+          {t?.status === 'pending'
+            ? <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={retry}><RotateCcw size={15} aria-hidden="true" />Try my card again</button>
+            : <button type="button" className="tp-primary fx-accent" onClick={() => setOpen(true)}><Building2 size={15} aria-hidden="true" />{again ? 'Start my team again' : 'Start a team'}</button>}
+        </div>
+      )}
+      <StartDrawer open={open} onClose={() => setOpen(false)} prev={t} card={a.card} price={a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents} />
+    </section>
+  )
+}
+
+function StartDrawer({ open, onClose, prev, card, price }) {
+  const { api, refresh, real } = useAgency()
+  const note = useNote()
+  const nav = useNavigate()
+  const [f, setF] = useState({ name: prev?.name || '', npn: prev?.npn || '', size: prev?.size || '' })
+  const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [refusal, setRefusal] = useState('')
+  const errs = startErrors(f)
+  const set = k => e => setF(x => ({ ...x, [k]: k === 'npn' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value }))
+  const go = async () => {
+    setTried(true); setRefusal('')
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    try {
+      const r = await api.start({ name: f.name.trim(), npn: f.npn, size: f.size })
+      await refresh()
+      onClose()
+      if (r?.status === 'active') { note(real ? 'You’re an Agency Owner. Invite your agents' : 'You’re an Agency Owner. Sample only'); nav(`${paths.team()}?tab=${real ? 'invite' : 'billing'}`) }
+      else note('Paying your $299 now. Your team turns on the moment it goes through')
+    } catch (e) { setRefusal(START_REFUSAL[e.code] || e.message) }
+    setBusy(false)
+  }
+  return (
+    <Drawer open={open} onClose={onClose} title="Start a team" sub={`Agency plan, ${money(price)} a month`}
+      footer={<>
+        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}><CreditCard size={15} aria-hidden="true" />{busy ? 'Paying…' : `Pay ${money(price)} and start`}</button>
+        <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>
+      </>}>
+      <div className="ag-form">
+        <Field label="Team name" hint={tried && errs.name}><input className="tp-input" value={f.name} maxLength={60} onChange={set('name')} aria-invalid={tried && !!errs.name} /></Field>
+        <Field label="Your NPN" hint={tried && errs.npn ? errs.npn : 'Your National Producer Number'}><input className="tp-input tp-num" inputMode="numeric" value={f.npn} onChange={set('npn')} aria-invalid={tried && !!errs.npn} /></Field>
+        <div className="tp-field"><span>About how many agents?</span><Seg label="About how many agents" value={f.size} onChange={k => setF(x => ({ ...x, size: k }))} options={SIZES} />{tried && errs.size && <small>{errs.size}</small>}</div>
+        <p className="tp-sub">{card ? `${money(price)} goes on your ${card} now, then every month. ` : 'Add a card in Billing first. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
+        {refusal && <p className="ag-refusal" role="alert"><CircleAlert size={15} aria-hidden="true" />{refusal}</p>}
+      </div>
+    </Drawer>
+  )
+}
+
+// ── The owner's team billing (Team page, Billing tab) ──────────────────────────────────────────────────────────
+export function TeamBilling() {
+  const { data: a, api, refresh, real } = useAgency()
+  const note = useNote()
+  const [busy, setBusy] = useState('')
+  const [confirm, setConfirm] = useState(null)   // { kind: 'cancel' } | { kind: 'remove', who }
+  if (!a) return <p className="tp-sub">Loading…</p>
+  const t = a.team
+  if (!t) return <Empty title="No team yet" sub="Start a team from Billing to get agency prices and pay for things for your agents." />
+  const run = async (key, fn, ok) => {
+    setBusy(key)
+    try { await fn(); await refresh(); note(real ? ok : `${ok}. Sample only`) } catch (e) { note(e.message) }
+    setBusy('')
+  }
+  const [tone, word] = STATUS[t.status] || STATUS.ended
+  const on = isOn(t.status)
+  const bill = a.bill || { lines: [], monthly_cents: 0 }
+  const tot = billTotal(bill)
+  const teamLine = p => bill.lines.find(l => l.product === p && l.scope === 'team')
+  const agentLines = bill.lines.filter(l => l.scope === 'agent')
+  const agents = (a.roster || []).filter(r => !r.owner)
+  return (
+    <div className="ag-bill">
+      <section className={`ag-status is-${t.status}`} aria-label="Agency plan" role={t.status === 'past_due' ? 'alert' : undefined}>
+        <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b className="tp-grow">{t.name}</b><Chip tone={tone}>{word}</Chip></div>
+        <p className="tp-sub">{statusLine(t)}</p>
+        <div className="tm-row">
+          {t.status === 'past_due' && <>
+            <button type="button" className="tp-primary fx-accent" disabled={!!busy} onClick={() => run('retry', api.retry, 'Trying your card again')}><RotateCcw size={15} aria-hidden="true" />Try my card again</button>
+            <Link to={paths.billing()} className="tp-btn ov-ghost"><CreditCard size={15} aria-hidden="true" />Update card</Link>
+          </>}
+          {t.status === 'canceling' && <button type="button" className="tp-primary fx-accent" disabled={!!busy} onClick={() => run('keep', api.keep, 'Your team stays on')}><Check size={15} aria-hidden="true" />Keep my team</button>}
+          {!on && t.status !== 'paused' && t.status !== 'removed' && <Link to={paths.billing()} className="tp-primary fx-accent">Start my team again</Link>}
+        </div>
+      </section>
+
+      {on && <>
+        <section className="ag-sum" aria-label="Your monthly bill">
+          <div><small>Agency plan</small><b className="tp-money">{money(tot.plan)}</b></div>
+          <div><small>Team items, a month</small><b className="tp-money">{money(tot.items)}</b></div>
+          <div><small>About a month in all</small><b className="tp-money">{money(tot.total)}</b><em>{t.status === 'canceling' ? `Ends ${day(t.period_end)}` : `Next bill ${day(t.period_end)}`}</em></div>
+        </section>
+        <p className="ag-roster-line"><Users size={15} aria-hidden="true" />{ROSTER_LINE}</p>
+
+        <h3 className="tm-h3">Pay for your whole team</h3>
+        <p className="tp-sub">Billed to your card at agency prices, with each agent{'’'}s own month (as they happen for appointments and spend). Agents who join later are covered from the day they join. Turning one off ends it at the end of your month; your agents are told.</p>
+        <ul className="ag-items">
+          {PRODUCTS.map(p => {
+            const l = teamLine(p.key)
+            const ending = l?.status === 'ending'
+            const price = p.price(a.prices || AGENCY_PRICES)
+            return (
+              <li key={p.key} data-product={p.key} className={l ? 'is-on' : ''}>
+                <span className="tp-grow"><b>{p.team}</b>
+                  <small>{l ? lineText(l) : `${price != null ? `${money(price)} ` : ''}${p.unit}${p.needs ? `, for agents who have ${p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}` : ''}`}</small>
+                  {ending && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
+                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => run(p.key, () => api.pay(p.key, null, v), v ? `You pay ${p.team} for your team` : `${p.team} ends ${day(t.period_end)}`)} />
+              </li>
+            )
+          })}
+        </ul>
+
+        {agentLines.length > 0 && <>
+          <h3 className="tm-h3">For one agent</h3>
+          <ul className="ag-items">
+            {agentLines.map(l => (
+              <li key={l.id} className="is-on"><span className="tp-grow"><b>{productOf(l.product)?.label} · {l.agent}</b><small>{lineText(l)}</small>{l.status === 'ending' && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
+                {l.status !== 'ending' && <button type="button" className="tp-btn ov-ghost sm" disabled={!!busy} onClick={() => run(l.id, () => api.pay(l.product, l.agent_id, false), `Ends ${day(t.period_end)}`)}>Stop paying</button>}
+              </li>
+            ))}
+          </ul>
+        </>}
+
+        <h3 className="tm-h3">Your roster <span className="tp-num">({(a.roster || []).length})</span></h3>
+        <div className="tm-scroll">
+          <table className="tm-stats ag-roster">
+            <thead><tr><th scope="col">Agent</th><th scope="col">Has</th><th scope="col">You pay for</th><th scope="col"><span className="ag-vh">Actions</span></th></tr></thead>
+            <tbody>{(a.roster || []).map(r => (
+              <tr key={r.agent_id}>
+                <th scope="row">{r.owner ? 'You' : r.name}<small className="ag-joined">{r.owner ? 'Owner' : `Joined ${day(r.joined_at)}`}</small></th>
+                <td>{['leads', 'servicing', 'dialer'].filter(k => r.has?.[k]).map(k => <Chip key={k} tone="mute">{k === 'leads' ? 'Fresh leads' : k === 'servicing' ? 'Servicing' : 'Dialer'}</Chip>)}</td>
+                <td>{r.owner ? <small className="tp-sub">Your own card</small> : (r.covered?.length ? r.covered.map(k => <Chip key={k} tone={coverOf(bill, k, r.agent_id) === 'team' ? 'blue' : 'green'}>{productOf(k)?.label}</Chip>) : <small className="tp-sub">Nothing</small>)}</td>
+                <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} onPay={k => run(`pay-${r.agent_id}`, () => api.pay(k, r.agent_id, true), `You pay ${productOf(k)?.label} for ${r.name}`)} />}
+                  {!r.owner && <button type="button" className="fx-pillbtn" onClick={() => setConfirm({ kind: 'remove', who: r })}><UserMinus size={14} aria-hidden="true" />Remove</button>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        {agents.length === 0 && <p className="tm-hint"><UserPlus size={15} aria-hidden="true" />No agents yet. <Link to={`${paths.team()}?tab=invite`}>Invite your first one</Link>.</p>}
+      </>}
+
+      {a.charges?.length > 0 && <>
+        <h3 className="tm-h3">Team charges</h3>
+        <ul className="ag-charges">
+          {a.charges.slice(0, 12).map(c => (
+            <li key={c.id}><span className="tp-grow"><b>{c.kind === 'agency_month' ? 'Agency plan' : c.agent ? `${c.agent}` : 'Team'}</b><small>{c.note}</small></span>
+              <b className="tp-money">{money(c.cents, true)}</b><Chip tone={c.status === 'paid' ? 'green' : c.status === 'failed' ? 'rose' : 'mute'}>{c.status === 'paid' ? 'Paid' : c.status === 'failed' ? 'Declined' : 'Waiting'}</Chip></li>
+          ))}
+        </ul>
+      </>}
+
+      {on && t.status !== 'canceling' && (
+        <div className="ag-end"><button type="button" className="tp-btn ov-ghost" onClick={() => setConfirm({ kind: 'cancel' })}><LogOut size={15} aria-hidden="true" />Cancel my team</button></div>
+      )}
+
+      <Drawer open={!!confirm} onClose={() => setConfirm(null)} center
+        title={confirm?.kind === 'cancel' ? 'Cancel your team?' : `Remove ${confirm?.who?.name}?`}
+        sub={confirm?.kind === 'cancel' ? `It stays on to ${day(t.period_end)}` : 'They come off your bill from now'}
+        footer={<>
+          <button type="button" className="tp-primary fx-accent" disabled={!!busy} onClick={async () => {
+            const c = confirm; setConfirm(null)
+            if (c.kind === 'cancel') await run('cancel', api.cancel, `Your team ends ${day(t.period_end)}`)
+            else await run('remove', () => api.remove(c.who.agent_id), `${c.who.name} is off your team`)
+          }}>{confirm?.kind === 'cancel' ? 'Cancel my team' : 'Remove'}</button>
+          <button type="button" className="tp-btn ov-ghost" onClick={() => setConfirm(null)}>Keep</button>
+        </>}>
+        <p className="tp-sub">{confirm?.kind === 'cancel'
+          ? 'Your agents are told now. From then they pay public prices at their next bill, everything you pay for them stops, and your team tools lock. Your roster stays, so you can start again later.'
+          : 'They go to public prices from their next bill and anything you pay for them stops (a Dialer you paid for runs to the end of their month). They can join again if you invite them.'}</p>
+      </Drawer>
+    </div>
+  )
+}
+
+function PayFor({ agent, bill, busy, onPay }) {
+  const open = PRODUCTS.filter(p => !coverOf(bill, p.key, agent.agent_id) && (!p.needs || agent.has?.[p.needs]))
+  if (!open.length) return null
+  return <Select className="ag-payfor" label={`Pay for something for ${agent.name}`} value="" disabled={busy} placeholder="Pay for…"
+    options={open.map(p => ({ value: p.key, label: p.label }))} onChange={v => v && onPay(v)} />
+}
+
+// ── An agent on an agency: what their team pays for, and leaving ───────────────────────────────────────────────
+export function TeamPaysCard() {
+  const pays = useTeamPays()
+  const { data: mine, refresh } = useMyTeam()
+  const { api, real } = useAgency()
+  const note = useNote()
+  const [leaving, setLeaving] = useState(false)
+  if (!pays?.team) return null
+  const words = paidByWords(pays)
+  return (
+    <section className="tm-card ag-card" aria-labelledby="ag-pays-h">
+      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="ag-pays-h" className="tp-grow">Paid by {pays.team}</b>{pays.team_ends ? <Chip tone="mute">Ends {day(pays.team_ends)}</Chip> : <Chip tone="green">Agency prices</Chip>}</div>
+      <p className="tp-sub">{words || 'Your team doesn’t pay for anything for you right now. You get agency prices on everything you buy.'} You{'’'}re not charged for what your team pays.</p>
+      {pays.items?.some(i => i.ends_on) && <ul className="ag-pays">{pays.items.filter(i => i.ends_on).map(i => <li key={i.product}>{productOf(i.product)?.label}: your team stops paying {day(i.ends_on)}. Keep it on your card, or turn it off before then.</li>)}</ul>}
+      {mine?.team?.kind === 'agency' || !real
+        ? <div className="tm-row"><button type="button" className="tp-btn ov-ghost sm" onClick={() => setLeaving(true)}><LogOut size={14} aria-hidden="true" />Leave the team</button></div> : null}
+      <Drawer open={leaving} onClose={() => setLeaving(false)} center title={`Leave ${pays.team}?`} sub="Public prices from your next bill"
+        footer={<><button type="button" className="tp-primary fx-accent" onClick={async () => {
+          setLeaving(false)
+          try { await api.leave(); await refresh(); note(real ? 'You left the team' : 'You left the team. Sample only') } catch (e) { note(e.message) }
+        }}>Leave the team</button><button type="button" className="tp-btn ov-ghost" onClick={() => setLeaving(false)}>Stay</button></>}>
+        <p className="tp-sub">Anything your team pays for you stops (a team-paid Dialer runs to the end of your month, then you can keep it on your own card). Your leads and clients stay yours.</p>
+      </Drawer>
+    </section>
+  )
+}
+
+// A public agent joining someone's agency: found by the owner's email or phone (there's no public list of agencies).
+export function JoinAgency() {
+  const { data: mine } = useMyTeam()
+  const { api, real } = useAgency()
+  const note = useNote()
+  const [q, setQ] = useState('')
+  const [found, setFound] = useState(undefined)
+  const [busy, setBusy] = useState(false)
+  if (real && (!mine || mine.team || mine.leader || mine.request || mine.own_agency)) return null
+  const look = async () => {
+    setBusy(true)
+    try { setFound(await api.find(q.trim())) } catch (e) { note(e.message) }
+    setBusy(false)
+  }
+  const ask = async () => {
+    setBusy(true)
+    try { await api.requestJoin(found.id); note(real ? `Request sent to ${found.name}` : `Request sent to ${found.name}. Sample only`); setFound(undefined); setQ('') } catch (e) { note(e.message) }
+    setBusy(false)
+  }
+  return (
+    <div className="ag-join">
+      <small className="tp-sub">Joining someone{'’'}s agency? Enter the owner{'’'}s email or phone.</small>
+      <div className="tm-row">
+        <input className="tp-input" aria-label="Agency owner’s email or phone" placeholder="owner@email.com or phone" value={q} onChange={e => { setQ(e.target.value); setFound(undefined) }} />
+        <button type="button" className="tp-btn ov-ghost" disabled={busy || q.trim().length < 5} onClick={look}><Search size={15} aria-hidden="true" />Find</button>
+      </div>
+      {found === null && <small className="tp-sub">No agency found for that. Check it with the owner, or ask them to invite you.</small>}
+      {found && <div className="tm-row"><b className="tp-grow">{found.name}</b><button type="button" className="tp-primary fx-accent sm" disabled={busy} onClick={ask}>Ask to join</button></div>}
+    </div>
+  )
+}
+
+// The shell banner for an owner whose card was declined (every page, like the declined-night banner).
+export function AgencyDueBanner({ phone = false }) {
+  const src = useDataSource()
+  const { data: mine } = useMyTeam()
+  // Sample: the preview's ?agency=past_due shows it; real: the owner's own agency.
+  const own = src === 'real' ? mine?.own_agency
+    : typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('agency') === 'past_due' ? sampleAgency('past_due').team : null
+  if (!own || own.status !== 'past_due') return null
+  return (
+    <div className={`sf-note${phone ? ' is-phone' : ''}`} role="alert" data-notice="agency">
+      <CircleAlert size={18} className="sf-ic" aria-hidden="true" />
+      <span className="sf-t"><b>Your team{'’'}s card was declined</b><small>Update it by {day(own.grace_until)} to keep {own.name} on. Your agents were given a heads-up.</small></span>
+      <span className="sf-acts"><Link to={`${paths.team()}?tab=billing`} className="tp-primary fx-accent sm">Fix it</Link></span>
+    </div>
+  )
+}

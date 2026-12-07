@@ -39,6 +39,7 @@ import { SlotPick } from './SlotPick'
 import { useClientZone } from './useClientZone'
 import { AGENT_TZ } from './data'
 import { SpendFailedBanner } from './SpendFailed'
+import { AgencyDueBanner } from './Agency1131'
 import { DialerUsageBanner } from './Dialer'
 import { useLiveSwitch } from './liveSwitch'
 import { LiveSwitchMenu } from './LiveToggle'
@@ -491,6 +492,7 @@ export default function TemplateFrame() {
       <div className="tp-col fx-col">
         {/* P1119: a declined lead-spend charge shows on every page until it's paid */}
         <SpendFailedBanner />
+        <AgencyDueBanner />
         {/* P1130: Dialer hours at 80% / 100%, on every page */}
         {layout !== 'dialer' && <DialerUsageBanner />}
         <div className={`tp-head fx-head${page.leaving ? ' is-leaving' : ''}${layout === 'messages' ? ' is-quiet' : ''}`} key={`h-${page.key}`}>

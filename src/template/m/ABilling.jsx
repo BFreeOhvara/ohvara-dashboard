@@ -106,6 +106,8 @@ function BillingSummary({ app, native }) {
       <p className="ma-cap is-out">Change something</p>
       <div className="ma-glass ma-list">
         <Row onClick={() => app.open(`${window.location.pathname}?full=1`)} title="Plan, products and card" sub={native ? NATIVE_BILLING_TEXT : 'Edit plan, products, card, receipts, pause'} />
+        {/* P1131: start your own team (Agency plan) or see what your team pays for you, on the full Billing page. */}
+        {!native && <Row onClick={() => app.open(`${window.location.pathname}?full=1`)} title="Your team" sub="Build your own team, or see what your team pays for" />}
       </div>
     </SubPage>
   )

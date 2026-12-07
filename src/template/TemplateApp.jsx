@@ -15,6 +15,7 @@ import Activity from './screens/Activity'
 import Billing from './screens/Billing'
 import Settings from './screens/Settings'
 import DialerPage from './Dialer'
+import TeamPage from './Team1120'
 import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
@@ -70,6 +71,8 @@ export default function TemplateApp() {
             <Route path="activity" element={<Activity />} />
             <Route path="billing" element={<Billing />} />
             <Route path="dialer" element={<DialerPage />} />
+            {/* P1131: sample team billing for an agency owner (?agency=active|past_due|canceling|pending|ended). */}
+            <Route path="team" element={<TeamPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="more" element={<Pick d={More} m={MMore} />} />
           </Route>

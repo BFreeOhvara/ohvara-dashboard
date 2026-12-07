@@ -10,6 +10,8 @@ import { priceRows, money, rate, ago, since, shownPhone, COACH, CALL_STATUS } fr
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
 import { PhoneInput } from './PhoneInput'
+import { TeamBilling, JoinAgency } from './Agency1131'
+import { useDataSource } from './data'
 import './team1120.css'
 
 // P1120 — the Team tier, agent side. Team agents pay team prices (billing_book_for overlays them on the server) and
@@ -42,6 +44,8 @@ export function TeamCard() {
     try { await fn(); await refresh(); note(ok) } catch (e) { note(e.message) }
     setBusy(false)
   }
+  // P1131: agencies have their own cards (StartTeamCard for the owner, TeamPaysCard for his agents).
+  if (t.team?.kind === 'agency') return null
   if (t.team) {
     return (
       <section className="tm-card" aria-labelledby="tm-card-h">
@@ -51,8 +55,19 @@ export function TeamCard() {
       </section>
     )
   }
-  if (!t.teams?.length) return null
-  const team = t.teams[0]
+  if (t.leader || t.own_agency) return null
+  const team = t.teams?.[0]
+  // P1131: a request to someone's agency, or no team of ours to join: just the agency finder (and the request).
+  if (!team || (t.request && t.request.team_id !== team.id)) {
+    return (
+      <section className="tm-card" aria-labelledby="tm-card-h">
+        <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join a team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
+        {t.request
+          ? <><p className="tp-sub">Your request to join {t.request.team || 'the team'} is with its owner.</p><div className="tm-row"><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button></div></>
+          : <JoinAgency />}
+      </section>
+    )
+  }
   return (
     <section className="tm-card" aria-labelledby="tm-card-h">
       <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join the team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
@@ -63,6 +78,7 @@ export function TeamCard() {
           ? <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button>
           : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => run(() => api.requestJoin(team.id), `Request sent to ${team.leader}`)}><UserPlus size={16} aria-hidden="true" />Join the team</button>}
       </div>
+      {!t.request && <JoinAgency />}
     </section>
   )
 }
@@ -143,21 +159,37 @@ export function KinwardInbox() {
 export default function TeamPage() {
   const { data: t, loading } = useMyTeam()
   const loc = useLocation()
+  const real = useDataSource() === 'real'
   const [tab, setTab] = useState(new URLSearchParams(loc.search).get('tab') || 'stats')
   if (loading) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
+  // P1131: sample mode shows the agency owner's team billing (the other tabs are real data only); an owner whose team
+  // is off (not paid yet, ended, paused) sees only that, with his tools locked.
+  if (!real || (!t?.leader && t?.own_agency)) {
+    return (
+      <div className="tp-page fx-page tm-page">
+        <section className="fx-tile fx-panel" aria-label="Your team">
+          <header className="fx-form-h"><h2>{t?.own_agency?.name || 'Your team'}</h2><p>{real ? 'Your team tools are locked while your team is off.' : 'Team billing. Agents, live calls, requests and invites show on a real account.'}</p></header>
+          <TeamBilling />
+        </section>
+      </div>
+    )
+  }
   if (!t?.leader) {
     return <div className="tp-page fx-page"><section className="fx-tile fx-panel"><Empty title="Team leaders only" sub="This page is for the person who runs a team." /></section></div>
   }
+  const agency = t.team?.kind === 'agency'
+  const opts = [{ key: 'stats', label: 'Agents' }, { key: 'live', label: 'Live calls' }, { key: 'requests', label: 'Requests' }, { key: 'invite', label: 'Invite' }]
+  if (agency) opts.push({ key: 'billing', label: 'Billing' })
   return (
     <div className="tp-page fx-page tm-page">
       <section className="fx-tile fx-panel" aria-label="Your team">
-        <header className="fx-form-h"><h2>{t.team?.name || 'Your team'}</h2><p>Invite agents, approve requests, see how each one is doing, and coach live calls.</p></header>
-        <Seg label="Team" value={tab} onChange={setTab}
-          options={[{ key: 'stats', label: 'Agents' }, { key: 'live', label: 'Live calls' }, { key: 'requests', label: 'Requests' }, { key: 'invite', label: 'Invite' }]} />
+        <header className="fx-form-h"><h2>{t.team?.name || 'Your team'}</h2><p>{agency ? 'Invite agents, approve requests, coach live calls, and pay for things for your team.' : 'Invite agents, approve requests, see how each one is doing, and coach live calls.'}</p></header>
+        <Seg label="Team" value={tab} onChange={setTab} options={opts} />
         {tab === 'stats' && <Stats />}
         {tab === 'live' && <LiveCalls />}
         {tab === 'requests' && <Requests />}
-        {tab === 'invite' && <Invite />}
+        {tab === 'invite' && <Invite agency={agency} />}
+        {tab === 'billing' && agency && <TeamBilling />}
       </section>
     </div>
   )
@@ -276,7 +308,7 @@ function Requests() {
 }
 
 // Invite by email or text. The invite goes out from Ohvara and only works for that email or phone: no link to copy.
-function Invite() {
+function Invite({ agency = false }) {
   const note = useNote()
   const [channel, setChannel] = useState('email')
   const [to, setTo] = useState('')
@@ -290,7 +322,7 @@ function Invite() {
   const ok = channel === 'sms' ? to.replace(/\D/g, '').length === 10 : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())
   return (
     <div className="tm-invite">
-      <p className="tp-sub">The invite comes from Ohvara and only works for the email or phone you enter. They join your team at team prices, even while public sign-up is closed.</p>
+      <p className="tp-sub">The invite comes from Ohvara and only works for the email or phone you enter. They join your team at {agency ? 'agency' : 'team'} prices, even while public sign-up is closed.</p>
       <Seg label="Send by" value={channel} onChange={k => { setChannel(k); setTo('') }}
         options={[{ key: 'email', label: 'Email', icon: Mail }, { key: 'sms', label: 'Text', icon: Smartphone }]} />
       <div className="tm-row">

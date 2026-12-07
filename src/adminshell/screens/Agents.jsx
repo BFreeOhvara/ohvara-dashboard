@@ -4,6 +4,7 @@ import { Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOf
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
 import { AgentTeams } from './Teams1120'
+import { AdminAgencies } from './Agencies1131'
 import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
 import { tierOf, PAID_MIN_DAILY, feeWords } from '../../template/spendPlan'
@@ -273,16 +274,17 @@ function AgentsList({ tabs }) {
 }
 
 // P1129: Agent teams (Team Leaders, team prices, team numbers) is a tab here instead of its own rail page.
-const TABS = [['all', 'Agents'], ['teams', 'Teams']]
+// P1131: Agencies (agent-run teams on the Agency plan) is a tab beside it.
+const TABS = [['all', 'Agents'], ['teams', 'Teams'], ['agencies', 'Agencies']]
 export default function Agents() {
   const [sp, setSp] = useSearchParams()
-  const tab = sp.get('tab') === 'teams' ? 'teams' : 'all'
+  const tab = ['teams', 'agencies'].includes(sp.get('tab')) ? sp.get('tab') : 'all'
   const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'all' ? {} : { tab: t }, { replace: true })} items={TABS.map(([key, label]) => ({ key, label }))} />
   if (tab === 'all') return <AgentsList tabs={tabs} />
   return (
     <div className="tp-page adm-work adm-agent-teams">
       {tabs}
-      <section className="fx-tile fx-panel" aria-label="Agent teams"><div className="fx-form" role="tabpanel"><AgentTeams /></div></section>
+      <section className="fx-tile fx-panel" aria-label={tab === 'agencies' ? 'Agencies' : 'Agent teams'}><div className="fx-form" role="tabpanel">{tab === 'agencies' ? <AdminAgencies /> : <AgentTeams />}</div></section>
     </div>
   )
 }

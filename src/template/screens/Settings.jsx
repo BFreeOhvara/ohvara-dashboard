@@ -22,6 +22,7 @@ import { LicenceCard } from '../Licence'
 import { PaymentIntakeCard } from '../PaymentIntake'
 import { DeedstonePhone } from '../DeedstonePhone'
 import { KinwardLineCard, TeamCard } from '../Team1120'
+import { StartTeamCard, TeamPaysCard } from '../Agency1131'
 import { useProducts } from '../useProducts'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
@@ -225,6 +226,8 @@ export default function Settings() {
           {tab === 'billing' && <>
             <Head title="Billing" sub="Your plan and where receipts go. Change your lead spend on the Billing page." />
             {real && <TeamCard />}
+            <TeamPaysCard />
+            <StartTeamCard />
             <div className="fx-billsum">
               <div><small>Lead spend a day</small><b className="tp-money">{money(dailyTotal(billing.spend))}</b></div>
               <div><small>Membership</small><b>{has('leads') ? planOf(billing).label : productsLabel(pickedOf(billing))}</b></div>
