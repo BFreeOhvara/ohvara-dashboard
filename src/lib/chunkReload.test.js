@@ -92,9 +92,12 @@ test('P1001: a stale tab reloads once onto the newer build, whatever the crash; 
 })
 
 test('P1001: both crash boundaries go through recoverFrom and show "Updating" while they check', () => {
+  // P1127: through lib/crashGuard (one quiet retry first), which calls recoverFrom for a lasting error.
+  assert.match(src('./crashGuard.js'), /recover\(error\)/)
+  assert.match(src('./crashGuard.js'), /recover = recoverFrom/)
   for (const p of ['../components/shared/ErrorBoundary.jsx', '../adminshell/AdminBoundary.js']) {
     const s = src(p)
-    assert.match(s, /recoverFrom\(error\)/, p)
+    assert.match(s, /onBoundaryCatch\(this/, p)
     assert.match(s, /Updating to the latest version/, p)
   }
 })

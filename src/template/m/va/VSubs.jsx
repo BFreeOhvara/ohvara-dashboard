@@ -13,10 +13,11 @@ import { useVaChat } from './useVaChat'
 import { useVaNow, dayOfItem } from './useVaNow'
 import { stateOf, STATE_TONE, STATE_TAG, forLine } from './vaModel'
 import { dayWords, CLIENT_TONE } from '../appModel'
+import { clientFacts } from '../../ful/known'
 
 // P975 — the small screens: Notifications (from the left, like the agent app), search, and a client.
 // P1002 — Search covers clients, booked calls, client steps and pages (the desktop palette); a client shows the whole
-// desktop client: status, the help alert, steps, policy with product and premium, the note, the calls with you, and a
+// desktop client: status, the help alert, steps, the policy facts we know, the note, the calls with you, and a
 // Message button that is always there.
 
 // P1023: the phone bell is Brayden's VA list (shared PhoneBell).
@@ -84,7 +85,6 @@ export function VSearch() {
   )
 }
 
-const money = n => `$${(Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 // The client's steps (the desktop's StageChecklist, read-only: a VA moves a step from the call itself).
 function Steps({ c }) {
@@ -156,13 +156,8 @@ export function VClient({ id }) {
       )}
       <p className="ma-cap is-out">Policy</p>
       <div className="ma-glass ma-pad va-facts is-glass ma-rise">
-        <span><small>Carrier</small><b>{c.carrier_name || 'Not given'}</b></span>
-        <span><small>Product</small><b>{c.product_name || 'Not given'}</b></span>
-        <span><small>Policy</small><b>{c.policy_number || 'Not given'}</b></span>
-        <span><small>Premium</small><b className="tp-money">{c.monthly_premium ? `${money(c.monthly_premium)} / month` : 'Not given'}</b></span>
-        <span><small>Phone</small><b>{c.client_phone || 'Not given'}</b></span>
-        <span><small>Lives in</small><b>{[c.city, c.state].filter(Boolean).join(', ') || 'Not given'}</b></span>
-        <span><small>Agent</small><b>{c.agent}</b></span>
+        {/* P1127: only what the real flow collects (../../ful/known.js), only once entered. */}
+        {clientFacts(c).map(([k, v]) => <span key={k}><small>{k}</small><b className={k === 'Premium' ? 'tp-money' : undefined}>{v}</b></span>)}
         {c.note && <span className="is-wide"><small>Note</small><b>{c.note}</b></span>}
       </div>
       <p className="ma-cap is-out">Calls with you</p>

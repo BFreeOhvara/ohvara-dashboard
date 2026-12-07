@@ -337,11 +337,8 @@ export function AClientAdm({ id }) {
     <SubPage title={c.name} line={`${CLIENT_WORD[c.stage]} · ${c.agent}’s client`} foot={foot} big>
       {c.attention && <div className={`ma-need is-${CLIENT_TONE[c.stage]} am-flag ma-rise`}><div className="ma-need-top"><span className="ma-grow"><b>{c.attention}</b><small>{c.va ? `${c.va} is on it` : 'Our team is on it'}</small></span></div></div>}
       <div className="ma-glass ma-pad va-facts is-glass ma-rise" style={rise(1)}>
-        <span><small>Policy</small><b>{c.policy}</b></span>
-        <span><small>Carrier</small><b>{c.carrier}</b></span>
-        <span><small>Product</small><b>{c.product}</b></span>
-        <span><small>Premium</small><b className="tp-money">${Number(c.premium).toFixed(2)}/mo</b></span>
-        <span><small>Draft day</small><b>The {ORD(Number(c.draft))}</b></span>
+        {/* P1127: only what was entered; no product (nothing in the flow asks for it). */}
+        {[['Policy number', c.policy], ['Carrier', c.carrier], ['Premium', Number(c.premium) > 0 ? `$${Number(c.premium).toFixed(2)}/mo` : ''], ['Draft day', Number(c.draft) >= 1 ? `The ${ORD(Number(c.draft))}` : '']].filter(([, v]) => v).map(([k, v]) => <span key={k}><small>{k}</small><b className={k === 'Premium' ? 'tp-money' : undefined}>{v}</b></span>)}
         <span><small>Phone</small><b>{c.phone}</b></span>
       </div>
       <p className="ma-cap is-out">What’s next</p>

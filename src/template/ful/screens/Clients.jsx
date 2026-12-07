@@ -11,6 +11,7 @@ import { stagesOf } from '../../../lib/clientStages.js'
 import { StageBlock } from '../../Stages911'
 import { fp } from '../paths'
 import { CALL_WORD, CALL_TONE, KIND, kindTone } from '../words'
+import { clientFacts, placeOf } from '../known'
 
 // P845 — Clients: the agent's Clients grid and drawer, adapted for a VA: every client across the agents this VA
 // serves, each card naming its agent, a filter per agent beside the status filter. The drawer shows the policy, the
@@ -51,9 +52,9 @@ function ClientCard({ c, i, open, next, day }) {
       <Link to={fp('clients', c.id)} className="fx-cover" aria-label={`Open ${c.name}`} />
       <div className="fx-ccard-top"><Avatar name={c.name} tone={tone} /><span className="fx-tag">{label}</span></div>
       <h3 title={c.name}>{c.name}</h3>
-      <p className="ck-where" title={`${c.carrier_name} · ${c.city}, ${c.state}`}>{c.carrier_name} · {c.city}, {c.state}</p>
+      <p className="ck-where" title={[c.carrier_name, placeOf(c)].filter(Boolean).join(" · ")}>{[c.carrier_name, placeOf(c)].filter(Boolean).join(" · ")}</p>
       <div className="fs-cc-pair">
-        <span><small>Drafts</small><b>{ord(c.draft_day) ? `The ${ord(c.draft_day)}` : 'Not given'}</b></span>
+        {ord(c.draft_day) && <span><small>Drafts</small><b>The {ord(c.draft_day)}</b></span>}
         <span><small>Agent</small><b title={c.agent}>{c.agent}</b></span>
       </div>
       <div className={`ck-stand is-${st}`}>
@@ -97,8 +98,9 @@ function ClientDrawer({ id, onClose }) {
       hero={<>
         <div className="fx-hero-top"><span className="fx-when" title={sub}><CalendarClock size={13} aria-hidden="true" />{next ? `Next call ${next.text} · ${next.word}` : 'No call booked'}</span><Chip tone={tone}>{label}</Chip></div>
         <h2>{c.name}</h2>
-        <p><MapPin size={13} aria-hidden="true" />{c.carrier_name} · {c.city}, {c.state}</p>
-        <div className="fx-hero-bot"><span><Money v={c.monthly_premium} size="fx-hero-big" /><small> / month · sample</small></span><Avatar name={c.name} tone={tone} /></div>
+        <p><MapPin size={13} aria-hidden="true" />{[c.carrier_name, placeOf(c)].filter(Boolean).join(' · ')}</p>
+        {/* P1127: the premium only once the agent gave it (P1126's Servicing form asks for it); no sample tag. */}
+        <div className="fx-hero-bot">{Number(c.monthly_premium) > 0 ? <span><Money v={c.monthly_premium} size="fx-hero-big" /><small> / month</small></span> : <span />}<Avatar name={c.name} tone={tone} /></div>
       </>}
       actions={<>
         {/* P946: no Call button for VAs. They call only from the phone on the rail when a call is due (Start call, or a call that comes in). */}
@@ -113,7 +115,8 @@ function ClientDrawer({ id, onClose }) {
       )}
       {(statusOf(c, isoOf(today)).key === 'working' || c.track?.closed) && <StageBlock c={c} who="va" />}
       <Block title="Policy">
-        <dl className="fx-facts">{[['Carrier', c.carrier_name], ['Product', c.product_name], ['Policy', c.policy_number], ['Phone', c.client_phone], ['Agent', c.agent]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        {/* P1127: only what the real flow collects (./known.js), and only once someone has entered it. */}
+        <dl className="fx-facts">{clientFacts(c, { skip: ['Premium', 'Lives in'] }).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {c.note && <p className="tp-sub">{c.note}</p>}
       </Block>
       <Block title="Your work on this client" aside={<span className="fx-count">{myCalls.length + myTasks.length}</span>}>

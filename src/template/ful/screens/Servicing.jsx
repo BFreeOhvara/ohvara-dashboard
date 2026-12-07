@@ -70,16 +70,16 @@ function WhatHappened({ t }) {
     return (
       <Block title="What the agent asked">
         <p className="tp-mid">{t.note || `${KIND[t.kind]} for ${t.name}.`}</p>
-        <dl className="fx-facts">{[['Agent', t.agent], ['Policy', t.client.policy_number], ['Carrier', t.carrier || 'Not given'], [t.iso ? 'Booked' : 'Due', t.due_text]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl className="fx-facts">{[['Agent', t.agent], ['Policy number', t.client.policy_number], ['Carrier', t.carrier], [t.iso ? 'Booked' : 'Due', t.due_text]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </Block>
     )
   }
-  const facts = [['Policy', t.client.policy_number], ['Carrier', t.carrier], ['Payment due', m.due], ['How we heard', m.how], ['Grace ends', m.grace], [t.iso ? 'Booked' : 'Call by', t.due_text],
+  const facts = [['Policy number', t.client.policy_number], ['Carrier', t.carrier], ['Payment due', m.due], ['How we heard', m.how], ['Grace ends', m.grace], [t.iso ? 'Booked' : 'Call by', t.due_text],
     ...(m.chargeback ? [['Chargeback watch', `Month ${m.month} of ${m.of}`]] : []), ...(m.repeat ? [['Repeat', 'Second miss in 12 months']] : [])]
   return (
     <Block title={`${NOTICE[m.notice] || 'Missed payment'}${m.chargeback ? ' · chargeback risk' : ''}`} sub={`${t.agent} already knows`}>
       <p className="tp-mid">{m.what}</p>
-      <dl className="fx-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <dl className="fx-facts">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     </Block>
   )
 }

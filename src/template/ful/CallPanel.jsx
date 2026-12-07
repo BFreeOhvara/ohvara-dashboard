@@ -6,6 +6,7 @@ import { whyLine, stepsOf, factsOf, textsOf, typeOf } from './callSteps'
 import { CarrierWay, FrontDeskNote } from './Playbook932'
 import { pathFor } from '../../lib/servicing/playbook.js'
 import { usePlaybookState } from './playbook932Store'
+import { clientFacts } from './known'
 import './callpanel931.css'
 
 // P931 — the call panel's body, the same for every booked call (cancel the old policy, a hand-off, a save, a change,
@@ -49,10 +50,10 @@ export function CallBody({ item, oldCarrier = null, cancelBy = null, done = fals
   )
 }
 
-const money = v => (v || v === 0 ? `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0 })}` : 'Not given')
+// P1127: only what the real flow collects (./known.js), only once entered. No product, face amount or effective date.
 function Facts({ c, item }) {
-  const rows = [['Email', c.email || 'Not given'], ['State', c.state], ['Policy', c.policy_number], ['Product', c.product_name], ['Face amount', money(c.face_amount)], ['Premium', `${money(c.monthly_premium)} a month`], ['Effective', c.effective || 'Not given'], ['Carrier', item.carrier]]
-  return <dl className="cp-more">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  const rows = clientFacts({ ...c, carrier_name: item.carrier || c.carrier_name }, { skip: ['Phone', 'Agent'] })
+  return <dl className="cp-more">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 
 // The texts with this client, closed by default.

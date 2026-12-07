@@ -99,7 +99,7 @@ export const LESSONS = [
       'When an agent adds clients from their own book, each one gets a Welcome call on your Calendar.',
       'Open it and read who added them and the agent\'s note. Press Start, then Call.',
       'Say who you are: their agent\'s client care team at Kinward Protection.',
-      'Read every detail back (name, phone, email, policy, draft day). Anything wrong: note it and pick Details fixed.',
+      'Read every detail back (name, phone, carrier, draft day, premium). Anything wrong: note it and pick Details fixed.',
       'Ask about text updates, word for word. Yes: press Yes, texts are fine (it logs their consent). No: press No texts.',
       'A wrong policy, a payment problem or a coverage question: pick Problem → agent and say what in your note.',
       'Record the result: Welcomed, Details fixed, Problem → agent, or No answer (it comes back the next business day, up to three tries).',

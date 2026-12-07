@@ -87,38 +87,38 @@ export const rotaOf = day => (ROTA[day] || []).map(id => VAS.find(v => v.id === 
 // Clients across every agent this VA serves. stage = the agent side's servicing stage (../stages stageLabel).
 const mkClient = (id, first, last, agent, o) => ({
   id, client_first_name: first, client_last_name: last, agent_id: agent, client_phone: '(555) 555-0100', city: 'Austin', state: 'TX',
-  carrier_name: 'Mutual of Omaha', product_name: 'Term Life 20', policy_number: 'MO-4471023', monthly_premium: 64.5, stage: 'protected',
+  carrier_name: 'Mutual of Omaha', policy_number: '', monthly_premium: 64.5, draft_day: 15, stage: 'protected',
   next_step: '', submitted: 'Oct 21', attention: null, note: '', calls: [], ...o,
 })
 const seedClients = [
-  mkClient('fc-gloria', 'Gloria', 'Santos', 'ag-dana', { client_phone: '(305) 555-0156', city: 'Miami', state: 'FL', stage: 'setting_up', next_step: 'Cancellation call today 2:00 PM', carrier_name: 'Americo', product_name: 'Mortgage Protection 25', policy_number: 'AM-2209184', monthly_premium: 88.4, note: 'Replacing an older Globe policy. Wants the old one closed the day the new one starts.', answered_in: 'afternoon',
+  mkClient('fc-gloria', 'Gloria', 'Santos', 'ag-dana', { draft_day: 3, client_phone: '(305) 555-0156', city: 'Miami', state: 'FL', stage: 'setting_up', next_step: 'Cancellation call today 2:00 PM', carrier_name: 'Americo', monthly_premium: 88.4, note: 'Replacing an older Globe policy. Wants the old one closed the day the new one starts.', answered_in: 'afternoon',
     // P923: what Dana said under "Before our team calls" on Submit for servicing.
     replacing: true, brief: { replaces: { carrier: 'Globe Life', premium: 54.2, draft_day: 8, cancel_by: 'Nov 8' }, note: 'Wants the old one closed the day the new one starts.' },
     // P911: new policy, step 4 (the old policy's cancel call is today).
     track: { kind: 'new_policy', done: { sold: 'Oct 28', handoff: 'Oct 29', approved: 'Nov 2' }, next: 'today, 2:00 PM' } }),
-  mkClient('fc-robert', 'Robert', 'Chen', 'ag-marcus', { client_phone: '(480) 555-0142', city: 'Phoenix', state: 'AZ', stage: 'protected', carrier_name: 'Foresters', product_name: 'Strong Foundation', policy_number: 'FF-7712406', monthly_premium: 52.1 }),
-  mkClient('fc-luis', 'Luis', 'Ortega', 'ag-priya', { client_phone: '(813) 555-0119', city: 'Tampa', state: 'FL', stage: 'needs_attention', attention: 'Draft failed on Nov 1', next_step: 'Payment change call', carrier_name: 'Transamerica', product_name: 'Trendsetter Super 20', policy_number: 'TA-5530981', monthly_premium: 71.25, best_window: 'Evening' }),
-  mkClient('fc-denise', 'Denise', 'Walker', 'ag-dana', { client_phone: '(214) 555-0171', city: 'Dallas', state: 'TX', stage: 'requests', next_step: 'Beneficiary change', carrier_name: 'Mutual of Omaha', policy_number: 'MO-4471188', monthly_premium: 47.9,
+  mkClient('fc-robert', 'Robert', 'Chen', 'ag-marcus', { draft_day: 14, client_phone: '(480) 555-0142', city: 'Phoenix', state: 'AZ', stage: 'protected', carrier_name: 'Foresters', policy_number: 'FF-7712406', monthly_premium: 52.1 }),
+  mkClient('fc-luis', 'Luis', 'Ortega', 'ag-priya', { draft_day: 1, client_phone: '(813) 555-0119', city: 'Tampa', state: 'FL', stage: 'needs_attention', attention: 'Draft failed on Nov 1', next_step: 'Payment change call', carrier_name: 'Transamerica', policy_number: 'TA-5530981', monthly_premium: 71.25, best_window: 'Evening' }),
+  mkClient('fc-denise', 'Denise', 'Walker', 'ag-dana', { draft_day: 18, client_phone: '(214) 555-0171', city: 'Dallas', state: 'TX', stage: 'requests', next_step: 'Beneficiary change', carrier_name: 'Mutual of Omaha', policy_number: 'MO-4471188', monthly_premium: 47.9,
     replacing: true, brief: { replaces: { carrier: 'Globe Life', premium: null, draft_day: 12, cancel_by: 'Nov 12' }, note: null }, }),
-  mkClient('fc-harold', 'Harold', 'Nguyen', 'ag-marcus', { client_phone: '(713) 555-0188', city: 'Houston', state: 'TX', stage: 'setting_up', next_step: 'Cancellation call today 3:30 PM', carrier_name: 'Americo', policy_number: 'AM-2209377', monthly_premium: 96,
+  mkClient('fc-harold', 'Harold', 'Nguyen', 'ag-marcus', { draft_day: 5, client_phone: '(713) 555-0188', city: 'Houston', state: 'TX', stage: 'setting_up', next_step: 'Cancellation call today 3:30 PM', carrier_name: 'Americo', monthly_premium: 96,
     replacing: true, brief: { replaces: { carrier: 'Colonial Penn', premium: null, draft_day: 15, cancel_by: 'Nov 15' }, note: null },
     track: { kind: 'new_policy', done: { sold: 'Oct 29', handoff: 'Oct 30', approved: 'Nov 3' }, next: 'today, 3:30 PM' } }),
   mkClient('fc-carla', 'Carla', 'Jones', 'ag-priya', { client_phone: '(404) 555-0133', city: 'Atlanta', state: 'GA', stage: 'protected', carrier_name: 'Foresters', policy_number: 'FF-7712589', monthly_premium: 39.75, draft_day: 1, check_from: '2026-05-20' }),
-  mkClient('fc-renee', 'Renee', 'Ortiz', 'ag-dana', { client_phone: '(303) 555-0127', city: 'Denver', state: 'CO', stage: 'needs_attention', attention: 'Packet not delivered', next_step: 'Policy packet check', carrier_name: 'Transamerica', policy_number: 'TA-5531044', monthly_premium: 58.3 }),
-  mkClient('fc-walter', 'Walter', 'Price', 'ag-marcus', { client_phone: '(602) 555-0194', city: 'Mesa', state: 'AZ', stage: 'setting_up', next_step: 'Cancellation call today 4:15 PM', carrier_name: 'Mutual of Omaha', policy_number: 'MO-4471342', monthly_premium: 61,
+  mkClient('fc-renee', 'Renee', 'Ortiz', 'ag-dana', { draft_day: 20, client_phone: '(303) 555-0127', city: 'Denver', state: 'CO', stage: 'needs_attention', attention: 'Packet not delivered', next_step: 'Policy packet check', carrier_name: 'Transamerica', monthly_premium: 58.3 }),
+  mkClient('fc-walter', 'Walter', 'Price', 'ag-marcus', { draft_day: 9, client_phone: '(602) 555-0194', city: 'Mesa', state: 'AZ', stage: 'setting_up', next_step: 'Cancellation call today 4:15 PM', carrier_name: 'Mutual of Omaha', monthly_premium: 61,
     replacing: true, brief: { replaces: { carrier: 'AARP / New York Life', premium: 58, draft_day: 20, cancel_by: 'Nov 20' }, note: 'Wants the new draft moved to the 3rd, when his pension lands.' },
     track: { kind: 'new_policy', done: { sold: 'Oct 30', handoff: 'Oct 31', approved: 'Nov 3' }, next: 'today, 4:15 PM' } }),
-  mkClient('fc-irene', 'Irene', 'Baker', 'ag-priya', { client_phone: '(727) 555-0109', city: 'Clearwater', state: 'FL', stage: 'protected', carrier_name: 'Americo', policy_number: 'AM-2209455', monthly_premium: 73.6 }),
-  mkClient('fc-tom', 'Tom', 'Fischer', 'ag-dana', { client_phone: '(512) 555-0122', city: 'Round Rock', state: 'TX', stage: 'requests', next_step: 'Address change', carrier_name: 'Foresters', policy_number: 'FF-7712633', monthly_premium: 44.2 }),
-  mkClient('fc-nadia', 'Nadia', 'Khan', 'ag-marcus', { client_phone: '(480) 555-0177', city: 'Tempe', state: 'AZ', stage: 'protected', carrier_name: 'Transamerica', policy_number: 'TA-5531102', monthly_premium: 82.9 }),
-  mkClient('fc-paul', 'Paul', 'Rivera', 'ag-priya', { client_phone: '(813) 555-0165', city: 'Brandon', state: 'FL', stage: 'setting_up', next_step: 'Cancellation call Fri 10:00 AM', carrier_name: 'Mutual of Omaha', policy_number: 'MO-4471399', monthly_premium: 55.5, best_window: 'Morning', submitted: 'Nov 4',
+  mkClient('fc-irene', 'Irene', 'Baker', 'ag-priya', { draft_day: 22, client_phone: '(727) 555-0109', city: 'Clearwater', state: 'FL', stage: 'protected', carrier_name: 'Americo', policy_number: 'AM-2209455', monthly_premium: 73.6 }),
+  mkClient('fc-tom', 'Tom', 'Fischer', 'ag-dana', { draft_day: 6, client_phone: '(512) 555-0122', city: 'Round Rock', state: 'TX', stage: 'requests', next_step: 'Address change', carrier_name: 'Foresters', policy_number: 'FF-7712633', monthly_premium: 44.2 }),
+  mkClient('fc-nadia', 'Nadia', 'Khan', 'ag-marcus', { draft_day: 27, client_phone: '(480) 555-0177', city: 'Tempe', state: 'AZ', stage: 'protected', carrier_name: 'Transamerica', policy_number: 'TA-5531102', monthly_premium: 82.9 }),
+  mkClient('fc-paul', 'Paul', 'Rivera', 'ag-priya', { draft_day: 4, client_phone: '(813) 555-0165', city: 'Brandon', state: 'FL', stage: 'setting_up', next_step: 'Cancellation call Fri 10:00 AM', carrier_name: 'Mutual of Omaha', monthly_premium: 55.5, best_window: 'Morning', submitted: 'Nov 4',
     replacing: true, brief: { replaces: { carrier: 'Globe Life', premium: 48.6, draft_day: 3, cancel_by: 'Dec 3' }, note: 'Hard of hearing. Call his daughter Amy first: (813) 555-0148.' },
     // P911: new policy, step 2 (the hand-off call comes first; the old policy's cancel is booked for Fri).
     track: { kind: 'new_policy', done: { sold: 'Nov 4' }, next: 'Thu, 11:00 AM' } }),
   // P885: a year-one client whose Nov 3 draft was returned (found from Dana's forwarded carrier email).
   // P891: clients Dana brought in from her own book (Add clients / Import), waiting for their welcome call.
-  mkClient('fc-maria', 'Maria', 'Lopez', 'ag-dana', { added: true, client_phone: '(512) 555-0199', city: 'Austin', state: 'TX', stage: 'setting_up', next_step: 'Welcome call today', carrier_name: 'Americo', product_name: 'Mortgage Protection 25', policy_number: 'AM-1234567', monthly_premium: 84.2, face_amount: 250000, draft_day: 3, effective: 'Jun 1, 2025', email: 'maria@example.com', submitted: 'Nov 3', note: 'Prefers evenings.', best_window: 'Evening' }),
-  mkClient('fc-gene', 'Gene', 'Wallace', 'ag-dana', { added: true, client_phone: '(512) 555-0131', city: 'Cedar Park', state: 'TX', stage: 'setting_up', next_step: 'Welcome call Fri', carrier_name: 'Foresters', product_name: 'Strong Foundation', policy_number: 'FF-5520881', monthly_premium: 47.6, face_amount: 120000, draft_day: 20, effective: 'Jan 1, 2024', submitted: 'Nov 3' }),
+  mkClient('fc-maria', 'Maria', 'Lopez', 'ag-dana', { added: true, client_phone: '(512) 555-0199', city: 'Austin', state: 'TX', stage: 'setting_up', next_step: 'Welcome call today', carrier_name: 'Americo', monthly_premium: 84.2, draft_day: 3, submitted: 'Nov 3', note: 'Prefers evenings.', best_window: 'Evening' }),
+  mkClient('fc-gene', 'Gene', 'Wallace', 'ag-dana', { added: true, client_phone: '(512) 555-0131', city: 'Cedar Park', state: 'TX', stage: 'setting_up', next_step: 'Welcome call Fri', carrier_name: 'Foresters', monthly_premium: 47.6, draft_day: 20, submitted: 'Nov 3' }),
   mkClient('fc-ann', 'Ann', 'Lee', 'ag-dana', { client_phone: '(512) 555-0164', city: 'Round Rock', state: 'TX', stage: 'needs_attention', attention: 'Payment missed Nov 3', next_step: 'Save call today', carrier_name: 'Harborline Life', policy_number: 'HL-4410917', monthly_premium: 64.1, submitted: 'Jul 6', answered_in: 'morning' }),
 ]
 
@@ -289,7 +289,7 @@ const callRow = (s, k) => {
 const whoOf = (s, t) => clientOf(s, t.client_id) || (() => {
   const [first, ...rest] = String(t.who?.name || 'Caller').split(' ')
   return { id: null, lead: true, client_first_name: first, client_last_name: rest.join(' '), client_phone: t.who?.phone || '', city: t.who?.city || '', state: t.who?.state || '',
-    agent_id: t.agent_id || null, carrier_name: '', product_name: '', policy_number: '', monthly_premium: 0, stage: 'lead' }
+    agent_id: t.agent_id || null, carrier_name: '', policy_number: '', monthly_premium: 0, stage: 'lead' }
 })()
 // A servicing row with its client and agent. P907: a booked call also gets where it sits on the viewer's clock
 // (day, time, when), its due group from that, and who has it.
@@ -674,7 +674,7 @@ export function bookAfterSale({ who, phone = '', state = 'TX', city = '', carrie
   const out = { handoff: null, cancel: null }
   set(s => {
     const id = `fc-${Date.now()}`
-    const client = mkClient(id, first, rest.join(' ') || '', agent, { client_phone: phone, state, city, carrier_name: carrier, product_name: '', policy_number: '', monthly_premium: 0,
+    const client = mkClient(id, first, rest.join(' ') || '', agent, { client_phone: phone, state, city, carrier_name: carrier, policy_number: '', monthly_premium: 0,
       stage: 'setting_up', next_step: 'Hand-off call', submitted: 'Nov 5', best_window: exact ? undefined : win,
       replacing: !!replaces, brief: makeBrief({ replaces, note }),
       track: { kind: 'new_policy', done: { sold: 'Nov 5' }, skip: replaces ? [] : ['old_cancel'], next: null } })

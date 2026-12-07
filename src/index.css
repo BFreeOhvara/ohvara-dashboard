@@ -2322,6 +2322,7 @@ a.ov-hpill:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; 
 }
 .ov-crash-title { margin: 0 0 6px; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; color: var(--text-primary); }
 .ov-crash-text { margin: 0 0 22px; font-size: 14px; color: var(--text-muted); }
+.ov-crash-ref { margin: 18px 0 0; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; } /* P1127: the short reference under the crash card */
 .ov-crash-actions { display: flex; flex-direction: column; gap: 10px; }
 .ov-crash-actions .ov-ghost {
   display: flex; align-items: center; justify-content: center; height: 46px; box-sizing: border-box;

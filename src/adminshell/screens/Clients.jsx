@@ -42,7 +42,7 @@ function ClientDrawer({ id, onClose }) {
       hero={<>
         <div className="fx-hero-top"><span className="fx-when"><Eye size={13} aria-hidden="true" />View only</span><Chip tone={tone}>{word}</Chip></div>
         <h2>{c.name}</h2>
-        <p><FileText size={13} aria-hidden="true" />{c.carrier} · {c.product} · {c.policy}</p>
+        <p><FileText size={13} aria-hidden="true" />{[c.carrier, c.policy].filter(Boolean).join(' · ')}</p>
         <div className="fx-hero-bot">{c.premium > 0 ? <b className="fx-hero-big tp-money">{money(c.premium)}<small> a month</small></b> : <b className="fx-hero-big">Sold {c.sold}</b>}<Avatar name={c.name} tone={tone} /></div>
       </>}
       actions={<>
@@ -52,7 +52,7 @@ function ClientDrawer({ id, onClose }) {
       {c.attention && <p className="adm-warn">{c.attention}</p>}
       {c.tag && <p className="tp-sub"><Tag size={13} aria-hidden="true" /> {c.tag}</p>}
       <Block title="Policy">
-        <dl className="fx-facts">{[['Phone', c.phone], ['State', c.state], ['Carrier', c.carrier], ['Policy', c.policy], ['Agent', c.agent], ['Servicing by', c.va]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl className="fx-facts">{/* P1127: only what was entered (no product; a policy number once the agent gave one). */}{[['Phone', c.phone], ['Lives in', [c.city, c.state].filter(Boolean).join(', ')], ['Carrier', c.carrier], ['Policy number', c.policy], ['Draft day', c.draft ? `The ${ordinal(c.draft)}` : ''], ['Agent', c.agent], ['Servicing by', c.va]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </Block>
       {/* P934: the old Clients › Servicing view's step list lives here now: each open step, who has it, and Give it to
           someone else (the same giveStep the view used). */}
