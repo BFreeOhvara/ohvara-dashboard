@@ -163,7 +163,7 @@ export const ownerOk = t => t.revenue > 0 && t.vaCost / t.revenue <= OWNER_LIMIT
 export function consentOf(lead) {
   const n = String(lead.id || '').replace(/\D/g, '').padStart(4, '0').slice(-4)
   return {
-    at: `${lead.came}`, wording: 'Kinward consent v3 (Oct 20)', landing: 'Mortgage protection page v5', page: 'https://deedstone.com/protect',
+    at: `${lead.came}`, wording: 'Kinward consent v3 (Oct 20)', landing: 'Mortgage protection page v5', page: 'https://kinwardprotection.com',
     ip: `72.14.${Number(n.slice(0, 2)) || 18}.${Number(n.slice(2)) || 40}`, cert: `TF-${n}-8C1E-41D2`, keepUntil: 'Nov 2031 (5 years)',
   }
 }

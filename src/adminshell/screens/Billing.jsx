@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, CircleCheck, Landmark, ArrowUpRight, CreditCard, MessageSquare, RotateCw, Wallet, Megaphone, Headset, Receipt, BadgeDollarSign, PiggyBank, Lock, Bot } from 'lucide-react'
+import { Check, CircleCheck, Landmark, CreditCard, MessageSquare, RotateCw, Wallet, Megaphone, Headset, Receipt, BadgeDollarSign, PiggyBank, Lock, Bot } from 'lucide-react'
 import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, useAdmSettings, useAdmSource, useAdmAgentResults, useAdmRevTrend, ownerFor, PLANS, PERIODS, periodSpan, SETUP_FEE, CARD_FEE, AI_RATE } from '../data'
 import { PRICES } from '../../lib/priceBook.js'
 import { deskAdminLabel } from '../../lib/bookingDesk'
@@ -371,7 +371,7 @@ function Payouts() {
         <Tile i={1} title="Stripe" sub="Where pay comes from">
           <ul className="adm-sum">
             <li><Wallet size={14} aria-hidden="true" /><span className="tp-grow">Balance<small>{m.stripeBalance >= m.runTotal ? "Covers Monday's run" : "Short for Monday's run"}</small></span><b className="tp-money">{money(m.stripeBalance)}</b></li>
-            <li><CircleCheck size={14} aria-hidden="true" /><span className="tp-grow">Hourly rate<small>On each VA's scheduled hours, minus days off</small></span><Link to={`${ap('settings')}?tab=pay`} className="fx-pillbtn">{money(m.rate)}<ArrowUpRight size={13} /></Link></li>
+            <li><CircleCheck size={14} aria-hidden="true" /><span className="tp-grow">Hourly rate<small>On each VA's scheduled hours, minus days off</small></span><b className="tp-money">{money(m.rate)}</b></li>
           </ul>
         </Tile>
       </div>

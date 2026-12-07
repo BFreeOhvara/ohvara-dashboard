@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import {
   Home, Users, Headset, PhoneIncoming, BookUser, Landmark, Settings, Search, Bell, Sun, Moon, MessageSquare, ChevronRight, LogOut,
   Ellipsis, CircleHelp, Mail, Keyboard, UserPlus, Shuffle, Bug, History, TriangleAlert, Wallet, CalendarDays, CalendarOff,
   ShieldCheck, CircleDollarSign, CheckCircle2, Radio, Copy, Plus, Rocket, BadgeCheck, Hourglass,
-  PhoneCall, Scale, Smartphone,
-  UsersRound, Megaphone, Images,
+  Scale, Smartphone, Megaphone, ShieldPlus, ImagePlus, UserCog,
 } from 'lucide-react'
+import { AddClientDrawer } from './AddClient1129'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
 import { useIsOwner, ROLE_WORD, roleOptions } from './owner'
@@ -61,13 +61,16 @@ function BellDrawer({ open, onClose, onRoute }) {
 }
 
 // Add someone: an agent or a Fulfillment person, by email, by text, or a link to copy. No admin from here (as today).
+// P1129: the + menu opens it for one role (Invite an agent / a VA / an admin), titled for that role and with no role
+// switch, so the label says exactly what it does. Settings › People opens it with the role switch (Add someone).
+const ROLE_TITLE = { agent: 'Invite an agent', fulfillment: 'Invite a VA', admin: 'Invite an admin' }
 const ROLE_SUB = {
   agent: 'They get a link to set a password and land on the agent side.',
   fulfillment: 'They get a link to set a password and land on the Fulfillment side.',
   admin: 'They get a link to set a password and land on the admin side, with every page and permission you have.',
 }
 
-export function AddSomeone({ open, onClose }) {
+export function AddSomeone({ open, onClose, role: fixed = null }) {
   const { invite } = useAdmActions()
   const { data: settings } = useAdmSettings()
   const note = useNote()
@@ -81,7 +84,8 @@ export function AddSomeone({ open, onClose }) {
   if (!keep) return null
   const textOff = !settings.switches.invite_sms_live
   const ready = name.trim().length > 1 && (via === 'link' || to.trim().length > 4)
-  const r = role === 'admin' && !owner ? 'fulfillment' : role
+  const want = fixed || role
+  const r = want === 'admin' && !owner ? 'fulfillment' : want
   const send = () => {
     invite({ name: name.trim(), role: r, via, to: via === 'link' ? 'Link copied' : to.trim() })
     // Real: the link path copies and says so itself (admRealData); email and text say they're on the way.
@@ -89,11 +93,11 @@ export function AddSomeone({ open, onClose }) {
     setName(''); setTo(''); onClose()
   }
   return (
-    <Drawer open={open} center onClose={onClose} title="Add someone" sub={ROLE_SUB[r]}
+    <Drawer open={open} center onClose={onClose} title={fixed ? ROLE_TITLE[r] : 'Add someone'} sub={ROLE_SUB[r]}
       footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={send}>{via === 'link' ? <Copy size={16} /> : <UserPlus size={16} />}{via === 'link' ? 'Copy the link' : 'Send invite'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
-      <div className="tp-field"><span>Role</span>
+      {!fixed && <div className="tp-field"><span>Role</span>
         <Seg label="Role" role="radiogroup" value={r} onChange={setRole} options={roleOptions(owner)} />
-      </div>
+      </div>}
       <Field label="Full name"><input value={name} onChange={e => setName(e.target.value)} placeholder="First and last name" /></Field>
       <div className="tp-field"><span>Send it by</span>
         <Seg label="Send by" role="radiogroup" value={via} onChange={setVia} options={[{ key: 'email', label: 'Email' }, { key: 'text', label: 'Text', title: textOff ? 'Invite by text is off in Settings' : undefined }, { key: 'link', label: 'Copy a link' }]} />
@@ -102,6 +106,35 @@ export function AddSomeone({ open, onClose }) {
       {via !== 'link' && <Field label={via === 'email' ? 'Email' : 'Mobile number'}><input type={via === 'email' ? 'email' : 'tel'} value={to} onChange={e => setTo(e.target.value)} placeholder={via === 'email' ? 'name@example.com' : '(555) 555-0100'} /></Field>}
       <p className="tp-sub">{r === 'admin' ? 'An admin can do everything you can, except invite another admin. The link works once and lasts 7 days.' : r === 'agent' ? 'Most agents sign up and pay on their own; an invited agent shows on Setup once they’ve paid.' : 'The link works once and lasts 7 days.'}</p>
     </Drawer>
+  )
+}
+
+// P1129 (Brayden: "a + button like the agent one"): quick adds, each label saying exactly what it does. Beside the
+// rail on a desktop, a bottom sheet on a phone (the agent side's CreateMenu look, flow.css fx-cmenu).
+function CreateMenu({ open, onClose, at, pick }) {
+  const owner = useIsOwner()
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  const [shown, leaving] = useExit(open, 200)
+  if (!shown) return null
+  const row = (k, Icon, label, sub) => <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick(k)}><Icon size={17} aria-hidden="true" /><span className="tp-grow"><b>{label}</b><small>{sub}</small></span></button>
+  return (
+    <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">
+      <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
+      <section className="fx-menu fx-cmenu" role="menu" aria-label="Add" style={at || undefined}>
+        <p className="fx-cmenu-h">Add</p>
+        {row('invite-agent', UserPlus, 'Invite an agent', 'A link to set a password and sign up')}
+        {row('invite-va', Headset, 'Invite a VA', 'A login for the Fulfillment side')}
+        {owner && row('invite-admin', UserCog, 'Invite an admin', 'Every page and permission you have')}
+        <i className="fx-mline" />
+        {row('client', ShieldPlus, 'Add a client', 'A policy an agent already has, for servicing')}
+        {row('creative', ImagePlus, 'Upload a creative', 'A new ad image and its text, for the library')}
+      </section>
+    </div>
   )
 }
 
@@ -201,6 +234,19 @@ export default function AdminFrame() {
   const { data: leads } = useAdmLeads()
   const { data: clients } = useAdmClients()
   const close = useCallback(() => setPanel(null), [])
+  const navigate = useNavigate()
+  // The + menu opens beside the rail button on a desktop (a bottom sheet on a phone), as on the agent side.
+  const [menuAt, setMenuAt] = useState(null)
+  const openCreate = e => {
+    wig.onClick(e)
+    const r = e.currentTarget.getBoundingClientRect()
+    setMenuAt(window.innerWidth >= 1000 ? { left: `${Math.round(r.right + 14)}px`, top: `${Math.round(Math.max(12, Math.min(r.top - 8, window.innerHeight - 380)))}px` } : null)
+    setPanel(p => (p === 'create' ? null : 'create'))
+  }
+  const pickCreate = k => {
+    if (k === 'creative') { setPanel(null); navigate(`${ap('ads')}?tab=creatives&add=1`); return }
+    setPanel(k)
+  }
   const open = which => e => { wig.onClick(e); setPanel(which) }
   // P914: the avatar toggles its menu (a second click closes it, with the menu's close animation), as on the agent side
   const toggleMenu = e => { wig.onClick(e); setPanel(p => (p === 'menu' ? null : 'menu')) }
@@ -278,23 +324,19 @@ export default function AdminFrame() {
       <aside className="tp-rail fx-rail" aria-label="Actions">
         <button type="button" className="tp-ri fx-ri tp-wig" aria-label="Search (Ctrl K)" data-tip="Search  Ctrl K" {...wig} onClick={open('search')}><Search size={20} /></button>
         <i className="fx-hair" />
-        <button type="button" className="fx-ri tp-wig" aria-label="Add a VA" data-tip="Add a VA" {...wig} onClick={open('add')}><UserPlus size={18} /></button>
+        {/* P1129: a real + (Invite an agent / a VA / an admin, Add a client, Upload a creative) instead of the old VA-only button. */}
+        <button type="button" className="fx-ri fx-rplus tp-wig" aria-label="Add" aria-haspopup="menu" aria-expanded={panel === 'create'} data-tip="Add" {...wig} onClick={openCreate}><Plus size={20} /></button>
         {/* P934: no Route a lead here; a real unmatched lead is routed from its notification (RouteLeadDrawer). */}
-        {/* P964: the calendar shortcut (in the old hand button's slot): the same calendar the To-dos Calendar button opens. */}
+        {/* P964: the calendar shortcut: the same calendar the To-dos Calendar button opens. */}
         <Link to={calTo} className={`fx-ri tp-wig${calOn ? ' active' : ''}`} aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></Link>
         <i className="fx-hair" />
         <NavLink to={ap('messages')} className="fx-ri tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} />{day.unread > 0 && <span className="fx-badge">{day.unread}</span>}</NavLink>
         <i className="fx-hair" />
-        {/* P934: the working pages that left Settings, each its own page (screens/Work934.jsx). */}
-        <NavLink to={ap('bugs')} className="fx-ri tp-wig" aria-label="Bug reports" data-tip="Bug reports" {...wig}><Bug size={18} /></NavLink>
-        <NavLink to={ap('numbers')} className="fx-ri tp-wig" aria-label="Kinward numbers" data-tip="Kinward numbers and VA pods" {...wig}><PhoneCall size={18} /></NavLink>
-        <NavLink to={ap('teams')} className="fx-ri tp-wig" aria-label="Agent teams" data-tip="Agent teams" {...wig}><UsersRound size={18} /></NavLink>
-        {/* P1119: the fresh leads engine and its creatives */}
-        <NavLink to={ap('ads')} className="fx-ri tp-wig" aria-label="Ads" data-tip="Ads: fresh leads engine" {...wig}><Megaphone size={18} /></NavLink>
-        <NavLink to={ap('creatives')} className="fx-ri tp-wig" aria-label="Creatives" data-tip="Creatives" {...wig}><Images size={18} /></NavLink>
+        {/* P1129 (Brayden: too many buttons): Ads holds Creatives (a tab), Agents holds Agent teams, Fulfillment holds the
+            Kinward numbers (Phone lines); Bug reports opens from Help and the bell; Get the phone app is in the avatar menu. */}
+        <NavLink to={ap('ads')} className="fx-ri tp-wig" aria-label="Ads" data-tip="Ads and creatives" {...wig}><Megaphone size={18} /></NavLink>
         <NavLink to={ap('compliance')} className="fx-ri tp-wig" aria-label="Compliance" data-tip="Compliance" {...wig}><Scale size={18} /></NavLink>
         <i className="fx-hair" />
-        <button type="button" className="fx-ri tp-wig" aria-label="Get the phone app" aria-expanded={panel === 'app'} data-tip="Get the phone app" {...wig} onClick={open('app')}><Smartphone size={18} /></button>
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>
         <NavLink to={ap('settings')} className="fx-ri tp-wig" aria-label="Settings" data-tip="Settings" {...wig}><Settings size={18} /></NavLink>
         <button type="button" className="fx-ri tp-wig" aria-label="Switch theme" data-tip={theme === 'dark' ? 'Light mode' : 'Dark mode'} {...wig} onClick={flipTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
@@ -327,14 +369,18 @@ export default function AdminFrame() {
 
       <nav className="tp-bar fx-bar" aria-label="Pages">
         {['overview', 'leads'].map(k => { const I = ICONS[k]; return <Link key={k} to={ap(k)} className={`fx-btab${active === k ? ' is-on' : ''}`}><I size={20} aria-hidden="true" />{ADM_LABELS[k]}</Link> })}
-        <button type="button" className="fx-btab is-plus" aria-label="Add a VA" onClick={() => setPanel('add')}><span className="fx-bplus"><Plus size={22} aria-hidden="true" /></span>Add</button>
+        <button type="button" className="fx-btab is-plus" aria-label="Add" aria-haspopup="menu" aria-expanded={panel === 'create'} onClick={openCreate}><span className="fx-bplus"><Plus size={22} aria-hidden="true" /></span>Add</button>
         <Link to={ap('team')} className={`fx-btab${active === 'team' ? ' is-on' : ''}`}><Headset size={20} aria-hidden="true" />Team</Link>
         <button type="button" className="fx-btab" aria-label="More" aria-expanded={menuOn} onClick={toggleMenu}><Ellipsis size={20} aria-hidden="true" />More</button>
       </nav>
 
       {panel === 'search' && <Palette onClose={close} pages={pages} rows={rows} placeholder="Search clients, agents, VAs, leads, pages" />}
       <BellDrawer open={panel === 'bell'} onClose={close} onRoute={() => setPanel('route')} />
-      <AddSomeone open={panel === 'add'} onClose={close} />
+      <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={pickCreate} />
+      <AddSomeone open={panel === 'invite-agent'} role="agent" onClose={close} />
+      <AddSomeone open={panel === 'invite-va'} role="fulfillment" onClose={close} />
+      <AddSomeone open={panel === 'invite-admin'} role="admin" onClose={close} />
+      <AddClientDrawer open={panel === 'client'} onClose={close} />
       <RouteLeadDrawer open={panel === 'route'} onClose={close} />
       <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Admin" />

@@ -101,8 +101,10 @@ test('admin Settings → Kinward numbers: tab, sample tag, limits, add, voice UR
   const s = src('./adminshell/screens/Settings.jsx')
   // P934: Kinward numbers is its own page on the rail; the old Settings tab link lands there.
   assert.match(s, /numbers: 'numbers'/)
-  assert.match(src('./adminshell/screens/Work934.jsx'), /<DeedstoneNumbers \/>/)
+  // P1129: a Fulfillment tab (Phone lines); /admin/numbers lands there.
+  assert.match(src('./adminshell/screens/Team.jsx'), /<DeedstoneNumbers \/>/)
   assert.match(src('./adminshell/paths.js'), /numbers: '\/admin\/numbers'/)
+  assert.match(src('./adminshell/routes.jsx'), /numbers: toTab\('team', 'lines'\)/)
   const n = src('./adminshell/screens/Numbers916.jsx')
   for (const w of ['Calls a day per number', 'Add number', 'VOICE_URL', 'BRANDING_STEPS', 'SampleTag', 'calls today']) assert.ok(n.includes(w), w)
   assert.match(src('./hooks/deedstoneAdmin.js'), /admin_deedstone_numbers/)

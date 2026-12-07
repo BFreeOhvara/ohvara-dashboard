@@ -95,7 +95,7 @@ export default function ATeam() {
       </>}
       </div>
       <RotaSheet open={edit} onClose={() => setEdit(false)} />
-      <AddVaSheet open={addVa} onClose={() => setAddVa(false)} />
+      <AddVaSheet open={addVa} role="fulfillment" onClose={() => setAddVa(false)} />
     </div>
   )
 }

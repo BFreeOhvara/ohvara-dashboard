@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOff, ShieldCheck, Send, X, Mail, Smartphone } from 'lucide-react'
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
-import { Avatar, Chip, Drawer, Empty, Seg, Switch, useNote } from '../../template/kit'
+import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
+import { AgentTeams } from './Teams1120'
 import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
 import { tierOf, PAID_MIN_DAILY, feeWords } from '../../template/spendPlan'
@@ -196,7 +197,7 @@ function AgentDrawer({ id, onClose }) {
   )
 }
 
-export default function Agents() {
+function AgentsList({ tabs }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: agents } = useAdmAgents()
@@ -215,6 +216,7 @@ export default function Agents() {
   const openAgent = id => navigate(ap('agents', id))
   return (
     <div className="tp-page fx-page adm-agents-page">
+      {tabs}
       <div className="fx-tools">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find an agent" placeholder="Find by name, email, phone or city" value={q} onChange={e => setQ(e.target.value)} /></label>
         <Seg label="Show" value={show} onChange={setShow} options={[
@@ -266,6 +268,21 @@ export default function Agents() {
       )}
 
       {id && <AgentDrawer id={id} onClose={() => navigate(ap('agents'))} />}
+    </div>
+  )
+}
+
+// P1129: Agent teams (Team Leaders, team prices, team numbers) is a tab here instead of its own rail page.
+const TABS = [['all', 'Agents'], ['teams', 'Teams']]
+export default function Agents() {
+  const [sp, setSp] = useSearchParams()
+  const tab = sp.get('tab') === 'teams' ? 'teams' : 'all'
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'all' ? {} : { tab: t }, { replace: true })} items={TABS.map(([key, label]) => ({ key, label }))} />
+  if (tab === 'all') return <AgentsList tabs={tabs} />
+  return (
+    <div className="tp-page adm-work adm-agent-teams">
+      {tabs}
+      <section className="fx-tile fx-panel" aria-label="Agent teams"><div className="fx-form" role="tabpanel"><AgentTeams /></div></section>
     </div>
   )
 }

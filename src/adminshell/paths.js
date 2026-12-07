@@ -121,6 +121,6 @@ const TITLES = {
   bugs: ['What people sent', 'Bug reports'], numbers: ['Lines and pods', 'Kinward numbers'],
   compliance: ['Kept on record', 'Compliance'],
   teams: ['Leaders and lines', 'Agent teams'],
-  ads: ['Fresh leads engine', 'Ads'], creatives: ['What the ads show', 'Creatives'],
+  ads: ['On Meta', 'Ads'], creatives: ['What the ads show', 'Creatives'],
 }
 export const admTitleOf = page => TITLES[page] || TITLES.overview

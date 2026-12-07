@@ -64,7 +64,6 @@ test('the admin rail drops Training, Wording to approve and Carrier playbook; ol
     assert.ok(ADM_GONE.includes(k), k)
     assert.equal(admPageOf(ADM_OLD[k]), 'overview', k)
   }
-  assert.ok(f.includes("ap('numbers')"))
   assert.match(src('./adminshell/routes.jsx'), /GONE\.map/)
   // the playbook data and the VA call panel stay
   assert.match(src('./template/ful/CallPanel.jsx') + src('./template/ful/BeforeCall.jsx'), /playbook|Playbook/i)
@@ -94,5 +93,5 @@ test('Lines & pods: one card per number, details in a slide-in, settings in thei
   for (const w of ['<Switch', 'dn-meter', 'Chip', 'caller_name']) assert.ok(!card.includes(w), w)
   assert.equal((n.match(/<Drawer\b/g) || []).length, 3)
   assert.match(n, /<HoldLineSettings \/>/)
-  assert.match(src('./adminshell/screens/Work934.jsx'), /NumbersPage = \(\) => <Page label="Kinward numbers"><DeedstoneNumbers \/><\/Page>/)
+  assert.match(src('./adminshell/screens/Team.jsx'), /<DeedstoneNumbers \/>/) // P1129: Fulfillment › Phone lines
 })

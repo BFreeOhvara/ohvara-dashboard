@@ -133,6 +133,8 @@ export function toLead(l, { clock, now = Date.now(), intake = {} } = {}) {
   const i = intake[l.id]
   return {
     id: l.id, name: l.contact_name || l.business_name || 'No name', phone: fmtPhone(l.phone), state: l.state || '', city: l.city || '',
+    // P1129: what the quote form asked (shown only when given).
+    age_band: l.qualifier_answers?.age_band || null, mortgage_balance_band: l.qualifier_answers?.mortgage_balance_band || null,
     // P1108: every lead is mortgage protection, so no lead type shows; only a policy-help caller is marked.
     kind, product: l.lead_type === 'policy_help' ? 'Policy help call' : '', day: inWeek && p ? p.d : null, time: p?.time || '',
     came: whenText(l.created_at, now), source: l.lead_source === 'google' ? 'Google · live calls' : i?.meta_option === 'page_only' ? 'Meta · landing page' : 'Meta · form',

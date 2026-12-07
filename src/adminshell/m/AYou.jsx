@@ -243,7 +243,8 @@ export function ALeadsAll() {
 
 // One lead: a hero in its status colour (like the agent's lead screen), the details, what happened, and changing the
 // agent. Results stay with the agent and the system: nothing here changes one.
-const F = ({ k, v }) => <span><small>{k}</small><b>{v || 'Not given'}</b></span>
+// P1129: a fact nobody gave is left out (no "Not given")
+const F = ({ k, v }) => (v ? <span><small>{k}</small><b>{v}</b></span> : null)
 export function ALeadAdm({ id }) {
   const { data: leads } = useAdmLeads({ all: true })
   const [give, setGive] = useState(null)
@@ -261,6 +262,7 @@ export function ALeadAdm({ id }) {
       </div>
       <div className="ma-glass ma-pad va-facts is-glass ma-rise" style={rise(1)}>
         <F k="Phone" v={l.phone} /><F k="Lives in" v={[l.city, l.state].filter(Boolean).join(', ')} />
+        {/* P1129: only what the quote form gave */}<F k="Age" v={l.age_band} /><F k="Mortgage" v={l.mortgage_balance_band} />
         <F k="Came in" v={l.came} />
         <F k="How" v={leadKind(l)} /><F k="Appointment" v={l.appt} />
         <F k="Source" v={l.source} /><F k="Agent ID" v={l.agentRef || (l.campaignId ? 'From the campaign' : '')} />

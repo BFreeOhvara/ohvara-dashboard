@@ -32,7 +32,8 @@ test('VA pay is hours from clock in and out x the hourly rate', () => {
   const maya = TIMESHEET.find(r => r.va === 'va-maya')
   const t = sheetTotals(maya, 8)
   assert.equal(t.pay, Math.round(t.hours * 8 * 100) / 100)
-  assert.match(src('src/adminshell/screens/Settings.jsx'), /Hourly rate/)
+  // P1129: the hourly rate left Settings (it never changes); Revenue still shows it.
+  assert.match(src('src/adminshell/screens/Billing.jsx'), /Hourly rate/)
   assert.doesNotMatch(src('src/adminshell/data.js'), /perCancel/)
 })
 

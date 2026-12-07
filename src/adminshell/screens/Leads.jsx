@@ -10,6 +10,7 @@ import { LEAD_LANES, STAGE_WORD, KIND_WORD, FOLLOW_OWNER, MATCH_WORD, stageTone,
 import { ConsentProof, UnassignedBlock } from './Compliance879'
 import { AiCallsView } from './AiCalls892'
 import { ReactivationView } from './Reactivation952'
+import { knownFacts } from '../../template/agentView'
 
 // P849 — Leads (the inbounds page, on screen as Leads): every lead across every agent this week. P906: the board is
 // the admin statuses. P913: Booked · No show · Follow up · Sold · Not interested (No answer is gone: those are Follow ups
@@ -18,6 +19,7 @@ import { ReactivationView } from './Reactivation952'
 // admin alert (Unmatched913.jsx) with Assign. A card opens the lead at /admin/inbounds/:id, where an admin moves it to
 // another agent. P914: admins see the status but never change it (the agent, the AI caller and the workflows move it);
 // the history stays. Sample only: nothing is routed or dialled for real.
+const placeOf = l => [l.city, l.state].filter(Boolean).join(', ')
 const KIND_ICON = { appointment: CalendarCheck, live: PhoneForwarded, none: PhoneOff }
 
 function LeadCard({ l, i }) {
@@ -29,7 +31,7 @@ function LeadCard({ l, i }) {
       <Link to={ap('leads', l.id)} className="fx-cover" aria-label={`Open ${l.name}`} />
       <div className="fx-lcard-top"><span className="fx-kind"><Icon size={13} aria-hidden="true" />{KIND_WORD[l.kind]}</span>{awaitsResult(l) && <span className="fx-tag">Mark result</span>}{owner && <span className={`fx-tag adm-owner is-${owner}`}>{FOLLOW_OWNER[owner]}</span>}</div>
       <h3>{l.name}</h3>
-      <p>{l.product ? `${l.product} · ` : ''}{l.city}, {l.state}</p>
+      <p>{[l.product, placeOf(l)].filter(Boolean).join(' · ')}</p>
       <div className="fx-lcard-bot"><span className="fx-big">{l.agent ? l.agent.split(' ')[0] : 'No agent'}</span><small className="adm-came">{l.came.replace('Today, ', '')}</small></div>
     </article>
   )
@@ -55,7 +57,7 @@ function LeadDrawer({ id, onClose }) {
       hero={<>
         <div className="fx-hero-top"><span className="fx-when"><Clock size={13} aria-hidden="true" />{when}</span><Chip tone={tone}>{none ? 'Not matched' : STAGE_WORD[l.stage]}</Chip>{followOwner(l) && <Chip tone="mute">{FOLLOW_OWNER[followOwner(l)]}</Chip>}{awaitsResult(l) && <Chip tone="blue">Live call · Mark result</Chip>}</div>
         <h2>{l.name}</h2>
-        <p><MapPin size={13} aria-hidden="true" />{l.city}, {l.state}{l.product ? ` · ${l.product}` : ''}</p>
+        <p><MapPin size={13} aria-hidden="true" />{[placeOf(l), l.product].filter(Boolean).join(' · ') || 'No state given'}</p>
         <div className="fx-hero-bot"><b className="fx-hero-big tp-num">{l.phone}</b><Avatar name={l.name} tone={tone} /></div>
       </>}
       actions={none ? null : <>
@@ -69,7 +71,8 @@ function LeadDrawer({ id, onClose }) {
         <DField label="Agent"><Dropdown label="Agent" value={to} options={options} onChange={setPick} /></DField>
       </Block>}
       <Block title="What we know">
-        <dl className="fx-facts">{[['Phone', l.phone], ['Came in', l.came], ['Type', KIND_WORD[l.kind]], ['From', l.source], ['Agent', l.agent || 'Not matched'], ['Matched by', MATCH_WORD[l.matchedBy] || 'Nothing matched'], ['Agent ID in link', l.agentRef || 'None'], ['Meta campaign ID', l.campaignId || l.campaign || 'None']].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        {/* P1129: only what the lead really gave (the quote form: state, age, mortgage), then how it reached its agent. */}
+        <dl className="fx-facts">{[['Phone', l.phone], ...knownFacts({ ...l, product: '' }), ['Came in', l.came], ['Type', KIND_WORD[l.kind]], ['From', l.source], ['Agent', l.agent || 'Not matched'], ['Matched by', MATCH_WORD[l.matchedBy] || 'Nothing matched'], ['Agent ID in link', l.agentRef || 'None'], ['Meta campaign ID', l.campaignId || l.campaign || 'None']].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {l.note && <p className="tp-sub">{l.note}</p>}
       </Block>
       <ConsentProof lead={l} />

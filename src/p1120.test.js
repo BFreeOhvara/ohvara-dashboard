@@ -96,7 +96,8 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   assert.match(read('./template/screens/Billing.jsx'), /<TeamCard \/>/)
   assert.match(read('./template/screens/Settings.jsx'), /<KinwardLineCard \/>/)
   assert.match(read('./template/screens/Messages.jsx'), /<KinwardInbox \/>/)
-  assert.match(read('./adminshell/routes.jsx'), /teams: TeamsPage/)
+  assert.match(read('./adminshell/routes.jsx'), /teams: toTab\('agents', 'teams'\)/) // P1129: a tab of Agents
+  assert.match(read('./adminshell/screens/Agents.jsx'), /<AgentTeams \/>/)
   assert.match(read('./pages/Join.jsx'), /action: 'code', token/)
   // The leader gets no notification for live calls: the list is pulled, never pushed.
   assert.doesNotMatch(read('../supabase/migrations/298_p1120_team_tier.sql'), /notify\([^;]*team_call/)

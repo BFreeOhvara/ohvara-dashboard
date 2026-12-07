@@ -192,7 +192,10 @@ const seedSetupLog = {
 // on booked until the agent marks the result.
 const FIRST = ['Angela', 'Kevin', 'Shirley', 'Marcus', 'Teresa', 'Daniel', 'Brenda', 'Frank', 'Joyce', 'Victor', 'Monica', 'Gary', 'Linda', 'Raymond', 'Carmen', 'Dennis', 'Yolanda', 'Russell', 'Tanya', 'Curtis', 'Wanda', 'Hector', 'Bonnie', 'Leon', 'Sheila', 'Wayne', 'Diane', 'Ruben', 'Gail', 'Marvin', 'Rita', 'Terrence', 'Lorraine', 'Felix', 'Darlene', 'Clyde']
 const LAST = ['Moore', 'Brooks', 'Adams', 'Hill', 'Lane', 'Ruiz', 'Cole', 'Ellis', 'Turner', 'Hayes', 'Diaz', 'Foster', 'Grant', 'Perry', 'Vega', 'Wells', 'Ford', 'Mills', 'Reyes', 'Bates', 'Long', 'Ortiz', 'Hunt', 'Webb', 'Ross', 'Fox', 'Barnes', 'Soto', 'Lowe', 'Pope', 'Rice', 'Tate', 'Kerr', 'Nash', 'Boyd', 'Gray']
-const CITY = { TX: ['Austin', 'Plano', 'Round Rock'], AZ: ['Phoenix', 'Mesa', 'Tempe'], FL: ['Tampa', 'Brandon', 'Ocala'], GA: ['Atlanta', 'Macon', 'Marietta'], CO: ['Denver', 'Aurora'], NC: ['Charlotte', 'Durham'], OK: ['Tulsa'], NV: ['Henderson'], SC: ['Greenville'] }
+// P1129: a lead brings what the quote form asks (name, phone, state, age band, mortgage balance band), never a city;
+// a sold lead has a monthly premium only when the agent sold it with Servicing (the P1126 Sold form asks for it).
+const AGES = ['45 to 54', '35 to 44', '55 to 64', '45 to 54', '25 to 34', '55 to 64']
+const MORTGAGE = ['$200,000 to $300,000', '$100,000 to $200,000', '$300,000 to $400,000', '$200,000 to $300,000', 'Under $100,000']
 const APPT_STAGES = ['booked', 'sold', 'no_show', 'not_interested', 'booked', 'sold', 'follow_up', 'team_follow']
 const LIVE_STAGES = ['booked', 'sold', 'follow_up', 'not_interested', 'sold', 'booked']
 const ROUTE_TO = ['ag-dana', 'ag-priya', 'ag-james', 'ag-dana', 'ag-elena', 'ag-priya', 'ag-marcus', 'ag-grace', 'ag-james', 'ag-priya', 'ag-dana', 'ag-elena']
@@ -208,7 +211,6 @@ const seedLeads = (() => {
       let kind = i % 3 === 0 ? 'live' : 'appointment'
       const agent = seedAgents.find(x => x.id === ROUTE_TO[i % ROUTE_TO.length])
       const state = agent.states[i % agent.states.length]
-      const cities = CITY[state]
       let stage = kind === 'live' ? LIVE_STAGES[l++ % LIVE_STAGES.length] : APPT_STAGES[a++ % APPT_STAGES.length]
       // P913: every lead carries the agent ID from its ad link, or only its Meta campaign ID (every 5th); matchAgent
       // finds the agent either way. P934: no sample lead matches no one. The "couldn't be matched" alert is a real
@@ -222,11 +224,12 @@ const seedLeads = (() => {
       const name = `${FIRST[i % FIRST.length]} ${LAST[(i * 7) % LAST.length]}`
       const time = clock(k + (day === TODAY ? 2 : 0))
       out.push({
-        id: `ib-${i + 1}`, name, phone: `(${['512', '602', '813', '404', '303', '704'][i % 6]}) 555-0${String(110 + i).padStart(3, '0')}`, state, city: cities[i % cities.length],
+        id: `ib-${i + 1}`, name, phone: `(${['512', '602', '813', '404', '303', '704'][i % 6]}) 555-0${String(110 + i).padStart(3, '0')}`, state, city: '',
+        age_band: i % 7 === 3 ? null : AGES[i % AGES.length], mortgage_balance_band: i % 5 === 4 ? null : MORTGAGE[(i * 3) % MORTGAGE.length],
         kind, day, time, came: day === TODAY ? `Today, ${time}` : `${dayName(day)}, ${time}`,
         source: i % 4 === 1 ? 'Meta · landing page' : 'Meta · form',
         agent_id: hit.agent_id, stage, owner, agentRef: sent.agentRef || '', campaignId: sent.campaignId || '', matchedBy: hit.by, why: hit.why,
-        premium: stage === 'sold' ? 38 + ((i * 13) % 80) : 0,
+        premium: stage === 'sold' && agent.servicing ? 38 + ((i * 13) % 80) : 0,
         appt: kind === 'appointment' ? `${dateText(Math.min(day + 1 + (i % 3), 9))}, ${clock((i * 3) % 18)}` : null,
         note: owner === 'team' ? 'The AI called twice, no answer. Our team keeps trying: the day 30, 60 and 90 check-in texts are set.' : '',
         log: [],
@@ -904,6 +907,16 @@ const SAMPLE_ACTIONS = {
       if (!inv || inv.role === role) return {}
       return { invites: s.invites.map(i => (i.id === id ? { ...i, role } : i)), ...audit(s, 'Changed an invite', `${inv.name} to ${{ agent: 'Agent', fulfillment: 'Fulfillment', admin: 'Admin' }[role]}`) }
     }),
+    // P1129: Admin › + › Add a client: one client onto an agent's book (sample). Real: admin_add_client (migration 305).
+    addClient: (agentId, r) => {
+      set(s => {
+        const name = `${r.first_name} ${r.last_name}`.trim()
+        const va = s.clients.find(c => c.agent_id === agentId)?.va_id || null
+        const c = { id: `cl-${Date.now()}`, name, agent_id: agentId, va_id: va, phone: r.phone, state: r.state, city: r.city, carrier: r.carrier, policy: '', premium: Number(r.monthly_premium) || 0, stage: 'working', attention: 'Welcome call coming up', sold: 'Today', draft: Number(r.draft_day), tag: null }
+        return { clients: [c, ...s.clients], ...audit(s, 'Added a client', `${name} (${nameOf(s, agentId)})`) }
+      })
+      return Promise.resolve({ ok: true })
+    },
     invite: ({ name, role, via, to }) => set(s => {
       const id = `inv-${Date.now()}`
       return { invites: [{ id, name, role, via, to, sent: `Today, ${stamp()}` }, ...s.invites], ...audit(s, 'Sent an invite', `${name} (${role === 'agent' ? 'agent' : role === 'admin' ? 'admin' : 'Fulfillment'})`) }

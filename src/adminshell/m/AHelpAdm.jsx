@@ -30,14 +30,17 @@ export function AHelpAdm() {
 }
 
 // Add someone: an agent, a Fulfillment person or (the owner only, P1004) an admin, by email, by text, or a link to copy.
-export function AddVaSheet({ open, onClose }) {
+// P1129: `role` opens it for one role (Team › Add a VA is a VA invite only), titled for it, with no role switch.
+const ROLE_TITLE = { agent: 'Invite an agent', fulfillment: 'Invite a VA', admin: 'Invite an admin' }
+export function AddVaSheet({ open, onClose, role: fixed = null }) {
   const { invite } = useAdmActions()
   const { data: settings } = useAdmSettings()
   const note = useNote()
   const owner = useIsOwner()
   const real = useAdmSource() === 'real'
   const [role, setRole] = useState('fulfillment')
-  const r = role === 'admin' && !owner ? 'fulfillment' : role
+  const want = fixed || role
+  const r = want === 'admin' && !owner ? 'fulfillment' : want
   const [via, setVia] = useState('email')
   const [name, setName] = useState('')
   const [to, setTo] = useState('')
@@ -49,13 +52,13 @@ export function AddVaSheet({ open, onClose }) {
     setName(''); setTo(''); onClose()
   }
   return (
-    <BottomSheet open={open} onClose={onClose} label="Add someone" tall>
-      <p className="ma-sheet-t">Add someone</p>
+    <BottomSheet open={open} onClose={onClose} label={fixed ? ROLE_TITLE[r] : 'Add someone'} tall>
+      <p className="ma-sheet-t">{fixed ? ROLE_TITLE[r] : 'Add someone'}</p>
       <p className="ma-sheet-s">They get a link to set a password and land on the {r === 'admin' ? 'admin' : r === 'agent' ? 'agent' : 'Fulfillment'} side.</p>
-      <p className="ma-cap is-out">Role</p>
+      {!fixed && <><p className="ma-cap is-out">Role</p>
       <div className="ma-seg am-seg" role="radiogroup" aria-label="Role">
         {roleOptions(owner).map(({ key: k, label: w }) => <button key={k} type="button" role="radio" aria-checked={r === k} className={`is-sky${r === k ? ' is-on' : ''}`} onClick={() => setRole(k)}>{w}</button>)}
-      </div>
+      </div></>}
       <label className="va-field"><span>Full name</span><input value={name} onChange={e => setName(e.target.value)} placeholder="First and last name" autoComplete="off" /></label>
       <p className="ma-cap is-out">Send it by</p>
       <div className="ma-seg am-seg" role="radiogroup" aria-label="Send by">

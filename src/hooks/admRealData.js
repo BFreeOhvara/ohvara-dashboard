@@ -34,7 +34,7 @@ async function sendInvite({ channel, to, role }) {
   try { msg = (await error.context?.json())?.error || msg } catch { /* keep it */ }
   return { error: new Error(msg) }
 }
-const COLS_LEAD = ['id', 'contact_name', 'business_name', 'phone', 'state', 'city', 'lead_type', 'lead_source', 'inbound_product', 'inbound_stage', 'outcome', 'transfer_status', 'va_outcome', 'assigned_rep_id', 'created_at', 'delivered_at', 'appointment_at', 'is_sample'].join(', ')
+const COLS_LEAD = ['id', 'contact_name', 'business_name', 'phone', 'state', 'city', 'lead_type', 'lead_source', 'inbound_product', 'inbound_stage', 'outcome', 'transfer_status', 'va_outcome', 'assigned_rep_id', 'created_at', 'delivered_at', 'appointment_at', 'is_sample', 'qualifier_answers'].join(', ')
 const COLS_POLICY = 'id, agent_id, client_first_name, client_last_name, client_phone, state, carrier_name, product_name, product_type, policy_number, monthly_premium, status, cancellation_status, cancellation_substatus, pending_underwriting, next_lapse_check_at, policy_sold_date, created_at, fulfillment_assigned, assigned_fulfillment_id, scheduled_call_at, call_live_since, fulfillment_stage'
 
 // One source: missing (not migrated yet) = fallback; any other error is noted and the fallback shown.
@@ -133,6 +133,8 @@ export function useAdmRealActions() {
     const rpc = (fn, args) => run(supabase.rpc(fn, args))
     return {
       assignLead: (id, agentId) => rpc('admin_assign_lead', { p_lead: id, p_agent: agentId }),
+      // P1129: Admin › + › Add a client (migration 305). Resolves the response; undefined when it failed (already said).
+      addClient: (agentId, row) => rpc('admin_add_client', { p_agent: agentId, p_row: row, p_ack: true }),
       setAgentActive: (id, on) => run(supabase.from('agent_lead_settings').update({ active: on, updated_at: new Date().toISOString() }).eq('agent_id', id)),
       setAgentSpend: notYet('Changing a weekly lead budget from admin'),
       setServicing: (id, on) => run(supabase.from('profiles').update({ has_servicing: on }).eq('id', id)),

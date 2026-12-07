@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
-  User, Users, Wallet, History, SlidersHorizontal, LogOut, Mail, UserPlus, ArrowUpRight, Search, ShieldCheck,
-  ShieldOff, Lock, Bot, CreditCard, Hand, Smartphone, KeyRound,
+  User, Users, History, SlidersHorizontal, LogOut, Mail, UserPlus, ArrowUpRight, Search, ShieldCheck, ShieldOff, Lock, KeyRound,
 } from 'lucide-react'
 import { useAdmSettings, useAdmActions, useAdmAgents, useAdmVas, useAdmInvites, useAdmAdmins, useAdmAudit, useAdmDay, useAdmSource } from '../data'
 import { useThemePref, previewTheme } from '../../hooks/useTheme'
@@ -17,17 +16,8 @@ import { PayoutBankSection } from '../PayoutBank1004'
 import { ap } from '../paths'
 import { PhoneInput } from '../../template/PhoneInput'
 import { ZONES } from '../words'
-import { BookingGap } from './Launch906'
-import { BookCheck } from './BookCheck899'
-import { WelcomeLoad } from './WelcomeLoad891'
-import { AiCallerSettings } from './AiCalls892'
-import { StripeBilling } from './Billing933'
-import { useCallOpenMin, saveCallOpenMin } from '../../hooks/useCallOpen'
 import { AppAbout } from '../../components/native/AppAbout'
-import { AppReviewLogins } from './AppReview962'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
-import { PRICES } from '../../lib/priceBook.js'
-import { useNudgeAfter, saveNudgeAfter } from '../../hooks/useUpgradeNudge'
 
 // P849 — admin Settings on the agent page's shape: the profile card and Sign out on the left, one panel whose stretch
 // tabs switch sections. Sections: Profile, People & access (everyone with a login, as Users does today), Switches,
@@ -38,10 +28,16 @@ import { useNudgeAfter, saveNudgeAfter } from '../../hooks/useUpgradeNudge'
 // Compliance) are their own rail pages
 // (screens/Work934.jsx); Lead split and the Call ads switch are gone; there is no Go live card (P950: CC turns live things on with Brayden's yes); Stripe's
 // setup checks are their own tab so no section scrolls. Old ?tab= links land where the section went (MOVED).
-const TABS = [['profile', 'Profile', User], ['people', 'People', Users], ['pay', 'Pay', Wallet], ['stripe', 'Stripe', CreditCard],
-  ['servicing', 'Servicing', Hand], ['ai', 'AI caller', Bot], ['audit', 'Audit log', History], ['review', 'Review', Smartphone], ['prefs', 'Preferences', SlidersHorizontal]]
+// P1129 (Brayden, Dec 3: "it's never gonna change... if it does change I would just come to Claude"): Settings keeps
+// only what an admin changes day to day: Profile, People (access, roles, invites), Audit log, Preferences. Out of the
+// screen, still saved in the database (Claude changes them on Brayden's word): Pay (VA hourly rate, when a booked
+// call's Start call opens, max daily lead spend, the nightly charge and morning retry hours, the upgrade nudge), Stripe
+// (setup checks, products, the $1 live check), Servicing (booking gap, Still on the books cadence, welcome calls a
+// day), AI caller (which agents, longest call, provider), App Review logins, and the Live Room link.
+const TABS = [['profile', 'Profile', User], ['people', 'People', Users], ['audit', 'Audit log', History], ['prefs', 'Preferences', SlidersHorizontal]]
 const MOVED = { bugs: 'bugs', numbers: 'numbers', compliance: 'compliance', hold: 'numbers' } // P936: wording, training, playbook gone
-const RENAMED = { switches: 'profile', golive: 'profile', billing: 'stripe', split: 'profile' } // P950: Go live is gone; old links land on Profile
+// P950: Go live is gone; P1129: Pay, Stripe, Servicing, AI caller and Review left the screen. Old links land on Profile.
+const RENAMED = { switches: 'profile', golive: 'profile', billing: 'profile', split: 'profile', pay: 'profile', stripe: 'profile', servicing: 'profile', ai: 'profile', review: 'profile' }
 const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your device)' }
 
 function FormFoot({ dirty, onDiscard, onSave, label = 'Save changes' }) {
@@ -54,50 +50,7 @@ function FormFoot({ dirty, onDiscard, onSave, label = 'Save changes' }) {
 }
 const Head = ({ title, sub }) => <header className="fx-form-h"><h2>{title}</h2><p>{sub}</p></header>
 
-// P918: when a booked call's Start call turns on for the VA (minutes before its time). Calls that come in always ring.
-function CallOpenSetting() {
-  const real = useAdmSource() === 'real'
-  const note = useNote()
-  const cur = useCallOpenMin(real)
-  const [draft, setV] = useState(null) // null = not edited: shows the saved number
-  const v = draft ?? String(cur)
-  const n = Math.min(60, Math.max(0, Number(v) || 0))
-  const save = async () => { try { await saveCallOpenMin(n, real); setV(null); note(real ? 'Start call setting saved' : 'Start call setting saved (sample)') } catch (e) { note(e.message) } }
-  return (
-    <>
-      <Head title="Booked calls" sub="A VA's Start call turns on this many minutes before the booked time and stays on until the call is done or moved. Calls that come in always ring." />
-      <div className="fx-form-grid">
-        <Field label="Start call opens (minutes before)" hint="0 to 60 · default 5"><input className="tp-num" inputMode="numeric" value={v} onChange={e => setV(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} /></Field>
-      </div>
-      <FormFoot dirty={n !== cur} onDiscard={() => setV(null)} onSave={save} />
-    </>
-  )
-}
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-
-// P1116: after how many booked appointments from their own leads an uploader is asked "Want fresh leads too?".
-function UpgradeNudgeSetting() {
-  const real = useAdmSource() === 'real'
-  const note = useNote()
-  const cur = useNudgeAfter(real)
-  const [saved, setSaved] = useState(undefined) // what this page last saved (real reads once)
-  const now = saved !== undefined ? saved : cur
-  const [draft, setV] = useState(null)
-  const v = draft ?? (now == null ? '' : String(now))
-  const n = v === '' ? null : Math.min(500, Math.max(1, Number(v) || 1))
-  const save = async () => {
-    try { const r = await saveNudgeAfter(n, real); setSaved(r); setV(null); note(real ? 'Upgrade nudge saved' : 'Upgrade nudge saved (sample)') } catch (e) { note(e.message) }
-  }
-  return (
-    <>
-      <Head title="Upgrade nudge" sub="Agents who only upload their own leads see “Want fresh mortgage protection leads too?” on Overview and Leads after this many booked appointments. They can dismiss it; it comes back at most once a month. Empty = off." />
-      <div className="fx-form-grid">
-        <Field label="Show after (booked appointments)" hint="1 to 500 · default 20 · empty = off"><input className="tp-num" inputMode="numeric" value={v} disabled={now === undefined} onChange={e => setV(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} /></Field>
-      </div>
-      <FormFoot dirty={now !== undefined && n !== now} onDiscard={() => setV(null)} onSave={save} />
-    </>
-  )
-}
 
 function ProfileCard({ name, email }) {
   const { data: day } = useAdmDay()
@@ -200,40 +153,6 @@ function People() {
   )
 }
 
-function PayRules() {
-  const { data: s } = useAdmSettings()
-  const { savePayRules, saveBilling } = useAdmActions()
-  const note = useNote()
-  const [d, setD] = useState(s.payRules)
-  const [b, setB] = useState(s.billing)
-  const bnum = (k, lo, hi) => e => setB({ ...b, [k]: Math.min(hi, Math.max(lo, Number(e.target.value.replace(/[^0-9]/g, '')) || lo)) })
-  const bsame = ['maxDaily', 'chargeHour', 'retryHour'].every(k => b[k] === s.billing[k])
-  const num = k => e => setD({ ...d, [k]: Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')) || 0) })
-  return (
-    <>
-      {/* P934: two columns so the section never scrolls: VA pay on the left, lead billing on the right. */}
-      <div className="adm-set-two"><div>
-      <Head title="Pay rules" sub="VAs are paid by the hour on their scheduled shifts, minus days off. Paid every Monday." />
-      <div className="fx-form-grid">
-        <Field label="Hourly rate ($)" hint="Overtime past 40 hours a week at 1.5×"><input className="tp-money" inputMode="decimal" value={d.hourly} onChange={num('hourly')} /></Field>
-      </div>
-      <FormFoot dirty={!same(d, s.payRules)} onDiscard={() => setD(s.payRules)} onSave={() => { savePayRules(d); note('Pay rules saved (sample)') }} />
-      <CallOpenSetting />
-      </div><div>
-      {/* P909: lead billing. Lead spend is charged each night for the next day; a decline turns the next day's ads off. */}
-      <Head title="Lead billing" sub={`Each evening agents' cards are charged the next day's lead spend plus the booking desk (${Math.round(PRICES.leadFee * 100)}%). A decline keeps the next day's ads off and retries in the morning.`} />
-      <div className="fx-form-grid">
-        <Field label="Max daily lead spend ($)" hint="Per agent. Raise one agent on Revenue › Agent billing"><input className="tp-money" inputMode="numeric" value={b.maxDaily} onChange={bnum('maxDaily', 50, 1000)} /></Field>
-        <Field label="Nightly charge (hour, Central)" hint={`24-hour clock · ${b.chargeHour > 12 ? b.chargeHour - 12 : b.chargeHour} ${b.chargeHour >= 12 ? 'PM' : 'AM'}`}><input className="tp-num" inputMode="numeric" value={b.chargeHour} onChange={bnum('chargeHour', 12, 23)} /></Field>
-        <Field label="Morning retry (hour, Central)" hint={`${b.retryHour} AM`}><input className="tp-num" inputMode="numeric" value={b.retryHour} onChange={bnum('retryHour', 5, 11)} /></Field>
-      </div>
-      <FormFoot dirty={!bsame} onDiscard={() => setB(s.billing)} onSave={() => { saveBilling(b); note('Lead billing saved (sample)') }} />
-      <UpgradeNudgeSetting />
-      </div></div>
-    </>
-  )
-}
-
 function Audit() {
   const { data: rows } = useAdmAudit()
   const [q, setQ] = useState('')
@@ -312,7 +231,6 @@ export default function Settings() {
               <Field label="Phone"><PhoneInput value={p.phone} onChange={(d, e164, shown) => setP({ ...p, phone: shown })} /></Field>
               <Field label="Role" hint={owner ? 'Only you can invite another admin' : 'Only the owner invites admins'}><input value={owner ? 'Admin · owner' : 'Admin'} readOnly /></Field>
             </div>
-            <Field label="Live Room link" hint="The one shared meeting room for the company"><input value={s.liveRoom} onChange={e => saveSettings({ liveRoom: e.target.value })} /></Field>
             </div><div>
             <Head title="Payouts and sign-in" sub="Yours alone. Nobody else sees or changes these." />
             <PayoutBankSection />
@@ -322,16 +240,7 @@ export default function Settings() {
             <FormFoot dirty={!same(p, s.profile)} onDiscard={() => setP(s.profile)} onSave={() => { saveSettings({ profile: p }); note('Profile saved') }} />
           </>}
           {tab === 'people' && <People />}
-          {tab === 'pay' && <PayRules />}
-          {tab === 'stripe' && <StripeBilling />}
-          {tab === 'servicing' && <>
-            <Head title="Servicing" sub="How clients are kept on the books, for every agent and VA." />
-            <BookingGap />
-            <div className="adm-set-two"><BookCheck /><WelcomeLoad /></div>
-          </>}
-          {tab === 'ai' && <AiCallerSettings />}
           {tab === 'audit' && <Audit />}
-          {tab === 'review' && <AppReviewLogins />}
           {tab === 'prefs' && <Prefs />}
         </div>
       </section>

@@ -114,7 +114,7 @@ export default function Overview() {
       {/* P964: the date and clock sit on the Live status line, right-aligned (they used to be up in the page header). */}
       <div className="adm-ov-statusrow"><LiveStatus /><LiveClock tz={settings.tz} /></div>
       <div className="adm-ov-top" data-fold data-fold-next=".adm-ov-pair" data-fold-peek>
-        <Tile className="adm-ov-hero" i={0} icon={PhoneIncoming} title="Leads this week" sub={`${day.range} · ${money(w.premium)} a month in new premium`} to={ap('leads')} label="Open Leads">
+        <Tile className="adm-ov-hero" i={0} icon={PhoneIncoming} title="Leads this week" sub={w.premium > 0 ? `${day.range} · ${money(w.premium)} a month in new premium` : day.range} to={ap('leads')} label="Open Leads">
           <ol className="adm-funnel" aria-label="This week's leads">
             {steps.map(([k, label, n], i) => (
               <li key={k} className={`is-${k}`} style={{ '--i': i }}>

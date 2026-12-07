@@ -19,7 +19,8 @@ test('Overview: To-dos has no header and no Show all; Calendar sits at the botto
 
 test('admin rail: Give a call is replaced by a Calendar shortcut to the same calendar as the To-dos button; the Kinward numbers phone icon stays', () => {
   const f = src('./AdminFrame.jsx')
-  assert.match(f, /aria-label="Kinward numbers"[^>]*><PhoneCall/)
+  // P1129: Kinward numbers left the rail for Fulfillment › Phone lines.
+  assert.match(src('./screens/Team.jsx'), /\['lines', 'Phone lines'\]/)
   assert.doesNotMatch(f, /Give a call|GiveCall/)
   assert.match(f, /const calTo = `\$\{ap\('team'\)\}\?tab=calendar`/)
   assert.match(f, /aria-label="Calendar" data-tip="Calendar"/)

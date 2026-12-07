@@ -4,6 +4,7 @@ import { Hand, MessageSquare, Check, X, Plus, TriangleAlert, Phone, ShieldOff, S
 import { useAdmVas, useAdmDesk, useAdmRota, useAdmActions, useAdmSettings, WEEK, NEXT_WEEK, TODAY, SHIFT_MIN, SHIFT_MAX, dayName } from '../data'
 import { useAdmShifts } from '../../hooks/useVaShiftsAdmin'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, useNote } from '../../template/kit'
+import { DeedstoneNumbers } from './Numbers916'
 import { WeekList, DayBox } from '../../template/DayBox'
 import { CalBar } from '../../template/CalBar'
 import { FilterPills } from '../../template/FilterPills'
@@ -452,7 +453,8 @@ function VaDrawer({ id, onClose }) {
 
 // P913: Today (today's booked calls) · Calendar (the week) · Rota · Time off (an allowance, no approvals) · Hours & pay.
 // Live desk, Quality and Records are gone. Pay is hourly on scheduled hours minus days off (Q76, P945).
-const TABS = [['today', 'Today'], ['calendar', 'Calendar'], ['rota', 'Rota'], ['requests', 'Time off'], ['pay', 'Hours & pay']]
+// P1129: + Phone lines (Kinward numbers and the VA pods on each, its own rail page before).
+const TABS = [['today', 'Today'], ['calendar', 'Calendar'], ['rota', 'Rota'], ['requests', 'Time off'], ['pay', 'Hours & pay'], ['lines', 'Phone lines']]
 export default function Team() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -471,6 +473,7 @@ export default function Team() {
         {tab === 'rota' && <><Rota /><Holidays /></>}
         {tab === 'requests' && <><TimeOff /><SwapsAndOpen /></>}
         {tab === 'pay' && <HoursPay />}
+        {tab === 'lines' && <section className="fx-tile fx-panel" aria-label="Phone lines"><div className="fx-form"><DeedstoneNumbers /></div></section>}
       </div>
       {call && <CallDrawer id={call} onClose={() => setSp(p => { const n = new URLSearchParams(p); n.delete('call'); return n }, { replace: true })} />}
       {id && <VaDrawer id={id} onClose={() => navigate(ap('team'))} />}

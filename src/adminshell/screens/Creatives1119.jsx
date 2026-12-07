@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Upload, Copy, Check, X, Pencil } from 'lucide-react'
+import { Upload, Copy, Pencil } from 'lucide-react'
 import { ADS as api } from '../../hooks/metaAdsReal'
 import {
   usd, idx, ctrPct, when, imageProblem, creativeProblem, creativeBody, CREATIVE_RULES, TEXT_LIMITS as L, CREATIVE_STATUS, VERDICT_WORD,
-  EMPTY_CREATIVE, winnersOf, anglesOf, promptsText, pendingSwaps, SWAP_WORD, SWAP_TONE, REASON_WORD,
+  EMPTY_CREATIVE, winnersOf, anglesOf, promptsText, SWAP_WORD, SWAP_TONE, REASON_WORD,
 } from '../../lib/metaAds'
-import { useAdsData } from './useAds1119'
-import { Chip, Empty, Field, useNote } from '../../template/kit'
+import { Chip, Drawer, Empty, Field, useNote } from '../../template/kit'
 import '../../template/team1120.css'
 import '../ads1119.css'
 
+// P1129: a tab of Admin › Ads (Ads1119.jsx AdsPage) instead of its own rail page; Upload a creative opens in a slide-in
+// (the rail's + menu opens it straight away, ?add=1); swaps waiting moved to the Campaigns tab.
 // P1119 — Admin › Creatives: the library every agent's campaign runs from (one live creative per agent, different
 // agents on different ones), each creative's score across agents, the swaps waiting for an OK, and the next batch of
 // ChatGPT prompts built on what's winning. Real data only. Backend: migration 301 (ad_creatives, admin_creative_*,
@@ -110,8 +111,8 @@ function CreativeCard({ c, url, busy, onStatus, onEdit }) {
   )
 }
 
-export function CreativesAdmin() {
-  const { src, d, load } = useAdsData()
+export function CreativesAdmin({ data, adding = false, onAdding = () => {} }) {
+  const { src, d, load } = data
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const [urls, setUrls] = useState({})
@@ -143,7 +144,6 @@ export function CreativesAdmin() {
     return run(() => api.saveCreative({ id, ...creativeBody(draft) }), 'Saved. It applies to the next ad made from it')
   }
   const setStatus = (c, k) => run(() => api.setStatus(c.id, k), `${c.name}: ${CREATIVE_STATUS[k][0]}`)
-  const waiting = pendingSwaps(d.swaps)
   const recent = (d.swaps || []).filter(w => w.status !== 'proposed').slice(0, 12)
   const winners = winnersOf(creatives)
   const angles = anglesOf(winners)
@@ -154,17 +154,11 @@ export function CreativesAdmin() {
   return (
     <>
       <header className="fx-form-h"><h2>Creatives</h2><p>Every agent runs one creative at a time, and different agents run different ones. A creative is judged by spend, not days.</p></header>
+      <div className="tm-row"><button type="button" className="tp-primary fx-accent" onClick={() => onAdding(true)}><Upload size={15} aria-hidden="true" />Upload a creative</button></div>
+      <Drawer open={adding} onClose={() => onAdding(false)} title="Upload a creative" sub="It joins the library as Testing. Agents' campaigns pick it up from there.">
+        <UploadForm busy={busy} onSave={async (file, draft) => { const ok = await add(file, draft); if (ok) onAdding(false); return ok }} />
+      </Drawer>
 
-      <h3 className="tm-h3">Swaps waiting{waiting.length ? ` (${waiting.length})` : ''}</h3>
-      {waiting.length === 0 ? <p className="tp-sub">Nothing waiting for an OK.</p> : (
-        <ul className="tp-list tm-list">{waiting.map(w => (
-          <li key={w.id} className="fx-mrow">
-            <span className="tp-grow"><b>{w.agent}: {w.from || 'none'} → {w.to}</b><small>{REASON_WORD[w.reason] || w.reason} · {w.why} · {when(w.proposed_at)}</small></span>
-            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => run(() => api.decideSwap(w.id, true), `Swap approved for ${w.agent}`)}><Check size={13} aria-hidden="true" />Approve</button>
-            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => run(() => api.decideSwap(w.id, false), 'Swap skipped')}><X size={13} aria-hidden="true" />Skip</button>
-          </li>
-        ))}</ul>
-      )}
       {recent.length > 0 && (
         <details className="kwa-tpl">
           <summary>Recent swaps</summary>
@@ -183,11 +177,9 @@ export function CreativesAdmin() {
       )}
       <div className="tm-row"><button type="button" className="tp-btn ov-ghost" onClick={copyPrompts}><Copy size={15} aria-hidden="true" />Copy ChatGPT prompts for the next 10</button></div>
 
-      <h3 className="tm-h3">Add a creative</h3>
-      <UploadForm busy={busy} onSave={add} />
 
       <h3 className="tm-h3">Library{creatives.length ? ` (${creatives.length})` : ''}</h3>
-      {creatives.length === 0 ? <Empty title="No creatives yet" sub="Add the first batch above." /> : (
+      {creatives.length === 0 ? <Empty title="No creatives yet" sub="Upload the first batch." /> : (
         <ul className="kwa-grid">{creatives.map(c => <CreativeCard key={c.id} c={c} url={urls[c.image_path]} busy={busy} onStatus={setStatus} onEdit={editText} />)}</ul>
       )}
     </>

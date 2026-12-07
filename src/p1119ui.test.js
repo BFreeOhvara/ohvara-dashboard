@@ -18,23 +18,24 @@ test('Ads and Creatives: address, label, title and route', () => {
   assert.equal(ADM.creatives, '/admin/creatives')
   assert.equal(ADM_LABELS.ads, 'Ads')
   assert.equal(ADM_LABELS.creatives, 'Creatives')
-  assert.deepEqual(admTitleOf('ads'), ['Fresh leads engine', 'Ads'])
+  assert.deepEqual(admTitleOf('ads'), ['On Meta', 'Ads']) // P1129
   assert.deepEqual(admTitleOf('creatives'), ['What the ads show', 'Creatives'])
   assert.equal(admPageOf('/admin/ads'), 'ads')
   assert.equal(admPageOf('/preview/admin/creatives'), 'creatives')
   const keys = admRoutes(false).map(([k]) => k)
   assert.ok(keys.includes('ads') && keys.includes('creatives'))
   const routes = read('./adminshell/routes.jsx')
-  assert.match(routes, /ads: AdsPage, creatives: CreativesPage/)
-  const work = read('./adminshell/screens/Work934.jsx')
-  assert.match(work, /export const AdsPage = \(\) => <Page label="Ads"><AdsAdmin \/><\/Page>/)
-  assert.match(work, /export const CreativesPage = \(\) => <Page label="Creatives"><CreativesAdmin \/><\/Page>/)
+  // P1129: Creatives is a tab of Ads; its old address lands there.
+  assert.match(routes, /ads: AdsPage, creatives: toTab\('ads', 'creatives'\)/)
+  const ads = read('./adminshell/screens/Ads1119.jsx')
+  assert.match(ads, /const TABS = \[\['campaigns', 'Campaigns'\], \['creatives', 'Creatives'\]\]/)
+  assert.match(ads, /<CreativesAdmin data=\{data\}/)
 })
 
 test('the rail links to both pages', () => {
   const frame = read('./adminshell/AdminFrame.jsx')
   assert.match(frame, /<NavLink to=\{ap\('ads'\)\}[^>]*aria-label="Ads"/)
-  assert.match(frame, /<NavLink to=\{ap\('creatives'\)\}[^>]*aria-label="Creatives"/)
+  assert.doesNotMatch(frame, /ap\('creatives'\)/) // P1129: one Ads button; Creatives is its tab
 })
 
 test('admin pages: real data only, "Not set up yet" until migration 301, no supabase import in the screens', () => {

@@ -65,7 +65,7 @@ export default function AHomeAdm() {
 
       <div className="ma-h2 ma-rise" style={rise(3)}><h2>Leads this week</h2><button type="button" className="ma-textbtn" onClick={() => app.openSub('leads')}>All leads</button></div>
       <section className="ma-glass ma-pad am-leads ma-rise" style={rise(3)} aria-label="Leads this week">
-        <p className="am-sub">{day.range} · <span className="tp-money">{money(w.premium)}</span> a month in new premium</p>
+        <p className="am-sub">{day.range}{w.premium > 0 && <> · <span className="tp-money">{money(w.premium)}</span> a month in new premium</>}</p>
         <ol className="am-funnel" aria-label="This week's leads">
           {steps.map(([k, label, n], i) => (
             <li key={k} className={`is-${k}`}><b className="tp-num">{n}</b><small>{label}</small>{i > 0 && <span className="tp-num">{rate(k, n)}%</span>}</li>
