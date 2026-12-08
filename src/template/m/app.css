@@ -587,7 +587,8 @@
 .ma-undo-host { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
 
 /* The toast, on the phone app: a dark pill above the tab bar. */
-body:has(.ma) .tp-note-toast { left: 16px; right: 16px; width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto; transform: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); background: var(--sh-ci); color: color-mix(in srgb, var(--sh-ink) 5%, white); border-color: transparent; font-family: 'Urbanist', var(--font-sans, system-ui), sans-serif; z-index: 120; }
+body:has(.ma) { --toast-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+body:has(.ma) .tp-note-toast { left: 16px; right: 16px; width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto; transform: none; bottom: var(--toast-bottom); background: var(--sh-ci); color: color-mix(in srgb, var(--sh-ink) 5%, white); border-color: transparent; font-family: 'Urbanist', var(--font-sans, system-ui), sans-serif; z-index: 120; }
 :root:not([data-theme="light"]) body:has(.ma) .tp-note-toast { background: var(--sh-ink); color: var(--sh-surface); }
 body:has(.ma) .tp-note-toast svg { color: inherit; }
 

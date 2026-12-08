@@ -20,6 +20,7 @@
    mode keeps 669's 1px borders rather than the export's 3px — that's
    layout, not colour. */
 :root {
+  --kinward-gold: #D69F51; /* P1134: Kinward Protection brand gold (the door in its mark) — lead/client pages only */
   /* Surface hierarchy — solid, per DESIGN.md v10/v13 */
   --bg-base:       #0A0A0F;
   --bg-sidebar:    #192C4F;
@@ -4760,7 +4761,7 @@ body:has(.pc-bar) .ph-app.has-tabs .ph-main { padding-bottom: calc(var(--ph-tabb
 .aph-x { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ov-mute); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; margin-right: -10px; }
 .aph-err { font-size: 13px; font-weight: 600; color: var(--danger); }
 .aph-toast {
-  position: fixed; left: 16px; right: 16px; bottom: calc(var(--ph-tabbar-h) + 14px + env(safe-area-inset-bottom)); z-index: 120;
+  position: fixed; left: 16px; right: 16px; width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto; bottom: calc(var(--ph-tabbar-h) + 14px + env(safe-area-inset-bottom)); z-index: 120; /* P1134: centred */
   display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box; padding: 10px 16px; border-radius: 16px;
   background: var(--aph-toast-bg); color: #FFFFFF; font-size: 14.5px; font-weight: 600; box-shadow: 0 16px 40px -12px rgba(0,0,0,0.6);
   animation: phFade 200ms ease both;

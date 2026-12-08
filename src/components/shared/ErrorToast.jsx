@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle } from 'lucide-react'
 
-// ── ErrorToast — one-off inline validation message, top-right slide-in, same
+// ── ErrorToast — one-off inline validation message, bottom-centre (P1134; was top-right), same
 // mechanics as NotificationToast.jsx's ToastCard (position, card style,
 // exit-only slide animation, dismiss timing) but not routed through the
 // notifications table/bell (Prompt 199). `onDone` is captured in a ref so the
@@ -23,7 +23,8 @@ export function ErrorToast({ message, onDone }) {
   }, [])
 
   return createPortal(
-    <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 10000, pointerEvents: 'none' }}>
+    // P1134: centred at the bottom like every other toast (was top-right); --toast-bottom clears the phone tab bar.
+    <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: 'var(--toast-bottom, 28px)', display: 'flex', justifyContent: 'center', zIndex: 10000, pointerEvents: 'none' }}>
       <div style={{
         display: 'flex', alignItems: 'flex-start', gap: 10,
         padding: '11px 14px',
@@ -31,10 +32,10 @@ export function ErrorToast({ message, onDone }) {
         border: '0.5px solid var(--border)',
         borderRadius: 10,
         boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
-        width: 300,
+        width: 'fit-content', maxWidth: 420,
         pointerEvents: 'auto',
         opacity: exiting ? 0 : 1,
-        transform: exiting ? 'translateX(110%)' : 'translateX(0)',
+        transform: exiting ? 'translateY(12px)' : 'translateY(0)',
         transition: 'opacity 0.3s ease, transform 0.3s ease',
       }}>
         <div style={{

@@ -58,3 +58,8 @@
 .kwa-score dd { margin: 0; color: var(--ov-hi); }
 .kwa-cr-acts { margin-top: 6px; }
 @media (max-width: 720px) { .kwa-upload-in { grid-template-columns: minmax(0, 1fr); } }
+/* P1134 — Check connection result. */
+.kwa-check { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; }
+.kwa-check.is-ok { background: var(--ov-up-tint, color-mix(in srgb, var(--ov-up) 12%, transparent)); color: var(--ov-hi); }
+.kwa-check.is-bad { background: var(--ov-warn-tint); color: var(--ov-warn); }
+.kwa-check b { font-weight: 600; }

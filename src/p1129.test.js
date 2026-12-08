@@ -35,7 +35,7 @@ test('the + menu says exactly what each choice does; Invite an admin is for the 
 
 test('Ads shows only what Meta cannot: switch, swaps, campaigns, errors', () => {
   const a = code('./adminshell/screens/Ads1119.jsx')
-  for (const w of ['CONNECTION_FIELDS', 'Compare to template', 'Account spending limit', 'Conversions API', 'RULE_FIELDS']) assert.ok(!a.includes(w), w)
+  for (const w of ['Compare to template', 'Account spending limit', 'Conversions API', 'RULE_FIELDS']) assert.ok(!a.includes(w), w) // P1134: the Connection card (CONNECTION_FIELDS) is back
   for (const w of ['decideSwap', 'Spent / collected', 'Last error', 'SWAP_MODES']) assert.ok(a.includes(w), w)
 })
 

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { RefreshCw, RotateCcw, ExternalLink, Check, X } from 'lucide-react'
+import { RefreshCw, RotateCcw, ExternalLink, Check, X, Save, PlugZap } from 'lucide-react'
 import { ADS as api } from '../../hooks/metaAdsReal'
-import { usd, perLead, when, adsManagerUrl, campaignStatus, capHeadroom, SWAP_MODES, rulesDraft, rulesPatch, pendingSwaps, REASON_WORD } from '../../lib/metaAds'
+import { usd, perLead, when, adsManagerUrl, campaignStatus, capHeadroom, SWAP_MODES, rulesDraft, rulesPatch, pendingSwaps, REASON_WORD, CONNECTION_FIELDS, connectionPatch, missingLine, liveRefusal, checkSummary } from '../../lib/metaAds'
 import { useAdsData } from './useAds1119'
 import { CreativesAdmin } from './Creatives1119'
-import { Chip, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
+import { Chip, Empty, Field, PillTabs, Seg, Switch, useNote } from '../../template/kit'
 import '../../template/team1120.css'
 import '../ads1119.css'
 
@@ -15,6 +15,8 @@ import '../ads1119.css'
 // (Creatives was its own rail page). Gone from the screen, still in meta_ads_settings: the connection IDs, the template
 // compare, the account spending limit, the scoring rules, the Conversions API counts and the full engine log (Meta
 // shows these, or they never change; Claude changes them). Backend: migration 301 (admin_meta_*), functions/meta-ads.
+// P1134: the Connection card is back (the 4 IDs, Save, Check connection → meta-ads `check` in plain words; the token
+// stays a function secret). The bar under the switch lists only the IDs actually missing.
 
 const TABS = [['campaigns', 'Campaigns'], ['creatives', 'Creatives']]
 
@@ -23,6 +25,8 @@ export function AdsAdmin({ data }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
+  const [connDraft, setConn] = useState(null)
+  const [chk, setChk] = useState(null)
   const run = async (fn, ok) => {
     setBusy(true)
     try { const r = await fn(); await load(); if (ok) note(typeof ok === 'function' ? ok(r) : ok); return r } catch (e) { note(e.message); return null } finally { setBusy(false) }
@@ -36,7 +40,7 @@ export function AdsAdmin({ data }) {
   const flip = async on => {
     setRefusal('')
     setBusy(true)
-    try { await api.setLive(on); await load(); note(on ? 'Ads are on' : 'Ads are off') } catch (e) { setRefusal(e.message); note(e.message) }
+    try { await api.setLive(on); await load(); note(on ? 'Ads are on' : 'Ads are off') } catch (e) { const m = liveRefusal(e.message, s); setRefusal(m); note(m) }
     setBusy(false)
   }
   // Only the swap mode changes here; the other rules go back as they're saved.
@@ -45,6 +49,20 @@ export function AdsAdmin({ data }) {
     if (error) { note(error); return }
     run(() => api.saveSettings(patch), mode === 'auto' ? 'Swaps happen on their own now' : 'Each swap waits for your OK now')
   }
+  // The boxes start from what's saved; once edited, the draft wins.
+  const conn = connDraft || Object.fromEntries(CONNECTION_FIELDS.map(([k]) => [k, s[k] || '']))
+  const saveConn = async () => {
+    const { patch, error } = connectionPatch(conn)
+    if (error) { note(error); return }
+    if (await run(async () => { await api.saveSettings(patch); return true }, 'Connection saved')) { setConn(null); setRefusal('') }
+  }
+  const check = async () => {
+    setBusy(true)
+    try { const r = await api.check(); setChk(r); await load(); note(r?.error ? 'Check connection failed' : 'Connection checked') } catch (e) { setChk({ error: e.message }); note(e.message) }
+    setBusy(false)
+  }
+  const sum = checkSummary(chk)
+  const missing = missingLine(s)
   const sync = () => run(() => api.sync(), r => (r?.skipped === 'off' ? 'Ads are off, nothing to sync' : 'Synced'))
   const waiting = pendingSwaps(d.swaps)
   const errors = (d.log || []).filter(l => !l.ok).slice(0, 5)
@@ -59,7 +77,23 @@ export function AdsAdmin({ data }) {
         <Switch on={!!d.live} label="Ads on" onChange={v => { if (!busy) flip(v) }} />
       </div>
       {refusal && <p className="kwa-refusal" role="alert">{refusal}</p>}
-      {!s.ad_account_id && <p className="tp-sub">Not connected to Meta yet. Claude sets up the connection.</p>}
+      {missing && !refusal && <p className="kwa-refusal">{missing}</p>}
+
+      <h3 className="tm-h3">Connection</h3>
+      <div className="tm-grid">
+        {CONNECTION_FIELDS.map(([k, label, hint]) => (
+          <Field key={k} label={label} hint={hint}><input className="tp-input tm-mono" value={conn[k]} spellCheck={false} autoComplete="off" onChange={e => setConn({ ...conn, [k]: e.target.value })} /></Field>
+        ))}
+      </div>
+      <div className="tm-row">
+        <button type="button" className="tp-primary fx-accent" disabled={busy || !connDraft} onClick={saveConn}><Save size={15} aria-hidden="true" />Save</button>
+        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={check}><PlugZap size={15} aria-hidden="true" />Check connection</button>
+        <small className="tp-sub tp-grow">{s.token_checked_at ? `Last checked ${when(s.token_checked_at)}${s.token_ok === false ? ' · token failed' : ''}${s.account?.name ? ` · ${s.account.name}` : ''}` : 'Not checked yet'}</small>
+      </div>
+      {sum && <div className={`kwa-check ${sum.ok ? 'is-ok' : 'is-bad'}`} role="status">
+        <b>{sum.line}</b>
+        {sum.notes.length > 0 && <ul className="kwa-errs">{sum.notes.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+      </div>}
 
       <div className="tm-row kwa-h-row">
         <h3 className="tm-h3 tp-grow">Creative swaps{waiting.length ? ` (${waiting.length} waiting)` : ''}</h3>

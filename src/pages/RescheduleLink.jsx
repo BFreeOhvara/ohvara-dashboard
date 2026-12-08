@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Loader2, CalendarCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import ohvaraLogo from '../assets/ohvara-logo.png'
+import { KinwardBrand } from '../components/shared/KinwardBrand'
 
 // Prompt 696 — the client's self-serve reschedule page (/r/<token>), reached
 // from the missed-call text. No login: the token in the URL is the credential
@@ -163,7 +163,7 @@ export default function RescheduleLink() {
 
   return (
     <div style={shell}>
-      <img src={ohvaraLogo} alt="Ohvara" style={{ height: 32, marginBottom: 24 }} />
+      <KinwardBrand />
       <div style={panel}>{body}</div>
     </div>
   )

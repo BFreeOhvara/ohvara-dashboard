@@ -225,3 +225,24 @@ export const pendingSwaps = swaps => (swaps || []).filter(w => w.status === 'pro
 export const SWAP_WORD = { proposed: 'Waiting', approved: 'Approved', making: 'Making', waiting: 'In review', done: 'Done', rejected: 'Skipped', failed: 'Failed' }
 export const SWAP_TONE = { proposed: 'warn', approved: 'blue', making: 'blue', waiting: 'blue', done: 'green', rejected: 'mute', failed: 'warn' }
 export const REASON_WORD = { loser: 'Losing', tired: 'Tired', retired: 'Retired' }
+
+// P1134 — what's still missing, in words, from the saved settings (the Ads bar lists only these).
+const ID_WORD = { ad_account_id: 'ad account ID', page_id: 'Page ID', pixel_id: 'Pixel ID', template_campaign_id: 'template campaign ID' }
+export const missingIds = s => CONNECTION_FIELDS.map(([k]) => k).filter(k => !String(s?.[k] ?? '').trim())
+const andList = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+export function missingLine(s) {
+  const m = missingIds(s)
+  return m.length ? `Add the ${andList(m.map(k => ID_WORD[k]))}` : ''
+}
+// The switch's refusal names all four IDs whatever is saved; say only what's actually missing.
+export const liveRefusal = (msg, s) => (/^Add the ad account/.test(String(msg)) && missingLine(s) ? `${missingLine(s)} first.` : msg)
+// A Check connection result in plain words: { ok, line, notes[] }.
+export function checkSummary(chk) {
+  if (!chk) return null
+  if (chk.error) return { ok: false, line: `Not connected. ${chk.error}`, notes: [] }
+  const parts = [chk.account?.name, chk.page && `${chk.page} page`, chk.pixel].filter(Boolean)
+  const miss = chk.missing || []
+  const notes = [...(miss.length ? [`Add the ${andList(miss.map(k => ID_WORD[k] || k))}.`] : []), ...(chk.errors || [])]
+  const ok = !!chk.token && parts.length > 0 && !(chk.errors || []).length
+  return { ok, line: parts.length ? `Connected: ${parts.join(' · ')}` : 'Token works, but nothing else was found yet.', notes }
+}
