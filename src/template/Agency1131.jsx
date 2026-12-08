@@ -10,7 +10,7 @@ import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
-  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, joinNotice,
 } from '../lib/agency1131.js'
 import './agency1131.css'
 
@@ -83,7 +83,7 @@ function StartDrawer({ open, onClose, prev, card, price }) {
   const { api, refresh, real } = useAgency()
   const note = useNote()
   const nav = useNavigate()
-  const [f, setF] = useState({ name: prev?.name || '', npn: prev?.npn || '', size: prev?.size || '' })
+  const [f, setF] = useState({ name: prev?.name || '', npn: prev?.npn || '', size: prev?.size || '', agree: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
@@ -94,7 +94,7 @@ function StartDrawer({ open, onClose, prev, card, price }) {
     if (Object.keys(errs).length) return
     setBusy(true)
     try {
-      const r = await api.start({ name: f.name.trim(), npn: f.npn, size: f.size })
+      const r = await api.start({ name: f.name.trim(), npn: f.npn, size: f.size, agree: f.agree })
       await refresh()
       onClose()
       if (r?.status === 'active') { note(real ? 'You’re an Agency Owner. Invite your agents' : 'You’re an Agency Owner. Sample only'); nav(`${paths.team()}?tab=${real ? 'invite' : 'billing'}`) }
@@ -113,6 +113,8 @@ function StartDrawer({ open, onClose, prev, card, price }) {
         <Field label="Your NPN" hint={tried && errs.npn ? errs.npn : 'Your National Producer Number'}><input className="tp-input tp-num" inputMode="numeric" value={f.npn} onChange={set('npn')} aria-invalid={tried && !!errs.npn} /></Field>
         <div className="tp-field"><span>About how many agents?</span><Seg label="About how many agents" value={f.size} onChange={k => setF(x => ({ ...x, size: k }))} options={SIZES} />{tried && errs.size && <small>{errs.size}</small>}</div>
         <p className="tp-sub">{card ? `${money(price)} goes on your ${card} now, then every month. ` : 'Add a card in Billing first. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
+        <label className="tp-check ag-agree"><input type="checkbox" checked={f.agree} onChange={e => setF(x => ({ ...x, agree: e.target.checked }))} aria-invalid={tried && !!errs.agree} /><span>{OWNER_AGREEMENT}</span></label>
+        {tried && errs.agree && <small className="ag-agree-err">{errs.agree}</small>}
         {refusal && <p className="ag-refusal" role="alert"><CircleAlert size={15} aria-hidden="true" />{refusal}</p>}
       </div>
     </Drawer>
@@ -305,6 +307,7 @@ export function JoinAgency() {
       </div>
       {found === null && <small className="tp-sub">No agency found for that. Check it with the owner, or ask them to invite you.</small>}
       {found && <div className="tm-row"><b className="tp-grow">{found.name}</b><button type="button" className="tp-primary fx-accent sm" disabled={busy} onClick={ask}>Ask to join</button></div>}
+      {found && <p className="ag-notice">{joinNotice(found.name, found.owner)}</p>}
     </div>
   )
 }

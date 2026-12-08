@@ -102,7 +102,7 @@ test('portal words: one price line, free upload, limits, card refusals', () => {
   assert.equal(reactPriceLine(1500), REACT_PRICE_LINE)
   assert.equal(reactPriceLine(2500), 'Free to upload. $25 per appointment or hot lead we deliver.')
   assert.equal(REACT_DEFAULTS.deliveredCents, 1500)
-  assert.equal(REACT_ATTEST_VERSION, 'p1100-draft')
+  assert.equal(REACT_ATTEST_VERSION, 'p1132-v1')
   assert.equal(PRODUCTS.reactivation.price, '$15 per appointment or hot lead')
   assert.match(PRODUCTS.reactivation.sub, /free to upload/)
   assert.deepEqual(listFit(480, { room: 300 }), { n: 480, fits: 300, over: 180, empty: false })

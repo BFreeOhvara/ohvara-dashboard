@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { AuthPage, AuField, PasswordField, AuCheck, AuAlert } from '../components/auth/AuthShell'
 import { joinName } from '../lib/personName'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS } from '../components/auth/authUtils'
+import { joinNotice } from '../lib/agency1131.js'
 
 // Create account — Prompt 781 (mockups media/sign-in/Join + JoinPhone in the
 // vault). Reached from an invite: /join?t=<token>, the text's short
@@ -105,7 +106,7 @@ export default function Join() {
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'check', token } })
       if (cancelled) return
       if (!fnError && data?.valid) {
-        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, needsCode: !!data.needs_code, phoneEnd: data.phone_end || null })
+        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, agency: data.team_kind === 'agency', owner: data.team_owner || null, needsCode: !!data.needs_code, phoneEnd: data.phone_end || null })
         // Prompt 731: an email invite an agent sent only works for that address.
         if (data.email) setForm(f => ({ ...f, email: data.email }))
       } else {
@@ -221,6 +222,7 @@ export default function Join() {
                 <button type="button" className="sx-link sx-link--soft" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : codeSent ? 'Text me a new code' : 'Text me a code'}</button>
               </div>
             )}
+            {invite.team && invite.agency && <p className="sx-card-sub sx-join-notice">{joinNotice(invite.team, invite.owner)}</p>}
             <AuCheck terms checked={agree} onChange={setAgree} error={!!bad.agree}>
               I agree to the <a className="sx-link sx-link--soft" href="https://ohvara.com/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="sx-link sx-link--soft" href="https://ohvara.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
             </AuCheck>

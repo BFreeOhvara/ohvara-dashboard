@@ -31,9 +31,10 @@ export const REACT_DEFAULTS = {
 }
 
 // The responsibility line the agent ticks before paying (wording is Brayden's; ship note).
-// P1100: DRAFT, legal text: Brayden approves before reactivation_live goes on (286 stores the same words on the list).
-export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and they agreed to be contacted by phone and text. I have the right to have Kinward Protection text them for me, and I’m responsible for this list.'
-export const REACT_ATTEST_VERSION = 'p1100-draft'
+// P1132: approved (Brayden, Dec 7), now covers calls for the Dialer. 310 stores the same words and version on each list;
+// lists accepted earlier keep p1100-draft.
+export const REACT_ATTEST = 'These people asked to be contacted about life insurance, and they agreed to be contacted by phone and text. I have the right to have Kinward Protection call and text them for me, and I’m responsible for this list.'
+export const REACT_ATTEST_VERSION = 'p1132-v1'
 export const REACT_ATTEST_CALLS_P957 = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
 
 // The one price line, everywhere (site, sign-up, Billing, the upload screen). P1100: a hot lead counts like a booking.

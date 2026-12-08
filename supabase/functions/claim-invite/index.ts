@@ -60,12 +60,17 @@ async function fetchInvite(adminClient: ReturnType<typeof createClient>, token: 
   }
   // P1120: a Team Leader's invite counts only while the person who sent it still leads that team; otherwise it's a
   // plain agent invite (no team).
-  let team: { id: string; name: string } | null = null
+  let team: { id: string; name: string; kind?: string; owner?: string | null } | null = null
   if (data.team_id && data.role === 'agent') {
     const { data: led } = await adminClient.rpc('agent_team_led_by', { p_user: data.created_by })
     if (led === data.team_id) {
-      const { data: t } = await adminClient.from('agent_teams').select('id, name').eq('id', data.team_id).maybeSingle()
-      if (t) team = t as { id: string; name: string }
+      const { data: t } = await adminClient.from('agent_teams').select('id, name, kind').eq('id', data.team_id).maybeSingle()
+      if (t) team = t as { id: string; name: string; kind?: string }
+      // P1132: an agency invite shows the agent's joining notice, which names the owner (first name only).
+      if (team && team.kind === 'agency') {
+        const { data: o } = await adminClient.from('profiles').select('full_name').eq('id', data.created_by).maybeSingle()
+        team.owner = String(o?.full_name || '').trim().split(/\s+/)[0] || null
+      }
     }
   }
   return { invite: { ...data, team, needs_code: !!team && data.channel === 'sms' && !!data.invited_phone }, reason: null }
@@ -137,6 +142,7 @@ Deno.serve(async (req) => {
       valid: true, role: invite.role, email: invite.invited_email ?? null,
       by_text: invite.channel === 'sms', pay_per_cancel_cents: pay,
       team: invite.team?.name ?? null, needs_code: invite.needs_code,
+      team_kind: invite.team?.kind ?? null, team_owner: invite.team?.owner ?? null,
       phone_end: invite.needs_code ? String(invite.invited_phone).slice(-4) : null,
     })
   }

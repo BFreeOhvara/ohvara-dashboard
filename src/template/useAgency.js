@@ -51,7 +51,7 @@ export const SAMPLE_AGENCY_API = {
   },
   async remove(agentId) { await wait(); setSample({ removed: [...sampleState().removed, agentId] }); return { ok: true } },
   async leave() { await wait(); return { ok: true } },
-  async find(contact) { await wait(); return contact.includes('@') || contact.replace(/\D/g, '').length >= 10 ? { id: 's-team', name: 'Summit Life Group' } : null },
+  async find(contact) { await wait(); return contact.includes('@') || contact.replace(/\D/g, '').length >= 10 ? { id: 's-team', name: 'Summit Life Group', owner: 'Dana' } : null },
   async requestJoin() { await wait(); return { ok: true } },
 }
 

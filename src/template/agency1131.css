@@ -42,3 +42,8 @@
   .ag-items li, .ag-charges li { flex-wrap: wrap; }
   .ag-sum b { font-size: 18px; }
 }
+
+/* P1132: the owner's agreement tick box (Start a team) and the agent's joining notice. */
+.ag-agree span { font-size: 13.5px; line-height: 1.5; }
+.ag-agree-err { color: var(--danger); font-size: 13px; margin-top: -8px; }
+.ag-notice { margin: 2px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ov-line); color: var(--ov-mid); font-size: 13px; line-height: 1.5; }

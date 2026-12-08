@@ -60,9 +60,9 @@ test('sample bill: team dialer for everyone but the owner, monthly items only fo
 })
 
 test('Start a team form: name, NPN, size', () => {
-  assert.deepEqual(startErrors({ name: 'Summit Life', npn: '1234567', size: '6-15' }), {})
+  assert.deepEqual(startErrors({ name: 'Summit Life', npn: '1234567', size: '6-15', agree: true }), {})
   const e = startErrors({ name: 'S', npn: 'abc', size: '' })
-  assert.ok(e.name && e.npn && e.size)
+  assert.ok(e.name && e.npn && e.size && e.agree)
   assert.ok(startErrors({ name: 'x'.repeat(61), npn: '1', size: '1-5' }).name)
   for (const hint of ['no_card', 'on_team', 'leader', 'on', 'removed', 'paused']) {
     assert.ok(sql308.includes(`hint = '${hint}'`), `server hint ${hint}`)
@@ -102,14 +102,14 @@ test('the API calls the 308/309 functions with their argument names', async () =
   const calls = []
   const db = { rpc: async (fn, args) => { calls.push([fn, args]); return { data: { ok: true }, error: null } } }
   const api = agencyApi(db)
-  await api.start({ name: 'S', npn: '1', size: '1-5' })
+  await api.start({ name: 'S', npn: '1', size: '1-5', agree: true })
   await api.pay('dialer', null, true)
   await api.pay('servicing', 'a1', false)
   await api.remove('a2')
   await api.find('o@x.com')
   await api.adminSet('t1', 'pause')
   assert.deepEqual(calls, [
-    ['agency_start', { p_name: 'S', p_npn: '1', p_size: '1-5' }],
+    ['agency_start', { p_name: 'S', p_npn: '1', p_size: '1-5', p_agree: true, p_agree_version: 'p1132-v1' }],
     ['agency_sponsor_set', { p_product: 'dialer', p_agent: null, p_on: true }],
     ['agency_sponsor_set', { p_product: 'servicing', p_agent: 'a1', p_on: false }],
     ['team_remove_member', { p_agent: 'a2' }],

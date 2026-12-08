@@ -11,7 +11,7 @@ async function rpc(db, fn, args) {
 export const agencyApi = db => ({
   mine: () => rpc(db, 'my_agency'),
   teamPays: () => rpc(db, 'my_team_pays'),
-  start: ({ name, npn, size }) => rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size }),
+  start: ({ name, npn, size, agree }) => rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size, p_agree: !!agree, p_agree_version: OWNER_AGREEMENT_VERSION }),
   cancel: () => rpc(db, 'agency_cancel'),
   keep: () => rpc(db, 'agency_keep'),
   retry: () => rpc(db, 'agency_retry'),
@@ -107,16 +107,18 @@ export function statusLine(team) {
 }
 
 // Start a team: what's wrong with the form, field by field ({} = good to go).
-export function startErrors({ name, npn, size }) {
+export function startErrors({ name, npn, size, agree }) {
   const e = {}
   const n = String(name || '').trim()
   if (n.length < 2 || n.length > 60) e.name = 'Give your team a name (2 to 60 characters).'
   if (!/^\d{1,10}$/.test(String(npn || '').replace(/\D/g, '')) || !String(npn || '').trim()) e.npn = 'Enter your NPN (numbers only).'
   if (!SIZES.some(s => s.key === size)) e.size = 'Pick about how many agents.'
+  if (!agree) e.agree = 'Tick the agreement to start your team.'
   return e
 }
 // The server's refusal (hint) in words for the Start a team form.
 export const START_REFUSAL = {
+  agree: 'Tick the agreement to start your team.',
   no_card: 'Add a card in Billing first. Your $299 goes on it.',
   on_team: 'You’re on a team. Leave it first (Billing, Team), then start your own.',
   leader: 'You already lead a team.',
@@ -140,3 +142,15 @@ export function paidByWords(pays) {
   return `${pays.team} pays for: ${items.join(', ')}.`
 }
 export const paysFor = (pays, product) => (pays?.items || []).some(i => i.product === product)
+
+// ── P1132: approved legal wording (Brayden, Dec 7; P1131 Agency Legal Drafts §2 and §3) ──────────────────────────
+// The owner ticks this in the Start a team drawer before paying; agency_start (310) refuses without it and saves the
+// version, these words and the time in agency_owner_agreements.
+export const OWNER_AGREEMENT_VERSION = 'p1132-v1'
+export const OWNER_AGREEMENT = 'I’m starting an agency on Ohvara. I’ll be charged the Agency plan fee now and every month until I cancel. I’m responsible for every charge I choose to pay for my agents, including for every agent on my team for anything I pay for “for the whole team”, and I’ll remove agents who leave. I confirm the NPN I gave is mine and that my agents are licensed for the states they work in.'
+// What an agent reads before joining an agency (Ask to join, and the invite's Create account page).
+export function joinNotice(team, owner) {
+  const t = String(team || '').trim() || 'this agency'
+  const o = String(owner || '').trim() || 'The owner'
+  return `You’re joining ${t}. Agency prices replace your current prices from your next bill. ${o} may pay for some products for you; you’ll see “Paid by ${t}” on anything they pay for, and you pay for everything else. If you leave, public prices apply from your next bill.`
+}
