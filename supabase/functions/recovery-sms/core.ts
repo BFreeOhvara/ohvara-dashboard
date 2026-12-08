@@ -1,6 +1,9 @@
 // Prompt 776 — the client texts, word for word as registered with Twilio for
-// the A2P campaign (CMf63d92…). Change a body here only after the campaign's
-// samples are changed to match: unregistered content risks the campaign.
+// the A2P campaign. Change a body here only after the campaign's samples are
+// changed to match: unregistered content risks the campaign.
+// P1133: clients only ever see Kinward Protection, so every text starts
+// "Kinward Protection:". These words go into the post-approval update of
+// CM5ec4f… (A2P Aged Leads Registration 4b); texting stays off until then.
 // No Deno APIs, so node --test can load it.
 
 export type Sample = 'missed' | 'reminder' | 'sorry'
@@ -12,13 +15,13 @@ export type Row = {
 }
 
 export const OPT_IN_REPLY =
-  "Ohvara: You're opted in to texts about your call to cancel your old insurance policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
+  "Kinward Protection: You're opted in to texts about your call to cancel your old insurance policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
 
 export const HELP_REPLY =
-  'Ohvara: Help with texts about your cancellation call: email support@ohvara.com. Up to 4 msgs per call. Msg & data rates may apply. Reply STOP to opt out.'
+  'Kinward Protection: Help with texts about your cancellation call: email support@ohvara.com. Up to 4 msgs per call. Msg & data rates may apply. Reply STOP to opt out.'
 
 export const STOP_REPLY =
-  "Ohvara: You're opted out and won't get more texts about your call. Reply START to opt back in."
+  "Kinward Protection: You're opted out and won't get more texts about your call. Reply START to opt back in."
 
 // "2:30 PM CDT" in the client's zone.
 export function timeText(iso: string, tz: string) {
@@ -32,7 +35,7 @@ export function shortLink(appUrl: string, token: string) {
 }
 
 export function confirmation(carrier: string) {
-  return `Ohvara: You're set to get texts about your call with Ohvara (ohvara.com) to cancel your old ${carrier} policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.`
+  return `Kinward Protection: You're set to get texts about your call with Kinward Protection (kinwardprotection.com) to cancel your old ${carrier} policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.`
 }
 
 export function compose(r: Row, appUrl: string): string {
@@ -41,11 +44,11 @@ export function compose(r: Row, appUrl: string): string {
   const retry = r.retry_at ? timeText(r.retry_at, r.tz) : ''
   switch (r.sample) {
     case 'missed':
-      return `Ohvara: Hi ${r.first_name}, this is the call your agent ${r.agent_name} booked to cancel your old ${r.carrier} policy. We tried you at ${tried} and missed you. Pick a new time here: ${link}. Reply STOP to opt out.`
+      return `Kinward Protection: Hi ${r.first_name}, this is the call your agent ${r.agent_name} booked to cancel your old ${r.carrier} policy. We tried you at ${tried} and missed you. Pick a new time here: ${link}. Reply STOP to opt out.`
     case 'reminder':
-      return `Ohvara: Reminder, we're calling you today at ${retry} about cancelling your old ${r.carrier} policy. Need a different time? ${link}. Reply STOP to opt out.`
+      return `Kinward Protection: Reminder, we're calling you today at ${retry} about cancelling your old ${r.carrier} policy. Need a different time? ${link}. Reply STOP to opt out.`
     case 'sorry':
-      return `Ohvara: Sorry ${r.first_name}, we missed your ${tried} call today. We'll call you tomorrow at ${retry} instead, or pick another time: ${link}. Reply STOP to opt out.`
+      return `Kinward Protection: Sorry ${r.first_name}, we missed your ${tried} call today. We'll call you tomorrow at ${retry} instead, or pick another time: ${link}. Reply STOP to opt out.`
   }
   throw new Error(`No registered text for sample ${r.sample}`)
 }

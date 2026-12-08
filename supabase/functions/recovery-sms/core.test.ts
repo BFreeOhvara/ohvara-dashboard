@@ -8,13 +8,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { compose, confirmation, sendDue, shortLink, timeText, inboundIntent, OPT_IN_REPLY, type Deps, type Row, type SendResult } from './core.ts'
 
-// The samples exactly as registered (Eagle, 2026-10-17).
+// The samples exactly as registered (Eagle, 2026-10-17; brand changed to
+// Kinward Protection in P1133 for the CM5ec4f… post-approval update).
 const SAMPLE = {
-  missed: "Ohvara: Hi [First name], this is the call your agent [Agent name] booked to cancel your old [Carrier] policy. We tried you at [time] and missed you. Pick a new time here: portal.ohvara.com/r/[code]. Reply STOP to opt out.",
-  reminder: "Ohvara: Reminder, we're calling you today at [time] about cancelling your old [Carrier] policy. Need a different time? portal.ohvara.com/r/[code]. Reply STOP to opt out.",
-  sorry: "Ohvara: Sorry [First name], we missed your [time] call today. We'll call you tomorrow at [time] instead, or pick another time: portal.ohvara.com/r/[code]. Reply STOP to opt out.",
-  confirm: "Ohvara: You're set to get texts about your call with Ohvara (ohvara.com) to cancel your old [Carrier] policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
-  optIn: "Ohvara: You're opted in to texts about your call to cancel your old insurance policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
+  missed: "Kinward Protection: Hi [First name], this is the call your agent [Agent name] booked to cancel your old [Carrier] policy. We tried you at [time] and missed you. Pick a new time here: portal.ohvara.com/r/[code]. Reply STOP to opt out.",
+  reminder: "Kinward Protection: Reminder, we're calling you today at [time] about cancelling your old [Carrier] policy. Need a different time? portal.ohvara.com/r/[code]. Reply STOP to opt out.",
+  sorry: "Kinward Protection: Sorry [First name], we missed your [time] call today. We'll call you tomorrow at [time] instead, or pick another time: portal.ohvara.com/r/[code]. Reply STOP to opt out.",
+  confirm: "Kinward Protection: You're set to get texts about your call with Kinward Protection (kinwardprotection.com) to cancel your old [Carrier] policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
+  optIn: "Kinward Protection: You're opted in to texts about your call to cancel your old insurance policy. Up to 4 msgs per call. Msg & data rates may apply. Reply HELP for help, STOP to opt out.",
 }
 
 // Fill [time] occurrences in order.
@@ -64,7 +65,7 @@ test('link has no scheme and survives a trailing slash', () => {
 test('every body starts with the brand and ends with STOP', () => {
   for (const s of ['missed', 'reminder', 'sorry'] as const) {
     const b = compose(row({ sample: s }), APP)
-    assert.ok(b.startsWith('Ohvara: '), s)
+    assert.ok(b.startsWith('Kinward Protection: '), s)
     assert.ok(b.endsWith('Reply STOP to opt out.'), s)
   }
 })
