@@ -76,14 +76,14 @@ export function fromVaOutcome(vaOutcome, { reason = null } = {}) {
 export const FLOW_STEPS = {
   no_answer: [
     { key: 'na_text_now', kind: 'text', at: { mins: 0 }, label: 'Missed-call text',
-      words: "Hi {first}, it's Kinward Protection. We just tried to call about the life insurance info you asked for. Pick a time that works for you: {link}" },
+      words: "Hi {first}, it's Kinward Protection. We just tried to call about the mortgage protection info you asked for. Pick a time that works for you: {link}" },
     { key: 'na_call_today', kind: 'call', at: { mins: 180 }, label: 'Calls again later today', sameDayBy: '19:30' },
     { key: 'na_call_d1', kind: 'call', at: { day: 1, time: '09:30' }, label: 'Calls again, next morning' },
     { key: 'na_text_d1', kind: 'text', at: { day: 1, time: '09:35' }, label: 'Text, next morning',
       words: 'Hi {first}, Kinward Protection again about your life insurance request. We just tried you. Pick a time that suits you: {link}' },
     { key: 'na_call_d3', kind: 'call', at: { day: 3, time: '10:00' }, label: 'Calls again, day 3' },
     { key: 'na_text_d3', kind: 'text', at: { day: 3, time: '10:05' }, label: 'Text, day 3',
-      words: "Hi {first}, we're still happy to help with the life insurance info you asked for. Pick a day and time here: {link}" },
+      words: "Hi {first}, we're still happy to help with the mortgage protection info you asked for. Pick a day and time here: {link}" },
     { key: 'na_text_d7', kind: 'text', at: { day: 7, time: '12:00' }, label: 'Text, day 7',
       words: 'Hi {first}, one more check-in from Kinward Protection on your life insurance request. Book a time any time: {link}' },
     { key: 'na_checkin_30', kind: 'text', at: { day: 30, time: '11:00' }, label: 'Check-in, day 30',
@@ -157,7 +157,7 @@ export function planFlow(flow, { start, appt = null, now = start, stoppedAt = nu
 export function fillWords(words, v = {}) {
   if (!words) return ''
   const vals = { first: v.first || 'there', agent: v.agent || 'your agent', day: v.day || 'at your time', time: v.time || '',
-    zone: v.zone || 'your time', number: v.number || 'your agent’s number', link: v.link || 'deedstone.com/b/sample' }
+    zone: v.zone || 'your time', number: v.number || 'your agent’s number', link: v.link || 'kinwardprotection.com/b/sample' }
   return words.replace(/\{(\w+)\}/g, (m, k) => (k in vals ? vals[k] : m)).replace(/\s{2,}/g, ' ')
 }
 

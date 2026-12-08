@@ -19,7 +19,7 @@ export const OPT_OUT_PLACEHOLDER = '[OPT-OUT LINE PLACEHOLDER: pending lawyer re
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_NOT_REACHED_D0 =
-  `Hi [Lead first name], it's Kinward Protection. We just tried to call about the life insurance info you asked for. Pick a time that works for you: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
+  `Hi [Lead first name], it's Kinward Protection. We just tried to call about the mortgage protection info you asked for. Pick a time that works for you: [Reschedule link] ${OPT_OUT_PLACEHOLDER}`
 
 // DRAFT: not approved, not A2P-registered
 export const DRAFT_NOT_REACHED_D1 =

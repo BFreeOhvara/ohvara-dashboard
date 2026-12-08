@@ -44,7 +44,7 @@ test('stage moves set the stage, the db fields and add a timeline row by the age
   // P878: the one-tap rebook link waits out the Undo, then sends.
   assert.equal(ns.events.at(-2).step, 'no_show_link')
   assert.equal(ns.events.at(-2).text, leadText('no_show_link', { lead: 'Ellen' }))
-  assert.match(ns.events.at(-2).text, /deedstone\.com\/r\//)
+  assert.match(ns.events.at(-2).text, /kinwardprotection\.com\/r\//)
   // Agents can't put a lead into the team's own steps.
   assert.throws(() => applyMove(l, 'calling'))
   assert.throws(() => applyMove(l, 'opted_out'))

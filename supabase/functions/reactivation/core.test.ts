@@ -58,8 +58,8 @@ test('P957: the confirmation reads the booked words, no link, with how to stop',
   const b = reactivationTextBody(job())!
   assert.match(b, /^You're set, Dana\. A licensed agent with Kinward Protection will call you Thursday at 1:30 PM \(MST\)\. Reply C to confirm/)
   assert.match(b, /Reply STOP to opt out\.$/)
-  assert.doesNotMatch(b, /\{|http|deedstone\.com|Marcus/)
-  for (const step of ['bk_day_before', 'bk_morning', 'bk_1h']) assert.doesNotMatch(reactivationTextBody(job({ step }))!, /\{|deedstone\.com/)
+  assert.doesNotMatch(b, /\{|http|deedstone\.com|kinwardprotection\.com|Marcus/)
+  for (const step of ['bk_day_before', 'bk_morning', 'bk_1h']) assert.doesNotMatch(reactivationTextBody(job({ step }))!, /\{|deedstone\.com|kinwardprotection\.com/)
   assert.equal(reactivationTextBody(job({ step: 'nm_1' })), null)
 })
 test('P957: textsRun sends what the database hands out and reports each one', async () => {

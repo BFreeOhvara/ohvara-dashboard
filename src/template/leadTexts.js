@@ -8,7 +8,7 @@ export const SENDER = 'Kinward Protection'
 
 export const LEAD_TEXTS = {
   // P902: no welcome text on arrival. A new lead gets a call first; these start from the call's outcome.
-  not_reached_d0: "Hi [Lead first name], it's Kinward Protection. We just tried to call about the life insurance info you asked for. Pick a time that works for you: [Reschedule link]",
+  not_reached_d0: "Hi [Lead first name], it's Kinward Protection. We just tried to call about the mortgage protection info you asked for. Pick a time that works for you: [Reschedule link]",
   not_reached_d1: 'Hi [Lead first name], following up on your mortgage protection request. When is a good time for a quick call with a licensed agent?',
   not_reached_d3: "Hi [Lead first name], we're still happy to help with mortgage protection. Reply with a day and time that works and we'll set it up.",
   not_reached_d7: 'Hi [Lead first name], one more check-in on your mortgage protection request. Reply any time and a licensed agent will reach out.',
@@ -52,9 +52,9 @@ export function leadText(step, { lead, agent = 'Dana', appt = 'your appointment 
     .split('[Lead first name]').join(lead || 'there')
     .split('[Agent first name]').join(agent)
     .split('[Appointment time]').join(appt)
-    .split('[Reschedule link]').join('deedstone.com/r/sample')
-    .split('[Rebook link]').join('deedstone.com/r/sample')
-    .split('[Booking link]').join('deedstone.com/b/sample')
-    .split('[Callback link]').join('deedstone.com/c/sample')
+    .split('[Reschedule link]').join('kinwardprotection.com/r/sample')
+    .split('[Rebook link]').join('kinwardprotection.com/r/sample')
+    .split('[Booking link]').join('kinwardprotection.com/b/sample')
+    .split('[Callback link]').join('kinwardprotection.com/c/sample')
 }
 export const isDraftText = step => !LEAD_TEXTS[step] && !!DRAFT_TEXTS[step]
