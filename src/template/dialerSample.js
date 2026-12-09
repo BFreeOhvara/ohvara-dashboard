@@ -5,6 +5,7 @@
 //   subscribe()  cancel()  start(via)  pause()  resume()  stop()  next(callId, outcome)
 // Sample: nobody is called and nothing is charged. A session plays out on timers: your phone connects, one machine is
 // skipped, then someone picks up. ?dialer=none = no add-on yet; ?dialer=80 / ?dialer=100 = the usage warnings.
+import { DEFAULT_RULES } from '../lib/callZones.js'
 import { useSyncExternalStore } from 'react'
 import { sampleListModes } from './reactivation.js'
 
@@ -73,6 +74,7 @@ export const SAMPLE_DIALER = {
   },
   async subscribe() { put({ subscription: { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
     period_start: iso(today), period_end: iso(new Date(today.getTime() + 30 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 } }); return { status: 'active', sample: true } },
+  async hours() { return { rules: DEFAULT_RULES } }, // P1136: the seeded calling rules; the next-open time comes from the panel
   async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
   async start(via = 'desktop') {
     clear(); idx = 0

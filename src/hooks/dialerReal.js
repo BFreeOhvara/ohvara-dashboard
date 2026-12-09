@@ -46,6 +46,8 @@ export const REAL_DIALER = {
     }, [refresh, fast])
     return { ...s, refresh }
   },
+  // P1136: calling rules + when the next waiting person can be called (migration 312). null until it's applied.
+  hours: async () => { const { data, error } = await supabase.rpc('my_dialer_hours'); return error ? null : data },
   subscribe: () => rpc('dialer_subscribe', 'Couldn’t add the Dialer.'),
   cancel: () => rpc('dialer_cancel', 'Couldn’t cancel the Dialer.'),
   start: via => call({ action: 'start', via }).then(r => { sessionId = r?.session_id || sessionId; return r }),

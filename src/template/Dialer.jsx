@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3 } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
-import { useDialerSide, useDataSource } from './data'
+import { useDialerSide, useDataSource, useSampleSettings } from './data'
+import { ZonePanel } from './DialerZones'
+import { useZones } from './useZones'
+import { DEFAULT_TIMEZONE } from '../lib/timezones.js'
 import { OutcomePrompt } from './LeadOutcome'
 import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
@@ -125,6 +128,9 @@ export default function DialerPage({ phone = false }) {
   const rx = useDialerSide()
   const source = useDataSource()
   const { data: d, loading } = rx.useDialer({ fast: true })
+  const { data: settings } = useSampleSettings()
+  const tz = settings?.timeZone || DEFAULT_TIMEZONE
+  const z = useZones(rx, tz, d?.ready)
   const note = useNote()
   const [busy, setBusy] = useState(null)
   const [prompt, setPrompt] = useState(null) // { c, start }
@@ -139,7 +145,7 @@ export default function DialerPage({ phone = false }) {
   const has = sub && sub.status !== 'ended'
   const s = d.session
   const c = d.call
-  const words = sessionWords(d)
+  const words = sessionWords(d, z.nextOpen)
   const block = startBlock(d, { source })
   const via = isNativeApp() || phone ? 'app' : 'desktop'
   const start = () => run('start', async () => {
@@ -158,8 +164,11 @@ export default function DialerPage({ phone = false }) {
       <DialerUsageBanner data={d} phone={false} />
       {!has ? <Offer d={d} rx={rx} /> : <>
         <header className="dl-top">
-          <Meter d={d} />
-          <span className="dl-lines"><Chip tone="stone">1 line</Chip><small>Up to {d.settings?.max_tries ?? 3} tries per lead, on different days</small></span>
+          <div className="dl-top-l">
+            <Meter d={d} />
+            <span className="dl-lines"><Chip tone="stone">1 line</Chip><small>Up to {d.settings?.max_tries ?? 3} tries per lead, on different days</small></span>
+          </div>
+          <ZonePanel z={z} tz={tz} compact={phone} />
         </header>
 
         <section className={`fx-tile dl-live${s ? ' is-on' : ''}`} aria-live="polite">
@@ -167,6 +176,7 @@ export default function DialerPage({ phone = false }) {
             <div className="dl-start">
               <p className="dl-ready"><b className="tp-num">{(d.ready || 0).toLocaleString('en-US')}</b> {d.ready === 1 ? 'person' : 'people'} ready to call now</p>
               <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : `We ring your cell${d.cell ? `, ${fmtPhone(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
+              {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
               {block && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
               <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
                 {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}

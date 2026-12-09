@@ -98,3 +98,31 @@
 .rx-dial { display: flex; gap: 12px; font-size: 12.5px; color: var(--ov-mute); }
 .rx-dial b { color: var(--ov-hi); }
 .dl-page.is-phone .dl-lines { flex-direction: row; align-items: center; gap: 8px; }
+
+/* P1136 — calling hours per time zone, top-right of the Dialer (DialerZones.jsx). Tokens only. */
+.dl-top-l { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dl-top-l .dl-meter { width: 100%; flex: none; }
+.dl-top-l .dl-lines { flex-direction: row; align-items: center; gap: 8px; }
+.dl-zones { flex: 0 1 340px; min-width: 280px; margin-left: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  border-radius: 14px; border: 1px solid var(--ov-line); background: var(--bg-surface); }
+.dl-zones header { display: flex; align-items: center; gap: 6px; color: var(--ov-hi); font-size: 13px; }
+.dl-zones header svg { color: var(--ov-mute); }
+.dl-zones header small { margin-left: auto; font-size: 11.5px; color: var(--ov-mute); }
+.dl-zones ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.dl-zones li { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; font-size: 12.5px; }
+.dl-zone-n { display: inline-flex; align-items: center; gap: 6px; color: var(--ov-hi); font-weight: 600; }
+.dl-zone-n i { width: 7px; height: 7px; border-radius: 50%; background: var(--ov-mute); flex: none; }
+.dl-zones li.is-open .dl-zone-n i { background: var(--ov-up); }
+.dl-zones li.is-soon .dl-zone-n i { background: var(--ov-warn); }
+.dl-zone-w { color: var(--ov-mid); white-space: nowrap; }
+.dl-zones li.is-open .dl-zone-w { color: var(--ov-up); }
+.dl-zone-h { color: var(--ov-mid); text-align: right; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; }
+.dl-zone-h small { font-size: 10.5px; color: var(--ov-mute); }
+.dl-zones footer { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--ov-line); font-size: 12.5px; color: var(--ov-mid); }
+.dl-zones footer b { color: var(--ov-hi); font-size: 13.5px; }
+.dl-nobody { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--ov-mid);
+  background: color-mix(in srgb, var(--ov-mute) 10%, var(--bg-surface)); }
+/* Phone (and narrow): full width under the meter, the hours on one line per zone. */
+.dl-zones.is-compact { flex: 1 1 100%; min-width: 0; margin-left: 0; padding: 10px 12px; gap: 6px; }
+.dl-zones.is-compact li { grid-template-columns: 70px minmax(0, 1fr) auto; font-size: 12px; }
+@media (max-width: 720px) { .dl-zones { flex: 1 1 100%; min-width: 0; margin-left: 0; } }
