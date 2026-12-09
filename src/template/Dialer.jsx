@@ -3,6 +3,7 @@ import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeChec
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
+import { shown } from '../lib/deedstoneCall'
 import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
 import { DEFAULT_TIMEZONE } from '../lib/timezones.js'
@@ -202,7 +203,7 @@ export default function DialerPage({ phone = false }) {
               )}
               <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.'
                 : via === 'browser' ? DESKTOP_VIA_HINT.browser
-                : `We ring your cell${d.cell ? `, ${fmtPhone(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
+                : `We ring your cell${d.cell ? `, ${shown(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
               {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
               {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
               <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>

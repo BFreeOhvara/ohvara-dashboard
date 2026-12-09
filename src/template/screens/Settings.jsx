@@ -29,7 +29,7 @@ import { NotifSettings } from '../../components/notifications/NotifSettings'
 
 // P929: Settings back to the pre-P924 layout (profile card on the left, tabs on the right). Notifications is only the
 // switches; the carrier-email forwarding address that sat under it has its own Email tab, so no section is long.
-const TABS = [['profile', 'Profile', User], ['setup', 'Your setup', Rocket], ['licence', 'Licence', BadgeCheck], ['alerts', 'Notifications', Bell], ['calls', 'Booking hours and cell', Radio], ['email', 'Carrier emails', Mail], ['billing', 'Billing', CreditCard], ['look', 'Appearance', SunMoon]]
+const TABS = [['profile', 'Profile', User], ['setup', 'Your setup', Rocket], ['licence', 'Licence', BadgeCheck], ['alerts', 'Notifications', Bell], ['calls', 'Booking hours', Radio], ['email', 'Carrier emails', Mail], ['billing', 'Billing', CreditCard], ['look', 'Appearance', SunMoon]]
 const NEEDS = ['ringing', 'showed']
 const PRIVACY_URL = 'https://ohvara.com/privacy'
 const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your device)' }
@@ -92,7 +92,7 @@ export default function Settings() {
   const [saved, saveTheme] = useThemePref()
   const note = useNote()
   const account = useAccount()
-  // P916: ?tab=calls opens Booking hours and cell.
+  // P916: ?tab=calls opens Booking hours.
   const loc = useLocation()
   // P955: Your setup (the Leads setup steps) only with Leads.
   // P1107: Carrier emails only with a plan that includes servicing (they feed the servicing checks).
@@ -167,8 +167,6 @@ export default function Settings() {
             <div className="fx-form-grid">
               <Field label="Full name"><input value={pDraft.name} onChange={e => setPDraft({ ...pDraft, name: e.target.value })} /></Field>
               <Field label="Email" hint={real ? 'This is how you sign in. Message Ohvara support to change it' : undefined}><input type="email" value={pDraft.email} readOnly={real} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
-              {/* P1126: one cell, added and confirmed once under Booking hours and cell (live transfers ring it). */}
-              <Field label="Your cell" hint="Add or change it under Booking hours and cell"><input value={pDraft.phone || 'Not added yet'} readOnly /></Field>
               <Field label="Plan" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
               <Field label="Time zone" hint="The clock on your Overview uses it"><TimeZoneSelect value={tz} onChange={setTz} /></Field>
             </div>
@@ -181,6 +179,8 @@ export default function Settings() {
                 <CarrierSelect label="Add a carrier" value="" onChange={v => { if (v && !cs.includes(v)) setCs([...cs, v].sort()) }} />
               </Field>
             </div>
+            {/* P1142: the cell lives only here (Change asks for a new code). Live transfers and the Dialer ring it. */}
+            <DeedstonePhone team={!!myTeam?.team} />
             <div className="fx-form-row">
               <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('password')}><KeyRound size={15} />Change password</button>
               <a className="tp-btn ov-ghost" href={PRIVACY_URL} target="_blank" rel="noreferrer"><ShieldCheck size={15} />Privacy policy</a>
@@ -213,8 +213,6 @@ export default function Settings() {
             <Head title="Booking hours" sub="When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on." />
             {/* P1126: hours are for booking only; live transfers follow the switch (rail / phone Home). */}
             <HoursEditor week={cDraft.week} onChange={week => setCDraft({ ...cDraft, week })} tz={s.timeZone} />
-            {/* P1126: the agent's own cell, added and confirmed once. No calling-number step. */}
-            <DeedstonePhone team={!!myTeam?.team} />
             {/* P1120: a team agent's own Kinward number (calls back ring their phone; where missed calls go). */}
             <KinwardLineCard />
             <FormFoot dirty={!same(cDraft, callsSaved)} onDiscard={() => setCDraft(callsSaved)} onSave={() => {

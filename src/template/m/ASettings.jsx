@@ -37,7 +37,7 @@ import { weekWords } from './appModel'
 const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my phone']]
 const TITLE = {
   account: 'Account', notify: 'Notifications', calendar: 'Calls and calendar', billing: 'Plan and billing', privacy: 'Privacy and security',
-  profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with', setup: 'Your setup', calls: 'Booking hours and cell',
+  profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with', setup: 'Your setup', calls: 'Booking hours',
   email: 'Carrier emails', receipts: 'Receipts', appearance: 'Theme', password: 'Password',
 }
 export const PRIVACY_URL = 'https://ohvara.com/privacy'
@@ -123,7 +123,7 @@ function GroupScreen({ k }) {
   if (k === 'calendar') {
     return (
       <div className="ma-glass ma-list ma-set ma-rise">
-        <Row onClick={() => go('calls')} title="Booking hours and cell" sub={leads ? (duty ? 'Taking live transfers' : 'Not taking live transfers') : undefined} right={<Val>{weekWords(s.week)}</Val>} />
+        <Row onClick={() => go('calls')} title="Booking hours" sub={leads ? (duty ? 'Taking live transfers' : 'Not taking live transfers') : undefined} right={<Val>{weekWords(s.week)}</Val>} />
         {serve && <Row onClick={() => go('email')} title="Carrier emails" right={<Val>Forwarding</Val>} />}
         {leads && <Row onClick={() => go('setup')} title="Your setup" right={<Val>Steps</Val>} />}
       </div>
@@ -213,10 +213,10 @@ function Section({ k }) {
         </div>
         <div className="ma-glass ma-fields">
           <MField label="Full name"><input value={p.name || ''} autoComplete="name" onChange={e => setP({ ...p, name: e.target.value })} /></MField>
-          {/* P1126: one cell, added and confirmed once under Booking hours and cell. */}
-          <MField label="Your cell"><input value={p.phone || 'Not added yet'} readOnly onClick={() => go('calls')} /></MField>
           <MField label="Email"><input type="email" value={p.email || ''} autoComplete="email" readOnly={real} onChange={e => setP({ ...p, email: e.target.value })} /></MField>
         </div>
+        {/* P1142: the cell lives only here (Change asks for a new code). */}
+        <div className="ma-glass ma-pad ma-cell"><DeedstonePhone team={!!myTeam?.team} /></div>
         <ProfileWork />
         {real && <p className="ma-hint">Your email is how you sign in. Message Ohvara support to change it.</p>}
         {save(dirty, () => { saveSettings({ profile: real ? { name: p.name, phone: p.phone } : p }); done('Profile saved') })}
@@ -258,7 +258,6 @@ function Section({ k }) {
       <div className="ma-embed">
         {intro('When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on.')}
         <HoursEditor week={week} onChange={setWeek} tz={s.timeZone} />
-        <DeedstonePhone team={!!myTeam?.team} />
         {save(dirty, () => { saveWeek(week); done('Hours saved. Clashes with booked calls show on Calendar') })}
       </div>
     )

@@ -27,10 +27,10 @@ test('card: plain-words promise, Gmail + Outlook steps, Gmail code, test', () =>
   assert.doesNotMatch(pi, /type="password"/)
 })
 
-test('placement: Settings tab next to Booking hours and cell (P1126), phone row after it, setup step', () => {
-  assert.match(src('src/template/screens/Settings.jsx'), /\['calls', 'Booking hours and cell', Radio\], \['email', 'Carrier emails', Mail\]/)
+test('placement: Settings tab next to Booking hours (P1142), phone row after it, setup step', () => {
+  assert.match(src('src/template/screens/Settings.jsx'), /\['calls', 'Booking hours', Radio\], \['email', 'Carrier emails', Mail\]/)
   const m = src('src/template/m/ASettings.jsx')
-  assert.ok(m.indexOf("title=\"Booking hours and cell\"") < m.indexOf("title=\"Carrier emails\""))
+  assert.ok(m.indexOf("title=\"Booking hours\"") < m.indexOf("title=\"Carrier emails\""))
   assert.match(src('src/template/screens/Welcome.jsx'), /<CarrierEmails compact onTested=/)
 })
 

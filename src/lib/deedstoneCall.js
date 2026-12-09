@@ -76,9 +76,10 @@ export function e164(raw) {
   if (d.length === 11 && d.startsWith('1') && /^[2-9]/.test(d.slice(1))) return `+${d}`
   return null
 }
+// P1142: the agent's own cell reads +1 (469) 896-8416 everywhere it shows.
 export function shown(e) {
   const d = String(e || '').replace(/\D/g, '').slice(-10)
-  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : ''
+  return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : ''
 }
 
 // Why a code didn't work (deedstone_code_confirm's reason).

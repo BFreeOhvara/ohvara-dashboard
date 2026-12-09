@@ -32,7 +32,7 @@ test('phones and codes', () => {
   assert.equal(e164('(214) 555-0100'), '+12145550100')
   assert.equal(e164('1 214 555 0100'), '+12145550100')
   assert.equal(e164('014 555 0100'), null)
-  assert.equal(shown('+12145550100'), '(214) 555-0100')
+  assert.equal(shown('+12145550100'), '+1 (214) 555-0100')   // P1142
   assert.equal(codeOk('481516'), true)
   assert.equal(codeOk('4815'), false)
   assert.ok(CODE_WORDS.wrong_code && CODE_WORDS.expired && CODE_WORDS.too_many_tries)
@@ -115,4 +115,18 @@ test('migration 255: additive, nothing applied by itself, voice_live untouched',
   assert.equal(/\bdrop table\b|\bdrop column\b|truncate|voice_live\s*=/i.test(m), false)
   assert.match(m, /caller_name\s+text not null default 'DEEDSTONE INS'/)
   assert.match(m, /deedstone_daily_limit int not null default 120/)
+})
+
+test('P1142: the cell lives only in Profile (desktop + phone app); Booking hours has no cell; Dialer shows +1', () => {
+  const d = src('./template/screens/Settings.jsx')
+  const prof = d.slice(d.indexOf("tab === 'profile'"), d.indexOf("tab === 'licence'"))
+  const calls = d.slice(d.indexOf("tab === 'calls'"), d.indexOf("tab === 'billing'"))
+  assert.match(prof, /<DeedstonePhone team=/); assert.doesNotMatch(calls, /DeedstonePhone/)
+  assert.doesNotMatch(d, /Booking hours and cell/)
+  const m = src('./template/m/ASettings.jsx')
+  const mp = m.slice(m.indexOf("if (k === 'profile')"), m.indexOf("if (k === 'carriers')"))
+  const mc = m.slice(m.indexOf("if (k === 'calls')"), m.indexOf("if (k === 'receipts')"))
+  assert.match(mp, /<DeedstonePhone team=/); assert.doesNotMatch(mc, /DeedstonePhone/)
+  assert.doesNotMatch(m, /Booking hours and cell/)
+  assert.match(src('./template/Dialer.jsx'), /We ring your cell\$\{d\.cell \? `, \$\{shown\(d\.cell\)\}/)
 })
