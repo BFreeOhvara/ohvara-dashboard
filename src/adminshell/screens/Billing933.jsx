@@ -113,7 +113,7 @@ function DollarCheck({ mode }) {
       <p className="tp-sub">Charges $1 to your own card in {mode === 'live' ? 'live' : 'this'} mode and refunds it straight away. It shows in Revenue › Charges.</p>
       {adding ? (
         <Suspense fallback={<p className="tp-sub"><Loader2 size={14} className="animate-spin" /> Opening the card form…</p>}>
-          <CardForm setupAction="admin_setup_card" saveAction="admin_set_card" onCancel={() => setAdding(false)} onSaved={d => { setAdding(false); setCard(d?.card || 'Card saved') }} />
+          <CardForm setupAction="admin_setup_card" saveAction="admin_set_card" onCancel={() => setAdding(false)} onSaved={d => { setAdding(false); setCard(d?.card?.label || 'Card saved') }} />
         </Suspense>
       ) : (
         <div className="tp-row tp-wrap b933-btns">
