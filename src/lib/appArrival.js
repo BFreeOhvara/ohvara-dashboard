@@ -1,7 +1,7 @@
 // P1140 — Get the app on arrival. Right after a new account lands in the portal on a phone's web browser (never inside
 // the phone app, never on a computer), the "Get the phone app" sheet opens by itself, once per person. The agent
 // onboarding video waits for the app: a phone browser plays it only on a later visit, and only if they still haven't
-// opened the app. Server: app_arrival_state() / mark_app_arrival() (migration 314).
+// opened the app. Server: app_arrival_state() / mark_app_arrival() (migration 316).
 // No imports on purpose (runs under node --test); the Supabase client and the device are passed in.
 
 // A "later visit" on the phone browser: a new tab, or the same tab at least this long after the sheet showed.

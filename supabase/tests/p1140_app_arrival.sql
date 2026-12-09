@@ -1,4 +1,4 @@
--- p1140_app_arrival — pgTAP checks for 314_p1140_app_arrival.sql: a new account has no decision yet, the first
+-- p1140_app_arrival — pgTAP checks for 316_p1140_app_arrival.sql: a new account has no decision yet, the first
 -- decision sticks, opening the phone app is stamped once and settles an undecided sheet, people can't write the table
 -- directly or read someone else's row, and the video's own record (agent_intro_seen) is never touched.
 -- ROLLBACK-ONLY: its own test users (p1140_*@example.invalid).

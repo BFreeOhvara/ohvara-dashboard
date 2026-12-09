@@ -1,4 +1,4 @@
--- Migration 314: Get the app on arrival (Prompt 1140)
+-- Migration 316: Get the app on arrival (Prompt 1140)
 --
 -- Right after someone makes their account (invite or self sign-up, any role) and lands in the portal on a phone's web
 -- browser, the "Get the phone app" sheet opens by itself, once per person. On a computer nothing changes (the first
