@@ -5,7 +5,7 @@ import { Check, CircleCheck, Landmark, CreditCard, MessageSquare, RotateCw, Wall
 import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, useAdmSettings, useAdmSource, useAdmAgentResults, useAdmRevTrend, ownerFor, PLANS, PERIODS, periodSpan, SETUP_FEE, CARD_FEE, AI_RATE } from '../data'
 import { PRICES } from '../../lib/priceBook.js'
 import { deskAdminLabel } from '../../lib/bookingDesk'
-import { RecentCharges } from './Billing933'
+import { RecentCharges, StripeBilling } from './Billing933'
 import { VaMinutes } from './VaMinutes1116'
 import { Avatar, Chip, Drawer, PillTabs, SampleTag, Seg, Switch, useNote } from '../../template/kit'
 import { CountUp, usd } from '../../template/motion'
@@ -382,7 +382,7 @@ function Payouts() {
 // P913 — one page, top to bottom: the period, the headline numbers, one stage that holds the main chart (By week) or
 // another view (Agent results, Agent billing, Payouts), then the breakdown. P914: the stage's top stays put and it grows
 // to fit the view (Grow), so nothing scrolls inside it.
-const VIEWS = [['revenue', 'By week'], ['results', 'Agent results'], ['agents', 'Agent billing'], ['va', 'VA time'], ['charges', 'Charges'], ['payouts', 'Payouts']]
+const VIEWS = [['revenue', 'By week'], ['results', 'Agent results'], ['agents', 'Agent billing'], ['va', 'VA time'], ['charges', 'Charges'], ['payouts', 'Payouts'], ['stripe', 'Stripe']]
 export default function Billing() {
   const [sp, setSp] = useSearchParams()
   const { data: m } = useAdmMoney()
@@ -414,6 +414,8 @@ export default function Billing() {
             {tab === 'va' && <VaMinutes />}
             {tab === 'charges' && <RecentCharges />}
             {tab === 'payouts' && <Payouts />}
+            {/* P1125: the Stripe check + $1 live check lost their home when P1129 trimmed Settings. */}
+            {tab === 'stripe' && <StripeBilling />}
           </div>
         </Grow>
       </section>
