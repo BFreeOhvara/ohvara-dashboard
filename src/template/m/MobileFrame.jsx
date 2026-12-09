@@ -65,7 +65,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'clients': return route.id ? <AClient id={route.id} /> : <AClients />
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
-    case 'dialer': return <SubPage big title="Dialer" line="One call at a time"><DialerPage phone /></SubPage>
+    case 'dialer': return <SubPage big title="Dialer" line="Two calls at a time"><DialerPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ASubmit root={root} nested={nested} />
     case 'search': return <ASearch />

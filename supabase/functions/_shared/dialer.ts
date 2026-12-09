@@ -1,11 +1,13 @@
 // P1130 — the Dialer's logic, shared by dialer-call (the agent's taps) and dialer-voice (Twilio's webhooks).
 // No Deno APIs here, so it runs under deno test with a fake store and a fake Twilio.
 //
-// One line at a time. The agent sits in conference 'dialer-<session>' (their cell: call-through from the phone app via
-// help-voice, or we ring it from desktop). We dial one lead with answering-machine detection; a machine or no answer
-// is skipped and the next starts; a human joins the agent's conference. After a connected call the agent taps an
-// outcome (dialer-call next) and the next call starts. Every rule (hours, opt-outs, tries) lives in the database
-// (migration 307 dialer_claim_next).
+// Lines at once (P1137: admin setting, default 2). The agent sits in conference 'dialer-<session>' (their cell:
+// call-through from the phone app via help-voice, or we ring it from desktop). fillLines keeps that many leads ringing
+// with answering-machine detection; a machine or no answer is skipped and its line refilled; the first human joins the
+// agent's conference and every other line still ringing is cancelled before it's answered. A second person who picks
+// up while the agent is already talking hears the Kinward callback line (an abandon; migration 314 dialer_human).
+// After a connected call the agent taps an outcome (dialer-call next) and the lines fill again. Every rule (hours,
+// opt-outs, tries, lines, the 3% abandon drop) lives in the database (migrations 307, 312, 314).
 import { xmlEsc, type Twilio } from './twilio.ts'
 
 export type DialerStore = {
@@ -22,7 +24,12 @@ export const SAY = {
   ready: 'Your dialer is on. Stay on the line. We connect you the moment someone picks up.',
   notWaiting: 'Your dialer is not waiting for this call. Open Ohvara and tap Start dialing. Goodbye.',
 }
-// A person picked up but the agent is gone (rare with one line): say who called and hang up, never dead air.
+// Two people picked up at the same moment and the agent is talking with the first: the second hears who called and
+// the number to call back, then the call ends (never dead air). Digits spaced so the voice reads them one by one
+// (469-896-8416, Kinward's callback line).
+export const ABANDON_SAY = 'Sorry we missed you, this is Kinward Protection. Please call us back at 4 6 9, 8 9 6, 8 4 1 6.'
+export const abandonLead = () => `<Say>${ABANDON_SAY}</Say><Hangup/>`
+// A person picked up but the agent is gone: say who called and hang up, never dead air.
 export const sorryLead = (agent: string) =>
   `<Say>Hi, this is Kinward Protection calling for ${xmlEsc(agent || 'your agent')}. Sorry, we will try you another time. Goodbye.</Say><Hangup/>`
 
@@ -60,6 +67,27 @@ export async function dialNext(store: DialerStore, twilio: Twilio, env: DialerEn
   return { dialing: false, reason: 'failed' }
 }
 
+// Keep the agent's lines full: dial until every line rings (the database says 'busy' then), or nobody is callable.
+// Returns the first dial's result shape plus how many started.
+export const MAX_LINES = 3
+export async function fillLines(store: DialerStore, twilio: Twilio, env: DialerEnv, sessionId: string) {
+  let started = 0, first: any = null, last: any = null
+  for (let i = 0; i < MAX_LINES; i++) {
+    last = await dialNext(store, twilio, env, sessionId)
+    if (!last.dialing) break
+    first = first || last
+    started++
+  }
+  return started > 0 ? { dialing: true, started, call_id: started === 1 ? first.call_id : undefined } : last
+}
+
+// Cancel lines that are still ringing. Status=canceled only touches calls not yet answered: one already picked up
+// carries on to its machine check, and a person there gets the abandon line (dialer_human).
+export async function cancelRinging(twilio: Twilio, sids: (string | null | undefined)[]) {
+  await Promise.all(sids.filter(sid => !!sid && /^CA[0-9a-zA-Z]{1,64}$/.test(sid))
+    .map(sid => twilio('POST', `/Calls/${sid}.json`, { Status: 'canceled' }).catch(() => null)))
+}
+
 export async function hangUp(twilio: Twilio, sids: (string | null | undefined)[]) {
   for (const sid of sids) {
     if (!sid || !/^CA[0-9a-zA-Z]{1,64}$/.test(sid)) continue
@@ -76,7 +104,7 @@ export async function voiceEvent(store: DialerStore, twilio: Twilio, env: Dialer
     if (!UUID.test(s)) return twiml('<Hangup/>')
     const on = await store.rpc('dialer_agent_on', { p_session: s, p_call_sid: form.CallSid || null })
     if (!on?.ok) return twiml(`<Say>${SAY.notWaiting}</Say><Hangup/>`)
-    await dialNext(store, twilio, env, s)
+    await fillLines(store, twilio, env, s)
     return twiml(agentConference(env, s))
   }
 
@@ -96,7 +124,8 @@ export async function voiceEvent(store: DialerStore, twilio: Twilio, env: Dialer
     if (!UUID.test(c)) return twiml('<Hangup/>')
     if (isMachine(form.AnsweredBy)) return twiml('<Hangup/>')   // skipped; lead_leg moves on
     const h = await store.rpc('dialer_human', { p_call: c, p_answered_by: form.AnsweredBy || null })
-    if (!h?.ok) return twiml(sorryLead(h?.agent))
+    if (!h?.ok) return twiml(h?.abandon ? abandonLead() : sorryLead(h?.agent))
+    await cancelRinging(twilio, h.cancel_sids || [])   // before it's answered, whenever possible
     return twiml(leadConference(h.conference, h.notice))
   }
 
@@ -106,7 +135,7 @@ export async function voiceEvent(store: DialerStore, twilio: Twilio, env: Dialer
     const r = await store.rpc('dialer_call_done', {
       p_call: c, p_twilio_status: form.CallStatus || 'completed', p_answered_by: form.AnsweredBy || null, p_secs: Number.isFinite(secs) ? secs : null,
     })
-    if (r?.ok && !r.connected && r.session_status === 'live') await dialNext(store, twilio, env, r.session_id)
+    if (r?.ok && !r.connected && r.session_status === 'live') await fillLines(store, twilio, env, r.session_id)
     return twiml('')
   }
   return twiml('')
@@ -165,7 +194,7 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
   if (action === 'pause' || action === 'resume') {
     const r = await store.rpc('dialer_session_set', { p_agent: me, p_session: sid, p_status: action === 'pause' ? 'paused' : 'live' })
     if (!r?.ok) refuse('not_on')
-    const next = action === 'resume' ? await dialNext(store, twilio, env, sid) : null
+    const next = action === 'resume' ? await fillLines(store, twilio, env, sid) : null
     return { ok: true, status: r.status, next }
   }
   if (action === 'stop') {
@@ -181,7 +210,7 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
       if (r.call_sid) await hangUp(twilio, [r.call_sid])   // the lead still on the line: the next call can't share it
     }
     if (s.status !== 'live') return { ok: true, next: { dialing: false, reason: s.status } }
-    return { ok: true, next: await dialNext(store, twilio, env, sid) }
+    return { ok: true, next: await fillLines(store, twilio, env, sid) }
   }
   throw new Refusal('Unknown action', 400, 'bad_request')
 }

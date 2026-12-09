@@ -84,7 +84,7 @@ const TITLES = {
   '/': ['Today', 'Overview'], '/leads': ['Your', 'Leads'], '/calendar': ['This week', 'Calendar'], '/clients': ['Your book', 'Clients'],
   '/submit': ['New sale', 'Submit'], '/request-service': ['Servicing', 'Request a service'], '/messages': ['Team', 'Messages'],
   '/activity': ['What happened', 'Activity'], '/billing': ['Your plan', 'Billing'], '/settings': ['Account', 'Settings'], '/more': ['Account', 'More'],
-  '/team': ['Your agents', 'Team'], '/dialer': ['One line', 'Dialer'],
+  '/team': ['Your agents', 'Team'], '/dialer': ['We call', 'Dialer'],
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.

@@ -5,10 +5,11 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { voiceEvent, callAction, dialNext, Refusal, type CallStore } from './dialer.ts'
+import { voiceEvent, callAction, dialNext, fillLines, ABANDON_SAY, Refusal, type CallStore } from './dialer.ts'
 
 const S = 'd1130000-0000-4000-8000-000000000001'
 const C = 'd1130000-0000-4000-8000-0000000000c1'
+const C2 = 'd1130000-0000-4000-8000-0000000000c2'
 const ME = 'a1130000-0000-4000-8000-00000000000a'
 const env = { voiceUrl: 'https://x/functions/v1/dialer-voice' }
 
@@ -59,12 +60,15 @@ test('dialNext: nothing ready says why; a Twilio refusal marks the call failed a
   assert.ok(bad.calls.some(c => c.fn === 'dialer_call_done' && c.args.p_twilio_status === 'failed'))
 })
 
-test('voice agent: the agent goes live, the first dial starts, they sit in dialer-<session> and end it when they leave', async () => {
-  const f = fakes({ dialer_agent_on: { ok: true }, dialer_claim_next: { ok: true, call_id: C, phone: '+15125550101', from: '+15125550120' } })
+test('voice agent: the agent goes live, both lines start, they sit in dialer-<session> and end it when they leave', async () => {
+  const f = fakes({ dialer_agent_on: { ok: true }, dialer_claim_next: [
+    { ok: true, call_id: C, phone: '+15125550101', from: '+15125550120' },
+    { ok: true, call_id: C2, phone: '+15125550102', from: '+15125550120' },
+    { ok: false, reason: 'busy', ringing: 2 }] })
   const x = await body(await voiceEvent(f.store, f.twilio, env, q({ step: 'agent', s: S }), { CallSid: 'CAagent' }))
   assert.match(x, new RegExp(`<Conference[^>]*endConferenceOnExit="true"[^>]*>dialer-${S}</Conference>`))
   assert.match(x, /statusCallbackEvent="end"/)
-  assert.equal(f.rest.length, 1, 'one lead dialed')
+  assert.equal(f.rest.length, 2, 'two leads ring at once (Lines at once = 2)')
   const stale = fakes({ dialer_agent_on: { ok: false } })
   assert.match(await body(await voiceEvent(stale.store, stale.twilio, env, q({ step: 'agent', s: S }), {})), /not waiting/)
 })
@@ -142,4 +146,39 @@ test('pause / resume / stop / next: own session only; next records the tap, hang
   const pausedNext = fakes({ dialer_call_outcome: { ok: true } }, { session: { id: S, agent_id: ME, status: 'paused' } })
   const rp = await callAction(pausedNext.store, pausedNext.twilio, env, ME, { action: 'next', session_id: S, call_id: C, outcome: 'sold' })
   assert.deepEqual(rp.next, { dialing: false, reason: 'paused' })
+})
+
+// ── P1137: two lines ────────────────────────────────────────────────────────────────────────────────────────────
+test('fillLines: dials until the database says every line rings; one line dials once; nobody callable says why', async () => {
+  const two = fakes({ dialer_claim_next: [{ ok: true, call_id: C, phone: '+1', from: '+2' }, { ok: true, call_id: C2, phone: '+3', from: '+2' }, { ok: false, reason: 'busy' }] })
+  assert.deepEqual(await fillLines(two.store, two.twilio, env, S), { dialing: true, started: 2, call_id: undefined })
+  assert.equal(two.calls.filter(c => c.fn === 'dialer_claim_next').length, 3)
+  const one = fakes({ dialer_claim_next: [{ ok: true, call_id: C, phone: '+1', from: '+2' }, { ok: false, reason: 'busy' }] })
+  assert.deepEqual(await fillLines(one.store, one.twilio, env, S), { dialing: true, started: 1, call_id: C })
+  const none = fakes({ dialer_claim_next: { ok: false, reason: 'later', waiting: 4 } })
+  assert.deepEqual(await fillLines(none.store, none.twilio, env, S), { dialing: false, reason: 'later', waiting: 4 })
+})
+
+test('voice lead: first human wins, joins the room, the other ringing line is cancelled (Status=canceled, never completed)', async () => {
+  const f = fakes({ dialer_human: { ok: true, conference: `dialer-${S}`, cancel_sids: ['CAother1', 'not-a-sid'] } })
+  const x = await body(await voiceEvent(f.store, f.twilio, env, q({ step: 'lead', c: C }), { AnsweredBy: 'human' }))
+  assert.match(x, new RegExp(`<Conference[^>]*>dialer-${S}</Conference>`))
+  assert.deepEqual(f.rest.map(r => [r.path, r.params.Status]), [['/Calls/CAother1.json', 'canceled']])
+})
+
+test('voice lead: two people answer at once, the second hears the Kinward callback line and the call ends', async () => {
+  const f = fakes({ dialer_human: { ok: false, abandon: true, agent: 'Ana' } })
+  const x = await body(await voiceEvent(f.store, f.twilio, env, q({ step: 'lead', c: C2 }), { AnsweredBy: 'human' }))
+  assert.ok(x.includes(`<Say>${ABANDON_SAY}</Say><Hangup/>`))
+  assert.ok(!x.includes('<Conference'))
+  assert.match(ABANDON_SAY, /^Sorry we missed you, this is Kinward Protection\. Please call us back at 4 6 9, 8 9 6, 8 4 1 6\.$/)
+  assert.equal(f.rest.length, 0)
+})
+
+test('voice lead_leg: a line with no person is refilled while the other still rings', async () => {
+  const f = fakes({ dialer_call_done: { ok: true, connected: false, session_status: 'live', session_id: S },
+    dialer_claim_next: [{ ok: true, call_id: C2, phone: '+3', from: '+2' }, { ok: false, reason: 'busy', ringing: 2 }] })
+  await voiceEvent(f.store, f.twilio, env, q({ step: 'lead_leg', c: C }), { CallStatus: 'no-answer' })
+  assert.equal(f.rest.length, 1)
+  assert.match(f.rest[0].params.Url, new RegExp(`c=${C2}`))
 })

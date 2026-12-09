@@ -130,3 +130,6 @@
 .rx-merge-row span { display: flex; flex-direction: column; gap: 2px; }
 .rx-merge-row small { font-size: 12.5px; color: var(--ov-mute); }
 .rx-card .dl-mode { margin-top: 4px; }
+/* P1137 — admin Dialer: lines today / abandons, and the 3% rule under Lines at once */
+.dl-adm .dl-adm-drop { color: var(--ov-warn); }
+.dl-adm-rule { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--ov-mid); }

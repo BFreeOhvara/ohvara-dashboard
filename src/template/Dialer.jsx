@@ -14,7 +14,8 @@ import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startB
 import './dialer1130.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
-// they just connect through... they don't have to manually type any numbers in." One line at a time. Start dialing:
+// they just connect through... they don't have to manually type any numbers in." P1137: two lines at once (admin setting; agents never see it), the
+// first person to pick up is connected and the other line is cancelled. Start dialing:
 // in the phone app their phone dials in (call-through, like team calls); on a computer we ring their verified cell once
 // and they stay on. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
 // screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
@@ -83,7 +84,7 @@ function Offer({ d, rx }) {
     <section className="fx-tile dl-offer" aria-label="Add the Dialer">
       <header><PhoneCall size={18} aria-hidden="true" /><b>Add the Dialer</b>{p.team && <Chip tone="sage">Team price</Chip>}</header>
       <p className="dl-big"><span className="tp-money">{money0(p.cents ?? 9900)}</span><small>/mo</small></p>
-      <p>Turn your leads on and we call them for you, one at a time. Machines and no-answers are skipped. The moment someone picks up, you’re talking with them, their details on your screen. No typing numbers.</p>
+      <p>Turn your leads on and we call them for you, two at a time. Machines and no-answers are skipped. The first person who picks up is on the line with you, their details on your screen. No typing numbers.</p>
       <ul className="dl-list">
         <li>{hours(p.included_minutes ?? 1500)} hours of dialing a month (the time your Dialer is on)</li>
         <li>Extra time <span className="tp-money">{usd(p.overage_cents_per_hour ?? 500)}</span> an hour, billed at month end</li>
@@ -106,7 +107,7 @@ function LeadCard({ c }) {
   return (
     <article className="dl-lead" aria-label={`On the line: ${c.name || 'your lead'}`}>
       <header>
-        <b>{c.name || 'Your lead'}</b>
+        <b>{c.name || (c.status === 'dialing' && c.ringing > 1 ? `${c.ringing} leads` : 'Your lead')}</b>
         {c.status === 'connected' ? <Chip tone="green">On the line</Chip> : c.status === 'dialing' ? <Chip tone="blue">Ringing</Chip> : <Chip tone="apricot">Call ended</Chip>}
       </header>
       <small className="dl-lead-type">{[leadTypeLabel(c.lead_type), c.campaign].filter(Boolean).join(' · ')}</small>
@@ -166,7 +167,7 @@ export default function DialerPage({ phone = false }) {
         <header className="dl-top">
           <div className="dl-top-l">
             <Meter d={d} />
-            <span className="dl-lines"><Chip tone="stone">1 line</Chip><small>Up to {d.settings?.max_tries ?? 3} tries per lead, on different days</small></span>
+            <span className="dl-lines"><small>Up to {d.settings?.max_tries ?? 3} tries per lead, on different days</small></span>
           </div>
           <ZonePanel z={z} tz={tz} compact={phone} />
         </header>

@@ -4,7 +4,7 @@
 export const MODES = [['texts', 'Texts'], ['dialer', 'Dialer'], ['both', 'Both']]
 export const MODE_HINT = {
   texts: 'We text them for you.',
-  dialer: 'We call them one at a time while you’re on the Dialer. No texts.',
+  dialer: 'We call them two at a time while you’re on the Dialer. No texts.',
   both: 'We text them and call them. Once you’ve talked with someone, the texts stop.',
 }
 export const modeLabel = m => (MODES.find(([k]) => k === m) || MODES[0])[1]
@@ -61,9 +61,9 @@ export function sessionWords(d = {}, nextOpen = null) {
   if (s.status === 'paused') return { tone: 'stone', title: 'Paused', line: 'Nobody new is dialed. You’re still on the line.' }
   if (c?.status === 'connected') return { tone: 'green', title: `You’re talking with ${c.name || 'your lead'}`, line: 'When you’re done, tap how it went. The next call starts after.' }
   if (c?.status === 'completed') return { tone: 'apricot', title: 'How did it go?', line: 'Tap one. The next call starts after.' }
-  if (c?.status === 'dialing') return { tone: 'blue', title: 'Dialing…', line: 'Machines and no-answers are skipped. You’re connected the moment someone picks up.' }
+  if (c?.status === 'dialing') return { tone: 'blue', title: c.ringing > 1 ? `Ringing ${c.ringing} people…` : 'Dialing…', line: 'Machines and no-answers are skipped. You’re connected the moment someone picks up.' }
   if (d.ready === 0) return { tone: 'stone', title: 'No one on your list can be called right now', line: nextOpen ? `${nextOpen}.` : 'We call 8 AM to 9 PM in each lead’s time zone, up to 3 tries on different days.' }
-  return { tone: 'blue', title: 'Finding the next lead…', line: 'One call at a time.' }
+  return { tone: 'blue', title: 'Finding the next lead…', line: 'Machines and no-answers are skipped.' }
 }
 
 // Why Start dialing can't go yet, in words (null = it can).

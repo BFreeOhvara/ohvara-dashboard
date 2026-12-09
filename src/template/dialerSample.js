@@ -26,7 +26,7 @@ const NONE = q() === 'none'
 const used = q() === '100' ? 1520 : q() === '80' ? 1230 : 645
 let state = {
   live: true,
-  settings: { lines_at_once: 1, max_tries: 3 },
+  settings: { max_tries: 3 },
   price: { team: false, cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500 },
   subscription: NONE ? null : { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
     period_start: iso(new Date(today.getTime() - 12 * 864e5)), period_end: iso(new Date(today.getTime() + 18 * 864e5)), cancel_at: null },
@@ -53,14 +53,14 @@ function dialOne() {
   if (idx >= PEOPLE.length) { put({ call: null, ready: 0 }); return }
   const p = PEOPLE[idx]
   const id = `dc-${Date.now()}`
-  put({ call: { call_id: id, status: 'dialing', name: p.name, state: p.state, lead_type: p.lead_type, campaign: (campaigns().find(c => c.mode !== 'texts') || {}).name || '2024 mortgage leads', tries: 1 },
-    today: { ...state.today, dials: state.today.dials + 1 }, ready: PEOPLE.length - idx - 1 })
+  put({ call: { call_id: id, status: 'dialing', name: null, ringing: 2, lead_type: p.lead_type, campaign: (campaigns().find(c => c.mode !== 'texts') || {}).name || '2024 mortgage leads', tries: 1 },
+    today: { ...state.today, dials: state.today.dials + 2 }, ready: PEOPLE.length - idx - 1 })   // P1137: two lines ring
   later(2600, () => {
     if (state.call?.call_id !== id) return
     idx += 1
     if (p.machine) { put({ call: null }); later(500, dialOne); return }
     connectedAt = Date.now()
-    put({ call: { ...state.call, status: 'connected', connected_at: new Date().toISOString(), lead_id: `dl-${idx}`, phone: p.phone, age: p.age,
+    put({ call: { ...state.call, status: 'connected', ringing: 0, name: p.name, state: p.state, connected_at: new Date().toISOString(), lead_id: `dl-${idx}`, phone: p.phone, age: p.age,
       mortgage_cents: p.mortgage_cents, lead_date: p.lead_date, source: p.source, texts: p.texts || [] },
       today: { ...state.today, connects: state.today.connects + 1 } })
   })

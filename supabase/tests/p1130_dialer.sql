@@ -110,6 +110,8 @@ on conflict (agent_id) do update set number_id = excluded.number_id, call_phone 
 -- One person opted out, one marked not interested: never called.
 insert into public.dnc_numbers (phone, internal) values (public.sms_e164('5127130002'), true) on conflict do nothing;
 update public.reactivation_contacts set status = 'not_interested' where phone = public.sms_e164('5127130003');
+-- P1137 (314) made 2 lines the default; this file checks the one-line Dialer.
+update public.dialer_settings set lines_at_once = 1 where id;
 create temp table p1130_s (k text, r jsonb);
 insert into p1130_s select 'open', public.dialer_session_open('a1130000-0000-4000-8000-00000000000a', 'desktop');
 select is((select r ->> 'cell' from p1130_s where k = 'open'), '+15125550199', 'd1 desktop rings the agent''s verified cell');
@@ -174,7 +176,7 @@ select pg_temp.as_user('a1130000-0000-4000-8000-00000000000a');
 select throws_ok($$ select public.dialer_session_open('a1130000-0000-4000-8000-00000000000a', 'desktop') $$, '42501', null, 'g3 an agent can''t open a session around the function');
 select throws_ok($$ select public.admin_dialer_save('{"lines_at_once": 2}'::jsonb) $$, '42501', null, 'g4 an agent can''t change Dialer settings');
 select pg_temp.as_user('a1130000-0000-4000-8000-00000000000d');
-select throws_ok($$ select public.admin_dialer_save('{"lines_at_once": 2}'::jsonb) $$, null, '2 and 3 lines at once are coming later', 'g5 2 and 3 lines are locked');
+select throws_ok($$ select public.admin_dialer_save('{"lines_at_once": 3}'::jsonb) $$, null, '3 lines at once is coming later', 'g5 3 lines is locked (P1137: 1 or 2)');
 
 select * from finish();
 rollback;
