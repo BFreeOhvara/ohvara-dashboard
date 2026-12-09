@@ -1,4 +1,4 @@
-// P1139 — verify an agent's cell with Twilio Verify: a text first, "Call me instead" as the backup (about 5¢ each).
+// P1139 — verify an agent's cell with Twilio Verify, by text only (Brayden, Dec 9: no "Call me instead" backup; about 5¢ a text).
 // Twilio holds and checks the code; the database keeps only the number waiting for it and the send times
 // (migration 317 cell_verify_*). No Deno APIs here, so it runs under node --test with a fake store and a fake Twilio.
 
@@ -15,7 +15,7 @@ export const WORDS: Record<string, string> = {
   taken: 'That number is already on another Ohvara account.',
   too_many: 'Too many codes. Try again in an hour.',
   busy: 'We can’t send codes right now. Try again in a few minutes.',
-  landline: 'That number can’t get texts. Tap Call me instead.',
+  landline: 'That number can’t get texts. Use your cell number.',
   send_failed: 'We couldn’t send the code. Check the number and try again.',
   no_code: 'Ask for a code first.',
   expired: 'That code ran out. Send a new one.',
@@ -31,12 +31,12 @@ export class Refusal extends Error {
 }
 
 export const MAX_TRIES = 5
-export const CHANNELS = ['sms', 'call'] as const
 
 export async function verifyAction(store: VerifyStore, api: VerifyApi, me: string, body: any) {
   const action = body?.action
   if (action === 'send') {
-    const channel = body?.channel === 'call' ? 'call' : 'sms'
+    // Text only: any channel a caller sends is ignored (no voice codes).
+    const channel = 'sms'
     const b = await store.rpc('cell_verify_begin', { p_agent: me, p_phone: String(body?.phone ?? '') })
     if (!b?.ok) throw new Refusal(b?.reason || 'send_failed', b?.reason === 'too_many' || b?.reason === 'busy' ? 429 : b?.reason === 'bad_phone' ? 400 : 409)
     const res = await api('/Verifications', { To: b.phone, Channel: channel }).catch(() => ({ status: 599, data: {} }))

@@ -32,13 +32,13 @@ async function refused(p: Promise<unknown>) {
   throw new Error('expected a refusal')
 }
 
-test('send: a text first; "Call me instead" = channel call; the number comes from the database (E.164)', async () => {
+test('send: text only (a channel field is ignored); the number comes from the database (E.164)', async () => {
   const f = fakes({ cell_verify_begin: { ok: true, phone: '+12145550100' } })
   const r = await verifyAction(f.store, f.api, ME, { action: 'send', phone: '(214) 555-0100' })
   assert.deepEqual(r, { ok: true, phone: '+12145550100', channel: 'sms' })
   assert.deepEqual(f.sent[0], { path: '/Verifications', params: { To: '+12145550100', Channel: 'sms' } })
   await verifyAction(f.store, f.api, ME, { action: 'send', phone: '2145550100', channel: 'call' })
-  assert.equal(f.sent[1].params.Channel, 'call')
+  assert.equal(f.sent[1].params.Channel, 'sms', 'no voice codes')
   await verifyAction(f.store, f.api, ME, { action: 'send', phone: '2145550100', channel: 'whatsapp' })
   assert.equal(f.sent[2].params.Channel, 'sms', 'anything else is a text')
 })
@@ -52,10 +52,10 @@ test('send: the database says no (bad number, taken, too many, demo) → nothing
   }
 })
 
-test('send: Twilio refuses → the try is given back; a landline is told to use Call me instead', async () => {
+test('send: Twilio refuses → the try is given back; a landline is told to use a cell', async () => {
   const f = fakes({ cell_verify_begin: { ok: true, phone: '+12145550100' } }, () => ({ status: 400, data: { code: 60205 } }))
   const e = await refused(verifyAction(f.store, f.api, ME, { action: 'send', phone: '2145550100' }))
-  assert.equal(e.code, 'landline'); assert.match(e.message, /Call me instead/)
+  assert.equal(e.code, 'landline'); assert.match(e.message, /cell number/); assert.doesNotMatch(e.message, /Call me/)
   assert.ok(f.rpcs.some(r => r.fn === 'cell_verify_unsend'))
   const g = fakes({ cell_verify_begin: { ok: true, phone: '+12145550100' } }, () => ({ status: 500, data: {} }))
   assert.equal((await refused(verifyAction(g.store, g.api, ME, { action: 'send', phone: '2145550100' }))).code, 'send_failed')

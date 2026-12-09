@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Smartphone, MessageSquareText, PhoneCall, Check } from 'lucide-react'
+import { Smartphone, MessageSquareText, Check } from 'lucide-react'
 import { Chip, useNote } from './kit'
 import { PhoneInput } from './PhoneInput'
 import { useDeedstone, useDataSource } from './data'
@@ -9,7 +9,7 @@ import './deedstone916.css'
 
 // P1139 (Brayden, Dec 9) — one verified cell per agent. The Dialer rings it on desktop, live transfers ring it, and for
 // a team agent it's how a call to their Kinward number knows it's them. The code comes by text first (Twilio Verify,
-// cell-verify), with "Call me instead" as the backup. Changing the number needs a new code.
+// cell-verify). Text only (Brayden, Dec 9: the voice-code backup was taken out). Changing the number needs a new code.
 // CellVerify is the box itself: Settings (DeedstonePhone), the Dialer's red "Connect your phone number" and the sign-up
 // gate (CellGate) all use it. P1126 history: it used to be a voice call only (deedstone_code_begin, now unused).
 export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
@@ -20,17 +20,16 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [channel, setChannel] = useState('sms')
   const [restart, setRestart] = useState(false)
   const waiting = me.pending && !!me.pendingPhone && !restart
 
-  const send = async (how = 'sms') => {
+  const send = async () => {
     setBusy(true); setErr('')
     try {
-      await ds.sendCode(restart || !me.pendingPhone ? phone : me.pendingPhone, how)
-      setChannel(how); setRestart(false); setCode('')
+      await ds.sendCode(restart || !me.pendingPhone ? phone : me.pendingPhone)
+      setRestart(false); setCode('')
       await me.refresh()
-      note(how === 'call' ? 'Calling you now with your code' : 'Code sent. Check your texts')
+      note('Code sent. Check your texts')
     } catch (e) { setErr(e.message || 'Couldn’t send the code. Try again.') }
     setBusy(false)
   }
@@ -49,8 +48,8 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
       {!waiting && (
         <div className="ds-phone-row">
           <PhoneInput className="tp-input ds-tel-in" value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" autoFocus={autoFocus}
-            onKeyDown={e => { if (e.key === 'Enter' && phone.length === 10 && !busy) send('sms') }} />
-          <button type="button" className="tp-primary fx-accent" onClick={() => send('sms')} disabled={busy || phone.length !== 10}>
+            onKeyDown={e => { if (e.key === 'Enter' && phone.length === 10 && !busy) send() }} />
+          <button type="button" className="tp-primary fx-accent" onClick={send} disabled={busy || phone.length !== 10}>
             <MessageSquareText size={16} aria-hidden="true" />{busy ? 'Sending…' : 'Text me a code'}
           </button>
           {cancel}
@@ -59,8 +58,7 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
       {waiting && (
         <>
           <p className="ds-hint">
-            {channel === 'call' ? 'We’re calling ' : 'We texted a 6-digit code to '}<b className="ds-phone-n">{shown(me.pendingPhone)}</b>.
-            {channel === 'call' ? ' Answer it and type the code you hear.' : ' Type it here.'}
+            We texted a 6-digit code to <b className="ds-phone-n">{shown(me.pendingPhone)}</b>. Type it here.
             {' '}<button type="button" className="ds-link" onClick={() => { setRestart(true); setErr('') }} disabled={busy}>Wrong number?</button>
           </p>
           <div className="ds-phone-row">
@@ -70,8 +68,7 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
             <button type="button" className="tp-primary fx-accent" onClick={confirm} disabled={busy || !codeOk(code)}><Check size={16} aria-hidden="true" />Confirm</button>
           </div>
           <div className="ds-phone-row ds-again">
-            <button type="button" className="tp-btn ov-ghost sm" onClick={() => send('sms')} disabled={busy}><MessageSquareText size={14} aria-hidden="true" />Text me again</button>
-            <button type="button" className="tp-btn ov-ghost sm" onClick={() => send('call')} disabled={busy}><PhoneCall size={14} aria-hidden="true" />Call me instead</button>
+            <button type="button" className="tp-btn ov-ghost sm" onClick={send} disabled={busy}><MessageSquareText size={14} aria-hidden="true" />Text me again</button>
           </div>
           {sample && <p className="ds-hint">Sample: nothing is sent. The code is {SAMPLE_CODE}.</p>}
         </>

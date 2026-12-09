@@ -34,11 +34,11 @@ export const REAL_DEEDSTONE = {
     useEffect(() => { refresh(); subs.add(refresh); return () => { subs.delete(refresh) } }, [refresh])
     return { ...s, refresh: async () => { await refresh(); subs.forEach(f => f !== refresh && f()) } }
   },
-  // P1139: Twilio Verify through cell-verify. channel 'sms' (first) or 'call' (Call me instead).
-  async sendCode(phone, channel = 'sms') {
+  // P1139: Twilio Verify through cell-verify. Text only (the call backup was taken out, Dec 9).
+  async sendCode(phone) {
     const e = e164(phone)
     if (!e) { const err = new Error(words.bad_phone); err.code = 'bad_phone'; throw err }
-    return verify({ action: 'send', phone: e, channel })
+    return verify({ action: 'send', phone: e })
   },
   // { ok, phone } or { ok: false, reason, tries_left } (CODE_WORDS reads the reason).
   async confirm(code) {

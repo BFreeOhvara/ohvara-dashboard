@@ -1,5 +1,5 @@
-// cell-verify — P1139, an agent proves their cell: { action: 'send', phone, channel: 'sms' | 'call' } sends a Twilio
-// Verify code (text first, "Call me instead" = call); { action: 'check', code } checks it and saves the cell
+// cell-verify — P1139, an agent proves their cell: { action: 'send', phone } texts a Twilio
+// Verify code (text only; a channel field is ignored); { action: 'check', code } checks it and saves the cell
 // (deedstone_agent_lines.call_phone + profiles.phone). Logic: _shared/cellVerify.ts. Not gated by voice_live: a new
 // agent needs it to finish sign-up.
 //

@@ -93,7 +93,7 @@ test('Settings: "Your cell" on Booking hours and cell (P1126: no calling number 
   assert.match(s, /get\('tab'\)/)
   const p = src('./template/DeedstonePhone.jsx')
   assert.match(p, /Your cell/); assert.doesNotMatch(p, /Kinward calls|press 1|Disconnect/)
-  assert.match(p, /Text me a code/); assert.match(p, /Call me instead/)   // P1139: text first, call backup
+  assert.match(p, /Text me a code/); assert.doesNotMatch(p, /Call me instead/)   // P1139: text only
   assert.match(p, /autoComplete="one-time-code"/)
 })
 

@@ -34,10 +34,12 @@ test('desktop: Call my phone or Use this computer (headset), last choice remembe
   assert.match(src('./hooks/dialerReal.js'), /connectVoice\(\{ dialerSession: id/)
 })
 
-test('the code: text first, Call me instead, a new number needs a new code', () => {
+test('the code: text only (no Call me instead), a new number needs a new code; the Dialer keeps Call my phone', () => {
   const p = src('./template/DeedstonePhone.jsx')
-  assert.match(p, /send\('sms'\)/); assert.match(p, /send\('call'\)/)
-  assert.match(p, /Text me a code/); assert.match(p, /Call me instead/)
+  assert.match(p, /Text me a code/); assert.match(p, /Text me again/)
+  assert.doesNotMatch(p, /Call me instead|'call'|PhoneCall|calling/i)
+  assert.doesNotMatch(src('./hooks/deedstoneReal.js'), /channel/)
+  assert.match(src('./lib/dialer.js'), /Call my phone/)
   assert.match(p, /A new number needs a new code/)
   const r = src('./hooks/deedstoneReal.js')
   assert.match(r, /functions\.invoke\('cell-verify'/)

@@ -1,7 +1,7 @@
 // P916 — Kinward calling for the agent portal, the sample side. The real side (hooks/deedstoneReal.js) has the same
 // shape; DataProvider hands screens one or the other (data/index.js SAMPLE.deedstone, hooks/agentRealData.js REAL.deedstone):
 //   usePhone()      the agent's connected phone { phone, pending, pendingPhone, loading, refresh }
-//   sendCode(phone, channel)  P1139: a text (or 'call') with a 6-digit code to that phone
+//   sendCode(phone)  P1139: a text with a 6-digit code to that phone (text only)
 //   confirm(code)   { ok, reason, tries_left }
 //   disconnect()
 //   call(target)    rings the agent's phone, then dials the client from Kinward → { call_id }
