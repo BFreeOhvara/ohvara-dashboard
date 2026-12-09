@@ -110,7 +110,7 @@ on conflict (agent_id) do update set number_id = excluded.number_id, call_phone 
 -- One person opted out, one marked not interested: never called.
 insert into public.dnc_numbers (phone, internal) values (public.sms_e164('5127130002'), true) on conflict do nothing;
 update public.reactivation_contacts set status = 'not_interested' where phone = public.sms_e164('5127130003');
--- P1137 (314) made 2 lines the default; this file checks the one-line Dialer.
+-- P1137 (315) made 2 lines the default; this file checks the one-line Dialer.
 update public.dialer_settings set lines_at_once = 1 where id;
 create temp table p1130_s (k text, r jsonb);
 insert into p1130_s select 'open', public.dialer_session_open('a1130000-0000-4000-8000-00000000000a', 'desktop');

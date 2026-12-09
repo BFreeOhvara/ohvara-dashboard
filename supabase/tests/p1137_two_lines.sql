@@ -1,4 +1,4 @@
--- p1137_two_lines — pgTAP checks for 314_p1137_two_lines.sql: Lines at once defaults to 2; two leads ring together and a
+-- p1137_two_lines — pgTAP checks for 315_p1137_two_lines.sql: Lines at once defaults to 2; two leads ring together and a
 -- third waits; the first person to answer joins and the other ringing line comes back to be cancelled; a cancelled line
 -- gives the lead its try back; a second person answering while the agent talks is an abandon (Callback needed, stays in
 -- the campaign); under 3% abandons keeps 2 lines, over 3% drops to 1 line for the day and admins get a note; the drop

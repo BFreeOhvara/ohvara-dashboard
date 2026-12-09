@@ -1,4 +1,4 @@
--- 314_p1137_two_lines — P1137: the Dialer rings 2 leads at once (about 120+ dials an hour instead of 60-80).
+-- 315_p1137_two_lines — P1137: the Dialer rings 2 leads at once (about 120+ dials an hour instead of 60-80).
 --
 -- Brayden (Dec 9): "start with 2 lines."
 --

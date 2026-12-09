@@ -5,9 +5,9 @@
 // call-through from the phone app via help-voice, or we ring it from desktop). fillLines keeps that many leads ringing
 // with answering-machine detection; a machine or no answer is skipped and its line refilled; the first human joins the
 // agent's conference and every other line still ringing is cancelled before it's answered. A second person who picks
-// up while the agent is already talking hears the Kinward callback line (an abandon; migration 314 dialer_human).
+// up while the agent is already talking hears the Kinward callback line (an abandon; migration 315 dialer_human).
 // After a connected call the agent taps an outcome (dialer-call next) and the lines fill again. Every rule (hours,
-// opt-outs, tries, lines, the 3% abandon drop) lives in the database (migrations 307, 312, 314).
+// opt-outs, tries, lines, the 3% abandon drop) lives in the database (migrations 307, 312, 315).
 import { xmlEsc, type Twilio } from './twilio.ts'
 
 export type DialerStore = {
