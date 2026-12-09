@@ -1,5 +1,5 @@
 {
-  "ios": null,
+  "ios": "https://apps.apple.com/us/app/ohvara/id6824336893",
   "android": "https://ohvara.com/app?os=android",
   "push": { "ios": 3, "android": 1 }
 }

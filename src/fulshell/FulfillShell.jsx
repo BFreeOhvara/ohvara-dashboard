@@ -10,6 +10,7 @@ import { FulDataProvider } from '../template/ful/data'
 import { REAL } from '../hooks/fulRealData'
 import { useDataMode } from '../hooks/useDataMode'
 import { FUL } from './paths'
+import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 
 // P845 — the Fulfillment (VA) portal: the rebuilt VA pages (src/template/ful) at the real Fulfillment URLs. ShellSwap
 // decides who gets here and passes the real name, the real sign-out and the delete-account dialog.
@@ -39,6 +40,8 @@ export default function FulfillShell({ account }) {
             <Route element={<VaShellFrame />}>{fulRoutes({ preview: false, wrap: el => <Page>{el}</Page> })}</Route>
             <Route path="*" element={<Navigate to={FUL.today} replace />} />
           </Routes>
+          {/* P1140: Get the phone app opens by itself once, right after a new account lands on a phone's web browser */}
+          <ArrivalGetApp account={account} />
         </NoteProvider>
       </FulDataProvider>
     </AccountProvider>

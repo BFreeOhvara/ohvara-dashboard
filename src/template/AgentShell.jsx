@@ -31,6 +31,7 @@ import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
+import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 import { usePortal } from '../hooks/usePortalAccess'
 import { ServicingNeeded } from './Products955'
 
@@ -72,7 +73,7 @@ export default function AgentShell({ account }) {
           <DeedstoneCallProvider>
           <Routes>
             {/* P1110: the onboarding video (opens by itself once per person; Help → Watch the intro) */}
-            <Route element={<IntroProvider live={!!account?.live}><ShellFrame /></IntroProvider>}>
+            <Route element={<IntroProvider live={!!account?.live} userId={account?.live ? account.id : null}><ShellFrame /></IntroProvider>}>
               {Object.entries(SHELL_ROUTES).map(([key, path]) => {
                 const Screen = key === 'billing' && isNativeApp() ? NativeBilling : SCREENS[key]
                 // P924: Request a service is gone; its old address lands on Clients.
@@ -84,6 +85,8 @@ export default function AgentShell({ account }) {
             </Route>
             <Route path="*" element={<Navigate to={SHELL_ROUTES.overview} replace />} />
           </Routes>
+          {/* P1140: Get the phone app opens by itself once, right after a new account lands on a phone's web browser */}
+          <ArrivalGetApp account={account} />
           {/* P1023: the live-transfer Yes / No (realtime, the push's link, or the lock-screen answer), desktop and phone. */}
           <TransferAlert />
           </DeedstoneCallProvider>

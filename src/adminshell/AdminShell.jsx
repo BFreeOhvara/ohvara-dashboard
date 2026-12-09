@@ -17,6 +17,7 @@ import { usePhone } from '../template/m/phone'
 import { Loader } from '../components/shared/Loader'
 import { DataLoading } from '../template/DataState'
 import { useBoot } from '../template/useDataBody'
+import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 
 // P986 — below 768 px (and in the native app) an admin gets the admin phone app (src/adminshell/m), same addresses
 // and data; 768 px and up is the desktop admin exactly as it was. Loaded only on a phone, so its styles never reach
@@ -110,6 +111,8 @@ export default function AdminShell({ account, preview = false }) {
               <Route element={<AdmFrame />}>{admRouteEls({ preview, wrap: el => <Page preview={preview}>{el}</Page> })}</Route>
               <Route path="*" element={<Navigate to={ap('overview', null, preview)} replace />} />
             </Routes>
+            {/* P1140: Get the phone app opens by itself once, right after a new account lands on a phone's web browser */}
+            {!preview && <ArrivalGetApp account={account} />}
           </Data>
         </NoteProvider>
       </AccountProvider>

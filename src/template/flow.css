@@ -804,6 +804,9 @@ button.fx-step:hover { color: var(--ov-hi); background: color-mix(in srgb, var(-
 .fx-app-store { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px; font-size: 13.5px; font-weight: 600; color: var(--sh-on-sel); background: var(--sh-sel); }
 .fx-app-store:disabled { cursor: default; opacity: .62; }
 .fx-app-store small { display: block; font-size: 10.5px; font-weight: 500; opacity: .85; }
+.fx-app-stores.is-one { grid-template-columns: 1fr; }
+/* P1140: the phone's own store, first and big (a phone's web browser) */
+.fx-app-big { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: 16px; font-size: 16px; font-weight: 600; }
 
 /* Visible resting state: entrance motion only runs once the page is really painting (.is-anim, added on the first
    animation frame and dropped when the tab hides). In a background tab everything sits at its final look. */

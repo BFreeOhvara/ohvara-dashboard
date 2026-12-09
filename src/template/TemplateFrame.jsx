@@ -52,6 +52,7 @@ import { isSearchKey } from '../lib/searchKey'
 import { needsResult } from './agentView'
 import { appLink, loadAppConfig } from '../lib/appConfig'
 import { openExternal, isNativeApp } from '../lib/native'
+import { isMobileDevice, isIOS } from '../lib/platform'
 import { label as productsLabel, createItems } from '../lib/products.js'
 import { STORES, STORES_SOON, appQr } from '../lib/appStores'
 import { dailyTotal, rangeWords, tierOf, planOf } from './spendPlan'
@@ -217,17 +218,23 @@ export function GetApp({ open, onClose }) {
   const keep = useKeep(open)
   if (!keep) return null
   const live = !!(cfg?.ios || cfg?.android)
+  // P1140: on a phone's web browser, a big button for that phone's own store comes first (iPhone: App Store, Android:
+  // its own store); the code and the other store stay below for someone else's phone.
+  const mine = !isNativeApp() && isMobileDevice() ? STORES.find(x => x.key === (isIOS() ? 'ios' : 'android')) : null
+  const big = mine && cfg?.[mine.key]
   const store = ({ key, label, sub }) => (
     <button key={key} type="button" className="fx-app-store" disabled={!cfg?.[key]} onClick={() => openExternal(cfg[key])}>
       <Smartphone size={16} aria-hidden="true" /><span>{label}<small>{cfg?.[key] ? sub : 'Coming soon'}</small></span>
     </button>
   )
+  const rest = big ? STORES.filter(x => x.key !== mine.key) : STORES
   return (
     <Drawer open={open} center onClose={onClose} title="Get the phone app" sub={live ? 'Your portal on your phone, with alerts.' : STORES_SOON}>
       <div className="fx-app">
+        {big && <button type="button" className="tp-primary fx-accent fx-app-big" onClick={() => openExternal(cfg[mine.key])}><Smartphone size={18} aria-hidden="true" />Get it on {mine.key === 'ios' ? 'the ' : ''}{mine.label}</button>}
         <span className="fx-app-qr">{qr ? <img src={qr} alt={`QR code for ${link}`} width={176} height={176} /> : null}</span>
-        <p className="tp-sub">{live ? 'Point your phone camera at the code to get the app.' : 'Scan to open Ohvara on your phone.'}</p>
-        <div className="fx-app-stores">{STORES.map(store)}</div>
+        <p className="tp-sub">{big ? 'Or point another phone’s camera at the code.' : live ? 'Point your phone camera at the code to get the app.' : 'Scan to open Ohvara on your phone.'}</p>
+        <div className={`fx-app-stores${rest.length === 1 ? ' is-one' : ''}`}>{rest.map(store)}</div>
       </div>
     </Drawer>
   )

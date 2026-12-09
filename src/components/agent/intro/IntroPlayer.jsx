@@ -3,16 +3,19 @@ import { X, Play } from 'lucide-react'
 import { CLOSE_DELAY_MS, introVideo, loadIntroState, markIntro, shouldAutoplay } from './introModel'
 import { usePhone } from '../../../template/m/phone'
 import { supabase } from '../../../lib/supabase'
+import { arrivalOf } from '../../shared/arrivalLive'
 import './introPlayer.css'
 
 // P1110 — the agent onboarding video. Opens full screen by itself once (first portal load after the account is made,
 // switch agent_intro_video_live on; the server remembers per person, not per device), and from Help any time.
 // `live` is a real signed-in agent (reads and saves on the server); the /template preview passes nothing (never opens by
 // itself, nothing saved). Lives outside src/template because it talks to the server (templateScan.test.js).
+// P1140: on a phone's web browser it waits for the app. Not on the visit where the Get the app sheet opened; on a later
+// phone-browser visit only if they still haven't opened the app. The sheet never marks the video seen.
 const Ctx = createContext(null)
 export const useIntro = () => useContext(Ctx)
 
-export function IntroProvider({ live = false, children }) {
+export function IntroProvider({ live = false, userId = null, children }) {
   const client = live ? supabase : null
   const [show, setShow] = useState(null) // null | { auto: boolean }
   const [state, setState] = useState(null) // { live, seen } from the server, real accounts only
@@ -21,15 +24,17 @@ export function IntroProvider({ live = false, children }) {
     if (!live || !client) return undefined
     if (!ask.current) ask.current = loadIntroState(client)
     let gone = false
-    ask.current.then(st => {
+    ask.current.then(async st => {
       if (gone) return
       setState(st)
       if (!shouldAutoplay({ live, state: st })) return
+      const arrival = userId ? await arrivalOf(userId) : null
+      if (gone || arrival?.intro === false) return
       setShow({ auto: true })
       markIntro(client, 'shown') // saved as it opens, so a reload or another device never opens it again
     })
     return () => { gone = true }
-  }, [live, client])
+  }, [live, client, userId])
   const open = useCallback(() => setShow({ auto: false }), [])
   // Help's "Watch the intro": always in the preview; for real agents only once the switch is on (nothing Brayden has
   // not approved reaches an agent).

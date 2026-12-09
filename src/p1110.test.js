@@ -45,7 +45,7 @@ test('server calls: state read, marks only the three values, errors mean no auto
 
 test('wired in: the agent shell saves to the server, the preview does not, Help has Watch the intro', () => {
   const shell = read('./template/AgentShell.jsx')
-  assert.match(shell, /<IntroProvider live=\{!!account\?\.live\}>/)
+  assert.match(shell, /<IntroProvider live=\{!!account\?\.live\} userId=\{account\?\.live \? account\.id : null\}>/) // P1140: userId for the arrival rules
   const tpl = read('./template/TemplateApp.jsx')
   assert.match(tpl, /<IntroProvider><ShellFrame \/><\/IntroProvider>/, 'preview: no client, so it never opens by itself')
   assert.match(read('./template/TemplateFrame.jsx'), /Watch the intro/)
