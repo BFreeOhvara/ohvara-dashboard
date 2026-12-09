@@ -89,10 +89,10 @@ select public.agent_team_put('a1131000-0000-4000-8000-00000000000b', (select id 
 select public.agent_team_put('a1131000-0000-4000-8000-00000000000c', (select id from pg_temp.agency()), 'invite', 'a1131000-0000-4000-8000-00000000000a');
 select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000b') -> 'tiers' -> 0 ->> 'monthly_cents')::int, 59900, 'b1 Fresh leads $599 for an agency agent');
 select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000b') -> 'setup' ->> 'fee_cents')::int, 14900, 'b2 setup $149');
-select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000b') ->> 'servicing_only_cents')::int, 44900, 'b3 Servicing $449');
+select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000b') ->> 'servicing_only_cents')::int, 42900, 'b3 Servicing $429 (P1138)');
 select is((public.reactivation_settings_for('a1131000-0000-4000-8000-00000000000b')).delivered_cents, 1200, 'b4 uploaded leads $12');
 select is((public.dialer_price_for('a1131000-0000-4000-8000-00000000000b') ->> 'cents')::int, 8900, 'b5 Dialer $89');
-select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000a') ->> 'servicing_only_cents')::int, 44900, 'b6 the owner gets agency prices too');
+select is((public.billing_book_for('a1131000-0000-4000-8000-00000000000a') ->> 'servicing_only_cents')::int, 42900, 'b6 the owner gets agency prices too');
 select is((public.dialer_price_for('a1131000-0000-4000-8000-00000000000e') ->> 'cents')::int, 9900, 'b7 a public agent still pays $99');
 select pg_temp.as_user('a1131000-0000-4000-8000-00000000000d');
 select public.admin_team_leader_set('a1131000-0000-4000-8000-00000000000e', true, 'Our team');

@@ -10,7 +10,7 @@ import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
-  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, joinNotice,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, joinNotice, servicingDropNote,
 } from '../lib/agency1131.js'
 import './agency1131.css'
 
@@ -34,6 +34,13 @@ export function AgencyPrices({ prices = AGENCY_PRICES, house = false }) {
 }
 
 // ── Start a team (Billing and Settings) ────────────────────────────────────────────────────────────────────────
+// P1138: one line on Billing for agents and owners on an agency while the Servicing drop is new.
+function ServicingDrop({ prices }) {
+  const words = servicingDropNote(prices)
+  if (!words) return null
+  return <p className="ag-drop" data-row="servicing-drop"><Chip tone="green">New price</Chip><span>{words} From your next bill, nothing to do.</span></p>
+}
+
 export function StartTeamCard() {
   const { data: mine } = useMyTeam()
   const { data: a, api, refresh, real } = useAgency()
@@ -50,6 +57,7 @@ export function StartTeamCard() {
       <section className="tm-card ag-card" aria-labelledby="ag-own-h">
         <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b id="ag-own-h" className="tp-grow">{t.name}</b><Chip tone={tone}>{word}</Chip></div>
         <p className="tp-sub">You{'’'}re an Agency Owner. {statusLine(t)}</p>
+        <ServicingDrop prices={mine?.prices || a.prices} />
         <div className="tm-row"><Link to={`${paths.team()}?tab=billing`} className="tp-btn ov-ghost sm">Team billing</Link><Link to={`${paths.team()}?tab=invite`} className="tp-btn ov-ghost sm">Invite agents</Link></div>
       </section>
     )
@@ -256,7 +264,7 @@ function PayFor({ agent, bill, busy, onPay }) {
 export function TeamPaysCard() {
   const pays = useTeamPays()
   const { data: mine, refresh } = useMyTeam()
-  const { api, real } = useAgency()
+  const { data: agency, api, real } = useAgency()
   const note = useNote()
   const [leaving, setLeaving] = useState(false)
   if (!pays?.team) return null
@@ -265,6 +273,7 @@ export function TeamPaysCard() {
     <section className="tm-card ag-card" aria-labelledby="ag-pays-h">
       <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="ag-pays-h" className="tp-grow">Paid by {pays.team}</b>{pays.team_ends ? <Chip tone="mute">Ends {day(pays.team_ends)}</Chip> : <Chip tone="green">Agency prices</Chip>}</div>
       <p className="tp-sub">{words || 'Your team doesn’t pay for anything for you right now. You get agency prices on everything you buy.'} You{'’'}re not charged for what your team pays.</p>
+      <ServicingDrop prices={mine?.prices || agency?.prices} />
       {pays.items?.some(i => i.ends_on) && <ul className="ag-pays">{pays.items.filter(i => i.ends_on).map(i => <li key={i.product}>{productOf(i.product)?.label}: your team stops paying {day(i.ends_on)}. Keep it on your card, or turn it off before then.</li>)}</ul>}
       {mine?.team?.kind === 'agency' || !real
         ? <div className="tm-row"><button type="button" className="tp-btn ov-ghost sm" onClick={() => setLeaving(true)}><LogOut size={14} aria-hidden="true" />Leave the team</button></div> : null}

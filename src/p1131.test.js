@@ -11,17 +11,19 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 const sql308 = read('../supabase/migrations/308_p1131_agencies.sql')
 const sql309 = read('../supabase/migrations/309_p1131_team_pays.sql')
 
-test('agency prices: the portal mirror matches the 308 seed (Brayden, Dec 6-7)', () => {
+test('agency prices: the portal mirror matches the 308 seed, with 314 (P1138) on top (Brayden, Dec 6-9)', () => {
+  const sql314 = read('../supabase/migrations/314_p1138_agency_servicing.sql')
   for (const [k, v] of Object.entries(AGENCY_PRICES)) {
     const m = sql308.match(new RegExp(`\\b${k}\\s+int not null default (\\d+)`))
     assert.ok(m, `${k} in agency_settings`)
-    assert.equal(Number(m[1]), v, k)
+    const later = sql314.match(new RegExp(`alter column ${k} set default (\\d+)`))
+    assert.equal(Number((later || m)[1]), v, k)
   }
   assert.equal(AGENCY_PRICES.plan_cents, 29900)
   assert.equal(AGENCY_PRICES.delivered_cents, 1200)
   assert.equal(AGENCY_PRICES.leads_monthly_cents, 59900)
   assert.equal(AGENCY_PRICES.setup_fee_cents, 14900)
-  assert.equal(AGENCY_PRICES.servicing_cents, 44900)
+  assert.equal(AGENCY_PRICES.servicing_cents, 42900)
   assert.equal(AGENCY_PRICES.dialer_cents, 8900)
 })
 
@@ -31,7 +33,7 @@ test('the three price columns: Public / Agency / Our team', () => {
   assert.deepEqual([rows.fresh.pub, rows.fresh.agency, rows.fresh.house], ['$699', '$599', '$499'])
   assert.deepEqual([rows.setup.pub, rows.setup.agency, rows.setup.house], ['$299', '$149', 'Waived'])
   assert.deepEqual([rows.spend.pub, rows.spend.agency, rows.spend.house], ['+10%', '+10%', '+10%'])
-  assert.equal(rows.serv.agency, '$449 (+$299/100)')
+  assert.equal(rows.serv.agency, '$429 (+$249/100)')
   assert.equal(rows.serv.house, '$399 flat')
   assert.deepEqual([rows.dialer.pub, rows.dialer.agency, rows.dialer.house], ['$99', '$89', '$79'])
   assert.equal(PUBLIC_PRICES.dialer_cents, 9900)

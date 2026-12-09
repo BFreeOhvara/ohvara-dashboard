@@ -30,10 +30,22 @@ export const agencyApi = db => ({
 export const money = (c, cents = false) => (c == null ? '' : `$${(Number(c) / 100).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`)
 export const day = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')
 
-// Mirrors of the 308 seed (agency_settings). The server's values win wherever they're loaded.
+// Mirrors of agency_settings (308 seed; P1138 / migration 314: Servicing $429 + $249 per extra 100). The server's values
+// win wherever they're loaded.
 export const AGENCY_PRICES = {
   plan_cents: 29900, delivered_cents: 1200, leads_monthly_cents: 59900, setup_fee_cents: 14900,
-  servicing_cents: 44900, servicing_base_clients: 100, servicing_step_cents: 29900, dialer_cents: 8900,
+  servicing_cents: 42900, servicing_base_clients: 100, servicing_step_cents: 24900, dialer_cents: 8900,
+}
+
+// P1138 (Brayden, Dec 9): agency Servicing dropped from $449 to $429 (+$249 per extra 100, was $299). Agents already on an
+// agency get it from their next bill, no refund or proration. For about one billing month, agents and owners on an
+// agency see one line on Billing saying so. Only while the agency price really is the new one (admin can change it).
+export const SERVICING_DROP = { from: '2026-12-09', until: '2027-01-10', cents: 42900 }
+export function servicingDropNote(prices, today = new Date().toISOString().slice(0, 10)) {
+  if (!prices || prices.agency === false) return null
+  if (Number(prices.servicing_cents) !== SERVICING_DROP.cents) return null
+  if (today < SERVICING_DROP.from || today >= SERVICING_DROP.until) return null
+  return `Your servicing price dropped to ${money(SERVICING_DROP.cents)}.`
 }
 // The public and our-team columns (price book v4, migration 298 team settings, 307 Dialer) for the comparison table.
 export const PUBLIC_PRICES = { delivered_cents: 1500, leads_monthly_cents: 69900, setup_fee_cents: 29900, servicing_cents: 49900, servicing_step_cents: 29900, dialer_cents: 9900 }
