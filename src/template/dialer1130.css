@@ -29,14 +29,28 @@
 .dl-lines small { font-size: 12px; color: var(--ov-mute); }
 
 /* Offer */
-.dl-offer { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
-.dl-offer header { display: flex; align-items: center; gap: 8px; color: var(--ov-hi); font-size: 16px; }
-.dl-offer p { margin: 0; color: var(--ov-mid); line-height: 1.5; font-size: 14px; }
+/* P1141: finished look: the icon in an accent chip, a bigger price, the list as ticks between two hairlines, a full-size
+   button (full width on a narrow screen). */
+.dl-offer { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
+.dl-offer header { display: flex; align-items: center; gap: 10px; color: var(--ov-hi); font-size: 16.5px; }
+.dl-offer header > svg { box-sizing: content-box; flex: none; padding: 8px; border-radius: 12px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dl-offer header b { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+.dl-offer p { margin: 0; color: var(--ov-mid); line-height: 1.55; font-size: 14px; max-width: 66ch; }
 .dl-big { display: flex; align-items: baseline; gap: 4px; }
-.dl-big .tp-money { font-size: 32px; font-weight: 600; color: var(--ov-hi); }
-.dl-big small { color: var(--ov-mute); }
-.dl-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ov-mid); font-size: 13.5px; }
-.dl-offer > button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.dl-big .tp-money { font-size: 36px; font-weight: 600; line-height: 1; color: var(--ov-hi); }
+.dl-big small { color: var(--ov-mute); font-size: 13.5px; }
+.dl-list { list-style: none; margin: 0; padding: 14px 0; display: flex; flex-direction: column; gap: 8px; color: var(--ov-mid); font-size: 13.5px;
+  line-height: 1.45; border-top: 1px solid var(--ov-line); border-bottom: 1px solid var(--ov-line); }
+.dl-list li { position: relative; padding-left: 24px; }
+.dl-list li::before { content: ''; position: absolute; left: 5px; top: .28em; width: 5px; height: 10px; border: solid var(--accent);
+  border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dl-offer > button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 24px; }
+@media (max-width: 560px) {
+  .dl-offer { padding: 18px; }
+  .dl-offer > button { align-self: stretch; }
+}
+.dl-page.is-phone .dl-offer > button { align-self: stretch; }
 
 /* The live tile */
 .dl-live { display: flex; flex-direction: column; gap: 14px; padding: 20px; }

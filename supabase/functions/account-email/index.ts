@@ -69,6 +69,14 @@ Deno.serve(async req => {
     if (body.action === 'reset') {
       const email = String(body.email ?? '').trim().toLowerCase()
       if (!EMAIL_RE.test(email)) return json({ error: "Enter your account's email" }, 400)
+      // P1141: with the bot check on, a signed-out reset with no token used to answer "sent" and send nothing
+      // (Supabase refused it quietly). Now it says captcha_failed so the page asks for another try. Checked before
+      // any lookup, so the answer is the same for every email. A signed-in agent resetting their own email is exempt
+      // (that path uses the service key, P1007).
+      if (Deno.env.get('TURNSTILE_SECRET') && !(typeof body.captcha_token === 'string' && body.captcha_token)) {
+        const me = await caller(req)
+        if (!me || String(me.email).toLowerCase() !== email) return json({ error: 'captcha_failed' }, 400)
+      }
       // P999: 5 resets per IP and 3 per email an hour. Over the limit gets the same answer and sends nothing.
       if (await overLimit(db, 'reset-ip', limitIp(req), 5, 3600) || await overLimit(db, 'reset-email', email, 3, 3600)) return json({ ok: true })
       const { data: rows } = await db.from('profiles')

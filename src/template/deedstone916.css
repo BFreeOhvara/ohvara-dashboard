@@ -25,9 +25,18 @@
 .ds-phone { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--ov-line); }
 .ds-phone-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ds-phone-h .tp-grow b { font-size: 14.5px; }
-.ds-phone-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ds-phone-row input { flex: 1 1 180px; min-width: 0; max-width: 240px; }
-.ds-phone-row input.ds-code { max-width: 140px; font-family: var(--font-mono); letter-spacing: .2em; }
+/* P1141: the phone and code boxes are the portal's own input (.tp-input: 46 px, rounded, border, focus ring), with the
+   button beside them the same height. On a narrow screen they stack full width. */
+.ds-phone-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ds-phone-row input { flex: 1 1 200px; min-width: 0; max-width: 260px; }
+.ds-phone-row input.tp-input { font-size: 15px; font-variant-numeric: tabular-nums; }
+.ds-phone-row input.ds-code { flex-basis: 150px; max-width: 170px; font-family: var(--font-mono); font-size: 17px; letter-spacing: .3em; text-align: center; }
+.ds-phone-row > input + .tp-primary { height: 46px; padding: 0 22px; }
+.ds-phone-row > input ~ .tp-btn:not(.sm) { height: 46px; }
+@media (max-width: 560px) {
+  .ds-phone-row > input, .ds-phone-row > input.ds-code { flex: 1 1 100%; max-width: none; }
+  .ds-phone-row > input + .tp-primary { flex: 1 1 100%; }
+}
 .ds-phone-n { font-family: var(--font-mono); font-weight: 700; color: var(--ov-hi); }
 .ds-err { margin: 0; font-size: 13px; color: var(--danger); }
 .ds-hint { margin: 0; font-size: 12.5px; color: var(--ov-mute); }
@@ -43,9 +52,12 @@ button.lc-nudge-go { background: none; border: 0; padding: 0; color: inherit; }
 .ds-verify { display: flex; flex-direction: column; gap: 10px; }
 .ds-again { gap: 6px; }
 .ds-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ov-hi); text-decoration: underline; cursor: pointer; }
-.ds-need { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--danger-bd);
-  background: var(--danger-dim); border-radius: 12px; }
-.ds-need-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--danger); font-weight: 700; font-size: 15px; }
+.ds-need { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border: 1px solid var(--danger-bd);
+  background: var(--danger-dim); border-radius: 22px; }
+.ds-need-h { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--danger); font-weight: 700; font-size: 16px; line-height: 1.3; }
+.ds-need > p.ds-hint { font-size: 13.5px; line-height: 1.5; max-width: 62ch; }
+.ds-need .ds-verify { margin-top: 2px; }
+@media (max-width: 560px) { .ds-need { padding: 16px; border-radius: 18px; } }
 .ds-need-h svg { flex: none; }
 .ds-need > p.ds-hint { color: var(--ov-mid); }
 .ds-gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }

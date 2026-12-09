@@ -13,7 +13,9 @@ import { e164 } from '../lib/deedstoneCall.js'
 
 // ── sample ───────────────────────────────────────────────────────────────────────────────────────────────────
 export const SAMPLE_CODE = '123456'
-let sample = { phone: '+12145550100', pending: false, pendingPhone: null, calls: {} }
+// P1141: /template/dialer?cell=none starts the sample with no verified cell (the red connect state), for screenshots.
+const noCell = () => { try { return new URLSearchParams(window.location.search).get('cell') === 'none' } catch { return false } }
+let sample = { phone: noCell() ? null : '+12145550100', pending: false, pendingPhone: null, calls: {} }
 const subs = new Set()
 const put = patch => { sample = { ...sample, ...patch }; subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }

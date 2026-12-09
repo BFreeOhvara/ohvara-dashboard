@@ -12,6 +12,7 @@ import { PhoneAuthPage } from '../components/auth/PhoneAuth'
 import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
 import { Captcha } from '../components/auth/Captcha'
+import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT } from '../lib/oauth'
 import { failWait, noteFail, clearFails } from '../lib/signinBackoff'
@@ -40,6 +41,8 @@ import './login.css'
 // it only mails an account whose email is confirmed.
 
 const WRONG = 'That email and password don’t match. Check them and try again.'
+// P1141: the bot check itself failing is never a wrong password.
+const CHECK_FAILED = 'Please try again. Our quick security check didn’t finish.'
 const SITE = 'https://ohvara.com'
 
 // P970 — the page an agent was on when the portal signed them out (read here, cleared when they get there).
@@ -204,8 +207,15 @@ export default function Login() {
   const [codeError, setCodeError] = useState('')
   const [verifying, setVerifying] = useState(false)
   // P999: the bot check (on once its key is set), Google / Apple errors, and the one-time terms step.
-  const [captcha, setCaptcha] = useState('')
+  // P1141: the token is fetched right when a form is sent (Captcha's getToken), so the first click never goes out
+  // without one. `checking` shows "Checking…" on the button while it waits.
   const captchaApi = useRef(null)
+  const [checking, setChecking] = useState(false)
+  const botToken = async () => {
+    if (!captchaApi.current) return ''
+    setChecking(true)
+    try { return await captchaApi.current.getToken() } finally { setChecking(false) }
+  }
 
   // The app's link handler announces a refused Apple / Google sign-in.
   useEffect(() => {
@@ -249,18 +259,19 @@ export default function Login() {
     if (wait) return setError(`Too many tries. Wait ${wait} and try again, or reset your password.`)
     setSubmitting(true)
     try {
+      const token = await botToken()
       setKeepSignedIn(keep || phone)
-      await signIn(identifier.trim(), password, captcha)
+      await signIn(identifier.trim(), password, token)
       clearFails(identifier)
     } catch (err) {
       const m = err.message || ''
       // Server down or paused: not a wrong password, so no fail is counted toward the wait.
       if (isServerDown(err)) setError(SERVER_DOWN)
+      // P1141: checked before "wrong password", and not counted toward the wait either.
+      else if (isCaptchaError(err)) setError(CHECK_FAILED)
       else if (/invalid login credentials/i.test(m) || !m) { noteFail(identifier); setWrong(true); setError(WRONG) }
-      else if (/captcha/i.test(m)) setError('We couldn’t check you’re a person. Try again.')
       else if (/rate limit|too many/i.test(m)) setError('Too many tries from here. Wait a few minutes and try again.')
       else setError(m)
-      captchaApi.current?.reset()
     } finally {
       setSubmitting(false)
     }
@@ -278,16 +289,21 @@ export default function Login() {
     if (!EMAIL_RE.test(email)) return setResetError('Type the email you joined with.')
     setResetSending(true)
     try {
+      const token = await botToken()
       const { error: fnError } = await supabase.functions.invoke('account-email', {
-        body: { action: 'reset', email, redirect_to: webUrl('/reset-password'), captcha_token: captcha || undefined },
+        body: { action: 'reset', email, redirect_to: webUrl('/reset-password'), captcha_token: token || undefined },
       })
-      if (fnError) throw fnError
+      if (fnError) {
+        let code = ''
+        try { code = (await fnError.context?.json())?.error || '' } catch { /* no body */ }
+        if (code === 'captcha_failed') throw Object.assign(new Error('captcha_failed'), { code })
+        throw fnError
+      }
       setResetSent(true)
-    } catch {
-      setResetError('Couldn’t send the reset link. Try again.')
+    } catch (err) {
+      setResetError(isCaptchaError(err) ? CHECK_FAILED : 'Couldn’t send the reset link. Try again.')
     } finally {
       setResetSending(false)
-      captchaApi.current?.reset()
     }
   }
 
@@ -372,9 +388,9 @@ export default function Login() {
           <AuField first label="Email" icon={Mail} type="email" inputMode="email" name="email" autoComplete="email"
             autoCapitalize="none" spellCheck={false} value={resetEmail} onChange={e => setResetEmail(e.target.value)}
             placeholder={phone ? 'Email' : 'you@email.com'} autoFocus={!isNativeApp()} error={!!resetError} />
-          <Captcha onToken={setCaptcha} api={captchaApi} />
+          <Captcha api={captchaApi} />
           <button type="submit" className="sx-btn" style={{ marginTop: phone ? 12 : 20 }} disabled={resetSending}>
-            {resetSending ? <><Loader2 size={18} className="animate-spin" />Sending…</> : 'Send reset link'}
+            {resetSending ? <><Loader2 size={18} className="animate-spin" />{checking ? 'Checking…' : 'Sending…'}</> : 'Send reset link'}
           </button>
         </form>
       )}
@@ -397,9 +413,9 @@ export default function Login() {
       {!phone && (
         <div><AuCheck checked={keep} onChange={setKeep}>Keep me signed in</AuCheck></div>
       )}
-      <Captcha onToken={setCaptcha} api={captchaApi} />
+      <Captcha api={captchaApi} />
       <button type="submit" className="sx-btn" disabled={submitting || (loading && !!session)}>
-        {submitting ? <><Loader2 size={18} className="animate-spin" />Signing in…</>
+        {submitting ? <><Loader2 size={18} className="animate-spin" />{checking ? 'Checking…' : 'Signing in…'}</>
           : loading && session ? 'Loading…'
           : phone ? 'Sign in' : <>Sign in<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>

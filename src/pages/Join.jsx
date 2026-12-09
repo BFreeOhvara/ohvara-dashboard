@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { User, Mail, Lock, ArrowRight, Loader2, Check, Clock, PhoneCall, ListChecks, Wallet, Link2Off, LayoutDashboard, ShieldCheck, Landmark } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -7,6 +7,8 @@ import { AuthPage, AuField, PasswordField, AuCheck, AuAlert } from '../component
 import { joinName } from '../lib/personName'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS } from '../components/auth/authUtils'
 import { joinNotice } from '../lib/agency1131.js'
+import { Captcha } from '../components/auth/Captcha'
+import { isCaptchaError } from '../lib/captchaGate'
 
 // Create account — Prompt 781 (mockups media/sign-in/Join + JoinPhone in the
 // vault). Reached from an invite: /join?t=<token>, the text's short
@@ -94,6 +96,10 @@ export default function Join() {
   const [error, setError] = useState('')
   const [bad, setBad] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  // P1141: the sign-in right after an invite is claimed had no bot-check token, so with the check on it was refused.
+  // The token is fetched before the claim, so a failed check stops before an account is made.
+  const captchaApi = useRef(null)
+  const [botChecking, setBotChecking] = useState(false)
   // P1120: a team invite sent by text only works for that phone: a 6-digit code texted to it.
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
@@ -135,7 +141,10 @@ export default function Join() {
     if (!agree) { setBad({ agree: true }); return setError('Agree to the Terms and Privacy Policy to continue.') }
     setBad({})
     setSubmitting(true)
+    let claimed = false
     try {
+      let botToken = ''
+      if (captchaApi.current) { setBotChecking(true); try { botToken = await captchaApi.current.getToken() } finally { setBotChecking(false) } }
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', {
         body: { action: 'claim', token, full_name: name, email, password: pw, ...(invite?.needsCode ? { code: code.replace(/\D/g, '') } : {}) },
       })
@@ -150,14 +159,16 @@ export default function Join() {
         throw new Error(msg)
       }
       if (data?.error) throw new Error(data.error)
+      claimed = true
 
       // Account created — sign them straight in and let RoleRedirect route.
-      await signIn(email.toLowerCase(), pw)
+      await signIn(email.toLowerCase(), pw, botToken)
       navigate('/', { replace: true })
     } catch (err) {
       const m = err.message || ''
       if (/already exists/i.test(m)) setBad({ email: true })
-      setError(m || 'Couldn’t create your account. Try again.')
+      if (isCaptchaError(err)) setError(claimed ? 'Your account is ready. Sign in to continue.' : 'Please try again. Our quick security check didn’t finish.')
+      else setError(m || 'Couldn’t create your account. Try again.')
       setSubmitting(false)
     }
   }
@@ -226,8 +237,9 @@ export default function Join() {
             <AuCheck terms checked={agree} onChange={setAgree} error={!!bad.agree}>
               I agree to the <a className="sx-link sx-link--soft" href="https://ohvara.com/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="sx-link sx-link--soft" href="https://ohvara.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
             </AuCheck>
+            <Captcha api={captchaApi} />
             <button type="submit" className="sx-btn" style={{ marginTop: 16 }} disabled={submitting}>
-              {submitting ? <><Loader2 size={18} className="animate-spin" />Creating your account…</> : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
+              {submitting ? <><Loader2 size={18} className="animate-spin" />{botChecking ? 'Checking…' : 'Creating your account…'}</> : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
             </button>
             <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>
           </form>

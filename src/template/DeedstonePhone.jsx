@@ -48,7 +48,8 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
     <div className="ds-verify">
       {!waiting && (
         <div className="ds-phone-row">
-          <PhoneInput value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" autoFocus={autoFocus} />
+          <PhoneInput className="tp-input ds-tel-in" value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" autoFocus={autoFocus}
+            onKeyDown={e => { if (e.key === 'Enter' && phone.length === 10 && !busy) send('sms') }} />
           <button type="button" className="tp-primary fx-accent" onClick={() => send('sms')} disabled={busy || phone.length !== 10}>
             <MessageSquareText size={16} aria-hidden="true" />{busy ? 'Sending…' : 'Text me a code'}
           </button>
@@ -63,7 +64,7 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
             {' '}<button type="button" className="ds-link" onClick={() => { setRestart(true); setErr('') }} disabled={busy}>Wrong number?</button>
           </p>
           <div className="ds-phone-row">
-            <input className="ds-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" aria-label="6-digit code"
+            <input className="tp-input ds-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" aria-label="6-digit code"
               value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               onKeyDown={e => { if (e.key === 'Enter' && codeOk(code) && !busy) confirm() }} />
             <button type="button" className="tp-primary fx-accent" onClick={confirm} disabled={busy || !codeOk(code)}><Check size={16} aria-hidden="true" />Confirm</button>

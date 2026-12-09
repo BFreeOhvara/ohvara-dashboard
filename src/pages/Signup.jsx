@@ -11,6 +11,7 @@ import { PhoneAuthPage } from '../components/auth/PhoneAuth'
 import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
 import { Captcha } from '../components/auth/Captcha'
+import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { markTermsAgreed } from '../lib/oauth'
 import { joinName } from '../lib/personName'
@@ -81,8 +82,15 @@ export default function Signup() {
   const [error, setError] = useState(null) // { field: 'name' | 'email' | 'pw' | 'agree', msg }
   const [banner, setBanner] = useState(null) // 'rate' | 'neutral'
   const [submitting, setSubmitting] = useState(false)
-  const [captcha, setCaptcha] = useState('')
+  // P1141: a fresh bot-check token for each send (Captcha's getToken). Sign-up spends one; the sign-in right after
+  // needs its own, which used to be missing, so a new account landed on "something went wrong".
   const captchaApi = useRef(null)
+  const [checking, setChecking] = useState(false)
+  const botToken = async () => {
+    if (!captchaApi.current) return ''
+    setChecking(true)
+    try { return await captchaApi.current.getToken() } finally { setChecking(false) }
+  }
 
   const pw = form.password
   const has8 = pw.length >= 8
@@ -102,8 +110,10 @@ export default function Signup() {
     setSubmitting(true)
     let leaving = false
     try {
+      let token
+      try { token = await botToken() } catch { return setError({ field: null, msg: 'Please try again. Our quick security check didn’t finish.' }) }
       const { data, error: fnError } = await supabase.functions.invoke('self-signup', {
-        body: { action: 'signup', full_name: name, email, password: pw, agree_terms: true, captcha_token: captcha || undefined },
+        body: { action: 'signup', full_name: name, email, password: pw, agree_terms: true, captcha_token: token || undefined },
       })
       if (fnError) {
         const status = fnError.context?.status
@@ -123,8 +133,10 @@ export default function Signup() {
       // Account made (or the email already had one: the answer is the same).
       // Sign in; if that doesn't work, say so without saying why.
       try {
-        await signIn(email.toLowerCase(), pw)
-      } catch {
+        await signIn(email.toLowerCase(), pw, await botToken())
+      } catch (err) {
+        // The account is made; only the sign-in's check failed. Say so plainly: signing in from the login page works.
+        if (isCaptchaError(err)) return setError({ field: null, msg: 'Your account is ready. Sign in to continue.' })
         return setBanner('neutral')
       }
       leaving = true
@@ -132,7 +144,7 @@ export default function Signup() {
     } catch {
       setBanner('neutral')
     } finally {
-      if (!leaving) { setSubmitting(false); captchaApi.current?.reset() }
+      if (!leaving) setSubmitting(false)
     }
   }
 
@@ -195,9 +207,9 @@ export default function Signup() {
         {check(has8, '8+ characters')}{check(hasNum, 'A number')}{check(hasSym, 'A symbol (optional)', true)}
       </div>
       <TermsLine checked={agree} onChange={v => { setAgree(v); if (bad === 'agree') setError(null) }} error={bad === 'agree'} />
-      <Captcha onToken={setCaptcha} api={captchaApi} />
+      <Captcha api={captchaApi} />
       <button type="submit" className="sx-btn" style={{ marginTop: phone ? 12 : 16 }} disabled={submitting || limited}>
-        {submitting ? <><Loader2 size={18} className="animate-spin" />Creating your account…</> : phone ? 'Create account' : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
+        {submitting ? <><Loader2 size={18} className="animate-spin" />{checking ? 'Checking…' : 'Creating your account…'}</> : phone ? 'Create account' : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
       <SocialButtons phone={phone} beforeStart={socialFirst} onError={msg => setError({ field: null, msg })} />
       {phone

@@ -14,6 +14,7 @@
 //
 //   { username, password } → 200 { access_token, refresh_token }
 //                          | 400 { error: 'Invalid login credentials' }
+//                          | 400 { error: 'captcha_failed' }   (P1141: the bot check refused, before any account check)
 //
 // The browser then calls auth.setSession(tokens); two-step (MFA) and the
 // deactivated-account check run exactly as after an email sign-in.
@@ -73,6 +74,9 @@ Deno.serve(async (req) => {
   // Dec 2: auth itself failing (5xx, or no status: unreachable) is not a wrong password; say so with a 503 so the
   // portal shows "can't reach Ohvara" instead of "don't match".
   if (error && (!error.status || error.status >= 500)) return json({ error: 'Unavailable' }, 503)
+  // P1141: the bot check refusing (no token, or a spent one) is not a wrong password. Supabase checks the token
+  // before it looks at the account, so this answer is the same for every username and leaks nothing.
+  if (error && (error.code === 'captcha_failed' || /captcha/i.test(error.message || ''))) return json({ error: 'captcha_failed' }, 400)
   if (error || !data.session) return refuse()
 
   return json({

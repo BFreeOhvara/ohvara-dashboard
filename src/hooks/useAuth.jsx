@@ -236,6 +236,13 @@ export function AuthProvider({ children }) {
       // Dec 2: only the function's own refusal (400) means a wrong password. A network failure, a relay error or a
       // 5xx (the server down or paused) used to show "don't match" too; now it says Ohvara can't be reached.
       if (fnErr && fnErr.context?.status !== 400) throw new Error(SERVER_DOWN)
+      // P1141: the bot check refusing (no or spent token) came back as a wrong password too. The function now says
+      // captcha_failed for that (the check runs before the password, so it says nothing about the account).
+      if (fnErr) {
+        let code = ''
+        try { code = (await fnErr.context.json())?.error || '' } catch { /* no body */ }
+        if (code === 'captcha_failed') throw Object.assign(new Error('captcha_failed'), { code })
+      }
       if (fnErr || !tokens?.access_token) throw new Error('Invalid login credentials')
       const { data, error } = await supabase.auth.setSession(tokens)
       if (error) throw error
