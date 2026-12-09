@@ -27,6 +27,7 @@ import MClients from './m/MClients'
 import MCalendar from './m/MCalendar'
 import MMore from './m/MMore'
 import { DeedstoneCallProvider } from './DeedstoneCall'
+import { CellGate } from './CellGate'
 import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
@@ -70,6 +71,8 @@ export default function AgentShell({ account }) {
       <DataProvider key={mode} impl={real ? REAL : null}>
         <NoteProvider>
           {/* P916: every Call in the agent portal goes through Kinward (one call sheet for the whole portal). */}
+          {/* P1139: a new agent verifies their cell before anything else (every sign-up path lands here). */}
+          <CellGate>
           <DeedstoneCallProvider>
           <Routes>
             {/* P1110: the onboarding video (opens by itself once per person; Help → Watch the intro) */}
@@ -90,6 +93,7 @@ export default function AgentShell({ account }) {
           {/* P1023: the live-transfer Yes / No (realtime, the push's link, or the lock-screen answer), desktop and phone. */}
           <TransferAlert />
           </DeedstoneCallProvider>
+          </CellGate>
         </NoteProvider>
       </DataProvider>
     </AccountProvider>

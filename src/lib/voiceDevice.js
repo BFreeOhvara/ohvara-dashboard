@@ -19,13 +19,14 @@ const label = d => (d?.label || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, 
  * conference, `onEnd` when the rep's line drops.
  */
 // P1120: a Team Leader drops in on a team call (teamCallId + mode listen | whisper | join).
-export const voiceParams = ({ policyId, lineId, teamCallId, mode }) => (teamCallId ? { team_call_id: teamCallId, mode: mode || 'listen' } : lineId ? { line_id: lineId } : { policy_id: policyId })
-export async function connectVoice({ policyId, lineId, teamCallId, mode, onAccept, onEnd, onError }) {
+// P1139: the agent's Dialer in headset mode (dialerSession: the session dialer-call opened with via 'browser').
+export const voiceParams = ({ policyId, lineId, teamCallId, mode, dialerSession }) => (dialerSession ? { dialer_session: dialerSession } : teamCallId ? { team_call_id: teamCallId, mode: mode || 'listen' } : lineId ? { line_id: lineId } : { policy_id: policyId })
+export async function connectVoice({ policyId, lineId, teamCallId, mode, dialerSession, onAccept, onEnd, onError }) {
   const { Device } = await import('@twilio/voice-sdk')
   const device = new Device(await token(), { codecPreferences: ['opus', 'pcmu'], closeProtection: true, logLevel: 'error' })
   device.on('tokenWillExpire', async () => { try { device.updateToken(await token()) } catch { /* the call keeps its media */ } })
   device.on('error', e => onError?.(e))
-  const call = await device.connect({ params: voiceParams({ policyId, lineId, teamCallId, mode }) })
+  const call = await device.connect({ params: voiceParams({ policyId, lineId, teamCallId, mode, dialerSession }) })
   call.on('accept', () => onAccept?.())
   for (const ev of ['disconnect', 'cancel', 'reject']) call.on(ev, () => onEnd?.())
   call.on('error', e => onError?.(e))

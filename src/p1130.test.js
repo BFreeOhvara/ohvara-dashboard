@@ -35,7 +35,7 @@ test('Start dialing says why it can\'t go yet', () => {
   assert.equal(startBlock({ ...ok, live: false }, { source: 'sample' }), null, 'sample always lets you try it')
   assert.match(startBlock({ ...ok, subscription: null }), /Add the Dialer/)
   assert.match(startBlock({ ...ok, subscription: { status: 'past_due' } }), /Billing/)
-  assert.match(startBlock({ ...ok, cell: null }), /verify your cell/)
+  assert.match(startBlock({ ...ok, cell: null }), /Connect your phone number to start dialing/)
   assert.match(startBlock({ ...ok, campaigns: [{ mode: 'texts' }] }), /Dialer or Both/)
 })
 

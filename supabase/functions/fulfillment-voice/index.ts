@@ -72,6 +72,7 @@ const lines: LineVoiceStore = {
 
 const store: Store = {
   lines,
+  dialerRpc: rpc,
   async teamCoach(userId, callId) {
     const { data, error } = await admin.rpc('team_coach_check', { p_user: userId, p_call: callId })
     if (error) { console.error('team_coach_check', error.message); return { ok: false } }
@@ -134,5 +135,6 @@ Deno.serve(req => handle(req, store, {
   publicUrl: `${SUPABASE_URL}/functions/v1/fulfillment-voice`,
   checkUrl: `${SUPABASE_URL}/functions/v1/fulfillment-cancel-check`,
   helpUrl: `${SUPABASE_URL}/functions/v1/help-voice`,
+  dialerVoiceUrl: `${SUPABASE_URL}/functions/v1/dialer-voice`,
   twilio: SID && TOKEN ? twilioClient(SID, TOKEN) : null,
 }))

@@ -1,7 +1,7 @@
 // P916 — Kinward calling for the agent portal, the sample side. The real side (hooks/deedstoneReal.js) has the same
 // shape; DataProvider hands screens one or the other (data/index.js SAMPLE.deedstone, hooks/agentRealData.js REAL.deedstone):
 //   usePhone()      the agent's connected phone { phone, pending, pendingPhone, loading, refresh }
-//   sendCode(phone) a voice call reads a 6-digit code to that phone
+//   sendCode(phone, channel)  P1139: a text (or 'call') with a 6-digit code to that phone
 //   confirm(code)   { ok, reason, tries_left }
 //   disconnect()
 //   call(target)    rings the agent's phone, then dials the client from Kinward → { call_id }
@@ -18,6 +18,9 @@ const subs = new Set()
 const put = patch => { sample = { ...sample, ...patch }; subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }
 const snap = () => sample
+// P1139: the sample Dialer reads the same sample cell (remove it in Settings and the Dialer locks).
+export const sampleCell = () => sample.phone
+export const subscribeSampleCell = subscribe
 const wait = ms => new Promise(r => setTimeout(r, ms))
 // The steps a sample call plays (ms from the tap).
 export const SAMPLE_STEPS = [['calling_agent', 0], ['agent_on', 2500], ['calling_client', 4000], ['live', 7000]]
@@ -26,7 +29,7 @@ export const SAMPLE_DEEDSTONE = {
   source: 'sample',
   usePhone() {
     const s = useSyncExternalStore(subscribe, snap)
-    return { phone: s.phone, pending: s.pending, pendingPhone: s.pendingPhone, loading: false, refresh: () => {} }
+    return { phone: s.phone, pending: s.pending, pendingPhone: s.pendingPhone, must: false, loading: false, refresh: () => {} }
   },
   async sendCode(phone) {
     const e = e164(phone)

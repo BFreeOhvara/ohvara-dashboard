@@ -32,6 +32,7 @@
 
 import { readTwilioRequest, xmlEsc, type Twilio } from '../_shared/twilio.ts'
 import { helpConference } from '../help-voice/core.ts'
+import { fillLines, agentConference, SAY as DIALER_SAY } from '../_shared/dialer.ts'
 
 export const RECORDING_AT_LAUNCH = false
 export { twilioSignature } from '../_shared/twilio.ts'
@@ -91,6 +92,8 @@ export interface Store {
   lines?: LineVoiceStore
   // P1120: may this user coach this team call (the agent's Team Leader)? → the conference + the agent's leg.
   teamCoach?(userId: string, callId: string): Promise<{ ok: boolean; reason?: string; conference?: string; agent_call_sid?: string | null }>
+  // P1139: the Dialer's database functions (headset mode: the agent's browser joins their Dialer conference).
+  dialerRpc?(fn: string, args: Record<string, unknown>): Promise<any>
   role(userId: string): Promise<string | null>
   policy(id: string): Promise<Policy | null>
   voiceLive(): Promise<boolean>
@@ -106,7 +109,7 @@ export interface Store {
 
 // checkUrl: fulfillment-cancel-check (Twilio's recording callbacks).
 // twilio: REST, to play the notice to a leg; null = not configured.
-export type Env = { authToken: string | null; publicUrl: string; checkUrl?: string; twilio?: Twilio | null; helpUrl?: string }
+export type Env = { authToken: string | null; publicUrl: string; checkUrl?: string; twilio?: Twilio | null; helpUrl?: string; dialerVoiceUrl?: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -214,7 +217,23 @@ async function teamJoin(store: Store, form: Record<string, string>) {
     `${xmlEsc(c.conference)}</Conference></Dial>`)
 }
 
+// P1139: desktop "Use this computer (headset)". dialer-call opened a 'browser' session; the agent's browser places this
+// call with { dialer_session }. Only that session's own agent, while it waits for them (dialer_browser_on); then the
+// lines fill and the agent is in the conference, exactly as when we ring their cell (dialer-voice step=agent).
+async function dialerJoin(store: Store, env: Env, form: Record<string, string>) {
+  const who = (form.From || '').replace(/^client:/, '')
+  const s = form.dialer_session || ''
+  if (!store.dialerRpc || !env.dialerVoiceUrl || !UUID.test(who) || !UUID.test(s)) return twiml(say('Your Dialer could not be joined.'))
+  if (!(await store.voiceLive())) return twiml(say('Calling in the portal is not on yet.'))
+  const on = await store.dialerRpc('dialer_browser_on', { p_session: s, p_agent: who, p_call_sid: form.CallSid || null })
+  if (!on?.ok) return twiml(say(DIALER_SAY.notWaiting))
+  const denv = { voiceUrl: env.dialerVoiceUrl }
+  if (env.twilio) await fillLines({ rpc: store.dialerRpc }, env.twilio, denv, s)
+  return twiml(agentConference(denv, s))
+}
+
 async function joinRequest(store: Store, env: Env, form: Record<string, string>) {
+  if (form.dialer_session) return dialerJoin(store, env, form)
   if (form.team_call_id) return teamJoin(store, form)
   if (form.line_id) return lineJoin(store, env, form)
   const who = (form.From || '').replace(/^client:/, '')

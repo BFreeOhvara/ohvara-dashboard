@@ -82,9 +82,13 @@ export function shown(e) {
 }
 
 // Why a code didn't work (deedstone_code_confirm's reason).
+// P1139: also cell-verify's codes (Twilio Verify).
 export const CODE_WORDS = {
   wrong_code: 'That code isn’t right. Check it and try again.',
-  expired: 'That code ran out. Call me again for a new one.',
-  too_many_tries: 'Too many tries. Call me again for a new code.',
-  no_code: 'Ask for a code call first.',
+  expired: 'That code ran out. Send a new one.',
+  too_many_tries: 'Too many tries. Send a new code.',
+  no_code: 'Ask for a code first.',
+  bad_code: 'Enter the 6-digit code.',
+  taken: 'That number is already on another Ohvara account.',
+  check_failed: 'We couldn’t check the code. Try again.',
 }

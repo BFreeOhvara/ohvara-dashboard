@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3 } from 'lucide-react'
+import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Headphones, CircleAlert } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
-import { useDialerSide, useDataSource, useSampleSettings } from './data'
+import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
+import { CellVerify } from './DeedstonePhone'
 import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
 import { DEFAULT_TIMEZONE } from '../lib/timezones.js'
@@ -10,14 +11,15 @@ import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
-import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startBlock, talkTime, usd, hours, shortDay } from '../lib/dialer.js'
+import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startBlock, talkTime, usd, hours, shortDay, NO_CELL, DESKTOP_VIA, DESKTOP_VIA_HINT, lastDesktopVia, saveDesktopVia } from '../lib/dialer.js'
 import './dialer1130.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
 // they just connect through... they don't have to manually type any numbers in." P1137: two lines at once (admin setting; agents never see it), the
 // first person to pick up is connected and the other line is cancelled. Start dialing:
-// in the phone app their phone dials in (call-through, like team calls); on a computer we ring their verified cell once
-// and they stay on. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
+// in the phone app their phone dials in (call-through, like team calls); on a computer (P1139) the agent picks "Call my
+// phone" (we ring their verified cell once and they stay on) or "Use this computer (headset)" (browser audio), and the
+// choice is remembered. P1139: no verified cell = a red "Connect your phone number" with the connect box, and no dialing. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
 // screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
 // call starts. Pause and Stop always show. The add-on: $99/mo ($79 team), 25 hours of open sessions a month, extra
 // time $5 an hour billed at month end, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
@@ -99,6 +101,18 @@ function Offer({ d, rx }) {
   )
 }
 
+// P1139 (Brayden, Dec 9): no verified cell, no dialing. Red, with the connect box right here (same box as Settings).
+function ConnectCell({ onDone }) {
+  const me = useDeedstone().usePhone()
+  return (
+    <section className="ds-need" role="alert" aria-label="Connect your phone number" data-testid="dialer-no-cell">
+      <p className="ds-need-h"><CircleAlert size={18} aria-hidden="true" />{NO_CELL}</p>
+      <p className="ds-hint">On a computer we ring this phone once and you stay on the line. In the phone app it dials in for you. We’ll text you a 6-digit code.</p>
+      <CellVerify me={me} onDone={onDone} />
+    </section>
+  )
+}
+
 function LeadCard({ c }) {
   const facts = [
     c.state, c.age ? `Age ${c.age}` : null, c.mortgage_cents ? `Mortgage ${money0(c.mortgage_cents)}` : null,
@@ -128,13 +142,14 @@ function LeadCard({ c }) {
 export default function DialerPage({ phone = false }) {
   const rx = useDialerSide()
   const source = useDataSource()
-  const { data: d, loading } = rx.useDialer({ fast: true })
+  const { data: d, loading, refresh } = rx.useDialer({ fast: true })
   const { data: settings } = useSampleSettings()
   const tz = settings?.timeZone || DEFAULT_TIMEZONE
   const z = useZones(rx, tz, d?.ready)
   const note = useNote()
   const [busy, setBusy] = useState(null)
   const [prompt, setPrompt] = useState(null) // { c, start }
+  const [deskVia, setDeskVia] = useState(lastDesktopVia)
   if (loading || !d) return <section className="dl-page" aria-busy="true"><p className="dl-fine">Loading your Dialer…</p></section>
   if (d.unavailable) return <section className="dl-page"><p className="rx-note">The Dialer opens soon.</p></section>
 
@@ -148,12 +163,15 @@ export default function DialerPage({ phone = false }) {
   const c = d.call
   const words = sessionWords(d, z.nextOpen)
   const block = startBlock(d, { source })
-  const via = isNativeApp() || phone ? 'app' : 'desktop'
+  // The phone app keeps dialing in; on a computer the agent picks Call my phone or Use this computer (headset).
+  const app = isNativeApp() || phone
+  const via = app ? 'app' : deskVia
+  const pickVia = v => { setDeskVia(v); saveDesktopVia(v) }
   const start = () => run('start', async () => {
     const r = await rx.start(via)
     if (via === 'app' && r?.dial && source === 'real') window.location.href = `tel:${r.dial}`
     return r
-  }, via === 'app' ? 'Your phone is dialing in' : 'Calling your cell. Answer and stay on')
+  }, via === 'app' ? 'Your phone is dialing in' : via === 'browser' ? 'Headset connected. Stay on this page' : 'Calling your cell. Answer and stay on')
   const tap = k => {
     if (!c) return
     if (k === 'no_answer') return run('next', () => rx.next(c.call_id, 'no_answer'), 'Next call starting')
@@ -163,6 +181,7 @@ export default function DialerPage({ phone = false }) {
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
       <DialerUsageBanner data={d} phone={false} />
+      {!d.cell && <ConnectCell onDone={refresh} />}
       {!has ? <Offer d={d} rx={rx} /> : <>
         <header className="dl-top">
           <div className="dl-top-l">
@@ -176,11 +195,18 @@ export default function DialerPage({ phone = false }) {
           {!s ? (
             <div className="dl-start">
               <p className="dl-ready"><b className="tp-num">{(d.ready || 0).toLocaleString('en-US')}</b> {d.ready === 1 ? 'person' : 'people'} ready to call now</p>
-              <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : `We ring your cell${d.cell ? `, ${fmtPhone(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
+              {!app && (
+                <div className="dl-via">
+                  <Seg role="radiogroup" options={DESKTOP_VIA.map(([key, label]) => ({ key, label }))} value={deskVia} onChange={pickVia} label="How you’re on the line" />
+                </div>
+              )}
+              <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.'
+                : via === 'browser' ? DESKTOP_VIA_HINT.browser
+                : `We ring your cell${d.cell ? `, ${fmtPhone(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
               {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
-              {block && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
+              {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
               <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
-                {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
+                {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : via === 'browser' ? <Headphones size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
               </button>
             </div>
           ) : <>

@@ -57,6 +57,7 @@ export function sessionWords(d = {}, nextOpen = null) {
   const s = d.session, c = d.call
   if (!s) return null
   if (s.status === 'dial_wait') return { tone: 'blue', title: 'Your phone is dialing in', line: 'Let it connect. You don’t need to answer anything.' }
+  if (s.status === 'ringing_agent' && s.via === 'browser') return { tone: 'blue', title: 'Connecting your headset', line: 'Allow the microphone if your browser asks. Stay on this page.' }
   if (s.status === 'ringing_agent') return { tone: 'blue', title: 'Answer your cell', line: 'We’re calling your verified cell. Answer it and stay on the line.' }
   if (s.status === 'paused') return { tone: 'stone', title: 'Paused', line: 'Nobody new is dialed. You’re still on the line.' }
   if (c?.status === 'connected') return { tone: 'green', title: `You’re talking with ${c.name || 'your lead'}`, line: 'When you’re done, tap how it went. The next call starts after.' }
@@ -66,13 +67,30 @@ export function sessionWords(d = {}, nextOpen = null) {
   return { tone: 'blue', title: 'Finding the next lead…', line: 'Machines and no-answers are skipped.' }
 }
 
+// P1139: an agent without a verified cell can't dial at all (the Dialer shows this in red with the connect box).
+export const NO_CELL = 'Connect your phone number to start dialing.'
+
+// P1139: on a computer, how the agent is on the line. Remembered on this computer (the last choice).
+export const DESKTOP_VIA = [['desktop', 'Call my phone'], ['browser', 'Use this computer (headset)']]
+export const DESKTOP_VIA_HINT = {
+  desktop: 'We ring your verified cell once. Answer it and stay on the line.',
+  browser: 'You talk through this computer with a headset. Stay on this page while you dial.',
+}
+const VIA_KEY = 'ohvara.dialer.desktopVia'
+export function lastDesktopVia(store = globalThis.localStorage) {
+  try { return store?.getItem(VIA_KEY) === 'browser' ? 'browser' : 'desktop' } catch { return 'desktop' }
+}
+export function saveDesktopVia(via, store = globalThis.localStorage) {
+  try { store?.setItem(VIA_KEY, via === 'browser' ? 'browser' : 'desktop') } catch { /* private mode */ }
+}
+
 // Why Start dialing can't go yet, in words (null = it can).
 export function startBlock(d = {}, { source = 'real' } = {}) {
   if (source === 'real' && !d.live) return 'The Dialer opens soon.'
   const sub = d.subscription
   if (!sub || sub.status === 'ended') return 'Add the Dialer first.'
   if (sub.status === 'past_due') return 'Your Dialer payment didn’t go through. Update your card in Billing.'
-  if (!d.cell) return 'Add and verify your cell in Settings first.'
+  if (!d.cell) return NO_CELL
   if (!(d.campaigns || []).some(c => c.mode === 'dialer' || c.mode === 'both')) return 'Switch a campaign to Dialer or Both first.'
   return null
 }

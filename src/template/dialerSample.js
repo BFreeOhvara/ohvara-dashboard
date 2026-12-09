@@ -8,6 +8,7 @@
 import { DEFAULT_RULES } from '../lib/callZones.js'
 import { useSyncExternalStore } from 'react'
 import { sampleListModes } from './reactivation.js'
+import { sampleCell, subscribeSampleCell } from './deedstone.js'
 
 const q = () => { try { return new URLSearchParams(window.location.search).get('dialer') } catch { return null } }
 const iso = d => d.toISOString().slice(0, 10)
@@ -70,7 +71,8 @@ export const SAMPLE_DIALER = {
   source: 'sample',
   useDialer() {
     const d = useSyncExternalStore(subscribe, snap)
-    return { data: { ...d, campaigns: campaigns() }, loading: false, refresh: () => {} }
+    const cell = useSyncExternalStore(subscribeSampleCell, sampleCell)
+    return { data: { ...d, cell: cell || null, campaigns: campaigns() }, loading: false, refresh: () => {} }
   },
   async subscribe() { put({ subscription: { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
     period_start: iso(today), period_end: iso(new Date(today.getTime() + 30 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 } }); return { status: 'active', sample: true } },

@@ -147,7 +147,7 @@ export const WORDS: Record<string, string> = {
   calling_off: 'Calling isn’t switched on yet.',
   no_dialer: 'Add the Dialer first.',
   past_due: 'Your Dialer payment didn’t go through. Update your card in Billing.',
-  no_cell: 'Add and verify your cell in Settings first.',
+  no_cell: 'Connect your phone number to start dialing.',
   no_number: 'We couldn’t find a calling number for you. Contact us.',
   already_on: 'Your Dialer is already on.',
   not_on: 'Your Dialer isn’t on.',
@@ -169,7 +169,8 @@ export const OUTCOMES = ['no_answer', 'follow_up', 'not_interested', 'sold']
 export async function callAction(store: CallStore, twilio: Twilio, env: DialerEnv, me: string, body: any) {
   const action = body?.action
   if (action === 'start') {
-    const via = body?.via === 'app' ? 'app' : 'desktop'
+    // P1139: 'browser' = desktop headset mode; nothing rings, the agent's browser joins (fulfillment-voice dialer_session).
+    const via = body?.via === 'app' ? 'app' : body?.via === 'browser' ? 'browser' : 'desktop'
     if (!(await store.voiceLive())) refuse('calling_off')
     const o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
     if (!o?.ok) refuse(o?.reason || 'off')

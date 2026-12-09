@@ -37,3 +37,19 @@ button.mx-call, button.mx-nudge, button.lc-nudge-go, button.lc-call { font: inhe
 button.mx-nudge { width: 100%; text-align: left; }
 button.mx-call { border: 0; padding: 0; }
 button.lc-nudge-go { background: none; border: 0; padding: 0; color: inherit; }
+
+/* P1139 — verified cell: the shared box, the red "connect" notice (Dialer) and the sign-up gate. */
+.tp-chip.is-red { color: var(--danger); background: var(--danger-dim); }
+.ds-verify { display: flex; flex-direction: column; gap: 10px; }
+.ds-again { gap: 6px; }
+.ds-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ov-hi); text-decoration: underline; cursor: pointer; }
+.ds-need { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--danger-bd);
+  background: var(--danger-dim); border-radius: 12px; }
+.ds-need-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--danger); font-weight: 700; font-size: 15px; }
+.ds-need-h svg { flex: none; }
+.ds-need > p.ds-hint { color: var(--ov-mid); }
+.ds-gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.ds-gate-card { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+.ds-gate-card h1 { margin: 0; font-size: 22px; }
+.ds-gate-card .ds-phone-row input { max-width: none; }
+.ds-gate-out { align-self: flex-start; }
