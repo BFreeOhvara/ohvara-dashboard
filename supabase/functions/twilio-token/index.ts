@@ -10,10 +10,8 @@
 //   supabase functions deploy twilio-token --project-ref jjextitmbptoaolacocs
 //
 // Required Supabase secrets:
-//   TWILIO_ACCOUNT_SID      — Twilio account SID (ACxxxx); falls back
-//                             to CALLER_ID_TWILIO_ACCOUNT_SID
-//   TWILIO_API_KEY_SID      — Standard API Key SID (SKxxxx)
-//   TWILIO_API_KEY_SECRET   — that API Key's secret
+//   CALLER_ID_TWILIO_ACCOUNT_SID — the calling account (ACxxxx); falls back to TWILIO_ACCOUNT_SID
+//   CALLER_ID_TWILIO_API_KEY_SID / _SECRET — a Standard API Key of THAT account (falls back to TWILIO_API_KEY_*)
 //   TWILIO_TWIML_APP_SID    — Voice TwiML App SID (APxxxx), Voice URL
 //                             = .../functions/v1/fulfillment-voice
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY — to resolve the caller
@@ -90,9 +88,12 @@ Deno.serve(async (req) => {
     })
   }
 
-  const accountSid   = Deno.env.get('TWILIO_ACCOUNT_SID') ?? Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
-  const apiKeySid    = Deno.env.get('TWILIO_API_KEY_SID')
-  const apiKeySecret = Deno.env.get('TWILIO_API_KEY_SECRET')
+  // P1125: every call (conferences, the TwiML app) lives in the CALLER_ID account, so the token must name that
+  // account and be signed by one of its keys. TWILIO_ACCOUNT_SID is the texting account: using it here made Twilio
+  // refuse every browser phone (31202 JWT signature validation failed).
+  const accountSid   = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID') ?? Deno.env.get('TWILIO_ACCOUNT_SID')
+  const apiKeySid    = Deno.env.get('CALLER_ID_TWILIO_API_KEY_SID') ?? Deno.env.get('TWILIO_API_KEY_SID')
+  const apiKeySecret = Deno.env.get('CALLER_ID_TWILIO_API_KEY_SECRET') ?? Deno.env.get('TWILIO_API_KEY_SECRET')
   const twimlAppSid  = Deno.env.get('TWILIO_TWIML_APP_SID')
   if (!accountSid || !apiKeySid || !apiKeySecret || !twimlAppSid) {
     return new Response(JSON.stringify({ error: 'Twilio Voice not configured' }), {
