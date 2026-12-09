@@ -14,6 +14,11 @@
 //     else's email can't lock that person out.
 //   { action: 'confirm', token }             → { ok: true } | { error } — the /confirm-email link
 //   { action: 'resend' } + Authorization     → { ok: true } | { error } — the banner's "Send again"
+//   { action: 'verify_password', password } + Authorization → { ok } — P1007: Settings' "current password"
+//     check. Supabase's bot check refuses a browser sign-in without a Turnstile token; the service key
+//     is let through, so the check runs here, only for the signed-in caller's own email.
+//   P1007: 'reset' from a signed-in caller for their own email (Settings' Forgot password) also uses
+//     the service key, so it needs no token. Signed-out resets still pass the caller's token.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { sendConfirmEmail, sha256Hex, appUrl } from '../_shared/confirmEmail.ts'
 import { limitIp } from '../_shared/ipLimit.ts'
@@ -31,6 +36,17 @@ const db = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`)
 const RESEND_PER_HOUR = 3
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+// The signed-in caller, or null (signed out / anon key / bad token).
+async function caller(req: Request) {
+  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!jwt) return null
+  const { data } = await db.auth.getUser(jwt)
+  return data?.user?.email ? data.user : null
+}
+// A client that keeps nothing. With the service key Supabase skips its bot check (P1007).
+const bare = (key: string) => createClient(URL_, key, { auth: { persistSession: false, autoRefreshToken: false } })
 
 // Reset links may only point back at the portal (Supabase also checks its own allow list).
 function safeRedirect(raw: unknown) {
@@ -67,8 +83,9 @@ Deno.serve(async req => {
       }
       if (p && mayReset && p.is_active !== false && !email.endsWith('@ohvara.internal')) {
         // Supabase's own recovery mail (its sender, its per-address limits), as before.
-        const anon = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } })
-        const { error } = await anon.auth.resetPasswordForEmail(email, {
+        const me = await caller(req)
+        const own = !!me && String(me.email).toLowerCase() === email
+        const { error } = await bare(own ? SERVICE_KEY : Deno.env.get('SUPABASE_ANON_KEY')!).auth.resetPasswordForEmail(email, {
           redirectTo: safeRedirect(body.redirect_to),
           captchaToken: typeof body.captcha_token === 'string' && body.captcha_token ? body.captcha_token : undefined, // P999
         })
@@ -106,6 +123,20 @@ Deno.serve(async req => {
       if ((count ?? 0) >= RESEND_PER_HOUR) return json({ error: 'You just asked for a few. Try again in an hour.' }, 429)
       const sent = await sendConfirmEmail(db, u.user.id, u.user.email)
       return sent ? json({ ok: true }) : json({ error: "Couldn't send that. Try again." }, 502)
+    }
+
+    if (body.action === 'verify_password') {
+      const me = await caller(req)
+      if (!me) return json({ error: 'Unauthorized' }, 401)
+      const password = String(body.password ?? '')
+      if (!password || password.length > 200) return json({ ok: false })
+      // 10 tries per account an hour; over it answers "not your password" and checks nothing.
+      if (await overLimit(db, 'pwcheck-user', me.id, 10, 3600)) return json({ ok: false, limited: true })
+      const { data, error } = await bare(SERVICE_KEY).auth.signInWithPassword({ email: String(me.email), password })
+      const ok = !error && data?.user?.id === me.id
+      // Drop the session this check made (the caller's own session is untouched).
+      if (data?.session?.access_token) await db.auth.admin.signOut(data.session.access_token, 'local').catch(() => {})
+      return json({ ok })
     }
 
     return json({ error: 'Unknown action' }, 400)
