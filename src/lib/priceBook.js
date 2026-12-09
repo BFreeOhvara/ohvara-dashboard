@@ -96,7 +96,7 @@ export const TEAM_PRICES = {
 
 // The admin billing settings (billing_settings, one row) as the migration seeds them.
 export const BILLING_SETTINGS = {
-  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 2, upgrade_nudge_after: 20,
+  charge_mode: 'nightly', max_daily_cents: 50000, charge_hour: 20, retry_hour: 8, days_ahead: 4, upgrade_nudge_after: 20,
 }
 
 const dollars = c => (c == null ? null : c / 100)
@@ -131,11 +131,12 @@ export const pricesOf = (book = BOOK) => ({
 
 export const settingsOf = (st = BILLING_SETTINGS) => ({
   maxDaily: st.max_daily_cents / 100, chargeHour: st.charge_hour, retryHour: st.retry_hour,
-  daysAhead: st.days_ahead ?? 2, nudgeAfter: st.upgrade_nudge_after ?? null,
+  daysAhead: st.days_ahead ?? 4, nudgeAfter: st.upgrade_nudge_after ?? null,
 })
 
-// P1119 (Brayden, Dec 3; 302_p1119_states_buffer.sql): billing_settings.days_ahead = 2. Sign-up pays tomorrow and the
-// day after (today has no ads), then each evening pays one more day, so one full day is always paid ahead.
+// P1135 (Brayden, Dec 8; 311_p1135_four_days_ahead.sql): billing_settings.days_ahead = 4. The first payment pays the
+// first live day (the day after the money lands in Stripe) and the 3 after; from the night the ads go live each evening
+// pays one more day, so 4 days are always paid ahead. (P1119 had 2: tomorrow and the day after.)
 // "first day" / "first 2 days" for the screens, from the setting.
 export const firstDays = (n = SETTINGS.daysAhead) => (n === 1 ? 'first day' : `first ${n} days`)
 

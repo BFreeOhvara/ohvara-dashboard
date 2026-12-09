@@ -41,8 +41,8 @@ create function pg_temp.n(a uuid) returns int language sql as $$
 $$;
 
 select pg_temp.day(0);
--- P1119 (301_p1119_states_buffer.sql): the default is two days ahead again (P1116 had set it to 1). The update below is a no-op.
-select is(public.lead_spend_days_ahead(), 2, 'a0 two days ahead by default (P1119, 301)');
+-- P1135 (311): the default is four days ahead now; this file tests the two-day nightly rules, so it sets 2 below.
+select is(public.lead_spend_days_ahead(), 4, 'a0 four days ahead by default (P1135, 311)');
 update public.billing_settings set days_ahead = 2 where id;
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9100000-%';
 select public.lead_spend_set(10000, 0, id) from public.profiles where id::text like 'a9100000-%';

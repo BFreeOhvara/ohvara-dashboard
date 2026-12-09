@@ -10,9 +10,11 @@ import { useProducts } from '../useProducts'
 import { label as productsLabel } from '../../lib/products.js'
 import { billState } from '../productsView'
 import { billDay } from '../../lib/planChange'
-import { PRICES } from '../../lib/priceBook.js'
+import { PRICES, SETTINGS } from '../../lib/priceBook.js'
 import { reactPer } from '../../lib/reactivation.js'
 import Billing from '../screens/Billing'
+import { GoLiveNote } from '../GoLive1135'
+import { aheadLine } from '../../lib/liveDay'
 import { CreditCard, Receipt, Wallet, CalendarClock } from 'lucide-react'
 import { useApp, SubPage, Row } from './AppKit'
 
@@ -63,6 +65,7 @@ function BillingSummary({ app, native }) {
         <span className="ma-grow"><b>{b.payment?.failed ? 'Card declined' : 'Paid up'}</b><small>{b.payment?.failed ? 'Fix it to keep leads coming' : `Next charge ${String(b.next_charge || b.nextBill || '').toLowerCase()}`}</small></span>
         {b.payment?.failed && !native && <button type="button" className="ma-pillbtn is-tone is-coral is-sm ma-press" onClick={() => app.open(`${window.location.pathname}?full=1`)}>Fix</button>}
       </div>
+      {leads && <GoLiveNote className="is-phone ma-rise" />}
       {leads && (
         <div className="ma-spend ma-rise">
           <div className="ma-spend-top"><span>Lead spend</span><small>charged each night</small></div>
@@ -70,6 +73,7 @@ function BillingSummary({ app, native }) {
           <input className="ma-range" type="range" min={Math.min(lo, saved)} max={Math.max(hi, saved)} step={SLIDER.step} value={daily} disabled={native}
             onChange={e => setDaily(Number(e.target.value))} aria-label="Daily lead spend" style={{ '--p': `${((daily - Math.min(lo, saved)) / Math.max(1, Math.max(hi, saved) - Math.min(lo, saved))) * 100}%` }} />
           <span className="ma-spend-est">About {est} appointments or live calls a week</span>
+          <small className="ma-spend-fine">{aheadLine(SETTINGS.daysAhead)}</small>
           {native && <small className="ma-spend-fine">{NATIVE_BILLING_TEXT}</small>}
           {!native && <small className="ma-spend-fine">Your {tier.label} plan runs {money(lo)} to {money(hi)} a day. Need more? Edit plan below.</small>}
         </div>

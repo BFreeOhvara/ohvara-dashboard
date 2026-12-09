@@ -158,7 +158,7 @@ export default function Welcome() {
               <SpendSummary spend={spend} plan={plan} products={s.products} setup><p className="pb-note">Leads start at 12:00 AM your time, the day after you finish setup.</p></SpendSummary>
             </>}
             {cur.key === 'card' && <>
-              <header className="fx-form-h"><h2>Your card</h2><p>{servicingOnly ? 'Your plan is charged to it each month.' : 'Your leads start once a card is on file. Lead spend is charged to it each night, one day ahead, and your plan each month.'}</p></header>
+              <header className="fx-form-h"><h2>Your card</h2><p>{servicingOnly ? 'Your plan is charged to it each month.' : 'Your leads start once a card is on file. Lead spend is charged to it each night, 4 days ahead, and your plan each month.'}</p></header>
               {s.card
                 ? <div className="fx-form-row fx-form-sw"><CreditCard size={16} aria-hidden="true" /><b className="tp-grow">{s.card}</b><button type="button" className="tp-btn ov-ghost sm" onClick={() => stable(x => ({ ...x, card: null }))}>Change</button></div>
                 : <button type="button" className="tp-primary fx-accent fx-self" onClick={() => { stable(x => ({ ...x, card: 'Visa ending 4242' })); note('Sample: no card was saved') }}><CreditCard size={15} />Add a card</button>}

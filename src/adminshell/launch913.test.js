@@ -72,7 +72,7 @@ test('an unmatched lead raises the admin alert with Assign, not an Unassigned se
 })
 
 const ticket = (o = {}) => ({
-  agentRef: 'DS-T', states: ['TX', 'OK', 'KS', 'NE', 'IA'], lead: 'live', done: ['paid', 'campaign'], paid: { days: 2 },
+  agentRef: 'DS-T', states: ['TX', 'OK', 'KS', 'NE', 'IA'], lead: 'live', done: ['paid', 'campaign'], paid: { days: 4 },
   launch: {
     linkRef: 'DS-T', campaignId: '1202', campaignRef: 'DS-T', testLead: { at: 'now', matchedRef: 'DS-T', by: 'link' }, licence: true, hours: '9 to 5', tz: 'Central',
     card: 'Visa', app: { installed: true, pushAnswered: true }, testCall: { at: 'now', by: 'AI' }, ...o,

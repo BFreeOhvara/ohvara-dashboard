@@ -43,14 +43,16 @@ create function pg_temp.st_missing(a uuid) returns boolean language sql as $$ se
 select pg_temp.day(0);
 
 -- ── a. two days paid ahead, by default ─────────────────────────────────────────────────────────────────────────────
-select is(public.lead_spend_days_ahead(), 2, 'a1 days_ahead is 2');
-select is((select days_ahead from public.billing_settings where id), 2, 'a2 billing_settings says 2');
+-- P1135 (311) made it 4 and dated the start from the day the money lands; this file keeps testing P1119's 2-day rules.
+select is(public.lead_spend_days_ahead(), 4, 'a1 days_ahead is 4 (P1135)');
+update public.billing_settings set days_ahead = 2 where id;
+select is((select days_ahead from public.billing_settings where id), 2, 'a2 pinned to 2 for this file');
 
 -- ── b. the first charge: setup + month + tomorrow and the day after + 10% ─────────────────────────────────────────
 create temp table q on commit drop as select public.billing_signup_quote_p933('leads', 10000, 'b1190000-0000-4000-8000-00000000000a') as v;
 select is(jsonb_array_length((select v from q) -> 'days'), 2, 'b1 two days of lead spend');
-select is((select v from q) -> 'days' -> 0 ->> 'day', pg_temp.e(1)::text, 'b2 the first is tomorrow (today has no ads)');
-select is((select v from q) -> 'days' -> 1 ->> 'day', pg_temp.e(2)::text, 'b3 the second is the day after');
+select is((select v from q) -> 'days' -> 0 ->> 'day', public.fresh_live_on_for(pg_temp.e(0))::text, 'b2 the first is the first live day (P1135: after the money lands)');
+select is((select v from q) -> 'days' -> 1 ->> 'day', (public.fresh_live_on_for(pg_temp.e(0)) + 1)::text, 'b3 the second is the day after');
 select is(((select v from q) ->> 'spend_cents')::int, 20000, 'b4 $100 a day x 2 = $200 of lead spend');
 select is(((select v from q) ->> 'fee_cents')::int, 2000, 'b5 + 10% booking desk = $20');
 select is(((select v from q) ->> 'total_cents')::int, 29900 + 69900 + 20000 + 2000, 'b6 charged today: $299 + $699 + $200 + $20 = $1,218');

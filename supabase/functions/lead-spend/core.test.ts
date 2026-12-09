@@ -587,3 +587,40 @@ test('P1131: the Agency plan and what an owner pays for his team read OHVARA TEA
   assert.equal(productOf(c('agency_month')), 'ohvara_agency')
   assert.equal(productOf(c('agency_sponsor')), 'ohvara_agency_team')
 })
+
+// ── P1135: the start payment records when the money lands (Stripe available_on), before it reports paid ──────────
+test('P1135 a paid sign-up with lead spend records available_on (UTC date) before the result', async () => {
+  const w = world([charge({ id: 'su1', kind: 'signup', key: 'signup:a', spend_cents: 40000, amount_cents: 143800 })])
+  const s = fakeStripe({
+    'GET customers/cus_a': () => ({ id: 'cus_a', invoice_settings: { default_payment_method: 'pm_1' } }),
+    'POST payment_intents': () => ({ id: 'pi_1', status: 'succeeded', latest_charge: 'ch_1' }),
+    'GET charges/ch_1': () => ({ id: 'ch_1', balance_transaction: { available_on: Date.UTC(2026, 11, 10) / 1000 } }),
+  })
+  await runCharges(w.store, s.stripe, 'sk_test_x')
+  const names = w.rpcs.map(r => r.name)
+  const i = names.indexOf('lead_spend_funds_landing')
+  assert.ok(i >= 0 && i < names.indexOf('lead_spend_charge_result'), 'landing recorded first')
+  assert.deepEqual(w.rpcs[i].args, { p_id: 'su1', p_available_on: '2026-12-10' })
+  assert.deepEqual(s.calls.find(c => c.path === 'charges/ch_1')?.params, { 'expand[]': 'balance_transaction' })
+})
+
+test('P1135 Stripe trouble reading the date never blocks the paid result (the database estimates)', async () => {
+  const w = world([charge({ id: 'su2', kind: 'signup', key: 'signup:b', spend_cents: 40000 })])
+  const s = fakeStripe({
+    'GET customers/cus_a': () => ({ id: 'cus_a', invoice_settings: { default_payment_method: 'pm_1' } }),
+    'POST payment_intents': () => ({ id: 'pi_2', status: 'succeeded', latest_charge: 'ch_2' }),
+  })
+  await runCharges(w.store, s.stripe, 'sk_test_x')
+  assert.ok(!w.rpcs.some(r => r.name === 'lead_spend_funds_landing'))
+  assert.equal(w.results()[0].p_status, 'paid')
+})
+
+test('P1135 nightly and Servicing-only charges never look up the date', async () => {
+  for (const c of [charge({ kind: 'nightly', key: 'n:1', spend_cents: 10000 }), charge({ kind: 'signup', key: 's:1', spend_cents: 0 })]) {
+    const w = world([c])
+    const s = withCard({ id: 'pi_3', status: 'succeeded', latest_charge: 'ch_3' })
+    await runCharges(w.store, s.stripe, 'sk_test_x')
+    assert.ok(!s.calls.some(x => x.path.startsWith('charges/')))
+    assert.ok(!w.rpcs.some(r => r.name === 'lead_spend_funds_landing'))
+  }
+})

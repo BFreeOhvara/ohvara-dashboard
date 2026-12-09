@@ -6,6 +6,7 @@
 // template with their agent ID (P1099: an admin makes it and marks it made) -> every launch check passes (P913,
 // the "seatbelt", in plain words: launchChecks below) -> Turn campaign on (locked until then) -> done.
 // No React, so tests read it under node --test. The agent's own setup progress uses the same launchChecks words.
+import { liveDayWord } from '../lib/liveDay.js'
 import { hoursText, zoneWord } from '../lib/signupDetails.js'
 import { needsTicket, productChips } from './products955.js'
 import { SETTINGS, firstDays } from '../lib/priceBook.js'
@@ -124,7 +125,9 @@ const okText = (key, c) => {
   const L = c.launch || {}
   const p = paidLine(c)
   return {
-    paid: p ? `Setup ${usd0(p.setup)} · first month ${usd0(p.plan)} · ${firstDays()} of leads ${usd0(p.leads)}${L.card && L.card !== 'Card on file' ? ` · ${L.card}` : ''}` : `Setup and the ${firstDays()} paid`,
+    // P1135: the start date (the day after the payment lands in Stripe), on the ticket.
+    paid: (p ? `Setup ${usd0(p.setup)} · first month ${usd0(p.plan)} · ${firstDays()} of leads ${usd0(p.leads)}${L.card && L.card !== 'Card on file' ? ` · ${L.card}` : ''}` : `Setup and the ${firstDays()} paid`)
+      + (c.liveOn ? ` · ads go live ${liveDayWord(c.liveOn)}` : ''),
     states: 'Licence box ticked',
     hours: [c.signup?.hours?.length ? hoursText(c.signup.hours) : L.hours, zoneWord(c.signup?.tz) || L.tz].filter(Boolean).join(' · '),
     link: `${c.agentRef} in the link · campaign ${L.campaignId}`,
@@ -133,7 +136,7 @@ const okText = (key, c) => {
     app: 'App installed · test push answered',
   }[key]
 }
-// A passing check's title carries its facts: "Paid: setup + first 2 days ($2,022, Nov 10)", "States picked: TX, OK, LA".
+// A passing check's title carries its facts: "Paid: setup + first 4 days ($2,022, Nov 10)", "States picked: TX, OK, LA".
 function titleOf(x, c, ok, words) {
   const base = words[x.key] || x.label
   if (!ok) return base

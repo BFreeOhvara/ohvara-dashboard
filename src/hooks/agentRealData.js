@@ -365,6 +365,8 @@ function billingFromServer(d, pr) {
   if (v?.spend && v.spend.daily != null) out.spend = { daily: Math.round(v.spend.daily / 100) }
   if (v?.spend?.next != null && v.spend.next_from && v.spend.next !== v.spend.daily) out.pending = { daily: Math.round(v.spend.next / 100), starts: `${Math.round(v.spend.next / 100) > Math.round((v.spend.daily || 0) / 100) ? 'Up' : 'Down'} to $${Math.round(v.spend.next / 100)} a day from ${dayWord(v.spend.next_from)}` }
   if (v?.lead_product?.mode) out.take = { mode: v.lead_product.mode, hours: v.lead_product.hours, tz: v.lead_product.tz }
+  // P1135: the first day Fresh leads run (the day after the first payment lands); the go-live line shows until then.
+  if (v?.leads_live_on) out.liveOn = v.leads_live_on
   const p = d?.plan
   if (p?.pending?.tier) out.planNext = { key: p.pending.tier, on: p.pending.from ? dayWord(p.pending.from) : 'the next bill' }
   if (p?.upgrade?.status === 'failed') out.upgradeFailed = { to: tierLabel(p.upgrade.to), amount: (p.upgrade.cents || 0) / 100 }

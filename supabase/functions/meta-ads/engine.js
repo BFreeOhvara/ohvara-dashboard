@@ -10,7 +10,7 @@
 
 import {
   settingsOf, syncPlan, spendCap, retryAfterMs, campaignName, adLink, adName, URL_TAGS, insightRow, scoreAll, sevenDay,
-  proposeSwaps, pickCreative, capiEvent, tooOld, STATE_NAMES, templateDrift, nextMidnightCentral, DAY_MS,
+  proposeSwaps, pickCreative, capiEvent, tooOld, STATE_NAMES, templateDrift, adsetStart, DAY_MS,
 } from './rules.js'
 
 const errText = e => String(e?.message || e).slice(0, 400)
@@ -36,13 +36,17 @@ export async function tick(d) {
   return out
 }
 
-// c: { agent_id, run, daily_budget_cents, cap_cents, code, name, states, camp }
+// c: { agent_id, run, daily_budget_cents, cap_cents, code, name, states, camp, live_on, prepare }
+// P1135: prepare = the agent's first live day is still to come. The campaign is made then, left PAUSED, its ad set
+// starting at 12:00 AM Central that day; at midnight the hourly refresh turns run on and the next tick sets the budget,
+// cap and resumes it.
 export async function syncAgent(d, s, c) {
   const now = d.now()
   const camp = c.camp
-  const incomplete = c.run && (!camp?.campaign_id || !camp?.adset_id || !camp?.live_ad_id)
+  const prep = !c.run && !!c.prepare
+  const incomplete = (c.run || prep) && (!camp?.campaign_id || !camp?.adset_id || !camp?.live_ad_id)
   let steps = incomplete && !(camp?.status === 'error' && camp.next_try_at && Date.parse(camp.next_try_at) > now)
-    ? ['create', 'budget', 'cap', 'resume']
+    ? (c.run ? ['create', 'budget', 'cap', 'resume'] : ['create'])
     : syncPlan(c, camp, now)
   if (!incomplete && camp?.adset_id && c.run && !sameSet(camp.states || [], c.states || [])) steps = ['states', ...steps]
   if (!steps.length) {
@@ -148,8 +152,9 @@ export async function createCampaign(d, s, c, cur) {
     if (!cur.adset_id) throw new Error('Meta did not return the copied ad set')
     const t = (await d.graph.get(cur.adset_id, { fields: 'targeting' })).targeting || {}
     t.geo_locations = { regions, location_types: t.geo_locations?.location_types || ['home', 'recent'] }
-    // Leads start the next day: the ad set starts at the next midnight Central (Brayden, Dec 3).
-    await d.graph.post(cur.adset_id, { name, targeting: t, start_time: nextMidnightCentral(d.now()) })
+    // P1135: the ad set starts at 12:00 AM Central on the agent's first live day (made on the day itself: now).
+    const start = adsetStart(c.live_on, d.now())
+    await d.graph.post(cur.adset_id, { name, targeting: t, ...(start ? { start_time: start } : {}) })
     cur.states = c.states
     await d.store.campaignSaved(c.agent_id, cur.campaign_id, cur.adset_id, name)
   }

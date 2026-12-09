@@ -170,12 +170,15 @@ export const paidAhead = n => {
       { key: 'tonight', label: 'Tomorrow', day: n.tomorrow, status: t === 'paid' ? 'paid' : t === 'failed' ? 'failed' : 'tonight' },
     ].filter(d => d.day)
   }
-  const tomorrow = st(n?.tomorrow) === 'paid' ? 'paid' : 'failed'
-  // While a declined day is open, no new day is charged (its retries come first): the day after waits ('held').
+  // P1135 (4 days ahead): n.between = the paid days from tomorrow up to tonight's (3 of them); without it, tomorrow.
+  const between = n?.between?.length ? n.between : [n?.tomorrow]
+  const mid = between.map((day, i) => ({ key: i ? `ahead${i}` : 'tomorrow', label: i ? `In ${i + 1} days` : 'Tomorrow', day, status: st(day) === 'paid' ? 'paid' : 'failed' }))
+  // While a declined day is open, no new day is charged (its retries come first): tonight's waits ('held').
+  const held = mid.some(d => d.status === 'failed')
   return [
     { key: 'today', label: 'Today', day: n?.today, status: today },
-    { key: 'tomorrow', label: 'Tomorrow', day: n?.tomorrow, status: tomorrow },
-    { key: 'tonight', label: 'Day after', day: n?.forDay, status: tomorrow === 'failed' ? 'held' : 'tonight' },
+    ...mid,
+    { key: 'tonight', label: between.length > 1 ? `In ${between.length + 1} days` : 'Day after', day: n?.forDay, status: held ? 'held' : 'tonight' },
   ].filter(d => d.day)
 }
 // P1119: the first declined night (the agent's banner): its day, and the paid day before it (null = none: leads are

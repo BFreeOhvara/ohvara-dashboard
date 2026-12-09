@@ -2,6 +2,7 @@
 // from src/lib/products.js; this works out each product's state for one billing record, the quote lines, the remove
 // confirm words, the sample quote (the server's billing_product_quote shape, in cents) and the nav filter.
 
+import { aheadLine } from '../lib/liveDay.js'
 import { PRICES, SETTINGS, servicingOnlyPrice, tierFor } from '../lib/priceBook.js'
 import { ORDER, PRODUCTS, norm, monthly, navFor, afterRemove } from '../lib/products.js'
 import { REACT_DEFAULTS } from '../lib/reactivation.js'
@@ -82,8 +83,8 @@ export function quoteLines(q) {
     const spend = q.spend_cents || 0
     const fee = q.fee_cents || 0
     const rate = Number(q.fee_rate) > 0 ? Number(q.fee_rate) : spend > 0 ? fee / spend : 0
-    // P1119: the first charge pays tomorrow and the day after (campaigns start at the next midnight, so today has none).
-    const which = days === 1 ? 'first day (tomorrow)' : days === 2 ? 'first 2 days (tomorrow and the day after)' : `first ${days} days`
+    // P1135: the first charge pays the first 4 days the ads run (they start the day after the money lands).
+    const which = days === 1 ? 'first day' : `first ${days} days`
     out.push({ key: 'spend', label: `Lead spend, ${which}`, cents: spend })
     if (fee > 0) out.push({ key: 'desk', label: `Booking desk (${Math.round(rate * 100)}% of lead spend)`, cents: fee })
   }
@@ -93,13 +94,15 @@ export function quoteLines(q) {
 
 // P1119 (Brayden, Dec 3): under "Charged today" on a quote with lead spend: the nightly rhythm, and what a failed
 // payment means. Nothing when there's no lead spend (Servicing).
-export const FAIL_KEEPS_RUNNING = 'If a payment fails, your leads keep running through the day already paid while you fix it.'
+export const FAIL_KEEPS_RUNNING = 'If a payment fails, your leads keep running through the days already paid while you fix it.'
 export function aheadLines(q) {
   if (!q?.days?.length) return []
   const spend = q.spend_cents || 0
   const rate = Number(q.fee_rate) > 0 ? Number(q.fee_rate) : spend > 0 ? (q.fee_cents || 0) / spend : 0
   return [
     { key: 'nightly', text: `Then each night: 1 more day${rate > 0 ? ` + ${Math.round(rate * 100)}%` : ''}` },
+    // P1135: the one line that explains it
+    { key: 'ahead', text: aheadLine(q.days_ahead || q.days.length) },
     { key: 'failed', text: FAIL_KEEPS_RUNNING },
   ]
 }

@@ -12,7 +12,7 @@ import { setDay } from '../lib/agentSettings.js'
 const src = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 const ticket = (o = {}, launch = {}) => ({
-  name: 'Rachel Nguyen', agentRef: 'DS-R', states: ['AR', 'LA', 'MS', 'OK', 'TX'], lead: 'live', done: ['paid', 'campaign'], paid: { on: 'Today', days: 2 },
+  name: 'Rachel Nguyen', agentRef: 'DS-R', states: ['AR', 'LA', 'MS', 'OK', 'TX'], lead: 'live', done: ['paid', 'campaign'], paid: { on: 'Today', days: 4 },
   signup: { tier: 'leads', dailyCents: 6500, paidCents: 114100, setupCents: 29900, planCents: 69900, leadCents: 14300, paidOn: 'Today, 9:12 AM', paidShort: 'Nov 10',
     tz: 'America/Chicago', hours: [1, 2, 3, 4, 5].map(weekday => ({ weekday, start: '09:00', end: '17:00' })), live: true },
   launch: { linkRef: 'DS-R', campaignId: '1202', campaignRef: 'DS-R', testLead: { at: 'now', matchedRef: 'DS-R', by: 'link' }, licence: true, hours: '9:00 AM', tz: 'America/Chicago',
@@ -22,12 +22,12 @@ const ticket = (o = {}, launch = {}) => ({
 
 test('the launch checks are the plain steps, in order; no "checked" jargon anywhere', () => {
   assert.deepEqual(LAUNCH_CHECKS.map(x => x.label), [
-    'Paid: setup + first 2 days', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
+    'Paid: setup + first 4 days', 'States picked', 'Hours set', 'Ad link + campaign saved', 'Test lead arrived for this agent',
     'Test call reached the agent', 'App installed + test push answered',
   ])
   const all = launchChecks(ticket())
   assert.equal(all.ok, true)
-  assert.equal(all.list[0].label, 'Paid: setup + first 2 days ($1,141, Nov 10)')
+  assert.equal(all.list[0].label, 'Paid: setup + first 4 days ($1,141, Nov 10)')
   assert.equal(all.list[1].label, 'States picked: AR, LA, MS, OK, TX')
   assert.equal(all.list[2].text, 'Mon–Fri 9:00 AM to 5:00 PM · Central')
   for (const f of ['./setup.js', './screens/Setup.jsx', './data.js']) assert.doesNotMatch(src(f), /States and spend checked/, f)

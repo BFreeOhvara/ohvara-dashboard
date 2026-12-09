@@ -2,6 +2,7 @@ import { DeskInfo } from '../components/agent/DeskInfo'
 import { deskParts, monthlyEstimate } from '../lib/bookingDesk'
 import { SLIDER, TIERS, PAID_MIN_DAILY, SETUP_FEE, RECOMMENDED, MAX_DAILY, LEAD_FEE, feeWords, FEE_WHY, tierOf, dailyTotal, bandShare, expected, rangeWords, monthlyBill, slotsNeeded, nightlyFor } from './spendPlan'
 import { usd } from './motion'
+import { SETTINGS } from '../lib/priceBook.js'
 import './p878.css'
 import './p889.css'
 
@@ -51,7 +52,7 @@ export function SpendSliders({ spend, onSpend, plan, mode = 'both', id = 'sp', o
         <div className="pb-outs">{outs.map(([k, v]) => <div key={k}><small>{k}</small><b className="tp-num">{daily ? v : 'Off'}</b></div>)}</div>
       </div>
       <div className="sp-total">
-        <span className="tp-grow"><small>Charged each night, one day ahead</small><b className="tp-money">{money(night.total)}<small> = {deskParts(night.net, night.fee)}</small></b><small>About {rangeWords(ex.soldMonth)} sales a month · up to {money(max)} a day</small></span>
+        <span className="tp-grow"><small>Charged each night, {SETTINGS.daysAhead} days ahead</small><b className="tp-money">{money(night.total)}<small> = {deskParts(night.net, night.fee)}</small></b><small>About {rangeWords(ex.soldMonth)} sales a month · up to {money(max)} a day</small></span>
       </div>
       {band && TIERS.length > 1 ? <p className="bl-band-note">Your {band.tier.label} plan covers ${band.tier.from}–{band.tier.to ?? max} a day. To spend more, switch plan in Billing.</p> : !band && <TierBands daily={daily} />}
       {low && <p className="sp-warn" role="alert">Paid plans start at {money(PAID_MIN_DAILY)} a day. Pause instead if you need a break.</p>}
@@ -78,7 +79,7 @@ export function SpendSummary({ spend, plan, products = 'both', children, setup =
       <div className="pb-row sp-sum-total"><span>About a month</span><b className="tp-money">{money(bill.total)}</b></div>
       {setup && <div className="pb-row"><span>Setup, one time</span><b className="tp-money">{money(SETUP_FEE)}</b></div>}
       <p className="pb-note">Month to month. Cancel anytime: unspent lead spend credit is refunded{setup ? ', the setup fee isn’t' : ''}.</p>
-      {products !== 'servicing' && <p className="pb-note">Lead spend and the {feeWords} are charged to your card each night, one day ahead.</p>}
+      {products !== 'servicing' && <p className="pb-note">Lead spend and the {feeWords} are charged to your card each night, {SETTINGS.daysAhead} days ahead.</p>}
       {children}
     </div>
   )

@@ -1,0 +1,6 @@
+/* P1135 — the go-live line (GoLive1135.jsx), Overview and Billing, until the first live day. Tokens only (DESIGN.md). */
+.gl-note { display: flex; align-items: center; gap: 10px; border-color: var(--ov-data-a); background: var(--ov-data-a-tint); }
+.gl-note svg { flex: none; color: var(--ov-data-a); }
+.gl-note p { margin: 0; font-size: 14px; font-weight: 600; color: var(--ov-hi); }
+.bl-paid .gl-note { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--ov-data-a); border-radius: 12px; }
+.gl-note.is-phone { margin: 0 16px 12px; padding: 12px 14px; border: 1px solid var(--ov-data-a); border-radius: 14px; }

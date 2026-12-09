@@ -30,12 +30,25 @@ const chicago = (t, opts) => Object.fromEntries(new Intl.DateTimeFormat('en-US',
   .formatToParts(new Date(t)).map(p => [p.type, p.value]))
 export function nextMidnightCentral(now = Date.now()) {
   const p = chicago(now, { year: 'numeric', month: '2-digit', day: '2-digit' })
+  return midnightCentralOn(`${p.year}-${p.month}-${p.day}`, 1)
+}
+// 12:00 AM Central at the start of a 'YYYY-MM-DD' day (plus `add` days), as a UTC ISO time.
+export function midnightCentralOn(ymd, add = 0) {
+  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number)
   for (const off of [5, 6]) {
-    const t = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + 1, off)
+    const t = Date.UTC(y, m - 1, d + add, off)
     const h = chicago(t, { hour: '2-digit', minute: '2-digit' })
     if (Number(h.hour) === 0 && Number(h.minute) === 0) return new Date(t).toISOString()
   }
   throw new Error('could not work out midnight Central')
+}
+// P1135 (Brayden, Dec 8): the ads go live at 12:00 AM Central on the agent's first live day (the day after their first
+// payment lands in Stripe; agent_billing_plans.fresh_live_on). Still to come: the ad set starts then. Already here (the
+// campaign is made on the day itself): no start time, it runs now. No live day known (older agents): next midnight.
+export function adsetStart(liveOn, now = Date.now()) {
+  if (!liveOn) return nextMidnightCentral(now)
+  const t = midnightCentralOn(liveOn)
+  return Date.parse(t) > now ? t : null
 }
 
 export const STATE_NAMES = Object.fromEntries([

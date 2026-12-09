@@ -64,27 +64,28 @@ test('Settings › Licence and Your states use the same rule', () => {
   }
 })
 
-test('the first charge: tomorrow and the day after + 10%; then each night one more day', () => {
-  assert.equal(BILLING_SETTINGS.days_ahead, 2)
-  assert.equal(SETTINGS.daysAhead, 2)
-  assert.equal(firstDays(), 'first 2 days')
+test('the first charge (P1135: 4 days, was 2 in P1119) + 10%; then each night one more day', () => {
+  assert.equal(BILLING_SETTINGS.days_ahead, 4)
+  assert.equal(SETTINGS.daysAhead, 4)
+  assert.equal(firstDays(), 'first 4 days')
   const now = new Date(2026, 11, 3, 12)
   const q = sampleQuote({ picked: [], setupPaid: null, leadsSetupPaid: false }, { product: 'leads', tier: 'leads', daily: 100 }, now)
-  assert.deepEqual(q.days, ['2026-12-04', '2026-12-05'], 'tomorrow and the day after (today has no ads)')
-  assert.equal(q.total_cents, 29900 + 69900 + 20000 + 2000)
+  assert.equal(q.days.length, 4, 'four days of lead spend')
+  assert.equal(q.total_cents, 29900 + 69900 + 40000 + 4000)
   const rows = quoteLines({ ...q, fee_rate: 0.1 })
   assert.deepEqual(rows.map(r => [r.key, r.label, r.cents]), [
     ['setup', 'Setup (one time)', 29900],
     ['plan', 'Fresh leads plan, first month', 69900],
-    ['spend', 'Lead spend, first 2 days (tomorrow and the day after)', 20000],
-    ['desk', 'Booking desk (10% of lead spend)', 2000],
-    ['total', 'Charged today', 121800],
+    ['spend', 'Lead spend, first 4 days', 40000],
+    ['desk', 'Booking desk (10% of lead spend)', 4000],
+    ['total', 'Charged today', 143800],
   ])
   assert.deepEqual(aheadLines({ ...q, fee_rate: 0.1 }).map(l => l.text), [
     'Then each night: 1 more day + 10%',
-    'If a payment fails, your leads keep running through the day already paid while you fix it.',
+    'You’re always paid 4 days ahead so your ads never stop.',
+    'If a payment fails, your leads keep running through the days already paid while you fix it.',
   ])
-  assert.equal(FAIL_KEEPS_RUNNING, 'If a payment fails, your leads keep running through the day already paid while you fix it.')
+  assert.equal(FAIL_KEEPS_RUNNING, 'If a payment fails, your leads keep running through the days already paid while you fix it.')
   assert.deepEqual(aheadLines({ label: 'Servicing', days: [], total_cents: 49900 }), [], 'no lead spend, no nightly lines')
   // the drawer shows them under Charged today
   const ui = src('./template/Products955.jsx')
@@ -132,6 +133,6 @@ test('the banner sits on every agent page (desktop and phone), with Update card 
   // the database words (push + email), never a text
   const sql = src('../supabase/migrations/302_p1119_states_buffer.sql')
   assert.match(sql, /'Your card was declined\. Your leads keep running through ' \|\| to_char\(c\.for_day - 1, 'Dy, Mon FMDD'\)/)
-  assert.match(sql, /update public\.billing_settings set days_ahead = 2/)
+  assert.match(sql, /update public\.billing_settings set days_ahead = 2/) // P1135 (311) later made it 4
   assert.doesNotMatch(sql, /sms|twilio/i)
 })

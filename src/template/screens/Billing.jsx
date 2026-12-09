@@ -24,6 +24,8 @@ import { billDay } from '../../lib/planChange'
 import { useProductPanel } from '../useProductPanel'
 import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
+import { aheadLine } from '../../lib/liveDay.js'
+import { GoLiveNote } from '../GoLive1135'
 import { reactPer, REACT_PRICE_LINE } from '../../lib/reactivation.js'
 import { TeamCard } from '../Team1120'
 import { StartTeamCard, TeamPaysCard } from '../Agency1131'
@@ -266,8 +268,8 @@ function OtherPlans({ tierNow, daily, month, pending, onSwitch }) {
   )
 }
 
-// P910 — one paid day in hand: today and tomorrow are paid; each evening the day after tomorrow is charged. A day that
-// isn't paid when it starts brings no new leads (the ads never run on it).
+// P910 — paid days in hand (P1135: 4 ahead): today and the next days are paid; each evening one more day is charged. A
+// day that isn't paid when it starts brings no new leads (the ads never run on it).
 function PaidAhead({ days }) {
   return (
     <ol className="bl-ahead" aria-label="Paid days">
@@ -413,7 +415,7 @@ export default function Billing() {
   const save = () => {
     if (!spendOk('paid', spend)) return
     // P1118: real = lead_product_set; the new spend starts tomorrow and is charged tonight. A refusal shows its own note.
-    if (real) { Promise.resolve(setSpend(spend)).then(ok => { if (ok) note(`Lead spend set to ${money(dailyTotal(spend))} a day from tomorrow. It's charged tonight, one day ahead`) }); return }
+    if (real) { Promise.resolve(setSpend(spend)).then(ok => { if (ok) note(`Lead spend set to ${money(dailyTotal(spend))} a day from tomorrow. It's charged each night, ${SETTINGS.daysAhead} days ahead`) }); return }
     setSpend(spend)
     note(`Lead spend set to ${money(dailyTotal(spend))} a day. Starts with the next unpaid day. Sample only, nothing was charged`)
   }
@@ -533,10 +535,12 @@ export default function Billing() {
       {leads && <>
       <div className="fx-s5 bl-side">
       <section className="fx-tile bl-paid" style={{ '--i': 3 }} aria-label="Paid ahead">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>{SETTINGS.daysAhead > 1 ? 'One paid day always in hand' : 'Each day is paid the evening before'}</p></span><Chip tone={running && !unpaid ? 'green' : 'mute'}>{b.cancel ? `Ending ${b.cancel.on}` : b.paused ? 'Paused' : noCard ? 'No card' : unpaid ? 'Fix card' : 'Leads running'}</Chip></header>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Paid ahead</h2><p>{SETTINGS.daysAhead > 1 ? aheadLine(SETTINGS.daysAhead) : 'Each day is paid the evening before'}</p></span><Chip tone={running && !unpaid ? 'green' : 'mute'}>{b.cancel ? `Ending ${b.cancel.on}` : b.paused ? 'Paused' : noCard ? 'No card' : unpaid ? 'Fix card' : 'Leads running'}</Chip></header>
+        {/* P1135: until the first live day, the day the leads start (the day only, never a time) */}
+        <GoLiveNote />
         <PaidAhead days={n.ahead} />
         <p className="pb-note">{SETTINGS.daysAhead > 1
-          ? <>Each evening at 8 PM we charge the day after tomorrow, so tomorrow is always paid. If a card is declined, tomorrow still runs; a day that isn{'’'}t paid by the time it starts brings no new leads.</>
+          ? <>Each evening at 8 PM we charge one more day, {SETTINGS.daysAhead} days out, so the next {SETTINGS.daysAhead} days are always paid. If a card is declined, the paid days still run; a day that isn{'’'}t paid by the time it starts brings no new leads.</>
           : <>Each evening at 8 PM we charge tomorrow. If your card is declined, we try again at 8 AM; a day that isn{'’'}t paid by the time it starts brings no new leads.</>} Spend a day didn{'’'}t use comes off the next charge.</p>
         {b.paused && <div className="sp-paused"><b>Paused {b.paused.until ? `until ${b.paused.until}` : 'until you resume'}</b><small>{b.paused.until ? 'It resumes by itself. We remind you 2 days before.' : 'New leads start the day after you resume.'}</small>
           <span className="tp-row tp-wrap">{b.paused.until && <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('pause')}>Extend</button>}<button type="button" className="tp-primary fx-accent" onClick={() => { resume(); note('Resumed. New leads start tomorrow') }}><PlayCircle size={15} />Resume now</button></span></div>}
@@ -565,7 +569,7 @@ export default function Billing() {
         <header className="fx-tile-h"><span className="tp-grow"><h2>Your booking hours</h2><p>When clients can book a call with you. Live transfers ring you whenever Taking live transfers is on; when it’s off, we book callers for your next open time.</p></span></header>
         <p className="bl-hours"><Clock3 size={16} aria-hidden="true" /><b>{liveHoursText(b.take.hours)}</b></p>
         <div className="tp-row tp-wrap bl-take-save">
-          <p className="pb-note tp-grow">{money(dailyTotal(b.spend))} a day plus the {feeWords}, charged a day ahead. Change the spend with Edit plan.</p>
+          <p className="pb-note tp-grow">{money(dailyTotal(b.spend))} a day plus the {feeWords}, charged each night, {SETTINGS.daysAhead} days ahead. Change the spend with Edit plan.</p>
           <Link to={`${paths.settings()}?tab=calls`} className="tp-btn ov-ghost">Change your hours</Link>
         </div>
       </section>

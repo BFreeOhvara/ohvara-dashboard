@@ -142,6 +142,23 @@ export const productOf = (c: Charge) =>
     : c.kind === 'dialer_month' || c.kind === 'dialer_overage' ? 'ohvara_dialer'
     : c.kind === 'agency_month' ? 'ohvara_agency' : c.kind === 'agency_sponsor' ? 'ohvara_agency_team' : 'ohvara_lead_spend'
 
+// P1135: when the money from a payment lands in our Stripe balance (the balance transaction's available_on, a UTC date).
+// Fresh leads go live the day after it lands. Only the start payments need it (sign-up, adding Fresh leads), and
+// only when they carry lead spend. Any trouble reading it gives null: the database then estimates 2 business days.
+export const needsLanding = (c: Charge) => (c.kind === 'signup' || c.kind === 'product_add') && (c.spend_cents ?? 0) > 0
+export async function fundsLandOn(stripe: Stripe, pi: any): Promise<string | null> {
+  try {
+    let bt = pi?.latest_charge?.balance_transaction
+    if (!bt?.available_on) {
+      const id = typeof pi?.latest_charge === 'string' ? pi.latest_charge : pi?.latest_charge?.id
+      if (!id) return null
+      bt = (await stripe('GET', `charges/${id}`, { 'expand[]': 'balance_transaction' }))?.balance_transaction
+    }
+    const t = Number(bt?.available_on)
+    return Number.isFinite(t) && t > 0 ? new Date(t * 1000).toISOString().slice(0, 10) : null
+  } catch { return null }
+}
+
 async function chargeOne(store: Store, stripe: Stripe, c: Charge, liveOk = false) {
   let pi: any = null
   try {
@@ -175,6 +192,11 @@ async function chargeOne(store: Store, stripe: Stripe, c: Charge, liveOk = false
     return { left: c.id, error: String((e as Error)?.message || e) }
   }
   const o = outcomeOf(pi, liveOk)
+  if (o.status === 'paid' && needsLanding(c)) {
+    const on = await fundsLandOn(stripe, pi)
+    // never let this stop the result being recorded (the money is already taken)
+    if (on) await Promise.resolve(store.rpc('lead_spend_funds_landing', { p_id: c.id, p_available_on: on })).catch(() => null)
+  }
   const r = await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: o.status, p_pi: pi?.id ?? null, p_failure: o.failure ?? null })
   return { ...(r || {}), status: r?.status ?? o.status, pi: pi?.id ?? null, failure: o.failure ?? null }
 }

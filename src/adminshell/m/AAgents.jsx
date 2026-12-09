@@ -146,7 +146,7 @@ export function AAgent({ id }) {
         <div className="ma-row"><span className="ma-grow"><b>Plan</b><small>{plan.label}</small></span><span className="ma-val tp-money">{money(planPriceOf(a, PLANS))}/mo</span></div>
         <div className="ma-row"><span className="ma-grow"><b>Next bill</b><small>{a.billing.next || 'Not set'}</small></span>{charge && <span className="ma-val tp-money">{money(charge.total)}</span>}</div>
         <div className="ma-row"><span className="ma-grow"><b>Card</b><small>{a.billing.card || a.billing.method || 'None on file'}</small></span></div>
-        {leadsBuyer && <div className="ma-row"><span className="ma-grow"><b>Lead spend</b><small>{a.paused ? 'Paused' : 'Charged each night, one day ahead'}</small></span><span className="ma-val tp-money">{money(a.spend)}/day</span></div>}
+        {leadsBuyer && <div className="ma-row"><span className="ma-grow"><b>Lead spend</b><small>{a.paused ? 'Paused' : 'Charged each night, 4 days ahead'}</small></span><span className="ma-val tp-money">{money(a.spend)}/day</span></div>}
       </div>
       <p className="ma-note">Plan and price changes are done on the desktop.</p>
       <p className="ma-cap is-out">Access</p>

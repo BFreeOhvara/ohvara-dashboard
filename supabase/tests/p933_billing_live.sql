@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(48);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', 'p933_' || u.n || '@example.invalid',
@@ -77,14 +77,17 @@ select is((pg_temp.last(pg_temp.a(), 'signup')).status, 'paid', 'c2 paid');
 select ok((select setup_paid_at is not null and paid_start = date '2026-11-09' and tier_key = 'growth' from public.agent_billing_plans where agent_id = pg_temp.a()), 'c3 setup paid, bill date Nov 9, Growth');
 select is((select billing_status from public.profiles where id = pg_temp.a()), 'active', 'c4 billing active');
 select ok(public.servicing_active(pg_temp.a()) and public.leads_active(pg_temp.a()), 'c5 the portal opens (servicing and leads on)');
-select is((select count(*)::int from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and status = 'paid' and for_day in ('2026-11-10', '2026-11-11')), 2, 'c6 Nov 10 and 11 are paid days');
-select ok(public.lead_spend_day_paid(pg_temp.a(), '2026-11-10') and public.lead_spend_day_paid(pg_temp.a(), '2026-11-11'), 'c7 the ads run those days');
-select is((select note from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and for_day = '2026-11-10'),
-  'Lead spend for Tue, Nov 10: $100.00 to your ads · $12.00 booking desk · paid with your sign-up', 'c8 a nightly row''s words');
+select is((select count(*)::int from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and status = 'paid' and for_day in ('2026-11-13', '2026-11-14')), 2, 'c6 Nov 13 and 14 are paid days (P1135: paid Mon Nov 9, Veterans Day skipped, lands Thu 12, live Fri 13)');
+select ok(public.lead_spend_day_paid(pg_temp.a(), '2026-11-13') and public.lead_spend_day_paid(pg_temp.a(), '2026-11-14'), 'c7 the ads run those days');
+select is((select note from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and for_day = '2026-11-13'),
+  'Lead spend for Fri, Nov 13: $100.00 to your ads · $12.00 booking desk · paid with your sign-up', 'c8 a nightly row''s words');
 select is(public.lead_spend_nightly('2026-11-09'), 0, 'c9 tonight charges nothing more (both days are paid)');
 select ok(not exists (select 1 from public.notifications where profile_id = pg_temp.a() and type = 'billing_charged' and title = 'You''re all set'), 'c10 no You''re all set notice (P1023: not on the list)');
-select is((public.lead_spend_nightly('2026-11-10')), 1, 'c11 the next evening charges Nov 12 as usual');
-select is((select note from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and for_day = '2026-11-12'), 'Lead spend for Thu, Nov 12: $100.00 to your ads · $12.00 booking desk', 'c12 nightly words: no "+ 12%"');
+select is((public.lead_spend_nightly('2026-11-10')), 0, 'c11a P1135: nothing charged before the night the ads go live');
+select pg_temp.day('2026-11-13');
+select is((public.lead_spend_nightly('2026-11-13')), 1, 'c11 the night they go live charges Nov 15 as usual');
+select is((select note from public.lead_spend_charges where agent_id = pg_temp.a() and kind = 'nightly' and for_day = '2026-11-15'), 'Lead spend for Sun, Nov 15: $100.00 to your ads · $12.00 booking desk', 'c12 nightly words: no "+ 12%"');
+select pg_temp.day('2026-11-09');
 select throws_ok($$ select public.billing_signup_start('growth', 10000, pg_temp.a()) $$, 'P0001', 'You''ve already signed up', 'c13 no second sign-up');
 
 -- ── d. servicing only; a declined sign-up ───────────────────────────────────

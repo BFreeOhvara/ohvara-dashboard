@@ -16,6 +16,7 @@ import { AllClear } from '../AllClear'
 import { CountUp } from '../motion'
 import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
+import { GoLiveNote } from '../GoLive1135'
 import { useProducts } from '../useProducts'
 import { NeedCard } from '../NeedsNow'
 import { useNeedAction } from '../needAction'
@@ -231,6 +232,8 @@ export default function Overview() {
       <div className="fx-ovl-side">
         <AddLeadsCard />
         {/* P1119: what the agent's lead spend brought in, 7 or 30 days (real data only) */}
+        {/* P1135: the go-live line (lib/liveDay.js) until the first live day */}
+        {has('leads') && <GoLiveNote i={3} />}
         {has('leads') && <FreshLeadsCard i={3} />}
         {/* P917: no live-call cards here; a live call waiting for its result is a to-do (and pinned on Leads) */}
         <section className={`fx-tile fx-ovl-needs ${needs.now.length ? 'is-deep' : 'is-clear'}`} style={{ '--i': 4 }} aria-label="Your to-dos">

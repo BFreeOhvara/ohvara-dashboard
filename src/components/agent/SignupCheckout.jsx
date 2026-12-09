@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Check, CreditCard, Loader2, Lock, AlertCircle, PhoneIncoming, Users, RotateCcw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { cardCheck, signupPay, signupQuote } from '../../lib/leadSpend'
-import { BOOK, pricesOf, bandText } from '../../lib/priceBook'
+import { BOOK, pricesOf, bandText, SETTINGS } from '../../lib/priceBook'
 import { deskParts, monthlyEstimate } from '../../lib/bookingDesk'
 import { DeskInfo } from './DeskInfo'
 import { SignupDetails } from './SignupDetails'
@@ -96,7 +96,7 @@ function PlanPicker({ plan, onPlan, daily, onDaily, rate }) {
             aria-valuetext={`${money(daily)} a day`} />
           <div className="sc-spend-ends"><span>{money(lo)}</span><span>{money(hi)}</span></div>
           <p className="sc-est" data-testid="sc-estimate">{est.text}</p>
-          <p className="sc-sub">Charged each night, one day ahead. Change it any time in Billing. <DeskInfo rate={rate} /></p>
+          <p className="sc-sub">Charged each night, {SETTINGS.daysAhead} days ahead. Change it any time in Billing. <DeskInfo rate={rate} /></p>
         </div>
       )}
     </div>
@@ -122,12 +122,12 @@ function Summary({ quote, rate, picked }) {
       {lines.map(l => <div key={l.key} className="lk-sum"><span>{l.label}</span><span className="lk-money">{cents(l.cents)}</span></div>)}
       {days > 0 && (
         <div className="lk-sum sc-lead">
-          <span>{days === 1 ? 'First day of leads (tomorrow)' : days === 2 ? 'First 2 days of leads (tomorrow and the day after)' : `First ${days} days of leads`}<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
+          <span>{days === 1 ? 'First day of leads' : `First ${days} days of leads`}<small>{deskParts(quote.spend_cents / 100, quote.fee_cents / 100)}</small></span>
           <span className="lk-money">{cents(quote.spend_cents + quote.fee_cents)}</span>
         </div>
       )}
       <div className="lk-sum sc-total"><span>Charged today</span><span className="lk-money" data-testid="sc-total">{cents(quote.total_cents)}</span></div>
-      {/* P1119: then one more day each night; a failed payment never stops a paid day */}
+      {/* P1119: then one more day each night; P1135: always 4 days ahead; a failed payment never stops a paid day */}
       {aheadLines({ ...quote, fee_rate: quote.fee_rate ?? rate }).map(l => <p key={l.key} className="sc-sub" data-line={l.key}>{l.text}</p>)}
       {days > 0 && <p className="sc-sub"><DeskInfo rate={rate} /></p>}
       {picked.includes('reactivation') && <p className="sc-sub">Your own leads: nothing today. {REACT_PRICE_LINE}</p>}

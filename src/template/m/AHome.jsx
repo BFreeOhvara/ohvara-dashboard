@@ -17,6 +17,7 @@ import { usd } from '../motion'
 import { paths } from '../paths'
 import { targetOf } from '../../lib/deedstoneCall'
 import { AddLeadsCard } from '../Products955'
+import { GoLiveNote } from '../GoLive1135'
 import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
 import { AllClear } from '../AllClear'
@@ -228,6 +229,8 @@ export default function AHome() {
         {items.length > 2 && <button type="button" className="ma-pillbtn is-tone is-apricot ma-press" onClick={() => app.openSub('needs')}>View all {items.length}<ChevronRight size={18} aria-hidden="true" /></button>}
       </section>
 
+      {/* P1135: the go-live line until the first live day */}
+      <GoLiveNote className="is-phone ma-rise" />
       <AddLeadsCard className="ma-suggest" />
 
       <div className="ma-week ma-rise" style={rise(4)}>

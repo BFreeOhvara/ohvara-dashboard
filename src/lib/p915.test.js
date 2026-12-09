@@ -36,7 +36,7 @@ const facts = (o = {}) => ({
 })
 
 test('the server\'s launch facts pass the same six checks on the Setup page', () => {
-  const t = { name: 'Owen Fisher', done: ['paid', 'states', 'campaign'], paid: { days: 2 }, ...launchOf({ checks: { facts: facts() } }, ['paid', 'states', 'campaign']) }
+  const t = { name: 'Owen Fisher', done: ['paid', 'states', 'campaign'], paid: { days: 4 }, ...launchOf({ checks: { facts: facts() } }, ['paid', 'states', 'campaign']) }
   assert.equal(t.agentRef, 'DS-OWEN')
   assert.equal(launchChecks(t).ok, true)
   const noCall = { ...t, ...launchOf({ checks: { facts: facts({ launch: { ...facts().launch, testCall: null } }) } }) }

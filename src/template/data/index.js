@@ -12,6 +12,8 @@ import { planChange, upgradeLabel, shortDate } from '../../lib/planChange.js'
 // P901: sample invoices use the price book's plan price, never a number of their own (P1116: the one Fresh leads plan).
 const PLAN = TIERS[0]
 const GROWTH = PLAN.monthly
+// P1135: the sample week's days after today (Mon, Nov 2), for 4 days paid ahead.
+const AHEAD_DAYS = ['Tue, Nov 3', 'Wed, Nov 4', 'Thu, Nov 5', 'Fri, Nov 6', 'Sat, Nov 7', 'Sun, Nov 8']
 import { DEFAULT_LIVE_HOURS } from '../../lib/leadSplit.js'
 import { formatPhone } from '../phoneMask.js'
 import { answerCheck, markLapsed } from '../../lib/clientCheck.js'
@@ -354,17 +356,22 @@ const seed = {
     // P923: live = live calls that reached the agent this week (bought.week.transferred); delivered = booked + live.
     // P991: ?pace=ahead | on | behind previews the card on Friday noon with 13, 6 or 3 delivered.
     booked: sampleAgent().none ? 0 : (PACE_PREVIEW?.[0] ?? 4), live: sampleAgent().none ? 0 : (PACE_PREVIEW?.[1] ?? 2), usual: 5,
+    // P1135: ?start=soon previews the go-live line (first live day Fri, Nov 6; sample today is Mon, Nov 2).
+    liveOn: param('start') === 'soon' ? '2026-11-06' : null,
     nightly: {
       // P910: one paid day ahead. Today (Mon) and tomorrow (Tue) are paid; tonight charges the day after tomorrow
       // (Wed). ?billing=failed: last night's charge for Tue was declined, so Tue runs no ads unless it's paid first.
       // P1116: days_ahead 1: tonight charges Tue (tomorrow); ?billing=failed: tonight's charge for Tue was declined.
-      at: 'Tonight, 8 PM', today: 'Mon, Nov 2', tomorrow: 'Tue, Nov 3', forDay: SETTINGS.daysAhead > 1 ? 'Wed, Nov 4' : 'Tue, Nov 3',
+      // P1135: days_ahead 4: Tue, Wed and Thu are paid; tonight charges Fri (n.between = the paid days in between).
+      at: 'Tonight, 8 PM', today: 'Mon, Nov 2', tomorrow: 'Tue, Nov 3', forDay: AHEAD_DAYS[Math.max(0, SETTINGS.daysAhead - 1)] || 'Tue, Nov 3',
+      between: SETTINGS.daysAhead > 2 ? AHEAD_DAYS.slice(0, SETTINGS.daysAhead - 1) : null,
       nights: [
         { day: 'Sat, Oct 31', spend: 100, delivered: 100, status: 'paid' },
         { day: 'Sun, Nov 1', spend: 100, delivered: 96, status: 'paid' },
         { day: 'Mon, Nov 2', spend: 100, delivered: null, status: 'paid' },
         ...(SETTINGS.daysAhead > 1 || param('billing') === 'failed'
           ? [{ day: 'Tue, Nov 3', spend: 100, delivered: null, status: param('billing') === 'failed' ? 'failed' : 'paid' }] : []),
+        ...AHEAD_DAYS.slice(1, Math.max(1, SETTINGS.daysAhead - 1)).map(day => ({ day, spend: 100, delivered: null, status: 'paid' })),
       ],
     },
     card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: param('card') !== 'none' && !SAMPLE_NONE },

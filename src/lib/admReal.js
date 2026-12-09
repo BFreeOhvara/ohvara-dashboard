@@ -319,7 +319,7 @@ export function launchOf(row, done = [], now = Date.now()) {
     testCall: L.testCall ? { at: when(L.testCall.at), by: L.testCall.by || 'VA' } : null,
     testCallAsked: f.testCallAskedAt ? when(f.testCallAskedAt) : '',
   }
-  const out = { agentRef: f.agentRef, lead: f.lead === 'live' ? 'live' : 'appointment', states: f.states || [], statesNeeded: f.statesNeeded ?? null, launch, launchState: f.state || 'off' }
+  const out = { agentRef: f.agentRef, lead: f.lead === 'live' ? 'live' : 'appointment', states: f.states || [], statesNeeded: f.statesNeeded ?? null, liveOn: f.liveOn || null, launch, launchState: f.state || 'off' }
   // P941: the sign-up block (migration 264): plan, daily spend, the sign-up charge and when, hours, time zone, transfers.
   const S = f.signup
   if (S) {

@@ -119,10 +119,10 @@ test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today
   assert.equal(ld.label, 'Fresh leads')
   assert.equal(ld.setup_cents, 29900)
   assert.equal(ld.plan_cents, 69900)
-  assert.equal(ld.days.length, 2, 'first paid days = SETTINGS.daysAhead (2, P1119)')
-  assert.equal(ld.spend_cents, 20000)
-  assert.equal(ld.fee_cents, 2000)
-  assert.equal(ld.total_cents, 29900 + 69900 + 20000 + 2000)
+  assert.equal(ld.days.length, 4, 'first paid days = SETTINGS.daysAhead (4, P1135)')
+  assert.equal(ld.spend_cents, 40000)
+  assert.equal(ld.fee_cents, 4000)
+  assert.equal(ld.total_cents, 29900 + 69900 + 40000 + 4000)
   // An old saved key (v3's 'growth') reads as the one plan.
   assert.equal(sampleQuote(rx, { product: 'leads', tier: 'growth', daily: 100 }, now).plan_cents, 69900)
   // P1116: Leads while Servicing runs is the full Leads price (no difference), and no second setup.
@@ -132,7 +132,7 @@ test('P990 sampleQuote: no days. Nothing monthly: full price today, renews today
   assert.equal(upq.from_label, null)
   assert.equal(upq.setup_cents, 0, 'one setup per account')
   assert.equal(upq.plan_cents, 69900, 'the full $699, not the difference from Servicing')
-  assert.equal(upq.total_cents, 69900 + 20000 + 2000)
+  assert.equal(upq.total_cents, 69900 + 40000 + 4000)
   assert.equal(upq.bill_to, '2026-12-13', 'its own billing day, a month from today')
   assert.equal(sampleQuote(rx, { product: 'reactivation' }).total_cents, 0)
   assert.equal(nextMonth('2027-01-31'), '2027-02-28', 'the 31st renews on the last day of a short month')
@@ -145,7 +145,7 @@ test('P990 quoteLines: setup, the first month (or the difference), first days of
   // P1114b: the leads row split into lead spend and the booking desk
   assert.deepEqual(rows.map(r => r.key), ['setup', 'plan', 'spend', 'desk', 'total'])
   assert.equal(rows[1].label, 'Growth plan, first month')
-  assert.equal(rows[2].label, 'Lead spend, first 2 days (tomorrow and the day after)')
+  assert.equal(rows[2].label, 'Lead spend, first 2 days')
   assert.equal(rows[2].cents, 20000)
   assert.equal(rows[3].label, 'Booking desk (12% of lead spend)')
   assert.equal(rows[3].cents, 2400)

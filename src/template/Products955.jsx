@@ -6,7 +6,7 @@ import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
 import { PRODUCTS } from '../lib/products.js'
-import { PRICES, bandText, tierFor } from '../lib/priceBook.js'
+import { PRICES, bandText, tierFor, SETTINGS } from '../lib/priceBook.js'
 import { DeskInfo } from '../components/agent/DeskInfo'
 import { SignupDetails } from '../components/agent/SignupDetails'
 import { emptyDetails, fromSaved, detailsMissing, NOT_TAKING } from '../lib/signupDetails'
@@ -224,7 +224,7 @@ export function LeadsDrawer({ open, onClose }) {
           <input id="pr-daily" className="pb-range bl-range" type="range" min={lo} max={hi} step={5} value={v}
             style={{ '--w': hi > lo ? (v - lo) / (hi - lo) : 0 }} aria-valuetext={PRICES.oneTier ? `$${v} a day` : `$${v} a day, ${t.label} plan`} onChange={e => setDaily(Number(e.target.value))} />
           <div className="bl-spend-scale" aria-hidden="true"><small>${lo}</small><small>${hi}</small></div>
-          <p className="pb-note">Charged each night, one day ahead. Change it any time in Billing. <DeskInfo rate={PRICES.leadFee} /></p>
+          <p className="pb-note">Charged each night, {SETTINGS.daysAhead} days ahead. Change it any time in Billing. <DeskInfo rate={PRICES.leadFee} /></p>
         </div>
       </div>
       <SignupDetails value={details} onChange={setDetails} notTaking={notTaking} missing={missing} />
