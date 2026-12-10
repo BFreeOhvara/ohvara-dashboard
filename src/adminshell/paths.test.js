@@ -41,7 +41,7 @@ test('page keys and titles', () => {
   assert.equal(admPageOf('/admin/more'), 'settings')
   assert.equal(admPageOf('/admin/payouts'), 'billing')
   assert.equal(admPageOf('/admin/nope'), null)
-  assert.deepEqual(admTitleOf('team'), ['Who serves', 'Fulfillment team'])
+  assert.equal(admTitleOf('team'), 'Fulfillment team')
   assert.deepEqual(admTitleOf('nope'), admTitleOf('overview'))
 })
 

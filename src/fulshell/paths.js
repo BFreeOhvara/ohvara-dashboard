@@ -39,9 +39,9 @@ export const FUL_TABS = [
 ]
 
 const TITLES = {
-  today: ['Your day', 'Today'], calls: ['Cancellations', 'Calls'], clients: ['Your book', 'Clients'],
-  servicing: ['Client care', 'Servicing'], pay: ['What you earned', 'Pay'], messages: ['Team', 'Messages'], settings: ['Account', 'Settings'],
-  more: ['Account', 'More'],
+  today: 'Today', calls: 'Calls', clients: 'Clients',
+  servicing: 'Servicing', pay: 'Pay', messages: 'Messages', settings: 'Settings',
+  more: 'More',
 }
 
 // Which page a location is ('today', 'queue', ...), or null for an address outside the shell.

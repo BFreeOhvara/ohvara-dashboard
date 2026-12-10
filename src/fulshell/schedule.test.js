@@ -10,8 +10,8 @@ test('six VA tabs: Overview, Calendar, Clients, Schedule, Pay, Training', () => 
   assert.equal(FUL_TABS.some(([k]) => k === 'calls' || k === 'servicing'), false)
   assert.equal(FUL.calendar, '/fulfillment/calendar')
   assert.equal(FUL.schedule, '/fulfillment/schedule')
-  assert.deepEqual(fulTitleOf('calendar'), ['Your booked calls', 'Calendar'])
-  assert.deepEqual(fulTitleOf('schedule'), ['Your hours', 'Schedule'])
+  assert.equal(fulTitleOf('calendar'), 'Calendar')
+  assert.equal(fulTitleOf('schedule'), 'Schedule')
   assert.ok(FUL_ROUTES.some(([k, p]) => k === 'calendar' && p === '/fulfillment/calendar/:id'))
 })
 

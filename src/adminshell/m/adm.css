@@ -155,3 +155,8 @@
 .am-jump b { font-size: 15px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .am-idle { display: block; margin: 10px auto 0; padding: 8px 14px; min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--ma-mute, inherit); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .am-idle.is-on { background: var(--ma-glass); color: var(--ma-ink); }
+
+/* P1145: Agents split into Our team · Agencies · Solo agents. Each team's line under its heading, the leader tagged. */
+.am-split1145 > button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.am-split-sub { margin: -4px 4px 8px; font-size: 12.5px; line-height: 1.35; color: var(--ov-mute); }
+.am-lead { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 600; vertical-align: 1px; color: var(--ov-data-a); background: var(--ov-data-a-tint); }

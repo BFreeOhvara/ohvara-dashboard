@@ -346,7 +346,7 @@ export default function AdminFrame() {
         <div className={`tp-head fx-head${page.leaving ? ' is-leaving' : ''}${layout === 'messages' ? ' is-quiet' : ''}`} key={`h-${page.key}`}>
           <RollTitle lines={title} />
           {stats.length > 0 && layout !== 'messages' && (
-            <ul className="fx-kpis" aria-label={`${title[1]} at a glance`}>
+            <ul className="fx-kpis" aria-label={`${title} at a glance`}>
               {stats.map(s => (
                 <li key={s.label}>
                   <span className="fx-kpi-ic"><s.icon size={17} aria-hidden="true" /></span>

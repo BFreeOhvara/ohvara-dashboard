@@ -80,19 +80,19 @@ test('paths work with no window at all', () => {
 
 test('tabOf and titleOf accept a location from either address', () => {
   const cases = [
-    ['/', '/agent', 'overview', ['Today', 'Overview']],
-    ['/leads', '/agent/leads', 'leads', ['Your', 'Leads']],
-    ['/leads/abc', '/agent/inbounds/abc', 'leads', ['Your', 'Leads']],
-    ['/calendar', '/agent/calendar', 'calendar', ['This week', 'Calendar']],
-    ['/clients', '/agent/clients', 'clients', ['Your book', 'Clients']],
-    ['/clients/c1', '/agent/clients/c1', 'clients', ['Your book', 'Clients']],
-    ['/submit', '/agent/submit', null, ['New sale', 'Submit']],
-    ['/request-service', '/agent/request-service', null, ['Servicing', 'Request a service']],
-    ['/messages', '/messages', null, ['Team', 'Messages']],
-    ['/activity', '/agent/activity', 'activity', ['What happened', 'Activity']],
-    ['/billing', '/agent/billing', 'billing', ['Your plan', 'Billing']],
-    ['/settings', '/settings', null, ['Account', 'Settings']],
-    ['/more', '/agent/more', null, ['Account', 'More']],
+    ['/', '/agent', 'overview', 'Overview'],
+    ['/leads', '/agent/leads', 'leads', 'Leads'],
+    ['/leads/abc', '/agent/inbounds/abc', 'leads', 'Leads'],
+    ['/calendar', '/agent/calendar', 'calendar', 'Calendar'],
+    ['/clients', '/agent/clients', 'clients', 'Clients'],
+    ['/clients/c1', '/agent/clients/c1', 'clients', 'Clients'],
+    ['/submit', '/agent/submit', null, 'Submit'],
+    ['/request-service', '/agent/request-service', null, 'Request a service'],
+    ['/messages', '/messages', null, 'Messages'],
+    ['/activity', '/agent/activity', 'activity', 'Activity'],
+    ['/billing', '/agent/billing', 'billing', 'Billing'],
+    ['/settings', '/settings', null, 'Settings'],
+    ['/more', '/agent/more', null, 'More'],
   ]
   for (const [tpl, real, tab, title] of cases) {
     for (const p of [tpl, real]) {
@@ -101,7 +101,7 @@ test('tabOf and titleOf accept a location from either address', () => {
       assert.equal(layoutOf(p), tpl === '/' ? 'overview' : tpl.split('/')[1], `layoutOf ${p}`)
     }
   }
-  assert.deepEqual(titleOf('/nope'), ['Today', 'Overview'])
+  assert.equal(titleOf('/nope'), 'Overview')
 })
 
 test('isShellPath', () => {

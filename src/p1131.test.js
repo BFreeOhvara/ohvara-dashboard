@@ -134,7 +134,7 @@ test('wiring: Billing, Settings, Team page, both shells and admin show the agenc
   assert.match(team, /<JoinAgency \/>/)
   assert.match(read('./template/TemplateFrame.jsx'), /<AgencyDueBanner \/>/)
   assert.match(read('./template/m/MobileFrame.jsx'), /<AgencyDueBanner phone \/>/)
-  assert.match(read('./adminshell/screens/Agents.jsx'), /\['agencies', 'Agencies'\]/)
+  assert.match(read('./adminshell/split1145.js'), /\['agencies', 'Agencies'\]/) // P1145: Our team · Agencies · Solo agents
   // No copyable invite link anywhere in the agency screens (invites by email or text only).
   assert.doesNotMatch(read('./template/Agency1131.jsx'), /navigator\.clipboard|copy link/i)
 })

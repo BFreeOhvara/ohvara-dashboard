@@ -29,6 +29,6 @@ test('page keys and titles', () => {
   assert.equal(fulPageOf('/fulfillment/schedule'), 'schedule')
   assert.equal(fulPageOf('/settings'), 'settings')
   assert.equal(fulPageOf('/nope'), null)
-  assert.deepEqual(fulTitleOf('servicing'), ['Client care', 'Servicing'])
-  assert.deepEqual(fulTitleOf(null), ['Your day', 'Today'])
+  assert.equal(fulTitleOf('servicing'), 'Servicing')
+  assert.equal(fulTitleOf(null), 'Today')
 })

@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOff, ShieldCheck, Send, X, Mail, Smartphone } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronDown, Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOff, ShieldCheck, Send, X, Mail, Smartphone } from 'lucide-react'
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
 import { AgentTeams } from './Teams1120'
 import { AdminAgencies } from './Agencies1131'
+import { useAdmTeams } from '../teams1145'
+import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME } from '../split1145'
+import { lineText, STATUS } from '../../lib/agency1131'
 import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
 import { tierOf, PAID_MIN_DAILY, feeWords } from '../../template/spendPlan'
@@ -15,6 +18,7 @@ import { BILL_WORD, STAGE_WORD, stageTone } from '../words'
 import { CampaignBlock } from './Campaign879'
 import { productChips, chipsText, endingLines, hasLeads, planLineOf } from '../products955'
 import '../p955.css'
+import '../split1145.css'
 
 // P849 — Agents: every agent, their plan and weekly lead budget, whether they take live transfers, this week's results
 // and billing. A row opens the agent in a drawer at its own address (/admin/agents/:id) with every admin control the
@@ -198,62 +202,140 @@ function AgentDrawer({ id, onClose }) {
   )
 }
 
-function AgentsList({ tabs }) {
+// P1145: one agent's row (the old All list's row, unchanged). lead: 'Team Leader' or 'Owner' as a chip on the name.
+function AgentRow({ a, i, lead, to, onOpen, onActive }) {
+  const [word, tone] = BILL_WORD[a.billing.status]
+  const line = planLineOf(a, PLANS)
+  return (
+    // P945: the whole row opens the agent (hover highlights it); the switch and links inside still do their own job.
+    <div className={`adm-tr is-click${lead ? ' is-lead' : ''}`} style={{ '--i': i }} onClick={e => { if (!e.target.closest('a, button, input, label, [role="switch"]')) onOpen(a.id) }}>
+      <Link to={to(a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}{lead && <> <Chip tone="blue">{lead}</Chip></>}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small><ProductChips a={a} /></span></Link>
+      {line.leads
+        ? <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{money(a.spend)} a day + {feeWords}{a.paused ? ' · paused' : ''}{a.planNext ? ` · ${PLANS[a.planNext.key].label} from ${a.planNext.on.replace(/^\w+, /, '')}` : ''}</small></span>
+        : <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{line.sub}</small></span>}
+      {/* P1006: signed-up-not-paying agents aren't in the live list, so they get no live-transfer switch (it crashed) */}
+      {line.leads && !a.idle
+        ? <span className="adm-cell adm-sw"><Switch on={a.active} label={`${a.name} takes live transfers`} onChange={v => onActive(a, v)} /><small>{a.active ? (a.onDuty ? 'On duty' : 'Off duty') : 'Booking only'}</small></span>
+        : <span className="adm-cell"><small>No Leads</small></span>}
+      <span className="adm-cell"><Funnel w={a.week} /></span>
+      <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small></span>
+    </div>
+  )
+}
+
+const TH = <div className="adm-tr adm-th" aria-hidden="true"><span>Agent</span><span>Plan and budget</span><span>Transfers</span><span>This week</span><span>Billing</span></div>
+const nAgents = n => `${n} ${n === 1 ? 'agent' : 'agents'}`
+
+// One block of agents: a team (its leader first) or the solo list. Hidden when a filter or search leaves nothing in it.
+function Group({ title, sub, chip, leader, leadWord, list, keep, sort, filtering, i, row, open = true, onToggle, children }) {
+  const lead = leader && keep(leader) ? leader : null
+  const rows = list.filter(keep).sort(sort)
+  if (filtering && !lead && !rows.length) return null
+  const head = (
+    <span className="tp-grow"><h2>{title}{chip}</h2>{sub && <p>{sub}</p>}</span>
+  )
+  return (
+    <section className="fx-tile adm-table adm-group" style={{ '--i': i }} aria-label={title || 'Solo agents'} data-fold={i === 0 ? '' : undefined}>
+      {onToggle
+        ? <button type="button" className="fx-tile-h adm-group-h is-toggle" aria-expanded={open} onClick={onToggle}>{head}<ChevronDown size={18} className="adm-group-chev" aria-hidden="true" /></button>
+        : title && <header className="fx-tile-h adm-group-h">{head}</header>}
+      {open && <>
+        {children}
+        {(lead || rows.length > 0) && TH}
+        {lead && row(lead, 0, leadWord)}
+        {rows.map((a, k) => row(a, k + 1))}
+        {!lead && !rows.length && <Empty title="No agents yet" sub={filtering ? 'No agent here matches that.' : 'Nobody on it yet.'} />}
+      </>}
+    </section>
+  )
+}
+
+function AgentsList({ tab, tabs, split }) {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { data: agents } = useAdmAgents()
+  const { search } = useLocation()
   const { data: invites } = useAdmInvites()
   const { data: idle = [] } = useAdmIdleSignups()
+  const { data: teams } = useAdmTeams()
   const { setAgentActive, resendInvite, cancelInvite } = useAdmActions()
   const note = useNote()
   const [q, setQ] = useState('')
-  const [show, setShow] = useState('all')
+  const [shown, setShow] = useState('all')
   const [sort, setSort] = useState('sold')
+  const [openAg, setOpenAg] = useState({})
+  const showIdle = tab === 'solo' && idle.length > 0
+  const show = shown === 'idle' && !showIdle ? 'all' : shown
   const n = q.trim().toLowerCase()
-  const keep = a => (show === 'all' || (show === 'duty' && a.active) || (show === 'booking' && hasLeads(a) && !a.active) || (show === 'due' && a.billing.status === 'past_due') || (show === 'paused' && a.paused))
-  const list = (show === 'idle' ? idle : agents).filter(a => (show === 'idle' || keep(a)) && (!n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n)))
-    .sort((x, y) => (sort === 'name' ? x.name.localeCompare(y.name) : sort === 'spend' ? y.spend - x.spend : (y.week[sort] - x.week[sort]) || x.name.localeCompare(y.name)))
+  const idleOn = tab === 'solo' && show === 'idle'
+  const keep = a => (idleOn || show === 'all' || (show === 'duty' && a.active) || (show === 'booking' && hasLeads(a) && !a.active) || (show === 'due' && a.billing.status === 'past_due') || (show === 'paused' && a.paused))
+    && (!n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n))
+  const order = (x, y) => (sort === 'name' ? x.name.localeCompare(y.name) : sort === 'spend' ? y.spend - x.spend : (y.week[sort] - x.week[sort]) || x.name.localeCompare(y.name))
+  const filtering = !!n || show !== 'all'
+  // Everyone this tab shows (leaders included), for the filter counts.
+  const inTab = tab === 'ours'
+    ? [split.ours.main, ...split.ours.subs].filter(Boolean).flatMap(g => [g.leader, ...g.agents].filter(Boolean))
+    : tab === 'agencies' ? split.agencies.flatMap(g => [g.leader, ...g.agents].filter(Boolean)) : split.solo
   const out = invites.filter(i => i.role === 'agent')
-  const openAgent = id => navigate(ap('agents', id))
+  const to = aid => `${ap('agents', aid)}${search}`
+  const openAgent = aid => navigate(to(aid))
+  const onActive = (a, v) => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }
+  const row = (a, i, lead) => <AgentRow key={a.id} a={a} i={i} lead={lead} to={to} onOpen={openAgent} onActive={onActive} />
+  const g = { keep, sort: order, filtering, row }
+
+  let body
+  if (tab === 'ours') {
+    const { main, subs } = split.ours
+    body = !main && !subs.length
+      ? <section className="fx-tile adm-group"><Empty title="No team of ours yet" sub="Pick our Team Leader and add Saint Imperial's agents in Prices and team tools below." /></section>
+      : <>
+        {main && <Group {...g} i={0} title={main.team.name || MAIN_NAME} sub={`${main.leader ? `Team Leader ${main.leader.name} · ` : ''}${nAgents(main.count)}${subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'sub-team' : 'sub-teams'} below` : ''}`} leader={main.leader} leadWord="Team Leader" list={main.agents} />}
+        {subs.length > 0 && <h3 className="adm-group-sec">Sub-teams inside {main?.team.name || MAIN_NAME}</h3>}
+        {subs.map((s, k) => <Group key={s.team.id} {...g} i={k + 1} title={s.team.name} sub={`Sub-team · led by ${s.leader?.name || 'its leader'} · ${nAgents(s.count)}`} leader={s.leader} leadWord="Leader" list={s.agents} />)}
+      </>
+  } else if (tab === 'agencies') {
+    body = !split.agencies.length
+      ? <section className="fx-tile adm-group"><Empty title="No agencies yet" sub="An agent starts one from Billing (Build your own team) and pays $299 a month." /></section>
+      : split.agencies.map((a, k) => {
+        const pays = ownerPays(a.team, teams.planCents, lineText)
+        const [tone, word] = STATUS[a.team.status] || STATUS.active
+        const isOpen = filtering || !!openAg[a.team.id]
+        return (
+          <Group key={a.team.id} {...g} i={k} title={a.team.name} chip={a.team.status !== 'active' ? <> <Chip tone={tone}>{word}</Chip></> : null}
+            sub={`Owner ${a.leader?.name || 'unknown'} · ${nAgents(a.count)} · pays ${money(pays.plan / 100)} a month${pays.none ? '; each agent pays for themself' : ''}`}
+            leader={a.leader} leadWord="Owner" list={a.agents} open={isOpen} onToggle={filtering ? null : () => setOpenAg(o => ({ ...o, [a.team.id]: !o[a.team.id] }))}>
+            {!pays.none && <ul className="adm-pays" aria-label={`What ${a.leader?.name || 'the owner'} pays for`}>{pays.lines.map(t => <li key={t}>{t}</li>)}</ul>}
+          </Group>
+        )
+      })
+  } else {
+    body = <Group {...g} i={0} title="" list={idleOn ? idle : split.solo} />
+  }
+
   return (
     <div className="tp-page fx-page adm-agents-page">
       {tabs}
       <div className="fx-tools">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find an agent" placeholder="Find by name, email, phone or city" value={q} onChange={e => setQ(e.target.value)} /></label>
         <Seg label="Show" value={show} onChange={setShow} options={[
-          { key: 'all', label: 'All', count: agents.length }, { key: 'duty', label: 'Take transfers', count: agents.filter(a => a.active).length },
-          { key: 'booking', label: 'Booking only', count: agents.filter(a => hasLeads(a) && !a.active).length }, { key: 'due', label: 'Past due', count: agents.filter(a => a.billing.status === 'past_due').length },
-          { key: 'paused', label: 'Leads paused', count: agents.filter(a => a.paused).length },
-          // P999: people who signed up and did nothing; hidden from every other view.
-          ...(idle.length ? [{ key: 'idle', label: 'Signed up, not paying', count: idle.length }] : []),
+          { key: 'all', label: 'All', count: inTab.length }, { key: 'duty', label: 'Take transfers', count: inTab.filter(a => a.active).length },
+          { key: 'booking', label: 'Booking only', count: inTab.filter(a => hasLeads(a) && !a.active).length }, { key: 'due', label: 'Past due', count: inTab.filter(a => a.billing.status === 'past_due').length },
+          { key: 'paused', label: 'Leads paused', count: inTab.filter(a => a.paused).length },
+          // P999: people who signed up and did nothing; hidden from every other view. P1145: they're on no team, so Solo.
+          ...(showIdle ? [{ key: 'idle', label: 'Signed up, not paying', count: idle.length }] : []),
         ]} />
         <span className="tp-grow" />
         <Dropdown className="adm-dd-sm" label="Sort" value={sort} options={SORTS} onChange={setSort} />
       </div>
 
-      <section className="fx-tile adm-table" style={{ '--i': 0 }} aria-label="Agents" data-fold>
-        <div className="adm-tr adm-th" aria-hidden="true"><span>Agent</span><span>Plan and budget</span><span>Transfers</span><span>This week</span><span>Billing</span></div>
-        {list.map((a, i) => {
-          const [word, tone] = BILL_WORD[a.billing.status]
-          const line = planLineOf(a, PLANS)
-          return (
-            // P945: the whole row opens the agent (hover highlights it); the switch and links inside still do their own job.
-            <div key={a.id} className="adm-tr is-click" style={{ '--i': i }} onClick={e => { if (!e.target.closest('a, button, input, label, [role="switch"]')) openAgent(a.id) }}>
-              <Link to={ap('agents', a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small><ProductChips a={a} /></span></Link>
-              {line.leads
-                ? <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{money(a.spend)} a day + {feeWords}{a.paused ? ' · paused' : ''}{a.planNext ? ` · ${PLANS[a.planNext.key].label} from ${a.planNext.on.replace(/^\w+, /, '')}` : ''}</small></span>
-                : <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{line.sub}</small></span>}
-              {/* P1006: signed-up-not-paying agents aren't in the live list, so they get no live-transfer switch (it crashed) */}
-              {line.leads && !a.idle
-                ? <span className="adm-cell adm-sw"><Switch on={a.active} label={`${a.name} takes live transfers`} onChange={v => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }} /><small>{a.active ? (a.onDuty ? 'On duty' : 'Off duty') : 'Booking only'}</small></span>
-                : <span className="adm-cell"><small>No Leads</small></span>}
-              <span className="adm-cell"><Funnel w={a.week} /></span>
-              <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small></span>
-            </div>
-          )
-        })}
-        {list.length === 0 && <Empty title="No agent" sub="No agent matches that." />}
-      </section>
+      {body}
+      {filtering && inTab.filter(keep).length === 0 && !idleOn && (tab !== 'ours' || split.ours.main || split.ours.subs.length) && (tab !== 'agencies' || split.agencies.length) && <section className="fx-tile adm-group"><Empty title="No agent" sub="No agent matches that." /></section>}
+
+      {tab !== 'solo' && (
+        <details className="fx-tile adm-tools-d">
+          <summary>{tab === 'ours' ? 'Prices and team tools' : 'Agency prices and tools'}</summary>
+          <div className="fx-form">{tab === 'ours' ? <AgentTeams /> : <AdminAgencies />}</div>
+        </details>
+      )}
 
       {out.length > 0 && (
         <section className="fx-tile adm-invites" style={{ '--i': 1 }} aria-label="Invites out">
@@ -268,23 +350,21 @@ function AgentsList({ tabs }) {
         </section>
       )}
 
-      {id && <AgentDrawer id={id} onClose={() => navigate(ap('agents'))} />}
+      {id && <AgentDrawer id={id} onClose={() => navigate(`${ap('agents')}${search}`)} />}
     </div>
   )
 }
 
-// P1129: Agent teams (Team Leaders, team prices, team numbers) is a tab here instead of its own rail page.
-// P1131: Agencies (agent-run teams on the Agency plan) is a tab beside it.
-const TABS = [['all', 'Agents'], ['teams', 'Teams'], ['agencies', 'Agencies']]
+// P1145 (Brayden, Dec 9): the business as it's split — Our team (Saint Imperial and its sub-teams) · Agencies (other
+// people's teams) · Solo agents (on no team). Replaces P1129/P1131's Agents · Teams · Agencies; the team and agency
+// tools (leaders, prices, pause/remove) sit under each tab's "Prices and tools". Each tab shows its head count.
 export default function Agents() {
   const [sp, setSp] = useSearchParams()
-  const tab = ['teams', 'agencies'].includes(sp.get('tab')) ? sp.get('tab') : 'all'
-  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'all' ? {} : { tab: t }, { replace: true })} items={TABS.map(([key, label]) => ({ key, label }))} />
-  if (tab === 'all') return <AgentsList tabs={tabs} />
-  return (
-    <div className="tp-page adm-work adm-agent-teams">
-      {tabs}
-      <section className="fx-tile fx-panel" aria-label={tab === 'agencies' ? 'Agencies' : 'Agent teams'}><div className="fx-form" role="tabpanel">{tab === 'agencies' ? <AdminAgencies /> : <AgentTeams />}</div></section>
-    </div>
-  )
+  const tab = splitTabOf(sp.get('tab'))
+  const { data: agents } = useAdmAgents()
+  const { data: teams } = useAdmTeams()
+  const split = splitAgents(agents, teams.teams, teams.members)
+  const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
+  return <AgentsList tab={tab} tabs={tabs} split={split} />
 }

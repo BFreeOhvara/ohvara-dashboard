@@ -65,7 +65,7 @@ test('P945: no "Call past its time · Give it" to-do; the Overview has a Calenda
 })
 
 test('P945: agent rows are one click target; the Fulfillment calendar has no shift lines and is screen tall', () => {
-  assert.match(src('./adminshell/screens/Agents.jsx'), /className="adm-tr is-click"[^>]*onClick=/)
+  assert.match(src('./adminshell/screens/Agents.jsx'), /className=\{`adm-tr is-click[^>]*onClick=/)
   const team = src('./adminshell/screens/Team.jsx')
   assert.doesNotMatch(team, /adm-shiftbar/)
   assert.match(team, /adm-cal945/)

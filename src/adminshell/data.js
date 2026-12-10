@@ -511,6 +511,23 @@ const okS = (s, data) => (s.meta ? { data, isLoading: s.meta.isLoading, error: s
 // 'sample' | 'real' (screens use it for empty-state words); meta = { isLoading, error, failed, retry } on real data.
 export const useAdmSource = () => (useContext(SourceCtx) ? 'real' : 'sample')
 export const useAdmMeta = () => useContext(SourceCtx)?.state?.meta || null
+
+// P1145: sample teams for Admin › Agents (Our team · Agencies · Solo agents). Saint Imperial is ours (one sub-team inside
+// it), one agency pays $299 and covers its agents' Dialer, the rest are solo. Real data: teams1145.js.
+export const SAMPLE_TEAMS = {
+  planCents: 29900,
+  teams: [
+    { id: 'tm-si', name: 'Saint Imperial', kind: 'house', status: 'active', active: true, leader_id: 'ag-dana', created_at: '2026-08-01' },
+    { id: 'tm-torres', name: 'Torres group', kind: 'house', status: 'active', active: true, leader_id: 'ag-elena', created_at: '2026-10-12' },
+    { id: 'tm-reed', name: 'Reed Agency', kind: 'agency', status: 'active', active: true, leader_id: 'ag-marcus', plan_cents: 29900, created_at: '2026-11-02',
+      sponsored: { lines: [{ id: 'sp-1', product: 'dialer', scope: 'team', monthly: true, count: 2, unit_cents: 8900, monthly_cents: 17800 }] } },
+  ],
+  members: [
+    { agent_id: 'ag-james', team_id: 'tm-si' }, { agent_id: 'ag-priya', team_id: 'tm-si' },
+    { agent_id: 'ag-ben', team_id: 'tm-torres' },
+    { agent_id: 'ag-grace', team_id: 'tm-reed' }, { agent_id: 'ag-sofia', team_id: 'tm-reed' },
+  ],
+}
 // The sample store as it is now (tests read Money's numbers from it without React).
 export const admSnapshot = () => state
 

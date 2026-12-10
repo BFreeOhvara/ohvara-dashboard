@@ -14,7 +14,7 @@ test('the top tabs (P913): Overview · Agents · Fulfillment · Leads · Clients
   assert.equal(admPageOf('/admin/setup'), 'setup')
   assert.equal(admPageOf('/admin/setup/ob-carl'), 'setup') // a client's checklist drawer has its own address
   assert.equal(admPageOf('/preview/admin/setup/inv-1'), 'setup')
-  assert.equal(admTitleOf('setup')[1], 'Setup')
+  assert.equal(admTitleOf('setup'), 'Setup')
   assert.equal(ADM_LABELS.billing, 'Revenue')
   assert.match(src('./routes.jsx'), /setup: Setup/)
 })

@@ -79,12 +79,13 @@ function plain(pathname) {
   return p.replace(/^\/inbounds(?=\/|$)/, '/leads')
 }
 
-// Page titles, two lines (the frame rolls them in letter by letter). A record drawer keeps its list's title.
+// Page titles, one plain line (the frame rolls it in letter by letter). A record drawer keeps its list's title.
+// P1145: was two lines, a small eyebrow over the title ("Your / Leads"), which read as a doubled heading.
 const TITLES = {
-  '/': ['Today', 'Overview'], '/leads': ['Your', 'Leads'], '/calendar': ['This week', 'Calendar'], '/clients': ['Your book', 'Clients'],
-  '/submit': ['New sale', 'Submit'], '/request-service': ['Servicing', 'Request a service'], '/messages': ['Team', 'Messages'],
-  '/activity': ['What happened', 'Activity'], '/billing': ['Your plan', 'Billing'], '/settings': ['Account', 'Settings'], '/more': ['Account', 'More'],
-  '/team': ['Your agents', 'Team'], '/dialer': ['Your', 'Dialer'], // P1141: was 'We call', which read as a broken sentence
+  '/': 'Overview', '/leads': 'Leads', '/calendar': 'Calendar', '/clients': 'Clients',
+  '/submit': 'Submit', '/request-service': 'Request a service', '/messages': 'Messages',
+  '/activity': 'Activity', '/billing': 'Billing', '/settings': 'Settings', '/more': 'More',
+  '/team': 'Team', '/dialer': 'Dialer', // P1141/P1145: was 'We call / Dialer', which read as a broken sentence
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.
@@ -115,5 +116,5 @@ export function titleOf(pathname) {
   if (TITLES[p]) return TITLES[p]
   if (p.startsWith('/leads/')) return TITLES['/leads']
   if (p.startsWith('/clients/')) return TITLES['/clients']
-  return ['Today', 'Overview']
+  return 'Overview'
 }

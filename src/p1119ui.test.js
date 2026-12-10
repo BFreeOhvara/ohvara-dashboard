@@ -18,8 +18,8 @@ test('Ads and Creatives: address, label, title and route', () => {
   assert.equal(ADM.creatives, '/admin/creatives')
   assert.equal(ADM_LABELS.ads, 'Ads')
   assert.equal(ADM_LABELS.creatives, 'Creatives')
-  assert.deepEqual(admTitleOf('ads'), ['On Meta', 'Ads']) // P1129
-  assert.deepEqual(admTitleOf('creatives'), ['What the ads show', 'Creatives'])
+  assert.equal(admTitleOf('ads'), 'Ads') // P1129
+  assert.equal(admTitleOf('creatives'), 'Creatives')
   assert.equal(admPageOf('/admin/ads'), 'ads')
   assert.equal(admPageOf('/preview/admin/creatives'), 'creatives')
   const keys = admRoutes(false).map(([k]) => k)

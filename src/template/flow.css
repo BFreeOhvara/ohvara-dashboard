@@ -92,8 +92,9 @@
 .fx-word { display: inline-block; white-space: nowrap; margin-right: .2em; }
 .fx-word:last-child { margin-right: 0; }
 .fx-ch { display: inline-block; animation: fx-roll .64s var(--fx-ease) both; animation-delay: calc(var(--i) * 22ms); transform-origin: 0 100%; }
+/* P1145: one line, the title colour (the muted first line was the eyebrow of the old two-line titles) */
 .fx-line + .fx-line { color: var(--ov-hi); }
-.fx-line:first-child { color: var(--ov-mid); }
+.fx-line:first-child:not(:only-child) { color: var(--ov-mid); }
 .fx-kpis { display: flex; flex-wrap: wrap; gap: 12px 30px; padding-bottom: 6px; }
 .fx-kpis li { display: flex; align-items: center; gap: 10px; animation: fx-up .55s var(--fx-ease) both; }
 .fx-kpis li:nth-child(2) { animation-delay: 70ms; } .fx-kpis li:nth-child(3) { animation-delay: 140ms; }

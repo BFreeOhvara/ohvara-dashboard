@@ -115,12 +115,12 @@ export const ADM_TABS = [
 export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance', teams: 'Agent teams', ads: 'Ads', creatives: 'Creatives' }
 
 const TITLES = {
-  overview: ['The business', 'Overview'], agents: ['Who sells', 'Agents'], setup: ['Paid agents to live', 'Setup'], team: ['Who serves', 'Fulfillment team'],
-  leads: ['Every agent', 'Leads'], clients: ['Every book', 'Clients'], billing: ['In, out and profit', 'Revenue'],
-  messages: ['Admin lines', 'Messages'], settings: ['Run the portal', 'Settings'],
-  bugs: ['What people sent', 'Bug reports'], numbers: ['Lines and pods', 'Kinward numbers'],
-  compliance: ['Kept on record', 'Compliance'],
-  teams: ['Leaders and lines', 'Agent teams'],
-  ads: ['On Meta', 'Ads'], creatives: ['What the ads show', 'Creatives'],
+  overview: 'Overview', agents: 'Agents', setup: 'Setup', team: 'Fulfillment team',
+  leads: 'Leads', clients: 'Clients', billing: 'Revenue',
+  messages: 'Messages', settings: 'Settings',
+  bugs: 'Bug reports', numbers: 'Kinward numbers',
+  compliance: 'Compliance',
+  teams: 'Agent teams',
+  ads: 'Ads', creatives: 'Creatives',
 }
 export const admTitleOf = page => TITLES[page] || TITLES.overview

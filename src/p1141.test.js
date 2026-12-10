@@ -96,7 +96,7 @@ test('sign-up, invite and reset send a fresh token; signed-out reset without one
 })
 
 test('Dialer heading is a title, not "We call"', () => {
-  assert.deepEqual(titleOf('/dialer'), ['Your', 'Dialer'])
+  assert.equal(titleOf('/dialer'), 'Dialer') // P1145: one plain title
 })
 
 test('the phone and code boxes are the portal input', () => {

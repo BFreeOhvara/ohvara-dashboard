@@ -65,10 +65,12 @@ export function CountUp({ value, format = n => Math.round(n).toLocaleString('en-
 export const usd = (cents = false) => n => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`
 
 // The page title rolls in letter by letter from below. Each line is its own row; words never break.
+// P1145: one plain title per page (a string). An array still works, one line each, but no page passes one any more.
 export function RollTitle({ lines, className = '' }) {
   let i = 0
-  return createElement('h1', { className: `tp-cn fx-title ${className}`, 'aria-label': lines.join(' ') },
-    lines.map((line, li) => createElement('span', { key: li, className: 'fx-line', 'aria-hidden': 'true' },
+  const list = [].concat(lines)
+  return createElement('h1', { className: `tp-cn fx-title ${className}`, 'aria-label': list.join(' ') },
+    list.map((line, li) => createElement('span', { key: li, className: 'fx-line', 'aria-hidden': 'true' },
       line.split(' ').map((word, wi) => createElement('span', { key: wi, className: 'fx-word' },
         [...word].map((ch, ci) => createElement('span', { key: ci, className: 'fx-ch', style: { '--i': i++ } }, ch)))))))
 }

@@ -13,7 +13,7 @@ test('Billing reads Revenue (P866); P1099: Connect is gone (no tab, no rail link
   assert.ok(!ADM_TABS.some(([k]) => k === 'connect'))
   assert.deepEqual(ADM_TABS.find(([k]) => k === 'billing'), ['billing', 'Revenue'])
   assert.equal(ADM_LABELS.connect, undefined)
-  assert.equal(admTitleOf('billing')[1], 'Revenue')
+  assert.equal(admTitleOf('billing'), 'Revenue')
   assert.equal(admPageOf('/admin/connect'), 'overview')
   const frame = src('./AdminFrame.jsx')
   assert.doesNotMatch(frame, /ap\('connect'\)|aria-label="Connect"/)

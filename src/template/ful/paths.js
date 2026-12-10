@@ -51,9 +51,9 @@ export const FUL_TABS = [
 ]
 
 const TITLES = {
-  overview: ['Today', 'Overview'], calendar: ['Your booked calls', 'Calendar'], clients: ['Every agent', 'Clients'], schedule: ['Your hours', 'Schedule'],
-  pay: ['What you earned', 'Pay'], messages: ['Your agents', 'Messages'], settings: ['Account', 'Settings'],
-  more: ['Account', 'More'], training: ['Know the job', 'Training'],
+  overview: 'Overview', calendar: 'Calendar', clients: 'Clients', schedule: 'Schedule',
+  pay: 'Pay', messages: 'Messages', settings: 'Settings',
+  more: 'More', training: 'Training',
 }
 export const fulTitleOf = page => TITLES[page] || TITLES.overview
 

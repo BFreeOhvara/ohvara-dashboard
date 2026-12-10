@@ -1,0 +1,19 @@
+/* P1145 — Admin › Agents: Our team · Agencies · Solo agents. A team is one table tile with its name on top; agencies
+   open on a click; each tab's tools (team prices, agency pause/remove) fold under one line at the bottom. */
+.adm-agents-page .adm-group + .adm-group, .adm-agents-page .adm-group-sec + .adm-group { margin-top: 12px; }
+.adm-group-h { padding: 6px 8px 10px; }
+.adm-group-h h2 { display: flex; align-items: center; gap: 8px; }
+.adm-group-h.is-toggle { width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 12px; min-height: 44px; align-items: center; }
+.adm-group-h.is-toggle:hover { background: var(--ov-hover); }
+.adm-group-h.is-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.adm-group-chev { flex: none; color: var(--ov-mute); transition: transform .2s var(--fx-ease); }
+.adm-group-h[aria-expanded="true"] .adm-group-chev { transform: rotate(180deg); }
+.adm-group-sec { margin: 18px 4px 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ov-mute); }
+.adm-tr.is-lead { background: var(--ov-data-a-tint); }
+.adm-tr.is-lead .adm-who b { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.adm-pays { list-style: none; margin: 0 8px 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-pays li { font-size: 12px; color: var(--ov-mid); padding: 4px 10px; border: 1px solid var(--ov-line); border-radius: 999px; font-family: var(--font-mono); }
+.adm-tools-d { margin-top: 12px; padding: 4px 14px; }
+.adm-tools-d > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); }
+.adm-tools-d[open] > summary { border-bottom: 1px solid var(--ov-line); margin-bottom: 12px; }
+.adm-tools-d > .fx-form { padding-bottom: 14px; }
