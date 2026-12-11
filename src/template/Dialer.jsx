@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Headphones, CircleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
@@ -12,15 +12,15 @@ import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
-import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startBlock, talkTime, usd, hours, shortDay, NO_CELL, DESKTOP_VIA, DESKTOP_VIA_HINT, lastDesktopVia, saveDesktopVia } from '../lib/dialer.js'
+import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startBlock, talkTime, usd, hours, shortDay, NO_CELL, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
 // they just connect through... they don't have to manually type any numbers in." P1137: two lines at once (admin setting; agents never see it), the
 // first person to pick up is connected and the other line is cancelled. Start dialing:
-// in the phone app their phone dials in (call-through, like team calls); on a computer (P1139) the agent picks "Call my
-// phone" (we ring their verified cell once and they stay on) or "Use this computer (headset)" (browser audio), and the
-// choice is remembered. P1139: no verified cell = a red "Connect your phone number" with the connect box, and no dialing. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
+// in the phone app their phone dials in (call-through, like team calls); on a computer (P1139) we ring their verified
+// cell once (P1143: a recorded "Press 1 to start dialing", and nothing is dialed until they press 1, so a voicemail
+// never gets a lead; the headset mode is gone). P1139: no verified cell = a red "Connect your phone number" with the connect box, and no dialing. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
 // screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
 // call starts. Pause and Stop always show. The add-on: $99/mo ($79 team), 25 hours of open sessions a month, extra
 // time $5 an hour billed at month end, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
@@ -108,7 +108,7 @@ function ConnectCell({ onDone }) {
   return (
     <section className="ds-need" role="alert" aria-label="Connect your phone number" data-testid="dialer-no-cell">
       <p className="ds-need-h"><CircleAlert size={18} aria-hidden="true" />{NO_CELL}</p>
-      <p className="ds-hint">On a computer we ring this phone once and you stay on the line. In the phone app it dials in for you. We’ll text you a 6-digit code.</p>
+      <p className="ds-hint">On a computer we ring this phone once: answer and press 1. In the phone app it dials in for you. We’ll text you a 6-digit code.</p>
       <CellVerify me={me} onDone={onDone} />
     </section>
   )
@@ -150,7 +150,16 @@ export default function DialerPage({ phone = false }) {
   const note = useNote()
   const [busy, setBusy] = useState(null)
   const [prompt, setPrompt] = useState(null) // { c, start }
-  const [deskVia, setDeskVia] = useState(lastDesktopVia)
+  // P1143: we rang their cell and the session ended before they pressed 1 (no answer, or a voicemail): say so.
+  const [missed, setMissed] = useState(false)
+  const ringing = useRef(null), stopping = useRef(false)
+  const sid = d?.session?.id || null, sst = d?.session?.status || null, svia = d?.session?.via || null
+  useEffect(() => {
+    if (sid && sst === 'ringing_agent' && svia === 'desktop') { ringing.current = sid; return }
+    if (!sid && ringing.current && !stopping.current) setMissed(true)
+    ringing.current = null
+    if (!sid) stopping.current = false
+  }, [sid, sst, svia])
   if (loading || !d) return <section className="dl-page" aria-busy="true"><p className="dl-fine">Loading your Dialer…</p></section>
   if (d.unavailable) return <section className="dl-page"><p className="rx-note">The Dialer opens soon.</p></section>
 
@@ -164,15 +173,15 @@ export default function DialerPage({ phone = false }) {
   const c = d.call
   const words = sessionWords(d, z.nextOpen)
   const block = startBlock(d, { source })
-  // The phone app keeps dialing in; on a computer the agent picks Call my phone or Use this computer (headset).
+  // The phone app keeps dialing in; on a computer we ring the agent's verified cell (P1143: the only way).
   const app = isNativeApp() || phone
-  const via = app ? 'app' : deskVia
-  const pickVia = v => { setDeskVia(v); saveDesktopVia(v) }
+  const via = app ? 'app' : 'desktop'
   const start = () => run('start', async () => {
+    setMissed(false); stopping.current = false
     const r = await rx.start(via)
     if (via === 'app' && r?.dial && source === 'real') window.location.href = `tel:${r.dial}`
     return r
-  }, via === 'app' ? 'Your phone is dialing in' : via === 'browser' ? 'Headset connected. Stay on this page' : 'Calling your cell. Answer and stay on')
+  }, via === 'app' ? 'Your phone is dialing in' : 'Calling your cell. Answer and press 1')
   const tap = k => {
     if (!c) return
     if (k === 'no_answer') return run('next', () => rx.next(c.call_id, 'no_answer'), 'Next call starting')
@@ -196,18 +205,12 @@ export default function DialerPage({ phone = false }) {
           {!s ? (
             <div className="dl-start">
               <p className="dl-ready"><b className="tp-num">{(d.ready || 0).toLocaleString('en-US')}</b> {d.ready === 1 ? 'person' : 'people'} ready to call now</p>
-              {!app && (
-                <div className="dl-via">
-                  <Seg role="radiogroup" options={DESKTOP_VIA.map(([key, label]) => ({ key, label }))} value={deskVia} onChange={pickVia} label="How you’re on the line" />
-                </div>
-              )}
-              <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.'
-                : via === 'browser' ? DESKTOP_VIA_HINT.browser
-                : `We ring your cell${d.cell ? `, ${shown(d.cell)},` : ''} once. Answer it and stay on the line.`}</p>
+              {missed && !app && <p className="bi-err" role="alert" data-testid="dialer-no-press"><TriangleAlert size={15} aria-hidden="true" />{NO_PRESS}</p>}
+              <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
               {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
               {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
               <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
-                {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : via === 'browser' ? <Headphones size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
+                {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
               </button>
             </div>
           ) : <>
@@ -229,7 +232,7 @@ export default function DialerPage({ phone = false }) {
               {s.status === 'paused'
                 ? <button type="button" className="tp-btn ov-ghost" disabled={!!busy} onClick={() => run('resume', rx.resume, 'Dialing again')}><Play size={15} aria-hidden="true" />Resume</button>
                 : <button type="button" className="tp-btn ov-ghost" disabled={!!busy || s.status !== 'live'} onClick={() => run('pause', rx.pause, 'Paused. Nobody new is dialed')}><Pause size={15} aria-hidden="true" />Pause</button>}
-              <button type="button" className="tp-btn ov-ghost dl-stop" disabled={busy === 'stop'} onClick={() => run('stop', rx.stop, 'Dialer stopped')}><Square size={15} aria-hidden="true" />Stop</button>
+              <button type="button" className="tp-btn ov-ghost dl-stop" disabled={busy === 'stop'} onClick={() => { stopping.current = true; run('stop', rx.stop, 'Dialer stopped') }}><Square size={15} aria-hidden="true" />Stop</button>
             </div>
           </>}
         </section>

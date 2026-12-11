@@ -1,9 +1,9 @@
 // P1139 — verified cell: required at sign-up (agent shell gate), red "Connect your phone number" on the Dialer,
-// desktop Call my phone / Use this computer (headset), text first with Call me instead.
+// desktop Call my phone (P1143: headset removed, press 1 to start), text first with Call me instead.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { startBlock, sessionWords, NO_CELL, DESKTOP_VIA, lastDesktopVia, saveDesktopVia } from './lib/dialer.js'
+import { startBlock, sessionWords, NO_CELL, NO_PRESS, DESKTOP_HINT } from './lib/dialer.js'
 
 const src = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const ok = { live: true, subscription: { status: 'active' }, cell: '+15125550101', campaigns: [{ mode: 'dialer' }] }
@@ -18,20 +18,16 @@ test('no verified cell: Start dialing is locked with the red words', () => {
   assert.match(d, /block !== NO_CELL/, 'not said twice')
 })
 
-test('desktop: Call my phone or Use this computer (headset), last choice remembered; the phone app dials in', () => {
-  assert.deepEqual(DESKTOP_VIA.map(([, l]) => l), ['Call my phone', 'Use this computer (headset)'])
-  const mem = new Map()
-  const store = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }
-  assert.equal(lastDesktopVia(store), 'desktop')
-  saveDesktopVia('browser', store); assert.equal(lastDesktopVia(store), 'browser')
-  saveDesktopVia('junk', store); assert.equal(lastDesktopVia(store), 'desktop')
-  assert.equal(lastDesktopVia({ getItem() { throw new Error('private') } }), 'desktop')
+test('P1143: desktop is Call my phone only (no headset); press 1 to start; a missed ring says so; the phone app dials in', () => {
   const d = src('./template/Dialer.jsx')
-  assert.match(d, /const via = app \? 'app' : deskVia/)
-  assert.match(sessionWords({ session: { status: 'ringing_agent', via: 'browser' } }).title, /headset/)
-  assert.match(sessionWords({ session: { status: 'ringing_agent', via: 'desktop' } }).title, /Answer your cell/)
-  assert.match(src('./lib/voiceDevice.js'), /dialerSession \? \{ dialer_session: dialerSession \}/)
-  assert.match(src('./hooks/dialerReal.js'), /connectVoice\(\{ dialerSession: id/)
+  assert.match(d, /const via = app \? 'app' : 'desktop'/)
+  assert.doesNotMatch(d, /Use this computer|DESKTOP_VIA|Headphones|via === 'browser'/)
+  assert.match(d, /NO_PRESS/)
+  assert.equal(NO_PRESS, 'We couldn’t reach you. Answer your phone and press 1 to start.')
+  assert.match(DESKTOP_HINT('(214) 555-0100'), /Answer it and press 1 to start dialing/)
+  assert.match(sessionWords({ session: { status: 'ringing_agent', via: 'desktop' } }).line, /press 1/)
+  assert.doesNotMatch(src('./lib/voiceDevice.js'), /dialer_session/)
+  assert.doesNotMatch(src('./hooks/dialerReal.js'), /connectVoice|headset/i)
 })
 
 test('the code: text only (no Call me instead), a new number needs a new code; the Dialer keeps Call my phone', () => {
@@ -39,7 +35,7 @@ test('the code: text only (no Call me instead), a new number needs a new code; t
   assert.match(p, /Text me a code/); assert.match(p, /Text me again/)
   assert.doesNotMatch(p, /Call me instead|'call'|PhoneCall|calling/i)
   assert.doesNotMatch(src('./hooks/deedstoneReal.js'), /channel/)
-  assert.match(src('./lib/dialer.js'), /Call my phone/)
+  assert.match(src('./lib/dialer.js'), /We ring your cell/)
   assert.match(p, /A new number needs a new code/)
   const r = src('./hooks/deedstoneReal.js')
   assert.match(r, /functions\.invoke\('cell-verify'/)

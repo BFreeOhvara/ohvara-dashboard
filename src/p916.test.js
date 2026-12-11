@@ -128,5 +128,5 @@ test('P1142: the cell lives only in Profile (desktop + phone app); Booking hours
   const mc = m.slice(m.indexOf("if (k === 'calls')"), m.indexOf("if (k === 'receipts')"))
   assert.match(mp, /<DeedstonePhone team=/); assert.doesNotMatch(mc, /DeedstonePhone/)
   assert.doesNotMatch(m, /Booking hours and cell/)
-  assert.match(src('./template/Dialer.jsx'), /We ring your cell\$\{d\.cell \? `, \$\{shown\(d\.cell\)\}/)
+  assert.match(src('./template/Dialer.jsx'), /DESKTOP_HINT\(d\.cell \? shown\(d\.cell\)/) // P1143: the line lives in lib/dialer.js
 })

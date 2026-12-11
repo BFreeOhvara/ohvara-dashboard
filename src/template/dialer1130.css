@@ -142,5 +142,4 @@
 @media (max-width: 720px) { .dl-zones { flex: 1 1 100%; min-width: 0; margin-left: 0; } }
 
 /* P1139: Call my phone / Use this computer (headset) */
-.dl-via { max-width: 100%; }
 .dl-page > .ds-need { margin-bottom: 4px; }

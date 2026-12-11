@@ -13,7 +13,9 @@ import { xmlEsc, type Twilio } from './twilio.ts'
 export type DialerStore = {
   rpc(fn: string, args: Record<string, unknown>): Promise<any>
 }
-export type DialerEnv = { voiceUrl: string }   // https://<ref>.supabase.co/functions/v1/dialer-voice
+// voiceUrl = https://<ref>.supabase.co/functions/v1/dialer-voice. pressOneUrl (P1143) = the recorded greeting the
+// agent hears when we ring their cell ("Stay on the line. Press 1 to start dialing.", public/hold/dialer-press-1.mp3).
+export type DialerEnv = { voiceUrl: string; pressOneUrl?: string }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const voiceUrl = (env: DialerEnv, q: Record<string, string>) => `${env.voiceUrl}?${new URLSearchParams(q)}`
@@ -36,10 +38,22 @@ export const sorryLead = (agent: string) =>
 export const isMachine = (answeredBy: string | undefined) => /^(machine|fax)/.test(answeredBy || '')
 
 // The agent's leg: they create the conference and end it when they leave (statusCallback 'end' closes the session).
-export function agentConference(env: DialerEnv, sessionId: string) {
-  return `<Say>${SAY.ready}</Say><Dial><Conference beep="false" startConferenceOnEnter="true" endConferenceOnExit="true" waitUrl=""` +
+// P1143: the phone app's call-through keeps its spoken line; a desktop agent already heard the recorded press-1
+// greeting, so they go straight in (spoken = false) and the portal shows Dialing.
+export function agentConference(env: DialerEnv, sessionId: string, spoken = true) {
+  return `${spoken ? `<Say>${SAY.ready}</Say>` : ''}<Dial><Conference beep="false" startConferenceOnEnter="true" endConferenceOnExit="true" waitUrl=""` +
     ` statusCallback="${xmlEsc(voiceUrl(env, { step: 'conf', s: sessionId }))}" statusCallbackMethod="POST" statusCallbackEvent="end">` +
     `dialer-${xmlEsc(sessionId)}</Conference></Dial>`
+}
+
+// P1143 (Brayden, Dec 11): when we ring the agent's cell, nothing is dialed until they press 1. A voicemail never
+// presses 1, so no lead is ever connected to an agent's voicemail. 10 s after the greeting with no key: hang up.
+export const PRESS_ONE_SECS = 10
+export function pressOne(env: DialerEnv, sessionId: string, again = 0) {
+  const action = xmlEsc(voiceUrl(env, { step: 'agent_key', s: sessionId, n: String(again) }))
+  const greet = env.pressOneUrl ? `<Play>${xmlEsc(env.pressOneUrl)}</Play>` : `<Say>Stay on the line. Press 1 to start dialing.</Say>`
+  return `<Gather input="dtmf" numDigits="1" timeout="${PRESS_ONE_SECS}" actionOnEmptyResult="true" action="${action}" method="POST">${greet}</Gather>` +
+    `<Redirect method="POST">${action}</Redirect>`
 }
 
 // The lead's leg once a human answers. A team agent's call plays the "may be monitored" line first.
@@ -100,12 +114,28 @@ export async function voiceEvent(store: DialerStore, twilio: Twilio, env: Dialer
   const step = query.get('step') || ''
   const s = query.get('s') || '', c = query.get('c') || ''
 
-  if (step === 'agent') {
+  // Desktop "Call my phone": the agent's cell answered. Greeting + press 1 first (P1143); dialing starts on agent_key.
+  if (step === 'agent_ring') {
+    if (!UUID.test(s)) return twiml('<Hangup/>')
+    return twiml(pressOne(env, s))
+  }
+  if (step === 'agent_key') {
+    if (!UUID.test(s)) return twiml('<Hangup/>')
+    if (form.Digits !== '1') {
+      // Another key: hear it once more. Nothing (a voicemail, or nobody there): end the session and hang up.
+      if (form.Digits && query.get('n') !== '1') return twiml(pressOne(env, s, 1))
+      await store.rpc('dialer_session_end', { p_session: s, p_reason: 'agent_no_press' })
+      return twiml('<Hangup/>')
+    }
+  }
+
+  // The agent is on: the phone app's call-through (help-voice hands over at step=agent), or a desktop agent who pressed 1.
+  if (step === 'agent' || step === 'agent_key') {
     if (!UUID.test(s)) return twiml('<Hangup/>')
     const on = await store.rpc('dialer_agent_on', { p_session: s, p_call_sid: form.CallSid || null })
     if (!on?.ok) return twiml(`<Say>${SAY.notWaiting}</Say><Hangup/>`)
     await fillLines(store, twilio, env, s)
-    return twiml(agentConference(env, s))
+    return twiml(agentConference(env, s, step === 'agent'))
   }
 
   // The conference ended (the agent hung up) or the agent's desktop leg never connected: the session ends.
@@ -169,14 +199,14 @@ export const OUTCOMES = ['no_answer', 'follow_up', 'not_interested', 'sold']
 export async function callAction(store: CallStore, twilio: Twilio, env: DialerEnv, me: string, body: any) {
   const action = body?.action
   if (action === 'start') {
-    // P1139: 'browser' = desktop headset mode; nothing rings, the agent's browser joins (fulfillment-voice dialer_session).
-    const via = body?.via === 'app' ? 'app' : body?.via === 'browser' ? 'browser' : 'desktop'
+    // P1143: the headset mode is gone; on a computer we always ring the verified cell ('browser' reads as desktop).
+    const via = body?.via === 'app' ? 'app' : 'desktop'
     if (!(await store.voiceLive())) refuse('calling_off')
     const o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
     if (!o?.ok) refuse(o?.reason || 'off')
     if (via === 'desktop') {
       const res = await twilio('POST', '/Calls.json', {
-        To: o.cell, From: o.from, Url: voiceUrl(env, { step: 'agent', s: o.session_id }), Method: 'POST', Timeout: '30',
+        To: o.cell, From: o.from, Url: voiceUrl(env, { step: 'agent_ring', s: o.session_id }), Method: 'POST', Timeout: '30',
         StatusCallback: voiceUrl(env, { step: 'agent_leg', s: o.session_id }), StatusCallbackMethod: 'POST', StatusCallbackEvent: ['completed'],
       }).catch(() => ({ status: 599, data: {} }))
       if (res.status >= 400 || !res.data?.sid) {

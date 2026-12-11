@@ -8,10 +8,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { verifyAction, Refusal, MAX_TRIES } from './cellVerify.ts'
 import { callAction, type CallStore } from './dialer.ts'
-import { handle, twilioSignature, type Store as VoiceStore } from '../fulfillment-voice/core.ts'
 
 const ME = 'a1139000-0000-4000-8000-00000000000a'
-const OTHER = 'a1139000-0000-4000-8000-00000000000b'
 const S = 'd1139000-0000-4000-8000-000000000001'
 
 function fakes(answers: Record<string, any> = {}, apiAnswer: (path: string, p: any) => { status: number; data: any } = () => ({ status: 201, data: { status: 'pending' } })) {
@@ -99,8 +97,8 @@ test('check: no code asked, ran out, Twilio has none (404), bad input', async ()
   assert.equal((await refused(verifyAction(gone.store, gone.api, ME, { action: 'nope' }))).status, 400)
 })
 
-// ── Headset mode ─────────────────────────────────────────────────────────────────────────────────────────────────
-test('dialer-call start via browser: the session opens browser and nothing rings', async () => {
+// ── P1143: the headset mode is gone ──────────────────────────────────────────────────────────────────────────────
+test('dialer-call start via browser now rings the cell like desktop', async () => {
   const opened: any[] = []
   const rest: any[] = []
   const store: CallStore = {
@@ -110,57 +108,6 @@ test('dialer-call start via browser: the session opens browser and nothing rings
   }
   const twilio = async (method: string, path: string, params: any) => { rest.push({ method, path, params }); return { status: 201, data: { sid: 'CA1' } } }
   const r = await callAction(store, twilio as any, { voiceUrl: 'https://x/functions/v1/dialer-voice' }, ME, { action: 'start', via: 'browser' })
-  assert.equal(r.via, 'browser'); assert.equal(r.session_id, S)
-  assert.deepEqual(opened[0], { p_agent: ME, p_via: 'browser' })
-  assert.equal(rest.length, 0, 'no call to the cell')
-  await callAction(store, twilio as any, { voiceUrl: 'https://x/functions/v1/dialer-voice' }, ME, { action: 'start', via: 'desktop' })
-  assert.equal(rest.length, 1, 'desktop still rings the cell')
-})
-
-const TOKEN = 'tok1139'
-const URL_ = 'https://x/functions/v1/fulfillment-voice'
-async function join(store: VoiceStore, form: Record<string, string>, twilio: any) {
-  const req = new Request(URL_, {
-    method: 'POST', body: new URLSearchParams(form),
-    headers: { 'X-Twilio-Signature': await twilioSignature(TOKEN, URL_, form), 'Content-Type': 'application/x-www-form-urlencoded' },
-  })
-  const res = await handle(req, store, { authToken: TOKEN, publicUrl: URL_, twilio, dialerVoiceUrl: 'https://x/functions/v1/dialer-voice' })
-  return res.text()
-}
-function voiceStore(on: (args: any) => any) {
-  const calls: { fn: string; args: any }[] = []
-  const store = {
-    async voiceLive() { return true },
-    async dialerRpc(fn: string, args: any) {
-      calls.push({ fn, args })
-      if (fn === 'dialer_browser_on') return on(args)
-      if (fn === 'dialer_claim_next') return calls.filter(c => c.fn === 'dialer_claim_next').length === 1
-        ? { ok: true, call_id: 'c1139000-0000-4000-8000-000000000001', phone: '+15125550101', from: '+14698968416', ring_secs: 25 }
-        : { ok: false, reason: 'busy' }
-      return { ok: true }
-    },
-  } as unknown as VoiceStore
-  return { store, calls }
-}
-
-test('headset join: the session’s own agent joins the Dialer conference and the lines start ringing', async () => {
-  const v = voiceStore(a => (a.p_agent === ME && a.p_session === S ? { ok: true } : { ok: false }))
-  const rest: any[] = []
-  const twilio = async (method: string, path: string, params: any) => { rest.push({ path, params }); return { status: 201, data: { sid: 'CA9' } } }
-  const xml = await join(v.store, { From: `client:${ME}`, dialer_session: S, CallSid: 'CAbrowser' }, twilio)
-  assert.match(xml, new RegExp(`<Conference[^>]*>dialer-${S}</Conference>`))
-  assert.match(xml, /endConferenceOnExit="true"/)
-  assert.deepEqual(v.calls[0], { fn: 'dialer_browser_on', args: { p_session: S, p_agent: ME, p_call_sid: 'CAbrowser' } })
-  assert.equal(rest.filter(r => r.path === '/Calls.json').length, 1, 'a lead is dialed')
-})
-
-test('headset join: another agent, or a session not waiting, is told no and nothing dials', async () => {
-  const v = voiceStore(() => ({ ok: false }))
-  const rest: any[] = []
-  const twilio = async (_m: string, path: string) => { rest.push(path); return { status: 201, data: {} } }
-  const xml = await join(v.store, { From: `client:${OTHER}`, dialer_session: S, CallSid: 'CAx' }, twilio)
-  assert.match(xml, /not waiting/); assert.match(xml, /<Hangup\/>/)
-  assert.equal(rest.length, 0)
-  const bad = await join(v.store, { From: 'client:nope', dialer_session: S }, twilio)
-  assert.match(bad, /could not be joined/)
+  assert.equal(r.via, 'desktop'); assert.deepEqual(opened[0], { p_agent: ME, p_via: 'desktop' })
+  assert.equal(rest.length, 1, 'the cell rings')
 })

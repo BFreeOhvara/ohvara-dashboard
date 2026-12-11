@@ -12,6 +12,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SID = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
 const TOKEN = Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
 const PUBLIC_URL = `${SUPABASE_URL}/functions/v1/dialer-voice`
+// P1143: the recorded press-1 greeting (public/hold/dialer-press-1.mp3 on the portal, like the hold music).
+const PRESS_ONE_URL = 'https://portal.ohvara.com/hold/dialer-press-1.mp3'
 const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
 const store: DialerStore = {
@@ -27,7 +29,7 @@ Deno.serve(async req => {
   const { form, query, ok } = await readTwilioRequest(req, TOKEN, PUBLIC_URL)
   if (!ok) return new Response('Bad signature', { status: 403 })
   try {
-    return await voiceEvent(store, twilioClient(SID, TOKEN), { voiceUrl: PUBLIC_URL }, query, form)
+    return await voiceEvent(store, twilioClient(SID, TOKEN), { voiceUrl: PUBLIC_URL, pressOneUrl: PRESS_ONE_URL }, query, form)
   } catch (e) {
     console.error('dialer-voice', query.get('step'), (e as Error).message)
     return twiml(query.get('step') === 'lead' ? '<Hangup/>' : '')

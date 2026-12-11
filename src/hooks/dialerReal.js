@@ -26,37 +26,6 @@ const rpc = async (fn, fallback) => {
   return data
 }
 
-// P1139: desktop "Use this computer (headset)". dialer-call opens a 'browser' session (nothing rings); this browser then
-// joins it through Twilio Voice (fulfillment-voice dialer_session). The line dropping ends the session, like hanging up.
-let headset = null
-async function joinHeadset(id) {
-  const { connectVoice } = await import('../lib/voiceDevice')
-  const done = () => {
-    const h = headset
-    headset = null
-    h?.destroy()
-    if (h && sessionId === id) call({ action: 'stop', session_id: id }).catch(() => null)
-  }
-  // P1143: say why the headset line ended, so a drop on an agent's computer can be traced (browser console).
-  const why = kind => e => { console.warn(`[Dialer headset] ${kind}`, e?.code ?? '', e?.message ?? ''); done() }
-  headset = await connectVoice({ dialerSession: id, onEnd: why('ended'), onError: why('error') })
-}
-async function micOk() {
-  try {
-    const { askForMic } = await import('../lib/voiceDevice')
-    await askForMic()
-  } catch {
-    const x = new Error('Allow the microphone to use your headset, then try again.')
-    x.code = 'mic'
-    throw x
-  }
-}
-function dropHeadset() {
-  const h = headset
-  headset = null
-  if (h) { h.hangUp(); h.destroy() }
-}
-
 export const REAL_DIALER = {
   source: 'real',
   // fast = the Dialer page itself (every 2 s while a session is open); everywhere else once a minute (the banner).
@@ -81,22 +50,14 @@ export const REAL_DIALER = {
   hours: async () => { const { data, error } = await supabase.rpc('my_dialer_hours'); return error ? null : data },
   subscribe: () => rpc('dialer_subscribe', 'Couldn’t add the Dialer.'),
   cancel: () => rpc('dialer_cancel', 'Couldn’t cancel the Dialer.'),
-  // via: 'app' (the phone app dials in), 'desktop' (we ring their verified cell) or 'browser' (P1139 headset).
+  // via: 'app' (the phone app dials in) or 'desktop' (we ring their verified cell; they press 1). (P1143: the only two.)
   async start(via) {
-    if (via === 'browser') await micOk()
-    const r = await call({ action: 'start', via })
+    const r = await call({ action: 'start', via: via === 'app' ? 'app' : 'desktop' })
     sessionId = r?.session_id || sessionId
-    if (via === 'browser' && r?.session_id) {
-      try { await joinHeadset(r.session_id) } catch {
-        dropHeadset()
-        await call({ action: 'stop', session_id: r.session_id }).catch(() => null)
-        throw new Error('Couldn’t connect your headset. Try again, or pick Call my phone.')
-      }
-    }
     return r
   },
   pause: () => call({ action: 'pause', session_id: sessionId }),
   resume: () => call({ action: 'resume', session_id: sessionId }),
-  stop: () => { dropHeadset(); return call({ action: 'stop', session_id: sessionId }) },
+  stop: () => call({ action: 'stop', session_id: sessionId }),
   next: (callId, outcome) => call({ action: 'next', session_id: sessionId, ...(callId ? { call_id: callId, outcome } : {}) }),
 }

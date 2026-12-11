@@ -73,6 +73,40 @@ test('voice agent: the agent goes live, both lines start, they sit in dialer-<se
   assert.match(await body(await voiceEvent(stale.store, stale.twilio, env, q({ step: 'agent', s: S }), {})), /not waiting/)
 })
 
+test('P1143 press 1: the cell hears the recorded greeting; nothing dials until they press 1', async () => {
+  const penv = { ...env, pressOneUrl: 'https://portal.ohvara.com/hold/dialer-press-1.mp3' }
+  const f = fakes({})
+  const x = await body(await voiceEvent(f.store, f.twilio, penv, q({ step: 'agent_ring', s: S }), { CallSid: 'CAagent' }))
+  assert.match(x, /<Gather input="dtmf" numDigits="1" timeout="10" actionOnEmptyResult="true"/)
+  assert.match(x, /<Play>https:\/\/portal\.ohvara\.com\/hold\/dialer-press-1\.mp3<\/Play>/)
+  assert.match(x, /step=agent_key&amp;s=/)
+  assert.doesNotMatch(x, /<Say>/, 'no robot voice')
+  assert.equal(f.calls.length + f.rest.length, 0, 'no lead dialed, the agent is not on yet')
+  // Pressed 1: on, both lines ring, straight into the conference with no spoken line.
+  const one = fakes({ dialer_agent_on: { ok: true }, dialer_claim_next: [
+    { ok: true, call_id: C, phone: '+15125550101', from: '+15125550120' }, { ok: false, reason: 'busy', ringing: 1 }] })
+  const y = await body(await voiceEvent(one.store, one.twilio, penv, q({ step: 'agent_key', s: S, n: '0' }), { Digits: '1', CallSid: 'CAagent' }))
+  assert.match(y, new RegExp(`<Conference[^>]*>dialer-${S}</Conference>`))
+  assert.doesNotMatch(y, /<Say>/)
+  assert.deepEqual(one.calls[0], { fn: 'dialer_agent_on', args: { p_session: S, p_call_sid: 'CAagent' } })
+  assert.equal(one.rest.length, 1)
+})
+
+test('P1143 press 1: a voicemail (no key in 10 s) ends the session and hangs up; a wrong key hears it once more', async () => {
+  const vm = fakes({ dialer_session_end: { ok: true } })
+  const x = await body(await voiceEvent(vm.store, vm.twilio, env, q({ step: 'agent_key', s: S, n: '0' }), { Digits: '' }))
+  assert.match(x, /<Hangup\/>/)
+  assert.deepEqual(vm.calls.map(c => c.fn), ['dialer_session_end'])
+  assert.equal(vm.calls[0].args.p_reason, 'agent_no_press')
+  assert.equal(vm.rest.length, 0, 'no lead is ever dialed to a voicemail')
+  const wrong = fakes({})
+  const w = await body(await voiceEvent(wrong.store, wrong.twilio, env, q({ step: 'agent_key', s: S, n: '0' }), { Digits: '5' }))
+  assert.match(w, /<Gather/); assert.match(w, /n=1/)
+  const again = fakes({ dialer_session_end: { ok: true } })
+  assert.match(await body(await voiceEvent(again.store, again.twilio, env, q({ step: 'agent_key', s: S, n: '1' }), { Digits: '5' })), /<Hangup\/>/)
+  assert.equal(again.calls[0].fn, 'dialer_session_end')
+})
+
 test('voice lead: a machine is hung up without connecting; a human joins the conference (team notice first)', async () => {
   const m = fakes({})
   assert.match(await body(await voiceEvent(m.store, m.twilio, env, q({ step: 'lead', c: C }), { AnsweredBy: 'machine_start' })), /<Hangup\/>/)
@@ -112,7 +146,7 @@ test('start: desktop rings the verified cell; app returns the number to dial; re
   const r = await callAction(d.store, d.twilio, env, ME, { action: 'start', via: 'desktop' })
   assert.equal(r.session_id, S)
   assert.equal(d.rest[0].params.To, '+15125550199')
-  assert.match(d.rest[0].params.Url, /step=agent&s=/)
+  assert.match(d.rest[0].params.Url, /step=agent_ring&s=/)
   const a = fakes({ dialer_session_open: { ok: true, session_id: S, dial: '+15125550120', wait_secs: 60 } })
   const ra = await callAction(a.store, a.twilio, env, ME, { action: 'start', via: 'app' })
   assert.equal(ra.dial, '+15125550120')
