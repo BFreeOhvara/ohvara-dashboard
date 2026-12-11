@@ -86,6 +86,17 @@ test('the next-open line', () => {
   assert.equal(nextOpenWords({ waiting: 0 }, rows, early, tz), null)
 })
 
+test('P1143: already called today says so, not calling hours', () => {
+  const tz = 'America/Chicago'
+  const noon = T('2026-12-11T18:26:00Z') // Fri 12:26 PM Central, Texas is open
+  const h = { rules: DEFAULT_RULES, next_open: '2026-12-12T16:00:00Z', next_state: 'TX', waiting: 1 }
+  const rows = zoneRows(DEFAULT_RULES, noon, tz)
+  assert.equal(nobodyLine(h, rows, noon, tz), 'No one on your list can be called right now. Everyone ready was already called today. Next tries start tomorrow at 10:00 AM.')
+  // Texas closed for the night: that's calling hours.
+  const late = T('2026-12-12T03:30:00Z') // Fri 9:30 PM Central
+  assert.equal(nextOpenWords(h, zoneRows(DEFAULT_RULES, late, tz), late, tz), 'Central opens tomorrow at 10:00 AM')
+})
+
 test('rowOf', () => {
   assert.equal(rowOf('America/Detroit'), 'eastern')
   assert.equal(rowOf('America/Boise'), 'mountain')

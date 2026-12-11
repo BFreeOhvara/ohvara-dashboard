@@ -37,7 +37,9 @@ async function joinHeadset(id) {
     h?.destroy()
     if (h && sessionId === id) call({ action: 'stop', session_id: id }).catch(() => null)
   }
-  headset = await connectVoice({ dialerSession: id, onEnd: done, onError: done })
+  // P1143: say why the headset line ended, so a drop on an agent's computer can be traced (browser console).
+  const why = kind => e => { console.warn(`[Dialer headset] ${kind}`, e?.code ?? '', e?.message ?? ''); done() }
+  headset = await connectVoice({ dialerSession: id, onEnd: why('ended'), onError: why('error') })
 }
 async function micOk() {
   try {

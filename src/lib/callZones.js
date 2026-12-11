@@ -91,10 +91,16 @@ export function bestTime(rows, agentTz) {
 export function nextOpenWords(hours, rows, nowMs, agentTz) {
   if (hours && hours.waiting === 0) return null // nobody left on the list at all: no opening to wait for
   let when = hours?.next_open ? Date.parse(hours.next_open) : null
-  let label = null
+  let label = null, calledToday = false
   if (when) {
     const r = (hours.rules?.length ? hours.rules : DEFAULT_RULES).find(x => x.state === hours.next_state)
     label = ZONES.find(z => z.key === rowOf(r?.tz?.[0]))?.label || hours.next_state || null
+    // P1143 (Brayden, Dec 11): that state is open right now but its next try is a later day, so the reason is that
+    // they were already called today (one try a day), not calling hours.
+    if (r && when > nowMs) {
+      const [from, to] = stateWindow(r, zonedDateStr(nowMs, (r.tz || [])[0] || agentTz))
+      calledToday = nowMs >= from && nowMs < to && zonedDateStr(when, r.tz[0]) !== zonedDateStr(nowMs, r.tz[0])
+    }
   } else {
     const next = rows.filter(r => r.status === 'opens').sort((a, b) => a.from - b.from)[0]
     if (next) { when = next.from; label = next.label } else {
@@ -107,6 +113,7 @@ export function nextOpenWords(hours, rows, nowMs, agentTz) {
   const today = zonedDateStr(nowMs, agentTz), day = zonedDateStr(when, agentTz)
   const tomorrow = zonedDateStr(Date.parse(`${today}T12:00:00Z`) + 86_400_000, 'UTC')
   const dayWord = day === today ? '' : day === tomorrow ? 'tomorrow ' : `${new Date(when).toLocaleDateString('en-US', { weekday: 'long', timeZone: agentTz })} `
+  if (calledToday) return `Everyone ready was already called today. Next tries start ${dayWord}at ${fmtTime(when, agentTz)}`
   return `${label} opens ${dayWord}at ${fmtTime(when, agentTz)}`
 }
 
