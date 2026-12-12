@@ -97,7 +97,7 @@ export default function ALeads() {
     <div className="ma-tabpage" data-tab={tab}>
       <div className="ma-top ma-rise">
         <span className="ma-grow"><h1>Leads</h1><small>{dl.total} sent to you this week</small></span>
-        {tab === 'campaigns' && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
+        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
         {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
       </div>
 

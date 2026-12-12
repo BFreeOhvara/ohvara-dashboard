@@ -36,12 +36,19 @@ export const teamApi = db => ({
   ensureNumber: agentId => invoke(db, 'team-numbers', { action: 'ensure', ...(agentId ? { agent_id: agentId } : {}) }),
   // admin
   admin: () => rpc(db, 'admin_teams'),
+  // P1155: join requests to our team; an admin can approve or decline them too.
+  adminRequests: () => rpc(db, 'admin_team_requests'),
+  adminDecide: (id, approve) => rpc(db, 'admin_team_decide', { p_request: id, p_approve: approve }),
   setLeader: (userId, on, name) => rpc(db, 'admin_team_leader_set', { p_user: userId, p_on: on, p_name: name || null }),
   setMember: (agentId, teamId) => rpc(db, 'admin_team_member_set', { p_agent: agentId, p_team: teamId }),
   saveSettings: s => rpc(db, 'admin_team_settings_save', { p: s }),
   register: numberId => invoke(db, 'team-numbers', { action: 'register', number_id: numberId }),
   trust: () => invoke(db, 'team-numbers', { action: 'status' }),
 })
+
+// P1155: our main team out of my_team().teams (oldest first): the one named Saint Imperial, else the oldest. Same rule as
+// agent_team_ours() on the server and adminshell/split1145.js.
+export const ourTeam = (teams = []) => (teams || []).find(x => String(x.name || '').trim().toLowerCase() === 'saint imperial') || (teams || [])[0] || null
 
 // ── Words and numbers ──────────────────────────────────────────────────────────────────────────────────────────
 export const dollars = c => (c == null ? null : Number(c) / 100)

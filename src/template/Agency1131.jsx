@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, UserMinus, Check, Search, CircleAlert, Users } from 'lucide-react'
+import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, UserMinus, Check, CircleAlert, Users } from 'lucide-react'
 import { paths } from './paths'
 import { Chip, Drawer, Field, Seg, Switch, useNote, Empty } from './kit'
 import { Select } from './Select'
@@ -10,7 +10,7 @@ import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
-  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, joinNotice, servicingDropNote,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote,
 } from '../lib/agency1131.js'
 import './agency1131.css'
 
@@ -288,38 +288,7 @@ export function TeamPaysCard() {
   )
 }
 
-// A public agent joining someone's agency: found by the owner's email or phone (there's no public list of agencies).
-export function JoinAgency() {
-  const { data: mine } = useMyTeam()
-  const { api, real } = useAgency()
-  const note = useNote()
-  const [q, setQ] = useState('')
-  const [found, setFound] = useState(undefined)
-  const [busy, setBusy] = useState(false)
-  if (real && (!mine || mine.team || mine.leader || mine.request || mine.own_agency)) return null
-  const look = async () => {
-    setBusy(true)
-    try { setFound(await api.find(q.trim())) } catch (e) { note(e.message) }
-    setBusy(false)
-  }
-  const ask = async () => {
-    setBusy(true)
-    try { await api.requestJoin(found.id); note(real ? `Request sent to ${found.name}` : `Request sent to ${found.name}. Sample only`); setFound(undefined); setQ('') } catch (e) { note(e.message) }
-    setBusy(false)
-  }
-  return (
-    <div className="ag-join">
-      <small className="tp-sub">Joining someone{'’'}s agency? Enter the owner{'’'}s email or phone.</small>
-      <div className="tm-row">
-        <input className="tp-input" aria-label="Agency owner’s email or phone" placeholder="owner@email.com or phone" value={q} onChange={e => { setQ(e.target.value); setFound(undefined) }} />
-        <button type="button" className="tp-btn ov-ghost" disabled={busy || q.trim().length < 5} onClick={look}><Search size={15} aria-hidden="true" />Find</button>
-      </div>
-      {found === null && <small className="tp-sub">No agency found for that. Check it with the owner, or ask them to invite you.</small>}
-      {found && <div className="tm-row"><b className="tp-grow">{found.name}</b><button type="button" className="tp-primary fx-accent sm" disabled={busy} onClick={ask}>Ask to join</button></div>}
-      {found && <p className="ag-notice">{joinNotice(found.name, found.owner)}</p>}
-    </div>
-  )
-}
+// P1155: no agency finder. An agent joins someone else's agency only from that owner's invite (Join.jsx).
 
 // The shell banner for an owner whose card was declined (every page, like the declined-night banner).
 export function AgencyDueBanner({ phone = false }) {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, Inbox, CalendarX2, CalendarClock, Lock, Flame, Megaphone } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
@@ -18,7 +18,6 @@ import { usd } from '../motion'
 import { FeedbackDrawer } from '../Talk'
 import { CallOrCopy as CallOr } from '../CallOrCopy'
 import { paths } from '../paths'
-import { FirstRun } from '../DataState'
 import '../leads873.css'
 import '../p878.css'
 import { FilterPills } from '../FilterPills'
@@ -264,19 +263,17 @@ export default function Leads() {
           items={LEADS_TABS.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
         <span className="tp-grow" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
-        {tab === 'campaigns' && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>}
+        {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
+        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>}
         {tab === 'all' && has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
       </div>
 
       <section className="lc-panel" role="tabpanel" aria-label={label}>
-        {tab === 'hot' && <HotLeads rx={rx} empty={<FirstRun icon={Flame} title="No hot leads right now" sub="When someone from your campaigns replies wanting to talk, they show here with Call and their result buttons. Call them fast." />} />}
+        {/* P1155 (Brayden, Dec 11): no promo banners or big empty cards; an empty tab is just its empty list */}
+        {tab === 'hot' && <HotLeads rx={rx} empty={<Empty title="No hot leads right now" sub="When someone from your campaigns replies wanting to talk, they show here." />} />}
 
         {tab === 'campaigns' && (
-          <ReactivationCards hot={false} empty={(
-            <FirstRun icon={Megaphone} title="No campaigns yet" sub="Import a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads.">
-              <button type="button" className="tp-primary sm fx-accent" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>
-            </FirstRun>
-          )} />
+          <ReactivationCards hot={false} empty={<Empty title="No campaigns yet" sub="Import a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads." />} />
         )}
 
         {tab === 'live' && <LiveTransfers leads={leads} onResult={result} />}
@@ -304,7 +301,7 @@ function LiveTransfers({ leads, onResult }) {
       <h2 className="lc-h lc-hist-h">Transfer history</h2>
       {past.length
         ? <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
-        : <FirstRun icon={PhoneForwarded} title="No live transfers yet" sub="While Taking live transfers is on, our AI caller rings your phone with people ready to talk. Each call shows here." />}
+        : <Empty title="No live transfers yet" sub="While Taking live transfers is on, each call shows here." />}
     </>
   )
 }
@@ -340,7 +337,6 @@ function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult })
         <AddServicingCard leads={leads} />
       </div>
 
-      {leads.length === 0 && <FirstRun icon={Inbox} title="Your leads show here" sub="Each lead lands here the moment it comes in. Our AI caller calls it within seconds, books it on your calendar or rings you live, and you see every step." />}
       <div className={`fx-board lc-board${lanes.length === 1 ? ' is-one' : ''}${dragUi ? ' is-dragging' : ''}`} style={{ '--lanes': lanes.length }} role="region" aria-label="Leads by stage">
         {lanes.map((lane, li) => {
           const rows = shown.filter(l => inLane(lane, l))

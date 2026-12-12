@@ -108,14 +108,12 @@ test('the API calls the 308/309 functions with their argument names', async () =
   await api.pay('dialer', null, true)
   await api.pay('servicing', 'a1', false)
   await api.remove('a2')
-  await api.find('o@x.com')
   await api.adminSet('t1', 'pause')
   assert.deepEqual(calls, [
     ['agency_start', { p_name: 'S', p_npn: '1', p_size: '1-5', p_agree: true, p_agree_version: 'p1132-v1' }],
     ['agency_sponsor_set', { p_product: 'dialer', p_agent: null, p_on: true }],
     ['agency_sponsor_set', { p_product: 'servicing', p_agent: 'a1', p_on: false }],
     ['team_remove_member', { p_agent: 'a2' }],
-    ['agency_find', { p_contact: 'o@x.com' }],
     ['admin_agency_set', { p_team: 't1', p_action: 'pause' }],
   ])
   for (const [fn] of calls) assert.ok(sql308.includes(`function public.${fn}(`) || sql309.includes(`function public.${fn}(`), fn)
@@ -131,7 +129,7 @@ test('wiring: Billing, Settings, Team page, both shells and admin show the agenc
   const team = read('./template/Team1120.jsx')
   assert.match(team, /key: 'billing', label: 'Billing'/)
   assert.match(team, /<TeamBilling \/>/)
-  assert.match(team, /<JoinAgency \/>/)
+  assert.doesNotMatch(team, /JoinAgency/) // P1155: agencies are joined by invite only
   assert.match(read('./template/TemplateFrame.jsx'), /<AgencyDueBanner \/>/)
   assert.match(read('./template/m/MobileFrame.jsx'), /<AgencyDueBanner phone \/>/)
   assert.match(read('./adminshell/split1145.js'), /\['agencies', 'Agencies'\]/) // P1145: Our team · Agencies · Solo agents

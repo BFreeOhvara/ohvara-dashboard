@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Crown, UserMinus } from 'lucide-react'
+import { RotateCcw, Crown, UserMinus, Check, X } from 'lucide-react'
 import { TEAM as api } from '../../hooks/teamReal'
-import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord } from '../../lib/team1120'
+import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord, ago } from '../../lib/team1120'
 import { useAdmSource } from '../data'
 import { Avatar, Chip, Empty, Field, Switch, useNote } from '../../template/kit'
 import { Select } from '../../template/Select'
@@ -15,6 +15,41 @@ const PRICE_FIELDS = [
   ['delivered_cents', 'Own leads, per booked appointment or hot lead'], ['leads_monthly_cents', 'Fresh leads, a month'],
   ['setup_fee_cents', 'Setup fee (0 = waived)'], ['servicing_cents', 'Servicing, a month'], ['servicing_step_cents', 'Servicing, each extra 100 clients (only with a cap)'],
 ]
+
+// P1155: agents asking to join our team. The Team Leader sees them on his Team page; any admin can approve or decline
+// them here too (approve = on the team, team prices from the next bill). Real data only; nothing shows with none open.
+export function JoinRequests() {
+  const src = useAdmSource()
+  const note = useNote()
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(() => api.adminRequests().then(setRows, () => setRows([])), [])
+  useEffect(() => {
+    if (src !== 'real') return undefined
+    let alive = true
+    api.adminRequests().then(r => { if (alive) setRows(r) }, () => { if (alive) setRows([]) })
+    return () => { alive = false }
+  }, [src])
+  if (src !== 'real' || !rows?.length) return null
+  const decide = async (r, ok) => {
+    setBusy(true)
+    try { await api.adminDecide(r.id, ok); note(ok ? `${r.name} is on ${r.team}` : `${r.name}'s request declined`) } catch (e) { note(e.message) }
+    await load()
+    setBusy(false)
+  }
+  return (
+    <section className="fx-tile adm-group adm-joinreq" aria-labelledby="adm-joinreq-h" data-join-requests>
+      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Join requests</h2><p>Agents asking to join our team</p></span><Chip tone="warn">{rows.length}</Chip></header>
+      <ul className="tp-list">{rows.map(r => (
+        <li key={r.id} className="fx-mrow">
+          <span className="tp-grow"><b>{r.name}</b><small>{r.email} · asked to join {r.team} · {ago(r.at)}</small></span>
+          <button type="button" className="tp-primary sm fx-accent" disabled={busy} onClick={() => decide(r, true)}><Check size={15} aria-hidden="true" />Approve</button>
+          <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => decide(r, false)}><X size={15} aria-hidden="true" />Decline</button>
+        </li>
+      ))}</ul>
+    </section>
+  )
+}
 
 export function AgentTeams() {
   const src = useAdmSource()

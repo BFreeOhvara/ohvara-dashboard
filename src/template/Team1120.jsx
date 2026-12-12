@@ -6,11 +6,11 @@ import { talkTime } from '../lib/dialer.js'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
 import { REACT_DEFAULTS } from '../lib/reactivation'
-import { priceRows, money, rate, ago, since, shownPhone, COACH, CALL_STATUS } from '../lib/team1120'
+import { priceRows, money, rate, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam } from '../lib/team1120'
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
 import { PhoneInput } from './PhoneInput'
-import { TeamBilling, JoinAgency } from './Agency1131'
+import { TeamBilling } from './Agency1131'
 import { useDataSource } from './data'
 import './team1120.css'
 
@@ -33,7 +33,7 @@ function PriceTable({ prices }) {
   )
 }
 
-// Billing and Settings: "Join the team" for a public agent; "Team prices" for a team agent.
+// Billing and Settings: "Join our team" for an agent on no team; "Team prices" for a team agent.
 export function TeamCard() {
   const { data: t, refresh } = useMyTeam()
   const note = useNote()
@@ -56,29 +56,29 @@ export function TeamCard() {
     )
   }
   if (t.leader || t.own_agency) return null
-  const team = t.teams?.[0]
-  // P1131: a request to someone's agency, or no team of ours to join: just the agency finder (and the request).
-  if (!team || (t.request && t.request.team_id !== team.id)) {
+  // P1155 (Brayden, Dec 11): an agent on no team can only ask to join our team. Agencies are joined from the owner's
+  // invite, never looked up here. Our team = Saint Imperial, else our oldest team (the server picks the same one).
+  const ours = ourTeam(t.teams)
+  const cancel = <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button>
+  if (t.request && t.request.team_id !== ours?.id) {
     return (
-      <section className="tm-card" aria-labelledby="tm-card-h">
-        <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join a team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
-        {t.request
-          ? <><p className="tp-sub">Your request to join {t.request.team || 'the team'} is with its owner.</p><div className="tm-row"><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button></div></>
-          : <JoinAgency />}
+      <section className="tm-card" aria-labelledby="tm-card-h" data-join="other">
+        <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Joining {t.request.team || 'a team'}</b><Chip tone="warn">Request sent</Chip></div>
+        <p className="tp-sub">Your request is with the team{'’'}s owner.</p>
+        <div className="tm-row">{cancel}</div>
       </section>
     )
   }
+  if (!ours) return null
   return (
-    <section className="tm-card" aria-labelledby="tm-card-h">
-      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join the team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
-      <p className="tp-sub">Agents on {team.name} pay team prices and get live coaching from {team.leader} on their calls. {team.leader} approves each request.</p>
-      <PriceTable prices={t.prices} />
+    <section className="tm-card" aria-labelledby="tm-card-h" data-join="ours">
+      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join our team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
+      <p className="tp-sub">{t.request ? `Your request to join ${ours.name} is in. We’ll let you know once it’s approved.` : `Agents on ${ours.name} pay our team prices and get support from the team on their calls.`}</p>
       <div className="tm-row">
         {t.request
-          ? <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button>
-          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => run(() => api.requestJoin(team.id), `Request sent to ${team.leader}`)}><UserPlus size={16} aria-hidden="true" />Join the team</button>}
+          ? cancel
+          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => run(() => api.requestJoin(ours.id), 'Request sent')}><UserPlus size={16} aria-hidden="true" />Request to join</button>}
       </div>
-      {!t.request && <JoinAgency />}
     </section>
   )
 }

@@ -18,7 +18,6 @@ export const agencyApi = db => ({
   pay: (product, agentId, on) => rpc(db, 'agency_sponsor_set', { p_product: product, p_agent: agentId || null, p_on: on }),
   remove: agentId => rpc(db, 'team_remove_member', { p_agent: agentId }),
   leave: () => rpc(db, 'team_leave'),
-  find: contact => rpc(db, 'agency_find', { p_contact: contact }),
   requestJoin: teamId => rpc(db, 'team_request_join', { p_team: teamId }),
   // admin
   admin: () => rpc(db, 'admin_agencies'),
