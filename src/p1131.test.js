@@ -126,7 +126,7 @@ test('the API calls the 308/309 functions with their argument names', async () =
 test('wiring: Billing, Settings, Team page, both shells and admin show the agency pieces', () => {
   const billing = read('./template/screens/Billing.jsx')
   assert.match(billing, /<TeamPaysCard \/><StartTeamCard \/>/)
-  assert.match(billing, /Paid by \{pays\.team\}/)
+  assert.match(billing, /Paid by \{team\}/) // P1148: team = pays.team
   assert.match(read('./template/screens/Settings.jsx'), /<StartTeamCard \/>/)
   const team = read('./template/Team1120.jsx')
   assert.match(team, /key: 'billing', label: 'Billing'/)

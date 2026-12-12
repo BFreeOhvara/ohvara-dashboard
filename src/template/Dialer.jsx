@@ -260,7 +260,7 @@ function ManageDialer({ d, rx }) {
   const sub = d.subscription
   const go = async f => { setBusy(true); try { await f() } catch (e) { note(e.message) } finally { setBusy(false) } }
   return (
-    <section className="dl-manage" aria-label="Your Dialer plan">
+    <section className="dl-manage" aria-label="Your Dialer">
       <small>Dialer · <span className="tp-money">{money0(sub.price_cents)}</span>/mo · renews {shortDay(sub.period_end)}</small>
       {sub.status === 'canceling'
         ? <><small>Ends {shortDay(sub.cancel_at)}. Dialer campaigns go back to texts then.</small><button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => go(async () => { await rx.subscribe(); note('Your Dialer stays on') })}>Keep the Dialer</button></>

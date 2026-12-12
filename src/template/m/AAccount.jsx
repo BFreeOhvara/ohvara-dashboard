@@ -61,7 +61,7 @@ export default function AAccount() {
           <button type="button" className="ma-editbtn ma-press" onClick={() => app.open(`${paths.settings()}?set=profile`)}><Pencil size={14} aria-hidden="true" />Edit profile</button>
         </div>
         <div className="ma-plan-row">
-          <span><small>Plan</small><b>{leads ? planOf(b).label : productsLabel(picked)}</b></span>
+          <span><small>{leads ? 'Leads' : 'You have'}</small><b>{leads ? planOf(b).label : productsLabel(picked)}</b></span>
           <span className={`ma-paid${failed ? ' is-bad' : ''}`}>{failed ? 'Card declined' : 'Paid up'}</span>
         </div>
         <div className="ma-plan-stats">
@@ -97,8 +97,8 @@ export default function AAccount() {
         <Row onClick={() => app.open(paths.activity())} lead={<span className="ma-sym is-sky">↻</span>} title="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything that happened'} />
         {/* P1130: the Dialer (call-through from the phone) */}
         <Row onClick={() => app.open(paths.dialer())} lead={<span className="ma-sym is-sage"><PhoneOutgoing size={16} aria-hidden="true" /></span>} title="Dialer" sub="We call your leads, you talk" />
-        {!leads && <Row onClick={() => app.open(paths.billing())} lead={<span className="ma-sym is-butter">$</span>} title="Billing" sub={native ? NATIVE_BILLING_TEXT : 'Plan, card and receipts'} />}
-        <Row onClick={() => app.open(paths.settings())} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, hours, plan, privacy" />
+        {!leads && <Row onClick={() => app.open(paths.billing())} lead={<span className="ma-sym is-butter">$</span>} title="Billing" sub={native ? NATIVE_BILLING_TEXT : 'Products, card and charges'} />}
+        <Row onClick={() => app.open(paths.settings())} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, hours, billing, privacy" />
         <div className="ma-row ma-theme-row">
           <span className="ma-sym is-stone"><Moon size={16} aria-hidden="true" /></span>
           <span className="ma-grow"><b>Theme</b><small>{dark ? 'Dark' : 'Light'}</small></span>

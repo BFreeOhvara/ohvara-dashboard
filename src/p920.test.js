@@ -46,21 +46,13 @@ test('Change plan: the slider band is the current plan’s band, so dragging nev
   assert.equal(monthlyBill({ plan: 'paid', spend: { daily: 50 } }).membership, monthlyBill({ plan: 'paid', spend: { daily: 500 } }).membership)
   const b = read('./template/screens/Billing.jsx')
   assert.match(b, /const \{ lo, hi \} = bandOf\(tier\)/)
-  assert.match(b, /<PlanSpend tier=\{tierNow\}/)
+  assert.match(b, /<SpendEditor tier=\{tier\}/) // P1148
 })
 
 test('Change plan: Other plans lists each other plan with range and price; switching asks first, then saves', () => {
   const b = read('./template/screens/Billing.jsx')
-  assert.match(b, /<h3>Other plans<\/h3>/)
-  assert.match(b, /TIERS\.filter\(t => t\.key !== tierNow\.key\)/)
-  assert.match(b, /Switch to \{t\.label\}/)
-  // P921 replaced "Your plan becomes X from your next bill" with what it costs and when (src/p921.test.js).
-  assert.match(b, /<b>\{changeWords\(c\)\}<\/b>/)
-  // the save only runs from the confirm's button, never from the plan row
-  assert.match(b, /onClick=\{\(\) => setAsk\(t\.key\)\}/)
-  assert.match(b, /onClick=\{\(\) => \{ onSwitch\(to, start\); setAsk\(null\) \}\}/)
-  // P1116: with one plan there is nothing to switch to, so Other plans isn't shown
-  assert.match(b, /TIERS\.length > 1 && <OtherPlans /)
+  // P1148 (Brayden, Dec 11): no plans. One Fresh leads price at any spend, so Billing has no Other plans or Switch.
+  assert.doesNotMatch(b, /Other plans|Switch to \{|OtherPlans|Starter|Growth|Upgrade plan|Edit plan|Your plan/)
   // the daily spend lands inside the new band (v3's bands)
   assert.equal(switchDaily(100, V3[2]), 205)
   assert.equal(switchDaily(300, V3[0]), 75)

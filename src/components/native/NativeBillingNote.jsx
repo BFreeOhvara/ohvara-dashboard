@@ -15,7 +15,7 @@ export function NativeBillingNote({ style }) {
       </span>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: 'var(--ov-hi)' }}>{NATIVE_BILLING_TEXT}</span>
-        <span style={{ display: 'block', marginTop: 2, fontSize: 13.5, color: 'var(--ov-mute)' }}>Your plan and payments can’t be changed in the app.</span>
+        <span style={{ display: 'block', marginTop: 2, fontSize: 13.5, color: 'var(--ov-mute)' }}>Your products and payments can’t be changed in the app.</span>
       </span>
     </section>
   )

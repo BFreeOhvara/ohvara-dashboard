@@ -311,7 +311,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   // P969: the desktop More page is gone; what lived there is here. The plan line opens Billing.
   const money = v => `$${Number(v).toLocaleString('en-US')}`
   const planLine = has('leads')
-    ? `${planOf(b).label} plan · ${money(dailyTotal(b.spend))} a day${b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
+    ? `${planOf(b).label} · ${money(dailyTotal(b.spend))} a day${b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
     : `${productsLabel(picked)}${has('servicing') && b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
   const links = [[paths.billing, 'Billing', CreditCard], [paths.settings, 'Settings', Settings], [paths.activity, 'Activity', History], [paths.messages, 'Help', CircleHelp]]
   if (myTeam.data?.leader) links.unshift([paths.team, 'Team', UsersRound])
@@ -344,6 +344,8 @@ function useHeadStats(page) {
   const { data: activity } = useSampleActivity()
   const { data: settings } = useSampleSettings()
   const daily = dailyTotal(billing.spend)
+  // P1148: Billing's head stats follow what the agent pays for (no lead spend or Fresh leads price without Fresh leads).
+  const freshOn = useProducts().has('leads')
   const wk = billing.expected.appts.booked
   const booked = S0 => S0(CalendarCheck, billing.booked, 'booked this week', { chip: [`about ${rangeWords(wk)}`, 'blue'] })
   // P898: on Leads, the booked calls (and live calls) whose time has passed and still need the agent's result.
@@ -359,7 +361,7 @@ function useHeadStats(page) {
     clients: [S(Users, clients.length - by('closed'), 'clients'), S(TriangleAlert, by('needs_attention'), 'to check', { chip: by('needs_attention') ? ['See who', 'warn'] : null }), S(ShieldCheck, by('protected'), 'protected', { chip: ['On time', 'up'] })],
     calendar: [S(CalendarDays, events.length, 'this week'), S(Clock3, events.filter(e => e.date === 2).length, 'today'), S(PhoneCall, events.filter(e => /call/i.test(e.label)).length, 'client calls')],
     activity: [S(History, activity.filter(a => a.at.startsWith('Today')).length, 'today'), S(CalendarDays, activity.length, 'this week'), S(MessageSquare, activity.filter(a => a.kind === 'text').length, 'texts sent for you')],
-    billing: [S(Wallet, daily, 'lead spend a day', { fmt: money }), S(ShieldCheck, tierOf(daily).monthly || 0, `${tierOf(daily).label} a month`, { fmt: money }), booked(S)],
+    billing: freshOn ? [S(Wallet, daily, 'lead spend a day', { fmt: money }), S(ShieldCheck, tierOf(daily).monthly || 0, `${tierOf(daily).label} a month`, { fmt: money }), booked(S)] : [S(Users, clients.length, 'clients in your book')],
     // P843: no weekly submit count or 'no weekly limit' (old plan language): what is in servicing now
     submit: [S(ShieldCheck, clients.length - by('closed'), 'clients in servicing'), S(FileUp, by('working'), 'working', { chip: by('working') ? ['Team on it', 'blue'] : null }), S(Users, by('protected'), 'protected', { chip: ['On time', 'up'] })],
     settings: [S(Bell, alertRows.filter(n => !n.muted).length, 'alerts switched on'), S(CalendarDays, settings.hours.days.length, 'working days'), S(Users, clients.length, 'clients in your book')],

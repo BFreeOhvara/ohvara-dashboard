@@ -74,7 +74,7 @@ export function quoteLines(q) {
     out.push(q.upgrade
       ? { key: 'plan', label: `${q.label}, the difference from ${q.from_label || 'Servicing'}`, cents: q.plan_cents,
           sub: `${q.label} ${cents(q.monthly_cents)} − ${q.from_label || 'Servicing'} ${cents(q.from_cents || 0)}. ${q.from_label || 'Servicing'} stops: it’s included` }
-      : { key: 'plan', label: `${q.label}${/servicing$/i.test(q.label || '') ? '' : ' plan'}, first month`, cents: q.plan_cents })
+      : { key: 'plan', label: `${q.label}, first month`, cents: q.plan_cents })
   }
   // P1114b: the leads row split in two: the lead spend for the first days, and the booking desk on it. (P878: never
   // "ads" to an agent: it's lead spend.)
@@ -133,7 +133,7 @@ export function billState(picked) {
 export function sampleQuote(b, { product, tier = null, daily = null }, now = new Date()) {
   if (product === 'reactivation') return { product, label: 'Your own leads', setup_cents: 0, plan_cents: 0, monthly_cents: 0, days: [], spend_cents: 0, fee_cents: 0, total_cents: 0, prorated: false, upgrade: false }
   const picked = pickedOf(b)
-  if (product === 'servicing' && picked.includes('leads') && PRICES.leadsIncludeServicing) throw Object.assign(new Error('Servicing is included in your lead plan'), { code: 'included' })
+  if (product === 'servicing' && picked.includes('leads') && PRICES.leadsIncludeServicing) throw Object.assign(new Error('Servicing is included with your Fresh leads'), { code: 'included' })
   const m = b?.planMonth || { start: '2026-11-01', next: '2026-12-01' }
   const today = iso(now)
   const svcC = Math.round(PRICES.servicingOnly * 100)
@@ -180,7 +180,7 @@ export const FAIL_WORDS = {
   test_account: 'This is a test account. Test accounts are never charged.',
   not_signed_up: 'Finish signing up first. Nothing was charged.',
   only_product: 'It’s your only product. Add another first.',
-  included: 'Servicing is already included in your lead plan. Nothing was charged.',
+  included: 'Servicing is already included with your Fresh leads. Nothing was charged.',
 }
 export const failWords = e => FAIL_WORDS[e?.code || e?.hint] || (e?.message ? `${e.message.replace(/\.?$/, '.')} Nothing was charged.` : 'Something went wrong. Nothing was charged.')
 // productAdd's result, for a note or the drawer's error.

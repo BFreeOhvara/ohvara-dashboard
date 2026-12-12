@@ -66,12 +66,9 @@ test('the database does the same sums (273), and the band is closed until the up
 
 test('Billing: the confirm, the pending move down with Undo, the declined upgrade, the label in Charges', () => {
   const b = read('./template/screens/Billing.jsx')
-  assert.match(b, /changeWords\(c\)/)
-  assert.match(b, /Pay \$\{money00\(c\.chargeCents \/ 100\)\} and switch/)
-  assert.match(b, /Changes to \{pendingTo\.label\} on \{b\.planNext\.on\}/)
-  assert.match(b, /onClick=\{undo\}>Undo<\/button>/)
-  assert.match(b, /Your upgrade to \{b\.upgradeFailed\.to\} didn/)
-  assert.match(b, /const tierNow = tb \? \{ \.\.\.planOf\(b\)[^\n]*: planOf\(b\)/)   // P1120: a team agent's plan price
+  // P1148: no plans on Billing (one Fresh leads price at any spend): no switch, move-down or upgrade words there.
+  assert.doesNotMatch(b, /changeWords\(c\)|and switch|planNext|upgradeFailed/)
+  assert.match(b, /const tier = tb \? \{ \.\.\.planOf\(b\)[^\n]*: planOf\(b\)/)   // P1120: a team agent's Fresh leads price
   const data = read('./template/data/index.js')
   assert.match(data, /label: upgradeLabel\(c\.to\.label, c\.from\.label\)/)
   assert.match(data, /param\('upgrade'\) === 'declined'/)

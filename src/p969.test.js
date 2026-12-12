@@ -11,12 +11,8 @@ test('Billing has no "Your products" box; the plan card carries the product line
   const p = read('src/template/Products955.jsx')
   assert.doesNotMatch(b, /ProductsCard/)
   assert.doesNotMatch(p, /Your products|aria-label="Your products"/)
-  // P990: one plan card for every state
-  assert.equal((b.match(/<PlanProductRows/g) || []).length, 1, 'the plan card shows the product lines')
-  // P1114b: nothing on puts it first (ownFirst: Upload your own leads is the main button), otherwise after the others
-  assert.equal((b.match(/<PlanProductActions/g) || []).length, 2)
-  assert.match(b, /\{nothing && <PlanProductActions [^>]*ownFirst \/>\}/)
-  assert.match(b, /\{!nothing && <PlanProductActions /)
+  // P1148: no plan card. Each product is its own section; nothing on makes Upload your own leads the main button (P1114b).
+  assert.match(b, /nothing \? 'Upload your own leads' : 'Add'/)
   assert.match(b, /<ProductDrawers panel=\{prod\}/)
 })
 

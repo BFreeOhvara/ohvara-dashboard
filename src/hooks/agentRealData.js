@@ -11,6 +11,7 @@ import { invokeBilling } from '../lib/billing'
 import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange, payNow as payNowCall, failedNightOf } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
+import { chargeRows } from '../template/billing1148.js'
 import { canServe } from '../lib/products.js'
 import { zoneOf } from '../lib/callSlots'
 import { checkLists, withEmailCover } from '../lib/clientCheck'
@@ -367,6 +368,8 @@ function billingFromServer(d, pr) {
   if (v?.lead_product?.mode) out.take = { mode: v.lead_product.mode, hours: v.lead_product.hours, tz: v.lead_product.tz }
   // P1135: the first day Fresh leads run (the day after the first payment lands); the go-live line shows until then.
   if (v?.leads_live_on) out.liveOn = v.leads_live_on
+  // P1148: the real charges list (my_billing, last 30) for Billing's Charges and This month.
+  if (Array.isArray(v?.charges)) out.charges = chargeRows(v.charges)
   const p = d?.plan
   if (p?.pending?.tier) out.planNext = { key: p.pending.tier, on: p.pending.from ? dayWord(p.pending.from) : 'the next bill' }
   if (p?.upgrade?.status === 'failed') out.upgradeFailed = { to: tierLabel(p.upgrade.to), amount: (p.upgrade.cents || 0) / 100 }

@@ -56,7 +56,7 @@ test('Account / Me: Edit profile on the card, Sign out its own button, Delete at
     assert.match(s, /<SignOutButton \/>/, f)
   }
   const a = read('./template/m/ASettings.jsx')
-  assert.match(a, /title="Account"[\s\S]*title="Notifications"[\s\S]*title="Calls and calendar"[\s\S]*title="Plan and billing"[\s\S]*title="Privacy and security"/)
+  assert.match(a, /title="Account"[\s\S]*title="Notifications"[\s\S]*title="Calls and calendar"[\s\S]*title="Billing"[\s\S]*title="Privacy and security"/)
   assert.doesNotMatch(a, /title="Sign out"/)
   assert.match(a, /ma-quiet-danger/)
   assert.doesNotMatch(read('./template/m/va/VMe.jsx'), /title="Sign out"/)

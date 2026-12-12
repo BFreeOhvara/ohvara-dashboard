@@ -48,9 +48,9 @@ test('live-call hours replace the Active switch', () => {
 
 test('Pause leads: spend and new leads stop, membership and servicing keep going; real mode calls the RPCs', () => {
   const b = src('src/template/screens/Billing.jsx')
-  assert.match(b, /title="Pause leads"/)
+  assert.match(b, /title="Pause Fresh leads"/) // P1148: no plans; the pause is Fresh leads'
   assert.match(b, /Your lead spend: none is used/)
-  assert.match(b, /membership: it keeps charging/)
+  assert.match(b, /monthly fee: it keeps charging/)
   assert.match(b, /Servicing for every client/)
   const real = src('src/hooks/agentRealData.js')
   assert.match(real, /rpcOrSoon\('lead_pause_set', \{ p_resume_on:/)

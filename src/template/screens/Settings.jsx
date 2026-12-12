@@ -167,7 +167,7 @@ export default function Settings() {
             <div className="fx-form-grid">
               <Field label="Full name"><input value={pDraft.name} onChange={e => setPDraft({ ...pDraft, name: e.target.value })} /></Field>
               <Field label="Email" hint={real ? 'This is how you sign in. Message Ohvara support to change it' : undefined}><input type="email" value={pDraft.email} readOnly={real} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
-              <Field label="Plan" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
+              <Field label="What you pay for" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
               <Field label="Time zone" hint="The clock on your Overview uses it"><TimeZoneSelect value={tz} onChange={setTz} /></Field>
             </div>
             <div className="fx-form-grid">
@@ -222,7 +222,7 @@ export default function Settings() {
           </>}
 
           {tab === 'billing' && <>
-            <Head title="Billing" sub="Your plan and where receipts go. Change your lead spend on the Billing page." />
+            <Head title="Billing" sub="What you pay for and where receipts go. Change your lead spend on the Billing page." />
             {real && <TeamCard />}
             <TeamPaysCard />
             <StartTeamCard />

@@ -30,11 +30,12 @@ test('no reactivate wording on the agent screens', () => {
   assert.match(read('src/template/screens/Leads.jsx'), />Import leads<\/button>/)
 })
 
-test('Billing keeps its full layout for an agent without Leads: $0 tiles with a quiet Add link', () => {
+test('Billing shows only the products the agent has, with an Add row for each of the rest (P1148)', () => {
   const b = read('src/template/screens/Billing.jsx')
-  // P990: one plan card for every state (data-state lead / servicing / none)
-  assert.match(b, /<section[^>]*aria-label="Your plan" data-state=\{state\}/)
-  for (const w of ['aria-label="Paid ahead"', 'aria-label="Booking desk"', 'aria-label="Results"', 'Not on your plan']) assert.ok(b.includes(w), w)
+  // P1148 (Brayden, Dec 11): no $0 tiles for what they don't use: each product is its own section, Add rows for the rest.
+  for (const k of ['leads', 'own', 'servicing', 'dialer']) assert.match(b, new RegExp(`<Product k="${k}"`), k)
+  assert.match(b, /aria-label="Add a product"/)
+  assert.doesNotMatch(b, /Not on your plan|function NotOn/)
 })
 
 test('a sold lead without Servicing has no Submit and no to-do', () => {

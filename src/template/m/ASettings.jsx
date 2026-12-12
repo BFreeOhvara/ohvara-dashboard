@@ -30,13 +30,13 @@ import { weekWords } from './appModel'
 
 // P971 — Settings on the phone: glass cards, one row per setting with its current value on the right and a chevron,
 // real switches for the on/off ones, each row opening its own sub-screen (?set=…). P977: the first screen is a list of
-// sections (Account, Notifications, Calls and calendar, Plan and billing, Privacy and security), each opening its own
+// sections (Account, Notifications, Calls and calendar, Billing, Privacy and security), each opening its own
 // screen. Your profile (photo, name, phone, email, licensed states, carriers) lives only on its own screen, opened by
 // "Edit profile" on the Account card. Delete account sits at the bottom of Account, a quiet red text row (Apple needs
 // it reachable). Sign out is its own button on the Account page. Billing stays "managed on the website" in the app.
 const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my phone']]
 const TITLE = {
-  account: 'Account', notify: 'Notifications', calendar: 'Calls and calendar', billing: 'Plan and billing', privacy: 'Privacy and security',
+  account: 'Account', notify: 'Notifications', calendar: 'Calls and calendar', billing: 'Billing', privacy: 'Privacy and security',
   profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with', setup: 'Your setup', calls: 'Booking hours',
   email: 'Carrier emails', receipts: 'Receipts', appearance: 'Theme', password: 'Password',
 }
@@ -88,7 +88,7 @@ function SettingsList() {
         <Row onClick={() => go('account')} lead={<span className="ma-sym is-sky"><User size={16} aria-hidden="true" /></span>} title="Account" sub={`${zoneWord(s.timeZone)} · ${themeWordOf(theme)}`} />
         <Row onClick={() => go('notify')} lead={<span className="ma-sym is-coral"><Bell size={16} aria-hidden="true" /></span>} title="Notifications" sub={pushOn ? `${pushOn} of ${alertRows.length} come to your phone` : 'Only in the bell'} />
         <Row onClick={() => go('calendar')} lead={<span className="ma-sym is-sage"><CalendarDays size={16} aria-hidden="true" /></span>} title="Calls and calendar" sub={`Hours ${weekWords(s.week)}`} />
-        <Row onClick={() => go('billing')} lead={<span className="ma-sym is-butter"><CreditCard size={16} aria-hidden="true" /></span>} title="Plan and billing" sub={leads ? planOf(b).label : productsLabel(picked)} />
+        <Row onClick={() => go('billing')} lead={<span className="ma-sym is-butter"><CreditCard size={16} aria-hidden="true" /></span>} title="Billing" sub={leads ? planOf(b).label : productsLabel(picked)} />
         <Row onClick={() => go('privacy')} lead={<span className="ma-sym is-stone"><Shield size={16} aria-hidden="true" /></span>} title="Privacy and security" sub="Password, who sees your clients" />
       </div>
     </SubPage>
@@ -133,7 +133,7 @@ function GroupScreen({ k }) {
     return (
       <>
         <div className="ma-glass ma-list ma-set ma-rise">
-          <Row onClick={() => app.open(paths.billing())} title="Plan" right={<Val>{leads ? planOf(b).label : productsLabel(picked)}</Val>} />
+          <Row onClick={() => app.open(paths.billing())} title="What you pay for" right={<Val>{leads ? planOf(b).label : productsLabel(picked)}</Val>} />
           {leads && <Row onClick={() => app.open(paths.billing())} title="Lead spend" right={<span className="ma-val tp-money">{money(dailyTotal(b.spend))} a day</span>} />}
           <Row onClick={() => app.open(native ? paths.billing() : `${paths.billing()}?full=1`)} title="Card" right={<Val bad={card === 'No card'}>{card}</Val>} />
           <Row onClick={() => go('receipts')} title="Receipts" right={<Val>By email</Val>} />

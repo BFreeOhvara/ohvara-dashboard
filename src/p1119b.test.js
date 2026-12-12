@@ -75,7 +75,7 @@ test('the first charge (P1135: 4 days, was 2 in P1119) + 10%; then each night on
   const rows = quoteLines({ ...q, fee_rate: 0.1 })
   assert.deepEqual(rows.map(r => [r.key, r.label, r.cents]), [
     ['setup', 'Setup (one time)', 29900],
-    ['plan', 'Fresh leads plan, first month', 69900],
+    ['plan', 'Fresh leads, first month', 69900],
     ['spend', 'Lead spend, first 4 days', 40000],
     ['desk', 'Booking desk (10% of lead spend)', 4000],
     ['total', 'Charged today', 143800],

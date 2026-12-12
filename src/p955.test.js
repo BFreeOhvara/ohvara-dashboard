@@ -144,7 +144,7 @@ test('P990 quoteLines: setup, the first month (or the difference), first days of
   const rows = quoteLines(q)
   // P1114b: the leads row split into lead spend and the booking desk
   assert.deepEqual(rows.map(r => r.key), ['setup', 'plan', 'spend', 'desk', 'total'])
-  assert.equal(rows[1].label, 'Growth plan, first month')
+  assert.equal(rows[1].label, 'Growth, first month')
   assert.equal(rows[2].label, 'Lead spend, first 2 days')
   assert.equal(rows[2].cents, 20000)
   assert.equal(rows[3].label, 'Booking desk (12% of lead spend)')

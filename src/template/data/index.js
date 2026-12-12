@@ -378,15 +378,15 @@ const seed = {
     setupPaid: SAMPLE_MONTHLY ? 'Mon, Sep 28' : null,
     // P917: past charges (Billing shows tonight's on top): nightly lead spend + booking desk, the monthly plan, the setup fee.
     charges: chargesFor([
+      // P952: uploaded leads, charged as each is delivered. P1148: this month's (on = the iso day) for Billing's count.
+      { id: 'ch-rx2', at: 'Mon, Nov 2', on: '2026-11-02', label: 'Uploaded lead · hot lead', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
+      { id: 'ch-rx', at: 'Sun, Nov 1', on: '2026-11-01', label: 'Uploaded lead · appointment booked', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
       { id: 'ch1', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', kind: 'lead', amount: 110, spend: 100, fee: 10, status: param('billing') === 'failed' ? 'declined' : 'paid' },
-      { id: 'ch2', at: 'Sun, Nov 1', label: `Plan, ${PLAN.label}, November`, kind: 'plan', amount: GROWTH, status: 'paid' },
+      { id: 'ch2', at: 'Sun, Nov 1', label: `${PLAN.label}, November`, kind: 'plan', amount: GROWTH, status: 'paid' },
       { id: 'ch3', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', kind: 'lead', amount: 110, spend: 100, fee: 10, status: 'paid' },
       { id: 'ch4', at: 'Fri, Oct 30, 8 PM', label: 'Lead spend for Sun, Nov 1', kind: 'lead', amount: 110, spend: 100, fee: 10, status: 'paid' },
       { id: 'ch5', at: 'Thu, Oct 29, 8 PM', label: 'Lead spend for Sat, Oct 31', kind: 'lead', amount: 107.52, spend: 96, fee: 11.52, status: 'paid' },
-      // P952: an old-lead list (Import leads), charged when it was sent.
-      { id: 'ch-rx', at: 'Wed, Oct 28', label: 'Your own leads · appointment booked · $15', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
-      { id: 'ch-rx2', at: 'Fri, Oct 30', label: 'Your own leads · hot lead · $15', kind: 'reactivation_delivery', amount: 15, status: 'paid' },
-      { id: 'ch6', at: 'Thu, Oct 1', label: `Plan, ${PLAN.label}, October`, kind: 'plan', amount: GROWTH, status: 'paid' },
+      { id: 'ch6', at: 'Thu, Oct 1', label: `${PLAN.label}, October`, kind: 'plan', amount: GROWTH, status: 'paid' },
       { id: 'ch7', at: 'Mon, Sep 28', label: 'Setup fee, one time', kind: 'setup', amount: SETUP_FEE, status: 'paid' },
     ]),
     clients: SAMPLE_MONTHLY ? { total: 38, sold: 26, added: 12 } : { total: 0, sold: 0, added: 0 },
@@ -400,7 +400,7 @@ const seed = {
     next_charge: 'Tonight, 8 PM', nextBill: 'Tue, Dec 1',
     servicing: { status: 'active', next: 'Tue, Dec 1' }, cancellations: null,
     history: param('plan') === 'paid'
-      ? [{ id: 'inv0', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 110 }, { id: 'inv1', at: 'Sun, Nov 1', label: `Plan, ${PLAN.label}, November`, amount: GROWTH }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 110 }, { id: 'inv3', at: 'Thu, Oct 1', label: `Plan, ${PLAN.label}, October`, amount: GROWTH }]
+      ? [{ id: 'inv0', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 110 }, { id: 'inv1', at: 'Sun, Nov 1', label: `${PLAN.label}, November`, amount: GROWTH }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 110 }, { id: 'inv3', at: 'Thu, Oct 1', label: `${PLAN.label}, October`, amount: GROWTH }]
       : [{ id: 'inv1', at: 'Sun, Nov 1, 8 PM', label: 'Lead spend for Tue, Nov 3', amount: 100 }, { id: 'inv2', at: 'Sat, Oct 31, 8 PM', label: 'Lead spend for Mon, Nov 2', amount: 100 }, { id: 'inv3', at: 'Fri, Oct 30, 8 PM', label: 'Lead spend for Sun, Nov 1', amount: 100 }],
   },
   submitted: 11,

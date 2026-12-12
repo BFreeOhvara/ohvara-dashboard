@@ -61,7 +61,7 @@ export function AddedCost({ billing, adding }) {
   const what = q.servicingOnly ? 'clients' : 'added clients'
   return (
     <p className={`bi-cost${q.change ? ' is-more' : ''}`} role="status">
-      {q.servicingOnly ? `You have ${q.now} clients; your plan includes ${q.included}.` : `You’ve added ${q.now} of the ${q.included} included with your plan.`}{' '}
+      {q.servicingOnly ? `You have ${q.now} clients; Servicing includes ${q.included}.` : `You’ve added ${q.now} of the ${q.included} included with Servicing.`}{' '}
       {q.change
         ? <>These {adding} make {q.after} {what}: <b className="tp-money">+{money(q.change)} a month</b> from your next bill ({money(q.stepPrice)} for each {q.step} over {q.included}).</>
         : <>These {adding} make {q.after}: no extra cost.</>}

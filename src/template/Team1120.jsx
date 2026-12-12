@@ -27,7 +27,7 @@ function PriceTable({ prices }) {
   const rows = priceRows(prices, PUBLIC)
   return (
     <table className="tm-prices">
-      <thead><tr><th scope="col">Plan</th><th scope="col">Team</th><th scope="col">Public</th></tr></thead>
+      <thead><tr><th scope="col">Product</th><th scope="col">Team</th><th scope="col">Public</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.key}><th scope="row">{r.label}</th><td className="tp-money">{r.team}</td><td className="tp-money tm-pub">{r.pub}</td></tr>)}</tbody>
     </table>
   )

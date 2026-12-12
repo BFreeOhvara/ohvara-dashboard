@@ -17,6 +17,7 @@ import { stateOf, costOf, canRemove, removeWords, quoteLines, aheadLines, thenSe
 import '../components/agent/signupCheckout.css'
 import './bill910.css'
 import './products955.css'
+import { useStartList } from './useStartList'
 
 // P955 — Billing → Your products: Leads, Servicing, Reactivation, in any mix. Each shows its one-liner, its price and
 // its state: On (what it costs), Not added (Add) or Ends <date> (Keep). Remove is a quiet text button with a confirm:
@@ -212,8 +213,8 @@ export function LeadsDrawer({ open, onClose }) {
       footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0 && !noCard} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="bl910 pr-leads">
         <div className="pr-tiers">
-          <b className="pr-h">Your plan</b>
-          {!PRICES.oneTier && <Seg role="radiogroup" label="Plan" value={tier} onChange={pick} options={PRICES.tiers.map(x => ({ key: x.key, label: x.label }))} />}
+          <b className="pr-h">Fresh leads</b>
+          {!PRICES.oneTier && <Seg role="radiogroup" label="Price" value={tier} onChange={pick} options={PRICES.tiers.map(x => ({ key: x.key, label: x.label }))} />}
           <p className="pr-tier-l"><span>{PRICES.oneTier ? `${t.label}, any spend from $${t.from} to $${t.to} a day` : `${t.label}: ${bandText(t)}`}</span><b className="tp-money">${t.monthly.toLocaleString('en-US')}<small> a month</small></b></p>
         </div>
         <div className="bl-spend">
@@ -238,32 +239,6 @@ export function LeadsDrawer({ open, onClose }) {
       <p className="pb-note" data-line="leads-start">Leads start once your first payment goes through.</p>
     </Drawer>
   )
-}
-
-// Import leads: opens Leads → Import leads when Your own leads is on. P1114: adding it needs a card on file first; without
-// one it opens the Your own leads drawer on Billing (card, then add). Drafts stay free; Start list keeps its card check.
-function useStartList(onAdd) {
-  const { addProduct } = useSampleActions()
-  const { has, b } = useProducts()
-  const navigate = useNavigate()
-  const note = useNote()
-  const [busy, setBusy] = useState(false)
-  const go = () => navigate(`${paths.leads()}?react=1`)
-  const start = async () => {
-    if (has('reactivation')) return go()
-    if (isNativeApp()) return openExternal(webUrl(billingAdd('reactivation')))
-    if (b.card && !b.card.onFile) return onAdd ? onAdd('reactivation') : navigate(billingAdd('reactivation'))
-    setBusy(true)
-    try {
-      const r = await addProduct({ product: 'reactivation' })
-      const w = addResultWords(r, 'Your own leads')
-      setBusy(false)
-      if (!w.ok) return note(w.text)
-      note('Your own leads added. Free to upload: you pay per appointment or hot lead we deliver')
-      go()
-    } catch (e) { setBusy(false); note(failWords(e)) }
-  }
-  return [busy, start]
 }
 
 // Add Your own leads (P1114): free to add and to upload, but a card goes on file first.
