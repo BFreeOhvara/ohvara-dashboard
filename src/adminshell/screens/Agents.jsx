@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ChevronDown, Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOff, ShieldCheck, Send, X, Mail, Smartphone } from 'lucide-react'
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
-import { AgentTeams } from './Teams1120'
+import { AgentTeams, JoinRequests } from './Teams1120'
 import { AdminAgencies } from './Agencies1131'
 import { useAdmTeams } from '../teams1145'
 import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME } from '../split1145'
@@ -285,13 +285,13 @@ function AgentsList({ tab, tabs, split }) {
   let body
   if (tab === 'ours') {
     const { main, subs } = split.ours
-    body = !main && !subs.length
+    body = <><JoinRequests />{!main && !subs.length
       ? <section className="fx-tile adm-group"><Empty title="No team of ours yet" sub="Pick our Team Leader and add Saint Imperial's agents in Prices and team tools below." /></section>
       : <>
         {main && <Group {...g} i={0} title={main.team.name || MAIN_NAME} sub={`${main.leader ? `Team Leader ${main.leader.name} · ` : ''}${nAgents(main.count)}${subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'sub-team' : 'sub-teams'} below` : ''}`} leader={main.leader} leadWord="Team Leader" list={main.agents} />}
         {subs.length > 0 && <h3 className="adm-group-sec">Sub-teams inside {main?.team.name || MAIN_NAME}</h3>}
         {subs.map((s, k) => <Group key={s.team.id} {...g} i={k + 1} title={s.team.name} sub={`Sub-team · led by ${s.leader?.name || 'its leader'} · ${nAgents(s.count)}`} leader={s.leader} leadWord="Leader" list={s.agents} />)}
-      </>
+      </>}</>
   } else if (tab === 'agencies') {
     body = !split.agencies.length
       ? <section className="fx-tile adm-group"><Empty title="No agencies yet" sub="An agent starts one from Billing (Build your own team) and pays $299 a month." /></section>

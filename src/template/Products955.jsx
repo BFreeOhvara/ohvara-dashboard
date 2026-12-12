@@ -429,8 +429,9 @@ export function AddLeadsCard({ compact = false, className = '' }) {
   const { suggest, picked, has } = useProducts()
   const nudge = useUpgradeNudge({ real: useDataSource() === 'real', hasLeads: has('leads') })
   if (nudge.show) return <UpgradeNudge nudge={nudge} compact={compact} className={className} />
-  // P1114b: nothing on: no banner on Overview; the lead pages (compact) show the ways to start instead.
-  if (picked.length === 0) return compact ? <StartLeadsCard className={className} /> : null
+  // P1155 (Brayden, Dec 11): nothing on = no banner anywhere. The lead pages are just their empty lists; Import leads
+  // sits in the Leads header and Get fresh leads / Start Servicing in Billing › Start something.
+  if (picked.length === 0) return null
   if (suggest !== 'leads') return null
   if (compact) {
     return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="leads">Want new people too? <StartLink product="leads" className="tp-link">Add Leads<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
@@ -440,28 +441,6 @@ export function AddLeadsCard({ compact = false, className = '' }) {
       <span className="pr-ic is-leads"><PhoneIncoming size={17} aria-hidden="true" /></span>
       <span className="tp-grow"><b>Add Leads</b><small>{PRODUCTS.leads.line} <span className="tp-money">{PRODUCTS.leads.price}</span>.</small></span>
       <StartLink product="leads">See Leads</StartLink>
-    </section>
-  )
-}
-
-// P1114b: the ways to start, always in this order. Upload your own leads first and biggest (free to upload, pay per
-// booking), then Get fresh leads (Start Leads) and Start Servicing, smaller.
-export function StartButtons({ servicing = true }) {
-  return (
-    <div className="tp-row tp-wrap pr-start" data-start-group>
-      <StartLink product="reactivation" className="tp-primary fx-accent pr-start-main"><RotateCcw size={16} aria-hidden="true" />Upload your own leads</StartLink>
-      <StartLink product="leads"><PhoneIncoming size={15} aria-hidden="true" />Get fresh leads</StartLink>
-      {servicing && <StartLink product="servicing"><ShieldCheck size={15} aria-hidden="true" />Start Servicing</StartLink>}
-    </div>
-  )
-}
-
-// The Leads page's empty state while nothing is on (desktop Leads, phone Leads).
-export function StartLeadsCard({ className = '' }) {
-  return (
-    <section className={`fx-tile pr-nothing ${className}`.trim()} aria-label="Get leads" data-suggest="start">
-      <span className="pr-nothing-t"><b>Get leads to work</b><small>Upload your own list for free and pay only when we book one. Or get fresh leads from us.</small></span>
-      <StartButtons />
     </section>
   )
 }
