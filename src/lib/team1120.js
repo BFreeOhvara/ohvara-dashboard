@@ -91,7 +91,7 @@ export function priceRows(team, pub) {
   if (!team) return []
   const cap = team.servicing_cap_clients
   return [
-    { key: 'own', label: 'Own leads', team: `${money(team.delivered_cents)} a booked appointment or hot lead`, pub: `${money(pub.delivered_cents)} each` },
+    { key: 'dialer', label: 'Dialer + Text campaign', team: `${money(team.dialer_cents ?? 10900)} a week`, pub: `${money(pub.dialer_cents ?? 14900)} a week` },
     { key: 'fresh', label: 'Fresh leads', team: `${money(team.leads_monthly_cents)} a month`, pub: `${money(pub.leads_monthly_cents)} a month` },
     { key: 'setup', label: 'Setup', team: team.setup_fee_cents ? money(team.setup_fee_cents) : 'Waived', pub: money(pub.setup_fee_cents) },
     { key: 'serv', label: 'Servicing', team: `${money(team.servicing_cents)} a month${cap ? ` up to ${cap} clients` : ', no client cap'}`, pub: `${money(pub.servicing_cents)} up to 100 clients` },

@@ -14,8 +14,8 @@ const PUB = { delivered_cents: 1500, leads_monthly_cents: 69900, setup_fee_cents
 
 test('team prices sit next to the public ones: $10 / $499 / setup waived / $399 with no cap', () => {
   const r = Object.fromEntries(priceRows(TEAM, PUB).map(x => [x.key, x]))
-  assert.match(r.own.team, /^\$10 a booked appointment or hot lead$/)
-  assert.equal(r.own.pub, '$15 each')
+  assert.equal(r.own, undefined, 'P1157: no per-appointment price')
+  assert.equal(r.dialer.team, '$109 a week')
   assert.equal(r.fresh.team, '$499 a month')
   assert.equal(r.fresh.pub, '$699 a month')
   assert.equal(r.setup.team, 'Waived')
@@ -110,8 +110,11 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
 
 test('the site team prices match what migration 298 seeds', () => {
   const sql = read('../supabase/migrations/298_p1120_team_tier.sql')
+  const sql320 = read('../supabase/migrations/320_p1157_weekly_one_bill.sql')   // P1157: our team's Servicing is flat
   for (const [k, v] of Object.entries(TEAM_PRICES)) {
     if (v == null) continue
+    const later = sql320.match(new RegExp(`agent_team_settings alter column ${k} set default (\\d+)`))
+    if (later) { assert.equal(Number(later[1]), v, k); continue }
     assert.match(sql, new RegExp(k + String.raw`\s+int not null default ` + v + String.raw`\b`), k)
   }
 })

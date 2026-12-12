@@ -48,7 +48,9 @@ export const REAL_DIALER = {
   },
   // P1136: calling rules + when the next waiting person can be called (migration 312). null until it's applied.
   hours: async () => { const { data, error } = await supabase.rpc('my_dialer_hours'); return error ? null : data },
-  subscribe: () => rpc('dialer_subscribe', 'Couldn’t add the Dialer.'),
+  // P1157: the cost before they confirm ("Today: $149. Then $149 every Tuesday.").
+  quote: () => rpc('dialer_quote', 'Couldn’t load the price.'),
+  subscribe: () => rpc('dialer_subscribe', 'Couldn’t start the Dialer + Text campaign.'),
   cancel: () => rpc('dialer_cancel', 'Couldn’t cancel the Dialer.'),
   // via: 'app' (the phone app dials in) or 'desktop' (we ring their verified cell; they press 1). (P1143: the only two.)
   async start(via) {

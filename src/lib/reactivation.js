@@ -16,7 +16,7 @@
 // delivered = a booking or a hot lead, once per person. The AI-caller rules below stay for channel 'ai_call' (off).
 
 export const REACT_DEFAULTS = {
-  deliveredCents: 1500,     // P1116 (was $20): per booked appointment or hot lead (admin setting). Upload is free.
+  deliveredCents: 0,        // P1157: no per-appointment / hot-lead charge (was $15, P1116). Included in the weekly plan.
   transferMinSecs: 30,      // a live call counts once the agent was connected this long
   newUntilPaid: 3,          // new accounts: limits until this many appointments are paid (admin settings)
   newMaxCallable: 300,      // new accounts: callable people across their lists
@@ -37,12 +37,10 @@ export const REACT_ATTEST = 'These people asked to be contacted about life insur
 export const REACT_ATTEST_VERSION = 'p1132-v1'
 export const REACT_ATTEST_CALLS_P957 = 'These people asked to be contacted about life insurance, and I have the right to have them contacted by phone. I’m responsible for this list.'
 
-// The one price line, everywhere (site, sign-up, Billing, the upload screen). P1100: a hot lead counts like a booking.
-export const REACT_PRICE_LINE = 'Free to upload. $15 per appointment or hot lead we deliver.'
-export const reactPriceLine = (cents = REACT_DEFAULTS.deliveredCents) =>
-  cents === 1500 ? REACT_PRICE_LINE : `Free to upload. ${usd0(cents)} per appointment or hot lead we deliver.`
-// "$15": the price of one delivered appointment or hot lead, for short labels.
-export const reactPer = (cents = REACT_DEFAULTS.deliveredCents) => usd0(cents)
+// The one price line, everywhere (site, sign-up, Billing, the upload screen). P1157: no per-appointment charge any more;
+// campaigns run on the weekly Dialer + Text campaign ($149 a week; $129 agency, $109 our team).
+export const REACT_PRICE_LINE = 'Free to upload. Campaigns run on your weekly Dialer + Text campaign. No charge per appointment or hot lead.'
+export const reactPriceLine = () => REACT_PRICE_LINE
 
 // Texts on these days after the first one; any reply stops them (reactivation_settings.text_days).
 export const TEXT_DAYS = [0, 1, 3, 7, 14, 21]
@@ -227,7 +225,7 @@ export function listFit(callable, limits = null) {
 export const usd0 = c => `$${(Math.round(c) / 100).toLocaleString('en-US', { minimumFractionDigits: (c % 100) ? 2 : 0, maximumFractionDigits: 2 })}`
 // Billing lines. A delivery: "Reactivation · appointment booked · $15" / "· live call · $15" (+ "· paid back" when a
 // live call turned out under 30 s). Old P952 per-list charges keep their own line.
-export const deliveryLine = d => `Your own leads · ${d.kind === 'transferred' ? 'live call' : d.kind === 'hot_lead' ? 'hot lead' : 'appointment booked'} · ${usd0(d.amount_cents ?? REACT_DEFAULTS.deliveredCents)}${d.refunded_cents ? ' · paid back' : ''}`
+export const deliveryLine = d => `Your own leads · ${d.kind === 'transferred' ? 'live call' : d.kind === 'hot_lead' ? 'hot lead' : 'appointment booked'} · ${d.amount_cents ? usd0(d.amount_cents) : 'included'}${d.refunded_cents ? ' · paid back' : ''}`
 export const billingLine = l => (l.kind === 'booked' || l.kind === 'transferred' || l.kind === 'hot_lead' ? deliveryLine(l)
   : `Your own leads · ${l.callable ?? l.n} leads · ${usd0(l.amount_cents ?? l.cents)}${l.refunded_cents ? ` · ${usd0(l.refunded_cents)} back` : ''}`)
 // The limits in words for a new account.

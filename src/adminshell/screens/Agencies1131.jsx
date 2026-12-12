@@ -11,10 +11,10 @@ import '../../template/agency1131.css'
 // last 30 days, declined charges) with Pause / Resume / Remove, and the agency price column (agency_settings). Agencies
 // need no approval: an agent's team is on once the $299 is paid. Real data only.
 const PRICE_FIELDS = [
-  ['plan_cents', 'Agency plan, a month'], ['delivered_cents', 'Uploaded leads, per appointment or hot lead'],
+  ['plan_cents', 'Team fee (agency owner), a month'],
   ['leads_monthly_cents', 'Fresh leads, a month'], ['setup_fee_cents', 'Fresh leads setup'],
   ['servicing_cents', 'Servicing, a month (100 clients)'], ['servicing_step_cents', 'Servicing, each extra 100 clients'],
-  ['dialer_cents', 'Dialer, a month'],
+  ['dialer_cents', 'Dialer + Text campaign, a week'],
 ]
 const SIZE = { '1-5': '1-5', '6-15': '6-15', '16-50': '16-50', '50+': '50+' }
 

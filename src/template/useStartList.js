@@ -28,7 +28,7 @@ export function useStartList(onAdd) {
       const w = addResultWords(r, 'Your own leads')
       setBusy(false)
       if (!w.ok) return note(w.text)
-      note('Your own leads added. Free to upload: you pay per appointment or hot lead we deliver')
+      note('Your own leads added. Free to upload. Campaigns run on your weekly Dialer + Text campaign')
       go()
     } catch (e) { setBusy(false); note(failWords(e)) }
   }

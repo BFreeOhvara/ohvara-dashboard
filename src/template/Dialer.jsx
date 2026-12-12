@@ -12,7 +12,7 @@ import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
-import { MODES, MODE_HINT, priceLine, usageOf, usageBanner, sessionWords, startBlock, talkTime, usd, hours, shortDay, NO_CELL, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
+import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
@@ -22,8 +22,8 @@ import './dialer1130.css'
 // cell once (P1143: a recorded "Press 1 to start dialing", and nothing is dialed until they press 1, so a voicemail
 // never gets a lead; the headset mode is gone). P1139: no verified cell = a red "Connect your phone number" with the connect box, and no dialing. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
 // screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
-// call starts. Pause and Stop always show. The add-on: $99/mo ($79 team), 25 hours of open sessions a month, extra
-// time $5 an hour billed at month end, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
+// call starts. Pause and Stop always show. P1157: the weekly Dialer + Text campaign plan ($149 / $129 agency / $109 our
+// team), 25 dialer hours + 2,000 texts a week, extra time and texts added to the next weekly charge, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
 // on every page, plus push and email; never a text).
 
 const OUT = [['no_answer', 'No answer', PhoneOff], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban], ['sold', 'Sold', BadgeCheck]]
@@ -39,7 +39,7 @@ export function DialerUsageBanner({ phone = false, data: given }) {
   const side = useDialerSide()
   const own = side.useDialer()
   const d = given || own.data
-  const b = d ? usageBanner(d.usage, d.subscription) : null
+  const b = d ? (usageBanner(d.usage, d.subscription) || (d.texting_live ? textsBanner(d.texts, d.subscription) : null)) : null
   if (!b) return null
   return (
     <section className={`dl-usage is-${b.level}${phone ? ' is-phone' : ''}`} role="status" data-testid="dialer-usage">
@@ -61,7 +61,8 @@ function Meter({ d, tries }) {
       </span>
       <span className="dl-meter-t">
         <span className="dl-meter-l"><Clock3 size={14} aria-hidden="true" /><b className="tp-num">{u.line}</b></span>
-        {u.extraMin > 0 && <small>{hours(u.extraMin)} extra hours so far, billed at month end</small>}
+        {u.extraMin > 0 && <small>{hours(u.extraMin)} extra hours so far, added to your next weekly charge</small>}
+        <small className="dl-lines">{d.texting_live ? textsOf(d.texts).line : TEXTS_SOON}</small>
         <small className="dl-lines">Up to {tries} tries per lead, on different days</small>
       </span>
     </div>
@@ -123,27 +124,41 @@ function Stats({ d }) {
 function Offer({ d, rx }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
+  const [quote, setQuote] = useState(null)
+  const p = d.price || {}
+  const ask = async () => {
+    setBusy(true)
+    try { setQuote((rx.quote && await rx.quote()) || p) } catch { setQuote(p) } finally { setBusy(false) }
+  }
   const add = async () => {
     setBusy(true)
-    try { await rx.subscribe(); note(rx.source === 'sample' ? 'Dialer added. Sample only, nothing was charged' : 'Dialer added') }
+    try { await rx.subscribe(); note(rx.source === 'sample' ? `${PLAN_NAME} added. Sample only, nothing was charged` : `${PLAN_NAME} added`); setQuote(null) }
     catch (e) { note(e.message) } finally { setBusy(false) }
   }
-  const p = d.price || {}
   return (
-    <section className="fx-tile dl-offer" aria-label="Add the Dialer">
-      <header><PhoneCall size={18} aria-hidden="true" /><b>Add the Dialer</b>{p.team && <Chip tone="sage">Team price</Chip>}</header>
-      <p className="dl-big"><span className="tp-money">{money0(p.cents ?? 9900)}</span><small>/mo</small></p>
+    <section className="fx-tile dl-offer" aria-label={`Start ${PLAN_NAME}`}>
+      <header><PhoneCall size={18} aria-hidden="true" /><b>{PLAN_NAME}</b>{(p.team || p.agency) && <Chip tone="sage">Team price</Chip>}</header>
+      <p className="dl-big"><span className="tp-money">{money0(weekCents(p))}</span><small>/week</small></p>
       <p>Turn your leads on and we call them for you, two at a time. Machines and no-answers are skipped. The first person who picks up is on the line with you, their details on your screen. No typing numbers.</p>
       <ul className="dl-list">
-        <li>{hours(p.included_minutes ?? 1500)} hours of dialing a month (the time your Dialer is on)</li>
-        <li>Extra time <span className="tp-money">{usd(p.overage_cents_per_hour ?? 500)}</span> an hour, billed at month end</li>
+        <li>{includesLine(p)}. Resets every week, unused time doesn’t roll over</li>
+        <li>{extraLine(p)}, added to that week’s charge</li>
+        <li>Uploading your own leads is included</li>
+        {!d.texting_live && <li>{TEXTS_SOON}. Until then only the Dialer works</li>}
         <li>No setup fee. Cancel any time</li>
-        <li>People you reach on the Dialer are never charged the per-appointment price</li>
       </ul>
       {isNativeApp()
-        ? <><small className="dl-fine">{NATIVE_BILLING_TEXT}</small><button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Add it on the website</button></>
-        : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={add}>{busy ? 'Adding…' : `Add the Dialer, ${money0(p.cents ?? 9900)}/mo`}</button>}
-      <small className="dl-fine">{priceLine(p)}. Charged to your card on file today, then monthly.</small>
+        ? <><small className="dl-fine">{NATIVE_BILLING_TEXT}</small><button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button></>
+        : quote
+          ? <div className="dl-confirm" data-testid="dialer-quote">
+              <p className="tp-money">{weekQuoteWords(quote)}</p>
+              <span className="dl-confirm-b">
+                <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={add}>{busy ? 'Starting…' : 'Confirm'}</button>
+                <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => setQuote(null)}>Not now</button>
+              </span>
+            </div>
+          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={ask}>{`Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+      <small className="dl-fine">Charged to your card on file today, then every week on the same day.</small>
     </section>
   )
 }
@@ -368,7 +383,7 @@ function ManageDialer({ d, rx }) {
   const go = async f => { setBusy(true); try { await f() } catch (e) { note(e.message) } finally { setBusy(false) } }
   return (
     <section className="dl-manage" aria-label="Your Dialer">
-      <small>Dialer · <span className="tp-money">{money0(sub.price_cents)}</span>/mo · renews {shortDay(sub.period_end)}</small>
+      <small>{PLAN_NAME} · <span className="tp-money">{money0(sub.price_cents)}</span>/week · renews {sub.weekday || ''} {shortDay(sub.period_end)}</small>
       {sub.status === 'canceling'
         ? <><small>Ends {shortDay(sub.cancel_at)}. Dialer campaigns go back to texts then.</small><button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => go(async () => { await rx.subscribe(); note('Your Dialer stays on') })}>Keep the Dialer</button></>
         : sub.status === 'past_due' ? <small className="bi-err">Payment didn’t go through. Update your card in Billing.</small>

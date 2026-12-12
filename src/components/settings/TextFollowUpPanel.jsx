@@ -152,7 +152,7 @@ function AdminControls({ config }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600, color: 'var(--ov-hi)' }}>Texting live</p>
           <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ov-mute)' }}>
-            Off: no lead enters the flow. Ohvara turns this on with Brayden’s yes, after Twilio approves the A2P campaign. Clients are texted only if the agent ticked “Client agreed to texts” on the booking.
+            Off: no lead enters the flow. Ohvara turns this on after Twilio approves the A2P campaign. Clients are texted only if the agent ticked “Client agreed to texts” on the booking.
           </p>
         </div>
         <SettingsChip tone={config.sms_live ? 'on' : 'off'}>{config.sms_live ? 'On' : 'Off'}</SettingsChip>
@@ -162,7 +162,7 @@ function AdminControls({ config }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600, color: 'var(--ov-hi)' }}>Calling in the portal</p>
           <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ov-mute)' }}>
-            Off: Call client works the old way and the portal phone opens as a preview. Ohvara turns it on with Brayden’s yes, once the number is approved and the Twilio app is set up.
+            Off: Call client works the old way and the portal phone opens as a preview. Ohvara turns it on once the number is approved and the Twilio app is set up.
           </p>
         </div>
         <SettingsChip tone={config.voice_live ? 'on' : 'off'}>{config.voice_live ? 'On' : 'Off'}</SettingsChip>

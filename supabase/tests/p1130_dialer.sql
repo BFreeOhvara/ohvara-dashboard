@@ -49,6 +49,7 @@ grant all on p1130_l to authenticated;
 select pg_temp.as_user('a1130000-0000-4000-8000-00000000000a');
 insert into p1130_l select 'one', public.reactivation_create('First upload', pg_temp.rows('512713000', 4), true, 'p1100-draft', 'mortgage_protection');
 select pg_temp.as_owner();
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a1130000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select public.reactivation_start_list((r ->> 'list_id')::uuid, 'a1130000-0000-4000-8000-00000000000a') from p1130_l where k = 'one';
 select pg_temp.as_user('a1130000-0000-4000-8000-00000000000a');
 -- Second upload: 2 phones already in the campaign + 3 new, added to the running campaign.
@@ -71,6 +72,7 @@ select is((select r ->> 'callable' from p1130_l where k = 'new')::int, 3, 'a7 th
 -- ── b. merge: everyone keeps their place, nobody twice ──────────────────────────────────────────────────────────────
 select pg_temp.as_owner();
 select public.reactivation_start_list((r ->> 'list_id')::uuid, 'a1130000-0000-4000-8000-00000000000a') from p1130_l where k = 'new';
+delete from public.dialer_subscriptions where agent_id = 'a1130000-0000-4000-8000-00000000000a' and price_cents = 0;  -- P1157: only to start the list; this test starts the plan itself
 -- Someone in the first campaign is already 3 texts in; put a copy of them in the new campaign (as an old upload would).
 update public.reactivation_contacts set txt_step = 3 where phone = public.sms_e164('5127130001') and list_id = (select (r ->> 'list_id')::uuid from p1130_l where k = 'one');
 insert into public.reactivation_contacts (list_id, agent_id, first_name, last_name, phone, state, status, txt_step)
@@ -94,9 +96,9 @@ select throws_ok($$ select public.reactivation_set_mode((select (r ->> 'list_id'
                  null, null, 'c1 Dialer mode needs the add-on');
 select is(public.dialer_subscribe() ->> 'status', 'active', 'c2 adding the Dialer');
 select pg_temp.as_owner();
-select is((select amount_cents from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'), 9900,
-          'c3 one $99 month charge is made');
-select ok((select note ~ '25 hours included' from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'),
+select is((select amount_cents from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'), 14900,
+          'c3 one $149 weekly charge is made (P1157)');
+select ok((select note ~ '25 hours \+ 2,000 texts' from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'),
           'c4 its line says the hours included');
 select pg_temp.as_user('a1130000-0000-4000-8000-00000000000a');
 select is(public.reactivation_set_mode((select (r ->> 'list_id')::uuid from p1130_l where k = 'one'), 'both') ->> 'mode', 'both', 'c5 the campaign is on Both');
@@ -164,8 +166,9 @@ update public.dialer_sessions set live_at = (public.billing_today() - 3)::timest
 -- (the first month's charge was keyed by its start date, 30 days ago)
 update public.lead_spend_charges set key = 'dialer_month:a1130000-0000-4000-8000-00000000000a:' || (public.billing_today() - 30) where kind = 'dialer_month';
 select public.dialer_tick();
-select ok((select amount_cents between 2490 and 2510 from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_overage'),
-          'f3 extra time is billed at $5 an hour');
+select ok((select amount_cents between 17390 and 17410 from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'
+            and key = 'dialer_month:a1130000-0000-4000-8000-00000000000a:' || public.billing_today()),
+          'f3 extra time at $5 an hour goes on the next weekly charge (P1157: $149 + $25)');
 select is((select count(*)::int from public.lead_spend_charges where agent_id = 'a1130000-0000-4000-8000-00000000000a' and kind = 'dialer_month'), 2, 'f4 the next month is charged');
 
 -- ── g. who can call what ────────────────────────────────────────────────────────────────────────────────────────────

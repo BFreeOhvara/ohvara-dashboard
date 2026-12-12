@@ -83,6 +83,7 @@ update public.reactivation_settings set scrub_required = true;   -- P1109: off b
 select throws_ok($$ select public.reactivation_start_list((select id from public.reactivation_lists), 'a9520000-0000-4000-8000-00000000000a') $$, 'P0001', 'Check your card first', 'c1 no card check, no start');
 select throws_ok($$ select public.reactivation_start_list((select id from public.reactivation_lists), 'a9520000-0000-4000-8000-00000000000b') $$, '42501', null, 'c2 not someone else''s list');
 select is((public.reactivation_card_record('a9520000-0000-4000-8000-00000000000a', 'pm_1', 'fp_1', 'credit', 'visa', '4242', 'ok') ->> 'ok')::boolean, true, 'c3 a card check passes');
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a9520000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select is((public.reactivation_start_list((select id from public.reactivation_lists), 'a9520000-0000-4000-8000-00000000000a') ->> 'status'), 'waiting_scrub', 'c4 started');
 select is((select status from public.reactivation_lists), 'waiting_scrub', 'c5 started → waiting for the scrub');
 select is((select count(*)::int from public.reactivation_contacts where status = 'waiting_scrub'), 103, 'c6 nobody is callable before the scrub');
@@ -145,10 +146,9 @@ select pg_temp.as_owner();
 select is((public.ai_caller_result((select id from public.ai_calls where reactivation_contact_id = (select id from p952_p)), 'booked',
            jsonb_build_object('duration_secs', 120, 'booked_for', now() + interval '1 day')) ->> 'status'), 'booked', 'g2 booked');
 select is((select inbound_stage || ':' || (reactivated_at is not null) || ':' || (delivered_at is not null) || ':' || coalesce(text_flow, 'none')
-             from public.leads where reactivation_id = (select id from p952_p)), 'booked:false:false:none', 'g3 booked, but hidden until the $20 is paid (P957), no text flow');
-select public.lead_spend_charge_result((select id from public.lead_spend_charges where kind = 'reactivation_delivery'), 'paid', 'pi_test_d1');
+             from public.leads where reactivation_id = (select id from p952_p)), 'booked:true:true:none', 'g3 booked → shows at once, included in the weekly plan (P1157), no text flow');
 select pg_temp.as_agent();
-select is((select count(*)::int from public.leads where reactivation_id is not null and (qualifier_answers ->> 'reactivation')::boolean), 1, 'g4 paid → on the agent''s board, tagged Reactivated');
+select is((select count(*)::int from public.leads where reactivation_id is not null and (qualifier_answers ->> 'reactivation')::boolean), 1, 'g4 on the agent''s board, tagged Reactivated');
 select pg_temp.as_owner();
 select is((select count(*)::int from public.ghl_outbox where lead_id = (select lead_id from public.reactivation_contacts where id = (select id from p952_p))), 0, 'g5 nothing goes to GoHighLevel (no texts)');
 

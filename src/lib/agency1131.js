@@ -11,6 +11,7 @@ async function rpc(db, fn, args) {
 export const agencyApi = db => ({
   mine: () => rpc(db, 'my_agency'),
   teamPays: () => rpc(db, 'my_team_pays'),
+  quote: () => rpc(db, 'agency_quote'),   // P1157: the team fee before they confirm, prorated onto the one monthly bill
   start: ({ name, npn, size, agree }) => rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size, p_agree: !!agree, p_agree_version: OWNER_AGREEMENT_VERSION }),
   cancel: () => rpc(db, 'agency_cancel'),
   keep: () => rpc(db, 'agency_keep'),
@@ -27,13 +28,23 @@ export const agencyApi = db => ({
 
 // ── Words and numbers ──────────────────────────────────────────────────────────────────────────────────────────
 export const money = (c, cents = false) => (c == null ? '' : `$${(Number(c) / 100).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`)
+// P1157: "Today: $160 for the rest of December. Then $998 every month on the 1st." (agency_quote: the team fee rides on
+// the owner's one monthly bill; then_cents is the whole bill).
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const nth = n => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`
+export function agencyQuoteWords(q) {
+  if (!q) return ''
+  const [, m, d] = String(q.bill_to || '').slice(0, 10).split('-').map(Number)
+  const rest = q.prorated && m ? ` for the rest of ${MONTHS[(m + 10) % 12]}` : ''
+  return `Today: ${money(q.today_cents, q.today_cents % 100 !== 0)}${rest}. Then ${money(q.then_cents)} every month on the ${nth(d || new Date().getDate())}.`
+}
 export const day = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')
 
 // Mirrors of agency_settings (308 seed; P1138 / migration 314: Servicing $429 + $249 per extra 100). The server's values
 // win wherever they're loaded.
 export const AGENCY_PRICES = {
   plan_cents: 29900, delivered_cents: 1200, leads_monthly_cents: 59900, setup_fee_cents: 14900,
-  servicing_cents: 42900, servicing_base_clients: 100, servicing_step_cents: 24900, dialer_cents: 8900,
+  servicing_cents: 42900, servicing_base_clients: 100, servicing_step_cents: 24900, dialer_cents: 12900,   // P1157: Dialer + Text campaign $129 a week
 }
 
 // P1138 (Brayden, Dec 9): agency Servicing dropped from $449 to $429 (+$249 per extra 100, was $299). Agents already on an
@@ -47,17 +58,17 @@ export function servicingDropNote(prices, today = new Date().toISOString().slice
   return `Your servicing price dropped to ${money(SERVICING_DROP.cents)}.`
 }
 // The public and our-team columns (price book v4, migration 298 team settings, 307 Dialer) for the comparison table.
-export const PUBLIC_PRICES = { delivered_cents: 1500, leads_monthly_cents: 69900, setup_fee_cents: 29900, servicing_cents: 49900, servicing_step_cents: 29900, dialer_cents: 9900 }
-export const HOUSE_PRICES = { delivered_cents: 1000, leads_monthly_cents: 49900, setup_fee_cents: 0, servicing_cents: 39900, dialer_cents: 7900 }
+// P1157: the Dialer + Text campaign is weekly ($149 / $129 agency / $109 our team); no per-appointment price any more.
+export const PUBLIC_PRICES = { delivered_cents: 0, leads_monthly_cents: 69900, setup_fee_cents: 29900, servicing_cents: 49900, servicing_step_cents: 29900, dialer_cents: 14900 }
+export const HOUSE_PRICES = { delivered_cents: 0, leads_monthly_cents: 49900, setup_fee_cents: 0, servicing_cents: 39900, dialer_cents: 10900 }
 
 export const SIZES = [{ key: '1-5', label: '1 to 5' }, { key: '6-15', label: '6 to 15' }, { key: '16-50', label: '16 to 50' }, { key: '50+', label: 'More than 50' }]
 
 // What an owner can pay for. monthly = billed with each agent's month; the rest as they happen.
 export const PRODUCTS = [
-  { key: 'dialer', label: 'Dialer', team: 'Team dialer', monthly: true, price: p => p.dialer_cents, unit: 'a month' },
+  { key: 'dialer', label: 'Dialer + Text campaign', team: 'Team Dialer + Text campaign', monthly: true, weekly: true, price: p => p.dialer_cents, unit: 'a week' },
   { key: 'leads_monthly', label: 'Fresh leads monthly', team: 'Fresh leads monthly', monthly: true, price: p => p.leads_monthly_cents, unit: 'a month', needs: 'leads' },
   { key: 'servicing', label: 'Servicing', team: 'Servicing', monthly: true, price: p => p.servicing_cents, unit: 'a month', needs: 'servicing' },
-  { key: 'uploaded_appts', label: 'Uploaded-lead appointments', team: 'Uploaded-lead appointments', monthly: false, price: p => p.delivered_cents, unit: 'each' },
   { key: 'leads_spend', label: 'Fresh leads daily spend', team: 'Fresh leads daily spend', monthly: false, price: () => null, unit: 'as spent, +10%' },
   { key: 'leads_setup', label: 'Fresh leads setup', team: 'Fresh leads setup', monthly: false, price: p => p.setup_fee_cents, unit: 'once' },
 ]
@@ -67,12 +78,12 @@ export const productOf = k => PRODUCTS.find(p => p.key === k)
 export function priceColumns(agency = AGENCY_PRICES, pub = PUBLIC_PRICES, house = HOUSE_PRICES) {
   const step = c => (c?.servicing_step_cents ? ` (+${money(c.servicing_step_cents)}/100)` : '')
   return [
-    { key: 'own', label: 'Uploaded leads, per appt / hot lead', pub: money(pub.delivered_cents), agency: money(agency.delivered_cents), house: money(house.delivered_cents) },
     { key: 'fresh', label: 'Fresh leads, monthly', pub: money(pub.leads_monthly_cents), agency: money(agency.leads_monthly_cents), house: money(house.leads_monthly_cents) },
     { key: 'setup', label: 'Fresh leads, setup', pub: money(pub.setup_fee_cents), agency: money(agency.setup_fee_cents), house: house.setup_fee_cents ? money(house.setup_fee_cents) : 'Waived' },
     { key: 'spend', label: 'Fresh leads, spend', pub: '+10%', agency: '+10%', house: '+10%' },
     { key: 'serv', label: 'Servicing, 100 clients', pub: `${money(pub.servicing_cents)}${step(pub)}`, agency: `${money(agency.servicing_cents)}${step(agency)}`, house: `${money(house.servicing_cents)} flat` },
-    { key: 'dialer', label: 'Dialer', pub: money(pub.dialer_cents), agency: money(agency.dialer_cents), house: money(house.dialer_cents) },
+    { key: 'dialer', label: 'Dialer + Text campaign, weekly', pub: money(pub.dialer_cents), agency: money(agency.dialer_cents), house: money(house.dialer_cents) },
+    { key: 'team', label: 'Team fee (agency owner), monthly', pub: '—', agency: money(agency.plan_cents), house: 'None' },
   ]
 }
 
@@ -84,7 +95,8 @@ export function lineText(l) {
     const n = Number(l.count || 0)
     const who = `${n} ${n === 1 ? 'agent' : 'agents'}`
     if (l.product === 'servicing' && l.monthly_cents !== n * (l.unit_cents || 0)) return `${name}: ${who} = ${money(l.monthly_cents)}/mo`
-    return `${name}: ${who} × ${money(l.unit_cents)} = ${money(l.monthly_cents)}/mo`
+    const per = l.weekly || l.product === 'dialer' ? '/wk' : '/mo'
+    return `${name}: ${who} × ${money(l.unit_cents)} = ${money(l.monthly_cents)}${per}`
   }
   const each = l.unit_cents != null ? `${money(l.unit_cents)} ${p?.unit || ''}`.trim() : p?.unit || ''
   return `${name}: ${each} · ${money(l.paid_30d_cents || 0)} last 30 days`

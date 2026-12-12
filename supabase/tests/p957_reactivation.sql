@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(44);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
@@ -79,10 +79,13 @@ select ok(public.reactivation_card_ok('a9570000-0000-4000-8000-00000000000a'), '
 select ok(public.reactivation_card_shared('a9570000-0000-4000-8000-00000000000b', 'fp_a'), 'b5 the same card on a second account is caught');
 select is((public.reactivation_card_record('a9570000-0000-4000-8000-00000000000b', 'pm_b', 'fp_a', 'credit', 'visa', '4242', 'shared') ->> 'code'), 'shared', 'b6 recorded as shared');
 select is((select count(*)::int from public.notifications where type = 'reactivation_watch' and profile_id = 'a9570000-0000-4000-8000-00000000000d'), 0, 'b7 no admin notice (P1023: not on the list)');
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a9570000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select is((public.reactivation_start_list((select (r ->> 'list_id')::uuid from p957_a1), 'a9570000-0000-4000-8000-00000000000a') ->> 'status'), 'waiting_scrub', 'b8 card ok → the list starts, free');
 select is((select count(*)::int from public.lead_spend_charges where agent_id = 'a9570000-0000-4000-8000-00000000000a'), 0, 'b9 no charge to start');
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
-select throws_ok($$ select public.reactivation_create('More', pg_temp.rows(5, 1000), true) $$, 'P0001', null, 'b10 no room left until 3 are paid');
+select pg_temp.as_owner();
+select is((public.reactivation_limits('a9570000-0000-4000-8000-00000000000a') ->> 'is_new')::boolean, false, 'b10 on the weekly plan there''s no new-agent cap (P1157)');
+select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
 select throws_ok($$ select public.reactivation_card_record('a9570000-0000-4000-8000-00000000000a', 'x', 'x', 'credit', 'v', '1', 'ok') $$, '42501', null, 'b11 an agent can''t mark their own card checked');
 select throws_ok($$ select public.reactivation_start_list((select id from public.reactivation_lists limit 1), 'a9570000-0000-4000-8000-00000000000a') $$, '42501', null, 'b12 nor start a list without lead-spend');
 
@@ -102,15 +105,10 @@ create temp table p957_ppl as select id, row_number() over (order by phone) n fr
  where list_id = (select (r ->> 'list_id')::uuid from p957_a1) and status = 'queued';
 create temp table p957_c as select pg_temp.dial((select id from p957_ppl where n = 1)) as call1;
 select is((public.ai_caller_result((select call1 from p957_c), 'booked', jsonb_build_object('booked_for', now() + interval '2 days')) -> 'delivery' ->> 'status'), 'pending', 'd1 booked → a delivery');
-select is((select kind || ':' || amount_cents || ':' || status from public.lead_spend_charges where agent_id = 'a9570000-0000-4000-8000-00000000000a'),
-          'reactivation_delivery:1500:due', 'd2 one $15 charge made at once (P1116, 295)');
-select is((select status from public.reactivation_deliveries where call_id = (select call1 from p957_c)), 'charging', 'd3 the delivery waits for it');
+select is((select count(*)::int from public.lead_spend_charges where agent_id = 'a9570000-0000-4000-8000-00000000000a' and kind = 'reactivation_delivery'), 0, 'd2 no per-appointment charge (P1157)');
+select is((select status || ':' || amount_cents from public.reactivation_deliveries where call_id = (select call1 from p957_c)), 'waived:0', 'd3 the delivery is included in the plan');
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
-select is((select count(*)::int from public.leads where reactivation_id is not null), 0, 'd4 before the charge is paid the agent sees nobody');
-select pg_temp.as_owner();
-select is((public.lead_spend_charge_result((select id from public.lead_spend_charges where kind = 'reactivation_delivery'), 'paid', 'pi_d1') ->> 'status'), 'paid', 'd5 paid');
-select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
-select is((select count(*)::int from public.leads where reactivation_id is not null and reactivated_at is not null and delivered_at is not null), 1, 'd6 paid → on the board, Delivered');
+select is((select count(*)::int from public.leads where reactivation_id is not null and reactivated_at is not null and delivered_at is not null), 1, 'd6 on the board at once, Delivered');
 select pg_temp.as_owner();
 select is((select count(*)::int from public.notifications where type = 'reactivation_delivered' and profile_id = 'a9570000-0000-4000-8000-00000000000a'), 0, 'd7 no delivered notice (P1023: not on the list)');
 
@@ -122,38 +120,19 @@ insert into p957_c (call1) select pg_temp.dial((select id from p957_ppl where n 
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id = (select id from p957_ppl where n = 1) and status <> 'done'), 1, 'e2 the rebook call is made');
 select is((public.ai_caller_result((select c.id from public.ai_calls c where c.reactivation_contact_id = (select id from p957_ppl where n = 1) and c.status <> 'done'),
            'booked', jsonb_build_object('booked_for', now() + interval '3 days')) -> 'delivery' ->> 'status'), 'free_rebook', 'e3 rebooked → free');
-select is((select count(*)::int from public.lead_spend_charges where kind = 'reactivation_delivery'), 1, 'e4 still only one charge for that person');
+select is((select count(*)::int from public.lead_spend_charges where kind = 'reactivation_delivery'), 0, 'e4 still no charge for that person');
 
--- ── f. declined → every list pauses until the card is fixed ─────────────────────────────────────────────────────────
-create temp table p957_f as select pg_temp.dial((select id from p957_ppl where n = 2)) as call2;
-select public.ai_caller_result((select call2 from p957_f), 'booked', jsonb_build_object('booked_for', now() + interval '2 days'));
-select is((public.lead_spend_charge_result((select c.id from public.lead_spend_charges c join public.reactivation_deliveries d on d.charge_id = c.id where d.call_id = (select call2 from p957_f)),
-           'failed', 'pi_f', 'Your card was declined.') ->> 'status'), 'failed', 'f1 the $20 is declined');
-select is((select status || ':' || pause_kind from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p957_a1)), 'paused:card', 'f2 the list pauses at once');
-select is((select count(*)::int from public.notifications where type = 'reactivation_card_paused' and profile_id = 'a9570000-0000-4000-8000-00000000000a'), 0, 'f3 no card-paused notice (P1023: not on the list)');
-select is((select reason from public.ai_caller_takes((select lead_id from public.reactivation_contacts where id = (select id from p957_ppl where n = 1)))), 'list_paused', 'f4 nobody is called');
-select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
-select is((select count(*)::int from public.leads where reactivation_id is not null and reactivated_at is not null), 1, 'f5 the declined person stays hidden');
-select pg_temp.as_owner();
-select is(public.lead_spend_retry('a9570000-0000-4000-8000-00000000000a'), 1, 'f6 a fixed card retries the charge');
-select is((public.lead_spend_charge_result((select c.id from public.lead_spend_charges c join public.reactivation_deliveries d on d.charge_id = c.id where d.call_id = (select call2 from p957_f)),
-           'paid', 'pi_f2') ->> 'status'), 'paid', 'f7 paid this time');
-select is((select status from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p957_a1)), 'working', 'f8 the list calls again');
-
--- ── g. live transfers: charged once connected 30 s; shorter is free ─────────────────────────────────────────────────
+-- ── f/g. P1157: no per-appointment charge, so no decline pause and no transfer refund ────────────────────────────────
 create temp table p957_g as select pg_temp.dial((select id from p957_ppl where n = 3)) as t1, pg_temp.dial((select id from p957_ppl where n = 4)) as t2;
 select public.ai_caller_result((select t1 from p957_g), 'transferred', '{}'::jsonb);
 select public.ai_caller_result((select t2 from p957_g), 'transferred', '{}'::jsonb);
-select is((select count(*)::int from public.reactivation_deliveries where call_id in ((select t1 from p957_g), (select t2 from p957_g)) and status = 'pending' and charge_id is null), 2,
-          'g1 a transfer isn''t charged at the moment it connects');
-select is((public.reactivation_transfer_secs((select t1 from p957_g), 12) ->> 'status'), 'short', 'g2 connected 12 s → free');
-select is((public.reactivation_transfer_secs((select t2 from p957_g), 95) ->> 'status'), 'pending', 'g3 connected 95 s → owed');
+select is((public.reactivation_transfer_secs((select t1 from p957_g), 12) ->> 'status'), 'short', 'g2 connected 12 s → not counted');
+select public.reactivation_transfer_secs((select t2 from p957_g), 95);
 update public.reactivation_deliveries set bill_after = now() - interval '1 second' where call_id in ((select t1 from p957_g), (select t2 from p957_g));
-select is((public.reactivation_tick() ->> 'billed')::int, 1, 'g4 the dialer charges the 30-second transfer (only that one)');
-select is((select status from public.reactivation_deliveries where call_id = (select t2 from p957_g)), 'charging', 'g5 charging');
-select public.lead_spend_charge_result((select charge_id from public.reactivation_deliveries where call_id = (select t2 from p957_g)), 'paid', 'pi_g2');
-select is((public.reactivation_transfer_secs((select t2 from p957_g), 8) ->> 'status'), 'refund_due', 'g6 a late report under 30 s → paid back');
-select is((select count(*)::int from public.reactivation_refunds_due() r where r ? 'delivery_id'), 1, 'g7 the refund is due');
+select public.reactivation_tick();
+select is((select status || ':' || amount_cents from public.reactivation_deliveries where call_id = (select t2 from p957_g)), 'waived:0', 'g5 a 95 s transfer is included, no charge');
+select is((select count(*)::int from public.lead_spend_charges where kind = 'reactivation_delivery'), 0, 'g6 still no per-appointment charges');
+select is((select status from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p957_a1)), 'working', 'g7 the list keeps calling');
 
 -- ── h. texts only after a yes on the call ───────────────────────────────────────────────────────────────────────────
 create temp table p957_h as select pg_temp.dial((select id from p957_ppl where n = 5)) as y, pg_temp.dial((select id from p957_ppl where n = 6)) as n;
@@ -177,10 +156,10 @@ update public.ai_calls set status = 'done', outcome = 'no_answer', cost_cents = 
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000d');
 select is((select (a ->> 'watch')::boolean from jsonb_array_elements(public.admin_reactivation_view() -> 'accounts') a where a ->> 'agent_id' = 'a9570000-0000-4000-8000-00000000000c'), true,
           'i2 12 calls and nothing paid → on the watch list');
-select is((select (a ->> 'paid')::int from jsonb_array_elements(public.admin_reactivation_view() -> 'accounts') a where a ->> 'agent_id' = 'a9570000-0000-4000-8000-00000000000a'), 3,
-          'i3 Ana: 3 paid deliveries');
+select is((select (a ->> 'paid')::int from jsonb_array_elements(public.admin_reactivation_view() -> 'accounts') a where a ->> 'agent_id' = 'a9570000-0000-4000-8000-00000000000a'), 2,
+          'i3 Ana: 2 delivered, included in the plan (P1157)');
 select is((select (a -> 'limits' ->> 'is_new')::boolean from jsonb_array_elements(public.admin_reactivation_view() -> 'accounts') a where a ->> 'agent_id' = 'a9570000-0000-4000-8000-00000000000a'), false,
-          'i4 3 paid → normal limits');
+          'i4 on the plan → normal limits');
 select pg_temp.as_user('a9570000-0000-4000-8000-00000000000a');
 select throws_ok($$ select public.admin_reactivation_view() $$, '42501', null, 'i5 agents can''t see the admin view');
 select is((select count(*)::int from public.reactivation_cards), 0, 'i6 nor the card checks');

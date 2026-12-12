@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, UserMinus, Check, CircleAlert, Users } from 'lucide-react'
 import { paths } from './paths'
@@ -10,7 +10,7 @@ import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
-  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote, HOUSE_PRICES, isHouse,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote, HOUSE_PRICES, isHouse, agencyQuoteWords,
 } from '../lib/agency1131.js'
 import './agency1131.css'
 
@@ -96,6 +96,8 @@ function StartDrawer({ open, onClose, prev, card, price }) {
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
+  const [quote, setQuote] = useState(null)   // P1157: the team fee before they pay, prorated onto the one monthly bill
+  useEffect(() => { if (!open || !api.quote) return undefined; let alive = true; api.quote().then(q => { if (alive) setQuote(q) }, () => {}); return () => { alive = false } }, [open, api])
   const errs = startErrors(f)
   const set = k => e => setF(x => ({ ...x, [k]: k === 'npn' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value }))
   const go = async () => {
@@ -107,21 +109,21 @@ function StartDrawer({ open, onClose, prev, card, price }) {
       await refresh()
       onClose()
       if (r?.status === 'active') { note(real ? 'You’re an Agency Owner. Invite your agents' : 'You’re an Agency Owner. Sample only'); nav(`${paths.team()}?tab=${real ? 'invite' : 'billing'}`) }
-      else note('Paying your $299 now. Your team turns on the moment it goes through')
+      else note('Paying your team fee now. Your team turns on the moment it goes through')
     } catch (e) { setRefusal(START_REFUSAL[e.code] || e.message) }
     setBusy(false)
   }
   return (
     <Drawer open={open} onClose={onClose} title="Start a team" sub={`Agency plan, ${money(price)} a month`}
       footer={<>
-        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}><CreditCard size={15} aria-hidden="true" />{busy ? 'Paying…' : `Pay ${money(price)} and start`}</button>
+        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}><CreditCard size={15} aria-hidden="true" />{busy ? 'Paying…' : `Pay ${quote ? money(quote.today_cents, quote.today_cents % 100 !== 0) : money(price)} and start`}</button>
         <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>
       </>}>
       <div className="ag-form">
         <Field label="Team name" hint={tried && errs.name}><input className="tp-input" value={f.name} maxLength={60} onChange={set('name')} aria-invalid={tried && !!errs.name} /></Field>
         <Field label="Your NPN" hint={tried && errs.npn ? errs.npn : 'Your National Producer Number'}><input className="tp-input tp-num" inputMode="numeric" value={f.npn} onChange={set('npn')} aria-invalid={tried && !!errs.npn} /></Field>
         <div className="tp-field"><span>About how many agents?</span><Seg label="About how many agents" value={f.size} onChange={k => setF(x => ({ ...x, size: k }))} options={SIZES} />{tried && errs.size && <small>{errs.size}</small>}</div>
-        <p className="tp-sub">{card ? `${money(price)} goes on your ${card} now, then every month. ` : 'Add a card in Billing first. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
+        <p className="tp-sub">{quote && <b className="tp-money ag-quote" data-testid="agency-quote">{agencyQuoteWords(quote)} </b>}{card ? `It goes on your ${card}, on the same monthly bill as anything else you have. ` : 'Add a card in Billing first. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
         <label className="tp-check ag-agree"><input type="checkbox" checked={f.agree} onChange={e => setF(x => ({ ...x, agree: e.target.checked }))} aria-invalid={tried && !!errs.agree} /><span>{OWNER_AGREEMENT}</span></label>
         {tried && errs.agree && <small className="ag-agree-err">{errs.agree}</small>}
         {refusal && <p className="ag-refusal" role="alert"><CircleAlert size={15} aria-hidden="true" />{refusal}</p>}

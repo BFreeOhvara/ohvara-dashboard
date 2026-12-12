@@ -13,10 +13,11 @@ const sql309 = read('../supabase/migrations/309_p1131_team_pays.sql')
 
 test('agency prices: the portal mirror matches the 308 seed, with 314 (P1138) on top (Brayden, Dec 6-9)', () => {
   const sql314 = read('../supabase/migrations/314_p1138_agency_servicing.sql')
+  const sql320 = read('../supabase/migrations/320_p1157_weekly_one_bill.sql')   // P1157: Dialer + Text campaign $129 a week
   for (const [k, v] of Object.entries(AGENCY_PRICES)) {
     const m = sql308.match(new RegExp(`\\b${k}\\s+int not null default (\\d+)`))
     assert.ok(m, `${k} in agency_settings`)
-    const later = sql314.match(new RegExp(`alter column ${k} set default (\\d+)`))
+    const later = sql320.match(new RegExp(`agency_settings alter column ${k} set default (\\d+)`)) || sql314.match(new RegExp(`alter column ${k} set default (\\d+)`))
     assert.equal(Number((later || m)[1]), v, k)
   }
   assert.equal(AGENCY_PRICES.plan_cents, 29900)
@@ -24,28 +25,27 @@ test('agency prices: the portal mirror matches the 308 seed, with 314 (P1138) on
   assert.equal(AGENCY_PRICES.leads_monthly_cents, 59900)
   assert.equal(AGENCY_PRICES.setup_fee_cents, 14900)
   assert.equal(AGENCY_PRICES.servicing_cents, 42900)
-  assert.equal(AGENCY_PRICES.dialer_cents, 8900)
+  assert.equal(AGENCY_PRICES.dialer_cents, 12900)
 })
 
 test('the three price columns: Public / Agency / Our team', () => {
   const rows = Object.fromEntries(priceColumns().map(r => [r.key, r]))
-  assert.deepEqual([rows.own.pub, rows.own.agency, rows.own.house], ['$15', '$12', '$10'])
+  assert.equal(rows.own, undefined, 'P1157: no per-appointment price')
   assert.deepEqual([rows.fresh.pub, rows.fresh.agency, rows.fresh.house], ['$699', '$599', '$499'])
   assert.deepEqual([rows.setup.pub, rows.setup.agency, rows.setup.house], ['$299', '$149', 'Waived'])
   assert.deepEqual([rows.spend.pub, rows.spend.agency, rows.spend.house], ['+10%', '+10%', '+10%'])
   assert.equal(rows.serv.agency, '$429 (+$249/100)')
   assert.equal(rows.serv.house, '$399 flat')
-  assert.deepEqual([rows.dialer.pub, rows.dialer.agency, rows.dialer.house], ['$99', '$89', '$79'])
-  assert.equal(PUBLIC_PRICES.dialer_cents, 9900)
-  assert.equal(HOUSE_PRICES.dialer_cents, 7900)
+  assert.deepEqual([rows.dialer.pub, rows.dialer.agency, rows.dialer.house], ['$149', '$129', '$109'])
+  assert.deepEqual([rows.team.pub, rows.team.agency, rows.team.house], ['—', '$299', 'None'])
+  assert.equal(PUBLIC_PRICES.dialer_cents, 14900)
+  assert.equal(HOUSE_PRICES.dialer_cents, 10900)
 })
 
 test('bill lines read the way Brayden wrote them', () => {
-  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, count: 8, unit_cents: 8900, monthly_cents: 71200 }), 'Team dialer: 8 agents × $89 = $712/mo')
-  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, count: 1, unit_cents: 8900, monthly_cents: 8900 }), 'Team dialer: 1 agent × $89 = $89/mo')
+  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, weekly: true, count: 8, unit_cents: 12900, monthly_cents: 103200 }), 'Team Dialer + Text campaign: 8 agents × $129 = $1,032/wk')
+  assert.equal(lineText({ product: 'dialer', scope: 'team', monthly: true, weekly: true, count: 1, unit_cents: 12900, monthly_cents: 12900 }), 'Team Dialer + Text campaign: 1 agent × $129 = $129/wk')
   assert.equal(lineText({ product: 'servicing', scope: 'team', monthly: true, count: 2, unit_cents: 44900, monthly_cents: 119700 }), 'Servicing: 2 agents = $1,197/mo')
-  assert.equal(lineText({ product: 'uploaded_appts', scope: 'agent', agent: 'Cara', monthly: false, unit_cents: 1200, paid_30d_cents: 9600 }),
-    'Uploaded-lead appointments for Cara: $12 each · $96 last 30 days')
   assert.equal(ROSTER_LINE, 'You’re billed for everyone on your team. Remove agents who leave.')
   assert.deepEqual(billTotal({ plan_cents: 29900, monthly_cents: 71200 }), { plan: 29900, items: 71200, total: 101100 })
 })
@@ -54,7 +54,8 @@ test('sample bill: team dialer for everyone but the owner, monthly items only fo
   const b = sampleBill(SAMPLE_SPONSORS)
   const dialer = b.lines.find(l => l.product === 'dialer')
   assert.equal(dialer.count, 8)
-  assert.equal(dialer.monthly_cents, 8 * 8900)
+  assert.equal(dialer.monthly_cents, 8 * 12900)
+  assert.equal(b.monthly_cents, b.lines.filter(l => !l.weekly).reduce((t, l) => t + l.monthly_cents, 0), 'P1157: the weekly plan is not on the monthly total')
   const withLeads = sampleBill([{ id: 'x', product: 'leads_monthly', agent_id: null, status: 'active' }])
   assert.equal(withLeads.lines[0].count, 5)   // Ana, Ben, Dev, Fay, Hana have Fresh leads
   assert.equal(sampleAgency('none').team, null)
@@ -88,8 +89,8 @@ test('who is covered, and the agent’s "Paid by" words', () => {
   assert.equal(coverOf(bill, 'dialer', 'a'), 'team')
   assert.equal(coverOf(bill, 'servicing', 'b'), 'agent')
   assert.equal(coverOf(bill, 'servicing', 'c'), null)
-  const pays = { team: 'Summit', items: [{ product: 'dialer' }, { product: 'uploaded_appts' }] }
-  assert.equal(paidByWords(pays), 'Summit pays for: Dialer, Uploaded-lead appointments.')
+  const pays = { team: 'Summit', items: [{ product: 'dialer' }, { product: 'leads_setup' }] }
+  assert.equal(paidByWords(pays), 'Summit pays for: Dialer + Text campaign, Fresh leads setup.')
   assert.equal(paysFor(pays, 'dialer'), true)
   assert.equal(paysFor(pays, 'servicing'), false)
   assert.equal(paidByWords({ team: null, items: [] }), '')
@@ -97,7 +98,7 @@ test('who is covered, and the agent’s "Paid by" words', () => {
 
 test('every product an owner can pay for is one the server knows', () => {
   for (const p of PRODUCTS) assert.ok(sql309.includes(`'${p.key}'`), p.key)
-  assert.equal(PRODUCTS.length, 6)
+  assert.equal(PRODUCTS.length, 5)   // P1157: uploaded-lead appointments are no longer charged
 })
 
 test('the API calls the 308/309 functions with their argument names', async () => {

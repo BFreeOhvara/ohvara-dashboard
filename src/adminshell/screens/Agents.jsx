@@ -221,7 +221,7 @@ function AgentRow({ a, i, lead, to, onOpen, onActive }) {
         ? <span className="adm-cell adm-sw"><Switch on={a.active} label={`${a.name} takes live transfers`} onChange={v => onActive(a, v)} /><small>{a.active ? (a.onDuty ? 'On duty' : 'Off duty') : 'Booking only'}</small></span>
         : <span className="adm-cell"><small>No Leads</small></span>}
       <span className="adm-cell"><Funnel w={a.week} /></span>
-      {a.idle ? <span className="adm-cell"><Chip tone="mute">No billing yet</Chip></span> : <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small></span>}
+      {a.idle ? <span className="adm-cell"><Chip tone="mute">No billing yet</Chip></span> : <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small>{a.bills && <small className="adm-bills" data-bills>Weekly <span className="tp-money">{money((a.bills.weekly_cents || 0) / 100)}</span> · Monthly <span className="tp-money">{money((a.bills.monthly_cents || 0) / 100)}</span></small>}</span>}
     </div>
   )
 }

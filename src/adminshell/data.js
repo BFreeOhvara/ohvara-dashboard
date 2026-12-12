@@ -61,8 +61,10 @@ const mkAgent = (id, name, o) => ({
 })
 const seedAgents = [
   mkAgent('ag-dana', 'Dana Walker', { city: 'Austin', state: 'TX', phone: '(512) 555-0143', spend: 120, onDuty: true, states: ['TX', 'OK'], joined: 'Aug 30', picked: ['leads', 'reactivation'],
+    bills: { weekly_cents: 14900, weekly_status: 'active', monthly_cents: 69900 },   // P1157: admin_agent_bills
     billing: { credit: 14, setup: { paid: 'Aug 30', amount: PRICES.setupFee } } }),
   mkAgent('ag-marcus', 'Marcus Reed', { city: 'Phoenix', state: 'AZ', phone: '(602) 555-0118', spend: 60, active: false, states: ['AZ', 'NV'], lastOn: 'Wed',
+    bills: { weekly_cents: 0, monthly_cents: 69900 },
     billing: { method: 'Visa •••• 1881', card: 'Visa •••• 1881' } }),
   mkAgent('ag-priya', 'Priya Shah', { city: 'Tampa', state: 'FL', phone: '(813) 555-0170', spend: 600, onDuty: false, paused: { since: 'Wed, Nov 4', until: 'Mon, Nov 16' }, states: ['FL', 'GA'], joined: 'Aug 30',
     billing: { next: 'Paused to Mon, Nov 16', method: 'Amex •••• 3005', card: 'Amex •••• 3005', paidAhead: 0, last: { when: 'Tue, Nov 3, 8:00 PM', result: 'approved' }, setup: { paid: 'Aug 30', amount: PRICES.setupFee } } }),

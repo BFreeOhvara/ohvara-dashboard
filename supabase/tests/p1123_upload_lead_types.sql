@@ -75,6 +75,7 @@ select is((select r ->> 'texts_live' from p1123_l where k = 'mp'), 'true', 'c3 m
 select pg_temp.as_owner();
 select is((select lead_type from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p1123_l where k = 'gl')), 'general_life', 'c4 the list keeps its type');
 select public.reactivation_card_record('a1123000-0000-4000-8000-00000000000a', 'pm_a', 'fp_p1123', 'credit', 'visa', '4242', 'ok');
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a1123000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select public.reactivation_start_list((r ->> 'list_id')::uuid, 'a1123000-0000-4000-8000-00000000000a') from p1123_l;
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 3, 'c5 only the mortgage protection list is texted');
 select is((select count(*)::int from public.reactivation_contacts c join p1123_l x on (x.r ->> 'list_id')::uuid = c.list_id

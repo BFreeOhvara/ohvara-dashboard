@@ -1,4 +1,4 @@
-// P1148 — Billing for pay-for-what-you-need (no plans). The pure part (no React, so node --test reads it): the real
+// P1148 — Billing for pay-for-what-you-need (no plans). P1157: a Weekly section (Dialer + Text campaign) and one Monthly bill. The pure part (no React, so node --test reads it): the real
 // charges list from my_billing(), this month's uploaded-lead count and total, the Servicing blocks, and the
 // "This month" summary lines. Display only: what is charged and when is still decided by the server.
 
@@ -17,8 +17,8 @@ export const monthName = ym => (ym ? at(`${String(ym).slice(0, 7)}-01`).toLocale
 export const KIND_WORDS = {
   nightly: 'Lead spend', weekly: 'Lead spend', change: 'Lead spend change', signup: 'First payment', product_add: 'Product added',
   plan_month: 'Monthly products', plan_upgrade: 'Fresh leads change', live_check: 'Card check', va_cost: 'Team time',
-  reactivation: 'Uploaded leads', reactivation_delivery: 'Uploaded lead delivered', dialer_month: 'Dialer, monthly',
-  dialer_overage: 'Dialer, extra hours', agency_month: 'Your agency, monthly', agency_sponsor: 'Paid for an agent',
+  reactivation: 'Uploaded leads', reactivation_delivery: 'Uploaded lead delivered', dialer_month: 'Dialer + Text campaign, weekly',
+  dialer_overage: 'Dialer + Text campaign, extra', agency_month: 'Your agency, monthly', agency_sponsor: 'Paid for an agent',
 }
 const STATUS = { paid: 'paid', succeeded: 'paid', failed: 'declined', declined: 'declined', due: 'scheduled', processing: 'scheduled', refunded: 'refunded' }
 // The Charges list's own kinds (billing917 icons): nightly lead spend reads as 'lead', a monthly charge as 'plan'.
@@ -60,22 +60,39 @@ export function servicingParts(clients, p = PRICES) {
   return { clients: n, base, blocks, blockPrice: p.servicingStepPrice, step: p.servicingStep, room, total: base + x.extra }
 }
 
-// "This month": every product the agent pays for themself, what it costs and when, plus the month's total. A product
-// their team pays for is listed with "Paid by <team>" and isn't added up. Lead spend is an estimate (the slider × the
-// month's days + the booking desk); uploaded leads are what's been charged so far.
+// "Monthly" (P1157: one bill, one date): every monthly product the agent pays for themself, what it costs and the bill
+// date, plus the total. A product their team pays for is listed with "Paid by <team>" and isn't added up. Lead spend is
+// charged nightly, not on the bill, so it shows as its own estimate line (the slider × the month's days + the booking
+// desk). The agency owner's team fee is on the same bill. The Dialer + Text campaign is weekly: see thisWeek.
 // lines: [{ key, label, amount, when, estimate?, team? }]
-export function thisMonth({ fresh = null, servicing = null, dialer = null, own = null, team = '' } = {}) {
+export function thisMonth({ fresh = null, servicing = null, teamFee = null, nextBill = '', team = '' } = {}) {
   const lines = []
-  if (fresh) {
-    lines.push({ key: 'fresh', label: 'Fresh leads', amount: fresh.paidByTeam ? null : fresh.monthly, when: fresh.nextBill ? `On ${fresh.nextBill}` : 'Each month', team: fresh.paidByTeam ? team : '' })
-    if (!fresh.paused) lines.push({ key: 'spend', label: 'Lead spend + booking desk', amount: fresh.spendMonth, when: 'Charged each night', estimate: true })
-  }
-  if (servicing) lines.push({ key: 'servicing', label: 'Servicing', amount: servicing.paidByTeam ? null : servicing.monthly, when: servicing.nextBill ? `On ${servicing.nextBill}` : 'Each month', team: servicing.paidByTeam ? team : '' })
-  if (dialer) lines.push({ key: 'dialer', label: 'Dialer', amount: dialer.paidByTeam ? null : dialer.monthly, when: dialer.renews ? `On ${dialer.renews}` : 'Each month', team: dialer.paidByTeam ? team : '' })
-  if (own) lines.push({ key: 'own', label: 'Uploaded leads', amount: own.total, when: own.count ? `${own.count} delivered so far` : 'As they’re delivered', soFar: true })
+  const on = nextBill ? `On ${nextBill}` : 'Each month'
+  if (fresh) lines.push({ key: 'fresh', label: 'Fresh leads', amount: fresh.paidByTeam ? null : fresh.monthly, when: fresh.nextBill ? `On ${fresh.nextBill}` : on, team: fresh.paidByTeam ? team : '' })
+  if (servicing) lines.push({ key: 'servicing', label: 'Servicing', amount: servicing.paidByTeam ? null : servicing.monthly, when: servicing.nextBill ? `On ${servicing.nextBill}` : on, team: servicing.paidByTeam ? team : '' })
+  if (teamFee) lines.push({ key: 'team_fee', label: 'Team fee', amount: teamFee.monthly, when: on })
+  const bill = lines.reduce((t, l) => t + (l.amount || 0), 0)
+  if (fresh && !fresh.paused) lines.push({ key: 'spend', label: 'Lead spend + booking desk', amount: fresh.spendMonth, when: 'Charged each night, not on the bill', estimate: true })
   const total = lines.reduce((t, l) => t + (l.amount || 0), 0)
-  // estimate: a figure is a guess (about $X); soFar: it grows as leads are delivered ($X so far).
-  return { lines, total, estimate: lines.some(l => l.estimate), soFar: lines.some(l => l.soFar) }
+  // bill: the one monthly charge; total: with the nightly lead spend (an estimate, "about $X").
+  return { lines, bill, total, estimate: lines.some(l => l.estimate) }
+}
+
+// "Weekly": the Dialer + Text campaign. price/hours/texts from my_dialer (or my_bills().weekly). Extra hours and texts
+// are added to the next weekly charge. texting: false until sms_live is on ("Texting turns on soon").
+export function thisWeek(sub, { minutes = 0, texts = 0, texting = false, team = '' } = {}) {
+  if (!sub) return null
+  const inc = sub.included_minutes || 1500, tInc = sub.texts_included || 2000, block = sub.text_block || 1000
+  const extraHours = Math.max(0, Math.ceil(((minutes || 0) - inc) / 60))
+  const extraBlocks = Math.max(0, Math.ceil(((texts || 0) - tInc) / block))
+  const extra = extraHours * (sub.overage_cents_per_hour ?? 500) / 100 + extraBlocks * (sub.text_block_cents ?? 1000) / 100
+  const price = (sub.price_cents || 0) / 100
+  return {
+    price, extra, next: (sub.status === 'canceling' ? 0 : price) + extra, team,
+    day: sub.weekday || (sub.period_end ? at(sub.period_end).toLocaleDateString('en-US', { weekday: 'long' }) : ''),
+    renews: dayOf(sub.period_end), status: sub.status, texting,
+    hours: { used: minutes || 0, included: inc }, texts: { sent: texts || 0, included: tInc },
+  }
 }
 
 // About a month of lead spend + the booking desk at a daily spend (the bookingDesk month).

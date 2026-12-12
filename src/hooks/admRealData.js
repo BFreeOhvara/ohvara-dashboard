@@ -55,7 +55,7 @@ export async function loadAdmin(sb, clock) {
   const lastMonthStart = (() => { const [y, m] = clock.monthStartIso.split('-').map(Number); return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01` })()
   const dayBefore = iso => new Date(Date.parse(`${iso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10)
   const [profiles, leadSettings, onDuty, accounts, invites, leads, unassigned, policies, steps, threads, messages, bugs, audit, app, rc,
-    costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs] = await Promise.all([
+    costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs, bills] = await Promise.all([
     src('people', sb.rpc('admin_list_profiles'), [], failed),
     src('lead settings', sb.from('agent_lead_settings').select('agent_id, active, states'), [], failed),
     src('on duty', sb.rpc('on_duty_agents'), [], []),
@@ -84,12 +84,13 @@ export async function loadAdmin(sb, clock) {
     // P1018: admins see every conversation, client conversations too (titled by the client)
     src('client conversations', sb.rpc('my_message_threads'), [], []),
     src('client messages', sb.from('policy_messages').select('id, policy_id, sender_id, sender_name, sender_role, body, created_at').order('created_at', { ascending: false }).limit(500), [], []),
+    src('agent bills', sb.rpc('admin_agent_bills'), [], []), // P1157: each agent's weekly + monthly totals
   ])
   const leadIds = [...leads, ...unassigned].map(l => l.id)
   const intake = leadIds.length ? await src('intake', sb.from('lead_intake').select('lead_id, routing, meta_option, agent_ref, campaign_id').in('lead_id', leadIds.slice(0, 300)), [], []) : []
   return {
     profiles, leadSettings, onDuty: (onDuty || []).map(r => r.agent_id || r.id).filter(Boolean), accounts, invites, leads, unassigned, intake, policies, steps,
-    threads, messages: (messages || []).slice().reverse(), bugs, audit, app, rc, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs: (clientMsgs || []).slice().reverse(), failed: [...new Set(failed)],
+    threads, messages: (messages || []).slice().reverse(), bugs, audit, app, rc, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, bills, clientThreads, clientMsgs: (clientMsgs || []).slice().reverse(), failed: [...new Set(failed)],
   }
 }
 

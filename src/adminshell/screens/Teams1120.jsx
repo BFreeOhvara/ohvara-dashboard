@@ -13,7 +13,7 @@ import '../../template/team1120.css'
 // Kinward number: answer rate, minutes, VA minutes, client count and its Twilio registration (SHAKEN/STIR, Voice
 // Integrity, CNAM "KINWARD PROTECT", Branded Calling once approved). Real data only.
 const PRICE_FIELDS = [
-  ['delivered_cents', 'Own leads, per booked appointment or hot lead'], ['leads_monthly_cents', 'Fresh leads, a month'],
+  ['leads_monthly_cents', 'Fresh leads, a month'],
   ['setup_fee_cents', 'Setup fee (0 = waived)'], ['servicing_cents', 'Servicing, a month'], ['servicing_step_cents', 'Servicing, each extra 100 clients (only with a cap)'],
 ]
 
@@ -145,7 +145,7 @@ export function AgentTeams() {
         footer={<><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => makeLeader(ask)}><Crown size={15} aria-hidden="true" />Make our Team Leader</button><button type="button" className="tp-btn ov-ghost" onClick={() => setAsk(null)}>Not now</button></>}>
         <ul className="tm-confirm" data-confirm-leader>
           <li>Makes our team, <b>{MAIN_NAME}</b>, with {ask ? nameOf(ask) : ''} as its Team Leader and first member.</li>
-          <li>They pay our team prices from their next bill: <span className="tm-mono">{money(s.delivered_cents)}</span> per appointment, <span className="tm-mono">{money(s.leads_monthly_cents)}</span> a month for Fresh leads, Servicing <span className="tm-mono">{money(s.servicing_cents)}</span> a month, setup {s.setup_fee_cents ? <span className="tm-mono">{money(s.setup_fee_cents)}</span> : 'waived'}. No team fee.</li>
+          <li>They pay our team prices from their next bill: <span className="tm-mono">{money(s.leads_monthly_cents)}</span> a month for Fresh leads, Servicing <span className="tm-mono">{money(s.servicing_cents)}</span> a month, setup {s.setup_fee_cents ? <span className="tm-mono">{money(s.setup_fee_cents)}</span> : 'waived'}. No team fee.</li>
           <li>Their account gets the team page: invite agents by email or text (they join {MAIN_NAME}), see how they do, and pay for things for them.</li>
         </ul>
       </Drawer>

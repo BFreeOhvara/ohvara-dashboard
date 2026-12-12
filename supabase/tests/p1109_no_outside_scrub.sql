@@ -58,6 +58,7 @@ select is((select (r ->> 'callable')::int from p1109_l), 5, 'b1 cleaning still r
 select is((select r -> 'removed' ->> 'dnc' from p1109_l), '1', 'b2 counted as our do-not-contact list');
 -- someone texted STOP between the upload and the start
 select public.sms_set_opt('+15127200002', true, 'STOP');
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a1109000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select is((public.reactivation_start_list((select (r ->> 'list_id')::uuid from p1109_l), 'a1109000-0000-4000-8000-00000000000a') ->> 'status'),
           'working', 'b3 started → working at once, no waiting for a scrub');
 select is((select status from public.reactivation_lists where id = (select (r ->> 'list_id')::uuid from p1109_l)), 'working', 'b4 the list is working');

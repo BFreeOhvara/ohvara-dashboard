@@ -12,17 +12,45 @@ export const modeLabel = m => (MODES.find(([k]) => k === m) || MODES[0])[1]
 // The outcome taps after a connected call (same words as P1126 hot leads).
 export const OUTCOMES = [['no_answer', 'No answer'], ['follow_up', 'Follow up'], ['not_interested', 'Not interested'], ['sold', 'Sold']]
 
-// Price (P1130, set by Raven on Brayden's go): $99/mo public, $79/mo team, 25 hours included, $5 per extra hour.
-export const DIALER_DEFAULTS = { public_cents: 9900, team_cents: 7900, included_minutes: 1500, overage_cents_per_hour: 500 }
+// Price (P1157, Brayden + Nate, Dec 12): Dialer + Text campaign is ONE weekly plan. $149 a week public, $129 agency,
+// $109 our team (Saint Imperial). 25 dialer hours + 2,000 texts a week, reset every bill day (the day they started), no
+// roll-over. Extra: $5 an hour, $10 per 1,000 texts, added to the next weekly charge. (P1130 was $99/$79 a month.)
+export const PLAN_NAME = 'Dialer + Text campaign'
+export const DIALER_DEFAULTS = {
+  public_cents: 14900, agency_cents: 12900, team_cents: 10900, included_minutes: 1500, overage_cents_per_hour: 500,
+  texts_included: 2000, text_block: 1000, text_block_cents: 1000,
+}
 export const usd = cents => `$${((cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 export const hours = minutes => {
   const h = (minutes || 0) / 60
   return h >= 10 || Number.isInteger(h) ? String(Math.floor(h)) : h.toFixed(1)
 }
-export function priceLine(price = {}) {
+export const count = n => Number(n || 0).toLocaleString('en-US')
+// The agent's weekly price: what the server said, else by their team (agency / our team / public).
+export function weekCents(price = {}) {
+  if (price.cents != null) return price.cents
+  return price.agency ? DIALER_DEFAULTS.agency_cents : price.team ? DIALER_DEFAULTS.team_cents : DIALER_DEFAULTS.public_cents
+}
+// "25 dialer hours + 2,000 texts a week"
+export function includesLine(price = {}) {
   const p = { ...DIALER_DEFAULTS, ...price }
-  const cents = price.cents ?? (price.team ? p.team_cents : p.public_cents)
-  return `${usd(cents)}/mo · ${hours(p.included_minutes)} hours of dialing a month · extra time ${usd(p.overage_cents_per_hour)} an hour · no setup fee · cancel any time`
+  return `${hours(p.included_minutes)} dialer hours + ${count(p.texts_included)} texts a week`
+}
+// "$5 an extra hour · $10 per extra 1,000 texts"
+export function extraLine(price = {}) {
+  const p = { ...DIALER_DEFAULTS, ...price }
+  return `${usd(p.overage_cents_per_hour)} an extra hour · ${usd(p.text_block_cents)} per extra ${count(p.text_block)} texts`
+}
+export function priceLine(price = {}) {
+  return `${usd(weekCents(price))} a week · ${includesLine(price)} · ${extraLine(price)} · no setup fee · cancel any time`
+}
+// The cost before they confirm: "Today: $149. Then $149 every Tuesday." (weekday = the server's, else today's).
+export function weekQuoteWords(q = {}, now = new Date()) {
+  const day = q.weekday || now.toLocaleDateString('en-US', { weekday: 'long' })
+  const today = q.today_cents ?? weekCents(q)
+  const then = q.then_cents ?? weekCents(q)
+  if (q.team_pays) return `Today: $0, your team pays. Then your team pays ${usd(then)} every ${day}.`
+  return `Today: ${usd(today)}. Then ${usd(then)} every ${day}.`
 }
 
 // "18 of 25 hours used", and how loud to say it: ok under 80%, warn at 80%, over at 100%.
@@ -32,14 +60,31 @@ export function usageOf(u = {}) {
   const level = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : 'ok'
   return { pct, level, line: `${hours(used)} of ${hours(inc)} hours used`, extraMin: Math.max(0, used - inc) }
 }
+// "1,240 of 2,000 texts sent"
+export function textsOf(t = {}) {
+  const sent = t.sent || 0, inc = t.included || DIALER_DEFAULTS.texts_included
+  const pct = inc > 0 ? Math.round((sent / inc) * 100) : 0
+  const level = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : 'ok'
+  return { pct, level, line: `${count(sent)} of ${count(inc)} texts sent`, extra: Math.max(0, sent - inc) }
+}
 export function usageBanner(u, sub) {
   const x = usageOf(u)
   if (!sub || x.level === 'ok') return null
   const per = usd(sub.overage_cents_per_hour ?? DIALER_DEFAULTS.overage_cents_per_hour)
   return x.level === 'over'
-    ? { level: 'over', title: 'You’ve used all your Dialer hours', line: `Extra time is ${per} an hour, billed at month end. Your hours reset on ${shortDay(sub.period_end)}.` }
-    : { level: 'warn', title: `${x.pct}% of your Dialer hours used`, line: `${x.line}. Extra time is ${per} an hour.` }
+    ? { level: 'over', title: 'You’ve used all your Dialer hours this week', line: `Extra time is ${per} an hour, added to your next weekly charge. Your hours reset on ${shortDay(sub.period_end)}.` }
+    : { level: 'warn', title: `${x.pct}% of your Dialer hours used`, line: `${x.line} this week. Extra time is ${per} an hour.` }
 }
+export function textsBanner(t, sub) {
+  const x = textsOf(t)
+  if (!sub || x.level === 'ok') return null
+  const per = `${usd(sub.text_block_cents ?? DIALER_DEFAULTS.text_block_cents)} per ${count(sub.text_block ?? DIALER_DEFAULTS.text_block)}`
+  return x.level === 'over'
+    ? { level: 'over', title: 'You’ve used all your texts this week', line: `Extra texts are ${per}, added to your next weekly charge. Your texts reset on ${shortDay(sub.period_end)}.` }
+    : { level: 'warn', title: `${x.pct}% of your texts used`, line: `${x.line} this week. Extra texts are ${per}.` }
+}
+// Until texting is approved (sms_live off) the text half says so; the dialer works.
+export const TEXTS_SOON = 'Texting turns on soon'
 export function shortDay(iso) {
   if (!iso) return ''
   const d = new Date(`${String(iso).slice(0, 10)}T12:00:00`)
@@ -78,8 +123,8 @@ export const DESKTOP_HINT = cell => `We ring your cell${cell ? `, ${cell},` : ''
 export function startBlock(d = {}, { source = 'real' } = {}) {
   if (source === 'real' && !d.live) return 'The Dialer opens soon.'
   const sub = d.subscription
-  if (!sub || sub.status === 'ended') return 'Add the Dialer first.'
-  if (sub.status === 'past_due') return 'Your Dialer payment didn’t go through. Update your card in Billing.'
+  if (!sub || sub.status === 'ended') return `Start ${PLAN_NAME} first.`
+  if (sub.status === 'past_due') return 'Your weekly payment didn’t go through. Update your card in Billing.'
   if (!d.cell) return NO_CELL
   if (!(d.campaigns || []).some(c => c.mode === 'dialer' || c.mode === 'both')) return 'Switch a campaign to Dialer or Both first.'
   return null

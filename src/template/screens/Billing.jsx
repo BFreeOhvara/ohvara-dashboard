@@ -26,14 +26,14 @@ import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { aheadLine } from '../../lib/liveDay.js'
 import { GoLiveNote } from '../GoLive1135'
-import { REACT_DEFAULTS } from '../../lib/reactivation.js'
 import { TeamCard } from '../Team1120'
 import { StartTeamCard, TeamPaysCard } from '../Agency1131'
 import { useTeamPays } from '../useAgency'
 import { useMyTeam } from '../useMyTeam'
 import { paysFor } from '../../lib/agency1131.js'
-import { usageOf, usd as dUsd, shortDay, DIALER_DEFAULTS } from '../../lib/dialer.js'
-import { ownMonth, servicingParts, thisMonth, monthName, spendMonth } from '../billing1148.js'
+import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCents, includesLine } from '../../lib/dialer.js'
+import { servicingParts, thisMonth, thisWeek, spendMonth, dayOf } from '../billing1148.js'
+import { useMyBills } from '../useMyBills'
 
 // P1148 (Brayden, Dec 11): Billing for pay-for-what-you-need. No plans: the page is built around the products the agent
 // actually has, each its own section (Uploaded leads, Fresh leads, Servicing, Dialer, Team), with one Add row per
@@ -328,6 +328,7 @@ export default function Billing() {
   const pays = useTeamPays()
   const { data: myTeam } = useMyTeam()
   const { data: dial } = useDialerSide().useDialer()
+  const bills = useMyBills()   // P1157: real only (my_bills); sample builds both sections below
 
   const leads = has('leads')
   const own = has('reactivation')
@@ -342,12 +343,8 @@ export default function Billing() {
   const face = cardOf(b.card)
   const team = pays?.team || ''
   const teamPays = k => !!team && paysFor(pays, k)
-  const ym = String(b.planMonth?.today || new Date().toISOString()).slice(0, 7)
   // Without Fresh leads there's no nightly lead spend: no tonight row and no lead-spend lines (P990).
   const rows = leads ? chargesOf(b) : chargesOf(b).filter(c => c.kind !== 'lead' && !c.tonight)
-  const ownM = ownMonth(rows, ym)
-  // Uploaded leads: $15 public, team prices from the agent's team (our team $10, an agency's own price).
-  const perCents = (myTeam?.team && myTeam?.prices?.delivered_cents) || REACT_DEFAULTS.deliveredCents
   const svcP = servicingParts(b.clients?.total || 0, tb ? { ...PRICES, servicingOnly: tb.servicingOnly ?? PRICES.servicingOnly } : PRICES)
   const dsub = dial && !dial.unavailable && dial.subscription && dial.subscription.status !== 'ended' ? dial.subscription : null
   const du = usageOf(dial?.usage)
@@ -371,34 +368,40 @@ export default function Billing() {
     note(`Lead spend set to ${money(dailyTotal(spend))} a day. Starts with the next unpaid day. Sample only, nothing was charged`)
   }
 
+  // P1157: everything monthly is ONE bill on one date (the first monthly thing sets it); the agency owner's team fee
+  // rides on it. The Dialer + Text campaign is the Weekly section.
+  const feeItem = bills?.monthly?.items?.find(x => x.key === 'team_fee')
+  const nextBill = bills?.monthly?.next ? dayOf(bills.monthly.next) : b.nextBill
   const month = thisMonth({
-    fresh: leads ? { monthly: tier.monthly, nextBill: b.nextBill, paused: !!b.paused || !!noCard, spendMonth: spendM, paidByTeam: teamPays('leads_monthly') } : null,
-    servicing: svc ? { monthly: svcP.total, nextBill: b.nextBill, paidByTeam: teamPays('servicing') } : null,
-    dialer: dialerOn ? { monthly: dsub.price_cents / 100, renews: shortDay(dsub.period_end), paidByTeam: teamPays('dialer') } : null,
-    own: own ? ownM : null,
+    fresh: leads ? { monthly: tier.monthly, nextBill, paused: !!b.paused || !!noCard, spendMonth: spendM, paidByTeam: teamPays('leads_monthly') } : null,
+    servicing: svc ? { monthly: svcP.total, nextBill, paidByTeam: teamPays('servicing') } : null,
+    teamFee: feeItem ? { monthly: feeItem.cents / 100 } : null,
+    nextBill,
     team,
   })
+  const week = thisWeek(dsub, { minutes: dial?.usage?.minutes, texts: dial?.texts?.sent, texting: !!dial?.texting_live, team: teamPays('dialer') ? team : '' })
+  const dt = textsOf(dial?.texts)
   // The card tile's next charge (a day, never a time).
   const nextCharge = leads && night
     ? (unpaid
       ? { big: `${unpaid.day} not paid`, sub: `We try again in the morning. ${unpaid.day} brings no new leads until it goes through` }
       : b.paused ? { big: 'Paused', sub: 'No lead spend is charged while you’re paused' }
         : { big: money2(night.total), sub: `Tonight · lead spend for ${n.forDay}${night.credit > 0 ? ` · ${money(night.credit)} credit used` : ''}` })
-    : (leads || svc) && b.nextBill ? { big: b.nextBill, sub: `${monthlyNames}, monthly` }
-      : own ? { big: `${dUsd(perCents)} each`, sub: 'Only when we deliver an appointment or hot lead' }
+    : (leads || svc) && nextBill ? { big: nextBill, sub: `${monthlyNames}, monthly` }
+      : week && !week.team ? { big: money2(week.next), sub: `${PLAN_NAME}, ${week.day}` }
         : null
 
   // The products they don't have, each with its Add.
   const adds = [
-    !own && { k: 'own', icon: Upload, tone: 'teal', title: 'Uploaded leads', line: `Free to upload · ${dUsd(perCents)} per appointment or hot lead we deliver`, act: <button type="button" className={nothing ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-add="own"><Upload size={15} aria-hidden="true" />{nothing ? 'Upload your own leads' : 'Add'}</button> },
+    !own && { k: 'own', icon: Upload, tone: 'teal', title: 'Uploaded leads', line: `Free to upload · campaigns run on the ${PLAN_NAME}, no charge per appointment`, act: <button type="button" className={nothing ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-add="own"><Upload size={15} aria-hidden="true" />{nothing ? 'Upload your own leads' : 'Add'}</button> },
     !leads && lds.kind !== 'starting' && { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads"><Plus size={15} aria-hidden="true" />Add</button> },
     !svc && svs.kind !== 'starting' && { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing"><Plus size={15} aria-hidden="true" />Add</button> },
-    !dialerOn && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'violet', title: 'Dialer', line: `${dUsd(dial.price?.cents ?? (dial.price?.team ? DIALER_DEFAULTS.team_cents : DIALER_DEFAULTS.public_cents))} a month · ${Math.round(DIALER_DEFAULTS.included_minutes / 60)} hours of dialing · extra hours ${dUsd(DIALER_DEFAULTS.overage_cents_per_hour)} each`, act: <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer"><Plus size={15} aria-hidden="true" />Add</Link> },
+    !dialerOn && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'violet', title: PLAN_NAME, line: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})} · uploading leads included`, act: <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer"><Plus size={15} aria-hidden="true" />Start</Link> },
   ].filter(Boolean)
-  // Half-width sections (Uploaded leads, Servicing, Dialer): with an odd count the last one takes the whole row.
-  const halves = [(own || rxs.kind === 'starting') && 'own', (svc || svs.kind === 'starting') && 'servicing', dialerOn && 'dialer'].filter(Boolean)
+  // Half-width sections (Uploaded leads, Servicing): with an odd count the last one takes the whole row.
+  const halves = [(own || rxs.kind === 'starting') && 'own', (svc || svs.kind === 'starting') && 'servicing'].filter(Boolean)
   const half = k => (halves.length % 2 && halves.at(-1) === k ? 'fx-s12' : 'fx-s6')
-  let i = 2
+  let i = 3
 
   return (
     <div className="tp-page fx-page fx-grid bl910 b48">
@@ -410,12 +413,37 @@ export default function Billing() {
         </section>
       )}
 
-      {/* This month: what they'll be charged and when */}
-      <section className="fx-tile is-fill is-blue fx-s8 b48-month" style={{ '--i': 0 }} aria-label="This month" data-lines={month.lines.length}>
-        <header className="fx-tile-h"><span className="tp-grow"><h2>This month</h2><p>{nothing ? 'Nothing on yet. You only pay for what you start' : `${monthName(ym)} · what you’ll be charged and when · no contract`}</p></span><SampleTag /></header>
+      {/* P1157 Weekly: the Dialer + Text campaign, this week's hours and texts, the next weekly charge */}
+      <section className="fx-tile is-fill fx-s4 b48-month b48-week" style={{ '--i': 0 }} aria-label="Weekly" data-week={week ? week.status : 'none'}>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Weekly</h2><p>{week ? `${PLAN_NAME} · every ${week.day}` : 'Nothing weekly yet'}</p></span><SampleTag /></header>
+        {week ? (
+          <>
+            <div className="b48-month-top">
+              <b className="fx-huge tp-money" data-week-next>{week.team ? '$0' : money2(week.next)}</b>
+              <span className="b48-month-side"><small>{week.status === 'canceling' ? 'Ends' : 'Next charge'}</small><b>{week.status === 'canceling' ? shortDay(dsub.cancel_at) : `${week.day}, ${shortDay(dsub.period_end)}`}</b></span>
+            </div>
+            <ul className="b48-lines">
+              <li data-line="plan"><span className="tp-grow"><b>{PLAN_NAME}</b><small>{week.team ? `Paid by ${week.team}` : week.status === 'past_due' ? 'Payment didn’t go through' : 'Every week'}</small></span><b className="tp-money">{week.team ? '$0' : money2(week.price)}</b></li>
+              {week.extra > 0 && <li data-line="extra"><span className="tp-grow"><b>Extra this week</b><small>Added to the next weekly charge</small></span><b className="tp-money">{money2(week.extra)}</b></li>}
+            </ul>
+            <Meter value={du.pct} of={100} label={`${du.line} this week`} level={du.level} />
+            {week.texting ? <Meter value={dt.pct} of={100} label={`${dt.line} this week`} level={dt.level} /> : <p className="fx-calm" data-row="texts-soon">{TEXTS_SOON}. Until then only the Dialer works.</p>}
+            <div className="tp-row tp-wrap"><Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} />Open the Dialer</Link></div>
+          </>
+        ) : (
+          <>
+            <p className="fx-calm">{PLAN_NAME}: <span className="tp-money">{dUsd(weekCents(dial?.price || {}))}</span> a week, {includesLine(dial?.price || {})}. Uploading leads is included.</p>
+            {dial && !dial.unavailable && <div className="tp-row tp-wrap"><Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer-week"><Plus size={15} />Start</Link></div>}
+          </>
+        )}
+      </section>
+
+      {/* P1157 Monthly: one bill on one date: Fresh leads, Servicing (+ extra clients), the team fee. Lead spend is nightly. */}
+      <section className="fx-tile is-fill is-blue fx-s4 b48-month" style={{ '--i': 1 }} aria-label="Monthly" data-lines={month.lines.length}>
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Monthly</h2><p>{month.lines.length ? `One bill${nextBill ? `, next on ${nextBill}` : ''} · no contract` : 'Nothing monthly yet'}</p></span></header>
         <div className="b48-month-top">
-          <b className="fx-huge tp-money" data-total>{month.estimate && month.total > 0 ? <small className="b48-about">about </small> : null}{money(Math.round(month.total))}{!month.estimate && month.soFar ? <small className="b48-about"> so far</small> : null}</b>
-          <span className="b48-month-side">{(leads || svc) && b.nextBill ? <><small>Next monthly bill</small><b>{b.nextBill}</b></> : own ? <><small>You pay</small><b>Only for what we deliver</b></> : <><small>You pay</small><b>Nothing yet</b></>}</span>
+          <b className="fx-huge tp-money" data-total>{money(Math.round(bills?.monthly ? bills.monthly.total_cents / 100 : month.bill))}</b>
+          <span className="b48-month-side">{nextBill && month.bill > 0 ? <><small>Next bill</small><b>{nextBill}</b></> : <><small>You pay</small><b>Only what you start</b></>}</span>
         </div>
         {month.lines.length > 0 && (
           <ul className="b48-lines">
@@ -430,7 +458,7 @@ export default function Billing() {
       </section>
 
       {/* The card on file, with change, and the next charge */}
-      <section className="fx-tile fx-s4 bl-pay b48-card" style={{ '--i': 1 }} aria-label="Card on file">
+      <section className="fx-tile fx-s4 bl-pay b48-card" style={{ '--i': 2 }} aria-label="Card on file">
         <header className="fx-tile-h"><span className="tp-grow"><h2>Card on file</h2><p>{face ? 'Shows on your statement as OHVARA LEADS' : 'No card yet'}</p></span></header>
         {face ? <CardFace face={face} /> : <p className="fx-calm">{leads ? 'Fresh leads start once a card is on file.' : 'Add a card before you start a product or upload a list.'}</p>}
         {face && nextCharge && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{nextCharge.big}</b><span>{nextCharge.sub}</span></div>}
@@ -486,12 +514,11 @@ export default function Billing() {
       {/* Uploaded leads: per appointment or hot lead, this month's count and total */}
       {(own || rxs.kind === 'starting') && (
         <Product k="own" icon={Upload} tone="teal" title="Uploaded leads" i={i++} className={half('own')}
-          sub="Free to upload. Charged only when we deliver one"
-          chip={teamPays('uploaded_appts') ? paidChip(team) : stateChip(rxs)}>
+          sub={`Free to upload. Campaigns run on the ${PLAN_NAME}, no charge per appointment`}
+          chip={stateChip(rxs)}>
           <Stats items={[
-            { k: 'price', label: 'Each appointment or hot lead', value: teamPays('uploaded_appts') ? 'Team pays' : dUsd(perCents), money: true, small: myTeam?.team ? 'Your team price' : 'Nothing monthly' },
-            { k: 'count', label: `Delivered in ${monthName(ym)}`, value: ownM.count, small: ownM.count === 1 ? 'appointment or hot lead' : 'appointments and hot leads' },
-            { k: 'total', label: 'Charged this month', value: teamPays('uploaded_appts') ? '$0' : money2(ownM.total), money: true, small: teamPays('uploaded_appts') ? `Billed to ${team}` : 'So far' },
+            { k: 'price', label: 'Each appointment or hot lead', value: '$0', money: true, small: `Included in the ${PLAN_NAME}` },
+            { k: 'plan', label: PLAN_NAME, value: week ? 'On' : 'Off', small: week ? `Every ${week.day}` : 'Start it to run campaigns' },
           ]} />
           <div className="tp-row tp-wrap b48-acts">
             <button type="button" className="tp-primary fx-accent" disabled={listBusy} onClick={startList} data-import="own"><Upload size={15} aria-hidden="true" />Import leads</button>
@@ -517,28 +544,13 @@ export default function Billing() {
         </Product>
       )}
 
-      {/* Dialer: hours used of 25, extra hours */}
-      {dialerOn && (
-        <Product k="dialer" icon={PhoneOutgoing} tone="violet" title="Dialer" i={i++} className={half('dialer')}
-          sub={`${Math.round((dsub.included_minutes || 1500) / 60)} hours of dialing a month, then ${dUsd(dsub.overage_cents_per_hour)} an hour`}
-          chip={teamPays('dialer') ? paidChip(team) : <Chip tone={dsub.status === 'past_due' ? 'rose' : dsub.status === 'canceling' ? 'mute' : 'green'}>{dsub.status === 'past_due' ? 'Payment failed' : dsub.status === 'canceling' ? `Ends ${shortDay(dsub.cancel_at)}` : 'On'}</Chip>}>
-          <Stats items={[
-            { k: 'monthly', label: 'Monthly', value: teamPays('dialer') ? 'Team pays' : dUsd(dsub.price_cents), unit: teamPays('dialer') ? '' : ' / mo', money: true, small: `Renews ${shortDay(dsub.period_end)}` },
-            { k: 'hours', label: 'Hours used', value: du.line.replace(/ hours used$/, ''), small: 'hours this month' },
-            { k: 'extra', label: 'Extra hours', value: dUsd(dsub.overage_cents_per_hour), unit: ' / hr', money: true, small: teamPays('dialer') ? `Billed to ${team} at month end` : 'Billed at month end' },
-          ]} />
-          <Meter value={du.pct} of={100} label={du.line} level={du.level} />
-          <div className="tp-row tp-wrap b48-acts"><Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} />Open the Dialer</Link></div>
-        </Product>
-      )}
-
       {/* Team / agency: who pays for what (P1120 team prices, P1131 agencies) */}
       {(
         <section className="fx-tile fx-s12 b48-team" style={{ '--i': i++ }} aria-label="Team">
           <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{team ? `Who pays for what: ${team} or you` : myTeam?.leader && myTeam?.team?.kind === 'house' ? `You lead ${myTeam.team.name}. No team fee.` : 'Your team, or start your own'}</p></span></header>
           {team && (
             <ul className="b48-who" aria-label="Who pays">
-              {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], own && ['uploaded_appts', 'Uploaded leads'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', 'Dialer']].filter(Boolean).map(([k, label]) => (
+              {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', PLAN_NAME]].filter(Boolean).map(([k, label]) => (
                 <li key={k} data-pays={k}><span className="tp-grow">{label}</span>{teamPays(k) ? <Chip tone="blue">{team}</Chip> : <Chip tone="mute">You</Chip>}</li>
               ))}
             </ul>

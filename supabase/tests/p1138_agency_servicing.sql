@@ -37,7 +37,7 @@ select is((select servicing_cents from public.agency_settings where id), 42900, 
 select is((select servicing_step_cents from public.agency_settings where id), 24900, 'a2 agency extra 100 clients $249');
 select is((select servicing_base_clients from public.agency_settings where id), 100, 'a3 still 100 clients included');
 select is((select array[plan_cents, delivered_cents, leads_monthly_cents, setup_fee_cents, dialer_cents] from public.agency_settings where id),
-          array[29900, 1200, 59900, 14900, 8900], 'a4 nothing else on the agency list changed');
+          array[29900, 1200, 59900, 14900, 12900], 'a4 nothing else on the agency list changed (P1157: weekly plan $129)');
 
 -- ── b. Books: agency, public, our team ───────────────────────────────────────────────────────────────────────
 select is((public.billing_book_for('a1138000-0000-4000-8000-00000000000b') ->> 'servicing_only_cents')::int, 42900, 'b1 agency agent: $429');

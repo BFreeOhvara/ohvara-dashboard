@@ -8,7 +8,7 @@ import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
-  parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, usd0, reactPriceLine, reactPer, limitsLine, CARD_WORDS,
+  parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS,
   REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
@@ -117,7 +117,6 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const clean = useMemo(() => (body.length && !missing.length
     ? cleanList(body, map, { licensed: terms.licensed || [], existing, dnc: source === 'sample' ? SAMPLE_DNC : [] })
     : null), [body, map, missing.length, terms.licensed, existing, source])
-  const each = terms.delivered_cents ?? 2000
   const fit = listFit(draft ? draft.callable : clean?.callable || 0, draft ? null : terms.limits)
   const removed = draft ? draft.removed : clean?.counts
   const tooMany = body.length > 5000
@@ -161,19 +160,19 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
         {into ? <Plus size={16} aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />}
         {busy ? (into ? 'Adding…' : 'Checking your card…') : fit.empty ? 'Nobody left to text' : into ? `Add to ${target?.name || 'campaign'}` : 'Check card & start'}
       </button>
-      {into ? <small className="rx-fine">Free to add. They join the campaign’s texts{target?.mode && target.mode !== 'texts' ? ' and Dialer' : ''}. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call. Shows as OHVARA LEADS.</small>
-      : <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. You’re charged <span className="tp-money">{usd0(each)}</span> only when someone books or replies wanting a call (a hot lead). Shows as OHVARA LEADS.</small>}
+      {into ? <small className="rx-fine">Free to add. They join the campaign’s texts{target?.mode && target.mode !== 'texts' ? ' and Dialer' : ''}. No charge per appointment: it’s part of your weekly Dialer + Text campaign.</small>
+      : <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. Campaigns run on your weekly Dialer + Text campaign; there’s no charge per appointment or hot lead.</small>}
     </> : null
 
   return (
-    <Drawer open={open} onClose={close} title={one ? 'Add a lead' : 'Import leads'} sub={one ? `Someone who asked about coverage? Add them and we’ll text them for you. If they want to talk they come to you as a hot lead or book on your calendar. ${reactPriceLine(each)}` : `Got your own leads? Import them and we’ll text every one for you. Anyone who wants to talk comes to you as a hot lead or books on your calendar. ${reactPriceLine(each)}`} footer={footer}>
+    <Drawer open={open} onClose={close} title={one ? 'Add a lead' : 'Import leads'} sub={one ? `Someone who asked about coverage? Add them and we’ll text them for you. If they want to talk they come to you as a hot lead or book on your calendar. ${reactPriceLine()}` : `Got your own leads? Import them and we’ll text every one for you. Anyone who wants to talk comes to you as a hot lead or books on your calendar. ${reactPriceLine()}`} footer={footer}>
       {done ? (
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
           <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${done.callable.toLocaleString('en-US')} people ${done.into ? `added to ${done.into}` : 'ready to text'}`}</b>
           {done.duplicates > 0 && <p className="rx-dupes" data-testid="duplicates-skipped"><b className="tp-num">{done.duplicates.toLocaleString('en-US')}</b> {done.duplicates === 1 ? 'duplicate' : 'duplicates'} skipped.</p>}
           {done.waits && <p>{textsWaitLine(ltype)}</p>}
-          <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Each appointment or hot lead is <span className="tp-money">{usd0(each)}</span>; you see the person’s name and number once it’s paid.</p>
+          <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Appointments and hot leads are included in your weekly Dialer + Text campaign.</p>
         </div>
       ) : <>
         {closed && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />Importing opens soon. You can’t send a list yet.</p>}
@@ -258,9 +257,9 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
               {!draft && fit.over > 0 && <div className="rx-row is-off"><span>{REMOVED_LABEL.over_limit}</span><b className="tp-money">−{fit.over.toLocaleString('en-US')}</b></div>}
               <div className="rx-row is-left"><span>We’ll text</span><b className="tp-money">{fit.fits.toLocaleString('en-US')}</b></div>
               <div className="rx-row is-price"><span>Upload</span><b className="tp-money">Free</b></div>
-              <div className="rx-row is-price"><span>Each appointment or hot lead</span><b className="tp-money">{usd0(each)}</b></div>
+              <div className="rx-row is-price"><span>Each appointment or hot lead</span><b className="tp-money">Included</b></div>
               {fit.empty && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to text in this list.</p>}
-              <p className="rx-note">We text your leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and Taking live transfers is on, you get a hot lead alert to call them; if it’s off, they get a link to book a time. The same person is never charged twice. Anyone who says no or texts STOP is never texted again.</p>
+              <p className="rx-note">We text your leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and Taking live transfers is on, you get a hot lead alert to call them; if it’s off, they get a link to book a time. Anyone who says no or texts STOP is never texted again.</p>
             </section>
           )}
         </>}
@@ -273,7 +272,7 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
 const HOVER = {
   waiting_scrub: 'Getting your list ready. Texts start soon.',
   paused: 'Paused by our team while we look at it.',
-  card: `A ${reactPer()} charge was declined. Update your card in Billing and texts start again.`,
+  card: 'Your weekly payment didn’t go through. Update your card in Billing and texts start again.',
 }
 
 // One card per list: texted / replied / hot leads / booked / remaining. P1100: hot leads sit on top (HotLeads).
@@ -403,7 +402,7 @@ function ListCard({ l, rx, live = true }) {
       ) : <>
         <dl className="rx-n">{N.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="tp-money">{(v || 0).toLocaleString('en-US')}</dd></div>)}</dl>
         <div className="rx-prog"><div className="rx-bar" role="progressbar" aria-label={`${pct}% texted`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div><small className="tp-num">{pct}% texted</small></div>
-        {l.delivered > 0 && <small className="rx-fine">{l.delivered} delivered · <span className="tp-money">{usd0(l.charged_cents || 0)}</span> charged</small>}
+        {l.delivered > 0 && <small className="rx-fine">{l.delivered} delivered · included in your weekly plan</small>}
         {l.mode && l.mode !== 'texts' && l.dialer && <small className="rx-dial"><span>Dialed <b className="tp-num">{(l.dialer.dialed || 0).toLocaleString('en-US')}</b></span><span>Connected <b className="tp-num">{(l.dialer.connected || 0).toLocaleString('en-US')}</b></span></small>}
       </>}
       {l.merged_count > 0 && <small className="rx-fine">{l.merged_count + 1} uploads merged into this campaign</small>}

@@ -33,6 +33,10 @@
 .dl-list li::before { content: ''; position: absolute; left: 5px; top: .28em; width: 5px; height: 10px; border: solid var(--accent);
   border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .dl-offer > button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 24px; }
+.dl-confirm { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--ov-line); }
+.dl-offer .dl-confirm p { color: var(--ov-hi); font-size: 15px; }
+.dl-confirm-b { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dl-confirm-b .tp-primary { height: 42px; padding: 0 22px; }
 @media (max-width: 560px) {
   .dl-offer { padding: 18px; }
   .dl-offer > button { align-self: stretch; }

@@ -65,7 +65,7 @@ select pg_temp.as_owner();
 select is((select v #>> '{team,kind}' from r where k = 'mine'), 'house', 'b1 my_agency gives his own team');
 select is((select v #>> '{team,name}' from r where k = 'mine'), 'Saint Imperial', 'b2 by name');
 select is((select (v #>> '{team,plan_cents}')::int from r where k = 'mine'), 0, 'b3 no team fee');
-select is((select (v #>> '{prices,dialer_cents}')::int from r where k = 'mine'), 7900, 'b4 Dialer at our team price');
+select is((select (v #>> '{prices,dialer_cents}')::int from r where k = 'mine'), 10900, 'b4 Dialer + Text campaign at our team price ($109 a week, P1157)');
 select is((select (v #>> '{prices,leads_monthly_cents}')::int from r where k = 'mine'), 49900, 'b5 Fresh leads at our team price');
 select is((select jsonb_array_length(v -> 'roster') from r where k = 'mine'), 2, 'b6 roster: him and his agent');
 
@@ -79,7 +79,7 @@ select pg_temp.as_user('a1156000-0000-4000-8000-00000000000a');
 select lives_ok($$ select public.agency_sponsor_set('dialer', null, true) $$, 'c2 with a card he pays for the team Dialer');
 select pg_temp.as_owner();
 select is((select status from public.dialer_subscriptions where agent_id = 'a1156000-0000-4000-8000-00000000000b'), 'active', 'c3 his agent''s Dialer is on');
-select is((select amount_cents from public.lead_spend_charges where kind = 'dialer_month' and agent_id = 'a1156000-0000-4000-8000-00000000000b'), 7900, 'c4 at $79');
+select is((select amount_cents from public.lead_spend_charges where kind = 'dialer_month' and agent_id = 'a1156000-0000-4000-8000-00000000000b'), 10900, 'c4 at $109 (P1157 weekly)');
 select is((select payer_id from public.lead_spend_charges where kind = 'dialer_month' and agent_id = 'a1156000-0000-4000-8000-00000000000b'),
   'a1156000-0000-4000-8000-00000000000a'::uuid, 'c5 on the Team Leader''s card');
 select is((select count(*) from public.dialer_subscriptions where agent_id = 'a1156000-0000-4000-8000-00000000000a'), 0::bigint, 'c6 not his own Dialer');
@@ -88,7 +88,7 @@ insert into r select 'mine2', public.my_agency();
 select pg_temp.as_user('a1156000-0000-4000-8000-00000000000b');
 insert into r select 'pays', public.my_team_pays();
 select pg_temp.as_owner();
-select is((select (v #>> '{bill,monthly_cents}')::int from r where k = 'mine2'), 7900, 'c7 his bill: 1 agent x $79');
+select is((select (v #>> '{bill,lines,0,monthly_cents}')::int || ':' || (v #>> '{bill,monthly_cents}') from r where k = 'mine2'), '10900:0', 'c7 his bill: 1 agent x $109 a week, nothing on the monthly total (P1157)');
 select is((select v ->> 'team' from r where k = 'pays'), 'Saint Imperial', 'c8 the agent sees Saint Imperial pays');
 select is((select v #>> '{items,0,product}' from r where k = 'pays'), 'dialer', 'c9 for the Dialer');
 

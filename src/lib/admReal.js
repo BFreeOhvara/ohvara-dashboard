@@ -356,7 +356,9 @@ export function buildAdmState(raw = {}, { now = Date.now(), clock = realClock(no
   const profiles = all.filter(p => !p.deleted_at && !p.is_demo)
   const settings = raw.leadSettings || []
   const plansIdx = base.plans || {}
-  const agents = profiles.filter(p => p.role === 'agent' && !idle(p)).map(p => toAgent(p, { settings, onDuty: raw.onDuty || [], plans: plansIdx }))
+  // P1157: each agent's two bills (admin_agent_bills): the weekly Dialer + Text campaign and the one monthly bill.
+  const billsBy = Object.fromEntries((raw.bills || []).map(r => [r.agent_id, r]))
+  const agents = profiles.filter(p => p.role === 'agent' && !idle(p)).map(p => ({ ...toAgent(p, { settings, onDuty: raw.onDuty || [], plans: plansIdx }), bills: billsBy[p.id] || null }))
   const idleSignups = profiles.filter(p => p.role === 'agent' && idle(p)).map(p => ({ ...toAgent(p, { settings, onDuty: [], plans: plansIdx }), idle: true }))
   const vas = profiles.filter(p => p.role === 'fulfillment').map(p => toVa(p, { accounts: raw.accounts || [] }))
   // P1004: every admin, the owner marked (migration 275's is_owner; before it, nobody is marked and the list still shows).

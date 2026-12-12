@@ -3,15 +3,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { usageOf, usageBanner, priceLine, startBlock, sessionWords, hours, talkTime, MODES, OUTCOMES } from './lib/dialer.js'
+import { usageOf, usageBanner, priceLine, weekQuoteWords, startBlock, sessionWords, hours, talkTime, MODES, OUTCOMES } from './lib/dialer.js'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 const m306 = read('../supabase/migrations/306_p1130_one_campaign.sql')
 const m307 = read('../supabase/migrations/307_p1130_dialer.sql')
 
-test('price line: $99/mo, 25 hours, $5 an extra hour, no setup fee; team $79', () => {
-  assert.equal(priceLine({}), '$99/mo · 25 hours of dialing a month · extra time $5 an hour · no setup fee · cancel any time')
-  assert.match(priceLine({ team: true }), /^\$79\/mo/)
+test('price line (P1157): $149 a week, 25 dialer hours + 2,000 texts, extras; agency $129, our team $109', () => {
+  assert.equal(priceLine({}), '$149 a week · 25 dialer hours + 2,000 texts a week · $5 an extra hour · $10 per extra 1,000 texts · no setup fee · cancel any time')
+  assert.match(priceLine({ agency: true }), /^\$129 a week/)
+  assert.match(priceLine({ team: true }), /^\$109 a week/)
+  assert.equal(weekQuoteWords({ today_cents: 14900, then_cents: 14900, weekday: 'Tuesday' }), 'Today: $149. Then $149 every Tuesday.')
   assert.equal(hours(1500), '25')
   assert.equal(hours(1080), '18')
   assert.equal(hours(75), '1.3')
@@ -24,7 +26,7 @@ test('usage meter: "18 of 25 hours used", warnings at 80% and 100% only', () => 
   assert.equal(usageBanner({ minutes: 1200, included: 1500 }, sub).level, 'warn')
   const over = usageBanner({ minutes: 1560, included: 1500 }, sub)
   assert.equal(over.level, 'over')
-  assert.match(over.line, /\$5 an hour, billed at month end/)
+  assert.match(over.line, /\$5 an hour, added to your next weekly charge/)
   assert.equal(usageBanner({ minutes: 1560, included: 1500 }, null), null, 'no add-on, no banner')
 })
 
@@ -33,7 +35,7 @@ test('Start dialing says why it can\'t go yet', () => {
   assert.equal(startBlock(ok), null)
   assert.match(startBlock({ ...ok, live: false }), /opens soon/)
   assert.equal(startBlock({ ...ok, live: false }, { source: 'sample' }), null, 'sample always lets you try it')
-  assert.match(startBlock({ ...ok, subscription: null }), /Add the Dialer/)
+  assert.match(startBlock({ ...ok, subscription: null }), /Start Dialer \+ Text campaign first/)
   assert.match(startBlock({ ...ok, subscription: { status: 'past_due' } }), /Billing/)
   assert.match(startBlock({ ...ok, cell: null }), /Connect your phone number to start dialing/)
   assert.match(startBlock({ ...ok, campaigns: [{ mode: 'texts' }] }), /Dialer or Both/)

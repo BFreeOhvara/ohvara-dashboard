@@ -87,3 +87,7 @@
 
 /* Phone Billing (m/ABilling.jsx): This month's total */
 .ma-b48-total { display: block; font-family: var(--font-mono); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+
+/* P1157: the Weekly section (Dialer + Text campaign) beside Monthly */
+.b48 .b48-week.is-fill { --cf: var(--sh-cf-lilac); }
+.b48 .b48-week .fx-calm { margin: 0; }

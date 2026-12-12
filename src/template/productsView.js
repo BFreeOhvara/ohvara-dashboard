@@ -5,7 +5,6 @@
 import { aheadLine } from '../lib/liveDay.js'
 import { PRICES, SETTINGS, servicingOnlyPrice, tierFor } from '../lib/priceBook.js'
 import { ORDER, PRODUCTS, norm, monthly, navFor, afterRemove } from '../lib/products.js'
-import { REACT_DEFAULTS } from '../lib/reactivation.js'
 import { billDay } from '../lib/planChange.js'
 
 // What the agent bought. A record from before P955 has only products (one word): servicing = Servicing only.
@@ -45,7 +44,7 @@ export function costOf(b, key) {
     const n = b?.clients?.total || 0
     return { big: `${money(servicingOnlyPrice(n))} a month`, sub: n > PRICES.servicingBase ? `${n} clients` : `Up to ${PRICES.servicingBase} clients` }
   }
-  return { big: `${money(REACT_DEFAULTS.deliveredCents / 100)} per appointment`, sub: 'Or hot lead we deliver. Free to upload. Nothing monthly' }
+  return { big: 'Free to upload', sub: 'Campaigns run on the Dialer + Text campaign. No charge per appointment' }
 }
 
 // The rows of the products card, in the shared order.
@@ -56,10 +55,10 @@ export const canRemove = (b, key) => stateOf(b, key).kind === 'on' && !(key === 
 
 // The remove confirm, in plain words. ends = the next bill date (iso), for Leads or Servicing.
 export function removeWords(b, key, ends = b?.planMonth?.next || b?.nextFrom) {
-  if (key === 'reactivation') return { title: 'Remove Your own leads?', lines: ['Lists already started keep texting, and each appointment or hot lead is still charged.', 'You can add it again any time.'], button: 'Remove now' }
+  if (key === 'reactivation') return { title: 'Remove Your own leads?', lines: ['Lists already started keep running on your Dialer + Text campaign.', 'You can add it again any time.'], button: 'Remove now' }
   const left = afterRemove(Array.isArray(b?.next) ? b.next : pickedOf(b), key)
   const lines = [`Ends on ${dayWords(ends)}. You keep it until then.`]
-  if (!monthly(left)) lines.push('After that nothing is charged monthly. You keep your portal and Your own leads: free to upload, you pay per appointment or hot lead we deliver.')
+  if (!monthly(left)) lines.push('After that nothing is charged monthly. You keep your portal and Your own leads: free to upload, run on the weekly Dialer + Text campaign.')
   if (key === 'leads') lines.push(`New leads stop then. The ${money(PRICES.setupFee)} setup fee isn’t refunded.`)
   return { title: `Remove ${PRODUCTS[key].label}?`, lines, button: `Remove on ${dayWords(ends)}` }
 }
@@ -74,7 +73,7 @@ export function quoteLines(q) {
     out.push(q.upgrade
       ? { key: 'plan', label: `${q.label}, the difference from ${q.from_label || 'Servicing'}`, cents: q.plan_cents,
           sub: `${q.label} ${cents(q.monthly_cents)} − ${q.from_label || 'Servicing'} ${cents(q.from_cents || 0)}. ${q.from_label || 'Servicing'} stops: it’s included` }
-      : { key: 'plan', label: `${q.label}, first month`, cents: q.plan_cents })
+      : { key: 'plan', label: q.days_left ? `${q.label}, rest of ${monthOf(q.bill_to, q.days_left)}` : `${q.label}, first month`, cents: q.plan_cents })
   }
   // P1114b: the leads row split in two: the lead spend for the first days, and the booking desk on it. (P878: never
   // "ads" to an agent: it's lead spend.)
@@ -107,15 +106,25 @@ export function aheadLines(q) {
   ]
 }
 
-// P1114b: under the total, what comes next: "Then <the plan> a month on the 1st, plus your daily lead spend and booking
-// desk each night." The sign-up quote has no monthly_cents or bill_to: the lead plan (lead_plan_cents, else plan_cents) is
-// the monthly price, and it renews on today's date next month. Nothing monthly: no line.
+// P1157: the cost before they confirm, in one sentence: "Today: $258 for the rest of December. Then $1,198 every month
+// on the 1st." Everything monthly is one bill on one date: then_cents is the whole bill (this product + what already
+// runs), bill_to the next bill date. A first monthly product sets the date (today's day of the month). Lead spend and
+// the booking desk are nightly, so said apart. Nothing monthly: no line.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+function monthOf(day, left) {
+  if (!day) return 'the month'
+  const [y, m, d] = String(day).slice(0, 10).split('-').map(Number)
+  // bill_to is next month's date: the days left belong to the month before it.
+  const t = left ? new Date(y, m - 1, d - left) : new Date(y, m - 1, d)
+  return MONTHS[t.getMonth()] || 'the month'
+}
 export function thenSentence(q, now = new Date()) {
   if (!q) return ''
-  const monthlyC = q.monthly_cents > 0 ? q.monthly_cents : q.lead_plan_cents > 0 ? q.lead_plan_cents : q.plan_cents > 0 ? q.plan_cents : 0
+  const monthlyC = q.then_cents > 0 ? q.then_cents : q.monthly_cents > 0 ? q.monthly_cents : q.lead_plan_cents > 0 ? q.lead_plan_cents : q.plan_cents > 0 ? q.plan_cents : 0
   if (!monthlyC) return ''
   const day = billDay(q.bill_to || nextMonth(iso(now)))
-  return `Then ${cents(monthlyC)} a month on the ${day}${q.days?.length ? ', plus your daily lead spend and booking desk each night' : ''}.`
+  const today = q.total_cents != null ? `Today: ${cents(q.total_cents)}${q.days_left ? ` for the rest of ${monthOf(q.bill_to, q.days_left)}` : ''}. ` : ''
+  return `${today}Then ${cents(monthlyC)} every month on the ${day}${q.days?.length ? ', plus your daily lead spend and booking desk each night' : ''}.`
 }
 
 // P990: which of the three Billing states an agent is in. lead = a lead plan (P1116: Servicing apart); servicing = Servicing
@@ -127,7 +136,7 @@ export function billState(picked) {
   return 'none'
 }
 
-// The sample's quote, in the server's shape (273_no_proration.sql). Nothing monthly running: the full price today,
+// The sample's quote, in the server's shape (273_no_proration.sql; P1157 320: prorated to the one bill date). Nothing monthly running: the full price today,
 // renewing on today's date each month. v3 only: Leads while Servicing runs was the difference, same billing day.
 // P1116 (v4): Servicing stays its own plan beside Leads, one setup per account. First days = SETTINGS.daysAhead (2: P1119, Dec 3).
 export function sampleQuote(b, { product, tier = null, daily = null }, now = new Date()) {
@@ -152,11 +161,18 @@ export function sampleQuote(b, { product, tier = null, daily = null }, now = new
     extra = { days: Array.from({ length: ahead }, (_, i) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1))), spend_cents: spend, fee_cents: Math.round(spend * PRICES.leadFee), daily_cents: d * 100 }
   }
   const up = product === 'leads' && picked.includes('servicing') && PRICES.leadsIncludeServicing
-  const plan = up ? Math.max(0, monthlyC - svcC) : monthlyC
-  const to = up ? m.next : nextMonth(today)
-  return { product, tier: tierKey, label, monthly_cents: monthlyC, plan_cents: plan, prorated: false, upgrade: up,
-    from_label: up ? 'Servicing' : null, from_cents: up ? svcC : null, days_left: null, days_in_month: null,
-    bill_from: up ? m.start : today, bill_to: to, setup_cents: setup, fee_rate: PRICES.leadFee, ...extra,
+  // P1157: something monthly already runs → this one is prorated to the bill date, then rides on the one bill.
+  const running = picked.includes('leads') || picked.includes('servicing')
+  const dayN = s => Date.UTC(...String(s).slice(0, 10).split('-').map((v, i) => Number(v) - (i === 1 ? 1 : 0)))
+  const left = running && !up && m.next > today ? Math.round((dayN(m.next) - dayN(today)) / 864e5) : null
+  const span = left ? Math.round((dayN(m.next) - dayN(m.start)) / 864e5) || 30 : null
+  const runningC = (picked.includes('leads') ? Math.round(tierFor(b?.tier).monthly * 100) : 0) + (picked.includes('servicing') ? svcC : 0)
+  const plan = up ? Math.max(0, monthlyC - svcC) : left ? Math.round(monthlyC * Math.min(left, span) / span) : monthlyC
+  const to = up || left ? m.next : nextMonth(today)
+  return { product, tier: tierKey, label, monthly_cents: monthlyC, plan_cents: plan, prorated: !!left, upgrade: up,
+    from_label: up ? 'Servicing' : null, from_cents: up ? svcC : null, days_left: left, days_in_month: span,
+    then_cents: (left || up ? runningC : 0) + monthlyC - (up ? svcC : 0),
+    bill_from: up || left ? m.start : today, bill_to: to, setup_cents: setup, fee_rate: PRICES.leadFee, ...extra,
     total_cents: setup + plan + extra.spend_cents + extra.fee_cents }
 }
 

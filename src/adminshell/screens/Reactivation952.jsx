@@ -23,17 +23,17 @@ export function ReactivationView() {
   if (v.missing) return <Empty title="Importing leads isn’t set up yet" sub="It needs migration 267. Nothing is texted until then." />
   if (!s) return null
   const run = async (fn, ok) => { setBusy(true); try { await fn(); note(ok + (src === 'real' ? '' : ' (sample)')) } catch (e) { note(e.message) } finally { setBusy(false) } }
-  const open = () => setEdit({ price: String(s.delivered_cents / 100), secs: String(s.transfer_min_secs), untilPaid: String(s.new_until_paid),
+  const open = () => setEdit({ secs: String(s.transfer_min_secs), untilPaid: String(s.new_until_paid),
     newMax: String(s.new_max_callable), newDaily: String(s.new_daily_calls), max: String(s.max_callable), daily: String(s.daily_calls), watch: String(s.watch_calls),
     tries: String(s.max_attempts), rate: String(Math.round(Number(s.pause_stop_rate) * 100)), reached: String(s.pause_min_reached) })
   const n = k => Number(edit?.[k])
   const save = () => run(async () => {
-    await v.save({ delivered_cents: Math.round(n('price') * 100), transfer_min_secs: n('secs'), new_until_paid: n('untilPaid'), new_max_callable: n('newMax'),
+    await v.save({ transfer_min_secs: n('secs'), new_until_paid: n('untilPaid'), new_max_callable: n('newMax'),
       new_daily_calls: n('newDaily'), max_callable: n('max'), daily_calls: n('daily'), watch_calls: n('watch'),
       max_attempts: n('tries'), pause_stop_rate: n('rate') / 100, pause_min_reached: n('reached') })
     setEdit(null)
   }, 'Your own leads settings saved')
-  const ok = edit && n('price') >= 1 && n('price') <= 500 && n('secs') >= 5 && n('secs') <= 600 && n('untilPaid') >= 0 && n('newMax') >= 1 && n('newDaily') >= 1
+  const ok = edit && n('secs') >= 5 && n('secs') <= 600 && n('untilPaid') >= 0 && n('newMax') >= 1 && n('newDaily') >= 1
     && n('max') >= n('newMax') && n('daily') >= 1 && n('watch') >= 1 && n('tries') >= 1 && n('tries') <= 10 && n('rate') > 0 && n('rate') <= 100 && n('reached') >= 1
   return (
     <section className="rx-adm" aria-label="Imported lists">
@@ -46,7 +46,7 @@ export function ReactivationView() {
           {src !== 'real' && <SampleTag>Sample</SampleTag>}
         </span>
         <span className="tp-grow" />
-        <span className="rx-adm-price"><b className="tp-money">{usd0(s.delivered_cents)}</b> per appointment or hot lead · texts on days 1, 2, 4, 8, 15, 22</span>
+        <span className="rx-adm-price">No charge per appointment or hot lead: included in the weekly Dialer + Text campaign · texts on days 1, 2, 4, 8, 15, 22</span>
         <button type="button" className="tp-btn ov-ghost" onClick={open}><SlidersHorizontal size={15} aria-hidden="true" />Settings</button>
       </div>
       {(v.accounts || []).length > 0 && (
@@ -102,7 +102,6 @@ export function ReactivationView() {
         {edit && <>
           <div className="tp-field rx-adm-scrub"><span>Outside DNC scrub</span><Chip tone={scrubChip(s)[0]}>{scrubChip(s)[1].replace('Outside DNC scrub: ', '')}</Chip>
             <small>Lists start texting after our own cleaning and do-not-contact list. Changed by Ohvara only, with Brayden’s yes.</small></div>
-          <Field label="Price per appointment or hot lead ($)" hint="Upload is free. A no-show rebook is free."><input inputMode="decimal" value={edit.price} onChange={e => setEdit({ ...edit, price: e.target.value })} /></Field>
           <Field label="A live call counts after (seconds connected)"><input inputMode="numeric" value={edit.secs} onChange={e => setEdit({ ...edit, secs: e.target.value })} /></Field>
           <Field label="New accounts: limits until this many appointments are paid"><input inputMode="numeric" value={edit.untilPaid} onChange={e => setEdit({ ...edit, untilPaid: e.target.value })} /></Field>
           <Field label="New accounts: people in campaigns, at most"><input inputMode="numeric" value={edit.newMax} onChange={e => setEdit({ ...edit, newMax: e.target.value })} /></Field>

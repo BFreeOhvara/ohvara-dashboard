@@ -21,15 +21,18 @@ export function DialerAdmin() {
   const s = v.settings
   if (v.missing || !s) return null
   const open = () => setEdit({ lines: String(s.lines_at_once ?? 2), tries: String(s.max_tries), ring: String(s.ring_secs), pub: String(s.public_cents / 100), team: String(s.team_cents / 100),
-    hours: String(s.included_minutes / 60), extra: String(s.overage_cents_per_hour / 100) })
+    agency: String((s.agency_cents ?? 12900) / 100), hours: String(s.included_minutes / 60), extra: String(s.overage_cents_per_hour / 100),
+    texts: String(s.texts_included ?? 2000), block: String((s.text_block_cents ?? 1000) / 100) })
   const n = k => Number(edit?.[k])
   const ok = edit && n('tries') >= 1 && n('tries') <= 10 && n('ring') >= 10 && n('ring') <= 60 && n('pub') >= 1 && n('pub') <= 1000 && n('team') >= 1 && n('team') <= 1000
-    && n('hours') >= 1 && n('hours') <= 500 && n('extra') >= 0 && n('extra') <= 100
+    && n('agency') >= 1 && n('agency') <= 1000 && n('hours') >= 1 && n('hours') <= 500 && n('extra') >= 0 && n('extra') <= 100
+    && n('texts') >= 0 && n('texts') <= 100000 && n('block') >= 0 && n('block') <= 100
   const save = async () => {
     setBusy(true)
     try {
       await v.save({ lines_at_once: Number(edit.lines), max_tries: n('tries'), ring_secs: n('ring'), public_cents: Math.round(n('pub') * 100), team_cents: Math.round(n('team') * 100),
-        included_minutes: Math.round(n('hours') * 60), overage_cents_per_hour: Math.round(n('extra') * 100) })
+        agency_cents: Math.round(n('agency') * 100), included_minutes: Math.round(n('hours') * 60), overage_cents_per_hour: Math.round(n('extra') * 100),
+        texts_included: Math.round(n('texts')), text_block_cents: Math.round(n('block') * 100) })
       note('Dialer settings saved' + (src === 'real' ? '' : ' (sample)')); setEdit(null)
     } catch (e) { note(e.message) } finally { setBusy(false) }
   }
@@ -42,13 +45,13 @@ export function DialerAdmin() {
           {src !== 'real' && <SampleTag>Sample</SampleTag>}
         </span>
         <span className="tp-grow" />
-        <span className="rx-adm-price"><b className="tp-money">{usd(s.public_cents)}</b>/mo · team <b className="tp-money">{usd(s.team_cents)}</b> · {hours(s.included_minutes)} h included · extra <b className="tp-money">{usd(s.overage_cents_per_hour)}</b>/h · {s.max_tries} tries</span>
+        <span className="rx-adm-price">Dialer + Text campaign, a week: <b className="tp-money">{usd(s.public_cents)}</b> · agency <b className="tp-money">{usd(s.agency_cents ?? 12900)}</b> · our team <b className="tp-money">{usd(s.team_cents)}</b> · {hours(s.included_minutes)} h + {(s.texts_included ?? 2000).toLocaleString('en-US')} texts · extra <b className="tp-money">{usd(s.overage_cents_per_hour)}</b>/h, <b className="tp-money">{usd(s.text_block_cents ?? 1000)}</b>/{(s.text_block ?? 1000).toLocaleString('en-US')} texts · {s.max_tries} tries</span>
         <button type="button" className="tp-btn ov-ghost" onClick={open}><SlidersHorizontal size={15} aria-hidden="true" />Dialer settings</button>
       </div>
       {(v.agents || []).length > 0 && (
         <div className="rx-adm-acc" role="region" aria-label="Agents with the Dialer">
           <table>
-            <thead><tr><th>Agent</th><th>Status</th><th>Lines today</th><th>Abandons today</th><th>Abandons, 30 days</th><th>Price</th><th>Hours used</th><th>Renews</th></tr></thead>
+            <thead><tr><th>Agent</th><th>Status</th><th>Lines today</th><th>Abandons today</th><th>Abandons, 30 days</th><th>A week</th><th>Hours used</th><th>Texts sent</th><th>Renews</th></tr></thead>
             <tbody>{v.agents.map(a => {
               const u = usageOf({ minutes: a.minutes, included: a.included })
               return (
@@ -56,14 +59,14 @@ export function DialerAdmin() {
                   <td>{a.name}</td><td>{a.status === 'canceling' ? 'Cancelling' : a.status === 'past_due' ? 'Payment failed' : 'Active'}</td>
                   <td>{a.lines ? lineWord(a.lines) : '—'}{a.dropped && <small className="dl-adm-drop"> · dropped, abandons over {s.abandon_max_pct ?? 3}%</small>}</td>
                   <td className="tp-num">{abandonLine(a.today)}</td><td className="tp-num">{abandonLine(a.month)}</td>
-                  <td className="tp-money">{usd(a.price_cents)}</td><td className="tp-num">{u.line}</td><td>{shortDay(a.period_end)}</td>
+                  <td className="tp-money">{usd(a.price_cents)}</td><td className="tp-num">{u.line}</td><td className="tp-num">{(a.texts || 0).toLocaleString('en-US')}</td><td>{shortDay(a.period_end)}</td>
                 </tr>
               )
             })}</tbody>
           </table>
         </div>
       )}
-      <Drawer open={!!edit} onClose={() => setEdit(null)} title="Dialer settings" sub="Price changes apply from each agent’s next month. The on/off switch is set by our team."
+      <Drawer open={!!edit} onClose={() => setEdit(null)} title="Dialer settings" sub="Price changes apply from each agent’s next week. The on/off switch is set by our team."
         footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}>
         {edit && <>
           <fieldset className="rx-camp" aria-label="Lines at once">
@@ -81,10 +84,13 @@ export function DialerAdmin() {
           <div className="fx-form-grid">
             <Field label="Tries per lead" hint="On different days."><input inputMode="numeric" value={edit.tries} onChange={e => setEdit(x => ({ ...x, tries: e.target.value }))} /></Field>
             <Field label="Ring time, seconds"><input inputMode="numeric" value={edit.ring} onChange={e => setEdit(x => ({ ...x, ring: e.target.value }))} /></Field>
-            <Field label="Price a month, $"><input inputMode="decimal" value={edit.pub} onChange={e => setEdit(x => ({ ...x, pub: e.target.value }))} /></Field>
-            <Field label="Team price a month, $"><input inputMode="decimal" value={edit.team} onChange={e => setEdit(x => ({ ...x, team: e.target.value }))} /></Field>
-            <Field label="Hours included a month"><input inputMode="decimal" value={edit.hours} onChange={e => setEdit(x => ({ ...x, hours: e.target.value }))} /></Field>
+            <Field label="Price a week, $"><input inputMode="decimal" value={edit.pub} onChange={e => setEdit(x => ({ ...x, pub: e.target.value }))} /></Field>
+            <Field label="Agency price a week, $"><input inputMode="decimal" value={edit.agency} onChange={e => setEdit(x => ({ ...x, agency: e.target.value }))} /></Field>
+            <Field label="Our team price a week, $"><input inputMode="decimal" value={edit.team} onChange={e => setEdit(x => ({ ...x, team: e.target.value }))} /></Field>
+            <Field label="Dialer hours a week"><input inputMode="decimal" value={edit.hours} onChange={e => setEdit(x => ({ ...x, hours: e.target.value }))} /></Field>
             <Field label="Extra time per hour, $"><input inputMode="decimal" value={edit.extra} onChange={e => setEdit(x => ({ ...x, extra: e.target.value }))} /></Field>
+            <Field label="Texts a week"><input inputMode="numeric" value={edit.texts} onChange={e => setEdit(x => ({ ...x, texts: e.target.value }))} /></Field>
+            <Field label="Per extra 1,000 texts, $"><input inputMode="decimal" value={edit.block} onChange={e => setEdit(x => ({ ...x, block: e.target.value }))} /></Field>
           </div>
         </>}
       </Drawer>

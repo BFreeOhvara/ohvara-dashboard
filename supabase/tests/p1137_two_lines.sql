@@ -49,7 +49,9 @@ grant all on t to authenticated;
 select pg_temp.as_user('a1137000-0000-4000-8000-00000000000a');
 insert into t select 'list', public.reactivation_create('Two lines', pg_temp.rows('51271370', 12), true, 'p1100-draft', 'mortgage_protection');
 select pg_temp.as_owner();
+insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a1137000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select public.reactivation_start_list((r ->> 'list_id')::uuid, 'a1137000-0000-4000-8000-00000000000a') from t where k = 'list';
+delete from public.dialer_subscriptions where agent_id = 'a1137000-0000-4000-8000-00000000000a' and price_cents = 0;  -- P1157: only to start the list; this test starts the plan itself
 select pg_temp.as_user('a1137000-0000-4000-8000-00000000000a');
 select public.dialer_subscribe();
 select public.reactivation_set_mode((select (r ->> 'list_id')::uuid from t where k = 'list'), 'dialer');

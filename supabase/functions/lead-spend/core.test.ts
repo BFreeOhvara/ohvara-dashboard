@@ -394,10 +394,11 @@ test('P957: paying for a list is retired (410), nothing runs', async () => {
 
 // P957: the card check before a list starts.
 const card = (over: any = {}) => ({ id: 'pm_1', type: 'card', card: { brand: 'visa', last4: '4242', funding: 'credit', fingerprint: 'fp_1', ...over } })
-function startWorld(o: { shared?: boolean; live?: boolean; reactLive?: boolean } = {}) {
+function startWorld(o: { shared?: boolean; live?: boolean; reactLive?: boolean; planOff?: boolean } = {}) {
   const w = world([], { live: o.live })
   const base = w.store.rpc
   w.store.rpc = async (name, args) => {
+    if (name === 'dialer_plan_on') { w.rpcs.push({ name, args }); return o.planOff !== true }
     if (name === 'reactivation_is_live') { w.rpcs.push({ name, args }); return o.reactLive === true }
     if (name === 'reactivation_card_shared') { w.rpcs.push({ name, args }); return o.shared === true }
     if (name === 'reactivation_card_record') { w.rpcs.push({ name, args }); return { ok: args.p_status === 'ok', code: args.p_status } }
@@ -623,4 +624,15 @@ test('P1135 nightly and Servicing-only charges never look up the date', async ()
     assert.ok(!s.calls.some(x => x.path.startsWith('charges/')))
     assert.ok(!w.rpcs.some(r => r.name === 'lead_spend_funds_landing'))
   }
+})
+
+// P1157: a campaign runs on the weekly Dialer + Text campaign. Without it: refused before any card check or start.
+test('P1157: reactivation_start without the weekly plan → 409 no_weekly, no card check, nothing started', async () => {
+  const w = startWorld({ planOff: true })
+  const s = cardStripe(card(), () => ({ id: 'pi_x', status: 'requires_capture' }))
+  const res = await handle(agentReq({ action: 'reactivation_start', list_id: LIST }), w.store, s.stripe, 'sk_test_x')
+  assert.equal(res.status, 409)
+  assert.equal((await res.json()).code, 'no_weekly')
+  assert.equal(s.calls.length, 0)
+  assert.equal(w.rpcs.some(r => r.name === 'reactivation_start_list'), false)
 })

@@ -49,7 +49,7 @@
 //                                                       On a live key it needs recovery_config.reactivation_live too.
 //   Cron 'run' also pays back what the reactivation scrub took off a paid list (reactivation_refunds_due), on the
 //   same PaymentIntent, idempotent per list and amount.
-//   P957 (final model): uploading a list is free; each DELIVERED appointment or hot lead is one $15 (P1116)
+//   P957: uploading a list is free. P1157: no per-appointment charge any more; campaigns need the weekly plan
 //   'reactivation_delivery' charge made by the database (reactivation_bill), which pg_net hands straight to
 //     cron { action: 'reactivation_charge', agent_id }  runs that agent's due charges now (the 15-minute 'run' is the
 //                                                       fallback). The lead shows only once it's paid (269).
@@ -446,11 +446,15 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
       }
       case 'reactivation_pay':
         // P952's pay-per-list is retired (P957): lists are free; each delivered appointment or live call is charged.
-        return json({ error: 'Lists are free to start now. You pay for each booking or hot lead our texts deliver.', code: 'retired' }, 410)
+        return json({ error: 'Lists are free to start. Campaigns run on your weekly Dialer + Text campaign.', code: 'retired' }, 410)
       case 'reactivation_start': {
         if (typeof body.list_id !== 'string' || !/^[0-9a-f-]{36}$/.test(body.list_id)) return json({ error: 'Pick a list' }, 400)
         const pi = typeof body.pi === 'string' && /^pi_[A-Za-z0-9_]+$/.test(body.pi) ? body.pi : null
         if (!stripe) return json({ error: "Billing isn't set up yet.", code: 'reactivation_off' }, 503)
+        // P1157: campaigns run on the weekly Dialer + Text campaign; no per-appointment charge. Off → start it first.
+        if ((await store.rpc('dialer_plan_on', { p_agent: me })) === false) {
+          return json({ error: 'Start the Dialer + Text campaign first. Your campaigns run on it.', code: 'no_weekly' }, 409)
+        }
         const chk: any = await reactivationCardCheck(store, stripe, key, me, pi)
         if (!chk.ok) return json(chk, chk.code === 'needs_action' ? 202 : chk.code === 'reactivation_off' ? 409 : 402)
         const started = await store.rpc('reactivation_start_list', { p_list: body.list_id, p_agent: me })
@@ -470,7 +474,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
     }
   } catch (e: any) {
     if (['min_daily', 'max_daily', 'over_plan', 'servicing_only', 'bad_tier', 'no_products', 'bad_product', 'details_missing'].includes(e?.hint)) return json({ error: e.message, code: e.hint }, 400)
-    if (['busy', 'test_account', 'comped', 'already_paid', 'no_card', 'empty', 'already_have', 'pending_removal', 'not_signed_up', 'card_owed', 'over_limit', 'retired'].includes(e?.hint)) return json({ error: e.message, code: e.hint }, 409)
+    if (['busy', 'test_account', 'comped', 'already_paid', 'no_card', 'empty', 'already_have', 'pending_removal', 'not_signed_up', 'card_owed', 'over_limit', 'retired', 'no_weekly'].includes(e?.hint)) return json({ error: e.message, code: e.hint }, 409)
     if (e?.code === '42501') return json({ error: e.message || 'Not allowed' }, 403)
     return json({ error: e?.message || 'Something went wrong' }, 500)
   }

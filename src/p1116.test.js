@@ -9,7 +9,7 @@ import { BOOK, BOOK_V3, BILLING_SETTINGS, PRICES, SETTINGS, tierFor, nightlyChar
 import { canServe, suggestion, PRODUCTS } from './lib/products.js'
 import { sampleQuote } from './template/productsView.js'
 import { TIERS, tierOf, monthlyBill, addedQuote, nightlyFor } from './template/spendPlan.js'
-import { REACT_DEFAULTS, REACT_PRICE_LINE, reactPriceLine, reactPer } from './lib/reactivation.js'
+import { REACT_DEFAULTS, REACT_PRICE_LINE, reactPriceLine } from './lib/reactivation.js'
 
 const SQL = readFileSync('supabase/migrations/295_p1116_new_pricing.sql', 'utf8')
 // The version 4 insert, from its values to the note.
@@ -99,39 +99,39 @@ test('canServe and suggestion: Servicing is its own plan, Leads no longer serves
   assert.equal(suggestion(['leads', 'servicing']), null)
 })
 
-test('sampleQuote: Leads with Servicing running is the full $699, setup only if the account hasn\'t paid one', () => {
+test('sampleQuote: Leads with Servicing running is prorated onto the one bill (P1157; was the full $699), setup only if the account hasn\'t paid one', () => {
   const m = { today: '2026-12-02', start: '2026-12-01', next: '2027-01-01' }
   const now = new Date(2026, 11, 2, 12)
   const svcPaid = { picked: ['servicing'], planMonth: m, setupPaid: 'Mon, Nov 2', leadsSetupPaid: false }
   const q = sampleQuote(svcPaid, { product: 'leads', tier: 'leads', daily: 100 }, now)
   assert.equal(q.upgrade, false)
   assert.equal(q.from_cents, null)
-  assert.equal(q.plan_cents, 69900)
+  assert.equal(q.plan_cents, 67645)   // P1157: Dec 2 → Jan 1 = 30 of 31 days of $699
   assert.equal(q.setup_cents, 0, 'one $299 setup per account')
   assert.deepEqual(q.days, ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'], 'first paid days = SETTINGS.daysAhead (4, P1135)')
   assert.equal(q.spend_cents, 40000)
   assert.equal(q.fee_cents, 4000)
-  assert.equal(q.total_cents, 69900 + 40000 + 4000)
-  assert.equal(q.bill_from, '2026-12-02')
-  assert.equal(q.bill_to, '2027-01-02')
+  assert.equal(q.total_cents, 67645 + 40000 + 4000)
+  assert.equal(q.bill_from, '2026-12-01')
+  assert.equal(q.bill_to, '2027-01-01')
+  assert.equal(q.then_cents, 69900 + 49900, 'then one bill: Fresh leads + Servicing')
   // Servicing on, setup not paid yet (an invited account): the setup is charged with Leads.
   const svcUnpaid = sampleQuote({ ...svcPaid, setupPaid: null }, { product: 'leads', tier: 'leads', daily: 100 }, now)
   assert.equal(svcUnpaid.setup_cents, 29900)
-  assert.equal(svcUnpaid.total_cents, 29900 + 69900 + 40000 + 4000)
+  assert.equal(svcUnpaid.total_cents, 29900 + 67645 + 40000 + 4000)
   // Servicing added to Leads: its own plan, no 'included' refusal, no second setup.
   const onLeads = sampleQuote({ picked: ['leads'], planMonth: m, setupPaid: 'Mon, Nov 2', leadsSetupPaid: true }, { product: 'servicing' }, now)
-  assert.deepEqual([onLeads.plan_cents, onLeads.setup_cents, onLeads.total_cents], [49900, 0, 49900])
+  assert.deepEqual([onLeads.plan_cents, onLeads.setup_cents, onLeads.total_cents], [48290, 0, 48290])
   // Fresh account: setup + $699 + four days (P1135) + 10%.
   const fresh = sampleQuote({ picked: ['reactivation'], planMonth: m, setupPaid: null, leadsSetupPaid: false }, { product: 'leads', daily: 50 }, now)
   assert.equal(fresh.total_cents, 29900 + 69900 + 20000 + 2000)
 })
 
-test('Your own leads: $15 per appointment or hot lead', () => {
-  assert.equal(REACT_DEFAULTS.deliveredCents, 1500)
-  assert.equal(REACT_PRICE_LINE, 'Free to upload. $15 per appointment or hot lead we deliver.')
+test('Your own leads: $15 per appointment or hot lead (P1116), retired by P1157: included in the weekly plan', () => {
+  assert.equal(REACT_DEFAULTS.deliveredCents, 0)
+  assert.equal(REACT_PRICE_LINE, 'Free to upload. Campaigns run on your weekly Dialer + Text campaign. No charge per appointment or hot lead.')
   assert.equal(reactPriceLine(), REACT_PRICE_LINE)
-  assert.equal(reactPer(), '$15')
-  assert.equal(PRODUCTS.reactivation.price, '$15 per appointment or hot lead')
+  assert.equal(PRODUCTS.reactivation.price, 'Free to upload')
   assert.match(SQL, /update public\.reactivation_settings set delivered_cents = 1500/)
 })
 

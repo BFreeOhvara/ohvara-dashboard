@@ -6,7 +6,7 @@
 //   Leads         P1116 (price book v4): one plan a month + the daily spend ($50-$500, one slider) + the booking desk (10%
 //                 on top) + $299 setup. Servicing is NOT included any more.
 //   Servicing     $499 a month up to 100 clients (all count), +$299 per extra 100. $299 setup (once per account).
-//   Reactivation  free to upload, $15 per appointment or hot lead we deliver (texting). No monthly plan, no setup fee.
+//   Reactivation  free to upload; campaigns run on the weekly Dialer + Text campaign (P1157: no per-appointment charge).
 // Everyone gets the portal. Leads + Servicing = both plans, one $299 setup.
 
 import { PRICES } from './priceBook.js'
@@ -32,8 +32,8 @@ export const PRODUCTS = {
   reactivation: {
     key: 'reactivation', label: 'Your own leads',
     line: 'Got your own leads? Import them and we\'ll text every one for you.',
-    price: `${money(REACT_DEFAULTS.deliveredCents / 100)} per appointment or hot lead`,
-    sub: 'free to upload · no monthly plan, no setup fee',
+    price: 'Free to upload',
+    sub: 'runs on the weekly Dialer + Text campaign · no charge per appointment',
   },
 }
 

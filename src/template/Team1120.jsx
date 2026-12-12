@@ -5,7 +5,6 @@ import { TEAM as api } from '../hooks/teamReal'
 import { talkTime } from '../lib/dialer.js'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
-import { REACT_DEFAULTS } from '../lib/reactivation'
 import { priceRows, money, rate, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam } from '../lib/team1120'
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
@@ -20,7 +19,7 @@ import { paths } from './paths'
 // with a team: everything an agent has, plus this Team page (invite, requests, stats, live calls). No billing,
 // settings or clients of the team's agents here, on purpose. Real data only: in sample mode these render nothing.
 const PUBLIC = {
-  delivered_cents: REACT_DEFAULTS.deliveredCents, leads_monthly_cents: BOOK.tiers[0].monthly_cents,
+  dialer_cents: 14900, leads_monthly_cents: BOOK.tiers[0].monthly_cents,
   setup_fee_cents: BOOK.setup.fee_cents, servicing_cents: BOOK.servicing_only_cents,
 }
 

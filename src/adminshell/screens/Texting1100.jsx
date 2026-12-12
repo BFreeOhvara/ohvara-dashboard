@@ -3,7 +3,7 @@ import { MessageSquareText, SlidersHorizontal } from 'lucide-react'
 import { Chip, Drawer, Field, SampleTag, useNote } from '../../template/kit'
 import { useAdmSource } from '../data'
 import { useAdmTexting, KIND_WORD, ACTION_WORD } from '../sms1100'
-import { pctText, usd0 } from '../../lib/reactivation.js'
+import { pctText } from '../../lib/reactivation.js'
 import '../../template/react952.css'
 
 // P1100 — admin Leads › Reactivation, the texting engine panel: today's sent / held / cap, replies, opt-outs and the
@@ -26,7 +26,7 @@ export function TextingPanel() {
   const save = async () => {
     setBusy(true)
     try {
-      await v.save({ daily_cap: n('cap'), hot_wait_mins: n('wait'), intro_on: edit.introOn, intro_cents: Math.round(n('intro') * 100), intro_count: n('introCount') })
+      await v.save({ daily_cap: n('cap'), hot_wait_mins: n('wait'), intro_on: false, intro_cents: r.intro_cents ?? 0, intro_count: r.intro_count ?? 1 })   // P1157: no per-appointment price, so no intro price
       setEdit(null); note('Texting settings saved' + (src === 'real' ? '' : ' (sample)'))
     } catch (e) { note(e.message) } finally { setBusy(false) }
   }
@@ -42,8 +42,7 @@ export function TextingPanel() {
         </span>
         <span className="tp-grow" />
         <span className="rx-adm-price">
-          {r.intro_on ? <><b className="tp-money">{usd0(r.intro_cents)}</b> for the first {r.intro_count}, then </> : null}
-          <b className="tp-money">{usd0(r.delivered_cents ?? 2000)}</b> per appointment or hot lead
+          No charge per appointment or hot lead: included in the weekly Dialer + Text campaign
         </span>
         <button type="button" className="tp-btn ov-ghost" onClick={open}><SlidersHorizontal size={15} aria-hidden="true" />Settings</button>
       </div>
@@ -68,11 +67,6 @@ export function TextingPanel() {
         {edit && <>
           <Field label="Texts a day, at most" hint="Default 1,000."><input inputMode="numeric" value={edit.cap} onChange={e => setEdit({ ...edit, cap: e.target.value })} /></Field>
           <Field label="Hot lead: send the booking link if not called within (minutes)"><input inputMode="numeric" value={edit.wait} onChange={e => setEdit({ ...edit, wait: e.target.value })} /></Field>
-          <label className="tp-check"><input type="checkbox" checked={edit.introOn} onChange={e => setEdit({ ...edit, introOn: e.target.checked })} /><span>Intro price for a new agent’s first deliveries</span></label>
-          {edit.introOn && <>
-            <Field label="Intro price ($)"><input inputMode="decimal" value={edit.intro} onChange={e => setEdit({ ...edit, intro: e.target.value })} /></Field>
-            <Field label="For the first this many"><input inputMode="numeric" value={edit.introCount} onChange={e => setEdit({ ...edit, introCount: e.target.value })} /></Field>
-          </>}
         </>}
       </Drawer>
     </section>

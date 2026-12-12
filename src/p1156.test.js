@@ -64,7 +64,7 @@ test('sample our team: Saint Imperial, no plan, our team prices', () => {
   assert.ok(isHouse(d.team))
   assert.equal(d.team.name, 'Saint Imperial')
   assert.equal(billTotal(d.bill).plan, 0)
-  assert.equal(d.prices.dialer_cents, 7900)
+  assert.equal(d.prices.dialer_cents, 10900)
   assert.ok(!d.charges.some(c => c.kind === 'agency_month'))
 })
 

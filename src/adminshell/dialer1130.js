@@ -7,13 +7,13 @@ import { DIALER_DEFAULTS } from '../lib/dialer.js'
 
 let sample = {
   live: false,
-  settings: { lines_at_once: 2, max_tries: 3, ring_secs: 25, ...DIALER_DEFAULTS, cost_cents_per_hour: 180, abandon_max_pct: 3 },
+  settings: { lines_at_once: 2, max_tries: 3, ring_secs: 25, ...DIALER_DEFAULTS, text_block: 1000, cost_cents_per_hour: 180, abandon_max_pct: 3 },
   agents: [
-    { agent_id: 'ag-dana', name: 'Dana Whitfield', status: 'active', price_cents: 9900, period_end: '2026-12-24', minutes: 645, included: 1500,
+    { agent_id: 'ag-dana', name: 'Dana Whitfield', status: 'active', price_cents: 14900, period_end: '2026-12-15', minutes: 645, included: 1500, texts: 0,
       lines: 2, dropped: false, today: { connects: 38, abandons: 1, pct: 2.6 }, month: { connects: 412, abandons: 6, pct: 1.4 } },
-    { agent_id: 'ag-marco', name: 'Marco Reyes', status: 'active', price_cents: 7900, period_end: '2026-12-19', minutes: 1290, included: 1500,
+    { agent_id: 'ag-marco', name: 'Marco Reyes', status: 'active', price_cents: 10900, period_end: '2026-12-17', minutes: 1290, included: 1500, texts: 0,
       lines: 1, dropped: true, today: { connects: 21, abandons: 2, pct: 8.7 }, month: { connects: 506, abandons: 11, pct: 2.1 } },
-    { agent_id: 'ag-priya', name: 'Priya Nair', status: 'canceling', price_cents: 9900, period_end: '2026-12-11', minutes: 1620, included: 1500,
+    { agent_id: 'ag-priya', name: 'Priya Nair', status: 'canceling', price_cents: 12900, period_end: '2026-12-14', minutes: 1620, included: 1500, texts: 0,
       lines: 2, dropped: false, today: { connects: 0, abandons: 0, pct: 0 }, month: { connects: 188, abandons: 2, pct: 1.1 } },
   ],
 }

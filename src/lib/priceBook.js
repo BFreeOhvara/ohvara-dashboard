@@ -90,8 +90,8 @@ export const BOOK = {
 // agent's bills use them automatically (billing_book_for overlays them). ohvara.com's "Join our team" reads these.
 // servicing_cap_clients null = no client cap (the default).
 export const TEAM_PRICES = {
-  delivered_cents: 1000, leads_monthly_cents: 49900, setup_fee_cents: 0, servicing_cents: 39900,
-  servicing_cap_clients: null, servicing_step_cents: 29900,
+  delivered_cents: 1000, leads_monthly_cents: 49900,   // delivered_cents: unused since P1157 (no per-appointment charge) setup_fee_cents: 0, servicing_cents: 39900,
+  servicing_cap_clients: null, servicing_step_cents: 0,   // P1157: our team's Servicing is $399 flat (no extra-100 blocks)
 }
 
 // The admin billing settings (billing_settings, one row) as the migration seeds them.

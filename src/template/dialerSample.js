@@ -2,7 +2,7 @@
 // or the other (data/index.js SAMPLE.dialer, hooks/agentRealData.js REAL.dialer):
 //   useDialer({ fast })   { data: my_dialer shape (live, settings, price, subscription, usage, cell, session, call, ready,
 //                           campaigns, today, month), loading, refresh }   fast = poll every 2 s (the Dialer page)
-//   subscribe()  cancel()  start(via)  pause()  resume()  stop()  next(callId, outcome)
+//   quote()  subscribe()  cancel()  start(via)  pause()  resume()  stop()  next(callId, outcome)
 // Sample: nobody is called and nothing is charged. A session plays out on timers: your phone connects, one machine is
 // skipped, then someone picks up. ?dialer=none = no add-on yet; ?dialer=80 / ?dialer=100 = the usage warnings.
 import { DEFAULT_RULES } from '../lib/callZones.js'
@@ -12,6 +12,7 @@ import { sampleCell, subscribeSampleCell } from './deedstone.js'
 
 const q = () => { try { return new URLSearchParams(window.location.search).get('dialer') } catch { return null } }
 const iso = d => d.toISOString().slice(0, 10)
+const weekday = d => d.toLocaleDateString('en-US', { weekday: 'long' })
 const today = new Date()
 const PEOPLE = [
   { name: 'Marcus Webb', state: 'TX', age: 44, mortgage_cents: 21500000, lead_type: 'mortgage_protection', lead_date: '2024-03', source: 'Web form', machine: true },
@@ -28,10 +29,13 @@ const used = q() === '100' ? 1520 : q() === '80' ? 1230 : 645
 let state = {
   live: true,
   settings: { max_tries: 3 },
-  price: { team: false, cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500 },
-  subscription: NONE ? null : { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
-    period_start: iso(new Date(today.getTime() - 12 * 864e5)), period_end: iso(new Date(today.getTime() + 18 * 864e5)), cancel_at: null },
+  texting_live: false,   // sms_live stays off until A2P: the text half says "Texting turns on soon"
+  price: { team: false, cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500, texts_included: 2000, text_block: 1000, text_block_cents: 1000 },
+  subscription: NONE ? null : { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
+    texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(new Date(today.getTime() + 4 * 864e5)),
+    period_start: iso(new Date(today.getTime() - 3 * 864e5)), period_end: iso(new Date(today.getTime() + 4 * 864e5)), cancel_at: null },
   usage: { minutes: NONE ? 0 : used, included: 1500, pct: NONE ? 0 : Math.round(used / 15) },
+  texts: { sent: 0, included: 2000, pct: 0 },
   cell: '(512) 555-0101',
   session: null, call: null, ready: PEOPLE.length,
   campaigns: [],
@@ -74,8 +78,10 @@ export const SAMPLE_DIALER = {
     const cell = useSyncExternalStore(subscribeSampleCell, sampleCell)
     return { data: { ...d, cell: cell || null, campaigns: campaigns() }, loading: false, refresh: () => {} }
   },
-  async subscribe() { put({ subscription: { status: 'active', price_cents: 9900, included_minutes: 1500, overage_cents_per_hour: 500,
-    period_start: iso(today), period_end: iso(new Date(today.getTime() + 30 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 } }); return { status: 'active', sample: true } },
+  async quote() { return { ...state.price, today_cents: state.price.cents, then_cents: state.price.cents, weekday: weekday(today), team_pays: false } },
+  async subscribe() { put({ subscription: { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
+    texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(today),
+    period_start: iso(today), period_end: iso(new Date(today.getTime() + 7 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 }, texts: { sent: 0, included: 2000, pct: 0 } }); return { status: 'active', sample: true } },
   async hours() { return { rules: DEFAULT_RULES } }, // P1136: the seeded calling rules; the next-open time comes from the panel
   async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
   async start(via = 'desktop') {

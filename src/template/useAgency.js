@@ -34,6 +34,7 @@ const wait = () => new Promise(r => setTimeout(r, 350))
 
 // The sample side of every call the page makes, so the flow can be clicked through end to end.
 export const SAMPLE_AGENCY_API = {
+  async quote() { const d = new Date(); const n = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()); return { today_cents: 29900, monthly_cents: 29900, then_cents: 29900, bill_to: n.toISOString().slice(0, 10), prorated: false } },
   async start() { await wait(); setSample({ state: 'active' }); return { status: 'active' } },
   async cancel() { await wait(); setSample({ state: 'canceling' }); return { status: 'canceling' } },
   async keep() { await wait(); setSample({ state: 'active' }); return { status: 'active' } },
