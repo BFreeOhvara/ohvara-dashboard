@@ -1,8 +1,8 @@
-// Who gets into the agent portal. These fail if someone loosens the invited agent's lock or the servicing rule.
+// Who gets into the agent portal. These fail if someone brings back a lock screen or loosens the servicing rule.
 // Run: npm run test:unit   (or: node --test src/lib/portalAccess.test.js)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { billingAccess, portalState, gateView } from './portalAccess.js'
+import { billingAccess, portalState, gateView, billedAgent, oldSubscriber } from './portalAccess.js'
 
 const NOW = Date.parse('2026-10-30T18:00:00Z')
 const HOUR = 3600e3
@@ -20,61 +20,72 @@ const servicing = { self: true, servicing: true, leads: false, unlocked: true }
 const leadsOnly = { self: true, servicing: false, leads: true, unlocked: true }
 const both = { self: true, servicing: true, leads: true, unlocked: true }
 
-// ── Invited agent: unchanged from before self-signup existed ────────────────
-test('invited agent: flag off is never locked, whatever the billing status', () => {
-  for (const billing_status of ['none', 'lapsed', 'past_due', 'canceled', undefined]) {
-    const s = portalState(agent({ billing_status, billing_grace_until: past, billing_current_period_end: past }), null, off, NOW)
-    assert.equal(s.locked, false, String(billing_status))
-    assert.equal(s.servicing, true)
-    assert.equal(s.self, false)
+// ── Invited agent (P1153): the self-signup rules. Never locked out, whatever the flag or the billing status ──
+test('invited agent: never locked, flag on or off, whatever the billing status', () => {
+  for (const settings of [on, off, undefined]) {
+    for (const billing_status of ['none', 'lapsed', 'past_due', 'canceled', 'unpaid', '', null, undefined]) {
+      const s = portalState(agent({ billing_status, billing_grace_until: past, billing_current_period_end: past }), nothing, settings, NOW)
+      assert.equal(s.locked, false, `${billing_status} ${JSON.stringify(settings)}`)
+      assert.equal(s.self, false)
+      for (const p of ['/agent', '/agent/leads', '/agent/billing', '/settings', '/agent/more', '/agent/activity', '/agent/calendar', '/agent/dialer', '/messages']) {
+        assert.equal(gateView(s, p), 'open', p)
+      }
+    }
   }
-  assert.equal(portalState(agent(), null, undefined, NOW).locked, false, 'no settings row = flag off')
 })
 
-test('invited agent: flag on, active is open', () => {
+test('Nate (P1153): invited, billing_status none, flag on, nothing bought = no lock, Start Servicing on Book, Submit, Clients', () => {
+  const s = portalState(agent({ billing_status: 'none' }), nothing, on, NOW)
+  assert.equal(s.locked, false)
+  assert.equal(s.servicing, false)
+  assert.equal(s.needsServicing, true)
+  assert.equal(gateView(s, '/agent'), 'open')
+  for (const p of ['/agent/book', '/agent/submit', '/agent/clients', '/agent/clients/abc']) assert.equal(gateView(s, p), 'servicing', p)
+})
+
+test('invited agent: what they paid for comes from agent_portal_access, like a self-signup', () => {
+  const s = portalState(agent({ billing_status: 'active' }), servicing, on, NOW)
+  assert.equal(s.servicing, true)
+  assert.equal(s.needsServicing, false)
+  assert.equal(gateView(s, '/agent/submit'), 'open')
+  assert.equal(portalState(agent(), leadsOnly, on, NOW).leads, true)
+})
+
+test('invited agent: a failed renewal inside the grace period shows the banner, never a lock', () => {
+  const s = portalState(agent({ billing_status: 'past_due', billing_grace_until: soon }), servicing, on, NOW)
+  assert.equal(s.grace, true)
+  assert.equal(s.locked, false)
+  const after = portalState(agent({ billing_status: 'past_due', billing_grace_until: past }), nothing, on, NOW)
+  assert.equal(after.grace, false)
+  assert.equal(after.locked, false)
+})
+
+test('invited agent: the access answer unread (RPC missing) reads as nothing on, still no lock', () => {
+  const s = portalState(agent(), 'unknown', on, NOW)
+  assert.equal(s.locked, false)
+  assert.equal(s.unknown, true)
+  assert.equal(gateView(s, '/agent'), 'open')
+})
+
+test('billingAccess keeps its grace answer (the banner reads it)', () => {
+  assert.deepEqual(billingAccess(agent({ billing_status: 'past_due', billing_grace_until: soon }), true, NOW), { locked: false, grace: true })
   assert.deepEqual(billingAccess(agent({ billing_status: 'active' }), true, NOW), { locked: false, grace: false })
 })
 
-test('invited agent: flag on, status none is locked', () => {
-  const s = portalState(agent({ billing_status: 'none' }), null, on, NOW)
-  assert.equal(s.locked, true)
-  assert.equal(s.servicing, false)
-  assert.equal(s.self, false)
-})
-
-test('invited agent: flag on, a missing or unknown status is locked', () => {
-  for (const billing_status of [undefined, null, '', 'lapsed', 'unpaid']) {
-    assert.equal(billingAccess(agent({ billing_status }), true, NOW).locked, true, String(billing_status))
+test('gateView never answers paused (P1153: the old lock screen is gone)', () => {
+  for (const s of [portalState(agent(), nothing, on, NOW), portalState(selfAgent(), nothing, on, NOW), { locked: true, needsServicing: false }]) {
+    for (const p of ['/agent', '/agent/book', '/settings', '/agent/billing']) assert.notEqual(gateView(s, p), 'paused', p)
   }
 })
 
-test('invited agent: flag on, past_due inside the grace period is open with the grace banner', () => {
-  assert.deepEqual(billingAccess(agent({ billing_status: 'past_due', billing_grace_until: soon }), true, NOW), { locked: false, grace: true })
-})
-
-test('invited agent: flag on, past_due after the grace period (or with none) is locked', () => {
-  assert.deepEqual(billingAccess(agent({ billing_status: 'past_due', billing_grace_until: past }), true, NOW), { locked: true, grace: false })
-  assert.equal(billingAccess(agent({ billing_status: 'past_due', billing_grace_until: null }), true, NOW).locked, true)
-})
-
-test('invited agent: flag on, canceled inside the paid period is open', () => {
-  assert.deepEqual(billingAccess(agent({ billing_status: 'canceled', billing_current_period_end: soon }), true, NOW), { locked: false, grace: false })
-})
-
-test('invited agent: flag on, canceled after the paid period (or with none) is locked', () => {
-  assert.equal(billingAccess(agent({ billing_status: 'canceled', billing_current_period_end: past }), true, NOW).locked, true)
-  assert.equal(billingAccess(agent({ billing_status: 'canceled', billing_current_period_end: null }), true, NOW).locked, true)
-})
-
-test('invited agent: the access answer is ignored, only the billing flag counts', () => {
-  assert.equal(portalState(agent({ billing_status: 'active' }), nothing, on, NOW).locked, false)
-  assert.equal(portalState(agent({ billing_status: 'none' }), servicing, on, NOW).locked, true)
-})
-
-test('a missing signup_source is treated as invited, not as self-signup', () => {
-  const s = portalState(agent({ signup_source: undefined, billing_status: 'none' }), null, off, NOW)
-  assert.equal(s.locked, false)
-  assert.equal(s.self, false)
+test('oldSubscriber: only an invited agent still on an old weekly subscription keeps the old products', () => {
+  assert.equal(oldSubscriber(agent({ billing_status: 'none' })), false, 'Nate')
+  assert.equal(oldSubscriber(agent({ billing_status: 'active' })), true)
+  assert.equal(oldSubscriber(agent({ billing_status: 'none', stripe_subscription_id: 'sub_1' })), true)
+  assert.equal(oldSubscriber(selfAgent({ billing_status: 'active' })), false)
+  assert.equal(oldSubscriber(agent({ billing_exempt: true, billing_status: 'active' })), false)
+  assert.equal(billedAgent(agent({ billing_exempt: true })), false)
+  assert.equal(billedAgent({ role: 'fulfillment' }), false)
 })
 
 // ── Self-signup (P1114): never locked out; what's paid decides Submit and Clients ──
@@ -194,16 +205,6 @@ test('gateView: a new self-signup (nothing on) sees every page, with Start Servi
   }
 })
 
-test('gateView: a locked invited agent sees the paused page, with Billing, Settings and Leads reachable', () => {
-  const s = portalState(agent(), null, on, NOW)
-  assert.equal(gateView(s, '/agent'), 'paused')
-  assert.equal(gateView(s, '/agent/book'), 'paused')
-  assert.equal(gateView(s, '/settings'), 'open')
-  assert.equal(gateView(s, '/agent/billing'), 'open')
-  assert.equal(gateView(s, '/agent/leads'), 'open')
-  assert.equal(gateView(s, '/agent/more'), 'paused')
-})
-
 test('gateView: a Leads-only payer is told to add Servicing on Book and Clients only', () => {
   const s = portalState(selfAgent(), leadsOnly, on, NOW)
   assert.equal(gateView(s, '/agent/book'), 'servicing'); assert.equal(gateView(s, '/agent/submit'), 'servicing')
@@ -221,6 +222,6 @@ test('gateView: one client page (/agent/clients/<id>) follows the Clients rules'
   const id = '/agent/clients/abc'
   assert.equal(gateView(portalState(selfAgent(), leadsOnly, on, NOW), id), 'servicing', 'Leads only')
   assert.equal(gateView(portalState(selfAgent(), nothing, on, NOW), id), 'servicing', 'nothing on')
-  assert.equal(gateView(portalState(agent(), null, on, NOW), id), 'paused', 'paused account')
+  assert.equal(gateView(portalState(agent(), nothing, on, NOW), id), 'servicing', 'invited, nothing on (P1153)')
   assert.equal(gateView(portalState(selfAgent({ billing_status: 'active' }), servicing, on, NOW), id), 'open', 'Servicing agent')
 })

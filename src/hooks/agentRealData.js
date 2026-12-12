@@ -27,6 +27,7 @@ import { isNotReadyError } from '../lib/clientPageLog'
 import { verifyPassword } from '../lib/verifyPassword'
 import { webUrl } from '../lib/native'
 import { weekShare, weekAgo } from '../template/weekPace.js'
+import { billedAgent, oldSubscriber } from '../lib/portalAccess'
 
 // P848 — the agent portal on real data. The same names and record shapes as the sample door (src/template/data/index.js), read through
 // the existing tables, views and RPCs under RLS (an agent reads only their own rows). Nothing here writes on its own.
@@ -294,7 +295,8 @@ export function useActivityReal() {
 }
 
 // P1114: a self-signup (not comped) pays per product: nothing on until they start something.
-const isSelf = profile => profile?.role === 'agent' && profile?.signup_source === 'self' && !profile?.billing_exempt
+// P1153: so does an invited agent who isn't on an old weekly subscription (Nate's case: invited, nothing bought).
+const isSelf = profile => billedAgent(profile) && !oldSubscriber(profile)
 
 // ── Billing (interim, until P884's my_billing is on the database): spend per type, nightly charge (P909), card state ───
 export function useBillingReal() {

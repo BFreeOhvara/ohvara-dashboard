@@ -8,7 +8,7 @@ import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { DashboardLayout } from './components/layout/DashboardLayout'
 import { ShellSwap } from './components/layout/ShellSwap'
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
-import { Loader, PageWait } from './components/shared/Loader'
+import { Loader } from './components/shared/Loader'
 import { NativeBridge } from './components/native/NativeBridge'
 // Side-effect import — attaches the beforeinstallprompt listener at app
 // boot (Prompt 286) so it's never missed while the user is still on Login.
@@ -26,26 +26,9 @@ import SignLink from './pages/SignLink'
 import Settings from './pages/Settings'
 import Messages from './pages/Messages'
 
-import AgentOverview from './pages/agent/Overview'
-import AgentSubmit from './pages/agent/Submit'
-import AgentClients from './pages/agent/Clients'
-import AgentClientPage from './pages/agent/ClientPage'
-import AgentActivity from './pages/agent/Activity'
-import AgentBilling from './pages/agent/Billing'
-import AgentMore from './pages/agent/More'
-// Inbounds, Inbound detail and Calendar (from the v2 portal), added to the old portal for every agent
-// (portal parity answer 0). Lazy, so they download only when opened.
-const V2InboundDetail = lazy(() => import('./pages/agent/v2/InboundDetail'))
-const V2Calendar = lazy(() => import('./pages/agent/v2/Calendar'))
-const V2Inbounds = lazy(() => import('./pages/agent/v2/Inbounds'))
 // The clickable template (sample info only). Lazy, and chosen below before any provider mounts.
 const TemplateApp = lazy(() => import('./template/TemplateApp'))
-import MyCalls from './pages/fulfillment/MyCalls'
-import VaLeads from './pages/fulfillment/VaLeads'
-import FulfillmentOverview from './pages/fulfillment/Overview'
-import FulfillmentPipeline from './pages/fulfillment/Pipeline'
-import MyPay, { GettingPaidRedirect } from './pages/fulfillment/MyPay'
-import FulfillmentMore from './pages/fulfillment/More'
+import { GettingPaidRedirect } from './pages/fulfillment/MyPay'
 
 const qc = new QueryClient({
   // refetchOnWindowFocus off: tabbing back must be silent — fresh data
@@ -66,14 +49,19 @@ function BookToSubmit() {
   return <Navigate to={`/agent/submit${search}`} replace />
 }
 
-// Prompt 758 — an admin who lands on a page that now has an Admin home (old
-// bookmarks, links inside the agent / Fulfillment pages) goes there instead,
-// query string kept. Agents and Fulfillment see the page as before.
-function AdminTo({ to, children }) {
+// P1153 — every address of the old agent and Fulfillment portals. The role's shell (ShellSwap) owns every page it
+// draws, so this only answers what the shell doesn't own: signed out → sign in, another role → its home (ProtectedRoute),
+// the role itself → its shell's home. It never draws an old page. No profile (it couldn't be read) → sign in, as at /.
+const ROLE_HOME = { agent: '/agent', fulfillment: '/fulfillment' }
+function OldPortalGone({ role }) {
+  return <ProtectedRoute allowedRoles={[role]}><ToRoleHome role={role} /></ProtectedRoute>
+}
+function ToRoleHome({ role }) {
   const { profile } = useAuth()
-  const { search } = useLocation()
-  if (profile?.role === 'admin') return <Navigate to={`${to}${search}`} replace />
-  return children
+  const { pathname } = useLocation()
+  const home = ROLE_HOME[role]
+  if (profile?.role !== role || pathname === home) return <Navigate to="/login" replace />
+  return <Navigate to={home} replace />
 }
 
 // Old /mp ad links forward to /protect with the query string (utm tags) kept.
@@ -164,68 +152,21 @@ export default function App() {
             {/* Prompt 665 — agent portal: Overview, Submit, My Clients,
                 Team. Old Submissions / My Policies URLs redirect to
                 their replacements so bookmarks keep working. */}
-            <Route path="/agent" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><AgentOverview /></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Inbounds is now Leads: the old list URL lands on /agent/leads (query kept, so ?tab=live survives). One inbound and Calendar keep their routes. Old v2 Plan links land on Billing. */}
+            {/* P1153: the old agent pages are gone. An agent at any /agent address gets the agent shell (ShellSwap); an
+                address the shell doesn't own lands on Overview. Nobody can land on the old agent portal again. */}
+            <Route path="/agent/*" element={<OldPortalGone role="agent" />} />
             <Route path="/agent/inbounds" element={<InboundsToLeads />} />
-            <Route path="/agent/inbounds/:id" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><Suspense fallback={<PageWait />}><V2InboundDetail /></Suspense></DashboardLayout>
-              </ProtectedRoute>
-            } />
-            <Route path="/agent/calendar" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><Suspense fallback={<PageWait />}><V2Calendar /></Suspense></DashboardLayout>
-              </ProtectedRoute>
-            } />
             <Route path="/agent/plan" element={<Navigate to="/agent/billing" replace />} />
-            <Route path="/agent/submit" element={
-              <ProtectedRoute allowedRoles={['agent', 'admin']}>
-                <DashboardLayout><AgentSubmit /></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Book a call became Submit: the whole query string is kept (?change=<id>). */}
             <Route path="/agent/book" element={<BookToSubmit />} />
-            <Route path="/agent/clients" element={
-              <ProtectedRoute allowedRoles={['agent', 'admin']}>
-                <AdminTo to="/admin/pipeline"><DashboardLayout><AgentClients /></DashboardLayout></AdminTo>
-              </ProtectedRoute>
-            } />
             {/* One client: policies, servicing, every text and call, the team thread. :clientId is
                 a lead id or a booking id (the same id My Pipeline's ?client= takes). */}
-            <Route path="/agent/clients/:clientId" element={
-              <ProtectedRoute allowedRoles={['agent', 'admin']}>
-                <AdminTo to="/admin/pipeline"><DashboardLayout><AgentClientPage /></DashboardLayout></AdminTo>
-              </ProtectedRoute>
-            } />
             {/* Prompt 690 — Activity: chronological log (policy_events +
                 Fulfillment messages). */}
-            <Route path="/agent/activity" element={
-              <ProtectedRoute allowedRoles={['agent', 'admin']}>
-                <DashboardLayout><AgentActivity /></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Leads: the v2 Inbounds page (Booked appointments, Live calls), always on. */}
-            <Route path="/agent/leads" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><Suspense fallback={<PageWait />}><V2Inbounds /></Suspense></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Prompt 691 — Billing, promoted out of Settings. */}
-            <Route path="/agent/billing" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><AgentBilling /></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Prompt 772 — More, the phone layout's fifth tab (a desktop visit goes home). */}
-            <Route path="/agent/more" element={
-              <ProtectedRoute allowedRoles={['agent']}>
-                <DashboardLayout><AgentMore /></DashboardLayout>
-              </ProtectedRoute>
-            } />
             {/* Prompt 693 — Team removed; old links land on Overview. */}
             {/* P1120: /agent/team is the Team Leader's page now (agent shell, SHELL_ROUTES.team). */}
             {/* Prompt 678 — Training and Performance removed; old links land on Overview. */}
@@ -242,42 +183,14 @@ export default function App() {
             {/* Prompt 681 — Fulfillment gets an Overview landing page and a
                 team-wide Pipeline; the claim desk moved to /fulfillment/desk.
                 Prompt 748 — /fulfillment/desk is "My calls", one day at a time. */}
-            <Route path="/fulfillment" element={
-              <ProtectedRoute allowedRoles={['fulfillment', 'admin']}>
-                <AdminTo to="/admin"><DashboardLayout><FulfillmentOverview /></DashboardLayout></AdminTo>
-              </ProtectedRoute>
-            } />
-            <Route path="/fulfillment/desk" element={
-              <ProtectedRoute allowedRoles={['fulfillment', 'admin']}>
-                <AdminTo to="/admin/fulfillment"><DashboardLayout><MyCalls /></DashboardLayout></AdminTo>
-              </ProtectedRoute>
-            } />
             {/* VA desk: the queue, claim, 4-item checklist and outcome. No admin twin, so admin sees the same page. */}
-            <Route path="/fulfillment/leads" element={
-              <ProtectedRoute allowedRoles={['fulfillment', 'admin']}>
-                <DashboardLayout><VaLeads /></DashboardLayout>
-              </ProtectedRoute>
-            } />
-            <Route path="/fulfillment/pipeline" element={
-              <ProtectedRoute allowedRoles={['fulfillment', 'admin']}>
-                <AdminTo to="/admin/pipeline"><DashboardLayout><FulfillmentPipeline /></DashboardLayout></AdminTo>
-              </ProtectedRoute>
-            } />
             {/* Prompt 683 — the rep's Getting Paid view, promoted out of Settings.
                 Prompt 753 — renamed "My pay" at /fulfillment/pay (Payout settings
                 is ?settings=1); the old path redirects, keeping its query. */}
-            <Route path="/fulfillment/pay" element={
-              <ProtectedRoute allowedRoles={['fulfillment']}>
-                <DashboardLayout><MyPay /></DashboardLayout>
-              </ProtectedRoute>
-            } />
+            {/* P1153: the old Fulfillment pages are gone too: a VA always gets the Fulfillment shell (ShellSwap). */}
+            <Route path="/fulfillment/*" element={<OldPortalGone role="fulfillment" />} />
             <Route path="/fulfillment/getting-paid" element={<GettingPaidRedirect />} />
             {/* Prompt 773 — More, the rep's phone layout's fifth tab (desktop → /fulfillment). */}
-            <Route path="/fulfillment/more" element={
-              <ProtectedRoute allowedRoles={['fulfillment']}>
-                <DashboardLayout><FulfillmentMore /></DashboardLayout>
-              </ProtectedRoute>
-            } />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

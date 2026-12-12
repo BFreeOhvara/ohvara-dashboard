@@ -59,7 +59,8 @@ test('P1026: one full-screen loader until the page is ready, never a box inside 
   for (const f of ['../../template/TemplateFrame.jsx', '../../template/ful/FulFrame.jsx']) assert.match(src(f), /useDataBody\(status, page\.el\)/)
   for (const f of ['../../template/m/MobileFrame.jsx', '../../template/m/va/VaApp.jsx', '../../adminshell/m/AdminApp.jsx']) assert.match(src(f), /usePhoneBody\(/)
   const app = src('../../App.jsx')
-  assert.equal((app.match(/Suspense fallback=\{<PageWait \/>\}/g) || []).length, 3)
+  // P1153: the three old lazy agent pages (Leads, one lead, Calendar) left the router with the rest of the old portal.
+  assert.equal((app.match(/Suspense fallback=\{<PageWait \/>\}/g) || []).length, 0)
 })
 
 test('the app intro is always the dark one: navy ground, big piece teal, wing white, in light and dark mode', () => {

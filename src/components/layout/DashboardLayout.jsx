@@ -1,5 +1,5 @@
 import { useState, useEffect, Fragment } from 'react'
-import { useLocation, useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useSearchParams, Link, Navigate } from 'react-router-dom'
 import { Menu, ChevronRight, Home, Inbox } from 'lucide-react'
 import { Sidebar, COLLAPSE_KEY, SIDEBAR_W, SIDEBAR_W_COLLAPSED } from './Sidebar'
 import { GlobalSearch } from './GlobalSearch'
@@ -51,7 +51,7 @@ const TITLES = {
   '/agent/activity': ['Activity', 'What happened with your clients, newest first'],
   '/agent/calendar': ['Calendar', 'Every appointment, whoever booked it'],
   '/agent/leads': ['Leads', 'Everyone who came in for you, and what we’re doing with each one'],
-  '/agent/billing': ['Billing', 'Your weekly subscription and next charge'],
+  '/agent/billing': ['Billing', 'Products, card and charges'],
   '/agent/carriers': ['Carrier Portals', 'Every carrier login in one directory'],
   '/agent/stats': ['Performance', 'Production, persistency, and leaderboard — switch the view'],
   '/agent/hierarchy': ['Team', 'Your hierarchy, team chat, and DMs'],
@@ -317,6 +317,10 @@ export function DashboardLayout({ children }) {
   // Prompt 772 — an agent on a phone gets the app-style shell instead.
   // Prompt 773 — a Fulfillment rep too. Prompt 774 — and Admin.
   const phone = useIsPhone()
+  // P1153: the old layout is never drawn for an agent or a VA. Their shells own every page (ShellSwap); if this is
+  // ever reached for one, they go to their shell's home instead of the old green-sidebar portal.
+  if (profile?.role === 'agent') return <Navigate to="/agent" replace />
+  if (profile?.role === 'fulfillment') return <Navigate to="/fulfillment" replace />
   if (phone && (profile?.role === 'agent' || profile?.role === 'fulfillment' || profile?.role === 'admin')) {
     return <ActiveCallProvider><PhoneShell>{children}</PhoneShell></ActiveCallProvider>
   }

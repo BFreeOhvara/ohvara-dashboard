@@ -60,7 +60,7 @@ export function ShellSwap({ children }) {
     return <ProtectedRoute allowedRoles={['fulfillment']}><FulfillmentOnly /></ProtectedRoute>
   }
   if (!showShell({ role: profile?.role, pathname, native })) return children
-  return <ProtectedRoute allowedRoles={['agent']}><OpenOnly old={children} /></ProtectedRoute>
+  return <ProtectedRoute allowedRoles={['agent']}><OpenOnly /></ProtectedRoute>
 }
 
 // The Fulfillment shell. The old Fulfillment routes had no portal gate (BillingGate passes non-agents through).
@@ -94,10 +94,10 @@ function AdminOnly() {
   return <AdminBoundary><Suspense fallback={<Spinner />}><AdminShell account={account} /></Suspense></AdminBoundary>
 }
 
-// A paused invited agent keeps today's gate (BillingGate on the old pages). P1114: everyone else gets the shell,
-// a new self-signup straight onto Overview with nothing on (the intro video opens on top once the shell mounts).
+// P1153: every agent gets the shell, always (the old "paused" fallback to the old pages is gone). A new agent, invited
+// or self-signup, lands on Overview with nothing on (the intro video opens on top once the shell mounts).
 // Without paid servicing, Submit and Clients show ServicingNeeded inside the shell (AgentShell). usePortal only reads.
-function OpenOnly({ old }) {
+function OpenOnly() {
   const portal = usePortal()
   const { profile, signOut } = useAuth()
   const navigate = useNavigate()
@@ -110,6 +110,5 @@ function OpenOnly({ old }) {
   }), [profile?.id, profile?.full_name, signOut, navigate])
   rememberPerson(account.id, account.name)
   if (portal.view === 'loading') return <Spinner />
-  if (portal.view === 'paused') return old
   return <Suspense fallback={<Spinner />}><AgentShell account={account} /></Suspense>
 }

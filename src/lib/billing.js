@@ -36,7 +36,7 @@ export const TONE_STYLE = {
 
 // The unlock decision lives in portalAccess.js, which has no imports so it can
 // be tested on its own.
-export { billingAccess, portalState, gateView } from './portalAccess'
+export { billingAccess, portalState, gateView, billedAgent, oldSubscriber } from './portalAccess'
 
 // Prompt 725 — a comped agent (billing_exempt) is shown to the agent exactly
 // as an active subscriber on its tier: it never pays and is never locked, but

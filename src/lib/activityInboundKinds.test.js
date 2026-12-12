@@ -74,7 +74,8 @@ test('Activity.jsx opens the inbound on a tap: navigate(inboundPath(item.leadId)
 })
 
 test('the route inboundPath builds exists in the router', () => {
-  assert.match(src('../App.jsx'), /agent\/inbounds\/:/)
+  // P1153: the agent shell owns it (SHELL_ROUTES.lead); the old router entry is gone.
+  assert.match(src('../template/paths.js'), /lead: '\/agent\/inbounds\/:id'/)
 })
 
 // ── The feed's kinds (agent_activity_feed, migration 185), through the kind map ──────────────────────

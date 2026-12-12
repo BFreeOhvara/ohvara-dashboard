@@ -15,11 +15,14 @@ import { Captcha } from '../components/auth/Captcha'
 import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT } from '../lib/oauth'
-import { failWait, noteFail, clearFails } from '../lib/signinBackoff'
 import { SERVER_DOWN, isServerDown } from '../lib/serverDown'
 import { SignInFrame } from '../components/auth/SignInFrame'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL } from '../components/auth/authUtils'
+
+// P1153: the browser-side wrong-password wait (P999) is gone. Free any browser it left stuck. Supabase Auth's own
+// per-IP limit and the bot check stay.
+try { localStorage.removeItem('ohvara-signin-fails') } catch { /* storage blocked */ }
 
 // Sign-in — Prompt 895: a fresh page on the agent shell's look (DESIGN.md v17:
 // Urbanist, the --sh-* palette, frosted glass, the shell backdrop), in light
@@ -200,22 +203,19 @@ export default function Login() {
     e?.preventDefault()
     setError(''); setWrong(false)
     if (!identifier.trim() || !password) { setWrong(true); return setError('Enter your email and password.') }
-    // P999: after 5 wrong passwords for this email, a wait that doubles (30 s, 1 min, 2 min … 15 min).
-    const wait = failWait(identifier)
-    if (wait) return setError(`Too many tries. Wait ${wait} and try again, or reset your password.`)
     setSubmitting(true)
     try {
       const token = await botToken()
       setKeepSignedIn(keep || phone)
       await signIn(identifier.trim(), password, token)
-      clearFails(identifier)
     } catch (err) {
       const m = err.message || ''
-      // Server down or paused: not a wrong password, so no fail is counted toward the wait.
+      // Server down or paused: not a wrong password.
       if (isServerDown(err)) setError(SERVER_DOWN)
-      // P1141: checked before "wrong password", and not counted toward the wait either.
+      // P1141: checked before "wrong password".
       else if (isCaptchaError(err)) setError(CHECK_FAILED)
-      else if (/invalid login credentials/i.test(m) || !m) { noteFail(identifier); setWrong(true); setError(WRONG) }
+      else if (/invalid login credentials/i.test(m) || !m) { setWrong(true); setError(WRONG) }
+      // Supabase Auth's own per-IP limit (P1153: the browser-side wait is gone; this one stays).
       else if (/rate limit|too many/i.test(m)) setError('Too many tries from here. Wait a few minutes and try again.')
       else setError(m)
     } finally {

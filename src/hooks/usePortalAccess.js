@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import { invokeBilling, portalState, gateView } from '../lib/billing'
+import { invokeBilling, portalState, gateView, billedAgent } from '../lib/billing'
 import { useAuth } from './useAuth'
 import { useAppSettings } from './useAppSettings'
 
@@ -21,20 +21,20 @@ function devStub() {
     servicing: { access: access(true, false) },
     leads: { access: access(false, true) },
     unknown: { access: 'unknown' },
-    invited: { invited: true, access: null },
+    invited: { invited: true, access: access(false, false) },
   }[stub] || null
 }
 
-// Self-signup agents only: agent_portal_access says what they've paid for.
+// Every billed agent (P1153: invited agents too): agent_portal_access says what they've paid for.
 // { access, loading, check, profile }: access is the RPC's jsonb, 'unknown' when
 // the RPC or the columns are missing or it errored, null for everyone else (and
-// while loading). Never throws, and an invited agent never calls it.
+// while loading). Never throws; comped agents and other roles never call it.
 export function usePortalAccess(realProfile) {
   const stub = devStub()
   const profile = stub && realProfile?.role === 'agent'
     ? { ...realProfile, signup_source: stub.invited ? 'invite' : 'self' }
     : realProfile
-  const self = profile?.role === 'agent' && profile.signup_source === 'self' && !profile.billing_exempt
+  const self = billedAgent(profile)
 
   const q = useQuery({
     // The billing columns are in the key: when a page refreshes the profile after
@@ -63,8 +63,8 @@ export function usePortalAccess(realProfile) {
 }
 
 // The rule, the view for this page and the moves the gate needs. view:
-//   open | paused | servicing   gateView
-//   loading    a self-signup's answer isn't in yet: nothing rather than a flash
+//   open | servicing   gateView (P1153: no paused)
+//   loading    an agent's answer isn't in yet: nothing rather than a flash
 // P1114: no welcome, confirm or "You're in" views any more: a self-signup lands on the real portal with nothing on.
 export function usePortal() {
   const { profile: realProfile, refreshProfile } = useAuth()
