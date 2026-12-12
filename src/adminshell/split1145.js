@@ -49,6 +49,15 @@ export function ownerPays(team, planCents, lineText) {
   return { plan, lines, none: lines.length === 0 }
 }
 
+// P1156 (Brayden, Dec 11): every agent shows in Admin › Agents, paid or not. The ones who haven't bought anything
+// (useAdmIdleSignups, a.idle) join the split like anyone else (Solo until they're on a team) with a "Nothing on yet" tag.
+// They stay out of the head counts and every other admin number, as before.
+export const IDLE_WORD = 'Nothing on yet'
+export function withIdle(agents = [], idle = []) {
+  const seen = new Set((agents || []).map(a => a.id))
+  return [...(agents || []), ...(idle || []).filter(a => !seen.has(a.id)).map(a => ({ ...a, idle: true }))]
+}
+
 // The tab a ?tab= value opens. Old links (?tab=teams from P1129, the old All list) land on Our team.
 export const SPLIT_TABS = [['ours', 'Our team'], ['agencies', 'Agencies'], ['solo', 'Solo agents']]
 export const splitTabOf = v => (v === 'agencies' ? 'agencies' : v === 'solo' ? 'solo' : 'ours')

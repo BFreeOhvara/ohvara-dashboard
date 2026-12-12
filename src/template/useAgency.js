@@ -7,7 +7,7 @@ import { AGENCY } from '../hooks/agencyReal'
 import { useDataSource } from './data'
 import { sampleAgency, SAMPLE_SPONSORS, SAMPLE_TEAM_PAYS } from './agencySample'
 
-const STATES = ['none', 'pending', 'active', 'past_due', 'canceling', 'ended', 'member']
+const STATES = ['none', 'pending', 'active', 'past_due', 'canceling', 'ended', 'member', 'house']
 const fromUrl = () => {
   if (typeof window === 'undefined') return 'none'
   const v = new URLSearchParams(window.location.search).get('agency')

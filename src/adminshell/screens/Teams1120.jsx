@@ -3,7 +3,8 @@ import { RotateCcw, Crown, UserMinus, Check, X } from 'lucide-react'
 import { TEAM as api } from '../../hooks/teamReal'
 import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord, ago } from '../../lib/team1120'
 import { useAdmSource } from '../data'
-import { Avatar, Chip, Empty, Field, Switch, useNote } from '../../template/kit'
+import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from '../../template/kit'
+import { MAIN_NAME } from '../split1145'
 import { Select } from '../../template/Select'
 import '../../template/team1120.css'
 
@@ -58,6 +59,7 @@ export function AgentTeams() {
   const [draft, setDraft] = useState(null)
   const [add, setAdd] = useState({ leader: '', member: '', team: '' })
   const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState(null) // P1156: the agent about to become our Team Leader (confirm first)
   const took = useCallback(r => {
     setD(r)
     const s = r.settings
@@ -81,6 +83,11 @@ export function AgentTeams() {
   const s = d.settings
   const nameOf = id => d.agents.find(a => a.id === id)?.name || 'Agent'
   const onTeam = new Set(d.members.map(m => m.agent_id))
+  // P1156: no team of ours on yet → the first Team Leader makes Saint Imperial (our team prices, no team fee).
+  const ours = d.teams.some(t => t.active)
+  const makeLeader = id => (ours
+    ? run(() => api.setLeader(id, true), `${nameOf(id)} is a Team Leader`)
+    : run(() => api.setLeader(id, true, MAIN_NAME), `${nameOf(id)} is ${MAIN_NAME}'s Team Leader`).then(() => setAsk(null)))
   const free = d.agents.filter(a => !onTeam.has(a.id))
   const saveSettings = patch => run(() => api.saveSettings(patch), 'Saved')
   const savePrices = () => {
@@ -128,10 +135,20 @@ export function AgentTeams() {
           {t.active && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => run(() => api.setLeader(t.leader_id, false), `${t.leader} is no longer a Team Leader`)}><UserMinus size={13} aria-hidden="true" />Remove leader</button>}
         </li>
       ))}</ul>
-      <div className="tm-row">
-        <Select label="Make a Team Leader" placeholder="Pick an agent" value={add.leader} onChange={v => setAdd({ ...add, leader: v })} options={d.agents.map(a => ({ value: a.id, label: a.name }))} />
-        <button type="button" className="tp-btn ov-ghost" disabled={!add.leader || busy} onClick={() => run(() => api.setLeader(add.leader, true), `${nameOf(add.leader)} is a Team Leader`)}><Crown size={15} aria-hidden="true" />Make Team Leader</button>
+      <div className="tm-row" data-make-leader={ours ? 'sub' : 'ours'}>
+        <Select label={ours ? 'Make a Team Leader' : 'Our Team Leader'} placeholder="Pick an agent" value={add.leader} onChange={v => setAdd({ ...add, leader: v })} options={d.agents.map(a => ({ value: a.id, label: a.name }))} />
+        <button type="button" className="tp-btn ov-ghost" disabled={!add.leader || busy} onClick={() => (ours ? makeLeader(add.leader) : setAsk(add.leader))}><Crown size={15} aria-hidden="true" />{ours ? 'Make Team Leader' : 'Make our Team Leader'}</button>
       </div>
+      {ours ? <p className="tp-sub">Every agent is listed, paid or not. A second Team Leader starts a sub-team inside {MAIN_NAME}.</p>
+        : <p className="tp-sub">Every agent is listed, paid or not. Our Team Leader runs {MAIN_NAME}: invites agents, sees how they do, and can pay for things for them. No team fee.</p>}
+      <Drawer open={!!ask} center onClose={() => setAsk(null)} title={`Make ${ask ? nameOf(ask) : ''} our Team Leader?`} sub={`Starts ${MAIN_NAME}`}
+        footer={<><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => makeLeader(ask)}><Crown size={15} aria-hidden="true" />Make our Team Leader</button><button type="button" className="tp-btn ov-ghost" onClick={() => setAsk(null)}>Not now</button></>}>
+        <ul className="tm-confirm" data-confirm-leader>
+          <li>Makes our team, <b>{MAIN_NAME}</b>, with {ask ? nameOf(ask) : ''} as its Team Leader and first member.</li>
+          <li>They pay our team prices from their next bill: <span className="tm-mono">{money(s.delivered_cents)}</span> per appointment, <span className="tm-mono">{money(s.leads_monthly_cents)}</span> a month for Fresh leads, Servicing <span className="tm-mono">{money(s.servicing_cents)}</span> a month, setup {s.setup_fee_cents ? <span className="tm-mono">{money(s.setup_fee_cents)}</span> : 'waived'}. No team fee.</li>
+          <li>Their account gets the team page: invite agents by email or text (they join {MAIN_NAME}), see how they do, and pay for things for them.</li>
+        </ul>
+      </Drawer>
 
       <h3 className="tm-h3">Team agents</h3>
       {d.teams.some(t => t.active) && (

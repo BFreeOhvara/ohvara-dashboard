@@ -10,7 +10,7 @@ import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
-  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote,
+  SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote, HOUSE_PRICES, isHouse,
 } from '../lib/agency1131.js'
 import './agency1131.css'
 
@@ -48,6 +48,7 @@ export function StartTeamCard() {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   if (!a || a.member) return null
+  if (isHouse(a.team)) return null                                     // P1156: our own Team Leader: no Start a team
   if (mine?.team && mine.team.kind !== 'agency') return null          // on our own team (TeamCard says so)
   if (mine?.team && mine.team.kind === 'agency' && !mine.leader) return null   // an agent on someone's agency
   const t = a.team
@@ -145,6 +146,10 @@ export function TeamBilling() {
   }
   const [tone, word] = STATUS[t.status] || STATUS.ended
   const on = isOn(t.status)
+  // P1156: our own team (Saint Imperial): the same page with no team fee, no team month, our team prices.
+  const house = isHouse(t)
+  const prices = a.prices || (house ? HOUSE_PRICES : AGENCY_PRICES)
+  const offWhen = house ? 'today' : day(t.period_end)
   const bill = a.bill || { lines: [], monthly_cents: 0 }
   const tot = billTotal(bill)
   const teamLine = p => bill.lines.find(l => l.product === p && l.scope === 'team')
@@ -152,7 +157,12 @@ export function TeamBilling() {
   const agents = (a.roster || []).filter(r => !r.owner)
   return (
     <div className="ag-bill">
-      <section className={`ag-status is-${t.status}`} aria-label="Agency plan" role={t.status === 'past_due' ? 'alert' : undefined}>
+      {house ? (
+        <section className="ag-status is-active" aria-label="Your team" data-team="house">
+          <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b className="tp-grow">{t.name}</b><Chip tone="blue">Team Leader</Chip></div>
+          <p className="tp-sub">Our team, no team fee. What you pay for your agents goes on your card at our team prices.</p>
+        </section>
+      ) : <section className={`ag-status is-${t.status}`} aria-label="Agency plan" role={t.status === 'past_due' ? 'alert' : undefined}>
         <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b className="tp-grow">{t.name}</b><Chip tone={tone}>{word}</Chip></div>
         <p className="tp-sub">{statusLine(t)}</p>
         <div className="tm-row">
@@ -163,29 +173,31 @@ export function TeamBilling() {
           {t.status === 'canceling' && <button type="button" className="tp-primary fx-accent" disabled={!!busy} onClick={() => run('keep', api.keep, 'Your team stays on')}><Check size={15} aria-hidden="true" />Keep my team</button>}
           {!on && t.status !== 'paused' && t.status !== 'removed' && <Link to={paths.billing()} className="tp-primary fx-accent">Start my team again</Link>}
         </div>
-      </section>
+      </section>}
 
       {on && <>
-        <section className="ag-sum" aria-label="Your monthly bill">
-          <div><small>Agency plan</small><b className="tp-money">{money(tot.plan)}</b></div>
+        <section className={`ag-sum${house ? ' is-house' : ''}`} aria-label="Your monthly bill">
+          {!house && <div><small>Agency plan</small><b className="tp-money">{money(tot.plan)}</b></div>}
           <div><small>Team items, a month</small><b className="tp-money">{money(tot.items)}</b></div>
-          <div><small>About a month in all</small><b className="tp-money">{money(tot.total)}</b><em>{t.status === 'canceling' ? `Ends ${day(t.period_end)}` : `Next bill ${day(t.period_end)}`}</em></div>
+          <div><small>About a month in all</small><b className="tp-money">{money(house ? tot.items : tot.total)}</b><em>{house ? 'Billed with each agent’s month' : t.status === 'canceling' ? `Ends ${day(t.period_end)}` : `Next bill ${day(t.period_end)}`}</em></div>
         </section>
-        <p className="ag-roster-line"><Users size={15} aria-hidden="true" />{ROSTER_LINE}</p>
+        {!house && <p className="ag-roster-line"><Users size={15} aria-hidden="true" />{ROSTER_LINE}</p>}
 
         <h3 className="tm-h3">Pay for your whole team</h3>
-        <p className="tp-sub">Billed to your card at agency prices, with each agent{'’'}s own month (as they happen for appointments and spend). Agents who join later are covered from the day they join. Turning one off ends it at the end of your month; your agents are told.</p>
+        <p className="tp-sub">{house
+          ? 'Billed to your card at our team prices, with each agent’s own month (as they happen for appointments and spend). Agents who join later are covered from the day they join. Turning one off ends it today; your agents are told.'
+          : <>Billed to your card at agency prices, with each agent{'’'}s own month (as they happen for appointments and spend). Agents who join later are covered from the day they join. Turning one off ends it at the end of your month; your agents are told.</>}</p>
         <ul className="ag-items">
           {PRODUCTS.map(p => {
             const l = teamLine(p.key)
             const ending = l?.status === 'ending'
-            const price = p.price(a.prices || AGENCY_PRICES)
+            const price = p.price(prices)
             return (
               <li key={p.key} data-product={p.key} className={l ? 'is-on' : ''}>
                 <span className="tp-grow"><b>{p.team}</b>
                   <small>{l ? lineText(l) : `${price != null ? `${money(price)} ` : ''}${p.unit}${p.needs ? `, for agents who have ${p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}` : ''}`}</small>
                   {ending && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
-                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => run(p.key, () => api.pay(p.key, null, v), v ? `You pay ${p.team} for your team` : `${p.team} ends ${day(t.period_end)}`)} />
+                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => run(p.key, () => api.pay(p.key, null, v), v ? `You pay ${p.team} for your team` : `${p.team} ends ${offWhen}`)} />
               </li>
             )
           })}
@@ -196,7 +208,7 @@ export function TeamBilling() {
           <ul className="ag-items">
             {agentLines.map(l => (
               <li key={l.id} className="is-on"><span className="tp-grow"><b>{productOf(l.product)?.label} · {l.agent}</b><small>{lineText(l)}</small>{l.status === 'ending' && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
-                {l.status !== 'ending' && <button type="button" className="tp-btn ov-ghost sm" disabled={!!busy} onClick={() => run(l.id, () => api.pay(l.product, l.agent_id, false), `Ends ${day(t.period_end)}`)}>Stop paying</button>}
+                {l.status !== 'ending' && <button type="button" className="tp-btn ov-ghost sm" disabled={!!busy} onClick={() => run(l.id, () => api.pay(l.product, l.agent_id, false), `Ends ${offWhen}`)}>Stop paying</button>}
               </li>
             ))}
           </ul>
@@ -208,7 +220,7 @@ export function TeamBilling() {
             <thead><tr><th scope="col">Agent</th><th scope="col">Has</th><th scope="col">You pay for</th><th scope="col"><span className="ag-vh">Actions</span></th></tr></thead>
             <tbody>{(a.roster || []).map(r => (
               <tr key={r.agent_id}>
-                <th scope="row">{r.owner ? 'You' : r.name}<small className="ag-joined">{r.owner ? 'Owner' : `Joined ${day(r.joined_at)}`}</small></th>
+                <th scope="row">{r.owner ? 'You' : r.name}<small className="ag-joined">{r.owner ? (house ? 'Team Leader' : 'Owner') : `Joined ${day(r.joined_at)}`}</small></th>
                 <td>{['leads', 'servicing', 'dialer'].filter(k => r.has?.[k]).map(k => <Chip key={k} tone="mute">{k === 'leads' ? 'Fresh leads' : k === 'servicing' ? 'Servicing' : 'Dialer'}</Chip>)}</td>
                 <td>{r.owner ? <small className="tp-sub">Your own card</small> : (r.covered?.length ? r.covered.map(k => <Chip key={k} tone={coverOf(bill, k, r.agent_id) === 'team' ? 'blue' : 'green'}>{productOf(k)?.label}</Chip>) : <small className="tp-sub">Nothing</small>)}</td>
                 <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} onPay={k => run(`pay-${r.agent_id}`, () => api.pay(k, r.agent_id, true), `You pay ${productOf(k)?.label} for ${r.name}`)} />}
@@ -230,7 +242,7 @@ export function TeamBilling() {
         </ul>
       </>}
 
-      {on && t.status !== 'canceling' && (
+      {on && !house && t.status !== 'canceling' && (
         <div className="ag-end"><button type="button" className="tp-btn ov-ghost" onClick={() => setConfirm({ kind: 'cancel' })}><LogOut size={15} aria-hidden="true" />Cancel my team</button></div>
       )}
 
@@ -271,9 +283,9 @@ export function TeamPaysCard() {
   const words = paidByWords(pays)
   return (
     <section className="tm-card ag-card" aria-labelledby="ag-pays-h">
-      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="ag-pays-h" className="tp-grow">Paid by {pays.team}</b>{pays.team_ends ? <Chip tone="mute">Ends {day(pays.team_ends)}</Chip> : <Chip tone="green">Agency prices</Chip>}</div>
+      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="ag-pays-h" className="tp-grow">Paid by {pays.team}</b>{pays.team_ends ? <Chip tone="mute">Ends {day(pays.team_ends)}</Chip> : <Chip tone="green">{pays.kind === 'house' ? 'Our team prices' : 'Agency prices'}</Chip>}</div>
       <p className="tp-sub">{words || 'Your team doesn’t pay for anything for you right now. You get agency prices on everything you buy.'} You{'’'}re not charged for what your team pays.</p>
-      <ServicingDrop prices={mine?.prices || agency?.prices} />
+      {pays.kind !== 'house' && <ServicingDrop prices={mine?.prices || agency?.prices} />}
       {pays.items?.some(i => i.ends_on) && <ul className="ag-pays">{pays.items.filter(i => i.ends_on).map(i => <li key={i.product}>{productOf(i.product)?.label}: your team stops paying {day(i.ends_on)}. Keep it on your card, or turn it off before then.</li>)}</ul>}
       {mine?.team?.kind === 'agency' || !real
         ? <div className="tm-row"><button type="button" className="tp-btn ov-ghost sm" onClick={() => setLeaving(true)}><LogOut size={14} aria-hidden="true" />Leave the team</button></div> : null}

@@ -1,6 +1,6 @@
 // P1131 — sample agency data (the my_agency / my_team_pays shapes from migrations 308-309), so the Start a team flow and
 // the owner's team billing page work in sample mode before anything is applied. Nothing here touches the network.
-import { AGENCY_PRICES } from '../lib/agency1131.js'
+import { AGENCY_PRICES, HOUSE_PRICES } from '../lib/agency1131.js'
 
 const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 const at = n => new Date(Date.now() - n * 86400000).toISOString()
@@ -39,6 +39,13 @@ export function sampleBill(sponsors, roster = ROSTER, prices = AGENCY_PRICES) {
 
 export function sampleAgency(state = 'active', sponsors = SAMPLE_SPONSORS) {
   if (state === 'none') return { team: null, prices: AGENCY_PRICES, card: 'Visa ending 4242' }
+  // P1156: our own team's Team Leader (?agency=house): the same page, no team fee, our team prices.
+  if (state === 'house') {
+    const d = sampleAgency('active', sponsors)
+    return { ...d, team: { ...d.team, id: 's-ours', name: 'Saint Imperial', kind: 'house', status: 'active', npn: null, size: null, period_start: null, period_end: null, plan_cents: 0 },
+      prices: HOUSE_PRICES, bill: sampleBill(sponsors, ROSTER, HOUSE_PRICES),
+      charges: d.charges.filter(c => c.kind !== 'agency_month').map(c => (c.kind === 'dialer_month' ? { ...c, cents: HOUSE_PRICES.dialer_cents } : c)) }
+  }
   const bill = sampleBill(sponsors)
   return {
     team: { id: 's-team', name: 'Summit Life Group', status: state, npn: '19283746', size: '6-15', period_start: iso(-27), period_end: iso(3),

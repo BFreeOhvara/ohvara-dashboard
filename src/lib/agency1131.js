@@ -91,6 +91,10 @@ export function lineText(l) {
 }
 export const ROSTER_LINE = 'You’re billed for everyone on your team. Remove agents who leave.'
 
+// P1156 — our own team (Saint Imperial, agent_teams.kind 'house'): its Team Leader gets the agency owner's team page
+// with no team fee, at our team prices (HOUSE_PRICES above). Mirrors migration 319's my_agency.
+export const isHouse = team => team?.kind === 'house'
+
 export function billTotal(bill) {
   const plan = Number(bill?.plan_cents || 0)
   const items = Number(bill?.monthly_cents || 0)

@@ -23,7 +23,7 @@ test('the wrapped phone rows use the pill bar, with short labels and no "All"', 
     assert.doesNotMatch(src(f), /className="(ma-chips am-tabs|ma-chips am-vachips|va-chips va-statuspills)/, f)
   }
   const agents = src('./adminshell/m/AAgents.jsx')
-  for (const w of ["'Transfers'", "'Booking'", "'Past due'", "'Paused'", "'Not paying'"]) assert.ok(agents.includes(w), w)
+  for (const w of ["'Transfers'", "'Booking'", "'Past due'", "'Paused'", "'Nothing on'"]) assert.ok(agents.includes(w), w)
   assert.ok(!agents.includes("label: 'All'"))
   assert.match(src('./adminshell/m/ATeam.jsx'), /\['pay', 'Pay'\]/)
 })

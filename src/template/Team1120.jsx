@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, Mail, MessageSquare, Voicemail, Smartphone, Play } from 'lucide-react'
 import { TEAM as api } from '../hooks/teamReal'
 import { talkTime } from '../lib/dialer.js'
@@ -13,6 +13,7 @@ import { PhoneInput } from './PhoneInput'
 import { TeamBilling } from './Agency1131'
 import { useDataSource } from './data'
 import './team1120.css'
+import { paths } from './paths'
 
 // P1120 — the Team tier, agent side. Team agents pay team prices (billing_book_for overlays them on the server) and
 // their calls go through Ohvara so their Team Leader can Listen, Whisper or Join. The Team Leader (Nate) is an agent
@@ -27,7 +28,7 @@ function PriceTable({ prices }) {
   const rows = priceRows(prices, PUBLIC)
   return (
     <table className="tm-prices">
-      <thead><tr><th scope="col">Product</th><th scope="col">Team</th><th scope="col">Public</th></tr></thead>
+      <thead><tr><th scope="col">Product</th><th scope="col">Our team</th><th scope="col">Public</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.key}><th scope="row">{r.label}</th><td className="tp-money">{r.team}</td><td className="tp-money tm-pub">{r.pub}</td></tr>)}</tbody>
     </table>
   )
@@ -46,6 +47,16 @@ export function TeamCard() {
   }
   // P1131: agencies have their own cards (StartTeamCard for the owner, TeamPaysCard for his agents).
   if (t.team?.kind === 'agency') return null
+  // P1156: our own team's Team Leader: he runs it (agency-owner tools on the Team page), pays our team prices, no team fee.
+  if (t.leader && t.team) {
+    return (
+      <section className="tm-card" aria-labelledby="tm-card-h" data-team="leader">
+        <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">You lead {t.team.name}</b><Chip tone="blue">Team Leader</Chip></div>
+        <p className="tp-sub">Our team prices on everything you buy, and no team fee. Invite agents, see how they do and pay for things for them on your <Link to={paths.team()}>Team page</Link>.</p>
+        <PriceTable prices={t.prices} />
+      </section>
+    )
+  }
   if (t.team) {
     return (
       <section className="tm-card" aria-labelledby="tm-card-h">
@@ -178,18 +189,20 @@ export default function TeamPage() {
     return <div className="tp-page fx-page"><section className="fx-tile fx-panel"><Empty title="Team leaders only" sub="This page is for the person who runs a team." /></section></div>
   }
   const agency = t.team?.kind === 'agency'
+  const house = t.team?.kind === 'house'
   const opts = [{ key: 'stats', label: 'Agents' }, { key: 'live', label: 'Live calls' }, { key: 'requests', label: 'Requests' }, { key: 'invite', label: 'Invite' }]
-  if (agency) opts.push({ key: 'billing', label: 'Billing' })
+  // P1156: our own team's Team Leader gets the agency owner's Billing tab too (pay for things for his agents, no team fee).
+  if (agency || house) opts.push({ key: 'billing', label: 'Billing' })
   return (
     <div className="tp-page fx-page tm-page">
       <section className="fx-tile fx-panel" aria-label="Your team">
-        <header className="fx-form-h"><h2>{t.team?.name || 'Your team'}</h2><p>{agency ? 'Invite agents, approve requests, coach live calls, and pay for things for your team.' : 'Invite agents, approve requests, see how each one is doing, and coach live calls.'}</p></header>
+        <header className="fx-form-h"><h2>{t.team?.name || 'Your team'}{house && <> <Chip tone="blue">Team Leader</Chip></>}</h2><p>{agency || house ? 'Invite agents, approve requests, coach live calls, and pay for things for your team.' : 'Invite agents, approve requests, see how each one is doing, and coach live calls.'}</p></header>
         <Seg label="Team" value={tab} onChange={setTab} options={opts} />
         {tab === 'stats' && <Stats />}
         {tab === 'live' && <LiveCalls />}
         {tab === 'requests' && <Requests />}
         {tab === 'invite' && <Invite agency={agency} />}
-        {tab === 'billing' && agency && <TeamBilling />}
+        {tab === 'billing' && (agency || house) && <TeamBilling />}
       </section>
     </div>
   )
@@ -322,7 +335,7 @@ function Invite({ agency = false }) {
   const ok = channel === 'sms' ? to.replace(/\D/g, '').length === 10 : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())
   return (
     <div className="tm-invite">
-      <p className="tp-sub">The invite comes from Ohvara and only works for the email or phone you enter. They join your team at {agency ? 'agency' : 'team'} prices, even while public sign-up is closed.</p>
+      <p className="tp-sub">The invite comes from Ohvara and only works for the email or phone you enter. They join your team at {agency ? 'agency' : 'our team'} prices, even while public sign-up is closed.</p>
       <Seg label="Send by" value={channel} onChange={k => { setChannel(k); setTo('') }}
         options={[{ key: 'email', label: 'Email', icon: Mail }, { key: 'sms', label: 'Text', icon: Smartphone }]} />
       <div className="tm-row">

@@ -25,6 +25,8 @@
 .tm-dial { font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--ov-hi); letter-spacing: .02em; }
 /* Admin Agent teams (adminshell/screens/Teams1120.jsx). */
 .tm-h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ov-hi); }
+/* P1156: what making our Team Leader writes, in the confirm */
+.tm-confirm { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--ov-hi); }
 .tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .tm-reg { display: flex; flex-wrap: wrap; gap: 4px; }
 .tm-acts { white-space: nowrap; }

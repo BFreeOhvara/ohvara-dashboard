@@ -10,7 +10,7 @@ import { money, flagOf, statusLine, dailySpend, agentGroups, buysOf, buysLeads }
 import { useMessageTo } from './useAdm'
 import PillBar from '../../template/m/PillBar'
 import { useAdmTeams } from '../teams1145'
-import { splitAgents, ownerPays, SPLIT_TABS, MAIN_NAME } from '../split1145'
+import { splitAgents, ownerPays, SPLIT_TABS, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
 import { lineText } from '../../lib/agency1131'
 
 // P986 — Agents: "7 agents · $X a day in lead spend", the list grouped Need you (orange cards) and Doing fine. An agent
@@ -27,26 +27,26 @@ export default function AAgents() {
   const { data: idle = [] } = useAdmIdleSignups()
   const { resendInvite, cancelInvite } = useAdmActions()
   const { data: teams } = useAdmTeams()
-  const split = splitAgents(agents, teams.teams, teams.members)
+  // P1156: every agent, paid or not (Solo until they're on a team); the ones with nothing on carry a tag.
+  const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   // P1145: Our team · Agencies · Solo agents, as on the desktop. The pills and search work inside the tab.
   const [tab, setTab] = useState('ours')
   const [picked, setFilter] = useState(null) // P1015: null = nothing chosen = every agent (no All pill)
-  const filter = picked === 'idle' && tab !== 'solo' ? null : picked
   const [q, setQ] = useState('')
   const input = useRef(null)
   useNoAutoKeyboard(input)
   const n = q.trim().toLowerCase()
-  const keep = a => (!filter || (filter === 'duty' && a.active) || (filter === 'booking' && hasLeads(a) && !a.active) || (filter === 'due' && a.billing.status === 'past_due') || (filter === 'paused' && a.paused))
+  const keep = a => (!filter || (filter === 'idle' && a.idle) || (filter === 'duty' && a.active) || (filter === 'booking' && hasLeads(a) && !a.active) || (filter === 'due' && a.billing.status === 'past_due') || (filter === 'paused' && a.paused))
   const match = a => keep(a) && (!n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n))
   const teamGroup = (g, leadWord, sub) => ({ key: g.team.id, label: g.team.name, sub, leadId: g.leader?.id, leadWord,
     items: [g.leader, ...[...g.agents].sort((x, y) => x.name.localeCompare(y.name))].filter(Boolean).filter(match) })
   const nAg = k => `${k} ${k === 1 ? 'agent' : 'agents'}`
   const inTab = tab === 'ours' ? [split.ours.main, ...split.ours.subs].filter(Boolean).flatMap(g => [g.leader, ...g.agents].filter(Boolean))
     : tab === 'agencies' ? split.agencies.flatMap(g => [g.leader, ...g.agents].filter(Boolean)) : split.solo
-  // P999: sign-ups that did nothing sit behind their own pill (Solo agents: they're on no team).
-  const groups = (filter === 'idle'
-    ? [{ key: 'idle', label: 'Signed up, not paying', items: idle.filter(a => !n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n)) }]
-    : tab === 'ours'
+  const nIdle = inTab.filter(a => a.idle).length
+  const filter = picked === 'idle' && !nIdle ? null : picked
+  const soloOn = split.solo.filter(match)
+  const groups = (tab === 'ours'
       ? [split.ours.main && teamGroup(split.ours.main, 'Team Leader', `${split.ours.main.leader ? `Team Leader ${split.ours.main.leader.name} · ` : ''}${nAg(split.ours.main.count)}`),
         ...split.ours.subs.map(g => teamGroup(g, 'Leader', `Sub-team inside ${split.ours.main?.team.name || MAIN_NAME} · ${nAg(g.count)}`))].filter(Boolean)
       : tab === 'agencies'
@@ -54,7 +54,7 @@ export default function AAgents() {
           const pays = ownerPays(g.team, teams.planCents, lineText)
           return teamGroup(g, 'Owner', `Owner ${g.leader?.name || 'unknown'} · ${nAg(g.count)} · pays ${money(pays.plan / 100)} a month${pays.none ? '' : ` + ${pays.lines.join(', ')}`}`)
         })
-        : agentGroups(split.solo.filter(match), 'all', day.todayIso))
+        : [...agentGroups(soloOn.filter(a => !a.idle), 'all', day.todayIso), { key: 'idle', label: IDLE_WORD, items: soloOn.filter(a => a.idle) }].filter(g => g.items.length))
     .filter(g => g.items.length || (!n && !filter))
   // P1015: short labels, no All (nothing chosen = all; tap the chosen pill again to clear it), counts small beside each.
   const pills = [
@@ -62,7 +62,7 @@ export default function AAgents() {
     { key: 'booking', label: 'Booking', count: inTab.filter(a => hasLeads(a) && !a.active).length, title: 'Booking only' },
     { key: 'due', label: 'Past due', count: inTab.filter(a => a.billing.status === 'past_due').length },
     { key: 'paused', label: 'Paused', count: inTab.filter(a => a.paused).length, title: 'Leads paused' },
-    ...(tab === 'solo' && idle.length ? [{ key: 'idle', label: 'Not paying', count: idle.length, title: 'Signed up, not paying' }] : []),
+    ...(nIdle ? [{ key: 'idle', label: 'Nothing on', count: nIdle, title: IDLE_WORD }] : []),
   ]
   const out = invites.filter(i => i.role === 'agent')
   return (
@@ -96,7 +96,7 @@ export default function AAgents() {
                 {g.items.map(a => (
                   <button key={a.id} type="button" className="ma-row" onClick={() => app.openSub('agent', { t: a.id })}>
                     <Ini person name={a.name} size={44} />
-                    <span className="ma-grow"><b>{a.name}{g.leadId === a.id && <em className="am-lead">{g.leadWord}</em>}</b><small>{planLineOf(a, PLANS).label}{buysLeads(a) ? <> · <span className="tp-money">{money(a.spend)}</span> a day</> : ''}</small><small>{a.idle ? `Signed up ${a.joined || 'recently'}` : statusLine(a)}</small></span>
+                    <span className="ma-grow"><b>{a.name}{g.leadId === a.id && <em className="am-lead">{g.leadWord}</em>}</b>{a.idle ? <small className="am-nothing">{IDLE_WORD}</small> : <small>{planLineOf(a, PLANS).label}{buysLeads(a) ? <> · <span className="tp-money">{money(a.spend)}</span> a day</> : ''}</small>}<small>{a.idle ? `Signed up ${a.joined || 'recently'}` : statusLine(a)}</small></span>
                     <ChevronRight size={18} className="ma-chev" aria-hidden="true" />
                   </button>
                 ))}

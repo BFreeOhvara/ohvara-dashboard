@@ -160,3 +160,5 @@
 .am-split1145 > button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 .am-split-sub { margin: -4px 4px 8px; font-size: 12.5px; line-height: 1.35; color: var(--ov-mute); }
 .am-lead { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 600; vertical-align: 1px; color: var(--ov-data-a); background: var(--ov-data-a-tint); }
+/* P1156: an agent with nothing bought yet */
+.ma-row small.am-nothing { color: var(--ov-st-noanswer); font-weight: 600; }

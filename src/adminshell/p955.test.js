@@ -33,7 +33,7 @@ test('the products chip text: one order, known products only, a waiting removal 
   assert.deepEqual(endingLines(sample), ['Servicing ends Dec 9'])
   // the row and the pop-up show them
   const ui = src('./screens/Agents.jsx')
-  assert.match(ui, /<ProductChips a=\{a\} \/><\/span><\/Link>/)
+  assert.match(ui, /\{!a\.idle && <ProductChips a=\{a\} \/>\}<\/span><\/Link>/) // P1156: none for an agent with nothing on
   assert.match(ui, /<ProductsBlock a=\{a\} \/>/)
 })
 

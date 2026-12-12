@@ -535,7 +535,7 @@ export default function Billing() {
       {/* Team / agency: who pays for what (P1120 team prices, P1131 agencies) */}
       {(
         <section className="fx-tile fx-s12 b48-team" style={{ '--i': i++ }} aria-label="Team">
-          <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{team ? `Who pays for what: ${team} or you` : 'Your team, or start your own'}</p></span></header>
+          <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{team ? `Who pays for what: ${team} or you` : myTeam?.leader && myTeam?.team?.kind === 'house' ? `You lead ${myTeam.team.name}. No team fee.` : 'Your team, or start your own'}</p></span></header>
           {team && (
             <ul className="b48-who" aria-label="Who pays">
               {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], own && ['uploaded_appts', 'Uploaded leads'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', 'Dialer']].filter(Boolean).map(([k, label]) => (

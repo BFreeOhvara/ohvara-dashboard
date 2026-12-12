@@ -6,7 +6,7 @@ import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../
 import { AgentTeams, JoinRequests } from './Teams1120'
 import { AdminAgencies } from './Agencies1131'
 import { useAdmTeams } from '../teams1145'
-import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME } from '../split1145'
+import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
 import { lineText, STATUS } from '../../lib/agency1131'
 import { RecordDrawer, Block } from '../../template/Record'
 import { usd } from '../../template/motion'
@@ -209,8 +209,11 @@ function AgentRow({ a, i, lead, to, onOpen, onActive }) {
   return (
     // P945: the whole row opens the agent (hover highlights it); the switch and links inside still do their own job.
     <div className={`adm-tr is-click${lead ? ' is-lead' : ''}`} style={{ '--i': i }} onClick={e => { if (!e.target.closest('a, button, input, label, [role="switch"]')) onOpen(a.id) }}>
-      <Link to={to(a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}{lead && <> <Chip tone="blue">{lead}</Chip></>}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small><ProductChips a={a} /></span></Link>
-      {line.leads
+      <Link to={to(a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}{lead && <> <Chip tone="blue">{lead}</Chip></>}{a.idle && <> <Chip tone="mute">{IDLE_WORD}</Chip></>}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small>{!a.idle && <ProductChips a={a} />}</span></Link>
+      {/* P1156: an agent who hasn't bought anything shows that plainly (no plan, no billing) */}
+      {a.idle
+        ? <span className="adm-cell"><b>Nothing on yet</b><small>No product bought</small></span>
+        : line.leads
         ? <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{money(a.spend)} a day + {feeWords}{a.paused ? ' · paused' : ''}{a.planNext ? ` · ${PLANS[a.planNext.key].label} from ${a.planNext.on.replace(/^\w+, /, '')}` : ''}</small></span>
         : <span className="adm-cell"><b>{a.comped ? 'Comped' : line.label}</b><small>{line.sub}</small></span>}
       {/* P1006: signed-up-not-paying agents aren't in the live list, so they get no live-transfer switch (it crashed) */}
@@ -218,7 +221,7 @@ function AgentRow({ a, i, lead, to, onOpen, onActive }) {
         ? <span className="adm-cell adm-sw"><Switch on={a.active} label={`${a.name} takes live transfers`} onChange={v => onActive(a, v)} /><small>{a.active ? (a.onDuty ? 'On duty' : 'Off duty') : 'Booking only'}</small></span>
         : <span className="adm-cell"><small>No Leads</small></span>}
       <span className="adm-cell"><Funnel w={a.week} /></span>
-      <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small></span>
+      {a.idle ? <span className="adm-cell"><Chip tone="mute">No billing yet</Chip></span> : <span className="adm-cell"><Chip tone={tone}>{word}</Chip><small>{a.billing.next}</small></span>}
     </div>
   )
 }
@@ -255,7 +258,6 @@ function AgentsList({ tab, tabs, split }) {
   const navigate = useNavigate()
   const { search } = useLocation()
   const { data: invites } = useAdmInvites()
-  const { data: idle = [] } = useAdmIdleSignups()
   const { data: teams } = useAdmTeams()
   const { setAgentActive, resendInvite, cancelInvite } = useAdmActions()
   const note = useNote()
@@ -263,18 +265,18 @@ function AgentsList({ tab, tabs, split }) {
   const [shown, setShow] = useState('all')
   const [sort, setSort] = useState('sold')
   const [openAg, setOpenAg] = useState({})
-  const showIdle = tab === 'solo' && idle.length > 0
-  const show = shown === 'idle' && !showIdle ? 'all' : shown
-  const n = q.trim().toLowerCase()
-  const idleOn = tab === 'solo' && show === 'idle'
-  const keep = a => (idleOn || show === 'all' || (show === 'duty' && a.active) || (show === 'booking' && hasLeads(a) && !a.active) || (show === 'due' && a.billing.status === 'past_due') || (show === 'paused' && a.paused))
-    && (!n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n))
-  const order = (x, y) => (sort === 'name' ? x.name.localeCompare(y.name) : sort === 'spend' ? y.spend - x.spend : (y.week[sort] - x.week[sort]) || x.name.localeCompare(y.name))
-  const filtering = !!n || show !== 'all'
   // Everyone this tab shows (leaders included), for the filter counts.
   const inTab = tab === 'ours'
     ? [split.ours.main, ...split.ours.subs].filter(Boolean).flatMap(g => [g.leader, ...g.agents].filter(Boolean))
     : tab === 'agencies' ? split.agencies.flatMap(g => [g.leader, ...g.agents].filter(Boolean)) : split.solo
+  // P1156: agents with nothing on yet are in every tab now (Solo until they're on a team); their filter shows when any.
+  const nIdle = inTab.filter(a => a.idle).length
+  const show = shown === 'idle' && !nIdle ? 'all' : shown
+  const n = q.trim().toLowerCase()
+  const keep = a => ((show === 'idle' && a.idle) || show === 'all' || (show === 'duty' && a.active) || (show === 'booking' && hasLeads(a) && !a.active) || (show === 'due' && a.billing.status === 'past_due') || (show === 'paused' && a.paused))
+    && (!n || `${a.name} ${a.email} ${a.phone} ${a.city}`.toLowerCase().includes(n))
+  const order = (x, y) => (sort === 'name' ? x.name.localeCompare(y.name) : sort === 'spend' ? y.spend - x.spend : (y.week[sort] - x.week[sort]) || x.name.localeCompare(y.name))
+  const filtering = !!n || show !== 'all'
   const out = invites.filter(i => i.role === 'agent')
   const to = aid => `${ap('agents', aid)}${search}`
   const openAgent = aid => navigate(to(aid))
@@ -308,7 +310,7 @@ function AgentsList({ tab, tabs, split }) {
         )
       })
   } else {
-    body = <Group {...g} i={0} title="" list={idleOn ? idle : split.solo} />
+    body = <Group {...g} i={0} title="" list={split.solo} />
   }
 
   return (
@@ -320,15 +322,15 @@ function AgentsList({ tab, tabs, split }) {
           { key: 'all', label: 'All', count: inTab.length }, { key: 'duty', label: 'Take transfers', count: inTab.filter(a => a.active).length },
           { key: 'booking', label: 'Booking only', count: inTab.filter(a => hasLeads(a) && !a.active).length }, { key: 'due', label: 'Past due', count: inTab.filter(a => a.billing.status === 'past_due').length },
           { key: 'paused', label: 'Leads paused', count: inTab.filter(a => a.paused).length },
-          // P999: people who signed up and did nothing; hidden from every other view. P1145: they're on no team, so Solo.
-          ...(showIdle ? [{ key: 'idle', label: 'Signed up, not paying', count: idle.length }] : []),
+          // P999: people who signed up and did nothing. P1156: shown in the lists with a tag; this filter picks them out.
+          ...(nIdle ? [{ key: 'idle', label: IDLE_WORD, count: nIdle }] : []),
         ]} />
         <span className="tp-grow" />
         <Dropdown className="adm-dd-sm" label="Sort" value={sort} options={SORTS} onChange={setSort} />
       </div>
 
       {body}
-      {filtering && inTab.filter(keep).length === 0 && !idleOn && (tab !== 'ours' || split.ours.main || split.ours.subs.length) && (tab !== 'agencies' || split.agencies.length) && <section className="fx-tile adm-group"><Empty title="No agent" sub="No agent matches that." /></section>}
+      {filtering && inTab.filter(keep).length === 0 && (tab !== 'ours' || split.ours.main || split.ours.subs.length) && (tab !== 'agencies' || split.agencies.length) && <section className="fx-tile adm-group"><Empty title="No agent" sub="No agent matches that." /></section>}
 
       {tab !== 'solo' && (
         <details className="fx-tile adm-tools-d">
@@ -362,8 +364,9 @@ export default function Agents() {
   const [sp, setSp] = useSearchParams()
   const tab = splitTabOf(sp.get('tab'))
   const { data: agents } = useAdmAgents()
+  const { data: idle = [] } = useAdmIdleSignups()
   const { data: teams } = useAdmTeams()
-  const split = splitAgents(agents, teams.teams, teams.members)
+  const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
   const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
   return <AgentsList tab={tab} tabs={tabs} split={split} />
