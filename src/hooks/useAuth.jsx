@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { stopPush } from '../lib/push'
 import { isNativeApp } from '../lib/native'
 import { SERVER_DOWN } from '../lib/serverDown'
+import { fetchBotCheck } from '../lib/signupStatus'
 import {
   SESSION_LIMITS, LIMIT_KEYS, ACTIVITY_EVENTS, limitsApply, limitBroken, mustWait, ensureStamps, markLogin,
   noteActivity, clearStamps, safeReturnPath,
@@ -226,6 +227,9 @@ export function AuthProvider({ children }) {
     const input = identifier.trim()
     let authData
     if (input.includes('@')) {
+      // P1151: never send a password sign-in without a token while the server's bot check is on (Supabase would refuse
+      // it as "no captcha_token found"); the form shows the bot-check message instead.
+      if (!captchaToken && (await fetchBotCheck()) === true) throw Object.assign(new Error('captcha_failed'), { code: 'captcha_failed' })
       const { data, error } = await supabase.auth.signInWithPassword({ email: input, password, options: captchaToken ? { captchaToken } : undefined })
       if (error) throw error
       authData = data

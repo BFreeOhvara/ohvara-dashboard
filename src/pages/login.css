@@ -299,3 +299,13 @@ html.lg-root[data-theme="light"] body { color-scheme: light; }
 /* P1120: the texted code on a team invite (Join.jsx). */
 .sx-code { display: flex; flex-direction: column; gap: 6px; }
 .sx-code > button { align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+
+/* P1151: the invite page's perks (Join.jsx), on the sign-in look. Desktop only; below 1180 px the story is the
+   headline and line under the card, like sign-in. */
+.lg-perks { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 400px; }
+.lg-perks li { display: flex; gap: 12px; align-items: flex-start; }
+.lg-perks b { display: block; font-size: 15px; font-weight: 600; color: var(--sh-ink); }
+.lg-perks li > span:last-child > span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--sh-ink-3); }
+.lg-perk-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: var(--sh-acc-tint, color-mix(in srgb, var(--sh-acc-line) 14%, transparent)); color: var(--sh-acc-line); }
+@media (max-width: 1179px) { .lg-perks { display: none; } }

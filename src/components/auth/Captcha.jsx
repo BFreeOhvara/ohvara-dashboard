@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBotCheck } from '../../lib/signupStatus'
 import { makeTokenGate } from '../../lib/captchaGate'
+import { reloadIfStale } from '../../lib/freshBuild'
 
 // P999 — the bot check (Cloudflare Turnstile) on sign-in, create account and forgot password. Off until the site
 // key is set (VITE_TURNSTILE_SITE_KEY at build time) and Brayden turns on Supabase's bot protection with the
@@ -14,6 +15,11 @@ import { makeTokenGate } from '../../lib/captchaGate'
 //
 // P1141: forms ask for a token when they send: `api.current.getToken()` (see lib/captchaGate). It waits for a
 // ready token, so the first click never goes out without one, and every try gets a fresh one.
+//
+// P1151: Nate's phone (Dec 11) sent a password sign-in with NO token and never asked the server anything: a page
+// built before the site key existed, still open. Now the server is always asked; check on + no key in this build =
+// the gate is 'broken' (every send stops with the bot-check message, nothing reaches Supabase) and a newer build is
+// loaded. Every signed-out form also reloads onto the live build when it opens or comes back on screen.
 
 const CAPTCHA_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
 
@@ -38,9 +44,7 @@ export function Captcha({ api: apiRef, theme = 'auto' }) {
   const box = useRef(null)
   const id = useRef(null)
   const [gate] = useState(() => {
-    const g = makeTokenGate()
-    if (!CAPTCHA_KEY) g.off()
-    return g
+    return makeTokenGate()
   })
   const [on, setOn] = useState(false)
   const [tries, setTries] = useState(0) // a script that never loaded is fetched again on the next click
@@ -53,15 +57,23 @@ export function Captcha({ api: apiRef, theme = 'auto' }) {
   }, [apiRef, gate])
 
   useEffect(() => {
-    if (!CAPTCHA_KEY) return undefined
     let gone = false
     fetchBotCheck().then(v => {
       if (gone) return
       if (v === false) gate.off()
-      else { gate.loading(); setOn(true) }
+      else if (!CAPTCHA_KEY) {
+        if (v === true) { gate.broken(); reloadIfStale() } else gate.off()
+      } else { gate.loading(); setOn(true) }
     })
     return () => { gone = true }
   }, [gate])
+  // A signed-out page left open across a deploy moves onto the live build (web only, once per build).
+  useEffect(() => {
+    reloadIfStale()
+    const back = () => { if (document.visibilityState === 'visible') reloadIfStale() }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
   useEffect(() => {
     if (!CAPTCHA_KEY || !on) return undefined
     let gone = false

@@ -3,7 +3,10 @@ import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { User, Mail, Lock, ArrowRight, Loader2, Check, Clock, PhoneCall, ListChecks, Wallet, Link2Off, LayoutDashboard, ShieldCheck, Landmark } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { AuthPage, AuField, PasswordField, AuCheck, AuAlert } from '../components/auth/AuthShell'
+import { AuField, PasswordField, AuCheck, AuAlert } from '../components/auth/AuthShell'
+import { SignInFrame } from '../components/auth/SignInFrame'
+import { PhoneAuthPage } from '../components/auth/PhoneAuth'
+import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { joinName } from '../lib/personName'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS } from '../components/auth/authUtils'
 import { joinNotice } from '../lib/agency1131.js'
@@ -19,6 +22,10 @@ import { isCaptchaError } from '../lib/captchaGate'
 // Text invite: no email is known, so they type one; it's confirmed after
 // (claim-invite mails a link, the portal shows a banner until it's clicked).
 // Role comes from the invite; nobody else ever sees the password.
+//
+// P1151 (Brayden, Dec 11: Nate's page "didn't look right"): the page now uses the sign-in page's look: the P895
+// frame on desktop (SignInFrame) and the phone layout (PhoneAuthPage) under 768 px, light and dark. It was on
+// P781's old navy shell, and phones got the desktop layout squeezed.
 
 const PERKS = {
   agent: AGENT_PERKS, // P996: what an agent gets now (was the old cancel-call lines)
@@ -37,27 +44,34 @@ const PERKS = {
 
 const dollars = c => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`
 
-function Story({ role, pay }) {
+function roleWords(role, invite) {
+  if (role === 'fulfillment') return 'Fulfillment'
+  if (role === 'admin') return 'an admin'
+  return invite?.team ? `an agent on ${invite.team}` : 'an agent'
+}
+
+function Story({ role, pay, invite }) {
   const perks = PERKS[role] || PERKS.agent
   return (
-    <>
-      <h1 className="sx-h1 sx-h1--join">You’re invited to <span className="sx-grad">Ohvara.</span></h1>
-      <p className="sx-lede sx-desk-only">
+    <div className="lg-story">
+      <span className="lg-pill"><i />{invite ? `Invited as ${roleWords(role, invite)}` : 'Your invite'}</span>
+      <h1 className="lg-h1">You’re invited to <span className="lg-grad">Ohvara.</span></h1>
+      <p className="lg-lede">
         {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : 'Make your account and your portal opens right away.'}
       </p>
-      <div className="sx-perks">
-        {perks.map(([Icon, t, s], i) => {
+      <ul className="lg-perks">
+        {perks.map(([Icon, t, sub], i) => {
           // Fulfillment's pay line uses the live pay-per-cancel setting.
           const title = t ?? (pay != null ? `${dollars(pay)} per verified cancel` : 'Paid per verified cancel')
           return (
-            <div className="sx-perk" key={i}>
-              <span className="sx-perk-ico" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>
-              <span><b>{title}</b><span>{s}</span></span>
-            </div>
+            <li key={i}>
+              <span className="lg-perk-ico" aria-hidden="true"><Icon size={17} strokeWidth={2} /></span>
+              <span><b>{title}</b><span>{sub}</span></span>
+            </li>
           )
         })}
-      </div>
-    </>
+      </ul>
+    </div>
   )
 }
 
@@ -86,6 +100,7 @@ export default function Join() {
   const [search] = useSearchParams()
   const token = params.token || search.get('t') || ''
   const { signIn } = useAuth()
+  const phone = usePhoneAuth()
   const navigate = useNavigate()
 
   const [checking, setChecking] = useState(true)
@@ -190,61 +205,60 @@ export default function Join() {
 
   const role = invite?.role === 'fulfillment' || invite?.role === 'admin' ? invite.role : 'agent'
 
-  return (
-    <AuthPage left={<Story role={role} pay={invite?.pay} />}>
-      <section className="sx-card sx-card--join" aria-label={invite ? 'Create your account' : 'Invite'} aria-busy={checking || undefined}>
-        {checking ? (
-          <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
-            <Loader2 size={24} className="animate-spin" aria-label="Checking your invite" />
-          </div>
-        ) : !invite ? (
-          <DeadInvite reason={reason} />
-        ) : (
-          <form onSubmit={handleSubmit} onFocus={keepSubmitVisible} noValidate>
-            <span className={`sx-role sx-role--${role}`}><i />Invited as {role === 'fulfillment' ? 'Fulfillment' : role === 'admin' ? 'an admin' : invite.team ? `an agent on ${invite.team}` : 'an agent'}</span>
-            <h2>Create your account</h2>
-            <p className="sx-card-sub">You’ll sign in with your email.</p>
-            {error && <AuAlert>{error}</AuAlert>}
-            <div className="sx-two">
-              <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
-                value={form.first} onChange={e => setForm(f => ({ ...f, first: e.target.value }))}
-                placeholder="First name" error={!!bad.name} />
-              <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"
-                value={form.last} onChange={e => setForm(f => ({ ...f, last: e.target.value }))}
-                placeholder="Last name" error={!!bad.name} />
-            </div>
-            <AuField label="Email" icon={Mail} type="email" inputMode="email" name="email" autoComplete="username"
-              autoCapitalize="none" spellCheck={false} value={form.email}
-              onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@email.com"
-              locked={!!invite.email} required={!invite.email} error={!!bad.email}
-              hint={!invite.email && invite.byText ? 'We’ll send a link to confirm it.' : null} hintId="join-email-hint" />
-            <PasswordField label="Password" icon={Lock} name="new-password" autoComplete="new-password"
-              value={pw} onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-              placeholder="Make a password" error={!!bad.pw} aria-describedby="join-pw-checks" />
-            <div className="sx-checks" id="join-pw-checks" aria-live="polite">
-              <span className={has8 ? 'is-on' : ''}>{has8 ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}8+ characters<span className="sx-sr">{has8 ? ' (done)' : ' (needed)'}</span></span>
-              <span className={hasNum ? 'is-on' : ''}>{hasNum ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A number<span className="sx-sr">{hasNum ? ' (done)' : ' (needed)'}</span></span>
-              <span className={hasSym ? 'is-on' : ''}>{hasSym ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A symbol (optional)</span>
-            </div>
-            {invite.needsCode && (
-              <div className="sx-code">
-                <AuField label={`Code texted to the phone ending ${invite.phoneEnd || ''}`} icon={Lock} inputMode="numeric" name="one-time-code" autoComplete="one-time-code"
-                  value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" error={!!bad.code} />
-                <button type="button" className="sx-link sx-link--soft" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : codeSent ? 'Text me a new code' : 'Text me a code'}</button>
-              </div>
-            )}
-            {invite.team && invite.agency && <p className="sx-card-sub sx-join-notice">{joinNotice(invite.team, invite.owner)}</p>}
-            <AuCheck terms checked={agree} onChange={setAgree} error={!!bad.agree}>
-              I agree to the <a className="sx-link sx-link--soft" href="https://ohvara.com/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="sx-link sx-link--soft" href="https://ohvara.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
-            </AuCheck>
-            <Captcha api={captchaApi} />
-            <button type="submit" className="sx-btn" style={{ marginTop: 16 }} disabled={submitting}>
-              {submitting ? <><Loader2 size={18} className="animate-spin" />{botChecking ? 'Checking…' : 'Creating your account…'}</> : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
-            </button>
-            <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>
-          </form>
-        )}
-      </section>
-    </AuthPage>
+  const label = checking ? 'Checking your invite' : invite ? 'Create your account' : 'Invite'
+  const body = checking ? (
+    <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
+      <Loader2 size={24} className="animate-spin" aria-label="Checking your invite" />
+    </div>
+  ) : !invite ? (
+    <DeadInvite reason={reason} />
+  ) : (
+    <form onSubmit={handleSubmit} onFocus={keepSubmitVisible} noValidate>
+      <h2>{phone ? 'Create account' : 'Create your account'}</h2>
+      <p className="sx-card-sub">You’re invited as {roleWords(role, invite)}. You’ll sign in with your email.</p>
+      {error && <AuAlert>{error}</AuAlert>}
+      <div className="sx-two">
+        <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
+          value={form.first} onChange={e => setForm(f => ({ ...f, first: e.target.value }))}
+          placeholder="First name" error={!!bad.name} />
+        <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"
+          value={form.last} onChange={e => setForm(f => ({ ...f, last: e.target.value }))}
+          placeholder="Last name" error={!!bad.name} />
+      </div>
+      <AuField label="Email" icon={Mail} type="email" inputMode="email" name="email" autoComplete="username"
+        autoCapitalize="none" spellCheck={false} value={form.email}
+        onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder={phone ? 'Email' : 'you@email.com'}
+        locked={!!invite.email} required={!invite.email} error={!!bad.email}
+        hint={!invite.email && invite.byText ? 'We’ll send a link to confirm it.' : null} hintId="join-email-hint" />
+      <PasswordField label="Password" icon={Lock} name="new-password" autoComplete="new-password"
+        value={pw} onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+        placeholder={phone ? 'Password' : 'Make a password'} error={!!bad.pw} aria-describedby="join-pw-checks" />
+      <div className="sx-checks" id="join-pw-checks" aria-live="polite">
+        <span className={has8 ? 'is-on' : ''}>{has8 ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}8+ characters<span className="sx-sr">{has8 ? ' (done)' : ' (needed)'}</span></span>
+        <span className={hasNum ? 'is-on' : ''}>{hasNum ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A number<span className="sx-sr">{hasNum ? ' (done)' : ' (needed)'}</span></span>
+        <span className={hasSym ? 'is-on' : ''}>{hasSym ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <i className="sx-dot" aria-hidden="true" />}A symbol (optional)</span>
+      </div>
+      {invite.needsCode && (
+        <div className="sx-code">
+          <AuField label={`Code texted to the phone ending ${invite.phoneEnd || ''}`} icon={Lock} inputMode="numeric" name="one-time-code" autoComplete="one-time-code"
+            value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" error={!!bad.code} />
+          <button type="button" className="sx-link sx-link--soft" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : codeSent ? 'Text me a new code' : 'Text me a code'}</button>
+        </div>
+      )}
+      {invite.team && invite.agency && <p className="sx-card-sub sx-join-notice">{joinNotice(invite.team, invite.owner)}</p>}
+      <AuCheck terms checked={agree} onChange={setAgree} error={!!bad.agree}>
+        I agree to the <a className="sx-link sx-link--soft" href="https://ohvara.com/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="sx-link sx-link--soft" href="https://ohvara.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+      </AuCheck>
+      <Captcha api={captchaApi} />
+      <button type="submit" className="sx-btn" style={{ marginTop: phone ? 12 : 16 }} disabled={submitting}>
+        {submitting ? <><Loader2 size={18} className="animate-spin" />{botChecking ? 'Checking…' : 'Creating your account…'}</> : phone ? 'Create account' : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
+      </button>
+      {phone
+        ? <p className="pa-alt">Already have an account? <Link to="/login">Sign in</Link></p>
+        : <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>}
+    </form>
   )
+
+  if (phone) return <PhoneAuthPage label={label}>{body}</PhoneAuthPage>
+  return <SignInFrame label={label} busy={checking} story={<Story role={role} pay={invite?.pay} invite={invite} />}>{body}</SignInFrame>
 }

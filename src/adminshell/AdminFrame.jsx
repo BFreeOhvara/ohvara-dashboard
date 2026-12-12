@@ -9,7 +9,7 @@ import {
 import { AddClientDrawer } from './AddClient1129'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
-import { useIsOwner, ROLE_WORD, roleOptions } from './owner'
+import { inviteToError, useIsOwner, ROLE_WORD, roleOptions } from './owner'
 import { Drawer, Field, Seg, PillTabs, useAccount, useNote, initials } from '../template/kit'
 import ViewToggle from '../template/ViewToggle'
 import { ReportBug } from '../template/ReportBug'
@@ -83,7 +83,8 @@ export function AddSomeone({ open, onClose, role: fixed = null }) {
   const keep = useKeep(open)
   if (!keep) return null
   const textOff = !settings.switches.invite_sms_live
-  const ready = name.trim().length > 1 && (via === 'link' || to.trim().length > 4)
+  const toErr = inviteToError(via, to)
+  const ready = name.trim().length > 1 && (via === 'link' || (to.trim().length > 4 && !toErr))
   const want = fixed || role
   const r = want === 'admin' && !owner ? 'fulfillment' : want
   const send = () => {
@@ -104,6 +105,7 @@ export function AddSomeone({ open, onClose, role: fixed = null }) {
         {via === 'text' && textOff && <small>Invite by text is off in Settings, so this would go as a link to copy.</small>}
       </div>
       {via !== 'link' && <Field label={via === 'email' ? 'Email' : 'Mobile number'}><input type={via === 'email' ? 'email' : 'tel'} value={to} onChange={e => setTo(e.target.value)} placeholder={via === 'email' ? 'name@example.com' : '(555) 555-0100'} /></Field>}
+      {via !== 'link' && toErr && <small role="alert" style={{ color: 'var(--sh-coral)' }}>{toErr}</small>}
       <p className="tp-sub">{r === 'admin' ? 'An admin can do everything you can, except invite another admin. The link works once and lasts 7 days.' : r === 'agent' ? 'Most agents sign up and pay on their own; an invited agent shows on Setup once they’ve paid.' : 'The link works once and lasts 7 days.'}</p>
     </Drawer>
   )

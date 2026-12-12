@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bug, Mail, Search, Copy, UserPlus, History } from 'lucide-react'
 import { useAdmActions, useAdmSettings, useAdmSource } from '../data'
-import { useIsOwner, ROLE_WORD, roleOptions } from '../owner'
+import { inviteToError, useIsOwner, ROLE_WORD, roleOptions } from '../owner'
 import { useNote } from '../../template/kit'
 import { ReportBug } from '../../template/ReportBug'
 import { SUPPORT_EMAIL } from '../../components/auth/authUtils'
@@ -45,7 +45,8 @@ export function AddVaSheet({ open, onClose, role: fixed = null }) {
   const [name, setName] = useState('')
   const [to, setTo] = useState('')
   const textOff = !settings.switches?.invite_sms_live
-  const ready = name.trim().length > 1 && (via === 'link' || to.trim().length > 4)
+  const toErr = inviteToError(via, to)
+  const ready = name.trim().length > 1 && (via === 'link' || (to.trim().length > 4 && !toErr))
   const send = () => {
     invite({ name: name.trim(), role: r, via, to: via === 'link' ? 'Link copied' : to.trim() })
     if (real) { if (via !== 'link') note(`Sending ${name.trim()}'s ${ROLE_WORD[r].toLowerCase()} invite…`) } else note(via === 'link' ? `Invite link for ${name.trim()} copied (sample)` : `Invite sent to ${name.trim()} (sample: nothing was sent)`)
@@ -69,6 +70,7 @@ export function AddVaSheet({ open, onClose, role: fixed = null }) {
         <label className="va-field"><span>{via === 'email' ? 'Email' : 'Mobile number'}</span>
           <input type={via === 'email' ? 'email' : 'tel'} value={to} onChange={e => setTo(e.target.value)} placeholder={via === 'email' ? 'name@example.com' : '(555) 555-0100'} /></label>
       )}
+      {via !== 'link' && toErr && <p className="ma-hint" role="alert" style={{ color: 'var(--sh-coral)' }}>{toErr}</p>}
       <button type="button" className="ma-btn is-solid is-tall ma-press am-wide" disabled={!ready} onClick={send}>{via === 'link' ? <Copy size={18} aria-hidden="true" /> : <UserPlus size={18} aria-hidden="true" />}{via === 'link' ? 'Copy the link' : 'Send invite'}</button>
       <p className="ma-hint">{r === 'admin' ? 'An admin can do everything you can, except invite another admin.' : 'The link works once and lasts 7 days.'}</p>
     </BottomSheet>

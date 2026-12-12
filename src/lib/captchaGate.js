@@ -14,7 +14,8 @@ export function isCaptchaError(err) {
   return err?.code === CAPTCHA_FAILED || /captcha/i.test(err?.message || '')
 }
 
-// mode: 'asking' (is the check on?) → 'off' | 'loading' (widget coming) → 'ready'; 'error' after a failed check.
+// mode: 'asking' (is the check on?) → 'off' | 'loading' (widget coming) → 'ready'; 'error' after a failed check;
+// 'broken' (P1151) when the server's check is on but this build has no site key, so no token can ever come.
 // restart() is the widget's reset (starts the next token); retry() is called on a click after a failed check.
 export function makeTokenGate({ waitMs = CAPTCHA_WAIT_MS } = {}) {
   let mode = 'asking'
@@ -29,6 +30,7 @@ export function makeTokenGate({ waitMs = CAPTCHA_WAIT_MS } = {}) {
     get mode() { return mode },
     bind(fns) { restart = fns.restart || restart; retry = fns.retry || retry },
     off() { mode = 'off'; settle('') },
+    broken() { mode = 'broken'; token = ''; settle('', captchaFail()) },
     loading() { mode = 'loading' },
     ready() { if (mode !== 'off') mode = 'ready' },
     // A new token from the widget: the first waiter takes it (and it's spent at once); otherwise it's kept.
@@ -45,6 +47,7 @@ export function makeTokenGate({ waitMs = CAPTCHA_WAIT_MS } = {}) {
     fail() { token = ''; mode = 'error'; settle('', captchaFail()) },
     getToken() {
       if (mode === 'off') return Promise.resolve('')
+      if (mode === 'broken') return Promise.reject(captchaFail())
       if (mode === 'ready' && token) { const t = token; spend(); return Promise.resolve(t) }
       if (mode === 'error') retry()
       return new Promise((resolve, reject) => {
