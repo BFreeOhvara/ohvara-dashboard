@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert } from 'lucide-react'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert, Timer, MapPin, Check } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
 import { shown } from '../lib/deedstoneCall'
 import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
-import { DEFAULT_TIMEZONE } from '../lib/timezones.js'
+import { DEFAULT_TIMEZONE, inferTimezoneFromState, timezoneAbbr } from '../lib/timezones.js'
 import { OutcomePrompt } from './LeadOutcome'
 import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
@@ -49,29 +49,75 @@ export function DialerUsageBanner({ phone = false, data: given }) {
   )
 }
 
-function Meter({ d }) {
+// P1149 (Brayden, Dec 11: "looks really bland compared to all the rest of the portal") — the hours used as a ring.
+function Meter({ d, tries }) {
   const u = usageOf(d.usage)
+  const pct = Math.min(100, u.pct)
   return (
     <div className={`dl-meter is-${u.level}`} aria-label={`Dialer time: ${u.line}`}>
-      <span className="dl-meter-l"><Clock3 size={15} aria-hidden="true" /><b className="tp-num">{u.line}</b></span>
-      <span className="dl-meter-bar" role="progressbar" aria-valuenow={Math.min(100, u.pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
-      {u.extraMin > 0 && <small>{hours(u.extraMin)} extra hours so far, billed at month end</small>}
+      <span className="dl-ring" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ '--p': pct }}>
+        <svg viewBox="0 0 44 44" aria-hidden="true"><circle className="dl-ring-bg" cx="22" cy="22" r="18" /><circle className="dl-ring-fg" cx="22" cy="22" r="18" pathLength="100" /></svg>
+        <b className="tp-num">{pct}%</b>
+      </span>
+      <span className="dl-meter-t">
+        <span className="dl-meter-l"><Clock3 size={14} aria-hidden="true" /><b className="tp-num">{u.line}</b></span>
+        {u.extraMin > 0 && <small>{hours(u.extraMin)} extra hours so far, billed at month end</small>}
+        <small className="dl-lines">Up to {tries} tries per lead, on different days</small>
+      </span>
     </div>
   )
 }
 
-function Stats({ d }) {
-  const row = (label, s = {}) => (
-    <div className="dl-stats-row">
-      <span>{label}</span>
-      <dl>
-        {[['Dials', s.dials], ['Connects', s.connects], ['Talk time', talkTime(s.talk_secs)], ['Sold', s.sold]].map(([k, v]) => (
-          <div key={k}><dt>{k}</dt><dd className="tp-num">{typeof v === 'number' ? v.toLocaleString('en-US') : v || '0'}</dd></div>
-        ))}
-      </dl>
-    </div>
+// Two bars: today against an average day of the last 30.
+function MiniBars({ today, avg }) {
+  const max = Math.max(today, avg, 1)
+  const h = v => Math.max(3, Math.round((v / max) * 40))
+  return (
+    <svg className="dl-chart" viewBox="0 0 64 52" aria-hidden="true">
+      <rect className="dl-bar is-avg" x="8" y={46 - h(avg)} width="18" height={h(avg)} rx="5" style={{ '--i': 0 }} />
+      <rect className="dl-bar is-now" x="38" y={46 - h(today)} width="18" height={h(today)} rx="5" style={{ '--i': 1 }} />
+      <line className="dl-base" x1="2" x2="62" y1="47.5" y2="47.5" />
+    </svg>
   )
-  return <section className="fx-tile dl-stats" aria-label="Dialer numbers">{row('Today', d.today)}{row('Last 30 days', d.month)}</section>
+}
+// A rate ring: connects per dial, sales per connect (last 30 days).
+function MiniRing({ pct }) {
+  return (
+    <svg className="dl-chart is-ring" viewBox="0 0 52 52" aria-hidden="true" style={{ '--p': Math.min(100, pct) }}>
+      <circle className="dl-ring-bg" cx="26" cy="26" r="20" /><circle className="dl-ring-fg" cx="26" cy="26" r="20" pathLength="100" />
+      <text x="26" y="30" textAnchor="middle" className="tp-num">{pct}%</text>
+    </svg>
+  )
+}
+
+function Stats({ d }) {
+  const t = d.today || {}, m = d.month || {}
+  const avg = v => (v || 0) / 30
+  const rate = (a, b) => (b > 0 ? Math.round(((a || 0) / b) * 100) : 0)
+  const n = v => (v || 0).toLocaleString('en-US')
+  const tiles = [
+    { k: 'Dials', Icon: PhoneOutgoing, tone: 'blue', v: n(t.dials), chart: <MiniBars today={t.dials || 0} avg={avg(m.dials)} />, foot: <><b className="tp-num">{n(m.dials)}</b> in the last 30 days</>, key: 'Today vs. an average day' },
+    { k: 'Connects', Icon: PhoneCall, tone: 'teal', v: n(t.connects), chart: <MiniRing pct={rate(m.connects, m.dials)} />, foot: <><b className="tp-num">{n(m.connects)}</b> in the last 30 days</>, key: 'Pick up, last 30 days' },
+    { k: 'Talk time', Icon: Timer, tone: 'violet', v: talkTime(t.talk_secs), chart: <MiniBars today={t.talk_secs || 0} avg={avg(m.talk_secs)} />, foot: <><b className="tp-num">{talkTime(m.talk_secs)}</b> in the last 30 days</>, key: 'Today vs. an average day' },
+    { k: 'Sold', Icon: BadgeCheck, tone: 'green', v: n(t.sold), chart: <MiniRing pct={rate(m.sold, m.connects)} />, foot: <><b className="tp-num">{n(m.sold)}</b> in the last 30 days</>, key: 'Of the people you talked to' },
+  ]
+  return (
+    <section className="dl-stats" aria-label="Dialer numbers">
+      <header className="dl-sec-h"><b>Today</b><small>Charts compare with the last 30 days</small></header>
+      <div className="dl-stat-grid">
+        {tiles.map((x, i) => (
+          <article key={x.k} className={`fx-tile dl-stat is-${x.tone}`} style={{ '--i': i }}>
+            <header><span className="dl-stat-ic"><x.Icon size={15} aria-hidden="true" /></span><span>{x.k}</span></header>
+            <div className="dl-stat-b">
+              <b className="dl-stat-v tp-num">{x.v}</b>
+              <figure title={x.key} aria-label={x.key}>{x.chart}</figure>
+            </div>
+            <small className="dl-stat-f">{x.foot}</small>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 function Offer({ d, rx }) {
@@ -114,29 +160,80 @@ function ConnectCell({ onDone }) {
   )
 }
 
+const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '·'
+const mmss = s => { const x = Math.max(0, Math.floor(s)); const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), r = x % 60; return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(r).padStart(2, '0')}` }
+// Ticks once a second while `on` (the call timer and the lead's local time).
+function useTick(on) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [on])
+  return now
+}
+
 function LeadCard({ c }) {
+  const talking = c.status === 'connected'
+  const now = useTick(!!c.state || talking)
+  const theirTz = c.state ? inferTimezoneFromState(c.state) : null
+  const local = theirTz ? `${new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: theirTz })} ${timezoneAbbr(theirTz)}` : null
+  const secs = talking && c.connected_at ? (now - Date.parse(c.connected_at)) / 1000 : null
   const facts = [
-    c.state, c.age ? `Age ${c.age}` : null, c.mortgage_cents ? `Mortgage ${money0(c.mortgage_cents)}` : null,
+    c.age ? `Age ${c.age}` : null, c.mortgage_cents ? `Mortgage ${money0(c.mortgage_cents)}` : null,
     c.lead_date ? `Lead from ${c.lead_date}` : null, c.source || null,
   ].filter(Boolean)
   return (
-    <article className="dl-lead" aria-label={`On the line: ${c.name || 'your lead'}`}>
+    <article className={`dl-lead${talking ? ' is-talk' : ''}`} aria-label={`On the line: ${c.name || 'your lead'}`}>
       <header>
-        <b>{c.name || (c.status === 'dialing' && c.ringing > 1 ? `${c.ringing} leads` : 'Your lead')}</b>
-        {c.status === 'connected' ? <Chip tone="green">On the line</Chip> : c.status === 'dialing' ? <Chip tone="blue">Ringing</Chip> : <Chip tone="apricot">Call ended</Chip>}
+        <span className="dl-av" aria-hidden="true">{initials(c.name)}</span>
+        <span className="dl-lead-who">
+          <b>{c.name || 'Your lead'}</b>
+          <small className="dl-lead-type">{[leadTypeLabel(c.lead_type), c.campaign].filter(Boolean).join(' · ')}</small>
+        </span>
+        {talking ? <Chip tone="green">On the line</Chip> : <Chip tone="apricot">Call ended</Chip>}
       </header>
-      <small className="dl-lead-type">{[leadTypeLabel(c.lead_type), c.campaign].filter(Boolean).join(' · ')}</small>
-      {c.phone && <a className="dl-lead-ph tp-num" href={`tel:${c.phone}`}>{fmtPhone(c.phone)}</a>}
+      <dl className="dl-lead-info">
+        {c.state && <div><dt><MapPin size={13} aria-hidden="true" />State</dt><dd>{c.state}</dd></div>}
+        {local && <div><dt><Clock3 size={13} aria-hidden="true" />Their time</dt><dd className="tp-num">{local}</dd></div>}
+        {secs != null && <div className="is-timer"><dt><Timer size={13} aria-hidden="true" />On the call</dt><dd className="tp-num" data-testid="dialer-timer">{mmss(secs)}</dd></div>}
+        {c.phone && <div><dt><Phone size={13} aria-hidden="true" />Phone</dt><dd><a className="dl-lead-ph tp-num" href={`tel:${c.phone}`}>{fmtPhone(c.phone)}</a></dd></div>}
+      </dl>
       {facts.length > 0 && <ul className="dl-facts">{facts.map(f => <li key={f}>{f}</li>)}</ul>}
-      {c.status !== 'dialing' && (
-        <section className="dl-texts" aria-label="Past texts">
-          <b>Past texts</b>
-          {(c.texts || []).length === 0 ? <small>No texts with them yet.</small> : (
-            <ul>{c.texts.map((t, i) => <li key={i} className={t.from === 'them' ? 'is-them' : 'is-us'}><small>{t.from === 'them' ? 'They said' : 'We texted'}</small>{t.body}</li>)}</ul>
-          )}
-        </section>
-      )}
+      <section className="dl-texts" aria-label="Past texts">
+        <b>Past texts</b>
+        {(c.texts || []).length === 0 ? <small>No texts with them yet.</small> : (
+          <ul>{c.texts.map((t, i) => <li key={i} className={t.from === 'them' ? 'is-them' : 'is-us'}><small>{t.from === 'them' ? 'They said' : 'We texted'}</small>{t.body}</li>)}</ul>
+        )}
+      </section>
     </article>
+  )
+}
+
+// The four moments of a session, in order: we ring your phone (or your phone dials in), we dial, you're connected.
+const phaseOf = (s, c) => {
+  if (!s) return 'idle'
+  if (s.status === 'ringing_agent' || s.status === 'dial_wait') return 'ring'
+  if (c?.status === 'connected' || c?.status === 'completed') return 'talk'
+  if (s.status === 'paused') return 'paused'
+  return 'dial'
+}
+function Steps({ phase, app, phone }) {
+  const at = { ring: 0, dial: 1, paused: 1, talk: 2 }[phase] ?? 0
+  const list = [phone ? 'Your phone' : app ? 'Your phone dials in' : 'Ringing your phone', 'Dialing', 'Connected']
+  return (
+    <ol className="dl-steps" aria-label="Where the Dialer is">
+      {list.map((w, i) => (
+        <li key={w} className={i < at ? 'is-done' : i === at ? 'is-on' : ''} aria-current={i === at ? 'step' : undefined}>
+          <i aria-hidden="true">{i < at ? <Check size={12} strokeWidth={3} /> : i + 1}</i><span>{w}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+// The pulsing circle while we ring the agent or the leads.
+function Pulse({ Icon, count }) {
+  return (
+    <span className="dl-pulse" aria-hidden="true">
+      <i /><i /><i />
+      <span className="dl-pulse-c"><Icon size={26} />{count > 1 && <b className="tp-num">{count}</b>}</span>
+    </span>
   )
 }
 
@@ -176,6 +273,8 @@ export default function DialerPage({ phone = false }) {
   // The phone app keeps dialing in; on a computer we ring the agent's verified cell (P1143: the only way).
   const app = isNativeApp() || phone
   const via = app ? 'app' : 'desktop'
+  const phase = phaseOf(s, c)
+  const ready = d.ready || 0
   const start = () => run('start', async () => {
     setMissed(false); stopping.current = false
     const r = await rx.start(via)
@@ -193,57 +292,65 @@ export default function DialerPage({ phone = false }) {
       <DialerUsageBanner data={d} phone={false} />
       {!d.cell && <ConnectCell onDone={refresh} />}
       {!has ? <Offer d={d} rx={rx} /> : <>
-        <header className="dl-top">
-          <div className="dl-top-l">
-            <Meter d={d} />
-            <span className="dl-lines"><small>Up to {d.settings?.max_tries ?? 3} tries per lead, on different days</small></span>
-          </div>
-          <ZonePanel z={z} tz={tz} compact={phone} />
-        </header>
-
-        <section className={`fx-tile dl-live${s ? ' is-on' : ''}`} aria-live="polite">
-          {!s ? (
-            <div className="dl-start">
-              <p className="dl-ready"><b className="tp-num">{(d.ready || 0).toLocaleString('en-US')}</b> {d.ready === 1 ? 'person' : 'people'} ready to call now</p>
-              {missed && !app && <p className="bi-err" role="alert" data-testid="dialer-no-press"><TriangleAlert size={15} aria-hidden="true" />{NO_PRESS}</p>}
-              <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
-              {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
-              {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
-              <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
-                {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
-              </button>
-            </div>
-          ) : <>
-            <div className="dl-state">
-              <Chip tone={words?.tone || 'blue'}>{s.status === 'paused' ? 'Paused' : s.status === 'live' ? 'Dialing' : 'Connecting'}</Chip>
-              <span><b>{words?.title}</b><small>{words?.line}</small></span>
-            </div>
-            {s.status === 'dial_wait' && s.dial && <a className="tp-btn ov-ghost dl-dialin" href={`tel:${s.dial}`}><Smartphone size={15} aria-hidden="true" />Dial in again</a>}
-            {c && <LeadCard c={c} />}
-            {c && c.status !== 'dialing' && (
-              <div className="dl-out" role="group" aria-label="How did it go?">
-                {OUT.map(([k, label, Icon]) => (
-                  <button key={k} type="button" className="tp-btn ov-ghost" data-result={k} disabled={!!busy} onClick={() => tap(k)}><Icon size={15} aria-hidden="true" />{label}</button>
-                ))}
+        <div className="dl-top">
+          <section className={`fx-tile dl-hero is-${phase}`} aria-live="polite" data-phase={phase}>
+            {!s ? (
+              <div className="dl-start dl-swap" key="idle">
+                <span className="dl-eyebrow"><i aria-hidden="true" className={ready > 0 && !block ? 'is-live' : ''} />Ready to call now</span>
+                <p className="dl-ready"><b className="tp-num">{ready.toLocaleString('en-US')}</b><span>{ready === 1 ? 'person' : 'people'} ready to call now</span></p>
+                {missed && !app && <p className="bi-err" role="alert" data-testid="dialer-no-press"><TriangleAlert size={15} aria-hidden="true" />{NO_PRESS}</p>}
+                {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
+                {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
+                <div className="dl-go-row">
+                  <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
+                    {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
+                  </button>
+                  <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
+                </div>
               </div>
-            )}
-            {/* Pause and Stop always show while the Dialer is on. */}
-            <div className="dl-ctl">
-              {s.status === 'paused'
-                ? <button type="button" className="tp-btn ov-ghost" disabled={!!busy} onClick={() => run('resume', rx.resume, 'Dialing again')}><Play size={15} aria-hidden="true" />Resume</button>
-                : <button type="button" className="tp-btn ov-ghost" disabled={!!busy || s.status !== 'live'} onClick={() => run('pause', rx.pause, 'Paused. Nobody new is dialed')}><Pause size={15} aria-hidden="true" />Pause</button>}
-              <button type="button" className="tp-btn ov-ghost dl-stop" disabled={busy === 'stop'} onClick={() => { stopping.current = true; run('stop', rx.stop, 'Dialer stopped') }}><Square size={15} aria-hidden="true" />Stop</button>
-            </div>
-          </>}
-        </section>
-
-        <section className="fx-tile dl-camps" aria-label="Campaigns the Dialer calls">
-          <b>Campaigns</b>
-          <small>Switch a campaign to Dialer or Both on your Leads page to have us call it.</small>
-          <ul>{(d.campaigns || []).map(x => <li key={x.id}><span>{x.name}</span><Chip tone={x.mode === 'texts' ? 'stone' : 'blue'}>{MODES.find(([k]) => k === x.mode)?.[1] || 'Texts'}</Chip></li>)}</ul>
-        </section>
+            ) : <>
+              <Steps phase={phase} app={app} phone={phone} />
+              <div className="dl-swap" key={phase === 'talk' ? `talk-${c?.call_id}` : phase}>
+                {phase === 'talk' ? <LeadCard c={c} /> : (
+                  <div className="dl-state">
+                    {phase === 'paused' ? <span className="dl-still" aria-hidden="true"><Pause size={26} /></span>
+                      : <Pulse Icon={phase === 'ring' ? Smartphone : PhoneOutgoing} count={phase === 'dial' ? c?.ringing || 0 : 0} />}
+                    <span className="dl-state-t">
+                      <Chip tone={words?.tone || 'blue'}>{s.status === 'paused' ? 'Paused' : s.status === 'live' ? 'Dialing' : 'Connecting'}</Chip>
+                      <b>{words?.title}</b><small>{words?.line}</small>
+                      {phase === 'dial' && <small className="dl-left tp-num">{ready.toLocaleString('en-US')} more ready after this</small>}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {s.status === 'dial_wait' && s.dial && <a className="tp-btn ov-ghost dl-dialin" href={`tel:${s.dial}`}><Smartphone size={15} aria-hidden="true" />Dial in again</a>}
+              {c && c.status !== 'dialing' && (
+                <div className="dl-out" role="group" aria-label="How did it go?">
+                  {OUT.map(([k, label, Icon]) => (
+                    <button key={k} type="button" className="tp-btn ov-ghost" data-result={k} disabled={!!busy} onClick={() => tap(k)}><Icon size={16} aria-hidden="true" />{label}</button>
+                  ))}
+                </div>
+              )}
+              {/* Pause and Stop always show while the Dialer is on. */}
+              <div className="dl-ctl">
+                {s.status === 'paused'
+                  ? <button type="button" className="tp-btn ov-ghost" disabled={!!busy} onClick={() => run('resume', rx.resume, 'Dialing again')}><Play size={15} aria-hidden="true" />Resume</button>
+                  : <button type="button" className="tp-btn ov-ghost" disabled={!!busy || s.status !== 'live'} onClick={() => run('pause', rx.pause, 'Paused. Nobody new is dialed')}><Pause size={15} aria-hidden="true" />Pause</button>}
+                <button type="button" className="tp-btn ov-ghost dl-stop" disabled={busy === 'stop'} onClick={() => { stopping.current = true; run('stop', rx.stop, 'Dialer stopped') }}><Square size={15} aria-hidden="true" />Stop</button>
+              </div>
+            </>}
+            <Meter d={d} tries={d.settings?.max_tries ?? 3} />
+          </section>
+          <ZonePanel z={z} tz={tz} compact={phone} />
+        </div>
 
         <Stats d={d} />
+
+        <section className="fx-tile dl-camps" aria-label="Campaigns the Dialer calls" style={{ '--i': 4 }}>
+          <header className="dl-sec-h"><b>Campaigns</b><small>Switch a campaign to Dialer or Both on your Leads page to have us call it.</small></header>
+          <ul>{(d.campaigns || []).map(x => <li key={x.id} className={x.mode === 'texts' ? '' : 'is-on'}><i aria-hidden="true" /><span>{x.name}</span><Chip tone={x.mode === 'texts' ? 'stone' : 'blue'}>{MODES.find(([k]) => k === x.mode)?.[1] || 'Texts'}</Chip></li>)}</ul>
+        </section>
+
         <ManageDialer d={d} rx={rx} />
       </>}
       {prompt && (
