@@ -3,6 +3,18 @@
    (admin has 13), and the section never scrolls sideways (no horizontal scrollbar at the bottom of Settings). */
 .tp .fx-set .fx-ptabs { flex-wrap: wrap; overflow-x: visible; border-radius: 20px; row-gap: 4px; }
 .tp .fx-set .fx-ptabs .fx-ptab { flex: none; }
+/* P1154: the tab row must never shrink. .fx-panel is a scrolling flex column and .fx-ptabs has overflow-y: hidden
+   (flow.css), so its automatic min-height is 0: with a tall section the row squashed into a cut-off strip. Every
+   Settings tab row (agent, VA, admin) is held at its full height; src/p1154.test.js guards this rule. */
+.fx-set .fx-ptabs { flex: none; }
+/* …and on desktop, where the section scrolls inside the panel, the row stays pinned at the top of it so every tab
+   stays clickable while you scroll. Opaque fill (the section must not show through), matched to the glass panel's
+   on-screen tone per theme. top: -16px = the panel's measured top inset (scripts/p1154-shots.mjs checks it), so it
+   pins to the panel's top edge and nothing peeks out above it. */
+@media (min-width: 1000px) and (min-height: 620px) {
+  .fx-set .fx-ptabs { position: sticky; top: -16px; z-index: 2; background: color-mix(in srgb, var(--ov-hi) 12%, var(--sh-surface, var(--bg-surface))); }
+  :root[data-theme="light"] .fx-set .fx-ptabs { background: color-mix(in srgb, var(--ov-hi) 3%, var(--sh-surface, var(--bg-surface))); }
+}
 .tp .fx-set .fx-panel { overflow-x: hidden; }
 .tp .fx-set .fx-panel > .fx-form { min-width: 0; }
 
