@@ -1351,3 +1351,11 @@ button.fx-step:hover { color: var(--ov-hi); background: color-mix(in srgb, var(-
 /* P1123: the lead type on a lead card (boards with more than one type) */
 .fx-lcard .fx-lprod { font-size: 11px; font-weight: 600; color: var(--ov-mute); }
 .lc-types { margin-top: -4px; }
+
+/* P1147 */
+/* The scroll trap (Brayden, Dec 11): with the mouse over a filter row or a column, the wheel never reached the page.
+   1. A row that scrolls sideways (overflow-x: auto) also turns vertical scrolling on, so a 1px overflow made it catch
+      the wheel. Rows that scroll sideways now never scroll up and down.
+   2. A column that reaches its end hands the wheel back to the page instead of holding it (no overscroll contain). */
+.fx-fpills, .fx-ptabs, .fx .lc-stages, .fx-top .fx-tabs, .fx-board, .mx-stabs, .ma-seg.is-lanes, .ma-embed { overflow-y: hidden; }
+.fx-lane-b { overscroll-behavior-y: auto; }
