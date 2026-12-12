@@ -277,7 +277,8 @@ const HOVER = {
 }
 
 // One card per list: texted / replied / hot leads / booked / remaining. P1100: hot leads sit on top (HotLeads).
-export function ReactivationCards() {
+// P1147: the Campaigns tab passes hot={false} (Hot leads has its own tab) and an empty state for no campaigns yet.
+export function ReactivationCards({ hot = true, empty = null }) {
   const rx = useReactivation()
   const { lists = [] } = rx.useLists()
   const types = rx.useLeadTypes ? rx.useLeadTypes() : mergeLeadTypes(null)
@@ -288,7 +289,8 @@ export function ReactivationCards() {
     .reduce((m, l) => { const k = l.lead_type || 'mortgage_protection'; (m[k] = m[k] || []).push(l); return m }, {})).some(g => g.length > 1)
   return (
     <>
-      <HotLeads rx={rx} />
+      {hot && <HotLeads rx={rx} />}
+      {shown.length === 0 && empty}
       {shown.length > 0 && (rx.merge || shown.some(l => l.mode && l.mode !== 'texts')) && (
         <div className="rx-cards-bar">
           {shown.some(l => l.mode && l.mode !== 'texts') && <Link to={paths.dialer()} className="tp-btn ov-ghost sm"><PhoneOutgoing size={14} aria-hidden="true" />Open the Dialer</Link>}
@@ -316,7 +318,8 @@ const hotLead = h => {
   const [first, ...rest] = String(h.name || 'Your lead').trim().split(/\s+/)
   return { id: h.lead_id, first_name: first, last_name: rest.join(' '), phone: h.phone, state: h.state, city: h.city || '', hot: true, stage: 'hot', product: h.lead_type }
 }
-export function HotLeads({ rx: given }) {
+// P1147: on the Hot leads tab, empty = what shows when nobody is hot (elsewhere nothing shows).
+export function HotLeads({ rx: given, empty = null }) {
   const own = useReactivation()
   const rx = given || own
   const { leads = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
@@ -325,7 +328,7 @@ export function HotLeads({ rx: given }) {
   const [asking, setAsking] = useState({})
   const [prompt, setPrompt] = useState(null) // { h, start }
   const open = leads.filter(h => (h.status || 'hot') === 'hot' && !h.outcome)
-  if (!open.length && !prompt) return null
+  if (!open.length && !prompt) return empty
   const noAnswer = async h => {
     setBusy(h.lead_id)
     try { await rx.noAnswer(h.lead_id); note(`${h.name || 'They'}: back to the follow-up texts. If they reply wanting to talk, they’re hot again`) } catch (e) { note(e.message) } finally { setBusy(null) }

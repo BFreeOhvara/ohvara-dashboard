@@ -29,8 +29,10 @@ test('imported-list card is a glass tile; the block above the stage cards feeds 
   assert.match(read('./template/Reactivate.jsx'), /<article className="fx-tile rx-card">/)
   assert.doesNotMatch(read('./template/Reactivate.jsx'), /fx-card rx-card/)
   const leads = read('./template/screens/Leads.jsx')
-  const above = leads.split('className="lc-above"')[1].split('</div>\n\n')[0]
-  assert.match(above, /<ReactivationCards \/>[\s\S]*<AddLeadsCard compact \/>[\s\S]*<AddServicingCard[\s\S]*<LiveCalls/)
+  const above = leads.split('className="lc-above"')[1].split(/<\/div>\r?\n\r?\n/)[0]
+  // P1147: campaigns and live calls moved to their own tabs; All leads keeps the Add cards above its board.
+  assert.match(above, /<AddLeadsCard compact \/>[\s\S]*<AddServicingCard/)
+  assert.doesNotMatch(above, /<ReactivationCards|<LiveCalls/)
   assert.match(leads, /ref=\{liveRef\} className="lc-above"/)
   assert.match(read('./template/leads873.css'), /\.fx-leads > \.lc-above \{ flex: none;/)
 })

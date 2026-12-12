@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, PhoneIncoming } from 'lucide-react'
-import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings } from '../data'
+import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings, useReactivation } from '../data'
 import { whenBoth, theirTime } from './zoneTime'
 import { CantMakeIt } from '../screens/Calendar'
 import { useNote } from '../kit'
@@ -11,7 +11,10 @@ import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, loc
 import { agentCallTask, atLabel, clockNow, timeLabel, dayLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
-import { ReactivationCards } from '../Reactivate'
+import { ReactivationCards, HotLeads } from '../Reactivate'
+import { LiveSwitchPanel } from '../LiveToggle'
+import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers } from '../leadsTabs1147'
+import '../leads1147.css'
 import { usd } from '../motion'
 import { paths } from '../paths'
 import { targetOf } from '../../lib/deedstoneCall'
@@ -59,71 +62,134 @@ export default function ALeads() {
   // P1002: the desktop's five lanes (Booked · No show · Follow up · Not interested · Sold). A lead that needs its result
   // sits in Booked with its Mark button; live calls and imported lists are pinned above the lanes, as on the desktop.
   const shown = useMemo(() => leads.filter(l => leadMatches(l, q)), [leads, q])
-  const live = useMemo(() => liveCalls(shown), [shown])
   const staged = useMemo(() => shown.map(l => ({ l, lane: laneOfLead(l), stage: stageOf(l, now) })).filter(x => x.lane), [shown, now])
   const counts = Object.fromEntries(LANES.map(s => [s.key, staged.filter(x => x.lane === s.key).length]))
   const lane = LANE_FROM[params.get('stage') || params.get('lane')] || 'booked'
   const info = LANES.find(s => s.key === lane)
   const rows = staged.filter(x => x.lane === lane).sort((a, b) => (b.stage === 'mark') - (a.stage === 'mark'))
   const pick = k => setParams(prev => { const p = new URLSearchParams(prev); p.set('stage', k); p.delete('lane'); return p }, { replace: true })
+  // P1147: Hot leads · Campaigns · Live transfers · All leads as one row of pills (leadsTabs1147.js). The status lanes,
+  // search and spend live only on All leads.
+  const rx = useReactivation()
+  const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
+  const { lists = [] } = rx.useLists()
+  const hotN = openHot(hotRows).length
+  const [tab, pickTab] = useLeadsTab(params, setParams, hotN)
+  const tabN = { hot: badge(hotN), campaigns: badge(liveCampaigns(lists).length), live: badge(transfers(leads).length), all: badge(leads.length) }
+  const ltabs = useRef(null)
+  const lt = useEdgeFade(ltabs, [tab])
+  useStretchPill(ltabs, { activeKey: tab, selector: 'button.is-on' })
+  const pinned = useMemo(() => liveCalls(leads), [leads])
+  const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
   const seg = useRef(null)
-  const { fade, onScroll } = useEdgeFade(seg, [lane]) // P1015: a soft fade on the side with more lanes
-  useStretchPill(seg, { activeKey: lane, selector: 'button.is-on' })
+  const { fade, onScroll } = useEdgeFade(seg, [lane, tab]) // P1015: a soft fade on the side with more lanes
+  useStretchPill(seg, { activeKey: `${tab}:${lane}`, selector: 'button.is-on' })
   useEffect(() => {
-    // Scroll the lane strip only: scrollIntoView would also slide the whole page strip (.ma-viewport) sideways.
-    const box = seg.current, on = box?.querySelector('button.is-on')
-    if (box && on) box.scrollLeft = Math.max(0, on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2)
-  }, [lane])
+    // Scroll the strips only: scrollIntoView would also slide the whole page strip (.ma-viewport) sideways.
+    for (const box of [seg.current, ltabs.current]) {
+      const on = box?.querySelector('button.is-on')
+      if (box && on) box.scrollLeft = Math.max(0, on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2)
+    }
+  }, [lane, tab])
   const dl = deliveredOf({ booked: bill.booked, live: bill.live || 0 })
 
   return (
-    <div className="ma-tabpage">
+    <div className="ma-tabpage" data-tab={tab}>
       <div className="ma-top ma-rise">
         <span className="ma-grow"><h1>Leads</h1><small>{dl.total} sent to you this week</small></span>
-        <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>
-        {has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
+        {tab === 'campaigns' && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
+        {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
       </div>
 
-      <label className="ma-search is-small ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
-
-      {/* P1002: pinned above the lanes, as on the desktop: imported lists, then live calls */}
-      <div className="ma-embed ma-pinned"><ReactivationCards /></div>
-      {live.length > 0 && (
-        <section className="ma-live" aria-label={`Live calls, ${live.length}`}>
-          {live.map(l => <LiveCard key={l.id} l={l} />)}
-        </section>
-      )}
-
-      <div className={`ma-seg is-stages is-lanes ma-rise${fade}`} style={rise(1)} role="tablist" aria-label="Lead status" ref={seg} onScroll={onScroll}>
-        {LANES.map(s => (
-          <button key={s.key} type="button" role="tab" aria-selected={lane === s.key} className={`is-${LANE_TONE[s.key]}${lane === s.key ? ' is-on' : ''}`} onClick={() => pick(s.key)}>
-            {s.label} <span>{counts[s.key]}</span>
+      <div className={`ma-seg is-lanes ma-ltabs ma-rise${lt.fade}`} role="tablist" aria-label="Leads" ref={ltabs} onScroll={lt.onScroll}>
+        {LEADS_TABS.map(([key, name]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : undefined} onClick={() => tab !== key && pickTab(key)}>
+            {name}{tabN[key] != null && <span>{tabN[key]}</span>}
           </button>
         ))}
       </div>
-      <div className="ma-hintrow ma-rise" style={rise(1)}>
-        <p>{info.explain}</p>
-      </div>
 
-      <ul className="ma-cards ma-rise" style={rise(2)} key={lane}>
-        {rows.map(({ l, stage: st }, i) => {
-          const tone = st === 'mark' ? TONE.mark : LANE_TONE[lane]
-          return (
-            <li key={l.id} className={`ma-lead is-${tone}`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
-              <Link to={paths.lead(l.id)} state={{ tab: 'leads' }} className="ma-lead-open">
-                <Ini name={nameOf(l)} />
-                <span className="ma-grow"><b>{nameOf(l)}</b><small className="is-when">{whenOf(l, st)}</small><small>{placeOf(l)}</small></span>
-              </Link>
-              {st === 'mark'
-                ? <button type="button" className="ma-mark ma-press" onClick={() => app.markLead(l)}>Mark</button>
-                : <span className="ma-tag">{st === 'lost' ? info.label : TAG[st] || info.label}</span>}
-            </li>
-          )
-        })}
-      </ul>
-      {!rows.length && <p className="ma-empty">{q.trim() ? 'No lead matches that search.' : info.empty}</p>}
-      <AddLeadsCard compact className="ma-suggest" />
-      <AddServicingCard leads={leads} className="ma-suggest" />
+      {tab === 'hot' && (
+        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Hot leads">
+          <HotLeads rx={rx} empty={<p className="ma-empty is-box"><b>No hot leads right now</b>When someone from your campaigns replies wanting to talk, they show here. Call them fast.</p>} />
+        </div>
+      )}
+
+      {tab === 'campaigns' && (
+        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Campaigns">
+          <ReactivationCards hot={false} empty={<p className="ma-empty is-box"><b>No campaigns yet</b>Tap Import to add a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads.</p>} />
+        </div>
+      )}
+
+      {tab === 'live' && (
+        <section className="ma-lpanel" role="tabpanel" aria-label="Live transfers">
+          <div className="ma-empty is-glass ma-lswitch"><LiveSwitchPanel /></div>
+          {pinned.length > 0 && (
+            <section className="ma-live" aria-label={`Live calls, ${pinned.length}`}>
+              {pinned.map(l => <LiveCard key={l.id} l={l} />)}
+            </section>
+          )}
+          <p className="ma-cap is-out">Transfer history</p>
+          {past.length
+            ? (
+              <ul className="ma-cards">
+                {past.map((l, i) => {
+                  const st = stageOf(l, now)
+                  const ln = laneOfLead(l)
+                  return (
+                    <li key={l.id} className={`ma-lead is-${st === 'mark' ? TONE.mark : LANE_TONE[ln] || 'mute'}`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
+                      <Link to={paths.lead(l.id)} state={{ tab: 'leads' }} className="ma-lead-open">
+                        <Ini name={nameOf(l)} />
+                        <span className="ma-grow"><b>{nameOf(l)}</b><small className="is-when">{whenOf(l, st)}</small><small>{placeOf(l)}</small></span>
+                      </Link>
+                      {st === 'mark'
+                        ? <button type="button" className="ma-mark ma-press" onClick={() => app.markLead(l)}>Mark</button>
+                        : <span className="ma-tag">{TAG[st] || LANES.find(s => s.key === ln)?.label || 'Live call'}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )
+            : <p className="ma-empty is-box"><b>No live transfers yet</b>While Taking live transfers is on, our AI caller rings your phone with people ready to talk. Each call shows here.</p>}
+        </section>
+      )}
+
+      {tab === 'all' && (
+        <section className="ma-lpanel" role="tabpanel" aria-label="All leads">
+          <label className="ma-search is-small ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
+
+          <div className={`ma-seg is-stages is-lanes ma-rise${fade}`} style={rise(1)} role="tablist" aria-label="Lead status" ref={seg} onScroll={onScroll}>
+            {LANES.map(s => (
+              <button key={s.key} type="button" role="tab" aria-selected={lane === s.key} className={`is-${LANE_TONE[s.key]}${lane === s.key ? ' is-on' : ''}`} onClick={() => pick(s.key)}>
+                {s.label} <span>{counts[s.key]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ma-hintrow ma-rise" style={rise(1)}>
+            <p>{info.explain}</p>
+          </div>
+
+          <ul className="ma-cards ma-rise" style={rise(2)} key={lane}>
+            {rows.map(({ l, stage: st }, i) => {
+              const tone = st === 'mark' ? TONE.mark : LANE_TONE[lane]
+              return (
+                <li key={l.id} className={`ma-lead is-${tone}`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
+                  <Link to={paths.lead(l.id)} state={{ tab: 'leads' }} className="ma-lead-open">
+                    <Ini name={nameOf(l)} />
+                    <span className="ma-grow"><b>{nameOf(l)}</b><small className="is-when">{whenOf(l, st)}</small><small>{placeOf(l)}</small></span>
+                  </Link>
+                  {st === 'mark'
+                    ? <button type="button" className="ma-mark ma-press" onClick={() => app.markLead(l)}>Mark</button>
+                    : <span className="ma-tag">{st === 'lost' ? info.label : TAG[st] || info.label}</span>}
+                </li>
+              )
+            })}
+          </ul>
+          {!rows.length && <p className="ma-empty">{q.trim() ? 'No lead matches that search.' : info.empty}</p>}
+          <AddLeadsCard compact className="ma-suggest" />
+          <AddServicingCard leads={leads} className="ma-suggest" />
+        </section>
+      )}
 
       <SpendSheet open={spend} onClose={() => setSpend(false)} />
     </div>

@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, Inbox, CalendarX2, CalendarClock, Lock } from 'lucide-react'
-import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments } from '../data'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, Inbox, CalendarX2, CalendarClock, Lock, Flame, Megaphone } from 'lucide-react'
+import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
-import { Avatar, Chip, Drawer, Empty, useNote } from '../kit'
+import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
 import { stageChip, OutcomeDrawer, OutcomePrompt, NoShowUndo } from '../LeadOutcome'
 import { RecordDrawer, Block } from '../Record'
 import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
 import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
-import { agentStatusOf, agentStatus, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
+import { agentStatusOf, agentStatus, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, liveAt, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
 import { LiveCalls } from '../LiveCall'
 import { useResultDrag } from '../ResultDrag'
 import { canDrag, DRAG_REFUSED } from '../leadDrag'
@@ -22,7 +22,10 @@ import { FirstRun } from '../DataState'
 import '../leads873.css'
 import '../p878.css'
 import { FilterPills } from '../FilterPills'
-import { ReactivateDrawer, ReactivationCards } from '../Reactivate'
+import { ReactivateDrawer, ReactivationCards, HotLeads } from '../Reactivate'
+import { LiveSwitchPanel } from '../LiveToggle'
+import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers } from '../leadsTabs1147'
+import '../leads1147.css'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { useProducts } from '../useProducts'
@@ -237,20 +240,13 @@ export default function Leads() {
   const [react, setReact] = useState(() => params.get('react') === '1')
   const { has } = useProducts()
   const closeReact = () => { setReact(false); if (params.get('react')) { const p = new URLSearchParams(params); p.delete('react'); setParams(p, { replace: true }) } }
-  // P924: no Closed on Leads. A lead that never reached the agent is never on their side (useSampleLeads).
-  const ALL = LANES
-  const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
-  const n = q.trim().toLowerCase()
-  // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
-  const types = [...new Map(leads.filter(l => l.productKey).map(l => [l.productKey, l.product])).entries()]
-  const typeKey = types.some(([k]) => k === params.get('type')) ? params.get('type') : 'all'
-  const shown = leads.filter(l => (typeKey === 'all' || l.productKey === typeKey) && (!n || `${l.first_name} ${l.last_name} ${l.city} ${l.phone}`.toLowerCase().includes(n)))
-  const live = liveCalls(shown)
-  const liveRef = useLiveRoom()
-  const inLane = (lane, l) => agentStatusOf(l) === lane.key
-  const result = l => navigate(`${paths.lead(l.id)}?outcome=1`)
-  // P1126: no status chips; the board's columns already split by status. Only the lead type chips filter.
-  const lanes = ALL
+  // P1147: four tabs (leadsTabs1147.js). The badges count what each tab holds.
+  const rx = useReactivation()
+  const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
+  const { lists = [] } = rx.useLists()
+  const hotN = openHot(hotRows).length
+  const [tab, pickTab] = useLeadsTab(params, setParams, hotN)
+  const counts = { hot: badge(hotN), campaigns: badge(liveCampaigns(lists).length), live: badge(transfers(leads).length), all: badge(leads.length) }
   const money = usd()
   // P978: a drop opens the same result prompt the Mark result button opens, started on that result (Sold: the submit
   // step; Follow up: the day; No show: the rebook text with its Undo; Not interested: one tap). A refused drop says so.
@@ -259,32 +255,90 @@ export default function Leads() {
   const { ui: dragUi, grab } = useResultDrag({ onDrop: (l, r) => setAsked({ id: l.id, start: r }), onRefuse: () => note(DRAG_REFUSED) })
   const askedLead = asked && leads.find(x => x.id === asked.id)
   const undoing = leads.filter(l => l.undo && l.id !== id)
-  let card = 0
+  const result = l => navigate(`${paths.lead(l.id)}?outcome=1`)
+  const label = LEADS_TABS.find(([k]) => k === tab)[1]
   return (
-    <div className="tp-page fx-page fx-leads">
-      <div className="fx-tools">
-        <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} /></label>
+    <div className="tp-page fx-page fx-leads" data-tab={tab}>
+      <div className="fx-tools lc-tabbar">
+        <PillTabs label="Leads" className="fx-ptabs lc-tabs" itemClass="fx-ptab" value={tab} onChange={pickTab}
+          items={LEADS_TABS.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
         <span className="tp-grow" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
-        <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>
-        {has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
+        {tab === 'campaigns' && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>}
+        {tab === 'all' && has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
       </div>
 
-      {/* P968: everything above the status pills (imported lists, Add cards, live calls) sits in one block whose height is
-          handed to the page (useLiveRoom), so the stage columns below keep their full height and the window scrolls */}
+      <section className="lc-panel" role="tabpanel" aria-label={label}>
+        {tab === 'hot' && <HotLeads rx={rx} empty={<FirstRun icon={Flame} title="No hot leads right now" sub="When someone from your campaigns replies wanting to talk, they show here with Call and their result buttons. Call them fast." />} />}
+
+        {tab === 'campaigns' && (
+          <ReactivationCards hot={false} empty={(
+            <FirstRun icon={Megaphone} title="No campaigns yet" sub="Import a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads.">
+              <button type="button" className="tp-primary sm fx-accent" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>
+            </FirstRun>
+          )} />
+        )}
+
+        {tab === 'live' && <LiveTransfers leads={leads} onResult={result} />}
+
+        {tab === 'all' && <AllLeads leads={leads} q={q} setQ={setQ} params={params} setParams={setParams} dragUi={dragUi} grab={grab} onResult={result} />}
+      </section>
+
+      {askedLead && <OutcomePrompt lead={askedLead} start={asked.start} onClose={() => setAsked(null)} />}
+      {undoing.length > 0 && <div className="ldg-undo">{undoing.map(l => <NoShowUndo key={l.id} lead={l} />)}</div>}
+      {id && (source === 'sample' || leads.some(l => l.id === id)) && <LeadDrawer id={id} onClose={() => navigate(paths.leads())} />}
+      <SpendDrawer open={spend} onClose={() => setSpend(false)} />
+      <ReactivateDrawer open={react} onClose={closeReact} />
+    </div>
+  )
+}
+
+// P1147 — Live transfers: the switch, the calls waiting for a result (ringing first), then every past transfer.
+function LiveTransfers({ leads, onResult }) {
+  const pinned = liveCalls(leads)
+  const past = transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a)))
+  return (
+    <>
+      <section className="fx-tile lc-switch" aria-label="Taking live transfers"><LiveSwitchPanel /></section>
+      <LiveCalls calls={pinned} />
+      <h2 className="lc-h lc-hist-h">Transfer history</h2>
+      {past.length
+        ? <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
+        : <FirstRun icon={PhoneForwarded} title="No live transfers yet" sub="While Taking live transfers is on, our AI caller rings your phone with people ready to talk. Each call shows here." />}
+    </>
+  )
+}
+const NO_GRAB = () => {}
+
+// P1147 — All leads: search, the lead type filter and the status board. The filters live only here.
+function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult }) {
+  // P924: no Closed on Leads. A lead that never reached the agent is never on their side (useSampleLeads).
+  const lanes = LANES
+  const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
+  const n = q.trim().toLowerCase()
+  // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
+  const types = [...new Map(leads.filter(l => l.productKey).map(l => [l.productKey, l.product])).entries()]
+  const typeKey = types.some(([k]) => k === params.get('type')) ? params.get('type') : 'all'
+  const shown = leads.filter(l => (typeKey === 'all' || l.productKey === typeKey) && (!n || `${l.first_name} ${l.last_name} ${l.city} ${l.phone}`.toLowerCase().includes(n)))
+  const liveRef = useLiveRoom()
+  const inLane = (lane, l) => agentStatusOf(l) === lane.key
+  let card = 0
+  return (
+    <>
+      <div className="fx-tools lc-filters">
+        <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} /></label>
+        {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
+          items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
+      </div>
+
+      {/* P968: the blocks above the board sit in one block whose height is handed to the page (useLiveRoom), so the
+          status columns keep their full height and the window scrolls */}
       <div ref={liveRef} className="lc-above">
-        <ReactivationCards />
         <AddLeadsCard compact />
         {/* P1119: what the agent's lead spend brought in, 7 or 30 days (real data only) */}
-        {has('leads') && <FreshLeadsCard />}
+        <FreshLeadsIf />
         <AddServicingCard leads={leads} />
-        {/* P910: live calls pinned on top, ringing first, each with Sold · Follow up · Not interested. P917: the board
-            keeps its full size below them and the page scrolls */}
-        <div className="lc-live"><LiveCalls calls={live} onGrab={grab} /></div>
       </div>
-
-      {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
-        items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
 
       {leads.length === 0 && <FirstRun icon={Inbox} title="Your leads show here" sub="Each lead lands here the moment it comes in. Our AI caller calls it within seconds, books it on your calendar or rings you live, and you see every step." />}
       <div className={`fx-board lc-board${lanes.length === 1 ? ' is-one' : ''}${dragUi ? ' is-dragging' : ''}`} style={{ '--lanes': lanes.length }} role="region" aria-label="Leads by stage">
@@ -294,21 +348,19 @@ export default function Leads() {
             <section key={lane.key} data-lane={lane.key} className={`fx-lane is-${lane.tone}${dragUi ? (dragUi.lanes.includes(lane.key) ? ' is-target' : ' is-nodrop') : ''}${dragUi?.over === lane.key ? ' is-over' : ''}`} style={{ '--i': li }} aria-label={`${lane.label}, ${rows.length}`}>
               <header className="fx-lane-h"><i aria-hidden="true" /><b>{lane.label}</b><span>{rows.length}</span></header>
               <div className="fx-lane-b">
-                {rows.map(l => <LeadCard key={l.id} l={l} i={card++} onResult={result} onGrab={grab} showType={types.length > 1} />)}
+                {rows.map(l => <LeadCard key={l.id} l={l} i={card++} onResult={onResult} onGrab={grab} showType={types.length > 1} />)}
                 {rows.length === 0 && <Empty title="Nothing here" sub={n ? 'No lead matches that search.' : lane.empty} />}
               </div>
             </section>
           )
         })}
       </div>
-
-      {askedLead && <OutcomePrompt lead={askedLead} start={asked.start} onClose={() => setAsked(null)} />}
-      {undoing.length > 0 && <div className="ldg-undo">{undoing.map(l => <NoShowUndo key={l.id} lead={l} />)}</div>}
-      {id && (source === 'sample' || leads.some(l => l.id === id)) && <LeadDrawer id={id} onClose={() => navigate(paths.leads())} />}
-      <SpendDrawer open={spend} onClose={() => setSpend(false)} />
-      <ReactivateDrawer open={react} onClose={closeReact} />
-    </div>
+    </>
   )
+}
+function FreshLeadsIf() {
+  const { has } = useProducts()
+  return has('leads') ? <FreshLeadsCard /> : null
 }
 
 // The daily lead spend, from the Leads page: the same sliders as Billing. Sample only, nothing is charged.

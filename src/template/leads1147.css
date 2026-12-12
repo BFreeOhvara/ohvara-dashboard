@@ -1,0 +1,34 @@
+/* P1147 — Leads as four tabs (Hot leads · Campaigns · Live transfers · All leads) and the scroll trap fix.
+   Tokens only (DESIGN.md). */
+
+/* The tab bar: Admin › Agents' pill tabs, with the tab's own button on the right. */
+.fx-leads > .lc-tabbar { flex: none; }
+.fx-leads .lc-tabs { flex: 0 1 auto; }
+
+/* Each tab is one panel; on All leads it passes the window-height layout down to the board. */
+.fx-leads > .lc-panel { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--tp-gap); }
+.lc-panel > .fx-tools { flex: none; }
+.lc-panel .lc-filters .fx-find { flex: 0 1 320px; }
+.lc-panel .lc-filters .lc-types { flex: 0 1 auto; }
+
+/* Only All leads holds still at the window's height (its columns scroll inside). The other tabs are plain pages that
+   grow with what they hold and scroll the window. */
+@media (min-width: 1000px) and (min-height: 620px) {
+  html .fx.tp-app.is-leads:has(.fx-leads[data-tab]:not([data-tab="all"])) { height: auto; min-height: 100vh; overflow: visible; }
+}
+
+/* Live transfers: the switch, then the history as cards. */
+.lc-switch { flex: none; max-width: 560px; padding: 16px 18px; }
+.lc-hist-h { flex: none; margin-top: 4px; }
+.lc-hist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-content: start; }
+.lc-hist > * { min-width: 0; }
+.lc-panel > .lv-pin { margin-bottom: 0; }
+
+/* Phone (ALeads): the four tabs as one row of pills (the lane strip's look), then each tab's panel. */
+.ma-seg.ma-ltabs { margin: 0 0 14px; }
+.ma-lpanel { display: block; min-width: 0; }
+.ma-empty.ma-lswitch { text-align: left; padding: 14px 16px; margin: 0 0 14px; color: var(--ma-ink); }
+
+/* All leads: the Add cards sit above the board (leads873.css's .lc-above rules, now one level down in the panel). */
+.lc-panel > .lc-above { flex: none; display: flex; flex-direction: column; gap: inherit; min-width: 0; }
+.lc-panel > .lc-above:not(:has(> :not(:empty))) { display: none; }
