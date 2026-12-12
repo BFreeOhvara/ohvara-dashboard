@@ -54,9 +54,9 @@ const PHONE = { overview: MOverview, leads: MLeads, lead: MLeads, calendar: MCal
 // P1114: Submit a sale and Clients need paid servicing (Servicing, or Leads which includes it); until then they show
 // the Start Servicing card. The rule is portalAccess.js gateView ('servicing'); invited agents never see it.
 const NEEDS_SERVICING = new Set(['submit', 'clients', 'client'])
-function ServicingGate({ children }) {
+function ServicingGate({ children, page }) {
   const { view } = usePortal()
-  return view === 'servicing' ? <ServicingNeeded /> : children
+  return view === 'servicing' ? <ServicingNeeded page={page} /> : children
 }
 
 export default function AgentShell({ account }) {
@@ -83,7 +83,7 @@ export default function AgentShell({ account }) {
                 if (key === 'requestService') return <Route key={key} path={path} element={<Navigate to={SHELL_ROUTES.clients} replace />} />
                 // Screens read the id as :id (the /template routes); the real client URL calls it :clientId.
                 const page = <Pick d={Screen} m={Screen === NativeBilling ? NativeBilling : PHONE[key]} />
-                return <Route key={key} path={path.replace(':clientId', ':id')} element={NEEDS_SERVICING.has(key) ? <ServicingGate>{page}</ServicingGate> : page} />
+                return <Route key={key} path={path.replace(':clientId', ':id')} element={NEEDS_SERVICING.has(key) ? <ServicingGate page={key === 'submit' ? 'submit' : 'clients'}>{page}</ServicingGate> : page} />
               })}
             </Route>
             <Route path="*" element={<Navigate to={SHELL_ROUTES.overview} replace />} />

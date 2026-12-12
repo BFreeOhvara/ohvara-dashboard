@@ -1231,12 +1231,14 @@ button.fx-step:hover { color: var(--ov-hi); background: color-mix(in srgb, var(-
 .tp-layer.is-leaving .tp-sheet { animation: fx-drawer-out .22s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; } /* the layer is portaled outside .fx: no --fx-ease there */
 .tp-layer.is-leaving .tp-sheet.is-center { animation-name: fx-pal-out; }
 .tp-layer.is-leaving .tp-scrim { animation: fx-fade-out .22s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-.fx-menu-layer.is-leaving { pointer-events: none; }
+.fx-menu-layer.is-leaving, .fx-pal-layer.is-leaving { pointer-events: none; }
+.fx-pal-layer.is-leaving .fx-pal { animation: fx-pal-out .2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; } /* P1150: search plays out like the other pop-ups */
 .fx-menu-layer.is-leaving .fx-menu { animation: fx-menu-out .2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 .tp-sheet-h .fx-x { flex: none; }
 @media (max-width: 999.98px) {
   .tp-layer.is-leaving .tp-sheet { animation-name: fx-sheet-out; }
   .fx-menu-layer.is-leaving .fx-menu { animation-name: fx-sheet-out; }
+  .fx-pal-layer.is-leaving .fx-pal { animation-name: fx-pal-out; }
 }
 @keyframes fx-pal-out { to { transform: translateY(-8px) scale(.97); opacity: 0; } }
 @keyframes fx-menu-out { to { transform: scale(.94); opacity: 0; } }

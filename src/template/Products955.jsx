@@ -468,7 +468,22 @@ export function StartLeadsCard({ className = '' }) {
 
 // P1114: Submit a sale and Clients need Servicing (P1116: on price book v4 Leads no longer includes it). Shown in their
 // place until one is paid.
-export function ServicingNeeded() {
+export function ServicingNeeded({ page = 'submit' }) {
+  // P1150: Clients without Servicing is a short card, not a sales pitch: Clients is for servicing, and the policies
+  // they sold already live in Leads › Sold.
+  if (page === 'clients') {
+    return (
+      <div className="tp-page fx-page">
+        <FirstRun icon={ShieldCheck} title="Clients is for servicing."
+          sub="We call your clients, handle changes and save cancellations.">
+          <div className="tp-row tp-wrap">
+            <StartLink product="servicing" className="tp-primary fx-accent">Add servicing</StartLink>
+          </div>
+          <Link to={`${paths.leads()}?tab=all&stage=sold`} className="tp-link" data-sold-link>Looking for policies you’ve sold? See Leads › Sold</Link>
+        </FirstRun>
+      </div>
+    )
+  }
   return (
     <div className="tp-page fx-page">
       <FirstRun icon={ShieldCheck} title="Start Servicing to submit sales"

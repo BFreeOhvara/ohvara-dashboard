@@ -7,6 +7,7 @@ import { stageChip } from './LeadOutcome'
 import { clientStatus } from '../lib/clientCheck.js'
 import { useClientStatusOf } from './checkSettings'
 import { paths } from './paths'
+import { still } from './motion'
 
 // The search palette: Ctrl/⌘K or the rail's Search. Centred over a dimmed, blurred page; results grouped
 // (Clients, Leads, Policies, Pages) with the typed letters marked. Keyboard first: ↑ ↓ to move, Enter to open, Esc.
@@ -21,9 +22,20 @@ function Mark({ text, q }) {
 
 // `rows` (optional): { clients, leads, policies } already shaped as palette rows, for a shell with real data
 // (the Fulfillment shell, src/fulshell). Without it the sample clients and leads are searched.
-export default function Palette({ onClose, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages' }) {
+export default function Palette({ onClose: onDone, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages' }) {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
+  // P1150: it plays its way out (scrim fades, card lifts and shrinks, ~200ms) on click-outside, Esc, the esc key
+  // and picking a result, then tells the shell it's gone. Reduced motion: at once.
+  const [leaving, setLeaving] = useState(false)
+  const timer = useRef(null)
+  const onClose = () => {
+    if (timer.current) return
+    if (still()) { onDone(); return }
+    setLeaving(true)
+    timer.current = setTimeout(onDone, 200)
+  }
+  useEffect(() => () => clearTimeout(timer.current), [])
   const navigate = useNavigate()
   const input = useRef(null)
   const list = useRef(null)
@@ -60,7 +72,7 @@ export default function Palette({ onClose, pages, rows: given = null, placeholde
     else if (e.key === 'Enter' && flat[at]) { e.preventDefault(); pick(flat[at]) }
   }
   return createPortal(
-    <div className="tp fx-layer fx-pal-layer" role="presentation" onKeyDown={onKey}>
+    <div className={`tp fx-layer fx-pal-layer${leaving ? ' is-leaving' : ''}`} role="presentation" onKeyDown={onKey}>
       <button type="button" className="fx-scrim tp-bare" aria-label="Close search" tabIndex={-1} onClick={onClose} />
       <section className="fx-pal" role="dialog" aria-modal="true" aria-label="Search">
         <label className="fx-pal-in">
