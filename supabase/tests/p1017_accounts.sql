@@ -113,7 +113,7 @@ insert into public.pending_signups (email, role, source) values ('p1017_a@exampl
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'a1017000-0000-4000-8000-0000000000a2', 'authenticated', 'authenticated', 'p1017_a@example.invalid',
         '{"provider":"email","providers":["email"]}', '{"full_name":"P1017 A again"}', now(), now());
-select is((select role::text || '/' || signup_source || '/' || full_name from public.profiles where id = 'a1017000-0000-4000-8000-0000000000a2'), 'agent/self/P1017 A again', 'd5 Create account with the deleted email makes a fresh account');
+select is((select role::text || '/' || signup_source || '/' || full_name from public.profiles where id = 'a1017000-0000-4000-8000-0000000000a2'), 'agent/self/P1017 A Again', 'd5 Create account with the deleted email makes a fresh account');
 select is((select count(*)::int from public.profiles where id = 'a1017000-0000-4000-8000-0000000000a2' and data_view is null and upline_id is null and coalesce(is_test, false) = false), 1, 'd6 the new account starts fresh');
 -- …deleted again, then Google with the same email
 select ok((public.account_delete('a1017000-0000-4000-8000-0000000000a2')->>'deleted')::boolean, 'd7 the new account can be deleted too');

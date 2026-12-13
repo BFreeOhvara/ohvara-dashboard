@@ -101,3 +101,15 @@ export async function acceptTerms() {
   if (error) throw error
   forgetTermsAgreed()
 }
+
+// P1162: Google / Apple from an invite. /join keeps the invite's token here before leaving; whichever page the sign-in
+// comes back to (/login on the web) sends them back to /join?t=… to take the invite as the new account. One hour.
+const INVITE = 'ohvara-invite-oauth'
+export function holdInviteToken(token) { try { localStorage.setItem(INVITE, JSON.stringify({ token, at: Date.now() })) } catch { /* blocked */ } }
+export function pendingInviteToken() {
+  try {
+    const v = JSON.parse(localStorage.getItem(INVITE) || 'null')
+    return v?.token && Date.now() - v.at < 60 * 60e3 ? String(v.token) : ''
+  } catch { return '' }
+}
+export function forgetInviteToken() { try { localStorage.removeItem(INVITE) } catch { /* blocked */ } }

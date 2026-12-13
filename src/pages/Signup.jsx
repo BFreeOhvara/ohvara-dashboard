@@ -1,12 +1,12 @@
 import { useState, useRef } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { User, Mail, Lock, ArrowRight, Loader2, Check, Clock, Info } from 'lucide-react'
+import { User, Mail, Lock, Phone as PhoneIco, ArrowRight, Loader2, Check, Clock, Info } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { isNativeApp } from '../lib/native'
 import { fetchSignupOpen, useSignupOpen } from '../lib/signupStatus'
 import { useAuth } from '../hooks/useAuth'
-import { AuthPage, AuField, PasswordField, AuAlert } from '../components/auth/AuthShell'
-import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS } from '../components/auth/authUtils'
+import { AuthPage, AuField, PasswordField, PhoneField, AuAlert } from '../components/auth/AuthShell'
+import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS, validUsPhone } from '../components/auth/authUtils'
 import { PhoneAuthPage } from '../components/auth/PhoneAuth'
 import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
@@ -14,7 +14,8 @@ import { Captcha } from '../components/auth/Captcha'
 import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { markTermsAgreed } from '../lib/oauth'
-import { joinName } from '../lib/personName'
+import { joinNameCased } from '../lib/personName'
+import { toE164 } from '../template/phoneMask'
 
 // Create your account. Anyone can make a portal account here, but only while the
 // server's sign-up switch is on: the page asks self-signup for its status and
@@ -77,9 +78,10 @@ export default function Signup() {
   const open = useSignupOpen() // null while asking
   const [serverClosed, setServerClosed] = useState(false)
 
-  const [form, setForm] = useState({ first: '', last: '', email: '', password: '' })
+  // P1162: only name, email, phone and password here; everything else is asked after sign-up.
+  const [form, setForm] = useState({ first: '', last: '', email: '', phone: '', password: '' })
   const [agree, setAgree] = useState(false)
-  const [error, setError] = useState(null) // { field: 'name' | 'email' | 'pw' | 'agree', msg }
+  const [error, setError] = useState(null) // { field: 'name' | 'email' | 'phone' | 'pw' | 'agree', msg }
   const [banner, setBanner] = useState(null) // 'rate' | 'neutral'
   const [submitting, setSubmitting] = useState(false)
   // P1141: a fresh bot-check token for each send (Captcha's getToken). Sign-up spends one; the sign-in right after
@@ -100,10 +102,11 @@ export default function Signup() {
   async function handleSubmit(e) {
     e?.preventDefault()
     setError(null); setBanner(null)
-    const name = joinName(form.first, form.last)
+    const name = joinNameCased(form.first, form.last)
     const email = form.email.trim()
     if (!form.first.trim() || !form.last.trim()) return setError({ field: 'name', msg: 'Type your first and last name.' })
     if (!EMAIL_RE.test(email)) return setError({ field: 'email', msg: 'Type a valid email address.' })
+    if (!validUsPhone(form.phone)) return setError({ field: 'phone', msg: 'Type a valid US cell number.' })
     if (!has8 || !hasNum) return setError({ field: 'pw', msg: 'Your password needs 8 or more characters and a number.' })
     if (!agree) return setError({ field: 'agree', msg: 'Agree to the Terms and Privacy Policy to continue.' })
 
@@ -113,7 +116,7 @@ export default function Signup() {
       let token
       try { token = await botToken() } catch { return setError({ field: null, msg: 'Please try again. Our quick security check didn’t finish.' }) }
       const { data, error: fnError } = await supabase.functions.invoke('self-signup', {
-        body: { action: 'signup', full_name: name, email, password: pw, agree_terms: true, captcha_token: token || undefined },
+        body: { action: 'signup', full_name: name, email, phone: toE164(form.phone), password: pw, agree_terms: true, captcha_token: token || undefined },
       })
       if (fnError) {
         const status = fnError.context?.status
@@ -124,6 +127,7 @@ export default function Signup() {
           let msg = ''
           try { msg = (await fnError.context.json())?.error || '' } catch { /* no body */ }
           if (/throwaway/i.test(msg)) return setError({ field: 'email', msg })
+          if (/phone|cell/i.test(msg)) return setError({ field: 'phone', msg })
           if (msg) return setError({ field: null, msg })
         }
         return setBanner('neutral')
@@ -200,6 +204,9 @@ export default function Signup() {
         autoCapitalize="none" spellCheck={false} value={form.email}
         onChange={e => { setForm(f => ({ ...f, email: e.target.value })); clearRate() }}
         placeholder={phone ? 'Email' : 'you@email.com'} error={bad === 'email'} />
+      <PhoneField label="Cell phone" icon={PhoneIco} name="tel" value={form.phone}
+        onChange={d => { setForm(f => ({ ...f, phone: d })); clearRate() }}
+        placeholder="(555) 123-4567" error={bad === 'phone'} />
       <PasswordField label="Password" icon={Lock} name="new-password" autoComplete="new-password"
         value={pw} onChange={e => { setForm(f => ({ ...f, password: e.target.value })); clearRate() }}
         placeholder={phone ? 'Password' : 'Choose a password'} error={bad === 'pw'} aria-describedby="su-pw-checks" />
@@ -211,7 +218,7 @@ export default function Signup() {
       <button type="submit" className="sx-btn" style={{ marginTop: phone ? 12 : 16 }} disabled={submitting || limited}>
         {submitting ? <><Loader2 size={18} className="animate-spin" />{checking ? 'Checking…' : 'Creating your account…'}</> : phone ? 'Create account' : <>Create account<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
-      <SocialButtons phone={phone} beforeStart={socialFirst} onError={msg => setError({ field: null, msg })} />
+      <SocialButtons phone={phone} create beforeStart={socialFirst} onError={msg => setError({ field: null, msg })} />
       {phone
         ? <p className="pa-alt">Already have an account? <Link to="/login">Sign in</Link><span className="pa-small">VAs and admins join by invite from Ohvara.</span></p>
         : <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>}

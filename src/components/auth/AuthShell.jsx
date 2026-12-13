@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Eye, EyeOff, Check, Lock } from 'lucide-react'
 import { OhvaraMark } from '../ui/OhvaraMark'
 import { SUPPORT_EMAIL } from './authUtils'
@@ -10,6 +10,7 @@ import '@fontsource/urbanist/700.css'
 import './auth.css'
 import '../../pages/login.css'
 import './public.css'
+import { formatPhone, phoneDigits, caretAfterDigits, digitsBefore } from '../../template/phoneMask'
 
 // The shell every signed-out page shares: create account (/signup), invite (/join), confirm email, reset password.
 // P996: on /login's look (P895): the shell backdrop, a frosted glass card, the real logo (big piece navy, wing teal
@@ -81,6 +82,36 @@ export function AuField({ label, icon: Icon, error, locked, first, hint, hintId,
       </span>
       {hint && <span className="sx-hint" id={hintId}>{hint}</span>}
     </label>
+  )
+}
+
+// P1162 — US phone on Create account: "(555) 123-4567" builds itself as they type (the P868 mask); onChange gets the
+// 10 digits. Checked with authUtils' validUsPhone.
+export function PhoneField({ value, onChange, locked, ...props }) {
+  const ref = useRef(null)
+  const caret = useRef(null)
+  const shown = formatPhone(value)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (caret.current == null || !el || document.activeElement !== el) return
+    const pos = caretAfterDigits(el.value, caret.current)
+    el.setSelectionRange(pos, pos)
+    caret.current = null
+  })
+  const change = e => {
+    const raw = e.target.value
+    let d = phoneDigits(raw)
+    let at = digitsBefore(raw, e.target.selectionStart ?? raw.length)
+    if (d === phoneDigits(value) && raw.length < shown.length && at > 0 && e.nativeEvent?.inputType === 'deleteContentBackward') {
+      d = d.slice(0, at - 1) + d.slice(at)
+      at -= 1
+    }
+    caret.current = at
+    onChange(d)
+  }
+  return (
+    <AuField {...props} inputRef={ref} type="tel" inputMode="tel" autoComplete="tel-national" value={shown}
+      onChange={locked ? undefined : change} locked={locked} />
   )
 }
 

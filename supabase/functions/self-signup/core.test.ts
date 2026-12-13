@@ -19,6 +19,7 @@ function fake(over: Partial<Deps> = {}, state: { accounts?: Record<string, Accou
   const created: NewUser[] = []
   const sent: string[] = []
   const marked: string[] = []
+  const phones: string[] = []
   const slept: number[] = []
   const locked = new Set<string>()
   const d: Deps = {
@@ -33,13 +34,14 @@ function fake(over: Partial<Deps> = {}, state: { accounts?: Record<string, Accou
     async clearPending(email) { pending.delete(email) },
     async createUser(user) { created.push(user); return { id: 'new-user', error: null } },
     async markConfirmPending(id) { marked.push(id) },
+    async savePhone(id, phone) { phones.push(`${id}:${phone}`) },
     async sendConfirm(id, email) { sent.push(`${id}:${email}`); return true },
     now: () => NOW,
     async sleep(ms) { slept.push(ms) },
     log: () => {},
     ...over,
   }
-  return { d, attempts, pending, created, sent, marked, slept, locked }
+  return { d, attempts, pending, created, sent, marked, slept, locked, phones }
 }
 
 test('status answers { open, bot_check } and nothing else', async () => {
@@ -290,4 +292,23 @@ test('P999: with the bot check on, a missing or failing token is refused; a pass
   assert.equal((await handle(ok.d, IP, { ...good, captcha_token: 'pass' })).status, 200)
   assert.equal(ok.created.length, 1)
   assert.deepEqual(seen, ['nope', 'pass'])
+})
+
+test('P1162: the cell typed on Create account is saved on the new profile; a bad one is refused', async () => {
+  const f = fake()
+  const r = await handle(f.d, IP, { ...good, phone: '(214) 555-0199' })
+  assert.equal(r.status, 200)
+  assert.deepEqual(f.phones, ['new-user:+12145550199'])
+  const bad = fake()
+  const r2 = await handle(bad.d, IP, { ...good, phone: '123' })
+  assert.equal(r2.status, 400)
+  assert.equal(r2.body.error, MSG.phone)
+  assert.equal(bad.created.length, 0)
+  // A page from before P1162 sends no phone: still fine, nothing saved.
+  const old = fake()
+  assert.equal((await handle(old.d, IP, good)).status, 200)
+  assert.deepEqual(old.phones, [])
+  // A failed phone save never fails the sign-up.
+  const flaky = fake({ async savePhone() { throw new Error('db down') } })
+  assert.equal((await handle(flaky.d, IP, { ...good, phone: '+1 214 555 0199' })).status, 200)
 })

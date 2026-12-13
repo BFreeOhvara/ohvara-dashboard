@@ -99,7 +99,9 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   assert.match(read('./template/screens/Messages.jsx'), /<KinwardInbox \/>/)
   assert.match(read('./adminshell/routes.jsx'), /teams: toTab\('agents', 'teams'\)/) // P1129: a tab of Agents
   assert.match(read('./adminshell/screens/Agents.jsx'), /<AgentTeams \/>/)
-  assert.match(read('./pages/Join.jsx'), /action: 'code', token/)
+  // P1162: the texted join code is retired; a text invite's phone comes filled in and locked instead.
+  assert.doesNotMatch(read('./pages/Join.jsx'), /action: 'code', token/)
+  assert.match(read('./pages/Join.jsx'), /locked={!!invite\.phone}/)
   // The leader gets no notification for live calls: the list is pulled, never pushed.
   assert.doesNotMatch(read('../supabase/migrations/298_p1120_team_tier.sql'), /notify\([^;]*team_call/)
   // Notifications land on real shell pages.

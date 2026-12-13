@@ -5,7 +5,8 @@ import './phoneAuth.css'
 
 // P999 — Sign in with Apple / Google. `phone`: the approved mockup (an "or" line, then Apple black and Google white
 // side by side). Desktop: "or", then two full-width buttons under the email form. Hidden where it can't work (an app
-// build older than 1.2). `beforeStart` can refuse (e.g. the terms box on Create account isn't ticked).
+// build older than 1.2). `beforeStart` can refuse (e.g. the terms box on Create account isn't ticked); it may be async.
+// P1162: `create` (Create account and invite pages) says "Create with Google / Apple"; sign-in keeps "Continue with".
 
 export function AppleLogo({ dark = false }) {
   return (
@@ -26,16 +27,17 @@ export function GoogleLogo() {
   )
 }
 
-export function SocialButtons({ phone = false, onError, beforeStart, next }) {
+export function SocialButtons({ phone = false, onError, beforeStart, next, create = false }) {
   const [ok, setOk] = useState(null)
   const [busy, setBusy] = useState(null)
   useEffect(() => { let on = true; socialAvailable().then(v => { if (on) setOk(v) }); return () => { on = false } }, [])
   if (!ok) return null
 
   async function go(provider) {
-    if (busy || (beforeStart && beforeStart() === false)) return
+    if (busy) return
     setBusy(provider)
     try {
+      if (beforeStart && (await beforeStart()) === false) { setBusy(null); return }
       await signInWithProvider(provider, { next })
     } catch {
       onError?.('That sign-in didn’t open. Try again, or use your email and password.')
@@ -45,27 +47,28 @@ export function SocialButtons({ phone = false, onError, beforeStart, next }) {
     }
   }
   const spin = <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+  const verb = create ? 'Create with' : 'Continue with'
 
   return (
     <div className={phone ? 'pa-social' : 'lg-social'}>
       <div className="pa-or" role="separator"><span /><small>or</small><span /></div>
-      <div className={phone ? 'pa-social-row' : 'lg-social-col'}>
+      <div className={phone ? `pa-social-row${create ? ' pa-social-row--create' : ''}` : 'lg-social-col'}>
         {phone ? (
           <>
-            <button type="button" className="pa-sbtn pa-sbtn--apple" onClick={() => go('apple')} aria-label="Sign in with Apple" disabled={!!busy}>
-              {busy === 'apple' ? spin : <AppleLogo />}Apple
+            <button type="button" className="pa-sbtn pa-sbtn--apple" onClick={() => go('apple')} aria-label={create ? 'Create with Apple' : 'Sign in with Apple'} disabled={!!busy}>
+              {busy === 'apple' ? spin : <AppleLogo />}{create ? 'Create with Apple' : 'Apple'}
             </button>
-            <button type="button" className="pa-sbtn pa-sbtn--google" onClick={() => go('google')} aria-label="Sign in with Google" disabled={!!busy}>
-              {busy === 'google' ? spin : <GoogleLogo />}Google
+            <button type="button" className="pa-sbtn pa-sbtn--google" onClick={() => go('google')} aria-label={create ? 'Create with Google' : 'Sign in with Google'} disabled={!!busy}>
+              {busy === 'google' ? spin : <GoogleLogo />}{create ? 'Create with Google' : 'Google'}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="lg-sbtn" onClick={() => go('google')} disabled={!!busy}>
-              {busy === 'google' ? spin : <GoogleLogo />}Continue with Google
+              {busy === 'google' ? spin : <GoogleLogo />}{verb} Google
             </button>
             <button type="button" className="lg-sbtn lg-sbtn--apple" onClick={() => go('apple')} disabled={!!busy}>
-              {busy === 'apple' ? spin : <AppleLogo dark />}Continue with Apple
+              {busy === 'apple' ? spin : <AppleLogo dark />}{verb} Apple
             </button>
           </>
         )}

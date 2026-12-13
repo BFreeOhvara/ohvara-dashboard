@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Smartphone, MessageSquareText, Check } from 'lucide-react'
 import { Chip, useNote } from './kit'
 import { PhoneInput } from './PhoneInput'
+import { phoneDigits } from './phoneMask'
 import { useDeedstone, useDataSource } from './data'
 import { CODE_WORDS, codeOk, shown } from '../lib/deedstoneCall'
 import { SAMPLE_CODE } from './deedstone.js'
@@ -12,11 +13,12 @@ import './deedstone916.css'
 // cell-verify). Text only (Brayden, Dec 9: the voice-code backup was taken out). Changing the number needs a new code.
 // CellVerify is the box itself: Settings (DeedstonePhone), the Dialer's red "Connect your phone number" and the sign-up
 // gate (CellGate) all use it. P1126 history: it used to be a voice call only (deedstone_code_begin, now unused).
-export function CellVerify({ me, onDone, autoFocus = false, cancel = null }) {
+// P1162: `initial` = the cell typed on Create account (profiles.phone), so the sign-up check starts filled in.
+export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initial = '' }) {
   const ds = useDeedstone()
   const sample = useDataSource() === 'sample'
   const note = useNote()
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(() => phoneDigits(initial))
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')

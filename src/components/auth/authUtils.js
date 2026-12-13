@@ -28,3 +28,10 @@ export const AGENT_PERKS = [
   [Phone, 'Leads', 'Opens soon. If you want them, set a weekly spend and we bring you people to sell to.'],
   [Check, 'Opens right away', 'Pick what you want and your portal opens as soon as your payment is confirmed.'],
 ]
+
+// P1162: a US cell: 10 digits, real area code and exchange (no 0 or 1 first). Takes digits or any phone-like text.
+export const validUsPhone = v => {
+  let d = String(v ?? '').replace(/\D/g, '')
+  if (d.length === 11 && d.startsWith('1')) d = d.slice(1)
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(d)
+}

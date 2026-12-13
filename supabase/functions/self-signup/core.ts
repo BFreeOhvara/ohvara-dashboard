@@ -33,6 +33,7 @@ export const MSG = {
   failed: "Couldn't create your account. Try a different password, or try again later.",
   disposable: 'Use an email address you keep. Throwaway addresses can’t make an account.',
   captcha: 'We couldn’t check you’re a person. Try again.',
+  phone: 'Type a valid US cell number.',
 }
 
 export type Account = {
@@ -66,6 +67,7 @@ export type Deps = {
   clearPending(email: string): Promise<void>
   createUser(user: NewUser): Promise<{ id: string | null; error: { code?: string; status?: number; message?: string } | null }>
   markConfirmPending(userId: string): Promise<void>
+  savePhone(userId: string, phone: string): Promise<void>
   sendConfirm(userId: string, email: string): Promise<boolean>
   now(): Date
   sleep(ms: number): Promise<void>
@@ -92,6 +94,15 @@ async function isOpen(deps: Deps) {
   }
 }
 
+// P1162: the cell typed on Create account (E.164, US). Optional here so a page loaded before P1162 still works; the page
+// requires it. Saved on the profile; the cell check after sign-in starts with it filled in.
+export function usPhone(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  let d = v.replace(/\D/g, '')
+  if (d.length === 11 && d.startsWith('1')) d = d.slice(1)
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) ? `+1${d}` : null
+}
+
 function invalid(body: Record<string, unknown>, fullName: string, email: string): string | null {
   if (!fullName || fullName.length > 120) return MSG.name
   // @ohvara.internal is the old synthetic address: nothing can be mailed to it.
@@ -99,6 +110,7 @@ function invalid(body: Record<string, unknown>, fullName: string, email: string)
   const pw = body.password
   if (typeof pw !== 'string' || pw.length < 8 || !/\d/.test(pw) || new TextEncoder().encode(pw).length > 72) return MSG.password
   if (body.agree_terms !== true) return MSG.terms
+  if (body.phone != null && body.phone !== '' && !usPhone(body.phone)) return MSG.phone
   return null
 }
 
@@ -201,6 +213,12 @@ export async function handle(deps: Deps, ip: string | null, body: Record<string,
     await confirm(deps, created.id, email)
   } catch (err) {
     deps.log(`confirm step failed: ${err instanceof Error ? err.message : 'error'}`)
+  }
+  const cell = usPhone(body.phone)
+  try {
+    if (cell) await deps.savePhone(created.id, cell)
+  } catch (err) {
+    deps.log(`phone save failed: ${err instanceof Error ? err.message : 'error'}`)
   }
   return await ok()
 }

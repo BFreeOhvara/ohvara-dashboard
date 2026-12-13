@@ -141,6 +141,8 @@ html.pa-root:not([data-theme="light"]), html.pa-root:not([data-theme="light"]) b
 .pa-or span { flex: 1; height: 1px; background: var(--pa-rule, var(--sx-line-soft)); }
 .pa-or small { font-size: 12.5px; font-weight: 700; color: var(--pa-or, var(--sx-mute)); }
 .pa-social-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* P1162: "Create with Apple / Google" is too long for two side by side on a phone: one per row. */
+.pa-social-row--create { grid-template-columns: 1fr; }
 .pa-sbtn {
   height: 50px; border-radius: 25px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

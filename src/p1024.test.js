@@ -42,7 +42,7 @@ test('Create account and the invite ask for first and last name; an unnamed acco
     const s = src(f)
     assert.match(s, /label="First name"/, f)
     assert.match(s, /label="Last name"/, f)
-    assert.match(s, /joinName\(form\.first, form\.last\)/, f)
+    assert.match(s, /joinName(Cased)?\(form\.first, form\.last\)/, f) // P1162: capitalized
   }
   assert.match(src('./components/layout/ProtectedRoute.jsx'), /!hasRealName\(profile\.full_name\)\) return <NamePrompt/)
 })

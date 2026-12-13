@@ -1,24 +1,25 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Mail, Lock, ShieldCheck, Loader2, ArrowRight, ArrowLeft, MailCheck, User } from 'lucide-react'
-import { joinName, splitName, personName, hasRealName } from '../lib/personName'
+import { Mail, Lock, ShieldCheck, Loader2, ArrowRight, ArrowLeft, MailCheck, User, Phone as PhoneIco } from 'lucide-react'
+import { joinName, joinNameCased, splitName, personName, hasRealName } from '../lib/personName'
 import { useAuth } from '../hooks/useAuth'
 import { usePublicTheme } from '../hooks/useTheme'
 import { supabase, setKeepSignedIn, keepSignedIn } from '../lib/supabase'
 import { isNativeApp, webUrl } from '../lib/native'
 import { CodeBoxes } from '../components/agent/AgentUI'
-import { AuField, PasswordField, AuCheck, AuAlert } from '../components/auth/AuthShell'
+import { AuField, PasswordField, PhoneField, AuCheck, AuAlert } from '../components/auth/AuthShell'
+import { toE164 } from '../template/phoneMask'
 import { PhoneAuthPage } from '../components/auth/PhoneAuth'
 import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
 import { Captcha } from '../components/auth/Captcha'
 import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
-import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT } from '../lib/oauth'
+import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT, pendingInviteToken } from '../lib/oauth'
 import { SERVER_DOWN, isServerDown } from '../lib/serverDown'
 import { SignInFrame } from '../components/auth/SignInFrame'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
-import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL } from '../components/auth/authUtils'
+import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, validUsPhone } from '../components/auth/authUtils'
 
 // P1153: the browser-side wrong-password wait (P999) is gone. Free any browser it left stuck. Supabase Auth's own
 // per-IP limit and the bot check stay.
@@ -72,12 +73,18 @@ function prefillName(session, profile) {
 }
 
 function ConfirmNameStep({ phone, session, profile, refreshProfile, onSwitch }) {
+  // P1162 (Brayden, Dec 12): "One more thing" asks only for what's still missing: the name if Google / Apple didn't
+  // send both parts, the cell (Create account asks for it), and the terms box unless it was ticked on Create account.
+  // Nothing missing: it finishes by itself.
   const [start] = useState(() => prefillName(session, profile))
+  const [ask] = useState(() => ({ name: !start[0] || !start[1], phone: !profile?.phone, terms: !termsAgreedHere() }))
   const [first, setFirst] = useState(start[0])
   const [last, setLast] = useState(start[1])
+  const [cell, setCell] = useState('')
   const [agree, setAgree] = useState(termsAgreedHere)
   const [agreeErr, setAgreeErr] = useState(false)
   const [nameErr, setNameErr] = useState('')
+  const [phoneErr, setPhoneErr] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -85,31 +92,45 @@ function ConfirmNameStep({ phone, session, profile, refreshProfile, onSwitch }) 
     const nameBad = !first.trim() || !last.trim()
     if (nameBad) setNameErr('Type your first and last name.')
     else if (joinName(first, last).includes('@')) return setNameErr('Type your name, not an email address.')
+    const phoneBad = ask.phone && !validUsPhone(cell)
+    if (phoneBad) setPhoneErr('Type a valid US cell number.')
     if (!agree) setAgreeErr(true)
-    if (nameBad || !agree) return
-    setSaving(true); setError(''); setNameErr('')
+    if (nameBad || phoneBad || !agree) return
+    setSaving(true); setError(''); setNameErr(''); setPhoneErr('')
     try {
-      // Name first: if the terms save fails, the step shows again with the name already kept.
-      const { error: nameFail } = await supabase.from('profiles').update({ full_name: joinName(first, last) }).eq('id', profile.id)
+      // Name (and cell) first: if the terms save fails, the step shows again with them already kept.
+      const patch = { full_name: joinNameCased(first, last), ...(ask.phone ? { phone: toE164(cell) } : {}) }
+      const { error: nameFail } = await supabase.from('profiles').update(patch).eq('id', profile.id)
       if (nameFail) throw nameFail
       await acceptTerms(); await refreshProfile()
     } catch { setError('Couldn’t save that. Try again.') } finally { setSaving(false) }
   }
+  const auto = !ask.name && !ask.phone && !ask.terms
+  const ran = useRef(false)
+  useEffect(() => { if (auto && !ran.current) { ran.current = true; finish() } })
 
+  if (auto && !error) return <div className="pub-wait" aria-busy="true"><Loader2 size={24} className="animate-spin" aria-label="Loading" /></div>
   return (
     <>
       <span className={`sx-big-ico sx-big-ico--ok${phone ? ' pa-center-ico' : ''}`}><User size={24} strokeWidth={2} /></span>
-      <h2>Confirm your name</h2>
-      <p className="sx-card-sub">This is how your team and clients will see you. Fix it if it’s not right.</p>
+      <h2>One more thing</h2>
+      <p className="sx-card-sub">{ask.name ? 'This is how your team and clients will see you.' : 'Just this, and your portal opens.'}</p>
       {error && <AuAlert>{error}</AuAlert>}
       {nameErr && <AuAlert>{nameErr}</AuAlert>}
-      <div className="sx-two">
-        <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
-          value={first} onChange={e => { setFirst(e.target.value); setNameErr('') }} placeholder="First name" error={!!nameErr && !first.trim()} />
-        <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"
-          value={last} onChange={e => { setLast(e.target.value); setNameErr('') }} placeholder="Last name" error={!!nameErr && !last.trim()} />
-      </div>
-      <TermsLine checked={agree} onChange={v => { setAgree(v); setAgreeErr(false) }} error={agreeErr} />
+      {phoneErr && <AuAlert>{phoneErr}</AuAlert>}
+      {(ask.name || !!nameErr) && (
+        <div className="sx-two">
+          <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
+            value={first} onChange={e => { setFirst(e.target.value); setNameErr('') }} placeholder="First name" error={!!nameErr && !first.trim()} />
+          <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"
+            value={last} onChange={e => { setLast(e.target.value); setNameErr('') }} placeholder="Last name" error={!!nameErr && !last.trim()} />
+        </div>
+      )}
+      {ask.phone && (
+        <PhoneField first={!ask.name} label="Cell phone" icon={PhoneIco} name="tel" value={cell}
+          onChange={d => { setCell(d); setPhoneErr('') }} placeholder="(555) 123-4567" error={!!phoneErr} />
+      )}
+      {ask.terms && <TermsLine checked={agree} onChange={v => { setAgree(v); setAgreeErr(false) }} error={agreeErr} />}
       <button type="button" className="sx-btn" style={{ marginTop: 16 }} onClick={finish} disabled={saving}>
         {saving ? <Loader2 size={18} className="animate-spin" /> : <>Continue<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
@@ -184,7 +205,11 @@ export default function Login() {
 
   // Role redirect — held while the two-step code is still owed.
   useEffect(() => {
-    if (loading || !profile || mfaRequired || needsTerms(profile)) return
+    if (loading || !profile || mfaRequired) return
+    // P1162: back from Google / Apple started on an invite: finish joining there.
+    const invite = pendingInviteToken()
+    if (invite) { navigate(`/join?t=${encodeURIComponent(invite)}`, { replace: true }); return }
+    if (needsTerms(profile)) return
     if (profile.role === 'admin')            navigate('/admin',               { replace: true })
     else if (profile.role === 'agent') {
       try { sessionStorage.removeItem(LIMIT_KEYS.back) } catch { /* storage blocked */ }
@@ -279,9 +304,9 @@ export default function Login() {
   }
 
   const codeStep = session && mfaRequired && !loading
-  const termsStep = !codeStep && !loading && needsTerms(profile)
+  const termsStep = !codeStep && !loading && needsTerms(profile) && !pendingInviteToken()
 
-  const label = termsStep && !isNativeApp() ? 'Confirm your name' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
+  const label = termsStep && !isNativeApp() ? 'One more thing' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
 
   // P1007: the app is sign-in only. A Google / Apple account that was never finished on the website (or was just
   // made while sign-up is open) is signed straight back out with the website message; nothing is deleted, so it can

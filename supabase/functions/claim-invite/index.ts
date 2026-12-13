@@ -15,8 +15,8 @@
 //   { action: 'check', token }  → { valid, role, email, by_text, pay_per_cancel_cents } (role: agent | fulfillment | admin, P1004)
 //     or { valid: false, reason: 'expired' | 'used' | 'invalid' } — the signup page's load gate
 //     (email = the address an agent-sent email invite is locked to, else null)
-//   { action: 'code', token } → texts a 6-digit code to the phone a Team Leader's text invite went to (P1120)
-//   { action: 'claim', token, full_name, email, password[, username][, code] }
+//   { action: 'code', token } → retired by P1162 (answers "no code needed"); was P1120's join code
+//   { action: 'claim', token, full_name, email, password[, phone][, username] }
 //     → validates the token again, creates the auth user with the REAL email
 //       (not the legacy @ohvara.internal synthetic), marks the invite used.
 //       Prompt 720: the Join form no longer asks for a username, so it's
@@ -24,6 +24,15 @@
 //       stored (profiles.username stays null). NEVER writes rep_credentials
 //       — that table is legacy/client-flow only (Brayden's decision,
 //       2026-07-15).
+//
+// P1162 (Brayden, Dec 12): the field the invite went to comes filled in and locked. check also returns the phone a
+// text invite went to; that phone counts as verified (the link reached it), so the P1120 join code is retired and a
+// text invite saves it as the agent's cell. An email invite's page asks for a phone, saved on the profile (the cell
+// check after sign-in starts with it). Google / Apple (agent invites only):
+//   { action: 'oauth_start', token } → holds one Google/Apple account for 15 minutes (migration 323), max 5 per invite
+//   { action: 'claim_oauth', token } + the new account's sign-in → takes the invite for that account (team, upline,
+//     a text invite's phone) → { ok, need_name, need_phone }. Only an account made in the last 30 minutes that never
+//     used an invite; the same answer again if this account already took this invite (a reload).
 
 import { createClient } from 'npm:@supabase/supabase-js'
 import { limitIp } from '../_shared/ipLimit.ts'
@@ -73,7 +82,8 @@ async function fetchInvite(adminClient: ReturnType<typeof createClient>, token: 
       }
     }
   }
-  return { invite: { ...data, team, needs_code: !!team && data.channel === 'sms' && !!data.invited_phone }, reason: null }
+  // P1162: no join code any more; the invite's own phone counts as verified.
+  return { invite: { ...data, team, needs_code: false }, reason: null }
 }
 
 // P1120: the code that proves the person joining holds the phone a team text invite went to.
@@ -94,6 +104,49 @@ async function sendCode(adminClient: ReturnType<typeof createClient>, to: string
     body: new URLSearchParams({ To: to, MessagingServiceSid: svc, Body: `Ohvara: your code to join is ${code}. It expires in ${CODE_MINS} minutes.` }),
   }).catch(() => null)
   return !!res?.ok
+}
+
+// P1162
+const HOLDS_PER_INVITE = 5, FRESH_MINS = 30
+function usPhone(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  let d = v.replace(/\D/g, '')
+  if (d.length === 11 && d.startsWith('1')) d = d.slice(1)
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) ? `+1${d}` : null
+}
+
+// What an invite gives the new account (password or Google/Apple). Non-fatal throughout: admin can fix it later.
+// Hierarchy (Prompt 326): whoever's link this was becomes the new account's direct upline, admin-made links only.
+// Prompt 731: an invite an agent sent (channel set) carries no tie at all, so the inviter can never see the new agent's
+// bookings. P1004: an admin has no upline. P1120: a Team Leader's invite puts the account on the team (team prices
+// from the start). P1162: a text invite's phone counts as verified (the link reached it): it is saved on the profile
+// and, for an agent, as their cell unless another agent already has it. Any other phone typed on the page is saved on
+// the profile only; the cell check after sign-in starts with it.
+// deno-lint-ignore no-explicit-any
+async function applyInvite(adminClient: ReturnType<typeof createClient>, invite: Record<string, any>, userId: string, typedPhone: string | null) {
+  if (!invite.channel && invite.role !== 'admin') {
+    const { error } = await adminClient.from('profiles').update({ upline_id: invite.created_by }).eq('id', userId)
+    if (error) console.error('profiles upline_id update failed:', error.message)
+  }
+  if (invite.team) {
+    const { error } = await adminClient.rpc('agent_team_put', { p_agent: userId, p_team: invite.team.id, p_how: 'invite', p_by: invite.created_by })
+    if (error) console.error('agent_team_put failed:', error.message)
+  }
+  const invited = invite.channel === 'sms' ? usPhone(invite.invited_phone) : null
+  const phone = invited ?? typedPhone
+  if (phone) {
+    const { error } = await adminClient.from('profiles').update({ phone }).eq('id', userId)
+    if (error) console.error('profile phone save failed:', error.message)
+  }
+  if (invited && invite.role === 'agent') {
+    const { data: other } = await adminClient.from('deedstone_agent_lines').select('agent_id').eq('call_phone', invited).neq('agent_id', userId).limit(1)
+    if (other?.length) console.error('invite cell already held by another agent; the cell check will ask')
+    else {
+      const { error } = await adminClient.from('deedstone_agent_lines')
+        .upsert({ agent_id: userId, call_phone: invited, call_phone_at: new Date().toISOString() }, { onConflict: 'agent_id' })
+      if (error) console.error('invite cell save failed:', error.message)
+    }
+  }
 }
 
 Deno.serve(async (req) => {
@@ -143,13 +196,16 @@ Deno.serve(async (req) => {
       by_text: invite.channel === 'sms', pay_per_cancel_cents: pay,
       team: invite.team?.name ?? null, needs_code: invite.needs_code,
       team_kind: invite.team?.kind ?? null, team_owner: invite.team?.owner ?? null,
-      phone_end: invite.needs_code ? String(invite.invited_phone).slice(-4) : null,
+      phone_end: null,
+      // P1162: the phone a text invite went to, filled in and locked on /join; Google/Apple for agent invites only.
+      phone: invite.channel === 'sms' ? (invite.invited_phone ?? null) : null,
+      oauth: invite.role === 'agent',
     })
   }
 
   if (action === 'code') {
     if (!invite) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
-    if (!invite.needs_code) return json({ error: 'No code needed for this invite.' }, 400)
+    if (!invite.needs_code) return json({ error: 'No code needed for this invite.' }, 400)  // P1162: always
     if ((invite.code_sent ?? 0) >= CODE_SENDS) return json({ error: 'Too many codes. Ask your team leader for a new invite.' }, 429)
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0')
     const { error: upErr } = await adminClient.from('rep_invites').update({
@@ -168,6 +224,10 @@ Deno.serve(async (req) => {
 
     const { full_name, email, password } = body
     const username = body.username?.trim() || null
+    // P1162: a text invite's phone is the one it went to; otherwise the phone typed on the page (optional for a page
+    // loaded before P1162, required by the page).
+    const typedPhone = body.phone ? usPhone(body.phone) : null
+    if (body.phone && !typedPhone && invite.channel !== 'sms') return json({ error: 'Type a valid US cell number.' }, 400)
     if (!full_name?.trim() || !email?.trim() || !password) {
       return json({ error: 'Missing required fields' }, 400)
     }
@@ -270,27 +330,7 @@ Deno.serve(async (req) => {
     // so the inviter can never see the new agent's bookings (can_view_agent /
     // upline_of never reach them).
     // P1004: an admin has no upline (admins see everything; the owner is not Jordan's upline).
-    if (!invite.channel && invite.role !== 'admin') {
-      const { error: uplineError } = await adminClient
-        .from('profiles')
-        .update({ upline_id: invite.created_by })
-        .eq('id', data.user.id)
-      if (uplineError) console.error('profiles upline_id update failed:', uplineError.message)
-    }
-
-    // P1120: a Team Leader's invite puts the account on the team (team prices from the start). A text invite proved
-    // the phone with the code, so it's the agent's Kinward cell already. Non-fatal: admin can fix it on Teams.
-    if (invite.team) {
-      const { error: teamErr } = await adminClient.rpc('agent_team_put', {
-        p_agent: data.user.id, p_team: invite.team.id, p_how: 'invite', p_by: invite.created_by,
-      })
-      if (teamErr) console.error('agent_team_put failed:', teamErr.message)
-      if (invite.needs_code) {
-        const { error: cellErr } = await adminClient.from('deedstone_agent_lines')
-          .upsert({ agent_id: data.user.id, call_phone: invite.invited_phone, call_phone_at: new Date().toISOString() }, { onConflict: 'agent_id' })
-        if (cellErr) console.error('team cell save failed:', cellErr.message)
-      }
-    }
+    await applyInvite(adminClient, invite, data.user.id, typedPhone)
 
     // Prompt 781: a text invite never knew this email, so it starts
     // unconfirmed: a confirm link goes out now, the portal shows a banner, and
@@ -311,6 +351,52 @@ Deno.serve(async (req) => {
     if (usedError) console.error('rep_invites used_at update failed:', usedError.message)
 
     return json({ success: true })
+  }
+
+  // P1162: Google / Apple from an invite. Step 1, before leaving for Google/Apple: hold one new account.
+  if (action === 'oauth_start') {
+    if (!invite) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    if (invite.role !== 'agent') return json({ error: 'Use your email and a password for this invite.' }, 400)
+    const { count } = await adminClient.from('invite_oauth_holds').select('id', { count: 'exact', head: true }).eq('invite_id', invite.id)
+    if ((count ?? 0) >= HOLDS_PER_INVITE) return json({ error: 'Too many tries. Use your email and a password instead.' }, 429)
+    const { error: holdErr } = await adminClient.from('invite_oauth_holds').insert({ invite_id: invite.id })
+    if (holdErr) { console.error('oauth hold failed:', holdErr.message); return json({ error: 'That didn’t work. Try again.' }, 500) }
+    return json({ ok: true })
+  }
+
+  // Step 2, back from Google/Apple and signed in: this account takes the invite.
+  if (action === 'claim_oauth') {
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const { data: who } = jwt ? await adminClient.auth.getUser(jwt) : { data: null }
+    const user = who?.user
+    if (!user) return json({ error: 'Sign in again to finish joining.' }, 401)
+    const { data: prof } = await adminClient.from('profiles').select('id, role, signup_source, deleted_at').eq('id', user.id).maybeSingle()
+    if (!prof || prof.deleted_at) return json({ error: 'Sign in again to finish joining.' }, 401)
+    const needs = async (sms: boolean) => {
+      const { data: p } = await adminClient.from('profiles').select('full_name, phone').eq('id', user.id).maybeSingle()
+      const n = String(p?.full_name ?? '').trim()
+      const realName = !!n && !n.includes('@') && n !== 'New user' && n.split(/\s+/).length >= 2
+      return { ok: true, need_name: !realName, need_phone: !sms && !p?.phone }
+    }
+    // A reload after the claim: the same answer.
+    const { data: mine } = await adminClient.from('rep_invites').select('id, channel').eq('token', token).eq('used_by', user.id).maybeSingle()
+    if (mine) return json(await needs(mine.channel === 'sms'))
+    if (!invite) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    if (invite.role !== 'agent' || prof.role !== 'agent') return json({ error: 'This account can’t take this invite. Use your email and a password instead.' }, 400)
+    const fresh = Date.now() - new Date(user.created_at).getTime() < FRESH_MINS * 60e3
+    const { count: usedBefore } = await adminClient.from('rep_invites').select('id', { count: 'exact', head: true }).eq('used_by', user.id)
+    if (!fresh || (usedBefore ?? 0) > 0) {
+      return json({ error: 'This Google or Apple account already has an Ohvara account. Sign in to it, or use a different account to join.', code: 'existing' }, 400)
+    }
+    const { data: taken } = await adminClient.from('rep_invites').update({ used_at: new Date().toISOString(), used_by: user.id })
+      .eq('id', invite.id).is('used_at', null).gt('expires_at', new Date().toISOString()).select('id').maybeSingle()
+    if (!taken) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    if (prof.signup_source === 'self') {
+      const { error: srcErr } = await adminClient.from('profiles').update({ signup_source: 'invite' }).eq('id', user.id)
+      if (srcErr) console.error('signup_source update failed:', srcErr.message)
+    }
+    await applyInvite(adminClient, invite, user.id, null)
+    return json(await needs(invite.channel === 'sms'))
   }
 
   return json({ error: 'Unknown action' }, 400)

@@ -5,7 +5,7 @@
 //   supabase functions deploy self-signup --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
 //   { action: 'status' } → { open } — so the signed-out page can hide itself
-//   { action: 'signup', full_name, email, password, agree_terms } → { ok: true },
+//   { action: 'signup', full_name, email, phone, password, agree_terms } → { ok: true },
 //     the same answer whether or not the email already has an account
 //     | 403 closed | 400 a field is wrong | 429 too many tries | 500 { error }
 //
@@ -73,6 +73,10 @@ const deps: Deps = {
   async markConfirmPending(userId) {
     const { error } = await db.from('profiles').update({ email_confirm_pending: true }).eq('id', userId)
     if (error) throw new Error('email_confirm_pending_update_failed')
+  },
+  async savePhone(userId, phone) {
+    const { error } = await db.from('profiles').update({ phone }).eq('id', userId)
+    if (error) throw new Error('phone_save_failed')
   },
   sendConfirm: (userId, email) => sendConfirmEmail(db, userId, email),
   now: () => new Date(),
