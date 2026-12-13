@@ -1,4 +1,4 @@
--- 323_p1160_pay_in_portal — P1160 (Brayden, Dec 12): no more "Add a card first". Every purchase is paid right inside the
+-- 324_p1160_pay_in_portal — P1160 (Brayden, Dec 12): no more "Add a card first". Every purchase is paid right inside the
 -- portal (Stripe's Payment Element in our own window, never a new page), and the card is saved by Stripe as part of
 -- paying, only for things that bill again later.
 --
@@ -69,7 +69,7 @@ begin
   if position(p_done in def) > 0 then return; end if; -- already applied
   for i in 1 .. array_length(p_pairs, 1) / 2 loop
     o := replace(p_pairs[2 * i - 1], E'\r', '');
-    if position(o in def) = 0 then raise exception '% changed; update P1160 (323) by hand. Missing: %', p_fn, left(o, 120); end if;
+    if position(o in def) = 0 then raise exception '% changed; update P1160 (324) by hand. Missing: %', p_fn, left(o, 120); end if;
     def := replace(def, o, replace(p_pairs[2 * i], E'\r', ''));
   end loop;
   execute def;

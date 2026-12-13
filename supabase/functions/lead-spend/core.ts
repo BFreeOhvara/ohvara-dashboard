@@ -63,7 +63,7 @@
 //                                                       test or a live key (Brayden's yes in chat); shows in Revenue.
 //
 // P1160 — paid inside the portal, never "Add a card first". A purchase by an agent with no card makes its charge
-// 'awaiting' (323). The portal's payment window then:
+// 'awaiting' (324). The portal's payment window then:
 //     { action: 'pay_open', charge_id }    an on-session PaymentIntent for exactly that charge (card, Apple Pay, Google Pay;
 //                                          setup_future_usage off_session when it bills again later) → { client_secret,
 //                                          publishable_key, amount_cents, words }. The page confirms it in Stripe's
@@ -515,7 +515,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
 }
 
 // ── P1160: paid inside the portal ────────────────────────────────────────────────────────────────────────────────
-// The charge the window pays: billing_pay_get (323) returns it only to the agent who pays it (or the owner it was
+// The charge the window pays: billing_pay_get (324) returns it only to the agent who pays it (or the owner it was
 // handed to), with the payer's Stripe customer, email and name and whether the card is kept (save).
 type PayCharge = Charge & { payer: string; email?: string | null; name?: string | null; save?: boolean; card?: string | null; status: string }
 const idOf = (x: any): string | null => (typeof x === 'string' ? x : x?.id ?? null)

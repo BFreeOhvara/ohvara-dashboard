@@ -1,4 +1,4 @@
--- p1160_pay_in_portal — pgTAP checks for 323_p1160_pay_in_portal.sql: with no card a purchase is paid in the portal's
+-- p1160_pay_in_portal — pgTAP checks for 324_p1160_pay_in_portal.sql: with no card a purchase is paid in the portal's
 -- window (charge 'awaiting', never charged off-session, nothing on until paid), with a card nothing changes, the Dialer
 -- starts on payment, a closed window turns nothing on, 24-hour expiry, the team owner's card gate, and the service-only calls.
 --
