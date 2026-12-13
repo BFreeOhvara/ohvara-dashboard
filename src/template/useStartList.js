@@ -9,11 +9,11 @@ import { addResultWords, failWords } from './productsView'
 
 const billingAdd = product => `${paths.billing()}?add=${product}`
 
-// Import leads: opens Leads → Import leads when Your own leads is on. P1114: adding it needs a card on file first; without
-// one it opens the Your own leads drawer on Billing (card, then add). Drafts stay free; Start list keeps its card check.
-export function useStartList(onAdd) {
+// Import leads: opens Leads → Import leads when Your own leads is on, else adds it (free) first. P1160: no card step to
+// add it. Drafts stay free; Start list keeps its card check.
+export function useStartList() {
   const { addProduct } = useSampleActions()
-  const { has, b } = useProducts()
+  const { has } = useProducts()
   const navigate = useNavigate()
   const note = useNote()
   const [busy, setBusy] = useState(false)
@@ -21,7 +21,6 @@ export function useStartList(onAdd) {
   const start = async () => {
     if (has('reactivation')) return go()
     if (isNativeApp()) return openExternal(webUrl(billingAdd('reactivation')))
-    if (b.card && !b.card.onFile) return onAdd ? onAdd('reactivation') : navigate(billingAdd('reactivation'))
     setBusy(true)
     try {
       const r = await addProduct({ product: 'reactivation' })

@@ -49,6 +49,7 @@ export function Drawer({ open, onClose, center = false, title: t, sub: s, childr
   const [gone, setGone] = useState(false)
   if (open && gone) setGone(false)
   const timer = useRef(0)
+  const layer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
   const shut = useCallback(() => {
     if (still()) { onClose(); return }
@@ -63,14 +64,15 @@ export function Drawer({ open, onClose, center = false, title: t, sub: s, childr
   const { t: title, s: sub, c: children, f: footer } = open && !shutting ? { t, s, c, f } : held
   useEffect(() => {
     if (!open) return undefined
-    const onKey = e => { if (e.key === 'Escape') shut() }
+    // P1160: Escape closes only the top one (the payment window over a Start drawer closes alone).
+    const onKey = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.tp-layer'); if (!layer.current || all[all.length - 1] === layer.current) shut() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, shut])
   if (!shown || (gone && !open)) return null
   const out = leaving || shutting
   return createPortal(
-    <div className={`tp tp-layer${out ? ' is-leaving' : ''}`} role="presentation">
+    <div ref={layer} className={`tp tp-layer${out ? ' is-leaving' : ''}`} role="presentation">
       <button type="button" className="tp-scrim tp-bare" aria-label="Close" tabIndex={out ? -1 : undefined} onClick={shut} />
       <section className={`tp-sheet ov-card${center ? ' is-center' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="tp-sheet-h">

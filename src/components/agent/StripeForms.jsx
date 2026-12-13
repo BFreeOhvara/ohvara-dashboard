@@ -70,7 +70,7 @@ function CardFields({ onSaved, onCancel, saveAction }) {
 
   return (
     <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } }} />
+      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} />
       {!ready && <Waiting label="Loading the card form…" />}
       {error && <p role="alert" className="ov-mb-error">{error}</p>}
       <div className="ov-mb-actions">
@@ -112,5 +112,47 @@ export function CheckoutEmbed({ tier, onError, returnUrl, onSession, waiting }) 
         <EmbeddedCheckout />
       </EmbeddedCheckoutProvider>
     </div>
+  )
+}
+
+// P1160 — the portal's payment window: Stripe's Payment Element for one PaymentIntent (lead-spend pay_open), in our own
+// window. Card, Apple Pay and Google Pay (wallets show where the device offers them). 3-D Secure, if the bank asks, is
+// Stripe's in-page pop-up; redirect only 'if_required', which card payments never are. onConfirmed hears Stripe's
+// answer; the server then checks it (pay_check) before anything turns on.
+export function PayForm({ clientSecret, publishableKey, payLabel, onConfirmed }) {
+  const [theme] = useTheme()
+  return (
+    <Elements stripe={getStripe(publishableKey)} options={{ clientSecret, appearance: stripeAppearance(theme) }}>
+      <PayFields payLabel={payLabel} onConfirmed={onConfirmed} />
+    </Elements>
+  )
+}
+
+function PayFields({ payLabel, onConfirmed }) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [ready, setReady] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function pay(e) {
+    e.preventDefault()
+    if (!stripe || !elements || busy) return
+    setBusy(true)
+    setError('')
+    const { error: err, paymentIntent } = await stripe.confirmPayment({ elements, redirect: 'if_required', confirmParams: { return_url: window.location.href } })
+    if (err) { setError(err.message || 'The payment didn\'t go through. Try another card.'); setBusy(false); return }
+    try { await onConfirmed(paymentIntent) } catch (e2) { setError(e2.message || 'The payment didn\'t go through.') }
+    setBusy(false)
+  }
+  return (
+    <form onSubmit={pay} className="pw-form" data-testid="pay-form">
+      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} />
+      {!ready && <Waiting label="Loading the secure payment form…" />}
+      {error && <p role="alert" className="pw-err" data-testid="pay-error">{error}</p>}
+      <button type="submit" className="tp-primary fx-accent pw-pay" disabled={!ready || busy} data-testid="pay-submit">
+        {busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}
+      </button>
+      <span className="pw-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Your card goes straight to Stripe. We never see the number.</span>
+    </form>
   )
 }

@@ -117,14 +117,14 @@ function StartDrawer({ open, onClose, prev, card, price }) {
   return (
     <Drawer open={open} onClose={onClose} title="Start a team" sub={`Agency plan, ${money(price)} a month`}
       footer={<>
-        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}><CreditCard size={15} aria-hidden="true" />{busy ? 'Paying…' : `Pay ${quote ? money(quote.today_cents, quote.today_cents % 100 !== 0) : money(price)} and start`}</button>
+        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go}><CreditCard size={15} aria-hidden="true" />{busy ? 'Paying…' : `${card ? 'Confirm' : 'Pay'} ${quote ? money(quote.today_cents, quote.today_cents % 100 !== 0) : money(price)} and start`}</button>
         <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>
       </>}>
       <div className="ag-form">
         <Field label="Team name" hint={tried && errs.name}><input className="tp-input" value={f.name} maxLength={60} onChange={set('name')} aria-invalid={tried && !!errs.name} /></Field>
         <Field label="Your NPN" hint={tried && errs.npn ? errs.npn : 'Your National Producer Number'}><input className="tp-input tp-num" inputMode="numeric" value={f.npn} onChange={set('npn')} aria-invalid={tried && !!errs.npn} /></Field>
         <div className="tp-field"><span>About how many agents?</span><Seg label="About how many agents" value={f.size} onChange={k => setF(x => ({ ...x, size: k }))} options={SIZES} />{tried && errs.size && <small>{errs.size}</small>}</div>
-        <p className="tp-sub">{quote && <b className="tp-money ag-quote" data-testid="agency-quote">{agencyQuoteWords(quote)} </b>}{card ? `It goes on your ${card}, on the same monthly bill as anything else you have. ` : 'Add a card in Billing first. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
+        <p className="tp-sub">{quote && <b className="tp-money ag-quote" data-testid="agency-quote">{agencyQuoteWords(quote)} </b>}{card ? `It goes on your ${card}, on the same monthly bill as anything else you have. ` : 'You pay right here, and your card is saved for the monthly bill. '}No approval step: your team is on as soon as it{'’'}s paid. Cancel any time; it stays on to the end of the month you paid.</p>
         <label className="tp-check ag-agree"><input type="checkbox" checked={f.agree} onChange={e => setF(x => ({ ...x, agree: e.target.checked }))} aria-invalid={tried && !!errs.agree} /><span>{OWNER_AGREEMENT}</span></label>
         {tried && errs.agree && <small className="ag-agree-err">{errs.agree}</small>}
         {refusal && <p className="ag-refusal" role="alert"><CircleAlert size={15} aria-hidden="true" />{refusal}</p>}
@@ -255,7 +255,7 @@ export function TeamBilling() {
         onYes={() => {
           const k = ask; setAsk(null)
           const p = productOf(k.product)
-          return run(k.agent ? `pay-${k.agent.agent_id}` : k.product, () => api.pay(k.product, k.agent?.agent_id || null, true),
+          return run(k.agent ? `pay-${k.agent.agent_id}` : k.product, () => api.pay(k.product, k.agent?.agent_id || null, true, { title: k.agent ? `${p?.label} for ${k.agent.name}` : `${p?.team} for your team` }),
             k.agent ? `You pay ${p?.label} for ${k.agent.name}` : `You pay ${p?.team} for your team`)
         }} />
 
@@ -305,7 +305,7 @@ function PayConfirm({ ask, prices, roster, card, house, busy, onClose, onYes }) 
             : <p className="tp-sub">{ask.agent ? `${ask.agent.name}'s` : 'Your agents\u2019'} Fresh leads daily spend, as it happens, plus 10%.</p>}
           {!ask.agent && p?.needs && <p className="tp-sub">Only for agents who have {p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}.</p>}
           {!ask.agent && <p className="tp-sub">Agents who join later are covered from the day they join, at the same price each.</p>}
-          <p className="tp-sub">{card ? `It goes on your ${card}.` : 'Add a card in Billing first.'} {ask.product === 'dialer' ? 'Billed each week with each agent\u2019s plan.' : 'Billed with each agent\u2019s month.'} You can turn it off any time.</p>
+          <p className="tp-sub">{card ? `It goes on your ${card}.` : 'Your card is saved right here, in a secure window. Nothing is charged today.'} {ask.product === 'dialer' ? 'Billed each week with each agent\u2019s plan.' : 'Billed with each agent\u2019s month.'} You can turn it off any time.</p>
         </div>
       )}
     </Drawer>

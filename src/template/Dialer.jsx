@@ -158,7 +158,7 @@ function Offer({ d, rx }) {
               </span>
             </div>
           : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={ask}>{`Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
-      <small className="dl-fine">Charged to your card on file today, then every week on the same day.</small>
+      <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Play, Pause, Captions, Signal, BellRing, Smartphone, MessageCircleQuestion, CreditCard } from 'lucide-react'
+import { Check, Play, Pause, Captions, Signal, BellRing, Smartphone, MessageCircleQuestion } from 'lucide-react'
 import { useSampleSetup, useSampleSettings, useSampleBilling, useSampleActions, DEFAULT_WEEK } from '../data'
 import { Field, Seg, Switch, useNote } from '../kit'
 import { Select } from '../Select'
@@ -83,7 +83,6 @@ export default function Welcome() {
   const { data: settings } = useSampleSettings()
   const { data: bill } = useSampleBilling()
   const { saveSetup } = useSampleActions()
-  const note = useNote()
   const [s, setS] = useState(() => saved || load() || {
     step: 'video', watched: 0, captions: true, lowData: false,
     licence: EMPTY_PICK,
@@ -108,8 +107,9 @@ export default function Welcome() {
     { key: 'products', label: 'What you want', done: true },
     { key: 'calendar', label: 'Calendar and hours', done: s.tzOk && openSlots > 0 },
     ...(servicingOnly ? [] : [{ key: 'spend', label: 'Lead spend', done: spendOk(plan, spend) && spend.daily > 0 && roomy && takeOk(take) }]),
-    // P909: a card on file before leads start (lead spend is charged nightly, the plan monthly).
-    { key: 'card', label: 'Your card', done: !!s.card },
+    // P909/P1160: how paying works. No card step: they pay in the portal when they finish, and that saves the card
+    // for the nightly lead spend and the monthly fee.
+    { key: 'card', label: 'How you pay', done: true },
     // P890: forward carrier emails (missed payments) to the agent's address. Servicing only; skippable.
     ...(s.products === 'leads' ? [] : [{ key: 'forward', label: 'Connect carrier emails', done: !!(s.forward?.tested || s.forward?.later) }]),
     { key: 'app', label: 'Phone app', done: s.push === 'yes' },
@@ -158,10 +158,7 @@ export default function Welcome() {
               <SpendSummary spend={spend} plan={plan} products={s.products} setup><p className="pb-note">Leads start at 12:00 AM your time, the day after you finish setup.</p></SpendSummary>
             </>}
             {cur.key === 'card' && <>
-              <header className="fx-form-h"><h2>Your card</h2><p>{servicingOnly ? 'Servicing is charged to it each month.' : 'Your leads start once a card is on file. Lead spend is charged to it each night, 4 days ahead, and the Fresh leads fee each month.'}</p></header>
-              {s.card
-                ? <div className="fx-form-row fx-form-sw"><CreditCard size={16} aria-hidden="true" /><b className="tp-grow">{s.card}</b><button type="button" className="tp-btn ov-ghost sm" onClick={() => stable(x => ({ ...x, card: null }))}>Change</button></div>
-                : <button type="button" className="tp-primary fx-accent fx-self" onClick={() => { stable(x => ({ ...x, card: 'Visa ending 4242' })); note('Sample: no card was saved') }}><CreditCard size={15} />Add a card</button>}
+              <header className="fx-form-h"><h2>How you pay</h2><p>{servicingOnly ? 'You pay right here when you finish, in a secure window. Your card is saved then for Servicing each month.' : 'You pay right here when you finish, in a secure window. Your card is saved then: lead spend is charged to it each night, 4 days ahead, and the Fresh leads fee each month.'}</p></header>
               {!servicingOnly && <div className="wz-stop"><b>It{'’'}s a daily charge</b><p className="tp-sub">You{'’'}ll see one charge a night on your statement as OHVARA LEADS, about {money(nightlyFor(plan, spend.daily).total)} at {money(spend.daily)} a day. Tell your bank if it asks, so it doesn{'’'}t flag them. No bank transfers: cards only.</p></div>}
               <p className="tp-sub">Setup is {money(SETUP_FEE)} once, charged when you finish. It isn{'’'}t refunded.</p>
             </>}

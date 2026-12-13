@@ -237,7 +237,7 @@ export const CARD_WORDS = {
   prepaid: 'Prepaid and gift cards can’t be used. Add a credit or debit card.',
   shared_card: 'This card is already on another Ohvara account. Use a different card, or contact us.',
   declined: 'Your card was declined. Try another card.',
-  no_card: 'Add a card first.',
+  no_card: 'Start your Dialer + Text campaign first. Paying for it saves your card.',
   needs_action: 'Your bank wants you to confirm the card.',
   card_owed: 'A charge on your card failed. Update your card in Billing and your lists start again.',
   over_limit: 'You’ve reached your limit for now. It goes up once 3 appointments are paid.',

@@ -18,12 +18,13 @@ import '../bill1148.css'
 import { StatesDrawer } from '../YourStates'
 import { useAgentStates, statesText } from '../useStates'
 import { dayWords as stateDayWords } from '../adStates'
-import { ProductDrawers, CardFormInline } from '../Products955'
+import { ProductDrawers } from '../Products955'
+import { openMethods } from '../../lib/payHere'
 import { useStartList } from '../useStartList'
 import { stateOf, canRemove, dayWords } from '../productsView'
 import { useProductPanel } from '../useProductPanel'
 import { useProducts } from '../useProducts'
-import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
+import { PRICES, SETTINGS } from '../../lib/priceBook.js'
 import { aheadLine } from '../../lib/liveDay.js'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamCard } from '../Team1120'
@@ -244,37 +245,6 @@ function Charges({ rows }) {
   )
 }
 
-function CardFace({ face }) {
-  return (
-    <div className="bl-cardface" role="img" aria-label={`${face.brand}${face.last4 ? ` ending ${face.last4}` : ''}${face.exp ? `, expires ${face.exp}` : ''}`}>
-      <span className="bl-cf-brand">{face.brand}</span>
-      <span className="bl-cf-num tp-num">•••• •••• •••• {face.last4 || '••••'}</span>
-      <span className="bl-cf-foot"><small>Expires</small><b className="tp-num">{face.exp || '––/––'}</b></span>
-    </div>
-  )
-}
-
-// Update card (the intro video says "press Update card"). P1114: real accounts get Stripe's own card fields here (StripeForms CardForm: setup_card →
-// set_default_card, then card_check records brand + last 4). Sample: a note only, nothing changes.
-function CardDrawer({ open, onClose, face }) {
-  const note = useNote()
-  const src = useDataSource()
-  if (src === 'real') {
-    return (
-      <Drawer open={open} onClose={onClose} title={face ? 'Update card' : 'Add your card'} sub={face ? 'Your next charge uses the new card' : 'Nothing is charged until you start something'}>
-        {face && <div className="bl910"><CardFace face={face} /></div>}
-        {open && <CardFormInline onDone={onClose} />}
-      </Drawer>
-    )
-  }
-  return (
-    <Drawer open={open} onClose={onClose} title="Update card" sub="Your next charge uses the new card"
-      footer={<><button type="button" className="tp-primary fx-accent" onClick={() => { note('The secure card form opens here once billing is live. Sample only, nothing changed'); onClose() }}><CreditCard size={15} />Continue to the secure card form</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
-      {face && <div className="bl910"><CardFace face={face} /></div>}
-      <p className="tp-sub">You type the new card on our payment provider{'’'}s secure page. We never see the full number. Days already paid stay paid; the new card is used from the next charge.</p>
-    </Drawer>
-  )
-}
 
 // One product's section: icon, name, what it costs, a status chip, then its own figures and buttons.
 function Product({ k, icon: Icon, tone, title, sub, chip, i, className = '', children }) {
@@ -312,7 +282,7 @@ const stateChip = (st, on = 'On') => (st.kind === 'ending' ? <Chip tone="mute">E
 export default function Billing() {
   const { data: b } = useSampleBilling()
   const { data: appts } = useSampleAppointments()
-  const { setSpend, resume, keepPlan, addCard } = useSampleActions()
+  const { setSpend, resume, keepPlan } = useSampleActions()
   const note = useNote()
   const { hash } = useLocation()
   // P893: Results lives here now; /activity?view=results lands on it (#results)
@@ -323,7 +293,7 @@ export default function Billing() {
   const navigate = useNavigate()
   const [prod, setProd, closeProd] = useProductPanel()
   const manage = k => setProd(`manage-${k}`)
-  const [listBusy, startList] = useStartList(setProd)
+  const [listBusy, startList] = useStartList()
   const st = useAgentStates()
   const { has, picked } = useProducts()
   const real = useDataSource() === 'real'
@@ -362,7 +332,6 @@ export default function Billing() {
   const wantEdit = sp.get('edit') === '1'
   useEffect(() => { if (!wantEdit) return; if (leads) setPanel('spend'); else if (svc) setProd('manage-servicing') }, [wantEdit, leads, svc]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openCard = () => { if (real) { setPanel('card'); return } addCard(); note(`Card added. Your ${firstDays()} ${SETTINGS.daysAhead === 1 ? 'is' : 'are'} charged tonight. Sample only`) }
   const save = () => {
     if (!spendOk('paid', spend)) return
     // P1118: real = lead_product_set; the new spend starts tomorrow and is charged tonight. A refusal shows its own note.
@@ -409,12 +378,6 @@ export default function Billing() {
   return (
     <div className="tp-page fx-page fx-grid bl910 b48">
       {/* P1119: a declined night shows as the shell's banner on every page (SpendFailed.jsx), so not again here. */}
-      {noCard && (
-        <section className="fx-tile fx-s12 sp-alert" style={{ '--i': 0 }} role="alert">
-          <span className="tp-grow"><b>Add a card to start your Fresh leads</b><small>We charge your {firstDays()} when it{'’'}s on, then each evening the next day. It shows as OHVARA LEADS.</small></span>
-          <button type="button" className="tp-primary fx-accent" onClick={openCard}><CreditCard size={15} />Add card</button>
-        </section>
-      )}
 
       {/* P1157 Weekly: the Dialer + Text campaign, this week's hours and texts, the next weekly charge */}
       <section className="fx-tile is-fill fx-s4 b48-month b48-week" style={{ '--i': 0 }} aria-label="Weekly" data-week={week ? week.status : 'none'}>
@@ -460,23 +423,21 @@ export default function Billing() {
         )}
       </section>
 
-      {/* The card on file, with change, and the next charge */}
-      <section className="fx-tile fx-s4 bl-pay b48-card" style={{ '--i': 2 }} aria-label="Card on file">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Card on file</h2><p>{face ? 'Shows on your statement as OHVARA LEADS' : 'No card yet'}</p></span></header>
-        {face ? <CardFace face={face} /> : <p className="fx-calm">{leads ? 'Fresh leads start once a card is on file.' : 'Add a card before you start a product or upload a list.'}</p>}
+      {/* P1160: Payment method. No "Add card" box: Stripe saves the card when they first pay for something that renews.
+          Change opens the in-portal window (saved cards, the default for renewals, add, remove). */}
+      <section className="fx-tile fx-s4 bl-pay b48-card" style={{ '--i': 2 }} aria-label="Payment method" data-testid="payment-method">
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Payment method</h2><p>{face ? 'Used for renewals, extra hours and texts, and lead spend' : 'Nothing saved yet'}</p></span></header>
+        {face
+          ? <p className="b48-pm" data-row="method"><CreditCard size={17} aria-hidden="true" /><b>{face.brand} <span className="tp-num">••{face.last4 || '••'}</span></b><span aria-hidden="true">·</span><button type="button" className="tp-link" onClick={openMethods} data-testid="method-change">Change</button></p>
+          : <p className="fx-calm">You pay right here when you start something. Your card is saved then, only for what renews.</p>}
         {face && nextCharge && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{nextCharge.big}</b><span>{nextCharge.sub}</span></div>}
-        <div className="tp-row tp-wrap">
-          {face
-            ? <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('card')}><CreditCard size={15} />Update card</button>
-            : <button type="button" className="tp-primary fx-accent" onClick={openCard}><CreditCard size={15} />Add card</button>}
-        </div>
       </section>
 
       {/* Fresh leads: monthly fee, daily lead spend + 10%, paid 4 days ahead, the go-live day, spend and pause */}
       {(leads || lds.kind === 'starting') && (
         <Product k="leads" icon={PhoneIncoming} tone="blue" title="Fresh leads" i={i++} className="fx-s12 b48-fresh"
           sub={`${money(tier.monthly)} a month + your daily lead spend, plus the ${feeWords} (10%)`}
-          chip={teamPays('leads_monthly') ? paidChip(team) : b.cancel ? <Chip tone="mute">Ending {b.cancel.on}</Chip> : b.paused ? <Chip tone="mute">Paused</Chip> : noCard ? <Chip tone="mute">No card</Chip> : unpaid ? <Chip tone="rose">Fix card</Chip> : stateChip(lds, 'Running')}>
+          chip={teamPays('leads_monthly') ? paidChip(team) : b.cancel ? <Chip tone="mute">Ending {b.cancel.on}</Chip> : b.paused ? <Chip tone="mute">Paused</Chip> : unpaid ? <Chip tone="rose">Fix card</Chip> : stateChip(lds, 'Running')}>
           <div className="b48-fresh-body">
             <div className="b48-fresh-main">
               <Stats items={[
@@ -612,7 +573,6 @@ export default function Billing() {
       </Drawer>
       <ProductDrawers panel={prod} close={closeProd} />
       <StatesDrawer open={panel === 'states'} onClose={() => setPanel(null)} />
-      <CardDrawer open={panel === 'card'} onClose={() => setPanel(null)} face={face} />
       <PauseDrawer open={panel === 'pause'} onClose={() => setPanel(null)} appts={appts} />
       <CancelDrawer open={panel === 'cancel'} onClose={() => setPanel(null)} b={b} what={monthlyNames || 'everything'} onPause={() => setPanel('pause')} onTalk={() => navigate(paths.messages())} />
     </div>

@@ -176,7 +176,7 @@ test('P990 billState: lead plan, Servicing only, none', () => {
 
 test('failure words always say nothing was charged', () => {
   for (const code of ['details_missing', 'already_have', 'pending_removal', 'no_card']) assert.match(failWords({ code }), /Nothing was charged/)
-  assert.match(failWords({ hint: 'no_card' }), /Add a card/)
+  assert.match(failWords({ hint: 'no_card' }), /right here/) // P1160: never "Add a card"
   assert.match(failWords({ code: 'test_account' }), /never charged/)
   assert.match(failWords(new Error('Boom')), /^Boom\. Nothing was charged\.$/)
   assert.equal(addResultWords({ status: 'paid' }, 'Servicing').ok, true)

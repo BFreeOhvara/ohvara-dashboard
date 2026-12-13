@@ -4,6 +4,7 @@ import { checkLists, CHECK_DEFAULTS, withEmailCover } from '../../lib/clientChec
 import { seedEvents, applyMove, rebookLead, closeCallTask, whenLabel, needsYouNow, forYourInfo, addMin, STAGES, SAMPLE_NOW, aiRebookAt } from '../leadLifecycle.js'
 import { canMove, clientCards, unsubmittedSales, followUpPick, agentStatusOf } from '../agentView.js'
 import { wallOf } from '../../lib/agentReal.js'
+import { openPay, sampleCard } from '../../lib/payHere.js'
 import { leadText, SENDER } from '../leadTexts.js'
 import { nightly as nightlyOf, failedNight, expected, startsText, TIERS, SETUP_FEE } from '../spendPlan.js'
 import { SETTINGS, firstDays } from '../../lib/priceBook.js'
@@ -438,11 +439,11 @@ function billingView(b, submitted) {
   const n = nightlyOf(b.nightly, b.spend, b.plan)
   return { ...b, submitted, nightNow: n, spendFailed: failedNight(b.nightly), payment: { ...b.payment, failed: b.payment.failed || n.failed }, expected: expected(b.spend, b.take?.mode), servicing: { ...b.servicing, status: b.products === 'leads' ? 'off' : 'active' } }
 }
-// Billing items that need the agent (N-K-01): a declined card (tomorrow's leads are off), no card on file.
+// Billing items that need the agent (N-K-01): a declined card (tomorrow's leads are off). P1160: never "no card on file":
+// the card is saved when they pay.
 function billingNeeds(b) {
   const out = []
   if (b.payment.failed || nightlyOf(b.nightly, b.spend, b.plan).failed) out.push({ key: 'failed', title: 'Card declined', name: 'Fix your card', what: failedNight(b.nightly)?.lastPaid ? `Your leads keep running through ${failedNight(b.nightly).lastPaid}. Update your card before then to keep them going.` : 'New leads are off until it’s paid. Update your card, then press Pay now.', when: 'Now' })
-  if (b.card && !b.card.onFile && b.products !== 'servicing') out.push({ key: 'card', title: 'No card on file', name: 'Add a card', what: `Your leads start once a card is on file. We charge your ${firstDays()}, then each evening the next day.`, when: 'Now' })
   return out
 }
 function useTalksSample() { const s = useStore(); return ok(s.talks) }
@@ -677,7 +678,12 @@ function useActionsSample() {
       const picked = pickedOf(b)
       if (picked.includes(product)) throw coded(Array.isArray(b.next) && !b.next.includes(product) ? 'pending_removal' : 'already_have')
       const q = sampleQuote(b, { product, tier, daily })
-      if (product !== 'reactivation' && !b.card?.onFile) throw coded('no_card')
+      // P1160: no card yet → the sample payment window (closing it throws 'closed', nothing changes); paying saves the card.
+      if (product !== 'reactivation' && !b.card?.onFile && !sampleCard.saved) {
+        await openPay({ title: PRODUCTS[product].label, amount_cents: q.total_cents })
+        sampleCard.saved = true
+        set(s => ({ ...s, billing: { ...s.billing, card: { label: 'Visa ending 4242', brand: 'Visa', last4: '4242', exp: '08/28', onFile: true } } }))
+      }
       if (product !== 'reactivation' && param('pay') === 'declined') {
         set(s => ({ ...s, billing: { ...s.billing, charges: [{ id: `ch-add-${Date.now()}`, at: 'Today', label: `${PRODUCTS[product].label} added`, kind: 'plan', amount: q.total_cents / 100, status: 'declined' }, ...(s.billing.charges || [])] } }))
         return { status: 'failed', failure: 'Your card was declined. Nothing was charged. Update your card and try again.' }

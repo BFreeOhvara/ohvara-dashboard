@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useProducts } from './useProducts'
 import { PRICES } from '../lib/priceBook.js'
 
-// P1114: ?add=reactivation too (Upload your own leads: card first).
+// P1114: ?add=reactivation too (Upload your own leads).
 const ADDABLE = ['leads', 'servicing', 'reactivation']
 
 // Which drawer is open on Billing. ?add=leads or ?add=servicing opens that drawer (the "Add Leads" cards and the

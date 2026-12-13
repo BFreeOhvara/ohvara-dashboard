@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { AGENCY } from '../hooks/agencyReal'
 import { useDataSource } from './data'
 import { sampleAgency, SAMPLE_SPONSORS, SAMPLE_TEAM_PAYS } from './agencySample'
+import { openCard, openPay, sampleCard } from '../lib/payHere.js'
+import { AGENCY_PRICES } from '../lib/agency1131'
 
 const STATES = ['none', 'pending', 'active', 'past_due', 'canceling', 'ended', 'member', 'house']
 const fromUrl = () => {
@@ -35,11 +37,16 @@ const wait = () => new Promise(r => setTimeout(r, 350))
 // The sample side of every call the page makes, so the flow can be clicked through end to end.
 export const SAMPLE_AGENCY_API = {
   async quote() { const d = new Date(); const n = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()); return { today_cents: 29900, monthly_cents: 29900, then_cents: 29900, bill_to: n.toISOString().slice(0, 10), prorated: false } },
-  async start() { await wait(); setSample({ state: 'active' }); return { status: 'active' } },
+  async start() {
+    if (!sampleCard.saved) { await openPay({ title: 'Agency plan', amount_cents: AGENCY_PRICES.plan_cents }); sampleCard.saved = true }
+    await wait(); setSample({ state: 'active' }); return { status: 'active' }
+  },
   async cancel() { await wait(); setSample({ state: 'canceling' }); return { status: 'canceling' } },
   async keep() { await wait(); setSample({ state: 'active' }); return { status: 'active' } },
   async retry() { await wait(); setSample({ state: 'active' }); return { retried: 1 } },
-  async pay(product, agentId, on) {
+  async pay(product, agentId, on, words = {}) {
+    // P1160: no saved sample card yet → the same in-portal card window as the real one (?card=none).
+    if (on && !sampleCard.saved) { await openCard({ title: words.title || 'Pay for your agents', line: 'Your card is saved for what you pay for your agents. Sample only.' }); sampleCard.saved = true }
     await wait()
     const s = sampleState()
     const same = x => x.product === product && (x.agent_id || null) === (agentId || null) && x.status !== 'ended'

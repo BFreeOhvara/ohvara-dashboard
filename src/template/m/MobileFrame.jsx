@@ -6,6 +6,7 @@ import { useIsTestAccount } from '../../hooks/useIsTestAccount'
 import { useSampleLeads, useSampleThreads, useSampleClients, useDataSource, useDataStatus, useSampleSettings, useSampleActions } from '../data'
 import { PhoneZone } from './zone'
 import { SpendFailedBanner } from '../SpendFailed'
+import { PayHost } from '../PayWindow' // P1160: the in-portal payment window
 import { AgencyDueBanner } from '../Agency1131'
 import DialerPage, { DialerUsageBanner } from '../Dialer'
 import TeamPage from '../Team1159'
@@ -208,6 +209,7 @@ function Frame() {
         {!body && <PhoneZone tz={zoneSet?.timeZone} save={tz => saveZone({ timeZone: tz })} real={source === 'real'} />}
         {/* P1119: a declined lead-spend charge, on every page until it's paid */}
         {!body && <SpendFailedBanner phone />}
+        <PayHost />
         {!body && <AgencyDueBanner phone />}
         {!body && route?.sub !== 'dialer' && <DialerUsageBanner phone />}
         {wait}

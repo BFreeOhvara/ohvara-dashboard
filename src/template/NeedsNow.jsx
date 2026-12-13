@@ -48,7 +48,7 @@ export function NeedRows({ items, onAct }) {
   )
 }
 
-// Billing notices (a declined card, no card on file): one row each with its fix, never a to-do.
+// Billing notices (a declined card): one row each with its fix, never a to-do.
 export function NoticeRows({ items, onPick }) {
   if (!items?.length) return null
   return (

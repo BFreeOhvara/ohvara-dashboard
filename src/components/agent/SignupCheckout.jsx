@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, CreditCard, Loader2, Lock, AlertCircle, PhoneIncoming, Users, RotateCcw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { cardCheck, signupPay, signupQuote } from '../../lib/leadSpend'
@@ -13,8 +13,9 @@ import { aheadLines } from '../../template/productsView'
 import './signupCheckout.css'
 
 // P933 — sign-up on the final prices (replaces the weekly Embedded Checkout). P1116 (price book v4): one Fresh leads
-// plan (one monthly price, any spend $50-$500 a day); the band picker shows only if a book has several plans. Add a card
-// (Stripe's own fields), then one charge: setup + the first month + the first paid days of lead spend + the booking desk.
+// plan (one monthly price, any spend $50-$500 a day); the band picker shows only if a book has several plans. One
+// charge: setup + the first month + the first paid days of lead spend + the booking desk. P1160: no card step; with no
+// card on file Pay opens the in-portal payment window (lib/payHere.js), which saves the card for the renewals.
 // Statement: OHVARA LEADS. The amounts on the summary come from the server (billing_signup_quote); the slider's ends
 // and the price come from the same book's
 // mirror (src/lib/priceBook.js, checked number for number against the database). Paid: the portal opens.
@@ -24,9 +25,7 @@ import './signupCheckout.css'
 // P955: sign-up starts with "What do you need?": Leads, Servicing, Reactivation, tick one or more. The rest asks only
 // what the picks need (Leads: plan + spend + details; Servicing: clients are added right after paying; Reactivation:
 // nothing more until the first list). Leads and/or Servicing = one charge (one setup, each plan's first month);
-// Reactivation only = no charge, a card on file and the portal opens. Card on file always.
-
-const CardForm = lazy(() => import('./StripeForms').then(m => ({ default: m.CardForm })))
+// Reactivation only = no charge and the portal opens (P1160: no card asked for).
 
 const P = pricesOf(BOOK)
 const money = n => `$${(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 })}`
@@ -138,7 +137,8 @@ function Summary({ quote, rate, picked }) {
 const FAIL_WORDS = {
   test_account: 'This is a test account. Test accounts are never charged.',
   already_paid: 'You’ve already signed up. Check again to open your portal.',
-  no_card: 'Add your card first.',
+  no_card: 'Pay for it right here. Nothing was charged.',
+  closed: 'Nothing was charged.',
   details_missing: 'Finish your details above first. Nothing was charged.',
 }
 
@@ -152,8 +152,7 @@ export function SignupCheckout({ portal, sectionRef }) {
   const qKey = `${picked.join('+')}:${needs.plan ? `${plan}:${daily}` : ''}`
   const quote = quoted.key === qKey ? quoted.q : null
   const quoteErr = quoted.key === qKey ? quoted.err : ''
-  const [card, setCard] = useState(null) // 'Visa ending 4242'
-  const [adding, setAdding] = useState(false)
+  const [card, setCard] = useState(null) // 'Visa ending 4242' when one is already saved
   const [state, setState] = useState({ busy: false, error: '', result: null })
   const rate = P.leadFee
   const [details, setDetails] = useState(() => emptyDetails())
@@ -197,19 +196,18 @@ export function SignupCheckout({ portal, sectionRef }) {
     return () => { live = false }
   }, [])
 
-  const canPay = !!card && !!quote && !state.busy && !quoteErr && missing.length === 0
+  const canPay = !!quote && !state.busy && !quoteErr && missing.length === 0
   async function pay() {
     if (!canPay) return
     setState({ busy: true, error: '', result: null })
     try {
       if (lead) await saveSignupDetails(supabase, details)
       const r = await signupPay(supabase, { tier: lead ? plan : 'servicing', daily: lead ? daily : null, products: picked })
-      if (r.status === 'paid') {
+      if (r.status === 'paid' || r.status === 'processing') {
         setState({ busy: false, error: '', result: 'paid' })
         await portal.refreshAll()
       } else if (r.status === 'failed') {
         setState({ busy: false, error: r.failure || 'Your card was declined. Nothing was charged. Try another card.', result: 'failed' })
-        setCard(null)
       } else {
         setState({ busy: false, error: r.skipped ? 'Payments aren’t switched on yet. Nothing was charged.' : '', result: r.status })
       }
@@ -237,23 +235,7 @@ export function SignupCheckout({ portal, sectionRef }) {
           <div className="lk-co-top"><h3>{needs.charge ? 'Pay and open your portal' : 'Open your portal'}</h3></div>
           <Summary quote={quote} rate={rate} picked={picked} />
           {quoteErr && <p className="sc-err" role="alert"><AlertCircle size={15} aria-hidden="true" />{quoteErr}</p>}
-          <div className="sc-card">
-            {card && !adding ? (
-              <div className="lk-sum"><span><CreditCard size={15} aria-hidden="true" /> {card}</span><button type="button" className="ov-ghost lk-btn sc-small" onClick={() => setAdding(true)}>Change</button></div>
-            ) : adding ? (
-              <Suspense fallback={<p className="sc-sub"><Loader2 size={15} className="animate-spin" /> Opening the secure card form…</p>}>
-                <CardForm
-                  onCancel={() => setAdding(false)}
-                  onSaved={async () => {
-                    setAdding(false)
-                    try { const r = await cardCheck(supabase); setCard(r?.card || 'Card saved') } catch { setCard('Card saved') }
-                  }}
-                />
-              </Suspense>
-            ) : (
-              <button type="button" className="ov-ghost lk-btn lk-wide" onClick={() => setAdding(true)}><CreditCard size={16} aria-hidden="true" />Add your card</button>
-            )}
-          </div>
+          {card && <div className="sc-card"><div className="lk-sum"><span><CreditCard size={15} aria-hidden="true" /> {card}</span></div></div>}
           {missing.length > 0 && (
             <div className="sc-miss" data-testid="sc-missing">
               <b>Before you pay</b>
@@ -263,12 +245,12 @@ export function SignupCheckout({ portal, sectionRef }) {
           {state.error && <p className="sc-err" role="alert"><AlertCircle size={15} aria-hidden="true" />{state.error}</p>}
           <button type="button" className="ov-hero-btn sc-pay" disabled={!canPay} onClick={pay} data-testid="sc-pay">
             {state.busy ? <><Loader2 size={16} className="animate-spin" /> {needs.charge ? 'Paying…' : 'Opening…'}</>
-              : !needs.charge ? 'Open my portal' : quote ? `Pay ${cents(quote.total_cents)} and start` : 'Pay and start'}
+              : !needs.charge ? 'Open my portal' : quote ? `${card ? 'Confirm' : 'Pay'} ${cents(quote.total_cents)} and start` : 'Pay and start'}
           </button>
           <div className="lk-fine">
             <Lock size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{needs.charge ? 'Your card goes straight to Stripe. Shows on your statement as OHVARA LEADS. The setup fee isn’t refunded.'
-              : 'Your card goes straight to Stripe. Nothing is charged today; each list you upload shows as OHVARA LEADS.'}</span>
+            <span>{needs.charge ? 'You pay right here, in a secure Stripe window. Your card is saved for the monthly renewal. Shows on your statement as OHVARA LEADS. The setup fee isn’t refunded.'
+              : 'Nothing is charged today. Each list you upload shows as OHVARA LEADS.'}</span>
           </div>
         </section>
       </div>

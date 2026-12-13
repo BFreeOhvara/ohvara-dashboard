@@ -8,15 +8,32 @@ async function rpc(db, fn, args) {
   return data
 }
 
+import { payIfAsked, openCard } from './payHere.js'
+
 export const agencyApi = db => ({
   mine: () => rpc(db, 'my_agency'),
   teamPays: () => rpc(db, 'my_team_pays'),
   quote: () => rpc(db, 'agency_quote'),   // P1157: the team fee before they confirm, prorated onto the one monthly bill
-  start: ({ name, npn, size, agree }) => rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size, p_agree: !!agree, p_agree_version: OWNER_AGREEMENT_VERSION }),
+  // P1160: no saved card → { status: 'pay' }: the team fee is paid right here in the payment window; the team turns on
+  // when Stripe says it's paid. Closing the window throws { code: 'closed' } (nothing charged, team not on).
+  start: async ({ name, npn, size, agree }) => {
+    const r = await rpc(db, 'agency_start', { p_name: name, p_npn: npn, p_size: size, p_agree: !!agree, p_agree_version: OWNER_AGREEMENT_VERSION })
+    const done = await payIfAsked(r, { title: 'Your agency team fee', amount_cents: r?.price_cents })
+    return done === r ? r : { ...r, status: done.status === 'processing' ? 'pending' : 'active' }
+  },
   cancel: () => rpc(db, 'agency_cancel'),
   keep: () => rpc(db, 'agency_keep'),
   retry: () => rpc(db, 'agency_retry'),
-  pay: (product, agentId, on) => rpc(db, 'agency_sponsor_set', { p_product: product, p_agent: agentId || null, p_on: on }),
+  // P1160: a Team Leader with no saved card pays with his card in the same window first (saved for these charges), then
+  // it turns on. Never "go to Billing".
+  pay: async (product, agentId, on, words = {}) => {
+    const go = () => rpc(db, 'agency_sponsor_set', { p_product: product, p_agent: agentId || null, p_on: on })
+    try { return await go() } catch (e) {
+      if (e.code !== 'no_card' || !on) throw e
+      await openCard({ title: words.title || 'Pay for your agents', then: words.then || null, line: 'Your card is saved for what you pay for your agents. Change it any time in Billing.' })
+      return go()
+    }
+  },
   remove: agentId => rpc(db, 'team_remove_member', { p_agent: agentId }),
   leave: () => rpc(db, 'team_leave'),
   requestJoin: teamId => rpc(db, 'team_request_join', { p_team: teamId }),
@@ -146,7 +163,7 @@ export function startErrors({ name, npn, size, agree }) {
 // The server's refusal (hint) in words for the Start a team form.
 export const START_REFUSAL = {
   agree: 'Tick the agreement to start your team.',
-  no_card: 'Add a card in Billing first. Your $299 goes on it.',
+  no_card: 'Pay for it right here. Nothing was charged.',
   on_team: 'You’re on a team. Leave it first (Billing, Team), then start your own.',
   leader: 'You already lead a team.',
   on: 'Your team is already on.',

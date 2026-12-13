@@ -20,6 +20,7 @@
 // Shape:  toSampleBilling(view) maps the server view onto the sample billing shape the P878 Billing page draws.
 
 import { pricesOf, BOOK, hourText } from './priceBook.js'
+import { payIfAsked } from './payHere.js'
 
 const rpc = async (db, name, args) => {
   const { data, error } = await db.rpc(name, args)
@@ -51,8 +52,10 @@ export const pauseSpend = (db, paused) => invoke(db, { action: 'pause', paused: 
 // P933: sign-up (plan + card + one charge), the Live charging switch, the $1 live check, recent charges.
 export const signupQuote = (db, { tier, daily = null, products = null }) =>
   invoke(db, { action: 'signup_quote', tier, daily_cents: daily == null ? null : toCents(daily), ...(products ? { products } : {}) })
-export const signupPay = (db, { tier, daily = null, products = null }) =>
-  invoke(db, { action: 'signup', tier, daily_cents: daily == null ? null : toCents(daily), ...(products ? { products } : {}) })
+// P1160: no saved card → { status: 'pay' }: paid right here in the portal's payment window, then 'paid'. Closing the
+// window throws { code: 'closed' } (nothing was charged).
+export const signupPay = async (db, { tier, daily = null, products = null }) =>
+  payIfAsked(await invoke(db, { action: 'signup', tier, daily_cents: daily == null ? null : toCents(daily), ...(products ? { products } : {}) }), { title: 'Your Ohvara plan' })
 // P955 — the products an agent bought (agent_billing_plans: picked, a removal waiting for the next bill date) and
 // adding/removing one in Billing. Adding a paid product charges through lead-spend; removing ends at the next bill
 // date (reactivation at once); keep undoes a removal.
@@ -69,8 +72,9 @@ export async function loadProducts(db, agentId) {
 }
 export const productQuote = (db, { product, tier = null, daily = null }) =>
   rpc(db, 'billing_product_quote', { p_product: product, p_tier: tier, p_daily_cents: daily == null ? null : toCents(daily) })
-export const productAdd = (db, { product, tier = null, daily = null }) =>
-  invoke(db, { action: 'product_add', product, tier, daily_cents: daily == null ? null : toCents(daily) })
+export const productAdd = async (db, { product, tier = null, daily = null }) =>
+  payIfAsked(await invoke(db, { action: 'product_add', product, tier, daily_cents: daily == null ? null : toCents(daily) }),
+    { title: product === 'leads' ? 'Fresh leads' : product === 'servicing' ? 'Servicing' : 'Ohvara' })
 export const productRemove = (db, product) => rpc(db, 'billing_product_remove', { p_product: product })
 export const productKeep = (db, product) => rpc(db, 'billing_product_keep', { p_product: product })
 export const liveCheck = db => invoke(db, { action: 'live_check' })

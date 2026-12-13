@@ -831,7 +831,7 @@ async function setupCard(admin: SupabaseClient, me: any, email?: string | null) 
 async function setDefaultCard(admin: SupabaseClient, me: any, body: any) {
   const pmId = String(body.payment_method || '')
   if (!/^pm_[A-Za-z0-9]+$/.test(pmId)) throw new AppError(400, 'That card couldn\'t be saved. Try again.')
-  if (!me.stripe_customer_id) throw new AppError(409, 'Add a card first.', 'no_customer')
+  if (!me.stripe_customer_id) throw new AppError(409, 'Pay for something first. Your card is saved then.', 'no_customer')
 
   let pm: any
   try {

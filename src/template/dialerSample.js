@@ -9,6 +9,7 @@ import { DEFAULT_RULES } from '../lib/callZones.js'
 import { useSyncExternalStore } from 'react'
 import { sampleListModes } from './reactivation.js'
 import { sampleCell, subscribeSampleCell } from './deedstone.js'
+import { openPay, sampleCard, weeklyThen } from '../lib/payHere.js'
 
 const q = () => { try { return new URLSearchParams(window.location.search).get('dialer') } catch { return null } }
 const iso = d => d.toISOString().slice(0, 10)
@@ -79,7 +80,10 @@ export const SAMPLE_DIALER = {
     return { data: { ...d, cell: cell || null, campaigns: campaigns() }, loading: false, refresh: () => {} }
   },
   async quote() { return { ...state.price, today_cents: state.price.cents, then_cents: state.price.cents, weekday: weekday(today), team_pays: false } },
-  async subscribe() { put({ subscription: { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
+  // P1160: ?card=none (a new agent) pays the first week in the sample payment window first; closing it starts nothing.
+  async subscribe() {
+    if (!sampleCard.saved) { await openPay({ title: 'Dialer + Text campaign', amount_cents: 14900, then: weeklyThen(14900, iso(new Date(today.getTime() + 7 * 864e5))) }); sampleCard.saved = true }
+    put({ subscription: { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
     texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(today),
     period_start: iso(today), period_end: iso(new Date(today.getTime() + 7 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 }, texts: { sent: 0, included: 2000, pct: 0 } }); return { status: 'active', sample: true } },
   async hours() { return { rules: DEFAULT_RULES } }, // P1136: the seeded calling rules; the next-open time comes from the panel

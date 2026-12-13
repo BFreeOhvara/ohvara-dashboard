@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, CreditCard, ExternalLink, X } from 'lucide-react'
+import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, ExternalLink, X } from 'lucide-react'
 import { useSampleActions, useDataSource } from './data'
 import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
@@ -28,42 +28,8 @@ import { useStartList } from './useStartList'
 
 const sampleWords = src => (src === 'sample' ? ' Sample only, nothing was charged.' : '')
 
-// P1114: the card is asked for at the moment something is turned on: Stripe's own fields (StripeForms CardForm:
-// agent-billing setup_card → Payment Element → set_default_card), then lead-spend card_check records brand + last 4.
-const CardForm = lazy(() => import('../components/agent/StripeForms').then(m => ({ default: m.CardForm })))
-
-// The secure card form, open. onDone runs after the card is saved (real: card_check + reload) or on Cancel.
-export function CardFormInline({ onDone }) {
-  const { cardSaved } = useSampleActions()
-  const note = useNote()
-  return (
-    <Suspense fallback={<p className="pb-note"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Opening the secure card form…</p>}>
-      <CardForm onCancel={onDone} onSaved={async () => { await cardSaved?.(); note('Card saved'); onDone() }} />
-    </Suspense>
-  )
-}
-
-// The card step inside a Start drawer: nothing when a card is on file, else Add your card (the secure form opens
-// in place). Sample: Add your card fills in a sample card.
-export function CardStep({ line = 'Add a card to start. Nothing is charged until you press Pay.' }) {
-  const { b } = useProducts()
-  const { addCard } = useSampleActions()
-  const src = useDataSource()
-  const note = useNote()
-  const [adding, setAdding] = useState(false)
-  if (b.card?.onFile && !adding) return null
-  return (
-    <div className="pr-card" data-step="card">
-      {adding ? <CardFormInline onDone={() => setAdding(false)} /> : <>
-        <p className="pb-note">{line}</p>
-        <button type="button" className="tp-btn ov-ghost" onClick={() => {
-          if (src === 'sample') { addCard?.(); note('Card added. Sample only'); return }
-          setAdding(true)
-        }}><CreditCard size={15} aria-hidden="true" />Add your card</button>
-      </>}
-    </div>
-  )
-}
+// P1160: no card step. Pay with no card on file opens the in-portal payment window (lib/payHere.js); with a card
+// on file it is one Confirm and goes on that card.
 
 // P1114: every Start opens Billing with that product's drawer. In the phone app nothing is sold (P775): it opens the
 // Ohvara website's Billing page instead.
@@ -145,31 +111,31 @@ function usePay(label, onDone) {
   return [st, pay, () => setSt({ busy: false, err: '' })]
 }
 
-function PayButton({ busy, q, ok, onPay }) {
+function PayButton({ busy, q, ok = true, onPay }) {
+  const { b } = useProducts()
+  const saved = !b.card || b.card.onFile
   return (
     <button type="button" className="tp-primary fx-accent" disabled={!ok || busy || !q} onClick={onPay} data-testid="pr-pay">
-      {busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Paying…</> : q ? `Pay ${cents(q.total_cents)} today` : 'Pay'}
+      {busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Paying…</> : q ? `${saved ? 'Confirm' : 'Pay'} ${cents(q.total_cents)} today` : 'Pay'}
     </button>
   )
 }
 
 
 export function ServicingDrawer({ open, onClose }) {
-  const { b, picked } = useProducts()
+  const { picked } = useProducts()
   const quote = useQuote(open, { product: 'servicing' })
   const [st, pay, reset] = usePay('Servicing', onClose)
   const [was, setWas] = useState(open)
   if (open !== was) { setWas(open); if (open) reset() }
-  const noCard = b.card && !b.card.onFile
   return (
     <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Servicing' : 'Start Servicing'} sub={PRODUCTS.servicing.line}
-      footer={<><PayButton busy={st.busy} q={quote.q} ok={!noCard} onPay={() => pay({ product: 'servicing' })} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      footer={<><PayButton busy={st.busy} q={quote.q} onPay={() => pay({ product: 'servicing' })} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <ul className="pr-facts">
         <li>{PRODUCTS.servicing.price}, up to {PRICES.servicingBase} clients. Then <span className="tp-money">${PRICES.servicingStepPrice}</span> a month for each {PRICES.servicingStep} more.</li>
         <li>Payments, changes and cancellations: our team calls your clients and keeps their policies on the books.</li>
         <li>Month to month. Remove it any time; it ends on your next bill date.</li>
       </ul>
-      {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
       <QuoteRows q={quote.q} err={quote.err} />
     </Drawer>
@@ -179,7 +145,7 @@ export function ServicingDrawer({ open, onClose }) {
 // Add Leads: the daily spend (P1116: one plan, one $50-$500 slider; a band picker only if a book has several plans),
 // the sign-up details, the quote, Pay.
 export function LeadsDrawer({ open, onClose }) {
-  const { b, picked } = useProducts()
+  const { picked } = useProducts()
   const { loadDetails, saveDetails } = useSampleActions()
   const [tier, setTier] = useState(() => tierFor(null).key)
   const [daily, setDaily] = useState(100)
@@ -193,7 +159,6 @@ export function LeadsDrawer({ open, onClose }) {
   const v = clampDaily(t, daily)
   const quote = useQuote(open, { product: 'leads', tier, daily: v })
   const missing = detailsMissing(details, notTaking)
-  const noCard = b.card && !b.card.onFile
 
   // What they already saved fills the form back in.
   useEffect(() => {
@@ -210,7 +175,7 @@ export function LeadsDrawer({ open, onClose }) {
   const pick = k => { setTier(k); setDaily(d => clampDaily(tierFor(k), d)) }
   return (
     <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Leads' : 'Start Leads'} sub={PRODUCTS.leads.line}
-      footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0 && !noCard} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <div className="bl910 pr-leads">
         <div className="pr-tiers">
           <b className="pr-h">Fresh leads</b>
@@ -232,7 +197,6 @@ export function LeadsDrawer({ open, onClose }) {
       {missing.length > 0 && (
         <div className="sc-miss" data-testid="pr-missing"><b>Before you pay</b><ul>{missing.map(m => <li key={m.key + m.text}>{m.text}</li>)}</ul></div>
       )}
-      {noCard && <CardStep />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
       {/* P1114b: what they pay today sits last, right above Pay */}
       <QuoteRows q={quote.q} err={quote.err} />
@@ -241,15 +205,13 @@ export function LeadsDrawer({ open, onClose }) {
   )
 }
 
-// Add Your own leads (P1114): free to add and to upload, but a card goes on file first.
+// Add Your own leads (P1114): free to add and to upload. P1160: no card needed to add it.
 export function ReactivationDrawer({ open, onClose }) {
-  const { b } = useProducts()
   const { addProduct } = useSampleActions()
   const navigate = useNavigate()
   const note = useNote()
   const src = useDataSource()
   const [st, setSt] = useState({ busy: false, err: '' })
-  const noCard = b.card && !b.card.onFile
   const add = async () => {
     setSt({ busy: true, err: '' })
     try {
@@ -264,13 +226,12 @@ export function ReactivationDrawer({ open, onClose }) {
   }
   return (
     <Drawer open={open} onClose={onClose} title="Upload your own leads" sub={PRODUCTS.reactivation.line}
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={noCard || st.busy} onClick={add} data-testid="pr-add-own">{st.busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Adding…</> : 'Add Your own leads'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={st.busy} onClick={add} data-testid="pr-add-own">{st.busy ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />Adding…</> : 'Add Your own leads'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
       <ul className="pr-facts">
         <li>Free to upload. Nothing monthly, no setup fee.</li>
         <li><span className="tp-money">{PRODUCTS.reactivation.price}</span>. We text every lead for you.</li>
         <li>When you start a list we check your card with a <span className="tp-money">$1</span> hold.</li>
       </ul>
-      {noCard && <CardStep line="Add a card first. Nothing is charged today." />}
       {st.err && <p className="pr-err" role="alert"><CircleAlert size={15} aria-hidden="true" />{st.err}</p>}
     </Drawer>
   )
@@ -335,9 +296,9 @@ export function ManageDrawer({ product, open, onClose }) {
 }
 
 // The plan card's product lines: only what this agent has (or is about to have). Leads is the card's hero.
-export function PlanProductRows({ onManage, onAdd, charged = '' }) {
+export function PlanProductRows({ onManage, charged = '' }) {
   const { b } = useProducts()
-  const [listBusy, startList] = useStartList(onAdd)
+  const [listBusy, startList] = useStartList()
   const sv = stateOf(b, 'servicing')
   const rx = stateOf(b, 'reactivation')
   const ld = stateOf(b, 'leads')
@@ -376,7 +337,7 @@ export function PlanProductRows({ onManage, onAdd, charged = '' }) {
 // P1114b: ownFirst (nothing on) = Upload your own leads is the main button; Billing puts it first.
 export function PlanProductActions({ onAdd, onManage, noServicing = false, ownFirst = false }) {
   const { b, picked } = useProducts()
-  const [listBusy, startList] = useStartList(onAdd)
+  const [listBusy, startList] = useStartList()
   const sv = stateOf(b, 'servicing')
   const rx = stateOf(b, 'reactivation')
   const ld = stateOf(b, 'leads')

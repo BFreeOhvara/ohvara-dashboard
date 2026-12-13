@@ -2,6 +2,7 @@
 // the page; dialer-call for the buttons that touch the phone line; dialer_subscribe / dialer_cancel for the add-on.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { payIfAsked, weeklyThen } from '../lib/payHere'
 
 const subs = new Set()
 const bump = () => subs.forEach(f => f())
@@ -50,7 +51,14 @@ export const REAL_DIALER = {
   hours: async () => { const { data, error } = await supabase.rpc('my_dialer_hours'); return error ? null : data },
   // P1157: the cost before they confirm ("Today: $149. Then $149 every Tuesday.").
   quote: () => rpc('dialer_quote', 'Couldn’t load the price.'),
-  subscribe: () => rpc('dialer_subscribe', 'Couldn’t start the Dialer + Text campaign.'),
+  // P1160: no saved card → { status: 'pay' }: the first week is paid right here in the payment window (the plan starts
+  // once Stripe says it's paid); closing it throws { code: 'closed' } and nothing is on.
+  subscribe: async () => {
+    const r = await rpc('dialer_subscribe', 'Couldn’t start the Dialer + Text campaign.')
+    const done = await payIfAsked(r, { title: 'Dialer + Text campaign', then: r?.price_cents ? weeklyThen(r.price_cents, r.period_end) : null })
+    if (done !== r) bump()
+    return done
+  },
   cancel: () => rpc('dialer_cancel', 'Couldn’t cancel the Dialer.'),
   // via: 'app' (the phone app dials in) or 'desktop' (we ring their verified cell; they press 1). (P1143: the only two.)
   async start(via) {

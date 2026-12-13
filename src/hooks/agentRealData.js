@@ -7,7 +7,7 @@ import { atLabel, whenLabel, minutesFrom, needsYouNow, forYourInfo } from '../te
 import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../template/agentView'
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
-import { invokeBilling } from '../lib/billing'
+import { openMethods } from '../lib/payHere'
 import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange, payNow as payNowCall, failedNightOf } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
 import { productsWord } from '../template/productsView'
@@ -660,10 +660,8 @@ export function useActionsReal() {
           return r
         } catch (e) { later(e?.message && !/fetch|network/i.test(e.message) ? `Not paid: ${e.message}` : 'Not paid. Try again in a minute') }
       },
-      // Gap 1: the real card form (Stripe's own page) for a failed or late payment.
-      fixCard: async () => {
-        try { const r = await invokeBilling('portal'); if (r?.url) window.location.assign(r.url); else later('Could not open the card form') } catch (e) { later(e.message || 'Could not open the card form') }
-      },
+      // Gap 1: change the card for a failed or late payment. P1160: in the portal (Payment method window), never Stripe's own page.
+      fixCard: () => openMethods(),
       // The setup preview keeps its place on this device (Welcome's own keep()); the real setup is the launch checks.
       saveSetup: () => {},
       doneTask: () => {},
