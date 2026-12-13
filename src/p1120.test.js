@@ -109,6 +109,7 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
 })
 
 test('the site team prices match what migration 298 seeds', () => {
+  assert.deepEqual([TEAM_PRICES.setup_fee_cents, TEAM_PRICES.servicing_cents, TEAM_PRICES.leads_monthly_cents], [0, 39900, 49900], 'every team price is present (the site reads them)')
   const sql = read('../supabase/migrations/298_p1120_team_tier.sql')
   const sql320 = read('../supabase/migrations/320_p1157_weekly_one_bill.sql')   // P1157: our team's Servicing is flat
   for (const [k, v] of Object.entries(TEAM_PRICES)) {
