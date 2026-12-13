@@ -128,7 +128,7 @@ test('wiring: Billing, Settings, Team page, both shells and admin show the agenc
   assert.match(billing, /Paid by \{team\}/) // P1148: team = pays.team
   assert.match(read('./template/screens/Settings.jsx'), /<StartTeamCard \/>/)
   const team = read('./template/Team1159.jsx') // P1159: one Team page, team billing is its "What the team pays for"
-  assert.match(team, /id="tm-pays"/)
+  assert.match(team, /data-tab="pays"/) // P1165: a tab
   assert.match(team, /<TeamBilling \/>/)
   assert.doesNotMatch(team, /JoinAgency/) // P1155: agencies are joined by invite only
   assert.match(read('./template/TemplateFrame.jsx'), /<AgencyDueBanner \/>/)

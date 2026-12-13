@@ -66,3 +66,36 @@
 .b48-teammoney li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ov-line); }
 .b48-teammoney li small { display: block; font-size: 11.5px; color: var(--ov-mute); }
 .b48-teammoney li > b.tp-money { font-family: var(--font-mono); font-size: 15px; color: var(--ov-hi); white-space: nowrap; }
+
+/* P1165 — tabs, Invite agents + Team settings top right, live status, Listen in. Tokens only. */
+.t65-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.t65-invite { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.t65-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 11.5px; background: var(--bg-surface); color: var(--ov-hi); }
+.t65-gear { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--bg-surface); color: var(--ov-hi); border: 1px solid var(--ov-line); cursor: pointer; }
+.t65-gear:hover, .t65-gear:focus-visible { background: var(--sh-f-stone); }
+.t59-head .t59-kpis { flex-basis: 100%; }
+.t59-head .t59-id { flex: 1 1 260px; }
+.t65-tabs { align-self: flex-start; }
+.t65-row { cursor: pointer; }
+.t65-row:hover > * { background: var(--sh-f-stone); }
+.t65-table { min-width: 720px; }
+.t65-live { display: inline-flex; }
+.t65-live.is-call .tp-chip i { animation: t65-blink 1.4s ease-in-out infinite; }
+@keyframes t65-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .t65-live.is-call .tp-chip i, .t65-pulse { animation: none; } }
+
+.t65-call { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--sh-f-sage); color: var(--sh-fi-sage); flex-wrap: wrap; }
+.t65-call b { display: block; color: var(--ov-hi); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.t65-call small { display: block; font-size: 12px; color: var(--ov-mute); }
+.t65-call .tp-primary, .t65-call .tp-btn { display: inline-flex; align-items: center; gap: 6px; }
+.t65-state { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--ov-mute); }
+.t65-hint { margin: -4px 0 0; }
+.t65-drawer { display: flex; flex-direction: column; gap: 14px; }
+
+.t65-listenbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--sh-f-sage); color: var(--sh-fi-sage); font-size: 13.5px; }
+.t65-listenbar span.tp-grow { color: var(--ov-hi); }
+.t65-pulse { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: t65-blink 1.4s ease-in-out infinite; }
+
+.t59.is-phone .t65-acts { width: 100%; }
+.t59.is-phone .t65-invite { flex: 1; justify-content: center; }
+.t59.is-phone .t65-tabs { align-self: stretch; overflow-x: auto; }

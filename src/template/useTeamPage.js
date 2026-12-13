@@ -1,5 +1,5 @@
 // P1159 — the Team tab's data. Real account: my_team (who sees the tab), team_page (agents and their numbers),
-// team_invites, team_requests, team_live_calls. Sample (/template, ?agency=house|active|past_due|canceling): the
+// team_invites, team_live_calls, team_live (P1165: live status, every few seconds). Sample (/template, ?agency=house|active|past_due|canceling): the
 // same shapes from the sample agency, with Invite, Cancel, Approve and Decline changing them in memory only.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
@@ -50,6 +50,7 @@ const state = () => {
         { id: 'r2', agent_id: 's-jon', name: 'Jon Price', email: 'jon.price@example.com', at: at(28) },
       ],
       joined: [],
+      listening: null,  // P1165: the sample call he's listening to
     }
   }
   return sample
@@ -76,6 +77,17 @@ export const SAMPLE_TEAM_API = {
     return { ok: true }
   },
   async live() { return [] },
+  // P1165: live status per agent (sample: Ana on a call, Dev dialing, a few available, the rest offline).
+  async agentsLive() {
+    const since = new Date(Date.now() - 134000).toISOString()
+    const call = { id: 'sc-ana', kind: 'dialer', client: 'Mary', since, listening: state().listening === 'sc-ana', can_listen: true }
+    const live = { 's-ana': ['call', 7], 's-dev': ['dialing', 12], 's-own': ['available', 4], 's-ben': ['available', 9], 's-fay': ['available', 2], 's-cara': ['offline', 3] }
+    return Object.keys(NUMBERS).concat(state().joined.map(j => j.agent_id)).map(id => ({
+      agent_id: id, status: live[id]?.[0] || 'offline', calls_today: live[id]?.[1] ?? 0, call: id === 's-ana' ? call : null,
+    }))
+  },
+  async listenStart(callId) { await wait(); set({ listening: callId }); return { ok: true } },
+  async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
 
 // Who sees the Team tab. Sample: ?agency=house (our Team Leader) or an agency that's on.

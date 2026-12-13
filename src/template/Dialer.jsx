@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert, Timer, MapPin, Check } from 'lucide-react'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert, Timer, MapPin, Check, Ear } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
@@ -12,6 +12,8 @@ import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
+import { TEAM } from '../hooks/teamReal'
+import { listeningWords } from '../lib/team1120'
 import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
 
@@ -184,8 +186,28 @@ function useTick(on) {
   return now
 }
 
+// P1165: who is listening in on this call (their Team Leader, muted). Real: dialer_listening every 3 s while connected.
+// Sample: /template/dialer?listen=1 shows it.
+function useListening(on) {
+  const source = useDataSource()
+  const [names, setNames] = useState([])
+  const real = source === 'real'
+  useEffect(() => {
+    if (!on || !real) return undefined
+    let alive = true
+    const read = () => TEAM.listening().then(n => { if (alive) setNames(Array.isArray(n) ? n : []) }, () => {})
+    read()
+    const t = setInterval(read, 3000)
+    return () => { alive = false; clearInterval(t); setNames([]) }
+  }, [on, real])
+  if (!on) return []
+  if (!real) return new URLSearchParams(window.location.search).has('listen') ? ['Nate'] : []
+  return names
+}
+
 function LeadCard({ c }) {
   const talking = c.status === 'connected'
+  const listening = useListening(talking)
   const now = useTick(!!c.state || talking)
   const theirTz = c.state ? inferTimezoneFromState(c.state) : null
   const local = theirTz ? `${new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: theirTz })} ${timezoneAbbr(theirTz)}` : null
@@ -204,6 +226,9 @@ function LeadCard({ c }) {
         </span>
         {talking ? <Chip tone="green">On the line</Chip> : <Chip tone="apricot">Call ended</Chip>}
       </header>
+      {talking && listening.length > 0 && (
+        <p className="dl-listen" role="status" data-testid="dialer-listening"><Ear size={14} aria-hidden="true" />{listeningWords(listening)}</p>
+      )}
       <dl className="dl-lead-info">
         {c.state && <div><dt><MapPin size={13} aria-hidden="true" />State</dt><dd>{c.state}</dd></div>}
         {local && <div><dt><Clock3 size={13} aria-hidden="true" />Their time</dt><dd className="tp-num">{local}</dd></div>}

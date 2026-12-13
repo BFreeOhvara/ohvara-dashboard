@@ -213,8 +213,8 @@ test('application: an admin approves → team invite from the Team Leader with n
   assert.deepEqual(f.log.at(-1), ['settle', 'inv1'])
 })
 
-test('application: the Team Leader of that team can answer; another agent cannot', async () => {
-  assert.equal((await handle(appFake(agent, { led: 'si' }).d, 'jwt', ask(false))).status, 200)
+test('application: admins only (P1165) — not even the Team Leader of that team', async () => {
+  assert.equal((await handle(appFake(agent, { led: 'si' }).d, 'jwt', ask(false))).status, 403)
   assert.equal((await handle(appFake(agent, { led: 'other' }).d, 'jwt', ask(true))).status, 403)
   assert.equal((await handle(appFake(agent).d, 'jwt', ask(true))).status, 403)
 })

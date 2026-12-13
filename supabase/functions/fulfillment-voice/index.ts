@@ -77,6 +77,15 @@ const store: Store = {
     if (error) { console.error('team_coach_check', error.message); return { ok: false } }
     return data ?? { ok: false }
   },
+  // P1165: the Listen log (migration 328).
+  async listenStart(userId, callId, mode, callSid) {
+    const { error } = await admin.rpc('team_listen_start', { p_user: userId, p_call: callId, p_mode: mode, p_call_sid: callSid })
+    if (error) throw new Error(error.message)
+  },
+  async listenEnd(callSid) {
+    const { error } = await admin.rpc('team_listen_end_sid', { p_call_sid: callSid })
+    if (error) throw new Error(error.message)
+  },
   async role(id) {
     const { data } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
     return data?.role ?? null

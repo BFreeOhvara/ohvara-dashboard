@@ -47,6 +47,7 @@ import '@fontsource/urbanist/500.css'
 import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
 import '@fontsource/urbanist/800.css'
+import { usePresence } from '../../hooks/usePresence'
 
 // P967 — the agent app on a phone (below 768 px, and the native app), rebuilt from Brayden's approved mockup
 // (media/app-mockup/agent-app-mockup.dc.html). Five tabs side by side you swipe between (Home · Leads · Calendar ·
@@ -93,6 +94,7 @@ function Frame() {
   const still = useStill()
   const account = useAccount()
   const source = useDataSource()
+  usePresence(source === 'real') // P1165: Available on the Team Leader's Team page
   const isTest = useIsTestAccount() // P929: no sample line on test accounts
   const status = useDataStatus()
   const { data: zoneSet } = useSampleSettings() // P989: the agent's time zone (profiles.timezone)

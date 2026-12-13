@@ -62,12 +62,13 @@ export default function MMore() {
       <section className="mx-card"><LiveSwitchPanel /></section>
 
       <ul className="mx-stack">
+        {/* P1165: Team first (on the desktop it sits between Clients and Calendar) */}
+        {teamTab.show && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub="Your agents, live calls and leaderboard" />}
         <MoreRow to={mp.billing()} icon={CreditCard} label="Billing" sub={native ? NATIVE_BILLING_TEXT : leads ? `${money(dailyTotal(b.spend))} a day · next charge ${money(b.nightNow.tonight.total)} ${b.nightly.at.toLowerCase()}` : `Your products: ${productsLabel(picked)}`} />
         <MoreRow to={mp.activity()} icon={History} label="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything our team did for you'} />
         <MoreRow to={mp.settings()} icon={Settings} label="Settings" sub={s.hours ? `${s.hours.start} to ${s.hours.end}${days ? ` · ${days} days` : ''}` : 'Your hours, alerts and account'} />
       </ul>
       <ul className="mx-stack">
-        {teamTab.show && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub="Your agents, invites and leaderboard" />}
         <MoreRow to={paths.messages()} icon={MessageSquare} label="Messages" sub="You and our team" right={unread > 0 ? <span className="mx-count">{unread}</span> : null} />
         {serve && <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />}
         {!native && <MoreRow icon={Smartphone} label="Get the phone app" sub="Alerts the moment a lead comes in" onClick={() => setPanel('app')} />}

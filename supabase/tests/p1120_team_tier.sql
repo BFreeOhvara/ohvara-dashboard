@@ -8,7 +8,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', 'p1120_' || u.n || '@example.invalid',
@@ -67,8 +67,14 @@ select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-0000000
 select throws_ok($$ select team_decide((select v from ids where k = 'req'), true) $$, '42501', null, 'a stranger can''t approve');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000a","role":"authenticated"}', true), set_config('role', 'authenticated', true);
-select is(jsonb_array_length(team_requests()), 1, 'Nate sees the request');
-select lives_ok($$ select team_decide((select v from ids where k = 'req'), true) $$, 'Nate approves');
+-- P1165: join requests are answered by admins only; the Team Leader neither sees nor answers them.
+select is(team_requests(), '[]'::jsonb, 'Nate sees no requests (admins answer them)');
+select throws_ok($$ select team_decide((select v from ids where k = 'req'), true) $$, '42501', null, 'Nate can''t approve');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000d","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select lives_ok($$ select admin_team_decide((select v from ids where k = 'req'), true) $$, 'an admin approves');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000a","role":"authenticated"}', true), set_config('role', 'authenticated', true);
 select is(jsonb_array_length(team_stats()), 3, 'Nate''s stats: himself, Mia, Pat');
 select ok(not (team_stats()->0 ? 'billing') and not (team_stats()->0 ? 'clients'), 'stats carry no billing or clients');
 reset role;

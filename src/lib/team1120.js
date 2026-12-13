@@ -38,12 +38,18 @@ export const teamApi = db => ({
   page: () => rpc(db, 'team_page'),
   invites: () => rpc(db, 'team_invites'),
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
+  // P1165: each agent's live status + the call they're on (team_live); Stop listening closes the log row.
+  agentsLive: () => rpc(db, 'team_live'),
+  listenStop: callId => rpc(db, 'team_listen_stop', { p_call: callId }),
+  // P1165: the portal is open (Available on the Team page); the agent's "<name> is listening".
+  ping: () => rpc(db, 'presence_ping'),
+  listening: () => rpc(db, 'dialer_listening'),
   // admin
   admin: () => rpc(db, 'admin_teams'),
   // P1155: join requests to our team; an admin can approve or decline them too.
   adminRequests: () => rpc(db, 'admin_team_requests'),
   adminDecide: (id, approve) => rpc(db, 'admin_team_decide', { p_request: id, p_approve: approve }),
-  // P1164: applications from the Saint Imperial page (no account yet). Team Leader sees his team's, admins all.
+  // P1164: applications from the Saint Imperial page (no account yet). Admins only (P1165).
   // Approve = the normal team invite by email, from the Team Leader, name and phone filled in on /join.
   applications: () => rpc(db, 'team_applications_open'),
   answerApplication: (id, approve) => invoke(db, 'send-agent-invite', { action: 'application', id, approve: approve === true }),
@@ -180,3 +186,67 @@ export function sponsorCost(product, prices, roster = [], agentId = null) {
 // P1164: one line about an applicant: "TX · Licensed · 1–2 years in insurance".
 const YEARS_WORD = { new: 'Brand new', lt1: 'Under 1 year in insurance', '1-2': '1–2 years in insurance', '3-5': '3–5 years in insurance', '6-10': '6–10 years in insurance', '10+': '10+ years in insurance' }
 export const applicantLine = a => [a?.state, a?.licensed ? 'Licensed' : 'Not licensed yet', YEARS_WORD[a?.years]].filter(Boolean).join(' · ')
+
+// ── P1165: the Team page's Agents tab ─────────────────────────────────────────────────────────────────────────────
+// Live status from team_live (migration 328): call · dialing · available · offline.
+export const LIVE = {
+  call: { word: 'On a call', tone: 'green' },
+  dialing: { word: 'Dialing', tone: 'violet' },
+  available: { word: 'Available', tone: 'blue' },
+  offline: { word: 'Offline', tone: 'mute' },
+}
+export const liveOf = s => LIVE[s] || LIVE.offline
+// team_page rows + team_live rows, by agent. Agents on a call first, then dialing, available, offline; by name inside.
+const RANK = { call: 0, dialing: 1, available: 2, offline: 3 }
+export function withLive(agents = [], live = []) {
+  const by = new Map((live || []).map(l => [l.agent_id, l]))
+  return (agents || []).map(a => {
+    const l = by.get(a.agent_id)
+    return { ...a, status: l?.status || 'offline', call: l?.call || null, calls_today: l?.calls_today ?? 0 }
+  }).sort((x, y) => (RANK[x.status] ?? 9) - (RANK[y.status] ?? 9) || String(x.name).localeCompare(String(y.name)))
+}
+// "On a call with Mary · 2:14" (since = when the call connected; now in ms).
+export const clock = secs => { const s = Math.max(0, Math.floor(Number(secs) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+export const onCallLine = (call, now = Date.now()) =>
+  (call ? `On a call with ${call.client || 'a lead'} · ${clock((now - Date.parse(call.since)) / 1000)}` : '')
+// The Team page's tabs and where old links land: ?tab=board|billing|pays → that tab; invite → the Invite drawer;
+// live → Team settings; requests (retired, admins answer now) and anything else → Agents.
+export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['pays', 'What the team pays for']]
+export function teamTabFor(q) {
+  if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
+  if (q === 'billing' || q === 'pays') return { tab: 'pays' }
+  if (q === 'invite') return { tab: 'agents', open: 'invite' }
+  if (q === 'live' || q === 'settings') return { tab: 'agents', open: 'settings' }
+  return { tab: 'agents' }
+}
+// "Lee is listening" / "Lee and Sam are listening".
+export const listeningWords = names => {
+  const n = (names || []).filter(Boolean)
+  if (!n.length) return ''
+  return `${n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`} ${n.length === 1 ? 'is' : 'are'} listening`
+}
+// P1165: texts and voicemails clients left on an agent's line (my_team_line), as Messages conversations: one per
+// caller, newest first. No "Kinward number" anywhere on the page.
+export function lineThreads(line) {
+  if (!line) return []
+  const by = new Map()
+  const add = (from, name, m) => {
+    const k = String(from || 'unknown')
+    const t = by.get(k) || { id: `line:${k}`, line: true, phone: from || null, name: '', messages: [], unread: 0, last: 0 }
+    if (!t.name && name) t.name = name
+    t.messages.push(m)
+    t.last = Math.max(t.last, Date.parse(m.iso) || 0)
+    by.set(k, t)
+  }
+  for (const x of line.texts || []) {
+    add(x.from, x.name, { id: `t${x.id}`, from: 'them', text: x.body || '', iso: x.at, unread: !x.read })
+  }
+  for (const v of line.voicemails || []) {
+    add(v.from, v.name, { id: `v${v.call_id}`, from: 'them', vm: v.call_id, secs: v.secs || null, text: `Voicemail${v.secs ? `, ${v.secs} s` : ''}`, iso: v.at })
+  }
+  return [...by.values()].map(t => {
+    const messages = t.messages.sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso))
+      .map(m => ({ ...m, at: new Date(m.iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))
+    return { ...t, name: t.name || shownPhone(t.phone) || 'Client', messages, unread: messages.filter(m => m.unread).length }
+  }).sort((a, b) => b.last - a.last)
+}

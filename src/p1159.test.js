@@ -55,7 +55,8 @@ test('Team is a top tab, lit on its page', () => {
 
 test('wiring: top nav, phone, routes, Billing money lines, sections, cost confirm, no names', () => {
   const frame = read('./template/TemplateFrame.jsx')
-  assert.match(frame, /\{ to: paths\.billing, key: 'billing'.*\n.*\n\s*\{ to: paths\.team, key: 'team', label: 'Team'/)
+  // P1165: Team sits between Clients and Calendar.
+  assert.match(frame, /\{ to: paths\.clients, key: 'clients'.*\n.*\n\s*\{ to: paths\.team, key: 'team', label: 'Team'.*\n\s*\{ to: paths\.calendar, key: 'calendar'/)
   assert.match(frame, /t\.key === 'team' && teamTab\.show/)
   assert.doesNotMatch(frame, /links\.unshift\(\[paths\.team/) // no second Team row in the account menu
   assert.match(read('./template/AgentShell.jsx'), /import TeamPage from '\.\/Team1159'/)
@@ -66,8 +67,10 @@ test('wiring: top nav, phone, routes, Billing money lines, sections, cost confir
   const billing = read('./template/screens/Billing.jsx')
   assert.match(billing, /teamTab\.show\s*\n\s*\? <TeamMoneyLines \/>/)
   const page = read('./template/Team1159.jsx')
-  for (const id of ['tm-agents', 'tm-board', 'tm-requests', 'tm-invite', 'tm-pays', 'tm-live']) assert.match(page, new RegExp(`id="${id}"`))
-  assert.match(page, /\{house && \(\s*\n\s*<section id="tm-requests"/) // join requests: our team only
+  // P1165: tabs (Agents, Leaderboard, What the team pays for), Invite drawer, Team settings drawer; no join requests.
+  for (const k of ['agents', 'board', 'pays']) assert.match(page, new RegExp(`data-tab="${k}"`))
+  for (const k of ['data-invite-drawer', 'data-settings-drawer']) assert.match(page, new RegExp(k))
+  assert.doesNotMatch(page, /<Requests|<Applications|tm-requests/)
   assert.match(page, /Nothing on yet/)
   assert.match(page, /data-confirm-remove/)
   const ag = read('./template/Agency1131.jsx')

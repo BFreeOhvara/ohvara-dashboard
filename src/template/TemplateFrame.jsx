@@ -70,6 +70,7 @@ import MoreBelow from './MoreBelow'
 import '@fontsource/urbanist/500.css'
 import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
+import { usePresence } from '../hooks/usePresence'
 
 // The shell: glass pill tabs for the pages up top, a floating rail of actions on the left, the big rolling title
 // with three headline numbers, and the page. On a phone the rail is a bottom bar. Sample info only.
@@ -77,11 +78,11 @@ const TABS = [
   { to: paths.home, key: 'overview', label: 'Overview', icon: Home },
   { to: paths.leads, key: 'leads', label: 'Leads', icon: PhoneIncoming },
   { to: paths.clients, key: 'clients', label: 'Clients', icon: Users },
+  // P1159: Team Leaders of our team and agency owners only (useTeamTab). P1165: between Clients and Calendar.
+  { to: paths.team, key: 'team', label: 'Team', icon: UsersRound },
   { to: paths.calendar, key: 'calendar', label: 'Calendar', icon: CalendarDays },
   { to: paths.activity, key: 'activity', label: 'Activity', icon: History },
   { to: paths.billing, key: 'billing', label: 'Billing', icon: CreditCard },
-  // P1159: Team Leaders of our team and agency owners only (useTeamTab).
-  { to: paths.team, key: 'team', label: 'Team', icon: UsersRound },
 ]
 const PAGES = [...TABS, { to: paths.messages, label: 'Messages' }, { to: paths.submit, label: 'Submit a policy' }, { to: paths.settings, label: 'Settings' }]
 
@@ -396,6 +397,7 @@ export default function TemplateFrame() {
   const status = useDataStatus()
   const dataBody = useDataBody(status, page.el)
   const source = useDataSource()
+  usePresence(source === 'real') // P1165: Available on the Team Leader's Team page
   const isTest = useIsTestAccount() // P929: no sample line on test accounts
   const unread = threads.reduce((n, t) => n + t.unread, 0)
   const msgLink = (

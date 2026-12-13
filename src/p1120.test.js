@@ -96,7 +96,9 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   assert.match(read('./template/m/MMore.jsx'), /teamTab\.show && <MoreRow to=\{paths\.team\(\)\}/)
   assert.match(read('./template/screens/Billing.jsx'), /<TeamCard \/>/)
   assert.match(read('./template/screens/Settings.jsx'), /<KinwardLineCard \/>/)
-  assert.match(read('./template/screens/Messages.jsx'), /<KinwardInbox \/>/)
+  // P1165: no "Kinward number" box on Messages; the line's texts and voicemails are conversations in the list.
+  assert.doesNotMatch(read('./template/screens/Messages.jsx'), /KinwardInbox|Kinward number/)
+  assert.match(read('./template/screens/Messages.jsx'), /lineThreads\(line\)/)
   assert.match(read('./adminshell/routes.jsx'), /teams: toTab\('agents', 'teams'\)/) // P1129: a tab of Agents
   assert.match(read('./adminshell/screens/Agents.jsx'), /<AgentTeams \/>/)
   // P1162: the texted join code is retired; a text invite's phone comes filled in and locked instead.

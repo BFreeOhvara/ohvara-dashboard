@@ -85,7 +85,7 @@ export const MSG = {
   appGone: 'That application is gone.',
   appDecided: 'Someone already answered that application.',
   appHasAccount: 'They already have an Ohvara account. They can tap Join our team in Billing.',
-  appNotYours: 'Only the Team Leader or an admin can answer this.',
+  appNotYours: 'Only an Ohvara admin can answer this.',
 }
 
 export function toE164(raw: string): string | null {
@@ -293,7 +293,7 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   return { status: 200, body: { ok: true } }
 }
 
-// P1164: the Team Leader (or an admin) answers an application from the Saint Imperial page. Approve sends the normal
+// P1164: an admin (P1165: admins only) answers an application from the Saint Imperial page. Approve sends the normal
 // team invite by email, from the Team Leader (so /join puts them on the team, P1120), with their name and phone filled
 // in. Decline just closes it (no email to the applicant).
 export async function handleApplication(deps: Deps, caller: Caller, body: Record<string, unknown>): Promise<Result> {
@@ -302,7 +302,8 @@ export async function handleApplication(deps: Deps, caller: Caller, body: Record
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { status: 400, body: { error: MSG.appGone } }
   const app = await deps.application(id)
   if (!app) return { status: 404, body: { error: MSG.appGone } }
-  if (caller.role !== 'admin' && (await deps.teamLedBy(caller.id)) !== app.team_id) return { status: 403, body: { error: MSG.appNotYours } }
+  // P1165: admins only (Admin › Agents). The invite still goes out from the team's Team Leader.
+  if (caller.role !== 'admin') return { status: 403, body: { error: MSG.appNotYours } }
   if (app.status !== 'pending') return { status: 409, body: { error: MSG.appDecided } }
   if (body.approve !== true) {
     if (!(await deps.decideApplication(id, 'declined', caller.id))) return { status: 409, body: { error: MSG.appDecided } }

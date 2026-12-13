@@ -91,6 +91,9 @@ export interface Store {
   lines?: LineVoiceStore
   // P1120: may this user coach this team call (the agent's Team Leader)? → the conference + the agent's leg.
   teamCoach?(userId: string, callId: string): Promise<{ ok: boolean; reason?: string; conference?: string; agent_call_sid?: string | null }>
+  // P1165: the Listen log (team_listens): his drop-in starts a row, his leg leaving the call ends it.
+  listenStart?(userId: string, callId: string, mode: string, callSid: string): Promise<void>
+  listenEnd?(callSid: string): Promise<void>
   // P1139: the Dialer's database functions (headset mode: the agent's browser joins their Dialer conference).
   role(userId: string): Promise<string | null>
   policy(id: string): Promise<Policy | null>
@@ -202,7 +205,7 @@ export async function lineVaLeft(lines: LineVoiceStore | undefined, twilio: Twil
 
 // P1120: the Team Leader drops in on a team call from the portal (browser). Starts muted (Listen) unless he picked
 // Whisper or Join; switching after that is fulfillment-call team_coach. Never starts or ends the conference.
-async function teamJoin(store: Store, form: Record<string, string>) {
+async function teamJoin(store: Store, env: Env, form: Record<string, string>) {
   const who = (form.From || '').replace(/^client:/, '')
   const callId = form.team_call_id || ''
   if (!store.teamCoach || !UUID.test(who) || !UUID.test(callId)) return twiml(say('This call could not be joined.'))
@@ -211,12 +214,16 @@ async function teamJoin(store: Store, form: Record<string, string>) {
   if (!c.ok || !c.conference) return twiml(say(c.reason === 'ended' ? 'This call has ended.' : 'This is not one of your team calls.'))
   const mode = form.mode === 'whisper' || form.mode === 'join' ? form.mode : 'listen'
   const extra = mode === 'listen' ? ' muted="true"' : mode === 'whisper' && c.agent_call_sid ? ` coach="${xmlEsc(c.agent_call_sid)}"` : ' muted="true"'
-  return twiml(`<Dial><Conference beep="false" startConferenceOnEnter="false" endConferenceOnExit="false"${extra}>` +
+  // P1165: log the drop-in (who, which call, when); the <Dial> action fires when his leg leaves and closes it.
+  const sid = form.CallSid || ''
+  if (store.listenStart && sid) await store.listenStart(who, callId, mode, sid).catch(e => console.error('listen log', (e as Error).message))
+  const action = store.listenEnd && sid && env.publicUrl ? ` action="${xmlEsc(`${env.publicUrl}?event=listen_end`)}"` : ''
+  return twiml(`<Dial${action}><Conference beep="false" startConferenceOnEnter="false" endConferenceOnExit="false"${extra}>` +
     `${xmlEsc(c.conference)}</Conference></Dial>`)
 }
 
 async function joinRequest(store: Store, env: Env, form: Record<string, string>) {
-  if (form.team_call_id) return teamJoin(store, form)
+  if (form.team_call_id) return teamJoin(store, env, form)
   if (form.line_id) return lineJoin(store, env, form)
   const who = (form.From || '').replace(/^client:/, '')
   const policyId = form.policy_id || ''
@@ -271,6 +278,12 @@ export async function handle(req: Request, store: Store, env: Env): Promise<Resp
   if (event === 'notice') {
     const { notice } = await store.recording()
     return twiml(`<Say>${xmlEsc(notice)}</Say>`)
+  }
+
+  // P1165: the Team Leader's leg left a call he dropped in on (Stop listening, the call ended, or the tab closed).
+  if (event === 'listen_end') {
+    if (form.CallSid && store.listenEnd) await store.listenEnd(form.CallSid).catch(e => console.error('listen end', (e as Error).message))
+    return twiml('<Hangup/>')
   }
 
   const lineId = q.get('line') || ''
