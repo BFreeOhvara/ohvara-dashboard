@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { teamInbound, teamEvent, type TeamStore, type TeamRow } from './team.ts'
+import { teamInbound, teamEvent, NEUTRAL_GREETING, type TeamStore, type TeamRow } from './team.ts'
 
 const ID = 'e1120000-0000-4000-8000-000000000001'
 const env = { publicUrl: 'https://x/help-voice', ringbackUrl: 'https://x/hold/ringback.mp3' }
@@ -91,4 +91,27 @@ test('press 1 joins the agent; a voicemail is saved for the agent', async () => 
   assert.ok(x.includes('startConferenceOnEnter="true"') && f.saves[0].status === 'live')
   await teamEvent('tm_vm', new URLSearchParams({ dc: ID }), { RecordingSid: 'RE' + 'c'.repeat(32), RecordingDuration: '42', RecordingStatus: 'completed' }, f.store, f.twilio, env, async () => new Response(''))
   assert.deepEqual(f.vm[0], [ID, 'RE' + 'c'.repeat(32), 42])
+})
+
+// P1158 — calls back to a bank number.
+test('bank number, nobody matched: neutral greeting, no names, nobody rung, no message kept', async () => {
+  const f = fakes({ team_number: true, agent: false, bank: true }, { team_number: true, neutral: true, call_id: null })
+  const x = await body(await teamInbound(f.store, f.twilio, env, { CallSid: 'CAin', From: '+16025550000', To: '+12145550002' }))
+  assert.ok(x.includes(NEUTRAL_GREETING) && x.includes('<Hangup/>') && !x.includes('<Record') && !x.includes(NOTICE))
+  assert.equal(f.rest.length, 0)
+})
+
+test('bank number, a lead of one agent: neutral greeting and a message kept for that agent', async () => {
+  const f = fakes({ team_number: true, agent: false, bank: true }, { team_number: true, neutral: true, call_id: ID })
+  const x = await body(await teamInbound(f.store, f.twilio, env, { CallSid: 'CAin', From: '+18175550123', To: '+12145550002' }))
+  assert.ok(x.includes(NEUTRAL_GREETING) && x.includes('<Record') && x.includes('event=tm_vm') && !/Carl|Ana/.test(x))
+  assert.equal(f.rest.length, 0)
+})
+
+test('bank number, matched agent not on a team: their cell rings, no monitoring notice', async () => {
+  const f = fakes({ team_number: true, agent: false, bank: true }, { team_number: true, call_id: ID, conference: `team-${ID}`, ring: true,
+    agent_phone: '+12145550137', number: '+12145550001', missed_to: 'voicemail', agent_name: 'Ana', notice: false })
+  const x = await body(await teamInbound(f.store, f.twilio, env, { CallSid: 'CAin', From: '+12145551001', To: '+12145550001' }))
+  assert.ok(!x.includes(NOTICE) && x.includes(`team-${ID}</Conference>`))
+  assert.ok(f.rest[0].includes('"To":"+12145550137"') && f.rest[0].includes('"From":"+12145550001"') && f.rest[0].includes('event=tm_screen'))
 })

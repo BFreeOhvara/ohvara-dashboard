@@ -86,11 +86,14 @@ export async function teamInbound(store: TeamStore, twilio: Twilio, env: TeamEnv
     return twiml(teamConference(env, t.conference, { start: false, wait: true, action: url(env.publicUrl, { event: 'tm_done', dc: id }) }))
   }
 
-  // 2. Someone calling the agent's number.
+  // 2. Someone calling the agent's number (P1158: or calling back a bank number; bank_inbound_start picks the agent).
   const s = await store.inboundStart(callSid, from, to)
   const id = String(s.call_id || '')
+  // P1158: nobody matched. A neutral greeting with no names; a message only when one agent owns that lead.
+  if (s.neutral) return twiml(UUID.test(id) ? neutralVoicemail(env, id) : NEUTRAL_BYE)
   if (!UUID.test(id)) return twiml('<Hangup/>')
-  const notice = `<Say>${xmlEsc(await store.notice())}</Say>`
+  // P1158: the team-monitoring notice is for team agents' calls only (bank_inbound_start says notice: false otherwise).
+  const notice = s.notice === false ? '' : `<Say>${xmlEsc(await store.notice())}</Say>`
   if (s.again) return twiml(teamConference(env, s.conference, { start: false, wait: true, action: url(env.publicUrl, { event: 'tm_in_done', dc: id }) }))
   const mt = s.missed_to === 'servicing' ? 'servicing' : 'voicemail'
   const an = first(s.agent_name, 'Your agent')
@@ -104,6 +107,16 @@ export async function teamInbound(store: TeamStore, twilio: Twilio, env: TeamEnv
   if (res.status >= 400 || !res.data?.sid) return twiml(notice + missedTwiml(env, id, mt, an))
   await store.save(id, { agent_call_sid: res.data.sid }, true)
   return twiml(notice + teamConference(env, s.conference, { start: false, wait: true, action: url(env.publicUrl, { event: 'tm_in_done', dc: id }) }))
+}
+
+// P1158: what a caller hears on a bank number when we can't tell which agent they want. No names, ever.
+export const NEUTRAL_GREETING = 'Thanks for calling Kinward Protection. Sorry we missed your call.'
+const NEUTRAL_BYE = `<Say>${NEUTRAL_GREETING} If we were trying to reach you, we will try you again soon. Goodbye.</Say><Hangup/>`
+function neutralVoicemail(env: TeamEnv, id: string) {
+  return `<Say>${NEUTRAL_GREETING} Please leave your name and a short message after the tone.</Say>` +
+    `<Record maxLength="120" playBeep="true" timeout="5" action="${xmlEsc(url(env.publicUrl, { event: 'tm_vm_end', dc: id }))}" method="POST"` +
+    ` recordingStatusCallback="${xmlEsc(url(env.publicUrl, { event: 'tm_vm', dc: id }))}" recordingStatusCallbackMethod="POST"/>` +
+    `<Say>Goodbye.</Say><Hangup/>`
 }
 
 function missedTwiml(env: TeamEnv, id: string, mt: string, an: string) {

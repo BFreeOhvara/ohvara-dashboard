@@ -1,0 +1,119 @@
+// P1158 — Admin › Numbers, the number bank: pure helpers (starter-set math, answer rate, the carrier-registry CSV) and
+// the sample bank the page shows before migration 322 is live or on a sample account.
+
+export const STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME',
+  'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN',
+  'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY']
+export const MAX_PER_BUY = 5
+
+export const usd = cents => `$${(Math.round(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const isLive = n => n.status !== 'retired'
+export const inBank = n => n.pool === 'bank' && isLive(n)
+
+// The starter set: per_state numbers in every state, counting the bank numbers we already have there.
+export function starterPlan(numbers, perState, cents) {
+  const have = {}
+  for (const n of numbers || []) if (inBank(n) && n.state) have[n.state] = (have[n.state] || 0) + 1
+  const rows = STATES.map(state => ({ state, have: have[state] || 0, need: Math.max(0, perState - (have[state] || 0)) }))
+  const count = rows.reduce((a, r) => a + r.need, 0)
+  return { rows: rows.filter(r => r.need > 0), count, monthly_cents: count * cents, states: rows.filter(r => r.need > 0).length }
+}
+
+// One state's starter buy split into requests of at most MAX_PER_BUY.
+export function buyBatches(plan) {
+  const out = []
+  for (const r of plan.rows) for (let left = r.need; left > 0; left -= MAX_PER_BUY) out.push({ state: r.state, count: Math.min(MAX_PER_BUY, left) })
+  return out
+}
+
+export const answerRate = n => (n.finished7 > 0 ? Math.round((100 * n.answered7) / n.finished7) : null)
+export const monthlyCost = (numbers, cents) => (numbers || []).filter(inBank).reduce((a, n) => a + (n.monthly_cents ?? cents), 0)
+export const statesCovered = numbers => new Set((numbers || []).filter(n => inBank(n) && n.state).map(n => n.state)).size
+
+export function statusOf(n, now = Date.now()) {
+  if (n.status === 'retired') return ['mute', 'Retired']
+  if (!n.active) return ['mute', 'Off']
+  if (n.status === 'resting' && n.rest_until && new Date(n.rest_until).getTime() > now) {
+    return ['warn', `Resting to ${new Date(n.rest_until).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`]
+  }
+  return ['green', 'Active']
+}
+
+export function assignedWord(n) {
+  const a = n.assigned || {}
+  if (a.kind === 'agent') return `${a.name || 'An agent'}${a.team ? ' (team line)' : ''}${a.released_at ? ' · leaving' : ''}`
+  if (a.kind === 'pool') return 'Pool'
+  if (a.kind === 'main') return 'Main line'
+  if (a.kind === 'reactivation') return 'Own-leads texts'
+  return '—'
+}
+
+// Trust Hub layers done, of the ones that can be done (branded waits on Twilio).
+export function registrationWord(reg) {
+  const keys = ['profile', 'shaken', 'cnam']
+  const r = reg || {}
+  const done = keys.filter(k => r[k] === 'done').length
+  if (!Object.keys(r).length) return ['mute', 'Not registered']
+  if (done === keys.length) return ['green', 'SHAKEN/STIR + name']
+  if (keys.some(k => String(r[k] || '').startsWith('error'))) return ['warn', 'Registration error']
+  return ['blue', `${done} of ${keys.length} done`]
+}
+
+// The carrier caller registry: every number we own (not retired) with the business details, one row each.
+export const CSV_HEADERS = ['Phone Number', 'Caller ID Name', 'Business Name', 'DBA', 'Website', 'Street', 'City', 'State', 'ZIP', 'EIN',
+  'Contact Name', 'Contact Email', 'Contact Phone', 'Industry', 'Call Purpose', 'Number State', 'Max Calls Per Day']
+const cell = v => {
+  const s = v == null ? '' : String(v)
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+export function carrierCsv(numbers, registry = {}, cap = 75) {
+  const r = registry || {}
+  const rows = (numbers || []).filter(isLive).map(n => [
+    n.phone, n.caller_name || 'KINWARD PROTECT', r.business_name, r.display_name, r.website, r.street, r.city, r.state, r.zip, r.ein,
+    r.contact_name, r.contact_email, r.contact_phone, r.industry, r.call_purpose, n.state || '', cap,
+  ])
+  return [CSV_HEADERS, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+export const REGISTRY_FIELDS = [
+  ['business_name', 'Legal business name'], ['display_name', 'Name callers see (DBA)'], ['website', 'Website'], ['ein', 'EIN'],
+  ['street', 'Street'], ['city', 'City'], ['state', 'State'], ['zip', 'ZIP'], ['contact_name', 'Contact name'],
+  ['contact_email', 'Contact email'], ['contact_phone', 'Contact phone'], ['industry', 'Industry'], ['call_purpose', 'Why we call'],
+]
+export const REGISTRY_STEPS = [
+  ['Fill in the business details', 'Legal name, address and EIN must match the Twilio business profile.'],
+  ['Download the CSV', 'One row per number we own, with the business details.'],
+  ['Register free with the carriers', 'freecallerregistry.com covers AT&T (Hiya), T-Mobile (First Orion) and Verizon (TNS). Create the business, then upload the CSV (copy the columns across if their template names them differently).'],
+  ['Tick each number', 'Tick Registered with carriers once the registry confirms it. New numbers need the same steps.'],
+]
+
+const day = d => new Date(Date.now() + d * 864e5).toISOString()
+export const SAMPLE_BANK = {
+  settings: { daily_cap: 75, rest_days: 3, rest_drop_pct: 50, rest_min_calls: 30, callback_days: 30, release_days: 30, monthly_cents: 115,
+    per_state: 2, buy_live: false, suggest_live: false, suggest_min_leads: 50,
+    registry: { business_name: 'Ohvara', display_name: 'Kinward Protection', website: 'https://kinwardprotection.com', contact_name: '',
+      contact_email: 'support@ohvara.com', contact_phone: '', street: '', city: '', state: '', zip: '', ein: '', industry: 'Insurance',
+      call_purpose: 'Calls to people who asked about mortgage protection and life insurance' } },
+  numbers: [
+    { id: 's1', phone: '+12145550101', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done', voice_integrity: 'done', branded: 'waiting' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'agent', name: 'Sam Ortiz' }, today: 41, week: 212, answered7: 38, finished7: 190, sticky: 24 },
+    { id: 's2', phone: '+12145550102', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'pool' }, today: 63, week: 301, answered7: 57, finished7: 280, sticky: 9 },
+    { id: 's3', phone: '+15125550103', area_code: '512', state: 'TX', pool: 'bank', status: 'resting', rest_until: day(2), rest_reason: 'Answer rate 6% (usually 19%)', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 0, week: 266, answered7: 21, finished7: 250, sticky: 4 },
+    { id: 's4', phone: '+13055550104', area_code: '305', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'waiting' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'agent', name: 'Maria Lopez' }, today: 18, week: 96, answered7: 20, finished7: 88, sticky: 11 },
+    { id: 's5', phone: '+14075550105', area_code: '407', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 75, week: 340, answered7: 70, finished7: 330, sticky: 6 },
+    { id: 's6', phone: '+14695558416', area_code: '469', state: 'TX', pool: 'main', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: {}, carrier_registered: false, assigned: { kind: 'main' }, today: 5, week: 22, answered7: 0, finished7: 0, sticky: 2 },
+  ],
+  suggestions: [
+    { id: 'g1', area_code: '602', state: 'AZ', reason: 'home', agent: 'Dana Wells', monthly_cents: 115, created_at: day(-1) },
+  ],
+  waiting_agents: 1,
+  log: [
+    { at: day(-0.1), action: 'rest', phone: '+15125550103', detail: { rate: 6, usual: 19 } },
+    { at: day(-1), action: 'home_assign', phone: '+13055550104', agent: 'Maria Lopez' },
+    { at: day(-2), action: 'buy', phone: '+14075550105', cost_cents: 115, by: 'Admin' },
+  ],
+}
+
+export const LOG_WORD = {
+  buy: 'Bought', retire: 'Retired', rest: 'Rested', wake: 'Back on', home_assign: 'Given to an agent', home_release: 'Agent left the plan',
+  register: 'Registered', carrier_registered: 'Carrier registry', settings: 'Settings changed', state: 'State set', suggest: 'Suggested buy',
+  suggest_dismissed: 'Suggestion dismissed',
+}

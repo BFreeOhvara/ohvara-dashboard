@@ -35,7 +35,7 @@ import { NotifSettings } from '../../components/notifications/NotifSettings'
 // (setup checks, products, the $1 live check), Servicing (booking gap, Still on the books cadence, welcome calls a
 // day), AI caller (which agents, longest call, provider), App Review logins, and the Live Room link.
 const TABS = [['profile', 'Profile', User], ['people', 'People', Users], ['audit', 'Audit log', History], ['prefs', 'Preferences', SlidersHorizontal]]
-const MOVED = { bugs: 'bugs', numbers: 'numbers', compliance: 'compliance', hold: 'numbers' } // P936: wording, training, playbook gone
+const MOVED = { bugs: 'bugs', numbers: 'team?tab=lines', compliance: 'compliance', hold: 'team?tab=lines' } // P936: wording, training, playbook gone
 // P950: Go live is gone; P1129: Pay, Stripe, Servicing, AI caller and Review left the screen. Old links land on Profile.
 const RENAMED = { switches: 'profile', golive: 'profile', billing: 'profile', split: 'profile', pay: 'profile', stripe: 'profile', servicing: 'profile', ai: 'profile', review: 'profile' }
 const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your device)' }
@@ -209,7 +209,8 @@ export default function Settings() {
   const signOut = () => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))
   const [panel, setPanel] = useState(null)
   const DeleteDialog = account.DeleteDialog
-  if (MOVED[asked]) return <Navigate to={ap(MOVED[asked])} replace />
+  // P1158: Admin › Numbers is the number bank now; the old Kinward-numbers links land on Fulfillment › Phone lines.
+  if (MOVED[asked]) { const [k, q] = MOVED[asked].split('?'); return <Navigate to={`${ap(k)}${q ? `?${q}` : ''}`} replace /> }
   return (
     <div className="tp-page fx-set adm-settings">
       <div className="fx-set-side">

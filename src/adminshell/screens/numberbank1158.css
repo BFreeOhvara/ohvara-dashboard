@@ -1,0 +1,65 @@
+/* P1158 — Admin › Numbers › Number bank (NumberBank1158.jsx). Tokens only (DESIGN.md). */
+.nb-kpis { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.nb-kpis li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ov-line); background: var(--bg-surface); min-width: 0; }
+.nb-kpis b { font-size: 20px; color: var(--ov-hi); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.nb-kpis b small { font-size: 13px; color: var(--ov-mute); }
+.nb-kpis span { font-size: 12.5px; color: var(--ov-mid); }
+.nb-kpis li.is-warn { border-color: var(--ov-warn); background: var(--ov-warn-tint); }
+
+.nb-note { margin-top: 10px; }
+.nb-listhead { margin-top: 6px; }
+.nb-check { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ov-mid); cursor: pointer; }
+.nb-check input { accent-color: var(--accent); }
+.nb-table tr.is-off { opacity: .55; }
+.nb-table td small { margin-left: 1px; }
+.nb-full { color: var(--ov-warn); font-family: var(--font-body, inherit); }
+.nb-open { all: unset; cursor: pointer; font-family: var(--font-mono); color: var(--ov-hi); font-weight: 600; border-bottom: 1px dashed var(--ov-line); }
+.nb-open:hover { color: var(--accent); }
+.nb-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.nb-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nb-log li { display: grid; grid-template-columns: 130px 150px minmax(0, 1fr); gap: 10px; font-size: 13px; color: var(--ov-mid); }
+.nb-log li b { color: var(--ov-hi); font-weight: 600; }
+
+.nb-chips { gap: 6px; flex-wrap: wrap; }
+.nb-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.nb-facts div { min-width: 0; }
+.nb-facts dt { font-size: 12px; color: var(--ov-mute); }
+.nb-facts dd { margin: 2px 0 0; font-size: 15px; color: var(--ov-hi); }
+.nb-state { display: flex; align-items: flex-end; gap: 10px; }
+.nb-state .tp-field { flex: 0 1 180px; }
+.nb-reg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nb-reg li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ov-mid); border-bottom: 1px solid var(--ov-line); padding-bottom: 6px; }
+.nb-reg li small { color: var(--ov-hi); }
+.nb-acts { gap: 8px; }
+.nb-acts > button { display: inline-flex; align-items: center; gap: 6px; }
+.nb-danger { color: var(--ov-bad, var(--ov-warn)); }
+
+.nb-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nb-search input { width: 90px; font-family: var(--font-mono); }
+.nb-search > button { display: inline-flex; align-items: center; gap: 6px; }
+.nb-found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nb-found li { padding: 8px 10px; border: 1px solid var(--ov-line); border-radius: 10px; }
+.nb-found label { width: 100%; }
+.nb-found b { color: var(--ov-hi); font-size: 14px; }
+.nb-found small { margin-left: auto; color: var(--ov-mute); }
+.nb-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: var(--fx-fill); }
+.nb-total span { font-size: 14px; color: var(--ov-mid); }
+.nb-total b { color: var(--ov-hi); }
+.nb-total > button { display: inline-flex; align-items: center; gap: 6px; }
+.nb-states { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+.nb-states li { display: flex; justify-content: space-between; gap: 4px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--ov-line); font-size: 12.5px; }
+.nb-states li small { color: var(--ov-mute); font-family: var(--font-mono); }
+
+.nb-regform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.nb-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.nb-settings input { font-family: var(--font-mono); }
+.nb-switch { gap: 12px; align-items: center; }
+.nb-switch b { display: block; font-size: 14px; color: var(--ov-hi); }
+.nb-switch small { display: block; font-size: 12.5px; color: var(--ov-mid); line-height: 1.4; }
+
+@media (max-width: 767.98px) {
+  .nb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nb-log li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .nb-regform, .nb-settings { grid-template-columns: minmax(0, 1fr); }
+}
