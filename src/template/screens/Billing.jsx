@@ -27,7 +27,9 @@ import { PRICES, SETTINGS, firstDays } from '../../lib/priceBook.js'
 import { aheadLine } from '../../lib/liveDay.js'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamCard } from '../Team1120'
-import { StartTeamCard, TeamPaysCard } from '../Agency1131'
+import { StartTeamCard, TeamPaysCard, TeamMoneyLines } from '../Agency1131'
+import { useTeamTab } from '../useTeamPage'
+import '../team1159.css'
 import { useTeamPays } from '../useAgency'
 import { useMyTeam } from '../useMyTeam'
 import { paysFor } from '../../lib/agency1131.js'
@@ -327,6 +329,7 @@ export default function Billing() {
   const real = useDataSource() === 'real'
   const pays = useTeamPays()
   const { data: myTeam } = useMyTeam()
+  const teamTab = useTeamTab() // P1159: a Team Leader / agency owner gets money lines here; the team tools are in the Team tab
   const { data: dial } = useDialerSide().useDialer()
   const bills = useMyBills()   // P1157: real only (my_bills); sample builds both sections below
 
@@ -547,7 +550,7 @@ export default function Billing() {
       {/* Team / agency: who pays for what (P1120 team prices, P1131 agencies) */}
       {(
         <section className="fx-tile fx-s12 b48-team" style={{ '--i': i++ }} aria-label="Team">
-          <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{team ? `Who pays for what: ${team} or you` : myTeam?.leader && myTeam?.team?.kind === 'house' ? `You lead ${myTeam.team.name}. No team fee.` : 'Your team, or start your own'}</p></span></header>
+          <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{teamTab.show ? 'What your team costs you. Agents, invites and what you pay for are in the Team tab.' : team ? `Who pays for what: ${team} or you` : myTeam?.leader && myTeam?.team?.kind === 'house' ? `You lead ${myTeam.team.name}. No team fee.` : 'Your team, or start your own'}</p></span></header>
           {team && (
             <ul className="b48-who" aria-label="Who pays">
               {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', PLAN_NAME]].filter(Boolean).map(([k, label]) => (
@@ -555,7 +558,9 @@ export default function Billing() {
               ))}
             </ul>
           )}
-          <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /><StartTeamCard /></div>
+          {teamTab.show
+            ? <TeamMoneyLines />
+            : <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /><StartTeamCard /></div>}
         </section>
       )}
 

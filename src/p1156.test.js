@@ -52,7 +52,7 @@ test('Prices and team tools: first Team Leader makes Saint Imperial, after a con
 test('agent side: Team Leader card, Billing tab for our team, no fee lines', () => {
   const team = read('./template/Team1120.jsx')
   assert.match(team, /You lead \{t\.team\.name\}/)
-  assert.match(team, /if \(agency \|\| house\) opts\.push\(\{ key: 'billing'/)
+  assert.match(read('./template/Team1159.jsx'), /<TeamBilling \/>/) // P1159: in the Team tab for agencies and our team
   const ag = read('./template/Agency1131.jsx')
   assert.match(ag, /if \(isHouse\(a\.team\)\) return null/) // no Start a team card
   assert.match(ag, /\{!house && <div><small>Agency plan<\/small>/)

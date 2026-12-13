@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, UserMinus, Check, CircleAlert, Users } from 'lucide-react'
+import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, Check, CircleAlert, Users } from 'lucide-react'
 import { paths } from './paths'
 import { Chip, Drawer, Field, Seg, Switch, useNote, Empty } from './kit'
 import { Select } from './Select'
 import { useAgency, useTeamPays } from './useAgency'
 import { useMyTeam } from './useMyTeam'
+import { sponsorCost } from '../lib/team1120'
 import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
 import {
@@ -138,6 +139,7 @@ export function TeamBilling() {
   const note = useNote()
   const [busy, setBusy] = useState('')
   const [confirm, setConfirm] = useState(null)   // { kind: 'cancel' } | { kind: 'remove', who }
+  const [ask, setAsk] = useState(null)           // P1159: { product, agent } — the cost before paying for something
   if (!a) return <p className="tp-sub">Loading…</p>
   const t = a.team
   if (!t) return <Empty title="No team yet" sub="Start a team from Billing to get agency prices and pay for things for your agents." />
@@ -199,7 +201,7 @@ export function TeamBilling() {
                 <span className="tp-grow"><b>{p.team}</b>
                   <small>{l ? lineText(l) : `${price != null ? `${money(price)} ` : ''}${p.unit}${p.needs ? `, for agents who have ${p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}` : ''}`}</small>
                   {ending && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
-                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => run(p.key, () => api.pay(p.key, null, v), v ? `You pay ${p.team} for your team` : `${p.team} ends ${offWhen}`)} />
+                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => (v ? setAsk({ product: p.key, agent: null }) : run(p.key, () => api.pay(p.key, null, false), `${p.team} ends ${offWhen}`))} />
               </li>
             )
           })}
@@ -216,7 +218,8 @@ export function TeamBilling() {
           </ul>
         </>}
 
-        <h3 className="tm-h3">Your roster <span className="tp-num">({(a.roster || []).length})</span></h3>
+        {/* P1159: taking an agent off the team lives in the Team tab's Agents list; this table is paying for one agent. */}
+        <h3 className="tm-h3">Pay for one agent <span className="tp-num">({agents.length})</span></h3>
         <div className="tm-scroll">
           <table className="tm-stats ag-roster">
             <thead><tr><th scope="col">Agent</th><th scope="col">Has</th><th scope="col">You pay for</th><th scope="col"><span className="ag-vh">Actions</span></th></tr></thead>
@@ -225,13 +228,12 @@ export function TeamBilling() {
                 <th scope="row">{r.owner ? 'You' : r.name}<small className="ag-joined">{r.owner ? (house ? 'Team Leader' : 'Owner') : `Joined ${day(r.joined_at)}`}</small></th>
                 <td>{['leads', 'servicing', 'dialer'].filter(k => r.has?.[k]).map(k => <Chip key={k} tone="mute">{k === 'leads' ? 'Fresh leads' : k === 'servicing' ? 'Servicing' : 'Dialer'}</Chip>)}</td>
                 <td>{r.owner ? <small className="tp-sub">Your own card</small> : (r.covered?.length ? r.covered.map(k => <Chip key={k} tone={coverOf(bill, k, r.agent_id) === 'team' ? 'blue' : 'green'}>{productOf(k)?.label}</Chip>) : <small className="tp-sub">Nothing</small>)}</td>
-                <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} onPay={k => run(`pay-${r.agent_id}`, () => api.pay(k, r.agent_id, true), `You pay ${productOf(k)?.label} for ${r.name}`)} />}
-                  {!r.owner && <button type="button" className="fx-pillbtn" onClick={() => setConfirm({ kind: 'remove', who: r })}><UserMinus size={14} aria-hidden="true" />Remove</button>}</td>
+                <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} onPay={k => setAsk({ product: k, agent: r })} />}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-        {agents.length === 0 && <p className="tm-hint"><UserPlus size={15} aria-hidden="true" />No agents yet. <Link to={`${paths.team()}?tab=invite`}>Invite your first one</Link>.</p>}
+        {agents.length === 0 && <p className="tm-hint"><UserPlus size={15} aria-hidden="true" />No agents yet. Invite your first one above.</p>}
       </>}
 
       {a.charges?.length > 0 && <>
@@ -247,6 +249,15 @@ export function TeamBilling() {
       {on && !house && t.status !== 'canceling' && (
         <div className="ag-end"><button type="button" className="tp-btn ov-ghost" onClick={() => setConfirm({ kind: 'cancel' })}><LogOut size={15} aria-hidden="true" />Cancel my team</button></div>
       )}
+
+      {/* P1159: what it costs, before it's on */}
+      <PayConfirm ask={ask} prices={prices} roster={a.roster} card={a.card} house={house} busy={!!busy} onClose={() => setAsk(null)}
+        onYes={() => {
+          const k = ask; setAsk(null)
+          const p = productOf(k.product)
+          return run(k.agent ? `pay-${k.agent.agent_id}` : k.product, () => api.pay(k.product, k.agent?.agent_id || null, true),
+            k.agent ? `You pay ${p?.label} for ${k.agent.name}` : `You pay ${p?.team} for your team`)
+        }} />
 
       <Drawer open={!!confirm} onClose={() => setConfirm(null)} center
         title={confirm?.kind === 'cancel' ? 'Cancel your team?' : `Remove ${confirm?.who?.name}?`}
@@ -272,6 +283,57 @@ function PayFor({ agent, bill, busy, onPay }) {
   if (!open.length) return null
   return <Select className="ag-payfor" label={`Pay for something for ${agent.name}`} value="" disabled={busy} placeholder="Pay for…"
     options={open.map(p => ({ value: p.key, label: p.label }))} onChange={v => v && onPay(v)} />
+}
+
+// P1159: the cost before an owner turns on paying for something (whole team or one agent). Mirrors bill_lines (320).
+function PayConfirm({ ask, prices, roster, card, house, busy, onClose, onYes }) {
+  const p = ask ? productOf(ask.product) : null
+  const c = ask ? sponsorCost(ask.product, prices, roster, ask.agent?.agent_id || null) : null
+  const who = ask?.agent ? ask.agent.name : 'your whole team'
+  const per = c?.per ? ` ${c.per}` : ''
+  return (
+    <Drawer open={!!ask} onClose={onClose} center title={p ? `Pay for ${ask.agent ? p.label : p.team} for ${who}?` : ''}
+      sub={house ? 'At our team prices' : 'At agency prices'}
+      footer={<>
+        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onYes} data-confirm-pay>{c?.total != null ? `Yes, pay ${money(c.total)}${per}` : 'Yes, pay for it'}</button>
+        <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Not now</button>
+      </>}>
+      {c && (
+        <div className="ag-cost" data-cost={ask.product}>
+          {c.unit != null
+            ? <p className="tp-sub"><b className="tp-money">{money(c.unit)}</b>{per} per agent{ask.agent ? '' : <> × <b className="tp-num">{c.count}</b> {c.count === 1 ? 'agent' : 'agents'} on your team now = <b className="tp-money">{money(c.total)}</b>{per}</>}.</p>
+            : <p className="tp-sub">{ask.agent ? `${ask.agent.name}'s` : 'Your agents\u2019'} Fresh leads daily spend, as it happens, plus 10%.</p>}
+          {!ask.agent && p?.needs && <p className="tp-sub">Only for agents who have {p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}.</p>}
+          {!ask.agent && <p className="tp-sub">Agents who join later are covered from the day they join, at the same price each.</p>}
+          <p className="tp-sub">{card ? `It goes on your ${card}.` : 'Add a card in Billing first.'} {ask.product === 'dialer' ? 'Billed each week with each agent\u2019s plan.' : 'Billed with each agent\u2019s month.'} You can turn it off any time.</p>
+        </div>
+      )}
+    </Drawer>
+  )
+}
+
+// ── P1159: Billing › Team for a Team Leader / agency owner: the money lines only (team tools live in the Team tab) ──
+export function TeamMoneyLines() {
+  const { data: a } = useAgency()
+  const t = a?.team
+  if (!t) return null
+  const house = isHouse(t)
+  const bill = a.bill || { lines: [], monthly_cents: 0 }
+  const weekly = (bill.lines || []).filter(l => l.weekly && l.status !== 'ended').reduce((n, l) => n + Number(l.monthly_cents || 0), 0)
+  const monthly = Number(bill.monthly_cents || 0)
+  const [tone, word] = STATUS[t.status] || STATUS.ended
+  return (
+    <div className="b48-teamm" data-team-money={house ? 'house' : 'agency'}>
+      <ul className="b48-teammoney" aria-label="What your team costs you">
+        <li data-line="team-fee"><span className="tp-grow"><b>{house ? 'Team fee' : 'Agency plan (team fee)'}</b><small>{house ? `You lead ${t.name}` : t.status === 'canceling' ? `Ends ${day(t.period_end)}` : `${t.name} · next bill ${day(t.period_end)}`}</small></span>
+          {!house && t.status !== 'active' && <Chip tone={tone}>{word}</Chip>}
+          <b className="tp-money">{house ? 'None' : `${money(t.plan_cents ?? a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents)}/mo`}</b></li>
+        <li data-line="team-items"><span className="tp-grow"><b>What you pay for your agents</b><small>{monthly || weekly ? `At ${house ? 'our team' : 'agency'} prices, with each agent\u2019s own bill` : 'Nothing right now'}</small></span>
+          <b className="tp-money">{monthly || !weekly ? `${money(monthly)}/mo` : ''}{weekly ? `${monthly ? ' + ' : ''}${money(weekly)}/wk` : ''}</b></li>
+      </ul>
+      <div className="tm-row"><Link to={paths.team()} className="tp-btn ov-ghost sm"><Users size={14} aria-hidden="true" />Open Team</Link></div>
+    </div>
+  )
 }
 
 // ── An agent on an agency: what their team pays for, and leaving ───────────────────────────────────────────────

@@ -34,6 +34,10 @@ export const teamApi = db => ({
   call: target => invoke(db, 'fulfillment-call', { action: 'team_call', ...(target.kind === 'client' ? { policy_id: target.id } : { lead_id: target.id }) }),
   coach: (callId, mode, callSid) => invoke(db, 'fulfillment-call', { action: 'team_coach', call_id: callId, mode, call_sid: callSid }),
   ensureNumber: agentId => invoke(db, 'team-numbers', { action: 'ensure', ...(agentId ? { agent_id: agentId } : {}) }),
+  // P1159: the Team tab's one read, and the team's pending invites (resend = invite() again to the same email/phone).
+  page: () => rpc(db, 'team_page'),
+  invites: () => rpc(db, 'team_invites'),
+  inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
   // admin
   admin: () => rpc(db, 'admin_teams'),
   // P1155: join requests to our team; an admin can approve or decline them too.
@@ -132,3 +136,39 @@ export const regWord = s => (s === 'done' ? 'Done' : String(s || '').startsWith(
 
 // Answer rate of a team number (calls the agent placed that connected).
 export const answerRate = m => (m?.calls_30d ? m.answered_30d / m.calls_30d : null)
+
+// ── P1159: the Team tab ────────────────────────────────────────────────────────────────────────────────────────
+// Shown only to the Team Leader of our own team (kind 'house') or the owner of an agency that's on (kind 'agency';
+// my_team().leader is only true while it's on). Everyone else, sub-team leaders included, never sees it.
+export const showsTeamTab = t => !!t?.leader && (t?.team?.kind === 'house' || t?.team?.kind === 'agency')
+
+// Dollars with no cents for AP ("$12,400").
+export const ap = v => `$${Math.round(Number(v) || 0).toLocaleString('en-US')}`
+// Dialer minutes as hours ("3.5 h", "0 h").
+export const hrs = min => { const h = (Number(min) || 0) / 60; return `${h >= 10 || Number.isInteger(h) ? Math.round(h) : h.toFixed(1)} h` }
+
+// The header's month totals out of team_page().agents.
+export function teamTotals(agents = []) {
+  return (agents || []).reduce((t, a) => ({
+    appointments: t.appointments + (Number(a.month?.appointments) || 0),
+    sales: t.sales + (Number(a.month?.sales) || 0),
+    ap: t.ap + (Number(a.month?.ap) || 0),
+  }), { appointments: 0, sales: 0, ap: 0 })
+}
+
+// The leaderboard: everyone ranked by AP this month (ties: more sales, then name). Rank 1 first.
+export function leaderboard(agents = []) {
+  return (agents || []).slice()
+    .sort((a, b) => (Number(b.month?.ap) || 0) - (Number(a.month?.ap) || 0) || (Number(b.month?.sales) || 0) - (Number(a.month?.sales) || 0) || String(a.name).localeCompare(String(b.name)))
+    .map((a, i) => ({ ...a, rank: i + 1 }))
+}
+
+// What turning on "pay for X" costs before the owner confirms: the unit price times the agents it covers now (agents
+// on the team, not the owner; Fresh leads monthly and Servicing only for agents who have them). Mirrors bill_lines (320).
+export function sponsorCost(product, prices, roster = [], agentId = null) {
+  const unit = { dialer: prices?.dialer_cents, leads_monthly: prices?.leads_monthly_cents, servicing: prices?.servicing_cents, leads_setup: prices?.setup_fee_cents }[product]
+  const needs = product === 'leads_monthly' ? 'leads' : product === 'servicing' ? 'servicing' : null
+  const covered = (roster || []).filter(r => !r.owner && (!agentId || r.agent_id === agentId) && (!needs || r.has?.[needs]))
+  const per = product === 'dialer' ? 'a week' : product === 'leads_setup' ? 'once' : product === 'leads_spend' ? null : 'a month'
+  return { unit: unit ?? null, count: covered.length, total: unit == null ? null : unit * covered.length, per }
+}

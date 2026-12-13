@@ -8,6 +8,7 @@ import { PhoneZone } from './zone'
 import { SpendFailedBanner } from '../SpendFailed'
 import { AgencyDueBanner } from '../Agency1131'
 import DialerPage, { DialerUsageBanner } from '../Dialer'
+import TeamPage from '../Team1159'
 import { useAccount } from '../kit'
 import { useNavKeys } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -66,6 +67,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
     case 'dialer': return <SubPage big title="Dialer" line="Two calls at a time"><DialerPage phone /></SubPage>
+    case 'team': return <SubPage big title="Team" line="Your agents and your team"><TeamPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ASubmit root={root} nested={nested} />
     case 'search': return <ASearch />

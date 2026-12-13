@@ -1,0 +1,68 @@
+/* P1159 — the Team tab (Team1159.jsx). Tokens only (DESIGN.md). Money and counts in JetBrains Mono (--font-mono). */
+.t59 { display: flex; flex-direction: column; gap: 14px; }
+.t59 .fx-tile { padding: 16px 18px; }
+.t59-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.t59-hic { --c-f: var(--sh-f-sky); --c-i: var(--sh-fi-sky); width: 34px; height: 34px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--c-f); color: var(--c-i); }
+.t59-hic.is-sage { --c-f: var(--sh-f-sage); --c-i: var(--sh-fi-sage); }
+.t59-hic.is-butter { --c-f: var(--sh-f-butter); --c-i: var(--sh-fi-butter); }
+
+/* Header */
+.t59-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.t59-id { display: flex; align-items: center; gap: 12px; flex: 1 1 280px; min-width: 0; flex-wrap: wrap; }
+.t59-id h2 { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--ov-hi); }
+.t59-id small { display: block; font-size: 12.5px; color: var(--ov-mute); margin-top: 2px; }
+.t59-ic { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--sh-f-sky); color: var(--sh-fi-sky); }
+.t59-kpis { display: flex; gap: 10px; margin: 0; flex-wrap: wrap; }
+.t59-kpis > div { min-width: 112px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--ov-line); }
+.t59-kpis dt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ov-mute); font-weight: 600; }
+.t59-kpis dd { margin: 4px 0 0; font-size: 22px; font-weight: 700; color: var(--ov-hi); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.t59-when { flex-basis: 100%; margin: -6px 0 0; font-size: 11.5px; color: var(--ov-mute); text-align: right; }
+
+/* Agents + leaderboard side by side on wide screens */
+.t59-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1180px) { .t59-grid { grid-template-columns: minmax(0, 1fr); } }
+.t59-table { min-width: 680px; }
+.t59-table td, .t59-table th { vertical-align: middle; }
+.t59-who { display: inline-flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; color: var(--ov-hi); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.t59-who:hover span, .t59-who:focus-visible span { text-decoration: underline; text-underline-offset: 3px; }
+.t59 td.tp-money, .t59 b.tp-money, .t59 .tp-money { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.t59-cards { display: flex; flex-direction: column; gap: 4px; }
+.t59-card { border: 1px solid var(--ov-line); }
+
+.t59-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.t59-rank li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; }
+.t59-rank li b { display: block; font-size: 13.5px; color: var(--ov-hi); font-weight: 600; }
+.t59-rank li small { display: block; font-size: 11.5px; color: var(--ov-mute); }
+.t59-rank li > b.tp-money { font-size: 14px; white-space: nowrap; }
+.t59-n { width: 22px; flex: none; text-align: center; font-weight: 700; color: var(--ov-mute); }
+.t59-rank li.is-1 { background: var(--sh-f-butter); } .t59-rank li.is-1 .t59-n { color: var(--sh-fi-butter); }
+.t59-rank li.is-2 .t59-n, .t59-rank li.is-3 .t59-n { color: var(--ov-hi); }
+
+.t59-pending { display: flex; flex-direction: column; gap: 6px; }
+.t59-note { display: flex; align-items: center; gap: 6px; }
+
+.t59-drawer { display: flex; flex-direction: column; gap: 10px; }
+.t59-dtable { min-width: 0; }
+.t59-dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.t59-dl > div { padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ov-line); }
+.t59-dl dt { font-size: 11.5px; color: var(--ov-mute); }
+.t59-dl dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; color: var(--ov-hi); }
+
+/* What it costs, before paying for something (Agency1131 PayConfirm) */
+.ag-cost { display: flex; flex-direction: column; gap: 8px; }
+.ag-cost .tp-money, .ag-cost .tp-num { font-family: var(--font-mono); color: var(--ov-hi); }
+
+/* Phone */
+.t59.is-phone { gap: 12px; }
+.t59.is-phone .fx-tile { padding: 14px; }
+.t59.is-phone .t59-kpis { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.t59.is-phone .t59-kpis > div { min-width: 0; padding: 8px 10px; }
+.t59.is-phone .t59-kpis dd { font-size: 18px; }
+.t59.is-phone .t59-when { text-align: left; }
+@media (max-width: 520px) { .t59-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* P1159: Billing › Team for a Team Leader / owner: money lines only */
+.b48-teammoney { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.b48-teammoney li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ov-line); }
+.b48-teammoney li small { display: block; font-size: 11.5px; color: var(--ov-mute); }
+.b48-teammoney li > b.tp-money { font-family: var(--font-mono); font-size: 15px; color: var(--ov-hi); white-space: nowrap; }

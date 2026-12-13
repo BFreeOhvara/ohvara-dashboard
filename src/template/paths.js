@@ -89,7 +89,7 @@ const TITLES = {
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.
-const TAB_PAGES = ['/calendar', '/activity', '/billing']
+const TAB_PAGES = ['/calendar', '/activity', '/billing', '/team'] // P1159: Team is a top tab
 export function tabOf(pathname) {
   const p = plain(pathname)
   if (p === '/') return 'overview'

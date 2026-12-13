@@ -19,7 +19,7 @@ import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
 import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
-import { useMyTeam } from './useMyTeam'
+import { useTeamTab } from './useTeamPage'
 import { UsersRound } from 'lucide-react'
 import { ReportBug } from './ReportBug'
 import { avatarHue } from './avatarHue'
@@ -79,6 +79,8 @@ const TABS = [
   { to: paths.calendar, key: 'calendar', label: 'Calendar', icon: CalendarDays },
   { to: paths.activity, key: 'activity', label: 'Activity', icon: History },
   { to: paths.billing, key: 'billing', label: 'Billing', icon: CreditCard },
+  // P1159: Team Leaders of our team and agency owners only (useTeamTab).
+  { to: paths.team, key: 'team', label: 'Team', icon: UsersRound },
 ]
 const PAGES = [...TABS, { to: paths.messages, label: 'Messages' }, { to: paths.submit, label: 'Submit a policy' }, { to: paths.settings, label: 'Settings' }]
 
@@ -298,7 +300,6 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   const note = useNote()
   const { data: b } = useSampleBilling()
   const { picked, has } = useProducts()
-  const myTeam = useMyTeam()   // P1120: a Team Leader gets a Team row
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -314,7 +315,6 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
     ? `${planOf(b).label} · ${money(dailyTotal(b.spend))} a day${b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
     : `${productsLabel(picked)}${has('servicing') && b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
   const links = [[paths.billing, 'Billing', CreditCard], [paths.settings, 'Settings', Settings], [paths.activity, 'Activity', History], [paths.messages, 'Help', CircleHelp]]
-  if (myTeam.data?.leader) links.unshift([paths.team, 'Team', UsersRound])
   if (isTemplateAddress()) links.push([paths.signup, 'Sign-up preview', ShieldCheck], [paths.welcome, 'Welcome preview', Home])
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">
@@ -384,6 +384,7 @@ export default function TemplateFrame() {
   const { data: settings } = useSampleSettings()
   // P955: tabs for what they bought (lib/products.js navFor); Overview, Calendar, Activity and Billing always.
   const navKeys = useNavKeys()
+  const teamTab = useTeamTab() // P1159: the Team tab
   // P1107: the + offers only what this agent's plan includes; none, no +.
   const { serve } = useProducts()
   const creates = createItems({ serve })
@@ -468,7 +469,7 @@ export default function TemplateFrame() {
       <header className={`tp-top fx-top${menuOn ? ' is-menu' : ''}`}>
         <span className="fx-top-gap" aria-hidden="true" />
         <PillTabs as="nav" label="Pages" className="tp-tabs fx-tabs" itemClass="tp-tab fx-tab" value={active} persistKey="tpl-tabs"
-          items={TABS.filter(t => navKeys.has(t.key)).map(t => ({ key: t.key, to: t.to(), label: t.label, extra: t.key === 'leads' && needs > 0 ? <span className="fx-tb is-circle" aria-label={`${needs} waiting on you`}>{needs}</span> : null }))} />
+          items={TABS.filter(t => navKeys.has(t.key) || (t.key === 'team' && teamTab.show)).map(t => ({ key: t.key, to: t.to(), label: t.label, extra: t.key === 'leads' && needs > 0 ? <span className="fx-tb is-circle" aria-label={`${needs} waiting on you`}>{needs}</span> : null }))} />
         <div className="fx-tr">
           {msgLink}
           <button type="button" className="fx-ib tp-wig is-bell" aria-label="Notifications" {...wig} onClick={open('bell')}><Bell size={18} />{bell > 0 && <span className="fx-badge">{bell}</span>}</button>
@@ -537,7 +538,7 @@ export default function TemplateFrame() {
         <Link to={paths.settings()} className="fx-btab"><Settings size={20} aria-hidden="true" />Settings</Link>
       </nav>
 
-      {panel === 'search' && <Palette onClose={close} pages={PAGES.filter(x => !x.key || navKeys.has(x.key))} />}
+      {panel === 'search' && <Palette onClose={close} pages={PAGES.filter(x => !x.key || navKeys.has(x.key) || (x.key === 'team' && teamTab.show))} />}
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <BookCall open={panel === 'book'} onClose={close} />
       {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}

@@ -91,8 +91,9 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   assert.equal(SHELL_ROUTES.team, '/agent/team')
   assert.ok(isShellPath('/agent/team'))
   assert.match(read('./template/AgentShell.jsx'), /team: TeamPage/)
-  assert.match(read('./template/TemplateFrame.jsx'), /myTeam\.data\?\.leader\) links\.unshift\(\[paths\.team, 'Team'/)
-  assert.match(read('./template/m/MMore.jsx'), /myTeam\.data\?\.leader && <MoreRow to=\{paths\.team\(\)\}/)
+  // P1159: Team is a top tab now (TemplateFrame TABS), shown by useTeamTab; phone More/Account rows too.
+  assert.match(read('./template/TemplateFrame.jsx'), /key: 'team', label: 'Team'/)
+  assert.match(read('./template/m/MMore.jsx'), /teamTab\.show && <MoreRow to=\{paths\.team\(\)\}/)
   assert.match(read('./template/screens/Billing.jsx'), /<TeamCard \/>/)
   assert.match(read('./template/screens/Settings.jsx'), /<KinwardLineCard \/>/)
   assert.match(read('./template/screens/Messages.jsx'), /<KinwardInbox \/>/)

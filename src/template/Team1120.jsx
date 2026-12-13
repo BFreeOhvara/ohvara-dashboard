@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, Mail, MessageSquare, Voicemail, Smartphone, Play } from 'lucide-react'
-import { TEAM as api } from '../hooks/teamReal'
-import { talkTime } from '../lib/dialer.js'
+import { TEAM, TEAM as api } from '../hooks/teamReal'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
-import { priceRows, money, rate, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam } from '../lib/team1120'
+import { priceRows, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam } from '../lib/team1120'
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
 import { PhoneInput } from './PhoneInput'
-import { TeamBilling } from './Agency1131'
-import { useDataSource } from './data'
 import './team1120.css'
 import { paths } from './paths'
 
@@ -165,82 +162,11 @@ export function KinwardInbox() {
   )
 }
 
-// ── The Team Leader's page ────────────────────────────────────────────────────────────────────────────────────
-export default function TeamPage() {
-  const { data: t, loading } = useMyTeam()
-  const loc = useLocation()
-  const real = useDataSource() === 'real'
-  const [tab, setTab] = useState(new URLSearchParams(loc.search).get('tab') || 'stats')
-  if (loading) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
-  // P1131: sample mode shows the agency owner's team billing (the other tabs are real data only); an owner whose team
-  // is off (not paid yet, ended, paused) sees only that, with his tools locked.
-  if (!real || (!t?.leader && t?.own_agency)) {
-    return (
-      <div className="tp-page fx-page tm-page">
-        <section className="fx-tile fx-panel" aria-label="Your team">
-          <header className="fx-form-h"><h2>{t?.own_agency?.name || 'Your team'}</h2><p>{real ? 'Your team tools are locked while your team is off.' : 'Team billing. Agents, live calls, requests and invites show on a real account.'}</p></header>
-          <TeamBilling />
-        </section>
-      </div>
-    )
-  }
-  if (!t?.leader) {
-    return <div className="tp-page fx-page"><section className="fx-tile fx-panel"><Empty title="Team leaders only" sub="This page is for the person who runs a team." /></section></div>
-  }
-  const agency = t.team?.kind === 'agency'
-  const house = t.team?.kind === 'house'
-  const opts = [{ key: 'stats', label: 'Agents' }, { key: 'live', label: 'Live calls' }, { key: 'requests', label: 'Requests' }, { key: 'invite', label: 'Invite' }]
-  // P1156: our own team's Team Leader gets the agency owner's Billing tab too (pay for things for his agents, no team fee).
-  if (agency || house) opts.push({ key: 'billing', label: 'Billing' })
-  return (
-    <div className="tp-page fx-page tm-page">
-      <section className="fx-tile fx-panel" aria-label="Your team">
-        <header className="fx-form-h"><h2>{t.team?.name || 'Your team'}{house && <> <Chip tone="blue">Team Leader</Chip></>}</h2><p>{agency || house ? 'Invite agents, approve requests, coach live calls, and pay for things for your team.' : 'Invite agents, approve requests, see how each one is doing, and coach live calls.'}</p></header>
-        <Seg label="Team" value={tab} onChange={setTab} options={opts} />
-        {tab === 'stats' && <Stats />}
-        {tab === 'live' && <LiveCalls />}
-        {tab === 'requests' && <Requests />}
-        {tab === 'invite' && <Invite agency={agency} />}
-        {tab === 'billing' && (agency || house) && <TeamBilling />}
-      </section>
-    </div>
-  )
-}
-
-function Stats() {
-  const [days, setDays] = useState('30')
-  const [rows, setRows] = useState(null)
-  useEffect(() => {
-    let alive = true
-    api.stats(Number(days)).then(r => { if (alive) setRows(r) }).catch(() => { if (alive) setRows([]) })
-    return () => { alive = false }
-  }, [days])
-  return (
-    <>
-      <Seg label="Period" value={days} onChange={setDays} options={[{ key: '7', label: '7 days' }, { key: '30', label: '30 days' }, { key: '90', label: '90 days' }]} />
-      {rows == null ? <p className="tp-sub">Loading…</p> : rows.length === 0 ? <Empty title="No agents yet" sub="Invite your first agent from the Invite tab." /> : (
-        <div className="tm-scroll">
-          <table className="tm-stats">
-            <thead><tr><th scope="col">Agent</th><th scope="col">Appointments</th><th scope="col">Live transfers</th><th scope="col">Show rate</th><th scope="col">Sales</th><th scope="col">Spend</th><th scope="col">Dials</th><th scope="col">Connects</th><th scope="col">Talk time</th><th scope="col">Dialer sold</th><th scope="col">Last active</th></tr></thead>
-            <tbody>{rows.map(r => (
-              <tr key={r.agent_id}>
-                <th scope="row"><span className="tm-who"><Avatar name={r.name} />{r.name}{r.leader && <Chip tone="blue">You</Chip>}</span></th>
-                <td className="tm-mono">{r.appointments}</td><td className="tm-mono">{r.transfers}</td><td className="tm-mono">{rate(r.show_rate)}</td>
-                <td className="tm-mono">{r.sales}</td><td className="tp-money">{money(r.spend_cents, true)}</td>
-                {/* P1130: the Dialer's numbers for the period */}
-                <td className="tm-mono">{r.dialer?.dials ?? 0}</td><td className="tm-mono">{r.dialer?.connects ?? 0}</td>
-                <td className="tm-mono">{talkTime(r.dialer?.talk_secs)}</td><td className="tm-mono">{r.dialer?.sold ?? 0}</td><td>{ago(r.last_active)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      )}
-    </>
-  )
-}
+// P1159: the Team Leader's page is the Team tab now (Team1159.jsx). These pieces are its Team calling, Join requests
+// and Invite sections; api is the real one (hooks/teamReal) or the sample one (useTeamPage.js).
 
 // Live calls: no notifications, on purpose. The leader opens this list and drops in.
-function LiveCalls() {
+export function LiveCalls({ api = TEAM }) {
   const note = useNote()
   const [calls, setCalls] = useState(null)
   const [on, setOn] = useState(null)   // { id, mode, dev, sid }
@@ -255,7 +181,7 @@ function LiveCalls() {
     read()
     const clock = setInterval(() => tick(n => n + 1), 1000)
     return () => { alive = false; clearTimeout(t); clearInterval(clock) }
-  }, [])
+  }, [api])
   useEffect(() => () => { on?.dev?.destroy() }, [on])
 
   const leave = () => { on?.dev?.hangUp(); on?.dev?.destroy(); setOn(null) }
@@ -298,16 +224,16 @@ function LiveCalls() {
   )
 }
 
-function Requests() {
+export function Requests({ api = TEAM, onDecided }) {
   const note = useNote()
   const [rows, setRows] = useState(null)
-  const load = useCallback(() => api.requests().then(setRows).catch(() => setRows([])), [])
+  const load = useCallback(() => api.requests().then(setRows).catch(() => setRows([])), [api])
   useEffect(() => { load() }, [load])
   const decide = async (r, ok) => {
-    try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load() } catch (e) { note(e.message) }
+    try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load(); onDecided?.() } catch (e) { note(e.message) }
   }
   if (rows == null) return <p className="tp-sub">Loading…</p>
-  if (rows.length === 0) return <Empty title="No requests" sub="Agents who tap Join the team show here for your yes." />
+  if (rows.length === 0) return <Empty title="No requests" sub="Agents who tap Request to join show here for your yes." />
   return (
     <ul className="tp-list tm-list">{rows.map(r => (
       <li key={r.id} className="fx-mrow"><Avatar name={r.name} />
@@ -320,7 +246,7 @@ function Requests() {
 }
 
 // Invite by email or text. The invite goes out from Ohvara and only works for that email or phone: no link to copy.
-function Invite({ agency = false }) {
+export function Invite({ api = TEAM, agency = false, onSent }) {
   const note = useNote()
   const [channel, setChannel] = useState('email')
   const [to, setTo] = useState('')
@@ -328,7 +254,7 @@ function Invite({ agency = false }) {
   const send = async () => {
     const dest = channel === 'sms' ? `+1${to.replace(/\D/g, '').slice(-10)}` : to.trim()
     setBusy(true)
-    try { await api.invite(channel, dest); setTo(''); note(channel === 'sms' ? 'Invite texted' : 'Invite emailed') } catch (e) { note(e.message) }
+    try { await api.invite(channel, dest); setTo(''); note(channel === 'sms' ? 'Invite texted' : 'Invite emailed'); onSent?.() } catch (e) { note(e.message) }
     setBusy(false)
   }
   const ok = channel === 'sms' ? to.replace(/\D/g, '').length === 10 : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())

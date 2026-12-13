@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus, Wallet, ChevronRight, Moon, Inbox, Pencil, PhoneOutgoing } from 'lucide-react'
+import { Plus, Wallet, ChevronRight, Moon, Inbox, Pencil, PhoneOutgoing, UsersRound } from 'lucide-react'
+import { useTeamTab } from '../useTeamPage'
 import { useSampleBilling, useSampleSettings, useSampleClients, useSampleActivity } from '../data'
 import { useAccount } from '../kit'
 import { asPick } from '../licenceModel'
@@ -28,6 +29,7 @@ export default function AAccount() {
   const app = useApp()
   const account = useAccount()
   const native = isNativeApp()
+  const teamTab = useTeamTab()
   const { data: b } = useSampleBilling()
   const { data: s } = useSampleSettings()
   const { data: clients } = useSampleClients()
@@ -94,6 +96,8 @@ export default function AAccount() {
         {clientsTab
           ? <Row onClick={() => app.open(paths.leads())} lead={<span className="ma-sym is-apricot"><Inbox size={16} aria-hidden="true" /></span>} title="Leads" sub="Add leads, or import your own" />
           : navKeys.has('clients') && <Row onClick={() => app.open(paths.clients())} lead={<span className="ma-sym is-sage">{clients.length}</span>} title="Clients" sub={need ? `${need} need attention · our team is on it` : 'Our team works your clients'} />}
+        {/* P1159: the Team tab, on the phone with the other top-tab pages (Team Leaders of our team, agency owners) */}
+        {teamTab.show && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub="Your agents, invites and leaderboard" />}
         <Row onClick={() => app.open(paths.activity())} lead={<span className="ma-sym is-sky">↻</span>} title="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything that happened'} />
         {/* P1130: the Dialer (call-through from the phone) */}
         <Row onClick={() => app.open(paths.dialer())} lead={<span className="ma-sym is-sage"><PhoneOutgoing size={16} aria-hidden="true" /></span>} title="Dialer" sub="We call your leads, you talk" />
