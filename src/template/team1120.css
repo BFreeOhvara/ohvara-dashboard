@@ -31,3 +31,10 @@
 .tm-reg { display: flex; flex-wrap: wrap; gap: 4px; }
 .tm-acts { white-space: nowrap; }
 .tm-acts .fx-pillbtn + .fx-pillbtn { margin-left: 6px; }
+
+/* P1164: Saint Imperial page applications */
+.tm-apps { margin-top: 14px; }
+.tm-apps-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ov-mid); }
+.tm-apps small { display: block; }
+.tm-apps small a { color: inherit; }
+.tm-apps-note { font-style: italic; }

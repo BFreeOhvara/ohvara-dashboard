@@ -89,6 +89,32 @@ const deps: Deps = {
     if (error) throw error
     return (data as string | null) ?? null
   },
+  // P1164: Saint Imperial page applications (migration 327).
+  async application(id) {
+    const { data, error } = await db.from('team_applications')
+      .select('id, team_id, first_name, last_name, email, phone, status').eq('id', id).maybeSingle()
+    if (error) throw error
+    return data
+  },
+  async decideApplication(id, status, by) {
+    const { data, error } = await db.from('team_applications')
+      .update({ status, decided_by: by, decided_at: new Date().toISOString() })
+      .eq('id', id).eq('status', 'pending').select('id')
+    if (error) throw error
+    return (data?.length ?? 0) > 0
+  },
+  async settleApplication(id, inviteId) {
+    const row = inviteId ? { invite_id: inviteId } : { status: 'pending', decided_by: null, decided_at: null, invite_id: null }
+    const { error } = await db.from('team_applications').update(row).eq('id', id)
+    if (error) console.error('[send-agent-invite] application update failed:', error.message)
+  },
+  async teamLeader(teamId) {
+    const { data: t, error } = await db.from('agent_teams').select('leader_id').eq('id', teamId).eq('active', true).maybeSingle()
+    if (error) throw error
+    if (!t?.leader_id) return null
+    const { data: p } = await db.from('profiles').select('id, full_name').eq('id', t.leader_id).maybeSingle()
+    return p ? { id: p.id, full_name: p.full_name ?? null } : null
+  },
   fetch: (...a) => fetch(...a),
   randomBytes(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return b },
   now: () => new Date(),

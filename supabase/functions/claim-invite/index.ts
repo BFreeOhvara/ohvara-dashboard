@@ -55,7 +55,7 @@ function json(body: unknown, status = 200) {
 async function fetchInvite(adminClient: ReturnType<typeof createClient>, token: string) {
   const { data, error } = await adminClient
     .from('rep_invites')
-    .select('id, role, expires_at, used_at, created_by, channel, invited_email, invited_phone, team_id, code_hash, code_expires_at, code_tries, code_sent')
+    .select('id, role, expires_at, used_at, created_by, channel, invited_email, invited_phone, team_id, code_hash, code_expires_at, code_tries, code_sent, prefill')
     .eq('token', token)
     .maybeSingle()
   if (error || !data) return { invite: null, reason: 'invalid' }
@@ -200,6 +200,10 @@ Deno.serve(async (req) => {
       // P1162: the phone a text invite went to, filled in and locked on /join; Google/Apple for agent invites only.
       phone: invite.channel === 'sms' ? (invite.invited_phone ?? null) : null,
       oauth: invite.role === 'agent',
+      // P1164: name + phone from an approved Saint Imperial application (only on the invite the applicant was sent).
+      prefill: invite.prefill && typeof invite.prefill === 'object'
+        ? { first: String(invite.prefill.first || ''), last: String(invite.prefill.last || ''), phone: String(invite.prefill.phone || '') }
+        : null,
     })
   }
 

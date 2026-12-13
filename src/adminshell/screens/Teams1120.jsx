@@ -6,6 +6,7 @@ import { useAdmSource } from '../data'
 import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from '../../template/kit'
 import { MAIN_NAME } from '../split1145'
 import { Select } from '../../template/Select'
+import { Applications } from '../../template/Team1120'
 import '../../template/team1120.css'
 
 // P1120 — admin Agent teams: who leads a team, who is on one (team prices switch automatically from the next bill),
@@ -23,15 +24,17 @@ export function JoinRequests() {
   const src = useAdmSource()
   const note = useNote()
   const [rows, setRows] = useState(null)
+  const [apps, setApps] = useState(0) // P1164: open Saint Imperial page applications
   const [busy, setBusy] = useState(false)
   const load = useCallback(() => api.adminRequests().then(setRows, () => setRows([])), [])
   useEffect(() => {
     if (src !== 'real') return undefined
     let alive = true
     api.adminRequests().then(r => { if (alive) setRows(r) }, () => { if (alive) setRows([]) })
+    api.applications().then(r => { if (alive) setApps(r?.length || 0) }, () => {})
     return () => { alive = false }
   }, [src])
-  if (src !== 'real' || !rows?.length) return null
+  if (src !== 'real' || (!rows?.length && !apps)) return null
   const decide = async (r, ok) => {
     setBusy(true)
     try { await api.adminDecide(r.id, ok); note(ok ? `${r.name} is on ${r.team}` : `${r.name}'s request declined`) } catch (e) { note(e.message) }
@@ -40,14 +43,15 @@ export function JoinRequests() {
   }
   return (
     <section className="fx-tile adm-group adm-joinreq" aria-labelledby="adm-joinreq-h" data-join-requests>
-      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Join requests</h2><p>Agents asking to join our team</p></span><Chip tone="warn">{rows.length}</Chip></header>
-      <ul className="tp-list">{rows.map(r => (
+      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Join requests</h2><p>Agents and applicants asking to join our team</p></span><Chip tone="warn">{(rows?.length || 0) + apps}</Chip></header>
+      <ul className="tp-list">{(rows || []).map(r => (
         <li key={r.id} className="fx-mrow">
           <span className="tp-grow"><b>{r.name}</b><small>{r.email} · asked to join {r.team} · {ago(r.at)}</small></span>
           <button type="button" className="tp-primary sm fx-accent" disabled={busy} onClick={() => decide(r, true)}><Check size={15} aria-hidden="true" />Approve</button>
           <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => decide(r, false)}><X size={15} aria-hidden="true" />Decline</button>
         </li>
       ))}</ul>
+      <Applications api={api} admin onDecided={() => api.applications().then(r => setApps(r?.length || 0), () => {})} />
     </section>
   )
 }

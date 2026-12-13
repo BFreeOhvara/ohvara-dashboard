@@ -5,7 +5,7 @@ import { Chip, Drawer, Empty, useNote, Avatar } from './kit'
 import { useTeamPage, useTeamTab } from './useTeamPage'
 import { useMyTeam } from './useMyTeam'
 import { TeamBilling } from './Agency1131'
-import { LiveCalls, Requests, Invite } from './Team1120'
+import { LiveCalls, Requests, Invite, Applications } from './Team1120'
 import { ago, ap, hrs, teamTotals, leaderboard, shownPhone } from '../lib/team1120'
 import { talkTime } from '../lib/dialer.js'
 import { STATUS, isOn } from '../lib/agency1131.js'
@@ -146,6 +146,7 @@ function TeamBody({ page, phone }) {
         <section id="tm-requests" className="fx-tile t59-sec" aria-labelledby="t59-req-h">
           <header className="fx-tile-h"><span className="t59-hic is-blue"><Inbox size={16} aria-hidden="true" /></span><span className="tp-grow"><h2 id="t59-req-h">Join requests</h2><p>Agents who asked to join {d.team.name}</p></span></header>
           <Requests api={api} onDecided={after} />
+          <Applications api={api} onDecided={loadInvites} />
         </section>
       )}
 

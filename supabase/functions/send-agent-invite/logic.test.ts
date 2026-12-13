@@ -179,3 +179,58 @@ test('a plain agent invite carries no team', async () => {
   assert.equal((await handle(d, 'jwt', send)).status, 200)
   assert.ok(!('team_id' in row))
 })
+
+// P1164: answering a Saint Imperial page application.
+const APP_ID = '11111111-2222-3333-4444-555555555555'
+function appFake(caller: Caller, opts: { status?: string; hasAccount?: boolean; led?: string | null; sendOk?: boolean } = {}) {
+  const { d } = fake(caller, false)
+  const log: unknown[] = []
+  let status = opts.status ?? 'pending'
+  Object.assign(d, {
+    async emailHasAccount() { return !!opts.hasAccount },
+    async teamLedBy() { return opts.led ?? null },
+    async application(id: string) { return id === APP_ID ? { id, team_id: 'si', first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com', phone: '+14695550134', status } : null },
+    async decideApplication(_id: string, s: string) { if (status !== 'pending') return false; status = s; log.push(['decide', s]); return true },
+    async settleApplication(_id: string, inv: string | null) { if (!inv) status = 'pending'; log.push(['settle', inv]) },
+    async teamLeader() { return { id: 'nate', full_name: 'Nate Leader' } },
+    async insertInvite(row: unknown) { log.push(['insert', row]); return 'inv1' },
+    async deleteInvite(id: string) { log.push(['delete', id]) },
+    fetch: (async () => new Response('{}', { status: opts.sendOk === false ? 500 : 200 })) as typeof fetch,
+  })
+  return { d, log, get status() { return status } }
+}
+const ask = (approve: boolean) => ({ action: 'application', id: APP_ID, approve })
+
+test('application: an admin approves → team invite from the Team Leader with name and phone filled in', async () => {
+  const f = appFake({ ...agent, role: 'admin' })
+  assert.deepEqual(await handle(f.d, 'jwt', ask(true)), { status: 200, body: { ok: true } })
+  const ins = f.log.find(x => (x as unknown[])[0] === 'insert') as [string, Record<string, unknown>]
+  assert.equal(ins[1].created_by, 'nate')
+  assert.equal(ins[1].team_id, 'si')
+  assert.equal(ins[1].invited_email, 'jane@example.com')
+  assert.deepEqual(ins[1].prefill, { first: 'Jane', last: 'Doe', phone: '+14695550134' })
+  assert.equal(f.status, 'invited')
+  assert.deepEqual(f.log.at(-1), ['settle', 'inv1'])
+})
+
+test('application: the Team Leader of that team can answer; another agent cannot', async () => {
+  assert.equal((await handle(appFake(agent, { led: 'si' }).d, 'jwt', ask(false))).status, 200)
+  assert.equal((await handle(appFake(agent, { led: 'other' }).d, 'jwt', ask(true))).status, 403)
+  assert.equal((await handle(appFake(agent).d, 'jwt', ask(true))).status, 403)
+})
+
+test('application: already decided, or they already have an account → nothing sent', async () => {
+  const a = appFake({ ...agent, role: 'admin' }, { status: 'invited' })
+  assert.equal((await handle(a.d, 'jwt', ask(true))).status, 409)
+  const b = appFake({ ...agent, role: 'admin' }, { hasAccount: true })
+  assert.equal((await handle(b.d, 'jwt', ask(true))).status, 409)
+  assert.equal(b.status, 'pending')
+  assert.equal(b.log.length, 0)
+})
+
+test('application: the email fails → invite deleted, application back to pending', async () => {
+  const f = appFake({ ...agent, role: 'admin' }, { sendOk: false })
+  assert.equal((await handle(f.d, 'jwt', ask(true))).status, 502)
+  assert.ok(f.log.some(x => (x as unknown[])[0] === 'delete'))
+  assert.equal(f.status, 'pending')
+})

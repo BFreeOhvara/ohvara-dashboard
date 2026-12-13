@@ -140,6 +140,9 @@ export default function Join() {
         // Prompt 731: an email invite an agent sent only works for that address. P1162: a text invite, that phone.
         if (data.email) setForm(f => ({ ...f, email: data.email }))
         if (data.phone) setForm(f => ({ ...f, phone: phoneDigits(data.phone) }))
+        // P1164: an approved Saint Imperial application opens with their name and phone filled in (not locked).
+        const pre = data.prefill
+        if (pre) setForm(f => ({ ...f, first: f.first || pre.first || '', last: f.last || pre.last || '', phone: f.phone || (pre.phone ? phoneDigits(pre.phone) : '') }))
       } else {
         setReason(data?.reason || 'invalid')
       }

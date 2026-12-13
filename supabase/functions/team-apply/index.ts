@@ -1,0 +1,69 @@
+// team-apply — P1164. The Saint Imperial recruiting page's Apply form (ohvara.com/saint-imperial). No login.
+//
+// Deployed with verify_jwt OFF (a public form):
+//   supabase functions deploy team-apply --no-verify-jwt --project-ref jjextitmbptoaolacocs
+//
+//   POST { first, last, email, phone, state (2 letters), licensed (bool), years, note?, source?, turnstile }
+//     → { ok: true }   saved as a team application on our house team (migration 327, team_application_add), which
+//                      alerts the Team Leader and every admin (bell + email). Over the limits: same answer, not saved.
+//     → { error } 400  a field is missing or wrong, or the Turnstile check failed
+// TURNSTILE_SECRET (already set for sign-up): every application must pass the Turnstile check.
+import { createClient } from 'npm:@supabase/supabase-js'
+import { handle, type Deps } from './core.ts'
+import { overLimit } from '../_shared/rateHit.ts'
+
+// The page lives on ohvara.com (and its Vercel previews); a later own domain gets added here.
+const ALLOWED = [/^https:\/\/(www\.)?ohvara\.com$/, /^https:\/\/ohvara-site[\w-]*\.vercel\.app$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
+const cors = (origin: string | null) => ({
+  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://ohvara.com',
+  'Access-Control-Allow-Headers': 'content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  Vary: 'Origin',
+})
+
+const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+const secret = Deno.env.get('TURNSTILE_SECRET') ?? ''
+
+const deps: Deps = {
+  overLimit: (bucket, key, max, seconds) => overLimit(db, bucket, key, max, seconds),
+  async add(a) {
+    const { data, error } = await db.rpc('team_application_add', {
+      p_first: a.first, p_last: a.last, p_email: a.email, p_phone: a.phone, p_state: a.state,
+      p_licensed: a.licensed, p_years: a.years, p_note: a.note, p_source: a.source,
+    })
+    if (error) throw new Error(error.message)
+    return data as { ok: boolean; again?: boolean }
+  },
+  log: m => console.error('[team-apply]', m),
+}
+if (secret) {
+  deps.verifyCaptcha = async (token, ip) => {
+    const form = new FormData()
+    form.append('secret', secret)
+    form.append('response', token)
+    if (ip) form.append('remoteip', ip)
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form })
+    const j = await r.json().catch(() => ({}))
+    return j?.success === true
+  }
+}
+
+const clientIp = (h: Headers) => h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('cf-connecting-ip') || h.get('x-real-ip') || null
+
+Deno.serve(async req => {
+  const headers = cors(req.headers.get('origin'))
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
+  let body: unknown
+  try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid request body' }, 400)
+  try {
+    const r = await handle(deps, body as Record<string, unknown>, clientIp(req.headers))
+    return json(r.body, r.status)
+  } catch (err) {
+    // Error text only: never the name, email, phone or IP.
+    console.error('[team-apply]', err instanceof Error ? err.message : String(err))
+    return json({ error: 'Couldn\'t send that. Try again in a minute.' }, 500)
+  }
+})

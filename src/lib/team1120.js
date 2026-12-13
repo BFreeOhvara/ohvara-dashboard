@@ -43,6 +43,10 @@ export const teamApi = db => ({
   // P1155: join requests to our team; an admin can approve or decline them too.
   adminRequests: () => rpc(db, 'admin_team_requests'),
   adminDecide: (id, approve) => rpc(db, 'admin_team_decide', { p_request: id, p_approve: approve }),
+  // P1164: applications from the Saint Imperial page (no account yet). Team Leader sees his team's, admins all.
+  // Approve = the normal team invite by email, from the Team Leader, name and phone filled in on /join.
+  applications: () => rpc(db, 'team_applications_open'),
+  answerApplication: (id, approve) => invoke(db, 'send-agent-invite', { action: 'application', id, approve: approve === true }),
   setLeader: (userId, on, name) => rpc(db, 'admin_team_leader_set', { p_user: userId, p_on: on, p_name: name || null }),
   setMember: (agentId, teamId) => rpc(db, 'admin_team_member_set', { p_agent: agentId, p_team: teamId }),
   saveSettings: s => rpc(db, 'admin_team_settings_save', { p: s }),
@@ -172,3 +176,7 @@ export function sponsorCost(product, prices, roster = [], agentId = null) {
   const per = product === 'dialer' ? 'a week' : product === 'leads_setup' ? 'once' : product === 'leads_spend' ? null : 'a month'
   return { unit: unit ?? null, count: covered.length, total: unit == null ? null : unit * covered.length, per }
 }
+
+// P1164: one line about an applicant: "TX · Licensed · 1–2 years in insurance".
+const YEARS_WORD = { new: 'Brand new', lt1: 'Under 1 year in insurance', '1-2': '1–2 years in insurance', '3-5': '3–5 years in insurance', '6-10': '6–10 years in insurance', '10+': '10+ years in insurance' }
+export const applicantLine = a => [a?.state, a?.licensed ? 'Licensed' : 'Not licensed yet', YEARS_WORD[a?.years]].filter(Boolean).join(' · ')

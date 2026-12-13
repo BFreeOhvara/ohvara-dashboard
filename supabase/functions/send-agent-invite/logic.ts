@@ -40,15 +40,26 @@ export type Deps = {
     token: string; role: InviteRole; created_by: string; expires_at: string
     channel: Channel; invited_email: string | null; invited_phone: string | null
     team_id?: string | null
+    // P1164: an approved application's name and phone, filled in on /join.
+    prefill?: { first: string; last: string; phone: string } | null
   }): Promise<string>
   // P1120: the active team this agent leads (agent_team_led_by), else null.
   teamLedBy(userId: string): Promise<string | null>
   deleteInvite(id: string): Promise<void>
+  // P1164: Saint Imperial page applications (migration 327). Optional so older fakes still fit.
+  application?(id: string): Promise<Application | null>
+  // Moves a pending application to invited/declined; false when someone already decided it (double tap).
+  decideApplication?(id: string, status: 'invited' | 'declined', by: string): Promise<boolean>
+  // After the invite: link it, or (send failed) put the application back to pending.
+  settleApplication?(id: string, inviteId: string | null): Promise<void>
+  teamLeader?(teamId: string): Promise<{ id: string; full_name: string | null } | null>
   fetch: typeof fetch
   randomBytes(n: number): Uint8Array
   now(): Date
   log(msg: string): void
 }
+
+export type Application = { id: string; team_id: string; first_name: string; last_name: string; email: string; phone: string; status: string }
 
 export type Result = { status: number; body: Record<string, unknown> }
 
@@ -71,6 +82,10 @@ export const MSG = {
   ownerOnly: 'Only the owner can invite an admin.',
   leaderOnly: 'Only a Team Leader can invite to a team.',
   failed: "Couldn't send that. Try again.",
+  appGone: 'That application is gone.',
+  appDecided: 'Someone already answered that application.',
+  appHasAccount: 'They already have an Ohvara account. They can tap Join our team in Billing.',
+  appNotYours: 'Only the Team Leader or an admin can answer this.',
 }
 
 export function toE164(raw: string): string | null {
@@ -207,6 +222,7 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   if ((caller.role !== 'agent' && !isAdmin) || caller.is_active === false) {
     return { status: 403, body: { error: 'Only agents can send invites.' } }
   }
+  if (body.action === 'application') return handleApplication(deps, caller, body)
   const role: InviteRole = isAdmin && body.role === 'fulfillment' ? 'fulfillment' : isAdmin && body.role === 'admin' ? 'admin' : 'agent'
   // P1004: an admin invite only from the owner. Checked here, never trusted from the portal (the button is hidden too).
   if (body.action === 'send' && body.role === 'admin' && !(isAdmin && caller.is_owner === true)) {
@@ -274,5 +290,54 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
     await deps.deleteInvite(id)
     return { status: 502, body: { error: MSG.failed } }
   }
+  return { status: 200, body: { ok: true } }
+}
+
+// P1164: the Team Leader (or an admin) answers an application from the Saint Imperial page. Approve sends the normal
+// team invite by email, from the Team Leader (so /join puts them on the team, P1120), with their name and phone filled
+// in. Decline just closes it (no email to the applicant).
+export async function handleApplication(deps: Deps, caller: Caller, body: Record<string, unknown>): Promise<Result> {
+  if (!deps.application || !deps.decideApplication || !deps.settleApplication || !deps.teamLeader) return { status: 400, body: { error: 'Unknown action' } }
+  const id = String(body.id ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { status: 400, body: { error: MSG.appGone } }
+  const app = await deps.application(id)
+  if (!app) return { status: 404, body: { error: MSG.appGone } }
+  if (caller.role !== 'admin' && (await deps.teamLedBy(caller.id)) !== app.team_id) return { status: 403, body: { error: MSG.appNotYours } }
+  if (app.status !== 'pending') return { status: 409, body: { error: MSG.appDecided } }
+  if (body.approve !== true) {
+    if (!(await deps.decideApplication(id, 'declined', caller.id))) return { status: 409, body: { error: MSG.appDecided } }
+    return { status: 200, body: { ok: true } }
+  }
+  if (!(await status(deps)).email) return { status: 409, body: { error: MSG.emailSoon } }
+  const to = String(app.email || '').trim().toLowerCase()
+  if (!EMAIL_RE.test(to)) return { status: 400, body: { error: MSG.badEmail } }
+  if (await deps.emailHasAccount(to)) return { status: 409, body: { error: MSG.appHasAccount } }
+  const leader = await deps.teamLeader(app.team_id)
+  if (!leader) return { status: 409, body: { error: 'That team has no Team Leader right now.' } }
+  if (!(await deps.decideApplication(id, 'invited', caller.id))) return { status: 409, body: { error: MSG.appDecided } }
+
+  const now = deps.now()
+  const dest: { channel: Channel; to: string } = { channel: 'email', to }
+  await deps.expireLive(leader.id, dest, now.toISOString())
+  const token = makeToken(deps.randomBytes(12))
+  let inviteId: string | null = null
+  try {
+    inviteId = await deps.insertInvite({
+      token, role: 'agent', created_by: leader.id, expires_at: new Date(now.getTime() + WEEK_MS).toISOString(),
+      channel: 'email', invited_email: to, invited_phone: null, team_id: app.team_id,
+      prefill: { first: app.first_name, last: app.last_name, phone: app.phone },
+    })
+    const appUrl = (deps.env.appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')
+    const link = `${appUrl}/join?t=${token}`
+    const shortLink = `${appUrl.replace(/^https?:\/\//, '')}/j/${token}`
+    const ok = await deliver(deps, 'email', to, firstName(leader.full_name), link, appUrl, 'agent', shortLink, true)
+    if (!ok) throw new Error('send failed')
+  } catch (err) {
+    if (inviteId) await deps.deleteInvite(inviteId)
+    await deps.settleApplication(id, null) // back to pending, so it can be tried again
+    deps.log(`application invite: ${err instanceof Error ? err.message : 'error'}`)
+    return { status: 502, body: { error: MSG.failed } }
+  }
+  await deps.settleApplication(id, inviteId)
   return { status: 200, body: { ok: true } }
 }

@@ -4,7 +4,7 @@ import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, M
 import { TEAM, TEAM as api } from '../hooks/teamReal'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
-import { priceRows, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam } from '../lib/team1120'
+import { priceRows, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam, applicantLine } from '../lib/team1120'
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
 import { PhoneInput } from './PhoneInput'
@@ -242,6 +242,40 @@ export function Requests({ api = TEAM, onDecided }) {
         <button type="button" className="fx-pillbtn" onClick={() => decide(r, false)}><X size={13} aria-hidden="true" />Decline</button>
       </li>
     ))}</ul>
+  )
+}
+
+// P1164: people who applied on the Saint Imperial page (no Ohvara account yet). Approve sends them the team invite by
+// email (name and phone filled in on /join); Decline just closes it. Shows nothing when there are none (or on sample data).
+export function Applications({ api = TEAM, onDecided, admin = false }) {
+  const note = useNote()
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const has = typeof api.applications === 'function'
+  const load = useCallback(() => (has ? api.applications().then(setRows, () => setRows([])) : setRows([])), [api, has])
+  useEffect(() => { load() }, [load])
+  if (!rows?.length) return null
+  const answer = async (r, ok) => {
+    setBusy(r.id)
+    try { await api.answerApplication(r.id, ok); note(ok ? `Invite emailed to ${r.name}` : `${r.name}'s application closed`); onDecided?.() } catch (e) { note(e.message) }
+    await load()
+    setBusy(null)
+  }
+  return (
+    <div className="tm-apps" data-applications>
+      <h3 className="tm-apps-h">Applied on the Saint Imperial page <Chip tone="warn">{rows.length}</Chip></h3>
+      <ul className="tp-list tm-list">{rows.map(r => (
+        <li key={r.id} className="fx-mrow"><Avatar name={r.name} />
+          <span className="tp-grow"><b>{r.name}</b>
+            <small>{applicantLine(r)}{admin && r.team ? ` · ${r.team}` : ''} · {ago(r.at)}</small>
+            <small><a href={`mailto:${r.email}`}>{r.email}</a> · <a href={`tel:${r.phone}`}>{shownPhone(r.phone)}</a></small>
+            {r.note ? <small className="tm-apps-note">“{r.note}”</small> : null}
+          </span>
+          <button type="button" className="fx-pillbtn" disabled={busy === r.id} onClick={() => answer(r, true)}><Check size={13} aria-hidden="true" />Approve</button>
+          <button type="button" className="fx-pillbtn" disabled={busy === r.id} onClick={() => answer(r, false)}><X size={13} aria-hidden="true" />Decline</button>
+        </li>
+      ))}</ul>
+    </div>
   )
 }
 
