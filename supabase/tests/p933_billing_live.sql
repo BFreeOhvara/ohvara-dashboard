@@ -61,7 +61,8 @@ select throws_ok($$ select public.billing_signup_quote('growth', 5000, pg_temp.a
 select throws_ok($$ select public.billing_signup_quote('gold', 5000, pg_temp.a()) $$, '22023', 'Pick a plan', 'a6 no such plan');
 
 -- ── b. sign-up needs a card; test accounts never ────────────────────────────
-select throws_ok($$ select public.billing_signup_start('growth', 10000, pg_temp.a()) $$, 'P0001', 'Add a card first', 'b1 no card, no charge');
+select is((public.billing_signup_start('growth', 10000, pg_temp.a()))->>'status', 'awaiting', 'b1 no card: paid in the portal window, never off-session (P1160)');
+delete from public.lead_spend_charges where agent_id = pg_temp.a() and status = 'awaiting';
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9330000-%';
 select throws_ok($$ select public.billing_signup_start('growth', 10000, pg_temp.d()) $$, 'P0001', 'Test accounts are never charged', 'b2 a test account is refused');
 select is((public.billing_signup_start('growth', 10000, pg_temp.a()))->>'total_cents', '202200', 'b3 Ann signs up on Growth at $100/day');

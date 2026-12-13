@@ -555,7 +555,7 @@ test('stripe_check (P933): admins only; key mode from the prefix, never the key;
   assert.equal(b.mode, 'live')
   assert.equal(b.key_prefix, 'sk_live_')
   assert.ok(!JSON.stringify(b).includes('SECRET'), 'nothing past the prefix')
-  assert.deepEqual(b.endpoint.missing, ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'transfer.reversed'])
+  assert.deepEqual(b.endpoint.missing, ['payment_intent.succeeded', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'transfer.reversed'])
   assert.equal(b.last_webhook.type, 'invoice.paid')
   assert.ok(b.todo.some((t: string) => t.includes('transfer.reversed')))
 })
@@ -602,20 +602,12 @@ test('stripe_catalog (P933): from the final price book; dry run creates nothing,
   assert.ok(a.rpcs.some(r => r.name === 'billing_catalog_saved' && r.args.p_mode === 'test'))
 })
 
-test('portal: the configuration offers no plan switching', async () => {
-  const a = fakeAdmin(agent())
-  const s = fakeStripe({
-    'GET billing_portal/configurations': () => ({ data: [] }),
-    'POST billing_portal/configurations': () => ({ id: 'bpc_1' }),
-    'POST billing_portal/sessions': () => ({ url: 'https://portal' }),
-  })
-  const r = await call(a, s, { action: 'portal', flow: 'change_plan' })
-  assert.equal(r.status, 200)
-  const cfg = s.calls.find(c => c.path === 'billing_portal/configurations' && c.method === 'POST')!
-  assert.equal(cfg.form.get('features[subscription_update][enabled]'), 'false')
-  assert.ok(![...cfg.form.keys()].some(k => k.includes('[products]')))
-  const session = s.calls.find(c => c.path === 'billing_portal/sessions')!
-  assert.ok(![...session.form.keys()].some(k => k.startsWith('flow_data')))
+test('portal (P1160): the hosted Stripe page is gone; cards are changed in the portal', async () => {
+  const s = fakeStripe({})
+  const r = await call(fakeAdmin(agent()), s, { action: 'portal' })
+  assert.equal(r.status, 410)
+  assert.equal(r.body.code, 'portal_retired')
+  assert.equal(s.calls.length, 0, 'no billing.stripe.com session is made')
 })
 
 test('the removed plan actions are unknown, and comped is still refused on the rest', async () => {
@@ -784,4 +776,58 @@ test('servicing price: the overview fallback and the comped line show the settin
   a.db.app_settings[0].agent_billing_weekly_cents = 31900
   const r = await call(a, fakeStripe(), { action: 'overview' })
   assert.equal(r.body.servicing.price_cents, 31900)
+})
+
+// ── P1160: payment methods managed in the portal ───────────────────────────
+const PM = (id: string, last4: string) => ({ id, type: 'card', customer: 'cus_1', card: { brand: 'visa', last4, exp_month: 8, exp_year: 2028 } })
+
+test('methods (P1160): the saved cards and which one renewals use', async () => {
+  const s = fakeStripe({
+    'GET customers/cus_1': () => ({ id: 'cus_1', invoice_settings: { default_payment_method: 'pm_b' } }),
+    'GET customers/cus_1/payment_methods': () => ({ data: [PM('pm_a', '1111'), PM('pm_b', '4242')] }),
+  })
+  const r = await call(fakeAdmin(agent()), s, { action: 'methods' })
+  assert.equal(r.status, 200)
+  assert.deepEqual(r.body.methods.map((m: any) => [m.label, m.default]), [['Visa ending 1111', false], ['Visa ending 4242', true]])
+  assert.equal(s.calls.find(c => c.path === 'customers/cus_1/payment_methods')!.form.get('type'), 'card')
+})
+
+test('method_remove (P1160): removing the default moves renewals to the other card first, then detaches', async () => {
+  let def = 'pm_b'
+  const s = fakeStripe({
+    'GET customers/cus_1': () => ({ id: 'cus_1', invoice_settings: { default_payment_method: def } }),
+    'GET customers/cus_1/payment_methods': () => ({ data: def === 'pm_a' ? [PM('pm_a', '1111')] : [PM('pm_a', '1111'), PM('pm_b', '4242')] }),
+    'POST customers/cus_1': c => { def = c.form.get('invoice_settings[default_payment_method]')!; return { id: 'cus_1' } },
+    'POST payment_methods/pm_b/detach': () => ({ id: 'pm_b' }),
+  })
+  const a = fakeAdmin(agent())
+  const r = await call(a, s, { action: 'method_remove', payment_method: 'pm_b' })
+  assert.equal(r.status, 200)
+  assert.equal(def, 'pm_a')
+  const order = s.calls.filter(c => c.method === 'POST').map(c => c.path)
+  assert.deepEqual(order, ['customers/cus_1', 'payment_methods/pm_b/detach'], 'default moved before the card goes')
+  assert.ok(a.rpcs.some(x => x.name === 'billing_card_saved' && x.args.p_label === 'Visa ending 1111'))
+})
+
+test('method_remove (P1160): a card on someone else\'s account is refused, nothing detached', async () => {
+  const s = fakeStripe({
+    'GET customers/cus_1': () => ({ id: 'cus_1', invoice_settings: { default_payment_method: 'pm_a' } }),
+    'GET customers/cus_1/payment_methods': () => ({ data: [PM('pm_a', '1111')] }),
+  })
+  const r = await call(fakeAdmin(agent()), s, { action: 'method_remove', payment_method: 'pm_zzz' })
+  assert.equal(r.status, 403)
+  assert.ok(!s.calls.some(c => c.path.endsWith('/detach')))
+})
+
+test('set_default_card (P1160): the card is recorded for Billing at once', async () => {
+  const s = fakeStripe({
+    'GET payment_methods/pm_b': () => PM('pm_b', '4242'),
+    'POST customers/cus_1': () => ({ id: 'cus_1' }),
+    'GET subscriptions': () => ({ data: [] }),
+    'GET subscriptions/sub_1': () => ({ __error: { message: 'No such subscription' }, __status: 404 }),
+  })
+  const a = fakeAdmin(agent({ stripe_subscription_id: null }))
+  const r = await call(a, s, { action: 'set_default_card', payment_method: 'pm_b' })
+  assert.equal(r.status, 200)
+  assert.ok(a.rpcs.some(x => x.name === 'billing_card_saved' && x.args.p_label === 'Visa ending 4242'))
 })

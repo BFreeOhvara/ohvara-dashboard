@@ -64,9 +64,9 @@ select throws_ok($$ select public.billing_signup_quote(null, null, pg_temp.a(), 
 select is(jsonb_array_length((public.billing_signup_quote('growth', 10000, pg_temp.a(), '{leads,servicing}'))->'lines'), 2, 'a10 two lines: the plan and Servicing');
 
 -- ── b. reactivation only: a card on file, no charge, the portal opens ───────
-select throws_ok($$ select public.billing_signup_start(null, null, pg_temp.c(), '{reactivation}') $$, 'P0001', 'Add a card first', 'b1 needs a card');
+select is((public.billing_signup_start(null, null, pg_temp.c(), '{reactivation}'))->>'free', 'true', 'b1 Cy signs up for Reactivation only, no card needed (P1160)');
 select public.billing_card_saved(id, 'Visa ending 4242') from public.profiles where id::text like 'a9550000-%' and role = 'agent';
-select is((public.billing_signup_start(null, null, pg_temp.c(), '{reactivation}'))->>'free', 'true', 'b2 Cy signs up for Reactivation only');
+select throws_ok($$ select public.billing_signup_start(null, null, pg_temp.c(), '{reactivation}') $$, 'P0001', 'You''ve already signed up', 'b2 once only');
 select is((select count(*)::int from public.lead_spend_charges where agent_id = pg_temp.c()), 0, 'b3 nothing charged');
 select ok(public.billing_paid(pg_temp.c()) and not public.servicing_active(pg_temp.c()) and not public.leads_active(pg_temp.c()),
           'b4 own leads only: the account is on, no servicing (P1114), no leads');

@@ -636,3 +636,142 @@ test('P1157: reactivation_start without the weekly plan → 409 no_weekly, no ca
   assert.equal(s.calls.length, 0)
   assert.equal(w.rpcs.some(r => r.name === 'reactivation_start_list'), false)
 })
+
+// ── P1160: paid inside the portal's window ─────────────────────────────────
+const CH = 'c1160000-0000-4000-8000-000000000001'
+function payWorld(row: any, over: { live?: boolean } = {}) {
+  const rpcs: { name: string; args: any }[] = []
+  let c = { id: CH, agent_id: AGENT, payer: AGENT, key: 'dialer_start:a:1', kind: 'dialer_month', amount_cents: 14900, attempts: 0,
+    stripe_pi: null, week_start: '2026-12-14', note: 'Dialer + Text campaign, Dec 15 to Dec 22', customer: 'cus_a', status: 'awaiting',
+    save: true, email: 'a@example.com', name: 'A', ...row }
+  const store: Store = {
+    userFromJwt: async jwt => (jwt === 'good' ? AGENT : null),
+    cronOk: async s => s === 'cron-secret', isAdmin: async () => false,
+    rpc: async (name, args) => {
+      rpcs.push({ name, args })
+      if (name === 'billing_pay_get') return args.p_agent === c.payer && args.p_charge === c.id ? c : null
+      if (name === 'billing_pay_pi') { c = { ...c, stripe_pi: args.p_pi }; return null }
+      if (name === 'billing_pay_cancel') { c = { ...c, status: 'cancelled' }; return c.stripe_pi }
+      if (name === 'billing_live_charging') return over.live === true
+      if (name === 'lead_spend_charge_result') { c = { ...c, status: args.p_status }; return { status: args.p_status } }
+      if (name === 'billing_pay_awaiting') return [{ id: CH, pi: c.stripe_pi, payer: AGENT, expired: true }]
+      if (name === 'lead_spend_claim_charges') return []
+      if (name === 'reactivation_refunds_due') return []
+      return null
+    },
+  }
+  return { store, rpcs, row: () => c }
+}
+const payReq = (body: any) => new Request('https://x.test/lead-spend', { method: 'POST', headers: { Authorization: 'Bearer good' }, body: JSON.stringify(body) })
+
+test('pay_open (P1160): an on-session PaymentIntent for exactly that charge, card saved for renewals, no redirect', async () => {
+  const w = payWorld({})
+  const s = fakeStripe({ 'POST payment_intents': p => ({ id: 'pi_w', client_secret: 'pi_w_secret', status: 'requires_payment_method', amount: p.amount, customer: p.customer, livemode: false }) })
+  const r = await handle(payReq({ action: 'pay_open', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')
+  const b = await r.json()
+  assert.equal(r.status, 200)
+  assert.equal(b.client_secret, 'pi_w_secret')
+  assert.equal(b.publishable_key, 'pk_test_x')
+  const p = s.calls[0].params
+  assert.equal(p.amount, 14900)
+  assert.equal(p.setup_future_usage, 'off_session')
+  assert.equal(p.off_session, undefined, 'on-session: the agent is there')
+  assert.equal(p.confirm, undefined, 'the page confirms it in Stripe\'s fields')
+  assert.deepEqual(p.payment_method_types, ['card'])
+  assert.equal(p.metadata.pay_here, '1')
+  assert.equal(p.metadata.charge_id, CH)
+  assert.equal(w.row().stripe_pi, 'pi_w')
+})
+
+test('pay_open (P1160): someone else\'s charge is gone (410), nothing made', async () => {
+  const w = payWorld({ payer: 'someone-else' })
+  const s = fakeStripe({})
+  const r = await handle(payReq({ action: 'pay_open', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')
+  assert.equal(r.status, 410)
+  assert.equal(s.calls.length, 0)
+})
+
+test('pay_open (P1160): a live key with Live charging off opens nothing', async () => {
+  const w = payWorld({})
+  const s = fakeStripe({})
+  const r = await handle(payReq({ action: 'pay_open', charge_id: CH }), w.store, s.stripe, 'sk_live_x', 'pk_live_x')
+  assert.equal(r.status, 503)
+  assert.equal(s.calls.length, 0)
+})
+
+test('pay_check (P1160): Stripe says succeeded → paid, the card becomes the default and is recorded', async () => {
+  const w = payWorld({ stripe_pi: 'pi_w' })
+  let def: string | null = null
+  const s = fakeStripe({
+    'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'succeeded', payment_method: 'pm_new', setup_future_usage: 'off_session', livemode: false, metadata: { charge_id: CH } }),
+    'GET customers/cus_a': () => ({ id: 'cus_a', invoice_settings: { default_payment_method: def } }),
+    'POST customers/cus_a': p => { def = p.invoice_settings.default_payment_method; return { id: 'cus_a' } },
+    'GET payment_methods/pm_new': () => ({ id: 'pm_new', type: 'card', card: { brand: 'visa', last4: '4242' } }),
+  })
+  const r = await handle(payReq({ action: 'pay_check', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')
+  const b = await r.json()
+  assert.equal(b.status, 'paid')
+  assert.ok(w.rpcs.some(x => x.name === 'lead_spend_charge_result' && x.args.p_status === 'paid' && x.args.p_pi === 'pi_w'))
+  assert.equal(s.calls.find(c => c.method === 'POST' && c.path === 'customers/cus_a')!.params.invoice_settings.default_payment_method, 'pm_new')
+  assert.ok(w.rpcs.some(x => x.name === 'billing_card_saved' && x.args.p_label === 'Visa ending 4242'))
+})
+
+test('pay_check (P1160): declined in the window → still open with Stripe\'s reason, nothing recorded', async () => {
+  const w = payWorld({ stripe_pi: 'pi_w' })
+  const s = fakeStripe({ 'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'requires_payment_method', metadata: { charge_id: CH }, last_payment_error: { message: 'Your card was declined.' } }) })
+  const b = await (await handle(payReq({ action: 'pay_check', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')).json()
+  assert.equal(b.status, 'open')
+  assert.equal(b.failure, 'Your card was declined.')
+  assert.ok(!w.rpcs.some(x => x.name === 'lead_spend_charge_result'))
+})
+
+test('pay_check (P1160): a PaymentIntent made for another charge never counts', async () => {
+  const w = payWorld({ stripe_pi: 'pi_w' })
+  const s = fakeStripe({ 'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'succeeded', metadata: { charge_id: 'other' } }) })
+  const b = await (await handle(payReq({ action: 'pay_check', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')).json()
+  assert.equal(b.status, 'open')
+  assert.ok(!w.rpcs.some(x => x.name === 'lead_spend_charge_result'))
+})
+
+test('pay_cancel (P1160): closed unpaid → PaymentIntent and charge cancelled; paid after all → recorded paid instead', async () => {
+  const w = payWorld({ stripe_pi: 'pi_w' })
+  const s = fakeStripe({
+    'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'requires_payment_method', metadata: { charge_id: CH } }),
+    'POST payment_intents/pi_w/cancel': () => ({ id: 'pi_w', status: 'canceled' }),
+  })
+  const b = await (await handle(payReq({ action: 'pay_cancel', charge_id: CH }), w.store, s.stripe, 'sk_test_x', 'pk_test_x')).json()
+  assert.equal(b.status, 'cancelled')
+  assert.ok(w.rpcs.some(x => x.name === 'billing_pay_cancel'))
+
+  const w2 = payWorld({ stripe_pi: 'pi_w' })
+  const s2 = fakeStripe({
+    'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'succeeded', livemode: false, metadata: { charge_id: CH } }),
+  })
+  const b2 = await (await handle(payReq({ action: 'pay_cancel', charge_id: CH }), w2.store, s2.stripe, 'sk_test_x', 'pk_test_x')).json()
+  assert.equal(b2.status, 'paid')
+  assert.ok(!w2.rpcs.some(x => x.name === 'billing_pay_cancel'), 'a payment that went through is never thrown away')
+})
+
+test('signup / product_add (P1160): a charge waiting for the window answers pay, nothing charged off-session', async () => {
+  const w = world([], { })
+  const st = { ...w.store, rpc: async (n: string, a: any) => (n === 'billing_product_add' ? { charge_id: 'pa1', total_cents: 79800, status: 'awaiting' } : w.store.rpc(n, a)) }
+  const s = fakeStripe({})
+  const b = await (await handle(payReq({ action: 'product_add', product: 'servicing' }), st as Store, s.stripe, 'sk_test_x')).json()
+  assert.equal(b.status, 'pay')
+  assert.equal(b.charge_id, 'pa1')
+  assert.ok(!w.rpcs.some(x => x.name === 'lead_spend_claim_charges'))
+  assert.equal(s.calls.length, 0)
+})
+
+test('cron (P1160): an expired window is re-read once; unpaid → cancelled', async () => {
+  const w = payWorld({ stripe_pi: 'pi_w' })
+  const s = fakeStripe({
+    'GET payment_intents/pi_w': () => ({ id: 'pi_w', status: 'requires_payment_method', metadata: { charge_id: CH } }),
+    'POST payment_intents/pi_w/cancel': () => ({ id: 'pi_w', status: 'canceled' }),
+  })
+  const r = await handle(new Request('https://x.test/lead-spend', { method: 'POST', headers: { 'x-ohvara-cron': 'cron-secret' }, body: JSON.stringify({ action: 'run' }) }),
+    w.store, s.stripe, 'sk_test_x')
+  const b = await r.json()
+  assert.equal(b.windows.cancelled, 1)
+  assert.equal(w.row().status, 'cancelled')
+})

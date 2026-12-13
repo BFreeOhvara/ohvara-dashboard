@@ -61,6 +61,22 @@
 //   A transfer reported under 30 s after it was charged is paid back like the scrub refunds (delivery_id rows).
 //   Admin: { action: 'live_check' }                     $1 on the admin's own saved card, refunded straight away. Runs on a
 //                                                       test or a live key (Brayden's yes in chat); shows in Revenue.
+//
+// P1160 — paid inside the portal, never "Add a card first". A purchase by an agent with no card makes its charge
+// 'awaiting' (323). The portal's payment window then:
+//     { action: 'pay_open', charge_id }    an on-session PaymentIntent for exactly that charge (card, Apple Pay, Google Pay;
+//                                          setup_future_usage off_session when it bills again later) → { client_secret,
+//                                          publishable_key, amount_cents, words }. The page confirms it in Stripe's
+//                                          Payment Element (3-D Secure as Stripe's in-page pop-up, redirect only if required,
+//                                          never for card payments).
+//     { action: 'pay_check', charge_id }   re-reads the PaymentIntent from Stripe (never the page's word): succeeded → the
+//                                          charge is paid (the product turns on as an off-session charge would), the card
+//                                          becomes the customer's default and is recorded (billing_card_saved).
+//     { action: 'pay_cancel', charge_id }  the window was closed: if Stripe says it was paid after all, recorded paid;
+//                                          otherwise the PaymentIntent and the charge are cancelled and nothing turns on.
+//   signup / product_add answer { status: 'pay', charge_id } when the charge waits for the window.
+//   Cron 'run' also re-reads every awaiting PaymentIntent (billing_pay_awaiting): paid → recorded; 24 h unpaid → cancelled.
+//   agent-billing's webhook (payment_intent.succeeded, metadata pay_here) uses the same payFinish.
 
 import { type Stripe, StripeError } from '../_shared/fulfillmentPayouts.ts'
 
@@ -69,6 +85,7 @@ export type Charge = {
   kind: 'weekly' | 'change' | 'va_cost' | 'nightly' | 'plan_upgrade' | 'signup' | 'plan_month' | 'live_check' | 'reactivation' | 'product_add' | 'reactivation_delivery' | 'dialer_month' | 'dialer_overage' | 'agency_month' | 'agency_sponsor'; amount_cents: number
   team_id?: string | null; payer_id?: string | null
   attempts: number; stripe_pi: string | null; week_start: string; note: string | null; customer: string | null; recheck: boolean
+  status?: string; pay_here?: boolean
   for_day?: string | null; spend_cents?: number | null; fee_cents?: number | null
   note?: string | null; tier_to?: string | null
   setup_cents?: number | null; plan_cents?: number | null; extra_cents?: number | null
@@ -198,6 +215,8 @@ async function chargeOne(store: Store, stripe: Stripe, c: Charge, liveOk = false
     if (on) await Promise.resolve(store.rpc('lead_spend_funds_landing', { p_id: c.id, p_available_on: on })).catch(() => null)
   }
   const r = await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: o.status, p_pi: pi?.id ?? null, p_failure: o.failure ?? null })
+  // P1160: a window payment that was still processing, now paid: its card is saved like any window payment.
+  if (o.status === 'paid' && c.pay_here && pi) await Promise.resolve(saveCard(store, stripe, c.payer_id || c.agent_id, c.customer, pi)).catch(() => null)
   return { ...(r || {}), status: r?.status ?? o.status, pi: pi?.id ?? null, failure: o.failure ?? null }
 }
 
@@ -256,6 +275,8 @@ export async function liveCheck(store: Store, stripe: Stripe, key: string | unde
 // hold that clears (the bank's 3-D Secure when it asks; Radar decides like any payment). The hold is released at once.
 // Returns { ok: true, card } or { ok: false, code, error, client_secret?, pi? }.
 export const CHECK_CENTS = 100
+// P1160: never "Add a card first". The card is saved when they pay for the Dialer + Text campaign in the portal.
+export const NO_CARD_YET = 'Start your Dialer + Text campaign first. Paying for it saves your card.'
 const ucBrand = (b: unknown) => { const x = String(b || 'Card'); return x.charAt(0).toUpperCase() + x.slice(1) }
 export async function reactivationCardCheck(store: Store, stripe: Stripe, key: string | undefined, me: string, piId: string | null = null) {
   const off = { ok: false, code: 'reactivation_off', error: 'Reactivation opens soon. Nothing was charged.' }
@@ -266,11 +287,11 @@ export async function reactivationCardCheck(store: Store, stripe: Stripe, key: s
     p_agent: me, p_pm: pm?.id ?? null, p_fingerprint: pm?.card?.fingerprint ?? null, p_funding: pm?.card?.funding ?? null,
     p_brand: pm?.card?.brand ?? null, p_last4: pm?.card?.last4 ?? null, p_status: status, p_failure: failure })
   const customer = await store.rpc('billing_customer_of', { p_agent: me })
-  if (!customer) { await record(null, 'no_card'); return { ok: false, code: 'no_card', error: 'Add a card first.' } }
+  if (!customer) { await record(null, 'no_card'); return { ok: false, code: 'no_card', error: NO_CARD_YET } }
   const cu = await stripe('GET', `customers/${customer}`)
   const method = cu?.invoice_settings?.default_payment_method
   const pmId = typeof method === 'string' ? method : method?.id
-  if (!pmId) { await record(null, 'no_card'); return { ok: false, code: 'no_card', error: 'Add a card first.' } }
+  if (!pmId) { await record(null, 'no_card'); return { ok: false, code: 'no_card', error: NO_CARD_YET } }
   const pm = typeof method === 'object' && method?.card ? method : await stripe('GET', `payment_methods/${pmId}`)
   if (pm?.type && pm.type !== 'card') { await record(pm, 'no_card'); return { ok: false, code: 'no_card', error: 'Add a credit or debit card.' } }
   const label = `${ucBrand(pm?.card?.brand)} ending ${pm?.card?.last4 || '••••'}`
@@ -341,7 +362,7 @@ export function productsOf(v: unknown): string[] | null | false {
   return v.every(x => ['leads', 'servicing', 'reactivation'].includes(x as string)) ? [...new Set(v as string[])] : false
 }
 
-export async function handle(req: Request, store: Store, stripe: Stripe | null, key: string | undefined): Promise<Response> {
+export async function handle(req: Request, store: Store, stripe: Stripe | null, key: string | undefined, pk?: string): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   let body: any = {}
@@ -357,7 +378,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
     }
     if (body.action !== 'run') return json({ error: 'Unknown action' }, 400)
     const ran = await runCharges(store, stripe, key)
-    return json({ ...ran, refunds: await reactivationRefunds(store, stripe, key) })
+    return json({ ...ran, refunds: await reactivationRefunds(store, stripe, key), windows: await payAwaitingSweep(store, stripe, key) })
   }
 
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -420,6 +441,8 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         const q = await store.rpc('billing_signup_start', { p_tier: leads ? body.tier : 'servicing', p_daily_cents: d, p_agent: me, p_products: products })
         // Reactivation only: nothing to charge; the portal is open.
         if (q?.free) return json({ ...q, status: 'paid', failure: null, skipped: null })
+        // P1160: no card yet → paid in the portal's window (pay_open), never charged off-session.
+        if (q?.status === 'awaiting') return json({ ...q, status: 'pay', pay: true, failure: null, skipped: null })
         const charged: any = await runCharges(store, stripe, key, me)
         const mine = charged?.results?.find((r: any) => r.id === q.charge_id)?.result
         return json({ ...q, status: mine?.status ?? q.status ?? 'due', failure: mine?.failure ?? null, skipped: charged?.skipped ?? null })
@@ -440,6 +463,7 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         }
         const q = await store.rpc('billing_product_add', { p_product: body.product, p_tier: leads ? body.tier : null, p_daily_cents: d, p_agent: me })
         if (q?.status === 'added') return json({ ...q, status: 'paid', failure: null, skipped: null })
+        if (q?.status === 'awaiting') return json({ ...q, status: 'pay', pay: true, failure: null, skipped: null }) // P1160
         const charged: any = await runCharges(store, stripe, key, me)
         const mine = charged?.results?.find((r: any) => r.id === q.charge_id)?.result
         return json({ ...q, status: mine?.status ?? q.status ?? 'due', failure: mine?.failure ?? null, skipped: charged?.skipped ?? null })
@@ -460,6 +484,16 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
         const started = await store.rpc('reactivation_start_list', { p_list: body.list_id, p_agent: me })
         return json({ ok: true, card: chk.card, ...started })
       }
+      case 'pay_open':
+      case 'pay_check':
+      case 'pay_cancel': {
+        if (typeof body.charge_id !== 'string' || !/^[0-9a-f-]{36}$/.test(body.charge_id)) return json({ error: 'Which payment?' }, 400)
+        if (!stripe) return json({ error: "Billing isn't set up yet. Nothing was charged.", code: 'payments_off' }, 503)
+        const out: any = body.action === 'pay_open' ? await payOpen(store, stripe, key, me, body.charge_id, pk)
+          : body.action === 'pay_check' ? await payCheck(store, stripe, key, me, body.charge_id)
+            : await payCancel(store, stripe, key, me, body.charge_id)
+        return json(out, out.code === 'gone' ? 410 : out.code === 'payments_off' ? 503 : 200)
+      }
       case 'live_check': {
         if (!(await store.isAdmin(me))) return json({ error: 'Admins only' }, 403)
         if (!stripe) return json({ error: 'Stripe not set up' }, 503)
@@ -478,4 +512,145 @@ export async function handle(req: Request, store: Store, stripe: Stripe | null, 
     if (e?.code === '42501') return json({ error: e.message || 'Not allowed' }, 403)
     return json({ error: e?.message || 'Something went wrong' }, 500)
   }
+}
+
+// ── P1160: paid inside the portal ────────────────────────────────────────────────────────────────────────────────
+// The charge the window pays: billing_pay_get (323) returns it only to the agent who pays it (or the owner it was
+// handed to), with the payer's Stripe customer, email and name and whether the card is kept (save).
+type PayCharge = Charge & { payer: string; email?: string | null; name?: string | null; save?: boolean; card?: string | null; status: string }
+const idOf = (x: any): string | null => (typeof x === 'string' ? x : x?.id ?? null)
+const GONE = { status: 'gone', code: 'gone', error: 'That payment is no longer open. Nothing was charged. Start again.' }
+
+async function payCharge(store: Pick<Store, 'rpc'>, me: string, id: string): Promise<PayCharge | null> {
+  const c = await store.rpc('billing_pay_get', { p_charge: id, p_agent: me })
+  return c && c.id ? { ...c, customer: c.customer ?? null } : null
+}
+
+// After a window payment: the card it used becomes the customer's default (renewals, extra hours/texts, ad spend) when
+// none is set yet, and its words are recorded for Billing ("Visa ending 4242"). One-time items (no setup_future_usage)
+// keep nothing. Never throws past here: the money is already taken.
+export async function saveCard(store: Pick<Store, 'rpc'>, stripe: Stripe, payer: string, customer: string | null, pi: any): Promise<string | null> {
+  try {
+    if (!customer || !pi?.setup_future_usage) return null
+    const pm = idOf(pi.payment_method)
+    if (!pm) return null
+    const cu = await stripe('GET', `customers/${customer}`)
+    if (!idOf(cu?.invoice_settings?.default_payment_method)) {
+      await stripe('POST', `customers/${customer}`, { invoice_settings: { default_payment_method: pm } })
+    }
+    const label = await cardOf(stripe, customer)
+    await store.rpc('billing_card_saved', { p_agent: payer, p_label: label })
+    return label
+  } catch { return null }
+}
+
+// Stripe's answer for a window payment → the charge. Only a PaymentIntent made for this charge counts.
+export async function payFinish(store: Pick<Store, 'rpc'>, stripe: Stripe, c: PayCharge, pi: any, liveOk: boolean) {
+  if (!pi || pi.metadata?.charge_id !== c.id) return { status: 'open' }
+  if (c.status === 'paid') return { status: 'paid', card: c.card ?? null }
+  if (c.status !== 'awaiting' && c.status !== 'processing') return GONE
+  if (pi.livemode && !liveOk) return { status: 'open', failure: 'Live payments are off (test mode only).' }
+  if (pi.status === 'succeeded') {
+    if (needsLanding(c)) {
+      const on = await fundsLandOn(stripe, pi)
+      if (on) await Promise.resolve(store.rpc('lead_spend_funds_landing', { p_id: c.id, p_available_on: on })).catch(() => null)
+    }
+    await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: 'paid', p_pi: pi.id, p_failure: null })
+    return { status: 'paid', card: await saveCard(store, stripe, c.payer, c.customer, pi) }
+  }
+  if (pi.status === 'processing') {
+    // A slow payment: the 15-minute run re-reads it (recheck) and records it, card included.
+    await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: 'processing', p_pi: pi.id, p_failure: null })
+    return { status: 'processing' }
+  }
+  return { status: 'open', failure: pi.last_payment_error?.message ?? null }
+}
+
+export async function payOpen(store: Store, stripe: Stripe, key: string | undefined, me: string, id: string, pk?: string) {
+  const gate = await chargingAllowed(store, key)
+  if (!gate.ok) return { status: 'off', code: 'payments_off', error: "Payments aren't open yet. Nothing was charged." }
+  if (!pk) return { status: 'off', code: 'payments_off', error: "Billing isn't fully set up yet. Nothing was charged." }
+  const c = await payCharge(store, me, id)
+  if (!c) return GONE
+  if (c.status === 'paid') return { status: 'paid', card: c.card ?? null }
+  if (c.status !== 'awaiting') return GONE
+  let customer = c.customer
+  if (!customer) {
+    const cu = await stripe('POST', 'customers', { email: c.email || undefined, name: c.name || undefined, metadata: { ohvara: 'agent_billing', profile_id: c.payer } },
+      { idempotencyKey: `ohvara_customer_pay:${c.payer}` })
+    customer = cu.id
+    await store.rpc('billing_customer_set', { p_agent: c.payer, p_customer: customer })
+  }
+  let pi: any = null
+  if (c.stripe_pi) { try { pi = await stripe('GET', `payment_intents/${c.stripe_pi}`) } catch { pi = null } }
+  if (pi?.status === 'succeeded' || pi?.status === 'processing') return payFinish(store, stripe, { ...c, customer }, pi, gate.live)
+  if (!pi || pi.status === 'canceled' || pi.amount !== c.amount_cents || idOf(pi.customer) !== customer) {
+    pi = await stripe('POST', 'payment_intents', {
+      amount: c.amount_cents, currency: 'usd', customer,
+      // Card only (Apple Pay and Google Pay are cards): renewals and the reactivation card check charge cards.
+      payment_method_types: ['card'],
+      ...(c.save ? { setup_future_usage: 'off_session' } : {}),
+      description: words(c), statement_descriptor_suffix: suffixOf(c),
+      metadata: { ohvara: 'lead_spend', pay_here: '1', charge_id: c.id, agent_id: c.agent_id, payer: c.payer, kind: c.kind,
+        week_start: c.week_start, for_day: c.for_day ?? '', spend_cents: String(c.spend_cents ?? ''), fee_cents: String(c.fee_cents ?? ''),
+        tier_to: c.tier_to ?? '', setup_cents: String(c.setup_cents ?? ''), plan_cents: String(c.plan_cents ?? ''), product: productOf(c) },
+    }, { idempotencyKey: `pay_here:${c.key}:${c.amount_cents}:${pi?.id ?? 'first'}` })
+    await store.rpc('billing_pay_pi', { p_charge: c.id, p_pi: pi.id })
+  }
+  return { status: 'open', client_secret: pi.client_secret, publishable_key: pk, amount_cents: c.amount_cents, words: words(c), save: !!c.save, live: !!pi.livemode }
+}
+
+export async function payCheck(store: Store, stripe: Stripe, key: string | undefined, me: string, id: string) {
+  const c = await payCharge(store, me, id)
+  if (!c) return GONE
+  if (c.status === 'paid') return { status: 'paid', card: c.card ?? null }
+  if (!c.stripe_pi) return { status: 'open' }
+  const gate = await chargingAllowed(store, key)
+  return payFinish(store, stripe, c, await stripe('GET', `payment_intents/${c.stripe_pi}`), gate.live)
+}
+
+// The window was closed. Stripe is asked first, so a payment that went through is never thrown away.
+export async function payCancel(store: Pick<Store, 'rpc'> & Partial<Store>, stripe: Stripe, key: string | undefined, me: string, id: string) {
+  const c = await payCharge(store, me, id)
+  if (!c) return GONE
+  if (c.status === 'paid') return { status: 'paid', card: c.card ?? null }
+  if (c.status !== 'awaiting') return { status: c.status }
+  if (c.stripe_pi) {
+    const pi = await stripe('GET', `payment_intents/${c.stripe_pi}`)
+    if (pi?.status === 'succeeded' || pi?.status === 'processing') {
+      return payFinish(store, stripe, c, pi, (await chargingAllowed(store as Store, key)).live)
+    }
+    if (pi?.status !== 'canceled') {
+      try { await stripe('POST', `payment_intents/${c.stripe_pi}/cancel`, {}, { idempotencyKey: `pay_here_cancel:${c.stripe_pi}` }) }
+      catch (e) {
+        // It went through between the two calls: record it instead.
+        const again = await stripe('GET', `payment_intents/${c.stripe_pi}`)
+        if (again?.status === 'succeeded' || again?.status === 'processing') return payFinish(store, stripe, c, again, (await chargingAllowed(store as Store, key)).live)
+        throw e
+      }
+    }
+  }
+  await store.rpc('billing_pay_cancel', { p_charge: c.id, p_agent: me })
+  return { status: 'cancelled' }
+}
+
+// Cron: every awaiting PaymentIntent re-read (a payment the page never reported is still recorded); 24 h unpaid → cancelled.
+export async function payAwaitingSweep(store: Store, stripe: Stripe | null, key: string | undefined) {
+  if (!stripe) return { skipped: 'Stripe not set up' }
+  const gate = await chargingAllowed(store, key)
+  if (!gate.ok) return { skipped: gate.live ? 'live charging is off' : 'no Stripe key' }
+  const got = await store.rpc('billing_pay_awaiting', { p_limit: 50 })
+  const rows: { id: string; pi: string; payer: string; expired: boolean }[] = Array.isArray(got) ? got : []
+  let paid = 0, cancelled = 0
+  for (const r of rows) {
+    try {
+      const c = await payCharge(store, r.payer, r.id)
+      if (!c || !c.stripe_pi) continue
+      const pi = await stripe('GET', `payment_intents/${c.stripe_pi}`)
+      const out: any = await payFinish(store, stripe, c, pi, gate.live)
+      if (out.status === 'paid') { paid++; continue }
+      if (r.expired && out.status === 'open') { if ((await payCancel(store, stripe, key, r.payer, r.id)).status === 'cancelled') cancelled++ }
+    } catch { /* left for the next run */ }
+  }
+  return { checked: rows.length, paid, cancelled }
 }

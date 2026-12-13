@@ -1,4 +1,5 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js'
+import { payFinish, chargingAllowed } from '../lead-spend/core.ts'
 
 // Prompt 673: the agent retainer (weekly, agent pays Ohvara). There is one
 // platform subscription now: Policy Servicing, a weekly price made from
@@ -55,6 +56,14 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js'
 //                     final price book (v3), by fixed ids and lookup keys, so a
 //                     second run creates nothing. apply false = dry run.
 //   admin_setup_card / admin_set_card — the admin's own card, for the $1 live check.
+//
+// P1160: payment methods are managed inside the portal (never Stripe's hosted pages; 'portal' answers 410):
+//   methods         — the customer's saved cards and which one is the default (renewals, extra hours/texts, ad spend).
+//   set_default_card— also records the card for Billing (billing_card_saved), so a purchase right after sees it.
+//   method_remove   — { payment_method }: detaches it. The only one can't go while something renews (billing_renews);
+//                     removing the default makes the next card the default first.
+//   Webhook payment_intent.succeeded with metadata pay_here = '1' (the portal's payment window, lead-spend pay_open):
+//   re-reads the PaymentIntent and records the charge paid through lead-spend's payFinish (the same path pay_check uses).
 //
 // Deployed with verify_jwt off; users are authenticated here instead.
 //
@@ -187,6 +196,9 @@ async function stripe(path: string, init: { method?: string; params?: Record<str
 }
 
 const idOf = (x: any): string | null => (typeof x === 'string' ? x : x?.id ?? null)
+// lead-spend's Stripe shape (method, path, params, opts), on this file's client.
+const payStripe = (method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, unknown>, opts?: { idempotencyKey?: string }) =>
+  stripe(path, { method, params, idempotencyKey: opts?.idempotencyKey })
 
 // ── Lines + Prices ───────────────────────────────────────────────────────────
 
@@ -462,6 +474,22 @@ async function handleWebhook(req: Request, admin: SupabaseClient) {
       return json({ received: true, ...result })
     } catch (e) {
       console.error(`agent-billing webhook ${event.type} (payouts) failed:`, (e as Error).message)
+      return json({ error: (e as Error).message }, 500)
+    }
+  }
+  // P1160: a payment made in the portal's window. Re-read from Stripe; the charge is recorded paid and the product turns on.
+  if (event.type === 'payment_intent.succeeded' && event.data?.object?.metadata?.pay_here === '1') {
+    try {
+      const md = event.data.object.metadata
+      const store = { rpc: async (name: string, args: Record<string, unknown>) => { const { data, error } = await admin.rpc(name, args); if (error) throw error; return data } }
+      const c = await store.rpc('billing_pay_get', { p_charge: md.charge_id, p_agent: md.payer || md.agent_id })
+      if (!c?.id) return json({ received: true, ignored: 'no such charge' })
+      const pi = await stripe(`payment_intents/${event.data.object.id}`)
+      const gate = await chargingAllowed({ ...store, userFromJwt: async () => null, cronOk: async () => false, isAdmin: async () => false }, ENV.stripeKey)
+      const out = await payFinish(store, payStripe, { ...c, customer: c.customer ?? null }, pi, gate.live)
+      return json({ received: true, pay_here: out.status })
+    } catch (e) {
+      console.error('agent-billing webhook payment_intent.succeeded (pay_here) failed:', (e as Error).message)
       return json({ error: (e as Error).message }, 500)
     }
   }
@@ -838,7 +866,48 @@ async function setDefaultCard(admin: SupabaseClient, me: any, body: any) {
     }
   }
   const billing_status = sub ? (await syncSubscription(admin, sub, me)).billing_status ?? me.billing_status : me.billing_status
-  return { card: methodOf(pm), retry, billing_status }
+  // P1160: Billing and every purchase read the card from here (agent_billing_plans), so record it now.
+  const card = methodOf(pm)
+  if (me.role === 'agent' && pm.type === 'card') {
+    try { await admin.rpc('billing_card_saved', { p_agent: me.id, p_label: card?.label?.split(' · ')[0] || null }) } catch { /* Billing re-reads it */ }
+  }
+  return { card, retry, billing_status }
+}
+
+// ── P1160: the saved cards, managed in the portal ───────────────────────────
+async function listMethods(me: any) {
+  if (!me.stripe_customer_id) return { methods: [], default: null }
+  const [cu, list] = await Promise.all([
+    stripe(`customers/${me.stripe_customer_id}`),
+    stripe(`customers/${me.stripe_customer_id}/payment_methods`, { method: 'GET', params: { type: 'card', limit: 10 } }),
+  ])
+  const def = idOf(cu?.invoice_settings?.default_payment_method)
+  const methods = (list?.data || []).map((pm: any) => {
+    const m = methodOf(pm)
+    return { id: pm.id, label: m?.label, brand: pm.card?.brand ?? null, last4: pm.card?.last4 ?? null,
+      exp_month: pm.card?.exp_month ?? null, exp_year: pm.card?.exp_year ?? null, wallet: m?.wallet ?? null, default: pm.id === def }
+  })
+  return { methods, default: def }
+}
+
+async function removeMethod(admin: SupabaseClient, me: any, body: any) {
+  const pmId = String(body.payment_method || '')
+  if (!/^pm_[A-Za-z0-9]+$/.test(pmId)) throw new AppError(400, 'Pick a card.')
+  if (!me.stripe_customer_id) throw new AppError(404, 'That card isn\'t on your account.')
+  const { methods, default: def } = await listMethods(me)
+  if (!methods.some((m: any) => m.id === pmId)) throw new AppError(403, 'That card isn\'t on your account.')
+  const others = methods.filter((m: any) => m.id !== pmId)
+  if (!others.length) {
+    const { data: renews } = await admin.rpc('billing_renews', { p_agent: me.id })
+    if (renews) throw new AppError(409, 'This is your only card and something still renews on it. Add another card first.', 'only_card')
+  }
+  if (def === pmId && others.length) {
+    await stripe(`customers/${me.stripe_customer_id}`, { params: { invoice_settings: { default_payment_method: others[0].id } } })
+  }
+  await stripe(`payment_methods/${pmId}/detach`, { method: 'POST' })
+  const next = others.find((m: any) => m.id === def) || others[0] || null
+  try { await admin.rpc('billing_card_saved', { p_agent: me.id, p_label: next ? (next.label || '').split(' · ')[0] || null : null }) } catch { /* Billing re-reads it */ }
+  return listMethods(me)
 }
 
 async function releaseSchedule(sub: any) {
@@ -982,6 +1051,7 @@ async function inboundSet(admin: SupabaseClient, me: any, body: any, flags: Flag
 // What the billing webhook must send (the P673 subscription events, kept for the agents still on them, and P753's
 // payouts reversal). The P933 charges are PaymentIntents re-read by lead-spend, so they need no event of their own.
 export const REQUIRED_EVENTS = [
+  'payment_intent.succeeded', // P1160: the portal's payment window (also re-read by lead-spend, so a missing event only delays it)
   'checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated',
   'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed', 'transfer.reversed',
 ]
@@ -1189,11 +1259,12 @@ export async function handle(req: Request, admin: SupabaseClient): Promise<Respo
       return json({ error: 'Billing isn\'t set up yet: the Stripe account hasn\'t been connected.', code: 'not_configured' }, 503)
     }
 
-    const returnUrl = safeReturnUrl(body.return_url)
 
     switch (action) {
       case 'setup_card': return json(await setupCard(admin, me, user.email))
       case 'set_default_card': return json(await setDefaultCard(admin, me, body))
+      case 'methods': return json(await listMethods(me))
+      case 'method_remove': return json(await removeMethod(admin, me, body))
       case 'cancel': return json(await cancelSub(admin, me))
       case 'resume': return json(await resumeSub(admin, me))
     }
@@ -1204,12 +1275,9 @@ export async function handle(req: Request, admin: SupabaseClient): Promise<Respo
       return json({ error: 'That checkout is gone. Pick your plan on the sign-up page.', code: 'checkout_retired' }, 410)
     }
 
+    // P1160: never Stripe's hosted pages. Payment methods are changed in the portal (methods / set_default_card / method_remove).
     if (action === 'portal') {
-      if (!me.stripe_customer_id) return json({ error: 'No subscription yet. Subscribe first.' }, 409)
-      const configuration = await ensurePortalConfig()
-      const params: Record<string, unknown> = { customer: me.stripe_customer_id, configuration, return_url: returnUrl }
-      const session = await stripe('billing_portal/sessions', { params })
-      return json({ url: session.url })
+      return json({ error: 'Change your card in Billing › Payment method.', code: 'portal_retired' }, 410)
     }
 
     return json({ error: `Unknown action: ${action}` }, 400)

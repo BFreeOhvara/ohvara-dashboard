@@ -5,7 +5,7 @@
 // checks the user's JWT or the cron secret on every request.
 //   npx.cmd supabase functions deploy lead-spend --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-// Secrets: STRIPE_SECRET_KEY (shared with agent-billing). A live key charges only while billing_settings.live_charging is on.
+// Secrets: STRIPE_SECRET_KEY + STRIPE_PUBLISHABLE_KEY (shared with agent-billing). A live key charges only while billing_settings.live_charging is on.
 // Needs the P884 migration (lead_spend_* functions) and 145's fulfillment_cron_ok.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store } from './core.ts'
@@ -13,6 +13,7 @@ import { stripeClient } from '../_shared/fulfillmentPayouts.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const KEY = Deno.env.get('STRIPE_SECRET_KEY')
+const PK = Deno.env.get('STRIPE_PUBLISHABLE_KEY') // P1160: the portal's payment window
 
 const store: Store = {
   async userFromJwt(jwt) {
@@ -34,4 +35,4 @@ const store: Store = {
   },
 }
 
-Deno.serve(req => handle(req, store, KEY ? stripeClient(KEY) : null, KEY))
+Deno.serve(req => handle(req, store, KEY ? stripeClient(KEY) : null, KEY, PK))

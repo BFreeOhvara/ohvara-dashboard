@@ -71,7 +71,7 @@ select is((select jsonb_array_length(v -> 'roster') from r where k = 'mine'), 2,
 
 -- ── c. Paying for the team Dialer: needs a card, then on his card at $79 ──────────────────────────────────────────────
 select pg_temp.as_user('a1156000-0000-4000-8000-00000000000a');
-select throws_ok($$ select public.agency_sponsor_set('dialer', null, true) $$, 'P0001', 'Add a card in Billing first', 'c1 no card: asked to add one');
+select throws_ok($$ select public.agency_sponsor_set('dialer', null, true) $$, 'P0001', 'Pay with your card first', 'c1 no card: his card is asked for in the payment window (P1160)');
 select pg_temp.as_owner();
 insert into public.agent_billing_plans (agent_id, card_on_file_at, card_label) values ('a1156000-0000-4000-8000-00000000000a', now(), 'Visa ending 4242')
 on conflict (agent_id) do update set card_on_file_at = excluded.card_on_file_at, card_label = excluded.card_label;
