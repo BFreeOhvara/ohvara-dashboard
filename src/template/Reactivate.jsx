@@ -383,7 +383,8 @@ function ListCard({ l, rx, live = true }) {
     } catch (e) { note(why(e)) } finally { setBusy(false) }
   }
   const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note(e.message) } finally { setBusy(false) } }
-  const N = [['Texted', p.texted ?? p.worked], ['Replied', p.replied ?? p.reached], ['Hot leads', p.hot], ['Booked', p.booked], ['Remaining', p.remaining]]
+  // P1161: opt-outs (replied STOP) show too.
+  const N = [['Texted', p.texted ?? p.worked], ['Replied', p.replied ?? p.reached], ['Hot leads', p.hot], ['Booked', p.booked], ['Opted out', p.stop], ['Remaining', p.remaining]]
   return (
     <article className="fx-tile rx-card">
       <header title={HOVER[cardPaused ? 'card' : l.status] || undefined}><span className="rx-ic" aria-hidden="true"><RotateCcw size={15} /></span><b title={l.name}>{l.name}</b><Chip tone={tone}>{word}</Chip></header>

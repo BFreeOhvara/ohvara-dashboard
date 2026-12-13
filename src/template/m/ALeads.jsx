@@ -13,7 +13,8 @@ import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } fr
 import { SpendSliders } from '../PlanBuilder'
 import { ReactivationCards, HotLeads } from '../Reactivate'
 import { LiveSwitchPanel } from '../LiveToggle'
-import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers } from '../leadsTabs1147'
+import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import DialerPage from '../Dialer'
 import '../leads1147.css'
 import { usd } from '../motion'
 import { paths } from '../paths'
@@ -68,19 +69,19 @@ export default function ALeads() {
   const info = LANES.find(s => s.key === lane)
   const rows = staged.filter(x => x.lane === lane).sort((a, b) => (b.stage === 'mark') - (a.stage === 'mark'))
   const pick = k => setParams(prev => { const p = new URLSearchParams(prev); p.set('stage', k); p.delete('lane'); return p }, { replace: true })
-  // P1147: Hot leads · Campaigns · Live transfers · All leads as one row of pills (leadsTabs1147.js). The status lanes,
-  // search and spend live only on All leads.
+  // P1161: All leads · Dialer · Message campaigns · Hot leads as one row of pills (leadsTabs1147.js). The status lanes,
+  // search and spend live only on All leads; Hot leads holds text replies and live transfers.
   const rx = useReactivation()
   const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
   const { lists = [] } = rx.useLists()
-  const hotN = openHot(hotRows).length
-  const [tab, pickTab] = useLeadsTab(params, setParams, hotN)
-  const tabN = { hot: badge(hotN), campaigns: badge(liveCampaigns(lists).length), live: badge(transfers(leads).length), all: badge(leads.length) }
+  const [tab, pickTab] = useLeadsTab(params, setParams)
+  const pinned = useMemo(() => liveCalls(leads), [leads])
+  const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
+  const tabN = { all: badge(leads.length), dialer: null, campaigns: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, pinned)) }
+  const noHot = openHot(hotRows).length === 0 && pinned.length === 0
   const ltabs = useRef(null)
   const lt = useEdgeFade(ltabs, [tab])
   useStretchPill(ltabs, { activeKey: tab, selector: 'button.is-on' })
-  const pinned = useMemo(() => liveCalls(leads), [leads])
-  const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
   const seg = useRef(null)
   const { fade, onScroll } = useEdgeFade(seg, [lane, tab]) // P1015: a soft fade on the side with more lanes
   useStretchPill(seg, { activeKey: `${tab}:${lane}`, selector: 'button.is-on' })
@@ -109,48 +110,48 @@ export default function ALeads() {
         ))}
       </div>
 
-      {tab === 'hot' && (
-        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Hot leads">
-          <HotLeads rx={rx} empty={<p className="ma-empty is-box"><b>No hot leads right now</b>When someone from your campaigns replies wanting to talk, they show here. Call them fast.</p>} />
-        </div>
+      {/* P1161: the same Dialer as the Dialer button, inside Leads */}
+      {tab === 'dialer' && (
+        <div className="ma-embed ma-ldialer" role="tabpanel" aria-label="Dialer"><DialerPage phone /></div>
       )}
 
       {tab === 'campaigns' && (
-        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Campaigns">
-          <ReactivationCards hot={false} empty={<p className="ma-empty is-box"><b>No campaigns yet</b>Tap Import to add a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads.</p>} />
+        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Message campaigns">
+          <ReactivationCards hot={false} empty={<p className="ma-empty is-box"><b>No message campaigns yet</b>Tap Import to add a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads.</p>} />
         </div>
       )}
 
-      {tab === 'live' && (
-        <section className="ma-lpanel" role="tabpanel" aria-label="Live transfers">
+      {/* P1161: Hot leads = text replies + live transfers (the switch, calls waiting for a result, replies, history) */}
+      {tab === 'hot' && (
+        <section className="ma-lpanel" role="tabpanel" aria-label="Hot leads">
           <div className="ma-empty is-glass ma-lswitch"><LiveSwitchPanel /></div>
           {pinned.length > 0 && (
             <section className="ma-live" aria-label={`Live calls, ${pinned.length}`}>
               {pinned.map(l => <LiveCard key={l.id} l={l} />)}
             </section>
           )}
-          <p className="ma-cap is-out">Transfer history</p>
-          {past.length
-            ? (
-              <ul className="ma-cards">
-                {past.map((l, i) => {
-                  const st = stageOf(l, now)
-                  const ln = laneOfLead(l)
-                  return (
-                    <li key={l.id} className={`ma-lead is-${st === 'mark' ? TONE.mark : LANE_TONE[ln] || 'mute'}`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
-                      <Link to={paths.lead(l.id)} state={{ tab: 'leads' }} className="ma-lead-open">
-                        <Ini name={nameOf(l)} />
-                        <span className="ma-grow"><b>{nameOf(l)}</b><small className="is-when">{whenOf(l, st)}</small><small>{placeOf(l)}</small></span>
-                      </Link>
-                      {st === 'mark'
-                        ? <button type="button" className="ma-mark ma-press" onClick={() => app.markLead(l)}>Mark</button>
-                        : <span className="ma-tag">{TAG[st] || LANES.find(s => s.key === ln)?.label || 'Live call'}</span>}
-                    </li>
-                  )
-                })}
-              </ul>
-            )
-            : <p className="ma-empty is-box"><b>No live transfers yet</b>While Taking live transfers is on, our AI caller rings your phone with people ready to talk. Each call shows here.</p>}
+          <div className="ma-embed ma-pinned"><HotLeads rx={rx} /></div>
+          {noHot && <p className="ma-empty is-box"><b>No hot leads right now</b>Replies from your text campaigns and your live transfers show here. Call them fast.</p>}
+          {past.length > 0 && <>
+            <p className="ma-cap is-out">Live transfer history</p>
+            <ul className="ma-cards">
+              {past.map((l, i) => {
+                const st = stageOf(l, now)
+                const ln = laneOfLead(l)
+                return (
+                  <li key={l.id} className={`ma-lead is-${st === 'mark' ? TONE.mark : LANE_TONE[ln] || 'mute'}`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
+                    <Link to={paths.lead(l.id)} state={{ tab: 'leads' }} className="ma-lead-open">
+                      <Ini name={nameOf(l)} />
+                      <span className="ma-grow"><b>{nameOf(l)}</b><small className="is-when">{whenOf(l, st)}</small><small>{placeOf(l)}</small></span>
+                    </Link>
+                    {st === 'mark'
+                      ? <button type="button" className="ma-mark ma-press" onClick={() => app.markLead(l)}>Mark</button>
+                      : <span className="ma-tag">{TAG[st] || LANES.find(s => s.key === ln)?.label || 'Live call'}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          </>}
         </section>
       )}
 

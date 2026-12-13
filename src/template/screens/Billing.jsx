@@ -37,6 +37,8 @@ import { paysFor } from '../../lib/agency1131.js'
 import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCents, includesLine } from '../../lib/dialer.js'
 import { servicingParts, thisMonth, thisWeek, spendMonth, dayOf } from '../billing1148.js'
 import { useMyBills } from '../useMyBills'
+import { useFreshOpen } from '../useFreshOpen'
+import { FRESH_SOON, FRESH_SOON_LINE } from '../../lib/freshLeads1161.js'
 
 // P1148 (Brayden, Dec 11): Billing for pay-for-what-you-need. No plans: the page is built around the products the agent
 // actually has, each its own section (Uploaded leads, Fresh leads, Servicing, Dialer, Team), with one Add row per
@@ -304,6 +306,7 @@ export default function Billing() {
   const bills = useMyBills()   // P1157: real only (my_bills); sample builds both sections below
 
   const leads = has('leads')
+  const freshOpen = useFreshOpen()
   const own = has('reactivation')
   const svc = has('servicing')
   const nothing = picked.length === 0
@@ -366,7 +369,10 @@ export default function Billing() {
   // The products they don't have, each with its Add.
   const adds = [
     !own && { k: 'own', icon: Upload, tone: 'teal', title: 'Uploaded leads', line: `Free to upload · campaigns run on the ${PLAN_NAME}, no charge per appointment`, act: <button type="button" className={nothing ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-add="own"><Upload size={15} aria-hidden="true" />{nothing ? 'Upload your own leads' : 'Add'}</button> },
-    !leads && lds.kind !== 'starting' && { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads"><Plus size={15} aria-hidden="true" />Add</button> },
+    // P1161: Fresh leads stay Coming soon (no way to buy) until admin opens them.
+    !leads && lds.kind !== 'starting' && (freshOpen
+      ? { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads"><Plus size={15} aria-hidden="true" />Add</button> }
+      : { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: FRESH_SOON_LINE, act: <span data-soon="leads"><Chip tone="mute">{FRESH_SOON}</Chip></span> }),
     !svc && svs.kind !== 'starting' && { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing"><Plus size={15} aria-hidden="true" />Add</button> },
     !dialerOn && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'violet', title: PLAN_NAME, line: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})} · uploading leads included`, act: <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer"><Plus size={15} aria-hidden="true" />Start</Link> },
   ].filter(Boolean)

@@ -23,7 +23,8 @@ import '../p878.css'
 import { FilterPills } from '../FilterPills'
 import { ReactivateDrawer, ReactivationCards, HotLeads } from '../Reactivate'
 import { LiveSwitchPanel } from '../LiveToggle'
-import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers } from '../leadsTabs1147'
+import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import DialerPage from '../Dialer'
 import '../leads1147.css'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
@@ -239,13 +240,13 @@ export default function Leads() {
   const [react, setReact] = useState(() => params.get('react') === '1')
   const { has } = useProducts()
   const closeReact = () => { setReact(false); if (params.get('react')) { const p = new URLSearchParams(params); p.delete('react'); setParams(p, { replace: true }) } }
-  // P1147: four tabs (leadsTabs1147.js). The badges count what each tab holds.
+  // P1161: All leads · Dialer · Message campaigns · Hot leads (leadsTabs1147.js). The badges count what each tab holds;
+  // Hot leads = open replies + live transfers waiting for a result.
   const rx = useReactivation()
   const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
   const { lists = [] } = rx.useLists()
-  const hotN = openHot(hotRows).length
-  const [tab, pickTab] = useLeadsTab(params, setParams, hotN)
-  const counts = { hot: badge(hotN), campaigns: badge(liveCampaigns(lists).length), live: badge(transfers(leads).length), all: badge(leads.length) }
+  const [tab, pickTab] = useLeadsTab(params, setParams)
+  const counts = { all: badge(leads.length), dialer: null, campaigns: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, liveCalls(leads))) }
   const money = usd()
   // P978: a drop opens the same result prompt the Mark result button opens, started on that result (Sold: the submit
   // step; Follow up: the day; No show: the rebook text with its Undo; Not interested: one tap). A refused drop says so.
@@ -270,15 +271,16 @@ export default function Leads() {
 
       <section className="lc-panel" role="tabpanel" aria-label={label}>
         {/* P1155 (Brayden, Dec 11): no promo banners or big empty cards; an empty tab is just its empty list */}
-        {tab === 'hot' && <HotLeads rx={rx} empty={<Empty title="No hot leads right now" sub="When someone from your campaigns replies wanting to talk, they show here." />} />}
+        {tab === 'all' && <AllLeads leads={leads} q={q} setQ={setQ} params={params} setParams={setParams} dragUi={dragUi} grab={grab} onResult={result} />}
+
+        {/* P1161: the same Dialer as the sidebar button, inside Leads */}
+        {tab === 'dialer' && <div className="lc-dialer"><DialerPage /></div>}
 
         {tab === 'campaigns' && (
-          <ReactivationCards hot={false} empty={<Empty title="No campaigns yet" sub="Import a list of your own old leads. We text them, and anyone who wants to talk shows in Hot leads." />} />
+          <ReactivationCards hot={false} empty={<Empty title="No message campaigns yet" sub="Import a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads." />} />
         )}
 
-        {tab === 'live' && <LiveTransfers leads={leads} onResult={result} />}
-
-        {tab === 'all' && <AllLeads leads={leads} q={q} setQ={setQ} params={params} setParams={setParams} dragUi={dragUi} grab={grab} onResult={result} />}
+        {tab === 'hot' && <HotTab rx={rx} hotRows={hotRows} leads={leads} onResult={result} />}
       </section>
 
       {askedLead && <OutcomePrompt lead={askedLead} start={asked.start} onClose={() => setAsked(null)} />}
@@ -290,18 +292,22 @@ export default function Leads() {
   )
 }
 
-// P1147 — Live transfers: the switch, the calls waiting for a result (ringing first), then every past transfer.
-function LiveTransfers({ leads, onResult }) {
+// P1161 — Hot leads: replies from text campaigns and live transfers, in one place. The Taking live transfers switch,
+// the transfers waiting for a result (ringing first), the replies, then past transfers. Empty = one empty line.
+function HotTab({ rx, hotRows, leads, onResult }) {
   const pinned = liveCalls(leads)
   const past = transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a)))
+  const none = openHot(hotRows).length === 0 && pinned.length === 0
   return (
     <>
       <section className="fx-tile lc-switch" aria-label="Taking live transfers"><LiveSwitchPanel /></section>
       <LiveCalls calls={pinned} />
-      <h2 className="lc-h lc-hist-h">Transfer history</h2>
-      {past.length
-        ? <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
-        : <Empty title="No live transfers yet" sub="While Taking live transfers is on, each call shows here." />}
+      <HotLeads rx={rx} />
+      {none && <Empty title="No hot leads right now" sub="Replies from your text campaigns and your live transfers show here." />}
+      {past.length > 0 && <>
+        <h2 className="lc-h lc-hist-h">Live transfer history</h2>
+        <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
+      </>}
     </>
   )
 }
@@ -310,7 +316,9 @@ const NO_GRAB = () => {}
 // P1147 — All leads: search, the lead type filter and the status board. The filters live only here.
 function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult }) {
   // P924: no Closed on Leads. A lead that never reached the agent is never on their side (useSampleLeads).
-  const lanes = LANES
+  // P1161: the statuses are filters too (?stage=); one picked shows just that column.
+  const stageKey = LANES.some(x => x.key === params.get('stage')) ? params.get('stage') : 'all'
+  const lanes = stageKey === 'all' ? LANES : LANES.filter(x => x.key === stageKey)
   const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
   const n = q.trim().toLowerCase()
   // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
@@ -324,6 +332,8 @@ function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult })
     <>
       <div className="fx-tools lc-filters">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} /></label>
+        <FilterPills label="Status" className="lc-stages" value={stageKey} onChange={k => setParam('stage', k)}
+          items={[{ key: 'all', label: 'All statuses', count: shown.length }, ...LANES.map(x => ({ key: x.key, label: x.label, tone: x.tone, count: shown.filter(l => agentStatusOf(l) === x.key).length }))]} />
         {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
           items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
       </div>

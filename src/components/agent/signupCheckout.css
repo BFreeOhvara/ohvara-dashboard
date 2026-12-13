@@ -109,3 +109,8 @@
   .sc-prods, .sc-grid3 { grid-template-columns: 1fr; }
 }
 
+
+/* P1161: Fresh leads while they're Coming soon: shown, not tickable */
+.sc-prod.is-soon { cursor: default; opacity: .72; }
+.sc-prod.is-soon .sc-box { visibility: hidden; }
+.sc-soon { font-size: 13px; font-weight: 600; color: var(--ov-mid, var(--ov-hi)); }

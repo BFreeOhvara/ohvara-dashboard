@@ -1,34 +1,39 @@
-// P1147 (Brayden, Dec 11) — Leads as four tabs, like Admin › Agents: Hot leads · Campaigns · Live transfers · All leads.
-// The tab rides in the URL (?tab=hot|campaigns|live|all) and each agent's last pick is kept on this device, so Leads
-// opens where they left it. With nothing picked yet: Hot leads when someone is waiting, else All leads.
+// P1147 (Brayden, Dec 11) — Leads as tabs, like Admin › Agents. P1161 (Brayden, Dec 12): All leads · Dialer · Message
+// campaigns · Hot leads. All leads comes first and is the default (its statuses are filters); Dialer is the same Dialer
+// as the sidebar button, inside Leads; Message campaigns are the text campaigns on uploaded lists; Hot leads holds the
+// replies from texts AND the live transfers (the old Live transfers tab is gone, ?tab=live opens Hot leads).
+// The tab rides in the URL (?tab=all|dialer|campaigns|hot) and each agent's last pick is kept on this device.
 import { useEffect } from 'react'
 import { useOptionalAuth } from '../hooks/authContext.js'
 
-export const LEADS_TABS = [['hot', 'Hot leads'], ['campaigns', 'Campaigns'], ['live', 'Live transfers'], ['all', 'All leads']]
+export const LEADS_TABS = [['all', 'All leads'], ['dialer', 'Dialer'], ['campaigns', 'Message campaigns'], ['hot', 'Hot leads']]
+// Old keys still work: Live transfers now live in Hot leads.
+const OLD = { live: 'hot' }
+const keyOf = k => OLD[k] || k
 const KEYS = new Set(LEADS_TABS.map(([k]) => k))
 export const isLeadsTab = k => KEYS.has(k)
 
 const storeKey = uid => `ohv.leadsTab.${uid || 'sample'}`
-export const readLeadsTab = uid => { try { const v = localStorage.getItem(storeKey(uid)); return isLeadsTab(v) ? v : null } catch { return null } }
+export const readLeadsTab = uid => { try { const v = keyOf(localStorage.getItem(storeKey(uid))); return isLeadsTab(v) ? v : null } catch { return null } }
 export const keepLeadsTab = (uid, k) => { try { localStorage.setItem(storeKey(uid), k) } catch { /* private window: remembered for this visit only */ } }
 
-// Which tab shows: the URL's, else the agent's last, else Hot leads if any are open, else All leads. ?react=1 (Billing →
-// Start a campaign) lands on Campaigns.
-export function pickLeadsTab(params, remembered, hotOpen) {
-  const q = params.get('tab')
+// Which tab shows: the URL's, else the agent's last, else All leads (P1161: the default, hot leads or not; Hot leads
+// says how many on its badge). ?react=1 (Billing → Start a campaign) lands on Message campaigns.
+export function pickLeadsTab(params, remembered) {
+  const q = keyOf(params.get('tab'))
   if (isLeadsTab(q)) return q
   if (params.get('react') === '1') return 'campaigns'
-  if (remembered) return remembered
-  return hotOpen > 0 ? 'hot' : 'all'
+  if (isLeadsTab(keyOf(remembered))) return keyOf(remembered)
+  return 'all'
 }
 
-export function useLeadsTab(params, setParams, hotOpen) {
+export function useLeadsTab(params, setParams) {
   const auth = useOptionalAuth()
   const uid = auth?.user?.id || auth?.profile?.id || null
-  const tab = pickLeadsTab(params, readLeadsTab(uid), hotOpen)
+  const tab = pickLeadsTab(params, readLeadsTab(uid))
   // A tab named in the URL (a link, ?react=1) counts as picked, so opening a lead (its own URL) and closing it comes
   // back to the same tab.
-  const named = isLeadsTab(params.get('tab')) || params.get('react') === '1'
+  const named = isLeadsTab(keyOf(params.get('tab'))) || params.get('react') === '1'
   useEffect(() => { if (named) keepLeadsTab(uid, tab) }, [named, uid, tab])
   const pick = k => {
     keepLeadsTab(uid, k)
@@ -37,8 +42,11 @@ export function useLeadsTab(params, setParams, hotOpen) {
   return [tab, pick]
 }
 
-// The tab badges: hot leads still open, campaigns running or waiting, every live transfer, every lead. 0 shows nothing.
+// The tab badges: every lead, campaigns running or waiting, and Hot leads = replies still open + live transfers waiting
+// for a result. 0 shows nothing.
 export const badge = n => (n > 0 ? n : null)
 export const openHot = (hot = []) => hot.filter(h => (h.status || 'hot') === 'hot' && !h.outcome)
 export const liveCampaigns = (lists = []) => lists.filter(l => l.status !== 'cancelled' && l.status !== 'merged')
 export const transfers = (leads = []) => leads.filter(l => l.kind === 'live_call')
+// P1161: Hot leads' badge: open replies plus the live transfers still waiting for a result (liveCalls, agentView).
+export const hotCount = (hot = [], waiting = []) => openHot(hot).length + waiting.length

@@ -21,6 +21,7 @@ import { useNote } from '../template/kit'
 import { REAL_DEEDSTONE } from './deedstoneReal'
 import { REAL_REACTIVATION } from './reactivationReal'
 import { REAL_DIALER } from './dialerReal'
+import { REAL_FRESH } from './freshReal'
 import { REAL_CARRIER_EMAILS } from './carrierEmailsReal'
 import { launchOf } from '../lib/admReal'
 import { isNotReadyError } from '../lib/clientPageLog'
@@ -766,4 +767,5 @@ export const REAL = {
   reactivation: REAL_REACTIVATION,
   carrierEmails: REAL_CARRIER_EMAILS,
   dialer: REAL_DIALER,
+  fresh: REAL_FRESH,
 }

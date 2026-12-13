@@ -18,6 +18,8 @@ import '../components/agent/signupCheckout.css'
 import './bill910.css'
 import './products955.css'
 import { useStartList } from './useStartList'
+import { useFreshOpen } from './useFreshOpen'
+import { FRESH_SOON, FRESH_SOON_LINE } from '../lib/freshLeads1161.js'
 
 // P955 — Billing → Your products: Leads, Servicing, Reactivation, in any mix. Each shows its one-liner, its price and
 // its state: On (what it costs), Not added (Add) or Ends <date> (Keep). Remove is a quiet text button with a confirm:
@@ -146,6 +148,8 @@ export function ServicingDrawer({ open, onClose }) {
 // the sign-up details, the quote, Pay.
 export function LeadsDrawer({ open, onClose }) {
   const { picked } = useProducts()
+  // P1161: closed until admin opens Fresh leads; then the drawer says Coming soon and has nothing to pay.
+  const freshOpen = useFreshOpen()
   const { loadDetails, saveDetails } = useSampleActions()
   const [tier, setTier] = useState(() => tierFor(null).key)
   const [daily, setDaily] = useState(100)
@@ -157,7 +161,7 @@ export function LeadsDrawer({ open, onClose }) {
   const t = tierFor(tier)
   const { lo, hi } = bandRange(t)
   const v = clampDaily(t, daily)
-  const quote = useQuote(open, { product: 'leads', tier, daily: v })
+  const quote = useQuote(open && freshOpen, { product: 'leads', tier, daily: v })
   const missing = detailsMissing(details, notTaking)
 
   // What they already saved fills the form back in.
@@ -173,6 +177,14 @@ export function LeadsDrawer({ open, onClose }) {
   }, [open, loadDetails])
 
   const pick = k => { setTier(k); setDaily(d => clampDaily(tierFor(k), d)) }
+  if (!freshOpen) {
+    return (
+      <Drawer open={open} onClose={onClose} title="Fresh leads" sub={FRESH_SOON}
+        footer={<button type="button" className="tp-btn ov-ghost" onClick={onClose}>Close</button>}>
+        <p className="tp-sub" data-soon="leads">{FRESH_SOON_LINE}</p>
+      </Drawer>
+    )
+  }
   return (
     <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Leads' : 'Start Leads'} sub={PRODUCTS.leads.line}
       footer={<><PayButton busy={st.busy} q={quote.q} ok={missing.length === 0} onPay={() => pay({ product: 'leads', tier, daily: v }, () => saveDetails(details))} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
@@ -389,6 +401,9 @@ function UpgradeNudge({ nudge, compact, className }) {
 export function AddLeadsCard({ compact = false, className = '' }) {
   const { suggest, picked, has } = useProducts()
   const nudge = useUpgradeNudge({ real: useDataSource() === 'real', hasLeads: has('leads') })
+  // P1161: nothing pushes Fresh leads while they're Coming soon.
+  const freshOpen = useFreshOpen()
+  if (!freshOpen) return null
   if (nudge.show) return <UpgradeNudge nudge={nudge} compact={compact} className={className} />
   // P1155 (Brayden, Dec 11): nothing on = no banner anywhere. The lead pages are just their empty lists; Import leads
   // sits in the Leads header and Get fresh leads / Start Servicing in Billing › Start something.
@@ -409,6 +424,7 @@ export function AddLeadsCard({ compact = false, className = '' }) {
 // P1114: Submit a sale and Clients need Servicing (P1116: on price book v4 Leads no longer includes it). Shown in their
 // place until one is paid.
 export function ServicingNeeded({ page = 'submit' }) {
+  const freshOpen = useFreshOpen() // P1161: no Get fresh leads while they're Coming soon
   // P1150: Clients without Servicing is a short card, not a sales pitch: Clients is for servicing, and the policies
   // they sold already live in Leads › Sold.
   if (page === 'clients') {
@@ -430,7 +446,7 @@ export function ServicingNeeded({ page = 'submit' }) {
         sub={`Servicing keeps the policies you submit on the books: payments, changes and cancellations.${PRICES.leadsIncludeServicing ? ' Leads includes it for the leads you sell.' : ` ${PRODUCTS.servicing.price}.`}`}>
         <div className="tp-row tp-wrap">
           <StartLink product="servicing" className="tp-primary fx-accent">Start Servicing</StartLink>
-          <StartLink product="leads">Get fresh leads</StartLink>
+          {freshOpen && <StartLink product="leads">Get fresh leads</StartLink>}
         </div>
       </FirstRun>
     </div>

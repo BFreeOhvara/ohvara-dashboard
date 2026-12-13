@@ -12,6 +12,8 @@ import { chargesOf } from '../billing917'
 import { servicingParts, thisMonth, thisWeek, spendMonth, dayOf } from '../billing1148.js'
 import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCents, includesLine } from '../../lib/dialer.js'
 import { useMyBills } from '../useMyBills'
+import { useFreshOpen } from '../useFreshOpen'
+import { FRESH_SOON, FRESH_SOON_LINE } from '../../lib/freshLeads1161.js'
 import { paths } from '../paths'
 import { useTeamPays } from '../useAgency'
 import { paysFor } from '../../lib/agency1131.js'
@@ -54,6 +56,7 @@ function BillingSummary({ app, native }) {
   const { lo, hi } = bandOf(tier)
   const est = rangeWords(deliveredRange(expected({ daily }, b.take?.mode)))
   const leads = has('leads'), own = has('reactivation'), svc = has('servicing')
+  const freshOpen = useFreshOpen()
   const changed = daily !== saved
   const nothing = picked.length === 0
   const team = pays?.team || ''
@@ -81,7 +84,9 @@ function BillingSummary({ app, native }) {
   const foot = changed && !native ? <><button type="button" className="ma-btn is-soft is-grow is-tall ma-press" onClick={() => setDaily(saved)}>Undo</button><button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={save}>Save {money(daily)} a day</button></> : null
   const adds = [
     !own && { k: 'own', icon: Upload, tone: 'butter', title: 'Uploaded leads', sub: `Free to upload · runs on the ${PLAN_NAME}`, q: 'add=reactivation' },
-    !leads && { k: 'leads', icon: PhoneIncoming, tone: 'sky', title: 'Fresh leads', sub: `${money(tier.monthly)} a month + your daily lead spend (+10%)`, q: 'add=leads' },
+    // P1161: Coming soon, nothing to tap, until admin opens Fresh leads.
+    !leads && (freshOpen ? { k: 'leads', icon: PhoneIncoming, tone: 'sky', title: 'Fresh leads', sub: `${money(tier.monthly)} a month + your daily lead spend (+10%)`, q: 'add=leads' }
+      : { k: 'leads', icon: PhoneIncoming, tone: 'sky', title: 'Fresh leads', sub: FRESH_SOON_LINE, soon: true }),
     !svc && { k: 'servicing', icon: ShieldCheck, tone: 'sage', title: 'Servicing', sub: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients`, q: 'add=servicing' },
     !dsub && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'apricot', title: PLAN_NAME, sub: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})}`, to: paths.dialer() },
   ].filter(Boolean)
@@ -158,7 +163,9 @@ function BillingSummary({ app, native }) {
       {adds.length > 0 && !native && <>
         <p className="ma-cap is-out">{nothing ? 'Start something' : 'Add a product'}</p>
         <div className="ma-glass ma-list" data-block="add">
-          {adds.map(a => <Row key={a.k} onClick={() => (a.to ? app.open(a.to) : full(a.q))} lead={<Sym tone={a.tone} icon={a.icon} />} title={a.title} sub={a.sub} right={<Plus size={16} aria-hidden="true" />} />)}
+          {adds.map(a => (a.soon
+            ? <Row key={a.k} className="is-soon" chev={false} lead={<Sym tone={a.tone} icon={a.icon} />} title={a.title} sub={a.sub} right={<span className="ma-tag" data-soon={a.k}>{FRESH_SOON}</span>} />
+            : <Row key={a.k} onClick={() => (a.to ? app.open(a.to) : full(a.q))} lead={<Sym tone={a.tone} icon={a.icon} />} title={a.title} sub={a.sub} right={<Plus size={16} aria-hidden="true" />} />))}
         </div>
       </>}
 
