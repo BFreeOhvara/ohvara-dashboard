@@ -12,10 +12,16 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 
-// The page lives on ohvara.com (and its Vercel previews); a later own domain gets added here.
-const ALLOWED = [/^https:\/\/(www\.)?ohvara\.com$/, /^https:\/\/ohvara-site[\w-]*\.vercel\.app$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
+// The page is its own Vercel project, saint-imperial.vercel.app (+ its previews on our team); a Saint Imperial domain
+// gets added here when it moves. ohvara.com stays allowed in case the page is ever served there.
+const ALLOWED = [
+  /^https:\/\/saint-imperial\.vercel\.app$/,
+  /^https:\/\/saint-imperial-[\w-]+-ohvara\.vercel\.app$/,
+  /^https:\/\/(www\.)?ohvara\.com$/,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+]
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://ohvara.com',
+  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://saint-imperial.vercel.app',
   'Access-Control-Allow-Headers': 'content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
