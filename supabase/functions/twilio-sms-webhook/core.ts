@@ -42,7 +42,8 @@ async function reactivationReply(form: Record<string, string>, intent: ReturnTyp
   // above (harmless: the internal DNC stays) and is routed here. START / UNSTOP / HELP / INFO are not replies.
   const word = (form.Body || '').trim().toUpperCase().replace(/[^A-Z]/g, '')
   if (intent === 'help' || (intent === 'start' && word !== 'YES') || !form.From) return null
-  const target = await deps.rpc('reactivation_reply_target', { p_phone: form.From })
+  // P1163: To = the bank number they replied to; the contact of the agent who texted / called them from it wins.
+  const target = await deps.rpc('reactivation_reply_target', { p_phone: form.From, p_to: form.To || null })
   if (target.error) { deps.log(`[twilio-sms-webhook] reactivation_reply_target ${target.error.message}`); return null }
   const t = target.data as { contact_id?: string; tz?: string } | null
   if (!t?.contact_id) return null
@@ -53,7 +54,7 @@ async function reactivationReply(form: Record<string, string>, intent: ReturnTyp
   else sorted = { kind: 'question', at: null, method: 'fallback', note: 'no sorter' }
   const r = await deps.rpc('reactivation_text_reply', {
     p_phone: form.From, p_sid: (form.MessageSid || form.SmsSid || '').trim(), p_body: body, p_kind: sorted.kind,
-    p_at: sorted.at, p_method: sorted.method, p_note: sorted.note ?? null,
+    p_at: sorted.at, p_method: sorted.method, p_note: sorted.note ?? null, p_to: form.To || null,
   })
   if (r.error) { deps.log(`[twilio-sms-webhook] reactivation_text_reply ${r.error.message}`); return 'retry' }
   return (r.data as { handled?: boolean } | null)?.handled ? 'done' : null
@@ -109,7 +110,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const reply = replyToSave(form, intent)
   if (reply) {
-    const match = await deps.rpc('lead_sms_match', { p_phone: reply.from_phone })
+    // P1163: a reply to a bank number lands on the lead of the agent who texted / called them from it.
+    const match = form.To
+      ? await deps.rpc('lead_sms_match_to', { p_phone: reply.from_phone, p_to: form.To })
+      : await deps.rpc('lead_sms_match', { p_phone: reply.from_phone })
     if (match.error) {
       deps.log(`[twilio-sms-webhook] lead_sms_match ${match.error.message}`)
       return retry()

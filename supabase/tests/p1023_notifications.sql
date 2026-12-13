@@ -41,8 +41,8 @@ select set_eq($$ select type from notification_types where fires and 'fulfillmen
   array['va_ring','new_client','task_due','va_save_call','call_soon','call_handed_to_you','call_not_started','message',
         'client_request','shift_soon','missed_strike','paid','pay_problem'], 'VA: the 12 (booked call starting covers two types)');
 select set_eq($$ select type from notification_types where fires and 'admin' = any(roles) $$,
-  array['agent_ready','billing_payment_problem','message','rep_strikes','payout_problem','job_failed','bug_report','time_to_hire','bank_number_rested','bank_suggested_buy'],
-  'admin: exactly the 8 + P1158''s 2 number-bank alerts');
+  array['agent_ready','billing_payment_problem','message','rep_strikes','payout_problem','job_failed','bug_report','time_to_hire','bank_number_rested','bank_suggested_buy','bank_text_volume'],
+  'admin: exactly the 8 + P1158''s 2 number-bank alerts + P1163''s text volume');
 select set_eq($$ select type from notification_types where email_via is not null $$, array['billing_charge_failed','job_failed','dialer_usage','agency_notice'],
   'email only for your payment failed, something broke and (P1130) Dialer hours at 80% / 100%');
 select set_eq($$ select type from notification_types where fires and not can_mute $$,

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Search, ShoppingCart, Settings2, FileDown, Moon, Sun, Trash2, RefreshCw, X, AlertTriangle, MapPin, Info } from 'lucide-react'
+import { Search, ShoppingCart, Settings2, FileDown, Moon, Sun, Trash2, RefreshCw, X, AlertTriangle, MapPin, Info, MessageSquare } from 'lucide-react'
 import { Chip, Drawer, Switch, SampleTag, Empty, Field, Seg, useNote } from '../../template/kit'
 import { useAdmSource } from '../data'
 import { shownPhone } from '../../lib/deedstonePool'
 import {
   SAMPLE_BANK, MAX_PER_BUY, usd, inBank, isLive, starterPlan, buyBatches, answerRate, monthlyCost, statesCovered, statusOf, assignedWord,
-  registrationWord, carrierCsv, REGISTRY_FIELDS, REGISTRY_STEPS, LOG_WORD,
+  registrationWord, carrierCsv, REGISTRY_FIELDS, REGISTRY_STEPS, LOG_WORD, textsNear, textingWord,
 } from '../../lib/numberBank'
 import { loadBank, saveBankSettings, setBankNumber, dismissSuggestion, bankCall } from '../../hooks/numberBank'
 import '../../template/team1120.css'
@@ -63,6 +63,12 @@ export function NumberBank() {
     <>
       <Head sample={!real}>
         <button type="button" className="tp-btn" onClick={() => setPanel('settings')}><Settings2 size={15} aria-hidden="true" />Settings</button>
+        <button type="button" className="tp-btn" disabled={busy} onClick={() => setAsk({
+          title: 'Sync the texting pool?', label: 'Sync',
+          sub: 'Adds any bank number missing from the Ohvara Texts sender pool and turns on Area Code Geomatch and Sticky Sender at Twilio. No cost.',
+          go: () => run(() => (real ? bankCall({ action: 'texting', apply: true }) : null),
+            r => (real ? `${r?.in_pool ?? 0} numbers can text` : 'Texting pool synced (sample)')),
+        })}><MessageSquare size={15} aria-hidden="true" />Texting pool</button>
         <button type="button" className="tp-btn" onClick={() => setPanel('registry')}><FileDown size={15} aria-hidden="true" />Carrier registry</button>
         <button type="button" className="tp-btn" onClick={() => setPanel('starterset')}><MapPin size={15} aria-hidden="true" />Starter set</button>
         <button type="button" className="tp-primary fx-accent" onClick={() => setPanel('buy')}><ShoppingCart size={15} aria-hidden="true" />Buy numbers</button>
@@ -73,9 +79,12 @@ export function NumberBank() {
         <li><b className="tp-money">{usd(monthlyCost(all, s.monthly_cents))}</b><span>a month</span></li>
         <li><b className="tp-num">{statesCovered(all)}<small>/50</small></b><span>states covered</span></li>
         <li><b className="tp-num">{bank.reduce((a, n) => a + (n.today || 0), 0)}</b><span>Dialer calls today</span></li>
+        <li><b className="tp-num">{all.reduce((a, n) => a + (n.texts_today || 0), 0)}</b><span>texts today</span></li>
         <li className={resting ? 'is-warn' : ''}><b className="tp-num">{resting}</b><span>resting</span></li>
       </ul>
 
+      <p className="dn-info nb-note"><MessageSquare size={15} aria-hidden="true" /><span>Texting pool: {textingWord(s.texting)}. Each lead gets one number for calls and texts.</span></p>
+      {all.some(n => textsNear(n, s.sms_warn_per_day)) && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span>A number is near {s.sms_warn_per_day} texts today. Buy more numbers in that area so new leads spread out.</span></p>}
       {!s.buy_live && <p className="dn-info nb-note"><Info size={15} aria-hidden="true" /><span>Buying is off. Turn it on in Settings once Twilio is topped up. Search still works.</span></p>}
       {d.waiting_agents > 0 && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span><b className="tp-num">{d.waiting_agents}</b> {d.waiting_agents === 1 ? 'agent on the Dialer has' : 'agents on the Dialer have'} no home number yet. They call from the Kinward line until one is bought.</span></p>}
 
@@ -105,8 +114,9 @@ export function NumberBank() {
         <div className="tm-scroll">
           <table className="tm-stats nb-table">
             <thead><tr>
-              <th scope="col">Number</th><th scope="col">Area · state</th><th scope="col">Assigned to</th><th scope="col">Today</th>
-              <th scope="col">This week</th><th scope="col">Answer rate</th><th scope="col">Status</th><th scope="col">Carriers</th>
+              <th scope="col">Number</th><th scope="col">Area · state</th><th scope="col">Assigned to</th><th scope="col">Calls today</th>
+              <th scope="col">Calls this week</th><th scope="col">Answer rate</th><th scope="col">Texts today</th><th scope="col">Texts this week</th>
+              <th scope="col">Texting</th><th scope="col">Status</th><th scope="col">Carriers</th>
             </tr></thead>
             <tbody>{list.map(n => {
               const [tone, word] = statusOf(n)
@@ -119,6 +129,9 @@ export function NumberBank() {
                   <td className="tm-mono">{n.today}{n.pool === 'bank' && <small className="tp-sub">/{s.daily_cap}</small>}{full && <small className="nb-full"> full</small>}</td>
                   <td className="tm-mono">{n.week}</td>
                   <td className="tm-mono">{pct(answerRate(n))}</td>
+                  <td className="tm-mono">{n.texts_today ?? 0}{textsNear(n, s.sms_warn_per_day) && <small className="nb-full"> near limit</small>}</td>
+                  <td className="tm-mono">{n.texts_week ?? 0}</td>
+                  <td>{n.sms_pool ? <Chip tone="green">In pool</Chip> : <Chip tone={n.sms_pool_error ? 'warn' : 'mute'}>{n.sms_pool_error ? 'Not added' : 'Calls only'}</Chip>}</td>
                   <td><Chip tone={tone}>{word}</Chip></td>
                   <td><label className="nb-check"><input type="checkbox" checked={!!n.carrier_registered} disabled={busy || n.status === 'retired'}
                     aria-label={`${shownPhone(n.phone)} registered with carriers`}
@@ -163,7 +176,7 @@ function Head({ sample = false, children = null }) {
   return (
     <header className="fx-form-h dn-head">
       <div className="tp-row tp-wrap"><h2>Number bank</h2>{sample && <SampleTag>Sample</SampleTag>}{children && <span className="dn-head-acts">{children}</span>}</div>
-      <p>Local numbers the Dialer calls from. Each call goes out from a number in the lead’s area code (else their state), at most the daily cap per number, and a lead who answered always sees the same number again. Agents are given a home number on their own and never see this page.</p>
+      <p>Local numbers the Dialer calls from and texts go out from. Each lead gets a number in their area code (else their state) and keeps that one number for calls and texts. Calls stop at the daily cap per number; texts have no cap. Agents are given a home number on their own and never see this page.</p>
     </header>
   )
 }
@@ -185,6 +198,9 @@ function NumberDrawer({ n, s, busy, real, onClose, run, setAsk, patch }) {
           <div><dt>Calls today</dt><dd className="tm-mono">{n.today}{bankN ? ` of ${s.daily_cap}` : ''}</dd></div>
           <div><dt>Calls this week</dt><dd className="tm-mono">{n.week}</dd></div>
           <div><dt>Answer rate, 7 days</dt><dd className="tm-mono">{pct(answerRate(n))}</dd></div>
+          <div><dt>Texts today</dt><dd className="tm-mono">{n.texts_today ?? 0}</dd></div>
+          <div><dt>Texts this week</dt><dd className="tm-mono">{n.texts_week ?? 0}</dd></div>
+          <div><dt>Can text</dt><dd>{n.sms_pool ? 'Yes, in the Ohvara Texts pool' : (n.sms_pool_error ? `No: ${n.sms_pool_error}` : 'No')}</dd></div>
           <div><dt>Leads who know it</dt><dd className="tm-mono">{n.sticky ?? 0}</dd></div>
           {n.monthly_cents != null && <div><dt>Cost</dt><dd><span className="tp-money">{usd(n.monthly_cents)}</span> a month</dd></div>}
         </dl>
@@ -352,7 +368,7 @@ function SettingsDrawer({ open, onClose, s, real, busy, run, saveSample }) {
   const [f, setF] = useState(s)
   const num = k => String(f[k] ?? '')
   const setNum = k => e => setF({ ...f, [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })
-  const keys = ['daily_cap', 'rest_days', 'rest_drop_pct', 'per_state', 'buy_live', 'suggest_live', 'suggest_min_leads']
+  const keys = ['daily_cap', 'rest_days', 'rest_drop_pct', 'per_state', 'buy_live', 'suggest_live', 'suggest_min_leads', 'sms_warn_per_day']
   const dirty = keys.some(k => f[k] !== s[k])
   const save = () => run(() => {
     const p = Object.fromEntries(keys.map(k => [k, f[k]]))
@@ -366,6 +382,7 @@ function SettingsDrawer({ open, onClose, s, real, busy, run, saveSample }) {
           <Field label="Rest for (days)" hint="When a number’s answer rate falls sharply"><input className="tp-num" inputMode="numeric" value={num('rest_days')} onChange={setNum('rest_days')} /></Field>
           <Field label="Falls sharply = drops by (%)" hint="Against its own usual rate"><input className="tp-num" inputMode="numeric" value={num('rest_drop_pct')} onChange={setNum('rest_drop_pct')} /></Field>
           <Field label="Starter set: numbers a state"><input className="tp-num" inputMode="numeric" value={num('per_state')} onChange={setNum('per_state')} /></Field>
+          <Field label="Warn at texts a day per number" hint="Not a cap. Add numbers in that area when one gets close"><input className="tp-num" inputMode="numeric" value={num('sms_warn_per_day')} onChange={setNum('sms_warn_per_day')} /></Field>
         </div>
         <div className="tp-row nb-switch"><span className="tp-grow"><b>Buying on</b><small>Turn on after topping up Twilio. Every buy still shows the cost and asks first.</small></span>
           <Switch on={!!f.buy_live} label="Buying on" onChange={v => setF({ ...f, buy_live: v })} /></div>

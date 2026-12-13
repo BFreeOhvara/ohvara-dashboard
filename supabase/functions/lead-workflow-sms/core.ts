@@ -63,6 +63,10 @@ export type Patch = { state?: State; at?: string; detail?: Detail }
 export type Deps = {
   smsLive(): Promise<boolean>
   centralNumber(): Promise<string | null>                // recovery_config.sms_from_number
+  // P1163: the lead's own local number (sms_from_for: the one on their record, else area code → state → the agent's
+  // home), or null for the central number; and, after a text goes, the number is put on the lead's record.
+  fromFor?(lead: Lead, central: string | null): Promise<string | null>
+  sent?(lead: Lead, to: string, from: string): Promise<void>
   getLead(id: string): Promise<Lead | null>
   events(leadId: string): Promise<Event[]>               // every inbound_events row for the lead
   replied(leadId: string): Promise<boolean>              // lead_sms_replies has a row (false if the table isn't there)
@@ -402,7 +406,9 @@ export async function tick(deps: Deps): Promise<Result> {
 
       // Claim the row first, so two runs can't both send it.
       if (!(await cx.patch(e, { state: 'done', at: iso(now) }, 'scheduled'))) continue
-      const r = await deps.send(cx.phone, body, central)
+      const from = (deps.fromFor ? await deps.fromFor(lead, central).catch(() => null) : null) ?? central
+      const r = await deps.send(cx.phone, body, from)
+      if (r.ok && from && from !== central && deps.sent) await deps.sent(lead, cx.phone, from).catch(() => {})
       if (!r.ok) {
         await cx.patch(e, { state: 'skipped', detail: { ...e.detail, reason: 'send_failed', summary: REASON_TEXT.send_failed, error: r.error ?? null } }, 'done')
         counts.failed++

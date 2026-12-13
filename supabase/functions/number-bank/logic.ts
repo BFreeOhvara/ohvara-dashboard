@@ -8,6 +8,11 @@
 //        the starter set is bought one state at a time from the page, after one confirm.
 //   { action: 'retire', number_id, confirm: true }                  releases the number at Twilio (bank numbers only)
 //   { action: 'register', number_id }                               runs the Trust Hub registration again
+//   { action: 'texting', apply? }                                   P1163: checks the "Ohvara Texts" Messaging Service
+//        (TWILIO_MESSAGING_SERVICE_SID) and which of our numbers are in its sender pool (deedstone_numbers.sms_pool).
+//        apply: true also turns on Area Code Geomatch + Sticky Sender (a backup: our lead_numbers record decides) and
+//        adds any bank number that is missing. Admins, or pg_cron's x-ohvara-cron (CC runs it with Brayden's yes).
+// P1163: every number bought joins the texting pool (so the A2P campaign covers it); retiring takes it out first.
 //
 // Every buy and retire is logged (number_bank_log). Admins only.
 import { register, discoverTrust, type Hub, type Trust, type Twilio } from '../team-numbers/logic.ts'
@@ -23,8 +28,14 @@ export interface Store {
   number(id: string): Promise<{ id: string; phone: string; twilio_sid: string | null; pool: string; status: string } | null>
   retired(id: string, actor: string): Promise<void>
   registration(id: string, reg: Record<string, string>, actor: string): Promise<void>
+  smsPool(id: string, on: boolean, error: string | null): Promise<void>
+  textingNumbers(): Promise<{ id: string; phone: string; twilio_sid: string | null; pool: string; status: string; sms_pool: boolean }[]>
+  textingSaved(info: Record<string, unknown>): Promise<void>
 }
-export type Env = { voiceUrl: string; smsUrl: string; configured: boolean }
+// messaging.twilio.com/v1 (the Messaging Service and its sender pool).
+export type Api = (method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string>) => Promise<{ status: number; data: any }>
+export type Texting = { service: string | null; api: Api }
+export type Env = { voiceUrl: string; smsUrl: string; configured: boolean; texting?: Texting }
 
 export class Refused extends Error {
   status: number
@@ -38,6 +49,54 @@ const AREA = /^[2-9][0-9]{2}$/
 const STATE = /^[A-Z]{2}$/
 const E164 = /^\+1[2-9][0-9]{9}$/
 export const MAX_PER_REQUEST = 5
+
+const msg = (r: { status: number; data: any }) => String(r.data?.message || `Twilio ${r.status}`).slice(0, 120)
+
+// Put a number in the texting pool. 21710 = it is already in this service.
+export async function joinTexting(t: Texting | undefined, phoneSid: string): Promise<{ ok: boolean; error: string | null }> {
+  if (!t?.service) return { ok: false, error: 'Texting service not set' }
+  const r = await t.api('POST', `/v1/Services/${t.service}/PhoneNumbers`, { PhoneNumberSid: phoneSid })
+  if (r.status < 300 || r.data?.code === 21710) return { ok: true, error: null }
+  return { ok: false, error: msg(r) }
+}
+
+export async function leaveTexting(t: Texting | undefined, phoneSid: string) {
+  if (!t?.service) return
+  const r = await t.api('DELETE', `/v1/Services/${t.service}/PhoneNumbers/${phoneSid}`)
+  if (r.status >= 400 && r.status !== 404) refuse('Twilio didn\'t take it out of the texting pool. Try again.', 502)
+}
+
+export async function texting(store: Store, env: Env, apply: boolean) {
+  const t = env.texting
+  if (!t?.service) refuse('TWILIO_MESSAGING_SERVICE_SID isn\'t set.', 503, 'no_service')
+  const svc = await t!.api('GET', `/v1/Services/${t!.service}`)
+  if (svc.status === 404) refuse('That Messaging Service isn\'t on this Twilio account.', 409, 'wrong_account')
+  if (svc.status >= 400) refuse('Twilio didn\'t answer. Try again.', 502)
+  let s = svc.data
+  if (apply && !(s?.area_code_geomatch && s?.sticky_sender)) {
+    const r = await t!.api('POST', `/v1/Services/${t!.service}`, { AreaCodeGeomatch: 'true', StickySender: 'true' })
+    if (r.status >= 400) refuse('Twilio didn\'t save the texting settings. Try again.', 502)
+    s = r.data
+  }
+  const list = await t!.api('GET', `/v1/Services/${t!.service}/PhoneNumbers?PageSize=1000`)
+  if (list.status >= 400) refuse('Twilio didn\'t list the texting pool. Try again.', 502)
+  const inPool = new Set<string>((list.data?.phone_numbers ?? []).map((p: any) => p?.phone_number).filter(Boolean))
+  const numbers = []
+  for (const n of await store.textingNumbers()) {
+    let on = inPool.has(n.phone)
+    let error: string | null = null
+    if (!on && apply && n.pool === 'bank' && n.status !== 'retired' && n.twilio_sid) ({ ok: on, error } = await joinTexting(t, n.twilio_sid))
+    if (on !== n.sms_pool || error) await store.smsPool(n.id, on, error)
+    numbers.push({ id: n.id, phone: n.phone, pool: n.pool, sms_pool: on, error })
+  }
+  const info = {
+    service: true, area_code_geomatch: !!s?.area_code_geomatch, sticky_sender: !!s?.sticky_sender,
+    number_webhooks: !!s?.use_inbound_webhook_on_number, replies_to_us: (s?.inbound_request_url || '') === env.smsUrl,
+    in_pool: numbers.filter(n => n.sms_pool).length,
+  }
+  await store.textingSaved(info)
+  return { ok: true, ...info, numbers }
+}
 
 export async function livePrice(store: Store, pricing: Pricing) {
   const s = await store.settings()
@@ -70,13 +129,19 @@ function where(body: any) {
   return { area_code, state }
 }
 
-export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pricing, env: Env, jwt: string, body: any) {
+export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pricing, env: Env, jwt: string, body: any, opts: { cron?: boolean } = {}) {
+  // pg_cron's secret may only run the texting check (CC runs it on live with Brayden's yes).
+  if (opts.cron) {
+    if (body?.action !== 'texting') refuse('Unknown action', 400)
+    return texting(store, env, body.apply === true)
+  }
   const me = await store.caller(jwt)
   if (!me || !me.active) refuse('Unauthorized', 401)
   if (me!.role !== 'admin') refuse('Admins only', 403)
   const action = body?.action
-  if (!['search', 'buy', 'retire', 'register'].includes(action)) refuse('Unknown action', 400)
+  if (!['search', 'buy', 'retire', 'register', 'texting'].includes(action)) refuse('Unknown action', 400)
   if (!env.configured) refuse('Twilio isn\'t set up yet.', 503, 'not_configured')
+  if (action === 'texting') return texting(store, env, body.apply === true)
 
   if (action === 'search') {
     const q = where(body)
@@ -114,7 +179,7 @@ export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pr
       refuse('The cost changed. Check it and confirm again.', 409, 'confirm_cost', { monthly_cents: price, total_cents: total, count: phones.length })
     }
     const trust = await trustFor(store, hub).catch(() => ({} as Trust))
-    const bought: { phone: string; number_id: string; registration: Record<string, string> }[] = []
+    const bought: { phone: string; number_id: string; registration: Record<string, string>; texting: boolean }[] = []
     const failed: { phone: string; error: string }[] = []
     for (const phone of phones) {
       const r = await twilio('POST', '/IncomingPhoneNumbers.json', {
@@ -128,7 +193,10 @@ export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pr
       let reg: Record<string, string>
       try { reg = await register(hub, trust, r.data.sid) } catch (e) { reg = { error: (e as Error).message.slice(0, 120) } }
       await store.registration(number_id, reg, me!.id)
-      bought.push({ phone: got, number_id, registration: reg })
+      // P1163: into the texting pool, so this number can text under our A2P campaign.
+      const tx = await joinTexting(env.texting, r.data.sid).catch(e => ({ ok: false, error: String((e as Error).message).slice(0, 120) }))
+      await store.smsPool(number_id, tx.ok, tx.error)
+      bought.push({ phone: got, number_id, registration: reg, texting: tx.ok })
     }
     return { ok: bought.length > 0, bought, failed, monthly_cents: price }
   }
@@ -141,10 +209,12 @@ export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pr
     if (body.confirm !== true) refuse('Confirm first.', 409, 'confirm')
     if (n!.pool !== 'bank' || n!.status === 'retired') refuse('Only bank numbers that are still on can be retired.', 409)
     if (n!.twilio_sid) {
+      await leaveTexting(env.texting, n!.twilio_sid!)
       const r = await twilio('DELETE', `/IncomingPhoneNumbers/${n!.twilio_sid}.json`)
       if (r.status >= 400 && r.status !== 404) refuse('Twilio didn\'t release it. Try again.', 502)
     }
     await store.retired(n!.id, me!.id)
+    await store.smsPool(n!.id, false, null)
     return { ok: true }
   }
 

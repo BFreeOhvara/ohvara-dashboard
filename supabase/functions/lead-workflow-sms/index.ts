@@ -44,6 +44,17 @@ const deps: Deps = {
     if (error) throw error
     return data?.sms_from_number ?? null
   },
+  async fromFor(lead, _central) {
+    if (!lead.agent_id || !lead.phone) return null
+    const { data, error } = await db.rpc('sms_from_for', { p_agent: lead.agent_id, p_phone: lead.phone, p_state: lead.state })
+    if (error) { console.error('[lead-workflow-sms] sms_from_for', error.message); return null }
+    return typeof data === 'string' ? data : null
+  },
+  async sent(lead, to, from) {
+    if (!lead.agent_id) return
+    const { error } = await db.rpc('sms_stick', { p_agent: lead.agent_id, p_phone: to, p_from: from })
+    if (error) console.error('[lead-workflow-sms] sms_stick', error.message)
+  },
   async getLead(id) {
     const { data, error } = await db.from('leads')
       .select('id, lead_type, inbound_stage, phone, contact_name, state, assigned_rep_id, text_flow, agent:profiles!leads_assigned_rep_id_fkey(full_name)')
@@ -99,7 +110,7 @@ const deps: Deps = {
   },
   async send(to, body, from) {
     if (!(SID && TOKEN)) return { ok: false, error: 'sender not configured' }
-    // From is always the central number core.ts passes in (sms_from_number).
+    // From is the lead's local bank number (P1163, sms_from_for) or the central number (sms_from_number).
     const params = new URLSearchParams({ To: to, From: from, Body: body })
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID}/Messages.json`, {
       method: 'POST',

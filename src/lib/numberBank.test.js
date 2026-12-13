@@ -45,3 +45,18 @@ test('carrier CSV: one row per number we own, business details, commas quoted', 
   assert.ok(lines[1].startsWith('+12145550101,KINWARD PROTECT,Ohvara,Kinward Protection'))
   assert.ok(lines[1].includes('"Calls, follow-ups"') && lines[1].endsWith(',TX,75'))
 })
+
+// P1163: texts per number and the texting pool.
+import { textsNear, textingWord } from './numberBank.js'
+test('near the text warning level at 80%, never a cap', () => {
+  assert.equal(textsNear({ texts_today: 199 }, 250), false)
+  assert.equal(textsNear({ texts_today: 200 }, 250), true)
+  assert.equal(textsNear({}, 250), false)
+})
+test('texting pool line', () => {
+  assert.equal(textingWord(null), 'Not checked yet')
+  assert.equal(textingWord({ checked_at: 'x', service: false }), 'Messaging Service not found')
+  assert.equal(textingWord({ checked_at: 'x', service: true, in_pool: 3, area_code_geomatch: true, sticky_sender: false }),
+    '3 in the pool · area code match on · sticky sender off')
+  assert.ok(SAMPLE_BANK.numbers.every(n => typeof n.texts_today === 'number' && typeof n.sms_pool === 'boolean'))
+})

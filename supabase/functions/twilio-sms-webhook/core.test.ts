@@ -29,7 +29,7 @@ function fakeDb(o: { leads?: Record<string, string>; rpcError?: string; insertEr
     rpc(fn, args) {
       calls.push({ fn, args })
       if (o.rpcError) return Promise.resolve({ data: null, error: { message: o.rpcError } })
-      if (fn === 'lead_sms_match') return Promise.resolve({ data: o.leads?.[args.p_phone as string] ?? null, error: null })
+      if (fn === 'lead_sms_match' || fn === 'lead_sms_match_to') return Promise.resolve({ data: o.leads?.[args.p_phone as string] ?? null, error: null })
       return Promise.resolve({ data: null, error: null })
     },
     insertReply(row) {
@@ -117,7 +117,8 @@ test('sms_set_opt failing still returns 500 so Twilio retries (unchanged)', asyn
 test('a normal reply is saved with the matched lead_id', async () => {
   const db = fakeDb({ leads: { [PHONE]: LEAD } })
   await assertEmptyTwiml(await handle(await signed(inbound()), db.deps))
-  assert.equal(main(db.calls)[0].fn, 'lead_sms_match')
+  assert.equal(main(db.calls)[0].fn, 'lead_sms_match_to')   // P1163: with To, the agent who texted from it wins
+  assert.equal(main(db.calls)[0].args.p_to, '+18175550199')
   // P890: a reply we can't read becomes a call task (VA callback), no reply inbox.
   assert.equal(main(db.calls)[1].fn, 'route_enqueue')
   assert.equal(main(db.calls)[1].args.p_kind, 'callback')
@@ -221,6 +222,14 @@ test('a text to a team number is kept for the agent: no lead match, no call task
   await assertEmptyTwiml(await handle(await signed(inbound()), db.deps))
   assert.equal(db.calls[0].fn, 'team_text_in')
   assert.equal(db.calls[0].args.p_to, '+18175550199')
-  assert.ok(!db.calls.some(c => c.fn === 'lead_sms_match' || c.fn === 'route_enqueue'))
+  assert.ok(!db.calls.some(c => c.fn.startsWith('lead_sms_match') || c.fn === 'route_enqueue'))
   assert.equal(db.rows.length, 0)
+})
+
+// P1163: the number they replied to (To) goes to the reply lookups, so the agent who texted from it gets the reply.
+test('a reply passes the number it was sent to', async () => {
+  const db = fakeDb({ leads: { [PHONE]: LEAD } })
+  await handle(await signed(inbound()), db.deps)
+  const rt = db.calls.find(c => c.fn === 'reactivation_reply_target')
+  assert.equal(rt?.args.p_to, '+18175550199')
 })

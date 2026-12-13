@@ -565,3 +565,21 @@ test('P1118: cant_make_it is skipped once the lead rebooked, and as a draft whil
   assert.equal(g.sent.length, 0)
   assert.equal(g.of('cant_make_it')[0].detail.reason, 'draft_copy')
 })
+
+// P1163: the text goes from the lead's own local number, which is then put on the lead's record (calls use it too).
+test('a local bank number is used when there is one, else the central number', async () => {
+  const f = make({ live: true, templates: CLEAN })
+  const stuck: string[] = []
+  f.deps.fromFor = async () => '+12145550001'
+  f.deps.sent = async (_lead, to, from) => { stuck.push(`${to}>${from}`) }
+  await f.plan()
+  await f.tick()
+  assert.equal(f.sent[0].from, '+12145550001')
+  assert.equal(stuck.length, 1)
+  const g = make({ live: true, templates: CLEAN })
+  g.deps.fromFor = async () => null
+  g.deps.sent = async () => { assert.fail('the central number is never put on a lead') }
+  await g.plan()
+  await g.tick()
+  assert.notEqual(g.sent[0].from, '+12145550001')
+})

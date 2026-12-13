@@ -1,10 +1,13 @@
 // number-bank — P1158. See logic.ts. Deploy WITH jwt verification (the signed-in admin portal), only on Brayden's yes:
 //   npx.cmd supabase functions deploy number-bank --project-ref jjextitmbptoaolacocs
 // Twilio: CALLER_ID_TWILIO_ACCOUNT_SID / CALLER_ID_TWILIO_AUTH_TOKEN (the account with the Trust Hub registrations).
+// P1163: TWILIO_MESSAGING_SERVICE_SID ("Ohvara Texts", same account): bought numbers join its sender pool. pg_cron's
+// x-ohvara-cron may call { action: 'texting' } only (fulfillment_cron_post('number-bank', ...)).
 import { createClient } from 'npm:@supabase/supabase-js'
+import { isCron } from '../_shared/cronAuth.ts'
 import { twilioClient } from '../_shared/twilio.ts'
 import type { Hub } from '../team-numbers/logic.ts'
-import { handle, Refused, type Pricing, type Store } from './logic.ts'
+import { handle, Refused, type Api, type Pricing, type Store } from './logic.ts'
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
@@ -13,7 +16,17 @@ const URL_ = Deno.env.get('SUPABASE_URL')!
 const db = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const SID = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
 const TOKEN = Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
+const SERVICE = Deno.env.get('TWILIO_MESSAGING_SERVICE_SID') ?? null
 const auth = () => `Basic ${btoa(`${SID}:${TOKEN}`)}`
+
+const messaging: Api = async (method, path, params) => {
+  const res = await fetch(`https://messaging.twilio.com${path}`, {
+    method,
+    headers: { Authorization: auth(), ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : null) },
+    body: method === 'POST' ? new URLSearchParams(params ?? {}) : undefined,
+  })
+  return { status: res.status, data: res.status === 204 ? {} : await res.json().catch(() => ({})) }
+}
 
 const hub: Hub = async (method, path, params) => {
   const res = await fetch(`https://trusthub.twilio.com${path}`, {
@@ -71,6 +84,15 @@ const store: Store = {
   async registration(id, reg, actor) {
     try { await rpc('bank_registration_saved', { p_id: id, p_reg: reg, p_actor: actor }) } catch (e) { console.error('[number-bank]', (e as Error).message) }
   },
+  async smsPool(id, on, error) {
+    try { await rpc('bank_sms_pool_set', { p_id: id, p_on: on, p_error: error }) } catch (e) { console.error('[number-bank]', (e as Error).message) }
+  },
+  async textingNumbers() {
+    const { data, error } = await db.from('deedstone_numbers').select('id, phone, twilio_sid, pool, status, sms_pool').neq('status', 'retired')
+    if (error) throw new Error(`texting numbers: ${error.message}`)
+    return data ?? []
+  },
+  async textingSaved(info) { await rpc('bank_texting_saved', { p_info: info }) },
 }
 
 Deno.serve(async req => {
@@ -78,10 +100,12 @@ Deno.serve(async req => {
   let body: unknown
   try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+  const cron = await isCron(req, db)
   try {
     return json(await handle(store, SID && TOKEN ? twilioClient(SID, TOKEN) : (async () => ({ status: 503, data: {} })), hub, pricing, {
       voiceUrl: `${URL_}/functions/v1/help-voice`, smsUrl: `${URL_}/functions/v1/twilio-sms-webhook`, configured: !!(SID && TOKEN),
-    }, jwt, body))
+      texting: SID && TOKEN ? { service: SERVICE, api: messaging } : undefined,
+    }, jwt, body, { cron }))
   } catch (e) {
     if (e instanceof Refused) return json({ error: e.message, code: e.code, ...e.extra }, e.status)
     console.error('[number-bank]', e instanceof Error ? e.message : String(e))

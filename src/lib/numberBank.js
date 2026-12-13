@@ -89,17 +89,18 @@ export const REGISTRY_STEPS = [
 const day = d => new Date(Date.now() + d * 864e5).toISOString()
 export const SAMPLE_BANK = {
   settings: { daily_cap: 75, rest_days: 3, rest_drop_pct: 50, rest_min_calls: 30, callback_days: 30, release_days: 30, monthly_cents: 115,
-    per_state: 2, buy_live: false, suggest_live: false, suggest_min_leads: 50,
+    per_state: 2, buy_live: false, suggest_live: false, suggest_min_leads: 50, sms_warn_per_day: 250,
+    texting: { service: true, area_code_geomatch: true, sticky_sender: true, replies_to_us: true, in_pool: 6, checked_at: day(-0.05) },
     registry: { business_name: 'Ohvara', display_name: 'Kinward Protection', website: 'https://kinwardprotection.com', contact_name: '',
       contact_email: 'support@ohvara.com', contact_phone: '', street: '', city: '', state: '', zip: '', ein: '', industry: 'Insurance',
       call_purpose: 'Calls to people who asked about mortgage protection and life insurance' } },
   numbers: [
-    { id: 's1', phone: '+12145550101', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done', voice_integrity: 'done', branded: 'waiting' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'agent', name: 'Sam Ortiz' }, today: 41, week: 212, answered7: 38, finished7: 190, sticky: 24 },
-    { id: 's2', phone: '+12145550102', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'pool' }, today: 63, week: 301, answered7: 57, finished7: 280, sticky: 9 },
-    { id: 's3', phone: '+15125550103', area_code: '512', state: 'TX', pool: 'bank', status: 'resting', rest_until: day(2), rest_reason: 'Answer rate 6% (usually 19%)', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 0, week: 266, answered7: 21, finished7: 250, sticky: 4 },
-    { id: 's4', phone: '+13055550104', area_code: '305', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'waiting' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'agent', name: 'Maria Lopez' }, today: 18, week: 96, answered7: 20, finished7: 88, sticky: 11 },
-    { id: 's5', phone: '+14075550105', area_code: '407', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 75, week: 340, answered7: 70, finished7: 330, sticky: 6 },
-    { id: 's6', phone: '+14695558416', area_code: '469', state: 'TX', pool: 'main', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: {}, carrier_registered: false, assigned: { kind: 'main' }, today: 5, week: 22, answered7: 0, finished7: 0, sticky: 2 },
+    { id: 's1', phone: '+12145550101', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done', voice_integrity: 'done', branded: 'waiting' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'agent', name: 'Sam Ortiz' }, today: 41, week: 212, answered7: 38, finished7: 190, sticky: 24, texts_today: 38, texts_week: 190, sms_pool: true },
+    { id: 's2', phone: '+12145550102', area_code: '214', state: 'TX', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: true, monthly_cents: 115, assigned: { kind: 'pool' }, today: 63, week: 301, answered7: 57, finished7: 280, sticky: 9, texts_today: 52, texts_week: 240, sms_pool: true },
+    { id: 's3', phone: '+15125550103', area_code: '512', state: 'TX', pool: 'bank', status: 'resting', rest_until: day(2), rest_reason: 'Answer rate 6% (usually 19%)', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 0, week: 266, answered7: 21, finished7: 250, sticky: 4, texts_today: 0, texts_week: 61, sms_pool: true },
+    { id: 's4', phone: '+13055550104', area_code: '305', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'waiting' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'agent', name: 'Maria Lopez' }, today: 18, week: 96, answered7: 20, finished7: 88, sticky: 11, texts_today: 12, texts_week: 70, sms_pool: true },
+    { id: 's5', phone: '+14075550105', area_code: '407', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 75, week: 340, answered7: 70, finished7: 330, sticky: 6, texts_today: 209, texts_week: 820, sms_pool: true },
+    { id: 's6', phone: '+14695558416', area_code: '469', state: 'TX', pool: 'main', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: {}, carrier_registered: false, assigned: { kind: 'main' }, today: 5, week: 22, answered7: 0, finished7: 0, sticky: 2, texts_today: 0, texts_week: 0, sms_pool: false },
   ],
   suggestions: [
     { id: 'g1', area_code: '602', state: 'AZ', reason: 'home', agent: 'Dana Wells', monthly_cents: 115, created_at: day(-1) },
@@ -110,6 +111,14 @@ export const SAMPLE_BANK = {
     { at: day(-1), action: 'home_assign', phone: '+13055550104', agent: 'Maria Lopez' },
     { at: day(-2), action: 'buy', phone: '+14075550105', cost_cents: 115, by: 'Admin' },
   ],
+}
+
+// P1163: texts per number. No cap (a lead keeps one number); near the warning level = add numbers for capacity.
+export const textsNear = (n, warn) => !!warn && (n.texts_today || 0) >= Math.ceil(warn * 0.8)
+export function textingWord(t) {
+  if (!t?.checked_at) return 'Not checked yet'
+  if (!t.service) return 'Messaging Service not found'
+  return `${t.in_pool ?? 0} in the pool · area code match ${t.area_code_geomatch ? 'on' : 'off'} · sticky sender ${t.sticky_sender ? 'on' : 'off'}`
 }
 
 export const LOG_WORD = {
