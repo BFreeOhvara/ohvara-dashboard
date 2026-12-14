@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, Wallet, ShieldCheck, ChevronRight, Clock } from 'lucide-react'
 import { useSampleOverview, useSampleNeeds, useSampleLeads, useSampleClients, useSampleBilling } from '../data'
 import { Avatar } from '../kit'
+import { Sheet } from './Sheet'
 import { laneOf } from '../stages'
 import { useClientStatusOf } from '../checkSettings'
 import { clientStatus } from '../../lib/clientCheck.js'
@@ -13,7 +15,6 @@ import { mp } from './mpaths'
 import { AddLeadsCard } from '../Products955'
 import { useProducts } from '../useProducts'
 import { targetOf } from '../../lib/deedstoneCall'
-import '../p1175.css'
 
 // P908 — the Overview on a phone: only what matters, stacked. Live calls first, then your next call (Call in reach),
 // then what needs you, then this week in three numbers. The charts stay on the desktop.
@@ -21,6 +22,7 @@ export default function MOverview() {
   const { data: o } = useSampleOverview()
   const { data: needs } = useSampleNeeds()
   const allNeeds = [...needs.now, ...(needs.notices || [])]
+  const [seeAll, setSeeAll] = useState(false)
   const { data: leads } = useSampleLeads()
   const { data: clients } = useSampleClients()
   const { data: bill } = useSampleBilling()
@@ -69,10 +71,14 @@ export default function MOverview() {
         )}
       </Sec>
 
-      {/* P1173 → P1175: the card keeps its size; no See all: every to-do is in it and scrolls inside (p1175.css) */}
+      {/* P1180 (was P1175's scroll): at most four, no inner scroll; See all (N) past four opens the full list */}
       <Sec title="Needs you" to={mp.leads()} link="Leads">
-        <div className="mx-needs-scroll"><NeedList items={allNeeds} /></div>
+        <NeedList items={allNeeds.slice(0, 4)} />
+        {allNeeds.length > 4 && <button type="button" className="mx-btn is-sm mx-seeall" onClick={() => setSeeAll(true)}>See all ({allNeeds.length})</button>}
       </Sec>
+      <Sheet open={seeAll} onClose={() => setSeeAll(false)} title="Needs you">
+        <NeedList items={allNeeds} onDone={() => setSeeAll(false)} />
+      </Sheet>
 
       {/* P955: without Leads, one small Add Leads card */}
       <AddLeadsCard className="mx-card" />

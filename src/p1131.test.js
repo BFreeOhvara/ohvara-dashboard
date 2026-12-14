@@ -124,7 +124,9 @@ test('the API calls the 308/309 functions with their argument names', async () =
 
 test('wiring: Billing, Settings, Team page, both shells and admin show the agency pieces', () => {
   const billing = read('./template/screens/Billing.jsx')
-  assert.match(billing, /<TeamPaysCard \/><StartTeamCard \/>/)
+  assert.match(billing, /<TeamPaysCard \/><\/div>/)
+  assert.match(billing, /const join = useTeamJoin\(\)/) // P1180: no team = the grayed Team banner, Start your own team (StartDrawer)
+  assert.match(read('./template/teamJoin1180.jsx'), /<StartDrawer open=\{open\}/)
   assert.match(billing, /Paid by \{team\}/) // P1148: team = pays.team
   assert.match(read('./template/screens/Settings.jsx'), /<StartTeamCard \/>/)
   const team = read('./template/Team1159.jsx') // P1159: one Team page, team billing is its "What the team pays for"

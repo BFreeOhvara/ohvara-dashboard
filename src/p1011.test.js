@@ -64,9 +64,10 @@ test('every Servicing start path is gated: drawer + ?add=servicing, Billing (des
   assert.match(p, /if \(!svcOpen \|\| serve \|\| !leads\.some/)
   assert.match(p, /<FirstRun icon=\{ShieldCheck\} title=\{SERVICING_SOON_TITLE\} sub=\{SERVICING_SOON_LINE\}>/)
   const d = read('./template/screens/Billing.jsx')
-  assert.match(d, /!svc && svs\.kind !== 'starting' && \(svcOpen\s*\n\s*\? \{ k: 'servicing'[\s\S]{0,500}: \{ k: 'servicing'[^\n]*SERVICING_SOON_LINE[^\n]*data-soon="servicing"/)
+  // P1180: the grayed Servicing banner: Start only once admin opens it, else Coming soon
+  assert.match(d, /line=\{svcOpen \? [^\n]*: SERVICING_SOON_LINE\}\s*\n\s*actions=\{svcOpen \? <button[^\n]*data-add="servicing"[^\n]*: <span data-soon="servicing"><Chip tone="mute">\{SERVICING_SOON\}/)
   assert.match(d, /svcOnly = [^\n]*&& \(svcOpen \|\| hasProduct\('servicing'\)\)/)
-  assert.match(read('./template/m/ABilling.jsx'), /!svc && servicingAddRow\(svcOpen, \{ k: 'servicing'/)
+  assert.match(read('./template/m/ABilling.jsx'), /chip=\{!svcOpen && <span className="ma-tag" data-soon="servicing">\{SERVICING_SOON\}[\s\S]{0,40}actions=\{svcOpen && !native && <button[^\n]*data-add="servicing"/) // P1180
   const c = read('./components/agent/AddServicingCard.jsx')
   assert.match(c, /const svcOpen = REAL_SERVICING\.useOpen\(\)/)
   assert.match(c, /if \(!svcOpen\) \{/)

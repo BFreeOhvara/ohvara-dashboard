@@ -54,9 +54,10 @@ test('pages end just above the bar; Home has no "This week" caption', () => {
   assert.doesNotMatch(read('./template/m/AHome.jsx'), /This week, Mon to today/)
 })
 
-test('P1175: no View all on Needs you (the list scrolls); the bar avatar is the person colour (P1001: one colour per person, from the user id)', () => {
-  assert.doesNotMatch(read('./template/m/AHome.jsx'), /View all \{items|openSub\('needs'\)/)
-  assert.match(read('./template/m/AHome.jsx'), /ma-needs-scroll/)
+test('P1180: Needs you shows four, See all (N) past four (no inner scroll); the bar avatar is the person colour (P1001: one colour per person, from the user id)', () => {
+  assert.match(read('./template/m/AHome.jsx'), /items\.slice\(0, 4\)/)
+  assert.match(read('./template/m/AHome.jsx'), /items\.length > 4 && <button[^\n]*openSub\('needs'\)[^\n]*See all \(\{items\.length\}\)/)
+  assert.doesNotMatch(read('./template/m/AHome.jsx'), /ma-needs-scroll/)
   assert.match(read('./template/m/MobileFrame.jsx'), /<Ini person name=\{account\.name\} id=\{account\.id\} size=\{32\} className="ma-tab-me" \/>/)
 })
 

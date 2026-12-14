@@ -72,7 +72,7 @@ test('P949: Change plan shows the nightly charge whole; Booking desk card on Bil
   assert.doesNotMatch(css, /\.bl-spend-live dd small \{[^}]*text-overflow: ellipsis/)
   const b = src('./template/screens/Billing.jsx')
   // P1148: the booking desk is a line in the Fresh leads section (its own ⓘ), not a card of its own.
-  assert.match(b, /\{feeWords\} <DeskInfo rate=\{LEAD_FEE\}/)
+  assert.match(b, /lead spend \+ booking desk <DeskInfo rate=\{LEAD_FEE\}/) // P1180: in the Fresh leads banner
 })
 
 test('P949: a booking on the agent calendar opens the Leads pop-up', () => {

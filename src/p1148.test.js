@@ -74,7 +74,7 @@ test('Billing and phone Billing: no plans, a section per product, Weekly + Month
   const m = read('./template/m/ABilling.jsx')
   const strip = s => s.replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   for (const s of [strip(b), strip(m)]) assert.doesNotMatch(s, /Your plan|Edit plan|Upgrade plan|Change plan|Other plans|Starter|Growth|\bPro\b|Current plan|Plan price/)
-  for (const w of ['aria-label="Weekly"', 'aria-label="Monthly"', 'aria-label="Payment method"', 'method-change', 'aria-label="Charges"', 'aria-label="Add a product"', 'title="Uploaded leads"', 'title="Fresh leads"', 'title="Servicing"', 'aria-label="Team"', 'Change daily spend']) assert.ok(b.includes(w), w)
+  for (const w of ['aria-label="Weekly"', 'aria-label="Monthly"', 'aria-label="Payment method"', 'method-change', 'aria-label="Charges"', 'aria-label="Products"', 'title={PLAN_NAME}', 'title="Fresh leads"', 'title="Servicing"', 'title="Team"', 'Change daily spend']) assert.ok(b.includes(w), w)
   assert.match(m, /Weekly/); assert.match(m, /Monthly/)
   // days only, never a time, for the next charge and the go-live day
   assert.doesNotMatch(strip(b), /8 PM|at 8|b\.nightly\.at/)

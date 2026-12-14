@@ -11,8 +11,8 @@ test('Billing has no "Your products" box; the plan card carries the product line
   const p = read('src/template/Products955.jsx')
   assert.doesNotMatch(b, /ProductsCard/)
   assert.doesNotMatch(p, /Your products|aria-label="Your products"/)
-  // P1148: no plan card. Each product is its own section; nothing on makes Upload your own leads the main button (P1114b).
-  assert.match(b, /nothing \? 'Upload your own leads' : 'Add'/)
+  // P1180: no plan card. The Dialer + Text banner, grayed out with Start when they don't have it.
+  assert.match(b, /: dial && !dial\.unavailable \? <Link to=\{paths\.dialer\(\)\} className="tp-btn ov-ghost" data-add="dialer">Start<\/Link>/)
   assert.match(b, /<ProductDrawers panel=\{prod\}/)
 })
 

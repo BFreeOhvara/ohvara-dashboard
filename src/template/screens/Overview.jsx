@@ -18,8 +18,10 @@ import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
 import { useProducts } from '../useProducts'
-import { NeedCard } from '../NeedsNow'
+import { NeedCard, NeedRows } from '../NeedsNow'
+import { Drawer } from '../kit'
 import '../p1173.css'
+import '../p1180.css'
 import { useNeedAction } from '../needAction'
 import { laneOf, LANES } from '../stages'
 import { clientStatusOf, clientStatus } from '../../lib/clientCheck.js'
@@ -57,6 +59,8 @@ function Tile({ className = '', i, title, sub, to, label, children, ...rest }) {
 // P1029: the Delivered chart shows FINISHED weeks only (never the week still running): one solid smooth line over the
 // expected range band, ending at the last finished week. The corner filter picks how many (4, 8 or 12; 8 by default).
 // The phone keeps its own Home; this is the desktop Overview only. Fewer finished weeks than asked: what there is.
+// P1180: the to-dos card shows at most this many (2×2); more open the full list.
+const TODOS_SHOWN = 4
 const DL_SERIES = [{ key: 'v', label: 'Delivered', color: 'var(--ox-1)' }]
 const WEEK_CHOICES = [4, 8, 12]
 const weeksLabel = n => `Last ${n} weeks`
@@ -192,6 +196,8 @@ export default function Overview() {
   const weekDays = useWeekCalls()
   const weekCalls = weekDays.reduce((n, d) => n + d.list.length, 0)
   const [call, setCall] = useState(null)
+  // P1180: the card shows at most four to-dos (2×2), never a cut-off fifth; past four, See all (N) opens the full list.
+  const [allNeeds, setAllNeeds] = useState(false)
   // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has, serve } = useProducts()
@@ -275,7 +281,7 @@ export default function Overview() {
         {has('leads') && <GoLiveNote i={3} />}
         {has('leads') && <FreshLeadsCard i={3} />}
         {/* P917: no live-call cards here; a live call waiting for its result is a to-do (and pinned on Leads) */}
-        {/* P1175: no See all: every to-do is in the card and scrolls inside it (the card keeps P1173's size) */}
+        {/* P1180 (was P1175's scroll): at most four to-dos, no inner scroll; See all (N) past four. The card keeps P1173's size. */}
         <section className={`fx-tile fx-ovl-needs ${needs.now.length ? 'is-deep' : 'is-clear'}`} style={{ '--i': 4 }} aria-label="Your to-dos">
           <div className="fx-ovl-needs-in">
             <header className="fx-tile-h">
@@ -283,10 +289,14 @@ export default function Overview() {
               {has('leads') && <Link to={paths.leads()} className="fx-open" aria-label="Open Leads"><ArrowUpRight size={16} /></Link>}
             </header>
             {needs.now.length > 0
-              ? <div className="fx-ncards">{needs.now.map((r, i) => <NeedCard key={r.id} item={r} i={i} onAct={act} />)}</div>
+              ? <div className="fx-ncards" data-max="4">{needs.now.slice(0, TODOS_SHOWN).map((r, i) => <NeedCard key={r.id} item={r} i={i} onAct={act} />)}</div>
               : <AllClear line="Leads to call back, results to mark and anything else waiting on you." />}
+            {needs.now.length > TODOS_SHOWN && <button type="button" className="tp-btn ov-ghost sm fx-ovl-seeall" onClick={() => setAllNeeds(true)}>See all ({needs.now.length})</button>}
           </div>
         </section>
+        <Drawer open={allNeeds} onClose={() => setAllNeeds(false)} title="Your to-dos" sub={`${needs.now.length} for you`}>
+          <NeedRows items={needs.now} onAct={item => { setAllNeeds(false); act(item) }} />
+        </Drawer>
 
         <Tile className="fx-ovl-mix" i={5} title="Lead mix" sub={mixSub(countByStatus(leads))} to={paths.leads()} label="Open Leads">
           <LeadMix leads={leads} />

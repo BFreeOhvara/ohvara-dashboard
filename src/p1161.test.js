@@ -47,8 +47,9 @@ test('Fresh leads switch: anything but a true answer reads closed', () => {
 })
 
 test('every Fresh leads buy path is gated: Billing (desk + phone), the Add drawer, the Leads card, sign-up, admin switch', () => {
-  assert.match(read('./template/screens/Billing.jsx'), /freshOpen\s*\n?\s*\? \{ k: 'leads'[\s\S]{0,400}: \{ k: 'leads'[^\n]*FRESH_SOON_LINE/)
-  assert.match(read('./template/m/ABilling.jsx'), /!leads && \(freshOpen \? \{[^\n]*q: 'add=leads' \}\s*\n\s*: \{[^\n]*soon: true \}/)
+  // P1180: the grayed Fresh leads banner: Start only once admin opens it, else Coming soon (desk + phone)
+  assert.match(read('./template/screens/Billing.jsx'), /: FRESH_SOON_LINE\}\s*\n\s*actions=\{freshOpen \? <button[^\n]*data-add="leads"[^\n]*: <span data-soon="leads"><Chip tone="mute">\{FRESH_SOON\}/)
+  assert.match(read('./template/m/ABilling.jsx'), /: FRESH_SOON_LINE\}\s*\n\s*chip=\{!freshOpen && [^\n]*data-soon="leads"[^\n]*\n\s*actions=\{freshOpen && !native && <button[^\n]*data-add="leads"/)
   const p = read('./template/Products955.jsx')
   assert.match(p, /if \(!freshOpen\) \{\s*\n\s*return \(\s*\n\s*<Drawer open=\{open\} onClose=\{onClose\} title="Fresh leads" sub=\{FRESH_SOON\}/)
   assert.match(p, /useQuote\(open && freshOpen,/)

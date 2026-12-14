@@ -103,14 +103,14 @@ test('every cache is wired: QueryClient hash, useAuth switch, module stores rese
   assert.match(src('./hooks/dialerReal.js'), /if \(uid !== scopeUser\(\)\) return/)
 })
 
-test('Overview: one fixed top row, no fold-stretch, a loading card instead of Get started; P1175: no See all, to-dos scroll', () => {
+test('Overview: one fixed top row, no fold-stretch, a loading card instead of Get started; P1180: at most 4 to-dos, See all past 4', () => {
   const ov = src('./template/screens/Overview.jsx')
   assert.doesNotMatch(ov, /data-fold/)
   assert.match(ov, /cmp\.mode === 'loading'/)
-  assert.doesNotMatch(ov, /fx-ovl-seeall|setAllNeeds/) // P1175
+  assert.match(ov, /needs\.now\.length > TODOS_SHOWN && <button[^\n]*fx-ovl-seeall[^\n]*See all \(\{needs\.now\.length\}\)/) // P1180
   const css = src('./template/p1173.css')
   assert.match(css, /grid-template-rows: max\(480px, calc\(100vh - 400px\)\) auto auto/)
   assert.match(src('./template/useCampaign1166.js'), /pending \? 'loading'/)
   assert.match(src('./template/m/AHome.jsx'), /cmp\.mode === 'loading'/)
-  assert.match(src('./template/m/MOverview.jsx'), /<NeedList items=\{allNeeds\} \/>/) // P1175: all of them, scrolling
+  assert.match(src('./template/m/MOverview.jsx'), /<NeedList items=\{allNeeds\.slice\(0, 4\)\} \/>/) // P1180: four, then See all
 })

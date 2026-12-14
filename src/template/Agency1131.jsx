@@ -91,7 +91,8 @@ export function StartTeamCard() {
   )
 }
 
-function StartDrawer({ open, onClose, prev, card, price }) {
+// P1180: also opened from Billing's Team banner ("Start your own team").
+export function StartDrawer({ open, onClose, prev, card, price }) {
   const { api, refresh, real } = useAgency()
   const note = useNote()
   const nav = useNavigate()

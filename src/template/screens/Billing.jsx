@@ -28,10 +28,12 @@ import { PRICES, SETTINGS } from '../../lib/priceBook.js'
 import { aheadLine } from '../../lib/liveDay.js'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamCard } from '../Team1120'
-import { StartTeamCard, TeamPaysCard, TeamMoneyLines } from '../Agency1131'
+import { TeamPaysCard, TeamMoneyLines } from '../Agency1131'
+import { Banner, OnChip } from '../Products1180'
+import { useTeamJoin } from '../teamJoin1180'
 import { useTeamTab } from '../useTeamPage'
 import '../team1159.css'
-import { useTeamPays } from '../useAgency'
+import { useTeamPays, useAgency } from '../useAgency'
 import { useMyTeam } from '../useMyTeam'
 import { paysFor } from '../../lib/agency1131.js'
 import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCents, includesLine } from '../../lib/dialer.js'
@@ -253,32 +255,6 @@ function Charges({ rows }) {
 }
 
 
-// One product's section: icon, name, what it costs, a status chip, then its own figures and buttons.
-function Product({ k, icon: Icon, tone, title, sub, chip, i, className = '', children }) {
-  return (
-    <section className={`fx-tile b48-prod ${className}`} data-product={k} style={{ '--i': i }} aria-label={title}>
-      <header className="fx-tile-h">
-        <span className={`b48-ic is-${tone}`}><Icon size={17} aria-hidden="true" /></span>
-        <span className="tp-grow"><h2>{title}</h2>{sub && <p>{sub}</p>}</span>
-        {chip}
-      </header>
-      {children}
-    </section>
-  )
-}
-// The big figures inside a section: [{ k, label, value, unit?, small?, money? }]
-function Stats({ items }) {
-  return (
-    <dl className="b48-stats">
-      {items.filter(Boolean).map(s => (
-        <div key={s.k} data-stat={s.k}>
-          <dt>{s.label}</dt>
-          <dd><b className={s.money ? 'tp-money' : 'tp-num'}>{s.value}{s.unit && <small>{s.unit}</small>}</b>{s.small && <small>{s.small}</small>}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
 function Meter({ value, of, label, level = 'ok' }) {
   const w = of > 0 ? Math.min(1, value / of) : 0
   return <div className={`b48-meter is-${level}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value}><i style={{ '--w': w }} /></div>
@@ -306,6 +282,7 @@ export default function Billing() {
   const real = useDataSource() === 'real'
   const pays = useTeamPays()
   const { data: myTeam } = useMyTeam()
+  const { data: agency } = useAgency()
   const teamTab = useTeamTab() // P1159: a Team Leader / agency owner gets money lines here; the team tools are in the Team tab
   const { data: dial } = useDialerSide().useDialer()
   const bills = useMyBills()   // P1157: real only (my_bills); sample builds both sections below
@@ -372,22 +349,16 @@ export default function Billing() {
       : week && !week.team ? { big: money2(week.next), sub: `${PLAN_NAME}, ${week.day}` }
         : null
 
-  // The products they don't have, each with its Add.
-  const adds = [
-    !own && { k: 'own', icon: Upload, tone: 'teal', title: 'Uploaded leads', line: `Free to upload · campaigns run on the ${PLAN_NAME}, no charge per appointment`, act: <button type="button" className={nothing ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-add="own"><Upload size={15} aria-hidden="true" />{nothing ? 'Upload your own leads' : 'Add'}</button> },
-    // P1161: Fresh leads stay Coming soon (no way to buy) until admin opens them.
-    !leads && lds.kind !== 'starting' && (freshOpen
-      ? { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads"><Plus size={15} aria-hidden="true" />Add</button> }
-      : { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: FRESH_SOON_LINE, act: <span data-soon="leads"><Chip tone="mute">{FRESH_SOON}</Chip></span> }),
-    // P1011: Servicing is Coming soon (no way to start it) until admin opens it.
-    !svc && svs.kind !== 'starting' && (svcOpen
-      ? { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing"><Plus size={15} aria-hidden="true" />Add</button> }
-      : { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: SERVICING_SOON_LINE, act: <span data-soon="servicing"><Chip tone="mute">{SERVICING_SOON}</Chip></span> }),
-    !dialerOn && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'violet', title: PLAN_NAME, line: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})} · uploading leads included`, act: <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer"><Plus size={15} aria-hidden="true" />Start</Link> },
-  ].filter(Boolean)
-  // Half-width sections (Uploaded leads, Servicing): with an odd count the last one takes the whole row.
-  const halves = [(own || rxs.kind === 'starting') && 'own', (svc || svs.kind === 'starting') && 'servicing'].filter(Boolean)
-  const half = k => (halves.length % 2 && halves.at(-1) === k ? 'fx-s12' : 'fx-s6')
+  // P1180: one banner per product, in colour when they have it.
+  const dialHas = dialerOn || own || rxs.kind === 'starting'
+  const leadsHas = leads || lds.kind === 'starting'
+  const svcHas = svc || svs.kind === 'starting'
+  // On a team = leads one (Team tab), is paid for by one (an agency), or is on ours (Saint Imperial, real only).
+  const teamOn = teamTab.show || !!team || !!(real && myTeam?.team)
+  const owned = agency?.team && !agency.member ? agency.team : null
+  const teamName = teamTab.show ? (myTeam?.team?.name || owned?.name || '') : team || myTeam?.team?.name || ''
+  const teamRole = teamTab.show ? (teamTab.kind === 'house' ? 'Team Leader' : 'Agency Owner') : 'On the team'
+  const join = useTeamJoin()
   let i = 3
 
   return (
@@ -448,114 +419,129 @@ export default function Billing() {
         {face && nextCharge && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{nextCharge.big}</b><span>{nextCharge.sub}</span></div>}
       </section>
 
-      {/* Fresh leads: monthly fee, daily lead spend + 10%, paid 4 days ahead, the go-live day, spend and pause */}
-      {(leads || lds.kind === 'starting') && (
-        <Product k="leads" icon={PhoneIncoming} tone="blue" title="Fresh leads" i={i++} className="fx-s12 b48-fresh"
-          sub={`${money(tier.monthly)} a month + your daily lead spend, plus the ${feeWords} (10%)`}
-          chip={teamPays('leads_monthly') ? paidChip(team) : b.cancel ? <Chip tone="mute">Ending {b.cancel.on}</Chip> : b.paused ? <Chip tone="mute">Paused</Chip> : unpaid ? <Chip tone="rose">Fix card</Chip> : stateChip(lds, 'Running')}>
-          <div className="b48-fresh-body">
-            <div className="b48-fresh-main">
-              <Stats items={[
-                { k: 'monthly', label: 'Monthly fee', value: teamPays('leads_monthly') ? 'Team pays' : money(tier.monthly), unit: teamPays('leads_monthly') ? '' : ' / mo', money: true, small: b.nextBill ? `Next on ${b.nextBill}` : 'Each month' },
-                { k: 'spend', label: 'Daily lead spend', value: money(daily), unit: ' / day', money: true, small: <>+ {money2(nightlyFor('paid', daily).fee)} {feeWords} <DeskInfo rate={LEAD_FEE} label="" /></> },
-                { k: 'month', label: 'About a month', value: money(spendM), money: true, small: 'Lead spend + booking desk' },
-              ]} />
-              {b.pending && <p className="b48-note" data-row="pending">{b.pending.starts}</p>}
-              <dl className="b48-facts">
-                <div data-row="states"><dt><MapPin size={14} aria-hidden="true" />Your states</dt><dd>{statesText(st.states)}{st.waiting ? ` · changing ${stateDayWords(st.waiting.starts)}` : ''}</dd></div>
-                <div data-row="hours"><dt><Clock3 size={14} aria-hidden="true" />Your hours</dt><dd>{liveHoursText(b.take.hours)}</dd></div>
-              </dl>
-              <div className="tp-row tp-wrap b48-acts">
-                <button type="button" className="tp-primary fx-accent" data-act="spend" onClick={() => setPanel('spend')}><SlidersHorizontal size={15} />Change daily spend</button>
-                {b.paused
-                  ? <button type="button" className="tp-btn ov-ghost" onClick={() => { resume(); note('Resumed. New leads start tomorrow') }}><PlayCircle size={15} />Resume</button>
-                  : <button type="button" className="tp-btn ov-ghost" data-act="pause" onClick={() => setPanel('pause')} disabled={!!b.cancel}><PauseCircle size={15} />Pause</button>}
-                <button type="button" className="tp-btn ov-ghost" data-open="states" onClick={() => setPanel('states')}><MapPin size={15} />Your states</button>
-                <Link to={`${paths.settings()}?tab=calls`} className="tp-btn ov-ghost"><Clock3 size={15} />Your hours</Link>
-                {lds.kind === 'ending' && <button type="button" className="tp-btn ov-ghost" onClick={() => manage('leads')} data-keep="leads">Keep Fresh leads</button>}
-                {lds.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => manage('leads')} data-manage="leads">Remove Fresh leads</button>}
+      {/* P1180 (Brayden, Dec 14): one Products list of full-width banners, always in this order. The ones you have are in
+          their colour with the key facts and their main button; the rest are grayed out with one action. */}
+      <section className="fx-s12 b80-products" aria-label="Products">
+        <header className="b80-head"><h2>Products</h2><p>{nothing ? 'Start what you need. Pay only for what you use, stop any time.' : 'In colour: what you have. Grayed out: what you can add.'}</p></header>
+
+        {/* Dialer + Text campaign, with uploads */}
+        <Banner k="dialer" tone="violet" icon={PhoneOutgoing} title={PLAN_NAME} i={i++} on={dialHas}
+          chip={dialHas ? (week?.team ? paidChip(week.team) : week?.status === 'canceling' ? <Chip tone="mute">Ends {shortDay(dsub.cancel_at)}</Chip> : week?.status === 'past_due' ? <Chip tone="rose">Card declined</Chip> : dialerOn ? <OnChip /> : <Chip tone="mute">Dialer off</Chip>) : null}
+          line={dialerOn ? `Every ${week.day} · uploading leads included, no charge per appointment` : own ? `Uploading is free. Start the ${PLAN_NAME} to run campaigns` : `${dUsd(weekCents(dial?.price || {}))} a week · ${includesLine(dial?.price || {})} · uploading leads included`}
+          facts={dialerOn ? [
+            { k: 'price', label: 'Price', value: week.team ? 'Team pays' : `${money2(week.price)} / week`, money: !week.team },
+            { k: 'includes', label: 'Included', value: includesLine(dial?.price || {}) },
+            { k: 'next', label: week.status === 'canceling' ? 'Ends' : 'Next charge', value: week.status === 'canceling' ? shortDay(dsub.cancel_at) : `${week.day}, ${shortDay(dsub.period_end)}` },
+            { k: 'usage', label: 'This week', value: du.line },
+          ] : null}
+          actions={dialHas
+            ? <>
+              <button type="button" className="tp-primary fx-accent" disabled={listBusy} onClick={startList} data-import="own"><Upload size={15} aria-hidden="true" />Import leads</button>
+              {dialerOn
+                ? <Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} aria-hidden="true" />Open the Dialer</Link>
+                : dial && !dial.unavailable && <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer">Start</Link>}
+              {rxs.kind === 'on' && canRemove(b, 'reactivation') && <button type="button" className="pr-quiet" onClick={() => manage('reactivation')} data-manage="reactivation">Remove uploaded leads</button>}
+            </>
+            : dial && !dial.unavailable ? <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer">Start</Link> : null} />
+
+        {/* Fresh leads: monthly fee, daily lead spend + 10%, paid 4 days ahead, the go-live day, spend and pause */}
+        {leadsHas ? (
+          <Banner k="leads" tone="blue" icon={PhoneIncoming} title="Fresh leads" i={i++} on
+            chip={teamPays('leads_monthly') ? paidChip(team) : b.cancel ? <Chip tone="mute">Ending {b.cancel.on}</Chip> : b.paused ? <Chip tone="mute">Paused</Chip> : unpaid ? <Chip tone="rose">Fix card</Chip> : stateChip(lds)}
+            line={`${money(tier.monthly)} a month + your daily lead spend, plus the ${feeWords} (10%)`}
+            facts={[
+              { k: 'monthly', label: 'Monthly fee', value: teamPays('leads_monthly') ? 'Team pays' : `${money(tier.monthly)} / mo`, money: !teamPays('leads_monthly') },
+              { k: 'spend', label: 'Daily lead spend', value: `${money(daily)} / day`, money: true },
+              { k: 'next', label: 'Next charge', value: night ? 'Tonight' : b.nextBill || 'Each month' },
+            ]}
+            actions={<button type="button" className="tp-primary fx-accent" data-act="spend" onClick={() => setPanel('spend')}><SlidersHorizontal size={15} />Change daily spend</button>}>
+            <div className="b48-fresh-body b80-body">
+              <div className="b48-fresh-main">
+                {b.pending && <p className="b48-note" data-row="pending">{b.pending.starts}</p>}
+                <dl className="b48-facts">
+                  <div data-row="month"><dt><Wallet size={14} aria-hidden="true" />About a month</dt><dd className="tp-money">{money(spendM)} <small>lead spend + booking desk <DeskInfo rate={LEAD_FEE} label="" /></small></dd></div>
+                  <div data-row="states"><dt><MapPin size={14} aria-hidden="true" />Your states</dt><dd>{statesText(st.states)}{st.waiting ? ` · changing ${stateDayWords(st.waiting.starts)}` : ''}</dd></div>
+                  <div data-row="hours"><dt><Clock3 size={14} aria-hidden="true" />Your hours</dt><dd>{liveHoursText(b.take.hours)}</dd></div>
+                </dl>
+                <div className="tp-row tp-wrap b48-acts">
+                  {b.paused
+                    ? <button type="button" className="tp-btn ov-ghost" onClick={() => { resume(); note('Resumed. New leads start tomorrow') }}><PlayCircle size={15} />Resume</button>
+                    : <button type="button" className="tp-btn ov-ghost" data-act="pause" onClick={() => setPanel('pause')} disabled={!!b.cancel}><PauseCircle size={15} />Pause</button>}
+                  <button type="button" className="tp-btn ov-ghost" data-open="states" onClick={() => setPanel('states')}><MapPin size={15} />Your states</button>
+                  <Link to={`${paths.settings()}?tab=calls`} className="tp-btn ov-ghost"><Clock3 size={15} />Your hours</Link>
+                  {lds.kind === 'ending' && <button type="button" className="tp-btn ov-ghost" onClick={() => manage('leads')} data-keep="leads">Keep Fresh leads</button>}
+                  {lds.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => manage('leads')} data-manage="leads">Remove Fresh leads</button>}
+                </div>
+              </div>
+              <div className="b48-fresh-ahead">
+                <h3 className="b48-h3">Paid ahead</h3>
+                {/* P1135: until the first live day, the day the leads start (the day only, never a time) */}
+                <GoLiveNote />
+                {n && <PaidAhead days={n.ahead} />}
+                <p className="pb-note">{aheadLine(SETTINGS.daysAhead)} Each evening we charge one more day, {SETTINGS.daysAhead} days out. If a card is declined, the paid days still run; a day that isn{'’'}t paid by the time it starts brings no new leads. Spend a day didn{'’'}t use comes off the next charge.</p>
+                {b.paused && <div className="sp-paused"><b>Paused {b.paused.until ? `until ${b.paused.until}` : 'until you resume'}</b><small>{b.paused.until ? 'It resumes by itself. We remind you 2 days before.' : 'New leads start the day after you resume.'}</small>
+                  {b.paused.until && <span className="tp-row tp-wrap"><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('pause')}>Extend</button></span>}</div>}
+                {b.cancel && <div className="sp-paused"><b>{monthlyNames || 'Everything'} end {b.cancel.on}</b><small>Changed your mind? Nothing stops until then.</small><button type="button" className="tp-primary fx-accent fx-self" onClick={() => { keepPlan(); note('Welcome back. Nothing changes') }}>Keep everything</button></div>}
               </div>
             </div>
-            <div className="b48-fresh-ahead">
-              <h3 className="b48-h3">Paid ahead</h3>
-              {/* P1135: until the first live day, the day the leads start (the day only, never a time) */}
-              <GoLiveNote />
-              {n && <PaidAhead days={n.ahead} />}
-              <p className="pb-note">{aheadLine(SETTINGS.daysAhead)} Each evening we charge one more day, {SETTINGS.daysAhead} days out. If a card is declined, the paid days still run; a day that isn{'’'}t paid by the time it starts brings no new leads. Spend a day didn{'’'}t use comes off the next charge.</p>
-              {b.paused && <div className="sp-paused"><b>Paused {b.paused.until ? `until ${b.paused.until}` : 'until you resume'}</b><small>{b.paused.until ? 'It resumes by itself. We remind you 2 days before.' : 'New leads start the day after you resume.'}</small>
-                {b.paused.until && <span className="tp-row tp-wrap"><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('pause')}>Extend</button></span>}</div>}
-              {b.cancel && <div className="sp-paused"><b>{monthlyNames || 'Everything'} end {b.cancel.on}</b><small>Changed your mind? Nothing stops until then.</small><button type="button" className="tp-primary fx-accent fx-self" onClick={() => { keepPlan(); note('Welcome back. Nothing changes') }}>Keep everything</button></div>}
-            </div>
-          </div>
-        </Product>
-      )}
+          </Banner>
+        ) : (
+          // P1161: Fresh leads stay Coming soon (no way to buy) until admin opens them.
+          <Banner k="leads" tone="blue" icon={PhoneIncoming} title="Fresh leads" i={i++} on={false}
+            line={freshOpen ? `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup` : FRESH_SOON_LINE}
+            actions={freshOpen ? <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads">Start</button> : <span data-soon="leads"><Chip tone="mute">{FRESH_SOON}</Chip></span>} />
+        )}
 
-      {/* Uploaded leads: per appointment or hot lead, this month's count and total */}
-      {(own || rxs.kind === 'starting') && (
-        <Product k="own" icon={Upload} tone="teal" title="Uploaded leads" i={i++} className={half('own')}
-          sub={`Free to upload. Campaigns run on the ${PLAN_NAME}, no charge per appointment`}
-          chip={stateChip(rxs)}>
-          <Stats items={[
-            { k: 'price', label: 'Each appointment or hot lead', value: '$0', money: true, small: `Included in the ${PLAN_NAME}` },
-            { k: 'plan', label: PLAN_NAME, value: week ? 'On' : 'Off', small: week ? `Every ${week.day}` : 'Start it to run campaigns' },
-          ]} />
-          <div className="tp-row tp-wrap b48-acts">
-            <button type="button" className="tp-primary fx-accent" disabled={listBusy} onClick={startList} data-import="own"><Upload size={15} aria-hidden="true" />Import leads</button>
-            {rxs.kind === 'on' && canRemove(b, 'reactivation') && <button type="button" className="pr-quiet" onClick={() => manage('reactivation')} data-manage="reactivation">Remove uploaded leads</button>}
-          </div>
-        </Product>
-      )}
+        {/* Servicing: monthly + blocks of 100, client count */}
+        {svcHas ? (
+          <Banner k="servicing" tone="green" icon={ShieldCheck} title="Servicing" i={i++} on
+            chip={teamPays('servicing') ? paidChip(team) : stateChip(svs)}
+            line={`${money(svcP.base)} a month up to ${PRICES.servicingBase} clients, then ${money(svcP.blockPrice)} for each extra ${svcP.step}`}
+            facts={[
+              { k: 'monthly', label: 'Monthly', value: teamPays('servicing') ? 'Team pays' : `${money(svcP.total)} / mo`, money: !teamPays('servicing') },
+              { k: 'next', label: 'Next bill', value: nextBill || 'Each month' },
+              { k: 'clients', label: 'Clients', value: svcP.room ? `${svcP.clients} of ${svcP.room}` : `${svcP.clients}` },
+            ]}
+            actions={<>
+              <Link to={paths.clients()} className="tp-primary fx-accent"><Users size={15} />Your clients</Link>
+              <button type="button" className="tp-btn ov-ghost" onClick={() => manage('servicing')} data-manage="servicing">{svs.kind === 'ending' ? 'Keep Servicing' : 'Manage'}</button>
+            </>}>
+            {svcP.room && <Meter value={svcP.clients} of={svcP.room} label={`${svcP.clients} of ${svcP.room} clients`} level={svcP.clients >= svcP.room ? 'warn' : 'ok'} />}
+          </Banner>
+        ) : (
+          // P1011: Servicing is Coming soon (no way to start it) until admin opens it.
+          <Banner k="servicing" tone="green" icon={ShieldCheck} title="Servicing" i={i++} on={false}
+            line={svcOpen ? `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}` : SERVICING_SOON_LINE}
+            actions={svcOpen ? <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing">Start</button> : <span data-soon="servicing"><Chip tone="mute">{SERVICING_SOON}</Chip></span>} />
+        )}
 
-      {/* Servicing: monthly + blocks of 100, client count */}
-      {(svc || svs.kind === 'starting') && (
-        <Product k="servicing" icon={ShieldCheck} tone="green" title="Servicing" i={i++} className={half('servicing')}
-          sub={`${money(svcP.base)} a month up to ${PRICES.servicingBase} clients, then ${money(svcP.blockPrice)} for each extra ${svcP.step}`}
-          chip={teamPays('servicing') ? paidChip(team) : stateChip(svs)}>
-          <Stats items={[
-            { k: 'monthly', label: 'Monthly', value: teamPays('servicing') ? 'Team pays' : money(svcP.total), unit: teamPays('servicing') ? '' : ' / mo', money: true, small: svcP.blocks ? `${money(svcP.base)} + ${svcP.blocks} × ${money(svcP.blockPrice)}` : 'No extra blocks' },
-            { k: 'clients', label: 'Clients', value: svcP.clients, small: svcP.room ? `Room for ${svcP.room} at this price` : 'All your clients' },
-          ]} />
-          {svcP.room && <Meter value={svcP.clients} of={svcP.room} label={`${svcP.clients} of ${svcP.room} clients`} level={svcP.clients >= svcP.room ? 'warn' : 'ok'} />}
-          <div className="tp-row tp-wrap b48-acts">
-            <button type="button" className="tp-btn ov-ghost" onClick={() => manage('servicing')} data-manage="servicing">{svs.kind === 'ending' ? 'Keep Servicing' : 'Change'}</button>
-            <Link to={paths.clients()} className="tp-btn ov-ghost"><Users size={15} />Your clients</Link>
-          </div>
-        </Product>
-      )}
-
-      {/* Team / agency: who pays for what (P1120 team prices, P1131 agencies) */}
-      {(
-        <section className="fx-tile fx-s12 b48-team" style={{ '--i': i++ }} aria-label="Team">
-          <header className="fx-tile-h"><span className="b48-ic is-blue"><Users size={17} aria-hidden="true" /></span><span className="tp-grow"><h2>Team</h2><p>{teamTab.show ? 'What your team costs you. Agents, invites and what you pay for are in the Team tab.' : team ? `Who pays for what: ${team} or you` : myTeam?.leader && myTeam?.team?.kind === 'house' ? `You lead ${myTeam.team.name}. No team fee.` : 'Your team, or start your own'}</p></span></header>
-          {team && (
-            <ul className="b48-who" aria-label="Who pays">
-              {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', PLAN_NAME]].filter(Boolean).map(([k, label]) => (
-                <li key={k} data-pays={k}><span className="tp-grow">{label}</span>{teamPays(k) ? <Chip tone="blue">{team}</Chip> : <Chip tone="mute">You</Chip>}</li>
-              ))}
-            </ul>
-          )}
-          {teamTab.show
-            ? <TeamMoneyLines />
-            : <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /><StartTeamCard /></div>}
-        </section>
-      )}
-
-      {/* What they don't have yet, one Add each */}
-      {adds.length > 0 && (
-        <section className="fx-tile fx-s12 b48-add" style={{ '--i': i++ }} aria-label="Add a product">
-          <header className="fx-tile-h"><span className="tp-grow"><h2>{nothing ? 'Start something' : 'Add a product'}</h2><p>Pay only for what you use. Nothing to sign; stop any time.</p></span></header>
-          <ul className="b48-adds">
-            {adds.map(a => (
-              <li key={a.k} data-add-row={a.k}>
-                <span className={`b48-ic is-${a.tone}`}><a.icon size={16} aria-hidden="true" /></span>
-                <span className="tp-grow"><b>{a.title}</b><small>{a.line}</small></span>
-                {a.act}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
+        {/* Team: on a team or running one = in colour with the team facts (P1120 team prices, P1131 agencies, P1159 money
+            lines). No team (solo, or a team they owned that's off) = grayed: Request to join our team, Start your own. */}
+        {teamOn ? (
+          <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on chip={<OnChip />}
+            line={teamTab.show ? 'What your team costs you. Agents, invites and what you pay for are in the Team tab.' : team ? `Who pays for what: ${team} or you` : `You’re on ${teamName}`}
+            facts={[
+              { k: 'team', label: 'Your team', value: teamName || '–' },
+              { k: 'role', label: 'You', value: teamRole },
+              !teamTab.show && { k: 'fee', label: 'Team fee', value: 'No team fee' }, // a leader's fee line is in the money lines below
+            ]}
+            actions={teamTab.show ? <Link to={paths.team()} className="tp-primary fx-accent"><Users size={15} aria-hidden="true" />Manage</Link> : null}>
+            {team && (
+              <ul className="b48-who" aria-label="Who pays">
+                {[leads && ['leads_monthly', 'Fresh leads monthly fee'], leads && ['leads_spend', 'Fresh leads lead spend'], svc && ['servicing', 'Servicing'], dialerOn && ['dialer', PLAN_NAME]].filter(Boolean).map(([k, label]) => (
+                  <li key={k} data-pays={k}><span className="tp-grow">{label}</span>{teamPays(k) ? <Chip tone="blue">{team}</Chip> : <Chip tone="mute">You</Chip>}</li>
+                ))}
+              </ul>
+            )}
+            {teamTab.show
+              ? <TeamMoneyLines />
+              : <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /></div>}
+          </Banner>
+        ) : (
+          <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on={false} chip={join.chip} line={join.line} actions={join.actions} />
+        )}
+        {!teamOn && join.drawer}
+      </section>
       {leads && (
         <section className="fx-tile fx-s12 bl-results" id="results" style={{ '--i': i++ }} aria-label="Results">
           <header className="fx-tile-h"><span className="tp-grow"><h2>Results</h2><p>What your lead spend bought</p></span><Seg label="Range" value={range} onChange={setRange} options={[{ key: 'week', label: 'This week' }, { key: 'month', label: 'This month' }]} /></header>

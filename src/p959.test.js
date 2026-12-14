@@ -33,9 +33,12 @@ test('no reactivate wording on the agent screens', () => {
 test('Billing shows only the products the agent has, with an Add row for each of the rest (P1148)', () => {
   const b = read('src/template/screens/Billing.jsx')
   // P1148 (Brayden, Dec 11): no $0 tiles for what they don't use: each product is its own section, Add rows for the rest.
-  for (const k of ['leads', 'own', 'servicing']) assert.match(b, new RegExp(`<Product k="${k}"`), k)
+  // P1180: one Products list, a banner per product in a fixed order (in colour when they have it, grayed when not)
+  const order = ['dialer', 'leads', 'servicing', 'team'].map(k => b.indexOf(`<Banner k="${k}"`))
+  assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), String(order))
   assert.match(b, /aria-label="Weekly"/, 'P1157: the Dialer + Text campaign is the Weekly section')
-  assert.match(b, /aria-label="Add a product"/)
+  assert.match(b, /aria-label="Products"/)
+  assert.doesNotMatch(b, /aria-label="Add a product"|<Product k=/)
   assert.doesNotMatch(b, /Not on your plan|function NotOn/)
 })
 

@@ -1,0 +1,77 @@
+/* P1180 (Brayden, Dec 14) — Your to-dos: at most four cards (2×2), never a fifth or a cut-off one, and nothing that
+   scrolls inside the card while the page scrolls. Past four, "See all (N)" under them opens the full list (the P1173
+   mechanic, undoing P1175's inner scroll). The card keeps P1173's fixed size. Agent shell only. */
+.tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards { overflow: hidden; }
+.fx-ovl-seeall { flex: none; align-self: flex-start; }
+/* Four always fit the fixed card (1366x768 included): two equal rows sized by the card, each to-do a little more
+   compact here than on Leads (the action sits beside the time; the note keeps two lines, one on short screens). The
+   full note is in See all and on Leads. If the card is ever too short for two rows (cards above it), only the first
+   row shows: never a cut-off card. */
+@media (min-width: 1000px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards { grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: 0; align-content: stretch; container-type: size; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncard { min-height: 0; overflow: hidden; padding: 12px; gap: 4px; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncard > * { flex-shrink: 0; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncard > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .lc-ncard .fx-ncard-bot { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-top: 8px; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .lc-ncard .fx-ncard-bot button { width: auto; flex: 1 0 auto; }
+  @container (max-height: 300px) {
+    .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards > :nth-child(n + 3) { display: none; }
+  }
+}
+@media (min-width: 1000px) and (max-height: 919.98px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncard > p { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+/* ── Billing › Products (P1180): one full-width banner per product, in a fixed order. Have it = its own colour
+   (is-fill + the product tone: Dialer lilac, Fresh leads sky, Servicing sage, Team butter), an On chip, the key facts,
+   its main button. Don't have it = grayed out (no product colour), one action on the right. ── */
+.b48 .b80-products { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.b48 .b80-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 6px 4px 0; }
+.b48 .b80-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; color: var(--ov-hi); }
+.b48 .b80-head p { margin: 0; font-size: 13px; color: var(--ov-mute); }
+.b48 .b80-ban { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; min-width: 0; }
+.b48 .b80-ban-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; min-width: 0; }
+.b48 .b80-ic { width: 40px; height: 40px; border-radius: 13px; }
+.b48 .b80-ban.is-on .b80-ic { background: color-mix(in srgb, var(--ov-hi) 14%, transparent); color: var(--ov-hi); }
+.b48 .b80-ic.is-off { --c-f: color-mix(in srgb, var(--ov-hi) 7%, transparent); --c-i: var(--ov-mute); }
+.b48 .b80-ban-t { flex: 1 1 240px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.b48 .b80-ban-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.b48 .b80-ban-name h3 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--ov-hi); }
+.b48 .b80-ban-t > small { font-size: 13px; color: var(--ov-mid); }
+.b48 .b80-facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; min-width: 0; }
+.b48 .b80-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.b48 .b80-facts dt { font-size: 12px; font-weight: 500; color: var(--ov-mute); }
+.b48 .b80-facts dd { margin: 0; font-size: 15px; font-weight: 600; color: var(--ov-hi); white-space: nowrap; }
+.b48 .b80-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.b48 .b80-price { margin-left: 6px; font-weight: 500; opacity: .8; }
+.b48 .b80-ban .b48-meter { margin: 0; }
+.b48 .b80-ban .b48-who, .b48 .b80-ban .b48-team-cards, .b48 .b80-ban .b80-body { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--ov-hi) 14%, transparent); }
+/* Grayed out: the tile's plain surface, dashed edge, muted words; the one action keeps full strength. */
+.b48 .b80-ban.is-off { background: color-mix(in srgb, var(--ov-hi) 2.5%, transparent); border: 1px dashed color-mix(in srgb, var(--ov-hi) 18%, transparent); box-shadow: none; }
+.b48 .b80-ban.is-off .b80-ban-name h3 { color: var(--ov-mid); }
+.b48 .b80-ban.is-off .b80-ban-t > small { color: var(--ov-mute); }
+@media (max-width: 760px) {
+  .b48 .b80-ban { padding: 16px; }
+  .b48 .b80-acts { margin-left: 0; width: 100%; }
+  .b48 .b80-facts { gap: 10px 20px; }
+}
+.b48 .b80-ban .b48-teamm .tm-row { display: none; } /* Manage, top right, opens the Team tab */
+
+/* Phone app Billing › Products (P1180): the same banners, stacked. Have it = the tone's card fill and ink; don't = the
+   plain glass, dashed, muted, its one action. */
+.ma-b80 { display: flex; flex-direction: column; gap: 10px; }
+.ma-ban { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 22px; min-width: 0; }
+.ma-ban.is-on { background: var(--tcard); color: var(--tink); box-shadow: var(--ma-shadow); }
+.ma-ban.is-off { background: var(--ma-glass); border: 1px dashed var(--ma-glass-b); color: var(--ma-ink2); }
+.ma-ban-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ma-ban-h b { display: block; font-size: 15px; font-weight: 700; }
+.ma-ban-h small { display: block; font-size: 12.5px; opacity: .82; margin-top: 2px; }
+.ma-ban.is-off .ma-ban-h b { color: var(--ma-ink2); }
+.ma-ban.is-on .ma-sym { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.ma-ban.is-on .ma-tag { background: color-mix(in srgb, white 30%, transparent); color: inherit; }
+.ma-ban-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; margin: 0; }
+.ma-ban-facts dt { font-size: 11.5px; font-weight: 600; opacity: .75; }
+.ma-ban-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; }
+.ma-ban-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ma-ban-acts .ma-pillbtn { margin: 0; }
+.ma-ban .ma-spend { margin: 0; }

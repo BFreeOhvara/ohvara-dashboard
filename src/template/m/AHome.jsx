@@ -27,7 +27,6 @@ import { useAnswer } from './MClients'
 import { greeting, minutesOf, untilWords, stageOf, TONE, RESULT } from './appModel'
 import { clockNow } from '../leadLifecycle'
 import { LeadMixTile, WeekStripTile, BookTile } from './HomeTiles1002'
-import '../p1175.css'
 
 // P967 — Home: what an agent sees first. The bell (left), the ohvara wordmark, search (right); the date and hello;
 // Up next (who, when, how long until, one white Call); Later today; Needs you (the top two, one-tap answers);
@@ -227,10 +226,11 @@ export default function AHome() {
 
       <section className="ma-needs ma-rise" style={rise(3)} aria-label="Needs you">
         <div className="ma-h2"><h2>Needs you</h2><span>{items.length ? `${items.length} waiting` : 'Nothing waiting'}</span></div>
-        {/* P1175: no View all: every to-do is here and scrolls inside the card (p1175.css) */}
+        {/* P1180 (was P1175's scroll): at most four, no inner scroll; See all (N) past four opens the full list */}
         {items.length
-          ? <div className="ma-needs-scroll">{items.map(it => <NeedCard key={it.id || it.key} item={it} leads={leads} lists={lists} />)}</div>
+          ? items.slice(0, 4).map(it => <NeedCard key={it.id || it.key} item={it} leads={leads} lists={lists} />)
           : <AllClear phone line="Leads to call back, results to mark and anything else waiting on you." />}
+        {items.length > 4 && <button type="button" className="ma-pillbtn is-tone is-apricot ma-press" onClick={() => app.openSub('needs')}>See all ({items.length})<ChevronRight size={18} aria-hidden="true" /></button>}
       </section>
 
       {/* P1135: the go-live line until the first live day */}

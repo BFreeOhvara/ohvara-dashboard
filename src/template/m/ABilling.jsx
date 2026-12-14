@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useSampleBilling, useSampleActions, useDialerSide } from '../data'
+import { useSampleBilling, useSampleActions, useDialerSide, useDataSource } from '../data'
 import { useNote } from '../kit'
 import { dailyTotal, planOf, bandOf, expected, deliveredRange, rangeWords, SLIDER, LEAD_FEE } from '../spendPlan'
 import { usd } from '../motion'
@@ -14,15 +14,19 @@ import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCen
 import { useMyBills } from '../useMyBills'
 import { useFreshOpen } from '../useFreshOpen'
 import { useServicingOpen } from '../useServicingOpen'
-import { servicingAddRow, SERVICING_SOON } from '../../lib/servicing1011.js'
+import { SERVICING_SOON, SERVICING_SOON_LINE } from '../../lib/servicing1011.js'
 import { FRESH_SOON, FRESH_SOON_LINE } from '../../lib/freshLeads1161.js'
 import { paths } from '../paths'
-import { useTeamPays } from '../useAgency'
+import { useTeamPays, useAgency } from '../useAgency'
+import { useMyTeam } from '../useMyTeam'
+import { useTeamTab } from '../useTeamPage'
+import { useTeamJoin } from '../teamJoin1180'
+import '../p1180.css'
 import { paysFor } from '../../lib/agency1131.js'
 import Billing from '../screens/Billing'
 import { GoLiveNote } from '../GoLive1135'
 import { aheadLine } from '../../lib/liveDay'
-import { CreditCard, Receipt, CalendarClock, PhoneIncoming, PhoneOutgoing, ShieldCheck, Upload, Users, Plus } from 'lucide-react'
+import { CreditCard, Receipt, PhoneIncoming, PhoneOutgoing, ShieldCheck, Users, UserPlus, Upload } from 'lucide-react'
 import { useApp, SubPage, Row } from './AppKit'
 import '../bill1148.css'
 
@@ -42,12 +46,27 @@ export default function ABilling({ root = false, nested }) {
 }
 
 const Sym = ({ tone, icon: Icon }) => <span className={`ma-sym is-${tone}`}><Icon size={16} aria-hidden="true" /></span>
+// P1180: one product's banner on the phone. facts: [[label, value]].
+function PBan({ k, tone, icon, title, on, chip, line, facts, actions, children }) {
+  return (
+    <section className={`ma-ban ma-rise ${on ? `is-on is-${tone}` : 'is-off'}`} data-product={k} data-on={on ? 'yes' : 'no'} aria-label={title}>
+      <div className="ma-ban-h"><Sym tone={on ? tone : 'stone'} icon={icon} /><span className="ma-grow"><b>{title}</b>{line && <small>{line}</small>}</span>{chip || null}</div>
+      {facts && <dl className="ma-ban-facts">{facts.filter(Boolean).map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>}
+      {children}
+      {actions ? <div className="ma-ban-acts">{actions}</div> : null}
+    </section>
+  )
+}
 
 function BillingSummary({ app, native }) {
   const { data: b } = useSampleBilling()
   const { setSpend } = useSampleActions()
   const { has, picked } = useProducts()
   const pays = useTeamPays()
+  const real = useDataSource() === 'real'
+  const { data: myTeam } = useMyTeam()
+  const { data: agency } = useAgency()
+  const teamTab = useTeamTab()
   const { data: dial } = useDialerSide().useDialer()
   const note = useNote()
   const money = usd()
@@ -85,15 +104,11 @@ function BillingSummary({ app, native }) {
   const full = q => app.open(`${window.location.pathname}?full=1${q ? `&${q}` : ''}`)
   const save = () => { setSpend({ daily }); note('Lead spend saved. It starts with the next day not yet paid') }
   const foot = changed && !native ? <><button type="button" className="ma-btn is-soft is-grow is-tall ma-press" onClick={() => setDaily(saved)}>Undo</button><button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={save}>Save {money(daily)} a day</button></> : null
-  const adds = [
-    !own && { k: 'own', icon: Upload, tone: 'butter', title: 'Uploaded leads', sub: `Free to upload · runs on the ${PLAN_NAME}`, q: 'add=reactivation' },
-    // P1161: Coming soon, nothing to tap, until admin opens Fresh leads.
-    !leads && (freshOpen ? { k: 'leads', icon: PhoneIncoming, tone: 'sky', title: 'Fresh leads', sub: `${money(tier.monthly)} a month + your daily lead spend (+10%)`, q: 'add=leads' }
-      : { k: 'leads', icon: PhoneIncoming, tone: 'sky', title: 'Fresh leads', sub: FRESH_SOON_LINE, soon: true }),
-    // P1011: Coming soon, nothing to tap, until admin opens Servicing.
-    !svc && servicingAddRow(svcOpen, { k: 'servicing', icon: ShieldCheck, tone: 'sage', title: 'Servicing', sub: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients`, q: 'add=servicing' }),
-    !dsub && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'apricot', title: PLAN_NAME, sub: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})}`, to: paths.dialer() },
-  ].filter(Boolean)
+  // P1180: the banners (same order and rules as the desktop's Products).
+  const dialHas = !!dsub || own
+  const teamOn = teamTab.show || !!team || !!(real && myTeam?.team)
+  const teamName = team || myTeam?.team?.name || (agency?.team && !agency.member ? agency.team.name : '') || ''
+  const join = useTeamJoin({ canPay: false })
   return (
     <SubPage big title="Billing" line={names} foot={foot}>
       <div className={`ma-paybar ma-rise${b.payment?.failed ? ' is-bad' : ''}`}>
@@ -119,59 +134,86 @@ function BillingSummary({ app, native }) {
         ))}
       </div>
 
-      {leads && <>
-        <p className="ma-cap is-out">Fresh leads</p>
-        <GoLiveNote className="is-phone ma-rise" />
-        <div className="ma-spend ma-rise">
-          <div className="ma-spend-top"><span>Daily lead spend</span><small>charged each night</small></div>
-          <b className="ma-spend-big"><span className="tp-money">{money(daily)}</span><em> a day</em></b>
-          <input className="ma-range" type="range" min={Math.min(lo, saved)} max={Math.max(hi, saved)} step={SLIDER.step} value={daily} disabled={native}
-            onChange={e => setDaily(Number(e.target.value))} aria-label="Daily lead spend" style={{ '--p': `${((daily - Math.min(lo, saved)) / Math.max(1, Math.max(hi, saved) - Math.min(lo, saved))) * 100}%` }} />
-          <span className="ma-spend-est">About {est} appointments or live calls a week</span>
-          <small className="ma-spend-fine">{aheadLine(SETTINGS.daysAhead)} Plus the 10% booking desk.</small>
-          {native && <small className="ma-spend-fine">{NATIVE_BILLING_TEXT}</small>}
-        </div>
-        <div className="ma-glass ma-list" data-block="leads">
-          <div className="ma-row"><Sym tone="sky" icon={PhoneIncoming} /><span className="ma-grow"><b>Monthly fee</b><small>{teamPays('leads_monthly') ? `Paid by ${team}` : b.nextBill ? `Next on ${b.nextBill}` : 'Each month'}</small></span><span className="ma-val tp-money">{teamPays('leads_monthly') ? '$0' : `${money(tier.monthly)}/mo`}</span></div>
-          <div className="ma-row"><Sym tone="stone" icon={CalendarClock} /><span className="ma-grow"><b>{b.paused ? 'Paused' : 'Next charge'}</b><small>{b.paused ? 'No lead spend while paused' : `Tonight · lead spend for ${b.nightNow?.forDay || 'the next day'}`}</small></span><span className="ma-val tp-money">{b.paused ? '–' : cents(b.nightNow?.tonight?.total || 0)}</span></div>
-        </div>
-      </>}
+      {/* P1180 (Brayden, Dec 14): one Products list, the same banners as the desktop, stacked. In colour: what you have
+          (key facts, main button). Grayed out: what you can add (one action). Phone app: nothing is paid for here (P775). */}
+      <p className="ma-cap is-out">Products</p>
+      <div className="ma-b80">
+        <PBan k="dialer" tone="apricot" icon={PhoneOutgoing} title={PLAN_NAME} on={dialHas}
+          chip={dialHas && <span className="ma-tag">{week?.team ? `Paid by ${week.team}` : week?.status === 'canceling' ? `Ends ${shortDay(dsub.cancel_at)}` : dsub ? 'On' : 'Dialer off'}</span>}
+          line={dsub ? `Every ${week.day} · uploading leads included` : own ? `Uploading is free. Start the ${PLAN_NAME} to run campaigns` : `${dUsd(weekCents(dial?.price || {}))} a week · ${includesLine(dial?.price || {})}`}
+          facts={dsub ? [
+            ['Price', week.team ? 'Team pays' : `${cents(week.price)} / week`],
+            [week.status === 'canceling' ? 'Ends' : 'Next charge', week.status === 'canceling' ? shortDay(dsub.cancel_at) : `${week.day}, ${shortDay(dsub.period_end)}`],
+            ['This week', du.line],
+          ] : null}
+          actions={dsub
+            ? <><button type="button" className="ma-pillbtn is-sm is-tone is-apricot ma-press" onClick={() => app.openSub('import')} data-import="own"><Upload size={16} aria-hidden="true" />Import leads</button><button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.open(paths.dialer())}><PhoneOutgoing size={16} aria-hidden="true" />Open the Dialer</button></>
+            : !native && dial && !dial.unavailable && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.open(paths.dialer())} data-add="dialer">Start</button>} />
 
-      {own && <>
-        <p className="ma-cap is-out">Uploaded leads</p>
-        <div className="ma-glass ma-list" data-block="own">
-          <div className="ma-row"><Sym tone="butter" icon={Upload} /><span className="ma-grow"><b>No charge per appointment</b><small>{`Included in the ${PLAN_NAME}`}</small></span></div>
-        </div>
-      </>}
+        {leads ? (
+          <PBan k="leads" tone="sky" icon={PhoneIncoming} title="Fresh leads" on
+            chip={<span className="ma-tag">{teamPays('leads_monthly') ? `Paid by ${team}` : b.paused ? 'Paused' : 'On'}</span>}
+            line={`${money(tier.monthly)} a month + your daily lead spend (+10%)`}
+            facts={[
+              ['Monthly fee', teamPays('leads_monthly') ? 'Team pays' : `${money(tier.monthly)}/mo`],
+              [b.paused ? 'Paused' : 'Next charge', b.paused ? 'No lead spend' : `Tonight · ${cents(b.nightNow?.tonight?.total || 0)}`],
+            ]}>
+            <GoLiveNote className="is-phone" />
+            <div className="ma-spend">
+              <div className="ma-spend-top"><span>Daily lead spend</span><small>charged each night</small></div>
+              <b className="ma-spend-big"><span className="tp-money">{money(daily)}</span><em> a day</em></b>
+              <input className="ma-range" type="range" min={Math.min(lo, saved)} max={Math.max(hi, saved)} step={SLIDER.step} value={daily} disabled={native}
+                onChange={e => setDaily(Number(e.target.value))} aria-label="Daily lead spend" style={{ '--p': `${((daily - Math.min(lo, saved)) / Math.max(1, Math.max(hi, saved) - Math.min(lo, saved))) * 100}%` }} />
+              <span className="ma-spend-est">About {est} appointments or live calls a week</span>
+              <small className="ma-spend-fine">{aheadLine(SETTINGS.daysAhead)} Plus the 10% booking desk.</small>
+              {native && <small className="ma-spend-fine">{NATIVE_BILLING_TEXT}</small>}
+            </div>
+          </PBan>
+        ) : (
+          // P1161: Coming soon, nothing to tap, until admin opens Fresh leads.
+          <PBan k="leads" tone="sky" icon={PhoneIncoming} title="Fresh leads" on={false}
+            line={freshOpen ? `${money(tier.monthly)} a month + your daily lead spend (+10%)` : FRESH_SOON_LINE}
+            chip={!freshOpen && <span className="ma-tag" data-soon="leads">{FRESH_SOON}</span>}
+            actions={freshOpen && !native && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full('add=leads')} data-add="leads">Start</button>} />
+        )}
 
-      {svc && <>
-        <p className="ma-cap is-out">Servicing</p>
-        <div className="ma-glass ma-list" data-block="servicing">
-          <div className="ma-row"><Sym tone="sage" icon={ShieldCheck} /><span className="ma-grow"><b>Monthly</b><small>{teamPays('servicing') ? `Paid by ${team}` : svcP.blocks ? `${money(svcP.base)} + ${svcP.blocks} × ${money(svcP.blockPrice)} per extra ${svcP.step}` : `Up to ${PRICES.servicingBase} clients`}</small></span><span className="ma-val tp-money">{teamPays('servicing') ? '$0' : `${money(svcP.total)}/mo`}</span></div>
-          <div className="ma-row"><span className="ma-grow"><b>{svcP.clients} clients</b><small>{svcP.room ? `Room for ${svcP.room} at this price` : 'All your clients'}</small></span></div>
-        </div>
-      </>}
+        {svc ? (
+          <PBan k="servicing" tone="sage" icon={ShieldCheck} title="Servicing" on
+            chip={<span className="ma-tag">{teamPays('servicing') ? `Paid by ${team}` : 'On'}</span>}
+            line={svcP.blocks ? `${money(svcP.base)} + ${svcP.blocks} × ${money(svcP.blockPrice)} per extra ${svcP.step}` : `Up to ${PRICES.servicingBase} clients`}
+            facts={[
+              ['Monthly', teamPays('servicing') ? 'Team pays' : `${money(svcP.total)}/mo`],
+              ['Clients', svcP.room ? `${svcP.clients} of ${svcP.room}` : `${svcP.clients}`],
+            ]}
+            actions={<button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.goTab('clients')}><Users size={16} aria-hidden="true" />Your clients</button>} />
+        ) : (
+          // P1011: Coming soon, nothing to tap, until admin opens Servicing.
+          <PBan k="servicing" tone="sage" icon={ShieldCheck} title="Servicing" on={false}
+            line={svcOpen ? `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients` : SERVICING_SOON_LINE}
+            chip={!svcOpen && <span className="ma-tag" data-soon="servicing">{SERVICING_SOON}</span>}
+            actions={svcOpen && !native && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full('add=servicing')} data-add="servicing">Start</button>} />
+        )}
 
-      {team && <>
-        <p className="ma-cap is-out">Team</p>
-        <div className="ma-glass ma-list" data-block="team">
-          <div className="ma-row"><Sym tone="sky" icon={Users} /><span className="ma-grow"><b>{team}</b><small>{(pays.items || []).length ? 'Pays for some of your products' : 'Agency prices on everything'}</small></span></div>
-        </div>
-      </>}
+        {teamOn ? (
+          <PBan k="team" tone="butter" icon={Users} title="Team" on chip={<span className="ma-tag">On</span>}
+            line={teamTab.show ? `You ${teamTab.kind === 'house' ? 'lead' : 'run'} ${teamName || 'your team'}` : team ? `${team} pays for some of your products` : `You’re on ${teamName}`}
+            facts={[['Your team', teamName || '–'], ['You', teamTab.show ? (teamTab.kind === 'house' ? 'Team Leader' : 'Agency Owner') : 'On the team'], !(teamTab.show && teamTab.kind !== 'house') && ['Team fee', 'No team fee']]}
+            actions={teamTab.show && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.openSub('team')}><Users size={16} aria-hidden="true" />Manage</button>} />
+        ) : (
+          <PBan k="team" tone="butter" icon={Users} title="Team" on={false} line={join.line} chip={join.request && <span className="ma-tag">Request sent</span>}
+            actions={<>
+              {join.request
+                ? <button type="button" className="ma-pillbtn is-sm ma-press" disabled={join.busy} onClick={join.cancel} data-team-act="cancel">Cancel request</button>
+                : <button type="button" className="ma-pillbtn is-sm is-tone is-butter ma-press" disabled={join.busy} onClick={join.ask} data-team-act="join"><UserPlus size={16} aria-hidden="true" />Request to join our team</button>}
+              {!native && join.canStart && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()} data-team-act="start">{join.startWord}</button>}
+            </>} />
+        )}
+      </div>
 
       <p className="ma-cap is-out">Card</p>
       <div className="ma-glass ma-list">
         <div className="ma-row"><Sym tone="sky" icon={CreditCard} /><span className="ma-grow"><b>{b.card?.onFile === false ? 'No card' : `${b.card?.brand || 'Card'} ${b.card?.last4 || ''}`.trim()}</b><small>{b.payment?.failed ? 'Declined. Fix it to keep leads coming' : 'Shows as OHVARA LEADS'}</small></span>{!native && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()}>Update</button>}</div>
       </div>
-
-      {adds.length > 0 && !native && <>
-        <p className="ma-cap is-out">{nothing ? 'Start something' : 'Add a product'}</p>
-        <div className="ma-glass ma-list" data-block="add">
-          {adds.map(a => (a.soon
-            ? <Row key={a.k} className="is-soon" chev={false} lead={<Sym tone={a.tone} icon={a.icon} />} title={a.title} sub={a.sub} right={<span className="ma-tag" data-soon={a.k}>{a.k === 'servicing' ? SERVICING_SOON : FRESH_SOON}</span>} />
-            : <Row key={a.k} onClick={() => (a.to ? app.open(a.to) : full(a.q))} lead={<Sym tone={a.tone} icon={a.icon} />} title={a.title} sub={a.sub} right={<Plus size={16} aria-hidden="true" />} />))}
-        </div>
-      </>}
 
       {rows.filter(c => !c.tonight).length > 0 && <>
         <p className="ma-cap is-out">Recent charges</p>
@@ -185,8 +227,6 @@ function BillingSummary({ app, native }) {
       <p className="ma-cap is-out">Change something</p>
       <div className="ma-glass ma-list">
         <Row onClick={() => full()} title="Products, card and charges" sub={native ? NATIVE_BILLING_TEXT : 'Change spend, pause, add or remove products, update card'} />
-        {/* P1131: start your own team (Agency) or see what your team pays for you, on the full Billing page. */}
-        {!native && <Row onClick={() => full()} title="Your team" sub="Build your own team, or see what your team pays for" />}
       </div>
     </SubPage>
   )

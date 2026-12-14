@@ -465,7 +465,10 @@ const SAMPLE_LAUNCH = {
 function useLaunchSample() { return ok(SAMPLE_LAUNCH) }
 function useSettingsSample() { const s = useStore(); return ok(s.settings) }
 // P910: Your to-dos (calls to mark, the monthly check) and, apart, billing notices (a declined card: Fix card).
-function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: needsYouNow({ leads: s.leads, checks: canServe(pickedOf(s.billing)) ? checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS) : [], toSubmit: canServe(pickedOf(s.billing)) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
+// P1180: ?todos=N previews N to-dos (0, 3, 4, 5+) on the sample portal.
+const todosParam = () => { const n = Number(param('todos')); return param('todos') != null && Number.isFinite(n) ? n : null }
+const capTodos = now => { const n = todosParam(); return n == null || !now.length ? now : Array.from({ length: n }, (_, i) => ({ ...now[i % now.length], id: `${now[i % now.length].id}-${i}` })) }
+function useNeedsSample() { const s = useStore(); return ok(useMemo(() => ({ now: capTodos(needsYouNow({ leads: s.leads, checks: canServe(pickedOf(s.billing)) ? checkLists(clientsOf(s), SAMPLE_NOW.slice(0, 10), CHECK_DEFAULTS) : [], toSubmit: canServe(pickedOf(s.billing)) ? unsubmittedSales(s.leads, s.clients) : [] }, SAMPLE_NOW)), fyi: forYourInfo(s), notices: billingNeeds(s.billing) }), [s])) }
 function useSignupSample() {
   return useMemo(() => ok({
     covers: ['Booked appointments and live calls, at a daily spend you set', 'An AI caller that calls every new lead within seconds and books them on your calendar', 'Servicing that keeps your policies on the books', 'Your own portal and phone app'],
