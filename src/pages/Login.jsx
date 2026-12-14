@@ -162,7 +162,7 @@ export default function Login() {
     const r = parseAuthReturn(window.location.href)
     if (r?.error) {
       try { window.history.replaceState(null, '', window.location.pathname) } catch { /* fine */ }
-      return oauthErrorText(r.error)
+      return oauthErrorText(r.error, { invite: !!pendingInviteToken() })
     }
     return takeOauthError()
   })

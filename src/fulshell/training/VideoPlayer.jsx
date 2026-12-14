@@ -15,9 +15,11 @@ const PREFS = 'ful-training-video-prefs:v1'
 const loadPrefs = () => { try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); return { cc: p.cc !== false } } catch { return { cc: true } } }
 const AHEAD = 0.75 // a little past the furthest point is just playback catching up
 const FORWARD_KEYS = new Set(['ArrowRight', 'End', 'PageDown', 'l', 'L'])
+// P1170: only the key videoFor reads. Passing the whole import.meta.env made Vite ship every VITE_* value in the bundle.
+const VIDEO_ENV = { VITE_TRAINING_VIDEO_BASE: import.meta.env.VITE_TRAINING_VIDEO_BASE }
 
 export default function VideoPlayer({ lessonId, who, start = null, onEnded = null, variant = null, free = false }) {
-  const v = useMemo(() => videoFor(lessonId, import.meta.env, variant), [lessonId, variant])
+  const v = useMemo(() => videoFor(lessonId, VIDEO_ENV, variant), [lessonId, variant])
   const account = useAccount()
   const ref = useRef(null)
   const last = useRef(0)

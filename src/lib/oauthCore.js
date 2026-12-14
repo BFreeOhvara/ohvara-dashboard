@@ -27,11 +27,15 @@ export function parseAuthReturn(url) {
 // P1007 (Brayden, Dec 1): the phone app is sign-in only. Accounts are made on the website, and the app never links to it.
 export const APP_NO_ACCOUNT = 'No Ohvara account for this email. Create your account on the Ohvara website first.'
 
-export function oauthErrorText(raw, { app = false } = {}) {
+// P1170: came from an invite's Google / Apple button: an email invite only lets in the account for that email.
+export const INVITE_WRONG_ACCOUNT = 'That Google or Apple account can’t take this invite. Use the one for the email your invite went to, or your email and a password.'
+
+export function oauthErrorText(raw, { app = false, invite = false } = {}) {
   const m = String(raw || '').replace(/\+/g, ' ')
   if (!m) return ''
   if (/database error saving new user|invite only/i.test(m)) {
     if (app) return APP_NO_ACCOUNT
+    if (invite) return INVITE_WRONG_ACCOUNT
     return 'There’s no Ohvara account for that email yet. Sign-up isn’t open right now, so use the email you joined with.'
   }
   if (/access.?denied|cancel/i.test(m)) return 'Sign-in was cancelled.'

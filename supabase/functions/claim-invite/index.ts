@@ -363,7 +363,9 @@ Deno.serve(async (req) => {
     if (invite.role !== 'agent') return json({ error: 'Use your email and a password for this invite.' }, 400)
     const { count } = await adminClient.from('invite_oauth_holds').select('id', { count: 'exact', head: true }).eq('invite_id', invite.id)
     if ((count ?? 0) >= HOLDS_PER_INVITE) return json({ error: 'Too many tries. Use your email and a password instead.' }, 429)
-    const { error: holdErr } = await adminClient.from('invite_oauth_holds').insert({ invite_id: invite.id })
+    // P1170 (M1): an email-locked invite's hold carries that address; handle_new_user gives it only to that account.
+    const lockedTo = invite.invited_email ? String(invite.invited_email).trim().toLowerCase() : null
+    const { error: holdErr } = await adminClient.from('invite_oauth_holds').insert({ invite_id: invite.id, email: lockedTo })
     if (holdErr) { console.error('oauth hold failed:', holdErr.message); return json({ error: 'That didn’t work. Try again.' }, 500) }
     return json({ ok: true })
   }
@@ -392,9 +394,29 @@ Deno.serve(async (req) => {
     if (!fresh || (usedBefore ?? 0) > 0) {
       return json({ error: 'This Google or Apple account already has an Ohvara account. Sign in to it, or use a different account to join.', code: 'existing' }, 400)
     }
+    // P1170 (M1): an invite an agent sent by email only works for that address, same words as the password path (P731).
+    if (invite.invited_email && String(user.email ?? '').trim().toLowerCase() !== String(invite.invited_email).trim().toLowerCase()) {
+      return json({ error: 'This invite was sent to a different email address.', code: 'email' }, 400)
+    }
+    // P1170 (M1): the account must have been made from a hold (handle_new_user marks the hold with it), and this claim
+    // uses that hold up. This invite's own hold first. A sign-up-page account (sign-up open, P999) has no hold.
+    let holdId: string | null = null
+    if (prof.signup_source !== 'self') {
+      const { data: holds } = await adminClient.from('invite_oauth_holds').select('id, invite_id')
+        .eq('used_by', user.id).is('claimed_at', null)
+      const hold = (holds ?? []).find(h => h.invite_id === invite.id) ?? (holds ?? [])[0]
+      if (!hold) return json({ error: 'Start again from your invite link.', code: 'no_hold' }, 400)
+      const { data: held } = await adminClient.from('invite_oauth_holds').update({ claimed_at: new Date().toISOString() })
+        .eq('id', hold.id).is('claimed_at', null).select('id').maybeSingle()
+      if (!held) return json({ error: 'Start again from your invite link.', code: 'no_hold' }, 400)
+      holdId = held.id
+    }
     const { data: taken } = await adminClient.from('rep_invites').update({ used_at: new Date().toISOString(), used_by: user.id })
       .eq('id', invite.id).is('used_at', null).gt('expires_at', new Date().toISOString()).select('id').maybeSingle()
-    if (!taken) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    if (!taken) {
+      if (holdId) await adminClient.from('invite_oauth_holds').update({ claimed_at: null }).eq('id', holdId)
+      return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    }
     if (prof.signup_source === 'self') {
       const { error: srcErr } = await adminClient.from('profiles').update({ signup_source: 'invite' }).eq('id', user.id)
       if (srcErr) console.error('signup_source update failed:', srcErr.message)

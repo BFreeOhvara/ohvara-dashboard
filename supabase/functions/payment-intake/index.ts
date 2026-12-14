@@ -11,6 +11,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type AiRead, type Store } from './core.ts'
 import { setup, type ResendApi } from './setup.ts'
+import { isCron } from '../_shared/cronAuth.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const RESEND = Deno.env.get('RESEND_API_KEY')
@@ -84,8 +85,22 @@ const secrets = {
 }
 const ENDPOINT = `${Deno.env.get('SUPABASE_URL')}/functions/v1/payment-intake`
 
+// P1170 (L2): ?setup= (status, resend, verify) only for an active admin's sign-in or the cron secret. Webhook intake
+// below is unchanged (core.ts checks the signature / secret).
+async function setupCaller(req: Request): Promise<'ok' | 401 | 403> {
+  if (await isCron(req, admin)) return 'ok'
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  if (!jwt) return 401
+  const { data } = await admin.auth.getUser(jwt).catch(() => ({ data: null }))
+  if (!data?.user) return 401
+  const { data: p } = await admin.from('profiles').select('role, is_active, deleted_at').eq('id', data.user.id).maybeSingle()
+  return p?.role === 'admin' && p?.is_active === true && !p?.deleted_at ? 'ok' : 403
+}
+
 Deno.serve(async req => {
   if (new URL(req.url).searchParams.has('setup')) {
+    const who = await setupCaller(req)
+    if (who !== 'ok') return new Response(JSON.stringify({ error: who === 401 ? 'Sign in as an admin.' : 'Admins only.' }), { status: who, headers: { 'content-type': 'application/json' } })
     if (!RESEND) return new Response(JSON.stringify({ error: 'RESEND_API_KEY missing' }), { status: 503 })
     return setup(req, api, secrets, ENDPOINT)
   }

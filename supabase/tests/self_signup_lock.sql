@@ -29,7 +29,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(151);
+select plan(149);
 
 -- ── seed (as the table owner) ───────────────────────────────────────────────
 -- A self-signup is made the real way: the pending row first, then the account,
@@ -157,10 +157,10 @@ select ok((coalesce(p.qual, '') like '%is_locked_self_signup%') = (l.tbl not in 
     ('carriers', 'carriers_select'), ('app_settings', 'Everyone reads app settings'),
     ('notification_types', 'Signed-in read notification types'), ('sms_consent_scripts', 'sms_consent_scripts_read'),
     ('team_conversations', 'team_conversations_select'), ('team_messages', 'team_messages_select'),
-    ('appointments', 'appointments_closer_select'), ('calls', 'calls_rep_own'), ('calls', 'calls_rep_select'),
+    ('appointments', 'appointments_closer_select'), ('calls', 'calls_rep_own'),
     ('clients', 'Closers view clients'), ('commissions', 'commissions_select'),
     ('follow_up_queue', 'fuq_admin_closer_select'), ('no_answer_queue', 'naq_admin_closer_select'),
-    ('leads', 'leads_rep_select'), ('messages', 'messages_select_closer_inbox')
+    ('leads', 'leads_rep_select')  -- P1170 dropped calls_rep_select and messages_select_closer_inbox
   ) as l(tbl, pol)
   left join pg_policies p on p.schemaname = 'public' and p.tablename = l.tbl and p.policyname = l.pol
  order by l.tbl, l.pol;
