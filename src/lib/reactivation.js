@@ -341,5 +341,18 @@ export const mergeLeadTypes = (rows = null) => LEAD_TYPES.map(t => {
 export const TEXTS_WAIT = 'Texts start once approved'
 export const textsWaitLine = k => `${leadTypeLabel(k)} texts start once approved. You can upload and start this list now; nobody is texted or charged until then.`
 // The list's status words, with a list of a type whose texts aren't on yet saying so.
-export const listStatusOf = (l, live = true) => (!live && ['working', 'waiting_scrub'].includes(l?.status) ? ['blue', TEXTS_WAIT] : statusOf(l))
+export const listStatusOf = (l, live = true, now = new Date()) => (!live && ['working', 'waiting_scrub'].includes(l?.status) ? ['blue', TEXTS_WAIT]
+  : startsLine(l, now) ? ['blue', 'Getting ready'] : statusOf(l))
+// P1168: a started list texts from the next morning, 9 AM in each lead's time zone. Before its first text the card says
+// when, and while its local numbers are still being bought, that too. null once it's texting (or not started).
+export function startsLine(l, now = new Date()) {
+  if (l?.status !== 'working' || !l?.starts_at) return null
+  const at = new Date(l.starts_at)
+  if (!(at.getTime() > now.getTime())) return null
+  const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const gap = Math.round((day(at) - day(now)) / 864e5)
+  const when = gap <= 0 ? 'today' : gap === 1 ? 'tomorrow' : at.toLocaleDateString('en-US', { weekday: 'long' })
+  return `${l.numbers_ready === false ? 'Getting your local numbers ready · ' : ''}Starts ${when} at 9 AM`
+}
+export const STARTS_HINT = 'The first texts go at 9 AM in each person’s own time zone.'
 export const waitCardLine = k => `${leadTypeLabel(k)} texts start once approved. Nobody on this list is texted or charged until then.`

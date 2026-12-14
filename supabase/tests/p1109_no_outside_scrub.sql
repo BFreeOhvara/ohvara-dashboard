@@ -81,6 +81,7 @@ select is(public.reactivation_scrub_kick(), false, 'c2 the 5-minute scrub cron d
 select is((public.reactivation_tick() ->> 'off'), 'true', 'd1 reactivation_live off: the tick does nothing');
 select is((select count(*)::int from public.sms_outbox), 0, 'd2 no text queued');
 update public.recovery_config set reactivation_live = true;
+update public.reactivation_contacts set txt_next_at = now() - interval '1 minute' where status = 'queued' and txt_step = 0 and txt_started_at is null;  -- P1168: Day 0 goes the next morning; it's that morning now
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 4, 'd3 with reactivation on, the 4 get their first text queued');
 select is((select count(*)::int from public.sms_outbox where to_phone in ('+15127200001', '+15127200002')), 0, 'd4 never the two on our DNC');
 select is((select count(*)::int from public.sms_outbox_claim(30)), 0, 'd5 sms_live off: nothing is handed to Twilio');

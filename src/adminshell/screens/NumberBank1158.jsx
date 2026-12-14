@@ -5,7 +5,7 @@ import { useAdmSource } from '../data'
 import { shownPhone } from '../../lib/deedstonePool'
 import {
   SAMPLE_BANK, MAX_PER_BUY, usd, inBank, isLive, starterPlan, buyBatches, answerRate, monthlyCost, statesCovered, statusOf, assignedWord,
-  registrationWord, carrierCsv, REGISTRY_FIELDS, REGISTRY_STEPS, LOG_WORD, textsNear, textingWord,
+  registrationWord, carrierCsv, REGISTRY_FIELDS, REGISTRY_STEPS, LOG_WORD, textsNear, textingWord, planWord, ITEM_WORD, itemLabel, unusedCount,
 } from '../../lib/numberBank'
 import { loadBank, saveBankSettings, setBankNumber, dismissSuggestion, bankCall } from '../../hooks/numberBank'
 import '../../template/team1120.css'
@@ -19,6 +19,8 @@ import './numberbank1158.css'
 let sample = structuredClone(SAMPLE_BANK)
 const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const pct = v => (v == null ? '—' : `${v}%`)
+const dayOf = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const BUYABLE = ['buy', 'cap', 'wait', 'failed']
 
 export function NumberBank() {
   const src = useAdmSource()
@@ -58,6 +60,8 @@ export function NumberBank() {
   const resting = bank.filter(n => statusOf(n)[0] === 'warn').length
   const openN = all.find(n => n.id === openId) || null
   const sfx = real ? '' : ' (sample)'
+  const m = d.month || null
+  const unused = unusedCount(all)
 
   return (
     <>
@@ -86,6 +90,15 @@ export function NumberBank() {
       <p className="dn-info nb-note"><MessageSquare size={15} aria-hidden="true" /><span>Texting pool: {textingWord(s.texting)}. Each lead gets one number for calls and texts.</span></p>
       {all.some(n => textsNear(n, s.sms_warn_per_day)) && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span>A number is near {s.sms_warn_per_day} texts today. Buy more numbers in that area so new leads spread out.</span></p>}
       {!s.buy_live && <p className="dn-info nb-note"><Info size={15} aria-hidden="true" /><span>Buying is off. Turn it on in Settings once Twilio is topped up. Search still works.</span></p>}
+      {m && <p className="dn-info nb-note nb-month"><ShoppingCart size={15} aria-hidden="true" /><span>
+        This month: <b className="tp-num">{m.bought || 0}</b> {m.bought === 1 ? 'number' : 'numbers'} bought{m.auto ? <> (<b className="tp-num">{m.auto}</b> for uploaded lists)</> : null}
+        {' · '}<span className="tp-money">{usd(m.spent_cents || 0)}</span> of <span className="tp-money">{usd(m.cap_cents || 0)}</span> cap
+        {' · '}auto-buy {s.buy_live ? 'on' : 'off'}
+        {s.balance_cents != null && <>{' · '}Twilio <span className="tp-money">{usd(s.balance_cents)}</span></>}
+      </span></p>}
+      {m?.waiting > 0 && (m.spent_cents || 0) + s.monthly_cents > (m.cap_cents || 0) && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span>Cap reached: <b className="tp-num">{m.waiting}</b> {m.waiting === 1 ? 'number is' : 'numbers are'} waiting. Lists still text from the closest numbers we have. Raise the cap in Settings to buy them now.</span></p>}
+      {s.balance_cents != null && s.balance_cents < s.low_balance_cents && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span>Twilio has <span className="tp-money">{usd(s.balance_cents)}</span>, under <span className="tp-money">{usd(s.low_balance_cents)}</span>. Numbers for uploaded lists wait until it’s topped up.</span></p>}
+      {unused > 0 && <p className="dn-info nb-note"><Moon size={15} aria-hidden="true" /><span><b className="tp-num">{unused}</b> {unused === 1 ? 'number has' : 'numbers have'} had no calls or texts for {s.unused_days ?? 60} days (marked Unused below). Retire it if it isn’t needed; nothing is released on its own.</span></p>}
       {d.waiting_agents > 0 && <p className="adm-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span><b className="tp-num">{d.waiting_agents}</b> {d.waiting_agents === 1 ? 'agent on the Dialer has' : 'agents on the Dialer have'} no home number yet. They call from the Kinward line until one is bought.</span></p>}
 
       {(d.suggestions || []).length > 0 && <>
@@ -104,6 +117,31 @@ export function NumberBank() {
               : (sample = { ...sample, suggestions: sample.suggestions.filter(x => x.id !== g.id) })), `Dismissed${sfx}`)}><X size={13} aria-hidden="true" />Dismiss</button>
           </li>
         ))}</ul>
+      </>}
+
+      {(d.list_buys || []).length > 0 && <>
+        <h3 className="tm-h3">Numbers for uploaded lists</h3>
+        <ul className="tp-list tm-list">{d.list_buys.map(p => {
+          const [tone, word] = planWord(p)
+          const left = (p.items || []).filter(i => BUYABLE.includes(i.status))
+          return (
+            <li key={p.plan_id} className="fx-mrow nb-plan">
+              <span className="tp-grow"><b>{p.list}</b>
+                <small>{p.agent || 'An agent'} · <span className="tp-num">{p.leads}</span> leads · {when(p.created_at)}{p.start_day ? ` · texts from ${dayOf(p.start_day)} 9 AM${p.start_held ? ' (waited a morning)' : ''}` : ''}</small>
+                <small>{p.count ? <><span className="tp-num">{p.count}</span> to buy · <span className="tp-money">{usd(p.monthly_cents)}</span> a month</> : 'Covered by numbers we have'}
+                  {p.bought ? <> · <span className="tp-num">{p.bought}</span> bought (<span className="tp-money">{usd(p.spent_cents)}</span>/mo)</> : null} · top area codes hold {p.covered_pct}% of its leads</small>
+                <span className="nb-items">{(p.items || []).map(i => <span key={i.key} className={`nb-item is-${i.status}`}>{itemLabel(i)} · {ITEM_WORD[i.status] || i.status}</span>)}</span>
+              </span>
+              <Chip tone={tone}>{word}</Chip>
+              {left.length > 0 && !['pending', 'buying'].includes(p.status) && <button type="button" className="fx-pillbtn" disabled={busy || !s.buy_live}
+                title={s.buy_live ? undefined : 'Turn buying on in Settings first'} onClick={() => setAsk({
+                  title: `Buy the numbers for "${p.list}" now?`, label: 'Buy now',
+                  sub: `Up to ${left.length} ${left.length === 1 ? 'number' : 'numbers'}, ${usd(left.length * s.monthly_cents)} a month at Twilio, within this month’s cap and only with ${usd(s.low_balance_cents)}+ on Twilio.`,
+                  go: () => run(() => (real ? bankCall({ action: 'list_buy', plan_id: p.plan_id }) : null), r => (real ? `${r?.bought ?? 0} bought` : 'Bought (sample)')),
+                })}><ShoppingCart size={13} aria-hidden="true" />Buy now</button>}
+            </li>
+          )
+        })}</ul>
       </>}
 
       <div className="tm-row nb-listhead">
@@ -132,7 +170,7 @@ export function NumberBank() {
                   <td className="tm-mono">{n.texts_today ?? 0}{textsNear(n, s.sms_warn_per_day) && <small className="nb-full"> near limit</small>}</td>
                   <td className="tm-mono">{n.texts_week ?? 0}</td>
                   <td>{n.sms_pool ? <Chip tone="green">In pool</Chip> : <Chip tone={n.sms_pool_error ? 'warn' : 'mute'}>{n.sms_pool_error ? 'Not added' : 'Calls only'}</Chip>}</td>
-                  <td><Chip tone={tone}>{word}</Chip></td>
+                  <td><span className="nb-chips tp-row"><Chip tone={tone}>{word}</Chip>{n.unused && <Chip tone="warn">Unused {s.unused_days ?? 60}d</Chip>}</span></td>
                   <td><label className="nb-check"><input type="checkbox" checked={!!n.carrier_registered} disabled={busy || n.status === 'retired'}
                     aria-label={`${shownPhone(n.phone)} registered with carriers`}
                     onChange={e => run(() => (real ? setBankNumber(n.id, { carrier: e.target.checked })
@@ -149,7 +187,7 @@ export function NumberBank() {
         <h3 className="tm-h3">Buys, retires and changes</h3>
         <ul className="nb-log">{d.log.slice(0, 12).map((g, i) => (
           <li key={i}><span className="tm-mono">{when(g.at)}</span><b>{LOG_WORD[g.action] || g.action}</b>
-            <span>{g.phone ? shownPhone(g.phone) : ''}{g.agent ? ` · ${g.agent}` : ''}{g.cost_cents != null ? <> · <span className="tp-money">{usd(g.cost_cents)}</span>/mo</> : ''}{g.by ? ` · by ${g.by}` : ''}</span></li>
+            <span>{g.phone ? shownPhone(g.phone) : ''}{g.detail?.list ? ` "${g.detail.list}"` : ''}{g.action === 'list_plan' ? ` · ${g.detail?.count ?? 0} to buy` : ''}{g.agent ? ` · ${g.agent}` : ''}{g.cost_cents != null ? <> · <span className="tp-money">{usd(g.cost_cents)}</span>/mo</> : ''}{g.by ? ` · by ${g.by}` : ''}</span></li>
         ))}</ul>
       </>}
 
@@ -368,7 +406,7 @@ function SettingsDrawer({ open, onClose, s, real, busy, run, saveSample }) {
   const [f, setF] = useState(s)
   const num = k => String(f[k] ?? '')
   const setNum = k => e => setF({ ...f, [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })
-  const keys = ['daily_cap', 'rest_days', 'rest_drop_pct', 'per_state', 'buy_live', 'suggest_live', 'suggest_min_leads', 'sms_warn_per_day']
+  const keys = ['daily_cap', 'rest_days', 'rest_drop_pct', 'per_state', 'buy_live', 'suggest_live', 'suggest_min_leads', 'sms_warn_per_day', 'cap_cents', 'unused_days']
   const dirty = keys.some(k => f[k] !== s[k])
   const save = () => run(() => {
     const p = Object.fromEntries(keys.map(k => [k, f[k]]))
@@ -383,8 +421,10 @@ function SettingsDrawer({ open, onClose, s, real, busy, run, saveSample }) {
           <Field label="Falls sharply = drops by (%)" hint="Against its own usual rate"><input className="tp-num" inputMode="numeric" value={num('rest_drop_pct')} onChange={setNum('rest_drop_pct')} /></Field>
           <Field label="Starter set: numbers a state"><input className="tp-num" inputMode="numeric" value={num('per_state')} onChange={setNum('per_state')} /></Field>
           <Field label="Warn at texts a day per number" hint="Not a cap. Add numbers in that area when one gets close"><input className="tp-num" inputMode="numeric" value={num('sms_warn_per_day')} onChange={setNum('sms_warn_per_day')} /></Field>
+          <Field label="Monthly cap ($)" hint="Numbers bought for uploaded lists stop here each month. Buys by hand count too"><input className="tp-money" inputMode="numeric" value={String(Math.round((f.cap_cents ?? 0) / 100))} onChange={e => setF({ ...f, cap_cents: (Number(e.target.value.replace(/\D/g, '')) || 0) * 100 })} /></Field>
+          <Field label="Flag unused after (days)" hint="No calls or texts. Flagged only, never released"><input className="tp-num" inputMode="numeric" value={num('unused_days')} onChange={setNum('unused_days')} /></Field>
         </div>
-        <div className="tp-row nb-switch"><span className="tp-grow"><b>Buying on</b><small>Turn on after topping up Twilio. Every buy still shows the cost and asks first.</small></span>
+        <div className="tp-row nb-switch"><span className="tp-grow"><b>Buying on</b><small>Turn on after topping up Twilio. Uploaded lists then buy their local numbers on their own, within the monthly cap, and only with {usd(f.low_balance_cents ?? 2000)}+ on Twilio. Buys by hand still show the cost and ask first.</small></span>
           <Switch on={!!f.buy_live} label="Buying on" onChange={v => setF({ ...f, buy_live: v })} /></div>
         <div className="tp-row nb-switch"><span className="tp-grow"><b>Suggest numbers from leads</b><small>When an agent uploads {f.suggest_min_leads}+ leads in an area code we don’t cover, it goes on Suggested buys. You approve each.</small></span>
           <Switch on={!!f.suggest_live} label="Suggest numbers from leads" onChange={v => setF({ ...f, suggest_live: v })} /></div>

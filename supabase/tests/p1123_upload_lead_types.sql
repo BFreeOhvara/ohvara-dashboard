@@ -77,6 +77,7 @@ select is((select lead_type from public.reactivation_lists where id = (select (r
 select public.reactivation_card_record('a1123000-0000-4000-8000-00000000000a', 'pm_a', 'fp_p1123', 'credit', 'visa', '4242', 'ok');
 insert into public.dialer_subscriptions (agent_id, status, price_cents, included_minutes, overage_cents_per_hour, period_start, period_end, started_at) values ('a1123000-0000-4000-8000-00000000000a', 'active', 0, 1500, 500, public.billing_today(), public.billing_today() + 7, now()) on conflict (agent_id) do nothing;  -- P1157: campaigns run on the weekly plan
 select public.reactivation_start_list((r ->> 'list_id')::uuid, 'a1123000-0000-4000-8000-00000000000a') from p1123_l;
+update public.reactivation_contacts set txt_next_at = now() - interval '1 minute' where status = 'queued' and txt_step = 0 and txt_started_at is null;  -- P1168: Day 0 goes the next morning; it's that morning now
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 3, 'c5 only the mortgage protection list is texted');
 select is((select count(*)::int from public.reactivation_contacts c join p1123_l x on (x.r ->> 'list_id')::uuid = c.list_id
             where x.k in ('fe', 'gl') and c.status = 'queued' and c.txt_step = 0), 5, 'c6 the other lists wait, untouched');

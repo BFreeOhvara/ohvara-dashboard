@@ -100,12 +100,27 @@ export const SAMPLE_BANK = {
     { id: 's3', phone: '+15125550103', area_code: '512', state: 'TX', pool: 'bank', status: 'resting', rest_until: day(2), rest_reason: 'Answer rate 6% (usually 19%)', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 0, week: 266, answered7: 21, finished7: 250, sticky: 4, texts_today: 0, texts_week: 61, sms_pool: true },
     { id: 's4', phone: '+13055550104', area_code: '305', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'waiting' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'agent', name: 'Maria Lopez' }, today: 18, week: 96, answered7: 20, finished7: 88, sticky: 11, texts_today: 12, texts_week: 70, sms_pool: true },
     { id: 's5', phone: '+14075550105', area_code: '407', state: 'FL', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 75, week: 340, answered7: 70, finished7: 330, sticky: 6, texts_today: 209, texts_week: 820, sms_pool: true },
+    { id: 's7', phone: '+19185550107', area_code: '918', state: 'OK', pool: 'bank', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: { profile: 'done', shaken: 'done', cnam: 'done' }, carrier_registered: false, monthly_cents: 115, assigned: { kind: 'pool' }, today: 0, week: 0, answered7: 0, finished7: 0, sticky: 0, texts_today: 0, texts_week: 0, sms_pool: true, unused: true, last_used_at: day(-74) },
     { id: 's6', phone: '+14695558416', area_code: '469', state: 'TX', pool: 'main', status: 'active', active: true, caller_name: 'KINWARD PROTECT', registration: {}, carrier_registered: false, assigned: { kind: 'main' }, today: 5, week: 22, answered7: 0, finished7: 0, sticky: 2, texts_today: 0, texts_week: 0, sms_pool: false },
   ],
   suggestions: [
     { id: 'g1', area_code: '602', state: 'AZ', reason: 'home', agent: 'Dana Wells', monthly_cents: 115, created_at: day(-1) },
   ],
   waiting_agents: 1,
+  month: { bought: 4, auto: 3, spent_cents: 460, cap_cents: 5000, waiting: 2 },
+  list_buys: [
+    { plan_id: 'p1', list: 'Texas + Florida aged leads', agent: 'Sam Ortiz', created_at: day(-0.2), leads: 412, covered_pct: 81, count: 5, monthly_cents: 575,
+      status: 'cap', bought: 3, spent_cents: 345, start_day: day(0.6).slice(0, 10), list_status: 'working',
+      items: [{ key: 'ac:214', kind: 'area', area_code: '214', state: 'TX', leads: 160, status: 'covered' },
+        { key: 'ac:713', kind: 'area', area_code: '713', state: 'TX', leads: 90, status: 'bought', phone: '+17135550110' },
+        { key: 'ac:305', kind: 'area', area_code: '305', state: 'FL', leads: 51, status: 'bought', phone: '+13055550111' },
+        { key: 'ac:407', kind: 'area', area_code: '407', state: 'FL', leads: 33, status: 'bought', phone: '+14075550112' },
+        { key: 'ac:512', kind: 'area', area_code: '512', state: 'TX', leads: 0, status: 'cap' },
+        { key: 'st:GA', kind: 'state', state: 'GA', leads: 11, status: 'cap' }] },
+    { plan_id: 'p2', list: 'Mortgage leads Nov', agent: 'Maria Lopez', created_at: day(-3), leads: 96, covered_pct: 84, count: 0, monthly_cents: 0,
+      status: 'none', bought: 0, spent_cents: 0, list_status: 'working',
+      items: [{ key: 'ac:305', kind: 'area', area_code: '305', state: 'FL', leads: 80, status: 'covered' }] },
+  ],
   log: [
     { at: day(-0.1), action: 'rest', phone: '+15125550103', detail: { rate: 6, usual: 19 } },
     { at: day(-1), action: 'home_assign', phone: '+13055550104', agent: 'Maria Lopez' },
@@ -124,5 +139,16 @@ export function textingWord(t) {
 export const LOG_WORD = {
   buy: 'Bought', retire: 'Retired', rest: 'Rested', wake: 'Back on', home_assign: 'Given to an agent', home_release: 'Agent left the plan',
   register: 'Registered', carrier_registered: 'Carrier registry', settings: 'Settings changed', state: 'State set', suggest: 'Suggested buy',
-  suggest_dismissed: 'Suggestion dismissed',
+  suggest_dismissed: 'Suggestion dismissed', list_plan: 'List needs numbers', list_hold: 'List waited a morning', cap: 'Cap reached',
+  low_balance: 'Twilio balance low',
 }
+
+// P1168 — each uploaded list's buy (number_list_plans) and this month against the cap.
+export const PLAN_WORD = {
+  none: ['mute', 'Nothing to buy'], off: ['mute', 'Buying off'], pending: ['blue', 'Buying'], buying: ['blue', 'Buying'],
+  ready: ['green', 'Bought'], cap: ['warn', 'Waiting on the cap'], low_balance: ['rose', 'Top up Twilio'],
+}
+export const planWord = p => PLAN_WORD[p?.status] || ['mute', p?.status || '—']
+export const ITEM_WORD = { buy: 'to buy', covered: 'have it', bought: 'bought', cap: 'cap', wait: 'top up', unavailable: 'none at Twilio', failed: 'failed' }
+export const itemLabel = i => (i.kind === 'area' ? `${i.area_code}${i.state ? ` ${i.state}` : ''}` : `${i.state} (state)`)
+export const unusedCount = numbers => (numbers || []).filter(n => n.unused).length

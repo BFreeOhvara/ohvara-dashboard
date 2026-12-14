@@ -63,3 +63,12 @@
   .nb-log li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .nb-regform, .nb-settings { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* P1168 — numbers for uploaded lists */
+.nb-plan > .tp-grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nb-plan > .tp-grow small { color: var(--ov-mid); }
+.nb-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.nb-item { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--ov-line); color: var(--ov-mid); font-family: var(--font-mono); white-space: nowrap; }
+.nb-item.is-bought { color: var(--ov-good, var(--accent)); border-color: currentColor; }
+.nb-item.is-cap, .nb-item.is-wait, .nb-item.is-failed { color: var(--ov-warn); border-color: currentColor; }
+.nb-item.is-covered { opacity: .7; }

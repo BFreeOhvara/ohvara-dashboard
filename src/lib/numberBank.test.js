@@ -26,8 +26,8 @@ test('starter set counts what we already have; retired and main numbers do not c
 test('answer rate, monthly cost, states covered', () => {
   assert.equal(answerRate({ answered7: 19, finished7: 100 }), 19)
   assert.equal(answerRate({ answered7: 0, finished7: 0 }), null)
-  assert.equal(monthlyCost(SAMPLE_BANK.numbers, 115), 575)
-  assert.equal(statesCovered(SAMPLE_BANK.numbers), 2)
+  assert.equal(monthlyCost(SAMPLE_BANK.numbers, 115), 690)   // P1168: + the unused Tulsa sample
+  assert.equal(statesCovered(SAMPLE_BANK.numbers), 3)
 })
 
 test('resting shows until when; retired is retired', () => {

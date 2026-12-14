@@ -10,6 +10,7 @@ import { SAMPLE_DNC } from './reactivation.js'
 import {
   parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS,
   REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
+  startsLine, STARTS_HINT,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
 import { PhoneInput } from './PhoneInput'
@@ -139,12 +140,12 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
       // Added to a running campaign: it already passed its card check, so nothing more to start.
       if (d.added) {
         setDone({ ...d, into: target?.name || 'your campaign', waits: picked && !picked.live })
-        note(`Added to ${target?.name || 'your campaign'}`)
+        note(`Added to ${target?.name || 'your campaign'}. Their first texts go tomorrow at 9 AM`)
         return
       }
       const r = await rx.start(d.list_id)
       setDone({ ...d, card: r?.card, waits: picked && !picked.live })
-      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : picked && !picked.live ? 'Card checked. Your list is in, waiting for its texts' : 'Card checked. Your list has started')
+      note(source === 'sample' ? 'List started. Sample only, nothing was charged' : picked && !picked.live ? 'Card checked. Your list is in, waiting for its texts' : 'Card checked. Texts start tomorrow at 9 AM')
     } catch (e) {
       setErr(why(e))
     } finally { setBusy(false) }
@@ -379,7 +380,7 @@ function ListCard({ l, rx, live = true }) {
     setBusy(true)
     try {
       await rx.start(l.id)
-      note('Card checked. Your list has started')
+      note('Card checked. Texts start tomorrow at 9 AM')
     } catch (e) { note(why(e)) } finally { setBusy(false) }
   }
   const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note(e.message) } finally { setBusy(false) } }
@@ -391,6 +392,7 @@ function ListCard({ l, rx, live = true }) {
       {l.lead_type && <small className="rx-type">{leadTypeLabel(l.lead_type)}</small>}
       {cardPaused && <p className="rx-note" role="status">{HOVER.card}</p>}
       {waits && <p className="rx-note" role="status">{waitCardLine(l.lead_type)}</p>}
+      {!waits && startsLine(l) && <p className="rx-note" role="status" title={STARTS_HINT}>{startsLine(l)}</p>}
       {unstarted && isNativeApp() ? <p className="rx-note">{l.callable} people · {NATIVE_BILLING_TEXT} Start this list there.</p>
       : unstarted ? (
         <div className="rx-unpaid">

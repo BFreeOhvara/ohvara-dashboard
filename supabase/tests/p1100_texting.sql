@@ -121,6 +121,7 @@ select public.reactivation_start_list((select (r ->> 'list_id')::uuid from p1100
 select is((public.reactivation_tick() ->> 'off'), 'true', 'e5 reactivation_live off: the tick does nothing');
 -- P1109: no outside scrub, the list started working straight away (was: reactivation_scrub_done with the stub)
 update public.recovery_config set reactivation_live = true;
+update public.reactivation_contacts set txt_next_at = now() - interval '1 minute' where status = 'queued' and txt_step = 0 and txt_started_at is null;  -- P1168: Day 0 goes the next morning; it's that morning now
 select is((public.reactivation_tick() -> 'text' ->> 'queued')::int, 6, 'e6 six first texts queued');
 select is((select count(*)::int from public.ai_calls where reactivation_contact_id is not null), 0, 'e7 nobody is dialed');
 -- 294_kinward_a2p_texts.sql: the first text now opens "Hi {first}, this is Kinward Protection." (the lead-facing name, no rep name).

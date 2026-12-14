@@ -2,7 +2,7 @@
 //   npx.cmd supabase functions deploy number-bank --project-ref jjextitmbptoaolacocs
 // Twilio: CALLER_ID_TWILIO_ACCOUNT_SID / CALLER_ID_TWILIO_AUTH_TOKEN (the account with the Trust Hub registrations).
 // P1163: TWILIO_MESSAGING_SERVICE_SID ("Ohvara Texts", same account): bought numbers join its sender pool. pg_cron's
-// x-ohvara-cron may call { action: 'texting' } only (fulfillment_cron_post('number-bank', ...)).
+// x-ohvara-cron may call { action: 'texting' } and, P1168, { action: 'list_buy' } (fulfillment_cron_post('number-bank', ...)).
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
 import { twilioClient } from '../_shared/twilio.ts'
@@ -93,6 +93,16 @@ const store: Store = {
     return data ?? []
   },
   async textingSaved(info) { await rpc('bank_texting_saved', { p_info: info }) },
+  // P1168
+  async listsDue() {
+    const data = await rpc('bank_lists_due', {})
+    return (data ?? []).map((r: any) => (typeof r === 'string' ? r : r?.bank_lists_due)).filter(Boolean)
+  },
+  async listClaim(planId, force) { return (await rpc('bank_list_claim', { p_plan: planId, p_force: force })) ?? null },
+  async listItem(planId, key, status, numberId = null, phone = null, error = null, cents = null) {
+    await rpc('bank_list_item', { p_plan: planId, p_key: key, p_status: status, p_number: numberId, p_phone: phone, p_error: error, p_cents: cents })
+  },
+  async listFinish(planId, note, balanceCents) { return await rpc('bank_list_finish', { p_plan: planId, p_note: note, p_balance_cents: balanceCents }) },
 }
 
 Deno.serve(async req => {

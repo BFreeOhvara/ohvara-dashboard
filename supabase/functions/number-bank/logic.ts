@@ -8,6 +8,12 @@
 //        the starter set is bought one state at a time from the page, after one confirm.
 //   { action: 'retire', number_id, confirm: true }                  releases the number at Twilio (bank numbers only)
 //   { action: 'register', number_id }                               runs the Trust Hub registration again
+//   { action: 'list_buy', plan_id?, force? }                       P1168: buys the numbers an uploaded list needs
+//        (number_list_plans, made by bank_list_plan when the list starts). pg_cron's x-ohvara-cron runs it (all due plans,
+//        or the one just made); an admin runs it for one plan with force (a plan made while buying was off, failed items).
+//        Only while buy_live is on. Twilio balance first: under low_cents ($20) nothing is bought and admins are alerted.
+//        Then item by item (top area codes first) while this month's spend + the number stays within cap_cents; the rest
+//        wait on the cap (admins alerted). An area code Twilio has nothing in gets the closest number in its state.
 //   { action: 'texting', apply? }                                   P1163: checks the "Ohvara Texts" Messaging Service
 //        (TWILIO_MESSAGING_SERVICE_SID) and which of our numbers are in its sender pool (deedstone_numbers.sms_pool).
 //        apply: true also turns on Area Code Geomatch + Sticky Sender (a backup: our lead_numbers record decides) and
@@ -24,14 +30,22 @@ export interface Store {
   trust(): Promise<Trust>
   saveTrust(t: Trust): Promise<void>
   priceSeen(cents: number): Promise<void>
-  saved(phone: string, sid: string, state: string | null, cents: number, actor: string, suggestion: string | null): Promise<{ number_id: string }>
+  saved(phone: string, sid: string, state: string | null, cents: number, actor: string | null, suggestion: string | null): Promise<{ number_id: string }>
   number(id: string): Promise<{ id: string; phone: string; twilio_sid: string | null; pool: string; status: string } | null>
   retired(id: string, actor: string): Promise<void>
-  registration(id: string, reg: Record<string, string>, actor: string): Promise<void>
+  registration(id: string, reg: Record<string, string>, actor: string | null): Promise<void>
   smsPool(id: string, on: boolean, error: string | null): Promise<void>
   textingNumbers(): Promise<{ id: string; phone: string; twilio_sid: string | null; pool: string; status: string; sms_pool: boolean }[]>
   textingSaved(info: Record<string, unknown>): Promise<void>
+  // P1168: per-list buys (bank_lists_due / bank_list_claim / bank_list_item / bank_list_finish).
+  listsDue(): Promise<string[]>
+  listClaim(planId: string, force: boolean): Promise<Claim | null>
+  listItem(planId: string, key: string, status: ItemStatus, numberId?: string | null, phone?: string | null, error?: string | null, cents?: number | null): Promise<void>
+  listFinish(planId: string, note: string | null, balanceCents: number | null): Promise<{ status: string; waiting: number; cap: number }>
 }
+export type PlanItem = { key: string; kind: 'area' | 'state'; area_code?: string; state?: string | null; leads?: number; status: string }
+export type Claim = { plan_id: string; list_id: string; items: PlanItem[]; spend_cents: number; cap_cents: number; low_cents: number; buy_live: boolean }
+export type ItemStatus = 'bought' | 'cap' | 'wait' | 'unavailable' | 'failed' | 'covered' | 'buy'
 // messaging.twilio.com/v1 (the Messaging Service and its sender pool).
 export type Api = (method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string>) => Promise<{ status: number; data: any }>
 export type Texting = { service: string | null; api: Api }
@@ -49,6 +63,7 @@ const AREA = /^[2-9][0-9]{2}$/
 const STATE = /^[A-Z]{2}$/
 const E164 = /^\+1[2-9][0-9]{9}$/
 export const MAX_PER_REQUEST = 5
+export const MAX_PER_RUN = 12          // numbers one list_buy run buys (the rest stay pending for the next run)
 
 const msg = (r: { status: number; data: any }) => String(r.data?.message || `Twilio ${r.status}`).slice(0, 120)
 
@@ -105,7 +120,7 @@ export async function livePrice(store: Store, pricing: Pricing) {
   return p && p > 0 ? p : s.monthly_cents
 }
 
-export async function search(twilio: Twilio, q: { area_code?: string; state?: string }, limit: number) {
+export async function search(twilio: Twilio, q: { area_code?: string; state?: string }, limit: number): Promise<{ phone: string; locality: string | null; region: string | null }[]> {
   const where: Record<string, string> = q.area_code ? { AreaCode: q.area_code } : { InRegion: q.state! }
   const p = new URLSearchParams({ VoiceEnabled: 'true', SmsEnabled: 'true', ExcludeAllAddressRequired: 'true', PageSize: String(limit), ...where })
   const r = await twilio('GET', `/AvailablePhoneNumbers/US/Local.json?${p}`)
@@ -123,6 +138,71 @@ async function trustFor(store: Store, hub: Hub) {
   return found
 }
 
+// One number from Twilio into the bank: voice → help-voice, texts → twilio-sms-webhook, Trust Hub (CNAM / SHAKEN), the
+// texting pool (P1163). Saved first, so a number we pay for is never lost if a later step fails.
+export async function buyOne(store: Store, twilio: Twilio, hub: Hub, env: Env, trust: Trust, phone: string, state: string | null, price: number,
+  actor: string | null, suggestion: string | null) {
+  const r = await twilio('POST', '/IncomingPhoneNumbers.json', {
+    PhoneNumber: phone, FriendlyName: `Kinward bank ${phone.slice(2, 5)}`,
+    VoiceUrl: env.voiceUrl, VoiceMethod: 'POST', SmsUrl: env.smsUrl, SmsMethod: 'POST',
+  })
+  if (r.status >= 400 || !r.data?.sid) return { ok: false as const, phone, error: String(r.data?.message || r.status).slice(0, 120) }
+  const got = (r.data.phone_number || phone) as string
+  const st = (state ?? r.data?.region ?? null) as string | null
+  const { number_id } = await store.saved(got, r.data.sid, st && STATE.test(st) ? st : null, price, actor, suggestion)
+  let reg: Record<string, string>
+  try { reg = await register(hub, trust, r.data.sid) } catch (e) { reg = { error: (e as Error).message.slice(0, 120) } }
+  await store.registration(number_id, reg, actor)
+  // P1163: into the texting pool, so this number can text under our A2P campaign.
+  const tx = await joinTexting(env.texting, r.data.sid).catch(e => ({ ok: false, error: String((e as Error).message).slice(0, 120) }))
+  await store.smsPool(number_id, tx.ok, tx.error)
+  return { ok: true as const, phone: got, number_id, registration: reg, texting: tx.ok }
+}
+
+// Twilio's balance in cents (null when it can't be read: then nothing is bought this run).
+export async function balanceCents(twilio: Twilio): Promise<number | null> {
+  const r = await twilio('GET', '/Balance.json').catch(() => ({ status: 599, data: {} }))
+  const v = Number.parseFloat(r.data?.balance)
+  return r.status < 300 && Number.isFinite(v) && (r.data?.currency ?? 'USD') === 'USD' ? Math.round(v * 100) : null
+}
+
+// P1168: buy what due list plans need, within the cap and only with $20+ on Twilio.
+export async function listBuy(store: Store, twilio: Twilio, hub: Hub, pricing: Pricing, env: Env, body: any, force: boolean) {
+  const one = typeof body?.plan_id === 'string' && UUID.test(body.plan_id) ? body.plan_id : null
+  const ids = one ? [one] : await store.listsDue()
+  const runs: Record<string, unknown>[] = []
+  let balance: number | null | undefined
+  let price: number | undefined
+  let trust: Trust | undefined
+  let bought = 0
+  for (const id of ids) {
+    const c = await store.listClaim(id, force)
+    if (!c) { runs.push({ plan_id: id, skipped: true }); continue }
+    if (!c.buy_live) { runs.push({ plan_id: id, ...(await store.listFinish(id, 'off', null)) }); continue }
+    if (balance === undefined) balance = await balanceCents(twilio)
+    if (balance === null) { runs.push({ plan_id: id, ...(await store.listFinish(id, 'balance_unknown', null)) }); continue }
+    price ??= await livePrice(store, pricing)
+    let spend = c.spend_cents
+    let low = false
+    for (const it of c.items.filter(i => ['buy', 'cap', 'wait'].includes(i.status))) {
+      if (spend + price > c.cap_cents) { if (it.status !== 'cap') await store.listItem(id, it.key, 'cap'); continue }
+      if (balance! < c.low_cents) { low = true; if (it.status !== 'wait') await store.listItem(id, it.key, 'wait'); continue }
+      if (bought >= MAX_PER_RUN) { if (it.status !== 'buy') await store.listItem(id, it.key, 'buy'); continue }
+      let found = await search(twilio, it.kind === 'area' ? { area_code: it.area_code } : { state: it.state! }, 1).catch(() => [])
+      // Nothing left in that area code: the closest we can get is its state.
+      if (!found.length && it.kind === 'area' && it.state && STATE.test(it.state)) found = await search(twilio, { state: it.state }, 1).catch(() => [])
+      if (!found.length) { await store.listItem(id, it.key, 'unavailable'); continue }
+      trust ??= await trustFor(store, hub).catch(() => ({} as Trust))
+      const r = await buyOne(store, twilio, hub, env, trust!, found[0].phone, found[0].region ?? it.state ?? null, price, null, null)
+      if (!r.ok) { await store.listItem(id, it.key, 'failed', null, r.phone, r.error); continue }
+      await store.listItem(id, it.key, 'bought', r.number_id, r.phone, null, price)
+      spend += price; balance! -= price; bought++
+    }
+    runs.push({ plan_id: id, ...(await store.listFinish(id, low ? 'low_balance' : null, balance!)) })
+  }
+  return { ok: true, bought, balance_cents: balance ?? null, runs }
+}
+
 function where(body: any) {
   const area_code = typeof body?.area_code === 'string' && AREA.test(body.area_code) ? body.area_code : undefined
   const state = typeof body?.state === 'string' && STATE.test(body.state.toUpperCase()) ? body.state.toUpperCase() : undefined
@@ -130,8 +210,12 @@ function where(body: any) {
 }
 
 export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pricing, env: Env, jwt: string, body: any, opts: { cron?: boolean } = {}) {
-  // pg_cron's secret may only run the texting check (CC runs it on live with Brayden's yes).
+  // pg_cron's secret may only run the texting check (CC runs it on live with Brayden's yes) and the list buys (P1168).
   if (opts.cron) {
+    if (body?.action === 'list_buy') {
+      if (!env.configured) refuse('Twilio isn\'t set up yet.', 503, 'not_configured')
+      return listBuy(store, twilio, hub, pricing, env, body, false)
+    }
     if (body?.action !== 'texting') refuse('Unknown action', 400)
     return texting(store, env, body.apply === true)
   }
@@ -139,9 +223,13 @@ export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pr
   if (!me || !me.active) refuse('Unauthorized', 401)
   if (me!.role !== 'admin') refuse('Admins only', 403)
   const action = body?.action
-  if (!['search', 'buy', 'retire', 'register', 'texting'].includes(action)) refuse('Unknown action', 400)
+  if (!['search', 'buy', 'retire', 'register', 'texting', 'list_buy'].includes(action)) refuse('Unknown action', 400)
   if (!env.configured) refuse('Twilio isn\'t set up yet.', 503, 'not_configured')
   if (action === 'texting') return texting(store, env, body.apply === true)
+  if (action === 'list_buy') {
+    if (!UUID.test(body.plan_id ?? '')) refuse('plan_id required', 400)
+    return listBuy(store, twilio, hub, pricing, env, body, true)
+  }
 
   if (action === 'search') {
     const q = where(body)
@@ -182,21 +270,10 @@ export async function handle(store: Store, twilio: Twilio, hub: Hub, pricing: Pr
     const bought: { phone: string; number_id: string; registration: Record<string, string>; texting: boolean }[] = []
     const failed: { phone: string; error: string }[] = []
     for (const phone of phones) {
-      const r = await twilio('POST', '/IncomingPhoneNumbers.json', {
-        PhoneNumber: phone, FriendlyName: `Kinward bank ${phone.slice(2, 5)}`,
-        VoiceUrl: env.voiceUrl, VoiceMethod: 'POST', SmsUrl: env.smsUrl, SmsMethod: 'POST',
-      })
-      if (r.status >= 400 || !r.data?.sid) { failed.push({ phone, error: String(r.data?.message || r.status).slice(0, 120) }); continue }
-      const got = (r.data.phone_number || phone) as string
-      const st = (region[phone] ?? r.data?.region ?? (typeof body.state === 'string' ? body.state.toUpperCase() : null)) as string | null
-      const { number_id } = await store.saved(got, r.data.sid, st && STATE.test(st) ? st : null, price, me!.id, suggestion)
-      let reg: Record<string, string>
-      try { reg = await register(hub, trust, r.data.sid) } catch (e) { reg = { error: (e as Error).message.slice(0, 120) } }
-      await store.registration(number_id, reg, me!.id)
-      // P1163: into the texting pool, so this number can text under our A2P campaign.
-      const tx = await joinTexting(env.texting, r.data.sid).catch(e => ({ ok: false, error: String((e as Error).message).slice(0, 120) }))
-      await store.smsPool(number_id, tx.ok, tx.error)
-      bought.push({ phone: got, number_id, registration: reg, texting: tx.ok })
+      const st = region[phone] ?? (typeof body.state === 'string' ? body.state.toUpperCase() : null)
+      const r = await buyOne(store, twilio, hub, env, trust, phone, st, price, me!.id, suggestion)
+      if (!r.ok) { failed.push({ phone, error: r.error }); continue }
+      bought.push({ phone: r.phone, number_id: r.number_id, registration: r.registration, texting: r.texting })
     }
     return { ok: bought.length > 0, bought, failed, monthly_cents: price }
   }
