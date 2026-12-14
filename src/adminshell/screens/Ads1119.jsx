@@ -10,6 +10,8 @@ import '../../template/team1120.css'
 import '../ads1119.css'
 import { REAL_FRESH } from '../../hooks/freshReal'
 import { SAMPLE_FRESH } from '../../template/freshSample'
+import { REAL_SERVICING } from '../../hooks/servicingReal'
+import { SAMPLE_SERVICING } from '../../template/servicingSample'
 
 // P1119 — Admin › Ads, on Meta. P1129 (Brayden, Dec 3: "I can see ads in Meta itself"): only what Meta can't show him.
 // Campaigns: the engine switch, swap approvals (and whether each swap needs an OK), every agent's campaign (status,
@@ -182,6 +184,28 @@ function FreshSwitch({ src }) {
   )
 }
 
+// P1011 (Brayden, Dec 14): Servicing stays Coming soon for agents (no way to start it, Team Leaders can't pay for it)
+// until this is on, once there are VAs to do the work. Agents who already have Servicing keep it. Server: migration 333.
+function ServicingSwitch({ src }) {
+  const side = src === 'real' ? REAL_SERVICING : SAMPLE_SERVICING
+  const read = side.useOpen()
+  const [mine, setMine] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const note = useNote()
+  const on = mine ?? read
+  const flip = async v => {
+    if (busy) return
+    setBusy(true)
+    try { const now = await side.set(v); setMine(now); note(now ? 'Servicing is open to agents' : 'Servicing shows Coming soon') } catch (e) { note(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="tm-row" data-servicing-switch={on ? 'open' : 'soon'}>
+      <span className="tp-grow"><b>Servicing open to agents</b><small className="tp-sub"> Off: agents see Coming soon and can't start Servicing, and Team Leaders can't pay for it. Turn on once VAs are ready.</small></span>
+      <Switch on={!!on} label="Servicing open to agents" onChange={flip} />
+    </div>
+  )
+}
+
 // Admin › Ads: Campaigns · Creatives. ?tab=creatives opens the library; ?add=1 opens its upload (the rail's + menu).
 export function AdsPage() {
   const data = useAdsData()
@@ -194,7 +218,7 @@ export function AdsPage() {
     <div className="tp-page adm-work adm-meta">
       <PillTabs label="Ads" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={setTab} items={TABS.map(([key, label]) => ({ key, label }))} />
       <section className="fx-tile fx-panel" aria-label={tab === 'creatives' ? 'Creatives' : 'Campaigns'}><div className="fx-form" key={tab} role="tabpanel">
-        {tab === 'creatives' ? <CreativesAdmin data={data} adding={adding} onAdding={on => (on ? setSp({ tab: 'creatives', add: '1' }, { replace: true }) : closeAdd())} /> : <><FreshSwitch src={data.src} /><AdsAdmin data={data} /></>}
+        {tab === 'creatives' ? <CreativesAdmin data={data} adding={adding} onAdding={on => (on ? setSp({ tab: 'creatives', add: '1' }, { replace: true }) : closeAdd())} /> : <><FreshSwitch src={data.src} /><ServicingSwitch src={data.src} /><AdsAdmin data={data} /></>}
       </div></section>
     </div>
   )

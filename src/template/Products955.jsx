@@ -20,6 +20,8 @@ import './products955.css'
 import { useStartList } from './useStartList'
 import { useFreshOpen } from './useFreshOpen'
 import { FRESH_SOON, FRESH_SOON_LINE } from '../lib/freshLeads1161.js'
+import { useServicingOpen } from './useServicingOpen'
+import { SERVICING_SOON, SERVICING_SOON_TITLE, SERVICING_SOON_LINE } from '../lib/servicing1011.js'
 import { servicingPrice, useTier } from './tier1169'
 
 // P955 — Billing → Your products: Leads, Servicing, Reactivation, in any mix. Each shows its one-liner, its price and
@@ -127,10 +129,20 @@ function PayButton({ busy, q, ok = true, onPay }) {
 
 export function ServicingDrawer({ open, onClose }) {
   const { picked } = useProducts()
-  const quote = useQuote(open, { product: 'servicing' })
+  // P1011: closed until admin opens Servicing; then the drawer (and ?add=servicing) says Coming soon, nothing to pay.
+  const svcOpen = useServicingOpen()
+  const quote = useQuote(open && svcOpen, { product: 'servicing' })
   const [st, pay, reset] = usePay('Servicing', onClose)
   const [was, setWas] = useState(open)
   if (open !== was) { setWas(open); if (open) reset() }
+  if (!svcOpen) {
+    return (
+      <Drawer open={open} onClose={onClose} title="Servicing" sub={SERVICING_SOON}
+        footer={<button type="button" className="tp-btn ov-ghost" onClick={onClose}>Close</button>}>
+        <p className="tp-sub" data-soon="servicing">{SERVICING_SOON_LINE}</p>
+      </Drawer>
+    )
+  }
   return (
     <Drawer open={open} onClose={onClose} title={picked.length ? 'Add Servicing' : 'Start Servicing'} sub={PRODUCTS.servicing.line}
       footer={<><PayButton busy={st.busy} q={quote.q} onPay={() => pay({ product: 'servicing' })} /><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
@@ -350,13 +362,14 @@ export function PlanProductRows({ onManage, charged = '' }) {
 // P1114b: ownFirst (nothing on) = Upload your own leads is the main button; Billing puts it first.
 export function PlanProductActions({ onAdd, onManage, noServicing = false, ownFirst = false }) {
   const { b, picked } = useProducts()
+  const svcOpen = useServicingOpen() // P1011: no Add servicing while it's Coming soon
   const [listBusy, startList] = useStartList()
   const sv = stateOf(b, 'servicing')
   const rx = stateOf(b, 'reactivation')
   const ld = stateOf(b, 'leads')
   return (
     <>
-      {!noServicing && sv.kind === 'off' && ld.kind === 'off' && <button type="button" className="tp-btn ov-ghost" onClick={() => onAdd('servicing')} data-add="servicing"><ShieldCheck size={15} aria-hidden="true" />Add servicing</button>}
+      {!noServicing && svcOpen && sv.kind === 'off' && ld.kind === 'off' && <button type="button" className="tp-btn ov-ghost" onClick={() => onAdd('servicing')} data-add="servicing"><ShieldCheck size={15} aria-hidden="true" />Add servicing</button>}
       {rx.kind === 'off' && <button type="button" className={ownFirst ? 'tp-primary fx-accent pr-start-main' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-import="own"><Plus size={ownFirst ? 16 : 15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
       {ld.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => onManage('leads')} data-manage="leads">Remove Leads</button>}
     </>
@@ -381,7 +394,8 @@ export function ProductDrawers({ panel, close }) {
 // P959: Your own leads only: sold leads stay on Leads → Sold. One quiet line, only once something is sold; no Submit, no Clients.
 export function AddServicingCard({ leads = [], className = '' }) {
   const { serve } = useProducts()
-  if (serve || !leads.some(l => l.stage === 'sold')) return null
+  const svcOpen = useServicingOpen() // P1011: nothing pushes Servicing while it's Coming soon
+  if (!svcOpen || serve || !leads.some(l => l.stage === 'sold')) return null
   return <p className={`pr-suggest-line ${className}`.trim()} data-suggest="servicing">Want us to keep these on the books? <StartLink product="servicing" className="tp-link">Add Servicing<ArrowRight size={14} aria-hidden="true" /></StartLink></p>
 }
 
@@ -426,7 +440,19 @@ export function AddLeadsCard({ compact = false, className = '' }) {
 // place until one is paid.
 export function ServicingNeeded({ page = 'submit' }) {
   const freshOpen = useFreshOpen() // P1161: no Get fresh leads while they're Coming soon
+  const svcOpen = useServicingOpen() // P1011: Coming soon, no Start/Add servicing, until admin opens it
   const price = servicingPrice(useTier()) // P1169: the price at their tier, on the button and right under it
+  if (!svcOpen) {
+    return (
+      <div className="tp-page fx-page" data-soon="servicing">
+        <FirstRun icon={ShieldCheck} title={SERVICING_SOON_TITLE} sub={SERVICING_SOON_LINE}>
+          {page === 'clients'
+            ? <Link to={`${paths.leads()}?tab=all&stage=sold`} className="tp-link" data-sold-link>Looking for policies you’ve sold? See Leads › Sold</Link>
+            : freshOpen && <div className="tp-row tp-wrap"><StartLink product="leads">Get fresh leads</StartLink></div>}
+        </FirstRun>
+      </div>
+    )
+  }
   // P1150: Clients without Servicing is a short card, not a sales pitch: Clients is for servicing, and the policies
   // they sold already live in Leads › Sold.
   if (page === 'clients') {

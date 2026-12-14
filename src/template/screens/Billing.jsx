@@ -39,6 +39,8 @@ import { servicingParts, thisMonth, thisWeek, spendMonth, dayOf } from '../billi
 import { useMyBills } from '../useMyBills'
 import { useFreshOpen } from '../useFreshOpen'
 import { FRESH_SOON, FRESH_SOON_LINE } from '../../lib/freshLeads1161.js'
+import { useServicingOpen } from '../useServicingOpen'
+import { SERVICING_SOON, SERVICING_SOON_LINE } from '../../lib/servicing1011.js'
 
 // P1148 (Brayden, Dec 11): Billing for pay-for-what-you-need. No plans: the page is built around the products the agent
 // actually has, each its own section (Uploaded leads, Fresh leads, Servicing, Dialer, Team), with one Add row per
@@ -116,6 +118,8 @@ const REASONS = ['It costs too much', 'Not enough appointments', 'Not closing en
 function CancelDrawer({ open, onClose, b, what, onPause, onTalk }) { // P1107: onTalk opens Messages (Ohvara support), no call request
   const bd = useBillDates()
   const { cancelPlan, setSpend, setProducts } = useSampleActions()
+  const svcOpen = useServicingOpen()
+  const { has: hasProduct } = useProducts()
   const note = useNote()
   const real = useDataSource() === 'real'
   const ends = real ? (b.nextBill || 'your next bill date') : bd.weekEnd
@@ -129,7 +133,8 @@ function CancelDrawer({ open, onClose, b, what, onPause, onTalk }) { // P1107: o
     'Leaving insurance': null,
     'Something else': ['Message Ohvara support first', () => { onClose(); onTalk() }],
   }[why]
-  const svcOnly = why === 'It costs too much' && b.products === 'both'
+  // P1011: no "Keep Servicing only" pitch to an agent without Servicing while it's Coming soon.
+  const svcOnly = why === 'It costs too much' && b.products === 'both' && (svcOpen || hasProduct('servicing'))
   const done = () => { cancelPlan({ why, on: ends }); note(real ? `Cancelled. ${what} end on ${ends}. Everything keeps running until then` : 'Cancelled. A confirmation email is on its way'); onClose() }
   return (
     <Drawer open={open} onClose={onClose} title={`Cancel ${what}`} sub="We’re sorry to see you go"
@@ -307,6 +312,7 @@ export default function Billing() {
 
   const leads = has('leads')
   const freshOpen = useFreshOpen()
+  const svcOpen = useServicingOpen()
   const own = has('reactivation')
   const svc = has('servicing')
   const nothing = picked.length === 0
@@ -373,7 +379,10 @@ export default function Billing() {
     !leads && lds.kind !== 'starting' && (freshOpen
       ? { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: `${money(tier.monthly)} a month + your daily lead spend (+10%) · ${money(setupOf(b))} setup`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('leads')} data-add="leads"><Plus size={15} aria-hidden="true" />Add</button> }
       : { k: 'leads', icon: PhoneIncoming, tone: 'blue', title: 'Fresh leads', line: FRESH_SOON_LINE, act: <span data-soon="leads"><Chip tone="mute">{FRESH_SOON}</Chip></span> }),
-    !svc && svs.kind !== 'starting' && { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing"><Plus size={15} aria-hidden="true" />Add</button> },
+    // P1011: Servicing is Coming soon (no way to start it) until admin opens it.
+    !svc && svs.kind !== 'starting' && (svcOpen
+      ? { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: `${money(svcP.base)} a month up to ${PRICES.servicingBase} clients · +${money(svcP.blockPrice)} per extra ${svcP.step}`, act: <button type="button" className="tp-btn ov-ghost" onClick={() => setProd('servicing')} data-add="servicing"><Plus size={15} aria-hidden="true" />Add</button> }
+      : { k: 'servicing', icon: ShieldCheck, tone: 'green', title: 'Servicing', line: SERVICING_SOON_LINE, act: <span data-soon="servicing"><Chip tone="mute">{SERVICING_SOON}</Chip></span> }),
     !dialerOn && dial && !dial.unavailable && { k: 'dialer', icon: PhoneOutgoing, tone: 'violet', title: PLAN_NAME, line: `${dUsd(weekCents(dial.price || {}))} a week · ${includesLine(dial.price || {})} · uploading leads included`, act: <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer"><Plus size={15} aria-hidden="true" />Start</Link> },
   ].filter(Boolean)
   // Half-width sections (Uploaded leads, Servicing): with an odd count the last one takes the whole row.

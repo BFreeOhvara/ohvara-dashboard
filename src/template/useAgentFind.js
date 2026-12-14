@@ -7,6 +7,7 @@ import { useNavKeys, useProducts } from './useProducts'
 import { useTeamTab, useTeamPage } from './useTeamPage'
 import { canInvite } from './roleLabel1166'
 import { useFreshOpen } from './useFreshOpen'
+import { useServicingOpen } from './useServicingOpen'
 import { teamTotals, leaderboard } from '../lib/team1120'
 
 export function useAgentIndex({ theme, phone = false } = {}) {
@@ -14,8 +15,9 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const teamTab = useTeamTab()
   const { has, serve } = useProducts()
   const freshOpen = useFreshOpen()
+  const servicingSoon = !useServicingOpen() // P1011: Add servicing shows Coming soon while it's closed
   const invite = canInvite(teamTab)
-  return useMemo(() => agentIndex({ nav, has, serve, team: !!teamTab.show, invite, freshOpen, theme, phone }), [nav, has, serve, teamTab.show, invite, freshOpen, theme, phone])
+  return useMemo(() => agentIndex({ nav, has, serve, team: !!teamTab.show, invite, freshOpen, servicingSoon, theme, phone }), [nav, has, serve, teamTab.show, invite, freshOpen, servicingSoon, theme, phone])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

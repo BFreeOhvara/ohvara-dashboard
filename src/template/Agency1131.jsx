@@ -9,6 +9,8 @@ import { useMyTeam } from './useMyTeam'
 import { sponsorCost } from '../lib/team1120'
 import { useDataSource } from './data'
 import { sampleAgency } from './agencySample'
+import { useServicingOpen } from './useServicingOpen'
+import { sponsorable, SERVICING_SOON } from '../lib/servicing1011.js'
 import {
   priceColumns, PRODUCTS, productOf, lineText, ROSTER_LINE, billTotal, STATUS, statusLine, isOn, startErrors, START_REFUSAL,
   SIZES, money, day, coverOf, paidByWords, AGENCY_PRICES, OWNER_AGREEMENT, servicingDropNote, HOUSE_PRICES, isHouse, agencyQuoteWords,
@@ -140,6 +142,7 @@ export function TeamBilling() {
   const [busy, setBusy] = useState('')
   const [confirm, setConfirm] = useState(null)   // { kind: 'cancel' } | { kind: 'remove', who }
   const [ask, setAsk] = useState(null)           // P1159: { product, agent } — the cost before paying for something
+  const svcOpen = useServicingOpen()             // P1011: no paying for Servicing while it's Coming soon
   if (!a) return <p className="tp-sub">Loading…</p>
   const t = a.team
   if (!t) return <Empty title="No team yet" sub="Start a team from Billing to get agency prices and pay for things for your agents." />
@@ -196,12 +199,15 @@ export function TeamBilling() {
             const l = teamLine(p.key)
             const ending = l?.status === 'ending'
             const price = p.price(prices)
+            // P1011: Servicing is Coming soon: nothing to turn on (one already on can still be turned off).
+            const soon = p.key === 'servicing' && !svcOpen && !l
             return (
               <li key={p.key} data-product={p.key} className={l ? 'is-on' : ''}>
                 <span className="tp-grow"><b>{p.team}</b>
                   <small>{l ? lineText(l) : `${price != null ? `${money(price)} ` : ''}${p.unit}${p.needs ? `, for agents who have ${p.needs === 'leads' ? 'Fresh leads' : 'Servicing'}` : ''}`}</small>
                   {ending && <small className="ag-ending">Ends {day(l.ends_on)}</small>}</span>
-                <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => (v ? setAsk({ product: p.key, agent: null }) : run(p.key, () => api.pay(p.key, null, false), `${p.team} ends ${offWhen}`))} />
+                {soon ? <span data-soon="servicing"><Chip tone="mute">{SERVICING_SOON}</Chip></span>
+                  : <Switch on={!!l && !ending} label={`Pay for ${p.team} for the whole team`} onChange={v => (v ? setAsk({ product: p.key, agent: null }) : run(p.key, () => api.pay(p.key, null, false), `${p.team} ends ${offWhen}`))} />}
               </li>
             )
           })}
@@ -228,7 +234,7 @@ export function TeamBilling() {
                 <th scope="row">{r.owner ? 'You' : r.name}<small className="ag-joined">{r.owner ? (house ? 'Team Leader' : 'Owner') : `Joined ${day(r.joined_at)}`}</small></th>
                 <td>{['leads', 'servicing', 'dialer'].filter(k => r.has?.[k]).map(k => <Chip key={k} tone="mute">{k === 'leads' ? 'Fresh leads' : k === 'servicing' ? 'Servicing' : 'Dialer'}</Chip>)}</td>
                 <td>{r.owner ? <small className="tp-sub">Your own card</small> : (r.covered?.length ? r.covered.map(k => <Chip key={k} tone={coverOf(bill, k, r.agent_id) === 'team' ? 'blue' : 'green'}>{productOf(k)?.label}</Chip>) : <small className="tp-sub">Nothing</small>)}</td>
-                <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} onPay={k => setAsk({ product: k, agent: r })} />}</td>
+                <td className="tm-acts">{!r.owner && <PayFor agent={r} bill={bill} busy={!!busy} svcOpen={svcOpen} onPay={k => setAsk({ product: k, agent: r })} />}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -278,8 +284,8 @@ export function TeamBilling() {
   )
 }
 
-function PayFor({ agent, bill, busy, onPay }) {
-  const open = PRODUCTS.filter(p => !coverOf(bill, p.key, agent.agent_id) && (!p.needs || agent.has?.[p.needs]))
+function PayFor({ agent, bill, busy, svcOpen = true, onPay }) {
+  const open = sponsorable(PRODUCTS, svcOpen).filter(p => !coverOf(bill, p.key, agent.agent_id) && (!p.needs || agent.has?.[p.needs]))
   if (!open.length) return null
   return <Select className="ag-payfor" label={`Pay for something for ${agent.name}`} value="" disabled={busy} placeholder="Pay for…"
     options={open.map(p => ({ value: p.key, label: p.label }))} onChange={v => v && onPay(v)} />

@@ -23,6 +23,8 @@ import { SAMPLE_DEEDSTONE } from '../deedstone.js'
 import { SAMPLE_REACTIVATION } from '../reactivation.js'
 import { SAMPLE_DIALER } from '../dialerSample.js'
 import { SAMPLE_FRESH } from '../freshSample.js'
+import { SAMPLE_SERVICING } from '../servicingSample.js'
+import { sampleServicing } from '../../lib/servicing1011.js'
 import { SAMPLE_CARRIER_EMAILS, SAMPLE_CONNECTED } from '../carrierEmails.js'
 import { norm, afterRemove, PRODUCTS, canServe } from '../../lib/products.js'
 import { pickedOf, productsWord, sampleQuote, dayWords } from '../productsView.js'
@@ -684,6 +686,8 @@ function useActionsSample() {
       const b = state.billing
       const picked = pickedOf(b)
       if (picked.includes(product)) throw coded(Array.isArray(b.next) && !b.next.includes(product) ? 'pending_removal' : 'already_have')
+      // P1011: like the server (migration 333), no new Servicing while it's Coming soon.
+      if (product === 'servicing' && !sampleServicing.get()) throw new Error('Servicing is coming soon. Nothing was charged.')
       const q = sampleQuote(b, { product, tier, daily })
       // P1160: no card yet → the sample payment window (closing it throws 'closed', nothing changes); paying saves the card.
       if (product !== 'reactivation' && !b.card?.onFile && !sampleCard.saved) {
@@ -855,6 +859,8 @@ const SAMPLE = {
   dialer: SAMPLE_DIALER,
   // P1161: Fresh leads open or Coming soon (template/freshSample.js; real: hooks/freshReal.js).
   fresh: SAMPLE_FRESH,
+  // P1011: Servicing open or Coming soon (template/servicingSample.js; real: hooks/servicingReal.js).
+  servicing: SAMPLE_SERVICING,
 }
 const ImplCtx = createContext(SAMPLE)
 // Loading and error for the page as a whole: never for sample data.
@@ -896,6 +902,7 @@ export const useReactivation = () => useImpl().reactivation || SAMPLE_REACTIVATI
 // P1130: the Dialer for this mode (sample or real).
 export const useDialerSide = () => useImpl().dialer || SAMPLE_DIALER
 export const useFreshSide = () => useImpl().fresh || SAMPLE_FRESH
+export const useServicingSide = () => useImpl().servicing || SAMPLE_SERVICING
 // P1027: Connect carrier emails for this mode (sample or real).
 export const useCarrierEmails = () => (useImpl().carrierEmails || SAMPLE_CARRIER_EMAILS).useCarrierEmails()
 

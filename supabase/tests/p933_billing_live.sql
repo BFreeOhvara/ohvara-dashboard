@@ -8,6 +8,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(48);
+-- P1011 (333): Servicing is closed by default; these checks buy it, so open it (and Fresh leads, P1161 325).
+insert into public.app_settings (id) select 1 where not exists (select 1 from public.app_settings);
+update public.app_settings set servicing_open = true, fresh_leads_open = true;
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', 'p933_' || u.n || '@example.invalid',

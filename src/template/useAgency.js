@@ -8,6 +8,7 @@ import { useDataSource } from './data'
 import { sampleAgency, SAMPLE_SPONSORS, SAMPLE_TEAM_PAYS } from './agencySample'
 import { openCard, openPay, sampleCard } from '../lib/payHere.js'
 import { AGENCY_PRICES } from '../lib/agency1131'
+import { sampleServicing } from '../lib/servicing1011.js'
 
 const STATES = ['none', 'pending', 'active', 'past_due', 'canceling', 'ended', 'member', 'house']
 const fromUrl = () => {
@@ -52,6 +53,8 @@ export const SAMPLE_AGENCY_API = {
     await wait()
     const s = sampleState()
     const same = x => x.product === product && (x.agent_id || null) === (agentId || null) && x.status !== 'ended'
+    // P1011: like the server (migration 333), no new paying for Servicing while it's Coming soon.
+    if (on && product === 'servicing' && !sampleServicing.get() && !s.sponsors.some(same)) throw new Error('Servicing is coming soon. Nothing was changed.')
     const sponsors = on
       ? (s.sponsors.some(same) ? s.sponsors.map(x => (same(x) ? { ...x, status: 'active', ends_on: null } : x))
         : [...s.sponsors, { id: `sp${Date.now()}`, product, agent_id: agentId || null, status: 'active' }])

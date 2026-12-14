@@ -13,6 +13,8 @@ import { aheadLines } from '../../template/productsView'
 import './signupCheckout.css'
 import { REAL_FRESH } from '../../hooks/freshReal'
 import { FRESH_SOON, FRESH_SOON_LINE } from '../../lib/freshLeads1161.js'
+import { REAL_SERVICING } from '../../hooks/servicingReal'
+import { SERVICING_SOON, SERVICING_SOON_LINE } from '../../lib/servicing1011.js'
 
 // P933 — sign-up on the final prices (replaces the weekly Embedded Checkout). P1116 (price book v4): one Fresh leads
 // plan (one monthly price, any spend $50-$500 a day); the band picker shows only if a book has several plans. One
@@ -39,10 +41,12 @@ const PLANS = P.tiers.map(t => ({ key: t.key, label: t.label, monthly: t.monthly
 const ICONS = { leads: PhoneIncoming, servicing: Users, reactivation: RotateCcw }
 
 // "What do you need?": tick one or more. At least one stays ticked.
-// P1161: while Fresh leads are Coming soon their card can't be ticked.
-function ProductPicker({ picked, onPick, freshOpen = true }) {
+// P1161: while Fresh leads are Coming soon their card can't be ticked. P1011: Servicing the same.
+function ProductPicker({ picked, onPick, freshOpen = true, svcOpen = true }) {
+  const soonOf = k => (k === 'leads' && !freshOpen) || (k === 'servicing' && !svcOpen)
   const toggle = k => {
     if (k === 'leads' && !freshOpen) return
+    if (k === 'servicing' && !svcOpen) return
     const next = picked.includes(k) ? picked.filter(x => x !== k) : norm([...picked, k])
     if (next.length) onPick(next)
   }
@@ -50,7 +54,8 @@ function ProductPicker({ picked, onPick, freshOpen = true }) {
     <div className="sc-prods" role="group" aria-label="What do you need?" data-testid="sc-products">
       {ORDER.map(k => {
         const p = PRODUCTS[k]; const on = picked.includes(k); const Icon = ICONS[k]
-        const soon = k === 'leads' && !freshOpen
+        const soon = soonOf(k)
+        const soonWord = k === 'servicing' ? SERVICING_SOON : FRESH_SOON
         return (
           <label key={k} className={`ov-card sc-prod${on ? ' is-on' : ''}${soon ? ' is-soon' : ''}`} data-product={k} data-soon={soon ? k : undefined}>
             <input type="checkbox" className="sr-only" checked={on} disabled={soon} onChange={() => toggle(k)} />
@@ -59,8 +64,8 @@ function ProductPicker({ picked, onPick, freshOpen = true }) {
               <b>{p.label}</b>
               <span className={`sc-box${on ? ' is-on' : ''}`} aria-hidden="true">{on && <Check size={13} strokeWidth={3} />}</span>
             </span>
-            <small className="sc-prod-line">{soon ? FRESH_SOON_LINE : p.line}</small>
-            {soon ? <span className="sc-prod-price"><b className="sc-soon">{FRESH_SOON}</b></span>
+            <small className="sc-prod-line">{soon ? (k === 'servicing' ? SERVICING_SOON_LINE : FRESH_SOON_LINE) : p.line}</small>
+            {soon ? <span className="sc-prod-price"><b className="sc-soon">{soonWord}</b></span>
               : <span className="sc-prod-price"><span className="lk-money">{p.price}</span><small>{p.sub}</small></span>}
           </label>
         )
@@ -151,12 +156,13 @@ const FAIL_WORDS = {
 export function SignupCheckout({ portal, sectionRef }) {
   // P1161: Fresh leads are pre-ticked only once they're open; until then sign-up starts on your own leads.
   const freshOpen = REAL_FRESH.useOpen()
+  const svcOpen = REAL_SERVICING.useOpen() // P1011: Servicing can't be ticked while it's Coming soon
   const [chosen, setPicked] = useState(null)
   const picked = useMemo(() => {
     const base = chosen || (freshOpen ? ['leads'] : ['reactivation'])
-    const ok = freshOpen ? base : base.filter(k => k !== 'leads')
+    const ok = base.filter(k => (k !== 'leads' || freshOpen) && (k !== 'servicing' || svcOpen))
     return ok.length ? ok : ['reactivation']
-  }, [chosen, freshOpen])
+  }, [chosen, freshOpen, svcOpen])
   const needs = signupNeeds(picked)
   const [plan, setPlan] = useState(PLANS[0].key)
   const [daily, setDaily] = useState(100)
@@ -233,7 +239,7 @@ export function SignupCheckout({ portal, sectionRef }) {
     <section className="lk-sec sc" ref={sectionRef} aria-label="Sign up">
       <h3 className="lk-big">What do you need?</h3>
       <p className="lk-subline">Pick one or more. The portal comes with all of them. Add or remove one any time in Billing.</p>
-      <ProductPicker picked={picked} onPick={setPicked} freshOpen={freshOpen} />
+      <ProductPicker picked={picked} onPick={setPicked} freshOpen={freshOpen} svcOpen={svcOpen} />
       <div className="lk-buy sc-buy">
         <div className="sc-left">
           {lead && <>

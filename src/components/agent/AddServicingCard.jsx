@@ -3,6 +3,8 @@ import { Check, ShieldCheck } from 'lucide-react'
 import { isNativeApp } from '../../lib/native'
 import { usePhoneLayout } from '../../hooks/usePhoneLayout'
 import { NativeBillingNote } from '../native/NativeBillingNote'
+import { REAL_SERVICING } from '../../hooks/servicingReal'
+import { SERVICING_SOON_TITLE, SERVICING_SOON_LINE } from '../../lib/servicing1011.js'
 import './lockedWelcome.css'
 
 // A self-signup without paid servicing on the old Book / Submit / Clients pages (BillingGate's 'servicing' view).
@@ -26,8 +28,25 @@ const Bullet = ({ children }) => <li><Check size={16} strokeWidth={2.6} aria-hid
 export function AddServicingCard() {
   const { pathname } = useLocation()
   const phone = usePhoneLayout()
+  const svcOpen = REAL_SERVICING.useOpen() // P1011: Coming soon, no Start Servicing, until admin opens it
   const { title, text } = SERVICING_COPY[pathname] || SERVICING_COPY['/agent/submit']
   const tile = <span className="lk-tile"><ShieldCheck size={24} strokeWidth={2} aria-hidden="true" /></span>
+  if (!svcOpen) {
+    return (
+      <div className="lk-cq">
+        <div className="lk">
+          {phone && <h2 className="ph-h1">{title}</h2>}
+          <section className="ov-card lk-add" data-soon="servicing">
+            {tile}
+            <div className="lk-add-t">
+              <h3>{SERVICING_SOON_TITLE}</h3>
+              <p>{SERVICING_SOON_LINE}</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="lk-cq">
       <div className="lk">
