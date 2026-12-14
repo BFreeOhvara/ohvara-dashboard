@@ -3,10 +3,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { payIfAsked, weeklyThen } from '../lib/payHere'
+import { makeTaken } from '../lib/dialerTaken'
 
 const subs = new Set()
 const bump = () => subs.forEach(f => f())
 let sessionId = null
+const taken = makeTaken() // P1172: lib/dialerTaken.js
+const endReason = async id => {
+  const { data, error } = await supabase.rpc('my_dialer_end_reason', { p_session: id })
+  return error ? null : data
+}
 
 async function call(body) {
   const { data, error } = await supabase.functions.invoke('dialer-call', { body })
@@ -36,8 +42,9 @@ export const REAL_DIALER = {
       const { data, error } = await supabase.rpc('my_dialer')
       // Not applied yet (migration 307) reads as "opens soon", never an error on the page.
       if (error) { setS({ data: { live: false, unavailable: true }, loading: false }); return }
-      sessionId = data?.session?.id || null
-      setS({ data, loading: false })
+      const v = await taken.view(data, sessionId, endReason)
+      sessionId = v.id
+      setS({ data: v.data, loading: false })
     }, [])
     useEffect(() => {
       refresh()
@@ -63,6 +70,7 @@ export const REAL_DIALER = {
   // via: 'app' (the phone app dials in) or 'desktop' (we ring their verified cell; they press 1). (P1143: the only two.)
   async start(via) {
     const r = await call({ action: 'start', via: via === 'app' ? 'app' : 'desktop' })
+    taken.started(r?.session_id)
     sessionId = r?.session_id || sessionId
     return r
   },

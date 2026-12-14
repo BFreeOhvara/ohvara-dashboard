@@ -17,7 +17,9 @@ import { ap } from '../paths'
 import { BILL_WORD, STAGE_WORD, stageTone } from '../words'
 import { CampaignBlock } from './Campaign879'
 import { productChips, chipsText, endingLines, hasLeads, planLineOf } from '../products955'
+import { useSignins, signinLine } from '../signins1172'
 import '../p955.css'
+import '../signins1172.css'
 import '../split1145.css'
 
 // P849 — Agents: every agent, their plan and weekly lead budget, whether they take live transfers, this week's results
@@ -142,6 +144,7 @@ function AgentDrawer({ id, onClose }) {
   const { data: listed } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
   const agents = [...listed, ...idle] // P999: a "Signed up, not paying" row opens here too
+  const signins = useSignins(listed.map(x => x.id)) // P1172
   const { data: leads } = useAdmLeads()
   const { setAgentActive, setServicing, setAccess, setRole } = useAdmActions()
   const note = useNote()
@@ -176,6 +179,7 @@ function AgentDrawer({ id, onClose }) {
       {withLeads && <CampaignBlock agent={a} />}
       <Block title="This week"><Funnel w={a.week} /><AgentCosts id={a.id} /></Block>
       <Block title="Access">
+        <SigninsBlock si={signinLine(signins[a.id])} />
         <div className="fx-form-row fx-form-sw"><div className="tp-grow"><b>Servicing</b><p className="tp-sub">{a.servicing ? 'Leads and Servicing' : 'Leads only'}</p></div><Switch on={a.servicing} label="Servicing" onChange={v => { setServicing(a.id, v); note(v ? 'Servicing on' : 'Servicing off: leads only') }} /></div>
         <DField label="Role"><Dropdown label="Role" value="agent" options={[{ value: 'agent', label: 'Agent' }, { value: 'fulfillment', label: 'Fulfillment' }]} onChange={v => v !== 'agent' && setAsk('role')} /></DField>
         <div className="fx-form-row">
@@ -202,14 +206,28 @@ function AgentDrawer({ id, onClose }) {
   )
 }
 
+// P1172: devices this week + forced sign-outs; several forced sign-outs in a week = possible sharing.
+function SigninsLine({ si }) {
+  return <small className={`adm-signins${si.flag ? ' is-flag' : ''}`} data-signins>{si.flag && <b className="adm-signins-flag">Possible sharing</b>}{si.text}</small>
+}
+function SigninsBlock({ si }) {
+  return (
+    <div className="fx-form-row" data-signins-block>
+      <div className="tp-grow"><b>Sign-ins</b><p className="tp-sub">{si ? si.text.replace(/^Sign-ins: /, '') : 'No sign-ins recorded this week.'}</p>
+        {si?.flag && <p className="adm-signins-why">Another device pushed this account off {si.forced} times this week. They may be sharing it: worth a call.</p>}</div>
+      {si?.flag && <Chip tone="warn">Possible sharing</Chip>}
+    </div>
+  )
+}
+
 // P1145: one agent's row (the old All list's row, unchanged). lead: 'Team Leader' or 'Owner' as a chip on the name.
-function AgentRow({ a, i, lead, to, onOpen, onActive }) {
+function AgentRow({ a, i, lead, to, onOpen, onActive, si }) {
   const [word, tone] = BILL_WORD[a.billing.status]
   const line = planLineOf(a, PLANS)
   return (
     // P945: the whole row opens the agent (hover highlights it); the switch and links inside still do their own job.
     <div className={`adm-tr is-click${lead ? ' is-lead' : ''}`} style={{ '--i': i }} onClick={e => { if (!e.target.closest('a, button, input, label, [role="switch"]')) onOpen(a.id) }}>
-      <Link to={to(a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}{lead && <> <Chip tone="blue">{lead}</Chip></>}{a.idle && <> <Chip tone="mute">{IDLE_WORD}</Chip></>}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small>{!a.idle && <ProductChips a={a} />}</span></Link>
+      <Link to={to(a.id)} className="adm-who"><Avatar name={a.name} /><span className="tp-grow"><b>{a.name}{lead && <> <Chip tone="blue">{lead}</Chip></>}{a.idle && <> <Chip tone="mute">{IDLE_WORD}</Chip></>}</b><small>{a.idle ? `Signed up ${a.joined || 'recently'}${a.city ? ` · ${a.city}${a.state ? `, ${a.state}` : ''}` : ''}` : <>{a.city}, {a.state} · {a.paused ? `leads paused${a.paused.until ? ` until ${a.paused.until}` : ''}` : a.access ? `on ${a.lastOn}` : 'access off'}</>}</small>{si && <SigninsLine si={si} />}{!a.idle && <ProductChips a={a} />}</span></Link>
       {/* P1156: an agent who hasn't bought anything shows that plainly (no plan, no billing) */}
       {a.idle
         ? <span className="adm-cell"><b>Nothing on yet</b><small>No product bought</small></span>
@@ -259,6 +277,8 @@ function AgentsList({ tab, tabs, split }) {
   const { search } = useLocation()
   const { data: invites } = useAdmInvites()
   const { data: teams } = useAdmTeams()
+  const { data: everyone } = useAdmAgents()
+  const signins = useSignins(everyone.map(a => a.id)) // P1172
   const { setAgentActive, resendInvite, cancelInvite } = useAdmActions()
   const note = useNote()
   const [q, setQ] = useState('')
@@ -281,7 +301,7 @@ function AgentsList({ tab, tabs, split }) {
   const to = aid => `${ap('agents', aid)}${search}`
   const openAgent = aid => navigate(to(aid))
   const onActive = (a, v) => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }
-  const row = (a, i, lead) => <AgentRow key={a.id} a={a} i={i} lead={lead} to={to} onOpen={openAgent} onActive={onActive} />
+  const row = (a, i, lead) => <AgentRow key={a.id} a={a} i={i} lead={lead} to={to} onOpen={openAgent} onActive={onActive} si={signinLine(signins[a.id])} />
   const g = { keep, sort: order, filtering, row }
 
   let body

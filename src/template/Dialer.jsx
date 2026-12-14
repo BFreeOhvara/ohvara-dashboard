@@ -277,6 +277,8 @@ function Pulse({ Icon, count }) {
   )
 }
 
+export const TAKEN_OVER = 'Your Dialer stopped here because it was started on another device. Start it here to take it back.'
+
 export default function DialerPage({ phone = false }) {
   const rx = useDialerSide()
   const source = useDataSource()
@@ -339,6 +341,8 @@ export default function DialerPage({ phone = false }) {
                 <span className="dl-eyebrow"><i aria-hidden="true" className={ready > 0 && !block ? 'is-live' : ''} />Ready to call now</span>
                 <p className="dl-ready"><b className="tp-num">{ready.toLocaleString('en-US')}</b><span>{ready === 1 ? 'person' : 'people'} ready to call now</span></p>
                 {missed && !app && <p className="bi-err" role="alert" data-testid="dialer-no-press"><TriangleAlert size={15} aria-hidden="true" />{NO_PRESS}</p>}
+                {/* P1172: one Dialer per account: starting it on another device stopped this one */}
+                {d.taken_over && <p className="bi-err" role="alert" data-testid="dialer-taken"><TriangleAlert size={15} aria-hidden="true" />{TAKEN_OVER}</p>}
                 {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
                 {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
                 <div className="dl-go-row">

@@ -9,6 +9,9 @@ import {
   SESSION_LIMITS, LIMIT_KEYS, ACTIVITY_EVENTS, limitsApply, limitBroken, mustWait, ensureStamps, markLogin,
   noteActivity, clearStamps, safeReturnPath,
 } from '../lib/sessionLimits'
+import {
+  OUT_KEYS, HEARTBEAT_MS, deviceKind, deviceLabel, devicePlace, sessionIdOf, onSignedOutElsewhere,
+} from '../lib/deviceGuard'
 
 // P970 — the stamps live in localStorage (shared by every tab); blocked storage means no limits, never a lockout.
 function stampStore() { try { return window.localStorage } catch { return null } }
@@ -30,6 +33,10 @@ export function AuthProvider({ children }) {
   // limit goes to the login page without the portal flashing first.
   const [limitsUid, setLimitsUid] = useState(null)
   const expiring = useRef(false)
+  // P1172: this device's auth session id, a deliberate sign-out in progress, and "already showing the signed-out screen".
+  const mySession = useRef(null)
+  const leaving = useRef(false)
+  const outShown = useRef(false)
   const latest = useRef({ session: null, profile: null })
   latest.current = { session, profile }
 
@@ -42,6 +49,11 @@ export function AuthProvider({ children }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session)
+      // P1172: a sign-out we didn't ask for (the refresh token was revoked) asks the server why, with the old id.
+      const was = mySession.current
+      mySession.current = session ? sessionIdOf(session.access_token) : null
+      if (!session && was && !leaving.current) setTimeout(() => askWhyOut(was), 0)
+      if (session) leaving.current = false
       if (!session) {
         profileUserId.current = null
         setProfile(null)
@@ -78,11 +90,15 @@ export function AuthProvider({ children }) {
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
+    // P1172: any request refused by the server's guard (lib/supabase.js guardedFetch).
+    const offOut = onSignedOutElsewhere(() => showSignedOut())
 
     return () => {
+      offOut()
       subscription.unsubscribe()
       document.removeEventListener('visibilitychange', onVisibility)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount; the P1172 handlers read refs only
   }, [])
 
   // P970 — sign an agent out of the WEB portal after 8 h idle or 7 days since login. Admin, VAs and the phone app
@@ -114,6 +130,29 @@ export function AuthProvider({ children }) {
     if (store) clearStamps(store)
     try { await signOut() } catch (err) { console.error('[useAuth] limit sign-out failed:', err) }
     // A full load drops every cached page of data along with the session.
+    window.location.replace('/login')
+  }
+
+  // P1172 — this device was signed out because the account signed in on another device of the same kind.
+  async function askWhyOut(sid) {
+    try {
+      const { data } = await supabase.rpc('device_out_reason', { p_session: sid })
+      if (data?.replaced) showSignedOut()
+    } catch { /* not applied yet / offline: the plain login page */ }
+  }
+  async function showSignedOut() {
+    if (outShown.current) return
+    outShown.current = true
+    try {
+      sessionStorage.setItem(OUT_KEYS.note, `replaced_${deviceKind(isNativeApp())}`)
+      const email = latest.current.session?.user?.email
+      if (email) sessionStorage.setItem(OUT_KEYS.email, email)
+    } catch { /* storage blocked */ }
+    const st = stampStore()
+    if (st) clearStamps(st)
+    leaving.current = true
+    // The server already ended the session; this only clears it here.
+    try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* already gone */ }
     window.location.replace('/login')
   }
 
@@ -159,6 +198,29 @@ export function AuthProvider({ children }) {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watching])
+
+  // P1172 — register this device for its session, then a heartbeat while it's in view. A newer sign-in elsewhere
+  // revokes it; the guard then refuses the next request and showSignedOut() runs. Admins are recorded, never limited.
+  const sessionKey = session?.access_token ? sessionIdOf(session.access_token) : null
+  const registered = !!uid && !!profile && limitsUid === uid && !!sessionKey
+  useEffect(() => {
+    if (!registered) return undefined
+    const native = isNativeApp()
+    const args = { p_kind: deviceKind(native), p_label: deviceLabel(navigator.userAgent, native), p_place: devicePlace() }
+    let stopped = false
+    async function beat() {
+      if (stopped || document.visibilityState === 'hidden') return
+      try {
+        const { data } = await supabase.rpc('device_sign_in', args)
+        if (data?.revoked) showSignedOut()
+      } catch { /* not applied yet / offline: never a lockout */ }
+    }
+    beat()
+    const t = setInterval(beat, HEARTBEAT_MS)
+    const onBack = () => { if (document.visibilityState === 'visible') beat() }
+    document.addEventListener('visibilitychange', onBack)
+    return () => { stopped = true; clearInterval(t); document.removeEventListener('visibilitychange', onBack) }
+  }, [registered, sessionKey])
 
   async function readAal(session) {
     if (!session) { setAal(null); return }
@@ -270,6 +332,7 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
+    leaving.current = true
     // Prompt 775 — this phone stops getting this user's alerts.
     await stopPush()
     const st = stampStore()

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Mail, Lock, ShieldCheck, Loader2, ArrowRight, ArrowLeft, MailCheck, User, Phone as PhoneIco } from 'lucide-react'
+import { Mail, Lock, ShieldCheck, ShieldAlert, Loader2, ArrowRight, ArrowLeft, MailCheck, User, Phone as PhoneIco } from 'lucide-react'
 import { joinName, joinNameCased, splitName, personName, hasRealName } from '../lib/personName'
 import { useAuth } from '../hooks/useAuth'
 import { usePublicTheme } from '../hooks/useTheme'
@@ -19,6 +19,7 @@ import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_E
 import { SERVER_DOWN, isServerDown } from '../lib/serverDown'
 import { SignInFrame } from '../components/auth/SignInFrame'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
+import { OUT_KEYS, outText } from '../lib/deviceGuard'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, validUsPhone } from '../components/auth/authUtils'
 
 // P1153: the browser-side wrong-password wait (P999) is gone. Free any browser it left stuck. Supabase Auth's own
@@ -150,11 +151,17 @@ export default function Login() {
     try { const v = sessionStorage.getItem('ohvara-deleted') === '1'; sessionStorage.removeItem('ohvara-deleted'); return v } catch { return false }
   })
   // P970 — an agent signed out for being away: the note shows once, and the page they were on is kept for after login.
-  const [limitText] = useState(() => {
-    try { const v = sessionStorage.getItem(LIMIT_KEYS.note); sessionStorage.removeItem(LIMIT_KEYS.note); return limitNote(v) } catch { return '' }
+  const [outNote] = useState(() => {
+    try { const v = sessionStorage.getItem(LIMIT_KEYS.note); sessionStorage.removeItem(LIMIT_KEYS.note); return v } catch { return null }
   })
+  const limitText = limitNote(outNote)
+  // P1172: signed out because the account signed in on another computer / phone: a screen of its own first.
+  const out = outText(outNote)
+  const [outOpen, setOutOpen] = useState(!!out)
   const [backTo] = useState(peekReturnPath)
-  const [identifier, setIdentifier] = useState('')
+  const [identifier, setIdentifier] = useState(() => {
+    try { const v = sessionStorage.getItem(OUT_KEYS.email) || ''; sessionStorage.removeItem(OUT_KEYS.email); return v } catch { return '' }
+  })
   const [password, setPassword] = useState('')
   const [keep, setKeep] = useState(() => keepSignedIn())
   // P999: a Google / Apple sign-in that came back refused (web: in the address) shows on arrival.
@@ -306,7 +313,7 @@ export default function Login() {
   const codeStep = session && mfaRequired && !loading
   const termsStep = !codeStep && !loading && needsTerms(profile) && !pendingInviteToken()
 
-  const label = termsStep && !isNativeApp() ? 'One more thing' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : 'Sign in'
+  const label = termsStep && !isNativeApp() ? 'One more thing' : codeStep ? 'Two-step check' : forgotMode ? 'Reset your password' : outOpen && out ? 'Signed out' : 'Sign in'
 
   // P1007: the app is sign-in only. A Google / Apple account that was never finished on the website (or was just
   // made while sign-up is open) is signed straight back out with the website message; nothing is deleted, so it can
@@ -333,6 +340,14 @@ export default function Login() {
       </button>
       <div className={phone ? 'pa-alt' : 'sx-center-note'}><button type="button" className="sx-link" onClick={switchAccount}>Use a different account</button></div>
     </>
+  ) : outOpen && out && !forgotMode ? (
+    <div data-testid="signed-out-elsewhere">
+      <span className={`sx-big-ico sx-big-ico--warn${phone ? ' pa-center-ico' : ''}`}><ShieldAlert size={24} strokeWidth={2} /></span>
+      <h2>{out.title}</h2>
+      <p className="sx-card-sub">{out.body}</p>
+      <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={() => setOutOpen(false)}>Sign in again</button>
+      <button type="button" className="sx-btn sx-btn--ghost" style={{ marginTop: 12 }} onClick={() => { setOutOpen(false); openForgot() }}>Change password</button>
+    </div>
   ) : forgotMode ? (
     <>
       <button type="button" className="sx-link sx-link--back" onClick={() => { setForgotMode(false); setResetSent(false); setResetError('') }}>

@@ -160,6 +160,24 @@ test('start: desktop rings the verified cell; app returns the number to dial; re
   assert.ok(ring.calls.some(c => c.fn === 'dialer_session_end'))
 })
 
+test('P1172 start on a second device: the running Dialer stops (its calls hang up, reason taken_over), this one starts', async () => {
+  const OLD = 'd1130000-0000-4000-8000-0000000000aa'
+  const t = fakes({
+    dialer_session_open: [{ ok: false, reason: 'already_on', session_id: OLD }, { ok: true, session_id: S, dial: '+15125550120' }],
+    dialer_session_end: { ok: true, agent_call_sid: 'CAagentold', lead_call_sids: ['CAleadold'] },
+  })
+  const r = await callAction(t.store, t.twilio, env, ME, { action: 'start', via: 'app' })
+  assert.equal(r.session_id, S)
+  const end = t.calls.find(c => c.fn === 'dialer_session_end')
+  assert.deepEqual(end?.args, { p_session: OLD, p_reason: 'taken_over', p_agent: ME })
+  assert.deepEqual(t.rest.map(x => [x.path, x.params.Status]), [['/Calls/CAleadold.json', 'completed'], ['/Calls/CAagentold.json', 'completed']])
+  assert.equal(t.calls.filter(c => c.fn === 'dialer_session_open').length, 2)
+  // Still refused for other reasons (no takeover without a session id).
+  const no = fakes({ dialer_session_open: { ok: false, reason: 'already_on' } })
+  await assert.rejects(callAction(no.store, no.twilio, env, ME, { action: 'start' }), (e: Refusal) => e.code === 'already_on')
+  assert.ok(!no.calls.some(c => c.fn === 'dialer_session_end'))
+})
+
 test('pause / resume / stop / next: own session only; next records the tap, hangs up a lead still on, dials again', async () => {
   const notMine = fakes({}, { session: { id: S, agent_id: 'someone-else', status: 'live' } })
   await assert.rejects(callAction(notMine.store, notMine.twilio, env, ME, { action: 'pause', session_id: S }), (e: Refusal) => e.status === 403)

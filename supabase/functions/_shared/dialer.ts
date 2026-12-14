@@ -202,7 +202,14 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
     // P1143: the headset mode is gone; on a computer we always ring the verified cell ('browser' reads as desktop).
     const via = body?.via === 'app' ? 'app' : 'desktop'
     if (!(await store.voiceLive())) refuse('calling_off')
-    const o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
+    let o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
+    // P1172: one Dialer per account. Running on another device: that one stops (its calls hang up, it is told
+    // 'taken_over' through my_dialer_end_reason) and this one starts.
+    if (!o?.ok && o?.reason === 'already_on' && o?.session_id) {
+      const old = await store.rpc('dialer_session_end', { p_session: o.session_id, p_reason: 'taken_over', p_agent: me })
+      if (old?.ok) await hangUp(twilio, [...(old.lead_call_sids || []), old.agent_call_sid])
+      o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
+    }
     if (!o?.ok) refuse(o?.reason || 'off')
     if (via === 'desktop') {
       const res = await twilio('POST', '/Calls.json', {
