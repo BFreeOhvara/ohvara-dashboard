@@ -89,3 +89,25 @@ test('the native splash stays plain navy in light and dark (the intro is always 
   assert.equal(cfg.plugins.SplashScreen.backgroundColor, '#0A1F44')
   assert.match(src('../../../android/app/src/main/res/values/splash_colors.xml'), /#0A1F44/)
 })
+
+test('P1167: one clean mark everywhere: smooth curves, wing painted first under the big piece, no line over the logo', () => {
+  const brand = src('../../lib/brandMark.js')
+  const front = pathOf(brand, 'MARK_FRONT'), back = pathOf(brand, 'MARK_BACK')
+  assert.ok(front && back)
+  for (const d of [front, back]) assert.ok((d.match(/[LC]/g) || []).length < 10, 'a few smooth curves, not a stair-stepped trace')
+  assert.equal(pathOf(loader, 'MARK_BODY'), front)
+  assert.equal(pathOf(loader, 'MARK_WING'), back)
+  const boot = html.match(/<div id="ol-boot"[\s\S]*?<\/svg>/)?.[0] || ''
+  assert.ok(boot.indexOf('class="olw"') < boot.indexOf('class="olb"'), 'boot loader paints the wing first')
+  assert.ok(loader.indexOf('class="olw"') < loader.indexOf('class="olb"'), 'loader paints the wing first')
+  assert.match(src('../ui/OhvaraMark.jsx'), /from '\.\.\/\.\.\/lib\/brandMark'/)
+  // the intro: built from the clean mark; outlines under the shapes, the wing's outline masked off the big piece,
+  // and the two shapes fade in as one layer
+  assert.ok(intro.includes(front) && intro.includes(back))
+  assert.ok(intro.indexOf("'oi-line'") < intro.indexOf("'<div class=\"oi-mark\">'"), 'outlines sit under the shapes')
+  assert.match(intro, /<g mask="url\(#oi-mk\)"><path class="oi-ln"/)
+  assert.match(intro, /an\(mark, \[\{ opacity: 0 \}, \{ opacity: 1 \}\], 600, 520/)
+  // the phone sign-in page has no faint overlapping birds behind the card
+  assert.doesNotMatch(src('../auth/PhoneAuth.jsx'), /pa-wm/)
+  assert.doesNotMatch(src('../auth/phoneAuth.css'), /pa-wm/)
+})

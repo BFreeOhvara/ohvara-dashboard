@@ -1,6 +1,6 @@
 // P1010 — the phone app's ~2 s logo reveal on a cold start. Source of public/intro.js:
 // run `node scripts/p1010-build-intro.mjs` to write it (the mark's paths come from
-// ohvara-site/_src/mark.json, the one correct logo source; P1020: on navy the big piece is teal, the wing white).
+// src/lib/brandMark.js, the clean mark (P1167); P1020: on navy the big piece is teal, the wing white).
 // A plain classic script so it runs before the app's bundle and paints from the first frame.
 // It only runs inside the iPhone/Android app (Capacitor), never on the website.
 // Three takes were made (A Sweep, B Draw, C Converge); Brayden picked B. The others stay for the preview page.
@@ -50,12 +50,12 @@
     '.oi.oi-in{position:absolute}',
     '.oi-stage{position:relative;width:34vmin;max-width:170px;aspect-ratio:291.4/354;will-change:transform}',
     '.oi.oi-in .oi-stage{width:34%}',
-    '.oi-stage>*{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}',
+    '.oi-stage>*,.oi-mark>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}',
     '.oi-glow{inset:-70% -80%!important;width:auto!important;height:auto!important;background:radial-gradient(closest-side,rgba(0,191,166,.42),rgba(0,191,166,.12) 55%,rgba(0,191,166,0));opacity:0}',
     '.oi-wing{transform-origin:60.3% 53.8%;opacity:0}',
     '.oi-front{transform-origin:17.9% 99.7%;opacity:0}',
     '.oi-line{opacity:0}',
-    '.oi-line path{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:1}',
+    '.oi-ln{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1}',
     '.oi-sheen rect{transform-box:view-box;transform-origin:0 0}'
   ].join('')
 
@@ -63,9 +63,17 @@
     return '<div class="oi-stage">' +
       '<div class="oi-glow"></div>' +
       // P1020 (Brayden): reversed, the big piece teal and the wing white, like the phone loading screen.
+      // P1167: the outlines sit under the shapes, and the wing's outline is hidden where it runs under the big piece,
+      // so no line ever crosses the logo. The two shapes fade in as one layer (.oi-mark), so the big piece is never
+      // see-through over the wing's tucked-in end.
+      svg('<defs><mask id="oi-mk" maskUnits="userSpaceOnUse" x="-20" y="-20" width="340" height="400">' +
+        '<rect x="-20" y="-20" width="340" height="400" fill="#fff"/><path fill="#000" d="' + FRONT + '"/></mask></defs>' +
+        '<g mask="url(#oi-mk)"><path class="oi-ln" pathLength="1" stroke="' + WHITE + '" d="' + BACK + '"/></g>' +
+        '<path class="oi-ln" pathLength="1" stroke="' + TEAL + '" d="' + FRONT + '"/>', 'oi-line') +
+      '<div class="oi-mark">' +
       svg('<path fill="' + WHITE + '" d="' + BACK + '"/>', 'oi-wing') +
       svg('<path fill="' + TEAL + '" d="' + FRONT + '"/>', 'oi-front') +
-      svg('<path pathLength="1" stroke="' + WHITE + '" d="' + BACK + '"/><path pathLength="1" stroke="' + TEAL + '" d="' + FRONT + '"/>', 'oi-line') +
+      '</div>' +
       svg('<defs><clipPath id="oi-clip"><path d="' + BACK + '"/><path d="' + FRONT + '"/></clipPath>' +
         '<linearGradient id="oi-sg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
         '<stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
@@ -76,8 +84,10 @@
   // Build one take on `root` (the overlay). Returns the list of animations, all paused at 0.
   function build(root, take, reduce) {
     var q = function (s) { return root.querySelector(s) }
-    var stage = q('.oi-stage'), wing = q('.oi-wing'), front = q('.oi-front'), line = q('.oi-line'),
-      glow = q('.oi-glow'), sheen = q('.oi-sheen rect'), lines = root.querySelectorAll('.oi-line path')
+    var stage = q('.oi-stage'), wing = q('.oi-wing'), front = q('.oi-front'), line = q('.oi-line'), mark = q('.oi-mark'),
+      glow = q('.oi-glow'), sheen = q('.oi-sheen rect'), lines = root.querySelectorAll('.oi-ln')
+    // Both shapes at full strength inside one layer that fades (B and Reduce Motion), never one over a half-faded other.
+    function asOne() { wing.style.opacity = '1'; front.style.opacity = '1' }
     var A = []
     function an(el, frames, delay, dur, easing) {
       var a = el.animate(frames, { delay: delay, duration: dur, easing: easing || 'linear', fill: 'both' })
@@ -95,19 +105,19 @@
     }
 
     if (reduce) {
-      an(wing, [{ opacity: 0 }, { opacity: 1 }], 0, 350, EASE_SOFT)
-      an(front, [{ opacity: 0 }, { opacity: 1 }], 0, 350, EASE_SOFT)
+      asOne()
+      an(mark, [{ opacity: 0 }, { opacity: 1 }], 0, 350, EASE_SOFT)
       an(root, [{ opacity: 1 }, { opacity: 0 }], 850, 400, EASE_SOFT)
       return { anims: A, total: 1250 }
     }
 
     if (take === 'B') {
       // Draw: both outlines trace themselves, the shapes fill in, a light pass, then the app.
-      an(line, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 0, 1250)
+      asOne()
+      an(line, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 0, 1120)
       an(lines[0], [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 60, 760, EASE_IO)
       an(lines[1], [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 0, 820, EASE_IO)
-      an(wing, [{ opacity: 0 }, { opacity: 1 }], 640, 520, EASE_SOFT)
-      an(front, [{ opacity: 0 }, { opacity: 1 }], 600, 520, EASE_SOFT)
+      an(mark, [{ opacity: 0 }, { opacity: 1 }], 600, 520, EASE_SOFT)
       an(stage, [{ transform: 'scale(.965)' }, { transform: 'scale(1)' }], 0, 1600, EASE_OUT)
       sheenPass(1020, 560)
       exit(1680, 1.04)

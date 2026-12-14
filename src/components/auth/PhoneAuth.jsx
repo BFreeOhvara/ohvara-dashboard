@@ -10,18 +10,17 @@ import '../../pages/login.css'
 import './phoneAuth.css'
 
 // P999 — the signed-out screens on phones (the app, and the portal in a phone browser), built from Brayden's
-// approved mockup (vault media/app-mockup/login-mockup.dc.html): warm stone page with the giant faint Ohvara mark,
+// approved mockup (vault media/app-mockup/login-mockup.dc.html): warm stone page with one soft glow (P1167: the two giant
+// faint marks are gone, they overlapped and showed hard edges),
 // the logo, "Ohvara" and "Leads booked. Policies kept." above one white card centred on the screen, Privacy · Terms
 // · Help at the bottom. The keyboard shrinks the screen (Capacitor resizes the web view; phone browsers move the
 // visual viewport) and the page scrolls so the focused field stays in view. Light unless a theme was saved.
 
 const SITE = 'https://ohvara.com'
 
-function Watermark() {
+function Backdrop() {
   return (
     <div className="pa-bd" aria-hidden="true">
-      <span className="pa-wm pa-wm--big"><OhvaraMark height={778} back="var(--pa-wm-wing)" front="var(--pa-wm-body)" /></span>
-      <span className="pa-wm pa-wm--small"><OhvaraMark height={316} back="var(--pa-wm-wing-2)" front="var(--pa-wm-body-2)" /></span>
       <span className="pa-glow" />
     </div>
   )
@@ -37,7 +36,7 @@ export function PhoneAuthPage({ children, label }) {
   }, [])
   return (
     <div className="lg-page pa-page">
-      <Watermark />
+      <Backdrop />
       <header className="pa-head pa-rise">
         <span aria-hidden="true"><OhvaraMark height={49} back="var(--pa-mark-wing)" front="var(--pa-mark-body)" /></span>
         <span className="pa-name">Ohvara</span>

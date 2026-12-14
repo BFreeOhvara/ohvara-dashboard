@@ -30,10 +30,6 @@
   --pa-glow: rgba(60, 50, 30, .10);
   --pa-mark-wing: #00BFA6;
   --pa-mark-body: #0A1F44;
-  --pa-wm-wing: rgba(0, 191, 166, .10);
-  --pa-wm-body: rgba(10, 31, 68, .055);
-  --pa-wm-wing-2: rgba(0, 191, 166, .07);
-  --pa-wm-body-2: rgba(10, 31, 68, .04);
 
   /* the shared field rules (auth.css) read these */
   --sx-hi: var(--pa-ink);
@@ -73,10 +69,6 @@ html:not([data-theme="light"]) .pa-page {
   --pa-google-line: rgba(242, 243, 238, .16);
   --pa-glow: rgba(0, 0, 0, .25);
   --pa-mark-body: #F2F3EE;
-  --pa-wm-wing: rgba(0, 191, 166, .08);
-  --pa-wm-body: rgba(242, 243, 238, .04);
-  --pa-wm-wing-2: rgba(0, 191, 166, .06);
-  --pa-wm-body-2: rgba(242, 243, 238, .03);
 }
 html.pa-root, html.pa-root body { background: #E9E7E1; }
 html.pa-root:not([data-theme="light"]), html.pa-root:not([data-theme="light"]) body { background: #0B0C0A; }
@@ -89,9 +81,6 @@ html.pa-root:not([data-theme="light"]), html.pa-root:not([data-theme="light"]) b
   font-family: 'Urbanist', system-ui, sans-serif;
 }
 .pa-bd { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.pa-wm { position: absolute; display: block; }
-.pa-wm--big { left: 70px; top: 300px; transform: rotate(-6deg); }
-.pa-wm--small { left: -90px; top: -40px; transform: rotate(14deg); }
 .pa-glow {
   position: absolute; left: 50%; top: 50%; width: 560px; height: 420px; transform: translate(-50%, -40%);
   border-radius: 50%; background: radial-gradient(closest-side, var(--pa-glow), transparent);
