@@ -30,7 +30,8 @@ async function open(url, width, height, theme) {
 }
 const VARIANTS = [['dialer', 'products=reactivation'], ['fresh', 'products=leads&dialer=none'], ['both', 'products=leads,reactivation'], ['none', 'products=none']]
 const SIZES = [[1920, 950], [1440, 900], [1366, 768], [900, 1000]]
-for (const [vn, q] of VARIANTS) for (const n of [0, 3, 4, 5, 9]) for (const [w, h] of SIZES) {
+const MEASURE = !process.env.SHOTS_ONLY
+if (MEASURE) for (const [vn, q] of VARIANTS) for (const n of [0, 3, 4, 5, 9]) for (const [w, h] of SIZES) {
   const { page, errors } = await open(`/template/?${q}&todos=${n}`, w, h, 'light')
   const m = await page.evaluate(() => {
     const sec = document.querySelector('.fx-ovl-needs')
@@ -48,8 +49,8 @@ for (const [vn, q] of VARIANTS) for (const n of [0, 3, 4, 5, 9]) for (const [w, 
   out.push({ v: `${vn} n=${n} ${w}x${h}`, ...m, errors: errors.length })
   await page.close()
 }
-// phone: web phone (MOverview at /template/m?) and phone app — use 390
-for (const n of [0, 3, 4, 5, 9]) {
+// phone: the phone app at 390
+if (MEASURE) for (const n of [0, 3, 4, 5, 9]) {
   const { page, errors } = await open(`/template/?products=reactivation&todos=${n}`, 390, 844, 'light')
   const m = await page.evaluate(() => {
     const sec = document.querySelector('.ma-needs') || [...document.querySelectorAll('section')].find(s => /Needs you/.test(s.textContent))
