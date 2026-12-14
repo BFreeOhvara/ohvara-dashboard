@@ -27,6 +27,8 @@ import { paths } from '../paths'
 import '../p893.css'
 import Chart from '../Chart'
 import { Select } from '../Select'
+import { CampaignBody, ModeSwitch, StartCard } from '../Campaign1166'
+import { useCampaign } from '../useCampaign1166'
 
 // P841: a little more page. Next up is the second colour-filled tile (the Booked blue); under the pair, a This week
 // strip of the working week's calls (leads blue, clients yellow, as on Calendar); under Needs you, a Lead mix tile
@@ -182,26 +184,43 @@ export default function Overview() {
   // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has } = useProducts()
+  const cmp = useCampaign()
+  const [pick, setView] = useState('fresh')
+  const view = cmp.mode === 'dialer' ? 'dialer' : cmp.mode === 'both' ? pick : 'fresh'
 
   return (
     <div className="tp-page fx-page fx-ovl">
       <div className="fx-ovl-main">
         {/* P867: the hero fills the window (data-fold) so the Your book / Next up / Lead mix row peeks a third */}
-        <Tile className="fx-ovl-hero" i={0} data-fold data-fold-next=".fx-ovl-book" title="Delivered this week" sub={`Your lead spend delivers about ${rangeWords(wk)} a week: booked calls and live calls`} to={paths.calendar()} label="Open Calendar">
-          {/* P843: the number is the hero; the range already sits in the subtitle, so the side line only says what it is */}
-          <div className="fx-chart-head fx-bk-head">
-            <b className="tp-num fx-bk-num" aria-label={`${dl.total} delivered: ${dl.booked} booked, ${dl.live} live calls`}><CountUp value={dl.total} /></b>
-            <span className="fx-bk-side"><b>Delivered</b><small className="fx-dl-split"><span className="tp-num">{dl.booked}</span> booked · <span className="tp-num">{dl.live}</span> live call{dl.live === 1 ? '' : 's'}</small>{last && <small className="fx-dl-last">{last}</small>}<i className={`fx-delta is-${pace.tone}`}>{pace.word}</i></span>
-          </div>
-          <div className="fx-key">
-            <span><i className="is-line" />Delivered per week</span>
-            <span><i className="is-dash" />Expected at your spend</span>
-            <span className="fx-key-range"><Select label="Weeks shown" className="fx-wkf" value={weeksLabel(span)} onChange={v => setSpan(Number(v.match(/\d+/)[0]))} options={WEEK_CHOICES.map(weeksLabel)} /></span>
-          </div>
-          {finished.length
-            ? <BookedChart weeks={finished} lo={wk.low} hi={wk.high} />
-            : <p className="fx-calm fx-dl-none" data-empty="delivered-weeks">Your chart starts after your first full week.</p>}
-        </Tile>
+        {/* P1166: the hero follows what the agent pays for: Fresh leads (Delivered this week), the Dialer + Text campaign
+            (This week), both (one card, a switch), or nothing yet (Get started, never an empty zero chart) */}
+        {cmp.mode === 'none'
+          ? <StartCard i={0} className="fx-ovl-hero" />
+          : (
+            <Tile className="fx-ovl-hero" i={0} data-fold data-fold-next=".fx-ovl-book" data-mode={cmp.mode} data-view={view}
+              title={view === 'fresh' && cmp.mode === 'fresh' ? 'Delivered this week' : 'This week'}
+              sub={view === 'fresh' ? `Your lead spend delivers about ${rangeWords(wk)} a week: booked calls and live calls` : 'Your Dialer + Text campaign'}
+              to={view === 'fresh' ? paths.calendar() : `${paths.leads()}?tab=hot`} label={view === 'fresh' ? 'Open Calendar' : 'Open Hot leads & live transfers'}>
+              {cmp.mode === 'both' && <ModeSwitch value={view} onChange={setView} />}
+              {view === 'fresh'
+                ? <>
+            {/* P843: the number is the hero; the range already sits in the subtitle, so the side line only says what it is */}
+            <div className="fx-chart-head fx-bk-head">
+              <b className="tp-num fx-bk-num" aria-label={`${dl.total} delivered: ${dl.booked} booked, ${dl.live} live calls`}><CountUp value={dl.total} /></b>
+              <span className="fx-bk-side"><b>Delivered</b><small className="fx-dl-split"><span className="tp-num">{dl.booked}</span> booked · <span className="tp-num">{dl.live}</span> live call{dl.live === 1 ? '' : 's'}</small>{last && <small className="fx-dl-last">{last}</small>}<i className={`fx-delta is-${pace.tone}`}>{pace.word}</i></span>
+            </div>
+            <div className="fx-key">
+              <span><i className="is-line" />Delivered per week</span>
+              <span><i className="is-dash" />Expected at your spend</span>
+              <span className="fx-key-range"><Select label="Weeks shown" className="fx-wkf" value={weeksLabel(span)} onChange={v => setSpan(Number(v.match(/\d+/)[0]))} options={WEEK_CHOICES.map(weeksLabel)} /></span>
+            </div>
+            {finished.length
+              ? <BookedChart weeks={finished} lo={wk.low} hi={wk.high} />
+              : <p className="fx-calm fx-dl-none" data-empty="delivered-weeks">Your chart starts after your first full week.</p>}
+                </>
+                : <CampaignBody weeks={cmp.weeks} now={cmp.now} />}
+            </Tile>
+          )}
 
         <div className="fx-ovl-pair">
           <Tile className="fx-ovl-book is-fill is-green" i={1} title="Your book" sub={`${clients.length} clients`} to={paths.clients()} label="Open Clients">

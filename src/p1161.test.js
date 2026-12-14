@@ -25,7 +25,7 @@ test('desktop and phone: Dialer tab is the Dialer page; Hot leads holds live tra
   assert.match(d, /function HotTab\(/)
   assert.ok(d.indexOf('<LiveSwitchPanel />') > d.indexOf('function HotTab('))
   assert.ok(!d.includes("tab === 'live'"))
-  assert.match(d, /<FilterPills label="Status"/)
+  assert.doesNotMatch(d, /<FilterPills label="Status"/) // P1166: no status chip row
   const m = read('./template/m/ALeads.jsx')
   assert.match(m, /<DialerPage phone \/>/)
   assert.ok(!m.includes("tab === 'live'"))

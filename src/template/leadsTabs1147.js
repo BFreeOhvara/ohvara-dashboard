@@ -1,24 +1,34 @@
 // P1147 (Brayden, Dec 11) — Leads as tabs, like Admin › Agents. P1161 (Brayden, Dec 12): All leads · Dialer · Message
 // campaigns · Hot leads. All leads comes first and is the default (its statuses are filters); Dialer is the same Dialer
 // as the sidebar button, inside Leads; Message campaigns are the text campaigns on uploaded lists; Hot leads holds the
-// replies from texts AND the live transfers (the old Live transfers tab is gone, ?tab=live opens Hot leads).
-// The tab rides in the URL (?tab=all|dialer|campaigns|hot) and each agent's last pick is kept on this device.
+// replies from texts AND the live transfers (the old Live transfers tab is gone, ?tab=live opens it).
+// P1166 (Brayden, Dec 12): the last tab reads "Hot leads & live transfers", and Leads always opens on All leads: the
+// tab picked inside Leads is kept only while the agent stays in Leads (opening a lead and closing it comes back to the
+// same tab); leaving Leads (Clients, Overview, the sidebar Dialer, anything) forgets it. Nothing is kept on the device.
 import { useEffect } from 'react'
 import { useOptionalAuth } from '../hooks/authContext.js'
+import { isLeadsAddress } from './paths.js'
 
-export const LEADS_TABS = [['all', 'All leads'], ['dialer', 'Dialer'], ['campaigns', 'Message campaigns'], ['hot', 'Hot leads']]
-// Old keys still work: Live transfers now live in Hot leads.
+export const LEADS_TABS = [['all', 'All leads'], ['dialer', 'Dialer'], ['campaigns', 'Message campaigns'], ['hot', 'Hot leads & live transfers']]
+// Old keys still work: Live transfers now live in the Hot leads & live transfers tab.
 const OLD = { live: 'hot' }
 const keyOf = k => OLD[k] || k
 const KEYS = new Set(LEADS_TABS.map(([k]) => k))
 export const isLeadsTab = k => KEYS.has(k)
 
-const storeKey = uid => `ohv.leadsTab.${uid || 'sample'}`
-export const readLeadsTab = uid => { try { const v = keyOf(localStorage.getItem(storeKey(uid))); return isLeadsTab(v) ? v : null } catch { return null } }
-export const keepLeadsTab = (uid, k) => { try { localStorage.setItem(storeKey(uid), k) } catch { /* private window: remembered for this visit only */ } }
+// A Leads address on either shell (paths.js; a lead's own page counts as Leads).
+export const isLeadsPath = isLeadsAddress
 
-// Which tab shows: the URL's, else the agent's last, else All leads (P1161: the default, hot leads or not; Hot leads
-// says how many on its badge). ?react=1 (Billing → Start a campaign) lands on Message campaigns.
+// The tab picked inside Leads, for this visit to Leads only (in memory, one per signed-in agent).
+let kept = null
+export const readLeadsTab = uid => (kept && kept.uid === (uid || 'sample') && isLeadsTab(kept.tab) ? kept.tab : null)
+export const keepLeadsTab = (uid, k) => { kept = { uid: uid || 'sample', tab: k } }
+export const forgetLeadsTab = () => { kept = null }
+// Called as Leads unmounts: by then the router has moved, so the address says whether the agent left Leads.
+export const leaveLeads = pathname => { if (!isLeadsPath(pathname)) forgetLeadsTab() }
+
+// Which tab shows: the URL's, else the tab picked earlier in this visit to Leads, else All leads. ?react=1 (Billing →
+// Start a campaign) lands on Message campaigns.
 export function pickLeadsTab(params, remembered) {
   const q = keyOf(params.get('tab'))
   if (isLeadsTab(q)) return q
@@ -35,6 +45,7 @@ export function useLeadsTab(params, setParams) {
   // back to the same tab.
   const named = isLeadsTab(keyOf(params.get('tab'))) || params.get('react') === '1'
   useEffect(() => { if (named) keepLeadsTab(uid, tab) }, [named, uid, tab])
+  useEffect(() => () => leaveLeads(typeof window === 'undefined' ? '' : window.location.pathname), [])
   const pick = k => {
     keepLeadsTab(uid, k)
     setParams(prev => { const p = new URLSearchParams(prev); p.set('tab', k); return p }, { replace: true })

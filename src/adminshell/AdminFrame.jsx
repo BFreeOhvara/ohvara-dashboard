@@ -171,20 +171,25 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   const [shown, leaving] = useExit(open, 200)
   if (!shown) return null
   const name = account.name
-  const links = [['settings', 'Settings', Settings], ['messages', 'Messages', MessageSquare], ['billing', 'Revenue', Landmark]]
+  // P1166 (Brayden, Dec 12): every role's menu in one order: name + role · Dark mode · (Billing = Revenue) · Get the phone
+  // app · Help · Settings · Sign out. Admin's own rows (the phone/desktop view, Messages) sit above Get the phone app;
+  // Settings is always right above Sign out.
+  const links = [['billing', 'Revenue', Landmark], ['messages', 'Messages', MessageSquare]]
+  const go = ([k, label, Icon]) => <Link key={k} to={ap(k)} className="fx-mrow" data-row={label} onClick={onClose}><Icon size={17} aria-hidden="true" /><b className="tp-grow">{label}</b><ChevronRight size={15} aria-hidden="true" /></Link>
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">
       <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
       <section className="fx-menu" role="dialog" aria-label="Your account">
-        <header className="fx-menu-h"><span className={`fx-av av-${avatarHue(name)}`}>{initials(name).toUpperCase()}</span><span className="tp-grow"><b>{name}</b><small>{owner ? 'Admin · owner' : 'Admin'}</small></span></header>
-        <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button>
+        <header className="fx-menu-h"><span className={`fx-av av-${avatarHue(name)}`}>{initials(name).toUpperCase()}</span><span className="tp-grow"><b>{name}</b><small data-role>{owner ? 'Admin · owner' : 'Admin'}</small></span></header>
+        <button type="button" className="fx-mrow" data-row="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button>
         <ViewToggle />
+        <i className="fx-mline" />
+        {links.map(go)}
         {/* P1001: Get the phone app, as the agent and VA menus have it */}
-        <button type="button" className="fx-mrow" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b></button>
+        <button type="button" className="fx-mrow" data-row="app" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b></button>
+        {go(['settings', 'Settings', Settings])}
         <i className="fx-mline" />
-        {links.map(([k, label, Icon]) => <Link key={k} to={ap(k)} className="fx-mrow" onClick={onClose}><Icon size={17} aria-hidden="true" /><b className="tp-grow">{label}</b><ChevronRight size={15} aria-hidden="true" /></Link>)}
-        <i className="fx-mline" />
-        <button type="button" className="fx-mrow is-danger" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>
+        <button type="button" className="fx-mrow is-danger" data-row="signout" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>
       </section>
     </div>
   )

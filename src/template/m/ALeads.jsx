@@ -123,7 +123,7 @@ export default function ALeads() {
 
       {/* P1161: Hot leads = text replies + live transfers (the switch, calls waiting for a result, replies, history) */}
       {tab === 'hot' && (
-        <section className="ma-lpanel" role="tabpanel" aria-label="Hot leads">
+        <section className="ma-lpanel" role="tabpanel" aria-label="Hot leads & live transfers">
           <div className="ma-empty is-glass ma-lswitch"><LiveSwitchPanel /></div>
           {pinned.length > 0 && (
             <section className="ma-live" aria-label={`Live calls, ${pinned.length}`}>

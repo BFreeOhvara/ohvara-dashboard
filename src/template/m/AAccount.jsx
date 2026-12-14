@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Plus, Wallet, ChevronRight, Moon, Inbox, Pencil, PhoneOutgoing, UsersRound } from 'lucide-react'
 import { useTeamTab } from '../useTeamPage'
+import { roleLabel } from '../roleLabel1166'
+import { useCampaign } from '../useCampaign1166'
 import { useSampleBilling, useSampleSettings, useSampleClients, useSampleActivity } from '../data'
 import { useAccount } from '../kit'
 import { asPick } from '../licenceModel'
@@ -23,7 +25,8 @@ import { useClientStatusOf } from '../checkSettings'
 // app at once and is remembered. No "About this app" line here any more (the version is at the foot of Help).
 // P977: "Edit profile" at the top right of the card opens the profile screen; Sign out is its own button under the
 // list. Servicing-only agents have Clients in the bottom bar, so here Clients gives way to Leads.
-const sinceOf = b => { const m = /([A-Z][a-z]{2}) \d+/.exec(b.setupPaid || ''); return m ? `Agent since ${m[1]} ${b.year || 2026}` : 'Agent' }
+// P1166: the role says what they are on the team: Agent, Team Leader or Agency owner (roleLabel1166.js).
+const sinceOf = (b, role = 'Agent') => { const m = /([A-Z][a-z]{2}) \d+/.exec(b.setupPaid || ''); return m ? `${role} since ${m[1]} ${b.year || 2026}` : role }
 
 export default function AAccount() {
   const app = useApp()
@@ -51,6 +54,7 @@ export default function AAccount() {
   const tiles = [serve && 'submit', leads && 'spend'].filter(Boolean)
   const charge = chargeStat(leads ? b.nightly?.at || '8 PM' : b.nextBill) // P971: "8 PM" + (tonight), one line
   const dark = theme === 'dark'
+  const cmp = useCampaign()
 
   return (
     <div className="ma-tabpage">
@@ -59,7 +63,7 @@ export default function AAccount() {
       <div className="ma-plan ma-rise" style={rise(0)}>
         <div className="ma-plan-me">
           <Ini person name={name} size={58} photo={s.profile?.photo} className="is-ring" />
-          <span className="ma-grow"><b>{name}</b><small>{[sinceOf(b), states.length ? states.join(', ') : null].filter(Boolean).join(' · ')}</small></span>
+          <span className="ma-grow"><b>{name}</b><small>{[sinceOf(b, roleLabel(teamTab)), states.length ? states.join(', ') : null].filter(Boolean).join(' · ')}</small></span>
           <button type="button" className="ma-editbtn ma-press" onClick={() => app.open(`${paths.settings()}?set=profile`)}><Pencil size={14} aria-hidden="true" />Edit profile</button>
         </div>
         <div className="ma-plan-row">
@@ -67,7 +71,8 @@ export default function AAccount() {
           <span className={`ma-paid${failed ? ' is-bad' : ''}`}>{failed ? 'Card declined' : 'Paid up'}</span>
         </div>
         <div className="ma-plan-stats">
-          <div><b>{dl.total}</b><small>delivered this week</small></div>
+          {/* P1166: delivered is a Fresh leads number; without it, the campaign's hot leads */}
+          {leads ? <div><b>{dl.total}</b><small>delivered this week</small></div> : <div><b>{cmp.now.hot}</b><small>hot leads this week</small></div>}
           <div><b>{prot}/{clients.length}</b><small>protected</small></div>
           <div><b>{charge.value}</b><small>next charge{charge.when ? ` (${charge.when})` : ''}</small></div>
         </div>
@@ -92,24 +97,30 @@ export default function AAccount() {
         </div>
       )}
 
-      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(2)}>
+      {/* The pages the desktop has as top tabs (Leads or Clients, Team, Dialer) */}
+      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(2)} data-list="pages">
         {clientsTab
           ? <Row onClick={() => app.open(paths.leads())} lead={<span className="ma-sym is-apricot"><Inbox size={16} aria-hidden="true" /></span>} title="Leads" sub="Add leads, or import your own" />
           : navKeys.has('clients') && <Row onClick={() => app.open(paths.clients())} lead={<span className="ma-sym is-sage">{clients.length}</span>} title="Clients" sub={need ? `${need} need attention · our team is on it` : 'Our team works your clients'} />}
         {/* P1159: the Team tab, on the phone with the other top-tab pages (Team Leaders of our team, agency owners) */}
         {teamTab.show && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub="Your agents, live calls and leaderboard" />}
-        <Row onClick={() => app.open(paths.activity())} lead={<span className="ma-sym is-sky">↻</span>} title="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything that happened'} />
         {/* P1130: the Dialer (call-through from the phone) */}
         <Row onClick={() => app.open(paths.dialer())} lead={<span className="ma-sym is-sage"><PhoneOutgoing size={16} aria-hidden="true" /></span>} title="Dialer" sub="We call your leads, you talk" />
-        {!leads && <Row onClick={() => app.open(paths.billing())} lead={<span className="ma-sym is-butter">$</span>} title="Billing" sub={native ? NATIVE_BILLING_TEXT : 'Products, card and charges'} />}
-        <Row onClick={() => app.open(paths.settings())} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, hours, billing, privacy" />
-        <div className="ma-row ma-theme-row">
+      </div>
+
+      {/* P1166 (Brayden, Dec 12): the account rows in every role's order: Dark mode · Billing · Activity · Get the phone app ·
+          Help · Settings, then Sign out (Help right above Settings, Settings right above Sign out) */}
+      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(3)} data-list="account">
+        <div className="ma-row ma-theme-row" data-row="theme">
           <span className="ma-sym is-stone"><Moon size={16} aria-hidden="true" /></span>
-          <span className="ma-grow"><b>Theme</b><small>{dark ? 'Dark' : 'Light'}</small></span>
-          <Toggle on={dark} label="Dark theme" onChange={v => setTheme(v ? 'dark' : 'light')} />
+          <span className="ma-grow"><b>Dark mode</b><small>{dark ? 'On' : 'Off'}</small></span>
+          <Toggle on={dark} label="Dark mode" onChange={v => setTheme(v ? 'dark' : 'light')} />
         </div>
-        <Row onClick={() => app.openSub('help')} lead={<span className="ma-sym is-stone">?</span>} title="Help" sub="Message Ohvara support" />
+        <Row onClick={() => app.open(paths.billing())} lead={<span className="ma-sym is-butter">$</span>} title="Billing" sub={native ? NATIVE_BILLING_TEXT : 'Products, card and charges'} />
+        <Row onClick={() => app.open(paths.activity())} lead={<span className="ma-sym is-sky">↻</span>} title="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything that happened'} />
         {!native && <Row onClick={() => setPanel('app')} lead={<span className="ma-sym is-sky">↓</span>} title="Get the phone app" sub="Alerts the moment a lead comes in" />}
+        <Row onClick={() => app.openSub('help')} lead={<span className="ma-sym is-stone">?</span>} title="Help" sub="Message Ohvara support" />
+        <Row onClick={() => app.open(paths.settings())} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, hours, billing, privacy" />
       </div>
       <SignOutButton />
 

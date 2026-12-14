@@ -19,6 +19,7 @@ import { NATIVE_BILLING_TEXT } from '../../components/native/NativeBillingNote'
 import { useProducts } from '../useProducts'
 import { AppAbout } from '../../components/native/AppAbout'
 import { useTeamTab } from '../useTeamPage'
+import { roleLabel } from '../roleLabel1166'
 import { UsersRound } from 'lucide-react'
 import { label as productsLabel } from '../../lib/products.js'
 
@@ -54,25 +55,27 @@ export default function MMore() {
     <div className="mx-page">
       <section className="mx-card mx-me-card">
         <span className={`mx-me is-big av-${avatarHue(account.name)}`} aria-hidden="true">{initials(account.name).toUpperCase()}</span>
-        <span className="tp-grow"><b>{account.name}</b><small>Agent · {leads ? `${planOf(b).label} plan` : productsLabel(picked)}</small></span>
+        <span className="tp-grow"><b>{account.name}</b><small>{roleLabel(teamTab)}</small></span>
         <button type="button" className="mx-ib is-soft" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}</button>
       </section>
 
       {/* P1126: the live-transfer switch, in place (not a link to Settings) */}
       <section className="mx-card"><LiveSwitchPanel /></section>
 
+      {/* P1165: Team first (on the desktop it sits between Clients and Calendar); the pages that aren't account rows */}
       <ul className="mx-stack">
-        {/* P1165: Team first (on the desktop it sits between Clients and Calendar) */}
         {teamTab.show && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub="Your agents, live calls and leaderboard" />}
-        <MoreRow to={mp.billing()} icon={CreditCard} label="Billing" sub={native ? NATIVE_BILLING_TEXT : leads ? `${money(dailyTotal(b.spend))} a day · next charge ${money(b.nightNow.tonight.total)} ${b.nightly.at.toLowerCase()}` : `Your products: ${productsLabel(picked)}`} />
-        <MoreRow to={mp.activity()} icon={History} label="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything our team did for you'} />
-        <MoreRow to={mp.settings()} icon={Settings} label="Settings" sub={s.hours ? `${s.hours.start} to ${s.hours.end}${days ? ` · ${days} days` : ''}` : 'Your hours, alerts and account'} />
-      </ul>
-      <ul className="mx-stack">
         <MoreRow to={paths.messages()} icon={MessageSquare} label="Messages" sub="You and our team" right={unread > 0 ? <span className="mx-count">{unread}</span> : null} />
         {serve && <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />}
+      </ul>
+      {/* P1166 (Brayden, Dec 12): the account rows in every role's order: Billing · Activity · Get the phone app · Help ·
+          Settings, then Sign out (Dark mode is the button on the card above) */}
+      <ul className="mx-stack" data-list="account">
+        <MoreRow to={mp.billing()} icon={CreditCard} label="Billing" sub={native ? NATIVE_BILLING_TEXT : leads ? `${money(dailyTotal(b.spend))} a day · next charge ${money(b.nightNow.tonight.total)} ${b.nightly.at.toLowerCase()}` : `Your products: ${productsLabel(picked)}`} />
+        <MoreRow to={mp.activity()} icon={History} label="Activity" sub={act[0] ? `${act[0].who}: ${act[0].text}` : 'Everything our team did for you'} />
         {!native && <MoreRow icon={Smartphone} label="Get the phone app" sub="Alerts the moment a lead comes in" onClick={() => setPanel('app')} />}
         <MoreRow icon={CircleHelp} label="Help and support" sub="Message Ohvara support, or report a bug" onClick={() => setPanel('help')} />
+        <MoreRow to={mp.settings()} icon={Settings} label="Settings" sub={s.hours ? `${s.hours.start} to ${s.hours.end}${days ? ` · ${days} days` : ''}` : 'Your hours, alerts and account'} />
       </ul>
       {isTemplateAddress() && (
         <ul className="mx-stack">

@@ -16,12 +16,14 @@ const fromUrl = () => {
   return STATES.includes(v) ? v : 'none'
 }
 
-// Sample store: shared by every component on the page, reset on reload.
+// Sample store: shared by every component on the page, reset on reload. P1166: ?agency= is read when the page loads (the
+// phone app moves to its tab addresses without the query before the store is first read).
+const START = fromUrl()
 let sample = null
 const subs = new Set()
 const emit = () => subs.forEach(f => f())
 const sampleState = () => {
-  if (!sample) sample = { state: fromUrl(), sponsors: SAMPLE_SPONSORS.slice(), removed: [] }
+  if (!sample) sample = { state: START, sponsors: SAMPLE_SPONSORS.slice(), removed: [] }
   return sample
 }
 const setSample = patch => { sample = { ...sampleState(), ...patch }; emit() }

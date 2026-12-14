@@ -13,6 +13,8 @@ import { checkLists } from '../../lib/clientCheck.js'
 import { resultsFor } from '../agentView'
 import { dailyTotal } from '../spendPlan'
 import { useDeliveredPace } from '../useDeliveredPace'
+import { useCampaign } from '../useCampaign1166'
+import { StartCard } from '../Campaign1166'
 import { usd } from '../motion'
 import { paths } from '../paths'
 import { targetOf } from '../../lib/deedstoneCall'
@@ -153,6 +155,7 @@ export default function AHome() {
   const needClients = clients.filter(c => statusOf(c) === 'needs_attention').length
   // P991: delivered this week and its pace against how much of the week has passed.
   const { dl, pace } = useDeliveredPace()
+  const cmp = useCampaign()
   const prot = clients.filter(c => statusOf(c) === 'protected').length
   const hour = Math.floor(now / 60)
   const first = next ? next.who.split(' ')[0] : ''
@@ -233,15 +236,28 @@ export default function AHome() {
       <GoLiveNote className="is-phone ma-rise" />
       <AddLeadsCard className="ma-suggest" />
 
-      <div className="ma-week ma-rise" style={rise(4)}>
-        <div aria-label={`${dl.total} delivered this week, ${pace.word.toLowerCase()}`}><b className={pace.key === 'ahead' || pace.key === 'above' || pace.key === 'in' ? 'is-good' : pace.key === 'behind' ? 'is-warn' : undefined}>{dl.total}</b><small>delivered</small><small className={`ma-pace is-${pace.tone}`}>{pace.word}</small></div>
-        <div><b>{prot}/{clients.length}</b><small>protected</small></div>
-        {has('leads')
-          ? <button type="button" onClick={() => app.open(paths.billing())}><b className="tp-money">{money(dailyTotal(bill.spend))}</b><small>a day on leads</small></button>
-          : clientsOnly
-            ? <button type="button" onClick={() => app.goTab('clients')}><b>{needClients}</b><small>need attention</small></button>
-            : <div><b>{leads.filter(l => l.stage === 'sold').length}</b><small>sold</small></div>}
-      </div>
+      {/* P1166: the week strip follows what the agent pays for (campaignWeek1166.js); nothing on = Get started */}
+      {cmp.mode === 'none'
+        ? <StartCard phone className="ma-rise" />
+        : (
+          <div className="ma-week ma-rise" style={rise(4)} data-mode={cmp.mode}>
+            {cmp.fresh
+              ? <div aria-label={`${dl.total} delivered this week, ${pace.word.toLowerCase()}`}><b className={pace.key === 'ahead' || pace.key === 'above' || pace.key === 'in' ? 'is-good' : pace.key === 'behind' ? 'is-warn' : undefined}>{dl.total}</b><small>delivered</small><small className={`ma-pace is-${pace.tone}`}>{pace.word}</small></div>
+              : <button type="button" onClick={() => app.open(`${paths.leads()}?tab=hot`)}><b>{cmp.now.hot}</b><small>hot leads</small><small className="ma-pace">this week</small></button>}
+            {cmp.mode === 'both'
+              ? <button type="button" onClick={() => app.open(`${paths.leads()}?tab=hot`)}><b>{cmp.now.hot}</b><small>hot leads</small><small className="ma-pace">this week</small></button>
+              : cmp.dialer
+                ? <div><b>{cmp.now.booked}</b><small>booked from campaigns</small></div>
+                : <div><b>{prot}/{clients.length}</b><small>protected</small></div>}
+            {cmp.dialer
+              ? <button type="button" onClick={() => app.open(paths.dialer())}><b>{cmp.now.left}</b><small>Dialer hours left</small></button>
+              : has('leads')
+                ? <button type="button" onClick={() => app.open(paths.billing())}><b className="tp-money">{money(dailyTotal(bill.spend))}</b><small>a day on leads</small></button>
+                : clientsOnly
+                  ? <button type="button" onClick={() => app.goTab('clients')}><b>{needClients}</b><small>need attention</small></button>
+                  : <div><b>{leads.filter(l => l.stage === 'sold').length}</b><small>sold</small></div>}
+          </div>
+        )}
 
       {/* P1002: the desktop Overview tiles the phone lacked */}
       {navKeys.has('leads') && <LeadMixTile />}

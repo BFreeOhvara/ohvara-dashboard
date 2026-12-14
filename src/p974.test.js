@@ -112,11 +112,12 @@ test('Settings: you on top (photo, name, phone, email, states, carriers), short 
   assert.match(s, /if \(k === 'carriers'\)/)
 })
 
-test('Account: tiles are raised buttons with an arrow and a gap; Lead spend is the way into Billing; Theme switch; no About line', () => {
+test('Account: tiles are raised buttons with an arrow and a gap; Billing row (P1166); Dark mode switch; no About line', () => {
   const a = read('./template/m/AAccount.jsx')
   assert.match(a, /className="ma-tile-go"/)
-  assert.match(a, /\{!leads && <Row onClick=\{\(\) => app\.open\(paths\.billing\(\)\)\}/) // no Billing row while Lead spend shows
-  assert.match(a, /<Toggle on=\{dark\} label="Dark theme" onChange=\{v => setTheme\(v \? 'dark' : 'light'\)\} \/>/)
+  // P1166: Billing is a row for everyone (one account order in every role); the switch is called Dark mode.
+  assert.match(a, /\n\s*<Row onClick=\{\(\) => app\.open\(paths\.billing\(\)\)\}/)
+  assert.match(a, /<Toggle on=\{dark\} label="Dark mode" onChange=\{v => setTheme\(v \? 'dark' : 'light'\)\} \/>/)
   assert.doesNotMatch(a, /AppAbout/)
   assert.match(css, /\.ma-tile:active \{ transform: translateY\(3px\);/)
   assert.match(css, /\.ma-tiles \+ \.ma-acct-list[^{]*\{ margin-top: 22px; \}/)

@@ -79,6 +79,9 @@ function plain(pathname) {
   return p.replace(/^\/inbounds(?=\/|$)/, '/leads')
 }
 
+// P1166: a Leads address on either shell (/leads, /leads/:id, /agent/leads, /agent/inbounds/:id; /template/... too).
+export const isLeadsAddress = pathname => /^\/leads(\/|$)/.test(plain(String(pathname || '').replace(/^\/template(?=\/|$)/, '') || '/'))
+
 // Page titles, one plain line (the frame rolls it in letter by letter). A record drawer keeps its list's title.
 // P1145: was two lines, a small eyebrow over the title ("Your / Leads"), which read as a doubled heading.
 const TITLES = {

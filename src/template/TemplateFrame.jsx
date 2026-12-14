@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle, UserPlus, Upload, ShieldPlus,
+  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
 } from 'lucide-react'
 import { FAQ } from './helpFaq'
 import { useIntro } from '../components/agent/intro/IntroPlayer'
@@ -20,6 +20,12 @@ import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
 import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
 import { useTeamTab } from './useTeamPage'
+import { InviteAgentDrawer } from './InviteAgent1166'
+import { useCampaign } from './useCampaign1166'
+import { hoursOf } from './campaignWeek1166.js'
+import { roleLabel, canInvite } from './roleLabel1166'
+import { useReactivation } from './data'
+import { openHot } from './leadsTabs1147'
 import { UsersRound } from 'lucide-react'
 import { ReportBug } from './ReportBug'
 import { avatarHue } from './avatarHue'
@@ -54,9 +60,9 @@ import { needsResult } from './agentView'
 import { appLink, loadAppConfig } from '../lib/appConfig'
 import { openExternal, isNativeApp } from '../lib/native'
 import { isMobileDevice, isIOS } from '../lib/platform'
-import { label as productsLabel, createItems } from '../lib/products.js'
+import { createItems } from '../lib/products.js'
 import { STORES, STORES_SOON, appQr } from '../lib/appStores'
-import { dailyTotal, rangeWords, tierOf, planOf } from './spendPlan'
+import { dailyTotal, rangeWords, tierOf } from './spendPlan'
 import './glass.css'
 import './p911.css'
 import { useMessagesToggle } from './msgToggle'
@@ -289,6 +295,8 @@ function CreateMenu({ open, onClose, at, pick, items }) {
         <p className="fx-cmenu-h">Add</p>
         {items.includes('lead') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('addlead')}>{row(UserPlus, 'Add a lead', 'One person, by hand. We text them for you')}</button>}
         {items.includes('import') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('import')}>{row(Upload, 'Import leads', 'A list from a file or a sheet')}</button>}
+        {/* P1166: Team Leaders and agency owners only: the Team page's invite form, from here */}
+        {items.includes('invite') && <button type="button" role="menuitem" className="fx-mrow" data-row="invite" onClick={() => pick('invite')}>{row(UsersRound, 'Invite an agent', 'Email or text an invite to join your team')}</button>}
         {items.includes('client') && <><i className="fx-mline" />
           <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('client')}>{row(ShieldPlus, 'Add a client', 'A policy you already have, for servicing')}</button></>}
       </section>
@@ -300,8 +308,7 @@ function CreateMenu({ open, onClose, at, pick, items }) {
 function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   const account = useAccount()
   const note = useNote()
-  const { data: b } = useSampleBilling()
-  const { picked, has } = useProducts()
+  const role = roleLabel(useTeamTab())
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -311,25 +318,26 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   // P843: the menu plays its way out (fx-menu-out) instead of vanishing
   const [shown, leaving] = useExit(open, 200)
   if (!shown) return null
-  // P969: the desktop More page is gone; what lived there is here. The plan line opens Billing.
-  const money = v => `$${Number(v).toLocaleString('en-US')}`
-  const planLine = has('leads')
-    ? `${planOf(b).label} · ${money(dailyTotal(b.spend))} a day${b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
-    : `${productsLabel(picked)}${has('servicing') && b.nextBill ? ` · next bill ${b.nextBill}` : ''}`
-  const links = [[paths.billing, 'Billing', CreditCard], [paths.settings, 'Settings', Settings], [paths.activity, 'Activity', History], [paths.messages, 'Help', CircleHelp]]
-  if (isTemplateAddress()) links.push([paths.signup, 'Sign-up preview', ShieldCheck], [paths.welcome, 'Welcome preview', Home])
+  // P1166 (Brayden, Dec 12): the same order in every role, top to bottom: name + role · Dark mode · Billing · Activity ·
+  // Get the phone app · Help · Settings · Sign out (Help right above Settings, Settings right above Sign out). The old
+  // plan line under the name ("Nothing yet ›" for a new agent) is gone: it only opened Billing, which is right below.
+  const links = [[paths.billing, 'Billing', CreditCard], [paths.activity, 'Activity', History]]
+  const previews = isTemplateAddress() ? [[paths.signup, 'Sign-up preview', ShieldCheck], [paths.welcome, 'Welcome preview', Home]] : []
+  const go = ([to, label, Icon]) => <Link key={label} to={to()} className="fx-mrow" data-row={label} onClick={onClose}><Icon size={17} aria-hidden="true" /><b className="tp-grow">{label}</b><ChevronRight size={15} aria-hidden="true" /></Link>
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">
       <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
       <section className="fx-menu" role="dialog" aria-label="Your account">
-        <header className="fx-menu-h"><span className="fx-av">{initials(account.name).toUpperCase()}</span><span className="tp-grow"><b>{account.name}</b><small>Agent</small></span></header>
-        <Link to={paths.billing()} className="fx-mplan" data-row="plan" onClick={onClose}><span className="tp-grow">{planLine}</span><ChevronRight size={14} aria-hidden="true" /></Link>
-        <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button>
+        <header className="fx-menu-h"><span className="fx-av">{initials(account.name).toUpperCase()}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{role}</small></span></header>
+        <button type="button" className="fx-mrow" data-row="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button>
         <i className="fx-mline" />
-        {links.map(([to, label, Icon]) => <Link key={label} to={to()} className="fx-mrow" onClick={onClose}><Icon size={17} aria-hidden="true" /><b className="tp-grow">{label}</b><ChevronRight size={15} aria-hidden="true" /></Link>)}
-        {!isNativeApp() && <button type="button" className="fx-mrow" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b><ChevronRight size={15} aria-hidden="true" /></button>}
+        {links.map(go)}
+        {!isNativeApp() && <button type="button" className="fx-mrow" data-row="app" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b><ChevronRight size={15} aria-hidden="true" /></button>}
+        {previews.map(go)}
+        {go([paths.messages, 'Help', CircleHelp])}
+        {go([paths.settings, 'Settings', Settings])}
         <i className="fx-mline" />
-        <button type="button" className="fx-mrow is-danger" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>
+        <button type="button" className="fx-mrow is-danger" data-row="signout" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>
       </section>
     </div>
   )
@@ -357,9 +365,23 @@ function useHeadStats(page) {
   const by = st => clients.filter(c => statusOf(c) === st).length
   const money = usd()
   const S = (icon, n, label, extra = {}) => ({ icon, n, label, ...extra })
+  // P1166: Overview's chips follow what the agent pays for (never $0 lead spend without Fresh leads): Fresh leads as
+  // before; Dialer + Text = hot leads waiting, booked this week, Dialer hours left; both = the most useful three.
+  const cmp = useCampaign()
+  const rx = useReactivation()
+  const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
+  const hot = openHot(hotRows).length
+  const hotS = S(Flame, hot, hot === 1 ? 'hot lead waiting' : 'hot leads waiting', { chip: hot ? ['Call them', 'warn'] : null })
+  const hoursS = S(Timer, Number(cmp.now.left) || 0, 'Dialer hours left', { chip: [`of ${cmp.now.included}`, 'blue'], fmt: v => hoursOf(v * 60), plain: true })
+  const overview = {
+    fresh: [S(Users, clients.length, 'clients in your book', { chip: [`${by('protected')} protected`, 'up'] }), booked(S), S(Wallet, daily, 'lead spend a day', { fmt: money })],
+    dialer: [hotS, S(CalendarCheck, cmp.now.booked, 'booked this week'), hoursS],
+    both: [hotS, booked(S), hoursS],
+    none: clients.length ? [S(Users, clients.length, 'clients in your book')] : [],
+  }[cmp.mode]
   return {
-    overview: [S(Users, clients.length, 'clients in your book', { chip: [`${by('protected')} protected`, 'up'] }), booked(S), S(Wallet, daily, 'lead spend a day', { fmt: money })],
-    leads: [S(TriangleAlert, waiting, waiting === 1 ? 'call waiting for a result' : 'calls waiting for a result', { chip: waiting ? ['Mark result', 'warn'] : null }), S(CalendarCheck, leads.filter(l => l.stage === 'booked').length, 'booked'), S(Wallet, daily, 'lead spend a day', { fmt: money })],
+    overview,
+    leads: [S(TriangleAlert, waiting, waiting === 1 ? 'call waiting for a result' : 'calls waiting for a result', { chip: waiting ? ['Mark result', 'warn'] : null }), S(CalendarCheck, leads.filter(l => l.stage === 'booked').length, 'booked'), freshOn ? S(Wallet, daily, 'lead spend a day', { fmt: money }) : hotS],
     clients: [S(Users, clients.length - by('closed'), 'clients'), S(TriangleAlert, by('needs_attention'), 'to check', { chip: by('needs_attention') ? ['See who', 'warn'] : null }), S(ShieldCheck, by('protected'), 'protected', { chip: ['On time', 'up'] })],
     calendar: [S(CalendarDays, events.length, 'this week'), S(Clock3, events.filter(e => e.date === 2).length, 'today'), S(PhoneCall, events.filter(e => /call/i.test(e.label)).length, 'client calls')],
     activity: [S(History, activity.filter(a => a.at.startsWith('Today')).length, 'today'), S(CalendarDays, activity.length, 'this week'), S(MessageSquare, activity.filter(a => a.kind === 'text').length, 'texts sent for you')],
@@ -389,7 +411,8 @@ export default function TemplateFrame() {
   const teamTab = useTeamTab() // P1159: the Team tab
   // P1107: the + offers only what this agent's plan includes; none, no +.
   const { serve } = useProducts()
-  const creates = createItems({ serve })
+  // P1166: Team Leaders and agency owners also get Invite an agent.
+  const creates = [...createItems({ serve }), ...(canInvite(teamTab) ? ['invite'] : [])]
   const stats = useHeadStats(layout)
   // P911/P914: the top-right Messages icon shows selected while Messages is open; a second click goes back to Overview
   // with the same page swap as a nav tab.
@@ -517,7 +540,7 @@ export default function TemplateFrame() {
                 <li key={s.label}>
                   <span className="fx-kpi-ic"><s.icon size={17} aria-hidden="true" /></span>
                   <span className="fx-kpi-t">
-                    <b className={s.fmt ? 'tp-money' : 'tp-num'}><CountUp value={s.n} format={s.fmt} />{s.tail && <em>{s.tail}</em>}</b>
+                    <b className={s.fmt && !s.plain ? 'tp-money' : 'tp-num'}><CountUp value={s.n} format={s.fmt} />{s.tail && <em>{s.tail}</em>}</b>
                     <span>{s.label}{s.chip && <i className={`fx-delta is-${s.chip[1]}`}>{s.chip[0]}</i>}</span>
                   </span>
                 </li>
@@ -548,6 +571,7 @@ export default function TemplateFrame() {
       {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}
       <LiveSwitchMenu open={panel === 'live'} onClose={close} at={liveAt} />
       <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />
+      {canInvite(teamTab) && <InviteAgentDrawer open={panel === 'invite'} onClose={close} />}
       {serve && <AddClients open={panel === 'client'} onClose={close} />}
       <GetApp open={panel === 'app'} onClose={close} />
       <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />

@@ -316,9 +316,9 @@ const NO_GRAB = () => {}
 // P1147 — All leads: search, the lead type filter and the status board. The filters live only here.
 function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult }) {
   // P924: no Closed on Leads. A lead that never reached the agent is never on their side (useSampleLeads).
-  // P1161: the statuses are filters too (?stage=); one picked shows just that column.
-  const stageKey = LANES.some(x => x.key === params.get('stage')) ? params.get('stage') : 'all'
-  const lanes = stageKey === 'all' ? LANES : LANES.filter(x => x.key === stageKey)
+  // P1166 (Brayden, Dec 12): no status chip row; the columns already show the statuses, so every column always shows
+  // (an old ?stage= link lands on the whole board).
+  const lanes = LANES
   const setParam = (k, v) => { const p = new URLSearchParams(params); if (v === 'all') p.delete(k); else p.set(k, v); setParams(p, { replace: true }) }
   const n = q.trim().toLowerCase()
   // P1123: a Type filter once the agent has leads of more than one type (their own lists can be any type).
@@ -332,8 +332,6 @@ function AllLeads({ leads, q, setQ, params, setParams, dragUi, grab, onResult })
     <>
       <div className="fx-tools lc-filters">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} /></label>
-        <FilterPills label="Status" className="lc-stages" value={stageKey} onChange={k => setParam('stage', k)}
-          items={[{ key: 'all', label: 'All statuses', count: shown.length }, ...LANES.map(x => ({ key: x.key, label: x.label, tone: x.tone, count: shown.filter(l => agentStatusOf(l) === x.key).length }))]} />
         {types.length > 1 && <FilterPills label="Lead type" className="lc-types" value={typeKey} onChange={k => setParam('type', k)}
           items={[{ key: 'all', label: 'All types' }, ...types.map(([k, label]) => ({ key: k, label, tone: 'mute', count: leads.filter(x => x.productKey === k).length }))]} />}
       </div>

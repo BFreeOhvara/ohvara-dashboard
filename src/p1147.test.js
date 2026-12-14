@@ -8,7 +8,7 @@ const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const P = q => new URLSearchParams(q)
 
 test('four tabs in order (P1161: All leads · Dialer · Message campaigns · Hot leads)', () => {
-  assert.deepEqual(LEADS_TABS.map(([, l]) => l), ['All leads', 'Dialer', 'Message campaigns', 'Hot leads'])
+  assert.deepEqual(LEADS_TABS.map(([, l]) => l), ['All leads', 'Dialer', 'Message campaigns', 'Hot leads & live transfers']) // P1166
 })
 
 test('which tab shows: URL, then ?react=1, then the last pick, else All leads (P1161: old Live transfers = Hot leads)', () => {

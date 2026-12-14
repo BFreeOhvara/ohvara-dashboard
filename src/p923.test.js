@@ -82,6 +82,6 @@ test('Delivered this week = booked + live calls that reached the agent; the rang
   const by = countByStatus([{ stage: 'calling' }, { stage: 'booked' }])
   assert.equal(by.booked, 1)
   const src = readFileSync(new URL('./template/screens/Overview.jsx', import.meta.url), 'utf8')
-  assert.match(src, /title="Delivered this week"/)
+  assert.match(src, /'Delivered this week'/) // P1166: the title for a Fresh leads agent (the hero follows their products)
   assert.doesNotMatch(src, /title="Booked this week"/)
 })

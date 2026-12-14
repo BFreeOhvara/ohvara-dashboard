@@ -75,16 +75,17 @@ export default function VMe() {
         </button>
       </div>
 
-      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(2)}>
-        <Row onClick={() => app.openSub('clients')} lead={<span className="ma-sym is-sky"><Users size={16} aria-hidden="true" /></span>} title="Clients" sub="Every client across your agents" />
-        <Row onClick={() => app.openSub('pay')} lead={<span className="ma-sym is-sage">◷</span>} title="Hours and pay" sub="Every shift and payday" />
-        <div className="ma-row ma-theme-row">
+      {/* P1166 (Brayden, Dec 12): every role's order: Dark mode · (Billing = Hours and pay) · … · Help · Settings, then Sign out */}
+      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(2)} data-list="account">
+        <div className="ma-row ma-theme-row" data-row="theme">
           <span className="ma-sym is-stone"><Moon size={16} aria-hidden="true" /></span>
-          <span className="ma-grow"><b>Theme</b><small>{dark ? 'Dark' : 'Light'}</small></span>
-          <Toggle on={dark} label="Dark theme" onChange={v => setTheme(v ? 'dark' : 'light')} />
+          <span className="ma-grow"><b>Dark mode</b><small>{dark ? 'On' : 'Off'}</small></span>
+          <Toggle on={dark} label="Dark mode" onChange={v => setTheme(v ? 'dark' : 'light')} />
         </div>
-        <Row onClick={() => app.openSub('settings')} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, shifts, privacy" />
+        <Row onClick={() => app.openSub('pay')} lead={<span className="ma-sym is-sage">◷</span>} title="Hours and pay" sub="Every shift and payday" />
+        <Row onClick={() => app.openSub('clients')} lead={<span className="ma-sym is-sky"><Users size={16} aria-hidden="true" /></span>} title="Clients" sub="Every client across your agents" />
         <Row onClick={() => app.openSub('help')} lead={<span className="ma-sym is-stone">?</span>} title="Help" sub="Message Ohvara support" />
+        <Row onClick={() => app.openSub('settings')} lead={<span className="ma-sym is-stone">⚙</span>} title="Settings" sub="Account, alerts, shifts, privacy" />
       </div>
       <SignOutButton />
       <DayOffDrawer open={panel === 'off'} onClose={() => setPanel(null)} />

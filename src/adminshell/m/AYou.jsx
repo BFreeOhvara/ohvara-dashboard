@@ -95,19 +95,21 @@ export default function AYou() {
         <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Kinward numbers" sub="Lines and the VAs on each" />
         <Row onClick={() => app.openSub('compliance')} lead={<Sym tone="butter" Icon={Scale} />} title="Compliance" sub="Do not call, complaints, legal holds" />
       </div>
-      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(3)}>
+      {/* P1166 (Brayden, Dec 12): every role's order: Dark mode · (Billing = Payouts) · … · Get the phone app · Help ·
+          Settings, then Sign out (Help right above Settings, Settings right above Sign out) */}
+      <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(3)} data-list="account">
+        <div className="ma-row ma-theme-row" data-row="theme">
+          <span className="ma-sym is-stone"><Moon size={16} aria-hidden="true" /></span>
+          <span className="ma-grow"><b>Dark mode</b><small>{theme === 'dark' ? 'On' : 'Off'}</small></span>
+          <Toggle on={theme === 'dark'} label="Dark mode" onChange={v => setTheme(v ? 'dark' : 'light')} />
+        </div>
         <Row onClick={() => app.openSub('payouts')} lead={<Sym tone="sage" Icon={Wallet} />} title="Payouts" sub="Your payout, VA pay, the bank" />
         <Row onClick={() => app.openSub('plans')} lead={<Sym tone="sky" Icon={Tags} />} title="Plans and prices" sub="View only" />
         <Row onClick={() => setAddVa(true)} lead={<Sym tone="sage" Icon={UserPlus} />} title="Add someone" sub="Invite an agent, a VA or (owner only) an admin" />
-        <Row onClick={() => app.openSub('help')} lead={<Sym tone="coral" Icon={CircleHelp} />} title="Help and support" sub="Report a bug, bug reports, support mailbox" />
-        <div className="ma-row ma-theme-row">
-          <span className="ma-sym is-stone"><Moon size={16} aria-hidden="true" /></span>
-          <span className="ma-grow"><b>Theme</b><small>{theme === 'dark' ? 'Dark' : 'Light'}</small></span>
-          <Toggle on={theme === 'dark'} label="Dark theme" onChange={v => setTheme(v ? 'dark' : 'light')} />
-        </div>
-        <Row onClick={() => app.openSub('settings')} lead={<Sym tone="stone" Icon={Settings2} />} title="Settings" sub="Account, time zone, alerts, privacy" />
         {/* P1001: Get the phone app, as the agent and VA phone pages have it (not inside the app itself) */}
         {!isNativeApp() && <Row onClick={() => setAppOpen(true)} lead={<Sym tone="sky" Icon={Smartphone} />} title="Get the phone app" sub="Alerts the moment a lead comes in" />}
+        <Row onClick={() => app.openSub('help')} lead={<Sym tone="coral" Icon={CircleHelp} />} title="Help and support" sub="Report a bug, bug reports, support mailbox" />
+        <Row onClick={() => app.openSub('settings')} lead={<Sym tone="stone" Icon={Settings2} />} title="Settings" sub="Account, time zone, alerts, privacy" />
       </div>
       <SignOutButton />
       <GetApp open={appOpen} onClose={() => setAppOpen(false)} />
