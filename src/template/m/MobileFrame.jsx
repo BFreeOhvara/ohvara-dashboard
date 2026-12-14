@@ -8,7 +8,8 @@ import { PhoneZone } from './zone'
 import { SpendFailedBanner } from '../SpendFailed'
 import { PayHost } from '../PayWindow' // P1160: the in-portal payment window
 import { AgencyDueBanner } from '../Agency1131'
-import DialerPage, { DialerUsageBanner } from '../Dialer'
+import { DialerUsageBanner } from '../Dialer'
+import { useShowsDialer } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
 import { useAccount } from '../kit'
 import { useNavKeys } from '../useProducts'
@@ -68,7 +69,6 @@ function SubScreen({ route, root = false, nested }) {
     case 'clients': return route.id ? <AClient id={route.id} /> : <AClients />
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
-    case 'dialer': return <SubPage big title="Dialer" line="Two calls at a time"><DialerPage phone /></SubPage>
     case 'team': return <SubPage big title="Team" line="Your agents and your team"><TeamPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ASubmit root={root} nested={nested} />
@@ -101,6 +101,7 @@ function Frame() {
   const { saveSettings: saveZone } = useSampleActions()
   const navKeys = useNavKeys() // P955: tabs for what they bought; P974: Clients in Leads' place when servicing only
   const tabs = tabsFromNav(navKeys)
+  const onDialer = useShowsDialer(loc)
   const route = routeForTabs(routeOf(loc.pathname, loc.search), tabs)
   const fromTab = loc.state?.tab
   const tab = baseTabFor(route, fromTab, tabs)
@@ -213,7 +214,7 @@ function Frame() {
         {!body && <SpendFailedBanner phone />}
         <PayHost />
         {!body && <AgencyDueBanner phone />}
-        {!body && route?.sub !== 'dialer' && <DialerUsageBanner phone />}
+        {!body && !onDialer && <DialerUsageBanner phone />}
         {wait}
         {body
           ? <main className="ma-solo">{body}</main>

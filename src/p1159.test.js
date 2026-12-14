@@ -61,7 +61,7 @@ test('wiring: top nav, phone, routes, Billing money lines, sections, cost confir
   assert.doesNotMatch(frame, /links\.unshift\(\[paths\.team/) // no second Team row in the account menu
   assert.match(read('./template/AgentShell.jsx'), /import TeamPage from '\.\/Team1159'/)
   assert.match(read('./template/TemplateApp.jsx'), /import TeamPage from '\.\/Team1159'/)
-  assert.match(read('./template/m/appModel.js'), /'dialer', 'team'\]/)
+  assert.match(read('./template/m/appModel.js'), /'submit', 'team'\]/)
   assert.match(read('./template/m/MobileFrame.jsx'), /case 'team': return <SubPage big title="Team"/)
   assert.match(read('./template/m/AAccount.jsx'), /teamTab\.show && <Row onClick=\{\(\) => app\.open\(paths\.team\(\)\)\}/)
   const billing = read('./template/screens/Billing.jsx')

@@ -1,10 +1,10 @@
 // P1147 (Brayden, Dec 11) — Leads as tabs, like Admin › Agents. P1161 (Brayden, Dec 12): All leads · Dialer · Message
-// campaigns · Hot leads. All leads comes first and is the default (its statuses are filters); Dialer is the same Dialer
-// as the sidebar button, inside Leads; Message campaigns are the text campaigns on uploaded lists; Hot leads holds the
+// campaigns · Hot leads. All leads comes first and is the default (its statuses are filters); Dialer is the only
+// Dialer (P1178: the sidebar button opens this tab); Message campaigns are the text campaigns on uploaded lists; Hot leads holds the
 // replies from texts AND the live transfers (the old Live transfers tab is gone, ?tab=live opens it).
 // P1166 (Brayden, Dec 12): the last tab reads "Hot leads & live transfers", and Leads always opens on All leads: the
 // tab picked inside Leads is kept only while the agent stays in Leads (opening a lead and closing it comes back to the
-// same tab); leaving Leads (Clients, Overview, the sidebar Dialer, anything) forgets it. Nothing is kept on the device.
+// same tab); leaving Leads (Clients, Overview, anything) forgets it. Nothing is kept on the device.
 import { useEffect } from 'react'
 import { useOptionalAuth } from '../hooks/authContext.js'
 import { isLeadsAddress } from './paths.js'
@@ -39,9 +39,21 @@ export function pickLeadsTab(params, remembered) {
   return 'all'
 }
 
-export function useLeadsTab(params, setParams) {
+const useUid = () => {
   const auth = useOptionalAuth()
-  const uid = auth?.user?.id || auth?.profile?.id || null
+  return auth?.user?.id || auth?.profile?.id || null
+}
+
+// P1178: is the Dialer what's on screen (Leads, Dialer tab)? The rail's Dialer button lights on it, and the frames
+// leave their usage banner off (the Dialer shows its own).
+export const showsDialer = (pathname, search, uid) =>
+  isLeadsPath(pathname) && pickLeadsTab(new URLSearchParams(search), readLeadsTab(uid)) === 'dialer'
+export function useShowsDialer({ pathname, search }) {
+  return showsDialer(pathname, search, useUid())
+}
+
+export function useLeadsTab(params, setParams) {
+  const uid = useUid()
   const tab = pickLeadsTab(params, readLeadsTab(uid))
   // A tab named in the URL (a link, ?react=1) counts as picked, so opening a lead (its own URL) and closing it comes
   // back to the same tab.

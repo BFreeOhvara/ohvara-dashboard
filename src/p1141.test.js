@@ -4,7 +4,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { makeTokenGate, isCaptchaError, CAPTCHA_FAILED } from './lib/captchaGate.js'
-import { titleOf } from './template/paths.js'
 
 const src = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 
@@ -93,10 +92,6 @@ test('sign-up, invite and reset send a fresh token; signed-out reset without one
   assert.match(src('./pages/Join.jsx'), /signIn\(email\.toLowerCase\(\), pw, botToken\)/)
   assert.match(src('./pages/Join.jsx'), /<Captcha api=\{captchaApi\} \/>/)
   assert.match(src('../supabase/functions/account-email/index.ts'), /TURNSTILE_SECRET'\) && !\(typeof body\.captcha_token/)
-})
-
-test('Dialer heading is a title, not "We call"', () => {
-  assert.equal(titleOf('/dialer'), 'Dialer') // P1145: one plain title
 })
 
 test('the phone and code boxes are the portal input', () => {

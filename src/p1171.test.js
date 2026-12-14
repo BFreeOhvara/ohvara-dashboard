@@ -38,7 +38,7 @@ test('an agent never finds admin or Team Leader things', () => {
   // the plan decides: no Leads tabs without Leads, no Carrier emails or Add a client without servicing
   const svcOnly = agentIndex({ nav: new Set(['overview', 'clients', 'calendar', 'activity', 'billing']), serve: true })
   assert.ok(!svcOnly.some(e => e.id.startsWith('p-leads')))
-  assert.equal(svcOnly.find(e => e.id === 'p-dialer').to, '/agent/dialer')
+  assert.equal(svcOnly.find(e => e.id === 'p-dialer').to, '/agent/leads?tab=dialer')
   const noSvc = agentIndex({ nav: new Set(NAV), serve: false })
   assert.ok(!noSvc.some(e => e.id === 'a-client' || e.id === 'p-set-email'))
   assert.ok(noSvc.some(e => e.id === 'a-servicing' && e.to === '/agent/billing?add=servicing'))

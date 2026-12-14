@@ -275,7 +275,7 @@ export default function Leads() {
         {/* P1155 (Brayden, Dec 11): no promo banners or big empty cards; an empty tab is just its empty list */}
         {tab === 'all' && <AllLeads leads={leads} q={q} setQ={setQ} params={params} setParams={setParams} dragUi={dragUi} grab={grab} onResult={result} />}
 
-        {/* P1161: the same Dialer as the sidebar button, inside Leads */}
+        {/* P1161/P1178: the Dialer (the only one; the sidebar button opens this tab) */}
         {tab === 'dialer' && <div className="lc-dialer"><DialerPage /></div>}
 
         {tab === 'campaigns' && (

@@ -72,7 +72,7 @@ export function agentIndex(ctx = {}) {
       add({ id: `p-leads-${k}`, kind: 'page', title: label, sub: `Leads › ${label}`, words: LEADS_WORDS[k], to: `${paths.leads()}?tab=${k}`, suggest: k === 'hot' ? 3 : 0 })
     }
   }
-  add({ id: 'p-dialer', kind: 'page', title: 'Dialer', sub: leads && !phone ? 'Leads › Dialer' : 'Two calls at a time', words: LEADS_WORDS.dialer, to: leads && !phone ? `${paths.leads()}?tab=dialer` : paths.dialer(), suggest: 2, suggestTitle: 'Open the Dialer' })
+  add({ id: 'p-dialer', kind: 'page', title: 'Dialer', sub: 'Leads › Dialer', words: LEADS_WORDS.dialer, to: paths.dialer(), suggest: 2, suggestTitle: 'Open the Dialer' })
   if (nav.has('clients')) {
     add({ id: 'p-clients', kind: 'page', title: 'Clients', words: 'book policies customers servicing', to: paths.clients() })
     for (const [k, label] of [['needs_attention', 'Needs attention'], ['working', 'Working'], ['protected', 'Protected']]) {

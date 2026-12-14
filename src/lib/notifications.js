@@ -79,6 +79,7 @@ export function appLink(link, role) {
   const l = safeLink(link)
   if (!l) return null
   if (role === 'agent') {
+    if (/^(\/agent)?\/dialer(\?|$)/.test(l)) return '/agent/leads?tab=dialer' // P1178
     if (l === '/billing' || l.startsWith('/billing?')) return '/agent/billing'
     if (l === '/clients') return '/agent/clients'
   }

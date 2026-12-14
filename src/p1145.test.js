@@ -65,10 +65,9 @@ test('P1145: every page has one plain title, no eyebrow line, in all three roles
     assert.equal(typeof admTitleOf(p), 'string', `admin ${p}`)
   }
   assert.equal(admTitleOf('agents'), 'Agents')
-  for (const p of ['/', '/leads', '/calendar', '/clients', '/submit', '/request-service', '/messages', '/activity', '/billing', '/settings', '/more', '/team', '/dialer']) {
+  for (const p of ['/', '/leads', '/calendar', '/clients', '/submit', '/request-service', '/messages', '/activity', '/billing', '/settings', '/more', '/team']) {
     assert.equal(typeof titleOf(p), 'string', `agent ${p}`)
   }
-  assert.equal(titleOf('/dialer'), 'Dialer')
   for (const p of ['overview', 'calendar', 'clients', 'schedule', 'pay', 'messages', 'settings', 'more', 'training']) assert.equal(typeof fulTitleOf(p), 'string', `fulfillment ${p}`)
   for (const p of ['today', 'calls', 'clients', 'servicing', 'pay']) assert.equal(typeof oldFulTitleOf(p), 'string', `old fulfillment ${p}`)
   // The four desktop title maps (admin, agent, Fulfillment, old Fulfillment) hold no ['Eyebrow', 'Title'] pair.

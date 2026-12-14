@@ -14,7 +14,7 @@ import Messages from './screens/Messages'
 import Activity from './screens/Activity'
 import Billing from './screens/Billing'
 import Settings from './screens/Settings'
-import DialerPage from './Dialer'
+import { ToDialer } from './ToDialer'
 import TeamPage from './Team1159'
 import More from './screens/More'
 import Signup from './screens/Signup'
@@ -57,6 +57,8 @@ export default function TemplateApp() {
           <Route path="welcome" element={<Welcome />} />
           <Route path="d/:page" element={<Deedstone />} />
           {/* P908: below 768 px the phone build (src/template/m) at the same addresses; desktop unchanged */}
+          {/* P1178: the Dialer is a tab in Leads */}
+          <Route path="dialer" element={<ToDialer leads="/leads" />} />
           {/* P1110: Watch the intro works in the preview too (never opens by itself here, nothing saved) */}
           <Route element={<IntroProvider><ShellFrame /></IntroProvider>}>
             <Route index element={<Pick d={Overview} m={MOverview} />} />
@@ -70,7 +72,6 @@ export default function TemplateApp() {
             <Route path="messages" element={<Messages />} />
             <Route path="activity" element={<Activity />} />
             <Route path="billing" element={<Billing />} />
-            <Route path="dialer" element={<DialerPage />} />
             {/* P1131: sample team billing for an agency owner (?agency=active|past_due|canceling|pending|ended). */}
             <Route path="team" element={<TeamPage />} />
             <Route path="settings" element={<Settings />} />

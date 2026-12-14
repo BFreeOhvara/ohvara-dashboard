@@ -111,7 +111,7 @@ export default function ALeads() {
         ))}
       </div>
 
-      {/* P1161: the same Dialer as the Dialer button, inside Leads */}
+      {/* P1161/P1178: the Dialer (the only one; Account's Dialer row opens this tab) */}
       {tab === 'dialer' && (
         <div className="ma-embed ma-ldialer" role="tabpanel" aria-label="Dialer"><DialerPage phone /></div>
       )}

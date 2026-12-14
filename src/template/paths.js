@@ -29,8 +29,8 @@ export const paths = {
   more: both('/more', '/agent/more'),
   // P1120: the Team Leader's page.
   team: both('/team', '/agent/team'),
-  // P1130: the Dialer.
-  dialer: both('/dialer', '/agent/dialer'),
+  // P1130: the Dialer. P1178: one Dialer, the tab inside Leads; the old /agent/dialer address redirects there.
+  dialer: both('/leads?tab=dialer', '/agent/leads?tab=dialer'),
   signup: () => '/signup',
   welcome: () => '/welcome',
   // P878: the pages a lead sees (Kinward). Template only: the real ones live on Kinward's own address.
@@ -88,7 +88,7 @@ const TITLES = {
   '/': 'Overview', '/leads': 'Leads', '/calendar': 'Calendar', '/clients': 'Clients',
   '/submit': 'Submit', '/request-service': 'Request a service', '/messages': 'Messages',
   '/activity': 'Activity', '/billing': 'Billing', '/settings': 'Settings', '/more': 'More',
-  '/team': 'Team', '/dialer': 'Dialer', // P1141/P1145: was 'We call / Dialer', which read as a broken sentence
+  '/team': 'Team',
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.

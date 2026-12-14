@@ -14,7 +14,7 @@ import Billing from './screens/Billing'
 import Settings from './screens/Settings'
 import More from './screens/More'
 import TeamPage from './Team1159'
-import DialerPage from './Dialer'
+import { ToDialer } from './ToDialer'
 import { SHELL_ROUTES } from './paths'
 import { DataProvider } from './data'
 import { REAL, realClock, useTz } from '../hooks/agentRealData'
@@ -46,7 +46,7 @@ function NativeBilling() {
 // every screen reads the agent's own rows (hooks/agentRealData.js). The tree is keyed on the mode, so a switch remounts it.
 const SCREENS = {
   overview: Overview, leads: Leads, lead: Leads, calendar: Calendar, clients: Clients, client: Clients, submit: Submit,
-  activity: Activity, billing: Billing, more: More, settings: Settings, messages: Messages, team: TeamPage, dialer: DialerPage,
+  activity: Activity, billing: Billing, more: More, settings: Settings, messages: Messages, team: TeamPage,
 }
 // P908: below 768 px these pages are the phone build (src/template/m); the rest keep their screen inside the phone frame.
 const PHONE = { overview: MOverview, leads: MLeads, lead: MLeads, calendar: MCalendar, clients: MClients, client: MClients, more: MMore }
@@ -75,9 +75,12 @@ export default function AgentShell({ account }) {
           <CellGate>
           <DeedstoneCallProvider>
           <Routes>
+            {/* P1178: outside the frame, so the phone frame (which draws no route elements) redirects too */}
+            <Route path={SHELL_ROUTES.dialer} element={<ToDialer leads={SHELL_ROUTES.leads} />} />
             {/* P1110: the onboarding video (opens by itself once per person; Help → Watch the intro) */}
             <Route element={<IntroProvider live={!!account?.live} userId={account?.live ? account.id : null}><ShellFrame /></IntroProvider>}>
               {Object.entries(SHELL_ROUTES).map(([key, path]) => {
+                if (key === 'dialer') return null
                 const Screen = key === 'billing' && isNativeApp() ? NativeBilling : SCREENS[key]
                 // P924: Request a service is gone; its old address lands on Clients.
                 if (key === 'requestService') return <Route key={key} path={path} element={<Navigate to={SHELL_ROUTES.clients} replace />} />

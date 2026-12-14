@@ -25,7 +25,7 @@ import { useCampaign } from './useCampaign1166'
 import { hoursOf } from './campaignWeek1166.js'
 import { roleLabel, canInvite } from './roleLabel1166'
 import { useReactivation } from './data'
-import { openHot } from './leadsTabs1147'
+import { openHot, useShowsDialer } from './leadsTabs1147'
 import { UsersRound } from 'lucide-react'
 import { ReportBug } from './ReportBug'
 import { avatarHue } from './avatarHue'
@@ -403,6 +403,7 @@ export default function TemplateFrame() {
   const [panel, setPanel] = useState(null)
   const account = useAccount()
   const active = tabOf(pathname)
+  const onDialer = useShowsDialer(useLocation())
   const page = usePageSwap(layoutOf(pathname), outlet)
   // The head and the page class follow the page on screen, so they change once the old page has left.
   const layout = page.key
@@ -531,8 +532,8 @@ export default function TemplateFrame() {
         <i className="fx-hair" />
         <NavLink to={paths.messages()} className="fx-ri tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
         <NavLink to={paths.calendar()} className="fx-ri tp-wig" aria-label="Calendar" data-tip="Calendar" {...wig}><CalendarDays size={18} /></NavLink>
-        {/* P1130: the Dialer */}
-        <NavLink to={paths.dialer()} className="fx-ri tp-wig" aria-label="Dialer" data-tip="Dialer" {...wig}><PhoneOutgoing size={18} /></NavLink>
+        {/* P1130: the Dialer. P1178: opens Leads › Dialer; lit only while that tab shows (NavLink would light on every tab) */}
+        <Link to={paths.dialer()} className={`fx-ri tp-wig${onDialer ? ' active' : ''}`} aria-current={onDialer ? 'page' : undefined} aria-label="Dialer" data-tip="Dialer" {...wig}><PhoneOutgoing size={18} /></Link>
         <i className="fx-hair" />
         {/* P1107: live transfers only exist with Leads */}
         <button type="button" className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'live'} aria-label={duty ? 'Taking live transfers: on' : 'Taking live transfers: off'} data-tip={duty ? 'Live transfers: on' : 'Live transfers: off'} {...wig} onClick={openLive}><Radio size={18} /><i aria-hidden="true" /></button>
@@ -551,7 +552,7 @@ export default function TemplateFrame() {
         <PayHost />
         <AgencyDueBanner />
         {/* P1130: Dialer hours at 80% / 100%, on every page */}
-        {layout !== 'dialer' && <DialerUsageBanner />}
+        {!onDialer && <DialerUsageBanner />}
         <div className={`tp-head fx-head${page.leaving ? ' is-leaving' : ''}${layout === 'messages' ? ' is-quiet' : ''}`} key={`h-${page.key}`}>
           <RollTitle lines={title} />
           {stats.length > 0 && layout !== 'messages' && (
