@@ -57,7 +57,7 @@ import { LiveClock } from './Clock'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { isSearchKey } from '../lib/searchKey'
 import { needsResult } from './agentView'
-import { appLink, loadAppConfig } from '../lib/appConfig'
+import { loadAppConfig } from '../lib/appConfig'
 import { openExternal, isNativeApp } from '../lib/native'
 import { isMobileDevice, isIOS } from '../lib/platform'
 import { createItems } from '../lib/products.js'
@@ -211,39 +211,42 @@ export function AddNote({ open, onClose }) {
   )
 }
 
-// Get the phone app: the one /app link as a QR, plus the store buttons (live once the store links are set).
-// P857: exported so the VA rail uses the same sheet.
+// Get the phone app (P1177). A computer: an iPhone / Android switch, each with its own QR code; nothing opens a store
+// website on the computer. A phone's web browser: just that phone's own button (iPhone: App Store, Android: the
+// join-and-install page), no QR. P857: exported so the VA rail uses the same sheet.
 export function GetApp({ open, onClose }) {
   const [cfg, setCfg] = useState(null)
-  const [qr, setQr] = useState(null)
-  const link = appLink()
+  const [os, setOs] = useState(STORES[0].key)
+  const [qr, setQr] = useState({ link: null, url: null })
+  const phone = !isNativeApp() && isMobileDevice()
+  const link = cfg?.[os]
   useEffect(() => {
     if (!open) return undefined
     let on = true
     loadAppConfig().then(c => { if (on) setCfg(c) })
-    appQr(link).then(u => { if (on) setQr(u) }).catch(() => {})
     return () => { on = false }
-  }, [open, link])
+  }, [open])
+  useEffect(() => {
+    if (!open || phone || !link) return undefined
+    let on = true
+    appQr(link).then(url => { if (on) setQr({ link, url }) }).catch(() => {})
+    return () => { on = false }
+  }, [open, phone, link])
   const keep = useKeep(open)
   if (!keep) return null
-  const live = !!(cfg?.ios || cfg?.android)
-  // P1140: on a phone's web browser, a big button for that phone's own store comes first (iPhone: App Store, Android:
-  // its own store); the code and the other store stay below for someone else's phone.
-  const mine = !isNativeApp() && isMobileDevice() ? STORES.find(x => x.key === (isIOS() ? 'ios' : 'android')) : null
-  const big = mine && cfg?.[mine.key]
-  const store = ({ key, label, sub }) => (
-    <button key={key} type="button" className="fx-app-store" disabled={!cfg?.[key]} onClick={() => openExternal(cfg[key])}>
-      <Smartphone size={16} aria-hidden="true" /><span>{label}<small>{cfg?.[key] ? sub : 'Coming soon'}</small></span>
-    </button>
-  )
-  const rest = big ? STORES.filter(x => x.key !== mine.key) : STORES
+  const live = !cfg || !!(cfg.ios || cfg.android)
+  const mine = STORES.find(x => x.key === (phone ? (isIOS() ? 'ios' : 'android') : os))
+  const code = link && qr.link === link ? qr.url : null
   return (
     <Drawer open={open} center onClose={onClose} title="Get the phone app" sub={live ? 'Your portal on your phone, with alerts.' : STORES_SOON}>
       <div className="fx-app">
-        {big && <button type="button" className="tp-primary fx-accent fx-app-big" onClick={() => openExternal(cfg[mine.key])}><Smartphone size={18} aria-hidden="true" />Get it on {mine.key === 'ios' ? 'the ' : ''}{mine.label}</button>}
-        <span className="fx-app-qr">{qr ? <img src={qr} alt={`QR code for ${link}`} width={176} height={176} /> : null}</span>
-        <p className="tp-sub">{big ? 'Or point another phone’s camera at the code.' : live ? 'Point your phone camera at the code to get the app.' : 'Scan to open Ohvara on your phone.'}</p>
-        <div className={`fx-app-stores${rest.length === 1 ? ' is-one' : ''}`}>{rest.map(store)}</div>
+        {phone ? (
+          <button type="button" className="tp-primary fx-accent fx-app-big" disabled={!cfg?.[mine.key]} onClick={() => openExternal(cfg[mine.key])}><Smartphone size={18} aria-hidden="true" />Get it on {mine.key === 'ios' ? 'the ' : ''}{mine.label}</button>
+        ) : (<>
+          <span className="fx-app-qr">{code ? <img src={code} alt={`QR code for ${link}`} width={176} height={176} /> : null}</span>
+          <p className="tp-sub" aria-live="polite">{cfg && !link ? 'Coming soon' : mine.scan}</p>
+          <Seg label="Your phone" value={os} onChange={setOs} options={STORES.map(x => ({ key: x.key, label: x.sub }))} />
+        </>)}
       </div>
     </Drawer>
   )

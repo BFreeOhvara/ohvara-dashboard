@@ -21,7 +21,6 @@ html.lg-root[data-theme="light"] body { color-scheme: light; }
   /* Page tokens */
   --lg-field: var(--sh-surface);
   --lg-shadow: var(--sh-scrim);
-  --lg-getapp-ico: var(--sh-base);
 
   /* auth.css's tokens, fed from the shell palette */
   --sx-hi: var(--sh-ink);
@@ -70,7 +69,6 @@ html.lg-root[data-theme="light"] body { color-scheme: light; }
 }
 [data-theme="light"] .lg-page {
   --lg-field: var(--sh-glass-hi);
-  --lg-getapp-ico: var(--sh-glass-hi);
 }
 .lg-page *, .lg-page *::before, .lg-page *::after { box-sizing: border-box; }
 .lg-page :focus-visible { outline: 2px solid var(--sh-acc-line); outline-offset: 2px; }
@@ -171,16 +169,6 @@ html.lg-root[data-theme="light"] body { color-scheme: light; }
 }
 .lg-page .ov-code.is-error,
 [data-theme="light"] .lg-page .ov-code.is-error { border-color: var(--sx-red-line); }
-
-/* Get the phone app */
-.lg-getapp {
-  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 9px; border-radius: 999px;
-  background: var(--sh-glass-panel); border: 1px solid var(--sh-glass-edge);
-  -webkit-backdrop-filter: var(--sh-glass-blur); backdrop-filter: var(--sh-glass-blur);
-  font-size: 13.5px; font-weight: 600; color: var(--sh-ink-2); text-decoration: none;
-}
-.lg-getapp:hover { color: var(--sh-ink); background: color-mix(in srgb, var(--sh-ink) 9%, var(--sh-glass-panel)); }
-.lg-getapp-ico { width: 28px; height: 28px; border-radius: 8px; background: var(--sh-ink); color: var(--sh-base); display: flex; align-items: center; justify-content: center; }
 
 /* ---------- the flow sample (decoration only) ---------- */
 .lg-flow { position: relative; display: flex; flex-direction: column; gap: 14px; pointer-events: none; user-select: none; }

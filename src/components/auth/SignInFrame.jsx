@@ -7,8 +7,9 @@ import '@fontsource/urbanist/700.css'
 import '../../pages/login.css'
 
 // P1151 — the sign-in page's desktop frame (P895: Urbanist, the --sh-* palette, frosted glass, the shell backdrop),
-// shared so the invite page (Join) looks exactly like sign-in. Story on the left, the card in the middle with
-// "Get the phone app" under it, a sample of the lead flow on the right. Phones use PhoneAuthPage instead.
+// shared so the invite page (Join) looks exactly like sign-in. Story on the left, the card in the middle,
+// a sample of the lead flow on the right. Phones use PhoneAuthPage instead. P1177: no app link here (someone on
+// this page may not have an account yet; the app is offered inside the portal only).
 
 const SITE = 'https://ohvara.com'
 
@@ -53,14 +54,6 @@ function Foot({ phone = false }) {
   )
 }
 
-function AppGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="20" rx="3" /><rect x="10" y="18" width="4" height="1.6" rx=".8" fill="var(--lg-getapp-ico)" />
-    </svg>
-  )
-}
-
 export function SignInFrame({ label, story, busy, children }) {
   return (
     <div className="lg-page">
@@ -75,9 +68,6 @@ export function SignInFrame({ label, story, busy, children }) {
         <div className="lg-side lg-side--story">{story}</div>
         <div className="lg-mid">
           <section className="lg-card" aria-label={label} aria-busy={busy || undefined}>{children}</section>
-          <a href="https://ohvara.com/app" className="lg-getapp">
-            <span className="lg-getapp-ico"><AppGlyph /></span>Get the phone app
-          </a>
         </div>
         <div className="lg-side lg-side--flow"><FlowSample /></div>
       </main>
