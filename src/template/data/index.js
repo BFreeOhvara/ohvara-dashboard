@@ -484,17 +484,18 @@ const pastOf = a => (a.none ? [] : a.weeks.map(([w, b, l]) => [w, b + (l || 0)])
 function bookedChart(thisWeek) {
   const a = sampleAgent()
   const delivered = a.none ? 0 : thisWeek
+  // P1175: this week by day for the desktop chart under 2 finished weeks (the sample's week so far sits on Monday)
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => [d, i === 0 ? delivered : 0, i > 0])
   if (a.days < 14) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
     return { mode: 'days', range: 'This week, day by day', empty: delivered === 0, prev: null, prevSoFar: null, share: weekShare(PACE_NOW),
-      past: pastOf(a), points: days.map((d, i) => [d, i === 0 ? delivered : 0, i > 0]) }
+      past: pastOf(a), days, points: days }
   }
   const all = [...a.weeks.map(([w, b, l]) => [w, b + (l || 0)]), ['Nov 2', delivered]]
   const weeks = a.days < 56 ? all : all.slice(-8)
   // P991: share = how much of this week has passed; prevSoFar = last week by this time (the sample spreads it evenly).
   const share = weekShare(PACE_NOW)
   const prev = all.length > 1 ? all[all.length - 2][1] : null
-  return { mode: 'weeks', range: a.days < 56 ? 'Since you joined' : 'Last 8 weeks', empty: false, prev, prevSoFar: prev == null ? null : Math.round(prev * share), share, past: pastOf(a), points: weeks }
+  return { mode: 'weeks', range: a.days < 56 ? 'Since you joined' : 'Last 8 weeks', empty: false, prev, prevSoFar: prev == null ? null : Math.round(prev * share), share, past: pastOf(a), days, points: weeks }
 }
 
 function useOverviewSample() {

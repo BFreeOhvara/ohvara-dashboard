@@ -18,8 +18,7 @@ import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
 import { useProducts } from '../useProducts'
-import { NeedCard, NeedRows } from '../NeedsNow'
-import { Drawer } from '../kit'
+import { NeedCard } from '../NeedsNow'
 import '../p1173.css'
 import { useNeedAction } from '../needAction'
 import { laneOf, LANES } from '../stages'
@@ -61,6 +60,15 @@ function Tile({ className = '', i, title, sub, to, label, children, ...rest }) {
 const DL_SERIES = [{ key: 'v', label: 'Delivered', color: 'var(--ox-1)' }]
 const WEEK_CHOICES = [4, 8, 12]
 const weeksLabel = n => `Last ${n} weeks`
+// P1175: under 2 finished weeks the chart is this week by day (never "starts after your first full week"): the days so
+// far, 0 for the days ahead (the line drops and runs flat to Sunday). No weekly band: the range is a week's.
+function DayChart({ days }) {
+  const data = days.map(([d, v, ahead]) => ({ name: d, full: d, v: ahead ? 0 : v }))
+  return (
+    <Chart kind="area" data={data} series={DL_SERIES} legend={false} height={168} className="fx-dchart is-stretch"
+      label={`Delivered per day this week: ${data.map(r => `${r.name} ${r.v}`).join(', ')}.`} />
+  )
+}
 function BookedChart({ weeks, lo, hi }) {
   const data = weeks.map(([w, v]) => ({ name: w, full: `Week of ${w}`, v }))
   return (
@@ -177,14 +185,13 @@ export default function Overview() {
   const chart = o.bookedChart
   const [span, setSpan] = useState(8)
   const finished = (chart.past || []).slice(-span)
+  const byDay = (chart.past || []).length < 2
   // P910: Your to-dos (calls to mark, the monthly check), each with its action; live calls pinned above them.
   const { data: needs } = useSampleNeeds()
   const act = useNeedAction()
   const weekDays = useWeekCalls()
   const weekCalls = weekDays.reduce((n, d) => n + d.list.length, 0)
   const [call, setCall] = useState(null)
-  // P1173: the to-dos card keeps its size; more than two open the full list here.
-  const [allNeeds, setAllNeeds] = useState(false)
   // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has } = useProducts()
@@ -217,16 +224,21 @@ export default function Overview() {
               <b className="tp-num fx-bk-num" aria-label={`${dl.total} delivered: ${dl.booked} booked, ${dl.live} live calls`}><CountUp value={dl.total} /></b>
               <span className="fx-bk-side"><b>Delivered</b><small className="fx-dl-split"><span className="tp-num">{dl.booked}</span> booked · <span className="tp-num">{dl.live}</span> live call{dl.live === 1 ? '' : 's'}</small>{last && <small className="fx-dl-last">{last}</small>}<i className={`fx-delta is-${pace.tone}`}>{pace.word}</i></span>
             </div>
-            <div className="fx-key">
+            {byDay
+              ? <>
+            <div className="fx-key" data-by="days"><span><i className="is-line" />Delivered per day, this week</span></div>
+            <DayChart days={chart.days || []} />
+              </>
+              : <>
+            <div className="fx-key" data-by="weeks">
               <span><i className="is-line" />Delivered per week</span>
               <span><i className="is-dash" />Expected at your spend</span>
               <span className="fx-key-range"><Select label="Weeks shown" className="fx-wkf" value={weeksLabel(span)} onChange={v => setSpan(Number(v.match(/\d+/)[0]))} options={WEEK_CHOICES.map(weeksLabel)} /></span>
             </div>
-            {finished.length
-              ? <BookedChart weeks={finished} lo={wk.low} hi={wk.high} />
-              : <p className="fx-calm fx-dl-none" data-empty="delivered-weeks">Your chart starts after your first full week.</p>}
+            <BookedChart weeks={finished} lo={wk.low} hi={wk.high} />
+              </>}
                 </>
-                : <CampaignBody weeks={cmp.weeks} now={cmp.now} />}
+                : <CampaignBody weeks={cmp.weeks} days={cmp.days} now={cmp.now} />}
             </Tile>
           )}
 
@@ -263,6 +275,7 @@ export default function Overview() {
         {has('leads') && <GoLiveNote i={3} />}
         {has('leads') && <FreshLeadsCard i={3} />}
         {/* P917: no live-call cards here; a live call waiting for its result is a to-do (and pinned on Leads) */}
+        {/* P1175: no See all: every to-do is in the card and scrolls inside it (the card keeps P1173's size) */}
         <section className={`fx-tile fx-ovl-needs ${needs.now.length ? 'is-deep' : 'is-clear'}`} style={{ '--i': 4 }} aria-label="Your to-dos">
           <div className="fx-ovl-needs-in">
             <header className="fx-tile-h">
@@ -272,12 +285,8 @@ export default function Overview() {
             {needs.now.length > 0
               ? <div className="fx-ncards">{needs.now.map((r, i) => <NeedCard key={r.id} item={r} i={i} onAct={act} />)}</div>
               : <AllClear line="Leads to call back, results to mark and anything else waiting on you." />}
-            {needs.now.length > 2 && <button type="button" className="tp-btn ov-ghost sm fx-ovl-seeall" onClick={() => setAllNeeds(true)}>See all ({needs.now.length})</button>}
           </div>
         </section>
-        <Drawer open={allNeeds} onClose={() => setAllNeeds(false)} title="Your to-dos" sub={`${needs.now.length} for you`}>
-          <NeedRows items={needs.now} onAct={item => { setAllNeeds(false); act(item) }} />
-        </Drawer>
 
         <Tile className="fx-ovl-mix" i={5} title="Lead mix" sub={mixSub(countByStatus(leads))} to={paths.leads()} label="Open Leads">
           <LeadMix leads={leads} />

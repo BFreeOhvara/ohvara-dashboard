@@ -103,14 +103,14 @@ test('every cache is wired: QueryClient hash, useAuth switch, module stores rese
   assert.match(src('./hooks/dialerReal.js'), /if \(uid !== scopeUser\(\)\) return/)
 })
 
-test('Overview: one fixed top row, no fold-stretch, a loading card instead of Get started, See all for to-dos', () => {
+test('Overview: one fixed top row, no fold-stretch, a loading card instead of Get started; P1175: no See all, to-dos scroll', () => {
   const ov = src('./template/screens/Overview.jsx')
   assert.doesNotMatch(ov, /data-fold/)
   assert.match(ov, /cmp\.mode === 'loading'/)
-  assert.match(ov, /See all \(\{needs\.now\.length\}\)/)
+  assert.doesNotMatch(ov, /fx-ovl-seeall|setAllNeeds/) // P1175
   const css = src('./template/p1173.css')
   assert.match(css, /grid-template-rows: max\(480px, calc\(100vh - 400px\)\) auto auto/)
   assert.match(src('./template/useCampaign1166.js'), /pending \? 'loading'/)
   assert.match(src('./template/m/AHome.jsx'), /cmp\.mode === 'loading'/)
-  assert.match(src('./template/m/MOverview.jsx'), /allNeeds\.slice\(0, 3\)/)
+  assert.match(src('./template/m/MOverview.jsx'), /<NeedList items=\{allNeeds\} \/>/) // P1175: all of them, scrolling
 })

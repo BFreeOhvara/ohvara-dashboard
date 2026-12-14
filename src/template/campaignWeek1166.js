@@ -50,7 +50,26 @@ export const chartRows = (weeks = []) => weeks.map(w => ({
   texts: n(w.texts), dials: n(w.dials), hot: n(w.hot), booked: n(w.booked),
 }))
 // Something worth a chart: any week with any activity.
-export const hasActivity = (weeks = []) => weeks.some(w => n(w.texts) + n(w.dials) + n(w.hot) + n(w.booked) + n(w.replies) > 0)
+const active = w => n(w.texts) + n(w.dials) + n(w.hot) + n(w.booked) + n(w.replies) > 0
+export const hasActivity = (weeks = []) => weeks.some(active)
+
+// P1175 (Brayden, Dec 14): the chart always shows. Finished weeks of data = the finished weeks (the running one doesn't
+// count) from the first with any activity. Under 2: this week by day; 2 or more: by week, as P1166.
+export function finishedWeeks(weeks = []) {
+  const done = weeks.slice(0, -1)
+  const first = done.findIndex(active)
+  return first < 0 ? 0 : done.length - first
+}
+export const chartMode = (weeks = []) => (finishedWeeks(weeks) >= 2 ? 'weeks' : 'days')
+// This week Mon-Sun from my_campaign_days (migration 336, the agent's time zone): the days so far with their real
+// numbers, the days ahead at 0 (the line drops and runs flat to Sunday). No rows (a new account, or not read): all 0.
+export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+export const dayRows = (days = []) => DOW.map((name, i) => {
+  const d = days[i] || {}
+  const z = d.ahead ? 0 : 1
+  return { name, full: d.day ? `${name}, ${weekLabel(d.day)}` : name,
+    texts: z * n(d.texts), dials: z * n(d.dials), hot: z * n(d.hot), booked: z * n(d.booked) }
+})
 
 // The sample's weeks (template and test accounts): eight Mondays back from `today`, the running week last.
 export function sampleWeeks(today = new Date(), count = 8) {
@@ -63,4 +82,26 @@ export function sampleWeeks(today = new Date(), count = 8) {
     const w = new Date(d); w.setDate(d.getDate() - 7 * (all.length - 1 - i))
     return { week: iso(w), texts: r[0], replies: r[1], hot: r[2], dials: r[3], connects: r[4], booked: r[5], minutes: r[6] }
   })
+}
+
+// P1175 — the sample's running week by day (template preview of a new campaign, ?agent=first / ?agent=empty): real-looking
+// days up to `today`, the days ahead at 0. `zero` = a brand-new account (every day 0).
+export function sampleDays(today = new Date(), zero = false) {
+  const idx = (today.getDay() + 6) % 7
+  const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() - idx)
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  const BASE = [[64, 5, 2, 24, 4, 1], [71, 6, 2, 28, 5, 0], [58, 4, 1, 22, 4, 1], [80, 7, 3, 31, 6, 1], [66, 5, 2, 25, 5, 0], [22, 2, 1, 0, 0, 0], [12, 1, 0, 0, 0, 0]]
+  return DOW.map((_, i) => {
+    const d = new Date(mon); d.setDate(mon.getDate() + i)
+    const r = zero || i > idx ? [0, 0, 0, 0, 0, 0] : BASE[i]
+    return { day: iso(d), ahead: i > idx, texts: r[0], replies: r[1], hot: r[2], dials: r[3], connects: r[4], booked: r[5] }
+  })
+}
+// The sample's weeks for a campaign in its first week: every week 0 but the running one (the days so far added up).
+export function sampleFirstWeeks(today = new Date(), zero = false) {
+  const days = sampleDays(today, zero)
+  const sum = k => days.reduce((t, d) => t + d[k], 0)
+  return sampleWeeks(today).map((w, i, all) => (i < all.length - 1
+    ? { ...w, texts: 0, replies: 0, hot: 0, dials: 0, connects: 0, booked: 0, minutes: 0 }
+    : { ...w, texts: sum('texts'), replies: sum('replies'), hot: sum('hot'), dials: sum('dials'), connects: sum('connects'), booked: sum('booked'), minutes: zero ? 0 : sum('dials') * 3 }))
 }

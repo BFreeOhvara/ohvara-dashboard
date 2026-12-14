@@ -54,8 +54,9 @@ test('pages end just above the bar; Home has no "This week" caption', () => {
   assert.doesNotMatch(read('./template/m/AHome.jsx'), /This week, Mon to today/)
 })
 
-test('View all is the apricot button; the bar avatar is the person colour (P1001: one colour per person, from the user id)', () => {
-  assert.match(read('./template/m/AHome.jsx'), /ma-pillbtn is-tone is-apricot/)
+test('P1175: no View all on Needs you (the list scrolls); the bar avatar is the person colour (P1001: one colour per person, from the user id)', () => {
+  assert.doesNotMatch(read('./template/m/AHome.jsx'), /View all \{items|openSub\('needs'\)/)
+  assert.match(read('./template/m/AHome.jsx'), /ma-needs-scroll/)
   assert.match(read('./template/m/MobileFrame.jsx'), /<Ini person name=\{account\.name\} id=\{account\.id\} size=\{32\} className="ma-tab-me" \/>/)
 })
 

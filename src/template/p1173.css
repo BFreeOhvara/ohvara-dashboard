@@ -12,8 +12,7 @@
 @media (max-width: 999.98px) {
   .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-main > .fx-ovl-hero { min-height: 480px; }
   .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-side > .fx-ovl-needs { min-height: 300px; }
-  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards > :nth-child(n + 3) { display: none; }
+  /* P1175: no See all: the to-dos scroll inside the card (two rows tall) */
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 340px; overflow-y: auto; }
 }
-.fx-ovl-seeall { flex: none; align-self: flex-start; }
 .fx-tile.fx-ovl-hero.is-loading { min-height: 480px; }

@@ -17,3 +17,18 @@ export async function readCampaignWeeks(weeks = 8) {
   cache.at = Date.now(); cache.weeks = rows; cache.uid = uid
   return rows
 }
+
+// P1175 — this week by day (my_campaign_days, migration 336, the agent's time zone), for the chart under 2 finished
+// weeks. Same one-user cache and minute; an error (or not applied yet) = no days, the chart draws the week flat at 0.
+const dayCache = { at: 0, days: null, uid: null }
+onAccountReset(() => { dayCache.at = 0; dayCache.days = null; dayCache.uid = null })
+export const cachedCampaignDays = () => (dayCache.uid === scopeUser() ? dayCache.days : null)
+export async function readCampaignDays() {
+  const uid = scopeUser()
+  if (dayCache.days && dayCache.uid === uid && Date.now() - dayCache.at < 60_000) return dayCache.days
+  const { data, error } = await supabase.rpc('my_campaign_days')
+  const rows = error || !Array.isArray(data) ? [] : data
+  if (uid !== scopeUser()) return []
+  dayCache.at = Date.now(); dayCache.days = rows; dayCache.uid = uid
+  return rows
+}

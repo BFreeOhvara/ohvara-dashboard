@@ -12,7 +12,7 @@ import { useDialerSide } from './data'
 import { useTier } from './tier1169'
 import { PLAN_NAME, weekCents, includesLine, extraLine } from '../lib/dialer.js'
 import { paths } from './paths'
-import { CAMPAIGN_SERIES, chartRows, hasActivity } from './campaignWeek1166.js'
+import { CAMPAIGN_SERIES, chartRows, chartMode, dayRows } from './campaignWeek1166.js'
 import './campaign1166.css'
 
 const importLink = () => `${paths.leads()}?react=1`
@@ -36,21 +36,23 @@ export function CampaignStats({ s, className = '' }) {
 
 const LINES = CAMPAIGN_SERIES.map(x => x.label)
 // The Dialer + Text week and its chart. `weeks` from my_campaign_weeks (the running week last); `now` = weekStats.
-export function CampaignBody({ weeks, now }) {
+// P1175: the chart always shows (never "fills in week by week"): under 2 finished weeks, this week by day (`days`,
+// my_campaign_days: real days so far, 0 for the days ahead, so the line drops and runs flat to Sunday); then by week.
+export function CampaignBody({ weeks, days = [], now }) {
   const [line, setLine] = useState(LINES[0])
   const series = CAMPAIGN_SERIES.find(x => x.label === line) || CAMPAIGN_SERIES[0]
-  const rows = chartRows(weeks)
+  const by = chartMode(weeks)
+  const rows = by === 'weeks' ? chartRows(weeks) : dayRows(days)
+  const per = by === 'weeks' ? 'week' : 'day'
   return (
-    <div className="cw-body">
+    <div className="cw-body" data-by={by}>
       <CampaignStats s={now} />
       <div className="fx-key">
-        <span><i className="is-line" />{series.label} per week</span>
+        <span><i className="is-line" />{series.label} per {per}{by === 'days' && ', this week'}</span>
         <span className="fx-key-range"><Select label="Line shown" className="fx-wkf" value={line} onChange={setLine} options={LINES} /></span>
       </div>
-      {rows.length > 1 && hasActivity(weeks)
-        ? <Chart kind="area" data={rows} series={[{ ...series, color: 'var(--ox-1)' }]} legend={false} height={168} className="fx-dchart is-stretch"
-            label={`${series.label} per week: ${rows.map(r => `${r.name} ${r[series.key]}`).join(', ')}.`} />
-        : <p className="fx-calm cw-none" data-empty="campaign-weeks">Your chart fills in week by week as your campaign runs.</p>}
+      <Chart kind="area" data={rows} series={[{ ...series, color: 'var(--ox-1)' }]} legend={false} height={168} className="fx-dchart is-stretch"
+        label={`${series.label} per ${per}: ${rows.map(r => `${r.name} ${r[series.key]}`).join(', ')}.`} />
     </div>
   )
 }

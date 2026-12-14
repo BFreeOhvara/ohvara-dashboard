@@ -1,0 +1,4 @@
+/* P1175 (Brayden, Dec 14) — no "See all" / "View all" on the to-dos: every to-do is in the card and the list scrolls
+   inside it, so the card keeps one size (P1173). Web phone Overview (Needs you rows) and the phone app Home (cards). */
+.mx-needs-scroll { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ma-needs-scroll { display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
