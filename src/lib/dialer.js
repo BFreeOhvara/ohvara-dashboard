@@ -111,8 +111,9 @@ export function sessionWords(d = {}, nextOpen = null) {
   return { tone: 'blue', title: 'Finding the next lead…', line: 'Machines and no-answers are skipped.' }
 }
 
-// P1139: an agent without a verified cell can't dial at all (the Dialer shows this in red with the connect box).
+// P1139: an agent without a verified cell can't dial at all (the Dialer shows the card with the box).
 export const NO_CELL = 'Connect your phone number to start dialing.'
+export const VERIFY_TITLE = 'Verify your number'   // P1176: the card's title when the number is already on file
 
 // P1143 (Brayden, Dec 11): on a computer we always ring the verified cell; the agent answers and presses 1. If the
 // session ends while we were still ringing them (no answer, or a voicemail that never pressed 1), the Dialer says this.

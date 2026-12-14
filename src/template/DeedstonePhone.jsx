@@ -11,10 +11,11 @@ import './deedstone916.css'
 // P1139 (Brayden, Dec 9) — one verified cell per agent. The Dialer rings it on desktop, live transfers ring it, and for
 // a team agent it's how a call to their Kinward number knows it's them. The code comes by text first (Twilio Verify,
 // cell-verify). Text only (Brayden, Dec 9: the voice-code backup was taken out). Changing the number needs a new code.
-// CellVerify is the box itself: Settings (DeedstonePhone), the Dialer's red "Connect your phone number" and the sign-up
+// CellVerify is the box itself: Settings (DeedstonePhone), the Dialer's verify / connect card and the sign-up
 // gate (CellGate) all use it. P1126 history: it used to be a voice call only (deedstone_code_begin, now unused).
 // P1162: `initial` = the cell typed on Create account (profiles.phone), so the sign-up check starts filled in.
-export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initial = '' }) {
+// P1176: `onFile` = the number from sign-up (10 digits), shown filled in with one "Text me a code" tap.
+export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initial = '', onFile = '' }) {
   const ds = useDeedstone()
   const sample = useDataSource() === 'sample'
   const note = useNote()
@@ -23,12 +24,14 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initi
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [restart, setRestart] = useState(false)
+  const [other, setOther] = useState(false)
   const waiting = me.pending && !!me.pendingPhone && !restart
+  const oneTap = !!onFile && !other && !restart && !waiting
 
   const send = async () => {
     setBusy(true); setErr('')
     try {
-      await ds.sendCode(restart || !me.pendingPhone ? phone : me.pendingPhone)
+      await ds.sendCode(waiting ? me.pendingPhone : oneTap ? onFile : phone)
       setRestart(false); setCode('')
       await me.refresh()
       note('Code sent. Check your texts')
@@ -47,14 +50,26 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initi
 
   return (
     <div className="ds-verify">
-      {!waiting && (
+      {oneTap && (
+        <>
+          <div className="ds-phone-row">
+            <input className="tp-input ds-tel-in" value={shown(onFile)} readOnly aria-label="Your cell number" />
+            <button type="button" className="tp-primary fx-accent" onClick={send} disabled={busy}>
+              <MessageSquareText size={16} aria-hidden="true" />{busy ? 'Sending…' : 'Text me a code'}
+            </button>
+          </div>
+          <button type="button" className="ds-link ds-other" onClick={() => { setOther(true); setErr('') }} disabled={busy}>Use a different number</button>
+        </>
+      )}
+      {!waiting && !oneTap && (
         <div className="ds-phone-row">
-          <PhoneInput className="tp-input ds-tel-in" value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" autoFocus={autoFocus}
+          <PhoneInput className="tp-input ds-tel-in" value={phone} onChange={d => setPhone(d)} aria-label="Your cell number" autoFocus={autoFocus || other}
             onKeyDown={e => { if (e.key === 'Enter' && phone.length === 10 && !busy) send() }} />
           <button type="button" className="tp-primary fx-accent" onClick={send} disabled={busy || phone.length !== 10}>
             <MessageSquareText size={16} aria-hidden="true" />{busy ? 'Sending…' : 'Text me a code'}
           </button>
           {cancel}
+          {onFile && other && <button type="button" className="tp-btn ov-ghost" onClick={() => { setOther(false); setErr('') }} disabled={busy}>Cancel</button>}
         </div>
       )}
       {waiting && (

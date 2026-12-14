@@ -271,7 +271,7 @@
 /* Phone */
 .dl-page.is-phone .fx-tile.dl-hero { padding: 18px; gap: 14px; }
 .dl-page.is-phone .dl-ready b { font-size: 60px; }
-.dl-page.is-phone .dl-go-row { flex-direction: column; align-items: stretch; }
+.dl-page.is-phone .dl-go-row { flex-direction: column; align-items: stretch; align-self: stretch; }
 .dl-page.is-phone .dl-go-row .dl-fine { flex: none; max-width: none; }
 .dl-page.is-phone .dl-go { justify-content: center; width: 100%; }
 .dl-page.is-phone .dl-state { gap: 12px; }

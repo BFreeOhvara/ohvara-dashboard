@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, CircleAlert, Timer, MapPin, Check, Ear } from 'lucide-react'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
+import { sampleOnFile } from './deedstone.js'
+import { phoneDigits } from './phoneMask'
+import { useOptionalAuth } from '../hooks/useAuth'
 import { shown } from '../lib/deedstoneCall'
 import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
@@ -14,7 +17,7 @@ import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
 import { TEAM } from '../hooks/teamReal'
 import { listeningWords } from '../lib/team1120'
-import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
+import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
@@ -22,7 +25,7 @@ import './dialer1130.css'
 // first person to pick up is connected and the other line is cancelled. Start dialing:
 // in the phone app their phone dials in (call-through, like team calls); on a computer (P1139) we ring their verified
 // cell once (P1143: a recorded "Press 1 to start dialing", and nothing is dialed until they press 1, so a voicemail
-// never gets a lead; the headset mode is gone). P1139: no verified cell = a red "Connect your phone number" with the connect box, and no dialing. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
+// never gets a lead; the headset mode is gone). P1139: no verified cell = no dialing; P1176: a calm "Verify your number" (or connect) card holds the box. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
 // screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
 // call starts. Pause and Stop always show. P1157: the weekly Dialer + Text campaign plan ($149 / $129 agency / $109 our
 // team), 25 dialer hours + 2,000 texts a week, extra time and texts added to the next weekly charge, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
@@ -165,14 +168,23 @@ function Offer({ d, rx }) {
   )
 }
 
-// P1139 (Brayden, Dec 9): no verified cell, no dialing. Red, with the connect box right here (same box as Settings).
-function ConnectCell({ onDone }) {
+// P1176: the number saved at sign-up (profiles.phone), as 10 digits; '' = none on file.
+function useNumberOnFile() {
+  const profile = useOptionalAuth()?.profile
+  const sample = useDataSource() === 'sample'
+  const d = phoneDigits(sample ? sampleOnFile() : profile?.phone)
+  return d.length === 10 ? d : ''
+}
+
+// P1139 (Brayden, Dec 9): no verified cell, no dialing; the box is right here (same box as Settings). P1176 (Brayden,
+// Dec 14): a calm card, not red. Number on file = "Verify your number", filled in, one tap.
+function ConnectCell({ onFile, onDone }) {
   const me = useDeedstone().usePhone()
   return (
-    <section className="ds-need" role="alert" aria-label="Connect your phone number" data-testid="dialer-no-cell">
-      <p className="ds-need-h"><CircleAlert size={18} aria-hidden="true" />{NO_CELL}</p>
+    <section className="fx-tile ds-need" aria-label={onFile ? VERIFY_TITLE : 'Connect your phone number'} data-testid="dialer-no-cell">
+      <p className="ds-need-h"><Smartphone size={18} aria-hidden="true" />{onFile ? VERIFY_TITLE : NO_CELL}</p>
       <p className="ds-hint">On a computer we ring this phone once: answer and press 1. In the phone app it dials in for you. We’ll text you a 6-digit code.</p>
-      <CellVerify me={me} onDone={onDone} />
+      {!me.loading && <CellVerify me={me} onFile={onFile} onDone={onDone} />}
     </section>
   )
 }
@@ -291,6 +303,7 @@ export default function DialerPage({ phone = false }) {
   const [prompt, setPrompt] = useState(null) // { c, start }
   // P1143: we rang their cell and the session ended before they pressed 1 (no answer, or a voicemail): say so.
   const [missed, setMissed] = useState(false)
+  const onFile = useNumberOnFile()
   const ringing = useRef(null), stopping = useRef(false)
   const sid = d?.session?.id || null, sst = d?.session?.status || null, svia = d?.session?.via || null
   useEffect(() => {
@@ -332,7 +345,7 @@ export default function DialerPage({ phone = false }) {
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
       <DialerUsageBanner data={d} phone={false} />
-      {!d.cell && <ConnectCell onDone={refresh} />}
+      {!d.cell && <ConnectCell onFile={onFile} onDone={refresh} />}
       {!has ? <Offer d={d} rx={rx} /> : <>
         <div className="dl-top">
           <section className={`fx-tile dl-hero is-${phase}`} aria-live="polite" data-phase={phase}>
@@ -349,7 +362,8 @@ export default function DialerPage({ phone = false }) {
                   <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
                     {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
                   </button>
-                  <p className="dl-fine">{via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
+                  <p className="dl-fine">{block === NO_CELL ? (onFile ? 'Verify your number first' : 'Connect your number first')
+                    : via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
                 </div>
               </div>
             ) : <>

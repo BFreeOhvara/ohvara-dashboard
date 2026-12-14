@@ -13,8 +13,11 @@ import { e164 } from '../lib/deedstoneCall.js'
 
 // ── sample ───────────────────────────────────────────────────────────────────────────────────────────────────
 export const SAMPLE_CODE = '123456'
-// P1141: /template/dialer?cell=none starts the sample with no verified cell (the red connect state), for screenshots.
-const noCell = () => { try { return new URLSearchParams(window.location.search).get('cell') === 'none' } catch { return false } }
+// P1141: /template/dialer?cell=none starts the sample with no verified cell (the connect card), for screenshots.
+// P1176: ?cell=onfile is the same with a sign-up number on file (the "Verify your number" card).
+const cellParam = () => { try { return new URLSearchParams(window.location.search).get('cell') } catch { return null } }
+const noCell = () => ['none', 'onfile'].includes(cellParam())
+export const sampleOnFile = () => (cellParam() === 'onfile' ? '+15125550101' : '')
 let sample = { phone: noCell() ? null : '+12145550100', pending: false, pendingPhone: null, calls: {} }
 const subs = new Set()
 const put = patch => { sample = { ...sample, ...patch }; subs.forEach(f => f()) }
