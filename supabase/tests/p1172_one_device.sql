@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 
 update public.app_settings set self_signup_open = false where id = 1;
 
@@ -94,6 +94,19 @@ select ok(public.admin_device_stats() -> 'a1172000-0000-4000-8000-00000000000c' 
 select pg_temp.as_('a1172000-0000-4000-8000-00000000000a', '51172000-0000-4000-8000-000000000008');
 select throws_ok('select public.admin_device_stats()', '42501', null, 's3 an agent can''t read the counts');
 reset role;
+
+-- ── Test accounts (App Review logins) are not limited (335) ───────────────────────────────────────────────────
+update public.profiles set is_test = true where id = 'a1172000-0000-4000-8000-00000000000c';
+update public.profiles set role = 'agent' where id = 'a1172000-0000-4000-8000-00000000000c';
+insert into auth.sessions (id, user_id, created_at) values
+  ('51172000-0000-4000-8000-000000000010', 'a1172000-0000-4000-8000-00000000000c', now()),
+  ('51172000-0000-4000-8000-000000000011', 'a1172000-0000-4000-8000-00000000000c', now());
+select pg_temp.as_('a1172000-0000-4000-8000-00000000000c', '51172000-0000-4000-8000-000000000010');
+select public.device_sign_in('phone', 'Ohvara app on iPhone', null);
+select pg_temp.as_('a1172000-0000-4000-8000-00000000000c', '51172000-0000-4000-8000-000000000011');
+select is((public.device_sign_in('phone', 'Ohvara app on iPad', null) ->> 'replaced')::int, 0, 't1 a test account''s second phone replaces nothing');
+reset role;
+select is((select count(*) from auth.sessions where id in ('51172000-0000-4000-8000-000000000010', '51172000-0000-4000-8000-000000000011')), 2::bigint, 't2 both test-account phones stay signed in');
 
 select * from finish();
 rollback;
