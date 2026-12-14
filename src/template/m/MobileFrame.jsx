@@ -12,7 +12,7 @@ import { DialerUsageBanner } from '../Dialer'
 import { useShowsDialer } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
 import { useAccount } from '../kit'
-import { useNavKeys } from '../useProducts'
+import { useNavKeys, useProducts } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
 import { clockNow } from '../leadLifecycle'
 import { paths } from '../paths'
@@ -26,6 +26,7 @@ import ACalendar from './ACalendar'
 import AMessages from './AMessages'
 import AAccount from './AAccount'
 import { AClients, AClientsTab } from './AClients'
+import { ServicingGate } from '../Products955'
 import { AClient } from './AClient'
 import { AHelp } from './AHelp'
 import { ANotif, AActivity } from './ANotes'
@@ -57,7 +58,12 @@ import { usePresence } from '../../hooks/usePresence'
 // Submit and Import. Every screen reads the same data hooks as the portal; the addresses are the portal's own.
 // P974: servicing-only agents (no lead product) have Clients in Leads' place; Leads then opens from Account.
 const TAB_PATH = { home: () => paths.home(), leads: () => paths.leads(), clients: () => paths.clients(), calendar: () => paths.calendar(), messages: () => paths.messages(), account: () => paths.more() }
-const TAB_PAGE = { home: AHome, leads: ALeads, clients: AClientsTab, calendar: ACalendar, messages: AMessages, account: AAccount }
+// P1179: the phone draws its own screens, so the Servicing gate sits here too.
+function ClientsTab() {
+  const wrap = node => <div className="ma-tabpage"><div className="ma-top"><span className="ma-grow"><h1>Clients</h1></span></div>{node}</div>
+  return <ServicingGate wrap={wrap}><AClientsTab /></ServicingGate>
+}
+const TAB_PAGE = { home: AHome, leads: ALeads, clients: ClientsTab, calendar: ACalendar, messages: AMessages, account: AAccount }
 const TAB_ICON = { home: Home, leads: Inbox, clients: Users, calendar: CalendarDays, messages: MessageCircle }
 const TAB_LABEL = { home: 'Home', leads: 'Leads', clients: 'Clients', calendar: 'Calendar', messages: 'Messages', account: 'Account' }
 const LEAVE_MS = 260
@@ -66,12 +72,12 @@ function SubScreen({ route, root = false, nested }) {
   switch (route.sub) {
     case 'lead': return <ALead id={route.id} />
     case 'leads': return <ALeadsSub />
-    case 'clients': return route.id ? <AClient id={route.id} /> : <AClients />
+    case 'clients': return <ServicingGate wrap={node => <SubPage big title="Clients">{node}</SubPage>}>{route.id ? <AClient id={route.id} /> : <AClients />}</ServicingGate>
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
     case 'team': return <SubPage big title="Team" line="Your agents and your team"><TeamPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
-    case 'submit': return <ASubmit root={root} nested={nested} />
+    case 'submit': return <ServicingGate page="submit" wrap={node => <SubPage big title="Submit a policy">{node}</SubPage>}><ASubmit root={root} nested={nested} /></ServicingGate>
     case 'search': return <ASearch />
     case 'needs': return <ANeeds />
     case 'today': return <AToday />
@@ -133,7 +139,8 @@ function Frame() {
   const { data: threads } = useSampleThreads()
   const { data: clients } = useSampleClients()
   const statusOf = useClientStatusOf()
-  const needClients = tabs.includes('clients') ? clients.filter(c => statusOf(c) === 'needs_attention').length : 0
+  const { serve } = useProducts()
+  const needClients = serve && tabs.includes('clients') ? clients.filter(c => statusOf(c) === 'needs_attention').length : 0
   const unseen = useBell('agent').unread
   const now = clockNow()
   const toMark = leads.filter(l => stageOf(l, now) === 'mark').length

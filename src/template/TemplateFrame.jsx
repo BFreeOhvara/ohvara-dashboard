@@ -357,7 +357,10 @@ function useHeadStats(page) {
   const { data: settings } = useSampleSettings()
   const daily = dailyTotal(billing.spend)
   // P1148: Billing's head stats follow what the agent pays for (no lead spend or Fresh leads price without Fresh leads).
-  const freshOn = useProducts().has('leads')
+  const { has: hasProduct, serve } = useProducts()
+  const freshOn = hasProduct('leads')
+  // P1179: no book or client numbers in the page heads without Servicing.
+  const bookStats = serve ? clients : []
   const wk = billing.expected.appts.booked
   const booked = S0 => S0(CalendarCheck, billing.booked, 'booked this week', { chip: [`about ${rangeWords(wk)}`, 'blue'] })
   // P898: on Leads, the booked calls (and live calls) whose time has passed and still need the agent's result.
@@ -376,22 +379,22 @@ function useHeadStats(page) {
   const hotS = S(Flame, hot, hot === 1 ? 'hot lead waiting' : 'hot leads waiting', { chip: hot ? ['Call them', 'warn'] : null })
   const hoursS = S(Timer, Number(cmp.now.left) || 0, 'Dialer hours left', { chip: [`of ${cmp.now.included}`, 'blue'], fmt: v => hoursOf(v * 60), plain: true })
   const overview = {
-    fresh: [S(Users, clients.length, 'clients in your book', { chip: [`${by('protected')} protected`, 'up'] }), booked(S), S(Wallet, daily, 'lead spend a day', { fmt: money })],
+    fresh: [serve && S(Users, clients.length, 'clients in your book', { chip: [`${by('protected')} protected`, 'up'] }), booked(S), S(Wallet, daily, 'lead spend a day', { fmt: money })].filter(Boolean),
     dialer: [hotS, S(CalendarCheck, cmp.now.booked, 'booked this week'), hoursS],
     both: [hotS, booked(S), hoursS],
-    none: clients.length ? [S(Users, clients.length, 'clients in your book')] : [],
+    none: bookStats.length ? [S(Users, clients.length, 'clients in your book')] : [],
     loading: [], // P1173
   }[cmp.mode]
   return {
     overview,
     leads: [S(TriangleAlert, waiting, waiting === 1 ? 'call waiting for a result' : 'calls waiting for a result', { chip: waiting ? ['Mark result', 'warn'] : null }), S(CalendarCheck, leads.filter(l => l.stage === 'booked').length, 'booked'), freshOn ? S(Wallet, daily, 'lead spend a day', { fmt: money }) : hotS],
-    clients: [S(Users, clients.length - by('closed'), 'clients'), S(TriangleAlert, by('needs_attention'), 'to check', { chip: by('needs_attention') ? ['See who', 'warn'] : null }), S(ShieldCheck, by('protected'), 'protected', { chip: ['On time', 'up'] })],
+    clients: !serve ? [] : [S(Users, clients.length - by('closed'), 'clients'), S(TriangleAlert, by('needs_attention'), 'to check', { chip: by('needs_attention') ? ['See who', 'warn'] : null }), S(ShieldCheck, by('protected'), 'protected', { chip: ['On time', 'up'] })],
     calendar: [S(CalendarDays, events.length, 'this week'), S(Clock3, events.filter(e => e.date === 2).length, 'today'), S(PhoneCall, events.filter(e => /call/i.test(e.label)).length, 'client calls')],
     activity: [S(History, activity.filter(a => a.at.startsWith('Today')).length, 'today'), S(CalendarDays, activity.length, 'this week'), S(MessageSquare, activity.filter(a => a.kind === 'text').length, 'texts sent for you')],
-    billing: freshOn ? [S(Wallet, daily, 'lead spend a day', { fmt: money }), S(ShieldCheck, tierOf(daily).monthly || 0, `${tierOf(daily).label} a month`, { fmt: money }), booked(S)] : [S(Users, clients.length, 'clients in your book')],
+    billing: freshOn ? [S(Wallet, daily, 'lead spend a day', { fmt: money }), S(ShieldCheck, tierOf(daily).monthly || 0, `${tierOf(daily).label} a month`, { fmt: money }), booked(S)] : bookStats.length ? [S(Users, clients.length, 'clients in your book')] : [],
     // P843: no weekly submit count or 'no weekly limit' (old plan language): what is in servicing now
-    submit: [S(ShieldCheck, clients.length - by('closed'), 'clients in servicing'), S(FileUp, by('working'), 'working', { chip: by('working') ? ['Team on it', 'blue'] : null }), S(Users, by('protected'), 'protected', { chip: ['On time', 'up'] })],
-    settings: [S(Bell, alertRows.filter(n => !n.muted).length, 'alerts switched on'), S(CalendarDays, settings.hours.days.length, 'working days'), S(Users, clients.length, 'clients in your book')],
+    submit: !serve ? [] : [S(ShieldCheck, clients.length - by('closed'), 'clients in servicing'), S(FileUp, by('working'), 'working', { chip: by('working') ? ['Team on it', 'blue'] : null }), S(Users, by('protected'), 'protected', { chip: ['On time', 'up'] })],
+    settings: [S(Bell, alertRows.filter(n => !n.muted).length, 'alerts switched on'), S(CalendarDays, settings.hours.days.length, 'working days'), serve && S(Users, clients.length, 'clients in your book')].filter(Boolean),
     messages: [S(MessageSquare, threads.reduce((n, t) => n + t.unread, 0), 'unread'), S(Users, threads.length, 'threads')],
   }[page] || []
 }

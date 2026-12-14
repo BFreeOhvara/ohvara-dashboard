@@ -267,11 +267,12 @@ test('hasLeads: false with neither; unknown column (migration 190 not applied) f
   assert.equal(hasLeadsOf(null, null), false)
 })
 
-test('hasServicing: only an explicit false turns it off', () => {
-  assert.equal(hasServicingOf({ has_servicing: false }), false)
-  assert.equal(hasServicingOf({ has_servicing: true }), true)
-  assert.equal(hasServicingOf({}), true)
-  assert.equal(hasServicingOf(null), true)
+test('hasServicing (P1179): the product is on, or it was turned on for a comped account; unknown is off', () => {
+  assert.equal(hasServicingOf({ has_servicing: true }, ['servicing']), true)
+  assert.equal(hasServicingOf({ role: 'agent', billing_exempt: true, has_servicing: true }), true)
+  assert.equal(hasServicingOf({ has_servicing: true }), false)
+  assert.equal(hasServicingOf({}), false)
+  assert.equal(hasServicingOf(null), false)
 })
 
 // ── The hook's promises, read from its source ────────────────────────────────

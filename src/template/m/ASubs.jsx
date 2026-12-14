@@ -5,7 +5,7 @@ import { useClientStatusOf } from '../checkSettings'
 import { clockNow } from '../leadLifecycle'
 import { paths } from '../paths'
 import { ReactivateDrawer, ReactivationCards } from '../Reactivate'
-import { useNavKeys } from '../useProducts'
+import { useNavKeys, useProducts } from '../useProducts'
 import { useApp, SubPage, Ini, rise } from './AppKit'
 import { useNoAutoKeyboard } from './useKeyboard'
 import { NeedCard, useNeedItems, useNow } from './AHome'
@@ -24,7 +24,9 @@ const CLIENT_WORD = { working: 'Working', needs_attention: 'Needs attention', pr
 export function ASearch() {
   const app = useApp()
   const { data: leads } = useSampleLeads()
-  const { data: clients } = useSampleClients()
+  const { data: book } = useSampleClients()
+  const { serve } = useProducts() // P1179: no client results without Servicing
+  const clients = serve ? book : []
   const statusOf = useClientStatusOf()
   const [q, setQ] = useState('')
   const [f, setF] = useState('all')
@@ -37,10 +39,10 @@ export function ASearch() {
   const ls = f === 'clients' ? [] : leads.filter(l => stageOf(l, now) !== null && hit(leadName(l), l.phone, l.city || ''))
   const cs = f === 'leads' ? [] : clients.filter(c => hit(clientName(c), c.client_phone, c.carrier_name || ''))
   return (
-    <SubPage big title="Search" line="Pages, actions, leads and clients" className="is-search">
-      <label className="ma-search"><Search size={19} aria-hidden="true" /><input ref={input} type="search" aria-label="Search pages, actions, leads and clients" placeholder="A page, an action, a name or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
+    <SubPage big title="Search" line={serve ? 'Pages, actions, leads and clients' : 'Pages, actions and leads'} className="is-search">
+      <label className="ma-search"><Search size={19} aria-hidden="true" /><input ref={input} type="search" aria-label={serve ? 'Search pages, actions, leads and clients' : 'Search pages, actions and leads'} placeholder="A page, an action, a name or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       <div className="ma-chips" role="tablist" aria-label="Search in">
-        {[['all', 'All'], ['leads', 'Leads'], ['clients', 'Clients']].map(([k, w]) => <button key={k} type="button" role="tab" aria-selected={f === k} className={`ma-fchip ma-press${f === k ? ' is-on' : ''}`} onClick={() => setF(k)}>{w}</button>)}
+        {[['all', 'All'], ['leads', 'Leads'], ...(serve ? [['clients', 'Clients']] : [])].map(([k, w]) => <button key={k} type="button" role="tab" aria-selected={f === k} className={`ma-fchip ma-press${f === k ? ' is-on' : ''}`} onClick={() => setF(k)}>{w}</button>)}
       </div>
       {/* P1171: pages, tabs and actions (and a Team Leader's numbers) above the people; suggestions when empty */}
       {f === 'all' && <PhoneFind q={q} setQ={setQ} />}
@@ -66,7 +68,7 @@ export function ASearch() {
           )
         })}
       </ul>
-      {n && !ls.length && !cs.length && <p className="ma-empty">No leads or clients match “{q}”.</p>}
+      {n && !ls.length && !cs.length && <p className="ma-empty">No {serve ? 'leads or clients' : 'leads'} match “{q}”.</p>}
     </SubPage>
   )
 }

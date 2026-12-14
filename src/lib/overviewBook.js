@@ -1,3 +1,4 @@
+import { hasServicingOf } from './servicingOn.js'
 import { DEFAULT_TIMEZONE, zonedDateStr, zonedTimeToUtcIso } from './timezones.js'
 
 // Overview data layer: the pure rules behind useOverviewBook (src/hooks/useOverviewBook.js).
@@ -157,5 +158,5 @@ export function hasLeadsOf(profile, inbounds) {
   if (Number(profile?.leads_weekly_cents) > 0) return true
   return (inbounds || []).length > 0
 }
-// Same pattern as Submit.jsx: only an explicit false turns Servicing off.
-export const hasServicingOf = profile => profile?.has_servicing !== false
+// P1179: the one rule (lib/servicingOn.js): null or unknown is off.
+export { hasServicingOf }

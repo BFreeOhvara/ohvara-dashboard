@@ -99,7 +99,7 @@ export function agentIndex(ctx = {}) {
     const ov = (id, title, words, find) => add({ id, kind: 'section', title, sub: `Overview › ${title}`, words, to: paths.home(), find })
     ov('s-next', 'Next up', 'next appointment upcoming call today', '.fx-ovl-next')
     ov('s-todos', 'Your to-dos', 'todos to do tasks needs you waiting', '.fx-ovl-needs')
-    ov('s-book', 'Your book', 'book clients protected working ring', '.fx-ovl-book')
+    if (ctx.serve) ov('s-book', 'Your book', 'book clients protected working ring', '.fx-ovl-book')
     if (leads) ov('s-mix', 'Lead mix', 'lead mix statuses breakdown', '.fx-ovl-mix')
     ov('s-week', 'This week', 'calls this week mon fri week strip', '.fx-ovl-week')
     ov('s-hero', leads ? 'Delivered this week' : 'Your Dialer + Text campaign', 'delivered chart weekly results campaign numbers', '.fx-ovl-hero')

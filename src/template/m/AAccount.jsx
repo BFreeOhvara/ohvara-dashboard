@@ -1,5 +1,7 @@
+import { useServicingOpen } from '../useServicingOpen'
+import { SERVICING_SOON_TITLE } from '../../lib/servicing1011.js'
 import { useState } from 'react'
-import { Plus, Wallet, ChevronRight, Moon, Inbox, Pencil, PhoneOutgoing, UsersRound } from 'lucide-react'
+import { Plus, Wallet, ChevronRight, Moon, Inbox, Pencil, PhoneOutgoing, UsersRound, Users } from 'lucide-react'
 import { useTeamTab } from '../useTeamPage'
 import { roleLabel } from '../roleLabel1166'
 import { useCampaign } from '../useCampaign1166'
@@ -40,6 +42,7 @@ export default function AAccount() {
   const statusOf = useClientStatusOf()
   const { picked, has, serve } = useProducts()
   const navKeys = useNavKeys()
+  const svcOpen = useServicingOpen() // P1179: without Servicing the Clients row says so, no counts
   const [theme, setTheme] = useTheme()
   const money = usd()
   const [panel, setPanel] = useState(null)
@@ -73,7 +76,7 @@ export default function AAccount() {
         <div className="ma-plan-stats">
           {/* P1166: delivered is a Fresh leads number; without it, the campaign's hot leads */}
           {leads ? <div><b>{dl.total}</b><small>delivered this week</small></div> : <div><b>{cmp.now.hot}</b><small>hot leads this week</small></div>}
-          <div><b>{prot}/{clients.length}</b><small>protected</small></div>
+          {serve && <div><b>{prot}/{clients.length}</b><small>protected</small></div>}
           <div><b>{charge.value}</b><small>next charge{charge.when ? ` (${charge.when})` : ''}</small></div>
         </div>
       </div>
@@ -101,7 +104,7 @@ export default function AAccount() {
       <div className="ma-glass ma-list ma-acct-list ma-rise" style={rise(2)} data-list="pages">
         {clientsTab
           ? <Row onClick={() => app.open(paths.leads())} lead={<span className="ma-sym is-apricot"><Inbox size={16} aria-hidden="true" /></span>} title="Leads" sub="Add leads, or import your own" />
-          : navKeys.has('clients') && <Row onClick={() => app.open(paths.clients())} lead={<span className="ma-sym is-sage">{clients.length}</span>} title="Clients" sub={need ? `${need} need attention · our team is on it` : 'Our team works your clients'} />}
+          : navKeys.has('clients') && <Row onClick={() => app.open(paths.clients())} lead={<span className="ma-sym is-sage">{serve ? clients.length : <Users size={16} aria-hidden="true" />}</span>} title="Clients" sub={!serve ? (svcOpen ? 'For Servicing' : SERVICING_SOON_TITLE) : need ? `${need} need attention · our team is on it` : 'Our team works your clients'} />}
         {/* P1159: the Team tab, on the phone with the other top-tab pages (Team Leaders of our team, agency owners) */}
         {teamTab.show && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub="Your agents, live calls and leaderboard" />}
         {/* P1130: the Dialer (call-through from the phone) */}

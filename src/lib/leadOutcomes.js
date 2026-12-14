@@ -1,5 +1,5 @@
 import { zonedTimeToUtcIso, utcIsoToZonedDatetimeLocal, DEFAULT_TIMEZONE } from './timezones.js'
-import { hasServicingOf } from './overviewBook.js'
+import { hasServicingOf } from './servicingOn.js'
 import { dateText, timeText, firstName, phoneDisplay } from './inbounds.js'
 
 // What the lead page needs to record Follow up, Not interested and Sold (migration 210
@@ -67,9 +67,8 @@ export function savedLine(outcome, { at, followUpAt, reason } = {}, tz) {
 }
 
 // ── Sold, then Submit for servicing ──────────────────────────────────────────
-// The button shows only for an agent whose account has Servicing (the rule the Overview and
-// Submit use: has_servicing is off only when it is exactly false) or one that is comped.
-export const canSubmitForServicing = profile => !!profile && (profile.billing_exempt === true || hasServicingOf(profile))
+// The button shows only for an agent whose account has Servicing (lib/servicingOn.js). P1179: comped alone is not it.
+export const canSubmitForServicing = profile => hasServicingOf(profile)
 
 // Only the lead id travels in the URL: no name, phone or state.
 export const submitForServicingPath = leadId => `/agent/submit?kind=deal&lead=${encodeURIComponent(leadId)}`

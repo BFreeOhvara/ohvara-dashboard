@@ -53,10 +53,9 @@ export function navFor() {
 }
 
 // P959: sold leads go to Servicing only with Servicing (v3: Leads included servicing of what's sold). Without it a sold
-// lead stays on the Leads board, Sold. Unknown picks (old accounts) = can serve.
-// P1114: strict (a self-signup) = nothing on can't serve. P1116: Leads alone serves only on a v3 book.
-export const canServe = (picked, { strict = false } = {}) =>
-  (!strict && (!Array.isArray(picked) || picked.length === 0)) || has(picked, 'servicing') || (PRICES.leadsIncludeServicing && has(picked, 'leads'))
+// lead stays on the Leads board, Sold. P1116: Leads alone serves only on a v3 book. P1179: nothing picked or unknown
+// picks = no Servicing, for every account (lib/servicingOn.js is where a free account's Servicing gets into the picks).
+export const canServe = picked => has(picked, 'servicing') || (PRICES.leadsIncludeServicing && has(picked, 'leads'))
 
 // The small "Add …" suggestion for an account (none when they have everything worth adding). Not pushy: one card.
 export function suggestion(picked) {

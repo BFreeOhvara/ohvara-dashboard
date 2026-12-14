@@ -67,11 +67,11 @@ test('follow_up_due marks the lead; a missing column (migration not applied) doe
   assert.equal(isFollowUpDue({}), false)
 })
 
-test('Submit for servicing shows only with a Servicing plan', () => {
-  assert.equal(canSubmitForServicing({ role: 'agent', has_servicing: true }), true)
-  assert.equal(canSubmitForServicing({ role: 'agent' }), true) // column not there yet: not "leads only"
-  assert.equal(canSubmitForServicing({ role: 'agent', has_servicing: false }), false)
-  assert.equal(canSubmitForServicing({ role: 'agent', has_servicing: false, billing_exempt: true }), true) // comped, as on Submit
+test('Submit for servicing shows only with Servicing (P1179: comped alone is not it)', () => {
+  assert.equal(canSubmitForServicing({ role: 'agent', billing_exempt: true, has_servicing: true }), true) // turned on for a free account
+  assert.equal(canSubmitForServicing({ role: 'agent', billing_exempt: true, has_servicing: false }), false)
+  assert.equal(canSubmitForServicing({ role: 'agent', has_servicing: true }), false) // the column default buys nothing
+  assert.equal(canSubmitForServicing({ role: 'agent' }), false)
   assert.equal(canSubmitForServicing(null), false)
 })
 

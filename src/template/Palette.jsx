@@ -43,7 +43,7 @@ const saveRecent = (key, list) => { try { window.localStorage.setItem(key, JSON.
 // (the admin and Fulfillment shells). Without it the agent's clients and leads are searched.
 // `index` (P1171): the role's entries (findIndex.js); `answers`: number rows; `acts`: { key: run } for the actions this
 // shell opens itself (a drawer); an action with no runner goes to its address. `recentKey`: where recent searches live.
-export default function Palette({ onClose: onDone, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages', index = null, answers = [], acts = {}, recentKey = 'ov-find-recent' }) {
+export default function Palette({ onClose: onDone, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages', index = null, answers = [], acts = {}, recentKey = 'ov-find-recent', noClients = false }) {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   // P1150: it plays its way out (scrim fades, card lifts and shrinks, ~200ms) on click-outside, Esc, the esc key
@@ -63,7 +63,8 @@ export default function Palette({ onClose: onDone, pages, rows: given = null, pl
   const navigate = useNavigate()
   const input = useRef(null)
   const list = useRef(null)
-  const { data: clients } = useSampleClients()
+  const { data: book } = useSampleClients()
+  const clients = useMemo(() => (noClients ? [] : book), [book, noClients])
   const statusOf = useClientStatusOf()
   const { data: leads } = useSampleLeads()
   const [recent, setRecent] = useState(() => readRecent(recentKey))

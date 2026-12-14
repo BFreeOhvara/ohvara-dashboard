@@ -346,7 +346,7 @@ export const requestPolicyId = c => c.newPolicyId
 export function RequestLink({ c, className = 'ov-ghost cv2-btn' }) {
   const { live } = useSubmitLive()
   const { profile } = useAuth()
-  if (!live || profile?.has_servicing === false) return null
+  if (!live || !hasServicingOf(profile)) return null
   const id = requestPolicyId(c)
   if (!id) {
     return (

@@ -91,7 +91,7 @@ test('canServe and suggestion: Servicing is its own plan, Leads no longer serves
   assert.equal(canServe(['leads', 'reactivation']), false)
   assert.equal(canServe(['leads'], { strict: true }), false)
   assert.equal(canServe(['reactivation']), false)
-  assert.equal(canServe(undefined), true, 'old accounts with unknown picks still serve')
+  assert.equal(canServe(undefined), false, 'P1179: unknown picks = no Servicing')
   assert.equal(suggestion([]), 'leads')
   assert.equal(suggestion(['reactivation']), 'leads')
   assert.equal(suggestion(['servicing']), 'leads')

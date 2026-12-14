@@ -194,7 +194,7 @@ export default function Overview() {
   const [call, setCall] = useState(null)
   // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
-  const { has } = useProducts()
+  const { has, serve } = useProducts()
   const cmp = useCampaign()
   const [pick, setView] = useState('fresh')
   const view = cmp.mode === 'dialer' ? 'dialer' : cmp.mode === 'both' ? pick : 'fresh'
@@ -242,13 +242,13 @@ export default function Overview() {
             </Tile>
           )}
 
-        <div className="fx-ovl-pair">
-          <Tile className="fx-ovl-book is-fill is-green" i={1} title="Your book" sub={`${clients.length} clients`} to={paths.clients()} label="Open Clients">
+        <div className={`fx-ovl-pair${serve ? '' : ' is-one'}`}>
+          {serve && <Tile className="fx-ovl-book is-fill is-green" i={1} title="Your book" sub={`${clients.length} clients`} to={paths.clients()} label="Open Clients">
             <Ring value={prot} of={clients.length} />
             <ul className="fx-ringstats">
               {BOOK.map(([k, label]) => <li key={k}><span className="fx-stat"><small>{label}</small><b className="tp-num">{nBy(k)}</b></span></li>)}
             </ul>
-          </Tile>
+          </Tile>}
 
           <Tile className="fx-ovl-next is-fill is-blue" i={2} title="Next up" sub={next ? `${next.label}, ${next.inText}` : 'Nothing else on today'} to={next ? apptTo(next) : paths.calendar()} label={next ? `Open ${next.who}` : 'Open Calendar'}>
             {next ? (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PhoneIncoming, ShieldCheck, Plus, Loader2, CircleAlert, ArrowRight, ExternalLink, X } from 'lucide-react'
-import { useSampleActions, useDataSource } from './data'
+import { useSampleActions, useDataSource, useSampleBilling } from './data'
 import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
@@ -434,6 +434,15 @@ export function AddLeadsCard({ compact = false, className = '' }) {
       <StartLink product="leads">See Leads</StartLink>
     </section>
   )
+}
+
+// P1179: Clients and Submit a policy only with Servicing, the answer Billing gives (useProducts), for every agent,
+// comped ones too, on desktop and on the phone. Nothing while billing is still loading, so neither one flashes.
+export function ServicingGate({ page = 'clients', wrap = node => node, children }) {
+  const { serve } = useProducts()
+  const { isLoading } = useSampleBilling()
+  if (isLoading) return null
+  return serve ? children : wrap(<ServicingNeeded page={page} />)
 }
 
 // P1114: Submit a sale and Clients need Servicing (P1116: on price book v4 Leads no longer includes it). Shown in their

@@ -10,7 +10,8 @@ import { outcomeArgs } from '../lib/leadOutcomes'
 import { openMethods } from '../lib/payHere'
 import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange, payNow as payNowCall, failedNightOf } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
-import { productsWord } from '../template/productsView'
+import { productsWord, pickedOf } from '../template/productsView'
+import { servicingTurnedOn, withServicing } from '../lib/servicingOn.js'
 import { chargeRows } from '../template/billing1148.js'
 import { canServe } from '../lib/products.js'
 import { zoneOf } from '../lib/callSlots'
@@ -352,7 +353,7 @@ export function useBillingReal() {
     const month = q.data?.plan?.month
     const self = isSelf(profile)
     const b = {
-      plan: 'paid', products: pr?.picked?.length ? productsWord(pr.picked) : self ? 'none' : profile?.has_servicing === false ? 'leads' : 'both',
+      plan: 'paid', products: pr?.picked?.length ? productsWord(pr.picked) : self ? 'none' : 'leads',
       // P955: picked + a removal waiting (next from nextFrom), the setups paid, the bill month.
       ...(pr ? { picked: pr.picked, next: pr.next, nextFrom: pr.nextFrom, setupPaid: pr.setupPaid, leadsSetupPaid: pr.leadsSetupPaid, signedUp: pr.signedUp } : {}),
       // P1114: a self-signup's picks are exactly what's on (empty = nothing yet; pickedOf reads b.self).
@@ -374,6 +375,11 @@ export function useBillingReal() {
       spendFailed: spendFailedOf(q.data?.view, now.slice(0, 10)),
       ...billingFromServer(q.data, pr),
       next_charge: 'Tonight, 8 PM', nextBill: month?.next ? dayWord(month.next) : null, servicing: { status: 'active', next: null }, cancellations: null, history: [], real: true,
+    }
+    // P1179: Servicing turned on for a free account is one of its products, so Billing and every screen agree.
+    if (servicingTurnedOn(profile)) {
+      b.picked = withServicing(pickedOf(b), profile)
+      b.products = productsWord(b.picked)
     }
     return { ...b, submitted: clients.data.length, nightNow: nightlyOf(b.nightly, b.spend, b.plan), expected: expected(b.spend, b.take.mode), servicing: { ...b.servicing, status: b.products === 'leads' || b.products === 'none' ? 'off' : 'active' } }
   }, [q.data, profile, now, clients.data.length, leads.data, settings.data])
@@ -414,7 +420,7 @@ export function useNeedsReal() {
   const now = useWallNow()
   const data = useMemo(() => ({
     // P1107: the servicing checks only with a plan that includes servicing.
-    now: needsYouNow({ leads: leads.data, checks: canServe(billing.data?.picked, { strict: !!billing.data?.self }) ? checkLists(clients.data, now.slice(0, 10)) : [], toSubmit: canServe(billing.data?.picked, { strict: !!billing.data?.self }) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
+    now: needsYouNow({ leads: leads.data, checks: canServe(billing.data?.picked) ? checkLists(clients.data, now.slice(0, 10)) : [], toSubmit: canServe(billing.data?.picked) ? unsubmittedSales(leads.data, clients.data) : [] }, now),
     fyi: forYourInfo({ leads: leads.data }),
     notices: billingNeedsOf(billing.data),
   }), [leads.data, clients.data, billing.data, now])

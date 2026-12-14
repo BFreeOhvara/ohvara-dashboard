@@ -17,7 +17,7 @@ test('only Your own leads = no servicing: sold leads stay on the board; P1114b: 
   assert.equal(canServe(['leads']), false)
   assert.equal(canServe(['leads', 'servicing']), true)
   assert.equal(canServe(['servicing', 'reactivation']), true)
-  assert.equal(canServe(undefined), true)
+  assert.equal(canServe(undefined), false) // P1179: unknown picks = no Servicing
   assert.equal(navFor(['reactivation']).has('clients'), true)
   assert.equal(navFor(['reactivation']).has('leads'), true)
 })

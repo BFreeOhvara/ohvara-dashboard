@@ -517,7 +517,7 @@
 .ma-paid { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--sh-f-sage) 30%, transparent); color: color-mix(in srgb, var(--sh-f-sage) 60%, white); }
 .ma-paid.is-bad { background: color-mix(in srgb, var(--sh-f-coral) 30%, transparent); color: color-mix(in srgb, var(--sh-f-coral) 60%, white); }
 /* P971: three equal tiles; the big value always on one line, the label under it. */
-.ma-plan-stats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.ma-plan-stats { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
 .ma-plan-stats > * { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 10px 11px; border-radius: 16px; background: color-mix(in srgb, white 9%, transparent); border: 1px solid color-mix(in srgb, white 10%, transparent); }
 .ma-plan-stats b { font-size: 20px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .ma-plan-stats small { font-size: 12px; line-height: 1.25; }

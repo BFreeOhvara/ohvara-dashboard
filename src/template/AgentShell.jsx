@@ -33,8 +33,7 @@ import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
-import { usePortal } from '../hooks/usePortalAccess'
-import { ServicingNeeded } from './Products955'
+import { ServicingGate } from './Products955'
 
 // P956: no payments inside the phone app (P775 rule). Billing there is one line: it's managed on the website.
 function NativeBilling() {
@@ -51,13 +50,8 @@ const SCREENS = {
 // P908: below 768 px these pages are the phone build (src/template/m); the rest keep their screen inside the phone frame.
 const PHONE = { overview: MOverview, leads: MLeads, lead: MLeads, calendar: MCalendar, clients: MClients, client: MClients, more: MMore }
 
-// P1114: Submit a sale and Clients need paid servicing (Servicing, or Leads which includes it); until then they show
-// the Start Servicing card. The rule is portalAccess.js gateView ('servicing'); invited agents never see it.
+// Submit a sale and Clients need Servicing (P1179: Products955 ServicingGate, the same rule Billing shows).
 const NEEDS_SERVICING = new Set(['submit', 'clients', 'client'])
-function ServicingGate({ children, page }) {
-  const { view } = usePortal()
-  return view === 'servicing' ? <ServicingNeeded page={page} /> : children
-}
 
 export default function AgentShell({ account }) {
   const { mode, canPreview, setView } = useDataMode()

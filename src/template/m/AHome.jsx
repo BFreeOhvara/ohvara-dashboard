@@ -137,7 +137,7 @@ export default function AHome() {
   const { data: clients } = useSampleClients()
   const { data: bill } = useSampleBilling()
   const statusOf = useClientStatusOf()
-  const { has } = useProducts()
+  const { has, serve } = useProducts()
   const navKeys = useNavKeys()
   const { items, lists } = useNeedItems()
   const money = usd()
@@ -252,7 +252,9 @@ export default function AHome() {
               ? <button type="button" onClick={() => app.open(`${paths.leads()}?tab=hot`)}><b>{cmp.now.hot}</b><small>hot leads</small><small className="ma-pace">this week</small></button>
               : cmp.dialer
                 ? <div><b>{cmp.now.booked}</b><small>booked from campaigns</small></div>
-                : <div><b>{prot}/{clients.length}</b><small>protected</small></div>}
+                : serve
+                  ? <div><b>{prot}/{clients.length}</b><small>protected</small></div>
+                  : <div><b>{dl.booked}</b><small>booked calls</small></div>}
             {cmp.dialer
               ? <button type="button" onClick={() => app.open(paths.dialer())}><b>{cmp.now.left}</b><small>Dialer hours left</small></button>
               : has('leads')
@@ -266,7 +268,7 @@ export default function AHome() {
       {/* P1002: the desktop Overview tiles the phone lacked */}
       {navKeys.has('leads') && <LeadMixTile />}
       <WeekStripTile />
-      <BookTile />
+      {serve && <BookTile />}
     </div>
   )
 }

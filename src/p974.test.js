@@ -63,7 +63,8 @@ test('a bar with Clients in Leads\' place: /clients is the tab, a client sits on
 test('the frame, Account, Home and Today follow it', () => {
   const f = read('./template/m/MobileFrame.jsx')
   assert.match(f, /const tabs = tabsFromNav\(navKeys\)/)
-  assert.match(f, /clients: AClientsTab/)
+  assert.match(f, /clients: ClientsTab/)
+  assert.match(f, /<ServicingGate wrap=\{wrap\}><AClientsTab \/><\/ServicingGate>/) // P1179
   assert.match(f, /case 'leads': return <ALeadsSub \/>/)
   const a = read('./template/m/AAccount.jsx')
   assert.match(a, /title="Leads" sub="Add leads, or import your own"/)

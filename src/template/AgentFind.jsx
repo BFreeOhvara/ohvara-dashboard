@@ -3,6 +3,7 @@
 import Palette from './Palette'
 import { useAccount } from './kit'
 import { useTeamTab } from './useTeamPage'
+import { useProducts } from './useProducts'
 import { usePhone } from './m/phone'
 import { useAgentIndex, useTeamAnswers } from './useAgentFind'
 
@@ -16,6 +17,7 @@ export default function AgentFind({ onClose, acts, theme }) {
   const phone = usePhone()
   const index = useAgentIndex({ theme, phone })
   const team = useTeamTab().show
-  const props = { onClose, acts, index, recentKey: `ov-find-recent:agent:${account?.id || 'sample'}`, placeholder: 'Search pages, actions, clients, leads' }
+  const { serve } = useProducts() // P1179: no client or policy results without Servicing (their pages are closed)
+  const props = { onClose, acts, index, noClients: !serve, recentKey: `ov-find-recent:agent:${account?.id || 'sample'}`, placeholder: serve ? 'Search pages, actions, clients, leads' : 'Search pages, actions, leads' }
   return team ? <TeamPalette {...props} /> : <Palette {...props} />
 }
