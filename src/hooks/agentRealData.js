@@ -74,6 +74,14 @@ function useInboundRows() {
     queryFn: () => soft(supabase.rpc('agent_inbounds')),
   })
 }
+// P1169: the agent's sold leads with their AP (migration 331).
+function useMySales() {
+  const { profile } = useAuth()
+  return useQuery({
+    queryKey: ['p848', 'my-sales', profile?.id], enabled: !!profile?.id, ...LIVE,
+    queryFn: async () => { const { data, error } = await supabase.rpc('my_sales'); return error ? [] : (data || []) },
+  })
+}
 // Every event on the agent's leads (RLS: inbound_events follow the lead), grouped by lead.
 function useAllLeadEvents() {
   const { profile } = useAuth()
@@ -91,7 +99,16 @@ export function useLeadsReal() {
   const tz = useTz()
   const rows = useInboundRows()
   const ev = useAllLeadEvents()
-  const data = useMemo(() => (rows.data || []).map(r => toLead(r, ev.data?.[r.lead_id] || [], tz)), [rows.data, ev.data, tz])
+  const sales = useMySales()
+  // P1169: each sold lead carries its sale (AP, carrier, product) from my_sales.
+  const data = useMemo(() => {
+    const by = new Map((sales.data || []).map(s => [s.lead_id, s]))
+    return (rows.data || []).map(r => {
+      const l = toLead(r, ev.data?.[r.lead_id] || [], tz)
+      const s = by.get(r.lead_id)
+      return s ? { ...l, sale: { ap: s.ap == null ? null : Number(s.ap), carrier: s.carrier || null, product: s.product || null } } : l
+    })
+  }, [rows.data, ev.data, tz, sales.data])
   return { data, isLoading: rows.isLoading || ev.isLoading, error: rows.error || ev.error || null, refetch: rows.refetch }
 }
 export function useLeadReal(id) {
@@ -100,7 +117,7 @@ export function useLeadReal(id) {
 }
 
 // ── Clients (the agent's own policies, RLS policies_select) ─────────────────────────────────────────────────────
-const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, state, monthly_premium, annual_premium, status, archived_at'
+const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, state, monthly_premium, annual_premium, status, archived_at, sale_ap, sale_product'
 function useClientRows() {
   const { profile } = useAuth()
   return useQuery({
@@ -557,6 +574,8 @@ export function useActionsReal() {
       if (stage === 'no_show') return rpc('lead_mark_no_show', { p_lead: id })
       const o = { sold: 'sold', follow_up: 'follow_up', not_interested: 'not_interested' }[stage]
       if (!o) return later('Only Sold, Follow up and Not interested save for now. The team moves the rest')
+      // P1169: Sold saves its AP in the same call (lead_mark_sold: the same locks as set_inbound_outcome).
+      if (o === 'sold' && extra.sale?.ap) return rpc('lead_mark_sold', { p_lead: id, p_ap: extra.sale.ap, p_carrier: extra.sale.carrier || null, p_product: extra.sale.product || null, p_note: extra.note || null }, 'Not marked sold')
       const followUpAt = extra.followAt ? isoOfWall(extra.followAt, tz) : extra.followUpAt
       return rpc('set_inbound_outcome', outcomeArgs(id, { outcome: o, note: extra.note, followUpAt, reason: extra.reason }))
     }
@@ -583,6 +602,9 @@ export function useActionsReal() {
     const KIND = { 'Change address': 'address_change', 'Change beneficiary': 'beneficiary_change', 'Change billing date': 'draft_date_change', 'Reinstate policy': 'lapse_save' }
     return {
       moveLead: outcome,
+      // P1169: change the AP of a sale later (true when it saved).
+      setSale: async (id, s) => !!(await ask('lead_sale_set', { p_lead: id, p_ap: s.ap, p_carrier: s.carrier || null, p_product: s.product || null }, 'AP not saved')),
+      setClientSale: async (id, s) => !!(await ask('policy_sale_set', { p_policy: id, p_ap: s.ap, p_product: s.product || null }, 'AP not saved')),
       markNoShow: id => outcome(id, 'no_show'),
       // A rebook comes from the lead's one-tap link or the team's booking, never the agent.
       rebookLead: () => {},
@@ -690,7 +712,15 @@ export function useActionsReal() {
           })
           if (e2 && !isMissing(e2)) later(`Sale submitted, but some details didn’t save: ${e2.message}`)
         }
-        if (form.linked?.kind === 'lead') await rpc('set_inbound_outcome', outcomeArgs(form.linked.id, { outcome: 'sold' }))
+        // P1169: the AP from Submit goes on the sale: on the lead (marked Sold here, or already Sold), or on the client
+        // itself when there's no lead.
+        const sale = form.sale?.ap ? form.sale : null
+        if (form.linked?.kind === 'lead') {
+          const already = leads.find(l => l.id === form.linked.id)?.stage === 'sold'
+          if (sale && already) await rpc('lead_sale_set', { p_lead: form.linked.id, p_ap: sale.ap, p_carrier: sale.carrier || form.carrier || null, p_product: sale.product || null }, 'AP not saved')
+          else if (sale) await rpc('lead_mark_sold', { p_lead: form.linked.id, p_ap: sale.ap, p_carrier: sale.carrier || form.carrier || null, p_product: sale.product || null, p_note: null }, 'Not marked sold')
+          else await rpc('set_inbound_outcome', outcomeArgs(form.linked.id, { outcome: 'sold' }))
+        } else if (sale && policyId) await rpc('policy_sale_set', { p_policy: policyId, p_ap: sale.ap, p_product: sale.product || null }, 'AP not saved')
         else again()
       },
       // P891: rows = lib/bookImport checked rows (ok ones only); the server checks them again and skips duplicates.

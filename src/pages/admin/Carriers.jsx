@@ -6,6 +6,7 @@ import { Pill, LoadError } from '../../components/agent/AgentUI'
 import { DAYS, hoursSummary, normalizeName, HOURS_STATUS } from '../../lib/carriers'
 import { useOneAtATime } from '../../hooks/useOneAtATime'
 import { MONO } from '../../lib/exportStyles'
+import { Select } from '../../template/Select'
 
 // Carrier hours (Prompt 728) — admin only. Every carrier agents can pick in
 // Book a call, with the policyholder line's phone and open hours that set the
@@ -197,11 +198,7 @@ function HoursForm({ c, onDone }) {
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ov-mid)' }}>
           Time zone
-          <span className="ov-input ov-select" style={field}>
-            <select value={tz} onChange={e => setTz(e.target.value)}>
-              {ZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </span>
+          <Select label="Time zone" value={tz} onChange={setTz} options={ZONES.map(([v, l]) => ({ value: v, label: l }))} />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ov-mid)' }}>
           Source page

@@ -15,6 +15,7 @@ import {
 import { CallOrCopy } from './CallOrCopy'
 import { PhoneInput } from './PhoneInput'
 import { StateSelect } from './StateSelect'
+import { Select } from './Select'
 import { targetOf } from '../lib/deedstoneCall'
 import { isNativeApp } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
@@ -180,10 +181,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
         <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
-          <select value={ltype} onChange={e => { setLtype(e.target.value); setCamp(null); setDraft(null) }} aria-required="true">
-            <option value="" disabled>Pick the lead type</option>
-            {types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-          </select>
+          <Select label="Lead type" placeholder="Pick the lead type" className="rx-type-pick" value={ltype} onChange={v => { setLtype(v); setCamp(null); setDraft(null) }}
+            options={types.map(t => ({ value: t.key, label: t.label }))} />
         </Field>
         {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
         {picked && (
@@ -194,9 +193,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
               <span><b>Add to a running campaign</b><small>{running.length ? 'They join its texts. Nobody already in it is added twice.' : `No running ${leadTypeLabel(ltype, true)} campaign yet.`}</small></span>
             </label>
             {into && running.length > 1 && (
-              <select className="rx-camp-pick" value={into} onChange={e => { setCamp(e.target.value); setDraft(null) }} aria-label="Running campaign">
-                {running.map(l => <option key={l.id} value={l.id}>{l.name} · {(l.callable || 0).toLocaleString('en-US')} people</option>)}
-              </select>
+              <Select label="Running campaign" className="rx-camp-pick" value={into} onChange={v => { setCamp(v); setDraft(null) }}
+                options={running.map(l => ({ value: l.id, label: l.name, sub: `${(l.callable || 0).toLocaleString('en-US')} people` }))} />
             )}
             {into && running.length === 1 && <small className="rx-camp-name">{target?.name}</small>}
             <label className={`rx-camp-opt${!into ? ' is-on' : ''}`}>
@@ -234,13 +232,11 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
             <label className="tp-check rx-head"><input type="checkbox" checked={head} onChange={e => { setHead(e.target.checked); setMap(e.target.checked ? guessMapping(read.rows[0]) : {}); setDraft(null) }} /><span>The first row is the column names</span></label>
             <div className="rx-fields">
               {REACT_FIELDS.map(f => (
-                <label key={f.key} className="tp-field">
+                <div key={f.key} className="tp-field">
                   <span>{f.label}{OPTIONAL.has(f.key) ? ', optional' : ''}</span>
-                  <select value={map[f.key] ?? ''} onChange={e => { setDraft(null); setMap(m => { const n = { ...m }; if (e.target.value === '') delete n[f.key]; else n[f.key] = Number(e.target.value); return n }) }}>
-                    <option value="">Not in the list</option>
-                    {header.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
-                  </select>
-                </label>
+                  <Select label={f.label} value={map[f.key] == null ? '' : String(map[f.key])} onChange={v => { setDraft(null); setMap(m => { const n = { ...m }; if (v === '') delete n[f.key]; else n[f.key] = Number(v); return n }) }}
+                    options={[{ value: '', label: 'Not in the list' }, ...header.map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}` }))]} />
+                </div>
               ))}
             </div>
             {!picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
@@ -451,9 +447,8 @@ function MergeDrawer({ rx, lists, onClose }) {
       ) : <>
         {typesWith.length > 1 && (
           <Field label="Lead type">
-            <select value={type} onChange={e => { const t = e.target.value; setType(t); const g = (groups[t] || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))); setPicked(new Set(g.map(l => l.id))); setKeep(g[0]?.id || '') }}>
-              {typesWith.map(k => <option key={k} value={k}>{leadTypeLabel(k)}</option>)}
-            </select>
+            <Select label="Lead type" value={type} onChange={t => { setType(t); const g = (groups[t] || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))); setPicked(new Set(g.map(l => l.id))); setKeep(g[0]?.id || '') }}
+              options={typesWith.map(k => ({ value: k, label: leadTypeLabel(k) }))} />
           </Field>
         )}
         <fieldset className="rx-merge" aria-label="Campaigns to merge">
@@ -467,9 +462,7 @@ function MergeDrawer({ rx, lists, onClose }) {
         </fieldset>
         {chosen.length > 1 && (
           <Field label="Keep the name and settings of" hint="Its Texts / Dialer / Both setting stays.">
-            <select value={keepId} onChange={e => setKeep(e.target.value)}>
-              {chosen.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
+            <Select label="Keep the name and settings of" value={keepId} onChange={setKeep} options={chosen.map(l => ({ value: l.id, label: l.name }))} />
           </Field>
         )}
       </>}

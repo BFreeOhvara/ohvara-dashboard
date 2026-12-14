@@ -147,6 +147,7 @@ export function toClient(p, st, tasks = [], tz = DEFAULT_TZ) {
     id: p.id, client_first_name: p.client_first_name || 'Client', client_last_name: p.client_last_name || '', client_phone: phoneText(p.client_phone), city: p.client_city || '', state: p.state || '',
     carrier_name: p.carrier_name || 'Carrier not set', product_name: p.product_name || 'Policy', product_type: p.product_type || null, policy_number: p.policy_number || 'Not set yet',
     monthly_premium: Number(p.monthly_premium) || 0, annual_premium: Number(p.annual_premium) || 0, status: p.status || '', stage, is_sample_price: false,
+    sale: p.sale_ap != null ? { ap: Number(p.sale_ap), product: p.sale_product || null, carrier: p.carrier_name || null } : null,
     note: stage === 'needs_attention' ? (next || 'The team needs you on this client') : next || 'Nothing needed from you', next_step: next, attention: stage === 'needs_attention' ? next : null,
     submitted: shortDay(sold), steps, calls: [], real: true,
     // P899: what the agent's status and the monthly check read (lib/clientCheck.js). The policies read doesn't ask

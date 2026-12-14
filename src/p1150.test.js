@@ -26,7 +26,7 @@ test('Clients without Servicing: the card, Add servicing, and the Leads › Sold
   const s = read('./template/Products955.jsx')
   assert.match(s, /title="Clients is for servicing\."/)
   assert.match(s, /We call your clients, handle changes and save cancellations\./)
-  assert.match(s, />Add servicing<\/StartLink>/)
+  assert.match(s, />Add servicing · <span className="tp-money" data-servicing-price>/)
   assert.match(s, /paths\.leads\(\)\}\?tab=all&stage=sold/)
   assert.match(s, /See Leads › Sold/)
   const a = read('./template/AgentShell.jsx')

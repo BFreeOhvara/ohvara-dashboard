@@ -4,10 +4,13 @@
 //   StartCard     nothing on yet: upload a first list, or start the Dialer + Text campaign (desktop and phone)
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Upload, PhoneOutgoing, ChevronRight } from 'lucide-react'
+import { Upload, PhoneOutgoing, ChevronRight, MessageSquareText, Flame, Check, ArrowRight } from 'lucide-react'
 import Chart from './Chart'
 import { Select } from './Select'
-import { PillTabs } from './kit'
+import { PillTabs, useAccount } from './kit'
+import { useDialerSide } from './data'
+import { useTier } from './tier1169'
+import { PLAN_NAME, weekCents, includesLine, extraLine } from '../lib/dialer.js'
 import { paths } from './paths'
 import { CAMPAIGN_SERIES, chartRows, hasActivity } from './campaignWeek1166.js'
 import './campaign1166.css'
@@ -60,26 +63,54 @@ export function ModeSwitch({ value, onChange }) {
   )
 }
 
-// Nothing on yet: two ways to start, in place of an empty zero chart.
-function StartRow({ phone, to, icon: Icon, title, sub }) {
-  return (
-    <Link to={to} className={phone ? 'ma-trow cw-go' : 'fx-mrow cw-go'}>
-      <span className="cw-ic" aria-hidden="true"><Icon size={18} /></span>
-      <span className="tp-grow"><b>{title}</b><small>{sub}</small></span>
-      <ChevronRight size={16} aria-hidden="true" />
-    </Link>
-  )
-}
+// P1169 (Brayden: "it works but looks lackluster") — nothing on yet: a welcome line, the three steps as picture cards
+// (upload your first list -> texts go out -> call your hot leads), what the Dialer + Text campaign includes and its price
+// at their tier, and two clear buttons. Same card on the phone, stacked.
+const STEPS = [
+  { key: 'upload', Icon: Upload, tone: 'sky', title: 'Upload your first list', line: 'Your own leads, from a file or a sheet. Any size.' },
+  { key: 'texts', Icon: MessageSquareText, tone: 'butter', title: 'Texts go out', line: 'We text every lead for you and sort out who replies.' },
+  { key: 'call', Icon: Flame, tone: 'apricot', title: 'Call your hot leads', line: 'The Dialer rings them. You only talk to people who pick up.' },
+]
+const TIER_WORD = { house: 'Our team price', agency: 'Agency price', public: null }
 
 export function StartCard({ phone = false, i = 0, className = '' }) {
+  const account = useAccount()
+  const tier = useTier()
+  const { data: d } = useDialerSide().useDialer()
+  const price = d?.price && Object.keys(d.price).length ? d.price : { agency: tier === 'agency', team: tier === 'house' }
+  const week = Math.round(weekCents(price) / 100)
+  const first = String(account?.name || '').trim().split(/\s+/)[0]
   return (
-    <section className={`${phone ? 'ma-glass ma-rise' : 'fx-tile'} cw-start ${className}`.trim()} style={{ '--i': i }} aria-label="Get started" data-start-card>
-      <header className={phone ? 'ma-h2' : 'fx-tile-h'}>
-        <span className="tp-grow"><h2>Get started</h2><p>Pick one to see your numbers here.</p></span>
+    <section className={`${phone ? 'ma-glass ma-rise' : 'fx-tile'} cw-start gs69${phone ? ' is-phone' : ''} ${className}`.trim()} style={{ '--i': i }} aria-label="Get started" data-start-card>
+      <header className="gs69-h">
+        <h2>{first ? `Welcome, ${first}.` : 'Welcome.'} Let{'\u2019'}s get your first leads talking.</h2>
+        <p>Three steps. Your numbers show up here as soon as the first texts go out.</p>
       </header>
-      <StartRow phone={phone} to={importLink()} icon={Upload} title="Upload your first list" sub="Your own leads, from a file or a sheet. We text every one for you" />
-      <StartRow phone={phone} to={paths.dialer()} icon={PhoneOutgoing} title="Start the Dialer + Text campaign" sub="We call and text your leads; you only talk to the ones who pick up" />
+      <ol className="gs69-steps" aria-label="How it works">
+        {STEPS.map(({ key, Icon, tone, title, line }, n) => (
+          <li key={key} className={`gs69-step is-${tone}`} data-step={key}>
+            <span className="gs69-ic" aria-hidden="true"><Icon size={22} /><b className="tp-num">{n + 1}</b></span>
+            <b>{title}</b><small>{line}</small>
+            {n < STEPS.length - 1 && <ArrowRight size={16} aria-hidden="true" className="gs69-arrow" />}
+          </li>
+        ))}
+      </ol>
+      <div className="gs69-plan" data-dialer-price={week}>
+        <div className="gs69-plan-h">
+          <span className="tp-grow"><b>{PLAN_NAME}</b>{TIER_WORD[tier] && <small className="gs69-tier">{TIER_WORD[tier]}</small>}</span>
+          <span className="gs69-price"><b className="tp-money">${week}</b><small>/week</small></span>
+        </div>
+        <ul>
+          <li><Check size={14} aria-hidden="true" />{includesLine(price)}</li>
+          <li><Check size={14} aria-hidden="true" />Uploading your own leads is included</li>
+          <li><Check size={14} aria-hidden="true" />{extraLine(price)}</li>
+          <li><Check size={14} aria-hidden="true" />No setup fee. Cancel any time</li>
+        </ul>
+      </div>
+      <div className="gs69-acts">
+        <Link to={importLink()} className="tp-primary fx-accent" data-start="upload"><Upload size={16} aria-hidden="true" />Upload your first list</Link>
+        <Link to={paths.dialer()} className="tp-btn ov-ghost" data-start="dialer"><PhoneOutgoing size={16} aria-hidden="true" />Start the {PLAN_NAME}<ChevronRight size={15} aria-hidden="true" /></Link>
+      </div>
     </section>
   )
 }
-

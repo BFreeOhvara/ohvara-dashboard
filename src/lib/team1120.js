@@ -158,19 +158,47 @@ export const ap = v => `$${Math.round(Number(v) || 0).toLocaleString('en-US')}`
 export const hrs = min => { const h = (Number(min) || 0) / 60; return `${h >= 10 || Number.isInteger(h) ? Math.round(h) : h.toFixed(1)} h` }
 
 // The header's month totals out of team_page().agents.
-export function teamTotals(agents = []) {
+// P1169: the Team page's time filter. Header stats, the Agents table and the leaderboard all read one period; live
+// status stays live. AP is what agents entered when they marked a sale Sold (a sale without AP counts $0).
+export const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time']]
+export const periodOf = k => (PERIODS.some(([p]) => p === k) ? k : 'month')
+export const periodWord = k => ({ today: 'today', week: 'this week', month: 'this month', all: 'all time' }[periodOf(k)])
+const num = v => Number(v) || 0
+export function teamTotals(agents = [], period = 'month') {
+  const k = periodOf(period)
   return (agents || []).reduce((t, a) => ({
-    appointments: t.appointments + (Number(a.month?.appointments) || 0),
-    sales: t.sales + (Number(a.month?.sales) || 0),
-    ap: t.ap + (Number(a.month?.ap) || 0),
-  }), { appointments: 0, sales: 0, ap: 0 })
+    appointments: t.appointments + num(a[k]?.appointments),
+    sales: t.sales + num(a[k]?.sales),
+    ap: t.ap + num(a[k]?.ap),
+    noAp: t.noAp + num(a[k]?.no_ap),
+  }), { appointments: 0, sales: 0, ap: 0, noAp: 0 })
 }
 
-// The leaderboard: everyone ranked by AP this month (ties: more sales, then name). Rank 1 first.
-export function leaderboard(agents = []) {
+// The leaderboard: everyone ranked by AP in the period (ties: more sales, then name). Rank 1 first.
+export function leaderboard(agents = [], period = 'month') {
+  const k = periodOf(period)
   return (agents || []).slice()
-    .sort((a, b) => (Number(b.month?.ap) || 0) - (Number(a.month?.ap) || 0) || (Number(b.month?.sales) || 0) - (Number(a.month?.sales) || 0) || String(a.name).localeCompare(String(b.name)))
-    .map((a, i) => ({ ...a, rank: i + 1 }))
+    .sort((a, b) => num(b[k]?.ap) - num(a[k]?.ap) || num(b[k]?.sales) - num(a[k]?.sales) || String(a.name).localeCompare(String(b.name)))
+    .map((a, i) => ({ ...a, rank: i + 1, ap: num(a[k]?.ap), sales: num(a[k]?.sales) }))
+}
+// P1169: the podium: 2nd on the left, 1st in the middle (tallest), 3rd on the right; 4th and below as a list.
+export function podium(board = []) {
+  const [first, second, third, ...rest] = board || []
+  return { stand: [second, first, third].filter(Boolean), rest }
+}
+// The AP trend for the header's sparkline: the last 7 days (today, this week), the last 30 days (this month), the
+// last 12 months (all time).
+export function trendFor(trend, period = 'month') {
+  const k = periodOf(period)
+  const days = (trend?.days || []).map(num)
+  if (k === 'all') return (trend?.months || []).map(num)
+  return k === 'month' ? days : days.slice(-7)
+}
+// Points for an SVG polyline (w x h box, 2 px inset). A flat line when there's nothing yet.
+export function sparkPoints(vals = [], w = 120, h = 36) {
+  const v = vals.length > 1 ? vals : [0, ...(vals.length ? vals : [0])]
+  const max = Math.max(...v), min = Math.min(...v), span = max - min || 1
+  return v.map((x, i) => `${(2 + (i * (w - 4)) / (v.length - 1)).toFixed(1)},${(h - 2 - ((x - min) / span) * (h - 4)).toFixed(1)}`).join(' ')
 }
 
 // What turning on "pay for X" costs before the owner confirms: the unit price times the agents it covers now (agents

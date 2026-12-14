@@ -21,6 +21,7 @@ import { isNativeApp } from '../../lib/native'
 import { ReactivateDrawer } from '../Reactivate'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { useProducts } from '../useProducts'
+import { SaleLine } from '../Sale1169'
 
 // P908 — Leads on a phone: one status at a time. Swipe sideways (or tap a status) to move between Booked, No show,
 // Follow up, Not interested and Sold, each with its count (P924: no Closed). Cards are full width with Call in thumb reach;
@@ -132,6 +133,7 @@ function LeadSheet({ id, onClose }) {
         <b className="mx-hero-big tp-money">{lead.mortgage_balance_band.replace(' to ', '–')}</b>
       </div>
       <NoShowUndo lead={lead} />
+      {lead.stage === 'sold' && <SaleLine lead={lead} compact />}
       {task && <DeedstoneCallButton target={targetOf('lead', lead)} className="mx-nudge is-warn" onCall={() => callBack(lead.id)}><PhoneForwarded size={18} aria-hidden="true" /><span className="tp-grow"><b>{lead.first_name} asked you to call</b><small>“{lead.reply.text}”</small></span><ChevronRight size={18} aria-hidden="true" /></DeedstoneCallButton>}
       {serve && lead.stage === 'sold' && !lead.submitted && <Link to={paths.submit(lead.id)} className="mx-nudge is-green"><span className="tp-grow"><b>Finish the servicing details</b><small>The team takes it from there</small></span><ChevronRight size={18} aria-hidden="true" /></Link>}
       {closed && <p className="mx-note"><b>{closedReason(lead)}.</b> No more calls or texts. A reply from them brings them back as a new lead.</p>}

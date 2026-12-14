@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, Info, Lock, Phone } from 'lucide-react'
+import { Check, Info, Lock, Phone } from 'lucide-react'
 import { useCarriers, useCarrierHours } from '../../hooks/useCarriers'
 import { useClientTimezone } from '../../hooks/useClientTimezone'
 import { useAgentTaken, useChecklistDraft } from '../../hooks/useVaDesk'
@@ -7,6 +7,7 @@ import { US_STATES } from '../../lib/usStates'
 import { inferTimezoneFromState } from '../../lib/timezones'
 import { firstName, initialsOf, telHref } from '../../lib/fulfillmentCall'
 import { phoneText } from '../../lib/policyFormat'
+import { Select } from '../../template/Select'
 import { addDaysStr, carrierDaySlots, clientSlotISO, dateLabel, dayGone, dayIn, fmtBooking, slotState } from '../../lib/scheduling'
 import {
   CHECKLIST_ITEMS, QUESTION_TYPES, URGENCIES, callbackOk, callbackPresets, checklistProgress, clockText, countdown,
@@ -137,16 +138,9 @@ function Pills({ options, value, onPick, label }) {
   )
 }
 
-function Picker({ value, onPick, placeholder, label, children }) {
-  return (
-    <div className="va-selwrap">
-      <select className={`ov-ghost va-sel${value ? '' : ' empty'}`} value={value} onChange={e => onPick(e.target.value)} aria-label={label}>
-        <option value="">{placeholder}</option>
-        {children}
-      </select>
-      <ChevronDown size={18} strokeWidth={2} aria-hidden="true" />
-    </div>
-  )
+// P1169: the portal's own dropdown (Select), not the browser's list.
+function Picker({ value, onPick, placeholder, label, options }) {
+  return <Select label={label} placeholder={placeholder} value={value} onChange={onPick} options={options} />
 }
 
 function Checklist({ draft, carriers, carriersState }) {
@@ -175,15 +169,11 @@ function Checklist({ draft, carriers, carriersState }) {
 
       <div className="va-two">
         <Item label={CHECKLIST_ITEMS[1].label} done={itemDone(checklist, 'carrier')}>
-          <Picker value={checklist.carrier} onPick={v => set('carrier', v)} placeholder={carriersState === 'loading' ? 'Loading carriers…' : 'Pick a carrier'} label="Carrier">
-            {carrierNames.map(n => <option key={n} value={n}>{n}</option>)}
-          </Picker>
+          <Picker value={checklist.carrier} onPick={v => set('carrier', v)} placeholder={carriersState === 'loading' ? 'Loading carriers…' : 'Pick a carrier'} label="Carrier" options={carrierNames} />
           {carriersState === 'error' && <p className="sub" style={{ marginTop: 6 }} role="alert">Couldn't load the carrier list.</p>}
         </Item>
         <Item label={CHECKLIST_ITEMS[2].label} done={itemDone(checklist, 'state')}>
-          <Picker value={checklist.state} onPick={v => set('state', v)} placeholder="Pick a state" label="State">
-            {US_STATES.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}
-          </Picker>
+          <Picker value={checklist.state} onPick={v => set('state', v)} placeholder="Pick a state" label="State" options={US_STATES.map(s => ({ value: s.code, label: s.name }))} />
         </Item>
       </div>
 

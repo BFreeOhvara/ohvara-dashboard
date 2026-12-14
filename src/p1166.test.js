@@ -84,7 +84,7 @@ test('Overview: Get started instead of an empty chart; no lead spend chip withou
   assert.match(o, /<ModeSwitch value=\{view\}/)
   const c = read('./template/Campaign1166.jsx')
   assert.match(c, /Upload your first list/)
-  assert.match(c, /Start the Dialer \+ Text campaign/)
+  assert.match(c, /Start the \{PLAN_NAME\}/)
   const f = read('./template/TemplateFrame.jsx')
   const block = f.slice(f.indexOf('const overview = {'), f.indexOf('}[cmp.mode]'))
   for (const k of ['dialer:', 'both:', 'none:']) {

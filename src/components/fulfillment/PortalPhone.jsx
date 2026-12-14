@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { zonedDateStr, DEFAULT_TIMEZONE } from '../../lib/timezones'
 import { phoneView, clock } from '../../lib/portalPhone'
 import { I, PAD } from './phoneIcons'
+import { Select } from '../../template/Select'
 
 // Prompt 751 — the pop-up phone panel, a literal port of
 // media/fulfillment-my-calls/phone.dc.html (its five stages are worked out in
@@ -156,17 +157,13 @@ export function PortalPhone({ s, names, legs, answered, muted, busy, error, canR
         </button>
         {menu && devices && (
           <div className="pp-menu">
-            <label>Microphone
-              <select value={devices.input} onChange={e => { onDevice('input', e.target.value); setMenu(false) }}>
-                {devices.inputs.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
-              </select>
-            </label>
+            <div className="pp-pick">Microphone
+              <Select label="Microphone" value={devices.input} onChange={v => { onDevice('input', v); setMenu(false) }} options={devices.inputs.map(d => ({ value: d.id, label: d.label }))} />
+            </div>
             {devices.outputs.length > 0 && (
-              <label>Speaker
-                <select value={devices.output} onChange={e => { onDevice('output', e.target.value); setMenu(false) }}>
-                  {devices.outputs.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
-                </select>
-              </label>
+              <div className="pp-pick">Speaker
+                <Select label="Speaker" value={devices.output} onChange={v => { onDevice('output', v); setMenu(false) }} options={devices.outputs.map(d => ({ value: d.id, label: d.label }))} />
+              </div>
             )}
           </div>
         )}

@@ -100,7 +100,7 @@ export function priceColumns(agency = AGENCY_PRICES, pub = PUBLIC_PRICES, house 
     { key: 'spend', label: 'Fresh leads, spend', pub: '+10%', agency: '+10%', house: '+10%' },
     { key: 'serv', label: 'Servicing, 100 clients', pub: `${money(pub.servicing_cents)}${step(pub)}`, agency: `${money(agency.servicing_cents)}${step(agency)}`, house: `${money(house.servicing_cents)} flat` },
     { key: 'dialer', label: 'Dialer + Text campaign, weekly', pub: money(pub.dialer_cents), agency: money(agency.dialer_cents), house: money(house.dialer_cents) },
-    { key: 'team', label: 'Team fee (agency owner), monthly', pub: '—', agency: money(agency.plan_cents), house: 'None' },
+    { key: 'team', label: 'Agency fee (owner only, gives the team agency prices), monthly', pub: '—', agency: money(agency.plan_cents), house: 'None' },
   ]
 }
 

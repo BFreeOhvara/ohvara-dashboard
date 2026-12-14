@@ -325,9 +325,12 @@ export function TeamMoneyLines() {
   return (
     <div className="b48-teamm" data-team-money={house ? 'house' : 'agency'}>
       <ul className="b48-teammoney" aria-label="What your team costs you">
-        <li data-line="team-fee"><span className="tp-grow"><b>{house ? 'Team fee' : 'Agency plan (team fee)'}</b><small>{house ? `You lead ${t.name}` : t.status === 'canceling' ? `Ends ${day(t.period_end)}` : `${t.name} · next bill ${day(t.period_end)}`}</small></span>
-          {!house && t.status !== 'active' && <Chip tone={tone}>{word}</Chip>}
-          <b className="tp-money">{house ? 'None' : `${money(t.plan_cents ?? a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents)}/mo`}</b></li>
+        {/* P1169: our team pays no fee, so it's one plain line; an agency owner sees what the fee is and what it buys. */}
+        {house
+          ? <li data-line="team-fee"><span className="tp-grow"><b>No team fee</b><small>You lead {t.name}. Our team never pays one</small></span></li>
+          : <li data-line="team-fee"><span className="tp-grow"><b>Agency fee</b><small>Gives everyone on your team agency prices · {t.status === 'canceling' ? `ends ${day(t.period_end)}` : `next bill ${day(t.period_end)}`}</small></span>
+            {t.status !== 'active' && <Chip tone={tone}>{word}</Chip>}
+            <b className="tp-money">{`${money(t.plan_cents ?? a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents)}/mo`}</b></li>}
         <li data-line="team-items"><span className="tp-grow"><b>What you pay for your agents</b><small>{monthly || weekly ? `At ${house ? 'our team' : 'agency'} prices, with each agent\u2019s own bill` : 'Nothing right now'}</small></span>
           <b className="tp-money">{monthly || !weekly ? `${money(monthly)}/mo` : ''}{weekly ? `${monthly ? ' + ' : ''}${money(weekly)}/wk` : ''}</b></li>
       </ul>

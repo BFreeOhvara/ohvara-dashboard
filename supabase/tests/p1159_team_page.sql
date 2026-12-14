@@ -40,13 +40,13 @@ select public.admin_team_leader_set('a1159000-0000-4000-8000-00000000000a', true
 select public.admin_team_member_set('a1159000-0000-4000-8000-00000000000b', (select id from public.agent_teams where leader_id = 'a1159000-0000-4000-8000-00000000000a' and kind = 'house'));
 select pg_temp.as_owner();
 
--- Ben sold two policies this month ($100 and $50 a month = $1,200 + $600 AP), one Not Approved (doesn't count), one archived.
-insert into public.policies (agent_id, client_first_name, client_last_name, status, monthly_premium, created_at, archived_at) values
-  ('a1159000-0000-4000-8000-00000000000b', 'Ann', 'A', 'Submitted', 100, now(), null),
-  ('a1159000-0000-4000-8000-00000000000b', 'Bo', 'B', 'In Effect', 50, now(), null),
-  ('a1159000-0000-4000-8000-00000000000b', 'Cy', 'C', 'Not Approved', 300, now(), null),
-  ('a1159000-0000-4000-8000-00000000000b', 'Di', 'D', 'Submitted', 400, now(), now()),
-  ('a1159000-0000-4000-8000-00000000000b', 'Ed', 'E', 'Submitted', 999, now() - interval '70 days', null);
+-- P1169: AP is what the agent entered (sale_ap). Ben submitted two clients this month with $1,200 + $600 AP, one Not Approved (doesn't count), one archived.
+insert into public.policies (agent_id, client_first_name, client_last_name, status, monthly_premium, created_at, archived_at, sale_ap) values
+  ('a1159000-0000-4000-8000-00000000000b', 'Ann', 'A', 'Submitted', 100, now(), null, 1200),
+  ('a1159000-0000-4000-8000-00000000000b', 'Bo', 'B', 'In Effect', 50, now(), null, 600),
+  ('a1159000-0000-4000-8000-00000000000b', 'Cy', 'C', 'Not Approved', 300, now(), null, 3600),
+  ('a1159000-0000-4000-8000-00000000000b', 'Di', 'D', 'Submitted', 400, now(), now(), 4800),
+  ('a1159000-0000-4000-8000-00000000000b', 'Ed', 'E', 'Submitted', 999, now() - interval '70 days', null, 11988);
 
 -- Invites: two from Lee's team (one still pending, one used), one admin invite with no team.
 insert into public.rep_invites (id, token, role, created_by, channel, invited_email, team_id) values

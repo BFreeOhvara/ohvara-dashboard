@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, RotateCcw, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
@@ -30,6 +30,7 @@ import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { useProducts } from '../useProducts'
 import { SUPPORT_NAME } from '../support911'
+import { SaleLine } from '../Sale1169'
 
 // P898: Leads as a board of the agent's five statuses (agentView.js), left to right: Booked, No show, Follow up, Not
 // interested, Sold. P924: no Closed: a lead that never reached the agent (couldn't reach, opted out, wrong number)
@@ -178,6 +179,7 @@ export function LeadDrawer({ id, onClose, extra = null }) {
         </div>}
       </>}>
       <NoShowUndo lead={lead} />
+      {lead.stage === 'sold' && <SaleLine lead={lead} />}
       {task && <div className="lc-nudge is-static"><PhoneForwarded size={16} aria-hidden="true" /><span className="tp-grow"><b>{lead.first_name} asked you to call</b><small>{'“'}{lead.reply.text}{'”'} We told them someone calls shortly.</small></span><span className="lc-nudge-go">Call from your phone</span></div>}
       {awaitingResult(lead, clockNow()) && <button type="button" className="lc-nudge" onClick={() => setPrompt(true)}><ClipboardCheck size={16} aria-hidden="true" /><span className="tp-grow"><b>How did it go?</b><small>{isLiveCall(lead) ? 'You took the live call. Pick the result' : `The appointment at ${lead.appt} ${needsResult(lead, clockNow()) ? 'has passed' : 'has started'}`}</small></span><span className="lc-nudge-go">Mark result</span></button>}
       {serve && lead.stage === 'sold' && !lead.submitted && <Link to={paths.submit(lead.id)} className="fx-nudge">Finish the servicing details. The team takes it from there.</Link>}
@@ -265,7 +267,7 @@ export default function Leads() {
         <span className="tp-grow" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
-        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)}><RotateCcw size={15} aria-hidden="true" />Import leads</button>}
+        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)} data-import-btn><Plus size={15} aria-hidden="true" />Import leads</button>}
         {tab === 'all' && has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
       </div>
 

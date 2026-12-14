@@ -16,6 +16,9 @@ import { pickedOf } from '../productsView'
 import { BookedMeter } from '../PlanBuilder'
 import { useLiveSwitch } from '../liveSwitch'
 import { useMyTeam } from '../useMyTeam'
+import { useCampaign } from '../useCampaign1166'
+import { avatarHue } from '../avatarHue'
+import { useRoleWord } from '../tier1169'
 import '../settings929.css'
 import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
@@ -49,7 +52,13 @@ function Head({ title, sub }) {
 }
 
 // Left: who you are, this week's budget and how many it has booked, three numbers, what's next.
+// P1169: the avatar takes the person's saved colour (the same in the nav, the menu and everywhere else); the role says
+// Team Leader / Agency owner when they run a team; the Lead spend card only with Fresh leads (a Dialer + Text agent
+// sees their week instead, never "$0 a day").
 function ProfileCard({ profile }) {
+  const account = useAccount()
+  const role = useRoleWord()
+  const cmp = useCampaign()
   const { data: billing } = useSampleBilling()
   const duty = useLiveSwitch().on
   const { data: clients } = useSampleClients()
@@ -61,15 +70,22 @@ function ProfileCard({ profile }) {
   const stats = [[clients.length, 'Clients'], [leads.filter(l => NEEDS.includes(l.stage)).length, 'Need you'], [leads.filter(l => l.stage === 'booked').length, 'Booked']]
   return (
     <aside className="fx-tile fx-prof" aria-label="Your profile">
-      <div className="fx-prof-av" aria-hidden="true">{initials(profile.name).toUpperCase()}<i className={duty ? 'on' : ''} /></div>
+      <div className={`fx-prof-av av-${avatarHue(profile.name, account?.id)}`} aria-hidden="true" data-prof-av>{initials(profile.name).toUpperCase()}<i className={duty ? 'on' : ''} /></div>
       <h2>{profile.name}</h2>
-      <p>Agent · {duty ? 'Taking live transfers' : 'Not taking live transfers'}</p>
+      <p data-role-line>{role}{cmp.fresh ? ` · ${duty ? 'Taking live transfers' : 'Not taking live transfers'}` : ''}</p>
       <span className="fx-prof-mail"><Mail size={13} aria-hidden="true" />{profile.email}</span>
-      <div className="fx-usage is-teal">
-        <div className="tp-row tp-between"><b>Lead spend {money(dailyTotal(billing.spend))} a day</b><b className="fx-usage-n"><CountUp value={billing.booked} /></b></div>
-        <BookedMeter booked={billing.booked} range={wk} />
-        <small><b>{billing.booked}</b> booked this week · about {rangeWords(wk)} expected · servicing {billing.servicing.status}</small>
-      </div>
+      {cmp.fresh ? (
+        <div className="fx-usage is-teal" data-usage="fresh">
+          <div className="tp-row tp-between"><b>Lead spend {money(dailyTotal(billing.spend))} a day</b><b className="fx-usage-n"><CountUp value={billing.booked} /></b></div>
+          <BookedMeter booked={billing.booked} range={wk} />
+          <small><b>{billing.booked}</b> booked this week · about {rangeWords(wk)} expected · servicing {billing.servicing.status}</small>
+        </div>
+      ) : cmp.dialer ? (
+        <div className="fx-usage is-teal" data-usage="dialer">
+          <div className="tp-row tp-between"><b>Dialer + Text this week</b><b className="fx-usage-n"><CountUp value={cmp.now.booked} /></b></div>
+          <small><b>{cmp.now.texts.toLocaleString('en-US')}</b> texts · <b>{cmp.now.dials.toLocaleString('en-US')}</b> calls · <b>{cmp.now.hot}</b> hot leads · <b>{cmp.now.booked}</b> booked · {cmp.now.hours} of {cmp.now.included} Dialer hours</small>
+        </div>
+      ) : null}
       <ul className="fx-pstats">{stats.map(([n, label]) => <li key={label}><small>{label}</small><b className="tp-num"><CountUp value={n} /></b></li>)}</ul>
       {next && (
         <Link to={paths.calendar()} className="fx-pnext">

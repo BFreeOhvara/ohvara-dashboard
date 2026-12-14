@@ -16,6 +16,8 @@ import { paths } from '../paths'
 import { useProducts } from '../useProducts'
 import { RESULT, RESULT_ORDER, initialsOf } from './appModel'
 import { useSheetDrag } from './useBackSwipe'
+import { SaleFields } from '../Sale1169'
+import { apWords, blankSale, saleOf } from '../saleAp1169.js'
 
 // P967 — the pieces every screen of the phone app shares. The frame (MobileFrame) provides the app's navigation
 // through AppCtx: open a page or a small sub-screen over the current tab, go back, switch tabs.
@@ -150,7 +152,8 @@ export function useMark() {
     if (k === 'no_show') { markNoShow(lead.id); app.undoFor(lead.id); return true }
     if (k === 'booked') { moveLead(lead.id, 'booked'); note(`${first} is back on Booked`); return true }
     if (k === 'not_interested') { moveLead(lead.id, 'not_interested', { niAt: clockNow() }); note(`${first} marked not sold`); return true }
-    if (k === 'sold') { moveLead(lead.id, 'sold'); note(`${first} marked sold`); app.soldFor(lead); return true }
+    // P1169: Sold asks for the AP first (the sold sheet), then marks it.
+    if (k === 'sold') { app.soldFor(lead); return true }
     if (k === 'follow_up') {
       const slot = followUpPick(lead, { appts, settings })
       if (!slot || slot.free === false) { app.pickFollow(lead); return true }
@@ -190,6 +193,36 @@ export function ResultSheet({ lead, onClose }) {
 // After Sold: submit it for servicing (or how to get servicing). Mirrors LeadOutcome's "Marked sold".
 export function SoldSheet({ lead, onClose }) {
   const { serve } = useProducts()
+  const { moveLead } = useSampleActions()
+  const note = useNote()
+  // P1169: step 1 the AP (required) + carrier and product; step 2 the "Nice work" with what's next.
+  const [sale, setSale] = useState(() => blankSale())
+  const [tried, setTried] = useState(false)
+  const [done, setDone] = useState(false)
+  const [seen, setSeen] = useState(lead)
+  if (lead !== seen) { setSeen(lead); setSale(blankSale()); setTried(false); setDone(false) }
+  const v = saleOf(sale)
+  const mark = () => {
+    setTried(true)
+    if (!v) return
+    moveLead(lead.id, 'sold', lead.hot ? { sale: v, hot: true } : { sale: v })
+    note(`${lead.first_name} marked sold · ${apWords(v.ap)} AP`)
+    setDone(true)
+  }
+  if (lead && !done) {
+    return (
+      <BottomSheet open onClose={onClose} label="Mark sold">
+        <p className="ma-sheet-t">Mark {lead.first_name} sold</p>
+        <p className="ma-sheet-s">What did they buy? The AP goes on your numbers and your Team Leader's board.</p>
+        <SaleFields sale={sale} onChange={setSale} bad={tried && !v} />
+        {tried && !v && <p className="ma-sheet-s sl-err" role="alert">Add the annual premium in dollars, like 1,800.</p>}
+        <div className="ma-two">
+          <button type="button" className="ma-btn is-soft ma-press" onClick={onClose}>Cancel</button>
+          <button type="button" className="ma-btn is-solid ma-press" onClick={mark} data-sold-save>Mark sold</button>
+        </div>
+      </BottomSheet>
+    )
+  }
   return (
     <BottomSheet open={!!lead} onClose={onClose} label="Marked sold">
       {lead && <>

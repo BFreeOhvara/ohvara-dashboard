@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Users, UserPlus, UserMinus, Settings, Send, RotateCcw, X, Mail, Smartphone, CalendarCheck2, BadgeCheck, DollarSign, Ear, Headphones, PhoneCall, Square } from 'lucide-react'
+import { Users, UserPlus, UserMinus, Settings, Send, RotateCcw, X, Mail, Smartphone, CalendarCheck2, BadgeCheck, DollarSign, Ear, Headphones, PhoneCall, Square, Crown, Radio, TrendingUp } from 'lucide-react'
 import { Chip, Drawer, Empty, useNote, Avatar, PillTabs } from './kit'
 import { useTeamPage, useTeamTab } from './useTeamPage'
 import { useMyTeam } from './useMyTeam'
 import { TeamBilling } from './Agency1131'
 import { LiveCalls, Invite } from './Team1120'
 import { connectVoice } from '../lib/voiceDevice'
-import { ago, ap, hrs, teamTotals, leaderboard, shownPhone, withLive, liveOf, onCallLine, TEAM_TABS, teamTabFor } from '../lib/team1120'
+import { ago, ap, hrs, teamTotals, leaderboard, podium, PERIODS, periodWord, trendFor, sparkPoints, shownPhone, withLive, liveOf, onCallLine, TEAM_TABS, teamTabFor } from '../lib/team1120'
+import { rememberPerson } from './avatarHue'
 import { talkTime } from '../lib/dialer.js'
 import { STATUS, isOn } from '../lib/agency1131.js'
 import './team1120.css'
 import './agency1131.css'
 import './team1159.css'
+import './team1169.css'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; only the Team Leader of our own team or the owner of an agency that's on sees it (lib/team1120 showsTeamTab).
@@ -134,8 +136,17 @@ function TeamBody({ page, phone }) {
 
   const house = d.team.kind === 'house'
   const agents = withLive(d.agents || [], live)
-  const tot = teamTotals(agents)
-  const board = leaderboard(agents)
+  // P1169: one colour per person (the profile's saved avatar_color), the same here as everywhere else.
+  agents.forEach(a => rememberPerson(a.agent_id, a.name, a.avatar_color))
+  // P1169: Today · This week · This month · All time for the header, the Agents table and the leaderboard.
+  const [period, setPeriod] = useState('month')
+  const tot = teamTotals(agents, period)
+  const board = leaderboard(agents, period)
+  const stand = podium(board)
+  const top = board[0] && (board[0].ap > 0 || board[0].sales > 0) ? board[0] : null
+  const spark = trendFor(d.trend, period)
+  const activeNow = agents.filter(a => ['call', 'dialing', 'available'].includes(a.status)).length
+  const pw = periodWord(period)
   const [tone, word] = house ? ['blue', 'Team Leader'] : ['blue', 'Owner']
   const status = !house && d.team.status !== 'active' ? STATUS[d.team.status] : null
   const open = openId ? agents.find(a => a.agent_id === openId) || null : null
@@ -150,8 +161,9 @@ function TeamBody({ page, phone }) {
 
   return (
     <div className={`tp-page fx-page tm-page t59 t65${phone ? ' is-phone' : ''}`}>
-      {/* Header: the team, who you are on it, how many, this month's totals; Invite agents + Team settings top right */}
-      <section className="fx-tile t59-head" aria-labelledby="t59-name" data-team-kind={d.team.kind}>
+      {/* P1169 header: the team + Team Leader tag, the time filter, big stats (AP with its trend, sales, appointments,
+          agents active now), this period's top agent. Invite agents + Team settings top right. */}
+      <section className="fx-tile t59-head t69-head" aria-labelledby="t59-name" data-team-kind={d.team.kind}>
         <div className="t59-id">
           <span className="t59-ic" aria-hidden="true"><Users size={20} /></span>
           <span className="tp-grow"><h2 id="t59-name">{d.team.name}</h2>
@@ -166,12 +178,31 @@ function TeamBody({ page, phone }) {
             <Settings size={18} aria-hidden="true" />
           </button>
         </div>
-        <dl className="t59-kpis" aria-label="This month, whole team">
-          <div><dt><CalendarCheck2 size={14} aria-hidden="true" />Appointments</dt><dd className="tm-mono" data-kpi="appointments">{tot.appointments}</dd></div>
-          <div><dt><BadgeCheck size={14} aria-hidden="true" />Sales</dt><dd className="tm-mono" data-kpi="sales">{tot.sales}</dd></div>
-          <div><dt><DollarSign size={14} aria-hidden="true" />AP</dt><dd className="tp-money" data-kpi="ap">{ap(tot.ap)}</dd></div>
-        </dl>
-        <p className="t59-when">This month so far</p>
+        <PillTabs label="Time" className="fx-ptabs t69-when" itemClass="fx-ptab" value={period} onChange={setPeriod}
+          items={PERIODS.map(([key, label]) => ({ key, label: phone && key !== 'today' ? label.replace('This ', '') : label }))} />
+        <div className="t69-body">
+          <dl className="t69-kpis" aria-label={`Whole team, ${pw}`} data-period={period}>
+            <div className="t69-ap">
+              <dt><DollarSign size={14} aria-hidden="true" />AP</dt>
+              <dd className="tp-money" data-kpi="ap">{ap(tot.ap)}</dd>
+              <svg className="t69-spark" viewBox="0 0 120 36" preserveAspectRatio="none" role="img" aria-label={`AP trend, ${period === 'all' ? 'last 12 months' : period === 'month' ? 'last 30 days' : 'last 7 days'}`} data-spark={spark.length}>
+                <polyline points={sparkPoints(spark)} fill="none" />
+              </svg>
+              <small className="t69-trend"><TrendingUp size={12} aria-hidden="true" />{period === 'all' ? 'Last 12 months' : period === 'month' ? 'Last 30 days' : 'Last 7 days'}</small>
+            </div>
+            <div><dt><BadgeCheck size={14} aria-hidden="true" />Sales</dt><dd className="tm-mono" data-kpi="sales">{tot.sales}</dd></div>
+            <div><dt><CalendarCheck2 size={14} aria-hidden="true" />Appointments</dt><dd className="tm-mono" data-kpi="appointments">{tot.appointments}</dd></div>
+            <div><dt><Radio size={14} aria-hidden="true" />Active now</dt><dd className="tm-mono" data-kpi="active">{activeNow}<small> of {agents.length}</small></dd></div>
+          </dl>
+          <div className={`t69-top${top ? '' : ' is-empty'}`} data-top-agent={top?.agent_id || ''}>
+            {top ? <>
+              <span className="t69-top-av"><Avatar name={top.name} id={top.agent_id} /><Crown size={16} aria-hidden="true" className="t69-crown" /></span>
+              <span className="tp-grow"><small>Top agent {pw}</small><b>{top.name}</b>
+                <span className="t69-top-line"><b className="tp-money">{ap(top.ap)}</b> AP · <span className="tm-mono">{top.sales}</span> {top.sales === 1 ? 'sale' : 'sales'}</span></span>
+            </> : <span className="tp-grow"><small>Top agent {pw}</small><b>Nobody yet</b><span className="t69-top-line">The first sale {pw === 'all time' ? '' : pw + ' '}takes the crown.</span></span>}
+          </div>
+        </div>
+        {tot.noAp > 0 && <p className="t69-noap" data-no-ap={tot.noAp}><b className="tm-mono">{tot.noAp}</b> {tot.noAp === 1 ? 'sale has' : 'sales have'} no AP yet, so {tot.noAp === 1 ? 'it counts' : 'they count'} as $0. Agents add it from the lead.</p>}
       </section>
 
       {listen.on && (
@@ -187,14 +218,14 @@ function TeamBody({ page, phone }) {
 
       {tab === 'agents' && (
         <section className="fx-tile t59-sec t59-agents" aria-labelledby="t59-agents-h" data-tab="agents">
-          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t59-agents-h">Agents</h2><p>Live now. Appointments, sales, AP and Dialer hours are this week. Tap an agent for more.</p></span></header>
+          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t59-agents-h">Agents</h2><p>Status is live. Appointments, sales and AP are {pw}; Dialer hours this week. Tap an agent for more.</p></span></header>
           {agents.length === 0 ? <Empty title="No agents yet" sub="Tap Invite agents to bring your first one on." /> : phone ? (
             <ul className="tp-list t59-cards">{agents.map(a => (
               <li key={a.agent_id}>
                 <button type="button" className="fx-mrow t59-card" onClick={() => setOpenId(a.agent_id)} aria-label={`${a.name}, ${liveOf(a.status).word}. Open their numbers`} data-agent={a.agent_id}>
-                  <Avatar name={a.name} />
+                  <Avatar name={a.name} id={a.agent_id} />
                   <span className="tp-grow"><b>{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}</b>
-                    <small><span className="tm-mono">{a.calls_today}</span> calls today · <span className="tm-mono">{a.week?.appointments ?? 0}</span> appts · <span className="tm-mono">{a.week?.sales ?? 0}</span> sales · <span className="tp-money">{ap(a.week?.ap)}</span> AP</small></span>
+                    <small><span className="tm-mono">{a.calls_today}</span> calls today · <span className="tm-mono">{a[period]?.appointments ?? 0}</span> appts · <span className="tm-mono">{a[period]?.sales ?? 0}</span> sales · <span className="tp-money">{ap(a[period]?.ap)}</span> AP</small></span>
                   <LiveChip a={a} />
                 </button>
               </li>
@@ -205,11 +236,11 @@ function TeamBody({ page, phone }) {
                 <thead><tr><th scope="col">Agent</th><th scope="col">Status</th><th scope="col">Calls today</th><th scope="col">Appointments</th><th scope="col">Sales</th><th scope="col">AP</th><th scope="col">Dialer hours</th></tr></thead>
                 <tbody>{agents.map(a => (
                   <tr key={a.agent_id} data-agent={a.agent_id} data-status={a.status} className="t65-row" onClick={() => setOpenId(a.agent_id)}>
-                    <th scope="row"><button type="button" className="t59-who" onClick={e => { e.stopPropagation(); setOpenId(a.agent_id) }}><Avatar name={a.name} /><span>{a.name}</span>{a.you && <Chip tone="blue">You</Chip>}</button></th>
+                    <th scope="row"><button type="button" className="t59-who" onClick={e => { e.stopPropagation(); setOpenId(a.agent_id) }}><Avatar name={a.name} id={a.agent_id} /><span>{a.name}</span>{a.you && <Chip tone="blue">You</Chip>}</button></th>
                     <td><LiveChip a={a} /></td>
                     <td className="tm-mono">{a.calls_today}</td>
-                    <td className="tm-mono">{a.week?.appointments ?? 0}</td><td className="tm-mono">{a.week?.sales ?? 0}</td>
-                    <td className="tp-money">{ap(a.week?.ap)}</td><td className="tm-mono">{hrs(a.dialer_minutes_week)}</td>
+                    <td className="tm-mono">{a[period]?.appointments ?? 0}</td><td className="tm-mono">{a[period]?.sales ?? 0}</td>
+                    <td className="tp-money">{ap(a[period]?.ap)}</td><td className="tm-mono">{hrs(a.dialer_minutes_week)}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -220,16 +251,30 @@ function TeamBody({ page, phone }) {
 
       {tab === 'board' && (
         <section className="fx-tile t59-sec t59-board" aria-labelledby="t59-board-h" data-tab="board">
-          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t59-board-h">Leaderboard</h2><p>AP this month</p></span></header>
-          {board.length === 0 ? <Empty title="Nobody yet" sub="Agents show here once they join." /> : (
-            <ol className="t59-rank">{board.map(a => (
-              <li key={a.agent_id} className={a.rank <= 3 ? `is-top is-${a.rank}` : ''} data-rank={a.rank}>
-                <span className="t59-n tm-mono">{a.rank}</span><Avatar name={a.name} />
-                <span className="tp-grow"><b>{a.name}</b><small><span className="tm-mono">{a.month?.sales ?? 0}</span> {a.month?.sales === 1 ? 'sale' : 'sales'}</small></span>
-                <b className="tp-money">{ap(a.month?.ap)}</b>
-              </li>
-            ))}</ol>
-          )}
+          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t59-board-h">Leaderboard</h2><p>AP {pw}. Ties go to more sales.</p></span></header>
+          {board.length === 0 ? <Empty title="Nobody yet" sub="Agents show here once they join." /> : <>
+            {/* P1169: the podium: 2nd left, 1st in the middle (tallest), 3rd right; 4th and below as a list */}
+            <div className={`t69-podium is-${stand.stand.length}`} data-podium={stand.stand.length}>
+              {stand.stand.map(a => (
+                <div key={a.agent_id} className={`t69-step is-${a.rank}`} data-rank={a.rank}>
+                  <span className="t69-step-av">{a.rank === 1 && <Crown size={20} aria-hidden="true" className="t69-crown" />}<Avatar name={a.name} id={a.agent_id} /></span>
+                  <b className="t69-step-name">{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}</b>
+                  <b className="tp-money t69-step-ap">{ap(a.ap)}</b>
+                  <small><span className="tm-mono">{a.sales}</span> {a.sales === 1 ? 'sale' : 'sales'}</small>
+                  <span className="t69-block" aria-label={`Place ${a.rank}`}><b className="tm-mono">{a.rank}</b></span>
+                </div>
+              ))}
+            </div>
+            {stand.rest.length > 0 && (
+              <ol className="t59-rank t69-rest" start={4}>{stand.rest.map(a => (
+                <li key={a.agent_id} data-rank={a.rank}>
+                  <span className="t59-n tm-mono">{a.rank}</span><Avatar name={a.name} id={a.agent_id} />
+                  <span className="tp-grow"><b>{a.name}</b><small><span className="tm-mono">{a.sales}</span> {a.sales === 1 ? 'sale' : 'sales'}</small></span>
+                  <b className="tp-money">{ap(a.ap)}</b>
+                </li>
+              ))}</ol>
+            )}
+          </>}
         </section>
       )}
 

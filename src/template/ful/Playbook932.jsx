@@ -5,6 +5,7 @@ import { pathFor, openState, doItNow, hoursLine, METHOD, ACTION_WORD, VIA_WORD, 
 import { normalizeName } from '../../lib/carriers.js'
 import { usePlaybookState, playbookActions } from './playbook932Store'
 import { sampleNowMs } from './data'
+import { Select } from '../Select'
 import './playbook932.css'
 
 // P932 — the path of least resistance, on the VA's call panel (Brayden, Nov 9 22:32): the system already knows how
@@ -134,7 +135,7 @@ export function PlaybookEditor({ carrierKey, name: initialName, action: initialA
         {f.method !== 'check' && <Field label="Form (if any)"><input value={f.form} onChange={up('form')} placeholder="Form name and number" /></Field>}
         {f.method !== 'check' && <Field label="Form link" hint="Public PDF or page, if there is one"><input value={f.url} onChange={up('url')} placeholder="https://" inputMode="url" /></Field>}
         {f.method === 'esign' && <div className="pb-two">
-          <Field label="Send by"><select value={f.via} onChange={up('via')}>{['fax', 'email', 'upload'].map(v => <option key={v} value={v}>{VIA_WORD[v]}</option>)}</select></Field>
+          <Field label="Send by"><Select label="Send by" value={f.via} onChange={v => setF({ ...f, via: v })} options={['fax', 'email', 'upload'].map(v => ({ value: v, label: VIA_WORD[v] }))} /></Field>
           <Field label={f.via === 'fax' ? 'Fax number' : f.via === 'email' ? 'Email' : 'Upload page'}><input value={f.to} onChange={up('to')} /></Field>
         </div>}
         <Field label="Client needs ready" hint="One per line"><textarea rows={3} value={f.have} onChange={up('have')} /></Field>

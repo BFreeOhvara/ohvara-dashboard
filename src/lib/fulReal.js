@@ -6,7 +6,7 @@ import { clockOf, dateOf, zoneOf, blockTime } from './callSlots.js'
 
 // P1001: each agent's avatar colour comes from their user id, so the VA sees the colour the agent sees on their own
 // portal. Remember name -> id as the agents load; returns the name.
-const seen = (id, name) => { rememberPerson(id, name); return name }
+const seen = (id, name, color = null) => { rememberPerson(id, name, color); return name }
 
 export const DEFAULT_TZ = 'America/Chicago'
 const DAY = 864e5
@@ -126,7 +126,7 @@ export function toThreads(threads, messages, me, nowMs, tz = DEFAULT_TZ) {
   const by = new Map()
   for (const m of messages || []) { if (!by.has(m.policy_id)) by.set(m.policy_id, []); by.get(m.policy_id).push(m) }
   return (threads || []).map(t => ({
-    id: t.policy_id, client_id: t.policy_id, agent_id: t.agent_id, agent: seen(t.agent_id, t.agent_name) || 'Agent', unread: t.unread_count || 0,
+    id: t.policy_id, client_id: t.policy_id, agent_id: t.agent_id, agent: seen(t.agent_id, t.agent_name, t.agent_avatar_color) || 'Agent', unread: t.unread_count || 0,
     name: `${t.client_first_name || ''} ${t.client_last_name || ''}`.trim() || 'Client', last_at: t.last_at,
     messages: (by.get(t.policy_id) || []).slice().sort((a, b) => ms(a.created_at) - ms(b.created_at))
       .map(m => ({ id: m.id, from: m.sender_id === me ? 'me' : m.sender_role === 'agent' || !m.sender_role ? 'agent' : 'team', who: m.sender_name || '', text: m.body, at: whenText(m.created_at, nowMs, tz) })),
@@ -173,7 +173,7 @@ export function toPay({ cancels = [], payouts = [], rateCents = null, account = 
 // a VA can't book an agent whose licence we can't see.
 export function toAgents(roster, clients = []) {
   return (roster || []).map(a => ({
-    id: a.id, name: seen(a.id, a.full_name) || 'Agent', city: '', states: null, hours: 'Hours not connected yet', duty: false, tz: DEFAULT_TZ, open: 540, close: 1080, days: [1, 2, 3, 4, 5], appt: null,
+    id: a.id, name: seen(a.id, a.full_name, a.avatar_color) || 'Agent', city: '', states: null, hours: 'Hours not connected yet', duty: false, tz: DEFAULT_TZ, open: 540, close: 1080, days: [1, 2, 3, 4, 5], appt: null,
     clients: clients.filter(c => c.agent_id === a.id).length, real: true,
   }))
 }

@@ -29,6 +29,7 @@ import { LANES, LANE_TONE, LANE_FROM, laneOfLead, leadMatches } from './p1002'
 import './p1002.css'
 import './p1015.css'
 import { useEdgeFade } from './useEdgeFade'
+import { SaleLine } from '../Sale1169'
 
 // P967 — Leads: a sliding highlight in each lane's colour, a one-line hint, and every lead a full card in its colour.
 // P1002: the lanes are the desktop's five (Booked · No show · Follow up · Not interested · Sold); live calls and imported
@@ -290,6 +291,7 @@ function LeadScreen({ id }) {
       </div>
 
       <NoShowUndo lead={lead} />
+      {lead.stage === 'sold' && <SaleLine lead={lead} compact />}
       {why && status !== 'no_show' && <p className="ma-card-note ma-lock" data-locked="results"><Lock size={14} aria-hidden="true" />{why}</p>}
       {task && (
         <DeedstoneCallButton target={targetOf('lead', lead)} className="ma-nudge is-apricot ma-press" onCall={() => callBack(lead.id)}>

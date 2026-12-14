@@ -70,7 +70,8 @@ export function thisMonth({ fresh = null, servicing = null, teamFee = null, next
   const on = nextBill ? `On ${nextBill}` : 'Each month'
   if (fresh) lines.push({ key: 'fresh', label: 'Fresh leads', amount: fresh.paidByTeam ? null : fresh.monthly, when: fresh.nextBill ? `On ${fresh.nextBill}` : on, team: fresh.paidByTeam ? team : '' })
   if (servicing) lines.push({ key: 'servicing', label: 'Servicing', amount: servicing.paidByTeam ? null : servicing.monthly, when: servicing.nextBill ? `On ${servicing.nextBill}` : on, team: servicing.paidByTeam ? team : '' })
-  if (teamFee) lines.push({ key: 'team_fee', label: 'Team fee', amount: teamFee.monthly, when: on })
+  // P1169: "Team fee" said nothing to Brayden. It's the agency owner's fee, and what it buys is named.
+  if (teamFee) lines.push({ key: 'team_fee', label: 'Agency fee', amount: teamFee.monthly, when: `${on} · gives everyone on your team agency prices` })
   const bill = lines.reduce((t, l) => t + (l.amount || 0), 0)
   if (fresh && !fresh.paused) lines.push({ key: 'spend', label: 'Lead spend + booking desk', amount: fresh.spendMonth, when: 'Charged each night, not on the bill', estimate: true })
   const total = lines.reduce((t, l) => t + (l.amount || 0), 0)

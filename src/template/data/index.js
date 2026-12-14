@@ -570,8 +570,13 @@ function useActionsSample() {
         return { ...s, leads: s.leads.map(l => (l.id === id ? moved : l)), appointments: [...s.appointments.filter(a => !(a.ref === id && a.label === 'Follow-up call')), appt],
           activity: log(s, appt.who, `Follow up${slot.picked ? '' : ' booked for you'}: ${whenLabel(followAt)}. They get a reminder the day before and that morning.`, 'moved') }
       }
-      return { ...s, leads: s.leads.map(l => (l.id === id ? applyMove(l, stage, extra, SAMPLE_NOW) : l)), activity: log(s, `${lead.first_name} ${lead.last_name}`, `Moved to ${STAGES[stage].label}.`, 'moved') }
+      // P1169: Sold keeps its sale (AP, carrier, product) on the lead.
+      const sale = stage === 'sold' && extra.sale ? { sale: extra.sale } : null
+      return { ...s, leads: s.leads.map(l => (l.id === id ? { ...applyMove(l, stage, extra, SAMPLE_NOW), ...sale } : l)), activity: log(s, `${lead.first_name} ${lead.last_name}`, `Moved to ${STAGES[stage].label}.`, 'moved') }
     }),
+    // P1169: the AP of a sale, changed later (from the lead, or a client submitted without a lead).
+    setSale: (id, sale) => { set(s => ({ ...s, leads: s.leads.map(l => (l.id === id ? { ...l, sale } : l)) })); return true },
+    setClientSale: (id, sale) => { set(s => ({ ...s, clients: s.clients.map(c => (c.id === id ? { ...c, sale } : c)) })); return true },
     // P878: nobody texts a lead by hand. A call task from the automatic replier closes when the agent calls back.
     callBack: id => set(s => ({ ...s, leads: s.leads.map(l => (l.id === id ? closeCallTask(l, SAMPLE_NOW) : l)) })),
     // No-show with a short Undo (N-C-45): the lead keeps a copy of itself until the rebook text goes.
@@ -776,7 +781,7 @@ function useActionsSample() {
     readThread: threadId => set(s => ({ ...s, threads: s.threads.map(t => (t.id === threadId ? { ...t, unread: 0 } : t)) })),
     // P868: form is lib submitModel buildSubmission (phone in E.164; booking = the call booked with it, or null).
     // P873: a sale picked from one of the agent's leads (form.linked) moves that lead to Sold and makes it a client.
-    submitSale: form => set(s => ({ ...s, submitted: s.submitted + 1, sales: [...(s.sales || []), form], leads: form.linked?.kind === 'lead' ? s.leads.map(l => (l.id === form.linked.id ? soldToClient(l) : l)) : s.leads, activity: log(s, form.name || 'New client', form.booking ? `Sale submitted for servicing. Call booked for ${form.booking.time} (their time)${form.booking.va ? ` with ${form.booking.va}` : ''}.` : 'Sale submitted for servicing.', 'client') })),
+    submitSale: form => set(s => ({ ...s, submitted: s.submitted + 1, sales: [...(s.sales || []), form], leads: form.linked?.kind === 'lead' ? s.leads.map(l => (l.id === form.linked.id ? { ...soldToClient(l), ...(form.sale?.ap ? { sale: form.sale } : null) } : l)) : s.leads, activity: log(s, form.name || 'New client', form.booking ? `Sale submitted for servicing. Call booked for ${form.booking.time} (their time)${form.booking.va ? ` with ${form.booking.va}` : ''}.` : 'Sale submitted for servicing.', 'client') })),
     // P891: clients the agent brought in (rows = lib/bookImport checkRow(...).row, only the ok ones). Each is Added
     // with a welcome call on the team's list; big imports spread over days (sample: 25 a day).
     addClients: rows => set(s => {

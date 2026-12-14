@@ -22,6 +22,7 @@ import { EMPTY_SUBMIT, EMPTY_SPOUSE, NEEDED, TIMES, DRAFT_DAYS, missingFields, b
 import { ordinal } from '../../lib/clientCheck.js'
 import '../submit923.css'
 import { CLIENT_LINE_WORDS, CONTACT_NAME, fill } from '../../lib/clientLine'
+import { apOf, apWords, PRODUCT_CHOICES } from '../saleAp1169.js'
 
 // P843: Submit a policy, built out in the shell design. Three clear steps (the client, the policy, review) with a
 // live summary beside them. P868: the phone formats itself and saves as E.164, the state is a dropdown, the carrier
@@ -46,7 +47,7 @@ function AutoBooked({ state, city, window: win }) {
 }
 const STEPS = [
   { key: 'client', label: 'The client', sub: 'Who you sold to', Icon: User, needs: ['name', 'phone', 'city', 'state', 'licence', 'booking'] },
-  { key: 'policy', label: 'The policy', sub: 'Carrier, draft day, before we call', Icon: ShieldCheck, needs: ['carrier', 'draftDay', 'premium', 'replacing', 'oldCarrier', 'oldDraftDay', 'spouse'] },
+  { key: 'policy', label: 'The policy', sub: 'Carrier, draft day, before we call', Icon: ShieldCheck, needs: ['carrier', 'draftDay', 'premium', 'ap', 'replacing', 'oldCarrier', 'oldDraftDay', 'spouse'] },
   { key: 'review', label: 'Review', sub: 'Check and submit', Icon: ClipboardCheck, needs: [] },
 ]
 const NEXT = [
@@ -74,7 +75,7 @@ function Steps({ at, done, onPick }) {
 function Review({ f, onEdit }) {
   const rows = [
     ['client', 'The client', [['Name', f.name], ['Phone', formatPhone(f.phone)], ['Lives in', livesIn(f) || 'Not given'], [f.reach === 'book' ? 'Call booked' : 'Best time', f.reach === 'book' ? reachText(f) : f.best]]],
-    ['policy', 'The policy', [['Carrier', f.carrier], ['Draft day', f.draftDay ? `The ${ordinal(Number(f.draftDay))} of each month` : 'Not given'], ['Monthly premium', money0(f.premium)], ...(f.spouse ? [['Second insured', f.spouse.name || 'Not given']] : [])]],
+    ['policy', 'The policy', [['Carrier', f.carrier], ['Draft day', f.draftDay ? `The ${ordinal(Number(f.draftDay))} of each month` : 'Not given'], ['Monthly premium', money0(f.premium)], ['Annual premium (AP)', apOf(f.ap) ? apWords(apOf(f.ap)) : 'Not given'], ...(f.product ? [['Product', f.product]] : []), ...(f.spouse ? [['Second insured', f.spouse.name || 'Not given']] : [])]],
     // P923: what the VA reads before the first call.
     ['policy', 'Before our team calls', [['Replacing an old policy?', f.replacing == null ? 'Not answered' : f.replacing ? `Yes: ${f.oldCarrier || 'carrier not given'}${f.oldPremium ? `, ${money0(f.oldPremium)} a month` : ''}${f.oldDraftDay ? `, drafts the ${ordinal(Number(f.oldDraftDay))}` : ''}` : 'No'], ['For our team', f.notes?.trim() || 'Nothing']]],
   ]
@@ -154,7 +155,8 @@ export default function Submit() {
     if (e.key === 'Escape') setTyped(null)
   }
   const combo = shownQuery ? { role: 'combobox', 'aria-expanded': true, 'aria-controls': 'submit-matches', 'aria-autocomplete': 'list', 'aria-activedescendant': matches.length ? `submit-match-${Math.min(active, matches.length - 1)}` : undefined } : { 'aria-expanded': false }
-  const missing = missingFields(f, opts)
+  // P1169: the annual premium (AP) is required on every sale.
+  const missing = [...missingFields(f, opts), ...(apOf(f.ap) ? [] : ['ap'])]
   const bad = k => (tried || checked.includes(STEPS.findIndex(s => s.needs.includes(k)))) && missing.includes(k)
   const stepOk = i => STEPS[i].needs.every(k => !missing.includes(k))
   const next = () => {
@@ -167,6 +169,7 @@ export default function Submit() {
     const sale = buildSubmission(f, 'agent', opts)
     if (!sale) return
     sale.linked = f.linked || null
+    sale.sale = { ap: apOf(f.ap), carrier: f.carrier || null, product: f.product || null }
     const got = bookAfterSale({ who: sale.name, phone: sale.phoneShown, state: sale.state || '', city: sale.city || '', carrier: sale.carrier, window: sale.bestTime,
       exact: sale.booking ? { iso: sale.booking.iso, tz: sale.booking.tz, vaId: sale.booking.vaId } : null,
       replaces: sale.replaces ? { carrier: sale.replaces.carrier, premium: sale.replaces.premium, draftDay: sale.replaces.draftDay } : null, note: sale.notes })
@@ -240,6 +243,10 @@ export default function Submit() {
               <Field label="Carrier" hint="Start typing: every US life carrier is listed. Not there? Type its name."><CarrierSelect invalid={bad('carrier')} value={f.carrier} onChange={v => setF({ ...f, carrier: v })} by="agent" /></Field>
               <Field label="Draft day" hint="The day of the month the premium comes out."><Select label="Draft day" invalid={bad('draftDay')} placeholder="Pick a day" value={f.draftDay} onChange={v => setF({ ...f, draftDay: v })} options={DRAFT_DAYS} /></Field>
               <Field label="Monthly premium"><input className={bad('premium') ? 'tp-danger' : ''} value={f.premium} onChange={set('premium')} inputMode="decimal" placeholder="$86.40" /></Field>
+              <Field label="Annual premium (AP)" hint={apOf(f.premium) ? `Monthly × 12 is ${apWords(apOf(f.premium) * 12)}. Your Team Leader's numbers add these up.` : 'The yearly premium, in dollars.'}>
+                <input className={bad('ap') ? 'tp-danger' : ''} value={f.ap || ''} onChange={set('ap')} inputMode="decimal" placeholder={apOf(f.premium) ? String(Math.round(apOf(f.premium) * 12)) : '$1,800'} aria-required="true" data-ap-input />
+              </Field>
+              <Field label="Product, optional"><Select label="Product" placeholder="Pick a product" value={f.product || ''} onChange={v => setF({ ...f, product: v })} options={PRODUCT_CHOICES} /></Field>
               <Field label="Policy number, if it’s issued" hint="Leave it if the carrier hasn’t issued it yet. Our team adds it."><input value={f.policyNumber} onChange={set('policyNumber')} autoComplete="off" /></Field>
             </div>
             {/* P923: one section the VA reads before the first call. Replacing is a Yes / No the agent must answer; Yes

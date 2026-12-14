@@ -74,7 +74,7 @@ function FulfillmentOnly() {
     signOut: async () => { await signOut(); navigate('/login') },
     DeleteDialog: DeleteAccountDialog,
   }), [profile?.id, profile?.full_name, signOut, navigate])
-  rememberPerson(account.id, account.name)
+  rememberPerson(account.id, account.name, profile?.avatar_color)
   return <Suspense fallback={<Spinner />}><FulfillShell account={account} /></Suspense>
 }
 
@@ -89,7 +89,7 @@ function AdminOnly() {
     signOut: async () => { await signOut(); navigate('/login') },
     DeleteDialog: DeleteAccountDialog,
   }), [profile?.id, profile?.full_name, signOut, navigate])
-  rememberPerson(account.id, account.name)
+  rememberPerson(account.id, account.name, profile?.avatar_color)
   // P855: if the shell's code can't load (a tab left open across a deploy) or the shell itself throws, show the crash panel.
   return <AdminBoundary><Suspense fallback={<Spinner />}><AdminShell account={account} /></Suspense></AdminBoundary>
 }
@@ -108,7 +108,7 @@ function OpenOnly() {
     signOut: async () => { await signOut(); navigate('/login') },
     DeleteDialog: DeleteAccountDialog,
   }), [profile?.id, profile?.full_name, signOut, navigate])
-  rememberPerson(account.id, account.name)
+  rememberPerson(account.id, account.name, profile?.avatar_color)
   if (portal.view === 'loading') return <Spinner />
   return <Suspense fallback={<Spinner />}><AgentShell account={account} /></Suspense>
 }

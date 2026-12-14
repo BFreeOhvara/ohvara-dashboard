@@ -11,6 +11,11 @@ import { showsTeamTab } from '../lib/team1120'
 import { isOn } from '../lib/agency1131.js'
 
 const at = n => new Date(Date.now() - n * 3600000).toISOString()
+// P1169: the sample team's AP by day (last 30) and by month (last 12), for the header's sparkline.
+const SAMPLE_TREND = {
+  days: Array.from({ length: 30 }, (_, i) => Math.max(0, Math.round(1800 + 1400 * Math.sin(i / 3.2) + i * 90 - (i % 6 === 0 ? 1600 : 0)))),
+  months: Array.from({ length: 12 }, (_, i) => Math.round(26000 + i * 4200 + 6000 * Math.sin(i / 1.7))),
+}
 
 // Sample numbers per agent: [week appts, week sales, week AP, month appts, month sales, month AP, dialer min this week, hours since active, on]
 const NUMBERS = {
@@ -24,11 +29,17 @@ const NUMBERS = {
   's-gus': [1, 0, 0, 4, 1, 1200, 30, 48, true],
   's-hana': [0, 0, 0, 0, 0, 0, 0, 200, false],
 }
+// P1169: today and all time from the same numbers; Fay has one sale with no AP yet (the "add AP" nudge).
+// s-own is the sample account (Dana): red = the colour her name gives the nav avatar, which has no saved colour here.
+const COLORS = { 's-own': 'red', 's-ana': 'green', 's-ben': 'yellow', 's-cara': 'red', 's-dev': 'blue', 's-eli': 'green', 's-fay': 'yellow', 's-gus': 'red', 's-hana': 'blue' }
 const row = (id, name, extra = {}) => {
   const n = NUMBERS[id] || [0, 0, 0, 0, 0, 0, 0, 2, false]
+  const noAp = id === 's-fay' ? 1 : 0
   return {
-    agent_id: id, name, on: n[8], last_active: at(n[7]), joined_at: at(24 * 12),
-    week: { appointments: n[0], sales: n[1], ap: n[2] }, month: { appointments: n[3], sales: n[4], ap: n[5] },
+    agent_id: id, name, avatar_color: COLORS[id] || null, on: n[8], last_active: at(n[7]), joined_at: at(24 * 12),
+    today: { appointments: Math.ceil(n[0] / 4), sales: n[1] ? 1 : 0, ap: n[1] ? Math.round(n[2] / n[1]) : 0, no_ap: 0 },
+    week: { appointments: n[0], sales: n[1], ap: n[2], no_ap: noAp }, month: { appointments: n[3], sales: n[4], ap: n[5], no_ap: noAp },
+    all: { appointments: n[3] * 5, sales: n[4] * 5, ap: n[5] * 5, no_ap: noAp },
     dialer_minutes_week: n[6], dialer_month: { dials: n[6] * 3, connects: Math.round(n[6] / 4), talk_secs: n[6] * 25, sold: n[4] },
     ...extra,
   }
@@ -116,13 +127,16 @@ export function useTeamPage() {
   void snap
   const a = agency.data
   const t = a?.team
+  // P1169: ?team=N shows the first N people (1 to 5 for the podium checks).
+  const only = Number(new URLSearchParams(window.location.search).get('team'))
   const data = t ? {
     team: { id: t.id, name: t.name, kind: t.kind === 'house' ? 'house' : 'agency', status: t.status },
     role: t.kind === 'house' ? 'leader' : 'owner',
     agents: [
       ...(a.roster || []).map(r => row(r.agent_id, r.owner ? (account?.name || 'You') : r.name, { leader: !!r.owner, you: !!r.owner, joined_at: r.joined_at })),
       ...state().joined,
-    ],
+    ].slice(0, only > 0 ? only : undefined),
+    trend: SAMPLE_TREND,
   } : null
   return { data, loading: false, error: null, refresh, api: SAMPLE_TEAM_API, agency, real }
 }

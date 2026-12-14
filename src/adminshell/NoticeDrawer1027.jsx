@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Drawer, useNote } from '../template/kit'
 import { noticeWhy } from './notices1027'
+import { Dropdown } from './kit'
 
 export function NoticeDrawer({ n, onClose, match, dismiss }) {
   const note = useNote()
@@ -23,12 +24,10 @@ export function NoticeDrawer({ n, onClose, match, dismiss }) {
       {n && <div className="adm-notice">
         <p className="tp-mid"><b>{n.subject || 'No subject'}</b><br /><small>{n.from}{n.parsed?.carrier ? ` · ${n.parsed.carrier}` : ''}{n.parsed?.client_name ? ` · about ${n.parsed.client_name}` : ''}</small></p>
         {n.excerpt && <pre className="adm-notice-text">{n.excerpt}</pre>}
-        <label className="tp-field"><span>Which client is it?</span>
-          <select value={pick} onChange={e => setPick(e.target.value)}>
-            <option value="">Pick one of {n.agent?.split(' ')[0] || 'the agent'}{'’'}s clients</option>
-            {(n.policies || []).map(p => <option key={p.id} value={p.id}>{p.name}{p.carrier ? ` · ${p.carrier}` : ''}{p.number ? ` · ${p.number}` : ''}</option>)}
-          </select>
-        </label>
+        <div className="tp-field"><span>Which client is it?</span>
+          <Dropdown label="Which client is it?" value={pick} onChange={setPick} placeholder={`Pick one of ${n.agent?.split(' ')[0] || 'the agent'}’s clients`}
+            options={(n.policies || []).map(p => ({ value: p.id, label: p.name, sub: [p.carrier, p.number].filter(Boolean).join(' · ') || undefined }))} />
+        </div>
         <label className="tp-field"><span>Payment due date (if the notice says)</span><input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
       </div>}
     </Drawer>

@@ -1,5 +1,6 @@
 import { Globe2, UserCheck } from 'lucide-react'
 import { ZONE_CHOICES, zoneAbbr, timeLines, slotOptions } from '../../../lib/callSlots'
+import { Select } from '../../Select'
 
 // P1002 — the phone's booking-time picker: the desktop SlotPick (src/template/SlotPick.jsx) as chips. Same slots (lib/callSlots
 // vaSlots / agentSlots), same rules: times are the client's, a Taken one can't be picked, the zone is asked only when
@@ -18,13 +19,10 @@ export function SlotChooser({ days, day, onDay, slots, value, onPick, zone, plac
       {!zone.auto && (zone.resolving
         ? <p className="ma-hint va-slots-wait" aria-live="polite"><Globe2 size={14} aria-hidden="true" />Finding their time zone{place ? ` from ${place}` : ''}…</p>
         : (
-          <label className="va-field va-field-sel"><span>Client&apos;s time zone</span>
-            <select value={zone.manual || ''} onChange={e => { zone.pick(e.target.value); onPick('') }} aria-invalid={!zone.tz}>
-              <option value="">Pick their time zone</option>
-              {ZONE_CHOICES.map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
-            </select>
+          <div className="va-field va-field-sel"><span>Client&apos;s time zone</span>
+            <Select label="Client's time zone" placeholder="Pick their time zone" invalid={!zone.tz} value={zone.manual || ''} onChange={v => { zone.pick(v); onPick('') }} options={ZONE_CHOICES} />
             <small>{place ? `We couldn't tell the zone from ${place}.` : 'We need their city and state to tell the zone.'} Ask them, then pick it.</small>
-          </label>
+          </div>
         ))}
       <p className="ma-cap">Day</p>
       <div className="va-chips va-dayscroll" role="radiogroup" aria-label="Day">

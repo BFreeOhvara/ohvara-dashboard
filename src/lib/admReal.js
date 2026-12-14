@@ -55,7 +55,7 @@ export function fmtPhone(p) {
   return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : (p || '')
 }
 // P1001: every real agent / VA / admin the admin side loads is remembered by id, so their avatar is their colour.
-const nameOf = p => { const n = personName(p?.full_name); rememberPerson(p?.id, n); return n }
+const nameOf = p => { const n = personName(p?.full_name); rememberPerson(p?.id, n, p?.avatar_color); return n }
 
 // ── people ───────────────────────────────────────────────────────────────────
 const PLAN_KEYS = new Set([...PRICES.tiers.map(t => t.key), 'servicing'])

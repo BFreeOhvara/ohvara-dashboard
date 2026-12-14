@@ -18,6 +18,7 @@ import { stagesOf, dateWord } from '../../lib/clientStages.js'
 import { StageBlock } from '../Stages911'
 import '../p899.css'
 import { CheckTip } from '../CheckTip'
+import { SaleLine } from '../Sale1169'
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
 // (Working, Needs attention, Protected; Closed behind a switch) and once a month confirms it's still on the books.
@@ -205,6 +206,9 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
         {st !== 'closed' && <button type="button" className="tp-btn ov-ghost" onClick={() => setAppLink(true)}><Send size={14} aria-hidden="true" />Send app link</button>}
         {st !== 'closed' && !c.fixing && !due && onLapsed && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}
       </>}>
+      {/* P1169: the sale's AP: on the lead it came from, else on the client (submitted without a lead). Not for a
+          book the agent added. */}
+      {from?.stage === 'sold' ? <SaleLine lead={from} /> : !c.added && <SaleLine client={{ id: c.id, name, sale: c.sale || null }} />}
       {due && (
         <section className="fx-blk fx-attn ck-ask">
           <header><h3><CalendarCheck size={16} aria-hidden="true" />Still on the books?</h3></header>

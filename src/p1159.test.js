@@ -25,7 +25,7 @@ test('header totals and leaderboard by AP this month', () => {
     { agent_id: 'c', name: 'Cy', month: { appointments: 0, sales: 0, ap: 0 } },
     { agent_id: 'd', name: 'Di', month: { appointments: 1, sales: 1, ap: 4000 } },
   ]
-  assert.deepEqual(teamTotals(agents), { appointments: 9, sales: 6, ap: 17000 })
+  assert.deepEqual(teamTotals(agents), { appointments: 9, sales: 6, ap: 17000, noAp: 0 })
   assert.deepEqual(leaderboard(agents).map(a => [a.rank, a.name]), [[1, 'Ben'], [2, 'Ana'], [3, 'Di'], [4, 'Cy']])
   assert.equal(ap(12400.5), '$12,401')
   assert.equal(hrs(0), '0 h')

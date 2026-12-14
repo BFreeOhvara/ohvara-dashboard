@@ -11,6 +11,8 @@ import { whenLabel, timeLabel, followReminders, clockNow } from './leadLifecycle
 import { clocksBetween } from '../lib/callSlots'
 import { laneOf } from './stages'
 import { leadText } from './leadTexts'
+import { SaleFields } from './Sale1169'
+import { apWords, blankSale, saleOf } from './saleAp1169.js'
 import './result898.css'
 
 // The status chip ([tone, words]) for the cards, the drawer, the palette and the Overview: the agent's five statuses
@@ -59,6 +61,9 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
   const { moveLead: move, markNoShow } = useSampleActions()
   const go = useNavigate()
   const [soldNote, setSoldNote] = useState('')
+  // P1169: Sold asks for the annual premium (required) + carrier and product (optional), in this same sheet.
+  const [sale, setSale] = useState(() => blankSale())
+  const [triedSale, setTriedSale] = useState(false)
   const moveLead = (id, stage, extra = {}) => { move(id, stage, lead?.hot ? { ...extra, hot: true } : extra); onSaved?.(stage) }
   const { data: appts } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
@@ -83,12 +88,14 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
   const slot = how === 'follow_up' ? slotOf(time) : null
   const times = pickDate ? FOLLOW_CLOCKS.map(c => ({ value: c, label: c, disabled: !slotOf(c)?.free, sub: slotOf(c)?.free ? undefined : 'Too close to a call, or outside your hours' })) : []
   const ready = !!how && (how !== 'follow_up' || (!!slot && slot.free !== false))
+  const saleOk = !!saleOf(sale)
   const save = () => {
     if (how === 'no_show') { markNoShow(lead.id); onClose(); return }
     if (how === 'booked') { moveLead(lead.id, 'booked'); note(`${name} moved to Booked`); onClose(); return }
     if (how === 'sold' && serve) { onClose(); go(paths.submit(lead.id), lead.hot ? { state: { lead } } : undefined); return }
-    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso } : how === 'sold' && soldNote.trim() ? { note: soldNote.trim() } : {})
-    if (how === 'sold') { setSold(true); note(`${name} marked sold`); return }
+    if (how === 'sold' && !saleOk) { setTriedSale(true); return }
+    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso } : how === 'sold' ? { sale: saleOf(sale), ...(soldNote.trim() ? { note: soldNote.trim() } : {}) } : {})
+    if (how === 'sold') { setSold(true); note(`${name} marked sold · ${apWords(saleOf(sale).ap)} AP`); return }
     note(how === 'follow_up' ? `Follow up on your calendar: ${whenLabel(slot.at)}. ${lead.first_name} gets a reminder the day before and that morning` : `${name} marked not interested`)
     onClose()
   }
@@ -100,7 +107,7 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
         footer={<button type="button" className="tp-primary fx-accent" onClick={onClose}>Done</button>}>
         <div className="rs" data-sheet="result">
           <p className="tp-mid">Nice work.</p>
-          <p className="tp-sub">{lead.first_name} stays on your Leads board under Sold.</p>
+          <p className="tp-sub">{lead.first_name} stays on your Leads board under Sold, with <b className="tp-money">{apWords(saleOf(sale)?.ap)}</b> AP. You can change it from the lead.</p>
         </div>
       </Drawer>
     )
@@ -130,7 +137,11 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
           : <p className="tp-sub">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
 
         {how === 'sold' && serve && <p className="rs-note">Next: the policy details our servicing team needs (carrier, draft day, premium). Submitting them marks {lead.first_name} Sold.</p>}
-        {how === 'sold' && !serve && <Field label="A note, optional"><textarea className="tp-input fx-ta" value={soldNote} onChange={e => setSoldNote(e.target.value)} placeholder="e.g. Term 20, $45 a month with Mutual" /></Field>}
+        {how === 'sold' && !serve && <div className="rs-more is-green" data-sold-sale>
+          <SaleFields sale={sale} onChange={setSale} bad={triedSale && !saleOk} />
+          {triedSale && !saleOk && <p className="tp-sub sl-err" role="alert">Add the annual premium in dollars, like 1,800.</p>}
+          <Field label="A note, optional"><textarea className="tp-input fx-ta" value={soldNote} onChange={e => setSoldNote(e.target.value)} placeholder="e.g. Term 20, $45 a month" /></Field>
+        </div>}
         {how === 'follow_up' && <div className="rs-more is-teal">
           <b className="rs-h">When do you call {lead.first_name} again? Optional</b>
           <div className="rs-days" role="radiogroup" aria-label="Follow up day">

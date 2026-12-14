@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PhoneIncoming, ShieldCheck, RotateCcw, Loader2, CircleAlert, ArrowRight, ExternalLink, X } from 'lucide-react'
+import { PhoneIncoming, ShieldCheck, Plus, Loader2, CircleAlert, ArrowRight, ExternalLink, X } from 'lucide-react'
 import { useSampleActions, useDataSource } from './data'
 import { Drawer, Seg, useNote } from './kit'
 import { paths } from './paths'
@@ -20,6 +20,7 @@ import './products955.css'
 import { useStartList } from './useStartList'
 import { useFreshOpen } from './useFreshOpen'
 import { FRESH_SOON, FRESH_SOON_LINE } from '../lib/freshLeads1161.js'
+import { servicingPrice, useTier } from './tier1169'
 
 // P955 — Billing → Your products: Leads, Servicing, Reactivation, in any mix. Each shows its one-liner, its price and
 // its state: On (what it costs), Not added (Add) or Ends <date> (Keep). Remove is a quiet text button with a confirm:
@@ -356,7 +357,7 @@ export function PlanProductActions({ onAdd, onManage, noServicing = false, ownFi
   return (
     <>
       {!noServicing && sv.kind === 'off' && ld.kind === 'off' && <button type="button" className="tp-btn ov-ghost" onClick={() => onAdd('servicing')} data-add="servicing"><ShieldCheck size={15} aria-hidden="true" />Add servicing</button>}
-      {rx.kind === 'off' && <button type="button" className={ownFirst ? 'tp-primary fx-accent pr-start-main' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-import="own"><RotateCcw size={ownFirst ? 16 : 15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
+      {rx.kind === 'off' && <button type="button" className={ownFirst ? 'tp-primary fx-accent pr-start-main' : 'tp-btn ov-ghost'} disabled={listBusy} onClick={startList} data-import="own"><Plus size={ownFirst ? 16 : 15} aria-hidden="true" />{picked.length ? 'Import leads' : 'Upload your own leads'}</button>}
       {ld.kind === 'on' && picked.length > 1 && canRemove(b, 'leads') && <button type="button" className="pr-quiet" onClick={() => onManage('leads')} data-manage="leads">Remove Leads</button>}
     </>
   )
@@ -425,6 +426,7 @@ export function AddLeadsCard({ compact = false, className = '' }) {
 // place until one is paid.
 export function ServicingNeeded({ page = 'submit' }) {
   const freshOpen = useFreshOpen() // P1161: no Get fresh leads while they're Coming soon
+  const price = servicingPrice(useTier()) // P1169: the price at their tier, on the button and right under it
   // P1150: Clients without Servicing is a short card, not a sales pitch: Clients is for servicing, and the policies
   // they sold already live in Leads › Sold.
   if (page === 'clients') {
@@ -433,8 +435,9 @@ export function ServicingNeeded({ page = 'submit' }) {
         <FirstRun icon={ShieldCheck} title="Clients is for servicing."
           sub="We call your clients, handle changes and save cancellations.">
           <div className="tp-row tp-wrap">
-            <StartLink product="servicing" className="tp-primary fx-accent">Add servicing</StartLink>
+            <StartLink product="servicing" className="tp-primary fx-accent">Add servicing · <span className="tp-money" data-servicing-price>{price.main}</span></StartLink>
           </div>
+          <p className="tp-sub" data-servicing-extra>{price.extra}. Cancel any time.</p>
           <Link to={`${paths.leads()}?tab=all&stage=sold`} className="tp-link" data-sold-link>Looking for policies you’ve sold? See Leads › Sold</Link>
         </FirstRun>
       </div>

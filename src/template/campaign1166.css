@@ -15,3 +15,46 @@
 .ma-glass.cw-start { padding: 14px 14px 8px; }
 .ma-glass.cw-start .ma-h2 p { margin: 2px 0 0; font-size: 12.5px; color: var(--ov-mute); }
 .ma-glass.cw-start .cw-go { padding: 10px 2px; }
+
+/* P1169 — the Get started card: welcome, three picture steps, the Dialer + Text plan and its price, two buttons. */
+.gs69 { gap: 16px; }
+.gs69-h h2 { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--ov-hi); margin: 0; }
+.gs69-h p { margin: 4px 0 0; font-size: 13.5px; color: var(--ov-mute); }
+.gs69-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gs69-step { --f: var(--sh-f-sky); --fi: var(--sh-fi-sky); position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 18px; background: color-mix(in srgb, var(--f) 55%, transparent); border: 1px solid color-mix(in srgb, var(--fi) 14%, transparent); }
+.gs69-step.is-butter { --f: var(--sh-f-butter); --fi: var(--sh-fi-butter); }
+.gs69-step.is-apricot { --f: var(--sh-f-apricot); --fi: var(--sh-fi-apricot); }
+.gs69-step b { font-size: 14.5px; font-weight: 700; color: var(--ov-hi); }
+.gs69-step small { font-size: 12.5px; color: var(--ov-mid); line-height: 1.4; }
+.gs69-ic { position: relative; width: 48px; height: 48px; margin-bottom: 6px; border-radius: 16px; display: grid; place-items: center; background: var(--f); color: var(--fi); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.gs69-ic b.tp-num { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-family: var(--font-mono); background: var(--fi); color: var(--sh-surface); box-shadow: 0 0 0 2px var(--sh-surface); }
+.gs69-arrow { position: absolute; right: -14px; top: 30px; color: var(--ov-mute); z-index: 1; background: var(--sh-surface); border-radius: 50%; }
+.gs69-plan { padding: 14px 16px; border-radius: 18px; border: 1px solid var(--ov-line); background: color-mix(in srgb, var(--bg-surface) 60%, transparent); }
+.gs69-plan-h { display: flex; align-items: center; gap: 10px; }
+.gs69-plan-h b { font-size: 15px; color: var(--ov-hi); }
+.gs69-tier { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--sh-f-sage); color: var(--sh-fi-sage); }
+.gs69-price b.tp-money { font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: var(--ov-hi); }
+.gs69-price small { font-size: 12.5px; color: var(--ov-mute); margin-left: 2px; }
+.gs69-plan ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.gs69-plan li { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; color: var(--ov-mid); }
+.gs69-plan li svg { flex: none; margin-top: 2px; color: var(--sh-fi-sage); }
+.gs69-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.gs69-acts a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+@media (max-width: 760px) {
+  .gs69-steps { grid-template-columns: minmax(0, 1fr); }
+  .gs69-step { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+  .gs69-step .gs69-ic { margin-bottom: 0; }
+  .gs69-step b { flex: 1; }
+  .gs69-step small { flex-basis: 100%; padding-left: 60px; margin-top: -10px; }
+  .gs69-arrow { display: none; }
+  .gs69-plan ul { grid-template-columns: minmax(0, 1fr); }
+}
+.gs69.is-phone .gs69-steps { grid-template-columns: minmax(0, 1fr); }
+.gs69.is-phone .gs69-step { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 12px; }
+.gs69.is-phone .gs69-step .gs69-ic { margin-bottom: 0; width: 42px; height: 42px; }
+.gs69.is-phone .gs69-step b { flex: 1; }
+.gs69.is-phone .gs69-step small { flex-basis: 100%; padding-left: 54px; margin-top: -8px; }
+.gs69.is-phone .gs69-arrow { display: none; }
+.gs69.is-phone .gs69-plan ul { grid-template-columns: minmax(0, 1fr); }
+.gs69.is-phone .gs69-acts > a { flex: 1 1 100%; justify-content: center; }
+.gs69.is-phone .gs69-h h2 { font-size: 19px; }

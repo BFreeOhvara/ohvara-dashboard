@@ -1,0 +1,14 @@
+/* P1169 — the sale's AP (Sale1169.jsx). Tokens only (DESIGN.md); money in JetBrains Mono. */
+.sl-fields { display: flex; flex-direction: column; gap: 10px; }
+.sl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .sl-two { grid-template-columns: minmax(0, 1fr); } }
+.sl-ap { display: flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line); border-radius: 12px; padding: 0 12px; background: var(--bg-surface); }
+.sl-ap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.sl-ap.tp-danger { border-color: var(--ov-red, var(--sh-fi-apricot)); }
+.sl-ap i { font-style: normal; font-family: var(--font-mono); color: var(--ov-mute); }
+.sl-ap input { flex: 1; min-width: 0; border: 0; background: none; padding: 11px 0; font-family: var(--font-mono); font-size: 16px; font-variant-numeric: tabular-nums; color: var(--ov-hi); outline: none; box-shadow: none; }
+.sl-line { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 12px; background: var(--sh-f-sage); color: var(--sh-fi-sage); font-size: 13px; }
+.sl-line b.tp-money { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sl-line.is-nudge { background: var(--sh-f-butter); color: var(--sh-fi-butter); }
+.sl-line.is-compact { padding: 6px 10px; font-size: 12.5px; }
+.sl-err { color: var(--sh-fi-apricot); }
