@@ -115,7 +115,16 @@ export default function Settings() {
   const { has, serve } = useProducts()
   const tabs = TABS.filter(([k]) => (k !== 'setup' || has('leads')) && (k !== 'email' || serve))
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(loc.search).get('tab'); return tabs.some(([k]) => k === t) ? t : 'profile' })
-  const [panel, setPanel] = useState(null)
+  // P1171: ?open=password (search's Change password) opens it; a new ?tab= / ?open= while Settings is open lands too.
+  const askedOpen = () => (new URLSearchParams(loc.search).get('open') === 'password' ? 'password' : null)
+  const [panel, setPanel] = useState(askedOpen)
+  const [seenQ, setSeenQ] = useState(loc.search)
+  if (seenQ !== loc.search) {
+    setSeenQ(loc.search)
+    const t = new URLSearchParams(loc.search).get('tab')
+    if (tabs.some(([k]) => k === t)) setTab(t)
+    if (askedOpen()) setPanel('password')
+  }
   // P1118: on real data the profile saves (save_my_profile), the sign-in email stays as it is (it's the login), and the
   // password changes for real (current one checked first).
   const real = useDataSource() === 'real'

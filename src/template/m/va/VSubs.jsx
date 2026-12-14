@@ -14,6 +14,9 @@ import { useVaNow, dayOfItem } from './useVaNow'
 import { stateOf, STATE_TONE, STATE_TAG, forLine } from './vaModel'
 import { dayWords, CLIENT_TONE } from '../appModel'
 import { clientFacts } from '../../ful/known'
+import { rank } from '../../../lib/finder.js'
+import { useTheme } from '../../../hooks/useTheme'
+import { useAccount } from '../../kit'
 
 // P975 — the small screens: Notifications (from the left, like the agent app), search, and a client.
 // P1002 — Search covers clients, booked calls, client steps and pages (the desktop palette); a client shows the whole
@@ -28,15 +31,17 @@ export function VNotif() {
 const digits = s => String(s || '').replace(/\D/g, '')
 
 // The pages a search can open, by their phone address.
+// P1171: each with the plain words people use for it, matched like the desktop search (lib/finder.js: synonyms,
+// typos, partial words), plus the theme and Sign out.
 const PAGES = [
-  { label: 'Today', go: app => app.goTab('today') },
-  { label: 'Calendar', go: app => app.goTab('calendar') },
-  { label: 'Clients', go: app => app.openSub('clients') },
-  { label: 'Schedule', go: app => app.goTab('rota') },
-  { label: 'Pay', go: app => app.openSub('pay') },
-  { label: 'Training', go: app => app.openSub('training') },
-  { label: 'Messages', go: app => app.goTab('messages') },
-  { label: 'Settings', go: app => app.openSub('settings') },
+  { label: 'Today', words: 'home overview next call dashboard', go: app => app.goTab('today') },
+  { label: 'Calendar', words: 'booked calls appointments schedule', go: app => app.goTab('calendar') },
+  { label: 'Clients', words: 'pipeline clients policies', go: app => app.openSub('clients') },
+  { label: 'Schedule', words: 'shift hours rota clock in out time off cover', go: app => app.goTab('rota') },
+  { label: 'Pay', words: 'money earnings hours payroll', go: app => app.openSub('pay') },
+  { label: 'Training', words: 'lessons learn course', go: app => app.openSub('training') },
+  { label: 'Messages', words: 'chat inbox texts', go: app => app.goTab('messages') },
+  { label: 'Settings', words: 'preferences profile account notifications pay details', go: app => app.openSub('settings') },
 ]
 
 export function VSearch() {
@@ -48,6 +53,8 @@ export function VSearch() {
   const [q, setQ] = useState('')
   const input = useRef(null)
   useNoAutoKeyboard(input) // P982: no focus on open; the keyboard only comes up when they tap the field
+  const [theme, setTheme] = useTheme()
+  const account = useAccount()
   const groups = useMemo(() => {
     const t = q.trim().toLowerCase()
     const d = digits(t)
@@ -59,9 +66,14 @@ export function VSearch() {
       .map(i => ({ id: `k-${i.ref}`, name: i.name, sub: `Booked call · ${i.time} · ${forLine(whyShort(i), i.agent)}`, Icon: PhoneCall, go: () => vc.openBrief(i) }))
     const steps = tasks.filter(x => x.due !== 'done' && !x.iso && has(`${x.name} ${String(x.kind || '').replace(/_/g, ' ')} ${KIND[x.kind] || ''}`, x.client?.client_phone))
       .map(x => ({ id: `t-${x.id}`, name: x.name, sub: `Client step · ${KIND[x.kind] || 'Step'}${x.due_text ? ` · ${x.due_text}` : ''}`, Icon: LifeBuoy, go: () => (x.client_id ? app.openSub('client', { c: x.client_id }) : app.goTab('calendar')) }))
-    const pages = PAGES.filter(p => has(p.label, '')).map(p => ({ id: `g-${p.label}`, name: p.label, sub: 'Page', Icon: LayoutGrid, go: () => p.go(app) }))
-    return [['Clients', cut(cl, 8, 20)], ['Calls and steps', cut([...calls, ...steps], 3, 10)], ['Pages', cut(pages, 6, 6)]].filter(([, rows]) => rows.length)
-  }, [clients, all, tasks, q, app, vc])
+    const acts = [
+      { label: theme === 'dark' ? 'Light mode' : 'Dark mode', words: 'dark light theme appearance mode', go: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+      ...(account?.signOut ? [{ label: 'Sign out', words: 'sign out log out logout', go: () => account.signOut() }] : []),
+    ]
+    const pages = (t ? rank([...PAGES, ...acts].map(p => ({ ...p, title: p.label })), t) : PAGES)
+      .map(p => ({ id: `g-${p.label}`, name: p.label, sub: PAGES.some(x => x.label === p.label) ? 'Page' : 'Action', Icon: LayoutGrid, go: () => p.go(app) }))
+    return [['Clients', cut(cl, 8, 20)], ['Calls and steps', cut([...calls, ...steps], 3, 10)], ['Pages and actions', cut(pages, 6, 6)]].filter(([, rows]) => rows.length)
+  }, [clients, all, tasks, q, app, vc, theme, setTheme, account])
   return (
     <SubPage title="Search" line="Clients, calls, steps and pages" big>
       <label className="va-find ma-rise"><Search size={18} aria-hidden="true" /><input ref={input} type="search" inputMode="search" placeholder="Name, phone, policy or page" aria-label="Search clients, booked calls, pages" value={q} onChange={e => setQ(e.target.value)} /></label>

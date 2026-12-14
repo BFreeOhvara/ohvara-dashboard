@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { User, Bell, Clock3, Landmark, SunMoon, Mail, LogOut, Trash2, ChevronRight, KeyRound, ArrowUpRight } from 'lucide-react'
 import { useFulSettings, useFulActions, useFulDay, useFulPay, useFulAgents, useFulShift } from '../data'
 import { ShiftLine, DayOffDrawer } from '../Shift'
@@ -71,7 +71,12 @@ export default function Settings() {
   const [saved, saveTheme] = useThemePref()
   const note = useNote()
   const account = useAccount()
-  const [tab, setTab] = useState('profile')
+  // P1171: ?tab= (search's Settings › Shift and the rest) opens that section, also while Settings is already open.
+  const loc = useLocation()
+  const asked = () => { const t = new URLSearchParams(loc.search).get('tab'); return TABS.some(([k]) => k === t) ? t : null }
+  const [tab, setTab] = useState(() => asked() || 'profile')
+  const [seenQ, setSeenQ] = useState(loc.search)
+  if (seenQ !== loc.search) { setSeenQ(loc.search); if (asked()) setTab(asked()) }
   const [panel, setPanel] = useState(null)
   const name = account.live ? account.name : s.profile.name
 

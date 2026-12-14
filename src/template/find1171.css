@@ -1,0 +1,22 @@
+/* P1171 — search finds everything. Tokens only (palette.css maps them per shell and theme). */
+
+/* "Coming soon" beside a result's name: muted, never a link colour */
+.fx-pal-tag { display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 7px; border-radius: 999px; vertical-align: 1px; font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: var(--ov-mute); background: color-mix(in srgb, var(--ov-hi) 8%, transparent); }
+.fx-pal-r.is-at .fx-pal-tag { color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); }
+/* A Team Leader's number reads as the answer: money in the mono face (tp-money), counts in tp-num */
+.fx-pal-r.is-answer [data-value] { font-weight: 700; }
+
+/* The card a search jumped to: a ring that holds, then fades. Outline, not animation, so a card's own entrance
+   animation is never replaced. */
+.ov-found { outline: 3px solid color-mix(in srgb, var(--accent, currentColor) 72%, transparent); outline-offset: 4px; scroll-margin: 96px; transition: outline-color .8s ease; }
+.ov-found.ov-found-fade { outline-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .ov-found { transition: none; } }
+
+/* The phone search (agent and VA): pages and actions above the people */
+.ma-find { display: grid; gap: 8px; margin: 4px 0 14px; }
+.ma-find-r { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border-radius: 16px; text-align: left; color: var(--ov-hi); background: color-mix(in srgb, var(--ov-hi) 5%, transparent); border: 1px solid var(--ov-line); }
+.ma-find-r .ma-find-ic { width: 32px; height: 32px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--ov-mid); background: color-mix(in srgb, var(--ov-hi) 7%, transparent); }
+.ma-find-r b { display: block; font-size: 14.5px; font-weight: 600; }
+.ma-find-r small { display: block; font-size: 12.5px; color: var(--ov-mute); }
+.ma-find-r:active { background: color-mix(in srgb, var(--ov-hi) 10%, transparent); }
+.ma-find-recent { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }

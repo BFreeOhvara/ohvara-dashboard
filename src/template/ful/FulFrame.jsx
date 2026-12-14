@@ -15,6 +15,7 @@ import { wig, still, CountUp, RollTitle, usePageSwap, usd, useExit, useKeep } fr
 import { armEntrance } from '../../adminshell/entrance'
 import { visibilityGate } from '../../adminshell/entrance'
 import Palette from '../Palette'
+import { vaIndex } from '../findIndex.js'
 import { LiveClock } from '../Clock'
 import { OhvaraMark } from '../../components/ui/OhvaraMark'
 import { isSearchKey } from '../../lib/searchKey'
@@ -56,7 +57,6 @@ import '@fontsource/urbanist/700.css'
 // rail of actions, the rolling title with three headline numbers, the photo backdrop, light and dark. Same pieces
 // (kit, motion, Palette, flow.css); VA content. Sample info only (./data), at /template/fulfillment and the real VA URLs.
 const ICONS = { overview: Home, calendar: CalendarDays, clients: Users, schedule: Clock3, pay: Wallet, training: GraduationCap }
-const PAGES = [...FUL_TABS.map(([k, label]) => ({ to: () => fp(k), label })), { to: () => fp('training'), label: 'Training' }, { to: () => fp('messages'), label: 'Messages' }, { to: () => fp('settings'), label: 'Settings' }]
 const money = usd()
 // P907: a Calendar item still to call (sample rows carry done; a real call row is open while booked).
 const openItem = k => (k.done != null ? !k.done : k.status === 'booked')
@@ -392,6 +392,13 @@ export default function FulFrame() {
     { key: 'dayoff', icon: CalendarOff, label: 'Request a day off', sub: 'Tell the team ahead of time', run: () => setPanel('dayoff') },
   ]
 
+  // P1171: what search's action rows run here, once search has closed.
+  const findActs = {
+    next: callNow, live: liveNow, log: () => setPanel('log'), dayoff: () => setPanel('dayoff'),
+    theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'), app: () => setPanel('app'), help: () => setPanel('help'), bug: () => setPanel('bug'),
+    ...(account?.signOut ? { signout: () => account.signOut() } : null),
+  }
+
   // Search: clients across every agent, booked calls and client steps, and the pages.
   const rows = useMemo(() => ({
     clients: clients.map(c => ({ id: `c-${c.id}`, name: c.name, sub: `${c.agent}'s client · ${c.carrier_name}`, hay: `${c.name} ${c.client_phone} ${c.agent} ${c.policy_number}`, go: () => fp('clients', c.id) })),
@@ -514,7 +521,8 @@ export default function FulFrame() {
         <button type="button" className="fx-btab" aria-label="More" aria-expanded={menuOn} onClick={toggleMenu}><Ellipsis size={20} aria-hidden="true" />More</button>
       </nav>
 
-      {panel === 'search' && <Palette onClose={close} pages={PAGES} rows={rows} placeholder="Search clients, booked calls, pages" />}
+      {/* P1171: pages and tabs, the + menu's calls and the rail's drawers, then clients and booked calls */}
+      {panel === 'search' && <Palette onClose={close} index={vaIndex({ theme })} acts={findActs} rows={rows} recentKey={`ov-find-recent:va:${account?.id || 'sample'}`} placeholder="Search pages, actions, clients, booked calls" />}
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <LogCall open={panel === 'log'} onClose={close} />
       <BookForAgent open={panel === 'book'} onClose={() => { close(); setBookFor(null) }} person={bookFor} key={bookFor?.key || 'any'} />

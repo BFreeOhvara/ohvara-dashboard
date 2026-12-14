@@ -18,7 +18,7 @@ import { avatarHue } from '../template/avatarHue'
 import { wig, still, CountUp, RollTitle, usePageSwap, usd, useExit, useKeep } from '../template/motion'
 import { armEntrance } from './entrance'
 import { visibilityGate } from './entrance'
-import Palette from '../template/Palette'
+import AdminFind from './AdminFind'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { isSearchKey } from '../lib/searchKey'
 import { SUPPORT_EMAIL } from '../components/auth/authUtils'
@@ -275,7 +275,19 @@ export default function AdminFrame() {
     ],
     leads: leads.map(l => ({ id: `l-${l.id}`, name: l.name, sub: `${l.agent_id ? STAGE_WORD[l.stage] : 'Not matched'} · ${l.agent || 'no agent'}`, hay: `${l.name} ${l.phone} ${l.city} ${l.agent || ''}`, go: () => ap('leads', l.id) })),
   }), [clients, agents, vas, leads])
-  const pages = [...tabs.map(([k, label]) => ({ to: () => ap(k), label })), { to: () => ap('messages'), label: 'Messages' }, { to: () => ap('settings'), label: 'Settings' }]
+  // P1171: what search's action rows run here (the + menu's adds and the rail's drawers), once search has closed.
+  const findActs = {
+    'invite-agent': () => setPanel('invite-agent'),
+    'invite-va': () => setPanel('invite-va'),
+    'invite-admin': () => setPanel('invite-admin'),
+    client: () => setPanel('client'),
+    theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    app: () => setPanel('app'),
+    help: () => setPanel('help'),
+    bug: () => setPanel('bug'),
+    bell: () => setPanel('bell'),
+    ...(account.signOut ? { signout: () => account.signOut() } : null),
+  }
 
   const appRef = useRef(null)
   useLayoutEffect(() => {
@@ -381,7 +393,8 @@ export default function AdminFrame() {
         <button type="button" className="fx-btab" aria-label="More" aria-expanded={menuOn} onClick={toggleMenu}><Ellipsis size={20} aria-hidden="true" />More</button>
       </nav>
 
-      {panel === 'search' && <Palette onClose={close} pages={pages} rows={rows} placeholder="Search clients, agents, VAs, leads, pages" />}
+      {/* P1171: pages and tabs, actions, the week's numbers, then people */}
+      {panel === 'search' && <AdminFind onClose={close} acts={findActs} rows={rows} theme={theme} />}
       <BellDrawer open={panel === 'bell'} onClose={close} onRoute={() => setPanel('route')} />
       <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={pickCreate} />
       <AddSomeone open={panel === 'invite-agent'} role="agent" onClose={close} />

@@ -120,6 +120,11 @@ function TeamBody({ page, phone }) {
   const note = useNote()
   const loc = useLocation()
   const jump = teamTabFor(new URLSearchParams(loc.search).get('tab'))
+  // P1171: ?period= (search's "Team AP this week") opens on that time filter. P1169: Today · This week · This month ·
+  // All time for the header, the Agents table and the leaderboard.
+  const rawPeriod = new URLSearchParams(loc.search).get('period')
+  const askedPeriod = PERIODS.some(([k]) => k === rawPeriod) ? rawPeriod : null
+  const [period, setPeriod] = useState(askedPeriod || 'month')
   const [tab, setTab] = useState(jump.tab)
   const [drawer, setDrawer] = useState(jump.open || null)   // 'invite' | 'settings' | null
   const [openId, setOpenId] = useState(null)                  // the agent whose drawer is open
@@ -130,7 +135,7 @@ function TeamBody({ page, phone }) {
   useEffect(() => { loadInvites() }, [loadInvites])
   // A new ?tab= (a link from elsewhere while the page is open) lands on its tab / drawer.
   const [seen, setSeen] = useState(loc.search)
-  if (seen !== loc.search) { setSeen(loc.search); setTab(jump.tab); if (jump.open) setDrawer(jump.open) }
+  if (seen !== loc.search) { setSeen(loc.search); setTab(jump.tab); if (jump.open) setDrawer(jump.open); if (askedPeriod) setPeriod(askedPeriod) }
   const { live, reread } = useAgentsLive(api)
   const listen = useListen(page, reread)
 
@@ -138,8 +143,6 @@ function TeamBody({ page, phone }) {
   const agents = withLive(d.agents || [], live)
   // P1169: one colour per person (the profile's saved avatar_color), the same here as everywhere else.
   agents.forEach(a => rememberPerson(a.agent_id, a.name, a.avatar_color))
-  // P1169: Today · This week · This month · All time for the header, the Agents table and the leaderboard.
-  const [period, setPeriod] = useState('month')
   const tot = teamTotals(agents, period)
   const board = leaderboard(agents, period)
   const stand = podium(board)

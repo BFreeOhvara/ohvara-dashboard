@@ -34,7 +34,7 @@ import { wig, still, CountUp, RollTitle, usePageSwap, usd, useExit, useKeep } fr
 import { armEntrance } from '../adminshell/entrance'
 import { visibilityGate } from '../adminshell/entrance'
 import { paths, tabOf, titleOfLayout, layoutOf, isTemplateAddress } from './paths'
-import Palette from './Palette'
+import AgentFind from './AgentFind'
 import { Select } from './Select'
 import { CallTime } from './CallTime'
 import { EMPTY_CALL_TIME, callTimeReady, callTimeText } from './callTimeModel'
@@ -90,7 +90,6 @@ const TABS = [
   { to: paths.activity, key: 'activity', label: 'Activity', icon: History },
   { to: paths.billing, key: 'billing', label: 'Billing', icon: CreditCard },
 ]
-const PAGES = [...TABS, { to: paths.messages, label: 'Messages' }, { to: paths.submit, label: 'Submit a policy' }, { to: paths.settings, label: 'Settings' }]
 
 // P1023: the bell is notifications only (Brayden's list for agents); to-dos stay on Home.
 function BellDrawer({ open, onClose }) {
@@ -471,6 +470,23 @@ export default function TemplateFrame() {
   }, [layout])
   useEffect(() => () => document.documentElement.classList.remove('fx-settled'), [])
 
+  // P1171: what search's action rows run here (the same drawers the rail and the + open). Search calls one once it has
+  // closed itself. Anything not listed goes to its address (findIndex.js).
+  const findActs = {
+    import: () => setPanel('import'),
+    addlead: () => setPanel('addlead'),
+    ...(serve ? { client: () => setPanel('client') } : null),
+    ...(canInvite(teamTab) ? { invite: () => setPanel('invite') } : null),
+    book: () => setPanel('book'),
+    live: () => { setLiveAt(null); setPanel('live') },
+    theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    app: () => setPanel('app'),
+    help: () => setPanel('help'),
+    bug: () => setPanel('bug'),
+    bell: () => setPanel('bell'),
+    ...(account.signOut ? { signout: () => account.signOut() } : null),
+  }
+
   // Ctrl/⌘K opens search from anywhere.
   useEffect(() => {
     const onKey = e => { if (isSearchKey(e)) { e.preventDefault(); setPanel(p => (p === 'search' ? null : 'search')) } }
@@ -565,7 +581,8 @@ export default function TemplateFrame() {
         <Link to={paths.settings()} className="fx-btab"><Settings size={20} aria-hidden="true" />Settings</Link>
       </nav>
 
-      {panel === 'search' && <Palette onClose={close} pages={PAGES.filter(x => !x.key || navKeys.has(x.key) || (x.key === 'team' && teamTab.show))} />}
+      {/* P1171: search finds pages, tabs, actions (they open their drawer), cards on a page, a Team Leader's numbers, people */}
+      {panel === 'search' && <AgentFind onClose={close} theme={theme} acts={findActs} />}
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <BookCall open={panel === 'book'} onClose={close} />
       {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}
