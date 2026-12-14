@@ -118,6 +118,9 @@ export function toLead(r, events = [], tz = DEFAULT_TZ) {
     wants: qa.wants || qa.goal || qa.looking_for || '', note: [...notes, ...rows.filter(e => e.summary).slice(-1).map(e => e.summary)].join('\n'), reply: lastReply ? { text: lastReply.detail?.text || lastReply.label, at: wallOf(lastReply.at, tz), seen: true, called: (events || []).some(e => e.kind === 'outcome' && e.detail?.call_back && new Date(e.at) >= new Date(lastReply.at)) } : null,
     // P952: a person from one of the agent's reactivation lists (booked or transferred by the AI).
     reactivated: qa.reactivation === true || qa.reactivation === 'true',
+    // P1011: a person from the agent's own list only becomes a lead once they texted back or the agent reached them
+    // (Dialer), so it's the agent's to mark: Sold (with AP), Follow up or Not interested, from the board too.
+    ...((qa.reactivation === true || qa.reactivation === 'true') && (stage === 'calling' || stage === 'new') ? { hot: true } : {}),
     // P1123: what they looked into. Their own list's lead type for an imported lead; our product otherwise.
     ...productOf(qa.reactivation === true || qa.reactivation === 'true' ? r.lead_type : r.coverage_type || 'mortgage_protection'),
     tries, submitted: !!r.client_policy_id, clientId: r.client_policy_id || null, fresh: false, events: rows, real: true,

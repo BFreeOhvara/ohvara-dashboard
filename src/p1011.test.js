@@ -96,3 +96,22 @@ test('migration 333: column off by default, public read, admin-only set, charge 
   assert.match(sql, /create trigger servicing_sponsor_guard before insert on public\.agency_sponsorships/)
   assert.equal((sql.match(/set search_path = public/g) || []).length, 4)
 })
+
+// Brayden (Dec 14): Mark Sold works for every agent without Servicing. A lead from the agent's own list (texted back or
+// reached on the Dialer, inbound_stage 'contacting') offers Sold on the Leads board; with no Servicing, Sold asks for
+// the AP (LeadOutcome, P1169) rather than opening Submit. The server side is migration 333's lead_result_block.
+test('Own-list lead reached on the Dialer: Sold offered, no Servicing needed', async () => {
+  const { toLead } = await import('./lib/agentReal.js')
+  const { resultsFor } = await import('./template/agentView.js')
+  const row = { lead_id: 'l1', contact_name: 'Pat Doe', phone: '+15125550101', inbound_stage: 'contacting', qualifier_answers: { reactivation: true, reactivation_channel: 'dialer' }, created_at: '2026-12-14T15:00:00Z' }
+  const lead = toLead(row, [])
+  assert.equal(lead.hot, true)
+  assert.ok(resultsFor(lead).includes('sold'))
+  const team = toLead({ ...row, qualifier_answers: {} }, [])
+  assert.equal(team.hot, undefined, 'a lead our team works is unchanged')
+  const sold = toLead({ ...row, inbound_stage: 'sold', outcome: 'sold' }, [])
+  assert.equal(sold.hot, undefined, 'a sold one stays final')
+  const sheet = read('./template/LeadOutcome.jsx')
+  assert.match(sheet, /how === 'sold' && !serve && <div className="rs-more is-green" data-sold-sale>/)
+  assert.doesNotMatch(read('../supabase/migrations/331_p1169_sale_ap.sql').split('create or replace function public.lead_mark_sold')[1].split('$$;')[0], /servic/i)
+})
