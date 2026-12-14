@@ -3,17 +3,21 @@
 // migration 329). Sample mode: the sample's products (?products=) and Dialer (?dialer=none), and sample weeks.
 import { useEffect, useState } from 'react'
 import { readCampaignWeeks, cachedCampaignWeeks } from '../hooks/campaignReal'
-import { useDataSource, useDialerSide } from './data'
+import { useDataSource, useDialerSide, useSampleBilling } from './data'
 import { useProducts } from './useProducts'
 import { dialerOn, overviewMode, sampleWeeks, weekStats } from './campaignWeek1166.js'
 
 export function useCampaign() {
   const real = useDataSource() === 'real'
   const { has } = useProducts()
-  const { data: d } = useDialerSide().useDialer()
+  const { isLoading: billingLoading } = useSampleBilling()
+  const { data: d, loading: dialerLoading } = useDialerSide().useDialer()
   const fresh = has('leads')
   const dialer = dialerOn(d)
-  const mode = overviewMode({ fresh, dialer })
+  // P1173: until both answers are in, the mode is 'loading' (a plain card the hero's size), never 'none': that drew the
+  // "Welcome, … Let's get your first leads talking" Get started card for a beat on every visit back to Overview.
+  const pending = real && ((dialerLoading && !d) || !!billingLoading)
+  const mode = pending ? 'loading' : overviewMode({ fresh, dialer })
   const [weeks, setWeeks] = useState(() => (real ? cachedCampaignWeeks() : sampleWeeks()))
   useEffect(() => {
     if (!real || !dialer) return undefined

@@ -1,0 +1,19 @@
+/* P1173 — Overview cards keep one size whatever they show (Brayden, Dec 14: Test Agent's top row stretched far past
+   Nate's). The top row is the Get started row's height on every variant (Fresh leads, Dialer + Text, both, Get started,
+   loading): the window less 400px, never under the Get started card's own height. No fold-stretch (P867's data-fold is
+   off the Overview hero): the next row always shows below it. Long content scrolls inside its card; to-dos past two
+   also open the full list (See all). Agent shell only, like fit867.css. */
+@media (min-width: 1000px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl { grid-template-rows: max(480px, calc(100vh - 400px)) auto auto; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-main > .fx-ovl-hero,
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-side > .fx-ovl-needs { min-height: 0; height: auto; overflow: hidden; }
+}
+/* Tablet (the stacked desktop layout, 768-999px): each card a set size too. */
+@media (max-width: 999.98px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-main > .fx-ovl-hero { min-height: 480px; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .fx-ovl-side > .fx-ovl-needs { min-height: 300px; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl-needs .fx-ncards > :nth-child(n + 3) { display: none; }
+}
+.fx-ovl-seeall { flex: none; align-self: flex-start; }
+.fx-tile.fx-ovl-hero.is-loading { min-height: 480px; }

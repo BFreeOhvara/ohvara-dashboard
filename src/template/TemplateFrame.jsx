@@ -377,6 +377,7 @@ function useHeadStats(page) {
     dialer: [hotS, S(CalendarCheck, cmp.now.booked, 'booked this week'), hoursS],
     both: [hotS, booked(S), hoursS],
     none: clients.length ? [S(Users, clients.length, 'clients in your book')] : [],
+    loading: [], // P1173
   }[cmp.mode]
   return {
     overview,

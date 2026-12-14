@@ -1,3 +1,4 @@
+import { onAccountReset } from './accountScope.js'
 // P1017 (Brayden, Nov 15) — sample information is for internal test accounts only. Every real account, any role, sees
 // real data from the first second. The server decides per account (migration 279: profile_sees_sample / my_data_view):
 //   - a test account (profiles.is_test: Test Agent, Test Fulfill, the App Review logins) → sample, always (P929);
@@ -23,6 +24,8 @@ export const canPreviewReal = profile => !!profile && profile.role === 'admin' &
 // This tab's pending admin choice: shown at once while set_my_data_view saves it; cleared when the profile reloads.
 let pending = null
 const listeners = new Set()
+// P1173: one admin's pending choice is never another account's.
+onAccountReset(() => { if (pending !== null) { pending = null; listeners.forEach(l => l()) } })
 export const readView = () => pending
 export function writeView(v) {
   pending = v === 'sample' || v === 'real' ? v : null

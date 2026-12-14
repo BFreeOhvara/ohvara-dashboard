@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, useAuth } from './hooks/useAuth'
+import { scopedHash } from './lib/accountScope.js'
 import { SecretsProvider } from './contexts/SecretsContext'
 import { PortalPhoneProvider } from './contexts/PortalPhoneContext'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
@@ -33,7 +34,9 @@ import { GettingPaidRedirect } from './pages/fulfillment/MyPay'
 const qc = new QueryClient({
   // refetchOnWindowFocus off: tabbing back must be silent — fresh data
   // arrives via explicit invalidations, not a focus-triggered refetch wave.
-  defaultOptions: { queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: false } },
+  // P1173: every query's cache entry sits under the signed-in user's id (lib/accountScope.js), so one account's data
+  // can never render under another; useAuth clears the whole cache when the user changes or signs out.
+  defaultOptions: { queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: false, queryKeyHashFn: scopedHash } },
 })
 
 // The old Inbounds list URL lands on Leads, keeping ?tab=live.

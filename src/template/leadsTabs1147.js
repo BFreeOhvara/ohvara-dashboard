@@ -8,6 +8,7 @@
 import { useEffect } from 'react'
 import { useOptionalAuth } from '../hooks/authContext.js'
 import { isLeadsAddress } from './paths.js'
+import { onAccountReset } from '../lib/accountScope.js'
 
 export const LEADS_TABS = [['all', 'All leads'], ['dialer', 'Dialer'], ['campaigns', 'Message campaigns'], ['hot', 'Hot leads & live transfers']]
 // Old keys still work: Live transfers now live in the Hot leads & live transfers tab.
@@ -24,6 +25,7 @@ let kept = null
 export const readLeadsTab = uid => (kept && kept.uid === (uid || 'sample') && isLeadsTab(kept.tab) ? kept.tab : null)
 export const keepLeadsTab = (uid, k) => { kept = { uid: uid || 'sample', tab: k } }
 export const forgetLeadsTab = () => { kept = null }
+onAccountReset(forgetLeadsTab) // P1173
 // Called as Leads unmounts: by then the router has moved, so the address says whether the agent left Leads.
 export const leaveLeads = pathname => { if (!isLeadsPath(pathname)) forgetLeadsTab() }
 

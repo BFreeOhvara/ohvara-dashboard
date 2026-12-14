@@ -4,11 +4,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { payIfAsked, weeklyThen } from '../lib/payHere'
 import { makeTaken } from '../lib/dialerTaken'
+import { onAccountReset, scopeUser } from '../lib/accountScope.js'
 
 const subs = new Set()
 const bump = () => subs.forEach(f => f())
 let sessionId = null
-const taken = makeTaken() // P1172: lib/dialerTaken.js
+let taken = makeTaken() // P1172: lib/dialerTaken.js
+// P1173: the last my_dialer answer, this user's only, so a page coming back (Leads → Overview) draws the right card at
+// once instead of the "nothing on yet" Get started card while it asks again. Cleared when the account changes.
+let last = { uid: null, data: null }
+const lastFor = () => (last.uid && last.uid === scopeUser() ? last.data : null)
+onAccountReset(() => { sessionId = null; taken = makeTaken(); last = { uid: null, data: null } })
 const endReason = async id => {
   const { data, error } = await supabase.rpc('my_dialer_end_reason', { p_session: id })
   return error ? null : data
@@ -37,13 +43,17 @@ export const REAL_DIALER = {
   source: 'real',
   // fast = the Dialer page itself (every 2 s while a session is open); everywhere else once a minute (the banner).
   useDialer({ fast = false } = {}) {
-    const [s, setS] = useState({ data: null, loading: true })
+    const [s, setS] = useState(() => { const d = lastFor(); return { data: d, loading: !d } })
     const refresh = useCallback(async () => {
+      const uid = scopeUser()
       const { data, error } = await supabase.rpc('my_dialer')
+      if (uid !== scopeUser()) return // the account changed while it asked: not this user's answer
       // Not applied yet (migration 307) reads as "opens soon", never an error on the page.
       if (error) { setS({ data: { live: false, unavailable: true }, loading: false }); return }
       const v = await taken.view(data, sessionId, endReason)
+      if (uid !== scopeUser()) return
       sessionId = v.id
+      last = { uid, data: v.data }
       setS({ data: v.data, loading: false })
     }, [])
     useEffect(() => {

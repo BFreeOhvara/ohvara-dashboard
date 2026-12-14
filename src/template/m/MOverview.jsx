@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, Wallet, ShieldCheck, ChevronRight, Clock } from 'lucide-react'
 import { useSampleOverview, useSampleNeeds, useSampleLeads, useSampleClients, useSampleBilling } from '../data'
 import { Avatar } from '../kit'
+import { Sheet } from './Sheet'
 import { laneOf } from '../stages'
 import { useClientStatusOf } from '../checkSettings'
 import { clientStatus } from '../../lib/clientCheck.js'
@@ -19,6 +21,8 @@ import { targetOf } from '../../lib/deedstoneCall'
 export default function MOverview() {
   const { data: o } = useSampleOverview()
   const { data: needs } = useSampleNeeds()
+  const allNeeds = [...needs.now, ...(needs.notices || [])]
+  const [seeAll, setSeeAll] = useState(false)
   const { data: leads } = useSampleLeads()
   const { data: clients } = useSampleClients()
   const { data: bill } = useSampleBilling()
@@ -67,9 +71,14 @@ export default function MOverview() {
         )}
       </Sec>
 
+      {/* P1173: the card keeps its size: the first three, then See all opens the full list */}
       <Sec title="Needs you" to={mp.leads()} link="Leads">
-        <NeedList items={[...needs.now, ...(needs.notices || [])]} />
+        <NeedList items={allNeeds.slice(0, 3)} />
+        {allNeeds.length > 3 && <button type="button" className="mx-btn is-sm mx-seeall" onClick={() => setSeeAll(true)}>See all ({allNeeds.length})</button>}
       </Sec>
+      <Sheet open={seeAll} onClose={() => setSeeAll(false)} title="Needs you">
+        <NeedList items={allNeeds} onDone={() => setSeeAll(false)} />
+      </Sheet>
 
       {/* P955: without Leads, one small Add Leads card */}
       <AddLeadsCard className="mx-card" />

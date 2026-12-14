@@ -12,11 +12,14 @@
 //   openMethods()                                         Billing › Payment method › Change (saved cards, default, remove).
 //   payIfAsked(r, opts)                                   r.status === 'pay' → openPay, then r with status paid.
 import { useSyncExternalStore } from 'react'
+import { onAccountReset } from './accountScope.js'
 
 let state = null
 const subs = new Set()
 const emit = () => subs.forEach(f => f())
 const set = s => { state = s; emit() }
+// P1173: a payment window never stays open into another account.
+onAccountReset(() => { if (state) set(null) })
 export const usePayWindow = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => state)
 
 // Sample data only: has the sample card been "saved" by paying in the window yet (?card=none starts without one).

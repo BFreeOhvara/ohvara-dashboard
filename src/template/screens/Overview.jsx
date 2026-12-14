@@ -18,7 +18,9 @@ import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
 import { useProducts } from '../useProducts'
-import { NeedCard } from '../NeedsNow'
+import { NeedCard, NeedRows } from '../NeedsNow'
+import { Drawer } from '../kit'
+import '../p1173.css'
 import { useNeedAction } from '../needAction'
 import { laneOf, LANES } from '../stages'
 import { clientStatusOf, clientStatus } from '../../lib/clientCheck.js'
@@ -181,6 +183,8 @@ export default function Overview() {
   const weekDays = useWeekCalls()
   const weekCalls = weekDays.reduce((n, d) => n + d.list.length, 0)
   const [call, setCall] = useState(null)
+  // P1173: the to-dos card keeps its size; more than two open the full list here.
+  const [allNeeds, setAllNeeds] = useState(false)
   // P1126: the "Getting your leads live" card is gone from Overview (Settings › Your setup keeps the steps).
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has } = useProducts()
@@ -191,13 +195,17 @@ export default function Overview() {
   return (
     <div className="tp-page fx-page fx-ovl">
       <div className="fx-ovl-main">
-        {/* P867: the hero fills the window (data-fold) so the Your book / Next up / Lead mix row peeks a third */}
+        {/* P867 → P1173: the hero no longer fills the window; the top row is one fixed size (p1173.css) */}
         {/* P1166: the hero follows what the agent pays for: Fresh leads (Delivered this week), the Dialer + Text campaign
             (This week), both (one card, a switch), or nothing yet (Get started, never an empty zero chart) */}
-        {cmp.mode === 'none'
+        {/* P1173: every variant is one fixed size (p1173.css, Nate's Get started row); no fold-stretch, and while the
+            Dialer / billing answers load a plain card the same size stands in, never another variant */}
+        {cmp.mode === 'loading'
+          ? <section className="fx-tile fx-ovl-hero is-loading" style={{ '--i': 0 }} aria-label="Loading" aria-busy="true" data-mode="loading" />
+          : cmp.mode === 'none'
           ? <StartCard i={0} className="fx-ovl-hero" />
           : (
-            <Tile className="fx-ovl-hero" i={0} data-fold data-fold-next=".fx-ovl-book" data-mode={cmp.mode} data-view={view}
+            <Tile className="fx-ovl-hero" i={0} data-mode={cmp.mode} data-view={view}
               title={view === 'fresh' && cmp.mode === 'fresh' ? 'Delivered this week' : 'This week'}
               sub={view === 'fresh' ? `Your lead spend delivers about ${rangeWords(wk)} a week: booked calls and live calls` : 'Your Dialer + Text campaign'}
               to={view === 'fresh' ? paths.calendar() : `${paths.leads()}?tab=hot`} label={view === 'fresh' ? 'Open Calendar' : 'Open Hot leads & live transfers'}>
@@ -264,8 +272,12 @@ export default function Overview() {
             {needs.now.length > 0
               ? <div className="fx-ncards">{needs.now.map((r, i) => <NeedCard key={r.id} item={r} i={i} onAct={act} />)}</div>
               : <AllClear line="Leads to call back, results to mark and anything else waiting on you." />}
+            {needs.now.length > 2 && <button type="button" className="tp-btn ov-ghost sm fx-ovl-seeall" onClick={() => setAllNeeds(true)}>See all ({needs.now.length})</button>}
           </div>
         </section>
+        <Drawer open={allNeeds} onClose={() => setAllNeeds(false)} title="Your to-dos" sub={`${needs.now.length} for you`}>
+          <NeedRows items={needs.now} onAct={item => { setAllNeeds(false); act(item) }} />
+        </Drawer>
 
         <Tile className="fx-ovl-mix" i={5} title="Lead mix" sub={mixSub(countByStatus(leads))} to={paths.leads()} label="Open Leads">
           <LeadMix leads={leads} />

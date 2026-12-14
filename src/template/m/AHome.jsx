@@ -237,7 +237,10 @@ export default function AHome() {
       <AddLeadsCard className="ma-suggest" />
 
       {/* P1166: the week strip follows what the agent pays for (campaignWeek1166.js); nothing on = Get started */}
-      {cmp.mode === 'none'
+      {/* P1173: while the Dialer / billing answers load, a plain placeholder, never the Get started card */}
+      {cmp.mode === 'loading'
+        ? <div className="ma-week ma-rise" data-mode="loading" aria-busy="true" aria-label="Loading" />
+        : cmp.mode === 'none'
         ? <StartCard phone className="ma-rise" />
         : (
           <div className="ma-week ma-rise" style={rise(4)} data-mode={cmp.mode}>

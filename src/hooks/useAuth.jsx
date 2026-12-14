@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useContext } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AuthContext } from './authContext'
 import { supabase } from '../lib/supabase'
 import { stopPush } from '../lib/push'
 import { isNativeApp } from '../lib/native'
 import { SERVER_DOWN } from '../lib/serverDown'
+import { switchAccount } from '../lib/accountScope.js'
 import { fetchBotCheck } from '../lib/signupStatus'
 import {
   SESSION_LIMITS, LIMIT_KEYS, ACTIVITY_EVENTS, limitsApply, limitBroken, mustWait, ensureStamps, markLogin,
@@ -39,15 +41,22 @@ export function AuthProvider({ children }) {
   const outShown = useRef(false)
   const latest = useRef({ session: null, profile: null })
   latest.current = { session, profile }
+  // P1173: the user each profile read was for, so a slow read for the previous account can never land.
+  const profileAsk = useRef(0)
+  const qc = useQueryClient()
+  // P1173: a different user (or none) clears every cache before anything renders for them (lib/accountScope.js).
+  const scopeTo = s => switchAccount(s?.user?.id || null, { qc, db: supabase })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      scopeTo(session)
       setSession(session)
       readAal(session)
       if (session) fetchProfile(session.user.id, false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      scopeTo(session)
       setSession(session)
       // P1172: a sign-out we didn't ask for (the refresh token was revoked) asks the server why, with the old id.
       const was = mySession.current
@@ -56,6 +65,7 @@ export function AuthProvider({ children }) {
       if (session) leaving.current = false
       if (!session) {
         profileUserId.current = null
+        profileAsk.current += 1
         setProfile(null)
         setProfileLoading(false)
         setAal(null)
@@ -75,6 +85,8 @@ export function AuthProvider({ children }) {
       // tab regains visibility. Same user + profile already loaded →
       // update the session silently and touch nothing else.
       if (profileUserId.current === session.user.id) return
+      // P1173: the previous account's profile (name, role) goes at once; the loader holds until this one's is read.
+      if (profileUserId.current) { profileUserId.current = null; setProfile(null) }
       fetchProfile(session.user.id, event === 'SIGNED_IN')
     })
 
@@ -241,6 +253,9 @@ export function AuthProvider({ children }) {
     // refetches must not flip `loading` (it swaps the app for a spinner).
     const isNewUser = profileUserId.current !== userId
     if (isNewUser) setProfileLoading(true)
+    const ask = ++profileAsk.current
+    // P1173: a newer read started (another user signed in, or signed out) — this answer is someone else's now.
+    const stale = () => ask !== profileAsk.current
     try {
       // Own full row via a definer RPC — authenticated only has SELECT on
       // profiles' directory columns since migration 112. get_my_profile()
@@ -249,7 +264,12 @@ export function AuthProvider({ children }) {
         .rpc('get_my_profile')
         .maybeSingle()
 
-      if (error) {
+      if (stale()) return
+      if (data && data.id && data.id !== userId) {
+        // The token in use belongs to someone else by now: never show their profile under this user.
+        profileUserId.current = null
+        setProfile(null)
+      } else if (error) {
         console.error('[useAuth] profiles query failed:', error.code, error.message)
         profileUserId.current = null
         setProfile(null)
@@ -270,11 +290,12 @@ export function AuthProvider({ children }) {
         }
       }
     } catch (err) {
+      if (stale()) return
       console.error('[useAuth] fetchProfile threw:', err)
       profileUserId.current = null
       setProfile(null)
     } finally {
-      setProfileLoading(false)
+      if (!stale()) setProfileLoading(false)
     }
   }
 

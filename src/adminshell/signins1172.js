@@ -3,12 +3,15 @@
 // Real: admin_device_stats() (migration 334), read once per page load. Sample: made-up counts on the first agents.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { onAccountReset } from '../lib/accountScope.js'
 import { useAdmSource } from './data'
 import { sampleSignins } from './signinsWords1172'
 export { SHARING_AT, signinLine, sampleSignins } from './signinsWords1172'
 
 let cache = null
 let pending = null
+// P1173: admin data; cleared when the account changes.
+onAccountReset(() => { cache = null; pending = null })
 function load() {
   if (!pending) {
     pending = supabase.rpc('admin_device_stats').then(({ data, error }) => { cache = error ? {} : (data || {}); return cache }, () => (cache = {}))
