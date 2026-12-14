@@ -7,6 +7,7 @@ import './p878.css'
 import './p881.css'
 import { clockNow } from './leadLifecycle'
 import { useSaveStates } from './useStates'
+import { Pair } from './Pair1181' // P1181: equal side-by-side buttons
 
 // The agent's licence states (setup and Settings). P878/P881's registry check (licenceModel, src/lib/nipr.js) stays
 // built but off for launch.
@@ -66,8 +67,10 @@ export function LicenceCard() {
       <header className="fx-form-h"><h2>Licence</h2><p>Leads, bookings and live calls only come from the states you pick.{pickReady(saved) ? '' : ' Pick your states and tick the box to start leads.'}</p></header>
       <LicenceForm value={draft} onChange={setDraft} />
       <footer className="fx-form-f">
-        <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={() => setDraft(saved)}>Discard</button>
-        <button type="button" className="tp-primary fx-accent" disabled={!dirty || !ready} onClick={() => saveStates(draft.states, !!draft.licensed, draft.allLicensed)}><BadgeCheck size={15} />Save states</button>
+        <Pair>
+          <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={() => setDraft(saved)}>Discard</button>
+          <button type="button" className="tp-primary fx-accent" disabled={!dirty || !ready} onClick={() => saveStates(draft.states, !!draft.licensed, draft.allLicensed)}><BadgeCheck size={15} />Save states</button>
+        </Pair>
       </footer>
     </>
   )

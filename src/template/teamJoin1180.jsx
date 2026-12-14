@@ -5,9 +5,13 @@ import { useDataSource } from './data'
 import { useMyTeam } from './useMyTeam'
 import { useAgency } from './useAgency'
 import { TEAM } from '../hooks/teamReal'
-import { ourTeam } from '../lib/team1120'
+import { ourTeam, teamSavings } from '../lib/team1120'
+import { TEAM_PRICES, BOOK } from '../lib/priceBook'
+import { DIALER_DEFAULTS } from '../lib/dialer'
 import { AGENCY_PRICES, START_REFUSAL, money as cMoney } from '../lib/agency1131.js'
 import { StartDrawer } from './Agency1131'
+import { Pair } from './Pair1181'
+import './bill1181.css'
 
 // P1180 — the grayed Team banner (Billing, desktop and phone) for an agent on no team.
 const REQ_WORDS = 'Request sent, we’ll reach out to get you contracted'
@@ -62,13 +66,27 @@ export function useTeamJoin({ canPay = true } = {}) {
       : <button type="button" className="tp-btn ov-ghost" onClick={() => setOpen(true)} data-team-act="start"><Building2 size={15} aria-hidden="true" />{startWord}<span className="b80-price"><span className="tp-money">{cMoney(price)}</span>/mo</span></button>)
     : null
   const actions = (
-    <>
+    <Pair>
       {request
         ? <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={cancel} data-team-act="cancel">Cancel request</button>
         : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={ask} data-team-act="join"><UserPlus size={15} aria-hidden="true" />Request to join our team</button>}
       {start}
-    </>
+    </Pair>
+  )
+  // P1181: the reason to join, from the price book: our team's prices next to the public ones.
+  const team = { ...TEAM_PRICES, dialer_cents: DIALER_DEFAULTS.team_cents }
+  const pub = { dialer_cents: DIALER_DEFAULTS.public_cents, leads_monthly_cents: BOOK.tiers[0].monthly_cents, setup_fee_cents: BOOK.setup.fee_cents, servicing_cents: BOOK.servicing_only_cents }
+  const save = teamSavings(team, pub)
+  const savings = request ? null : (
+    <p className="b81-save" data-team-save>
+      <b>Team prices:</b>
+      {save.map(x => (
+        <span key={x.key} data-save={x.key}>
+          {x.now ? <>{x.label} <b className="tp-money">{x.now}</b>{x.was && <> <s className="tp-money">{x.was}</s></>}{x.note && <em>{x.note}</em>}</> : <b>{x.label}</b>}
+        </span>
+      ))}
+    </p>
   )
   const drawer = canPay ? <StartDrawer open={open} onClose={() => setOpen(false)} prev={t} card={a?.card} price={price} /> : null
-  return { line, chip, actions, drawer, request, ask, cancel, busy, startWord, canStart: !locked, openStart: () => setOpen(true), price, icon: Users }
+  return { line, chip, actions, savings, drawer, request, ask, cancel, busy, startWord, canStart: !locked, openStart: () => setOpen(true), price, icon: Users }
 }

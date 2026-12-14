@@ -11,6 +11,7 @@ import { loadBank, saveBankSettings, setBankNumber, dismissSuggestion, bankCall 
 import '../../template/team1120.css'
 import './numbers916.css'
 import './numberbank1158.css'
+import { Pair } from '../../template/Pair1181' // P1181: equal side-by-side buttons
 
 // P1158 — Admin › Numbers › Number bank (admins only; agents never see any of this). Every number we own: where it is,
 // who holds it, its calls and answer rate, and whether it's resting. Buy (search → cost → confirm), the starter set,
@@ -107,14 +108,14 @@ export function NumberBank() {
           <li key={g.id} className="fx-mrow">
             <span className="tp-grow"><b>{g.area_code ? `Area code ${g.area_code}` : g.state}{g.area_code && g.state ? ` · ${g.state}` : ''}</b>
               <small>{g.reason === 'home' ? `${g.agent || 'An agent'} is on the Dialer with no local number` : `${g.leads} uploaded leads${g.agent ? ` (${g.agent})` : ''}, no number there`} · <span className="tp-money">{usd(g.monthly_cents)}</span> a month</small></span>
-            <button type="button" className="fx-pillbtn" disabled={busy || !s.buy_live} onClick={() => setAsk({
+            <Pair sm><button type="button" className="fx-pillbtn" disabled={busy || !s.buy_live} onClick={() => setAsk({
               title: `Buy 1 number in ${g.area_code ? `area code ${g.area_code}` : g.state}?`, label: 'Buy it',
               sub: `${usd(g.monthly_cents)} a month, billed by Twilio.`,
               go: () => run(() => (real ? bankCall({ action: 'buy', ...(g.area_code ? { area_code: g.area_code } : { state: g.state }), count: 1, expect_cents: g.monthly_cents, suggestion_id: g.id })
                 : (sample = { ...sample, suggestions: sample.suggestions.filter(x => x.id !== g.id) })), `Number bought${sfx}`),
             })}><ShoppingCart size={13} aria-hidden="true" />Buy</button>
             <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => run(() => (real ? dismissSuggestion(g.id)
-              : (sample = { ...sample, suggestions: sample.suggestions.filter(x => x.id !== g.id) })), `Dismissed${sfx}`)}><X size={13} aria-hidden="true" />Dismiss</button>
+              : (sample = { ...sample, suggestions: sample.suggestions.filter(x => x.id !== g.id) })), `Dismissed${sfx}`)}><X size={13} aria-hidden="true" />Dismiss</button></Pair>
           </li>
         ))}</ul>
       </>}

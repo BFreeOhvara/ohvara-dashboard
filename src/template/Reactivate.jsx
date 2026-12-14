@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
-import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, PhoneOff, CalendarClock, Ban, BadgeCheck, Merge, Plus, PhoneOutgoing } from 'lucide-react'
+import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, Merge, Plus, PhoneOutgoing } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ModeSwitch } from './Dialer'
 import { paths } from './paths'
 import { OutcomePrompt } from './LeadOutcome'
 import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
+import { agoText, HOT_RESULTS, hotLead } from './hotList1181'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
   parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS,
@@ -21,6 +22,7 @@ import { isNativeApp } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import './p891.css'
 import './react952.css'
+import { Pair } from './Pair1181' // P1181: equal side-by-side buttons
 
 // P952 — Leads → Reactivate old leads. The agent brings a list of their own old leads (a CSV or a paste), says which
 // column is which, sees what we take off (bad numbers, duplicates, people already theirs, states they aren't licensed
@@ -288,10 +290,10 @@ export function ReactivationCards({ hot = true, empty = null }) {
       {hot && <HotLeads rx={rx} />}
       {shown.length === 0 && empty}
       {shown.length > 0 && (rx.merge || shown.some(l => l.mode && l.mode !== 'texts')) && (
-        <div className="rx-cards-bar">
+        <Pair sm className="rx-cards-bar">
           {shown.some(l => l.mode && l.mode !== 'texts') && <Link to={paths.dialer()} className="tp-btn ov-ghost sm"><PhoneOutgoing size={14} aria-hidden="true" />Open the Dialer</Link>}
           {rx.merge && mergeable && <button type="button" className="tp-btn ov-ghost sm" onClick={() => setMerging(true)}><Merge size={14} aria-hidden="true" />Merge campaigns</button>}
-        </div>
+        </Pair>
       )}
       {merging && <MergeDrawer rx={rx} lists={shown} onClose={() => setMerging(false)} />}
       {shown.length > 0 && (
@@ -303,17 +305,10 @@ export function ReactivationCards({ hot = true, empty = null }) {
   )
 }
 
-const minsAgo = iso => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
-const agoText = iso => { const m = minsAgo(iso); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
 // P1126 (Brayden, Dec 3): Hot leads are simply marked Hot. Call (or copy the number), then one of four results:
 // No answer (off Hot leads, back to the follow-up texts; a reply wanting to talk makes them hot again), Follow up (a
 // day and time on the calendar), Not interested, Sold (the one Sold flow: Submit with Servicing, else one tap). After
 // Call the card asks how it went until they pick one.
-const HOT_RESULTS = [['no_answer', 'No answer', PhoneOff], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban], ['sold', 'Sold', BadgeCheck]]
-const hotLead = h => {
-  const [first, ...rest] = String(h.name || 'Your lead').trim().split(/\s+/)
-  return { id: h.lead_id, first_name: first, last_name: rest.join(' '), phone: h.phone, state: h.state, city: h.city || '', hot: true, stage: 'hot', product: h.lead_type }
-}
 // P1147: on the Hot leads tab, empty = what shows when nobody is hot (elsewhere nothing shows).
 export function HotLeads({ rx: given, empty = null }) {
   const own = useReactivation()

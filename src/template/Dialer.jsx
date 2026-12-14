@@ -19,6 +19,7 @@ import { TEAM } from '../hooks/teamReal'
 import { listeningWords } from '../lib/team1120'
 import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
+import './p1181.css'
 
 // P1130 (Brayden, Dec 6) — the Dialer. "An agent who just turns the leads on, and we call them... once we get a pickup,
 // they just connect through... they don't have to manually type any numbers in." P1137: two lines at once (admin setting; agents never see it), the
@@ -345,9 +346,12 @@ export default function DialerPage({ phone = false }) {
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
       <DialerUsageBanner data={d} phone={false} />
-      {!d.cell && <ConnectCell onFile={onFile} onDone={refresh} />}
+      {!d.cell && !has && <ConnectCell onFile={onFile} onDone={refresh} />}
       {!has ? <Offer d={d} rx={rx} /> : <>
-        <div className="dl-top">
+        {/* P1181: the connect / verify card sits in the top row beside the hero and the calling hours (above them on
+            narrower screens and the phone). */}
+        <div className={`dl-top${d.cell ? '' : ' has-cell-card'}`}>
+          {!d.cell && <ConnectCell onFile={onFile} onDone={refresh} />}
           <section className={`fx-tile dl-hero is-${phase}`} aria-live="polite" data-phase={phase}>
             {!s ? (
               <div className="dl-start dl-swap" key="idle">

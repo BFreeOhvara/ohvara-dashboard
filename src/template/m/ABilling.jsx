@@ -8,7 +8,8 @@ import { isNativeApp } from '../../lib/native'
 import { NATIVE_BILLING_TEXT, NativeBillingNote } from '../../components/native/NativeBillingNote'
 import { useProducts } from '../useProducts'
 import { PRICES, SETTINGS } from '../../lib/priceBook.js'
-import { chargesOf } from '../billing917'
+import { chargesOf, cardWords } from '../billing917'
+import { Pair } from '../Pair1181'
 import { servicingParts, thisMonth, thisWeek, spendMonth, dayOf } from '../billing1148.js'
 import { usageOf, textsOf, usd as dUsd, shortDay, PLAN_NAME, TEXTS_SOON, weekCents, includesLine } from '../../lib/dialer.js'
 import { useMyBills } from '../useMyBills'
@@ -60,6 +61,7 @@ function PBan({ k, tone, icon, title, on, chip, line, facts, actions, children }
 
 function BillingSummary({ app, native }) {
   const { data: b } = useSampleBilling()
+  const cw = cardWords(b.card) // P1181
   const { setSpend } = useSampleActions()
   const { has, picked } = useProducts()
   const pays = useTeamPays()
@@ -147,7 +149,7 @@ function BillingSummary({ app, native }) {
             ['This week', du.line],
           ] : null}
           actions={dsub
-            ? <><button type="button" className="ma-pillbtn is-sm is-tone is-apricot ma-press" onClick={() => app.openSub('import')} data-import="own"><Upload size={16} aria-hidden="true" />Import leads</button><button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.open(paths.dialer())}><PhoneOutgoing size={16} aria-hidden="true" />Open the Dialer</button></>
+            ? <Pair block><button type="button" className="ma-pillbtn is-sm is-tone is-apricot ma-press" onClick={() => app.openSub('import')} data-import="own"><Upload size={16} aria-hidden="true" />Import leads</button><button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.open(paths.dialer())}><PhoneOutgoing size={16} aria-hidden="true" />Open the Dialer</button></Pair>
             : !native && dial && !dial.unavailable && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.open(paths.dialer())} data-add="dialer">Start</button>} />
 
         {leads ? (
@@ -201,18 +203,20 @@ function BillingSummary({ app, native }) {
             actions={teamTab.show && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.openSub('team')}><Users size={16} aria-hidden="true" />Manage</button>} />
         ) : (
           <PBan k="team" tone="butter" icon={Users} title="Team" on={false} line={join.line} chip={join.request && <span className="ma-tag">Request sent</span>}
-            actions={<>
+            actions={<Pair block>
               {join.request
                 ? <button type="button" className="ma-pillbtn is-sm ma-press" disabled={join.busy} onClick={join.cancel} data-team-act="cancel">Cancel request</button>
                 : <button type="button" className="ma-pillbtn is-sm is-tone is-butter ma-press" disabled={join.busy} onClick={join.ask} data-team-act="join"><UserPlus size={16} aria-hidden="true" />Request to join our team</button>}
               {!native && join.canStart && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()} data-team-act="start">{join.startWord}</button>}
-            </>} />
+            </Pair>}>
+            {join.savings}
+          </PBan>
         )}
       </div>
 
       <p className="ma-cap is-out">Card</p>
       <div className="ma-glass ma-list">
-        <div className="ma-row"><Sym tone="sky" icon={CreditCard} /><span className="ma-grow"><b>{b.card?.onFile === false ? 'No card' : `${b.card?.brand || 'Card'} ${b.card?.last4 || ''}`.trim()}</b><small>{b.payment?.failed ? 'Declined. Fix it to keep leads coming' : 'Shows as OHVARA LEADS'}</small></span>{!native && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()}>Update</button>}</div>
+        <div className="ma-row"><Sym tone="sky" icon={CreditCard} /><span className="ma-grow"><b>{cw.label}</b><small>{b.payment?.failed ? 'Declined. Fix it to keep leads coming' : cw.known ? 'Shows as OHVARA LEADS' : 'Added when you first pay for something'}</small></span>{!native && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()}>{cw.known ? 'Change' : 'Add card'}</button>}</div>
       </div>
 
       {rows.filter(c => !c.tonight).length > 0 && <>

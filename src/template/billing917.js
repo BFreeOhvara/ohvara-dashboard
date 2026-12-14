@@ -6,6 +6,14 @@ export function cardOf(card) {
   return { brand: card.brand || m?.[1] || 'Card', last4: card.last4 || m?.[2] || null, exp: card.exp || null }
 }
 
+// P1181 (Brayden, Dec 14): the card line says what we actually know. A card with its last 4 = "Visa ••4242"; anything
+// else (none saved, or an older account whose card we can't read) = "No card yet", with Add card.
+const capWord = w => String(w || '').replace(/^\w/, c => c.toUpperCase())
+export function cardWords(card) {
+  const f = cardOf(card)
+  return f && f.last4 ? { known: true, label: `${capWord(f.brand)} ••${f.last4}` } : { known: false, label: 'No card yet' }
+}
+
 // P917 — every charge: the nightly lead spend, the monthly plan, the setup fee, with its date, amount and status.
 // Tonight's charge comes first (scheduled, or waiting while a declined day is retried). Real data has no list yet:
 // its history rows show as paid.

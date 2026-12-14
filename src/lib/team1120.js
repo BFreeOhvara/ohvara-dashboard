@@ -112,6 +112,23 @@ export function priceRows(team, pub) {
   ]
 }
 
+// P1181 (Brayden, Dec 14) — why join our team, for the grayed Team banner on Billing: what each product costs on our
+// team next to the public price, from the price book (team = our team's prices, pub = the public ones; never typed in).
+// Each item: { key, label, now, was (struck, or null), note }. The last item is the team fee (none for our team).
+export function teamSavings(team, pub) {
+  if (!team || !pub) return []
+  const off = (t, p) => (p != null && t != null && t < p ? money(p) : null)
+  const dT = team.dialer_cents, dP = pub.dialer_cents
+  const cap = team.servicing_cap_clients
+  return [
+    { key: 'dialer', label: 'Dialer + Text', now: `${money(dT)}/week`, was: off(dT, dP), note: dP > dT ? `save ${money(dP - dT)} a week` : '' },
+    { key: 'fresh', label: 'Fresh leads', now: `${money(team.leads_monthly_cents)}/mo`, was: off(team.leads_monthly_cents, pub.leads_monthly_cents),
+      note: !team.setup_fee_cents && pub.setup_fee_cents ? 'no setup fee' : '' },
+    { key: 'serv', label: 'Servicing', now: `${money(team.servicing_cents)}${cap ? ` up to ${cap} clients` : ' flat'}`, was: off(team.servicing_cents, pub.servicing_cents), note: '' },
+    { key: 'fee', label: 'No team fee', now: '', was: null, note: '' },
+  ]
+}
+
 // The leader's coaching modes.
 export const COACH = [
   { key: 'listen', label: 'Listen', sub: 'Nobody hears you' },

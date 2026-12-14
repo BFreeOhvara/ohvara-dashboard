@@ -10,7 +10,9 @@ import { DeskInfo } from '../../components/agent/DeskInfo'
 import { deskBreakdown, monthlyEstimate, deskLines } from '../../lib/bookingDesk'
 import { bought, planOf, dailyTotal, spendOk, nightlyFor, feeWords, LEAD_FEE, PAID_MIN_DAILY, bandOf } from '../spendPlan'
 import { liveHoursText } from '../../lib/leadSplit'
-import { cardOf, chargesOf } from '../billing917'
+import { cardOf, cardWords, chargesOf } from '../billing917'
+import { Pair } from '../Pair1181'
+import '../bill1181.css'
 import '../p878.css'
 import '../p893.css'
 import '../bill910.css'
@@ -259,6 +261,15 @@ function Meter({ value, of, label, level = 'ok' }) {
   const w = of > 0 ? Math.min(1, value / of) : 0
   return <div className={`b48-meter is-${level}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value}><i style={{ '--w': w }} /></div>
 }
+// P1181: a usage line ("3 of 25 hours used this week") with its bar only when there's use to show.
+function Use({ u, what }) {
+  return (
+    <div className="b81-use" data-row={`use-${what}`}>
+      <small className="tp-num">{u.line} this week</small>
+      {u.pct > 0 && <Meter value={u.pct} of={100} label={`${u.line} this week`} level={u.level} />}
+    </div>
+  )
+}
 const paidChip = team => <Chip tone="blue">Paid by {team}</Chip>
 const stateChip = (st, on = 'On') => (st.kind === 'ending' ? <Chip tone="mute">Ends {dayWords(st.on)}</Chip> : st.kind === 'starting' ? <Chip tone="blue">From {dayWords(st.on)}</Chip> : <Chip tone="green">{on}</Chip>)
 
@@ -300,6 +311,7 @@ export default function Billing() {
   const daily = dailyTotal(b.spend)
   const unpaid = leads && n ? n.ahead.find(d => d.status === 'failed') : null
   const face = cardOf(b.card)
+  const cw = cardWords(b.card)
   const team = pays?.team || ''
   const teamPays = k => !!team && paysFor(pays, k)
   // Without Fresh leads there's no nightly lead spend: no tonight row and no lead-spend lines (P990).
@@ -378,8 +390,9 @@ export default function Billing() {
               <li data-line="plan"><span className="tp-grow"><b>{PLAN_NAME}</b><small>{week.team ? `Paid by ${week.team}` : week.status === 'past_due' ? 'Payment didn’t go through' : 'Every week'}</small></span><b className="tp-money">{week.team ? '$0' : money2(week.price)}</b></li>
               {week.extra > 0 && <li data-line="extra"><span className="tp-grow"><b>Extra this week</b><small>Added to the next weekly charge</small></span><b className="tp-money">{money2(week.extra)}</b></li>}
             </ul>
-            <Meter value={du.pct} of={100} label={`${du.line} this week`} level={du.level} />
-            {week.texting ? <Meter value={dt.pct} of={100} label={`${dt.line} this week`} level={dt.level} /> : <p className="fx-calm" data-row="texts-soon">{TEXTS_SOON}. Until then only the Dialer works.</p>}
+            {/* P1181 (Brayden, Dec 14): no bare gray bars. This week's use is written out; its bar shows once something's used. */}
+            {dial?.usage?.included > 0 && <Use u={du} what="hours" />}
+            {week.texting ? <Use u={dt} what="texts" /> : <p className="fx-calm" data-row="texts-soon">{TEXTS_SOON}. Until then only the Dialer works.</p>}
             <div className="tp-row tp-wrap"><Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} />Open the Dialer</Link></div>
           </>
         ) : (
@@ -412,10 +425,10 @@ export default function Billing() {
       {/* P1160: Payment method. No "Add card" box: Stripe saves the card when they first pay for something that renews.
           Change opens the in-portal window (saved cards, the default for renewals, add, remove). */}
       <section className="fx-tile fx-s4 bl-pay b48-card" style={{ '--i': 2 }} aria-label="Payment method" data-testid="payment-method">
-        <header className="fx-tile-h"><span className="tp-grow"><h2>Payment method</h2><p>{face ? 'Used for renewals, extra hours and texts, and lead spend' : 'Nothing saved yet'}</p></span></header>
-        {face
-          ? <p className="b48-pm" data-row="method"><CreditCard size={17} aria-hidden="true" /><b>{face.brand} <span className="tp-num">••{face.last4 || '••'}</span></b><span aria-hidden="true">·</span><button type="button" className="tp-link" onClick={openMethods} data-testid="method-change">Change</button></p>
-          : <p className="fx-calm">You pay right here when you start something. Your card is saved then, only for what renews.</p>}
+        <header className="fx-tile-h"><span className="tp-grow"><h2>Payment method</h2><p>{cw.known ? 'Used for renewals, extra hours and texts, and lead spend' : 'Nothing saved yet'}</p></span></header>
+        {/* P1181: brand + last 4 when we know them; otherwise "No card yet · Add card" (never a card with no digits) */}
+        <p className="b48-pm" data-row="method"><CreditCard size={17} aria-hidden="true" /><b className={cw.known ? 'tp-num' : undefined}>{cw.label}</b><span aria-hidden="true">·</span><button type="button" className="tp-link" onClick={openMethods} data-testid="method-change">{cw.known ? 'Change' : 'Add card'}</button></p>
+        {!face && <p className="fx-calm">You pay right here when you start something. Your card is saved then, only for what renews.</p>}
         {face && nextCharge && <div className="bl-next" data-row="next"><small>Next charge</small><b className="tp-money">{nextCharge.big}</b><span>{nextCharge.sub}</span></div>}
       </section>
 
@@ -436,10 +449,12 @@ export default function Billing() {
           ] : null}
           actions={dialHas
             ? <>
-              <button type="button" className="tp-primary fx-accent" disabled={listBusy} onClick={startList} data-import="own"><Upload size={15} aria-hidden="true" />Import leads</button>
-              {dialerOn
-                ? <Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} aria-hidden="true" />Open the Dialer</Link>
-                : dial && !dial.unavailable && <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer">Start</Link>}
+              <Pair>
+                <button type="button" className="tp-primary fx-accent" disabled={listBusy} onClick={startList} data-import="own"><Upload size={15} aria-hidden="true" />Import leads</button>
+                {dialerOn
+                  ? <Link to={paths.dialer()} className="tp-btn ov-ghost"><PhoneOutgoing size={15} aria-hidden="true" />Open the Dialer</Link>
+                  : dial && !dial.unavailable && <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer">Start</Link>}
+              </Pair>
               {rxs.kind === 'on' && canRemove(b, 'reactivation') && <button type="button" className="pr-quiet" onClick={() => manage('reactivation')} data-manage="reactivation">Remove uploaded leads</button>}
             </>
             : dial && !dial.unavailable ? <Link to={paths.dialer()} className="tp-btn ov-ghost" data-add="dialer">Start</Link> : null} />
@@ -502,10 +517,10 @@ export default function Billing() {
               { k: 'next', label: 'Next bill', value: nextBill || 'Each month' },
               { k: 'clients', label: 'Clients', value: svcP.room ? `${svcP.clients} of ${svcP.room}` : `${svcP.clients}` },
             ]}
-            actions={<>
+            actions={<Pair>
               <Link to={paths.clients()} className="tp-primary fx-accent"><Users size={15} />Your clients</Link>
               <button type="button" className="tp-btn ov-ghost" onClick={() => manage('servicing')} data-manage="servicing">{svs.kind === 'ending' ? 'Keep Servicing' : 'Manage'}</button>
-            </>}>
+            </Pair>}>
             {svcP.room && <Meter value={svcP.clients} of={svcP.room} label={`${svcP.clients} of ${svcP.room} clients`} level={svcP.clients >= svcP.room ? 'warn' : 'ok'} />}
           </Banner>
         ) : (
@@ -538,7 +553,7 @@ export default function Billing() {
               : <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /></div>}
           </Banner>
         ) : (
-          <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on={false} chip={join.chip} line={join.line} actions={join.actions} />
+          <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on={false} chip={join.chip} line={join.line} actions={join.actions}>{join.savings}</Banner>
         )}
         {!teamOn && join.drawer}
       </section>

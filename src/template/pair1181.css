@@ -1,0 +1,12 @@
+/* P1181 — side-by-side buttons are the same size (Pair1181.jsx). Columns share the widest button's width; one height;
+   the same weight and size of type. Tokens only. */
+.tp-pair { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: stretch; max-width: 100%; vertical-align: middle; }
+.tp-pair > * { width: 100%; min-width: 0; justify-content: center; text-align: center; white-space: nowrap; box-sizing: border-box; }
+/* One height and one type weight for both (the portal's buttons set fixed heights per kind, so beat them here). */
+html .tp-pair.tp-pair.tp-pair > * { height: auto; min-height: var(--pair-h, 40px); align-self: stretch; font-weight: 600; }
+.tp-pair.is-sm { --pair-h: 34px; }
+.tp-pair.is-block { display: grid; width: 100%; }
+html .tp-pair.tp-pair.tp-pair.is-block > * { min-height: 44px; }
+.tp-pair.is-block > * { white-space: normal; line-height: 1.25; }
+/* Pairs that are also a bar with its own layout (Message campaigns' Open the Dialer + Merge campaigns): keep the grid. */
+.tp-pair.rx-cards-bar { display: grid; justify-content: end; margin-left: auto; }

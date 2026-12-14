@@ -19,6 +19,7 @@ import { StageBlock } from '../Stages911'
 import '../p899.css'
 import { CheckTip } from '../CheckTip'
 import { SaleLine } from '../Sale1169'
+import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
 // (Working, Needs attention, Protected; Closed behind a switch) and once a month confirms it's still on the books.
@@ -150,10 +151,10 @@ function ClientCard({ c, i, today, settings, onLapsed }) {
         {stand.stages && <span className="sl-bar" aria-hidden="true">{stand.stages.steps.map(s => <i key={s.key} className={`is-${s.state}`} />)}</span>}
       </div>
       <div className="fx-ccard-bot ck-bot">
-        {due && <>
+        {due && <Pair sm>
           <button type="button" className="tp-primary sm fx-accent fx-over" onClick={() => answer([c], due.draft)}>Yes</button>
           <button type="button" className="tp-btn ov-ghost sm fx-over" onClick={() => answer([c], due.draft, [c.id])}>No</button>
-        </>}
+        </Pair>}
         {!due && canLapse && onLapsed && <button type="button" className="tp-btn ov-ghost sm fx-over ck-lapse" onClick={() => onLapsed(c)}>Lapsed</button>}
         <span className="tp-grow" />
         <Link to={paths.messages()} className="fx-mini fx-over" aria-label={`Message the team about ${name}`}><MessageSquare size={14} /></Link>

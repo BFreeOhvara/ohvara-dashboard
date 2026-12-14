@@ -29,6 +29,7 @@ import { StartTeamCard, TeamPaysCard } from '../Agency1131'
 import { useProducts } from '../useProducts'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
+import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P929: Settings back to the pre-P924 layout (profile card on the left, tabs on the right). Notifications is only the
 // switches; the carrier-email forwarding address that sat under it has its own Email tab, so no section is long.
@@ -41,8 +42,10 @@ const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your
 function FormFoot({ dirty, onDiscard, onSave, saveLabel = 'Save changes' }) {
   return (
     <footer className="fx-form-f">
-      <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
-      <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>{saveLabel}</button>
+      <Pair>
+        <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
+        <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>{saveLabel}</button>
+      </Pair>
     </footer>
   )
 }

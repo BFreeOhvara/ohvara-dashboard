@@ -18,6 +18,7 @@ import { PhoneInput } from '../../template/PhoneInput'
 import { ZONES } from '../words'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
+import { Pair } from '../../template/Pair1181' // P1181: equal side-by-side buttons
 
 // P849 — admin Settings on the agent page's shape: the profile card and Sign out on the left, one panel whose stretch
 // tabs switch sections. Sections: Profile, People & access (everyone with a login, as Users does today), Switches,
@@ -43,8 +44,10 @@ const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your
 function FormFoot({ dirty, onDiscard, onSave, label = 'Save changes' }) {
   return (
     <footer className="fx-form-f">
-      <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
-      <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>{label}</button>
+      <Pair>
+        <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
+        <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>{label}</button>
+      </Pair>
     </footer>
   )
 }
@@ -182,7 +185,7 @@ function Prefs() {
       <Head title="Preferences" sub="Theme, your time zone, and what also comes to your phone or email." />
       <div className="adm-set-two"><div>
       <div className="fx-form-row fx-form-sw"><div className="tp-grow"><b>Theme</b><p className="tp-sub">{THEME_NAME[look]}</p></div><Seg label="Theme" value={look} onChange={pickLook} options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }]} /></div>
-      {look !== saved && <div className="fx-form-row"><span className="tp-grow" /><button type="button" className="tp-btn ov-ghost" onClick={() => pickLook(saved)}>Discard</button><button type="button" className="tp-primary fx-accent" onClick={() => { saveTheme(look); note(`${THEME_NAME[look]} theme saved`) }}>Save theme</button></div>}
+      {look !== saved && <div className="fx-form-row"><span className="tp-grow" /><Pair><button type="button" className="tp-btn ov-ghost" onClick={() => pickLook(saved)}>Discard</button><button type="button" className="tp-primary fx-accent" onClick={() => { saveTheme(look); note(`${THEME_NAME[look]} theme saved`) }}>Save theme</button></Pair></div>}
       <DField label="Time zone" hint="The clock beside the page title and every time on the admin side."><Dropdown label="Time zone" value={s.tz} onChange={tz => { setTz(tz); note('Time zone saved') }} options={ZONES.map(([v, l, x]) => ({ value: v, label: `${l} time`, sub: x }))} /></DField>
       </div><div>
       <h3 className="lc-h">Notifications</h3>

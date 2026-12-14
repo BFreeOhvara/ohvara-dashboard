@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, PhoneIncoming } from 'lucide-react'
+import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, MessagesSquare } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings, useReactivation } from '../data'
 import { whenBoth, theirTime } from './zoneTime'
 import { CantMakeIt } from '../screens/Calendar'
 import { useNote } from '../kit'
 import { NoShowUndo } from '../LeadOutcome'
 import { FeedbackDrawer } from '../Talk'
-import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, liveFacts, notInterestedLine } from '../agentView'
-import { agentCallTask, atLabel, clockNow, timeLabel, dayLabel } from '../leadLifecycle'
+import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, notInterestedLine } from '../agentView'
+import { agentCallTask, atLabel, clockNow, timeLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
-import { ReactivationCards, HotLeads } from '../Reactivate'
-import { LiveSwitchPanel } from '../LiveToggle'
-import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import { ReactivationCards } from '../Reactivate'
+import { HotPage, CenterEmpty } from '../Hot1181'
+import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
 import DialerPage from '../Dialer'
 import '../leads1147.css'
 import { usd } from '../motion'
@@ -30,6 +30,7 @@ import './p1002.css'
 import './p1015.css'
 import { useEdgeFade } from './useEdgeFade'
 import { SaleLine } from '../Sale1169'
+import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P967 — Leads: a sliding highlight in each lane's colour, a one-line hint, and every lead a full card in its colour.
 // P1002: the lanes are the desktop's five (Booked · No show · Follow up · Not interested · Sold); live calls and imported
@@ -79,7 +80,6 @@ export default function ALeads() {
   const pinned = useMemo(() => liveCalls(leads), [leads])
   const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
   const tabN = { all: badge(leads.length), dialer: null, campaigns: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, pinned)) }
-  const noHot = openHot(hotRows).length === 0 && pinned.length === 0
   const ltabs = useRef(null)
   const lt = useEdgeFade(ltabs, [tab])
   useStretchPill(ltabs, { activeKey: tab, selector: 'button.is-on' })
@@ -99,8 +99,10 @@ export default function ALeads() {
     <div className="ma-tabpage" data-tab={tab}>
       <div className="ma-top ma-rise">
         <span className="ma-grow"><h1>Leads</h1><small>{dl.total} sent to you this week</small></span>
+        <Pair>
         {(tab === 'campaigns' || tab === 'all') && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
         {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
+        </Pair>
       </div>
 
       <div className={`ma-seg is-lanes ma-ltabs ma-rise${lt.fade}`} role="tablist" aria-label="Leads" ref={ltabs} onScroll={lt.onScroll}>
@@ -118,21 +120,16 @@ export default function ALeads() {
 
       {tab === 'campaigns' && (
         <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Message campaigns">
-          <ReactivationCards hot={false} empty={<p className="ma-empty is-box"><b>No message campaigns yet</b>Tap Import to add a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads.</p>} />
+          <ReactivationCards hot={false} empty={<CenterEmpty phone icon={MessagesSquare} title="No message campaigns yet" sub="Add a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads & live transfers."
+            action={<button type="button" className="ma-chip is-solid ma-press h81-ma-go" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import leads</button>} />} />
         </div>
       )}
 
       {/* P1161: Hot leads = text replies + live transfers (the switch, calls waiting for a result, replies, history) */}
       {tab === 'hot' && (
         <section className="ma-lpanel" role="tabpanel" aria-label="Hot leads & live transfers">
-          <div className="ma-empty is-glass ma-lswitch"><LiveSwitchPanel /></div>
-          {pinned.length > 0 && (
-            <section className="ma-live" aria-label={`Live calls, ${pinned.length}`}>
-              {pinned.map(l => <LiveCard key={l.id} l={l} />)}
-            </section>
-          )}
-          <div className="ma-embed ma-pinned"><HotLeads rx={rx} /></div>
-          {noHot && <p className="ma-empty is-box"><b>No hot leads right now</b>Replies from your text campaigns and your live transfers show here. Call them fast.</p>}
+          {/* P1181: the same pieces as the desktop (Hot1181.jsx), stacked: stat row, Live transfers, the hot list */}
+          <HotPage phone rx={rx} hotRows={hotRows} leads={leads} history={null} />
           {past.length > 0 && <>
             <p className="ma-cap is-out">Live transfer history</p>
             <ul className="ma-cards">
@@ -200,20 +197,6 @@ export default function ALeads() {
 
 // P1002: a live call, pinned above the lanes until the agent picks how it went (desktop LiveCall.jsx): what the AI
 // collected, and one button that opens the same result sheet as Mark.
-function LiveCard({ l }) {
-  const app = useApp()
-  const ringing = l.stage === 'ringing'
-  const at = liveAt(l)
-  const when = ringing ? 'Ringing now' : at ? (at.slice(0, 10) === clockNow().slice(0, 10) ? `Today, ${timeLabel(at)}` : `${dayLabel(at)}, ${timeLabel(at)}`) : 'Live call'
-  return (
-    <article className={`ma-livecard is-sky${ringing ? ' is-ringing' : ''}`} aria-label={`Live call, ${nameOf(l)}`}>
-      <header><span className="ma-livecard-k"><PhoneIncoming size={15} aria-hidden="true" />Live call</span><span className="ma-livecard-w">{ringing && <i aria-hidden="true" />}{when}</span></header>
-      <h3><Link to={paths.lead(l.id)} state={{ tab: 'leads' }}>{nameOf(l)}</Link></h3>
-      <dl>{liveFacts(l).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <button type="button" className="ma-btn is-white is-tall ma-press" onClick={() => app.markLead(l)}>How did it go?</button>
-    </article>
-  )
-}
 
 // P1002: the daily lead spend from Leads (desktop SpendDrawer): the same sliders as Billing. Sample only, nothing is
 // charged.

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, Check, X, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, Check, X, MessagesSquare, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
@@ -10,7 +10,6 @@ import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
 import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
 import { agentStatusOf, agentStatus, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, liveAt, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
-import { LiveCalls } from '../LiveCall'
 import { useResultDrag } from '../ResultDrag'
 import { canDrag, DRAG_REFUSED } from '../leadDrag'
 import { dailyTotal, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
@@ -21,9 +20,9 @@ import { paths } from '../paths'
 import '../leads873.css'
 import '../p878.css'
 import { FilterPills } from '../FilterPills'
-import { ReactivateDrawer, ReactivationCards, HotLeads } from '../Reactivate'
-import { LiveSwitchPanel } from '../LiveToggle'
-import { LEADS_TABS, useLeadsTab, badge, openHot, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import { ReactivateDrawer, ReactivationCards } from '../Reactivate'
+import { HotPage, CenterEmpty } from '../Hot1181'
+import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
 import DialerPage from '../Dialer'
 import '../leads1147.css'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
@@ -31,6 +30,7 @@ import { FreshLeadsCard } from '../FreshLeads1119'
 import { useProducts } from '../useProducts'
 import { SUPPORT_NAME } from '../support911'
 import { SaleLine } from '../Sale1169'
+import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P898: Leads as a board of the agent's five statuses (agentView.js), left to right: Booked, No show, Follow up, Not
 // interested, Sold. P924: no Closed: a lead that never reached the agent (couldn't reach, opted out, wrong number)
@@ -267,8 +267,10 @@ export default function Leads() {
         <span className="tp-grow" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
+        <Pair>
         {(tab === 'campaigns' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)} data-import-btn><Plus size={15} aria-hidden="true" />Import leads</button>}
         {tab === 'all' && has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
+        </Pair>
       </div>
 
       <section className="lc-panel" role="tabpanel" aria-label={label}>
@@ -279,7 +281,8 @@ export default function Leads() {
         {tab === 'dialer' && <div className="lc-dialer"><DialerPage /></div>}
 
         {tab === 'campaigns' && (
-          <ReactivationCards hot={false} empty={<Empty title="No message campaigns yet" sub="Import a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads." />} />
+          <ReactivationCards hot={false} empty={<CenterEmpty icon={MessagesSquare} title="No message campaigns yet" sub="Import a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads & live transfers."
+            action={<button type="button" className="tp-primary fx-accent" onClick={() => setReact(true)}><Plus size={16} aria-hidden="true" />Import leads</button>} />} />
         )}
 
         {tab === 'hot' && <HotTab rx={rx} hotRows={hotRows} leads={leads} onResult={result} />}
@@ -294,24 +297,16 @@ export default function Leads() {
   )
 }
 
-// P1161 — Hot leads: replies from text campaigns and live transfers, in one place. The Taking live transfers switch,
-// the transfers waiting for a result (ringing first), the replies, then past transfers. Empty = one empty line.
+// P1161 — Hot leads: replies from text campaigns and live transfers, in one place. P1181: rebuilt as a full page
+// (Hot1181.jsx): stat row, the Live transfers banner, everyone hot as one list, then past transfers.
 function HotTab({ rx, hotRows, leads, onResult }) {
   const pinned = liveCalls(leads)
   const past = transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a)))
-  const none = openHot(hotRows).length === 0 && pinned.length === 0
-  return (
-    <>
-      <section className="fx-tile lc-switch" aria-label="Taking live transfers"><LiveSwitchPanel /></section>
-      <LiveCalls calls={pinned} />
-      <HotLeads rx={rx} />
-      {none && <Empty title="No hot leads right now" sub="Replies from your text campaigns and your live transfers show here." />}
-      {past.length > 0 && <>
-        <h2 className="lc-h lc-hist-h">Live transfer history</h2>
-        <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
-      </>}
-    </>
-  )
+  const history = past.length > 0 && <section className="lc-histbox" aria-label="Live transfer history">
+    <h2 className="lc-h lc-hist-h">Live transfer history</h2>
+    <div className="lc-hist" role="list" aria-label={`Past live transfers, ${past.length}`}>{past.map((l, i) => <div role="listitem" key={l.id}><LeadCard l={l} i={i} onResult={onResult} onGrab={NO_GRAB} /></div>)}</div>
+  </section>
+  return <HotPage rx={rx} hotRows={hotRows} leads={leads} history={history} />
 }
 const NO_GRAB = () => {}
 

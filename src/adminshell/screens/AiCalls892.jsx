@@ -12,6 +12,7 @@ import {
 import { FIRST_CALL_OUTCOMES, OUTCOME_LABEL, flowFor, planFlow, fillWords } from '../../lib/leadFlows'
 import '../../template/ai892.css'
 import '../ai942.css'
+import { Pair } from '../../template/Pair1181' // P1181: equal side-by-side buttons
 
 // P892 — AI speed to lead, admin only. Settings › AI caller holds the switch (ai_caller_live, off), which agents it
 // calls for, the longest call, and the provider (an engine slot: nothing is connected or paid for). Leads › AI calls
@@ -106,8 +107,10 @@ export function AiCallerSettings() {
       </ul>
       </Drawer>
       <footer className="fx-form-f">
-        <button type="button" className="tp-btn ov-ghost" disabled={!dirty || busy} onClick={() => setD(base)}>Discard</button>
-        <button type="button" className="tp-primary fx-accent" disabled={!dirty || busy} onClick={save}>Save</button>
+        <Pair>
+          <button type="button" className="tp-btn ov-ghost" disabled={!dirty || busy} onClick={() => setD(base)}>Discard</button>
+          <button type="button" className="tp-primary fx-accent" disabled={!dirty || busy} onClick={save}>Save</button>
+        </Pair>
       </footer>
     </>
   )

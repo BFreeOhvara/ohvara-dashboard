@@ -15,6 +15,7 @@ import { fp } from '../paths'
 import { PhoneInput } from '../../PhoneInput'
 import { AppAbout } from '../../../components/native/AppAbout'
 import { NotifSettings } from '../../../components/notifications/NotifSettings'
+import { Pair } from '../../Pair1181' // P1181: equal side-by-side buttons
 
 // P845 — Settings, the agent's page for a VA: the profile card and the Sign out box on the left, one panel whose
 // stretch tabs switch sections, each a short form with Discard / Save. VA tabs: Profile, Shift (P846: set hours and
@@ -26,8 +27,10 @@ const THEME_NAME = { light: 'Light', dark: 'Dark', system: 'System (follows your
 function FormFoot({ dirty, onDiscard, onSave }) {
   return (
     <footer className="fx-form-f">
-      <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
-      <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>Save changes</button>
+      <Pair>
+        <button type="button" className="tp-btn ov-ghost" disabled={!dirty} onClick={onDiscard}>Discard</button>
+        <button type="button" className="tp-primary fx-accent" disabled={!dirty} onClick={onSave}>Save changes</button>
+      </Pair>
     </footer>
   )
 }

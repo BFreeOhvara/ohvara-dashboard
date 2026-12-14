@@ -1,0 +1,155 @@
+/* P1181 (Brayden, Dec 14) — Leads tabs build-out. Tokens only (DESIGN.md); every shade is a color-mix over a token.
+   1. The Dialer uses the Leads page's full width (left edge on the tab row, right edge on the page's).
+   2. An empty tab's message sits in the middle of the open space below the tabs.
+   3. Hot leads & live transfers: stat row, the Live transfers banner (sideways), the hot leads list. */
+
+/* 1 — Dialer, inside Leads (desktop). Anywhere else the connect card spans the top row, above the hero. */
+.dl-top.has-cell-card > .ds-need { grid-column: 1 / -1; margin: 0; }
+.lc-dialer { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.lc-dialer > .dl-page { max-width: none; margin: 0; width: 100%; }
+/* The hero, the connect card (when the number isn't verified yet) and the calling hours, side by side. */
+.lc-dialer .dl-top { grid-template-columns: minmax(0, 1fr) clamp(340px, 38%, 640px); gap: 16px; }
+.lc-dialer .dl-top.has-cell-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(320px, 400px); }
+.lc-dialer .dl-top.has-cell-card > .ds-need { grid-column: auto; justify-content: center; }
+@media (max-width: 1440px) {
+  .lc-dialer .dl-top.has-cell-card { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); }
+  .lc-dialer .dl-top.has-cell-card > .ds-need { grid-column: 1 / -1; }
+}
+@media (max-width: 920px) { .lc-dialer .dl-top, .lc-dialer .dl-top.has-cell-card { grid-template-columns: minmax(0, 1fr); } }
+/* A wide hero (idle): Start dialing on the left, the Dialer time on the right, so the card holds no empty band. */
+@media (min-width: 1500px) {
+  .lc-dialer .dl-top:not(.has-cell-card) > .fx-tile.dl-hero:has(> .dl-start) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); align-items: center; gap: 32px; padding: 30px 36px; }
+  .lc-dialer .dl-hero:has(> .dl-start) .dl-ready b { font-size: clamp(64px, 5.6vw, 104px); }
+  .lc-dialer .dl-hero:has(> .dl-start) .dl-ready span { font-size: 18px; }
+  .lc-dialer .dl-top:not(.has-cell-card) > .dl-hero:has(> .dl-start) > .dl-meter { margin: 0; padding: 18px 0 18px 28px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--ov-hi) 9%, transparent); align-self: stretch; }
+  .lc-dialer .dl-hero:has(> .dl-start) .dl-go-row .dl-fine { max-width: 52ch; }
+}
+.lc-dialer .dl-stat-grid { gap: 16px; }
+
+/* 2 — empty tabs, centred in the space under the tabs. */
+.lc-panel > .h81-empty, .lc-panel > .h81-page.is-empty > .h81-empty { flex: 1 1 auto; }
+.h81-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 260px; padding: 32px 16px; text-align: center; color: var(--ov-mute); }
+.h81-empty-ic { width: 52px; height: 52px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center; color: var(--ov-mid);
+  background: color-mix(in srgb, var(--ov-hi) 6%, transparent); border: 1px solid var(--fx-edge, var(--ov-line)); }
+.h81-empty > b { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--ov-hi); }
+.h81-empty > span:not(.h81-empty-ic) { max-width: 46ch; font-size: 13.5px; line-height: 1.5; }
+.h81-empty > button, .h81-empty > a { margin-top: 12px; }
+/* Phone: the open space is the screen under the tabs and above the tab bar. */
+.h81-empty.is-phone { min-height: calc(100dvh - 258px); padding: 24px 12px; color: var(--ma-ink2, var(--ov-mute)); }
+.h81-empty.is-phone > b { color: var(--ma-ink, var(--ov-hi)); }
+
+/* 3 — Hot leads & live transfers. */
+.h81-page { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--tp-gap, 16px); min-width: 0; }
+.h81-kpis { flex: none; padding: 2px 2px 0; }
+.h81-kpis li { animation: none; }
+
+/* The banner: what it is · your hours · today · the switch, in one row. */
+.fx-tile.h81-live { flex: none; display: grid; grid-template-columns: minmax(280px, 1.5fr) minmax(220px, 1fr) auto auto; align-items: center; gap: 0;
+  padding: 18px 22px; overflow: hidden;
+  background: radial-gradient(ellipse 50% 140% at 0% 50%, color-mix(in srgb, var(--ov-mute) 10%, transparent), transparent 70%), var(--fx-fill); }
+.fx-tile.h81-live.is-on { border-color: color-mix(in srgb, var(--ov-up) 32%, var(--fx-edge));
+  background: radial-gradient(ellipse 50% 140% at 0% 50%, color-mix(in srgb, var(--ov-up) 16%, transparent), transparent 70%), var(--fx-fill); }
+.h81-live > * { min-width: 0; padding: 0 22px; }
+.h81-live > * + * { border-left: 1px solid var(--ov-line); }
+.h81-live > :first-child { padding-left: 0; }
+.h81-live > .h81-live-ctl { padding-right: 0; }
+.h81-live-what { display: flex; align-items: center; gap: 14px; }
+.h81-live-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--ov-faint); background: var(--ov-stub); }
+.h81-live.is-on .h81-live-ic { color: var(--ov-up); background: color-mix(in srgb, var(--ov-up) 16%, transparent); }
+.h81-live-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.h81-live-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.h81-live-h b { font-family: var(--font-display); font-size: 16.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ov-hi); }
+.h81-live-t small { font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
+.h81-live-hours { display: flex; flex-direction: column; gap: 3px; }
+.h81-live-hours small { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ov-mute); }
+.h81-live-hours b { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--ov-hi); }
+.h81-live-link { align-self: flex-start; font-size: 12px; color: var(--ov-data-a); text-decoration: none; }
+.h81-live-link:hover { text-decoration: underline; }
+.h81-live-today { margin: 0; display: flex; gap: 22px; }
+.h81-live-today > div { display: flex; flex-direction: column; gap: 4px; }
+.h81-live-today dt { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ov-mute); }
+.h81-live-today dd { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; color: var(--ov-hi); }
+.h81-live-today .is-up dd { color: var(--ov-up); }
+.h81-live-today .is-warn dd { color: var(--ov-warn); }
+.h81-live-ctl { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.h81-live-off .tp-btn, .h81-live-ctl > .tp-btn { gap: 6px; white-space: nowrap; }
+.h81-live-err { grid-column: 1 / -1; margin: 12px 0 0; padding: 0; border: 0; font-size: 12.5px; color: var(--ov-warn); }
+@media (max-width: 1280px) {
+  .fx-tile.h81-live { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 14px; }
+  .h81-live > .h81-live-hours { grid-column: 1 / 2; grid-row: 2; padding-left: 0; border-left: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+}
+
+/* The list: one row per hot lead. */
+.h81-list { flex: none; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.h81-list-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--sh-coral, var(--ov-warn)); padding: 4px 2px 0; }
+.h81-list-h b { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ov-hi); }
+.h81-list-h small { font-size: 12.5px; color: var(--ov-mute); }
+.h81-list ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.fx-tile.h81-row { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(130px, .6fr) minmax(0, 1.6fr) auto; align-items: center; gap: 18px;
+  padding: 14px 18px; border-radius: 18px; animation-delay: calc(var(--i, 0) * 50ms); }
+.fx-tile.h81-row::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--sh-coral, var(--ov-warn)); }
+.fx-tile.h81-row.is-live::before { background: var(--sh-lilac, var(--ov-data-a)); }
+.fx-tile.h81-row.is-ringing { border-color: color-mix(in srgb, var(--ov-data-a) 45%, var(--fx-edge)); background: color-mix(in srgb, var(--ov-data-a) 7%, var(--fx-fill)); }
+.h81-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.h81-av { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--ov-hi);
+  background: color-mix(in srgb, var(--sh-coral, var(--ov-warn)) 18%, transparent); }
+.h81-row.is-live .h81-av { background: color-mix(in srgb, var(--sh-lilac, var(--ov-data-a)) 22%, transparent); }
+.h81-who-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.h81-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.h81-name b { font-size: 14.5px; color: var(--ov-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h81-name a { min-width: 0; color: inherit; text-decoration: none; display: flex; }
+.h81-name a:hover b { text-decoration: underline; }
+.h81-who-t small { font-size: 12px; color: var(--ov-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h81-src { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.h81-src-k { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--ov-hi); background: color-mix(in srgb, var(--sh-coral, var(--ov-warn)) 14%, transparent); }
+.h81-src-k.is-form { background: color-mix(in srgb, var(--sh-lilac, var(--ov-data-a)) 18%, transparent); }
+.h81-src-k.is-dialer { background: color-mix(in srgb, var(--ov-data-a) 14%, transparent); }
+.h81-src small { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ov-mute); white-space: nowrap; }
+.h81-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--ov-data-a); animation: h81-pulse 1.4s ease-in-out infinite; }
+@keyframes h81-pulse { 50% { opacity: .35; transform: scale(.75); } }
+.h81-line { margin: 0; min-width: 0; font-size: 13.5px; line-height: 1.45; color: var(--ov-mid); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.h81-line q { font-style: italic; color: var(--ov-hi); }
+.h81-line b { font-weight: 600; color: var(--ov-hi); }
+.h81-none { color: var(--ov-mute); }
+.h81-acts { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.h81-call { gap: 7px; min-height: 36px; padding: 0 16px; }
+.h81-res { display: flex; gap: 6px; flex-wrap: wrap; }
+.h81-res .tp-btn { gap: 6px; }
+.h81-q { font-size: 12.5px; color: var(--ov-hi); }
+.h81-nophone { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ov-mute); }
+/* Narrower screens: the actions go under the lead, the full width of the row. */
+@media (max-width: 1560px) {
+  .fx-tile.h81-row { grid-template-columns: minmax(200px, 1fr) minmax(130px, .55fr) minmax(0, 1.6fr); row-gap: 12px; }
+  .h81-row > .h81-acts { grid-column: 1 / -1; justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--ov-line); }
+}
+
+/* Phone: the same pieces, stacked. */
+.h81-page.is-phone { gap: 14px; margin-bottom: 8px; }
+.h81-kpis.is-phone { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; }
+.h81-kpis.is-phone li { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 16px;
+  background: var(--ma-glass, var(--fx-fill)); border: 1px solid var(--ma-glass-b, var(--fx-edge)); }
+.h81-kpis.is-phone .fx-kpi-ic { width: 28px; height: 28px; }
+.h81-kpis.is-phone .fx-kpi-t > span { white-space: normal; flex-wrap: wrap; gap: 4px; line-height: 1.3; }
+.h81-kpis.is-phone .fx-delta { display: none; }
+.fx-tile.h81-live.is-phone { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; border-radius: 20px; }
+.h81-live.is-phone > * { padding: 0; border-left: 0; }
+.h81-live.is-phone > * + * { padding-top: 14px; border-top: 1px solid var(--ov-line); }
+.h81-live.is-phone .h81-live-what { align-items: flex-start; }
+.h81-live.is-phone .h81-live-t { flex: 1 1 auto; }
+.h81-live.is-phone .h81-live-today { justify-content: space-between; }
+.h81-live.is-phone .h81-live-ctl { align-items: stretch; }
+.h81-live.is-phone .h81-live-off .tp-btn, .h81-live.is-phone .h81-live-ctl > .tp-btn { justify-content: center; min-height: 40px; }
+.h81-live.is-phone .h81-live-err { margin: 0; }
+.h81-list.is-phone .fx-tile.h81-row { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+.h81-list.is-phone .h81-src { flex-direction: row; align-items: center; gap: 10px; }
+.h81-list.is-phone .h81-line { -webkit-line-clamp: 3; }
+.h81-list.is-phone .h81-acts { padding-top: 12px; border-top: 1px solid var(--ov-line); justify-content: stretch; }
+.h81-list.is-phone .h81-call { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+.h81-list.is-phone .h81-res { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.h81-list.is-phone .h81-res .tp-btn { justify-content: center; min-height: 40px; }
+.h81-list.is-phone .h81-res:has(> :nth-child(3):last-child) { grid-template-columns: 1fr 1fr 1fr; }
+
+@media (prefers-reduced-motion: reduce) { .h81-pulse { animation: none; } }
+.lc-histbox { flex: none; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.h81-page.is-phone > .h81-empty.is-phone { min-height: 240px; }
