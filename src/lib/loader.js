@@ -6,11 +6,10 @@ const OUT_MS = 220
 const GRACE_MS = 60
 const PHONE_Q = '(max-width: 767.98px)'
 
-// The mark (P1167: the clean one, src/lib/brandMark.js). The boot copy in index.html must match (components/shared/loader.test.js).
-// The wing is painted first: its end sits under the big piece, so it can flap without ever showing over it.
-export const MARK_BODY = 'M52 353 C150.6 256.8 210 129 255.3 1 C255 77.8 250.8 154.5 247.2 231.2 L290.4 252.3 Z'
-export const MARK_WING = 'M72 296 C77.3 228.3 45.9 162.9 1.1 113.8 L186 197 L166 218.3 Z'
-const INNER = `<svg viewBox="0 0 291.4 354" aria-hidden="true"><path class="olw" d="${MARK_WING}"/><path class="olb" d="${MARK_BODY}"/></svg>`
+// The mark (ohvara-site/_src/mark.json, as in the mockups). The boot copy in index.html must match (components/shared/loader.test.js).
+export const MARK_BODY = 'M54 352 L52 353 L66 339 L88 314 L115 281 L154 223 L188 162 L220 94 L231 67 L237 50 L240 41 L244 31 L247 22 L249 17 L254 2 L255 52 L250 171 L248 205 L247 230 L289 251 L279 257 L264 264 L239 274 L224 280 L201 290 L193 294 L161 307 L141 316 L116 326 L108 330 L97 334 L89 338 L71 345 L54 352 Z'
+export const MARK_WING = 'M73 296 L72 296 L72 274 L68 236 L58 203 L43 171 L21 137 L1 114 L7 116 L41 132 L111 163 L125 170 L164 187 L172 190 L173 188 L175 189 L175 193 L174 196 L171 200 L170 203 L167 207 L166 210 L163 214 L162 217 L159 221 L157 225 L154 229 L152 233 L148 238 L141 243 L142 240 L145 235 L73 296 Z'
+const INNER = `<svg viewBox="0 0 291.4 354" aria-hidden="true"><path class="olb" d="${MARK_BODY}"/><path class="olw" d="${MARK_WING}"/></svg>`
   + '<div class="ol-track" aria-hidden="true"><i></i></div><div class="ol-word">Loading</div>'
 
 export const isPhone = () => {
