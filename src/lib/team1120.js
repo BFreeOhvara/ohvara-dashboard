@@ -37,6 +37,8 @@ export const teamApi = db => ({
   // P1159: the Team tab's one read, and the team's pending invites (resend = invite() again to the same email/phone).
   page: () => rpc(db, 'team_page'),
   invites: () => rpc(db, 'team_invites'),
+  // P1183: the members' read-only view of their own team (any agent on a team; migration 339).
+  memberPage: () => rpc(db, 'team_member_page'),
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
   // P1165: each agent's live status + the call they're on (team_live); Stop listening closes the log row.
   agentsLive: () => rpc(db, 'team_live'),

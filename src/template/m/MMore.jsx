@@ -64,7 +64,7 @@ export default function MMore() {
 
       {/* P1165: Team first (on the desktop it sits between Clients and Calendar); the pages that aren't account rows */}
       <ul className="mx-stack">
-        {teamTab.show && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub="Your agents, live calls and leaderboard" />}
+        {teamTab.visible && <MoreRow to={paths.team()} icon={UsersRound} label="Team" sub={teamTab.show ? 'Your agents, live calls and leaderboard' : 'Leaderboard, team wins and your rank'} />}
         <MoreRow to={paths.messages()} icon={MessageSquare} label="Messages" sub="You and our team" right={unread > 0 ? <span className="mx-count">{unread}</span> : null} />
         {serve && <MoreRow to={paths.submit()} icon={FileUp} label="Submit a policy" sub="A sale for servicing" />}
       </ul>

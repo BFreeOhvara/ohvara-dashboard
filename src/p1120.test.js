@@ -93,7 +93,7 @@ test('wired: the Team page route, the leader menus, Billing, Settings, Messages,
   assert.match(read('./template/AgentShell.jsx'), /team: TeamPage/)
   // P1159: Team is a top tab now (TemplateFrame TABS), shown by useTeamTab; phone More/Account rows too.
   assert.match(read('./template/TemplateFrame.jsx'), /key: 'team', label: 'Team'/)
-  assert.match(read('./template/m/MMore.jsx'), /teamTab\.show && <MoreRow to=\{paths\.team\(\)\}/)
+  assert.match(read('./template/m/MMore.jsx'), /teamTab\.visible && <MoreRow to=\{paths\.team\(\)\}/)
   assert.match(read('./template/screens/Billing.jsx'), /<TeamCard \/>/)
   assert.match(read('./template/screens/Settings.jsx'), /<KinwardLineCard \/>/)
   // P1165: no "Kinward number" box on Messages; the line's texts and voicemails are conversations in the list.

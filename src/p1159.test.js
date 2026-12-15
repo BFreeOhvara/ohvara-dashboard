@@ -57,13 +57,13 @@ test('wiring: top nav, phone, routes, Billing money lines, sections, cost confir
   const frame = read('./template/TemplateFrame.jsx')
   // P1165: Team sits between Clients and Calendar.
   assert.match(frame, /\{ to: paths\.clients, key: 'clients'.*\n.*\n\s*\{ to: paths\.team, key: 'team', label: 'Team'.*\n\s*\{ to: paths\.calendar, key: 'calendar'/)
-  assert.match(frame, /t\.key === 'team' && teamTab\.show/)
+  assert.match(frame, /t\.key === 'team' && teamTab\.visible/) // P1183: members too
   assert.doesNotMatch(frame, /links\.unshift\(\[paths\.team/) // no second Team row in the account menu
   assert.match(read('./template/AgentShell.jsx'), /import TeamPage from '\.\/Team1159'/)
   assert.match(read('./template/TemplateApp.jsx'), /import TeamPage from '\.\/Team1159'/)
   assert.match(read('./template/m/appModel.js'), /'submit', 'team'\]/)
-  assert.match(read('./template/m/MobileFrame.jsx'), /case 'team': return <SubPage big title="Team"/)
-  assert.match(read('./template/m/AAccount.jsx'), /teamTab\.show && <Row onClick=\{\(\) => app\.open\(paths\.team\(\)\)\}/)
+  assert.match(read('./template/m/MobileFrame.jsx'), /<SubPage big title="Team" line=\{tab\.show/)
+  assert.match(read('./template/m/AAccount.jsx'), /teamTab\.visible && <Row onClick=\{\(\) => app\.open\(paths\.team\(\)\)\}/)
   const billing = read('./template/screens/Billing.jsx')
   assert.match(billing, /teamTab\.show\s*\n\s*\? <TeamMoneyLines \/>/)
   const page = read('./template/Team1159.jsx')

@@ -82,6 +82,9 @@ export function agentIndex(ctx = {}) {
   if (ctx.team) {
     add({ id: 'p-team', kind: 'page', title: 'Team', words: 'agents agency downline members', to: paths.team() })
     for (const [k, label] of TEAM_TABS) add({ id: `p-team-${k}`, kind: 'page', title: label, sub: `Team › ${label}`, words: TEAM_WORDS[k], to: `${paths.team()}?tab=${k}` })
+  } else if (ctx.member) {
+    // P1183: an agent on a team: the members' Team page (leaderboard, wins, rank). No leader tabs.
+    add({ id: 'p-team', kind: 'page', title: 'Team', sub: 'Leaderboard, team wins and your rank', words: 'team leaderboard rank wins sales agents members', to: paths.team() })
   }
   add({ id: 'p-calendar', kind: 'page', title: 'Calendar', words: 'appointments schedule booked week', to: paths.calendar() })
   add({ id: 'p-activity', kind: 'page', title: 'Activity', words: 'history log what happened', to: paths.activity() })

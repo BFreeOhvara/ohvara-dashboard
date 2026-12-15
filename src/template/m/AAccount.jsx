@@ -106,7 +106,7 @@ export default function AAccount() {
           ? <Row onClick={() => app.open(paths.leads())} lead={<span className="ma-sym is-apricot"><Inbox size={16} aria-hidden="true" /></span>} title="Leads" sub="Add leads, or import your own" />
           : navKeys.has('clients') && <Row onClick={() => app.open(paths.clients())} lead={<span className="ma-sym is-sage">{serve ? clients.length : <Users size={16} aria-hidden="true" />}</span>} title="Clients" sub={!serve ? (svcOpen ? 'For Servicing' : SERVICING_SOON_TITLE) : need ? `${need} need attention · our team is on it` : 'Our team works your clients'} />}
         {/* P1159: the Team tab, on the phone with the other top-tab pages (Team Leaders of our team, agency owners) */}
-        {teamTab.show && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub="Your agents, live calls and leaderboard" />}
+        {teamTab.visible && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub={teamTab.show ? 'Your agents, live calls and leaderboard' : 'Leaderboard, team wins and your rank'} />}
         {/* P1130: the Dialer (call-through from the phone) */}
         <Row onClick={() => app.open(paths.dialer())} lead={<span className="ma-sym is-sage"><PhoneOutgoing size={16} aria-hidden="true" /></span>} title="Dialer" sub="We call your leads, you talk" />
       </div>

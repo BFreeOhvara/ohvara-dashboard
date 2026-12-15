@@ -1,0 +1,44 @@
+/* P1183 — the Team tab for agents on a team (members' view, Team1183.jsx). Reuses the P1159/P1169 header, podium and
+   rank list. Tokens only (DESIGN.md). Money and counts in JetBrains Mono (--font-mono). */
+.t83-kpis { flex-basis: 100%; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+.t83-you { background: var(--sh-f-butter) !important; border-color: transparent !important; color: var(--sh-fi-butter); }
+.t83-you dt, .t83-you dd, .t83-you dd small { color: var(--sh-fi-butter); }
+.t83-you dd { font-size: 32px; }
+.t83-you-line { font-size: 13px; font-weight: 600; }
+.t83-you-line b.tp-money { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.t83-next { font-size: 11.5px; font-weight: 600; opacity: .85; }
+
+.t83-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 14px; align-items: start; }
+@media (max-width: 1180px) { .t83-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* You, wherever you are on the board */
+.t69-step.is-you .t69-step-av .tp-av { box-shadow: 0 0 0 3px var(--sh-surface), 0 0 0 5px var(--sh-fi-sky); }
+.t59-rank li.is-you { background: var(--sh-f-sky); }
+.t59-rank li.is-you b, .t59-rank li.is-you .t59-n { color: var(--sh-fi-sky); }
+
+/* Team wins */
+.t83-feed { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.t83-feed li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; }
+.t83-feed li + li { border-top: 1px solid var(--ov-line); border-radius: 0; }
+.t83-feed li.is-you { background: var(--sh-f-sky); border-radius: 12px; }
+.t83-feed b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); }
+.t83-feed small { display: block; font-size: 11.5px; color: var(--ov-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t83-win-ic { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--sh-f-sage); color: var(--sh-fi-sage); }
+.t83-win-r { text-align: right; flex: none; }
+.t83-win-r b.tp-money { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; }
+
+/* Your team: who's on it, Team Leader tag, live "on a call" dot */
+.t83-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.t83-people li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--ov-line); min-width: 0; }
+.t83-people li.is-you { border-color: var(--sh-fi-sky); }
+.t83-people b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t83-people small { display: block; font-size: 11.5px; color: var(--ov-st-cancelled); font-weight: 600; }
+.t83-av { position: relative; flex: none; }
+.t83-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--ov-st-cancelled); box-shadow: 0 0 0 2px var(--sh-surface); animation: t65-blink 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .t83-dot { animation: none; } }
+
+@media (max-width: 760px) {
+  .t83-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.t83.is-phone .t83-you dd { font-size: 26px; }
+.t83.is-phone .t83-people { grid-template-columns: minmax(0, 1fr); }

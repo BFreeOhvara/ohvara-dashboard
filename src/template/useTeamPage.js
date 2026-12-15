@@ -8,6 +8,7 @@ import { useAccount } from './kit'
 import { useMyTeam } from './useMyTeam'
 import { useAgency } from './useAgency'
 import { showsTeamTab } from '../lib/team1120'
+import { isTeamMember } from '../lib/team1183.js'
 import { isOn } from '../lib/agency1131.js'
 
 const at = n => new Date(Date.now() - n * 3600000).toISOString()
@@ -101,15 +102,78 @@ export const SAMPLE_TEAM_API = {
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
 
-// Who sees the Team tab. Sample: ?agency=house (our Team Leader) or an agency that's on.
+// Who sees the Team tab. show = they lead it (Team Leader of our team, or owner of an agency that's on): every leader
+// tool keys off show. P1183: member = on a team (any agent, leaders too); visible = the tab shows (show or member).
+// Sample: ?agency=house (our Team Leader) or an agency that's on; ?teammember=house|agency = a member of one.
 export function useTeamTab() {
   const real = useDataSource() === 'real'
-  const { data: mine } = useMyTeam()
+  const { data: mine, loading } = useMyTeam()
   const { data: a } = useAgency()
-  if (real) return { show: showsTeamTab(mine), kind: mine?.team?.kind || null }
+  if (real) {
+    const show = showsTeamTab(mine)
+    const member = isTeamMember(mine)
+    return { show, kind: mine?.team?.kind || null, member, visible: show || member, loading: !!loading }
+  }
+  const asMember = sampleMemberKind()
+  if (asMember) return { show: false, kind: asMember, member: true, visible: true, loading: false }
   const t = a?.team
   const show = !!t && (t.kind === 'house' || isOn(t.status))
-  return { show, kind: show ? (t.kind === 'house' ? 'house' : 'agency') : null }
+  return { show, kind: show ? (t.kind === 'house' ? 'house' : 'agency') : null, member: show, visible: show, loading: false }
+}
+const sampleMemberKind = () => {
+  const v = new URLSearchParams(window.location.search).get('teammember')
+  return v === 'house' || v === 'agency' ? v : null
+}
+
+// ── P1183: the members' view (sample + real) ───────────────────────────────────────────────────────────────────────
+// Sample: a teammate's view of our team (house) or an agency: AP per period, ranks, who's on a call, the last wins.
+const MEMBERS = [
+  // id, name, leader, on a call, AP [today, week, month, all], colour
+  ['s-lead', 'Marcus T.', true, false, [0, 3200, 13800, 96000], 'blue'],
+  ['s-ana', 'Ana R.', false, true, [1800, 4200, 12600, 61000], 'green'],
+  ['s-dev', 'Dev P.', false, false, [2400, 5400, 14100, 72000], 'blue'],
+  ['s-own', null, false, false, [0, 2100, 9300, 38000], 'red'],
+  ['s-ben', 'Ben K.', false, true, [0, 1500, 8800, 41000], 'yellow'],
+  ['s-cara', 'Cara M.', false, false, [0, 1900, 6300, 22000], 'red'],
+  ['s-fay', 'Fay L.', false, false, [0, 0, 3900, 9000], 'yellow'],
+  ['s-gus', 'Gus W.', false, false, [0, 0, 1200, 1200], 'red'],
+]
+const WINS = [
+  ['s-dev', 'Americo', 'IUL', 2400, 0.4], ['s-ana', 'Mutual of Omaha', 'Term life', 1800, 2.5], ['s-dev', 'Aetna', 'Final expense', 1600, 20],
+  ['s-cara', 'Foresters', 'Mortgage protection', 1900, 27], ['s-own', 'Transamerica', 'Term life', 2100, 30], ['s-lead', 'Corebridge', 'Whole life', 3200, 50],
+  ['s-ana', 'Americo', 'Mortgage protection', 2400, 70], ['s-ben', 'Mutual of Omaha', 'Final expense', 1500, 96],
+]
+const shortOf = name => { const w = String(name || '').trim().split(/\s+/).filter(Boolean); return w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : (w[0] || 'You') }
+export function sampleMemberPage(kind = 'house', youName = 'You') {
+  const P = ['today', 'week', 'month', 'all']
+  const rows = MEMBERS.map(([id, name, leader, onCall, ap, color]) => ({
+    agent_id: id, name: name || shortOf(youName), avatar_color: color, leader, you: id === 's-own', on_call: onCall,
+    ...Object.fromEntries(P.map((p, i) => [p, { ap: ap[i], rank: 0 }])),
+  }))
+  for (const p of P) {
+    rows.slice().sort((x, y) => y[p].ap - x[p].ap || x.name.localeCompare(y.name)).forEach((r, i) => { r[p].rank = i + 1 })
+  }
+  const byId = Object.fromEntries(rows.map(r => [r.agent_id, r]))
+  return {
+    team: { id: kind === 'house' ? 'sample-house' : 'sample-agency', name: kind === 'house' ? 'Saint Imperial' : 'Rivera Agency', kind },
+    role: 'member',
+    agents: rows,
+    wins: WINS.map(([id, carrier, product, ap, h]) => ({ agent_id: id, name: byId[id].name, avatar_color: byId[id].avatar_color, carrier, product, ap, at: at(h) })),
+    trend: SAMPLE_TREND,
+  }
+}
+
+// The members' page data. Real: team_member_page(); an agency that's off answers "Your team is off right now".
+export function useTeamMemberPage() {
+  const real = useDataSource() === 'real'
+  const account = useAccount()
+  const [s, setS] = useState({ data: null, loading: real, error: null })
+  const refresh = useCallback(() => (real
+    ? TEAM.memberPage().then(d => setS({ data: d, loading: false, error: null }), e => setS({ data: null, loading: false, error: e.message }))
+    : Promise.resolve()), [real])
+  useEffect(() => { if (real) refresh() }, [real, refresh])
+  if (real) return { ...s, refresh, real }
+  return { data: sampleMemberPage(sampleMemberKind() || 'house', account?.name), loading: false, error: null, refresh, real }
 }
 
 // The page's data: { team, role, agents, roster } plus the api for its buttons.

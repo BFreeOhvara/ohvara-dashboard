@@ -15,16 +15,26 @@ import './team1120.css'
 import './agency1131.css'
 import './team1159.css'
 import './team1169.css'
+import MemberTeam from './Team1183'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
-// Billing; only the Team Leader of our own team or the owner of an agency that's on sees it (lib/team1120 showsTeamTab).
+// Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
+// P1183: every other agent on a team sees the members' view (Team1183.jsx).
 // The page is tabs, not one long scroll: Agents (default: each agent's live status, today's calls and this week's
 // numbers; a row opens their drawer, where Listen drops in on a live call, muted), Leaderboard, What the team pays for.
 // Invite agents is one button (a drawer with pending invites inside). Team calling sits behind the gear (Team settings).
 // Requests to join are answered by admins only (Admin › Agents). Team name always from the database.
 const LIVE_EVERY = 4000
 
+// P1183: an agent on a team who doesn't run it gets the members' view (Team1183.jsx); leaders/owners keep this page.
 export default function TeamPage({ phone = false }) {
+  const tab = useTeamTab()
+  if (tab.loading) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
+  if (!tab.show && tab.member) return <MemberTeam phone={phone} />
+  return <LeaderTeam phone={phone} />
+}
+
+function LeaderTeam({ phone }) {
   const tab = useTeamTab()
   const { data: mine, loading: mineLoading } = useMyTeam()
   const page = useTeamPage()

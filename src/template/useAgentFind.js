@@ -17,7 +17,7 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const freshOpen = useFreshOpen()
   const servicingSoon = !useServicingOpen() // P1011: Add servicing shows Coming soon while it's closed
   const invite = canInvite(teamTab)
-  return useMemo(() => agentIndex({ nav, has, serve, team: !!teamTab.show, invite, freshOpen, servicingSoon, theme, phone }), [nav, has, serve, teamTab.show, invite, freshOpen, servicingSoon, theme, phone])
+  return useMemo(() => agentIndex({ nav, has, serve, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone }), [nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTeamTab } from '../useTeamPage'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Home, Inbox, CalendarDays, MessageCircle, Users } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
@@ -75,7 +76,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'clients': return <ServicingGate wrap={node => <SubPage big title="Clients">{node}</SubPage>}>{route.id ? <AClient id={route.id} /> : <AClients />}</ServicingGate>
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
-    case 'team': return <SubPage big title="Team" line="Your agents and your team"><TeamPage phone /></SubPage>
+    case 'team': return <TeamSub />
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ServicingGate page="submit" wrap={node => <SubPage big title="Submit a policy">{node}</SubPage>}><ASubmit root={root} nested={nested} /></ServicingGate>
     case 'search': return <ASearch />
@@ -287,4 +288,10 @@ function Frame() {
       </div>
     </AppCtx.Provider>
   )
+}
+
+// P1183: a Team Leader / owner manages their agents; a member sees their team's leaderboard and wins.
+function TeamSub() {
+  const tab = useTeamTab()
+  return <SubPage big title="Team" line={tab.show ? 'Your agents and your team' : 'Your team’s leaderboard and wins'}><TeamPage phone /></SubPage>
 }
