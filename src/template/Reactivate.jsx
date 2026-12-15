@@ -62,6 +62,7 @@ function useExisting() {
 // P1126: one = Add a lead (the + menu): one person typed in by hand, same texts, consent and price as a list.
 const ONE_MAP = { name: 0, phone: 1, state: 2, age: 3, mortgage: 4 }
 const ONE_EMPTY = { name: '', phone: '', state: '', age: '', mortgage: '' }
+export const NO_STATES_WORDS = 'Pick the states you’re licensed in first. We only text people in those states.'
 export function ReactivateDrawer({ open, onClose, one = false }) {
   const rx = useReactivation()
   const source = useDataSource()
@@ -127,6 +128,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const owed = (terms.owed || 0) > 0
   // Real accounts: closed until Ohvara turns texting on (reactivation_live). Sample always lets you try it.
   const closed = terms.unavailable || (source === 'real' && !terms.loading && !terms.live)
+  // P1011: a Dialer + Text sign-up never picks states, so every row would be dropped as unlicensed. Say where to set them.
+  const noStates = source === 'real' && !terms.loading && !terms.unavailable && !(terms.licensed || []).length
   const picked = types.find(t => t.key === ltype)
   const canStart = !!clean && !fit.empty && attest && !!picked && !busy && !tooMany && !closed && !owed && !terms.loading
 
@@ -182,6 +185,7 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
         {closed && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />Importing opens soon. You can’t send a list yet.</p>}
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
+        {noStates && <p className="bi-err" role="alert" data-rx-nostates><TriangleAlert size={15} aria-hidden="true" />{NO_STATES_WORDS} <Link to={`${paths.settings()}?tab=licence`} onClick={close}>Set your states</Link></p>}
         <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
           <Select label="Lead type" placeholder="Pick the lead type" className="rx-type-pick" value={ltype} onChange={v => { setLtype(v); setCamp(null); setDraft(null) }}
             options={types.map(t => ({ value: t.key, label: t.label }))} />
@@ -257,7 +261,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
               <div className="rx-row is-left"><span>We’ll text</span><b className="tp-money">{fit.fits.toLocaleString('en-US')}</b></div>
               <div className="rx-row is-price"><span>Upload</span><b className="tp-money">Free</b></div>
               <div className="rx-row is-price"><span>Each appointment or hot lead</span><b className="tp-money">Included</b></div>
-              {fit.empty && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to text in this list.</p>}
+              {fit.empty && !noStates && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Nobody is left to text in this list.</p>}
+              {fit.empty && noStates && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{NO_STATES_WORDS} <Link to={`${paths.settings()}?tab=licence`} onClick={close}>Set your states</Link></p>}
               <p className="rx-note">We text your leads up to 6 times over 3 weeks and stop the moment they reply. If they want to talk and Taking live transfers is on, you get a hot lead alert to call them; if it’s off, they get a link to book a time. Anyone who says no or texts STOP is never texted again.</p>
             </section>
           )}

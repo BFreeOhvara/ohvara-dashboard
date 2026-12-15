@@ -116,3 +116,11 @@ test('Own-list lead reached on the Dialer: Sold offered, no Servicing needed', a
   assert.match(sheet, /how === 'sold' && !serve && <div className="rs-more is-green" data-sold-sale>/)
   assert.doesNotMatch(read('../supabase/migrations/331_p1169_sale_ap.sql').split('create or replace function public.lead_mark_sold')[1].split('$$;')[0], /servic/i)
 })
+
+test('Upload with no licensed states saved: says to pick states, links to Settings › Licence', () => {
+  const src = read('./template/Reactivate.jsx')
+  assert.match(src, /const noStates = source === 'real' && !terms\.loading && !terms\.unavailable && !\(terms\.licensed \|\| \[\]\)\.length/)
+  assert.match(src, /\{noStates && <p className="bi-err"[^\n]*NO_STATES_WORDS[^\n]*\?tab=licence/)
+  assert.match(src, /fit\.empty && noStates && <p[^\n]*NO_STATES_WORDS/)
+  assert.match(read('./template/screens/Settings.jsx'), /\['licence', 'Licence'/)
+})
