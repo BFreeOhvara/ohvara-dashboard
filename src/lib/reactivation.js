@@ -121,6 +121,43 @@ export function mappingMissing(map = {}) {
   return miss
 }
 
+// P1185: match the columns ourselves so nobody has to. Row 1 is headings when it has no phone number in it (a row with a
+// state in it and no heading we know is a person, not headings). Phone and state are also found by what's in the column;
+// names only when there are no headings. Whatever is still missing is the one thing the screen asks for.
+const HEADING = /^(id|name|full ?name|first( ?name)?|last( ?name)?|phone( ?number)?|state|st|age)$/i
+// A cell that is only a phone number (a note that mentions one isn't a phone column).
+const bareNumber = c => /^[\d\s()+.\-]+$/.test(c) && !!normalizePhone(c)
+const WORDS_ONLY = /^\p{L}[\p{L} .,'’-]*$/u
+export function autoMap(rows = []) {
+  const top = rows[0] || []
+  const named = guessMapping(top)
+  const head = looksLikeHeader(top) && (top.some(c => HEADING.test(c)) || !top.some(c => normalizeState(c)))
+  const map = head ? named : {}
+  const body = (head ? rows.slice(1) : rows).slice(0, 200)
+  const cols = [...Array(Math.max(0, ...rows.slice(0, 200).map(r => r.length))).keys()]
+  const share = (i, test) => {
+    const v = body.map(r => r[i]).filter(Boolean)
+    return v.length ? v.filter(c => test(c)).length / v.length : 0
+  }
+  const free = () => { const used = new Set(Object.values(map)); return cols.filter(i => !used.has(i)) }
+  if (map.phone == null || !share(map.phone, normalizePhone)) {
+    const i = free().filter(j => share(j, bareNumber) > 0.5).sort((a, b) => share(b, bareNumber) - share(a, bareNumber))[0]
+    if (i != null) map.phone = i
+  }
+  if (map.state == null) {
+    const found = free().filter(j => share(j, normalizeState) > 0.5)
+    const i = found.filter(j => share(j, c => c.trim().length === 2) > 0.5).pop() ?? found.pop()
+    if (i != null) map.state = i
+  }
+  if (!head && map.name == null && map.first == null) {
+    const [a, b] = free().filter(j => share(j, c => WORDS_ONLY.test(c)) > 0.5)
+    if (a != null) {
+      if (b === a + 1 && !(share(a, c => /\s/.test(c.trim())) > 0.5)) { map.first = a; map.last = b } else map.name = a
+    }
+  }
+  return { head, map }
+}
+
 // ── Values ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // A dialable US number as +1XXXXXXXXXX, or null: 10 digits (or 11 with a leading 1), area code and exchange 2–9,
 // not 555-01xx (fiction), not N11 area codes, not all one digit.
@@ -188,6 +225,20 @@ export const REMOVED_LABEL = {
   national_dnc: 'On the national Do Not Call list',
   litigator: 'Known TCPA litigators',
   over_limit: 'Past your limit for now (kept off, not texted)',
+}
+
+// P1185: the file card's words. "312 people ready · 4 skipped" and, under it, why.
+const SKIP_WORDS = {
+  bad_number: 'no phone or a bad number', duplicate: 'duplicate', existing: 'already your lead or client',
+  unlicensed: 'not in a state you’re licensed in', dnc: 'on our do-not-call list', over_limit: 'past your limit for now',
+}
+export const peopleWords = n => `${n.toLocaleString('en-US')} ${n === 1 ? 'person' : 'people'}`
+export const readyLine = (ready, total) => `${peopleWords(ready)} ready${total > ready ? ` · ${(total - ready).toLocaleString('en-US')} skipped` : ''}`
+export function skippedWhy(counts = {}) {
+  const hit = Object.entries(counts || {}).filter(([, n]) => n > 0)
+  if (!hit.length) return ''
+  const word = k => SKIP_WORDS[k] || 'can’t be texted'
+  return `Skipped: ${hit.length === 1 ? word(hit[0][0]) : hit.map(([k, n]) => `${n.toLocaleString('en-US')} ${word(k)}`).join(', ')}`
 }
 
 // rows: parsed rows WITHOUT the header. ctx: { licensed: ['TX', …], existing: Set|array of +1 phones,

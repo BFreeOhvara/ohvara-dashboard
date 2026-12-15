@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, Merge, Plus, PhoneOutgoing } from 'lucide-react'
+import { Upload, ClipboardPaste, TriangleAlert, CircleCheck, RotateCcw, ShieldCheck, Trash2, Flame, Merge, Plus, PhoneOutgoing, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ModeSwitch } from './Dialer'
 import { paths } from './paths'
@@ -9,8 +9,8 @@ import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from
 import { agoText, HOT_RESULTS, hotLead } from './hotList1181'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
-  parseCsv, looksLikeHeader, guessMapping, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS,
-  REACT_FIELDS, REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
+  parseCsv, autoMap, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS, readyLine, skippedWhy, peopleWords,
+  REMOVED_ORDER, REMOVED_LABEL, REACT_ATTEST, normalizePhone, listStatusOf, leadTypeLabel, textsWaitLine, waitCardLine, mergeLeadTypes,
   startsLine, STARTS_HINT,
 } from '../lib/reactivation.js'
 import { CallOrCopy } from './CallOrCopy'
@@ -24,9 +24,10 @@ import './p891.css'
 import './react952.css'
 import { Pair } from './Pair1181' // P1181: equal side-by-side buttons
 
-// P952 — Leads → Reactivate old leads. The agent brings a list of their own old leads (a CSV or a paste), says which
-// column is which, sees what we take off (bad numbers, duplicates, people already theirs, states they aren't licensed
-// in, our do-not-call list), ticks that the list is theirs to call, and starts it. P957: uploading is free. Starting
+// P952 — Leads → Reactivate old leads. The agent brings a list of their own old leads (a CSV or a paste). P1185: we match
+// the columns ourselves (autoMap) and ask only for a missing name, phone or state; the upload shows as a file card with how
+// many are ready and why any were skipped (bad numbers, duplicates, people already theirs, states they aren't licensed
+// in, our do-not-call list). They tick that the list is theirs to call and start it. P957: uploading is free. Starting
 // checks the card ($1 hold, released; prepaid/gift and cards on another account refused). Our side cleans it again
 // (our own do-not-contact list included), then the list starts. P1109: no outside DNC/litigator scrub (Brayden's
 // decision), so nothing here says we check national lists. Each booked appointment or live
@@ -42,8 +43,7 @@ import { Pair } from './Pair1181' // P1181: equal side-by-side buttons
 // new campaign". Adding needs no card check (the campaign already passed one). Every upload and merge skips anyone
 // already in one of the agent's campaigns ("12 duplicates skipped"). Campaign cards get Texts / Dialer / Both and Merge.
 
-const FIELD_LABEL = Object.fromEntries(REACT_FIELDS.map(f => [f.key, f.label]))
-const OPTIONAL = new Set(['age', 'mortgage', 'lead_date', 'source'])
+const MISSING_WORDS = { name: 'names', phone: 'phone numbers', state: 'states' }
 const WHY = {
   ...CARD_WORDS,
   attest: 'Tick the line about the list first.',
@@ -74,7 +74,10 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const [name, setName] = useState('')
   const [ltype, setLtype] = useState('')
   const [paste, setPaste] = useState('')
-  const [read, setRead] = useState(null) // { rows, from, error }
+  const [read, setRead] = useState(null) // { rows, from, pasted, error }
+  const [asked, setAsked] = useState([]) // P1185: the columns we couldn't find, asked one question each
+  const autoName = useRef('') // the list name we filled in from the file, so a new file can replace it
+  const pasteBox = useRef(null)
   const [head, setHead] = useState(true)
   const [map, setMap] = useState({})
   const [attest, setAttest] = useState(false)
@@ -93,30 +96,44 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const oneRead = useMemo(() => (typed ? { rows: [[typed.name.trim(), typed.phone, typed.state, typed.age, typed.mortgage]], from: 'what you typed' } : null), [typed])
   if (one && read !== oneRead && (oneRead || read)) { setRead(oneRead); setHead(false); setMap(ONE_MAP); setDraft(null) }
 
-  const reset = () => { setCamp(null); setPerson(ONE_EMPTY); setName(''); setLtype(''); setPaste(''); setRead(null); setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
+  const reset = () => { setCamp(null); setPerson(ONE_EMPTY); setName(''); setLtype(''); setPaste(''); setRead(null); setAsked([]); autoName.current = ''; setHead(true); setMap({}); setAttest(false); setErr(null); setDraft(null); setDone(null); if (file.current) file.current.value = '' }
   const close = () => {
     // A list checked but not started is thrown away, so nothing is left half-made.
     if (draft && !done) rx.discard(draft.list_id).catch(() => {})
     reset(); onClose()
   }
-  const take = (text, from) => {
+  // A list the server already checked is thrown away when its file changes, and the consent box is for one list.
+  const drop = () => {
+    if (draft && !done) rx.discard(draft.list_id).catch(() => {})
+    setDraft(null); setErr(null); setAttest(false)
+  }
+  const unname = () => { const was = autoName.current; autoName.current = ''; if (was) setName(n => (n === was ? '' : n)) }
+  const clear = () => { drop(); unname(); setRead(null); setAsked([]); setMap({}); setPaste('') }
+  const take = (text, from, pasted = false) => {
+    drop()
     const rows = parseCsv(text)
-    if (!rows.length) { setRead({ rows: [], from, error: 'We couldn’t read any rows. Check it has a header row and one person per line.' }); return }
-    const h = looksLikeHeader(rows[0])
-    setHead(h)
-    setMap(h ? guessMapping(rows[0]) : {})
-    setRead({ rows, from })
-    setDraft(null); setErr(null)
+    if (!rows.length) { setRead({ rows: [], from, error: 'We couldn’t read any rows. Check there’s one person per line.' }); return }
+    const found = autoMap(rows)
+    setHead(found.head)
+    setMap(found.map)
+    setAsked(mappingMissing(found.map))
+    setRead({ rows, from, pasted })
   }
   const pick = async e => {
     const f = e.target.files?.[0]
+    e.target.value = '' // so the same file can be picked again after Remove
     if (!f) return
-    if (f.size > 3_000_000) { setRead({ rows: [], error: 'That file is over 3 MB. Split it in two.', from: f.name }); return }
-    if (!name) setName(f.name.replace(/\.(csv|txt)$/i, ''))
+    if (f.size > 3_000_000) { clear(); setRead({ rows: [], error: 'That file is over 3 MB. Split it in two.', from: f.name }); return }
+    const auto = f.name.replace(/\.(csv|txt)$/i, '')
+    const was = autoName.current
+    autoName.current = auto
+    setName(n => (!n || n === was ? auto : n))
     take(await f.text(), f.name)
   }
+  const readPaste = () => { unname(); take(paste, 'Pasted from a sheet', true) }
+  // "Replace" on a paste and "Paste from a sheet instead" both go back to the paste box.
+  const toPaste = () => { clear(); setTimeout(() => pasteBox.current?.focus(), 0) }
 
-  const header = read?.rows?.length ? (head ? read.rows[0] : read.rows[0].map((_, i) => `Column ${i + 1}`)) : []
   const body = useMemo(() => (read?.rows ? (head ? read.rows.slice(1) : read.rows) : []), [read, head])
   const missing = read ? mappingMissing(map) : []
   const clean = useMemo(() => (body.length && !missing.length
@@ -125,6 +142,11 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
   const fit = listFit(draft ? draft.callable : clean?.callable || 0, draft ? null : terms.limits)
   const removed = draft ? draft.removed : clean?.counts
   const tooMany = body.length > 5000
+  // What the file card says: people in the list, people we'll text, and why the rest are skipped.
+  const total = draft?.uploaded ?? clean?.total ?? 0
+  const skipped = draft ? draft.removed : { ...clean?.counts, over_limit: fit.over }
+  const columns = read?.rows?.length ? [...Array(Math.max(...read.rows.slice(0, 200).map(r => r.length))).keys()]
+    .map(i => ({ value: String(i), label: (head && read.rows[0][i]) || `Column ${i + 1}`, sub: body[0]?.[i] || undefined })) : []
   const owed = (terms.owed || 0) > 0
   // Real accounts: closed until Ohvara turns texting on (reactivation_live). Sample always lets you try it.
   const closed = terms.unavailable || (source === 'real' && !terms.loading && !terms.live)
@@ -157,6 +179,33 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
     } finally { setBusy(false) }
   }
 
+  const typeAndCampaign = <>
+    <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
+      <Select label="Lead type" placeholder="Pick the lead type" className="rx-type-pick" value={ltype} onChange={v => { setLtype(v); setCamp(null); setDraft(null) }}
+        options={types.map(t => ({ value: t.key, label: t.label }))} />
+    </Field>
+    {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
+    {/* P1185: an upload only asks this when there's a running campaign to add to. */}
+    {picked && (one || running.length > 0) && (
+      <fieldset className="rx-camp" aria-label="Which campaign">
+        <legend>Which campaign</legend>
+        <label className={`rx-camp-opt${into ? ' is-on' : ''}${running.length ? '' : ' is-off'}`}>
+          <input type="radio" name="rx-camp" checked={!!into} disabled={!running.length} onChange={() => { setCamp(running[0]?.id || ''); setDraft(null) }} />
+          <span><b>Add to a running campaign</b><small>{running.length ? 'They join its texts. Nobody already in it is added twice.' : `No running ${leadTypeLabel(ltype, true)} campaign yet.`}</small></span>
+        </label>
+        {into && running.length > 1 && (
+          <Select label="Running campaign" className="rx-camp-pick" value={into} onChange={v => { setCamp(v); setDraft(null) }}
+            options={running.map(l => ({ value: l.id, label: l.name, sub: `${(l.callable || 0).toLocaleString('en-US')} people` }))} />
+        )}
+        {into && running.length === 1 && <small className="rx-camp-name">{target?.name}</small>}
+        <label className={`rx-camp-opt${!into ? ' is-on' : ''}`}>
+          <input type="radio" name="rx-camp" checked={!into} onChange={() => { setCamp(''); setDraft(null) }} />
+          <span><b>Start a new campaign</b><small>Its own card check and its own progress card.</small></span>
+        </label>
+      </fieldset>
+    )}
+  </>
+
   const footer = done
     ? <button type="button" className="tp-primary fx-accent" onClick={close}>Done</button>
     // P956: no payments inside the phone app (P775 rule); the card check happens on the website.
@@ -165,7 +214,7 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
       <label className="tp-check rx-attest"><input type="checkbox" checked={attest} onChange={e => setAttest(e.target.checked)} /><span>{REACT_ATTEST}</span></label>
       <button type="button" className="tp-primary fx-accent" disabled={!canStart} onClick={start}>
         {into ? <Plus size={16} aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />}
-        {busy ? (into ? 'Adding…' : 'Checking your card…') : fit.empty ? 'Nobody left to text' : into ? `Add to ${target?.name || 'campaign'}` : 'Check card & start'}
+        {busy ? (into ? 'Adding…' : 'Checking your card…') : fit.empty ? 'Nobody left to text' : `${into ? `Add to ${target?.name || 'campaign'}` : 'Check card & start'}${one ? '' : ` · ${peopleWords(fit.fits)}`}`}
       </button>
       {into ? <small className="rx-fine">Free to add. They join the campaign’s texts{target?.mode && target.mode !== 'texts' ? ' and Dialer' : ''}. No charge per appointment: it’s part of your weekly Dialer + Text campaign.</small>
       : <small className="rx-fine">Free to start. We place a $1 hold to check your card and release it at once. Campaigns run on your weekly Dialer + Text campaign; there’s no charge per appointment or hot lead.</small>}
@@ -176,7 +225,7 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
       {done ? (
         <div className="rx-done" role="status">
           <CircleCheck size={28} aria-hidden="true" />
-          <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${done.callable.toLocaleString('en-US')} people ${done.into ? `added to ${done.into}` : 'ready to text'}`}</b>
+          <b>{one ? (done.callable ? `${person.name.trim() || 'They'}’re ready to text` : 'We can’t text them') : `${peopleWords(done.callable)} ${done.into ? `added to ${done.into}` : 'ready to text'}`}</b>
           {done.duplicates > 0 && <p className="rx-dupes" data-testid="duplicates-skipped"><b className="tp-num">{done.duplicates.toLocaleString('en-US')}</b> {done.duplicates === 1 ? 'duplicate' : 'duplicates'} skipped.</p>}
           {done.waits && <p>{textsWaitLine(ltype)}</p>}
           <p>Texts go out from 8 AM to 8 PM in each person’s time zone, and never to anyone who asked us to stop. Appointments and hot leads are included in your weekly Dialer + Text campaign.</p>
@@ -186,30 +235,8 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
         {owed && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{CARD_WORDS.card_owed}</p>}
         {limitsLine(terms.limits) && <p className="rx-note">{limitsLine(terms.limits)}</p>}
         {noStates && <p className="bi-err" role="alert" data-rx-nostates><TriangleAlert size={15} aria-hidden="true" />{NO_STATES_WORDS} <Link to={`${paths.settings()}?tab=licence`} onClick={close}>Set your states</Link></p>}
-        <Field label="Lead type" hint="What these people looked into. One type per list; we text them about that.">
-          <Select label="Lead type" placeholder="Pick the lead type" className="rx-type-pick" value={ltype} onChange={v => { setLtype(v); setCamp(null); setDraft(null) }}
-            options={types.map(t => ({ value: t.key, label: t.label }))} />
-        </Field>
-        {picked && !picked.live && <p className="rx-note" role="status">{textsWaitLine(ltype)}</p>}
-        {picked && (
-          <fieldset className="rx-camp" aria-label="Which campaign">
-            <legend>Which campaign</legend>
-            <label className={`rx-camp-opt${into ? ' is-on' : ''}${running.length ? '' : ' is-off'}`}>
-              <input type="radio" name="rx-camp" checked={!!into} disabled={!running.length} onChange={() => { setCamp(running[0]?.id || ''); setDraft(null) }} />
-              <span><b>Add to a running campaign</b><small>{running.length ? 'They join its texts. Nobody already in it is added twice.' : `No running ${leadTypeLabel(ltype, true)} campaign yet.`}</small></span>
-            </label>
-            {into && running.length > 1 && (
-              <Select label="Running campaign" className="rx-camp-pick" value={into} onChange={v => { setCamp(v); setDraft(null) }}
-                options={running.map(l => ({ value: l.id, label: l.name, sub: `${(l.callable || 0).toLocaleString('en-US')} people` }))} />
-            )}
-            {into && running.length === 1 && <small className="rx-camp-name">{target?.name}</small>}
-            <label className={`rx-camp-opt${!into ? ' is-on' : ''}`}>
-              <input type="radio" name="rx-camp" checked={!into} onChange={() => { setCamp(''); setDraft(null) }} />
-              <span><b>Start a new campaign</b><small>Its own card check and its own progress card.</small></span>
-            </label>
-          </fieldset>
-        )}
-        {one ? (
+        {one ? <>
+          {typeAndCampaign}
           <div className="fx-form-grid rx-one">
             <Field label="Full name"><input value={person.name} onChange={e => setPerson(p => ({ ...p, name: e.target.value }))} autoComplete="off" /></Field>
             <Field label="Phone"><PhoneInput value={person.phone} onChange={d => setPerson(p => ({ ...p, phone: d }))} /></Field>
@@ -217,39 +244,49 @@ export function ReactivateDrawer({ open, onClose, one = false }) {
             <Field label="Age, optional"><input value={person.age} onChange={e => setPerson(p => ({ ...p, age: e.target.value.replace(/\D/g, '').slice(0, 3) }))} inputMode="numeric" /></Field>
             <Field label="Mortgage amount, optional"><input value={person.mortgage} onChange={e => setPerson(p => ({ ...p, mortgage: e.target.value }))} inputMode="decimal" placeholder="$250,000" /></Field>
           </div>
-        ) : <>
-        {!into && <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>}
-        <div className="bi-import">
-          <div className="bi-ways">
-            <button type="button" className="bi-way" onClick={() => file.current?.click()}><Upload size={18} aria-hidden="true" /><b>Upload a CSV</b><small>Up to 5,000 people</small></button>
+        </> : <>
+          {/* P1185: list name, the upload, lead type, then the consent box and Start in the footer. */}
+          {!into && <Field label="List name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. 2024 mortgage leads" maxLength={120} /></Field>}
+          <div className="bi-import">
             <input ref={file} type="file" accept=".csv,text/csv,.txt" className="bi-file" aria-label="CSV file" onChange={pick} />
-          </div>
-          <Field label="Or paste from a sheet" hint="Copy the rows with the header row on top, then paste here.">
-            <textarea value={paste} onChange={e => setPaste(e.target.value)} placeholder={'Name\tPhone\tState\tAge\tMortgage\n…'} />
-          </Field>
-          {paste.trim() && <button type="button" className="tp-btn ov-ghost fx-self" onClick={() => take(paste, 'your paste')}><ClipboardPaste size={15} />Read the paste</button>}
-          {read?.error && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{read.error}</p>}
-        </div>
-        </>}
-
-        {read && !read.error && <>
-          {!one && <section className="rx-map" aria-label="Which column is which">
-            <header><b>Which column is which</b><small>Read {body.length} row{body.length === 1 ? '' : 's'} from {read.from}</small></header>
-            <label className="tp-check rx-head"><input type="checkbox" checked={head} onChange={e => { setHead(e.target.checked); setMap(e.target.checked ? guessMapping(read.rows[0]) : {}); setDraft(null) }} /><span>The first row is the column names</span></label>
-            <div className="rx-fields">
-              {REACT_FIELDS.map(f => (
-                <div key={f.key} className="tp-field">
-                  <span>{f.label}{OPTIONAL.has(f.key) ? ', optional' : ''}</span>
-                  <Select label={f.label} value={map[f.key] == null ? '' : String(map[f.key])} onChange={v => { setDraft(null); setMap(m => { const n = { ...m }; if (v === '') delete n[f.key]; else n[f.key] = Number(v); return n }) }}
-                    options={[{ value: '', label: 'Not in the list' }, ...header.map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}` }))]} />
+            {!read || read.error ? <>
+              <div className="bi-ways rx-up">
+                <button type="button" className="bi-way" onClick={() => file.current?.click()}><Upload size={18} aria-hidden="true" /><b>Upload a CSV</b><small>Up to 5,000 people</small></button>
+              </div>
+              <Field label="Or paste from a sheet" hint="Copy the rows in your sheet, then paste here.">
+                <textarea ref={pasteBox} value={paste} onChange={e => setPaste(e.target.value)} placeholder={'Name\tPhone\tState\n…'} />
+              </Field>
+              {paste.trim() && <button type="button" className="tp-btn ov-ghost fx-self" onClick={readPaste}><ClipboardPaste size={15} />Read the paste</button>}
+              {read?.error && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />{read.error}</p>}
+            </> : <>
+              <section className="rx-file" aria-label="Your list" data-rx-file>
+                <span className="rx-file-ic" aria-hidden="true">{read.pasted ? <ClipboardPaste size={18} /> : <FileText size={18} />}</span>
+                <div className="rx-file-what" role="status">
+                  <b title={read.from}>{read.from}</b>
+                  <span className="rx-file-count" data-rx-count>{missing.length ? `${body.length.toLocaleString('en-US')} ${body.length === 1 ? 'row' : 'rows'} read` : !body.length ? 'No people in this file' : terms.loading ? 'Checking…' : readyLine(fit.fits, total)}</span>
+                  {!missing.length && !terms.loading && skippedWhy(skipped) && <small data-rx-why>{skippedWhy(skipped)}</small>}
+                </div>
+                <div className="rx-file-acts">
+                  <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={read.pasted ? toPaste : () => file.current?.click()}>Replace</button>
+                  <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={clear}>Remove</button>
+                </div>
+              </section>
+              {!read.pasted && <button type="button" className="rx-paste-link" disabled={busy} onClick={toPaste}>Paste from a sheet instead</button>}
+              {asked.map(k => (
+                <div key={k} className="rx-ask" data-rx-ask={k}>
+                  <p>We couldn’t find the {MISSING_WORDS[k]}. Which column has them?</p>
+                  <Select label={`Column with the ${MISSING_WORDS[k]}`} placeholder="Pick the column" value={map[k] == null ? '' : String(map[k])}
+                    onChange={v => { drop(); setMap(m => ({ ...m, [k]: Number(v) })) }} options={columns} />
                 </div>
               ))}
-            </div>
-            {!picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
-            {missing.length > 0 && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the column for {missing.map(k => (k === 'name' ? 'the name' : FIELD_LABEL[k].toLowerCase())).join(' and ')}.</p>}
-            {tooMany && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Up to 5,000 people per list. Split it in two.</p>}
-          </section>}
-          {one && !picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
+              {tooMany && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Up to 5,000 people per list. Split it in two.</p>}
+            </>}
+          </div>
+          {typeAndCampaign}
+        </>}
+
+        {one && read && !read.error && <>
+          {!picked && <p className="bi-err" role="alert"><TriangleAlert size={15} aria-hidden="true" />Pick the lead type above.</p>}
 
           {clean && (
             <section className="rx-preview" aria-label="Who we’ll text">
