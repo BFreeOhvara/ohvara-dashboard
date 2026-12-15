@@ -38,6 +38,84 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { sendConfirmEmail } from '../_shared/confirmEmail.ts'
+import { handleLink, type LinkDeps, type LinkInfo } from './teamLink.ts'
+
+// P1184: the database side of a team sign-up link (see teamLink.ts).
+const turnstileSecret = Deno.env.get('TURNSTILE_SECRET') ?? ''
+function linkDeps(db: ReturnType<typeof createClient>): LinkDeps {
+  const d: LinkDeps = {
+    async info(code) {
+      const { data, error } = await db.rpc('team_link_info', { p_code: code })
+      if (error) { console.error('team_link_info failed:', error.code ?? error.message); return { state: 'invalid' } }
+      return (data ?? { state: 'invalid' }) as LinkInfo
+    },
+    over: (bucket, key, max) => overLimit(db, bucket, key, max, 3600),
+    async savePending(row) {
+      const { error } = await db.from('pending_signups').upsert(row)
+      if (error) throw new Error('pending_signups_upsert_failed')
+    },
+    async clearPending(email) { await db.from('pending_signups').delete().eq('email', email) },
+    async createUser(user) {
+      // deno-lint-ignore no-explicit-any
+      const { data, error } = await db.auth.admin.createUser(user as any)
+      return { id: data?.user?.id ?? null, error }
+    },
+    async putOnTeam(userId, code) {
+      const { data, error } = await db.rpc('team_link_put', { p_agent: userId, p_code: code })
+      if (error) { console.error('team_link_put failed:', error.code ?? error.message); return { ok: false, state: 'failed' } }
+      return data as { ok: boolean; state?: string }
+    },
+    async markConfirmPending(userId) {
+      const { error } = await db.from('profiles').update({ email_confirm_pending: true }).eq('id', userId)
+      if (error) throw new Error('email_confirm_pending_update_failed')
+    },
+    sendConfirm: (userId, email) => sendConfirmEmail(db, userId, email),
+    async savePhone(userId, phone) {
+      const { error } = await db.from('profiles').update({ phone }).eq('id', userId)
+      if (error) throw new Error('phone_save_failed')
+    },
+    async addHold(linkId) {
+      const { error } = await db.from('invite_oauth_holds').insert({ link_id: linkId, email: null })
+      if (error) console.error('link oauth hold failed:', error.message)
+      return !error
+    },
+    async user(jwt) {
+      const { data } = await db.auth.getUser(jwt)
+      return data?.user ? { id: data.user.id, created_at: data.user.created_at, email: data.user.email } : null
+    },
+    async profile(userId) {
+      const { data } = await db.from('profiles').select('role, signup_source, deleted_at, full_name, phone').eq('id', userId).maybeSingle()
+      return data ? { ...data, role: String(data.role) } : null
+    },
+    // The hold handle_new_user gave this account: this link's first, else any of theirs still unclaimed.
+    async takeHold(userId, linkId) {
+      const { data: holds } = await db.from('invite_oauth_holds').select('id, link_id').eq('used_by', userId).is('claimed_at', null)
+      const hold = (holds ?? []).find(h => h.link_id === linkId) ?? (holds ?? [])[0]
+      if (!hold) return false
+      const { data: held } = await db.from('invite_oauth_holds').update({ claimed_at: new Date().toISOString() })
+        .eq('id', hold.id).is('claimed_at', null).select('id').maybeSingle()
+      return !!held
+    },
+    async onTeam(userId, teamId) {
+      const { data } = await db.from('agent_team_members').select('team_id').eq('agent_id', userId).maybeSingle()
+      return data?.team_id === teamId
+    },
+    now: () => new Date(),
+    sleep: ms => new Promise(r => setTimeout(r, ms)),
+    log: m => console.error('[claim-invite link]', m),
+  }
+  if (turnstileSecret) {
+    d.verifyCaptcha = async token => {
+      const form = new FormData()
+      form.append('secret', turnstileSecret)
+      form.append('response', token)
+      const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form })
+      const j = await r.json().catch(() => ({}))
+      return j?.success === true
+    }
+  }
+  return d
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -176,6 +254,13 @@ Deno.serve(async (req) => {
   }
 
   const { invite, reason } = await fetchInvite(adminClient, token)
+
+  // P1184: no invite with this token → maybe a permanent team sign-up link (/join/saint-imperial).
+  if (!invite && reason === 'invalid') {
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const r = await handleLink(linkDeps(adminClient), String(action ?? ''), token, body, limitIp(req), jwt)
+    if (r) return json(r.body, r.status)
+  }
 
   if (action === 'check') {
     // Deliberately minimal — reveals only whether the link works and what

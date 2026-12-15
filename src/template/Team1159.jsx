@@ -16,6 +16,7 @@ import './agency1131.css'
 import './team1159.css'
 import './team1169.css'
 import MemberTeam from './Team1183'
+import TeamJoinLink from './TeamJoinLink1184'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -261,6 +262,8 @@ function TeamBody({ page, phone }) {
           )}
         </section>
       )}
+      {/* P1184: the team's permanent sign-up link (Copy, QR, On / Off, Make a new link). */}
+      {tab === 'agents' && <TeamJoinLink api={api} real={page.real} />}
 
       {tab === 'board' && (
         <section className="fx-tile t59-sec t59-board" aria-labelledby="t59-board-h" data-tab="board">

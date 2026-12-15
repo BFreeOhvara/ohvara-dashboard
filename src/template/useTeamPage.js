@@ -79,6 +79,10 @@ export const SAMPLE_TEAM_API = {
     set({ invites: [{ id: `i${Date.now()}`, channel, to, sent_at: new Date().toISOString(), expires_at: at(-24 * 7) }, ...rest] })
     return { ok: true }
   },
+  // P1184: the sample team's sign-up link.
+  async joinLink() { return state().link || { code: 'saint-imperial', on: true, team: 'Saint Imperial', kind: 'house', joined: 3 } },
+  async joinLinkSet(on) { await wait(); const l = { ...(await SAMPLE_TEAM_API.joinLink()), on: on === true }; set({ link: l }); return l },
+  async joinLinkNew() { await wait(); const l = { ...(await SAMPLE_TEAM_API.joinLink()), on: true, code: `saint-imperial-${Math.random().toString(16).slice(2, 6)}` }; set({ link: l }); return l },
   async inviteCancel(id) { await wait(); set({ invites: state().invites.filter(i => i.id !== id) }); return { ok: true } },
   async requests() { return state().requests },
   async decide(id, approve) {

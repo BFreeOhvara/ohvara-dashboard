@@ -80,3 +80,9 @@
   .lg-page .sx-card { padding: 22px 20px 16px; }
   .lg-page .sx-card h2 { font-size: 26px; }
 }
+
+/* P1184: "You're joining <team>" on a team sign-up link (/join/<code>). */
+.sx-join-team { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--sh-f-sky); color: var(--sh-fi-sky); font-weight: 500; }
+.sx-join-team b { font-weight: 700; color: inherit; }
+.sx-join-team svg { flex: none; }
+.pa-card .sx-join-team { justify-content: center; }

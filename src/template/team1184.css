@@ -1,0 +1,27 @@
+/* P1184 — the Team Leader's "Team sign-up link" card (TeamJoinLink1184.jsx). Tokens only (DESIGN.md). */
+.t84-card .fx-tile-h { display: flex; align-items: flex-start; gap: 12px; }
+.t84-ic { width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--sh-f-sky); color: var(--sh-fi-sky); }
+.t84-onoff { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.t84-onoff small { font-size: 12px; font-weight: 600; color: var(--ov-mute); }
+.t84-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; min-width: 0; }
+.t84-row.is-off .t84-url { opacity: .5; text-decoration: line-through; }
+.t84-url { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 13.5px;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ov-line); background: var(--sh-surface); color: var(--ov-hi); user-select: all; }
+.t84-row .tp-primary, .t84-row .tp-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.t84-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.t84-foot small { font-size: 12px; color: var(--ov-mute); }
+.t84-foot b.tm-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ov-hi); }
+.t84-new { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600;
+  color: var(--sh-acc-line); cursor: pointer; }
+.t84-new:disabled { opacity: .5; cursor: default; }
+.t84-new:focus-visible { outline: 2px solid var(--sh-acc); outline-offset: 2px; border-radius: 6px; }
+.t84-skel { height: 44px; margin-top: 12px; border-radius: 12px; background: var(--ov-line); opacity: .5; }
+.t84-qr { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.t84-qr img { border-radius: 14px; border: 1px solid var(--ov-line); }
+.t84-qr .t84-url { flex: none; max-width: 100%; text-align: center; }
+.t84-qr .tp-btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 560px) {
+  .t84-row { flex-wrap: wrap; }
+  .t84-url { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .t84-row .tp-primary, .t84-row .tp-btn { flex: 1 1 0; justify-content: center; }
+}

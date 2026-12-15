@@ -88,7 +88,7 @@ select matches((select title || ' ' || detail from notifications where type = 't
 -- ── 4. mute ─────────────────────────────────────────────────────────────────
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a1023000-0000-4000-8000-00000000000a","role":"authenticated"}';
-select is(jsonb_array_length(public.my_notification_list()), 16, 'agent settings list has the 8 + the hot lead alert (P1100) + 4 team alerts (P1120) + Dialer hours (P1130) + team notices (P1131) + bank missed call (P1158)');
+select is(jsonb_array_length(public.my_notification_list()), 17, 'agent settings list has the 8 + the hot lead alert (P1100) + 4 team alerts (P1120) + Dialer hours (P1130) + team notices (P1131) + bank missed call (P1158) + team link joins (P1184)');
 select lives_ok($$ select public.set_notification_mute('appointment_booked', true) $$, 'agent mutes New appointment booked');
 select throws_ok($$ select public.set_notification_mute('billing_charge_failed', true) $$, '22023', 'This one can''t be muted', 'payment failed can''t be muted');
 select throws_ok($$ select public.set_notification_mute('job_failed', true) $$, '22023', 'Not a notification you get', 'not another role''s type');

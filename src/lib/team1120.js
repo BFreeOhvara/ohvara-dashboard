@@ -40,6 +40,12 @@ export const teamApi = db => ({
   // P1183: the members' read-only view of their own team (any agent on a team; migration 339).
   memberPage: () => rpc(db, 'team_member_page'),
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
+  // P1184: the team's permanent sign-up link (Team Leaders only; migration 340).
+  joinLink: () => rpc(db, 'team_join_link'),
+  joinLinkSet: on => rpc(db, 'team_join_link_set', { p_on: on === true }),
+  joinLinkNew: () => rpc(db, 'team_join_link_new'),
+  // P1184: someone signed in opens a team link: confirm false = what to ask, true = join.
+  linkJoin: (code, confirm) => rpc(db, 'team_link_join', { p_code: code, p_confirm: confirm === true }),
   // P1165: each agent's live status + the call they're on (team_live); Stop listening closes the log row.
   agentsLive: () => rpc(db, 'team_live'),
   listenStop: callId => rpc(db, 'team_listen_stop', { p_call: callId }),

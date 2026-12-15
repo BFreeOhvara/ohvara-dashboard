@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { User, Mail, Lock, Phone as PhoneIco, ArrowRight, Loader2, Check, Clock, PhoneCall, ListChecks, Wallet, Link2Off, LayoutDashboard, ShieldCheck, Landmark } from 'lucide-react'
+import { User, Users, Mail, Lock, Phone as PhoneIco, ArrowRight, Loader2, Check, Clock, PhoneCall, ListChecks, Wallet, Link2Off, LayoutDashboard, ShieldCheck, Landmark } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { AuField, PasswordField, PhoneField, AuCheck, AuAlert } from '../components/auth/AuthShell'
@@ -37,6 +37,13 @@ import { isCaptchaError } from '../lib/captchaGate'
 // new account, oauth.js keeps the token), and back here the page takes the invite as that account (claim_oauth), then
 // asks on "One more thing" only for what's still missing (the name, the phone).
 
+// P1184 (Brayden, Dec 15): /join/<code> is also a team's permanent sign-up link (e.g. /join/saint-imperial, pinned in
+// the Saint Imperial Discord). claim-invite answers check with link: true when no invite has that token. The page is the
+// same Create account with a "You're joining <team>" line; the account is on the team the moment it's made. The bot
+// check runs on the create itself (a public link), then again for the sign-in. Signed in already (or back from Sign in
+// / Google with an older account): "Join <team>?" one tap (team_link_join), saying which team they'd leave. A switched
+// off or replaced link: "This link is no longer active".
+
 const PERKS = {
   agent: AGENT_PERKS, // P996: what an agent gets now (was the old cancel-call lines)
   fulfillment: [
@@ -64,8 +71,8 @@ function Story({ role, pay, invite }) {
   const perks = PERKS[role] || PERKS.agent
   return (
     <div className="lg-story">
-      <span className="lg-pill"><i />{invite ? `Invited as ${roleWords(role, invite)}` : 'Your invite'}</span>
-      <h1 className="lg-h1">You’re invited to <span className="lg-grad">Ohvara.</span></h1>
+      <span className="lg-pill"><i />{invite?.link ? `Joining ${invite.team}` : invite ? `Invited as ${roleWords(role, invite)}` : 'Your invite'}</span>
+      <h1 className="lg-h1">{invite?.link ? <>Join {invite.team} on <span className="lg-grad">Ohvara.</span></> : <>You’re invited to <span className="lg-grad">Ohvara.</span></>}</h1>
       <p className="lg-lede">
         {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : 'Make your account and your portal opens right away.'}
       </p>
@@ -86,6 +93,15 @@ function Story({ role, pay, invite }) {
 }
 
 function DeadInvite({ reason }) {
+  if (reason === 'off') return (
+    <>
+      <span className="sx-big-ico sx-big-ico--warn"><Link2Off size={24} strokeWidth={2} /></span>
+      <h2>This link is no longer active</h2>
+      <p className="sx-card-sub" style={{ marginTop: 8 }}>Ask your team leader for the new link.</p>
+      <Link to="/login" className="sx-btn" style={{ marginTop: 20 }}>Go to sign in</Link>
+      <div className="sx-center-note">Need help? <a className="sx-soft" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></div>
+    </>
+  )
   const used = reason === 'used'
   const expired = reason === 'expired'
   return (
@@ -128,6 +144,10 @@ export default function Join() {
   // P1162: back from Google / Apple: 'more' (One more thing) | 'existing' | 'failed'; null = the form (or claiming).
   const [oauth, setOauth] = useState(null)
   const [needs, setNeeds] = useState({ name: false, phone: false })
+  // P1184: a team link while signed in: { state: ask|here|leader|not_agent|off|joined, team, from } (team_link_join).
+  const [ask, setAsk] = useState(null)
+  const [joining, setJoining] = useState(false)
+  const madeHere = useRef(false) // P1184: this page just made the account (already on the team): straight to the portal
 
   useEffect(() => {
     let cancelled = false
@@ -136,7 +156,7 @@ export default function Join() {
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'check', token } })
       if (cancelled) return
       if (!fnError && data?.valid) {
-        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, agency: data.team_kind === 'agency', owner: data.team_owner || null, phone: data.phone ? phoneDigits(data.phone) : null, oauth: data.oauth === true })
+        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, agency: data.team_kind === 'agency', owner: data.team_owner || null, phone: data.phone ? phoneDigits(data.phone) : null, oauth: data.oauth === true, link: data.link === true })
         // Prompt 731: an email invite an agent sent only works for that address. P1162: a text invite, that phone.
         if (data.email) setForm(f => ({ ...f, email: data.email }))
         if (data.phone) setForm(f => ({ ...f, phone: phoneDigits(data.phone) }))
@@ -163,6 +183,8 @@ export default function Join() {
         let body = null
         try { body = await fnError?.context?.json() } catch { /* none */ }
         forgetInviteToken()
+        if (body?.code === 'existing' && invite?.link) return setOauth('ask')
+        if (body?.code === 'off') { setReason('off'); setInvite(null); return setOauth(null) }
         if (body?.code === 'existing') return setOauth('existing')
         setError(body?.error || 'Couldn’t finish joining. Try again.')
         return setOauth('failed')
@@ -172,7 +194,34 @@ export default function Join() {
       setNeeds({ name: !!data.need_name, phone: !!data.need_phone })
       setOauth('more')
     })
-  }, [returning, authLoading, session, oauth, token, navigate, refreshProfile])
+  }, [returning, authLoading, session, oauth, token, navigate, refreshProfile, invite?.link])
+
+  // P1184: signed in on a team link (opened it signed in, came back from Sign in, or an older Google account): ask
+  // first. Waits for the check, so a plain invite never gets here.
+  const linkAsk = !!invite?.link && !!session && !authLoading && (!returning || oauth === 'ask')
+  useEffect(() => {
+    if (!linkAsk || ask) return
+    let gone = false
+    supabase.rpc('team_link_join', { p_code: token, p_confirm: false }).then(({ data, error: e }) => {
+      if (gone) return
+      if (e || !data) return setAsk({ state: 'failed' })
+      if (data.state === 'off') { setReason('off'); setInvite(null); return }
+      if (data.state === 'here' && madeHere.current) return navigate('/', { replace: true })
+      setAsk(data)
+    })
+    return () => { gone = true }
+  }, [linkAsk, ask, token, navigate])
+
+  async function confirmJoin() {
+    setJoining(true); setError('')
+    const { data, error: e } = await supabase.rpc('team_link_join', { p_code: token, p_confirm: true })
+    if (e || !data) { setJoining(false); return setError('Couldn’t join. Try again.') }
+    if (data.state === 'off') { setReason('off'); setInvite(null); return }
+    forgetInviteToken()
+    await refreshProfile?.()
+    setAsk(data)
+    setJoining(false)
+  }
 
   const pw = form.password
   const has8 = pw.length >= 8
@@ -193,10 +242,15 @@ export default function Join() {
     setSubmitting(true)
     let claimed = false
     try {
-      let botToken = ''
-      if (captchaApi.current) { setBotChecking(true); try { botToken = await captchaApi.current.getToken() } finally { setBotChecking(false) } }
+      const getBot = async () => {
+        if (!captchaApi.current) return ''
+        setBotChecking(true)
+        try { return await captchaApi.current.getToken() } finally { setBotChecking(false) }
+      }
+      // P1184: a team link checks the bot token on the create (a public link), so the sign-in gets a fresh one.
+      let botToken = await getBot()
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', {
-        body: { action: 'claim', token, full_name: name, email, phone: toE164(form.phone), password: pw },
+        body: { action: 'claim', token, full_name: name, email, phone: toE164(form.phone), password: pw, ...(invite.link ? { captcha_token: botToken || undefined } : {}) },
       })
       // supabase-js surfaces non-2xx as fnError with the body unread — pull
       // the function's real error message out of the response when present.
@@ -210,9 +264,18 @@ export default function Join() {
       }
       if (data?.error) throw new Error(data.error)
       claimed = true
+      if (invite.link) { madeHere.current = true; botToken = await getBot() }
 
       // Account created — sign them straight in and let RoleRedirect route.
-      await signIn(email.toLowerCase(), pw, botToken)
+      try {
+        await signIn(email.toLowerCase(), pw, botToken)
+      } catch (err) {
+        // P1184: a team link answers the same for an email that already has an account, so a wrong password lands here.
+        if (invite.link && !isCaptchaError(err)) { setBad({ email: true }); setSubmitting(false); return setError('We couldn’t sign you in. If you already have an account, use Sign in below.') }
+        throw err
+      }
+      // P1184: an existing account that signed in here: the page asks "Join <team>?" (the effect above).
+      if (invite.link) { setSubmitting(false); return }
       navigate('/', { replace: true })
     } catch (err) {
       const m = err.message || ''
@@ -228,7 +291,9 @@ export default function Join() {
   async function socialFirst() {
     if (!agree) { setBad({ agree: true }); setError('Agree to the Terms and Privacy Policy to continue.'); return false }
     setError('')
-    const { error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'oauth_start', token } })
+    let botToken = ''
+    if (invite?.link && captchaApi.current) { try { botToken = await captchaApi.current.getToken() } catch { /* the function says so */ } }
+    const { error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'oauth_start', token, ...(invite?.link ? { captcha_token: botToken || undefined } : {}) } })
     if (fnError) {
       let msg = 'That didn’t work. Try again, or use your email and a password.'
       try { const body = await fnError.context?.json(); if (body?.error) msg = body.error } catch { /* keep */ }
@@ -240,9 +305,12 @@ export default function Join() {
     return true
   }
 
+  // P1184: Sign in from a team link comes back here (Login sends a kept token to /join) and asks "Join <team>?".
+  const keepLink = () => { if (invite?.link) holdInviteToken(token) }
+
   const role = invite?.role === 'fulfillment' || invite?.role === 'admin' ? invite.role : 'agent'
 
-  const label = checking ? 'Checking your invite' : invite ? 'Create your account' : 'Invite'
+  const label = checking ? 'Checking your invite' : invite?.link && linkAsk ? `Join ${invite.team}` : invite ? 'Create your account' : 'Invite'
   const body = checking ? (
     <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
       <Loader2 size={24} className="animate-spin" aria-label="Checking your invite" />
@@ -252,7 +320,9 @@ export default function Join() {
   ) : (
     <form onSubmit={handleSubmit} onFocus={keepSubmitVisible} noValidate>
       <h2>{phone ? 'Create account' : 'Create your account'}</h2>
-      <p className="sx-card-sub">You’re invited as {roleWords(role, invite)}. You’ll sign in with your email.</p>
+      {invite.link
+        ? <p className="sx-card-sub sx-join-team" data-joining><Users size={15} strokeWidth={2.2} aria-hidden="true" /><span>You’re joining <b>{invite.team}</b></span></p>
+        : <p className="sx-card-sub">You’re invited as {roleWords(role, invite)}. You’ll sign in with your email.</p>}
       {error && <AuAlert>{error}</AuAlert>}
       <div className="sx-two">
         <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
@@ -290,11 +360,20 @@ export default function Join() {
         <SocialButtons phone={phone} create beforeStart={socialFirst} onError={msg => setError(msg)} />
       )}
       {phone
-        ? <p className="pa-alt">Already have an account? <Link to="/login">Sign in</Link></p>
-        : <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>}
+        ? <p className="pa-alt">Already have an account? <Link to="/login" onClick={keepLink}>Sign in</Link></p>
+        : <div className="sx-center-note">Already have an account? <Link to="/login" onClick={keepLink}>Sign in</Link>{invite.link ? ` to join ${invite.team}` : ''}</div>}
     </form>
   )
-  const oauthBody = returning && !oauth && (authLoading || session) ? (
+  const askBody = linkAsk && invite ? (
+    !ask ? (
+      <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
+        <Loader2 size={24} className="animate-spin" aria-label="Checking the link" />
+      </div>
+    ) : <LinkAsk view={ask} team={invite.team} agency={invite.agency} owner={invite.owner} error={error} joining={joining}
+        onJoin={confirmJoin} onOpen={() => { forgetInviteToken(); navigate('/', { replace: true }) }}
+        onOther={async () => { forgetInviteToken(); await signOut(); setAsk(null); setOauth(null) }} />
+  ) : null
+  const oauthBody = askBody || (returning && !oauth && (authLoading || session) ? (
     <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
       <Loader2 size={24} className="animate-spin" aria-label="Finishing your account" />
     </div>
@@ -309,7 +388,7 @@ export default function Join() {
       <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={() => navigate('/', { replace: true })}>Open my portal</button>
       <div className="sx-center-note"><button type="button" className="sx-link" onClick={async () => { await signOut(); setOauth(null) }}>Use a different account</button></div>
     </>
-  ) : null
+  ) : null)
   const shown = oauthBody || body
 
   if (phone) return <PhoneAuthPage label={label}>{shown}</PhoneAuthPage>
@@ -361,6 +440,45 @@ function OneMoreThing({ phone, needs, session, profile, onDone }) {
       <button type="button" className="sx-btn" style={{ marginTop: 16 }} onClick={save} disabled={saving}>
         {saving ? <Loader2 size={18} className="animate-spin" /> : <>Continue<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
+    </>
+  )
+}
+
+// P1184: signed in on a team link. One tap to join; someone on another team is told they'll leave it (no silent switch).
+function LinkAsk({ view, team, agency, owner, error, joining, onJoin, onOpen, onOther }) {
+  const st = view.state
+  if (st === 'joined' || st === 'here') return (
+    <>
+      <span className="sx-big-ico sx-big-ico--ok"><Check size={24} strokeWidth={2.2} /></span>
+      <h2>{st === 'joined' ? `You’re on ${team}` : `You’re already on ${team}`}</h2>
+      <p className="sx-card-sub" style={{ marginTop: 8 }}>{st === 'joined' ? 'Team prices apply, and your Team tab is ready.' : 'Nothing to do. Your Team tab has everyone on it.'}</p>
+      <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={onOpen} data-link-open>Open my portal<ArrowRight size={17} strokeWidth={2.4} /></button>
+    </>
+  )
+  if (st === 'leader' || st === 'not_agent' || st === 'failed') return (
+    <>
+      <span className="sx-big-ico sx-big-ico--warn"><Users size={24} strokeWidth={2} /></span>
+      <h2>{st === 'failed' ? 'Couldn’t check this link' : `You can’t join ${team} from this link`}</h2>
+      <p className="sx-card-sub" style={{ marginTop: 8 }}>{st === 'leader' ? 'You lead your own team, so you can’t join another one.' : st === 'not_agent' ? 'This link is for agents. Sign in with your agent account to join.' : 'Reload the page and try again.'}</p>
+      <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={onOpen}>Open my portal</button>
+      <div className="sx-center-note"><button type="button" className="sx-link" onClick={onOther}>Use a different account</button></div>
+    </>
+  )
+  return (
+    <>
+      <span className="sx-big-ico sx-big-ico--ok"><Users size={24} strokeWidth={2} /></span>
+      <h2>Join {team}?</h2>
+      <p className="sx-card-sub" style={{ marginTop: 8 }}>
+        {view.from
+          ? <>You’re on <b>{view.from}</b> now. Joining {team} takes you off {view.from}. Its leader will see that you left.</>
+          : <>You’ll be on {team} right away, with team prices.</>}
+      </p>
+      {agency && <p className="sx-card-sub sx-join-notice">{joinNotice(team, owner)}</p>}
+      {error && <AuAlert>{error}</AuAlert>}
+      <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={onJoin} disabled={joining} data-link-join>
+        {joining ? <Loader2 size={18} className="animate-spin" /> : <>Join {team}<ArrowRight size={17} strokeWidth={2.4} /></>}
+      </button>
+      <div className="sx-center-note"><button type="button" className="sx-link" onClick={onOpen}>Not now</button> · <button type="button" className="sx-link" onClick={onOther}>Use a different account</button></div>
     </>
   )
 }
