@@ -17,7 +17,7 @@ import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
 import { TEAM } from '../hooks/teamReal'
 import { listeningWords } from '../lib/team1120'
-import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
+import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, lineWords, lineName, maskedPhone, tryWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
 import './dialer1130.css'
 import './p1181.css'
 
@@ -218,7 +218,7 @@ function useListening(on) {
   return names
 }
 
-function LeadCard({ c }) {
+function LeadCard({ c, max }) {
   const talking = c.status === 'connected'
   const listening = useListening(talking)
   const now = useTick(!!c.state || talking)
@@ -227,7 +227,7 @@ function LeadCard({ c }) {
   const secs = talking && c.connected_at ? (now - Date.parse(c.connected_at)) / 1000 : null
   const facts = [
     c.age ? `Age ${c.age}` : null, c.mortgage_cents ? `Mortgage ${money0(c.mortgage_cents)}` : null,
-    c.lead_date ? `Lead from ${c.lead_date}` : null, c.source || null,
+    c.lead_date ? `Lead from ${c.lead_date}` : null, c.source || null, tryWords(c.tries, max),
   ].filter(Boolean)
   return (
     <article className={`dl-lead${talking ? ' is-talk' : ''}`} aria-label={`On the line: ${c.name || 'your lead'}`}>
@@ -278,6 +278,28 @@ function Steps({ phase, app, phone }) {
         </li>
       ))}
     </ol>
+  )
+}
+// P1182: who each line is calling right now, live (the page polls every 2 s while a session is open). The number shows
+// only its last four; the full number appears on the card once someone answers.
+function Lines({ list }) {
+  if (!list?.length) return null
+  return (
+    <ul className="dl-lines-now" aria-label="Who we are calling" data-testid="dialer-lines">
+      {list.map(l => {
+        const [word, tone] = lineWords(l.status)
+        return (
+          <li key={l.call_id} className={`is-${l.status}`} data-status={l.status}>
+            <span className="dl-av" aria-hidden="true">{l.name ? initials(l.name) : '?'}</span>
+            <span className="dl-line-who">
+              <b className={l.name ? '' : 'is-unknown'}>{lineName(l)}</b>
+              <small>{l.state}{l.state && l.last4 ? ' · ' : ''}{l.last4 && <span className="tp-num">{maskedPhone(l.last4)}</span>}</small>
+            </span>
+            <Chip tone={tone}>{word}</Chip>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 // The pulsing circle while we ring the agent or the leads.
@@ -373,7 +395,7 @@ export default function DialerPage({ phone = false }) {
             ) : <>
               <Steps phase={phase} app={app} phone={phone} />
               <div className="dl-swap" key={phase === 'talk' ? `talk-${c?.call_id}` : phase}>
-                {phase === 'talk' ? <LeadCard c={c} /> : (
+                {phase === 'talk' ? <LeadCard c={c} max={d.settings?.max_tries} /> : (
                   <div className="dl-state">
                     {phase === 'paused' ? <span className="dl-still" aria-hidden="true"><Pause size={26} /></span>
                       : <Pulse Icon={phase === 'ring' ? Smartphone : PhoneOutgoing} count={phase === 'dial' ? c?.ringing || 0 : 0} />}
@@ -384,6 +406,7 @@ export default function DialerPage({ phone = false }) {
                     </span>
                   </div>
                 )}
+                {phase === 'dial' && <Lines list={d.lines} />}
               </div>
               {s.status === 'dial_wait' && s.dial && <a className="tp-btn ov-ghost dl-dialin" href={`tel:${s.dial}`}><Smartphone size={15} aria-hidden="true" />Dial in again</a>}
               {c && c.status !== 'dialing' && (

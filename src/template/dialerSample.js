@@ -38,7 +38,7 @@ let state = {
   usage: { minutes: NONE ? 0 : used, included: 1500, pct: NONE ? 0 : Math.round(used / 15) },
   texts: { sent: 0, included: 2000, pct: 0 },
   cell: '(512) 555-0101',
-  session: null, call: null, ready: PEOPLE.length,
+  session: null, call: null, lines: [], ready: PEOPLE.length,
   campaigns: [],
   today: { dials: 0, connects: 0, talk_secs: 0, sold: 0 },
   month: { dials: 214, connects: 37, talk_secs: 21960, sold: 4 },
@@ -56,18 +56,22 @@ let connectedAt = 0
 function campaigns() { return sampleListModes() }
 function dialOne() {
   if (!state.session || state.session.status !== 'live') return
-  if (idx >= PEOPLE.length) { put({ call: null, ready: 0 }); return }
+  if (idx >= PEOPLE.length) { put({ call: null, lines: [], ready: 0 }); return }
   const p = PEOPLE[idx]
   const id = `dc-${Date.now()}`
+  // P1182: two lines ring, and the Dialer says who: the person we mean to connect and a second lead whose upload had no name.
+  const l1 = { call_id: `${id}-1`, status: 'dialing', name: p.name, state: p.state, last4: p.phone ? p.phone.slice(-4) : '0148' }
+  const l2 = { call_id: `${id}-2`, status: 'dialing', name: null, state: 'OK', last4: '4461' }
   put({ call: { call_id: id, status: 'dialing', name: null, ringing: 2, lead_type: p.lead_type, campaign: (campaigns().find(c => c.mode !== 'texts') || {}).name || '2024 mortgage leads', tries: 1 },
-    today: { ...state.today, dials: state.today.dials + 2 }, ready: PEOPLE.length - idx - 1 })   // P1137: two lines ring
+    lines: [l1, l2], today: { ...state.today, dials: state.today.dials + 2 }, ready: PEOPLE.length - idx - 1 })   // P1137: two lines ring
+  later(1500, () => { if (state.call?.call_id === id) put({ lines: [l1, { ...l2, status: 'no_answer' }] }) })
   later(2600, () => {
     if (state.call?.call_id !== id) return
     idx += 1
-    if (p.machine) { put({ call: null }); later(500, dialOne); return }
+    if (p.machine) { put({ lines: [{ ...l1, status: 'machine' }, { ...l2, status: 'no_answer' }] }); later(1100, () => { if (state.call?.call_id === id) { put({ call: null, lines: [] }); later(300, dialOne) } }); return }
     connectedAt = Date.now()
-    put({ call: { ...state.call, status: 'connected', ringing: 0, name: p.name, state: p.state, connected_at: new Date().toISOString(), lead_id: `dl-${idx}`, phone: p.phone, age: p.age,
-      mortgage_cents: p.mortgage_cents, lead_date: p.lead_date, source: p.source, texts: p.texts || [] },
+    put({ lines: [], call: { ...state.call, status: 'connected', ringing: 0, name: p.name, state: p.state, connected_at: new Date().toISOString(), lead_id: `dl-${idx}`, phone: p.phone || '(512) 555-0148', age: p.age,
+      mortgage_cents: p.mortgage_cents, lead_date: p.lead_date, source: p.source, tries: 1 + (idx % 2), texts: p.texts || [] },
       today: { ...state.today, connects: state.today.connects + 1 } })
   })
 }
@@ -90,13 +94,13 @@ export const SAMPLE_DIALER = {
   async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
   async start(via = 'desktop') {
     clear(); idx = 0
-    put({ session: { id: 'ds-1', status: via === 'app' ? 'dial_wait' : 'ringing_agent', via, dial: via === 'app' ? '(512) 555-0120' : null }, call: null, ready: PEOPLE.length })
+    put({ lines: [], session: { id: 'ds-1', status: via === 'app' ? 'dial_wait' : 'ringing_agent', via, dial: via === 'app' ? '(512) 555-0120' : null }, call: null, ready: PEOPLE.length })
     later(1800, () => { put({ session: { ...state.session, status: 'live', live_at: new Date().toISOString() } }); later(600, dialOne) })
     return { session_id: 'ds-1', via, dial: via === 'app' ? '+15125550120' : null, sample: true }
   },
   async pause() { put({ session: { ...state.session, status: 'paused' } }) },
   async resume() { put({ session: { ...state.session, status: 'live' } }); if (!state.call) later(400, dialOne) },
-  async stop() { clear(); put({ session: null, call: null }) },
+  async stop() { clear(); put({ session: null, call: null, lines: [] }) },
   async next(callId, outcome) {
     if (callId && state.call?.call_id === callId) {
       const secs = connectedAt ? Math.round((Date.now() - connectedAt) / 1000) : 0
@@ -106,4 +110,4 @@ export const SAMPLE_DIALER = {
     return { ok: true }
   },
 }
-export const resetSampleDialer = () => { clear(); idx = 0; put({ session: null, call: null, ready: PEOPLE.length }) }
+export const resetSampleDialer = () => { clear(); idx = 0; put({ session: null, call: null, lines: [], ready: PEOPLE.length }) }

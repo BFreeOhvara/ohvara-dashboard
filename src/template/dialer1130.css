@@ -150,6 +150,19 @@
 .dl-still { width: 60px; height: 60px; margin: 14px; color: var(--ov-mid); background: color-mix(in srgb, var(--ov-mute) 14%, var(--bg-surface)); }
 .dl-dialin { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 
+/* P1182: who each line is calling while it rings */
+.dl-lines-now { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.dl-lines-now li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--ov-hi) 4%, transparent); border: 1px solid color-mix(in srgb, var(--ov-hi) 7%, transparent); transition: opacity .4s var(--dl-ease); }
+.dl-lines-now li:not(.is-dialing) { opacity: .72; }
+.dl-lines-now .dl-av { width: 38px; height: 38px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--ov-data-a) 16%, var(--bg-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ov-data-a) 30%, transparent); }
+.dl-lines-now li:not(.is-dialing) .dl-av { background: color-mix(in srgb, var(--ov-mute) 16%, var(--bg-surface)); box-shadow: none; }
+.dl-line-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-line-who b { font-size: 15px; font-weight: 600; color: var(--ov-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-line-who b.is-unknown { color: var(--ov-mid); font-weight: 500; }
+.dl-line-who small { font-size: 12.5px; color: var(--ov-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-lines-now .tp-chip, .dl-lines-now li > :last-child { flex: none; }
+
 /* Live: the lead on the line */
 .dl-lead { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .dl-lead header { display: flex; align-items: center; gap: 14px; min-width: 0; }

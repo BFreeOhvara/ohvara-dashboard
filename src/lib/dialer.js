@@ -111,6 +111,18 @@ export function sessionWords(d = {}, nextOpen = null) {
   return { tone: 'blue', title: 'Finding the next lead…', line: 'Machines and no-answers are skipped.' }
 }
 
+// P1182 (Brayden, Dec 14): the Dialer shows who it is calling. my_dialer 'lines' = one row per line being dialed (and the
+// ones that just ended): name (or "Unknown name"), state, the number with only its last four showing, and where it stands.
+export const LINE_WORDS = {
+  dialing: ['Ringing', 'blue'], no_answer: ['No answer', 'stone'], machine: ['Voicemail, skipped', 'stone'],
+  busy: ['Busy', 'apricot'], failed: ['Couldn’t connect', 'stone'],
+}
+export const lineWords = status => LINE_WORDS[status] || LINE_WORDS.dialing
+export const maskedPhone = last4 => (last4 ? `(•••) •••-${String(last4).slice(-4)}` : '')
+export const lineName = l => l?.name || 'Unknown name'
+// "Try 2 of 3": dial_tries counts this one (the claim adds it before the phone rings).
+export const tryWords = (tries, max) => (tries > 0 ? (max > 0 ? `Try ${tries} of ${max}` : `Try ${tries}`) : null)
+
 // P1139: an agent without a verified cell can't dial at all (the Dialer shows the card with the box).
 export const NO_CELL = 'Connect your phone number to start dialing.'
 export const VERIFY_TITLE = 'Verify your number'   // P1176: the card's title when the number is already on file
