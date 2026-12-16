@@ -63,6 +63,7 @@ const state = () => {
       ],
       joined: [],
       listening: null,  // P1165: the sample call he's listening to
+      leaders: { 's-ana': true },  // P1187: Team Leaders besides the owner (Make / Remove as Team Leader)
     }
   }
   return sample
@@ -83,6 +84,8 @@ export const SAMPLE_TEAM_API = {
   async joinLink() { return state().link || { code: 'saint-imperial', on: true, team: 'Saint Imperial', kind: 'house', joined: 3 } },
   async joinLinkSet(on) { await wait(); const l = { ...(await SAMPLE_TEAM_API.joinLink()), on: on === true }; set({ link: l }); return l },
   async joinLinkNew() { await wait(); const l = { ...(await SAMPLE_TEAM_API.joinLink()), on: true, code: `saint-imperial-${Math.random().toString(16).slice(2, 6)}` }; set({ link: l }); return l },
+  // P1187: make / remove a Team Leader (sample: in memory).
+  async leaderSet(id, on) { await wait(); set({ leaders: { ...state().leaders, [id]: on === true } }); return { ok: true, leader: on === true, changed: true } },
   async inviteCancel(id) { await wait(); set({ invites: state().invites.filter(i => i.id !== id) }); return { ok: true } },
   async requests() { return state().requests },
   async decide(id, approve) {
@@ -197,12 +200,19 @@ export function useTeamPage() {
   const t = a?.team
   // P1169: ?team=N shows the first N people (1 to 5 for the podium checks).
   const only = Number(new URLSearchParams(window.location.search).get('team'))
+  // P1187: ?teamrole=leader = a Team Leader who isn't the owner (the owner is Marcus; you're Dev).
+  const coLead = new URLSearchParams(window.location.search).get('teamrole') === 'leader'
+  const lead = state().leaders
   const data = t ? {
     team: { id: t.id, name: t.name, kind: t.kind === 'house' ? 'house' : 'agency', status: t.status },
     role: t.kind === 'house' ? 'leader' : 'owner',
+    owner: !coLead,
     agents: [
-      ...(a.roster || []).map(r => row(r.agent_id, r.owner ? (account?.name || 'You') : r.name, { leader: !!r.owner, you: !!r.owner, joined_at: r.joined_at })),
-      ...state().joined,
+      ...(a.roster || []).map(r => r.owner
+        ? row(r.agent_id, coLead ? 'Marcus Taylor' : (account?.name || 'You'), { leader: true, owner: true, you: !coLead, joined_at: r.joined_at })
+        : row(r.agent_id, coLead && r.agent_id === 's-dev' ? (account?.name || 'You') : r.name,
+          { leader: !!lead[r.agent_id] || (coLead && r.agent_id === 's-dev'), owner: false, you: coLead && r.agent_id === 's-dev', joined_at: r.joined_at })),
+      ...state().joined.map(j => ({ ...j, leader: !!lead[j.agent_id] })),
     ].slice(0, only > 0 ? only : undefined),
     trend: SAMPLE_TREND,
   } : null

@@ -4,7 +4,7 @@ import { Users, Crown, TrendingUp, DollarSign, Trophy, PhoneCall, PartyPopper } 
 import { Chip, Empty, Avatar, PillTabs } from './kit'
 import { useTeamMemberPage } from './useTeamPage'
 import { rememberPerson } from './avatarHue'
-import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints } from '../lib/team1120'
+import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints, leaderWord } from '../lib/team1120'
 import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, memberRoster } from '../lib/team1183.js'
 import './team1159.css'
 import './team1169.css'
@@ -120,7 +120,7 @@ export default function MemberTeam({ phone = false }) {
           <li key={a.agent_id} data-agent={a.agent_id} data-on-call={a.on_call ? '1' : '0'} className={a.you ? 'is-you' : undefined}>
             <span className="t83-av"><Avatar name={a.name} id={a.agent_id} />{a.on_call && <span className="t83-dot" role="img" aria-label="On a call" title="On a call" />}</span>
             <span className="tp-grow"><b>{a.name}{a.you ? ' (you)' : ''}</b><small>{a.on_call ? 'On a call' : ' '}</small></span>
-            <Chip tone={a.leader ? 'blue' : 'mute'}>{a.leader ? (house ? 'Team Leader' : 'Owner') : 'Agent'}</Chip>
+            <Chip tone={a.leader ? 'blue' : 'mute'}>{leaderWord(a, house) || 'Agent'}</Chip>
           </li>
         ))}</ul>
       </section>
