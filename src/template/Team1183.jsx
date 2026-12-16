@@ -5,7 +5,7 @@ import { Chip, Empty, Avatar, PillTabs } from './kit'
 import { useTeamMemberPage } from './useTeamPage'
 import { rememberPerson } from './avatarHue'
 import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints } from '../lib/team1120'
-import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, memberRoster } from '../lib/team1183.js'
+import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, withSellers, memberRoster } from '../lib/team1183.js'
 import './team1159.css'
 import './team1169.css'
 import './team1183.css'
@@ -32,10 +32,12 @@ export default function MemberTeam({ phone = false }) {
   const d = page.data
   const agents = d.agents || []
   agents.forEach(a => rememberPerson(a.agent_id, a.name, a.avatar_color))
-  const board = memberBoard(agents, period)
+  // P1188: WhatsApp sellers who aren't on Ohvara yet rank on the same board (and count in the team's AP)
+  const everyone = withSellers(agents, d.senders)
+  const board = memberBoard(everyone, period)
   const stand = podium(board)
   const me = board.find(a => a.you)
-  const total = memberTotal(agents, period)
+  const total = memberTotal(everyone, period)
   const spark = trendFor(d.trend, period)
   const pw = periodWord(period)
   const roster = memberRoster(agents)
@@ -82,7 +84,7 @@ export default function MemberTeam({ phone = false }) {
               {stand.stand.map(a => (
                 <div key={a.agent_id} className={`t69-step is-${a.rank}${a.you ? ' is-you' : ''}`} data-rank={a.rank} data-you={a.you ? '1' : undefined}>
                   <span className="t69-step-av">{a.rank === 1 && <Crown size={20} aria-hidden="true" className="t69-crown" />}<Avatar name={a.name} id={a.agent_id} /></span>
-                  <b className="t69-step-name">{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}</b>
+                  <b className="t69-step-name">{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}{a.whatsapp && <> <Chip tone="mute">WhatsApp</Chip></>}</b>
                   <b className="tp-money t69-step-ap">{ap(a.ap)}</b>
                   <span className="t69-block" aria-label={`Place ${a.rank}`}><b className="tm-mono">{a.rank}</b></span>
                 </div>
@@ -92,7 +94,7 @@ export default function MemberTeam({ phone = false }) {
               <ol className="t59-rank t69-rest" start={4}>{stand.rest.map(a => (
                 <li key={a.agent_id} data-rank={a.rank} className={a.you ? 'is-you' : undefined} data-you={a.you ? '1' : undefined}>
                   <span className="t59-n tm-mono">{a.rank}</span><Avatar name={a.name} id={a.agent_id} />
-                  <span className="tp-grow"><b>{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}</b></span>
+                  <span className="tp-grow"><b>{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}{a.whatsapp && <> <Chip tone="mute">WhatsApp</Chip></>}</b></span>
                   <b className="tp-money">{ap(a.ap)}</b>
                 </li>
               ))}</ol>

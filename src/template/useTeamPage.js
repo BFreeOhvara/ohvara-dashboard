@@ -104,7 +104,8 @@ export const SAMPLE_TEAM_API = {
   },
   // P1188: sample delete / link (nothing leaves the page).
   async winDelete(id) { await wait(); set({ goneWins: [...(state().goneWins || []), id] }); return { ok: true } },
-  async waLink(key, agentId) { await wait(); set({ linkedWa: { ...(state().linkedWa || {}), [key]: agentId } }); return { ok: true, deals: 2 } },
+  async waLink(key, agentId) { await wait(); set({ linkedWa: { ...(state().linkedWa || {}), [key]: agentId || null } }); return { ok: true, deals: 2 } },
+  async waName(key, name) { await wait(); set({ namedWa: { ...(state().namedWa || {}), [key]: String(name || '').trim() || null } }); return { ok: true } },
   async listenStart(callId) { await wait(); set({ listening: callId }); return { ok: true } },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
@@ -157,43 +158,58 @@ export function sampleMemberPage(kind = 'house', youName = 'You') {
     agent_id: id, name: name || shortOf(youName), avatar_color: color, leader, you: id === 's-own', on_call: onCall,
     ...Object.fromEntries(P.map((p, i) => [p, { ap: ap[i], rank: 0 }])),
   }))
+  // P1188: a WhatsApp seller who isn't on Ohvara yet, on the same board
+  const senders = [{ id: 'wa:sample1', name: 'Rosalind S.', whatsapp: true, ...Object.fromEntries(P.map((p, i) => [p, { ap: [900, 1200, 7200, 7200][i], rank: 0 }])) }]
   for (const p of P) {
-    rows.slice().sort((x, y) => y[p].ap - x[p].ap || x.name.localeCompare(y.name)).forEach((r, i) => { r[p].rank = i + 1 })
+    [...rows, ...senders].sort((x, y) => y[p].ap - x[p].ap || x.name.localeCompare(y.name)).forEach((r, i) => { r[p].rank = i + 1 })
   }
   const byId = Object.fromEntries(rows.map(r => [r.agent_id, r]))
   return {
     team: { id: kind === 'house' ? 'sample-house' : 'sample-agency', name: kind === 'house' ? 'Saint Imperial' : 'Rivera Agency', kind },
     role: 'member',
     agents: rows,
+    senders,
     // P1188: some wins came from the team WhatsApp (one also marked Sold: counted once)
     wins: WINS.map(([id, carrier, product, ap, h], i) => ({ agent_id: id, name: byId[id].name, avatar_color: byId[id].avatar_color, carrier, product, ap, at: at(h), sources: [['portal', 'whatsapp'], ['whatsapp'], ['portal']][i % 3] })),
     trend: SAMPLE_TREND,
   }
 }
 
-// P1188: the leader's sample wins + unmatched WhatsApp names, following the sample deletes / links.
+// P1188: the leader's sample wins, WhatsApp sellers (one number not on Ohvara) and linked numbers, following the sample
+// deletes / names / links.
 const LEADER_WINS = [
   [0, 'Mutual of Omaha', 'Final expense', 1440, 0.3, ['portal', 'whatsapp']], [null, 'Americo', 'IUL', 2400, 1.2, ['whatsapp']],
   [1, 'Aetna', 'Final expense', 900, 3, ['whatsapp']], [2, 'Transamerica', 'Term life', 2100, 20, ['portal']],
   [0, 'Foresters', 'Mortgage protection', 1900, 30, ['portal', 'whatsapp']], [null, 'Aetna', 'Final expense', 840, 50, ['whatsapp']],
 ]
 function sampleLeaderWins(agents) {
-  const s = state(); const gone = s.goneWins || []; const linked = s.linkedWa || {}
+  const s = state(); const gone = s.goneWins || []
   const wa = '+15125550999'
-  const byId = Object.fromEntries(agents.map(a => [a.agent_id, a]))
+  const linkedTo = agents.find(a => a.agent_id === (s.linkedWa || {})[wa])
+  const real = (s.namedWa || {})[wa] || null
+  const sellerName = real || 'Roos 🔥'
   const wins = LEADER_WINS.map(([i, carrier, product, apv, h, sources], n) => {
     const win_id = sources.includes('whatsapp') ? `sw-${n}` : null
-    const linkedTo = i === null ? byId[linked[wa]] : null
     const a = i === null ? linkedTo : agents[i % Math.max(1, agents.length)]
     return a
       ? { agent_id: a.agent_id, name: a.name, avatar_color: a.avatar_color, carrier, product, ap: apv, at: at(h), sources, win_id }
-      : { agent_id: null, name: 'Roos 🔥', carrier, product, ap: apv, at: at(h), sources, win_id, unmatched: true }
+      : { agent_id: null, id: 'wa:sample1', whatsapp: true, named: !!real, name: sellerName, carrier, product, ap: apv, at: at(h), sources, win_id, sender_key: wa }
   }).filter(w => !gone.includes(w.win_id))
-  const open = wins.filter(w => w.unmatched)
-  return {
-    wins,
-    unmatched: open.length ? [{ sender_key: wa, name: 'Roos 🔥', ends: '0999', deals: open.length, ap: open.reduce((t, w) => t + w.ap, 0), last_at: open[0].at }] : [],
-  }
+  const mine = wins.filter(w => w.whatsapp)
+  const per = cut => { const x = mine.filter(w => Date.parse(w.at) >= cut); return { ap: x.reduce((t, w) => t + w.ap, 0), sales: x.length } }
+  const day = new Date(); day.setHours(0, 0, 0, 0)
+  const wk = new Date(day); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7))
+  const mo = new Date(day.getFullYear(), day.getMonth(), 1)
+  const senders = mine.length ? [{
+    id: 'wa:sample1', sender_key: wa, name: sellerName, wa_name: 'Roos 🔥', named: !!real, ends: '0999',
+    today: per(+day), week: per(+wk), month: per(+mo), all: per(0), first_at: at(50), last_at: at(1.2),
+  }] : []
+  const first = agents[0]
+  const linked = [
+    ...(first ? [{ sender_key: '+15125550111', wa_name: 'Benny', agent_id: first.agent_id, agent_name: first.name, how: 'cell', ends: '0111' }] : []),
+    ...(linkedTo ? [{ sender_key: wa, wa_name: 'Roos 🔥', agent_id: linkedTo.agent_id, agent_name: linkedTo.name, how: 'hand', ends: '0999' }] : []),
+  ]
+  return { wins, senders, linked }
 }
 
 // The members' page data. Real: team_member_page(); an agency that's off answers "Your team is off right now".
@@ -235,7 +251,8 @@ export function useTeamPage() {
     ].slice(0, only > 0 ? only : undefined),
     trend: SAMPLE_TREND,
   } : null
-  // P1188: sample wins (portal, WhatsApp, both) and one WhatsApp name nobody is linked to yet.
-  if (data) Object.assign(data, sampleLeaderWins(data.agents))
+  // P1188: sample wins (portal, WhatsApp, both), one WhatsApp seller not on Ohvara, and the linked numbers.
+  // (?team=N podium checks show agents only)
+  if (data) Object.assign(data, sampleLeaderWins(data.agents), only > 0 ? { senders: [] } : null)
   return { data, loading: false, error: null, refresh, api: SAMPLE_TEAM_API, agency, real }
 }

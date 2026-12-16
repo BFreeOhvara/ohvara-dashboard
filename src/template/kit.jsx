@@ -90,7 +90,8 @@ export function Drawer({ open, onClose, center = false, locked = false, title: t
   )
 }
 
-export const initials = name => name.split(' ').map(w => w[0]).slice(0, 2).join('')
+// P1188: words that start with a letter or number only (a WhatsApp name like "Roos 🔥" → "R", never half an emoji)
+export const initials = name => name.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).map(w => w[0]).slice(0, 2).join('') || Array.from(name.trim())[0] || ''
 // tone: a lead's or client's current stage tone (P843); without it the person's stable palette colour (P842).
 // P1001: Ohvara Support is the logo; everyone else one colour per person (avatarHue: their user id when known).
 export const Avatar = ({ name, tone, id = null }) => (isSupportPerson(name)

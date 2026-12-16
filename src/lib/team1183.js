@@ -39,6 +39,8 @@ export function nextUp(board = [], money = v => `$${Math.round(num(v)).toLocaleS
 
 // A win's line: "Mutual of Omaha · Term life" (either may be missing).
 export const winWhat = w => [w?.carrier, w?.product].filter(Boolean).join(' · ') || 'A sale'
+// P1188: WhatsApp sellers who aren't agents yet, as leaderboard rows next to the agents (their id is 'wa:…').
+export const withSellers = (agents = [], senders = []) => [...(agents || []), ...(senders || []).map(s => ({ ...s, agent_id: s.id, whatsapp: true }))]
 // P1188: where a win came from, when it isn't only the portal: "WhatsApp" or "Ohvara + WhatsApp" (counted once).
 export function winFrom(w) {
   const s = w?.sources || []

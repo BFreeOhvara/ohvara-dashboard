@@ -15,13 +15,15 @@ export async function toDiscord(rows) {
     try {
       if ((w.state === 'new' || (w.state === 'changed' && !w.discord_message_id)) && !w.deleted) {
         const id = await discord.postWin(winLine(w))
-        await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted' })
+        await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted', p_name: w.name })
         touched = true
       } else if (w.state === 'changed' && w.discord_message_id) {
-        await discord.editWin(w.discord_message_id, winLine(w)); touched = true
+        await discord.editWin(w.discord_message_id, winLine(w))
+        await rpc('team_win_discord', { p_win: w.id, p_message: null, p_state: 'posted', p_name: w.name })
+        touched = true
       } else if (w.state === 'gone' && w.discord_message_id && w.discord_state === 'posted') {
         await discord.deleteWin(w.discord_message_id)
-        await rpc('team_win_discord', { p_win: w.id, p_message: null, p_state: 'gone' })
+        await rpc('team_win_discord', { p_win: w.id, p_message: null, p_state: 'gone', p_name: w.name })
         touched = true
       } else if (w.state === 'gone') touched = true
     } catch (e) { note(e, 'discord win') }
@@ -72,14 +74,15 @@ export async function refreshBoard(force = false) {
   } catch (e) { note(e, 'leaderboard') }
 }
 
-// Every minute: post anything that missed Discord, take down wins a leader deleted, and refresh the board (portal
-// Sold changes it too).
+// Every minute: post anything that missed Discord, take down wins a leader deleted, re-word posts whose name changed
+// (a leader set the sender's real name, or the number became an agent), and refresh the board (portal Sold changes it).
 export async function sweep() {
   try {
     const todo = await rpc('team_bot_todo', { p_team: TEAM() })
     const changed = await toDiscord([
       ...(todo?.post || []).map(w => ({ ...w, state: 'new' })),
       ...(todo?.remove || []).map(w => ({ ...w, state: 'gone' })),
+      ...(todo?.rename || []).map(w => ({ ...w, state: 'changed' })),
     ])
     await refreshBoard(changed)
     await rpc('team_bot_state_put', { p_key: 'heartbeat', p_value: { at: new Date().toISOString(), whatsapp: health.whatsapp } })

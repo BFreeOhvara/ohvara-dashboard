@@ -36,17 +36,18 @@ beforeEach(() => {
     }
     if (fn === 'team_win_discord') {
       const w = db.wins[body.p_win]; w.discord_state = body.p_state; if (body.p_message) w.discord_message_id = body.p_message
+      if (body.p_name) w.discord_name = body.p_name
       return json(null)
     }
     if (fn === 'team_board') return json({ team: 'Saint Imperial', today: [{ rank: 1, name: 'Roos S.', ap: 1440, deals: 1 }], week: [], month: [] })
     if (fn === 'team_bot_state_get') return json(db.state[body.p_key] ?? null)
     if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
-    if (fn === 'team_bot_todo') return json({ post: [], remove: [] })
+    if (fn === 'team_bot_todo') return json({ post: [], remove: [], rename: db.rename || [] })
     throw new Error('unexpected ' + url)
   }
 })
 
-const { handle, refreshBoard } = await import('../src/deals.js')
+const { handle, refreshBoard, sweep } = await import('../src/deals.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
 
@@ -88,4 +89,14 @@ test('leaderboard: posted once, then edited in place', async () => {
   assert.equal(all.length, 2)
   assert.equal(all[1][0], 'PATCH')
   assert.ok(all[1][1].endsWith(`/messages/${db.state.discord_board.message_id}`))
+})
+
+test('a leader names the sender → their old #wins post is re-worded, and remembered', async () => {
+  await handle(post('M4', 'SOLD $900 AP Aetna FE'), '+15125550999', 'Roos 💸')
+  const w = db.wins['M4#1']
+  assert.equal(w.discord_name, 'Roos S.')
+  db.rename = [{ ...w, name: 'Rosalind S.' }]
+  await sweep()
+  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${w.discord_message_id}`) && /^🎉 Rosalind S\. · Aetna/.test(c[2].content)))
+  assert.equal(db.wins['M4#1'].discord_name, 'Rosalind S.')
 })

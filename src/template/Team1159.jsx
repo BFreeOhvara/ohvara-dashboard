@@ -18,6 +18,7 @@ import './team1169.css'
 import MemberTeam from './Team1183'
 import TeamJoinLink from './TeamJoinLink1184'
 import TeamWins from './TeamWins1188'
+import { withSellers } from '../lib/team1183.js'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -155,8 +156,10 @@ function TeamBody({ page, phone }) {
   const agents = withLive(d.agents || [], live)
   // P1169: one colour per person (the profile's saved avatar_color), the same here as everywhere else.
   agents.forEach(a => rememberPerson(a.agent_id, a.name, a.avatar_color))
-  const tot = teamTotals(agents, period)
-  const board = leaderboard(agents, period)
+  // P1188: WhatsApp sellers who aren't on Ohvara yet count in the team's AP / sales and rank on the leaderboard
+  const everyone = withSellers(agents, d.senders)
+  const tot = teamTotals(everyone, period)
+  const board = leaderboard(everyone, period)
   const stand = podium(board)
   const top = board[0] && (board[0].ap > 0 || board[0].sales > 0) ? board[0] : null
   const spark = trendFor(d.trend, period)
@@ -275,7 +278,7 @@ function TeamBody({ page, phone }) {
               {stand.stand.map(a => (
                 <div key={a.agent_id} className={`t69-step is-${a.rank}`} data-rank={a.rank}>
                   <span className="t69-step-av">{a.rank === 1 && <Crown size={20} aria-hidden="true" className="t69-crown" />}<Avatar name={a.name} id={a.agent_id} /></span>
-                  <b className="t69-step-name">{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}</b>
+                  <b className="t69-step-name">{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}{a.whatsapp && <> <Chip tone="mute">WhatsApp</Chip></>}</b>
                   <b className="tp-money t69-step-ap">{ap(a.ap)}</b>
                   <small><span className="tm-mono">{a.sales}</span> {a.sales === 1 ? 'sale' : 'sales'}</small>
                   <span className="t69-block" aria-label={`Place ${a.rank}`}><b className="tm-mono">{a.rank}</b></span>
@@ -286,7 +289,7 @@ function TeamBody({ page, phone }) {
               <ol className="t59-rank t69-rest" start={4}>{stand.rest.map(a => (
                 <li key={a.agent_id} data-rank={a.rank}>
                   <span className="t59-n tm-mono">{a.rank}</span><Avatar name={a.name} id={a.agent_id} />
-                  <span className="tp-grow"><b>{a.name}</b><small><span className="tm-mono">{a.sales}</span> {a.sales === 1 ? 'sale' : 'sales'}</small></span>
+                  <span className="tp-grow"><b>{a.name}{a.whatsapp && <> <Chip tone="mute">WhatsApp</Chip></>}</b><small><span className="tm-mono">{a.sales}</span> {a.sales === 1 ? 'sale' : 'sales'}</small></span>
                   <b className="tp-money">{ap(a.ap)}</b>
                 </li>
               ))}</ol>
@@ -294,8 +297,8 @@ function TeamBody({ page, phone }) {
           </>}
         </section>
       )}
-      {/* P1188: unmatched WhatsApp names + the team's wins (portal + WhatsApp, counted once); leaders delete a wrong one. */}
-      {tab === 'board' && <TeamWins wins={d.wins || []} unmatched={d.unmatched || []} agents={agents} api={api} onChange={refresh} />}
+      {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
+      {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">
