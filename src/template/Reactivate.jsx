@@ -7,6 +7,7 @@ import { OutcomePrompt } from './LeadOutcome'
 import { Drawer, Field, Chip, useNote } from './kit'
 import { useReactivation, useDataSource, useSampleLeads, useSampleClients } from './data'
 import { agoText, HOT_RESULTS, hotLead } from './hotList1181'
+import { useNoAnswer } from './noAnswer1186'
 import { SAMPLE_DNC } from './reactivation.js'
 import {
   parseCsv, autoMap, mappingMissing, cleanList, listFit, reactPriceLine, limitsLine, CARD_WORDS, readyLine, skippedWhy, peopleWords,
@@ -356,17 +357,13 @@ export function HotLeads({ rx: given, empty = null }) {
   const own = useReactivation()
   const rx = given || own
   const { leads = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
-  const note = useNote()
-  const [busy, setBusy] = useState(null)
   const [asking, setAsking] = useState({})
   const [prompt, setPrompt] = useState(null) // { h, start }
-  const open = leads.filter(h => (h.status || 'hot') === 'hot' && !h.outcome)
-  if (!open.length && !prompt) return empty
-  const noAnswer = async h => {
-    setBusy(h.lead_id)
-    try { await rx.noAnswer(h.lead_id); note(`${h.name || 'They'}: back to the follow-up texts. If they reply wanting to talk, they’re hot again`) } catch (e) { note(e.message) } finally { setBusy(null) }
-  }
-  const pick = (h, k) => (k === 'no_answer' ? noAnswer(h) : setPrompt({ h, start: k }))
+  // P1186: No answer takes the card off at once, texts them "Is now a bad time?" and offers Undo (noAnswer1186.jsx).
+  const na = useNoAnswer(rx)
+  const open = leads.filter(h => (h.status || 'hot') === 'hot' && !h.outcome && !na.gone(h.lead_id))
+  if (!open.length && !prompt) return na.toast ? <>{empty}{na.toast}</> : empty
+  const pick = (h, k) => (k === 'no_answer' ? na.mark(h.lead_id, h.lead_id, h.name) : setPrompt({ h, start: k }))
   return (
     <section className="rx-hot" role="region" aria-label="Hot leads">
       <header><Flame size={16} aria-hidden="true" /><b>Hot leads</b><small>They replied to your texts and want to talk.</small></header>
@@ -387,7 +384,7 @@ export function HotLeads({ rx: given, empty = null }) {
               <div className={`rx-hot-res${ask ? ' is-ask' : ''}`} role="group" aria-label={`How did it go with ${h.name || 'them'}?`}>
                 {ask && <b className="rx-hot-q">How did it go?</b>}
                 {HOT_RESULTS.map(([k, label, Icon]) => (
-                  <button key={k} type="button" className="tp-btn ov-ghost sm" data-result={k} disabled={busy === h.lead_id} onClick={() => pick(h, k)}><Icon size={14} aria-hidden="true" />{label}</button>
+                  <button key={k} type="button" className="tp-btn ov-ghost sm" data-result={k} onClick={() => pick(h, k)}><Icon size={14} aria-hidden="true" />{label}</button>
                 ))}
               </div>
             </li>
@@ -395,6 +392,7 @@ export function HotLeads({ rx: given, empty = null }) {
         })}
       </ul>
       {prompt && <OutcomePrompt lead={hotLead(prompt.h)} start={prompt.start} onClose={() => setPrompt(null)} onSaved={r => rx.resolved?.(prompt.h.lead_id, r)} />}
+      {na.toast}
     </section>
   )
 }

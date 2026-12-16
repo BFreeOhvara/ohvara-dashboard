@@ -13,6 +13,7 @@ import { paths } from './paths'
 import { hoursWords, transfersToday, soldThisWeek, hotList, SOURCE, agoText, HOT_RESULTS, hotLead } from './hotList1181'
 import './p1181.css'
 import { Pair } from './Pair1181'
+import { useNoAnswer } from './noAnswer1186'
 
 // P1181 (Brayden, Dec 14) — Leads › Hot leads & live transfers as a full page: a stat row (the Leads head's look), Live
 // transfers as one wide banner (switch, what it does, your hours, today's transfers), then everyone hot as one list
@@ -106,16 +107,12 @@ function whenOf(r) {
 
 // Everyone hot, one row each. Text replies: Call, then No answer · Follow up · Not interested · Sold (the one Sold flow,
 // which asks the AP). Live transfers: Call, then Sold · Follow up · Not interested.
-export function HotList({ rx, rows, phone = false }) {
-  const note = useNote()
-  const [busy, setBusy] = useState(null)
+export function HotList({ rx, rows, na, phone = false }) {
   const [asking, setAsking] = useState({})
   const [prompt, setPrompt] = useState(null) // { r, start }
-  const noAnswer = async r => {
-    setBusy(r.key)
-    try { await rx.noAnswer(r.id); note(`${r.name}: back to the follow-up texts. If they reply wanting to talk, they’re hot again`) } catch (e) { note(e.message) } finally { setBusy(null) }
-  }
-  const pick = (r, k) => (k === 'no_answer' ? noAnswer(r) : setPrompt({ r, start: k }))
+  // P1186: No answer takes the row off at once, texts them "Is now a bad time?" and offers Undo (noAnswer1186.jsx;
+  // the page owns it, so the toast stays when the last row leaves).
+  const pick = (r, k) => (k === 'no_answer' ? na.mark(r.key, r.id, r.name) : setPrompt({ r, start: k }))
   return (
     <section className={`h81-list${phone ? ' is-phone' : ''}`} aria-label="Hot leads">
       <header className="h81-list-h"><Flame size={16} aria-hidden="true" /><b>Hot leads</b><Chip tone="rose">{rows.length}</Chip><small>Newest first. Call them while they’re warm.</small></header>
@@ -146,7 +143,7 @@ export function HotList({ rx, rows, phone = false }) {
                 {ask && <b className="h81-q">How did it go?</b>}
                 <span className="h81-res">
                   {results.map(([k, label, Icon]) => (
-                    <button key={k} type="button" className={`tp-btn ov-ghost sm h81-r is-${k}`} data-result={k} disabled={busy === r.key} onClick={() => pick(r, k)}><Icon size={14} aria-hidden="true" />{label}</button>
+                    <button key={k} type="button" className={`tp-btn ov-ghost sm h81-r is-${k}`} data-result={k} onClick={() => pick(r, k)}><Icon size={14} aria-hidden="true" />{label}</button>
                   ))}
                 </span>
               </div>
@@ -163,17 +160,19 @@ export function HotList({ rx, rows, phone = false }) {
 
 // The whole tab. history = the live transfer history the shell draws (desktop cards, phone rows), or null.
 export function HotPage({ rx, hotRows, leads, history = null, phone = false }) {
-  const rows = hotList(hotRows, leads)
+  const na = useNoAnswer(rx)
+  const rows = hotList(hotRows, leads).filter(r => !na.gone(r.key))
   const today = transfersToday(leads)
   return (
     <div className={`h81-page${phone ? ' is-phone' : ''}${rows.length ? '' : ' is-empty'}`} data-hot-page>
       <HotStats waiting={rows.length} today={today} sold={soldThisWeek(leads)} phone={phone} />
       <LiveBanner today={today} phone={phone} />
       {rows.length > 0
-        ? <HotList rx={rx} rows={rows} phone={phone} />
+        ? <HotList rx={rx} rows={rows} na={na} phone={phone} />
         : <CenterEmpty icon={Flame} phone={phone} title="No hot leads right now"
           sub="When someone replies to your texts wanting to talk, or a live transfer comes in, they show here first. Call them fast." />}
       {history}
+      {na.toast}
     </div>
   )
 }

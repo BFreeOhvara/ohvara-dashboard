@@ -71,6 +71,31 @@ export function hotList(hotRows = [], leads = []) {
 const minsAgo = iso => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
 export const agoText = iso => { const m = minsAgo(iso); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
 export const HOT_RESULTS = [['no_answer', 'No answer', PhoneOff], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban], ['sold', 'Sold', BadgeCheck]]
+// P1186: the No answer toast. res = what reactivation_hot_no_answer returned ({ next, texted, text_at, first }).
+export const firstOf = name => String(name || '').trim().split(/\s+/)[0] || 'They'
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+export function sendWhen(iso, now = new Date()) {
+  if (!iso) return 'now'
+  const t = new Date(iso)
+  if (Number.isNaN(t.getTime()) || t.getTime() - now.getTime() < 2 * 60_000) return 'now'
+  const clock = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '')
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1)
+  if (sameDay(t, now)) return `today at ${clock}`
+  if (sameDay(t, tomorrow)) return `tomorrow at ${clock}`
+  return `${t.toLocaleDateString('en-US', { weekday: 'long' })} at ${clock}`
+}
+export const MISSED_ASK = '“Is now a bad time?”'
+export function noAnswerWords(res = {}, name, now = new Date()) {
+  const first = res.first || firstOf(name)
+  if (res.next === 'stopped') return `${first} is off Hot leads. They asked not to be texted, so no text went.`
+  if (!res.texted) return `${first} is off Hot leads. We can’t text this number, so no text went.`
+  const when = sendWhen(res.text_at, now)
+  const then = res.next === 'done' ? 'If they reply wanting to talk, they’re hot again.' : 'They’re back on your follow-up texts.'
+  return when === 'now' ? `Texted ${first}: ${MISSED_ASK} ${then}` : `We’ll text ${first} ${when} (their texting hours): ${MISSED_ASK} ${then}`
+}
+export const undoWords = (res = {}, name) =>
+  `${firstOf(name)} is back in Hot leads.${res.text_went ? ' The text had already gone.' : ' No text went out.'}`
+
 export const hotLead = h => {
   const [first, ...rest] = String(h.name || 'Your lead').trim().split(/\s+/)
   return { id: h.lead_id, first_name: first, last_name: rest.join(' '), phone: h.phone, state: h.state, city: h.city || '', hot: true, stage: 'hot', product: h.lead_type }

@@ -133,11 +133,20 @@ export const REAL_REACTIVATION = {
     if (error) throw err(error, 'Couldn’t save that.')
     hotSubs.forEach(f => f())
   },
-  // P1126 No answer: off Hot leads, back to the follow-up texts (migration 303). A reply wanting to talk makes them hot again.
+  // P1126 No answer: off Hot leads, back to the follow-up texts. P1186 (341): it also texts them "Is now a bad time?"
+  // (now, or at the next time we may text them) → { next, texted, text_at, first }. A reply wanting to talk makes them hot again.
   async noAnswer(leadId) {
-    const { error } = await supabase.rpc('reactivation_hot_no_answer', { p_lead: leadId })
+    const { data, error } = await supabase.rpc('reactivation_hot_no_answer', { p_lead: leadId })
     if (error) throw err(error, 'Couldn’t save that.')
     hotSubs.forEach(f => f())
+    return data || {}
+  },
+  // P1186: Undo (5 minutes, before they reply): back in Hot leads; the text is cancelled if it hasn't gone → { text_went }.
+  async undoNoAnswer(leadId) {
+    const { data, error } = await supabase.rpc('reactivation_hot_no_answer_undo', { p_lead: leadId })
+    if (error) throw err(error, 'Couldn’t undo that.')
+    hotSubs.forEach(f => f())
+    return data || {}
   },
   // Follow up / Not interested / Sold went through set_inbound_outcome; my_hot_leads leaves them out now.
   async resolved() { hotSubs.forEach(f => f()) },

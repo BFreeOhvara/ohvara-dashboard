@@ -153,3 +153,14 @@
 @media (prefers-reduced-motion: reduce) { .h81-pulse { animation: none; } }
 .lc-histbox { flex: none; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .h81-page.is-phone > .h81-empty.is-phone { min-height: 240px; }
+
+/* P1186: the No answer toast — the shared note's look, plus Undo (noAnswer1186.jsx). Wraps on a phone. */
+.tp-note-toast.h86-toast { border-radius: 18px; max-width: min(620px, calc(100vw - 32px)); padding: 10px 10px 10px 18px; line-height: 1.35; }
+.tp-note-toast.h86-toast.is-err svg { color: var(--ov-warn); }
+.h86-toast-t { flex: 1 1 auto; min-width: 0; }
+.h86-undo { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ov-line);
+  background: var(--tp-tint, transparent); color: var(--ov-hi); font-weight: 700; font-size: 13.5px; cursor: pointer; transition: background .15s ease, transform .1s ease; }
+.h86-undo:hover { background: var(--ov-data-a-tint, var(--tp-tint)); }
+.h86-undo:active { transform: scale(.97); }
+.h86-undo:focus-visible { outline: 2px solid var(--ov-data-a); outline-offset: 2px; }
+.h86-undo svg { color: currentColor !important; }

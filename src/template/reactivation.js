@@ -14,6 +14,8 @@
 //                           status, appt_at, reply }], refresh }   (only paid ones: before that the agent can't see who)
 //   called(leadId)        P1126: they tapped Call (no booking link goes out; the card asks how it went)
 //   noAnswer(leadId)      P1126 No answer: off Hot leads, back to the follow-up texts (a reply makes them hot again)
+//                         P1186: also texts them "Is now a bad time?" → { next, texted, text_at, first }
+//   undoNoAnswer(leadId)  P1186: back in Hot leads, the text cancelled if it hasn't gone → { text_went }
 //   resolved(leadId, r)   P1126 Follow up / Not interested / Sold saved: off Hot leads
 //   unreached(leadId)     (old, unused since P1126) one free re-text with their booking link
 // Sample: nothing is charged and nobody is texted. ?card=prepaid|declined|shared previews a refused card.
@@ -148,7 +150,16 @@ export const SAMPLE_REACTIVATION = {
   },
   useHotLeads() { return { leads: useSyncExternalStore(hotSub, hotSnap), refresh: () => {}, loading: false } },
   async called(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, called_at: new Date().toISOString() } : h))) },
-  async noAnswer(leadId) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, status: 'texting', called_at: null } : h))) },
+  // P1186: the sample "texts" them now (nothing really goes out) and can be undone.
+  async noAnswer(leadId) {
+    const h = hot.find(x => x.lead_id === leadId)
+    hotPut(hot.map(x => (x.lead_id === leadId ? { ...x, status: 'texting', called_at: null, was: x } : x)))
+    return { ok: true, next: 'texts', texted: true, text_at: new Date().toISOString(), first: String(h?.name || '').trim().split(/\s+/)[0] || null }
+  },
+  async undoNoAnswer(leadId) {
+    hotPut(hot.map(x => (x.lead_id === leadId && x.was ? x.was : x)))
+    return { ok: true, text_went: false }
+  },
   async resolved(leadId, result) { hotPut(hot.map(h => (h.lead_id === leadId ? { ...h, outcome: result } : h))) },
   async unreached(leadId) {
     const h = hot.find(x => x.lead_id === leadId)
