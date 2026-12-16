@@ -1,5 +1,5 @@
 // P1188 — Saint Imperial deal bot: WhatsApp deal posts → Ohvara team wins → Discord #wins + #leaderboard; Discord /role.
-// Health: GET /health (JSON). QR to log WhatsApp in: GET /qr?key=<QR_KEY> (only while it's waiting for a scan).
+// Health: GET /health (JSON; 503 until WhatsApp is open), GET /alive (200 while the process runs). QR to log WhatsApp in: GET /qr?key=<QR_KEY> (only while it's waiting for a scan).
 import { createServer } from 'node:http'
 import QRCode from 'qrcode'
 import { startWhatsApp, wa } from './whatsapp.js'
@@ -12,6 +12,8 @@ const started = new Date().toISOString()
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
+  // Railway's deploy check: the process is up (WhatsApp may still be waiting for the QR scan)
+  if (url.pathname === '/alive') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok') }
   if (url.pathname === '/health') {
     const ok = health.whatsapp === 'open' && Date.now() - Date.parse(health.last_board_at || 0) < 10 * 60 * 1000
     res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
