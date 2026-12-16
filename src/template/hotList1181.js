@@ -88,6 +88,11 @@ export const MISSED_ASK = '“Is now a bad time?”'
 export function noAnswerWords(res = {}, name, now = new Date()) {
   const first = res.first || firstOf(name)
   if (res.next === 'stopped') return `${first} is off Hot leads. They asked not to be texted, so no text went.`
+  if (!res.texted && res.recent_at) {
+    const then = res.next === 'done' ? 'If they reply wanting to talk, they’re hot again.' : 'They’re back on your follow-up texts.'
+    const at = new Date(res.recent_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    return `${first} is off Hot leads. We texted them at ${at} already, so no second text. ${then}`
+  }
   if (!res.texted) return `${first} is off Hot leads. We can’t text this number, so no text went.`
   const when = sendWhen(res.text_at, now)
   const then = res.next === 'done' ? 'If they reply wanting to talk, they’re hot again.' : 'They’re back on your follow-up texts.'

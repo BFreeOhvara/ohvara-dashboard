@@ -33,6 +33,12 @@ test('no text: do not text, or a number we can’t text', () => {
   assert.equal(noAnswerWords({ next: 'texts', texted: false }, 'Sam Hill', NOW), 'Sam is off Hot leads. We can’t text this number, so no text went.')
 })
 
+test('a text in the last hour (the booking link): no second text, and the toast says so', () => {
+  const at = new Date(2026, 11, 15, 17, 48).toISOString()
+  assert.equal(noAnswerWords({ next: 'texts', texted: false, recent_at: at, first: 'Brayden' }, 'Brayden', NOW),
+    'Brayden is off Hot leads. We texted them at 5:48 PM already, so no second text. They’re back on your follow-up texts.')
+})
+
 test('undo says whether the text had gone', () => {
   assert.equal(undoWords({ text_went: false }, 'Sam Hill'), 'Sam is back in Hot leads. No text went out.')
   assert.equal(undoWords({ text_went: true }, 'Sam Hill'), 'Sam is back in Hot leads. The text had already gone.')

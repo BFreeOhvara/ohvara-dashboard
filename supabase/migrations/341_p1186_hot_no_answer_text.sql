@@ -11,8 +11,12 @@
 --      a day after the click, and no text). Past the last follow-up text: no more texts after this one (it used to send
 --      the booking link: one text, not two). Returns what the page needs for its toast: texted, text_at, first.
 --      What the contact looked like before goes into the timeline note, for Undo.
+--      No double text with the booking link (Brayden's Dec 15 test: the 15-minute "hot, not called" link went at 5:48 PM
+--      and No answer came a minute later): a link still queued is cancelled and this text goes instead; a link or re-text
+--      that already went in the last hour means no second text (texted = false, recent_at = when it went).
 --   3. reactivation_hot_no_answer_undo (new): within 5 minutes and before they reply, puts the lead back in Hot leads
---      exactly as it was, cancels the text if it hasn't gone, and removes the "No answer" note.
+--      as it was, cancels the text if it hasn't gone, and removes the "No answer" note. It counts as called (the agent
+--      did just try), so the "hot, not called" booking link doesn't fire on them a minute later.
 --   4. reactivation_text_reply: a reply also cancels a queued 'rx_missed' (like the follow-up texts and the check-in).
 
 -- ── 1. the text ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -28,7 +32,7 @@ on conflict (lead_type, step) do update set body = excluded.body, approved = tru
 create or replace function public.reactivation_hot_no_answer(p_lead uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); rc reactivation_contacts; s reactivation_settings; n int; next_ text; at_ timestamptz;
-        oid uuid; prev jsonb;
+        oid uuid; prev jsonb; recent timestamptz;
 begin
   select c.* into rc from reactivation_contacts c join leads l on l.reactivation_id = c.id
    where l.id = p_lead and l.assigned_rep_id = me and l.reactivated_at is not null for update of c;
@@ -42,9 +46,14 @@ begin
     update reactivation_contacts set status = 'stop', hot_called_at = null, updated_at = now() where id = rc.id;
     next_ := 'stopped';
   else
+    update sms_outbox set status = 'cancelled', failure = 'no answer text instead'
+     where contact_id = rc.id and status = 'queued' and purpose = 'rx_link';
+    select max(coalesce(o.sent_at, o.claimed_at, o.created_at)) into recent from sms_outbox o
+     where o.contact_id = rc.id and o.purpose in ('rx_link', 'rx_retext', 'rx_missed') and o.status in ('sending', 'sent')
+       and coalesce(o.sent_at, o.claimed_at, o.created_at) > now() - interval '1 hour';
     at_ := coalesce(sms_window_next(rc.state, now()), now());
-    oid := sms_enqueue(rc.phone, rc.state, rc.agent_id, rc.id, 1, 'rx_missed', reactivation_text_body(rc.id, 'missed'), at_,
-                       'rx:' || rc.id || ':missed:' || floor(extract(epoch from now()))::bigint);
+    if recent is null then oid := sms_enqueue(rc.phone, rc.state, rc.agent_id, rc.id, 1, 'rx_missed', reactivation_text_body(rc.id, 'missed'), at_,
+                       'rx:' || rc.id || ':missed:' || floor(extract(epoch from now()))::bigint); end if;
     if oid is null then at_ := null; end if;
     if rc.txt_step < n then
       update reactivation_contacts set status = 'texting', txt_state = 'active', txt_next_at = coalesce(at_, now()) + interval '1 day',
@@ -60,11 +69,12 @@ begin
   end if;
   insert into inbound_events (lead_id, agent_id, kind, label, detail, actor_name, actor_role)
   values (p_lead, me, 'note',
-          case when oid is not null then 'No answer. We texted them: "Is now a bad time?"' else 'No answer.' end,
+          case when oid is not null then 'No answer. We texted them: "Is now a bad time?"'
+               when recent is not null then 'No answer. They got a text from us in the last hour, so no second text.' else 'No answer.' end,
           jsonb_build_object('reactivation', true, 'hot_no_answer', true, 'next', next_, 'text_id', oid, 'text_at', at_, 'prev', prev),
           'You', 'agent');
   perform reactivation_list_check(rc.list_id);
-  return jsonb_build_object('ok', true, 'next', next_, 'texted', oid is not null, 'text_at', at_,
+  return jsonb_build_object('ok', true, 'next', next_, 'texted', oid is not null, 'text_at', at_, 'recent_at', recent,
                             'first', nullif(trim(regexp_replace(coalesce(rc.first_name, ''), '[^A-Za-z'' -]', '', 'g')), ''));
 end;
 $$;
@@ -96,7 +106,8 @@ begin
     went := not found;
   end if;
   update reactivation_contacts set status = 'hot', txt_state = p ->> 'txt_state', txt_next_at = (p ->> 'txt_next_at')::timestamptz,
-         link_due_at = (p ->> 'link_due_at')::timestamptz, hot_called_at = (p ->> 'hot_called_at')::timestamptz, updated_at = now()
+         link_due_at = (p ->> 'link_due_at')::timestamptz, hot_called_at = coalesce((p ->> 'hot_called_at')::timestamptz, now()),
+         updated_at = now()
    where id = rc.id;
   delete from inbound_events where id = ev.id;
   perform reactivation_list_check(rc.list_id);

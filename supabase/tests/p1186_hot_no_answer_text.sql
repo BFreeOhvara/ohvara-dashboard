@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(42);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
@@ -59,6 +59,14 @@ select pg_temp.hot(2, 'TX', 2, 'dnc');
 select pg_temp.hot(3, 'AK', 2);
 select pg_temp.hot(4, 'TX', 6);
 select pg_temp.hot(5, 'TX', 1);
+select pg_temp.hot(6, 'TX', 2);
+select pg_temp.hot(7, 'TX', 2);
+-- 6: the "hot, not called" booking link went a minute ago (Brayden's Dec 15 test). 7: the link is queued, not sent.
+insert into public.sms_outbox (to_phone, state, agent_id, contact_id, priority, purpose, body, status, claimed_at, sent_at, dedupe) values
+  ('+12145557106', 'TX', 'a1186000-0000-4000-8000-00000000000a', 'a1186000-0000-4000-8000-0000000000c6', 1, 'rx_link', 'link', 'sent',
+   now() - interval '90 seconds', now() - interval '60 seconds', 'p1186:l6');
+insert into public.sms_outbox (to_phone, state, agent_id, contact_id, priority, purpose, body, dedupe) values
+  ('+12145557107', 'TX', 'a1186000-0000-4000-8000-00000000000a', 'a1186000-0000-4000-8000-0000000000c7', 1, 'rx_link', 'link', 'p1186:l7');
 
 -- ── a. the wording ─────────────────────────────────────────────────────────────────────────────────────────────────
 select is((select body from public.sms_templates where lead_type = 'mortgage_protection' and step = 'missed'),
@@ -93,7 +101,8 @@ select pg_temp.as_owner();
 select ok(not (select (j ->> 'text_went')::boolean from u1), 'c1 the text had not gone');
 select is((select status from public.sms_outbox where contact_id = 'a1186000-0000-4000-8000-0000000000c1'), 'cancelled', 'c2 the text is cancelled');
 select is((pg_temp.c(1)).status, 'hot', 'c3 they are back in Hot leads');
-select ok((pg_temp.c(1)).link_due_at > now() and (pg_temp.c(1)).txt_next_at is null, 'c4 exactly as they were (link timer back, no follow-up scheduled)');
+select ok((pg_temp.c(1)).link_due_at > now() and (pg_temp.c(1)).txt_next_at is null, 'c4 as they were (link timer back, no follow-up scheduled)');
+select ok((pg_temp.c(1)).hot_called_at is not null, 'c4b undo counts as called: no "hot, not called" booking link fires on them');
 select is((select count(*)::int from public.inbound_events where lead_id = 'a1186000-0000-4000-8000-0000000000f1' and (detail ->> 'hot_no_answer')::boolean), 0,
   'c5 the "No answer" note is gone');
 
@@ -143,6 +152,20 @@ select pg_temp.as_user('a1186000-0000-4000-8000-00000000000a');
 select throws_ok($$select public.reactivation_hot_no_answer_undo('a1186000-0000-4000-8000-0000000000f4')$$, '55000', null, 'g5 too late to undo after 5 minutes');
 select pg_temp.as_user('a1186000-0000-4000-8000-00000000000b');
 select throws_ok($$select public.reactivation_hot_no_answer('a1186000-0000-4000-8000-0000000000f5')$$, '42501', null, 'g6 another agent can''t mark it');
+-- ── h. no double text with the booking link ────────────────────────────────────────────────────────────────────────
+select pg_temp.as_user('a1186000-0000-4000-8000-00000000000a');
+create temp table r6 as select public.reactivation_hot_no_answer('a1186000-0000-4000-8000-0000000000f6') j;
+create temp table r7 as select public.reactivation_hot_no_answer('a1186000-0000-4000-8000-0000000000f7') j;
+select pg_temp.as_owner();
+select ok(not (select (j ->> 'texted')::boolean from r6), 'h1 the link went a minute ago: no second text');
+select ok((select (j ->> 'recent_at') is not null from r6), 'h2 the toast gets when that text went');
+select is(pg_temp.texts(6), 0, 'h3 nothing queued');
+select is((pg_temp.c(6)).status, 'texting', 'h4 still off Hot leads and back on the follow-up texts');
+select is((select status from public.sms_outbox where dedupe = 'p1186:l7'), 'cancelled', 'h5 a queued link is cancelled');
+select is(pg_temp.texts(7), 1, 'h6 and the "missed you" text goes instead');
+select is((select count(*)::int from public.sms_outbox where contact_id = 'a1186000-0000-4000-8000-0000000000c7' and status in ('queued', 'sending', 'sent')), 1,
+  'h7 one text in all');
+
 select pg_temp.as_owner();
 select ok(not has_function_privilege('anon', 'public.reactivation_hot_no_answer_undo(uuid)', 'execute'), 'g7 anon can''t run undo');
 
