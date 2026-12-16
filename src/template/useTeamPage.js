@@ -102,6 +102,9 @@ export const SAMPLE_TEAM_API = {
       agent_id: id, status: live[id]?.[0] || 'offline', calls_today: live[id]?.[1] ?? 0, call: id === 's-ana' ? call : null,
     }))
   },
+  // P1188: sample delete / link (nothing leaves the page).
+  async winDelete(id) { await wait(); set({ goneWins: [...(state().goneWins || []), id] }); return { ok: true } },
+  async waLink(key, agentId) { await wait(); set({ linkedWa: { ...(state().linkedWa || {}), [key]: agentId } }); return { ok: true, deals: 2 } },
   async listenStart(callId) { await wait(); set({ listening: callId }); return { ok: true } },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
@@ -162,8 +165,34 @@ export function sampleMemberPage(kind = 'house', youName = 'You') {
     team: { id: kind === 'house' ? 'sample-house' : 'sample-agency', name: kind === 'house' ? 'Saint Imperial' : 'Rivera Agency', kind },
     role: 'member',
     agents: rows,
-    wins: WINS.map(([id, carrier, product, ap, h]) => ({ agent_id: id, name: byId[id].name, avatar_color: byId[id].avatar_color, carrier, product, ap, at: at(h) })),
+    // P1188: some wins came from the team WhatsApp (one also marked Sold: counted once)
+    wins: WINS.map(([id, carrier, product, ap, h], i) => ({ agent_id: id, name: byId[id].name, avatar_color: byId[id].avatar_color, carrier, product, ap, at: at(h), sources: [['portal', 'whatsapp'], ['whatsapp'], ['portal']][i % 3] })),
     trend: SAMPLE_TREND,
+  }
+}
+
+// P1188: the leader's sample wins + unmatched WhatsApp names, following the sample deletes / links.
+const LEADER_WINS = [
+  [0, 'Mutual of Omaha', 'Final expense', 1440, 0.3, ['portal', 'whatsapp']], [null, 'Americo', 'IUL', 2400, 1.2, ['whatsapp']],
+  [1, 'Aetna', 'Final expense', 900, 3, ['whatsapp']], [2, 'Transamerica', 'Term life', 2100, 20, ['portal']],
+  [0, 'Foresters', 'Mortgage protection', 1900, 30, ['portal', 'whatsapp']], [null, 'Aetna', 'Final expense', 840, 50, ['whatsapp']],
+]
+function sampleLeaderWins(agents) {
+  const s = state(); const gone = s.goneWins || []; const linked = s.linkedWa || {}
+  const wa = '+15125550999'
+  const byId = Object.fromEntries(agents.map(a => [a.agent_id, a]))
+  const wins = LEADER_WINS.map(([i, carrier, product, apv, h, sources], n) => {
+    const win_id = sources.includes('whatsapp') ? `sw-${n}` : null
+    const linkedTo = i === null ? byId[linked[wa]] : null
+    const a = i === null ? linkedTo : agents[i % Math.max(1, agents.length)]
+    return a
+      ? { agent_id: a.agent_id, name: a.name, avatar_color: a.avatar_color, carrier, product, ap: apv, at: at(h), sources, win_id }
+      : { agent_id: null, name: 'Roos 🔥', carrier, product, ap: apv, at: at(h), sources, win_id, unmatched: true }
+  }).filter(w => !gone.includes(w.win_id))
+  const open = wins.filter(w => w.unmatched)
+  return {
+    wins,
+    unmatched: open.length ? [{ sender_key: wa, name: 'Roos 🔥', ends: '0999', deals: open.length, ap: open.reduce((t, w) => t + w.ap, 0), last_at: open[0].at }] : [],
   }
 }
 
@@ -206,5 +235,7 @@ export function useTeamPage() {
     ].slice(0, only > 0 ? only : undefined),
     trend: SAMPLE_TREND,
   } : null
+  // P1188: sample wins (portal, WhatsApp, both) and one WhatsApp name nobody is linked to yet.
+  if (data) Object.assign(data, sampleLeaderWins(data.agents))
   return { data, loading: false, error: null, refresh, api: SAMPLE_TEAM_API, agency, real }
 }

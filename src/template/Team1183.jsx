@@ -5,7 +5,7 @@ import { Chip, Empty, Avatar, PillTabs } from './kit'
 import { useTeamMemberPage } from './useTeamPage'
 import { rememberPerson } from './avatarHue'
 import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints } from '../lib/team1120'
-import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, memberRoster } from '../lib/team1183.js'
+import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, memberRoster } from '../lib/team1183.js'
 import './team1159.css'
 import './team1169.css'
 import './team1183.css'
@@ -102,11 +102,11 @@ export default function MemberTeam({ phone = false }) {
 
         <section className="fx-tile t59-sec t83-wins" aria-labelledby="t83-wins-h" data-tab="wins">
           <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-wins-h">Team wins</h2><p>Sales on your team, last 30 days.</p></span></header>
-          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're marked Sold." /> : (
+          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're marked Sold or posted in the team WhatsApp." /> : (
             <ul className="tp-list t83-feed">{wins.map((w, i) => (
               <li key={`${w.agent_id}-${w.at}-${i}`} className={w.agent_id === me?.agent_id ? 'is-you' : undefined} data-win>
                 <span className="t83-win-ic" aria-hidden="true"><PartyPopper size={15} /></span>
-                <span className="tp-grow"><b>{w.name}{w.agent_id === me?.agent_id ? ' (you)' : ''}</b><small>{winWhat(w)}</small></span>
+                <span className="tp-grow"><b>{w.name}{w.agent_id === me?.agent_id ? ' (you)' : ''}</b><small>{winWhat(w)}{winFrom(w) ? ` · ${winFrom(w)}` : ''}</small></span>
                 <span className="t83-win-r"><b className="tp-money">{w.ap ? ap(w.ap) : 'AP not added'}</b><small>{winWhen(w.at)}</small></span>
               </li>
             ))}</ul>

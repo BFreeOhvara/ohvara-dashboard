@@ -1,0 +1,36 @@
+// P1188 — Saint Imperial deal bot: WhatsApp deal posts → Ohvara team wins → Discord #wins + #leaderboard; Discord /role.
+// Health: GET /health (JSON). QR to log WhatsApp in: GET /qr?key=<QR_KEY> (only while it's waiting for a scan).
+import { createServer } from 'node:http'
+import QRCode from 'qrcode'
+import { startWhatsApp, wa } from './whatsapp.js'
+import { startDiscordBot } from './discordBot.js'
+import { health, sweep } from './deals.js'
+
+const PORT = Number(process.env.PORT || 8080)
+const QR_KEY = (process.env.QR_KEY || '').trim()
+const started = new Date().toISOString()
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x')
+  if (url.pathname === '/health') {
+    const ok = health.whatsapp === 'open' && Date.now() - Date.parse(health.last_board_at || 0) < 10 * 60 * 1000
+    res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    return res.end(JSON.stringify({ ok, started, group: wa.groupName, ...health }))
+  }
+  if (url.pathname === '/qr') {
+    if (!QR_KEY || url.searchParams.get('key') !== QR_KEY) { res.writeHead(404); return res.end() }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' })
+    if (!wa.qr) return res.end(`<meta http-equiv="refresh" content="5"><body style="font:16px system-ui;padding:32px">WhatsApp is ${health.whatsapp}. Nothing to scan.</body>`)
+    const img = await QRCode.toDataURL(wa.qr, { margin: 2, width: 360 })
+    return res.end(`<meta http-equiv="refresh" content="20"><body style="font:16px system-ui;padding:32px;text-align:center">
+      <h2>Scan with the bot's phone</h2><p>WhatsApp → Settings → Linked devices → Link a device</p><img src="${img}" alt="QR"><p>The code changes every 20 seconds; this page refreshes itself.</p></body>`)
+  }
+  res.writeHead(404); res.end()
+}).listen(PORT, () => console.log(`health on :${PORT}`))
+
+await startWhatsApp()
+await startDiscordBot().catch(e => console.error('discord bot', e.message))
+await sweep()
+setInterval(sweep, 60 * 1000)
+
+process.on('unhandledRejection', e => console.error('unhandled', e?.message || e))

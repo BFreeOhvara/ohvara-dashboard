@@ -1,0 +1,91 @@
+// The bot's flow with Ohvara and Discord faked: a new post goes to #wins once, a repeat doesn't, an edit edits, a
+// delete deletes, chatter never reaches Ohvara, and the leaderboard is posted once then edited in place.
+import { test, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+
+process.env.SUPABASE_URL = 'https://db.test'
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'k'
+process.env.DISCORD_WINS_WEBHOOK = 'https://discord.test/api/webhooks/1/w'
+process.env.DISCORD_LEADERBOARD_WEBHOOK = 'https://discord.test/api/webhooks/2/b'
+process.env.DISCORD_LEADERS_WEBHOOK = 'https://discord.test/api/webhooks/3/l'
+
+let calls, db, nextId
+const json = (v, status = 200) => new Response(v == null ? '' : JSON.stringify(v), { status })
+beforeEach(() => {
+  calls = []; nextId = 900000000000000000n
+  db = { wins: {}, state: {} }
+  globalThis.fetch = async (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : null
+    calls.push([init.method, url.replace(/\?.*$/, ''), body])
+    if (url.startsWith('https://discord.test')) {
+      if (init.method === 'POST') return json({ id: String(nextId++) })
+      return init.method === 'DELETE' ? new Response(null, { status: 204 }) : json({})
+    }
+    const fn = url.split('/rpc/')[1]
+    if (fn === 'team_win_sync') {
+      return json(body.p_deals.map((d, i) => {
+        const id = `${body.p_msg}#${i + 1}`
+        const old = db.wins[id]
+        const state = !old ? 'new' : old.ap === d.ap ? 'same' : 'changed'
+        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d }
+        return { ...db.wins[id], state }
+      }))
+    }
+    if (fn === 'team_win_revoke') {
+      return json(Object.values(db.wins).filter(w => w.id.startsWith(body.p_msg + '#')).map(w => ({ ...w, state: 'gone' })))
+    }
+    if (fn === 'team_win_discord') {
+      const w = db.wins[body.p_win]; w.discord_state = body.p_state; if (body.p_message) w.discord_message_id = body.p_message
+      return json(null)
+    }
+    if (fn === 'team_board') return json({ team: 'Saint Imperial', today: [{ rank: 1, name: 'Roos S.', ap: 1440, deals: 1 }], week: [], month: [] })
+    if (fn === 'team_bot_state_get') return json(db.state[body.p_key] ?? null)
+    if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
+    if (fn === 'team_bot_todo') return json({ post: [], remove: [] })
+    throw new Error('unexpected ' + url)
+  }
+})
+
+const { handle, refreshBoard } = await import('../src/deals.js')
+const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
+const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
+
+test('new post → one #wins message; the same post again → nothing', async () => {
+  await handle(post('M1', 'SOLD $1,440 AP MOO FE'), '+15125550111', 'Roos')
+  const wins = discordCalls().filter(c => c[1].endsWith('/1/w') && c[0] === 'POST')
+  assert.equal(wins.length, 1)
+  assert.equal(wins[0][2].content, '🎉 Roos S. · Mutual of Omaha · Final expense · $1,440 AP')
+  assert.deepEqual(wins[0][2].allowed_mentions, { parse: [] }, 'never pings anyone')
+  assert.equal(db.wins['M1#1'].discord_state, 'posted')
+  const n = calls.length
+  await handle(post('M1', 'SOLD $1,440 AP MOO FE'), '+15125550111', 'Roos')
+  assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/1/w')).length, 1, 'no second post')
+  assert.ok(calls.slice(n).every(c => !c[1].endsWith('/1/w')))
+})
+
+test('edit → the #wins message is edited; delete → it is deleted', async () => {
+  await handle(post('M2', 'SOLD $1,440 AP MOO FE'), '+1', 'Roos')
+  const msgId = db.wins['M2#1'].discord_message_id
+  await handle({ kind: 'edit', id: 'M2', text: 'SOLD $1,200 AP MOO FE', at: Date.now() }, '+1', 'Roos')
+  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${msgId}`) && /\$1,200 AP/.test(c[2].content)))
+  await handle({ kind: 'delete', id: 'M2', at: Date.now() }, '+1', 'Roos')
+  assert.ok(calls.some(c => c[0] === 'DELETE' && c[1].endsWith(`/1/w/messages/${msgId}`)))
+})
+
+test('chatter never reaches Ohvara or Discord', async () => {
+  await handle(post('M3', 'good morning team, who wants lunch $20'), '+1', 'Roos')
+  assert.equal(calls.length, 0)
+})
+
+test('leaderboard: posted once, then edited in place', async () => {
+  await refreshBoard(true)
+  const first = discordCalls().filter(c => c[1].endsWith('/2/b'))
+  assert.equal(first.length, 1)
+  assert.equal(first[0][0], 'POST')
+  assert.ok(db.state.discord_board.message_id)
+  await refreshBoard(true)
+  const all = discordCalls().filter(c => c[1].includes('/2/b'))
+  assert.equal(all.length, 2)
+  assert.equal(all[1][0], 'PATCH')
+  assert.ok(all[1][1].endsWith(`/messages/${db.state.discord_board.message_id}`))
+})

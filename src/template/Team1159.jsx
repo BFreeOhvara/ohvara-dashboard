@@ -17,6 +17,7 @@ import './team1159.css'
 import './team1169.css'
 import MemberTeam from './Team1183'
 import TeamJoinLink from './TeamJoinLink1184'
+import TeamWins from './TeamWins1188'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -293,6 +294,8 @@ function TeamBody({ page, phone }) {
           </>}
         </section>
       )}
+      {/* P1188: unmatched WhatsApp names + the team's wins (portal + WhatsApp, counted once); leaders delete a wrong one. */}
+      {tab === 'board' && <TeamWins wins={d.wins || []} unmatched={d.unmatched || []} agents={agents} api={api} onChange={refresh} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">

@@ -39,6 +39,9 @@ export const teamApi = db => ({
   invites: () => rpc(db, 'team_invites'),
   // P1183: the members' read-only view of their own team (any agent on a team; migration 339).
   memberPage: () => rpc(db, 'team_member_page'),
+  // P1188: leaders delete a wrong WhatsApp win, and link a WhatsApp name to an agent on the team (migration 342).
+  winDelete: id => rpc(db, 'team_win_delete', { p_win: id }),
+  waLink: (senderKey, agentId) => rpc(db, 'team_wa_link', { p_sender: senderKey, p_agent: agentId }),
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
   // P1184: the team's permanent sign-up link (Team Leaders only; migration 340).
   joinLink: () => rpc(db, 'team_join_link'),

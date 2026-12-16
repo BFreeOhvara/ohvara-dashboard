@@ -1,0 +1,20 @@
+{
+  "name": "ohvara-bot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "P1188: Saint Imperial deal bot. Reads deal posts in the team WhatsApp (never posts there), posts them to Discord #wins, keeps the #leaderboard message, sends them to the Ohvara Team page, and runs the Discord /role and /leader commands.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js",
+    "try": "node src/try.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "discord.js": "^14.19.3",
+    "pino": "^9.7.0",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -39,6 +39,12 @@ export function nextUp(board = [], money = v => `$${Math.round(num(v)).toLocaleS
 
 // A win's line: "Mutual of Omaha · Term life" (either may be missing).
 export const winWhat = w => [w?.carrier, w?.product].filter(Boolean).join(' · ') || 'A sale'
+// P1188: where a win came from, when it isn't only the portal: "WhatsApp" or "Ohvara + WhatsApp" (counted once).
+export function winFrom(w) {
+  const s = w?.sources || []
+  if (!s.includes('whatsapp')) return null
+  return s.includes('portal') ? 'Ohvara + WhatsApp' : 'WhatsApp'
+}
 // "Just now", "12 min ago", "3 h ago", "Yesterday", "Mon, Dec 8".
 export function winWhen(at, now = Date.now()) {
   const t = Date.parse(at)

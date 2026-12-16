@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'ohvara-bot/node_modules']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -18,4 +18,6 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  // P1188: the deal bot is a Node service, not part of the portal
+  { files: ['ohvara-bot/**/*.js'], languageOptions: { globals: globals.node } },
 ])

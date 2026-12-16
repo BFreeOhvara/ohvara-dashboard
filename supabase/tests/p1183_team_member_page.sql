@@ -98,7 +98,7 @@ select is((select v #>> '{wins,0,name}' from r where k = 'ben'), 'Lee L.', 'b17 
 select is((select w ->> 'carrier' from r, jsonb_array_elements(v -> 'wins') w where k = 'ben' and (w ->> 'ap')::numeric = 1800), 'Mutual of Omaha', 'b18 win has carrier');
 select is((select w ->> 'product' from r, jsonb_array_elements(v -> 'wins') w where k = 'ben' and (w ->> 'ap')::numeric = 1800), 'Term life', 'b19 win has product');
 select is((select count(*) from r, jsonb_array_elements(v -> 'wins') w, jsonb_object_keys(w) key where k = 'ben'
-            and key not in ('agent_id', 'name', 'avatar_color', 'carrier', 'product', 'ap', 'at')), 0::bigint, 'b20 no client info on a win');
+            and key not in ('agent_id', 'name', 'avatar_color', 'carrier', 'product', 'ap', 'at', 'sources')), 0::bigint, 'b20 no client info on a win (P1188: + sources)');
 select ok((select position('Client' in v::text) = 0 and position('+1512551183' in v::text) = 0 from r where k = 'ben'), 'b21 no client name or phone anywhere');
 select is((select jsonb_array_length(v #> '{trend,days}') from r where k = 'ben'), 30, 'b22 trend: 30 days');
 
