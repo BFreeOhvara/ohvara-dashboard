@@ -88,4 +88,12 @@ export const REAL_DIALER = {
   resume: () => call({ action: 'resume', session_id: sessionId }),
   stop: () => call({ action: 'stop', session_id: sessionId }),
   next: (callId, outcome) => call({ action: 'next', session_id: sessionId, ...(callId ? { call_id: callId, outcome } : {}) }),
+  // P1011: End call (hangs up the person, keeps the session; no result saved), the answered call still owing a result
+  // after its session ended (null when none), and saving that result (its own session id; nothing new is dialed).
+  hangup: callId => call({ action: 'hangup', session_id: sessionId, call_id: callId }),
+  async pending() {
+    const { data, error } = await supabase.functions.invoke('dialer-call', { body: { action: 'pending' } })
+    return error ? null : data?.call || null
+  },
+  result: (c, outcome) => call({ action: 'next', session_id: c.session_id || sessionId, call_id: c.call_id, outcome }),
 }

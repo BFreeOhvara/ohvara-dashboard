@@ -100,7 +100,15 @@ export const SAMPLE_DIALER = {
   },
   async pause() { put({ session: { ...state.session, status: 'paused' } }) },
   async resume() { put({ session: { ...state.session, status: 'live' } }); if (!state.call) later(400, dialOne) },
-  async stop() { clear(); put({ session: null, call: null, lines: [] }) },
+  // P1011: Stop never saves a result: an answered call with none is kept (owed) and the page asks for it.
+  async stop() { clear(); const c = state.call; put({ session: null, call: null, lines: [], owed: c && c.status !== 'dialing' && c.connected_at ? { ...c, status: 'completed', session_id: 'ds-1' } : state.owed || null }) },
+  // P1011: End call hangs up the person; the call waits for its result, nothing new is dialed until it has one.
+  async hangup(callId) { if (state.call?.call_id === callId && state.call.status === 'connected') put({ call: { ...state.call, status: 'completed' } }); return { ok: true } },
+  async pending() { return state.session ? null : state.owed || null },
+  async result(c, outcome) {
+    if (state.owed?.call_id === c?.call_id) put({ owed: null, today: { ...state.today, sold: state.today.sold + (outcome === 'sold' ? 1 : 0) } })
+    return { ok: true }
+  },
   async next(callId, outcome) {
     if (callId && state.call?.call_id === callId) {
       const secs = connectedAt ? Math.round((Date.now() - connectedAt) / 1000) : 0
@@ -110,4 +118,5 @@ export const SAMPLE_DIALER = {
     return { ok: true }
   },
 }
-export const resetSampleDialer = () => { clear(); idx = 0; put({ session: null, call: null, lines: [], ready: PEOPLE.length }) }
+export const sampleDialerNow = () => state // P1011: tests read the sample's state
+export const resetSampleDialer = () => { clear(); idx = 0; put({ session: null, call: null, lines: [], owed: null, ready: PEOPLE.length }) }

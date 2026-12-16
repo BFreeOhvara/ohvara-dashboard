@@ -42,7 +42,9 @@ export function NoteProvider({ children }) {
 // P914: a drawer or pop-up never just vanishes. X, Escape and clicking outside play its way out first (one shared
 // motion, shell914.css), then call onClose, so it slides out even when the caller unmounts it on close. A caller that
 // closes it from its own button (Cancel, Save) keeps it on screen for the play-out with useKeep(open) below.
-export function Drawer({ open, onClose, center = false, title: t, sub: s, children: c, footer: f }) {
+// P1011: locked = it can't be closed (no X, no scrim click, no Escape) until the caller closes it, e.g. the Dialer's
+// result pop-up.
+export function Drawer({ open, onClose, center = false, locked = false, title: t, sub: s, children: c, footer: f }) {
   const [shown, leaving] = useExit(open)
   const [shutting, setShutting] = useState(false)
   // Played out by shut: once the caller closes it, don't play the way out a second time (useExit's leave).
@@ -63,22 +65,22 @@ export function Drawer({ open, onClose, center = false, title: t, sub: s, childr
   if (open && !shutting && (held.t !== t || held.s !== s || held.c !== c || held.f !== f)) setHeld({ t, s, c, f })
   const { t: title, s: sub, c: children, f: footer } = open && !shutting ? { t, s, c, f } : held
   useEffect(() => {
-    if (!open) return undefined
+    if (!open || locked) return undefined
     // P1160: Escape closes only the top one (the payment window over a Start drawer closes alone).
     const onKey = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.tp-layer'); if (!layer.current || all[all.length - 1] === layer.current) shut() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, shut])
+  }, [open, shut, locked])
   if (!shown || (gone && !open)) return null
   const out = leaving || shutting
   return createPortal(
     <div ref={layer} className={`tp tp-layer${out ? ' is-leaving' : ''}`} role="presentation">
-      <button type="button" className="tp-scrim tp-bare" aria-label="Close" tabIndex={out ? -1 : undefined} onClick={shut} />
+      {locked ? <div className="tp-scrim tp-bare" aria-hidden="true" /> : <button type="button" className="tp-scrim tp-bare" aria-label="Close" tabIndex={out ? -1 : undefined} onClick={shut} />}
       <section className={`tp-sheet ov-card${center ? ' is-center' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="tp-sheet-h">
           <div className="tp-grow"><h2 className="tp-h2">{title}</h2>{sub && <p className="tp-sub">{sub}</p>}</div>
           {/* The record drawer's round X: turns a quarter on hover (flow.css .fx-x) */}
-          <button type="button" className="fx-x" aria-label="Close" onClick={shut}><X size={18} /></button>
+          {!locked && <button type="button" className="fx-x" aria-label="Close" onClick={shut}><X size={18} /></button>}
         </header>
         <div className="tp-sheet-b">{children}</div>
         {footer && <footer className="tp-sheet-f">{footer}</footer>}

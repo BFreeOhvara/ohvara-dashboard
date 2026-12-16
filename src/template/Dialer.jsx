@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
-import { Chip, useNote, Seg } from './kit'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, PhoneMissed, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
+import { Chip, useNote, Seg, Drawer } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
 import { sampleOnFile } from './deedstone.js'
@@ -11,6 +11,7 @@ import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
 import { DEFAULT_TIMEZONE, inferTimezoneFromState, timezoneAbbr } from '../lib/timezones.js'
 import { OutcomePrompt } from './LeadOutcome'
+import { DIAL_RESULTS, owedCall, stopNeedsResult, saveMode, GATE_TITLE, gateLine, STOP_LINE } from '../lib/dialerResult1011.js'
 import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
@@ -32,7 +33,13 @@ import './p1181.css'
 // team), 25 dialer hours + 2,000 texts a week, extra time and texts added to the next weekly charge, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
 // on every page, plus push and email; never a text).
 
-const OUT = [['no_answer', 'No answer', PhoneOff], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban], ['sold', 'Sold', BadgeCheck]]
+// P1011: each result its own colour (dialer1130.css .dl-res): Sold green, Follow up yellow, No answer gray, Not interested red.
+const RES_ICON = { sold: BadgeCheck, follow_up: CalendarClock, no_answer: PhoneMissed, not_interested: Ban }
+function ResultButtons({ onPick, busy, big = false }) {
+  return DIAL_RESULTS.map(r => { const Icon = RES_ICON[r.key]; return (
+    <button key={r.key} type="button" className={`dl-res is-${r.tone}${big ? ' is-big' : ''}`} data-result={r.key} disabled={!!busy} onClick={() => onPick(r.key)}><Icon size={big ? 18 : 16} aria-hidden="true" />{r.label}</button>
+  ) })
+}
 const fmtPhone = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p || '' }
 const money0 = c => `$${Math.round((c || 0) / 100).toLocaleString('en-US')}`
 const asLead = c => {
@@ -324,11 +331,23 @@ export default function DialerPage({ phone = false }) {
   const note = useNote()
   const [busy, setBusy] = useState(null)
   const [prompt, setPrompt] = useState(null) // { c, start }
+  // P1011: gate = Stop was pressed with an answered call that has no result ({ call, then: 'stop' }); pending = the
+  // answered call still owing a result after its session ended (asked for again after a reload too).
+  const [gate, setGate] = useState(null)
+  const [owedRow, setPending] = useState(null)
+  // Calls whose result was just picked here: never asked again, even if a check raced the save.
+  const [savedIds, setSavedIds] = useState([])
   // P1143: we rang their cell and the session ended before they pressed 1 (no answer, or a voicemail): say so.
   const [missed, setMissed] = useState(false)
   const onFile = useNumberOnFile()
   const ringing = useRef(null), stopping = useRef(false)
   const sid = d?.session?.id || null, sst = d?.session?.status || null, svia = d?.session?.via || null
+  useEffect(() => {
+    if (sid || !rx.pending) return undefined
+    let on = true
+    rx.pending().then(p => { if (on) setPending(p || null) }).catch(() => {})
+    return () => { on = false }
+  }, [sid, rx])
   useEffect(() => {
     if (sid && sst === 'ringing_agent' && svia === 'desktop') { ringing.current = sid; return }
     if (!sid && ringing.current && !stopping.current) setMissed(true)
@@ -359,11 +378,33 @@ export default function DialerPage({ phone = false }) {
     if (via === 'app' && r?.dial && source === 'real') window.location.href = `tel:${r.dial}`
     return r
   }, via === 'app' ? 'Your phone is dialing in' : 'Calling your cell. Answer and press 1')
-  const tap = k => {
-    if (!c) return
-    if (k === 'no_answer') return run('next', () => rx.next(c.call_id, 'no_answer'), 'Next call starting')
-    setPrompt({ c, start: k })
+  // P1011: a result is picked (the in-call row or the pop-up). No answer saves at once; the others open their sheet
+  // (Sold asks for the AP), which saves the lead and then calls save. Ending a call or Stop never picks one.
+  const withSid = x => (x && !x.session_id && s?.id ? { ...x, session_id: s.id } : x)
+  const save = (k, call) => {
+    const mode = saveMode(gate && gate.call?.call_id === call.call_id ? gate : { call }, d)
+    setGate(null)
+    setSavedIds(ids => [...ids, call.call_id])
+    // A save that fails (run shows why and returns nothing) asks again.
+    const back = r => { if (r === undefined) setSavedIds(ids => ids.filter(x => x !== call.call_id)); return r }
+    if (mode === 'stop') { stopping.current = true; return run('stop', async () => { await rx.stop(); return rx.result(call, k) }, 'Saved. Dialer stopped').then(back) }
+    if (mode === 'next') return run('next', () => rx.next(call.call_id, k), 'Saved. Next call starting').then(back)
+    return run('result', () => rx.result(call, k), 'Saved').then(back)
   }
+  const pick = (k, call) => {
+    if (!call) return
+    const x = withSid(call)
+    if (k === 'no_answer') return save(k, x)
+    setPrompt({ c: x, start: k })
+  }
+  const endCall = () => c && run('end', () => rx.hangup(c.call_id), 'Call ended. Pick a result')
+  const askStop = () => {
+    if (stopNeedsResult(d)) { setGate({ call: withSid(c), then: 'stop' }); return }
+    stopping.current = true; run('stop', rx.stop, 'Dialer stopped')
+  }
+  const pending = sid || !owedRow || savedIds.includes(owedRow.call_id) ? null : owedRow   // a new session draws its own call card
+  const owed = owedCall(d, pending)
+  const gateCall = gate?.call || (owed && !savedIds.includes(owed.call.call_id) ? owed.call : null)
 
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
@@ -409,19 +450,20 @@ export default function DialerPage({ phone = false }) {
                 {phase === 'dial' && <Lines list={d.lines} />}
               </div>
               {s.status === 'dial_wait' && s.dial && <a className="tp-btn ov-ghost dl-dialin" href={`tel:${s.dial}`}><Smartphone size={15} aria-hidden="true" />Dial in again</a>}
+              {/* P1011: the result row (coloured, one per result) and, under it, the call controls (plain, never coloured
+                  like a result): End call while someone's on the line, Pause, Stop dialing. */}
               {c && c.status !== 'dialing' && (
-                <div className="dl-out" role="group" aria-label="How did it go?">
-                  {OUT.map(([k, label, Icon]) => (
-                    <button key={k} type="button" className="tp-btn ov-ghost" data-result={k} disabled={!!busy} onClick={() => tap(k)}><Icon size={16} aria-hidden="true" />{label}</button>
-                  ))}
+                <div className="dl-res-wrap">
+                  <span className="dl-res-h">Result</span>
+                  <div className="dl-out" role="group" aria-label="Result for this call"><ResultButtons busy={busy} onPick={k => pick(k, c)} /></div>
                 </div>
               )}
-              {/* Pause and Stop always show while the Dialer is on. */}
-              <div className="dl-ctl">
+              <div className="dl-ctl" role="group" aria-label="Call controls">
+                {c && c.status === 'connected' && <button type="button" className="dl-ctl-btn is-end" disabled={!!busy} onClick={endCall} data-ctl="end"><PhoneOff size={15} aria-hidden="true" />{busy === 'end' ? 'Ending…' : 'End call'}</button>}
                 {s.status === 'paused'
-                  ? <button type="button" className="tp-btn ov-ghost" disabled={!!busy} onClick={() => run('resume', rx.resume, 'Dialing again')}><Play size={15} aria-hidden="true" />Resume</button>
-                  : <button type="button" className="tp-btn ov-ghost" disabled={!!busy || s.status !== 'live'} onClick={() => run('pause', rx.pause, 'Paused. Nobody new is dialed')}><Pause size={15} aria-hidden="true" />Pause</button>}
-                <button type="button" className="tp-btn ov-ghost dl-stop" disabled={busy === 'stop'} onClick={() => { stopping.current = true; run('stop', rx.stop, 'Dialer stopped') }}><Square size={15} aria-hidden="true" />Stop</button>
+                  ? <button type="button" className="dl-ctl-btn" disabled={!!busy} onClick={() => run('resume', rx.resume, 'Dialing again')}><Play size={15} aria-hidden="true" />Resume</button>
+                  : <button type="button" className="dl-ctl-btn" disabled={!!busy || s.status !== 'live'} onClick={() => run('pause', rx.pause, 'Paused. Nobody new is dialed')}><Pause size={15} aria-hidden="true" />Pause</button>}
+                <button type="button" className="dl-ctl-btn is-stop dl-stop" disabled={busy === 'stop'} onClick={askStop} data-ctl="stop"><Square size={15} aria-hidden="true" />Stop dialing</button>
               </div>
             </>}
             <Meter d={d} tries={d.settings?.max_tries ?? 3} />
@@ -438,9 +480,15 @@ export default function DialerPage({ phone = false }) {
 
         <ManageDialer d={d} rx={rx} />
       </>}
+      {/* P1011: the result pop-up. It can't be closed: the call that just ended (or the one on screen when Stop was
+          pressed) gets a result first. Its sheets (Sold's AP, Follow up's day) open over it; Cancel there comes back. */}
+      <Drawer open={!!gateCall && !prompt} center locked title={GATE_TITLE}
+        sub={gate?.then === 'stop' ? STOP_LINE : gateLine(gateCall?.name, !!owed?.ended)}>
+        <div className="dl-gate" data-testid="dialer-result-gate"><ResultButtons big busy={busy} onPick={k => pick(k, gateCall)} /></div>
+      </Drawer>
       {prompt && (
         <OutcomePrompt lead={asLead(prompt.c)} start={prompt.start} onClose={() => setPrompt(null)}
-          onSaved={() => { const cc = prompt.c, k = prompt.start; setPrompt(null); run('next', () => rx.next(cc.call_id, k), 'Saved. Next call starting') }} />
+          onSaved={() => { const cc = prompt.c, k = prompt.start; setPrompt(null); save(k, cc) }} />
       )}
     </section>
   )

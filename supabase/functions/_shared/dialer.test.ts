@@ -234,3 +234,39 @@ test('voice lead_leg: a line with no person is refilled while the other still ri
   assert.equal(f.rest.length, 1)
   assert.match(f.rest[0].params.Url, new RegExp(`c=${C2}`))
 })
+
+// P1011: End call hangs up the person and keeps the session; it never saves a result. pending = the last answered call
+// with no result after its session ended.
+test('hangup (End call): hangs up only this agent\'s connected call, saves no result, dials no one', async () => {
+  const f = fakes({})
+  f.store.callOf = async () => ({ id: C, agent_id: ME, status: 'connected', call_sid: 'CAlead9', outcome: null })
+  const r = await callAction(f.store, f.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C })
+  assert.deepEqual(r, { ok: true, ended: true })
+  assert.deepEqual(f.rest.map(x => [x.path, x.params?.Status]), [['/Calls/CAlead9.json', 'completed']])
+  assert.equal(f.calls.some(c => c.fn === 'dialer_call_outcome' || c.fn === 'dialer_claim_next'), false)
+  // Already over: nothing to hang up.
+  const done = fakes({})
+  done.store.callOf = async () => ({ id: C, agent_id: ME, status: 'completed', call_sid: 'CAlead9', outcome: null })
+  assert.deepEqual(await callAction(done.store, done.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C }), { ok: true, ended: false })
+  assert.equal(done.rest.length, 0)
+  // Someone else's call, or no call id.
+  const other = fakes({})
+  other.store.callOf = async () => ({ id: C, agent_id: 'someone-else', status: 'connected', call_sid: 'CAx', outcome: null })
+  await assert.rejects(callAction(other.store, other.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C }), (e: Refusal) => e.status === 403)
+  assert.equal(other.rest.length, 0)
+  await assert.rejects(callAction(f.store, f.twilio, env, ME, { action: 'hangup', session_id: S }), (e: Refusal) => e.status === 400)
+})
+
+test('stop never saves a result; pending returns the call still owing one, with no session id needed', async () => {
+  const st = fakes({ dialer_session_end: { ok: true, lead_call_sids: ['CAlead1'], agent_call_sid: 'CAagent1' } })
+  await callAction(st.store, st.twilio, env, ME, { action: 'stop', session_id: S })
+  assert.equal(st.calls.some(c => c.fn === 'dialer_call_outcome'), false)
+  const p = fakes({})
+  p.store.pending = async me => (me === ME ? { call_id: C, session_id: S, name: 'Robot Tester', status: 'completed' } : null)
+  assert.deepEqual(await callAction(p.store, p.twilio, env, ME, { action: 'pending' }), { ok: true, call: { call_id: C, session_id: S, name: 'Robot Tester', status: 'completed' } })
+  // Saving it after the session ended: the result is kept and nobody new is dialed.
+  const late = fakes({ dialer_call_outcome: { ok: true, session_id: S, call_sid: null } }, { session: { id: S, agent_id: ME, status: 'ended' } })
+  const r = await callAction(late.store, late.twilio, env, ME, { action: 'next', session_id: S, call_id: C, outcome: 'sold' })
+  assert.deepEqual(r, { ok: true, next: { dialing: false, reason: 'ended' } })
+  assert.equal(late.calls.some(c => c.fn === 'dialer_claim_next'), false)
+})

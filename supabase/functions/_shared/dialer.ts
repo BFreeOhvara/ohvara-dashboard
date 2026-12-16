@@ -193,6 +193,9 @@ const refuse = (code: string, status = 409) => { throw new Refusal(WORDS[code] |
 export type CallStore = DialerStore & {
   voiceLive(): Promise<boolean>
   session(id: string): Promise<{ id: string; agent_id: string; status: string } | null>
+  // P1011: one Dialer call (its owner, state and Twilio sid), and the agent's last answered call with no result yet.
+  callOf?(id: string): Promise<{ id: string; agent_id: string; status: string; call_sid: string | null; outcome: string | null } | null>
+  pending?(agent: string): Promise<Record<string, unknown> | null>
 }
 export const OUTCOMES = ['no_answer', 'follow_up', 'not_interested', 'sold']
 
@@ -224,6 +227,10 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
     return { ok: true, session_id: o.session_id, via, dial: o.dial ?? null, wait_secs: o.wait_secs ?? 60 }
   }
 
+  // P1011: the last call a person answered that still has no result (its session ended: Stop, or the agent hung up).
+  // The Dialer page asks for that result before anything else. Read-only.
+  if (action === 'pending') return { ok: true, call: store.pending ? await store.pending(me) : null }
+
   const sid = String(body?.session_id || '')
   if (!UUID.test(sid)) throw new Refusal('session_id required', 400, 'bad_request')
   const s = await store.session(sid)
@@ -239,6 +246,16 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
     const r = await store.rpc('dialer_session_end', { p_session: sid, p_reason: 'stopped', p_agent: me })
     if (r?.ok) await hangUp(twilio, [...(r.lead_call_sids || []), r.agent_call_sid])
     return { ok: true, status: 'ended' }
+  }
+  // P1011: End call. Hangs up the person on the line and keeps the session on. Never saves a result: the call stays
+  // waiting for one (my_dialer shows it as completed with no outcome) and nothing new is dialed until it gets one.
+  if (action === 'hangup') {
+    const id = String(body?.call_id || '')
+    if (!UUID.test(id)) throw new Refusal('call_id required', 400, 'bad_request')
+    const c = store.callOf ? await store.callOf(id) : null
+    if (!c || c.agent_id !== me) throw new Refusal('Not your call.', 403, 'not_yours')
+    if (c.status === 'connected' && c.call_sid) await hangUp(twilio, [c.call_sid])
+    return { ok: true, ended: c.status === 'connected' }
   }
   if (action === 'next') {
     if (body?.call_id) {

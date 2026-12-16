@@ -84,7 +84,7 @@ test('screens carry the pieces', () => {
   const dialer = read('./template/Dialer.jsx')
   assert.match(dialer, /Start dialing/)
   assert.match(dialer, />Pause</)
-  assert.match(dialer, />Stop</)
+  assert.match(dialer, />Stop dialing</) // P1011: the control reads Stop dialing
   assert.match(dialer, /Past texts/)
   const admin = read('./adminshell/screens/Dialer1130.jsx')
   assert.match(admin, /Coming later/)
