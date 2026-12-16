@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchBotCheck } from '../../lib/signupStatus'
 import { makeTokenGate } from '../../lib/captchaGate'
 import { reloadIfStale } from '../../lib/freshBuild'
+import { isNativeApp } from '../../lib/native'
+import './phoneAuth.css'
 
 // P999 — the bot check (Cloudflare Turnstile) on sign-in, create account and forgot password. Off until the site
 // key is set (VITE_TURNSTILE_SITE_KEY at build time) and Brayden turns on Supabase's bot protection with the
@@ -20,6 +22,12 @@ import { reloadIfStale } from '../../lib/freshBuild'
 // built before the site key existed, still open. Now the server is always asked; check on + no key in this build =
 // the gate is 'broken' (every send stops with the bot-check message, nothing reaches Supabase) and a newer build is
 // loaded. Every signed-out form also reloads onto the live build when it opens or comes back on screen.
+//
+// P1189 (Brayden, Dec 16: "there sometimes and not all the time"): Turnstile stays invisible unless Cloudflare wants
+// a click. When it does, the box shows in one fixed card over the form's button area with one line ("Quick check
+// that you're not a bot"), the same spot every time, taking no room, so nothing on the page moves. A waiting send
+// doesn't time out while the card is up, a failed check retries once by itself (lib/captchaGate), and the widget is
+// never touched while typing. In the phone app a build that can't pass the check asks for the live build now.
 
 const CAPTCHA_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
 
@@ -48,6 +56,7 @@ export function Captcha({ api: apiRef, theme = 'auto' }) {
   })
   const [on, setOn] = useState(false)
   const [tries, setTries] = useState(0) // a script that never loaded is fetched again on the next click
+  const [ask, setAsk] = useState(false) // Cloudflare wants a click: the card is up
 
   useEffect(() => {
     if (!apiRef) return undefined
@@ -62,7 +71,11 @@ export function Captcha({ api: apiRef, theme = 'auto' }) {
       if (gone) return
       if (v === false) gate.off()
       else if (!CAPTCHA_KEY) {
-        if (v === true) { gate.broken(); reloadIfStale() } else gate.off()
+        if (v === true) {
+          gate.broken()
+          if (isNativeApp()) import('../../lib/ota').then(m => m.updateNow()).catch(() => {})
+          else reloadIfStale()
+        } else gate.off()
       } else { gate.loading(); setOn(true) }
     })
     return () => { gone = true }
@@ -90,13 +103,23 @@ export function Captcha({ api: apiRef, theme = 'auto' }) {
       gate.ready()
       id.current = ts.render(box.current, {
         sitekey: CAPTCHA_KEY, theme, appearance: 'interaction-only', size: 'flexible',
-        callback: t => gate.give(t),
+        callback: t => { setAsk(false); gate.give(t) },
         'expired-callback': () => gate.expire(),
-        'error-callback': () => { gate.fail(); return true },
+        'error-callback': () => { setAsk(false); gate.fail(); return true },
+        'before-interactive-callback': () => { setAsk(true); gate.hold() },
+        'after-interactive-callback': () => { setAsk(false); gate.release() },
       })
     }).catch(() => { if (!gone) gate.fail() })
-    return () => { gone = true; try { if (id.current != null) window.turnstile?.remove(id.current) } catch { /* gone */ } id.current = null }
+    return () => { gone = true; setAsk(false); try { if (id.current != null) window.turnstile?.remove(id.current) } catch { /* gone */ } id.current = null }
   }, [on, tries, gate, theme])
   if (!CAPTCHA_KEY || !on) return null
-  return <div ref={box} className="pa-captcha" />
+  return (
+    <div className="pa-captcha" data-testid="captcha-slot">
+      <div className={`pa-captcha-card${ask ? ' is-on' : ''}`} role={ask ? 'group' : undefined}
+        aria-hidden={!ask} aria-label={ask ? 'Quick check that you’re not a bot' : undefined} data-testid="captcha-card">
+        <p className="pa-captcha-line">Quick check that you’re not a bot</p>
+        <div ref={box} className="pa-captcha-box" />
+      </div>
+    </div>
+  )
 }

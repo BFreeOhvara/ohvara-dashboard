@@ -22,7 +22,8 @@
 // until the user updates from the store.
 import { App } from '@capacitor/app'
 import { WEB_ORIGIN, nativePlatform } from './native'
-import { whyNot, shouldApply } from './otaRules.js'
+import { whyNot, shouldApply, swapNow } from './otaRules.js'
+import { supabase } from './supabase'
 
 /* global __APP_BUILD__ */
 export const RUNNING = typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : 'dev'
@@ -45,7 +46,7 @@ function note(patch) {
 }
 export function onOtaStatus(fn) { listeners.add(fn); return () => listeners.delete(fn) }
 
-export { whyNot, isNewer, shouldApply } from './otaRules.js'
+export { whyNot, isNewer, shouldApply, swapNow } from './otaRules.js'
 
 async function applyPending(Updater) {
   const next = await Updater.getNextBundle().catch(() => null)
@@ -57,8 +58,13 @@ async function applyPending(Updater) {
   return true
 }
 
-async function check(Updater) {
-  if (busy || Date.now() - lastCheck < EVERY_MS) return
+// P1189: is anyone signed in on this phone? (A stored session counts, even an expired one.)
+async function signedIn() {
+  try { const { data } = await supabase.auth.getSession(); return !!data?.session } catch { return true }
+}
+
+async function check(Updater, { force = false } = {}) {
+  if (busy || (!force && Date.now() - lastCheck < EVERY_MS)) return
   busy = true
   lastCheck = Date.now()
   note({ lastCheck: lastCheck })
@@ -76,6 +82,15 @@ async function check(Updater) {
       note({ downloaded: m.version, downloadedAt: Date.now() })
     }
     await Updater.next({ id: bundle.id })
+    // P1189: on the sign-in screen (nobody signed in, so no call) the new build switches in now.
+    if (swapNow({ signedIn: await signedIn(), visible: document.visibilityState !== 'hidden' })) {
+      const s = readOtaStatus()
+      if (shouldApply({ ...bundle, version: m.version }, RUNNING, s.tried)) {
+        note({ latest: m.version, result: 'switching in now (signed out)', applying: m.version, tried: { [m.version]: ((s.tried || {})[m.version] || 0) + 1 } })
+        await Updater.set({ id: bundle.id }) // reloads the app into the new build now
+        return
+      }
+    }
     // Never swap while the app is in the background (a call may be running): it switches in at the next launch.
     await Updater.setMultiDelay({ delayConditions: [{ kind: 'kill' }] })
     note({ latest: m.version, result: 'ready: opens next launch', error: null })
@@ -88,10 +103,18 @@ async function check(Updater) {
   }
 }
 
+// P1189: a sign-in screen whose build can't pass the bot check asks for the live build now (no 30-minute wait).
+let updater = null
+export function updateNow() {
+  if (updater) return check(updater, { force: true })
+  return Promise.resolve()
+}
+
 export async function startOta() {
   try {
     const { CapacitorUpdater } = await import('@capgo/capacitor-updater')
     await CapacitorUpdater.notifyAppReady()
+    updater = CapacitorUpdater
     const s = readOtaStatus()
     if (s.applying === RUNNING) note({ applying: null, applied: RUNNING, appliedAt: Date.now(), error: null })
     else if (s.applying) note({ applying: null, error: `${s.applying} did not start; kept ${RUNNING}` })

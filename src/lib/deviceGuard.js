@@ -46,9 +46,11 @@ export const isGuardAnswer = (status, text) => status === 401 && String(text || 
 export function outText(note) {
   const what = note === 'replaced_phone' ? 'phone' : note === 'replaced_web' ? 'computer' : null
   if (!what) return null
+  // P1189: says what happened first (the newest sign-in always wins; nothing is ever refused).
+  const here = what === 'phone' ? 'this phone' : 'this computer'
   return {
-    title: 'You were signed out',
-    body: `You were signed out because your account was signed in on another ${what}. If this wasn’t you, change your password.`,
+    title: `You signed in on another ${what}`,
+    body: `So ${here} was signed out. Sign in again to use it here (that signs the other ${what} out). If this wasn’t you, change your password.`,
   }
 }
 
