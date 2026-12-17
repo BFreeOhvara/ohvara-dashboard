@@ -77,3 +77,15 @@ test('the Discord line', () => {
   assert.equal(winLine({ name: 'Roos S.', carrier: 'Mutual of Omaha', product: 'Final expense', ap: 1440 }), '🎉 Roos S. · Mutual of Omaha · Final expense · $1,440 AP')
   assert.equal(winLine({ name: 'Ben', ap: 1200.5 }), '🎉 Ben · $1,200.50 AP')
 })
+
+test('Brayden rule: dollar amount = AP unless the post says mo, /mo, monthly or a month', () => {
+  const ap = t => parseDeals(t).map(d => d.ap)
+  assert.deepEqual(ap('Sold Aetna FE $1,440 🔥'), [1440])
+  assert.deepEqual(ap('Sold Aetna FE $120 mo'), [1440])
+  assert.deepEqual(ap('Sold Aetna FE $120/mo'), [1440])
+  assert.deepEqual(ap('Aetna FE sold, $95 monthly'), [1140])
+  assert.deepEqual(ap('Monthly premium for the Aetna FE client came out to $85'), [1020])
+  assert.deepEqual(ap('Sold MOO term $85 a month'), [1020])
+  assert.deepEqual(ap('Closed Americo IUL in MO $2,400'), [2400])
+  assert.deepEqual(ap('Aetna FE premium $1,200'), [1200])
+})

@@ -4,6 +4,7 @@
 // Amounts we read:  "$1,440 AP", "1.2k AP", "1200 AP", "AP: $1,200", "$1,440", "$120/mo" (×12), "$85 a month" (×12),
 // "annual premium 1200", "$1.2k". A bare number with no "$", "k" or AP/monthly word ("age 65", "2 deals") is ignored.
 // BARE ("$1,440" with no AP or monthly word): opts.bare = 'ap' (default: it's the AP), 'monthly' (×12) or 'skip'.
+// A post that says "/mo", "monthly" or "a month" anywhere (and no AP word) makes its bare amounts monthly (×12).
 
 export const CARRIERS = [
   ['Mutual of Omaha', /\b(mutual\s*of\s*omaha|m\.?o\.?o\b|moo\b|omaha)\b/i],
@@ -58,7 +59,10 @@ const RECAP = /\b(total|totals|mtd|ytd|wtd|this\s*week|last\s*week|this\s*month|
 // One amount: "$1,440.50", "1.2k", "1200", optional $ and k, then (optionally) a qualifier right after it.
 const AMOUNT = /(\$\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d+)?)\s*(k\b)?(\s*(?:annual\s*premium|annualized|annual|a\.?p\.?\b|\/\s*(?:mo|month)\b|(?:per|a|\/)\s*month\b|monthly\b|mo\b|mp\b|month\b|\/\s*yr\b|(?:per|a)\s*year\b|yearly\b))?/giu
 const BEFORE_AP = /\b(a\.?p\.?|annual\s*premium)\s*[:=-]?\s*$/i
-const BEFORE_MONTHLY = /\b(monthly(\s*premium)?|premium)\s*[:=-]?\s*$/i
+const BEFORE_MONTHLY = /\b(monthly(\s*premium)?)\s*[:=-]?\s*$/i
+// Brayden (Dec 16): a dollar amount is the AP unless the post says "mo", "/mo", "monthly" or "a month" (then ×12).
+// "mo" counts right after the amount only ("$120 mo"); on its own it could be Missouri or MOO.
+const SAYS_MONTHLY = /\/\s*mo\b|\bmonthly\b|\b(a|per)\s+month\b/i
 
 function stripEmoji(s) {
   return String(s || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ').replace(/\u{FE0F}|\u{200D}/gu, '')
@@ -72,6 +76,7 @@ function find(list, text) {
 // All AP-looking amounts in the text with where they sit. Each: { ap, index, end }.
 export function amounts(text, opts = {}) {
   const bare = opts.bare || 'ap'
+  const monthlyPost = SAYS_MONTHLY.test(text) && !/\ba\.?p\.?\b|annual/i.test(text)
   const out = []
   for (const m of text.matchAll(AMOUNT)) {
     const [whole, dollar, num, k, qual] = m
@@ -85,6 +90,7 @@ export function amounts(text, opts = {}) {
     else if (q) kind = 'monthly'
     else if (BEFORE_AP.test(before)) kind = 'ap'
     else if (BEFORE_MONTHLY.test(before)) kind = 'monthly'
+    else if ((dollar || k) && monthlyPost) kind = 'monthly'
     else if (dollar || k) kind = bare === 'skip' ? null : bare
     if (!kind) continue
     // "mp" right after an amount = monthly premium; a bare "$" next to a time ("$5 at 3pm") or a phone digit run is not
