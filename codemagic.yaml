@@ -97,7 +97,9 @@ workflows:
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
       # P951: only does anything in the ios-submit workflow (SUBMIT_TO_APP_STORE=1):
       # uploads the build and sends version for App Review with What's New from
-      # app-store/whats-new.txt. Release stays MANUAL.
+      # app-store/whats-new.txt. Release stays MANUAL. P1189: waits up to 60 min for Apple's processing
+      # (the default ran out on Dec 16 and the build was uploaded but never submitted). No --testflight: TestFlight
+      # beta review isn't needed for App Review, and Apple refuses it while another build of the train is in it.
       - name: Upload and submit for App Review (ios-submit only)
         script: |
           if [ "$SUBMIT_TO_APP_STORE" != "1" ]; then
@@ -105,10 +107,10 @@ workflows:
           fi
           app-store-connect publish \
             --path build/ios/ipa/*.ipa \
-            --testflight \
             --app-store \
             --cancel-previous-submissions \
             --release-type MANUAL \
+            --max-build-processing-wait 60 \
             --locale en-US \
             --whats-new "$(cat app-store/whats-new.txt)"
     artifacts: &ios_artifacts

@@ -38,8 +38,9 @@ test('the guard answer and the signed-out screen words', () => {
   assert.equal(isGuardAnswer(401, '{"code":"PT401","message":"signed_out_elsewhere"}'), true)
   assert.equal(isGuardAnswer(401, '{"message":"JWT expired"}'), false)
   assert.equal(isGuardAnswer(403, 'signed_out_elsewhere'), false)
-  assert.match(outText('replaced_web').body, /signed in on another computer\. If this wasn’t you, change your password\./)
-  assert.match(outText('replaced_phone').body, /another phone/)
+  assert.equal(outText('replaced_web').title, 'You signed in on another computer') // P1189 wording
+  assert.match(outText('replaced_web').body, /this computer was signed out.*If this wasn’t you, change your password\./)
+  assert.equal(outText('replaced_phone').title, 'You signed in on another phone')
   assert.equal(outText('idle'), null)
 })
 

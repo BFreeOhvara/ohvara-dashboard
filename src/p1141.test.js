@@ -41,16 +41,18 @@ test('a waiting click is released with "off" if the server says the check is off
   assert.equal(await p, '')
 })
 
-test('the check failing rejects as captcha_failed, and the next click asks the widget to try again', async () => {
+test('the check failing twice rejects as captcha_failed (P1189: once retries by itself), and the next click asks the widget to try again', async () => {
   const g = makeTokenGate()
   let retried = 0
-  g.bind({ restart: () => {}, retry: () => { retried += 1 } })
+  g.bind({ restart: () => {}, retry: () => { retried += 1; g.ready() } })
   g.ready()
   const p = g.getToken()
   g.fail()
+  assert.equal(retried, 1)
+  g.fail()
   await assert.rejects(p, e => e.code === CAPTCHA_FAILED)
   const q = g.getToken()
-  assert.equal(retried, 1)
+  assert.equal(retried, 2)
   g.give('c')
   assert.equal(await q, 'c')
 })

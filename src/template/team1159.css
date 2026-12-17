@@ -99,3 +99,8 @@
 .t59.is-phone .t65-acts { width: 100%; }
 .t59.is-phone .t65-invite { flex: 1; justify-content: center; }
 .t59.is-phone .t65-tabs { align-self: stretch; overflow-x: auto; }
+
+/* P1187: an agent's drawer footer (Make Team Leader / Remove as leader / Remove from team) and the leader line. */
+.t87-acts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.t87-acts .tp-btn { display: inline-flex; align-items: center; gap: 6px; }
+.t87-role { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--ov-mute); font-size: 13px; }

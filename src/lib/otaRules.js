@@ -18,6 +18,12 @@ export function shouldApply(next, running, tried = {}) {
   return ((tried || {})[next.version] || 0) < MAX_TRIES
 }
 
+// P1189 — switch a downloaded build in right away, instead of at the next launch, when nobody is signed in on this
+// phone and the app is on screen. Nobody signed in = no call can be running. Nate's iPhone (Dec 16) was a fresh App
+// Store install: its built-in sign-in code (store build 1.2 (11), made Nov 17) predates the bot check, so Supabase
+// refused every sign-in, and the live build it had already downloaded only switched in after a full close + reopen.
+export const swapNow = ({ signedIn, visible }) => !signedIn && visible !== false
+
 const time = ms => (ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
 // The two lines of "About this app" (AppAbout.jsx): store build + web build, then what the updater last did.

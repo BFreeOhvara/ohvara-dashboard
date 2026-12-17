@@ -49,6 +49,8 @@ export const teamApi = db => ({
   joinLink: () => rpc(db, 'team_join_link'),
   joinLinkSet: on => rpc(db, 'team_join_link_set', { p_on: on === true }),
   joinLinkNew: () => rpc(db, 'team_join_link_new'),
+  // P1187: make / remove a Team Leader (any leader of the team; never the owner; migration 342).
+  leaderSet: (agentId, on) => rpc(db, 'team_leader_set', { p_agent: agentId, p_on: on === true }),
   // P1184: someone signed in opens a team link: confirm false = what to ask, true = join.
   linkJoin: (code, confirm) => rpc(db, 'team_link_join', { p_code: code, p_confirm: confirm === true }),
   // P1165: each agent's live status + the call they're on (team_live); Stop listening closes the log row.
@@ -270,6 +272,20 @@ export const onCallLine = (call, now = Date.now()) =>
 // The Team page's tabs and where old links land: ?tab=board|billing|pays → that tab; invite → the Invite drawer;
 // live → Team settings; requests (retired, admins answer now) and anything else → Agents.
 export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['pays', 'What the team pays for']]
+// P1187: what the team pays for is the owner's (his card); co-leaders get Agents and Leaderboard only.
+export const teamTabsFor = owner => (owner ? TEAM_TABS : TEAM_TABS.filter(([k]) => k !== 'pays'))
+// P1187: a team can have several Team Leaders. The owner (who owns / pays for the team) is always one; a server from
+// before migration 342 sends no owner flags, so the page's leader is the owner there.
+export const isOwnerView = d => d?.owner !== false
+export const isOwnerRow = a => (a?.owner ?? a?.leader) === true
+// What a leader can do to someone in the roster: nothing to the owner or to yourself; a co-leader can lose the role or
+// be removed; anyone else can be made a Team Leader or removed.
+export function leaderActions(a) {
+  if (!a || a.you || isOwnerRow(a)) return { make: false, unmake: false, remove: false }
+  return { make: !a.leader, unmake: !!a.leader, remove: true }
+}
+// The tag next to a leader's name: an agency's owner is its Owner, every other leader a Team Leader.
+export const leaderWord = (a, house) => (!a?.leader ? null : isOwnerRow(a) && !house ? 'Owner' : 'Team Leader')
 export function teamTabFor(q) {
   if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
   if (q === 'billing' || q === 'pays') return { tab: 'pays' }

@@ -1,4 +1,4 @@
--- 342_p1188_team_wins.sql — P1188 (Brayden, Dec 15–16): deals posted in the Saint Imperial WhatsApp become team wins.
+-- 343_p1188_team_wins.sql — P1188 (Brayden, Dec 15–16): deals posted in the Saint Imperial WhatsApp become team wins.
 --
 --   "They post deals in the Saint Imperial WhatsApp. They don't have to post anywhere else. It automatically updates in the
 --    Discord and the portal. Leaderboard and wins nobody can type in; it should update automatically."
@@ -260,7 +260,7 @@ begin
 
   -- one board: agents and senders ranked together (AP, then more deals, then name)
   with mem as (
-    select p.id::text pid, p.id, coalesce(nullif(btrim(p.full_name), ''), 'Agent') full_name, p.avatar_color, p.id = t.leader_id leader
+    select p.id::text pid, p.id, coalesce(nullif(btrim(p.full_name), ''), 'Agent') full_name, p.avatar_color, (p.id = t.leader_id or m.role = 'leader') leader
       from agent_team_members m join profiles p on p.id = m.agent_id where m.team_id = tid),
   agg as (
     select mem.pid, team_short_name(mem.full_name) nm,
@@ -287,7 +287,7 @@ begin
              'month', jsonb_build_object('ap', r.mo_ap, 'rank', r.mo_r), 'all', jsonb_build_object('ap', r.al_ap, 'rank', r.al_r)) periods
       from ranked r)
   select coalesce((select jsonb_agg(jsonb_build_object(
-           'agent_id', m.id, 'name', o.nm, 'avatar_color', m.avatar_color, 'leader', m.leader, 'you', m.id = me,
+           'agent_id', m.id, 'name', o.nm, 'avatar_color', m.avatar_color, 'leader', m.leader, 'owner', m.id = t.leader_id, 'you', m.id = me,
            'on_call', exists (select 1 from dialer_calls d where d.agent_id = m.id and d.status = 'connected' and d.connected_at > now() - interval '3 hours')
                    or exists (select 1 from deedstone_calls c where c.agent_id = m.id and c.team_id = tid and c.conference is not null
                                 and c.status = 'live' and c.created_at > now() - interval '3 hours')) || o.periods order by o.nm, m.id)
@@ -332,7 +332,7 @@ begin
   select coalesce(jsonb_agg(x order by x->>'name'), '[]'::jsonb) into agents from (
     select jsonb_build_object(
       'agent_id', p.id, 'name', coalesce(nullif(btrim(p.full_name), ''), 'Agent'), 'avatar_color', p.avatar_color,
-      'leader', p.id = t.leader_id, 'you', p.id = me, 'joined_at', m.joined_at,
+      'leader', p.id = t.leader_id or m.role = 'leader', 'owner', p.id = t.leader_id, 'you', p.id = me, 'joined_at', m.joined_at,
       'on', coalesce(p.billing_exempt, false) or servicing_active(p.id) or leads_active(p.id) or dialer_plan_on(p.id),
       'today', jsonb_build_object('appointments', ap.td, 'sales', so.td_n, 'ap', so.td_ap, 'no_ap', so.td_x),
       'week',  jsonb_build_object('appointments', ap.wk, 'sales', so.wk_n, 'ap', so.wk_ap, 'no_ap', so.wk_x),
@@ -386,7 +386,7 @@ begin
 
   return jsonb_build_object(
     'team', jsonb_build_object('id', t.id, 'name', t.name, 'kind', t.kind, 'status', t.status),
-    'role', case when t.kind = 'agency' then 'owner' else 'leader' end,
+    'role', case when t.kind = 'agency' then 'owner' else 'leader' end, 'owner', t.leader_id = me,
     'day_start', d_day, 'week_start', d_wk, 'month_start', d_mo, 'tz', tz,
     'agents', agents, 'trend', trend, 'wins', wins, 'senders', senders, 'linked', linked);
 end; $$;

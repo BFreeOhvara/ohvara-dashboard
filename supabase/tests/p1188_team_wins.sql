@@ -1,4 +1,4 @@
--- p1188_team_wins — pgTAP checks for 342_p1188_team_wins.sql: WhatsApp deals become team wins. Every sender is tracked by
+-- p1188_team_wins — pgTAP checks for 343_p1188_team_wins.sql: WhatsApp deals become team wins. Every sender is tracked by
 -- number from their first deal and counts on the boards right away under the real name a leader sets (their WhatsApp
 -- name until then). When an agent on the team verifies that number, every past deal is theirs, counted once next to a
 -- portal Sold. Leaders can link by hand. Leader tools are leaders only; nobody reads the tables; the bot is service role.

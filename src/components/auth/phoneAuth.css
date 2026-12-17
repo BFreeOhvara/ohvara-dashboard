@@ -160,8 +160,24 @@ html.pa-root:not([data-theme="light"]), html.pa-root:not([data-theme="light"]) b
 
 .pa-foot { position: relative; z-index: 1; display: flex; justify-content: center; gap: 22px; font-size: 13px; font-weight: 700; }
 .pa-foot a { color: var(--pa-foot); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
-.pa-captcha { margin-top: 10px; display: flex; justify-content: center; }
-.pa-captcha:empty { display: none; }
+/* P1189: the bot check takes no room. The slot is a zero-height anchor just above the send button; the card sits over
+   the button area only while Cloudflare wants a click, in the same spot every time, so nothing on the page moves.
+   Hidden, the card is still rendered (opacity 0, no pointer), so Turnstile runs the same way either way. */
+.pa-captcha { position: relative; height: 0; margin: 0; z-index: 5; }
+.pa-captcha-card {
+  position: absolute; left: 0; right: 0; top: 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 12px 12px 10px; border-radius: 14px;
+  background: var(--pa-card, var(--sh-surface, var(--sx-card-bottom)));
+  color: var(--pa-ink, var(--sx-hi));
+  border: 1px solid var(--sx-line-soft, var(--sx-line));
+  box-shadow: var(--pa-card-shadow, 0 18px 44px var(--sx-shadow));
+  opacity: 0; pointer-events: none; transition: opacity .18s ease;
+}
+.pa-captcha-card.is-on { opacity: 1; pointer-events: auto; }
+.pa-captcha-line { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; color: inherit; }
+.pa-captcha-box { width: 100%; display: flex; justify-content: center; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .pa-captcha-card { transition: none; } }
 
 @keyframes pa-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .pa-rise { animation: pa-rise .8s cubic-bezier(.22, 1, .36, 1) both; }

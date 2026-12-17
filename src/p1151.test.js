@@ -24,7 +24,7 @@ test('the check being off still sends no token (nothing to send)', async () => {
 test('Captcha always asks the server and only goes quiet when the check is off', () => {
   const c = src('./components/auth/Captcha.jsx')
   assert.doesNotMatch(c, /if \(!CAPTCHA_KEY\) g\.off\(\)/)
-  assert.match(c, /gate\.broken\(\); reloadIfStale\(\)/)
+  assert.match(c, /gate\.broken\(\)[\s\S]{0,160}else reloadIfStale\(\)/) // P1189: the phone app asks for the live build instead
   assert.match(c, /visibilitychange/)
 })
 
