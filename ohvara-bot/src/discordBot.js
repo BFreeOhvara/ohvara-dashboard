@@ -1,10 +1,10 @@
 // P1188 — the Discord /role and /leader commands. Discord won't let a Leader give the Leader role (a role can't hand
 // out its own level), so this bot's role sits just above Leader with Manage Roles only, and does it for them.
 // Only members with the Leader role can use the commands. Every change is logged to #🤴-leaders-chat.
-import { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from 'discord.js'
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
 import { planRoles, roleCheck, TIERS, LEADER } from './pure.js'
 import { discord } from './services.js'
-import { health } from './deals.js'
+import { health, confirmUI, confirmDeal } from './deals.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 const canonical = name => [...TIERS, LEADER].find(c => norm(c) === norm(name))   // "🤴 Leader" → "Leader"
@@ -43,6 +43,32 @@ export async function startDiscordBot() {
     await register()
   })
   client.on('guildCreate', g => { if (g.id === guildId) register() })
+  client.once('ready', () => setupConfirm(client).catch(e => { health.confirm_buttons = 'off: ' + e.message.slice(0, 80) }))
+
+  // "Needs a draft date" buttons (only Leaders): drafts IMM, set a date, or don't count.
+  client.on('interactionCreate', async ix => {
+    const id = ix.isButton() || ix.isModalSubmit() ? ix.customId : ''
+    if (!id.startsWith('dc|') || ix.guildId !== guildId) return
+    const [, choice, msg] = id.split('|')
+    const say = content => ix.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {})
+    try {
+      const member = await ix.guild.members.fetch(ix.user.id)
+      if (!member.roles.cache.some(r => canonical(r.name) === LEADER)) return say('Only Leaders can confirm deals.')
+      if (ix.isButton() && choice === 'date') {
+        return ix.showModal(new ModalBuilder().setCustomId(`dc|typed|${msg}`).setTitle('Draft date').addComponents(
+          new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('d').setLabel('Draft date (like 1/3)')
+            .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12))))
+      }
+      const typed = ix.isModalSubmit() ? ix.fields.getTextInputValue('d') : ''
+      const r = await confirmDeal(msg, choice === 'typed' ? 'date' : choice, typed, member.displayName)
+      if (r.error) return say(r.error)
+      if (ix.isModalSubmit() && !ix.isFromMessage()) return say(r.line)
+      await ix.update({ content: r.line, components: [], allowedMentions: { parse: [] } })
+    } catch (e) {
+      console.error('confirm button', e?.message)
+      await say('That didn\'t work. Try again in a minute.')
+    }
+  })
 
   client.on('interactionCreate', async ix => {
     if (!ix.isChatInputCommand() || !['role', 'leader'].includes(ix.commandName) || ix.guildId !== guildId) return
@@ -85,4 +111,29 @@ export async function startDiscordBot() {
   health.discord_bot = 'connecting'
   await client.login(token)
   return client
+}
+
+// The leaders channel is the one its webhook posts to. The bot needs View Channel + Send Messages there.
+async function setupConfirm(client) {
+  const hook = (process.env.DISCORD_LEADERS_WEBHOOK || '').trim()
+  if (!hook) { health.confirm_buttons = 'off (no leaders webhook)'; return }
+  const info = await (await fetch(hook, { signal: AbortSignal.timeout(15000) })).json()
+  const channel = await client.channels.fetch(info.channel_id).catch(() => null)
+  const me = channel?.guild?.members?.me
+  const can = channel && me && channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])
+  if (!can) { health.confirm_buttons = 'off: add the bot to the leaders channel (View Channel + Send Messages)'; return }
+  const row = (msg, day) => [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`dc|imm|${msg}`).setLabel(`Drafts IMM (${new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })})`).setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`dc|date|${msg}`).setLabel('Set draft date').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`dc|skip|${msg}`).setLabel('Don\'t count').setStyle(ButtonStyle.Secondary))]
+  confirmUI.send = async (text, msg, day) => {
+    const m = await channel.send({ content: text, components: row(msg, day), allowedMentions: { parse: [] } })
+    return { channel: channel.id, id: m.id }
+  }
+  confirmUI.edit = async (ref, text, msg, day) => {
+    const ch = ref.channel === channel.id ? channel : await client.channels.fetch(ref.channel)
+    const m = await ch.messages.fetch(ref.id)
+    await m.edit({ content: text, components: msg ? row(msg, day) : [], allowedMentions: { parse: [] } })
+  }
+  health.confirm_buttons = 'ready'
 }

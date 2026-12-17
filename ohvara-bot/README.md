@@ -3,10 +3,15 @@
 Agents post deals in the Saint Imperial WhatsApp group as they always do. This bot:
 
 1. **Reads** the group (its own phone number; it never posts, reacts or shows "online" in WhatsApp).
-2. **Parses** each deal: carrier, product, AP (monthly × 12). Client names and notes are never stored or forwarded.
+2. **Reads** each deal with Claude (Haiku 5.5; `ANTHROPIC_API_KEY`), with simple rules as the backup: AP, carrier and
+   draft date only. Only **approved** deals count: a post saying underwriting / UW / pending / "if approved" / submitted
+   is ignored completely. A dollar amount is the AP unless the post says mo / monthly / a month (then × 12); a list of
+   monthly premiums with a Total line = total × 12. Draft date = a date in the post ("1/3") or IMM (the post day). An
+   approved deal with no date and no IMM goes to #🤴-leaders-chat with buttons (Drafts IMM / Set draft date / Don't
+   count) and isn't counted until a Leader picks. Client names and notes are never stored or forwarded.
 3. **Ohvara**: each deal becomes a team win on the Team page (matched to the agent by their verified cell; leaders link
    any other WhatsApp name once). A portal Sold for the same AP within 24 h counts once.
-4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · Final expense · $1,440 AP` to #🎉-wins and keeps one
+4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins and keeps one
    #🏆-leaderboard message (today / this week / this month, top 10 by AP) edited in place.
 5. **Discord `/role` and `/leader`**: Leaders can set anyone's role (Agent, New Agent, Unlicensed, Leader) and give or
    take Leader. Logged to #🤴-leaders-chat.

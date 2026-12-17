@@ -42,32 +42,33 @@ beforeEach(() => {
     if (fn === 'team_board') return json({ team: 'Saint Imperial', today: [{ rank: 1, name: 'Roos S.', ap: 1440, deals: 1 }], week: [], month: [] })
     if (fn === 'team_bot_state_get') return json(db.state[body.p_key] ?? null)
     if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
+    if (fn === 'team_win_label') return json(null)
     if (fn === 'team_bot_todo') return json({ post: [], remove: [], rename: db.rename || [] })
     throw new Error('unexpected ' + url)
   }
 })
 
-const { handle, refreshBoard, sweep } = await import('../src/deals.js')
+const { handle, refreshBoard, sweep, confirmDeal } = await import('../src/deals.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
 
 test('new post → one #wins message; the same post again → nothing', async () => {
-  await handle(post('M1', 'SOLD $1,440 AP MOO FE'), '+15125550111', 'Roos')
+  await handle(post('M1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
   const wins = discordCalls().filter(c => c[1].endsWith('/1/w') && c[0] === 'POST')
   assert.equal(wins.length, 1)
-  assert.equal(wins[0][2].content, '🎉 Roos S. · Mutual of Omaha · Final expense · $1,440 AP')
+  assert.match(wins[0][2].content, /^🎉 Roos S\. · Mutual of Omaha · \$1,440 AP · drafts [A-Z][a-z]{2} \d{1,2}$/)
   assert.deepEqual(wins[0][2].allowed_mentions, { parse: [] }, 'never pings anyone')
   assert.equal(db.wins['M1#1'].discord_state, 'posted')
   const n = calls.length
-  await handle(post('M1', 'SOLD $1,440 AP MOO FE'), '+15125550111', 'Roos')
+  await handle(post('M1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
   assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/1/w')).length, 1, 'no second post')
   assert.ok(calls.slice(n).every(c => !c[1].endsWith('/1/w')))
 })
 
 test('edit → the #wins message is edited; delete → it is deleted', async () => {
-  await handle(post('M2', 'SOLD $1,440 AP MOO FE'), '+1', 'Roos')
+  await handle(post('M2', 'SOLD $1,440 AP MOO FE IMM'), '+1', 'Roos')
   const msgId = db.wins['M2#1'].discord_message_id
-  await handle({ kind: 'edit', id: 'M2', text: 'SOLD $1,200 AP MOO FE', at: Date.now() }, '+1', 'Roos')
+  await handle({ kind: 'edit', id: 'M2', text: 'SOLD $1,200 AP MOO FE IMM', at: Date.now() }, '+1', 'Roos')
   assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${msgId}`) && /\$1,200 AP/.test(c[2].content)))
   await handle({ kind: 'delete', id: 'M2', at: Date.now() }, '+1', 'Roos')
   assert.ok(calls.some(c => c[0] === 'DELETE' && c[1].endsWith(`/1/w/messages/${msgId}`)))
@@ -92,11 +93,49 @@ test('leaderboard: posted once, then edited in place', async () => {
 })
 
 test('a leader names the sender → their old #wins post is re-worded, and remembered', async () => {
-  await handle(post('M4', 'SOLD $900 AP Aetna FE'), '+15125550999', 'Roos 💸')
+  await handle(post('M4', 'SOLD $900 AP Aetna FE 1/3'), '+15125550999', 'Roos 💸')
   const w = db.wins['M4#1']
   assert.equal(w.discord_name, 'Roos S.')
   db.rename = [{ ...w, name: 'Rosalind S.' }]
   await sweep()
   assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${w.discord_message_id}`) && /^🎉 Rosalind S\. · Aetna/.test(c[2].content)))
   assert.equal(db.wins['M4#1'].discord_name, 'Rosalind S.')
+})
+
+test('not approved: nothing saved, nothing posted', async () => {
+  await handle(post('M5', '$2,283.36 / Trans term underwriting / Imm if approved'), '+1', 'Roos')
+  assert.equal(calls.length, 0)
+})
+
+test('no draft date → leaders asked, nothing counted; a leader confirms IMM → counted once', async () => {
+  await handle(post('M6', '$1,200 Americo'), '+15125550999', 'Roos 💸')
+  assert.ok(!calls.some(c => c[1].endsWith('/rpc/team_win_sync')), 'not counted yet')
+  const ask = discordCalls().find(c => c[1].endsWith('/3/l'))
+  assert.match(ask[2].content, /Needs a draft date:\*\* Roos 💸 posted \$1,200 AP · Americo .* Not counted yet/)
+  assert.equal(db.state['confirm:M6'].open, true)
+  assert.equal(JSON.stringify(db.state['confirm:M6']).includes('Americo'), true)
+  const r = await confirmDeal('M6', 'imm', '', 'Lee')
+  assert.match(r.line, /✅ Counted, drafts [A-Z][a-z]{2} \d{1,2} \(Lee\)/)
+  assert.equal(db.wins['M6#1'].ap, 1200)
+  assert.ok(db.wins['M6#1'].draft)
+  assert.equal(db.state['confirm:M6'].open, false)
+  assert.deepEqual(await confirmDeal('M6', 'imm', '', 'Lee'), { error: 'Already handled.' })
+})
+
+test('a leader types a date, or says don\'t count', async () => {
+  await handle(post('M7', '$1,000 Ethos'), '+1', 'Roos')
+  assert.deepEqual(await confirmDeal('M7', 'date', 'soon', 'Lee'), { error: 'I couldn\'t read that date. Type it like 1/3.' })
+  await confirmDeal('M7', 'date', '1/3', 'Lee')
+  assert.match(db.wins['M7#1'].draft, /^\d{4}-01-03$/)
+  await handle(post('M8', '$1,000 Ethos'), '+1', 'Roos')
+  const r = await confirmDeal('M8', 'skip', '', 'Lee')
+  assert.match(r.line, /🚫 Not counted \(Lee\)/)
+  assert.equal(db.wins['M8#1'], undefined)
+})
+
+test('the agent edits in the date → counted, and the leaders question closes', async () => {
+  await handle(post('M9', '$1,000 Ethos'), '+1', 'Roos')
+  await handle({ kind: 'edit', id: 'M9', text: '$1,000 Ethos 1/3', at: Date.now() }, '+1', 'Roos')
+  assert.match(db.wins['M9#1'].draft, /-01-03$/)
+  assert.equal(db.state['confirm:M9'].open, false)
 })

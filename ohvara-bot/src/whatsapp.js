@@ -28,6 +28,19 @@ async function saveCursor(at) {
   await rpc('team_bot_state_put', { p_key: 'wa_cursor', p_value: { at } }).catch(() => {})
 }
 
+// The group to read: WA_GROUP_JID if set, else the group named WA_GROUP_NAME (exact, then any name containing it:
+// "Saint Imperial" finds "Saint Imperial Group").
+async function pickGroup(sock) {
+  try {
+    const list = Object.values(await sock.groupFetchAllParticipating())
+    const g = list.find(x => x.id === GROUP_JID) || list.find(x => (x.subject || '').trim().toLowerCase() === GROUP_NAME) ||
+      list.find(x => (x.subject || '').toLowerCase().includes(GROUP_NAME))
+    wa.group = g?.id || null; wa.groupName = g?.subject || null
+    if (health.whatsapp === 'open' || health.whatsapp === 'open_no_group') health.whatsapp = g ? 'open' : 'open_no_group'
+    console.log(g ? `WhatsApp: reading "${g.subject}"` : `WhatsApp: not in a group named "${GROUP_NAME}" yet (groups: ${list.length})`)
+  } catch (e) { console.error('group list', e.message) }
+}
+
 export async function startWhatsApp() {
   if (!cursor) await loadCursor()
   const { state, saveCreds } = await loadAuth(AUTH_DIR)
@@ -43,15 +56,7 @@ export async function startWhatsApp() {
     if (qr) { wa.qr = qr; health.whatsapp = 'scan_qr'; console.log('WhatsApp: scan the QR at /qr') }
     if (connection === 'open') {
       wa.qr = null; tries = 0; warnedLogout = false; health.whatsapp = 'open'
-      try {
-        const groups = await sock.groupFetchAllParticipating()
-        const list = Object.values(groups)
-        const g = list.find(x => x.id === GROUP_JID) || list.find(x => (x.subject || '').trim().toLowerCase() === GROUP_NAME) ||
-          list.find(x => (x.subject || '').toLowerCase().includes(GROUP_NAME))
-        wa.group = g?.id || null; wa.groupName = g?.subject || null
-        health.whatsapp = g ? 'open' : 'open_no_group'
-        console.log(g ? `WhatsApp: reading "${g.subject}"` : `WhatsApp: not in a group named "${GROUP_NAME}" yet (groups: ${list.length})`)
-      } catch (e) { console.error('group list', e.message) }
+      await pickGroup(sock)
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode
@@ -70,6 +75,10 @@ export async function startWhatsApp() {
       }
     }
   })
+
+  // the bot number was added to (or renamed in) a group after it logged in: look again
+  sock.ev.on('groups.upsert', () => { if (!wa.group) pickGroup(sock) })
+  sock.ev.on('groups.update', () => pickGroup(sock))
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (const msg of messages || []) {

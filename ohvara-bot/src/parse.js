@@ -11,7 +11,7 @@ export const CARRIERS = [
   ['Americo', /\bamerico\b/i],
   ['American Amicable', /\b(american\s*amicable|amam|am\s*am)\b/i],
   ['Aetna', /\b(cvs\s*\/?\s*aetna|aetna|accendo)\b/i],
-  ['Transamerica', /\b(transamerica|trans\s*america|\bta\b)\b/i],
+  ['Transamerica', /\b(transamerica|trans\s*america|trans|ta)\b/i],
   ['Corebridge', /\b(corebridge|aig)\b/i],
   ['Foresters', /\bforesters?\b/i],
   ['Royal Neighbors', /\b(royal\s*neighbors?|rna)\b/i],
@@ -54,7 +54,7 @@ export const PRODUCTS = [
 ]
 
 const DEAL_WORD = /\b(sold|closed|close|deal|deals|app|apps|submitted|issued|approved|wrote|written|booked|banked|another\s*one|got\s*one)\b|💰|💸|🔥|🚨|🎉|✅|🏆|💯/iu
-const RECAP = /\b(total|totals|mtd|ytd|wtd|this\s*week|last\s*week|this\s*month|weekly|monthly\s*total|so\s*far|recap|leaderboard|goal)\b/i
+const RECAP = /\b(mtd|ytd|wtd|this\s*week|last\s*week|this\s*month|weekly|monthly\s*total|so\s*far|recap|leaderboard|goal)\b/i
 
 // One amount: "$1,440.50", "1.2k", "1200", optional $ and k, then (optionally) a qualifier right after it.
 const AMOUNT = /(\$\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d+)?)\s*(k\b)?(\s*(?:annual\s*premium|annualized|annual|a\.?p\.?\b|\/\s*(?:mo|month)\b|(?:per|a|\/)\s*month\b|monthly\b|mo\b|mp\b|month\b|\/\s*yr\b|(?:per|a)\s*year\b|yearly\b))?/giu
@@ -147,12 +147,90 @@ export function parseDeals(raw, opts = {}) {
   return deals.slice(0, 10)
 }
 
-// What the Discord #wins line says: "🎉 Roos S. · Mutual of Omaha · Final expense · $1,440 AP"
+// ── Brayden's deal rules (Dec 17) ────────────────────────────────────────────────────────────────────────────────────
+// Track only AP, carrier and draft date (not product). Only APPROVED deals count: a post that says underwriting / UW /
+// pending / "if approved" / submitted is ignored completely (the agent posts it again once approved). Draft date = a
+// date in the post ("1/3" = Jan 3) or IMM (drafts immediately = the day it was posted). A deal with no date and no IMM
+// goes to the leaders to confirm. A monthly list with a "Total" line = monthly premiums: AP = total × 12.
+export const NOT_APPROVED = /\b(underwriting|u\/?w|pending|if\s+approved|submitted|submit)\b/i
+const IMM = /\b(imm|immediate(ly)?|drafts?\s+today)\b/i
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+// The post's day in Central time as 'YYYY-MM-DD'.
+export function dayOf(at) {
+  const d = new Date(at)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+}
+const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+function realDate(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d }
+
+// A month/day with no year is the one closest ahead of the post (posted Dec 17, "1/3" = Jan 3 next year); a date up to
+// 45 days before the post keeps the post's year (a late post about a draft that already ran).
+function withYear(m, d, y, postedDay) {
+  if (y) { y = Number(y); if (y < 100) y += 2000; return realDate(y, m, d) ? ymd(y, m, d) : null }
+  const [py] = postedDay.split('-').map(Number)
+  for (const yy of [py, py + 1]) {
+    if (!realDate(yy, m, d)) continue
+    const days = (Date.UTC(yy, m - 1, d) - Date.parse(postedDay + 'T00:00:00Z')) / 864e5
+    if (days >= -45) return ymd(yy, m, d)
+  }
+  return null
+}
+
+// The draft date written in text ("IMM", "1/3", "1/3/27", "Jan 3", "January 3rd") as 'YYYY-MM-DD', or null.
+export function draftOf(text, postedAt) {
+  const t = String(text || '')
+  const posted = dayOf(postedAt)
+  if (IMM.test(t)) return posted
+  const md = t.match(/(?<![\d$.,])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2}|\d{4}))?(?![\d.,%])/)
+  if (md) { const m = Number(md[1]); const d = Number(md[2]); if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return withYear(m, d, md[3], posted) }
+  const named = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i)
+  if (named) return withYear(MONTHS.indexOf(named[1].slice(0, 3).toLowerCase()) + 1, Number(named[2]), null, posted)
+  return null
+}
+
+// "Total $83.30" in a list of monthly premiums → the AP (× 12, unless the line itself says AP / annual).
+function totalAp(text) {
+  const line = text.split(/\n/).find(l => /\btotal\b/i.test(l) && /\d/.test(l))
+  if (!line || RECAP.test(text)) return null
+  const m = line.match(/\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/)
+  if (!m) return null
+  const v = Number(m[1].replace(/,/g, ''))
+  const ap = /a\.?p\.?\b|annual/i.test(line) ? v : v * 12
+  return ap >= 50 && ap < 1000000 ? Math.round(ap * 100) / 100 : null
+}
+
+// The simple rules (the backup when the AI isn't set up or fails).
+// → { status: 'approved' | 'not_approved' | 'none', deals: [{ ap, carrier, draft }] } (draft null = needs a leader)
+export function readPostRules(raw, opts = {}) {
+  const text = stripEmoji(raw).replace(/[ \t]+/g, ' ').trim()
+  if (!text) return { status: 'none', deals: [] }
+  if (NOT_APPROVED.test(text)) return { status: 'not_approved', deals: [] }
+  const tot = totalAp(text)
+  const found = tot ? [{ carrier: find(CARRIERS, text), ap: tot }] : parseDeals(raw, opts).map(({ carrier, ap }) => ({ carrier, ap }))
+  if (!found.length) return { status: 'none', deals: [] }
+  const draft = draftOf(text, opts.postedAt ?? Date.now())
+  return { status: 'approved', deals: found.map(d => ({ ...d, draft })) }
+}
+
+// A carrier as the agent wrote it ("trans", "Moo", "Ethos") → our name for it; unknown names are kept as written.
+export function carrierName(s) {
+  const t = String(s || '').trim()
+  if (!t) return null
+  return find(CARRIERS, t) || t.slice(0, 60)
+}
+
+// What the Discord #wins line says: "🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3"
 export function money(n) {
   const v = Number(n)
   if (!Number.isFinite(v)) return ''
   return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })
 }
+export function draftWords(day) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const [y, m, d] = day.split('-').map(Number)
+  return `drafts ${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}`
+}
 export function winLine(w) {
-  return ['🎉 ' + (w.name || 'Someone'), w.carrier, w.product, w.ap ? `${money(w.ap)} AP` : null].filter(Boolean).join(' · ')
+  return ['🎉 ' + (w.name || 'Someone'), w.carrier, w.ap ? `${money(w.ap)} AP` : null, draftWords(w.draft)].filter(Boolean).join(' · ')
 }
