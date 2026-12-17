@@ -9,7 +9,9 @@ export async function rpc(name, args = {}) {
   if (!url || !key) throw new Error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set')
   const r = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    // New Supabase secret keys (sb_secret_…, the only kind this project accepts since Jun 14) go in apikey alone; only
+    // an old JWT key also goes in Authorization.
+    headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}), 'Content-Type': 'application/json', 'User-Agent': 'ohvara-deal-bot' },
     body: JSON.stringify(args),
     signal: AbortSignal.timeout(15000),
   })
