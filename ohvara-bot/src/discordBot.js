@@ -26,13 +26,23 @@ export async function startDiscordBot() {
   if (!token || !guildId) { health.discord_bot = 'off (no token)'; return null }
   const client = new Client({ intents: [GatewayIntentBits.Guilds] })
 
-  client.once('ready', async () => {
+  // Register /role and /leader on our server. If the bot isn't on the server yet, /health shows the invite link
+  // (Manage Roles only) and the commands register the moment it's added.
+  const register = async () => {
     try {
       await new REST().setToken(token).put(Routes.applicationGuildCommands(client.user.id, guildId), { body: COMMANDS })
       health.discord_bot = 'ready'
       console.log(`Discord: ${client.user.tag} ready, /role and /leader registered`)
-    } catch (e) { health.discord_bot = 'commands failed'; console.error('register commands', e.message) }
+    } catch (e) {
+      health.discord_bot = client.guilds.cache.has(guildId) ? 'commands failed' : 'not on the server yet (use discord_invite)'
+      console.error('register commands', e.message)
+    }
+  }
+  client.once('ready', async () => {
+    health.discord_invite = `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot%20applications.commands&permissions=268435456&guild_id=${guildId}&disable_guild_select=true`
+    await register()
   })
+  client.on('guildCreate', g => { if (g.id === guildId) register() })
 
   client.on('interactionCreate', async ix => {
     if (!ix.isChatInputCommand() || !['role', 'leader'].includes(ix.commandName) || ix.guildId !== guildId) return
