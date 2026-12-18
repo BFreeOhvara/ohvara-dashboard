@@ -12,16 +12,17 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 
-// The page is its own Vercel project, saint-imperial.vercel.app (+ its previews on our team); a Saint Imperial domain
-// gets added here when it moves. ohvara.com stays allowed in case the page is ever served there.
+// The page is its own Vercel project, live at saintimperialgroup.com (P1195; saint-imperial.vercel.app now 301s there,
+// team previews still serve it). ohvara.com stays allowed in case the page is ever served there.
 const ALLOWED = [
+  /^https:\/\/(www\.)?saintimperialgroup\.com$/,
   /^https:\/\/saint-imperial\.vercel\.app$/,
   /^https:\/\/saint-imperial-[\w-]+-ohvara\.vercel\.app$/,
   /^https:\/\/(www\.)?ohvara\.com$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ]
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://saint-imperial.vercel.app',
+  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://saintimperialgroup.com',
   'Access-Control-Allow-Headers': 'content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
