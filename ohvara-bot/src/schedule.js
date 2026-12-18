@@ -13,8 +13,8 @@ export const REPORTS = {
 
 export const BRAND = {
   name: env('DISCORD_BOT_NAME') || 'Saint Imperial',
-  avatar: env('BRAND_AVATAR_URL') || 'https://saintimperialgroup.com/brand/sig-avatar.png',
-  logo: env('BRAND_LOGO_URL') || 'https://saintimperialgroup.com/brand/sig-logo-full.png',
+  avatar: env('BRAND_AVATAR_URL') || 'https://saintimperialgroup.com/brand/sig-avatar.png?v=p1201',   // ?v: Discord caches by URL
+  logo: env('BRAND_LOGO_URL') || 'https://saintimperialgroup.com/brand/sig-logo-full.png?v=p1201',
   espresso: 0x231B1A, roseGold: 0xB57962, champagne: 0xF2D7C8,
 }
 

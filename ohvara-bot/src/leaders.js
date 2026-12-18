@@ -3,6 +3,7 @@
 //   * "Who is this?" in #🤴-leaders-chat when a deal comes from a number with no name (once per number), with an
 //     Add name button (discordBot.js), and a 9 PM line listing numbers that still have none
 //   * the logo: the bot's own avatar and the three webhooks' name + picture, set once; old #wins posts re-posted once
+import { createHash } from 'node:crypto'
 import { rpc, discord, TEAM } from './services.js'
 import { health, note } from './deals.js'
 import { dueReports, windowOf, reportEmbed, unnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
@@ -11,7 +12,9 @@ import { winLine } from './parse.js'
 
 const iso = ms => new Date(ms).toISOString()
 const env = k => (process.env[k] || '').trim()
-export const BRAND_VERSION = 'p1199-1'          // bump to re-send the logo to Discord
+export const BRAND_VERSION = 'p1201-1'          // bump to re-send the logo to Discord
+// P1201: the full SIG logo (with SAINT IMPERIAL GROUP). The brand job only uses the hosted file once it is this one.
+export const LOGO_SHA256 = env('BRAND_AVATAR_SHA256') || '05f34501c041dbaf5e5e9b0a4b227121e428c7c69dc6f05a13aa032f61a63042'
 
 // ── Leaderboard posts ───────────────────────────────────────────────────────────────────────────────────────────────
 const boardFor = (kind, from, to) => rpc('team_board_range', {
@@ -148,11 +151,19 @@ export async function applyBranding(client) {
   const done = st.v === BRAND_VERSION ? st : { v: BRAND_VERSION, hooks: {} }
   done.hooks ||= {}
   const hooks = ['DISCORD_WINS_WEBHOOK', 'DISCORD_LEADERBOARD_WEBHOOK', 'DISCORD_LEADERS_WEBHOOK'].filter(env)
-  const need = hooks.some(h => !done.hooks[h]) || (client && !done.bot)
+  const need = hooks.some(h => !done.hooks[h]) || (client && (!done.bot || !done.icon)) || !done.logo_ok
   if (need) {
-    const r = await fetch(BRAND.avatar, { signal: AbortSignal.timeout(15000) })
+    const r = await fetch(BRAND.avatar, { signal: AbortSignal.timeout(15000), cache: 'no-store' })
     if (!r.ok) throw new Error(`logo ${r.status} at ${BRAND.avatar}`)
     const buf = Buffer.from(await r.arrayBuffer())
+    // P1201: nothing changes on Discord until the site serves the new logo (it waits for the site deploy)
+    const sha = createHash('sha256').update(buf).digest('hex')
+    if (LOGO_SHA256 && sha !== LOGO_SHA256) {
+      health.brand = `waiting: ${BRAND.avatar} is still the old logo`
+      await rpc('team_bot_state_put', { p_key: 'brand', p_value: done })
+      return done
+    }
+    done.logo_ok = true
     const dataUri = `data:${r.headers.get('content-type') || 'image/png'};base64,${buf.toString('base64')}`
     for (const h of hooks) {
       if (done.hooks[h]) continue
@@ -161,12 +172,15 @@ export async function applyBranding(client) {
     if (client && !done.bot) {
       try { await client.user.setAvatar(buf); done.bot = true } catch (e) { note(e, 'logo bot avatar') }
     }
+    if (client && !done.icon) {   // the server icon (needs Manage Server)
+      try { await client.rest.patch(`/guilds/${env('DISCORD_GUILD_ID')}`, { body: { icon: dataUri }, reason: 'P1201 logo' }); done.icon = true } catch (e) { note(e, 'logo server icon') }
+    }
   }
   if (!done.wins) {
     try { done.wins = await relogoWins() } catch (e) { note(e, 'logo wins re-post') }
   }
   await rpc('team_bot_state_put', { p_key: 'brand', p_value: done })
-  health.brand = `${hooks.filter(h => done.hooks[h]).length}/${hooks.length} webhooks, bot ${done.bot ? 'set' : client ? 'not set' : 'off'}, wins ${done.wins ? `re-posted ${done.wins.n}` : 'not re-posted'}`
+  health.brand = `${BRAND_VERSION}: ${hooks.filter(h => done.hooks[h]).length}/${hooks.length} webhooks, bot ${done.bot ? 'set' : client ? 'not set' : 'off'}, server icon ${done.icon ? 'set' : 'not set'}, wins ${done.wins ? `re-posted ${done.wins.n}` : 'not re-posted'}`
   return done
 }
 

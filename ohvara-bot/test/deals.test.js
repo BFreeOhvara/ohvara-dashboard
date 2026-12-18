@@ -98,7 +98,7 @@ test('every webhook post goes out as Saint Imperial with the logo', async () => 
   await handle(post('L1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
   const p = discordCalls().find(c => c[0] === 'POST' && c[1].endsWith('/1/w'))
   assert.equal(p[2].username, 'Saint Imperial')
-  assert.equal(p[2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png')
+  assert.equal(p[2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png?v=p1201')
 })
 
 test('the old pinned leaderboard message is deleted once (the bot\'s own id only)', async () => {
@@ -122,7 +122,7 @@ test('9 PM CT: the daily leaderboard posts once, as an embed with the logo', asy
   const e = posts[0][2].embeds[0]
   assert.match(e.title, /Daily leaderboard · Friday, Dec 18/)
   assert.match(e.description, /🥇 \*\*Roos S\.\*\* · \$1,440 AP · 1 deal/)
-  assert.equal(posts[0][2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png')
+  assert.equal(posts[0][2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png?v=p1201')
   assert.equal(db.boardCalls[0].p_from, '2026-12-18T06:00:00.000Z')
   assert.equal(db.boardCalls[0].p_to, '2026-12-19T06:00:00.000Z')
   assert.equal(db.state.board_reports.daily, '2026-12-18')

@@ -6,6 +6,7 @@ import { planRoles, roleCheck, TIERS, LEADER, NAME_PAGE } from './pure.js'
 import { discord, rpc, TEAM } from './services.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
 import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding } from './leaders.js'
+import { relogoTick, INVITE_PERMS } from './relogo.js'
 import { rosterEmbed, periodKind } from './schedule.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
@@ -104,16 +105,18 @@ export async function startDiscordBot() {
     }
   }
   client.once('ready', async () => {
-    health.discord_invite = `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot%20applications.commands&permissions=268435456&guild_id=${guildId}&disable_guild_select=true`
+    health.discord_invite = `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot%20applications.commands&permissions=${INVITE_PERMS}&guild_id=${guildId}&disable_guild_select=true`
     await register()
   })
   client.on('guildCreate', g => { if (g.id === guildId) register() })
   client.once('ready', () => setupConfirm(client).catch(e => { health.confirm_buttons = 'off: ' + e.message.slice(0, 80) }))
   // P1199: the logo on the bot + webhooks, and old #wins posts re-posted with it. Tries again every 30 min until all done.
   const brand = () => applyBranding(client)
-    .then(d => { if (!d.bot || !d.wins || Object.values(d.hooks || {}).length < 3) setTimeout(brand, 30 * 60 * 1000) })
+    .then(d => { if (!d.logo_ok || !d.bot || !d.icon || !d.wins || Object.values(d.hooks || {}).length < 3) setTimeout(brand, (d.logo_ok ? 30 : 2) * 60 * 1000) })
     .catch(e => { health.brand = 'failed: ' + String(e.message).slice(0, 80); setTimeout(brand, 30 * 60 * 1000) })
   client.once('ready', brand)
+  // P1201: list every webhook post, then (on go in bot state 'relogo_all') re-post them with the logo. Every 2 min.
+  client.once('ready', () => { relogoTick(client); setInterval(() => relogoTick(client), 2 * 60 * 1000) })
 
   // P1199: "Who is this?" → Add name (Leaders and admins only) → First / Last name → saved like the /name page (locked).
   client.on('interactionCreate', async ix => {
