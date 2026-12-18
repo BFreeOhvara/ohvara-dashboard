@@ -3,15 +3,16 @@
 // deleted, and only then is Discord touched. The same post twice (a restart, a WhatsApp re-send) is 'same': no repost.
 import { winLine, money, dayOf, draftOf, draftWords } from './parse.js'
 import { readPost, aiOn } from './ai.js'
-import { boardText, nameNoteText } from './pure.js'
+import { nameNoteText } from './pure.js'
+import { unnamedAlert, runReports, checkUnnamed } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 
-export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', last_message_at: null, last_deal_at: null, last_board_at: null, errors: 0, last_error: null }
+export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', last_message_at: null, last_deal_at: null, last_sweep_at: null, reports: null, brand: 'starting', errors: 0, last_error: null }
 
 // The leaders' "Needs a draft date" message with buttons. discordBot.js fills these in once Discord is ready; until then
 // (or if the bot can't post in the leaders channel) a plain message goes by webhook instead.
 export const confirmUI = { send: null, edit: null }
-const note = (e, where) => { health.errors++; health.last_error = `${new Date().toISOString()} ${where}: ${String(e?.message || e).slice(0, 200)}`; console.error(where, e?.message || e) }
+export const note = (e, where) => { health.errors++; health.last_error = `${new Date().toISOString()} ${where}: ${String(e?.message || e).slice(0, 200)}`; console.error(where, e?.message || e) }
 
 // Apply what team_win_sync / team_win_revoke returned to Discord.
 export async function toDiscord(rows) {
@@ -22,6 +23,8 @@ export async function toDiscord(rows) {
         const id = await discord.postWin(winLine(w))
         await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted', p_name: w.name })
         touched = true
+        // P1199: a deal from a number with no name and no agent → the leaders' "Who is this?" alert (once per number)
+        if (w.sender && !w.matched && w.named === false) await unnamedAlert(w).catch(e => note(e, 'unnamed alert'))
       } else if (w.state === 'changed' && w.discord_message_id) {
         await discord.editWin(w.discord_message_id, winLine(w))
         await rpc('team_win_discord', { p_win: w.id, p_message: null, p_state: 'posted', p_name: w.name })
@@ -43,7 +46,7 @@ export async function handle(item, sender, senderName, opts = {}) {
   if (item.kind === 'delete') {
     const rows = await rpc('team_win_revoke', { p_msg: item.id })
     await closeConfirm(item.id, '🗑️ The agent deleted this post. Nothing counted.')
-    if (await toDiscord(rows)) await refreshBoard(true)
+    await toDiscord(rows)
     return
   }
   const read = await readPost(item.text, { ...opts, postedAt: item.at, onError: e => note(e, 'ai') })
@@ -66,7 +69,7 @@ async function sync(msg, sender, senderName, at, deals) {
   })
   // before migration 344 the rows don't carry the draft date: take it from what we sent
   const withDraft = (rows || []).map((w, i) => (i < deals.length && !w.draft ? { ...w, draft: deals[i].draft } : w))
-  if (await toDiscord(withDraft)) await refreshBoard(true)
+  await toDiscord(withDraft)
 }
 
 // How the sender shows in Discord: the name Ohvara knows for the number, else their WhatsApp name.
@@ -124,44 +127,32 @@ export async function confirmDeal(msg, choice, dateText, who) {
   return { line: `${confirmText(st)}\n✅ Counted, ${draftWords(draft)} (${who}).` }
 }
 
-// The pinned #leaderboard message: post it once (its id kept in Ohvara), then edit it in place when it changes.
-let lastBoard = ''
-export async function refreshBoard(force = false) {
-  try {
-    const board = await rpc('team_board', { p_team: TEAM() })
-    const body = boardText(board)
-    const sameNumbers = body.replace(/_Updated[^\n]*$/, '') === lastBoard.replace(/_Updated[^\n]*$/, '')
-    if (sameNumbers && !force) return
-    const st = (await rpc('team_bot_state_get', { p_key: 'discord_board' })) || {}
-    if (st.message_id) {
-      try { await discord.editBoard(st.message_id, body) } catch (e) {
-        if (!/ 404 /.test(e.message)) throw e
-        st.message_id = null                                   // someone deleted it: post a new one
-      }
-    }
-    if (!st.message_id) {
-      const id = await discord.postBoard(body)
-      await rpc('team_bot_state_put', { p_key: 'discord_board', p_value: { message_id: id } })
-      const link = discord.boardLink(id)
-      await discord.leaders(`📌 New leaderboard message${link ? `: ${link}` : ''} — pin it in #🏆-leaderboard (the bot edits it in place).`).catch(() => {})
-    }
-    lastBoard = body
-    health.last_board_at = new Date().toISOString()
-  } catch (e) { note(e, 'leaderboard') }
+// P1199: the old edited-in-place #leaderboard message is retired; the board is now posted daily / weekly / monthly
+// (leaders.js).
+// Once: delete the bot's old pinned board message (only the bot's own, by the id it saved).
+export async function retireOldBoard() {
+  const st = (await rpc('team_bot_state_get', { p_key: 'discord_board' }).catch(() => null)) || {}
+  if (!st.message_id || st.retired_at) return
+  await discord.deleteBoard(st.message_id)
+  await rpc('team_bot_state_put', { p_key: 'discord_board', p_value: { ...st, retired_at: new Date().toISOString() } })
+  console.log('Retired the old #leaderboard message')
 }
 
 // Every minute: post anything that missed Discord, take down wins a leader deleted, re-word posts whose name changed
-// (a leader set the sender's real name, or the number became an agent), and refresh the board (portal Sold changes it).
+// (a leader set the sender's real name, or the number became an agent), post any leaderboard that's due (9 PM CT), and
+// close "Who is this?" alerts for numbers that got a name some other way.
 export async function sweep() {
   try {
     const todo = await rpc('team_bot_todo', { p_team: TEAM() })
-    const changed = await toDiscord([
+    await toDiscord([
       ...(todo?.post || []).map(w => ({ ...w, state: 'new' })),
       ...(todo?.remove || []).map(w => ({ ...w, state: 'gone' })),
       ...(todo?.rename || []).map(w => ({ ...w, state: 'changed' })),
     ])
-    await refreshBoard(changed)
     await postNameNotes()
+    await runReports().catch(e => note(e, 'reports'))
+    await checkUnnamed().catch(e => note(e, 'unnamed check'))
+    health.last_sweep_at = new Date().toISOString()
     await rpc('team_bot_state_put', { p_key: 'heartbeat', p_value: { at: new Date().toISOString(), whatsapp: health.whatsapp } })
   } catch (e) { note(e, 'sweep') }
 }

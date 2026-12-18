@@ -1,5 +1,6 @@
 // P1188 — the bot's outside connections: Ohvara (Supabase RPCs, service role) and Discord (webhooks for #wins,
 // #leaderboard and #leaders-chat). Every secret comes from the environment and is never logged.
+import { BRAND } from './schedule.js'
 const env = k => (process.env[k] || '').trim()
 
 // ── Ohvara ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -41,16 +42,19 @@ async function hook(envName, method, path = '', body) {
   if (!r.ok) throw new Error(`Discord ${method} ${r.status} ${(await r.text()).slice(0, 160)}`)
   return r.status === 204 ? null : r.json()
 }
-const NAME = () => env('DISCORD_BOT_NAME') || 'Saint Imperial'
+// P1199: every webhook post goes out as "Saint Imperial" with the logo.
 const noPings = { parse: [] }
+const as = () => ({ username: BRAND.name, avatar_url: BRAND.avatar, allowed_mentions: noPings })
 
 export const discord = {
-  postWin: async content => (await hook('DISCORD_WINS_WEBHOOK', 'POST', '', { content, username: NAME(), allowed_mentions: noPings }))?.id,
+  postWin: async content => (await hook('DISCORD_WINS_WEBHOOK', 'POST', '', { content, ...as() }))?.id,
   editWin: (id, content) => hook('DISCORD_WINS_WEBHOOK', 'PATCH', `/messages/${id}`, { content, allowed_mentions: noPings }),
   deleteWin: id => hook('DISCORD_WINS_WEBHOOK', 'DELETE', `/messages/${id}`),
-  postBoard: async content => (await hook('DISCORD_LEADERBOARD_WEBHOOK', 'POST', '', { content, username: NAME(), allowed_mentions: noPings }))?.id,
-  editBoard: (id, content) => hook('DISCORD_LEADERBOARD_WEBHOOK', 'PATCH', `/messages/${id}`, { content, allowed_mentions: noPings }),
-  leaders: content => hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { content, username: NAME(), allowed_mentions: noPings }),
+  postBoard: async embed => (await hook('DISCORD_LEADERBOARD_WEBHOOK', 'POST', '', { embeds: [embed], ...as() }))?.id,
+  deleteBoard: id => hook('DISCORD_LEADERBOARD_WEBHOOK', 'DELETE', `/messages/${id}`),
+  leaders: content => hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { content, ...as() }),
+  // The webhook's own name + picture (what Discord shows for it everywhere). avatar: a data: URI.
+  brandHook: (envName, avatar) => hook(envName, 'PATCH', '', { name: BRAND.name, avatar }),
   boardLink: id => {
     const g = env('DISCORD_GUILD_ID'); const c = env('DISCORD_LEADERBOARD_CHANNEL_ID')
     return g && c && id ? `https://discord.com/channels/${g}/${c}/${id}` : null

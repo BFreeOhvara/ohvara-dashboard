@@ -1,22 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { boardText, planRoles, roleCheck, senderKey, readMessage } from '../src/pure.js'
-
-test('leaderboard message', () => {
-  const t = boardText({
-    team: 'Saint Imperial',
-    today: [{ rank: 1, name: 'Roos S.', ap: 3240, deals: 2 }, { rank: 2, name: 'Ben A.', ap: 1440, deals: 1 }],
-    week: [], month: Array.from({ length: 12 }, (_, i) => ({ rank: i + 1, name: `A${i}`, ap: 1000 - i, deals: 1 })),
-  }, new Date('2026-12-16T21:05:00Z'))
-  assert.match(t, /🏆 \*\*Saint Imperial leaderboard\*\*/)
-  assert.match(t, /🥇 Roos S\. — \$3,240 AP · 2 deals/)
-  assert.match(t, /🥈 Ben A\. — \$1,440 AP · 1 deal\b/)
-  assert.match(t, /\*\*This week\*\*\n_No deals yet_/)
-  assert.match(t, /10\. A9/)
-  assert.doesNotMatch(t, /11\. A10/, 'top 10 only')
-  assert.match(t, /Updated Dec 16, 3:05 PM CT/)
-  assert.ok(t.length < 2000)
-})
+import { planRoles, roleCheck, senderKey, readMessage } from '../src/pure.js'
 
 test('role changes', () => {
   assert.deepEqual(planRoles(['Agent'], 'New Agent'), { add: ['New Agent'], remove: ['Agent'] })

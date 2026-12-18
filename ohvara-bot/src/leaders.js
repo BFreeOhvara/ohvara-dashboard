@@ -1,0 +1,183 @@
+// P1199 — the leaders' side of the deal bot:
+//   * the leaderboard posts in #🏆-leaderboard: daily / weekly (Sunday) / monthly (last day) at 9 PM Central (schedule.js)
+//   * "Who is this?" in #🤴-leaders-chat when a deal comes from a number with no name (once per number), with an
+//     Add name button (discordBot.js), and a 9 PM line listing numbers that still have none
+//   * the logo: the bot's own avatar and the three webhooks' name + picture, set once; old #wins posts re-posted once
+import { rpc, discord, TEAM } from './services.js'
+import { health, note } from './deals.js'
+import { dueReports, windowOf, reportEmbed, unnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
+import { NAME_PAGE } from './pure.js'
+import { winLine } from './parse.js'
+
+const iso = ms => new Date(ms).toISOString()
+const env = k => (process.env[k] || '').trim()
+export const BRAND_VERSION = 'p1199-1'          // bump to re-send the logo to Discord
+
+// ── Leaderboard posts ───────────────────────────────────────────────────────────────────────────────────────────────
+const boardFor = (kind, from, to) => rpc('team_board_range', {
+  p_team: TEAM(), p_from: iso(from), p_to: iso(to), p_limit: kind === 'daily' ? REPORTS.dailyRows : REPORTS.topRows,
+})
+
+// One report as a Discord embed. Weekly also reads the week before (for the change line).
+export async function buildReport(kind, from, to, { now = Date.now(), preview = false, prev = null } = {}) {
+  const board = await boardFor(kind, from, to)
+  let prevBoard = null
+  if (kind === 'weekly') {
+    const p = prev || windowOf('weekly', from - 3 * 86400000)
+    prevBoard = await boardFor('weekly', p.from, p.to)
+  }
+  return { board, embed: reportEmbed({ kind, board, prev: prevBoard, from, to, now, preview }) }
+}
+
+// Every minute (from the sweep): post what's due. A day / week / month with no approved deals is skipped (quiet), but
+// still marked done. The daily run also lists numbers that still have no name in leaders-chat.
+let running = false
+export async function runReports(now = Date.now()) {
+  if (running) return
+  running = true
+  try {
+    const last = (await rpc('team_bot_state_get', { p_key: 'board_reports' })) || {}
+    for (const r of dueReports(now, last)) {
+      const { board, embed } = await buildReport(r.kind, r.from, r.to, { now, prev: r.prev })
+      if (Number(board?.total?.deals) > 0) await discord.postBoard(embed)
+      last[r.kind] = r.date
+      await rpc('team_bot_state_put', { p_key: 'board_reports', p_value: last })
+      if (r.kind === 'daily') await remindUnnamed().catch(e => note(e, 'unnamed reminder'))
+    }
+    health.reports = { time: `${REPORTS.at} CT`, ...last }
+  } finally { running = false }
+}
+
+// /leaderboard day|week|month: the current period so far. post: also put it in #🏆-leaderboard.
+export async function leaderboardNow(kind, post, now = Date.now()) {
+  const w = windowOf(kind, now)
+  const { embed } = await buildReport(kind, w.from, w.to, { now, preview: true })
+  if (post) await discord.postBoard(embed)
+  return embed
+}
+
+// ── Numbers with no name ────────────────────────────────────────────────────────────────────────────────────────────
+// Filled in by discordBot.js once it can post in leaders-chat: send(text, sender) → { channel, id };
+// edit(ref, text, withButton, sender). Without it the alert goes by webhook with the /name hint.
+export const unnamedUI = { send: null, edit: null }
+const ALERTS = 'unnamed_alerts'          // bot state: { '<sender>': { ref, text, open, at, named? } }
+
+export async function unnamedAlert(w) {
+  const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
+  if (all[w.sender]) return false                                  // one alert per number, ever
+  const text = unnamedText(w)
+  all[w.sender] = { ref: null, text, open: true, at: iso(Date.now()) }
+  await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })  // claim it first, so a second deal can't double up
+  let ref = null
+  if (unnamedUI.send) ref = await unnamedUI.send(text, w.sender).catch(e => { note(e, 'unnamed send'); return null })
+  if (!ref) await discord.leaders(`${text}\nName them with /name, or send them ${NAME_PAGE}`)
+  all[w.sender].ref = ref
+  await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })
+  return true
+}
+
+const capWord = w => (w === w.toLowerCase() || w === w.toUpperCase())
+  ? w.toLowerCase().replace(/(^|[-'’.])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : w
+const NAME_PART = /^\p{L}[\p{L}'’.-]{0,29}$/u
+export function cleanName(first, last) {
+  const f = String(first || '').trim().replace(/\s+/g, ' '), l = String(last || '').trim().replace(/\s+/g, ' ')
+  if (!f.split(' ').every(x => NAME_PART.test(x)) || !l.split(' ').every(x => NAME_PART.test(x))) return null
+  const name = `${f.split(' ').map(capWord).join(' ')} ${l.split(' ').map(capWord).join(' ')}`
+  return name.length >= 3 && name.length <= 60 ? name : null
+}
+
+const namedLine = (name, p, who) => `✅ Named **${name}** ${who ? `by ${who}` : p?.named_via === 'leader' ? `by ${p.named_by_name || 'a leader'}` : '(they added it themselves)'}.`
+
+// Is this number still without a name? → { state: 'open' } | { state: 'named', line } | { state: 'gone' }
+export async function alertState(sender) {
+  const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
+  const p = people.find(x => x.sender_key === sender)
+  if (!p) return { state: 'gone' }
+  if (p.named || p.agent) return { state: 'named', line: p.agent ? `✅ This number is ${p.agent}'s Ohvara account.` : namedLine(p.real_name, p) }
+  return { state: 'open' }
+}
+
+// A leader typed a name in the Add name box. → { line } (the alert's new text) or { error } (shown only to them).
+export async function nameFromAlert(sender, first, last, who) {
+  const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
+  const a = all[sender] || { text: '' }
+  const now = await alertState(sender)
+  if (now.state === 'gone') return { error: 'That number isn\'t on the team any more.' }
+  let line
+  if (now.state === 'named') line = now.line
+  else {
+    const name = cleanName(first, last)
+    if (!name) return { error: 'Type a first and last name (letters only).' }
+    const r = await rpc('team_wa_leader_name', { p_team: TEAM(), p_sender: sender, p_name: name, p_by: who })
+    line = namedLine(r?.name || name, null, who)
+  }
+  all[sender] = { ...a, open: false, named_at: iso(Date.now()) }
+  await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })
+  return { line: `${a.text}\n${line}`.trim() }
+}
+
+// Every 5 minutes: close alerts whose number got a name another way (the /name page, Discord /name, the Team page).
+let lastCheck = 0
+export async function checkUnnamed(now = Date.now()) {
+  if (now - lastCheck < 5 * 60 * 1000) return
+  lastCheck = now
+  const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
+  const open = Object.entries(all).filter(([, a]) => a.open)
+  if (!open.length) return
+  let changed = false
+  for (const [sender, a] of open) {
+    const st = await alertState(sender)
+    if (st.state === 'open') continue
+    if (a.ref && unnamedUI.edit) await unnamedUI.edit(a.ref, `${a.text}\n${st.line || '✅ Done.'}`, false, sender).catch(e => note(e, 'unnamed close'))
+    all[sender] = { ...a, open: false, named_at: iso(now) }
+    changed = true
+  }
+  if (changed) await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })
+}
+
+async function remindUnnamed() {
+  const text = stillUnnamedText(await rpc('team_wa_people', { p_team: TEAM() }), NAME_PAGE)
+  if (text) await discord.leaders(text)
+}
+
+// ── The logo ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Once per BRAND_VERSION: the three webhooks get name "Saint Imperial" + the logo, the bot's own avatar is set, and the
+// #wins posts already on Discord are re-posted (a webhook post's picture can't change after it's sent).
+export async function applyBranding(client) {
+  const st = (await rpc('team_bot_state_get', { p_key: 'brand' }).catch(() => null)) || {}
+  const done = st.v === BRAND_VERSION ? st : { v: BRAND_VERSION, hooks: {} }
+  done.hooks ||= {}
+  const hooks = ['DISCORD_WINS_WEBHOOK', 'DISCORD_LEADERBOARD_WEBHOOK', 'DISCORD_LEADERS_WEBHOOK'].filter(env)
+  const need = hooks.some(h => !done.hooks[h]) || (client && !done.bot)
+  if (need) {
+    const r = await fetch(BRAND.avatar, { signal: AbortSignal.timeout(15000) })
+    if (!r.ok) throw new Error(`logo ${r.status} at ${BRAND.avatar}`)
+    const buf = Buffer.from(await r.arrayBuffer())
+    const dataUri = `data:${r.headers.get('content-type') || 'image/png'};base64,${buf.toString('base64')}`
+    for (const h of hooks) {
+      if (done.hooks[h]) continue
+      try { await discord.brandHook(h, dataUri); done.hooks[h] = true } catch (e) { note(e, 'logo ' + h) }
+    }
+    if (client && !done.bot) {
+      try { await client.user.setAvatar(buf); done.bot = true } catch (e) { note(e, 'logo bot avatar') }
+    }
+  }
+  if (!done.wins) {
+    try { done.wins = await relogoWins() } catch (e) { note(e, 'logo wins re-post') }
+  }
+  await rpc('team_bot_state_put', { p_key: 'brand', p_value: done })
+  health.brand = `${hooks.filter(h => done.hooks[h]).length}/${hooks.length} webhooks, bot ${done.bot ? 'set' : client ? 'not set' : 'off'}, wins ${done.wins ? `re-posted ${done.wins.n}` : 'not re-posted'}`
+  return done
+}
+
+// Re-post the live #wins posts (last 60 days, oldest first) with the logo: post the new one, point Ohvara at it, then
+// delete the old one (only the bot's own messages, by their saved ids).
+export async function relogoWins() {
+  const wins = (await rpc('team_bot_posted_wins', { p_team: TEAM(), p_days: 60 })) || []
+  for (const w of wins) {
+    const id = await discord.postWin(winLine(w))
+    await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted', p_name: w.name })
+    await discord.deleteWin(w.discord_message_id).catch(e => note(e, 'logo old win delete'))
+  }
+  return { n: wins.length, at: iso(Date.now()) }
+}

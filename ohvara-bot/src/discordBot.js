@@ -1,11 +1,12 @@
 // P1188 — the Discord /role and /leader commands. Discord won't let a Leader give the Leader role (a role can't hand
 // out its own level), so this bot's role sits just above Leader with Manage Roles only, and does it for them.
 // Only members with the Leader role can use the commands. Every change is logged to #🤴-leaders-chat.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, PermissionFlagsBits, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
 import { planRoles, roleCheck, TIERS, LEADER, NAME_PAGE } from './pure.js'
 import { discord, rpc, TEAM } from './services.js'
-import { money } from './parse.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
+import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding } from './leaders.js'
+import { rosterEmbed, periodKind } from './schedule.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 const canonical = name => [...TIERS, LEADER].find(c => norm(c) === norm(name))   // "🤴 Leader" → "Leader"
@@ -23,10 +24,17 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('name').setDescription('Leaders: set or change the name a WhatsApp number\'s deals show under')
     .addStringOption(o => o.setName('who').setDescription('Start typing their name or the last 4 of their number').setRequired(true).setAutocomplete(true))
     .addStringOption(o => o.setName('name').setDescription('First and last name (type "clear" to let them send it again)').setRequired(true).setMaxLength(60)),
-  new SlashCommandBuilder().setName('names').setDescription('Leaders: WhatsApp numbers whose deals have no name yet'),
+  new SlashCommandBuilder().setName('names').setDescription('Leaders: the WhatsApp roster (who needs a name, deals this month, who named them)'),
+  // P1199: see (or post) the leaderboard for the current day / week / month
+  new SlashCommandBuilder().setName('leaderboard').setDescription('Leaders: see the leaderboard so far, or post it in #leaderboard')
+    .addStringOption(o => o.setName('period').setDescription('Which period').setRequired(true)
+      .addChoices({ name: 'Today', value: 'day' }, { name: 'This week', value: 'week' }, { name: 'This month', value: 'month' }))
+    .addBooleanOption(o => o.setName('post').setDescription('Also post it in #leaderboard (default: only you see it)')),
 ].map(c => c.toJSON())
 
-const isLeader = member => !!member?.roles?.cache?.some(r => canonical(r.name) === LEADER)
+// Leaders (the role) and server admins.
+export const isLeader = member => !!member?.roles?.cache?.some(r => canonical(r.name) === LEADER) ||
+  !!member?.permissions?.has?.(PermissionFlagsBits.Administrator)
 const who = p => [p.real_name || p.agent || p.wa_name || 'No name', p.ends ? `…${p.ends}` : null].filter(Boolean).join(' · ')
 
 // P1192: /name (with the number picker) and /names, Leaders only. Number shown as its last 4 only.
@@ -41,17 +49,22 @@ async function nameCommands(ix, guildId) {
     await ix.respond(hits.slice(0, 25).map(p => ({ name: `${who(p)}${p.named ? '' : ' (no name yet)'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'}`.slice(0, 100), value: p.sender_key }))).catch(() => {})
     return true
   }
-  if (!ix.isChatInputCommand() || !['name', 'names'].includes(ix.commandName)) return false
+  if (!ix.isChatInputCommand() || !['name', 'names', 'leaderboard'].includes(ix.commandName)) return false
   const reply = content => ix.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {})
   try {
     const member = await ix.guild.members.fetch(ix.user.id)
     if (!isLeader(member)) return reply('Only Leaders can do that.').then(() => true)
+    if (ix.commandName === 'leaderboard') {
+      const post = !!ix.options.getBoolean('post')
+      await ix.deferReply({ flags: MessageFlags.Ephemeral })
+      const embed = await leaderboardNow(periodKind(ix.options.getString('period', true)), post)
+      await ix.editReply({ content: post ? 'Posted in #🏆-leaderboard:' : 'Only you can see this. Add post:True to put it in #🏆-leaderboard.', embeds: [embed] })
+      return true
+    }
     const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
     if (ix.commandName === 'names') {
-      const need = people.filter(p => !p.named && !p.agent && p.deals > 0)
-      if (!need.length) return reply('Everyone who posted a deal has a name. ✅').then(() => true)
-      const lines = need.slice(0, 25).map(p => `• ${p.wa_name || 'No WhatsApp name'} · ${p.ends ? `…${p.ends}` : 'hidden number'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'} · ${money(p.ap)} AP`)
-      return reply([`**Needs a name (${need.length})**`, ...lines, '', `Send them ${NAME_PAGE} to add their name, or use /name.`].join('\n').slice(0, 1990)).then(() => true)
+      await ix.reply({ embeds: [rosterEmbed(people, NAME_PAGE)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {})
+      return true
     }
     const key = ix.options.getString('who', true)
     const p = people.find(x => x.sender_key === key)
@@ -66,6 +79,7 @@ async function nameCommands(ix, guildId) {
     await discord.leaders(`🪪 ${member.displayName} ${line}`).catch(() => {})
   } catch (e) {
     console.error('name command', e?.message)
+    if (ix.deferred) { await ix.editReply({ content: 'That didn\'t work. Try again in a minute.' }).catch(() => {}); return true }
     await reply(/Type their name/.test(e?.message) ? 'Type their name (2 to 60 letters).' : 'That didn\'t work. Try again in a minute.')
   }
   return true
@@ -83,7 +97,7 @@ export async function startDiscordBot() {
     try {
       await new REST().setToken(token).put(Routes.applicationGuildCommands(client.user.id, guildId), { body: COMMANDS })
       health.discord_bot = 'ready'
-      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name and /names registered`)
+      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name, /names and /leaderboard registered`)
     } catch (e) {
       health.discord_bot = client.guilds.cache.has(guildId) ? 'commands failed' : 'not on the server yet (use discord_invite)'
       console.error('register commands', e.message)
@@ -95,6 +109,45 @@ export async function startDiscordBot() {
   })
   client.on('guildCreate', g => { if (g.id === guildId) register() })
   client.once('ready', () => setupConfirm(client).catch(e => { health.confirm_buttons = 'off: ' + e.message.slice(0, 80) }))
+  // P1199: the logo on the bot + webhooks, and old #wins posts re-posted with it. Tries again every 30 min until all done.
+  const brand = () => applyBranding(client)
+    .then(d => { if (!d.bot || !d.wins || Object.values(d.hooks || {}).length < 3) setTimeout(brand, 30 * 60 * 1000) })
+    .catch(e => { health.brand = 'failed: ' + String(e.message).slice(0, 80); setTimeout(brand, 30 * 60 * 1000) })
+  client.once('ready', brand)
+
+  // P1199: "Who is this?" → Add name (Leaders and admins only) → First / Last name → saved like the /name page (locked).
+  client.on('interactionCreate', async ix => {
+    const id = ix.isButton() || ix.isModalSubmit() ? ix.customId : ''
+    if (!id.startsWith('nm|') || ix.guildId !== guildId) return
+    const [, step, ...rest] = id.split('|')
+    const sender = rest.join('|')
+    const say = content => ix.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {})
+    try {
+      const member = await ix.guild.members.fetch(ix.user.id)
+      if (!isLeader(member)) return say('Only Leaders can add names.')
+      if (ix.isButton() && step === 'add') {
+        const st = await alertState(sender)
+        if (st.state !== 'open') {
+          const r = await nameFromAlert(sender, '', '', member.displayName)   // closes the alert with who named it
+          if (r.error) return say(r.error)
+          return ix.update({ content: r.line, components: [], allowedMentions: { parse: [] } })
+        }
+        const field = (key, label) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(key).setLabel(label)
+          .setStyle(TextInputStyle.Short).setRequired(true).setMinLength(1).setMaxLength(30))
+        return ix.showModal(new ModalBuilder().setCustomId(`nm|m|${sender}`).setTitle('Add their name')
+          .addComponents(field('first', 'First name'), field('last', 'Last name')))
+      }
+      if (ix.isModalSubmit() && step === 'm') {
+        const r = await nameFromAlert(sender, ix.fields.getTextInputValue('first'), ix.fields.getTextInputValue('last'), member.displayName)
+        if (r.error) return say(r.error)
+        if (!ix.isFromMessage()) return say(r.line)
+        await ix.update({ content: r.line, components: [], allowedMentions: { parse: [] } })
+      }
+    } catch (e) {
+      console.error('add name', e?.message)
+      await say('That didn\'t work. Try again in a minute.')
+    }
+  })
 
   // "Needs a draft date" buttons (only Leaders): drafts IMM, set a date, or don't count.
   client.on('interactionCreate', async ix => {
@@ -187,6 +240,17 @@ async function setupConfirm(client) {
     const ch = ref.channel === channel.id ? channel : await client.channels.fetch(ref.channel)
     const m = await ch.messages.fetch(ref.id)
     await m.edit({ content: text, components: msg ? row(msg, day) : [], allowedMentions: { parse: [] } })
+  }
+  const addRow = sender => [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`nm|add|${sender}`).setLabel('Add name').setStyle(ButtonStyle.Primary).setEmoji('🪪'))]
+  unnamedUI.send = async (text, sender) => {
+    const m = await channel.send({ content: text, components: addRow(sender), allowedMentions: { parse: [] } })
+    return { channel: channel.id, id: m.id }
+  }
+  unnamedUI.edit = async (ref, text, withButton, sender) => {
+    const ch = ref.channel === channel.id ? channel : await client.channels.fetch(ref.channel)
+    const m = await ch.messages.fetch(ref.id)
+    await m.edit({ content: text, components: withButton ? addRow(sender) : [], allowedMentions: { parse: [] } })
   }
   health.confirm_buttons = 'ready'
 }

@@ -1,26 +1,5 @@
-// P1188 — the bot's small pure pieces (tested in test/pure.test.js): the leaderboard message, Discord role changes,
+// P1188 — the bot's small pure pieces (tested in test/pure.test.js): Discord role changes,
 // and reading a WhatsApp message (who sent it, what it says, is it an edit or a delete).
-import { money } from './parse.js'
-
-// ── The #🏆-leaderboard message ─────────────────────────────────────────────────────────────────────────────────────
-const MEDAL = ['🥇', '🥈', '🥉']
-const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']]
-export function boardText(board, now = new Date()) {
-  const team = board?.team || 'Team'
-  const lines = [`🏆 **${team} leaderboard**`]
-  for (const [key, label] of PERIODS) {
-    lines.push('', `**${label}**`)
-    const rows = (board?.[key] || []).slice(0, 10)
-    if (rows.length === 0) { lines.push('_No deals yet_'); continue }
-    for (const r of rows) {
-      const n = Number(r.deals) || 0
-      lines.push(`${MEDAL[r.rank - 1] || `${r.rank}.`} ${r.name} — ${money(r.ap)} AP · ${n} ${n === 1 ? 'deal' : 'deals'}`)
-    }
-  }
-  const at = now.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-  lines.push('', `_Updated ${at} CT · deals posted in WhatsApp and marked Sold in Ohvara, counted once_`)
-  return lines.join('\n').slice(0, 1990)
-}
 
 // ── Discord roles (/role, /leader) ───────────────────────────────────────────────────────────────────────────────────
 // Agent, New Agent and Unlicensed are one-of (setting one takes the others off); Leader sits on top of any of them.

@@ -1,5 +1,6 @@
 // The bot's flow with Ohvara and Discord faked: a new post goes to #wins once, a repeat doesn't, an edit edits, a
-// delete deletes, chatter never reaches Ohvara, and the leaderboard is posted once then edited in place.
+// delete deletes, chatter never reaches Ohvara. P1199: every post carries the logo, the leaderboard posts at 9 PM CT,
+// an unnamed number's first deal asks the leaders once, and Add name names it.
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -13,7 +14,7 @@ let calls, db, nextId
 const json = (v, status = 200) => new Response(v == null ? '' : JSON.stringify(v), { status })
 beforeEach(() => {
   calls = []; nextId = 900000000000000000n
-  db = { wins: {}, state: {} }
+  db = { wins: {}, state: {}, people: [], named: {}, board: null }
   globalThis.fetch = async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : null
     calls.push([init.method, url.replace(/\?.*$/, ''), body])
@@ -27,7 +28,9 @@ beforeEach(() => {
         const id = `${body.p_msg}#${i + 1}`
         const old = db.wins[id]
         const state = !old ? 'new' : old.ap === d.ap ? 'same' : 'changed'
-        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d }
+        const sender = body.p_sender
+        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d, sender,
+          matched: sender === '+15125550111', named: !!db.named[sender], ends: sender.slice(-4) }
         return { ...db.wins[id], state }
       }))
     }
@@ -39,7 +42,16 @@ beforeEach(() => {
       if (body.p_name) w.discord_name = body.p_name
       return json(null)
     }
-    if (fn === 'team_board') return json({ team: 'Saint Imperial', today: [{ rank: 1, name: 'Roos S.', ap: 1440, deals: 1 }], week: [], month: [] })
+    if (fn === 'team_board_range') {
+      (db.boardCalls ||= []).push(body)
+      return json(db.board ?? { team: 'Saint Imperial', rows: [{ rank: 1, name: 'Roos S.', ap: 1440, deals: 1 }], total: { ap: 1440, deals: 1, people: 1 } })
+    }
+    if (fn === 'team_wa_people') return json(db.people)
+    if (fn === 'team_wa_leader_name') {
+      const p = db.people.find(x => x.sender_key === body.p_sender); if (p) { p.named = true; p.real_name = body.p_name; p.named_via = 'leader'; p.named_by_name = body.p_by }
+      return json({ ok: true, name: body.p_name, old: null, by: body.p_by })
+    }
+    if (fn === 'team_bot_posted_wins') return json(Object.values(db.wins).filter(w => w.discord_state === 'posted'))
     if (fn === 'team_bot_state_get') return json(db.state[body.p_key] ?? null)
     if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
     if (fn === 'team_win_label') return json(null)
@@ -50,7 +62,8 @@ beforeEach(() => {
   }
 })
 
-const { handle, refreshBoard, sweep, confirmDeal, postNameNotes } = await import('../src/deals.js')
+const { handle, sweep, confirmDeal, postNameNotes, retireOldBoard } = await import('../src/deals.js')
+const { runReports, leaderboardNow, unnamedUI, nameFromAlert, checkUnnamed, relogoWins, cleanName } = await import('../src/leaders.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
 
@@ -81,17 +94,147 @@ test('chatter never reaches Ohvara or Discord', async () => {
   assert.equal(calls.length, 0)
 })
 
-test('leaderboard: posted once, then edited in place', async () => {
-  await refreshBoard(true)
-  const first = discordCalls().filter(c => c[1].endsWith('/2/b'))
-  assert.equal(first.length, 1)
-  assert.equal(first[0][0], 'POST')
-  assert.ok(db.state.discord_board.message_id)
-  await refreshBoard(true)
-  const all = discordCalls().filter(c => c[1].includes('/2/b'))
-  assert.equal(all.length, 2)
-  assert.equal(all[1][0], 'PATCH')
-  assert.ok(all[1][1].endsWith(`/messages/${db.state.discord_board.message_id}`))
+test('every webhook post goes out as Saint Imperial with the logo', async () => {
+  await handle(post('L1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
+  const p = discordCalls().find(c => c[0] === 'POST' && c[1].endsWith('/1/w'))
+  assert.equal(p[2].username, 'Saint Imperial')
+  assert.equal(p[2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png')
+})
+
+test('the old pinned leaderboard message is deleted once (the bot\'s own id only)', async () => {
+  db.state.discord_board = { message_id: '1582946285793710221' }
+  await retireOldBoard()
+  await retireOldBoard()
+  const del = discordCalls().filter(c => c[0] === 'DELETE')
+  assert.equal(del.length, 1)
+  assert.ok(del[0][1].endsWith('/2/b/messages/1582946285793710221'))
+  assert.ok(db.state.discord_board.retired_at)
+})
+
+const at9 = Date.parse('2026-12-18T21:00:00-06:00')        // Fri 9 PM CT
+test('9 PM CT: the daily leaderboard posts once, as an embed with the logo', async () => {
+  await runReports(Date.parse('2026-12-18T20:59:00-06:00'))
+  assert.equal(discordCalls().length, 0, 'not before 9 PM')
+  await runReports(at9)
+  await runReports(at9 + 60000)
+  const posts = discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b'))
+  assert.equal(posts.length, 1)
+  const e = posts[0][2].embeds[0]
+  assert.match(e.title, /Daily leaderboard · Friday, Dec 18/)
+  assert.match(e.description, /🥇 \*\*Roos S\.\*\* · \$1,440 AP · 1 deal/)
+  assert.equal(posts[0][2].avatar_url, 'https://saintimperialgroup.com/brand/sig-avatar.png')
+  assert.equal(db.boardCalls[0].p_from, '2026-12-18T06:00:00.000Z')
+  assert.equal(db.boardCalls[0].p_to, '2026-12-19T06:00:00.000Z')
+  assert.equal(db.state.board_reports.daily, '2026-12-18')
+})
+
+test('a day with no deals is skipped (but marked done)', async () => {
+  db.board = { team: 'Saint Imperial', rows: [], total: { ap: 0, deals: 0, people: 0 } }
+  await runReports(at9)
+  assert.equal(discordCalls().filter(c => c[1].endsWith('/2/b')).length, 0)
+  assert.equal(db.state.board_reports.daily, '2026-12-18')
+})
+
+test('Sunday 9 PM: daily + weekly (with last week for the change line); Dec 31: monthly', async () => {
+  await runReports(Date.parse('2026-12-20T21:00:00-06:00'))
+  const posts = discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b')).map(c => c[2].embeds[0].title)
+  assert.deepEqual(posts.map(t => t.split(' · ')[0]), ['🏆 Daily leaderboard', '🏆 Weekly leaderboard'])
+  assert.equal(db.boardCalls.length, 3, 'day + week + week before')
+  assert.equal(db.boardCalls[2].p_from, '2026-12-07T06:00:00.000Z')
+  await runReports(Date.parse('2026-12-31T21:00:00-06:00'))
+  const titles = discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b')).map(c => c[2].embeds[0].title)
+  assert.match(titles.at(-1), /Monthly leaderboard · December 2026/)
+})
+
+test('the daily run lists numbers that still have no name in leaders-chat', async () => {
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 2 }]
+  await runReports(at9)
+  const l = discordCalls().filter(c => c[1].endsWith('/3/l'))
+  assert.equal(l.length, 1)
+  assert.match(l[0][2].content, /Still no name:\*\* \(•••\) •••-4321 \(2 deals\)/)
+})
+
+test('/leaderboard preview posts nothing; post:True posts', async () => {
+  const e = await leaderboardNow('weekly', false, Date.parse('2026-12-16T15:00:00-06:00'))
+  assert.match(e.title, /Weekly leaderboard · Dec 14 – Dec 20/)
+  assert.match(e.footer.text, /^So far/)
+  assert.equal(discordCalls().length, 0)
+  await leaderboardNow('daily', true)
+  assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b')).length, 1)
+})
+
+test('unnamed number: the first deal asks the leaders once, with an Add name button', async () => {
+  const sent = []
+  unnamedUI.send = async (text, sender) => { sent.push([text, sender]); return { channel: 'c', id: 'm' + sent.length } }
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
+  await handle(post('U1', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
+  await handle(post('U2', 'SOLD $900 AP Aetna FE IMM'), '+15125554321', 'Kay')
+  assert.equal(sent.length, 1, 'once per number')
+  assert.equal(sent[0][0], '🆕 **New deal from an unnamed number** (•••) •••-4321 — $1,440 AP · Mutual of Omaha. Who is this?')
+  assert.equal(sent[0][1], '+15125554321')
+  await handle(post('U3', 'SOLD $500 AP Aetna FE IMM'), '+15125550111', 'Ben')       // an agent: no alert
+  db.named['+15125559999'] = true
+  await handle(post('U4', 'SOLD $500 AP Aetna FE IMM'), '+15125559999', 'Ann')       // named: no alert
+  assert.equal(sent.length, 1)
+  unnamedUI.send = null
+})
+
+test('no bot in leaders-chat: the alert goes by webhook with the /name hint', async () => {
+  await handle(post('U5', 'SOLD $700 AP Aetna FE IMM'), '+15125557777', 'Zed')
+  const l = discordCalls().filter(c => c[1].endsWith('/3/l'))
+  assert.equal(l.length, 1)
+  assert.match(l[0][2].content, /•••-7777[\s\S]*saintimperialgroup\.com\/name/)
+})
+
+test('Add name: saves the name (leader-named, locked) and updates the alert', async () => {
+  unnamedUI.send = async () => ({ channel: 'c', id: 'm1' })
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
+  await handle(post('U6', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
+  const r = await nameFromAlert('+15125554321', 'john', 'SMITH', 'Lee')
+  assert.match(r.line, /Who is this\?\n✅ Named \*\*John Smith\*\* by Lee\.$/)
+  const rpcName = calls.find(c => c[1].endsWith('/team_wa_leader_name'))
+  assert.deepEqual([rpcName[2].p_sender, rpcName[2].p_name, rpcName[2].p_by], ['+15125554321', 'John Smith', 'Lee'])
+  assert.equal(db.state.unnamed_alerts['+15125554321'].open, false)
+  const again = await nameFromAlert('+15125554321', 'Jack', 'Jones', 'Nate')
+  assert.match(again.line, /Named \*\*John Smith\*\* by Lee/, 'a second leader sees who named it; nothing changes')
+  assert.equal(calls.filter(c => c[1].endsWith('/team_wa_leader_name')).length, 1)
+  assert.deepEqual(await nameFromAlert('+15125550000', 'A', 'B', 'Lee'), { error: 'That number isn\'t on the team any more.' })
+  unnamedUI.send = null
+})
+
+test('Add name refuses junk names', async () => {
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
+  assert.deepEqual(await nameFromAlert('+15125554321', 'J0hn', 'Smith', 'Lee'), { error: 'Type a first and last name (letters only).' })
+  assert.equal(cleanName('mary ann', "o'neil-ruiz"), "Mary Ann O'Neil-Ruiz")
+  assert.equal(cleanName('', 'Smith'), null)
+})
+
+test('a number named another way closes its alert (who named it)', async () => {
+  const edits = []
+  unnamedUI.send = async () => ({ channel: 'c', id: 'm9' })
+  unnamedUI.edit = async (ref, text, withButton) => edits.push([ref.id, text, withButton])
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
+  await handle(post('U7', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
+  await checkUnnamed(Date.now() + 10 * 60000)
+  assert.equal(edits.length, 0, 'still unnamed: left open')
+  Object.assign(db.people[0], { named: true, real_name: 'Kayla Moore', named_via: 'self' })
+  await checkUnnamed(Date.now() + 20 * 60000)
+  assert.deepEqual(edits[0].slice(0, 1).concat(edits[0][2]), ['m9', false])
+  assert.match(edits[0][1], /✅ Named \*\*Kayla Moore\*\* \(they added it themselves\)\./)
+  assert.equal(db.state.unnamed_alerts['+15125554321'].open, false)
+  unnamedUI.send = null; unnamedUI.edit = null
+})
+
+test('logo: old #wins posts are re-posted once (new post first, then the old one deleted)', async () => {
+  await handle(post('R1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
+  const old = db.wins['R1#1'].discord_message_id
+  const n = calls.length
+  const r = await relogoWins()
+  assert.equal(r.n, 1)
+  const after = calls.slice(n).filter(c => c[1].startsWith('https://discord.test'))
+  assert.deepEqual(after.map(c => c[0]), ['POST', 'DELETE'])
+  assert.ok(after[1][1].endsWith(`/messages/${old}`))
+  assert.notEqual(db.wins['R1#1'].discord_message_id, old)
 })
 
 test('a leader names the sender → their old #wins post is re-worded, and remembered', async () => {

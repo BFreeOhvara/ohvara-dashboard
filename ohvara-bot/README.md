@@ -11,8 +11,12 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    count) and isn't counted until a Leader picks. Client names and notes are never stored or forwarded.
 3. **Ohvara**: each deal becomes a team win on the Team page (matched to the agent by their verified cell; leaders link
    any other WhatsApp name once). A portal Sold for the same AP within 24 h counts once.
-4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins and keeps one
-   #🏆-leaderboard message (today / this week / this month, top 10 by AP) edited in place.
+4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins. **Leaderboard (P1199)**:
+   posted to #🏆-leaderboard at **9:00 PM Central**: daily (today's deals; skipped on a day with none), weekly on Sunday
+   (Mon–Sun, top 10, change on last week), monthly on the last day (top 10, top closer). Embeds in brand colours with
+   the logo. A number with no name shows as "Unnamed (•••-1234)". The time lives in one place: `REPORTS` in
+   `src/schedule.js` (or `BOARD_TIME=21:00` in env). Leaders: `/leaderboard day|week|month` (only you see it; `post:True`
+   puts it in the channel).
 5. **Discord `/role` and `/leader`**: Leaders can set anyone's role (Agent, New Agent, Unlicensed, Leader) and give or
    take Leader. Logged to #🤴-leaders-chat.
 6. **Names (P1192)**: an agent messages the bot ("My name is John Smith"; share link
@@ -22,6 +26,15 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    `/names`. Past #wins posts re-word themselves. The bot only replies in a chat the agent started (never first, never
    in the group): at most 3 replies per chat per hour, the "send your name" ask once per 6 h, 20 a minute overall, and
    it stays quiet in a chat where someone answered from the bot phone in the last 12 h. Counts on /health `name_chats`.
+7. **Unnamed numbers (P1199)**: a deal from a number with no name (and not an Ohvara agent) posts once in
+   #🤴-leaders-chat: "New deal from an unnamed number (•••) •••-1234 — $AP Carrier. Who is this?" with an **Add name**
+   button (Leaders / admins only) → First + Last name → saved like the /name page (locked; past posts re-word). If they
+   get named another way the alert updates itself. The 9 PM run lists numbers still without a name. `/names` is the
+   leaders' roster: name, last 4, deals this month, named by self or by which leader.
+8. **Logo (P1199)**: every post goes out as "Saint Imperial" with the logo hosted at
+   https://saintimperialgroup.com/brand/sig-avatar.png. On start the bot sets its own avatar and the three webhooks'
+   name + picture once (version `BRAND_VERSION` in `src/leaders.js`; bump it to send a new logo) and re-posts the #wins
+   posts already on Discord once (a webhook post's picture can't change after it's sent).
 
 Edits in WhatsApp edit the Discord post; a deleted WhatsApp post deletes it; a leader deleting a win on the Team page
 takes it off Discord within a minute. If WhatsApp logs the bot out, #🤴-leaders-chat and Ohvara admins get an alert.
@@ -48,8 +61,6 @@ npm run try -- samples.txt     # see how real posts parse (posts separated by a 
    Leader**. Paste the server id into `DISCORD_GUILD_ID` (right-click the server → Copy Server ID, Developer Mode on).
 5. **Log WhatsApp in**: open `https://<host>/qr?key=<QR_KEY>` and scan it from the bot phone (WhatsApp → Settings →
    Linked devices → Link a device). `/health` should then say `"whatsapp":"open"` and the group name.
-6. The first leaderboard message is posted on start; its link goes to #🤴-leaders-chat. **Pin it** in #🏆-leaderboard
-   once (the bot edits that same message from then on).
 
 ## If WhatsApp logs out
 
@@ -58,5 +69,5 @@ posted while it was logged out are not read (WhatsApp doesn't send them to a new
 
 ## Health
 
-`GET /health` → `{ ok, whatsapp, group, last_message_at, last_deal_at, last_board_at, errors, last_error }`
+`GET /health` → `{ ok, whatsapp, group, last_message_at, last_deal_at, last_sweep_at, reports, brand, errors, last_error }`
 (503 when WhatsApp isn't open or the leaderboard hasn't refreshed in 10 minutes). Point an uptime monitor at it.
