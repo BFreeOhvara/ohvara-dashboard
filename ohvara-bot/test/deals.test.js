@@ -143,10 +143,12 @@ test('the agent edits in the date → counted, and the leaders question closes',
 })
 
 test('P1196: a name saved on the /name page → one masked line in leaders-chat, once', async () => {
-  db.notes = [{ name: 'John Smith', ends: '1234', us: true }, { name: 'Mary-Jane O\'Brien', ends: '0123', us: false }]
+  db.notes = [{ kind: 'saved', name: 'John Smith', ends: '1234' }, { kind: 'moved', name: 'John Smith', from_ends: '1234', ends: '5678' },
+              { kind: 'renamed', name: 'Jane Doe', old_name: 'Jane Doo', ends: '0103' }, { name: 'Old Note', ends: '0001', us: true }]
   await sweep()
   const lines = discordCalls().filter(c => c[1].endsWith('/3/l')).map(c => c[2].content)
-  assert.deepEqual(lines, ['New name saved: John Smith, (•••) •••-1234', 'New name saved: Mary-Jane O\'Brien, +•• •••-0123'])
+  assert.deepEqual(lines, ['New name saved: John Smith, (•••) •••-1234', 'John Smith updated their number: (•••) •••-1234 → (•••) •••-5678',
+                           'Jane Doo changed their name to Jane Doe, (•••) •••-0103', 'New name saved: Old Note, (•••) •••-0001'])
   assert.ok(!lines.join(' ').match(/512|555/), 'never the whole number')
   calls = []
   await sweep()

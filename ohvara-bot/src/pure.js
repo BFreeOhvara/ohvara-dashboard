@@ -127,11 +127,19 @@ export function readName(text) {
 export const NAME_LINK = 'https://wa.me/17755999847?text=My%20name%20is%20'   // P1192 backup (still works, no longer sent out)
 // P1196: the link we send agents now: a page where they type their name + WhatsApp number once.
 export const NAME_PAGE = 'https://saintimperialgroup.com/name'
-// The leaders' heads-up for a name saved on that page. Only the last 4 of the number, never the whole number.
+// The leaders' heads-up for the /name page (US numbers, last 4 only, never the whole number):
+//   saved   → New name saved: John Smith, (•••) •••-1234
+//   moved   → John Smith updated their number: (•••) •••-1234 → (•••) •••-5678   (a refile, or an Edit of the number)
+//   renamed → Jon Smith changed their name to John Smith, (•••) •••-1234         (an Edit right after saving)
 export function nameNoteText(n = {}) {
-  const ends = /^\d{4}$/.test(String(n.ends)) ? n.ends : '????'
-  return `New name saved: ${String(n.name || '').trim() || 'someone'}, ${n.us === false ? '+•• •••' : '(•••) •••'}-${ends}`
+  const last4 = v => (/^\d{4}$/.test(String(v)) ? v : '????')
+  const num = v => `(•••) •••-${last4(v)}`
+  const name = String(n.name || '').trim() || 'someone'
+  if (n.kind === 'moved') return `${name} updated their number: ${num(n.from_ends)} → ${num(n.ends)}`
+  if (n.kind === 'renamed') return `${String(n.old_name || '').trim() || 'someone'} changed their name to ${name}, ${num(n.ends)}`
+  return `New name saved: ${name}, ${num(n.ends)}`
 }
+
 export function nameReply(r) {
   if (!r) return null
   if (r.state === 'saved') {

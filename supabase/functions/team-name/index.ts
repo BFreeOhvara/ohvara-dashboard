@@ -4,9 +4,11 @@
 // Deployed with verify_jwt OFF (a public form):
 //   supabase functions deploy team-name --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-//   POST { first, last, number, turnstile }
-//     → { ok: true, state: 'saved', name }  saved against that number (migration 346, team_wa_page_name); the bot posts
-//                                            "New name saved: …" in leaders-chat
+//   POST { first, last, number (US), turnstile, edit?, edit_number? }
+//     → { ok: true, state: 'saved', name, edit }  saved against that number (migrations 346/347, team_wa_page_name); a name
+//                                            already saved on one other number moves there with its deals (refile); the
+//                                            bot posts the change in leaders-chat. edit = a 30-minute code for the Edit
+//                                            button (send it back with edit_number = the number it was given for)
 //     → { ok: true, state: 'taken' }        the number already has a name (never says which)
 //     → { error } 400 a field is wrong or the Turnstile check failed · 429 too many tries
 // TURNSTILE_SECRET (same key as the Apply form): every save must pass the Turnstile check.
@@ -32,8 +34,10 @@ const secret = Deno.env.get('TURNSTILE_SECRET') ?? ''
 
 const deps: Deps = {
   overLimit: (bucket, key, max, seconds) => overLimit(db, bucket, key, max, seconds),
-  async save(number, first, last) {
-    const { data, error } = await db.rpc('team_wa_page_name', { p_team: null, p_number: number, p_first: first, p_last: last })
+  async save(number, first, last, edit) {
+    const { data, error } = await db.rpc('team_wa_page_name', {
+      p_team: null, p_number: number, p_first: first, p_last: last, p_edit: edit?.code ?? null, p_edit_number: edit?.number ?? null,
+    })
     if (error) throw new Error(error.code === '22023' ? `bad:${error.message}` : error.message)
     return data as { state: 'saved' | 'taken'; name?: string }
   },
