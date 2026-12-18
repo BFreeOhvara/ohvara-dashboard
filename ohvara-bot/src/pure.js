@@ -126,7 +126,7 @@ export function readName(text) {
 // The bot's replies (it only ever replies inside a chat the agent started).
 export const NAME_LINK = 'https://wa.me/17755999847?text=My%20name%20is%20'   // P1192 backup (still works, no longer sent out)
 // P1196: the link we send agents now: a page where they type their name + WhatsApp number once.
-export const NAME_PAGE = 'https://saint-imperial.vercel.app/name'
+export const NAME_PAGE = 'https://saintimperialgroup.com/name'
 // The leaders' heads-up for a name saved on that page. Only the last 4 of the number, never the whole number.
 export function nameNoteText(n = {}) {
   const ends = /^\d{4}$/.test(String(n.ends)) ? n.ends : '????'

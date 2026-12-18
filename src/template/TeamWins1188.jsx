@@ -7,7 +7,7 @@ import { winWhat, winWhen, winFrom } from '../lib/team1183.js'
 import './team1183.css'
 import './team1188.css'
 
-const NAME_LINK = 'https://saint-imperial.vercel.app/name'   // P1196: the "Add your name" page (name + WhatsApp number, once)
+const NAME_LINK = 'https://saintimperialgroup.com/name'   // P1196: the "Add your name" page (name + WhatsApp number, once)
 
 // P1188 (Dec 16) — on the leader's Leaderboard tab:
 //   * WhatsApp sellers: everyone who posted a deal in the team WhatsApp and isn't an agent here yet, tracked by number
