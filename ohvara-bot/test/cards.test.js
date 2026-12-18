@@ -5,26 +5,29 @@ import assert from 'node:assert/strict'
 const { winCard, cardBody, draftField, infoBody, isInfoPost } = await import('../src/cards.js')
 const { oursIn, checkWins, oldFormat, testBody } = await import('../src/wins.js')
 
-const f = c => Object.fromEntries(c.fields.map(x => [x.name, x.value]))
-const BLANK = '\u200b'
+const f = c => Object.fromEntries(c.description.split('\n').map(l => { const m = l.match(/^\*\*(\w+):\*\*(?: (.*))?$/); return [m[1], m[2] ?? ''] }))
+const BLANK = ''
 
-test('full card: title, fields in order, logo, footer, time', () => {
-  const c = winCard({ name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: '2026-12-18T16:00:00Z' })
+test('full card: one line each in the body (nothing side by side), AP bold, logo, footer, WhatsApp post time', () => {
+  const c = winCard({ name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: '2026-12-18T16:47:12Z' })
   assert.equal(c.title, 'New deal 🎉')
-  assert.deepEqual(c.fields.map(x => x.name), ['Name', 'AP', 'Draft', 'Carrier'])
-  assert.deepEqual(f(c), { Name: 'Isaiah', AP: '$489.60', Draft: 'Dec 28', Carrier: 'Ethos' })
+  assert.equal(c.description, '**Name:** Isaiah\n**AP:** **$489.60**\n**Draft:** Dec 28\n**Carrier:** Ethos')
+  assert.equal(c.fields, undefined)
   assert.equal(c.color, 0xB57962)
   assert.match(c.thumbnail.url, /sig-logo-full\.png/)
   assert.equal(c.footer.text, 'Saint Imperial Group')
-  assert.equal(c.timestamp, '2026-12-18T16:00:00.000Z')
-  assert.ok(c.fields.every(x => x.inline), 'side by side (stacks on phones)')
+  assert.equal(c.timestamp, '2026-12-18T16:47:12.000Z')
+})
+
+test('agent text is shown as typed (markdown escaped)', () => {
+  assert.equal(f(winCard({ name: 'selena_l *x*', ap: 1 })).Name, 'selena\\_l \\*x\\*')
 })
 
 test('no carrier: the field stays, blank', () => {
   const c = winCard({ name: 'selena l', ap: 3534.24, draft: '2026-12-21', carrier: null, posted_at: '2026-12-18T16:00:00Z' })
-  assert.equal(c.fields.length, 4)
-  assert.equal(f(c).Carrier, BLANK)
-  assert.equal(f(c).AP, '$3,534.24')
+  assert.equal(c.description.split('\n').length, 4)
+  assert.equal(c.description.split('\n')[3], '**Carrier:**')
+  assert.equal(f(c).AP, '**$3,534.24**')
 })
 
 test('IMM (drafts the day it was posted, Central time) → "Immediately"; next year keeps no year', () => {
@@ -38,8 +41,7 @@ test('IMM (drafts the day it was posted, Central time) → "Immediately"; next y
 
 test('nothing said at all → still four blank-safe fields (Discord refuses empty values)', () => {
   const c = winCard({})
-  assert.equal(c.fields.length, 4)
-  assert.ok(c.fields.every(x => x.value.length > 0))
+  assert.equal(c.description, '**Name:**\n**AP:**\n**Draft:**\n**Carrier:**')
 })
 
 test('re-posts are silent; new deals are not', () => {
@@ -57,16 +59,20 @@ test('info post: what\'s tracked, approved only, example card; no Product / Annu
   assert.match(b.embeds[0].description, /WhatsApp/)
   assert.match(b.embeds[0].description, /Sold in the Ohvara portal/)
   assert.doesNotMatch(all, /product|annual premium|turns on/i)
-  assert.deepEqual(b.embeds[1].fields.map(x => x.name), ['Name', 'AP', 'Draft', 'Carrier'])
+  assert.deepEqual(Object.keys(f(b.embeds[1])), ['Name', 'AP', 'Draft', 'Carrier'])
   assert.equal(b.flags, 4096, 'silent')
   assert.equal(oldFormat(b), false)
 })
 
-test('the test card: one message, a full card and a no-carrier IMM card', () => {
-  const b = testBody()
+test('the test card: two real deals (full + one with a blank), real post times', () => {
+  const wins = [{ name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: '2026-12-18T16:47:12Z' },
+    { name: 'selena l', ap: 3534.24, draft: '2026-12-21', carrier: null, posted_at: '2026-12-18T19:02:00Z' }]
+  const b = testBody(wins)
   assert.equal(b.embeds.length, 2)
+  assert.equal(f(b.embeds[0]).Carrier, 'Ethos')
   assert.equal(f(b.embeds[1]).Carrier, BLANK)
-  assert.equal(f(b.embeds[1]).Draft, 'Immediately')
+  assert.deepEqual(b.embeds.map(e => e.timestamp), ['2026-12-18T16:47:12.000Z', '2026-12-18T19:02:00.000Z'])
+  assert.equal(testBody([]).embeds.length, 2, 'no deals yet: sample cards')
 })
 
 const ctx = { winsHookId: 'W', appId: 'A', botId: 'B' }

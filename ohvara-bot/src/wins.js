@@ -11,7 +11,7 @@
 // And once, while name alerts are off: the "unnamed number" alerts already in #🤴-leaders-chat come down.
 import { rpc, discord, TEAM } from './services.js'
 import { health, note, winsGate } from './deals.js'
-import { cardBody, infoBody, isInfoPost, winCard } from './cards.js'
+import { cardBody, infoBody, isInfoPost, winCard, draftField } from './cards.js'
 import { SWITCH, alertsSwitch } from './leaders.js'
 
 const KEY = 'p1205_wins'
@@ -60,13 +60,16 @@ const channelOf = async url => (await (await fetch(url, { signal: AbortSignal.ti
 const ctxOf = client => ({ winsHookId: hookIdOf(env('DISCORD_WINS_WEBHOOK')), appId: client.application?.id || client.user.id, botId: client.user.id })
 
 // ── The test card ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function testBody() {
+// Built from two real deals (so the time is the real WhatsApp post time): one with every item, one with a blank (no
+// carrier) or that drafts Immediately. Bump TEST_V to replace the test post (the old one is deleted first).
+export const TEST_V = 2
+export function testBody(wins = []) {
+  const full = wins.find(w => w.carrier && w.draft) || { name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: new Date().toISOString() }
+  const other = wins.find(w => w !== full && (!w.carrier || draftField(w.draft, w.posted_at) === 'Immediately')) ||
+    { name: 'selena l', ap: 3534.24, draft: null, carrier: null, posted_at: new Date().toISOString() }
   return {
-    content: '🧪 **Test: the new #wins card** (P1205). Top: a full post. Bottom: no carrier given, drafts the day it was posted. I\'ll delete this once you\'ve looked.',
-    embeds: [
-      winCard({ name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: '2026-12-18T16:00:00Z' }),
-      winCard({ name: 'selena l', ap: 3534.24, draft: '2026-12-18', carrier: null, posted_at: '2026-12-18T16:00:00Z' }),
-    ],
+    content: '🧪 **Test: the new #wins card, v2** (P1205). Two real deals: one with everything, one with a blank. I\'ll delete this once you\'ve looked.',
+    embeds: [winCard(full), winCard(other)],
     flags: 1 << 12,
   }
 }
@@ -195,9 +198,11 @@ export async function winsTick(client) {
     const cleared = await clearAlertPosts(client).catch(e => { note(e, 'alert clean-up'); return null })
     if (cleared != null) console.log(`P1205: took down ${cleared} name-alert posts`)
     let st = await get()
-    if (!st.test) {
-      const id = await discord.leadersPost(testBody())
-      st = { ...st, test: { id, posted_at: iso(Date.now()) } }; await put(st)
+    if (!st.test || (st.test.v || 1) < TEST_V) {
+      if (st.test?.id && !st.test.deleted_at) await discord.leadersDelete(st.test.id)
+      const wins = (await rpc('team_bot_posted_wins', { p_team: TEAM(), p_days: 365 })) || []
+      const id = await discord.leadersPost(testBody(wins))
+      st = { ...st, test: { id, v: TEST_V, posted_at: iso(Date.now()) } }; await put(st)
     } else if (st.test_delete && st.test.id && !st.test.deleted_at) {
       await discord.leadersDelete(st.test.id)
       st = { ...st, test: { ...st.test, deleted_at: iso(Date.now()) } }; await put(st)

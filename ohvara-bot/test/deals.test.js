@@ -66,7 +66,7 @@ const { handle, sweep, confirmDeal, postNameNotes, retireOldBoard } = await impo
 const { runReports, leaderboardNow, unnamedUI, nameFromAlert, checkUnnamed, relogoWins, cleanName } = await import('../src/leaders.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
-const field = (body, n) => body.embeds[0].fields.find(x => x.name === n).value
+const field = (body, n) => (body.embeds[0].description.split('\n').find(l => l.startsWith(`**${n}:**`)) || '').slice(n.length + 5).trim().replace(/^\*\*(.*)\*\*$/, '$1')
 const H = 3600 * 1000
 const alertsOn = (at = Date.now() - 49 * H) => { db.state.name_alerts = { on: true, on_at: new Date(at).toISOString() } }
 
@@ -76,7 +76,9 @@ test('new post → one #wins message; the same post again → nothing', async ()
   assert.equal(wins.length, 1)
   const b = wins[0][2]
   assert.equal(b.embeds[0].title, 'New deal 🎉')
-  assert.deepEqual(b.embeds[0].fields.map(f => f.name), ['Name', 'AP', 'Draft', 'Carrier'])
+  assert.deepEqual(b.embeds[0].description.split('\n').map(l => l.match(/^\*\*(\w+):\*\*/)[1]), ['Name', 'AP', 'Draft', 'Carrier'])
+  assert.equal(b.embeds[0].fields, undefined, 'no side-by-side fields')
+  assert.equal(b.embeds[0].timestamp, new Date(db.wins['M1#1'].posted_at).toISOString(), 'time = the WhatsApp post time')
   assert.deepEqual([field(b, 'Name'), field(b, 'AP'), field(b, 'Draft'), field(b, 'Carrier')], ['Roos S.', '$1,440', 'Immediately', 'Mutual of Omaha'])
   assert.equal(b.embeds[0].footer.text, 'Saint Imperial Group')
   assert.equal(b.flags, undefined, 'a new deal is a normal post (only re-posts are silent)')

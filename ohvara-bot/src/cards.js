@@ -1,11 +1,14 @@
 // P1205 — how a deal looks in #🎉-wins, and the channel's pinned info post. Pure (tested in test/cards.test.js).
-// Card fields, always all four, in Brayden's order (Dec 18): Name · AP · Draft · Carrier. Anything the agent didn't say
-// is just blank (never dropped). Draft = the date, or "Immediately" when it drafts the day it was posted (IMM).
+// One line per item in the card body (Brayden, Dec 18: side-by-side fields wrapped mid-word on phones), always all four,
+// in his order: Name · AP · Draft · Carrier. Anything the agent didn't say stays blank ("**Carrier:**" and nothing).
+// The AP is bold. Draft = the date, or "Immediately" when it drafts the day it was posted (IMM). The card's time is when
+// the deal was posted in WhatsApp.
 import { money, dayOf } from './parse.js'
 import { BRAND } from './schedule.js'
 
-const BLANK = '\u200b'                           // Discord won't take an empty field; a zero-width space shows as blank
-const val = v => (v == null || String(v).trim() === '' ? BLANK : String(v).trim().slice(0, 1024))
+// Agents' text goes in as plain text: Discord markdown characters are escaped so a name like "selena_l" shows as typed.
+const esc = v => String(v).replace(/[\\*_~`|>]/g, m => '\\' + m)
+const val = v => (v == null || String(v).trim() === '' ? '' : esc(String(v).trim().replace(/\s+/g, ' ').slice(0, 200)))
 
 export function draftField(draft, postedAt) {
   if (!draft || !/^\d{4}-\d{2}-\d{2}$/.test(draft)) return null
@@ -17,19 +20,24 @@ export function draftField(draft, postedAt) {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', opts)
 }
 
-// w: team_win_json (name, ap, carrier, draft, posted_at). → a Discord embed.
-export function winCard(w = {}, { title = 'New deal 🎉' } = {}) {
+// The card body: one line each. (Exported for tests.)
+export function cardLines(w = {}) {
   const ap = Number(w.ap) > 0 ? money(w.ap) : null
+  return [
+    `**Name:** ${val(w.name)}`.trimEnd(),
+    `**AP:** ${ap ? `**${ap}**` : ''}`.trimEnd(),
+    `**Draft:** ${val(draftField(w.draft, w.posted_at))}`.trimEnd(),
+    `**Carrier:** ${val(w.carrier)}`.trimEnd(),
+  ]
+}
+
+// w: team_win_json (name, ap, carrier, draft, posted_at = when it was posted in WhatsApp). → a Discord embed.
+export function winCard(w = {}, { title = 'New deal 🎉' } = {}) {
   const card = {
     title,
+    description: cardLines(w).join('\n'),
     color: BRAND.roseGold,
     thumbnail: { url: BRAND.logo },
-    fields: [
-      { name: 'Name', value: val(w.name), inline: true },
-      { name: 'AP', value: val(ap), inline: true },
-      { name: 'Draft', value: val(draftField(w.draft, w.posted_at)), inline: true },
-      { name: 'Carrier', value: val(w.carrier), inline: true },
-    ],
     footer: { text: 'Saint Imperial Group', icon_url: BRAND.avatar },
   }
   if (w.posted_at && Number.isFinite(Date.parse(w.posted_at))) card.timestamp = new Date(Date.parse(w.posted_at)).toISOString()
@@ -38,9 +46,6 @@ export function winCard(w = {}, { title = 'New deal 🎉' } = {}) {
 
 // The webhook body for a card. silent: no notification sound (re-posts).
 export const cardBody = (w, { silent = false } = {}) => ({ content: '', embeds: [winCard(w)], ...(silent ? { flags: 1 << 12 } : {}) })
-
-// The name on a posted card (to tell whether it needs re-wording).
-export const cardName = m => (m?.embeds?.[0]?.fields || []).find(f => f.name === 'Name')?.value
 
 // ── The pinned info post at the top of #🎉-wins ─────────────────────────────────────────────────────────────────────
 export const INFO_TITLE = '🎉 Wins'
@@ -64,7 +69,7 @@ export function infoBody() {
     content: '',
     embeds: [
       { title: INFO_TITLE, description, color: BRAND.roseGold, thumbnail: { url: BRAND.logo } },
-      { ...winCard({ name: 'Jordan Smith', ap: 1234.56, draft: '2027-01-03', carrier: 'Ethos', posted_at: '2026-12-18T18:00:00Z' }, { title: 'Example: New deal 🎉' }), timestamp: undefined },
+      winCard({ name: 'Jordan Smith', ap: 1234.56, draft: '2027-01-03', carrier: 'Ethos' }, { title: 'Example: New deal 🎉' }),
     ],
     flags: 1 << 12,
   }
