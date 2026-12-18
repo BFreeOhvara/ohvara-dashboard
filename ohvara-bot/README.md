@@ -15,6 +15,13 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    #🏆-leaderboard message (today / this week / this month, top 10 by AP) edited in place.
 5. **Discord `/role` and `/leader`**: Leaders can set anyone's role (Agent, New Agent, Unlicensed, Leader) and give or
    take Leader. Logged to #🤴-leaders-chat.
+6. **Names (P1192)**: an agent messages the bot ("My name is John Smith"; share link
+   https://wa.me/17755999847?text=My%20name%20is%20). The name is saved against the number WhatsApp says sent it, once,
+   and the bot replies "Got it, John Smith ✅". After that it's locked ("Your name is already set as … Ask a leader to
+   change it."). Leaders change it with Discord `/name` (or Set name on the Team page) and see who has none with
+   `/names`. Past #wins posts re-word themselves. The bot only replies in a chat the agent started (never first, never
+   in the group): at most 3 replies per chat per hour, the "send your name" ask once per 6 h, 20 a minute overall, and
+   it stays quiet in a chat where someone answered from the bot phone in the last 12 h. Counts on /health `name_chats`.
 
 Edits in WhatsApp edit the Discord post; a deleted WhatsApp post deletes it; a leader deleting a win on the Team page
 takes it off Discord within a minute. If WhatsApp logs the bot out, #🤴-leaders-chat and Ohvara admins get an alert.

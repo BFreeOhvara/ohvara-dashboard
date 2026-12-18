@@ -24,3 +24,7 @@
   .t88-wins .t83-feed li { flex-wrap: wrap; }
   .t88-ask { width: 100%; justify-content: flex-end; }
 }
+/* P1192: "2 need a name. They can tap this link…" under the WhatsApp sellers heading */
+.t92-need { margin-top: 6px; }
+.t92-need b { font-weight: 600; color: var(--ov-hi); }
+.t92-need a { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 2px; }

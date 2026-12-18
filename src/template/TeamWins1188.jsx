@@ -7,6 +7,8 @@ import { winWhat, winWhen, winFrom } from '../lib/team1183.js'
 import './team1183.css'
 import './team1188.css'
 
+const NAME_LINK = 'https://wa.me/17755999847?text=My%20name%20is%20'   // P1192: chat with the deal bot, "My name is " typed
+
 // P1188 (Dec 16) — on the leader's Leaderboard tab:
 //   * WhatsApp sellers: everyone who posted a deal in the team WhatsApp and isn't an agent here yet, tracked by number
 //     from their first deal. They already count on the leaderboard and Discord. Set their real name once (their
@@ -37,8 +39,12 @@ export default function TeamWins({ wins = [], senders = [], linked = [], agents 
     {senders.length > 0 && (
       <section className="fx-tile t59-sec t88-sellers" aria-labelledby="t88-sel-h" data-tab="sellers">
         <header className="fx-tile-h"><span className="tp-grow"><h2 id="t88-sel-h">WhatsApp sellers</h2>
-          <p>Posted deals in the team WhatsApp and aren't on Ohvara yet. They already count on the leaderboard and Discord. Set each real name once. If they sign up and verify this number, their deals move to them.</p></span></header>
-        <ul className="tp-list t88-sel-list">{senders.map(s => (
+          <p>Posted deals in the team WhatsApp and aren't on Ohvara yet. They already count on the leaderboard and Discord. If they sign up and verify this number, their deals move to them.</p>
+          {/* P1192: agents name themselves by messaging the deal bot; the name then locks (leaders can still change it) */}
+          {senders.some(s => !s.named) && <p className="t92-need">
+            <b><span className="tm-mono">{senders.filter(s => !s.named).length}</span> {senders.filter(s => !s.named).length === 1 ? 'needs' : 'need'} a name.</b>{' '}
+            They can tap <a href={NAME_LINK} target="_blank" rel="noopener noreferrer">this link</a> and send their first and last name to the deal bot, or set it here.</p>}</span></header>
+        <ul className="tp-list t88-sel-list">{[...senders].sort((a, b) => Number(!!a.named) - Number(!!b.named)).map(s => (
           <li key={s.sender_key} data-sender={s.sender_key} data-named={s.named ? '1' : '0'}>
             <span className="t88-wa-ic" aria-hidden="true"><MessageCircle size={15} /></span>
             {edit?.key === s.sender_key ? (

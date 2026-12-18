@@ -2,8 +2,9 @@
 // out its own level), so this bot's role sits just above Leader with Manage Roles only, and does it for them.
 // Only members with the Leader role can use the commands. Every change is logged to #🤴-leaders-chat.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
-import { planRoles, roleCheck, TIERS, LEADER } from './pure.js'
-import { discord } from './services.js'
+import { planRoles, roleCheck, TIERS, LEADER, NAME_LINK } from './pure.js'
+import { discord, rpc, TEAM } from './services.js'
+import { money } from './parse.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
@@ -18,7 +19,57 @@ const COMMANDS = [
     .addUserOption(o => o.setName('user').setDescription('Who').setRequired(true))
     .addStringOption(o => o.setName('action').setDescription('Give or remove (default: give)')
       .addChoices({ name: 'Give Leader', value: 'give' }, { name: 'Remove Leader', value: 'remove' })),
+  // P1192: names of the WhatsApp numbers that post deals. Agents set their own once by messaging the bot; Leaders fix them.
+  new SlashCommandBuilder().setName('name').setDescription('Leaders: set or change the name a WhatsApp number\'s deals show under')
+    .addStringOption(o => o.setName('who').setDescription('Start typing their name or the last 4 of their number').setRequired(true).setAutocomplete(true))
+    .addStringOption(o => o.setName('name').setDescription('First and last name (type "clear" to let them send it again)').setRequired(true).setMaxLength(60)),
+  new SlashCommandBuilder().setName('names').setDescription('Leaders: WhatsApp numbers whose deals have no name yet'),
 ].map(c => c.toJSON())
+
+const isLeader = member => !!member?.roles?.cache?.some(r => canonical(r.name) === LEADER)
+const who = p => [p.real_name || p.agent || p.wa_name || 'No name', p.ends ? `…${p.ends}` : null].filter(Boolean).join(' · ')
+
+// P1192: /name (with the number picker) and /names, Leaders only. Number shown as its last 4 only.
+async function nameCommands(ix, guildId) {
+  if (ix.guildId !== guildId) return false
+  if (ix.isAutocomplete() && ix.commandName === 'name') {
+    const member = await ix.guild.members.fetch(ix.user.id).catch(() => null)
+    if (!isLeader(member)) return ix.respond([]).then(() => true).catch(() => true)
+    const q = String(ix.options.getFocused() || '').toLowerCase().replace(/[…\s]/g, '')
+    const people = (await rpc('team_wa_people', { p_team: TEAM() }).catch(() => [])) || []
+    const hits = people.filter(p => !q || [p.real_name, p.wa_name, p.agent, p.ends].some(x => String(x || '').toLowerCase().replace(/\s/g, '').includes(q)))
+    await ix.respond(hits.slice(0, 25).map(p => ({ name: `${who(p)}${p.named ? '' : ' (no name yet)'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'}`.slice(0, 100), value: p.sender_key }))).catch(() => {})
+    return true
+  }
+  if (!ix.isChatInputCommand() || !['name', 'names'].includes(ix.commandName)) return false
+  const reply = content => ix.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {})
+  try {
+    const member = await ix.guild.members.fetch(ix.user.id)
+    if (!isLeader(member)) return reply('Only Leaders can do that.').then(() => true)
+    const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
+    if (ix.commandName === 'names') {
+      const need = people.filter(p => !p.named && !p.agent && p.deals > 0)
+      if (!need.length) return reply('Everyone who posted a deal has a name. ✅').then(() => true)
+      const lines = need.slice(0, 25).map(p => `• ${p.wa_name || 'No WhatsApp name'} · ${p.ends ? `…${p.ends}` : 'hidden number'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'} · ${money(p.ap)} AP`)
+      return reply([`**Needs a name (${need.length})**`, ...lines, '', `They can tap ${NAME_LINK} and send their first and last name, or use /name.`].join('\n').slice(0, 1990)).then(() => true)
+    }
+    const key = ix.options.getString('who', true)
+    const p = people.find(x => x.sender_key === key)
+    if (!p) return reply('Pick a number from the list as you type.').then(() => true)
+    const typed = ix.options.getString('name', true).trim()
+    const clear = /^clear$/i.test(typed)
+    const r = await rpc('team_wa_leader_name', { p_team: TEAM(), p_sender: key, p_name: clear ? null : typed, p_by: member.displayName })
+    const was = r?.old ? ` (was ${r.old})` : ''
+    const line = clear ? `cleared the name on ${who(p)}${was}. They can send it to the bot again.` : `named ${p.wa_name || who(p)}${p.ends ? ` (…${p.ends})` : ''} **${r.name}**${was}.`
+    const agentNote = p.agent && !clear ? `\nNote: this number is ${p.agent}'s Ohvara account, so their deals keep showing as ${p.agent}.` : ''
+    await reply(`Done: ${line} Discord re-words their posts within a minute.${agentNote}`)
+    await discord.leaders(`🪪 ${member.displayName} ${line}`).catch(() => {})
+  } catch (e) {
+    console.error('name command', e?.message)
+    await reply(/Type their name/.test(e?.message) ? 'Type their name (2 to 60 letters).' : 'That didn\'t work. Try again in a minute.')
+  }
+  return true
+}
 
 export async function startDiscordBot() {
   const token = (process.env.DISCORD_BOT_TOKEN || '').trim()
@@ -32,7 +83,7 @@ export async function startDiscordBot() {
     try {
       await new REST().setToken(token).put(Routes.applicationGuildCommands(client.user.id, guildId), { body: COMMANDS })
       health.discord_bot = 'ready'
-      console.log(`Discord: ${client.user.tag} ready, /role and /leader registered`)
+      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name and /names registered`)
     } catch (e) {
       health.discord_bot = client.guilds.cache.has(guildId) ? 'commands failed' : 'not on the server yet (use discord_invite)'
       console.error('register commands', e.message)
@@ -69,6 +120,8 @@ export async function startDiscordBot() {
       await say('That didn\'t work. Try again in a minute.')
     }
   })
+
+  client.on('interactionCreate', ix => { nameCommands(ix, guildId).catch(e => console.error('name command', e?.message)) })
 
   client.on('interactionCreate', async ix => {
     if (!ix.isChatInputCommand() || !['role', 'leader'].includes(ix.commandName) || ix.guildId !== guildId) return

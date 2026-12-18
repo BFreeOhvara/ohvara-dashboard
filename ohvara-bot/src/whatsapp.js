@@ -1,11 +1,15 @@
-// P1188 — the read-only WhatsApp side. Logs in as the bot's own number (Brayden scans the QR once), listens to the
-// Saint Imperial group only, and never sends anything: no messages, no reactions, no read receipts, no "online".
+// P1188 — the WhatsApp side. Logs in as the bot's own number (Brayden scans the QR once) and reads the Saint Imperial
+// group. It never posts in the group: no messages, no reactions, no read receipts, no "online".
+// P1192: it also reads one-to-one chats an agent starts with the bot, and replies there only (names.js: "My name is
+// John Smith" → saved against their number). Never messages anyone first; rate-limited; quiet in a chat where a person
+// answered from the bot phone in the last 12 hours.
 import { rmSync } from 'node:fs'
 import makeWASocket, { useMultiFileAuthState as loadAuth, DisconnectReason, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys'
 import pino from 'pino'
-import { readMessage, senderKey } from './pure.js'
+import { readMessage, senderKey, isDirectChat } from './pure.js'
 import { handle, health, alert } from './deals.js'
 import { rpc } from './services.js'
+import { nameFromDM } from './names.js'
 
 const AUTH_DIR = process.env.WA_AUTH_DIR || './wa-auth'
 const GROUP_JID = (process.env.WA_GROUP_JID || '').trim()
@@ -80,8 +84,10 @@ export async function startWhatsApp() {
   sock.ev.on('groups.upsert', () => { if (!wa.group) pickGroup(sock) })
   sock.ev.on('groups.update', () => pickGroup(sock))
 
-  sock.ev.on('messages.upsert', async ({ messages }) => {
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const msg of messages || []) {
+      learnLid(msg.key)
+      if (isDirectChat(msg.key?.remoteJid)) { await direct(sock, msg, type); continue }
       if (!wa.group || msg.key?.remoteJid !== wa.group) continue
       const item = readMessage(msg)
       if (item.kind === 'skip') continue
@@ -96,4 +102,43 @@ export async function startWhatsApp() {
     }
   })
   return sock
+}
+
+// ── P1192: one-to-one chats (agents sending their name) ──────────────────────────────────────────────────────────────
+const botSent = new Set()            // ids of replies the bot sent (so they don't count as a person answering)
+const personAt = new Map()           // chat → when someone answered from the bot phone itself
+const seen = new Set()               // message ids already handled (WhatsApp can deliver one twice)
+const lidPn = new Map()              // WhatsApp's hidden id → +number, learnt from messages that carry both
+const cap = (m, n = 2000) => { if (m.size > n) m.delete(m.keys().next().value) }
+const QUIET = 12 * 60 * 60 * 1000
+
+function learnLid(key = {}) {
+  const lid = [key.participant, key.participantLid, key.senderLid, key.remoteJid].find(j => /@lid$/.test(j || ''))
+  const pn = senderKey({ participantPn: key.participantPn, senderPn: key.senderPn })
+  if (lid && pn?.startsWith('+')) { lidPn.set(lid.split('@')[0].split(':')[0], pn); cap(lidPn) }
+}
+
+async function direct(sock, msg, type) {
+  const chat = msg.key.remoteJid
+  if (msg.key.fromMe) {                                       // sent from this number: the bot's own reply, or a person
+    if (!botSent.has(msg.key.id)) { personAt.set(chat, Date.now()); cap(personAt) }
+    return
+  }
+  if (type !== 'notify') return
+  const item = readMessage(msg)
+  if (item.kind !== 'post' || Date.now() - item.at > 24 * 60 * 60 * 1000) return
+  if (seen.has(msg.key.id)) return
+  seen.add(msg.key.id); cap(seen)
+  if (Date.now() - (personAt.get(chat) || 0) < QUIET) return
+  let sender = senderKey(msg.key)
+  if (sender?.startsWith('lid:') && lidPn.has(sender.slice(4))) sender = lidPn.get(sender.slice(4))
+  try {
+    const reply = await nameFromDM(item.text, sender, msg.pushName || null, chat)
+    if (!reply) return
+    const sent = await sock.sendMessage(chat, { text: reply })
+    if (sent?.key?.id) { botSent.add(sent.key.id); cap(botSent) }
+  } catch (e) {
+    health.errors++; health.last_error = `${new Date().toISOString()} name chat: ${String(e.message).slice(0, 200)}`
+    console.error('name chat', e.message)
+  }
 }

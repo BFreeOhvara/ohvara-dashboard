@@ -91,3 +91,70 @@ export function readMessage(msg) {
   if (!text) return { kind: 'skip' }
   return { kind: 'post', id, text, at }
 }
+
+// ── P1192: an agent sends the bot their name ─────────────────────────────────────────────────────────────────────────
+// "My name is John Smith", "john smith", "Hi, I'm John Smith!" → { name: 'John Smith' }. Anything else → { unclear: true }.
+// Two to four words of letters (' - . allowed), first and last at least 2 letters, no digits. Without a "my name is"
+// lead-in, common chat words ("thank you", "ok cool") aren't taken for a name.
+const CHAT_WORDS = new Set(('thanks thank you ok okay yes yeah yep no nope sure cool great nice good got it the is a an and for so much ' +
+  'deal deals ap name my who what why how when where this that sent send test testing lol hello hi hey bro sir please here ' +
+  'done do did i im me we us our your to of on in at be am are was not just will can its it all set up welcome morning night ' +
+  'afternoon evening love wow awesome perfect alright right sounds bet word appreciate appreciated').split(' '))
+const LEAD_IN = /^(?:my\s+(?:full\s+)?name\s+is|my\s+name'?s|name'?s|name\s*[:\-]|i\s+am|i'?m|im|this\s+is|it'?s|its)\s*[:\-]?\s*/i
+const GREETING = /^(?:hi|hey|hello|yo|hiya|good\s+(?:morning|afternoon|evening))\b[\s,!.\-]*/i
+const capWord = w => (w === w.toLowerCase() || w === w.toUpperCase())
+  ? w.toLowerCase().replace(/(^|[-'’.])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : w
+export function readName(text) {
+  let t = String(text || '').normalize('NFKC')
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍]/gu, ' ')
+    .replace(/\s+/g, ' ').trim()
+  if (!t || t.length > 80) return { unclear: true }
+  t = t.replace(GREETING, '')
+  const led = LEAD_IN.test(t)
+  t = t.replace(LEAD_IN, '').replace(/^[\s,:\-]+|[\s.!,;:~]+$/g, '').trim()
+  const words = t.split(' ').filter(Boolean)
+  if (words.length < 2 || words.length > 4) return { unclear: true }
+  const letters = w => w.replace(/[^\p{L}]/gu, '').length
+  if (!words.every(w => /^\p{L}[\p{L}'’.\-]*$/u.test(w))) return { unclear: true }
+  if (letters(words[0]) < 2 || letters(words[words.length - 1]) < 2) return { unclear: true }
+  if (!led && words.some(w => CHAT_WORDS.has(w.toLowerCase().replace(/[^\p{L}]/gu, '')))) return { unclear: true }
+  if (led && words.some(w => ['deal', 'deals', 'ap', 'not', 'is', 'my'].includes(w.toLowerCase()))) return { unclear: true }
+  const name = words.map(capWord).join(' ')
+  return name.length >= 5 && name.length <= 60 ? { name } : { unclear: true }
+}
+
+// The bot's replies (it only ever replies inside a chat the agent started).
+export const NAME_LINK = 'https://wa.me/17755999847?text=My%20name%20is%20'
+export function nameReply(r) {
+  if (!r) return null
+  if (r.state === 'saved') {
+    if (r.agent_name && r.agent_name.trim().toLowerCase() !== String(r.name).toLowerCase())
+      return `Got it ✅ This number is on your Ohvara account, so your deals show as ${r.agent_name.trim()}.`
+    return `Got it, ${r.name} ✅ Your deals will show under this name.`
+  }
+  if (r.state === 'locked') return `Your name is already set as ${r.name}. Ask a leader to change it.`
+  if (r.state === 'unnamed') return 'Hi! Send your first and last name so your deals count, like: My name is John Smith'
+  return null                                          // 'same' (a re-send) and 'named' (chat after naming): stay quiet
+}
+
+// Reply limits: per chat (max per window, and the same kind of reply at most once per its own gap) and for the whole bot.
+export function makeLimiter({ perChat = 3, chatWindow = 60 * 60 * 1000, perMinute = 20, perDay = 300, gaps = {} } = {}) {
+  const chats = new Map()       // chat → { at: [times], last: { kind: time } }
+  const all = []
+  return {
+    ok(chat, kind, now = Date.now()) {
+      const c = chats.get(chat) || { at: [], last: {} }
+      c.at = c.at.filter(t => now - t < chatWindow)
+      while (all.length && now - all[0] > 24 * 60 * 60 * 1000) all.shift()
+      if (c.at.length >= perChat) return false
+      if (gaps[kind] && c.last[kind] && now - c.last[kind] < gaps[kind]) return false
+      if (all.filter(t => now - t < 60 * 1000).length >= perMinute || all.length >= perDay) return false
+      c.at.push(now); c.last[kind] = now; all.push(now); chats.set(chat, c)
+      if (chats.size > 5000) chats.delete(chats.keys().next().value)
+      return true
+    },
+  }
+}
+
+// Is this Baileys message a one-to-one chat with a person (not a group, status, channel or broadcast)?
+export const isDirectChat = jid => /@(s\.whatsapp\.net|lid)$/.test(String(jid || ''))
