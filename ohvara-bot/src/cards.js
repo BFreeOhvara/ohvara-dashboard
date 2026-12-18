@@ -2,13 +2,17 @@
 // One line per item in the card body (Brayden, Dec 18: side-by-side fields wrapped mid-word on phones), always all four,
 // in his order: Name · AP · Draft · Carrier. Anything the agent didn't say stays blank ("**Carrier:**" and nothing).
 // The AP is bold. Draft = the date, or "Immediately" when it drafts the day it was posted (IMM). The card's time is when
-// the deal was posted in WhatsApp.
+// the deal was posted in WhatsApp. No logo thumbnail (it took a third of the width; Brayden wants room for full names);
+// the small SIG logo stays in the footer. A long name wraps only between words: a hyphenated name stays whole.
 import { money, dayOf } from './parse.js'
 import { BRAND } from './schedule.js'
 
 // Agents' text goes in as plain text: Discord markdown characters are escaped so a name like "selena_l" shows as typed.
 const esc = v => String(v).replace(/[\\*_~`|>]/g, m => '\\' + m)
 const val = v => (v == null || String(v).trim() === '' ? '' : esc(String(v).trim().replace(/\s+/g, ' ').slice(0, 200)))
+
+// Word joiner after each hyphen so "Montgomery-Johnson" never splits at the hyphen.
+const nameVal = v => val(v).replace(/-/g, '-\u2060')
 
 export function draftField(draft, postedAt) {
   if (!draft || !/^\d{4}-\d{2}-\d{2}$/.test(draft)) return null
@@ -24,7 +28,7 @@ export function draftField(draft, postedAt) {
 export function cardLines(w = {}) {
   const ap = Number(w.ap) > 0 ? money(w.ap) : null
   return [
-    `**Name:** ${val(w.name)}`.trimEnd(),
+    `**Name:** ${nameVal(w.name)}`.trimEnd(),
     `**AP:** ${ap ? `**${ap}**` : ''}`.trimEnd(),
     `**Draft:** ${val(draftField(w.draft, w.posted_at))}`.trimEnd(),
     `**Carrier:** ${val(w.carrier)}`.trimEnd(),
@@ -37,7 +41,6 @@ export function winCard(w = {}, { title = 'New deal 🎉' } = {}) {
     title,
     description: cardLines(w).join('\n'),
     color: BRAND.roseGold,
-    thumbnail: { url: BRAND.logo },
     footer: { text: 'Saint Imperial Group', icon_url: BRAND.avatar },
   }
   if (w.posted_at && Number.isFinite(Date.parse(w.posted_at))) card.timestamp = new Date(Date.parse(w.posted_at)).toISOString()

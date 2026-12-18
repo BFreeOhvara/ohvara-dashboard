@@ -61,15 +61,17 @@ const ctxOf = client => ({ winsHookId: hookIdOf(env('DISCORD_WINS_WEBHOOK')), ap
 
 // ── The test card ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Built from two real deals (so the time is the real WhatsApp post time): one with every item, one with a blank (no
-// carrier) or that drafts Immediately. Bump TEST_V to replace the test post (the old one is deleted first).
-export const TEST_V = 2
+// carrier) or that drafts Immediately. v3 puts two long names on them to check the width. Bump TEST_V to replace the
+// test post (the old one is deleted first).
+export const TEST_V = 3
+export const TEST_NAMES = ['Christopher Washington', 'Michael Montgomery-Johnson']
 export function testBody(wins = []) {
   const full = wins.find(w => w.carrier && w.draft) || { name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: new Date().toISOString() }
   const other = wins.find(w => w !== full && (!w.carrier || draftField(w.draft, w.posted_at) === 'Immediately')) ||
     { name: 'selena l', ap: 3534.24, draft: null, carrier: null, posted_at: new Date().toISOString() }
   return {
-    content: '🧪 **Test: the new #wins card, v2** (P1205). Two real deals: one with everything, one with a blank. I\'ll delete this once you\'ve looked.',
-    embeds: [winCard(full), winCard(other)],
+    content: '🧪 **Test: the new #wins card, v3** (P1205). No big logo, long test names on two real deals (one with everything, one with a blank). I\'ll delete this once you\'ve looked.',
+    embeds: [winCard({ ...full, name: TEST_NAMES[0] }), winCard({ ...other, name: TEST_NAMES[1] })],
     flags: 1 << 12,
   }
 }

@@ -8,15 +8,21 @@ const { oursIn, checkWins, oldFormat, testBody } = await import('../src/wins.js'
 const f = c => Object.fromEntries(c.description.split('\n').map(l => { const m = l.match(/^\*\*(\w+):\*\*(?: (.*))?$/); return [m[1], m[2] ?? ''] }))
 const BLANK = ''
 
-test('full card: one line each in the body (nothing side by side), AP bold, logo, footer, WhatsApp post time', () => {
+test('full card: one line each in the body (nothing side by side), AP bold, no thumbnail, footer logo, WhatsApp post time', () => {
   const c = winCard({ name: 'Isaiah', ap: 489.6, draft: '2026-12-28', carrier: 'Ethos', posted_at: '2026-12-18T16:47:12Z' })
   assert.equal(c.title, 'New deal 🎉')
   assert.equal(c.description, '**Name:** Isaiah\n**AP:** **$489.60**\n**Draft:** Dec 28\n**Carrier:** Ethos')
   assert.equal(c.fields, undefined)
   assert.equal(c.color, 0xB57962)
-  assert.match(c.thumbnail.url, /sig-logo-full\.png/)
+  assert.equal(c.thumbnail, undefined, 'no big logo: room for full names')
+  assert.ok(c.footer.icon_url)
   assert.equal(c.footer.text, 'Saint Imperial Group')
   assert.equal(c.timestamp, '2026-12-18T16:47:12.000Z')
+})
+
+test('long names: a hyphenated name never splits at the hyphen; spaces still wrap', () => {
+  const d = winCard({ name: 'Michael Montgomery-Johnson', ap: 1 }).description.split('\n')[0]
+  assert.equal(d, '**Name:** Michael Montgomery-\u2060Johnson')
 })
 
 test('agent text is shown as typed (markdown escaped)', () => {
@@ -72,6 +78,7 @@ test('the test card: two real deals (full + one with a blank), real post times',
   assert.equal(f(b.embeds[0]).Carrier, 'Ethos')
   assert.equal(f(b.embeds[1]).Carrier, BLANK)
   assert.deepEqual(b.embeds.map(e => e.timestamp), ['2026-12-18T16:47:12.000Z', '2026-12-18T19:02:00.000Z'])
+  assert.deepEqual(b.embeds.map(e => f(e).Name.replace(/\u2060/g, '')), ['Christopher Washington', 'Michael Montgomery-Johnson'])
   assert.equal(testBody([]).embeds.length, 2, 'no deals yet: sample cards')
 })
 
