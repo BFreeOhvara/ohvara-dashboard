@@ -2,7 +2,7 @@
 // out its own level), so this bot's role sits just above Leader with Manage Roles only, and does it for them.
 // Only members with the Leader role can use the commands. Every change is logged to #🤴-leaders-chat.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
-import { planRoles, roleCheck, TIERS, LEADER, NAME_LINK } from './pure.js'
+import { planRoles, roleCheck, TIERS, LEADER, NAME_PAGE } from './pure.js'
 import { discord, rpc, TEAM } from './services.js'
 import { money } from './parse.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
@@ -51,7 +51,7 @@ async function nameCommands(ix, guildId) {
       const need = people.filter(p => !p.named && !p.agent && p.deals > 0)
       if (!need.length) return reply('Everyone who posted a deal has a name. ✅').then(() => true)
       const lines = need.slice(0, 25).map(p => `• ${p.wa_name || 'No WhatsApp name'} · ${p.ends ? `…${p.ends}` : 'hidden number'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'} · ${money(p.ap)} AP`)
-      return reply([`**Needs a name (${need.length})**`, ...lines, '', `They can tap ${NAME_LINK} and send their first and last name, or use /name.`].join('\n').slice(0, 1990)).then(() => true)
+      return reply([`**Needs a name (${need.length})**`, ...lines, '', `Send them ${NAME_PAGE} to add their name, or use /name.`].join('\n').slice(0, 1990)).then(() => true)
     }
     const key = ix.options.getString('who', true)
     const p = people.find(x => x.sender_key === key)

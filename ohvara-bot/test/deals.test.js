@@ -44,11 +44,13 @@ beforeEach(() => {
     if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
     if (fn === 'team_win_label') return json(null)
     if (fn === 'team_bot_todo') return json({ post: [], remove: [], rename: db.rename || [] })
+    if (fn === 'team_bot_name_notes_take') { const n = db.notes || []; db.notes = []; return json(n) }
+    if (fn === 'team_bot_name_note_add') { (db.notes ||= []).push(body.p_note); return json(null) }
     throw new Error('unexpected ' + url)
   }
 })
 
-const { handle, refreshBoard, sweep, confirmDeal } = await import('../src/deals.js')
+const { handle, refreshBoard, sweep, confirmDeal, postNameNotes } = await import('../src/deals.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
 
@@ -138,4 +140,27 @@ test('the agent edits in the date → counted, and the leaders question closes',
   await handle({ kind: 'edit', id: 'M9', text: '$1,000 Ethos 1/3', at: Date.now() }, '+1', 'Roos')
   assert.match(db.wins['M9#1'].draft, /-01-03$/)
   assert.equal(db.state['confirm:M9'].open, false)
+})
+
+test('P1196: a name saved on the /name page → one masked line in leaders-chat, once', async () => {
+  db.notes = [{ name: 'John Smith', ends: '1234', us: true }, { name: 'Mary-Jane O\'Brien', ends: '0123', us: false }]
+  await sweep()
+  const lines = discordCalls().filter(c => c[1].endsWith('/3/l')).map(c => c[2].content)
+  assert.deepEqual(lines, ['New name saved: John Smith, (•••) •••-1234', 'New name saved: Mary-Jane O\'Brien, +•• •••-0123'])
+  assert.ok(!lines.join(' ').match(/512|555/), 'never the whole number')
+  calls = []
+  await sweep()
+  assert.equal(discordCalls().filter(c => c[1].endsWith('/3/l')).length, 0, 'not posted twice')
+})
+
+test('P1196: Discord down → the name notes go back and post next minute', async () => {
+  db.notes = [{ name: 'John Smith', ends: '1234', us: true }, { name: 'Ann Lee', ends: '5678', us: true }]
+  const real = globalThis.fetch
+  globalThis.fetch = async (url, init) => (url.includes('/3/l') ? new Response('{}', { status: 500 }) : real(url, init))
+  await postNameNotes()
+  globalThis.fetch = real
+  assert.deepEqual(db.notes.map(n => n.name), ['John Smith', 'Ann Lee'])
+  await postNameNotes()
+  assert.equal(discordCalls().filter(c => c[1].endsWith('/3/l') && /New name saved/.test(c[2].content)).length, 2)
+  assert.deepEqual(db.notes, [])
 })

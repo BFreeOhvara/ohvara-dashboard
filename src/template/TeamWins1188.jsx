@@ -7,7 +7,7 @@ import { winWhat, winWhen, winFrom } from '../lib/team1183.js'
 import './team1183.css'
 import './team1188.css'
 
-const NAME_LINK = 'https://wa.me/17755999847?text=My%20name%20is%20'   // P1192: chat with the deal bot, "My name is " typed
+const NAME_LINK = 'https://saint-imperial.vercel.app/name'   // P1196: the "Add your name" page (name + WhatsApp number, once)
 
 // P1188 (Dec 16) — on the leader's Leaderboard tab:
 //   * WhatsApp sellers: everyone who posted a deal in the team WhatsApp and isn't an agent here yet, tracked by number
@@ -43,7 +43,7 @@ export default function TeamWins({ wins = [], senders = [], linked = [], agents 
           {/* P1192: agents name themselves by messaging the deal bot; the name then locks (leaders can still change it) */}
           {senders.some(s => !s.named) && <p className="t92-need">
             <b><span className="tm-mono">{senders.filter(s => !s.named).length}</span> {senders.filter(s => !s.named).length === 1 ? 'needs' : 'need'} a name.</b>{' '}
-            They can tap <a href={NAME_LINK} target="_blank" rel="noopener noreferrer">this link</a> and send their first and last name to the deal bot, or set it here.</p>}</span></header>
+            Send them <a href={NAME_LINK} target="_blank" rel="noopener noreferrer">this link</a> to add their name, or set it here.</p>}</span></header>
         <ul className="tp-list t88-sel-list">{[...senders].sort((a, b) => Number(!!a.named) - Number(!!b.named)).map(s => (
           <li key={s.sender_key} data-sender={s.sender_key} data-named={s.named ? '1' : '0'}>
             <span className="t88-wa-ic" aria-hidden="true"><MessageCircle size={15} /></span>

@@ -3,7 +3,7 @@
 // deleted, and only then is Discord touched. The same post twice (a restart, a WhatsApp re-send) is 'same': no repost.
 import { winLine, money, dayOf, draftOf, draftWords } from './parse.js'
 import { readPost, aiOn } from './ai.js'
-import { boardText } from './pure.js'
+import { boardText, nameNoteText } from './pure.js'
 import { rpc, discord, TEAM } from './services.js'
 
 export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', last_message_at: null, last_deal_at: null, last_board_at: null, errors: 0, last_error: null }
@@ -161,8 +161,22 @@ export async function sweep() {
       ...(todo?.rename || []).map(w => ({ ...w, state: 'changed' })),
     ])
     await refreshBoard(changed)
+    await postNameNotes()
     await rpc('team_bot_state_put', { p_key: 'heartbeat', p_value: { at: new Date().toISOString(), whatsapp: health.whatsapp } })
   } catch (e) { note(e, 'sweep') }
+}
+
+// P1196: names saved on the /name page → one line each in leaders-chat. Any that didn't post go back for next minute.
+export async function postNameNotes() {
+  const notes = await rpc('team_bot_name_notes_take', {}).catch(e => { note(e, 'name notes'); return [] })
+  const list = Array.isArray(notes) ? notes : []
+  for (let i = 0; i < list.length; i++) {
+    try { await discord.leaders(nameNoteText(list[i])) } catch (e) {
+      note(e, 'name note')
+      for (const n of list.slice(i)) await rpc('team_bot_name_note_add', { p_note: n }).catch(() => {})
+      return
+    }
+  }
 }
 
 export async function alert(kind, text) {
