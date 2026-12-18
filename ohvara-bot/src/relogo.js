@@ -119,13 +119,17 @@ export async function planRelogo(client, st = {}) {
   if (!has(gp, 'ManageGuild')) missing['(server)'] = ['ManageGuild (server icon)']
   const ctx = { botId, appId, winsHookId: hookIdOf(env('DISCORD_WINS_WEBHOOK')), include: st.include || [], exclude: st.exclude || [] }
   const list = []   // { channel, name, thread?, id, author, pinned, first, action }
+  const seen = []   // every channel: type, what the bot lacks there, messages read
   const scan = async (ch, parent) => {
     const pp = permsIn(guild, me, parent || ch)
     const lack = NEED_IN_CHANNEL.filter(k => !has(pp, k))
     if (!has(pp, 'PinMessages') && !has(pp, 'ManageMessages')) lack.push('PinMessages')
     if (lack.length) missing[`#${ch.name}`] = lack
+    const row = { name: ch.name, type: ch.type, lack, read: null }
+    seen.push(row)
     if (!has(pp, 'ViewChannel') || !has(pp, 'ReadMessageHistory')) return
     const msgs = await allMessages(rest, ch.id)
+    row.read = msgs.length
     const pins = new Set((await rest.get(`/channels/${ch.id}/pins`).catch(() => [])).map(m => m.id))
     for (const m of msgs) {
       const action = classify({ ...m, guild_id: guildId }, ctx)
@@ -135,6 +139,7 @@ export async function planRelogo(client, st = {}) {
     }
   }
   const textChannels = channels.filter(c => TEXT.has(c.type)).sort((a, b) => a.position - b.position)
+  for (const c of channels.filter(c => !TEXT.has(c.type))) seen.push({ name: c.name, type: c.type, skipped: true })
   for (const ch of textChannels) await scan(ch).catch(e => { missing[`#${ch.name}`] = [...(missing[`#${ch.name}`] || []), 'read failed: ' + e.message.slice(0, 60)] })
   const active = await rest.get(`/guilds/${guildId}/threads/active`).catch(() => ({ threads: [] }))
   for (const th of active.threads || []) {
@@ -146,6 +151,7 @@ export async function planRelogo(client, st = {}) {
     planned_at: new Date().toISOString(),
     missing, intent_ok: !list.some(x => x.action.startsWith('unreadable')),
     skipped_channel_types: skippedTypes,
+    channels: seen,
     repost: list.filter(x => x.action === 'repost').length,
     items: list,
   }
@@ -240,7 +246,9 @@ export async function relogoTick(client) {
     const st = (await rpc('team_bot_state_get', { p_key: KEY })) || {}
     if (st.finished_at && !st.replan) { health.relogo = `done ${st.finished_at}: ${Object.values(st.checked || {}).reduce((a, c) => a + c.n, 0)} re-posted`; return }
     if (st.error && !st.retry) { health.relogo = 'stopped: ' + st.error; return }
-    if (!st.plan || st.replan) {
+    // before go, keep re-listing while something is still missing (so the list updates as settings are fixed)
+    const unsettled = st.plan && !st.go && (!st.plan.intent_ok || Object.keys(st.plan.missing || {}).length || !st.plan.channels)
+    if (!st.plan || st.replan || unsettled) {
       const plan = await planRelogo(client, st)
       const next = { include: st.include, exclude: st.exclude, plan, done: st.done, checked: st.checked }
       await rpc('team_bot_state_put', { p_key: KEY, p_value: next })
