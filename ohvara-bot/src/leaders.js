@@ -6,9 +6,9 @@
 import { createHash } from 'node:crypto'
 import { rpc, discord, TEAM } from './services.js'
 import { health, note } from './deals.js'
-import { dueReports, windowOf, reportEmbed, unnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
+import { dueReports, windowOf, reportEmbed, unnamedText, lateUnnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
 import { NAME_PAGE } from './pure.js'
-import { winLine } from './parse.js'
+import { cardBody } from './cards.js'
 
 const iso = ms => new Date(ms).toISOString()
 const env = k => (process.env[k] || '').trim()
@@ -42,10 +42,10 @@ export async function runReports(now = Date.now()) {
     const last = (await rpc('team_bot_state_get', { p_key: 'board_reports' })) || {}
     for (const r of dueReports(now, last)) {
       const { board, embed } = await buildReport(r.kind, r.from, r.to, { now, prev: r.prev })
-      if (Number(board?.total?.deals) > 0) await discord.postBoard(embed)
+      if (Number(board?.total?.deals) > 0) await trackBoard(await discord.postBoard(embed), { kind: r.kind, from: r.from, to: r.to, now, prev: r.prev, desc: embed.description })
       last[r.kind] = r.date
       await rpc('team_bot_state_put', { p_key: 'board_reports', p_value: last })
-      if (r.kind === 'daily') await remindUnnamed().catch(e => note(e, 'unnamed reminder'))
+      if (r.kind === 'daily') await remindUnnamed(now).catch(e => note(e, 'unnamed reminder'))
     }
     health.reports = { time: `${REPORTS.at} CT`, ...last }
   } finally { running = false }
@@ -55,8 +55,32 @@ export async function runReports(now = Date.now()) {
 export async function leaderboardNow(kind, post, now = Date.now()) {
   const w = windowOf(kind, now)
   const { embed } = await buildReport(kind, w.from, w.to, { now, preview: true })
-  if (post) await discord.postBoard(embed)
+  if (post) await trackBoard(await discord.postBoard(embed), { kind, from: w.from, to: w.to, now, preview: true, desc: embed.description })
   return embed
+}
+
+// P1205: every leaderboard post is remembered (last 60), so when someone gets their real name the posts already out are
+// edited to show it (refreshBoards, run by the sweep when a name changed). Same window, same "as of" time.
+const BOARDS = 'board_posts'
+async function trackBoard(id, b) {
+  if (!id) return
+  const list = (await rpc('team_bot_state_get', { p_key: BOARDS }).catch(() => null)) || []
+  list.push({ id, ...b })
+  await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.slice(-60) }).catch(e => note(e, 'board track'))
+}
+export async function refreshBoards(now = Date.now()) {
+  const list = (await rpc('team_bot_state_get', { p_key: BOARDS })) || []
+  let n = 0
+  for (const b of list) {
+    if (now - b.now > 40 * 86400000) continue
+    const { embed } = await buildReport(b.kind, b.from, b.to, { now: b.now, preview: !!b.preview, prev: b.prev })
+    if (b.desc === embed.description) continue
+    try { await discord.editBoard(b.id, embed); b.desc = embed.description; n++ } catch (e) {
+      if (/ 404 /.test(e.message)) b.now = 0; else note(e, 'board edit')     // deleted by hand: stop trying
+    }
+  }
+  if (n || list.some(b => !b.now)) await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.filter(b => b.now) })
+  return n
 }
 
 // ── Numbers with no name ────────────────────────────────────────────────────────────────────────────────────────────
@@ -65,10 +89,33 @@ export async function leaderboardNow(kind, post, now = Date.now()) {
 export const unnamedUI = { send: null, edit: null }
 const ALERTS = 'unnamed_alerts'          // bot state: { '<sender>': { ref, text, open, at, named? } }
 
-export async function unnamedAlert(w) {
+// ── P1205: the on/off switch ───────────────────────────────────────────────────────────────────────────────────────
+// Bot state 'name_alerts': { on, on_at, by, seen: { '<sender>': first time seen with no name }, cleaned_at }.
+// Off (the default, until the WhatsApp name link goes out): no "Who is this?" alerts and no 9 PM "Still no name" line.
+// Deal tracking runs the whole time. On: a number still without a name 48 h after both it was first seen and the switch
+// went on gets one alert. Leaders flip it with /alerts on|off.
+export const SWITCH = 'name_alerts'
+export const GRACE_MS = 48 * 3600 * 1000
+export const alertsSwitch = async () => (await rpc('team_bot_state_get', { p_key: SWITCH }).catch(() => null)) || {}
+export async function setAlerts(on, who, now = Date.now()) {
+  const st = await alertsSwitch()
+  if (!!st.on === !!on) return { changed: false, st }
+  const next = { ...st, on: !!on, by: who || null, ...(on ? { on_at: iso(now) } : { off_at: iso(now) }) }
+  await rpc('team_bot_state_put', { p_key: SWITCH, p_value: next })
+  return { changed: true, st: next }
+}
+// Is this number's 48 h up? (pure)
+export const graceOver = (st, firstSeen, now) => !!st.on && !!st.on_at &&
+  now - Math.max(Date.parse(st.on_at), Date.parse(firstSeen || st.on_at)) >= GRACE_MS
+// Unnamed sellers (no real name, not an Ohvara agent, at least one deal).
+export const needsName = people => (people || []).filter(p => !p.named && !p.agent && Number(p.deals) > 0)
+
+export async function unnamedAlert(w, { late = false } = {}) {
+  const sw = await alertsSwitch()
+  if (!sw.on) return false                                         // P1205: paused
   const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
   if (all[w.sender]) return false                                  // one alert per number, ever
-  const text = unnamedText(w)
+  const text = late ? lateUnnamedText(w) : unnamedText(w)
   all[w.sender] = { ref: null, text, open: true, at: iso(Date.now()) }
   await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })  // claim it first, so a second deal can't double up
   let ref = null
@@ -119,11 +166,26 @@ export async function nameFromAlert(sender, first, last, who) {
   return { line: `${a.text}\n${line}`.trim() }
 }
 
-// Every 5 minutes: close alerts whose number got a name another way (the /name page, Discord /name, the Team page).
+// Every 5 minutes: note when each unnamed number was first seen, alert the ones whose 48 h are up (switch on only), and
+// close alerts whose number got a name another way (the /name page, Discord /name, the Team page).
 let lastCheck = 0
-export async function checkUnnamed(now = Date.now()) {
-  if (now - lastCheck < 5 * 60 * 1000) return
+export async function checkUnnamed(now = Date.now(), { force = false } = {}) {
+  if (!force && now >= lastCheck && now - lastCheck < 5 * 60 * 1000) return
   lastCheck = now
+  const sw = await alertsSwitch()
+  const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
+  const seen = { ...(sw.seen || {}) }
+  const need = needsName(people)
+  let seenChanged = false
+  for (const p of need) if (!seen[p.sender_key]) { seen[p.sender_key] = iso(now); seenChanged = true }
+  if (seenChanged) await rpc('team_bot_state_put', { p_key: SWITCH, p_value: { ...(await alertsSwitch()), seen } })
+  if (sw.on) {
+    const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
+    for (const p of need) {
+      if (all[p.sender_key] || !graceOver(sw, seen[p.sender_key], now)) continue
+      await unnamedAlert({ sender: p.sender_key, ends: p.ends, deals: p.deals, ap: p.ap, wa_name: p.wa_name }, { late: true }).catch(e => note(e, 'unnamed alert'))
+    }
+  }
   const all = (await rpc('team_bot_state_get', { p_key: ALERTS })) || {}
   const open = Object.entries(all).filter(([, a]) => a.open)
   if (!open.length) return
@@ -138,8 +200,12 @@ export async function checkUnnamed(now = Date.now()) {
   if (changed) await rpc('team_bot_state_put', { p_key: ALERTS, p_value: all })
 }
 
-async function remindUnnamed() {
-  const text = stillUnnamedText(await rpc('team_wa_people', { p_team: TEAM() }), NAME_PAGE)
+// 9 PM: only while alerts are on, and only numbers whose 48 h are up.
+async function remindUnnamed(now = Date.now()) {
+  const sw = await alertsSwitch()
+  if (!sw.on) return
+  const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
+  const text = stillUnnamedText(people.filter(p => graceOver(sw, sw.seen?.[p.sender_key], now)), NAME_PAGE)
   if (text) await discord.leaders(text)
 }
 
@@ -189,7 +255,7 @@ export async function applyBranding(client) {
 export async function relogoWins() {
   const wins = (await rpc('team_bot_posted_wins', { p_team: TEAM(), p_days: 60 })) || []
   for (const w of wins) {
-    const id = await discord.postWin(winLine(w))
+    const id = await discord.postWin(cardBody(w, { silent: true }))
     await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted', p_name: w.name })
     await discord.deleteWin(w.discord_message_id).catch(e => note(e, 'logo old win delete'))
   }

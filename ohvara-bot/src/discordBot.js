@@ -5,7 +5,8 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits
 import { planRoles, roleCheck, TIERS, LEADER, NAME_PAGE } from './pure.js'
 import { discord, rpc, TEAM } from './services.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
-import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding } from './leaders.js'
+import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding, setAlerts, checkUnnamed } from './leaders.js'
+import { winsTick } from './wins.js'
 import { relogoTick, INVITE_PERMS } from './relogo.js'
 import { rosterEmbed, periodKind } from './schedule.js'
 
@@ -31,6 +32,10 @@ const COMMANDS = [
     .addStringOption(o => o.setName('period').setDescription('Which period').setRequired(true)
       .addChoices({ name: 'Today', value: 'day' }, { name: 'This week', value: 'week' }, { name: 'This month', value: 'month' }))
     .addBooleanOption(o => o.setName('post').setDescription('Also post it in #leaderboard (default: only you see it)')),
+  // P1205: name alerts on/off (off until the WhatsApp name link goes out)
+  new SlashCommandBuilder().setName('alerts').setDescription('Leaders: turn the "Who is this?" name alerts on or off')
+    .addStringOption(o => o.setName('state').setDescription('On or off').setRequired(true)
+      .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })),
 ].map(c => c.toJSON())
 
 // Leaders (the role) and server admins.
@@ -50,7 +55,7 @@ async function nameCommands(ix, guildId) {
     await ix.respond(hits.slice(0, 25).map(p => ({ name: `${who(p)}${p.named ? '' : ' (no name yet)'} · ${p.deals} ${p.deals === 1 ? 'deal' : 'deals'}`.slice(0, 100), value: p.sender_key }))).catch(() => {})
     return true
   }
-  if (!ix.isChatInputCommand() || !['name', 'names', 'leaderboard'].includes(ix.commandName)) return false
+  if (!ix.isChatInputCommand() || !['name', 'names', 'leaderboard', 'alerts'].includes(ix.commandName)) return false
   const reply = content => ix.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {})
   try {
     const member = await ix.guild.members.fetch(ix.user.id)
@@ -60,6 +65,18 @@ async function nameCommands(ix, guildId) {
       await ix.deferReply({ flags: MessageFlags.Ephemeral })
       const embed = await leaderboardNow(periodKind(ix.options.getString('period', true)), post)
       await ix.editReply({ content: post ? 'Posted in #🏆-leaderboard:' : 'Only you can see this. Add post:True to put it in #🏆-leaderboard.', embeds: [embed] })
+      return true
+    }
+    if (ix.commandName === 'alerts') {
+      const on = ix.options.getString('state', true) === 'on'
+      const r = await setAlerts(on, member.displayName)
+      if (!r.changed) return reply(`Name alerts are already ${on ? 'on' : 'off'}.`).then(() => true)
+      const line = on
+        ? `🔔 ${member.displayName} turned name alerts **on**. Anyone still without a name 48 hours from now gets a "Who is this?" alert here.`
+        : `🔕 ${member.displayName} turned name alerts **off**. Deals keep tracking; no "Who is this?" alerts until they're back on.`
+      await reply(`Done. ${line}`)
+      await discord.leaders(line).catch(() => {})
+      if (on) await checkUnnamed(Date.now(), { force: true }).catch(() => {})
       return true
     }
     const people = (await rpc('team_wa_people', { p_team: TEAM() })) || []
@@ -98,7 +115,7 @@ export async function startDiscordBot() {
     try {
       await new REST().setToken(token).put(Routes.applicationGuildCommands(client.user.id, guildId), { body: COMMANDS })
       health.discord_bot = 'ready'
-      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name, /names and /leaderboard registered`)
+      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name, /names, /leaderboard and /alerts registered`)
     } catch (e) {
       health.discord_bot = client.guilds.cache.has(guildId) ? 'commands failed' : 'not on the server yet (use discord_invite)'
       console.error('register commands', e.message)
@@ -117,6 +134,8 @@ export async function startDiscordBot() {
   client.once('ready', brand)
   // P1201: list every webhook post, then (on go in bot state 'relogo_all') re-post them with the logo. Every 2 min.
   client.once('ready', () => { relogoTick(client); setInterval(() => relogoTick(client), 2 * 60 * 1000) })
+  // P1205: test card, #wins rebuild (on go), edits, and the paused name alerts taken down. Every 2 min.
+  client.once('ready', () => { winsTick(client); setInterval(() => winsTick(client), 2 * 60 * 1000) })
 
   // P1199: "Who is this?" → Add name (Leaders and admins only) → First / Last name → saved like the /name page (locked).
   client.on('interactionCreate', async ix => {

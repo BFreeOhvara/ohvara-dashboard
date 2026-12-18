@@ -125,6 +125,13 @@ export function unnamedText(w) {
   return `🆕 **New deal from an unnamed number** ${numberText(w.ends)} — ${what}. Who is this?`
 }
 
+// P1205: the alert for a number still without a name 48 h after name alerts went on. w: { ends, deals, ap, wa_name }.
+export function lateUnnamedText(w) {
+  const n = Number(w.deals) || 0
+  const wa = w.wa_name ? ` (WhatsApp: ${String(w.wa_name).slice(0, 40)})` : ''
+  return `🆕 **No name yet after 48 hours:** ${numberText(w.ends)}${wa} · ${dealsWord(n)}${Number(w.ap) > 0 ? ` · ${money(w.ap)} AP` : ''}. Who is this?`
+}
+
 // The 9 PM line listing numbers that still have no name. people: team_wa_people rows.
 export function stillUnnamedText(people, link) {
   const need = (people || []).filter(p => !p.named && !p.agent && Number(p.deals) > 0)

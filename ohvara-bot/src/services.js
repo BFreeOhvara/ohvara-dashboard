@@ -47,12 +47,18 @@ const noPings = { parse: [] }
 const as = () => ({ username: BRAND.name, avatar_url: BRAND.avatar, allowed_mentions: noPings })
 
 export const discord = {
-  postWin: async content => (await hook('DISCORD_WINS_WEBHOOK', 'POST', '', { content, ...as() }))?.id,
-  editWin: (id, content) => hook('DISCORD_WINS_WEBHOOK', 'PATCH', `/messages/${id}`, { content, allowed_mentions: noPings }),
+  // P1205: a win is a card (cards.js cardBody / infoBody): { content, embeds, flags? }. A plain string still works.
+  postWin: async body => (await hook('DISCORD_WINS_WEBHOOK', 'POST', '', { ...(typeof body === 'string' ? { content: body } : body), ...as() }))?.id,
+  editWin: (id, body) => hook('DISCORD_WINS_WEBHOOK', 'PATCH', `/messages/${id}`, { ...(typeof body === 'string' ? { content: body } : { content: body.content ?? '', embeds: body.embeds }), allowed_mentions: noPings }),
+  winsHook: () => env('DISCORD_WINS_WEBHOOK'),
   deleteWin: id => hook('DISCORD_WINS_WEBHOOK', 'DELETE', `/messages/${id}`),
   postBoard: async embed => (await hook('DISCORD_LEADERBOARD_WEBHOOK', 'POST', '', { embeds: [embed], ...as() }))?.id,
   deleteBoard: id => hook('DISCORD_LEADERBOARD_WEBHOOK', 'DELETE', `/messages/${id}`),
+  editBoard: (id, embed) => hook('DISCORD_LEADERBOARD_WEBHOOK', 'PATCH', `/messages/${id}`, { embeds: [embed], allowed_mentions: noPings }),
   leaders: content => hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { content, ...as() }),
+  // P1205: a full body (embeds) to leaders-chat, and taking it down again (the test card)
+  leadersPost: async body => (await hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { ...body, ...as() }))?.id,
+  leadersDelete: id => hook('DISCORD_LEADERS_WEBHOOK', 'DELETE', `/messages/${id}`),
   // The webhook's own name + picture (what Discord shows for it everywhere). avatar: a data: URI.
   brandHook: (envName, avatar) => hook(envName, 'PATCH', '', { name: BRAND.name, avatar }),
   boardLink: id => {

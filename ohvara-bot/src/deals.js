@@ -1,10 +1,11 @@
 // P1188 — one WhatsApp post (or edit / delete) → Ohvara wins → Discord #wins, and the leaderboard kept in step.
 // Ohvara is the source of truth: a post is sent to team_win_sync, which says per deal new / changed / same / gone /
 // deleted, and only then is Discord touched. The same post twice (a restart, a WhatsApp re-send) is 'same': no repost.
-import { winLine, money, dayOf, draftOf, draftWords } from './parse.js'
+import { money, dayOf, draftOf, draftWords } from './parse.js'
+import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
 import { nameNoteText } from './pure.js'
-import { unnamedAlert, runReports, checkUnnamed } from './leaders.js'
+import { runReports, checkUnnamed, refreshBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 
 export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', last_message_at: null, last_deal_at: null, last_sweep_at: null, reports: null, brand: 'starting', errors: 0, last_error: null }
@@ -14,19 +15,23 @@ export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn()
 export const confirmUI = { send: null, edit: null }
 export const note = (e, where) => { health.errors++; health.last_error = `${new Date().toISOString()} ${where}: ${String(e?.message || e).slice(0, 200)}`; console.error(where, e?.message || e) }
 
+// P1205: while #wins is being rebuilt (wins.js), new posts wait so the channel stays in order.
+export const winsGate = { wait: null }
+
 // Apply what team_win_sync / team_win_revoke returned to Discord.
 export async function toDiscord(rows) {
   let touched = false
   for (const w of rows || []) {
     try {
+      if (winsGate.wait) await winsGate.wait.catch(() => {})
       if ((w.state === 'new' || (w.state === 'changed' && !w.discord_message_id)) && !w.deleted) {
-        const id = await discord.postWin(winLine(w))
+        const id = await discord.postWin(cardBody(w))
         await rpc('team_win_discord', { p_win: w.id, p_message: id, p_state: 'posted', p_name: w.name })
         touched = true
-        // P1199: a deal from a number with no name and no agent → the leaders' "Who is this?" alert (once per number)
-        if (w.sender && !w.matched && w.named === false) await unnamedAlert(w).catch(e => note(e, 'unnamed alert'))
+        // P1205: no alert on the deal itself any more. Numbers still without a name 48 h after name alerts are switched
+        // on get the "Who is this?" alert from checkUnnamed (leaders.js).
       } else if (w.state === 'changed' && w.discord_message_id) {
-        await discord.editWin(w.discord_message_id, winLine(w))
+        await discord.editWin(w.discord_message_id, cardBody(w))
         await rpc('team_win_discord', { p_win: w.id, p_message: null, p_state: 'posted', p_name: w.name })
         touched = true
       } else if (w.state === 'gone' && w.discord_message_id && w.discord_state === 'posted') {
@@ -144,11 +149,14 @@ export async function retireOldBoard() {
 export async function sweep() {
   try {
     const todo = await rpc('team_bot_todo', { p_team: TEAM() })
+    const renamed = (todo?.rename || []).length > 0
     await toDiscord([
       ...(todo?.post || []).map(w => ({ ...w, state: 'new' })),
       ...(todo?.remove || []).map(w => ({ ...w, state: 'gone' })),
       ...(todo?.rename || []).map(w => ({ ...w, state: 'changed' })),
     ])
+    // P1205: a name changed → the leaderboard posts already out get the new name too (edited in place)
+    if (renamed) await refreshBoards().catch(e => note(e, 'board rename'))
     await postNameNotes()
     await runReports().catch(e => note(e, 'reports'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))

@@ -29,7 +29,7 @@ beforeEach(() => {
         const old = db.wins[id]
         const state = !old ? 'new' : old.ap === d.ap ? 'same' : 'changed'
         const sender = body.p_sender
-        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d, sender,
+        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d, sender, posted_at: body.p_posted_at,
           matched: sender === '+15125550111', named: !!db.named[sender], ends: sender.slice(-4) }
         return { ...db.wins[id], state }
       }))
@@ -66,12 +66,20 @@ const { handle, sweep, confirmDeal, postNameNotes, retireOldBoard } = await impo
 const { runReports, leaderboardNow, unnamedUI, nameFromAlert, checkUnnamed, relogoWins, cleanName } = await import('../src/leaders.js')
 const post = (id, text) => ({ kind: 'post', id, text, at: Date.now() })
 const discordCalls = () => calls.filter(c => c[1].startsWith('https://discord.test'))
+const field = (body, n) => body.embeds[0].fields.find(x => x.name === n).value
+const H = 3600 * 1000
+const alertsOn = (at = Date.now() - 49 * H) => { db.state.name_alerts = { on: true, on_at: new Date(at).toISOString() } }
 
 test('new post → one #wins message; the same post again → nothing', async () => {
   await handle(post('M1', 'SOLD $1,440 AP MOO FE IMM'), '+15125550111', 'Roos')
   const wins = discordCalls().filter(c => c[1].endsWith('/1/w') && c[0] === 'POST')
   assert.equal(wins.length, 1)
-  assert.match(wins[0][2].content, /^🎉 Roos S\. · Mutual of Omaha · \$1,440 AP · drafts [A-Z][a-z]{2} \d{1,2}$/)
+  const b = wins[0][2]
+  assert.equal(b.embeds[0].title, 'New deal 🎉')
+  assert.deepEqual(b.embeds[0].fields.map(f => f.name), ['Name', 'AP', 'Draft', 'Carrier'])
+  assert.deepEqual([field(b, 'Name'), field(b, 'AP'), field(b, 'Draft'), field(b, 'Carrier')], ['Roos S.', '$1,440', 'Immediately', 'Mutual of Omaha'])
+  assert.equal(b.embeds[0].footer.text, 'Saint Imperial Group')
+  assert.equal(b.flags, undefined, 'a new deal is a normal post (only re-posts are silent)')
   assert.deepEqual(wins[0][2].allowed_mentions, { parse: [] }, 'never pings anyone')
   assert.equal(db.wins['M1#1'].discord_state, 'posted')
   const n = calls.length
@@ -84,7 +92,7 @@ test('edit → the #wins message is edited; delete → it is deleted', async () 
   await handle(post('M2', 'SOLD $1,440 AP MOO FE IMM'), '+1', 'Roos')
   const msgId = db.wins['M2#1'].discord_message_id
   await handle({ kind: 'edit', id: 'M2', text: 'SOLD $1,200 AP MOO FE IMM', at: Date.now() }, '+1', 'Roos')
-  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${msgId}`) && /\$1,200 AP/.test(c[2].content)))
+  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${msgId}`) && field(c[2], 'AP') === '$1,200'))
   await handle({ kind: 'delete', id: 'M2', at: Date.now() }, '+1', 'Roos')
   assert.ok(calls.some(c => c[0] === 'DELETE' && c[1].endsWith(`/1/w/messages/${msgId}`)))
 })
@@ -146,11 +154,21 @@ test('Sunday 9 PM: daily + weekly (with last week for the change line); Dec 31: 
   assert.match(titles.at(-1), /Monthly leaderboard · December 2026/)
 })
 
-test('the daily run lists numbers that still have no name in leaders-chat', async () => {
+test('the daily run: no "Still no name" line while alerts are off', async () => {
   db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 2 }]
+  await runReports(at9)
+  assert.equal(discordCalls().filter(c => c[1].endsWith('/3/l')).length, 0)
+})
+
+test('the daily run lists numbers still without a name 48 h after alerts went on', async () => {
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 2 },
+    { sender_key: '+15125558888', ends: '8888', named: false, agent: null, deals: 1 }]
+  alertsOn(at9 - 49 * H)
+  db.state.name_alerts.seen = { '+15125558888': new Date(at9 - 2 * H).toISOString() }   // new this evening: not yet
   await runReports(at9)
   const l = discordCalls().filter(c => c[1].endsWith('/3/l'))
   assert.equal(l.length, 1)
+  assert.doesNotMatch(l[0][2].content, /8888/)
   assert.match(l[0][2].content, /Still no name:\*\* \(•••\) •••-4321 \(2 deals\)/)
 })
 
@@ -163,33 +181,63 @@ test('/leaderboard preview posts nothing; post:True posts', async () => {
   assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b')).length, 1)
 })
 
-test('unnamed number: the first deal asks the leaders once, with an Add name button', async () => {
+test('alerts off: an unnamed number\'s deals never alert (tracking still runs)', async () => {
   const sent = []
   unnamedUI.send = async (text, sender) => { sent.push([text, sender]); return { channel: 'c', id: 'm' + sent.length } }
   db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
   await handle(post('U1', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
+  await checkUnnamed(Date.now() + 100 * H)
+  assert.equal(sent.length, 0)
+  assert.equal(discordCalls().filter(c => c[1].endsWith('/3/l')).length, 0)
+  assert.equal(db.wins['U1#1'].discord_state, 'posted', 'the deal still posts')
+  assert.ok(db.state.name_alerts.seen['+15125554321'], 'first seen is noted while off')
+  unnamedUI.send = null
+})
+
+test('alerts on: no alert on the deal itself; one alert once 48 h are up, once per number', async () => {
+  const sent = []
+  unnamedUI.send = async (text, sender) => { sent.push([text, sender]); return { channel: 'c', id: 'm' + sent.length } }
+  const t0 = Date.now()
+  db.state.name_alerts = { on: true, on_at: new Date(t0).toISOString() }
+  db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 2, ap: 2340, wa_name: 'kay' },
+    { sender_key: '+15125550111', ends: '0111', named: false, agent: 'Ben Agent', deals: 1 },
+    { sender_key: '+15125559999', ends: '9999', named: true, real_name: 'Ann Lee', agent: null, deals: 1 }]
   await handle(post('U2', 'SOLD $900 AP Aetna FE IMM'), '+15125554321', 'Kay')
-  assert.equal(sent.length, 1, 'once per number')
-  assert.equal(sent[0][0], '🆕 **New deal from an unnamed number** (•••) •••-4321 — $1,440 AP · Mutual of Omaha. Who is this?')
-  assert.equal(sent[0][1], '+15125554321')
-  await handle(post('U3', 'SOLD $500 AP Aetna FE IMM'), '+15125550111', 'Ben')       // an agent: no alert
-  db.named['+15125559999'] = true
-  await handle(post('U4', 'SOLD $500 AP Aetna FE IMM'), '+15125559999', 'Ann')       // named: no alert
-  assert.equal(sent.length, 1)
+  assert.equal(sent.length, 0, 'not on the deal')
+  await checkUnnamed(t0, { force: true })                         // the 5-minute check notes it first
+  await checkUnnamed(t0 + 47 * H)
+  assert.equal(sent.length, 0, 'not before 48 h')
+  await checkUnnamed(t0 + 49 * H)
+  await checkUnnamed(t0 + 60 * H)
+  assert.equal(sent.length, 1, 'once, only the unnamed non-agent')
+  assert.equal(sent[0][0], '🆕 **No name yet after 48 hours:** (•••) •••-4321 (WhatsApp: kay) · 2 deals · $2,340 AP. Who is this?')
   unnamedUI.send = null
 })
 
 test('no bot in leaders-chat: the alert goes by webhook with the /name hint', async () => {
-  await handle(post('U5', 'SOLD $700 AP Aetna FE IMM'), '+15125557777', 'Zed')
+  alertsOn()
+  db.people = [{ sender_key: '+15125557777', ends: '7777', named: false, agent: null, deals: 1 }]
+  db.state.name_alerts.seen = { '+15125557777': new Date(Date.now() - 50 * H).toISOString() }
+  await checkUnnamed(Date.now() + 10 * 60000, { force: true })
   const l = discordCalls().filter(c => c[1].endsWith('/3/l'))
   assert.equal(l.length, 1)
   assert.match(l[0][2].content, /•••-7777[\s\S]*saintimperialgroup\.com\/name/)
 })
 
+test('/alerts on|off: flips the switch once, records who and when', async () => {
+  const { setAlerts } = await import('../src/leaders.js')
+  assert.equal((await setAlerts(true, 'Nate', 1000)).changed, true)
+  assert.equal((await setAlerts(true, 'Nate', 2000)).changed, false)
+  assert.deepEqual([db.state.name_alerts.on, db.state.name_alerts.by, db.state.name_alerts.on_at], [true, 'Nate', new Date(1000).toISOString()])
+  await setAlerts(false, 'Roos', 3000)
+  assert.equal(db.state.name_alerts.on, false)
+})
+
 test('Add name: saves the name (leader-named, locked) and updates the alert', async () => {
   unnamedUI.send = async () => ({ channel: 'c', id: 'm1' })
   db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
-  await handle(post('U6', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
+  alertsOn(); db.state.name_alerts.seen = { '+15125554321': new Date(Date.now() - 50 * H).toISOString() }
+  await checkUnnamed(Date.now() + 10 * 60000, { force: true })
   const r = await nameFromAlert('+15125554321', 'john', 'SMITH', 'Lee')
   assert.match(r.line, /Who is this\?\n✅ Named \*\*John Smith\*\* by Lee\.$/)
   const rpcName = calls.find(c => c[1].endsWith('/team_wa_leader_name'))
@@ -214,11 +262,12 @@ test('a number named another way closes its alert (who named it)', async () => {
   unnamedUI.send = async () => ({ channel: 'c', id: 'm9' })
   unnamedUI.edit = async (ref, text, withButton) => edits.push([ref.id, text, withButton])
   db.people = [{ sender_key: '+15125554321', ends: '4321', named: false, agent: null, deals: 1 }]
-  await handle(post('U7', 'SOLD $1,440 AP MOO FE IMM'), '+15125554321', 'Kay')
-  await checkUnnamed(Date.now() + 10 * 60000)
+  alertsOn(); db.state.name_alerts.seen = { '+15125554321': new Date(Date.now() - 50 * H).toISOString() }
+  await checkUnnamed(Date.now() + 10 * 60000, { force: true })
+  assert.equal(edits.length, 0, 'alert sent, still open')
   assert.equal(edits.length, 0, 'still unnamed: left open')
   Object.assign(db.people[0], { named: true, real_name: 'Kayla Moore', named_via: 'self' })
-  await checkUnnamed(Date.now() + 20 * 60000)
+  await checkUnnamed(Date.now() + 20 * 60000, { force: true })
   assert.deepEqual(edits[0].slice(0, 1).concat(edits[0][2]), ['m9', false])
   assert.match(edits[0][1], /✅ Named \*\*Kayla Moore\*\* \(they added it themselves\)\./)
   assert.equal(db.state.unnamed_alerts['+15125554321'].open, false)
@@ -243,8 +292,26 @@ test('a leader names the sender → their old #wins post is re-worded, and remem
   assert.equal(w.discord_name, 'Roos S.')
   db.rename = [{ ...w, name: 'Rosalind S.' }]
   await sweep()
-  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${w.discord_message_id}`) && /^🎉 Rosalind S\. · Aetna/.test(c[2].content)))
+  assert.ok(calls.some(c => c[0] === 'PATCH' && c[1].endsWith(`/1/w/messages/${w.discord_message_id}`) && field(c[2], 'Name') === 'Rosalind S.' && field(c[2], 'Carrier') === 'Aetna'))
   assert.equal(db.wins['M4#1'].discord_name, 'Rosalind S.')
+})
+
+test('P1205: a name changes → the leaderboard posts already out are edited to the new name', async () => {
+  await runReports(at9)
+  const id = db.state.board_posts[0].id
+  assert.ok(id, 'board post remembered')
+  db.board = { team: 'Saint Imperial', rows: [{ rank: 1, name: 'Rosalind Smith', ap: 1440, deals: 1 }], total: { ap: 1440, deals: 1, people: 1 } }
+  await handle(post('M5', 'SOLD $900 AP Aetna FE 1/3'), '+15125550999', 'Roos')
+  db.rename = [{ ...db.wins['M5#1'], name: 'Rosalind Smith' }]
+  await sweep()
+  const e = calls.find(c => c[0] === 'PATCH' && c[1].endsWith(`/2/b/messages/${id}`))
+  assert.ok(e, 'board edited in place (not re-posted)')
+  assert.match(e[2].embeds[0].description, /Rosalind Smith/)
+  assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/2/b')).length, 1)
+  db.rename = []
+  const n = calls.length
+  await sweep()
+  assert.ok(!calls.slice(n).some(c => c[0] === 'PATCH' && c[1].includes('/2/b/')), 'no rename → no edit')
 })
 
 test('not approved: nothing saved, nothing posted', async () => {
