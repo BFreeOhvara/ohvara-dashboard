@@ -11,9 +11,12 @@
 //                                            button (send it back with edit_number = the number it was given for)
 //     → { ok: true, state: 'taken' }        the number already has a name (never says which)
 //     → { error } 400 a field is wrong or the Turnstile check failed · 429 too many tries
+//   POST { log: { step, error, ua } } → { ok: true }  P1209: the page reports a failed save / check (name_page_errors,
+//                                            migration 349). No name, no number, no IP.
+// P1209: the page sends its body as text/plain (no preflight); req.json() reads either content type.
 // TURNSTILE_SECRET (same key as the Apply form): every save must pass the Turnstile check.
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, type Deps } from './core.ts'
+import { handle, handleLog, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 
 const ALLOWED = [
@@ -24,8 +27,11 @@ const ALLOWED = [
 ]
 const cors = (origin: string | null) => ({
   'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://saintimperialgroup.com',
-  'Access-Control-Allow-Headers': 'content-type',
+  // P1209: the page now posts as text/plain (a "simple" request, no preflight). These cover older copies of the page and
+  // any header a browser or in-app opener adds; Max-Age stops a preflight on every tap.
+  'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info, cf-turnstile-response',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
   Vary: 'Origin',
 })
 
@@ -40,6 +46,10 @@ const deps: Deps = {
     })
     if (error) throw new Error(error.code === '22023' ? `bad:${error.message}` : error.message)
     return data as { state: 'saved' | 'taken'; name?: string }
+  },
+  async logError(step, error, ua, net) {
+    const { error: e } = await db.rpc('name_page_error_add', { p_step: step, p_error: error || null, p_ua: ua || null, p_net: net || null })
+    if (e) console.error('[team-name] log', e.code ?? 'error')
   },
 }
 if (secret) {
@@ -65,7 +75,12 @@ Deno.serve(async req => {
   try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid request body' }, 400)
   try {
-    const r = await handle(deps, body as Record<string, unknown>, clientIp(req.headers))
+    const b = body as Record<string, unknown>
+    if ('log' in b) {   // P1209: a failure report from the page (sent with sendBeacon)
+      const r = await handleLog(deps, b, clientIp(req.headers), req.headers.get('cf-asorganization') ?? '')
+      return json(r.body, r.status)
+    }
+    const r = await handle(deps, b, clientIp(req.headers))
     return json(r.body, r.status)
   } catch (err) {
     const m = err instanceof Error ? err.message : String(err)

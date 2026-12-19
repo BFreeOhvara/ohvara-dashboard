@@ -5,6 +5,8 @@ export type Deps = {
   // edit: the code the last save handed back + the number it was for (a fix right after saving), else null.
   save: (number: string, first: string, last: string, edit: { code: string; number: string } | null) =>
     Promise<{ state: 'saved' | 'taken'; name?: string; edit?: string; moved?: boolean }>
+  // P1209: the page reports what went wrong on a phone (no name, no number). net = the network owner, never the IP.
+  logError?: (step: string, error: string, ua: string, net: string) => Promise<void>
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max + 1) : '')
@@ -31,6 +33,19 @@ export function parse(b: Record<string, unknown>): { first?: string; last?: stri
 }
 
 const TOO_MANY = { status: 429, body: { error: 'Too many tries. Wait an hour and try again, or message a team leader.' } }
+
+const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '')
+
+// P1209: { log: { step, error, ua } } from the page when a save fails on someone's phone. No Turnstile (the check itself
+// may be what failed); 30 a hour per IP; anything that looks like a phone number is masked before it's stored.
+export async function handleLog(deps: Deps, body: Record<string, unknown>, ip: string | null, net: string) {
+  const l = body.log && typeof body.log === 'object' && !Array.isArray(body.log) ? body.log as Record<string, unknown> : {}
+  const step = clip(l.step, 40).replace(/[^\w:-]/g, '') || 'unknown'
+  const error = clip(l.error, 300).replace(/[(+]?\d[\d\s().+-]{5,}\d/g, '#')
+  if (!deps.logError || await deps.overLimit('team-name-log', ip, 30, 3600)) return { status: 200, body: { ok: true } }
+  await deps.logError(step, error, clip(l.ua, 300), clip(net, 80))
+  return { status: 200, body: { ok: true } }
+}
 
 export async function handle(deps: Deps, body: Record<string, unknown>, ip: string | null) {
   if (deps.verifyCaptcha) {

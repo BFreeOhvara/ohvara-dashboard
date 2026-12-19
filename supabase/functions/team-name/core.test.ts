@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert'
-import { handle, numberE164, parse, type Deps } from './core.ts'
+import { handle, handleLog, numberE164, parse, type Deps } from './core.ts'
 
 const good = { first: 'John', last: 'Smith', number: '(512) 555-0199', turnstile: 'tok' }
 const mk = (over: Partial<Deps> = {}) => {
@@ -80,4 +80,18 @@ Deno.test('Edit: the code and its number go through; a junk code is dropped (pla
   const junk = await handle(deps, { ...good, first: 'Evil', edit: 'not-a-code', edit_number: '5125550199' }, null)
   assertEquals(junk.body.state, 'taken')
   assertEquals((saved.at(-1) as unknown[])[3], null)
+})
+
+Deno.test('P1209 failure log: stored without a token, numbers masked, fields clipped, rate-limited, never saves a name', async () => {
+  const logs: unknown[] = []
+  const { deps, saved } = mk({ logError: async (...a) => { logs.push(a) } })
+  const r = await handleLog(deps, { log: { step: 'save:network', error: 'Load failed for (860) 555-0101', ua: 'x'.repeat(500) } }, '1.2.3.4', 'Datacamp Limited')
+  assertEquals(r, { status: 200, body: { ok: true } })
+  assertEquals(logs, [['save:network', 'Load failed for #', 'x'.repeat(300), 'Datacamp Limited']])
+  assertEquals(saved.length, 0)
+  await handleLog(deps, { log: { step: '<script>', error: 1 } }, null, '')
+  assertEquals(logs[1], ['script', '', '', ''])
+  const limited = mk({ overLimit: async () => true, logError: async (...a) => { logs.push(a) } })
+  assertEquals((await handleLog(limited.deps, { log: { step: 'x' } }, '1.2.3.4', '')).status, 200)
+  assertEquals(logs.length, 2)
 })
