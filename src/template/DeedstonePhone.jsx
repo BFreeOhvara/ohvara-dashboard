@@ -12,7 +12,7 @@ import './deedstone916.css'
 // a team agent it's how a call to their Kinward number knows it's them. The code comes by text first (Twilio Verify,
 // cell-verify). Text only (Brayden, Dec 9: the voice-code backup was taken out). Changing the number needs a new code.
 // CellVerify is the box itself: Settings (DeedstonePhone), the Dialer's verify / connect card and the sign-up
-// gate (CellGate) all use it. P1126 history: it used to be a voice call only (deedstone_code_begin, now unused).
+// cell wall (CellGate, removed in P1011) used it. P1126 history: it used to be a voice call only (deedstone_code_begin, now unused).
 // P1162: `initial` = the cell typed on Create account (profiles.phone), so the sign-up check starts filled in.
 // P1176: `onFile` = the number from sign-up (10 digits), shown filled in with one "Text me a code" tap.
 export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initial = '', onFile = '' }) {

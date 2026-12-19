@@ -42,10 +42,9 @@ test('the code: text only (no Call me instead), a new number needs a new code; t
   assert.doesNotMatch(r, /verify_phone|deedstone_code_confirm/)
 })
 
-test('sign-up: the agent shell waits for the cell check, then gates new agents on every path', () => {
+test('sign-up: no cell wall (P1011): new agents land in the portal; the Dialer asks for the cell when dialing starts', () => {
   const s = src('./template/AgentShell.jsx')
-  assert.ok(s.indexOf('<CellGate>') < s.indexOf('<Routes>'), 'the gate wraps every page')
-  const g = src('./template/CellGate.jsx')
-  assert.match(g, /if \(me\.loading\) return null/)
-  assert.match(g, /if \(!me\.must \|\| me\.phone\) return children/)
+  assert.doesNotMatch(s, /CellGate/)
+  const d = src('./template/Dialer.jsx')
+  assert.match(d, /<CellVerify me=\{me\}/)
 })

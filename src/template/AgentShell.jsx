@@ -27,7 +27,6 @@ import MClients from './m/MClients'
 import MCalendar from './m/MCalendar'
 import MMore from './m/MMore'
 import { DeedstoneCallProvider } from './DeedstoneCall'
-import { CellGate } from './CellGate'
 import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
@@ -65,8 +64,8 @@ export default function AgentShell({ account }) {
       <DataProvider key={mode} impl={real ? REAL : null}>
         <NoteProvider>
           {/* P916: every Call in the agent portal goes through Kinward (one call sheet for the whole portal). */}
-          {/* P1139: a new agent verifies their cell before anything else (every sign-up path lands here). */}
-          <CellGate>
+          {/* P1011 (Brayden, Dec 19): no full-screen "verify your cell" wall after sign-up. New agents land in the portal;
+              the cell is asked for where it's needed: the Dialer's verify card (Start dialing / Call my phone) and Settings. */}
           <DeedstoneCallProvider>
           <Routes>
             {/* P1178: outside the frame, so the phone frame (which draws no route elements) redirects too */}
@@ -90,7 +89,6 @@ export default function AgentShell({ account }) {
           {/* P1023: the live-transfer Yes / No (realtime, the push's link, or the lock-screen answer), desktop and phone. */}
           <TransferAlert />
           </DeedstoneCallProvider>
-          </CellGate>
         </NoteProvider>
       </DataProvider>
     </AccountProvider>

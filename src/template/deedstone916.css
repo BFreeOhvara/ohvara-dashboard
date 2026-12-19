@@ -60,8 +60,3 @@ button.lc-nudge-go { background: none; border: 0; padding: 0; color: inherit; }
 .ds-need > p.ds-hint { font-size: 13.5px; line-height: 1.5; max-width: 62ch; color: var(--ov-mid); }
 .ds-need .ds-verify { margin-top: 2px; }
 @media (max-width: 560px) { .fx-tile.ds-need { padding: 16px; } }
-.ds-gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
-.ds-gate-card { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; padding: 24px; }
-.ds-gate-card h1 { margin: 0; font-size: 22px; }
-.ds-gate-card .ds-phone-row input { max-width: none; }
-.ds-gate-out { align-self: flex-start; }

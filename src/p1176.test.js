@@ -16,7 +16,7 @@ test('the card: calm, the sign-up number filled in, one tap, a way to use anothe
   const p = src('./template/DeedstonePhone.jsx')
   assert.match(p, /value=\{shown\(onFile\)\} readOnly/)
   assert.match(p, /Use a different number/)
-  assert.doesNotMatch(src('./template/deedstone916.css').match(/\.fx-tile\.ds-need[\s\S]*?\.ds-gate \{/)[0], /--danger/)
+  assert.doesNotMatch(src('./template/deedstone916.css').match(/\.fx-tile\.ds-need[^\n]*\n(?:\.ds-need[^\n]*\n)*/)[0], /--danger/)
 })
 
 test('still no dialing without a verified cell, and no card once there is one', () => {

@@ -12,12 +12,10 @@ const live = { id: 's1', status: 'live' }
 
 test('three results on one ribbon: Sold green, Follow up yellow, Not interested orange; no No answer', () => {
   assert.deepEqual(DIAL_RESULTS.map(r => r.key), ['sold', 'follow_up', 'not_interested'])
-  const rb = read('./template/ribbon1011.css'), jsx = read('./template/ResultRibbon.jsx')
-  for (const [k, tone] of [['sold', 'sage'], ['follow_up', 'butter'], ['not_interested', 'apricot']]) {
-    assert.match(jsx, new RegExp(`${k}: \\{[^}]*tone: '${tone}'`))
-    assert.match(rb, new RegExp(`\\.rb-seg\\.is-${tone} \\{ --c: var\\(--sh-cs-${tone}\\)`))
-  }
-  assert.match(rb, /\.rb \{[^}]*grid-auto-flow: column/) // one row, never wraps
+  // P1213's shared ribbon (P1214 colours): Sold sage (green), Follow up butter (yellow), Not interested apricot (orange); one row.
+  const rb = read('./template/ribbon1213.css')
+  for (const [k, v] of [['sold', 'sold'], ['follow_up', 'follow'], ['not_interested', 'no']]) assert.match(rb, new RegExp(`\\.rb-seg\\.is-${k}[^{]*\\{ --rb-b: var\\(--rb-${v}-b\\)`))
+  assert.match(rb, /grid-template-columns: repeat\(var\(--rb-n, 4\), minmax\(0, 1fr\)\)/)
   // Call controls are a different shape and never take a result colour.
   const css = read('./template/dialer1130.css')
   assert.match(css, /\.dl-ctl-btn \{[^}]*border-radius: 8px/)
@@ -76,7 +74,7 @@ test('Dialer page: one locked pop-up after an answered call, held so it never fl
   const lo = read('./template/LeadOutcome.jsx')
   assert.match(lo, /<Drawer open center locked=\{locked\}/)
   assert.match(lo, /\{!locked && <button type="button" className="tp-btn ov-ghost" onClick=\{onClose\}>Cancel<\/button>\}/)
-  assert.match(lo, /<ResultRibbon keys=\{allowed\}/)
+  assert.match(lo, /<ResultRibbon items=\{allowed\} value=\{how\} size="lg"/)
   const kit = read('./template/kit.jsx')
   assert.match(kit, /if \(!open \|\| locked\) return undefined/)
 })
