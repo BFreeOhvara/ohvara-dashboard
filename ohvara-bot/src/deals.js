@@ -4,7 +4,7 @@
 import { money, dayOf, draftOf, draftWords } from './parse.js'
 import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
-import { nameNoteText, recruitText } from './pure.js'
+import { nameNoteText, recruitText, callText } from './pure.js'
 import { runReports, checkUnnamed, refreshBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 
@@ -159,6 +159,7 @@ export async function sweep() {
     if (renamed) await refreshBoards().catch(e => note(e, 'board rename'))
     await postNameNotes()
     await postRecruits()
+    await postCalls()
     await runReports().catch(e => note(e, 'reports'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))
     health.last_sweep_at = new Date().toISOString()
@@ -175,6 +176,19 @@ export async function postRecruits() {
     try { await discord.leaders(recruitText(list[i])) } catch (e) {
       note(e, 'recruit post')
       await rpc('team_bot_recruits_back', { p_ids: list.slice(i).map(a => a.id) }).catch(() => {})
+      return
+    }
+  }
+}
+
+// P1211: recruitment calls booked on the site → one line each in leaders-chat. Any that didn't post go back.
+export async function postCalls() {
+  const rows = await rpc('team_bot_calls_take', {}).catch(e => { note(e, 'calls'); return [] })
+  const list = Array.isArray(rows) ? rows : []
+  for (let i = 0; i < list.length; i++) {
+    try { await discord.leaders(callText(list[i])) } catch (e) {
+      note(e, 'call post')
+      await rpc('team_bot_calls_back', { p_ids: list.slice(i).map(c => c.id) }).catch(() => {})
       return
     }
   }

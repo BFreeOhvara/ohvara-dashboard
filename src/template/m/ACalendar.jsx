@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Clock, Ban, PhoneCall, CalendarClock, Phone, MapPin } from 'lucide-react'
 import { useSampleAppointments, useSampleLeads, useSampleClients, useSampleSettings, useSampleBlocks, useWeek, AGENT_TZ, onAgentClock } from '../data'
 import { dateOf } from '../../lib/callSlots'
@@ -14,6 +14,10 @@ import { weekOf } from './p1002'
 import './p1002.css'
 import { monthGrid, trimGrid, shiftMonth, monthName, minutesOf, dayWords, shortDay, stageOf, TONE } from './appModel'
 import { zoneName, theirTime } from './zoneTime'
+import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
+import { RecruitCallDrawer } from '../RecruitCall1211'
+import { ownerLine, callLook } from '../../lib/recruitCall1211.js'
+import '../recruit1211.css'
 
 // P967 — the Calendar is a real month: arrows, Mon to Sun, a box per day with a coloured bar per call (booked sky,
 // follow up butter, client sage, to mark apricot, closed stone), today ringed, past days faded. A day opens as a
@@ -21,7 +25,7 @@ import { zoneName, theirTime } from './zoneTime'
 // month: Coming up, then Your hours / Block time (and Book a call).
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const LEGEND = [['sky', 'Booked'], ['butter', 'Follow up'], ['sage', 'Client'], ['apricot', 'To mark'], ['stone', 'Closed']]
-const TAGS = { sky: 'Booked', butter: 'Follow up', sage: 'Client', apricot: 'Mark', stone: 'Closed' }
+const TAGS = { sky: 'Booked', butter: 'Follow up', sage: 'Client', apricot: 'Mark', stone: 'Closed', violet: 'Recruiting' }
 
 export function useCalendarEvents() {
   const week = useWeek()
@@ -48,8 +52,27 @@ export default function ACalendar() {
   const { data: settings } = useSampleSettings()
   const { data: raw } = useSampleAppointments()
   const { data: blocked } = useSampleBlocks()
-  const events = useCalendarEvents()
+  const base = useCalendarEvents()
   const now = clockNow()
+  // P1211: recruitment calls (saintimperialgroup.com) on every house Team Leader's calendar, on a Recruiting layer
+  // they can hide. Tap → the call: Accept / Request to take it / How did it go.
+  const houseLeader = useIsHouseLeader()
+  const [layer, setLayer] = useRecruitLayer()
+  const rc = useRecruitCalls(houseLeader)
+  const [params, setParams] = useSearchParams()
+  const [rcOpen, setRcOpen] = useState(null)
+  const rcId = rcOpen || params.get('recruit')
+  const closeRc = () => { setRcOpen(null); if (params.get('recruit')) setParams(p => { const q = new URLSearchParams(p); q.delete('recruit'); return q }, { replace: true }) }
+  const tz0 = settings.timeZone || AGENT_TZ
+  const events = useMemo(() => {
+    const me = rc.data?.me
+    const recruits = houseLeader && layer ? (rc.data?.calls || []).map(c => {
+      const at = { ...onAgentClock(c.at, tz0), on: dateOf(c.at, tz0) }
+      const look = callLook(c, me, rc.now)
+      return { id: `rc:${c.id}`, kind: 'recruit', rcId: c.id, iso: c.at, ...at, mins: minutesOf(at.time), who: c.app?.name || 'Applicant', label: `Recruitment call · ${look.mark ? 'how did it go?' : ownerLine(c, me)}`, tone: 'violet', theirs: !!c.owner_id && c.owner_id !== me }
+    }).filter(e => e.on) : []
+    return recruits.length ? [...base, ...recruits].sort((a, b) => a.on.localeCompare(b.on) || a.mins - b.mins) : base
+  }, [base, rc.data, rc.now, houseLeader, layer, tz0])
   const todayIso = now.slice(0, 10)
   const nowMin = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))
   const [ym, setYm] = useState(() => [Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7))])
@@ -72,7 +95,7 @@ export default function ACalendar() {
   }
   const list = day ? byDay[day] || [] : []
   // A lead's call opens the lead (it has Can't make it); a client's opens a small sheet: Open client, Ask the team to move it.
-  const open = e => { setDay(null); if (e.kind === 'client') setCall(e); else navigate(openOf(e), { state: { tab: 'calendar' } }) }
+  const open = e => { setDay(null); if (e.kind === 'recruit') setRcOpen(e.rcId); else if (e.kind === 'client') setCall(e); else navigate(openOf(e), { state: { tab: 'calendar' } }) }
   const weeks = { this: weekOf(week, 'this'), next: weekOf(week, 'next') }
   const weekDays = view === 'month' ? [] : weeks[view].map(d => ({ ...d, today: view === 'this' && d.iso === todayIso, list: events.filter(e => e.on === d.iso) }))
   const weekCount = k => events.filter(e => weeks[k].some(d => d.iso === e.on)).length
@@ -93,6 +116,8 @@ export default function ACalendar() {
         ))}
       </div>
 
+      {houseLeader && <button type="button" className="ma-chip ma-press rc11-layer ma-rise" style={rise(0)} aria-pressed={layer} data-rc-layer onClick={() => setLayer(!layer)}><i aria-hidden="true" />Recruiting calls {layer ? 'shown' : 'hidden'}</button>}
+
       {view !== 'month' && (
         <div className="ma-weekv ma-rise" style={rise(1)}>
           {weekDays.map(d => (
@@ -101,7 +126,7 @@ export default function ACalendar() {
               {d.list.map(e => (
                 <div key={e.id} className={`ma-slot${past(e) ? ' is-past' : ''}`}>
                   <span className="ma-slot-t">{e.time}</span>
-                  <button type="button" className={`ma-up is-${e.tone} ma-press`} onClick={() => open(e)}>
+                  <button type="button" className={`ma-up is-${e.tone} ma-press${e.theirs ? ' is-theirs' : ''}`} data-kind={e.kind} onClick={() => open(e)}>
                     <span className="ma-grow"><b>{e.who}</b><small>{e.label}{theirTime(e, settings.timeZone) ? ` · ${theirTime(e, settings.timeZone)} theirs` : ''}</small></span>
                     <span className="ma-tag">{TAGS[e.tone]}</span>
                   </button>
@@ -140,7 +165,7 @@ export default function ACalendar() {
       <div className="ma-coming ma-rise" style={rise(1)}>
         {coming.length
           ? coming.map(e => (
-            <button key={e.id} type="button" className={`ma-up is-${e.tone} ma-press`} onClick={() => open(e)}>
+            <button key={e.id} type="button" className={`ma-up is-${e.tone} ma-press${e.theirs ? ' is-theirs' : ''}`} data-kind={e.kind} onClick={() => open(e)}>
               <span className="ma-up-when"><b>{shortDay(e.on, todayIso)}</b><small>{e.time}</small></span>
               <span className="ma-grow"><b>{e.who}</b><small>{e.label}{theirTime(e, settings.timeZone) ? ` · ${theirTime(e, settings.timeZone)} theirs` : ''}</small></span>
             </button>
@@ -165,7 +190,7 @@ export default function ACalendar() {
                 {i === nowAt && <div className="ma-now"><span>Now</span><i aria-hidden="true" /><em aria-hidden="true" /></div>}
                 <div className={`ma-slot${past(e) ? ' is-past' : ''}`}>
                   <span className="ma-slot-t">{e.time}</span>
-                  <button type="button" className={`ma-up is-${e.tone} ma-press`} onClick={() => open(e)}>
+                  <button type="button" className={`ma-up is-${e.tone} ma-press${e.theirs ? ' is-theirs' : ''}`} data-kind={e.kind} onClick={() => open(e)}>
                     <span className="ma-grow"><b>{e.who}</b><small>{e.label}{theirTime(e, settings.timeZone) ? ` · ${theirTime(e, settings.timeZone)} theirs` : ''}</small></span>
                     <span className="ma-tag">{TAGS[e.tone]}</span>
                   </button>
@@ -181,6 +206,7 @@ export default function ACalendar() {
           </div>
         </>}
       </BottomSheet>
+      {houseLeader && <RecruitCallDrawer id={rcId} rc={rc} tz={tz0} onClose={closeRc} />}
       <ClientCallSheet e={call} todayIso={todayIso} tz={settings.timeZone} onClose={() => setCall(null)} />
       <HoursDrawer key={panel === 'hours' ? 'h-open' : 'h'} open={panel === 'hours'} onClose={() => setPanel(null)} settings={settings} appts={raw} />
       <BlockDrawer key={panel === 'block' ? 'b-open' : 'b'} open={panel === 'block'} onClose={() => setPanel(null)} appts={raw} blocked={blocked} />

@@ -8,10 +8,11 @@ const CLOCKS = ['7:00 AM', '7:30 AM', '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM'
 
 // P878 — the agent's hours per weekday in their confirmed time zone (N-H-13, N-K-04), the calendar link (busy times both
 // ways), and the clash list when hours or a blocked day hit booked appointments (N-C-38): Keep or Move each one.
-export function HoursEditor({ week, onChange, tz }) {
+// P1211: label / note let the Recruiting hours reuse it (15-minute recruitment calls, not 30-minute appointments).
+export function HoursEditor({ week, onChange, tz, label = 'Your hours', note = 'Appointments are booked in 30-minute slots inside these hours, never two at once. Clients see the times in their own zone.' }) {
   const set = (d, patch) => onChange({ ...week, [d]: { ...week[d], ...patch } })
   return (
-    <div className="tp-field"><span>Your hours{tz ? ` (your time, ${zoneAbbr(tz)})` : ''}</span>
+    <div className="tp-field"><span>{label}{tz ? ` (your time, ${zoneAbbr(tz)})` : ''}</span>
       <div className="hr-week" role="group" aria-label="Hours per weekday">
         {WEEKDAYS.map(d => {
           const day = week[d]
@@ -28,7 +29,7 @@ export function HoursEditor({ week, onChange, tz }) {
           )
         })}
       </div>
-      <small>Appointments are booked in 30-minute slots inside these hours, never two at once. Clients see the times in their own zone.</small>
+      <small>{note}</small>
     </div>
   )
 }

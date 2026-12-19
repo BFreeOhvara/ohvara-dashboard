@@ -1,0 +1,68 @@
+import { assert, assertEquals } from 'jsr:@std/assert'
+import { handle, ics, confirmMail, whenText, zoneOk, type Deps, type Mail } from './core.ts'
+
+const T = 'a'.repeat(64)
+const mk = (over: Partial<Deps> = {}, rows: Record<string, unknown> = {}) => {
+  const calls: [string, Record<string, unknown>][] = []
+  const sent: Mail[] = []
+  const deps: Deps = {
+    rpc: async (fn, args) => { calls.push([fn, args]); return fn in rows ? (rows[fn] as { data: unknown; error: null }) : { data: { ok: true }, error: null } },
+    send: async m => { sent.push(m); return true },
+    overLimit: async () => false, isCron: async () => false, site: 'https://saintimperialgroup.com', log: () => {}, ...over,
+  }
+  return { deps, calls, sent }
+}
+const booked = { data: { ok: true, id: 'c1', at: '2026-12-19T20:30:00Z', minutes: 15, moved: false, first: 'Maria', email: 'maria@example.com', team: 'Saint Imperial' }, error: null }
+
+Deno.test('a bad link never reaches the database', async () => {
+  const { deps, calls } = mk()
+  assertEquals((await handle(deps, { action: 'view', t: 'nope' }, '1.1.1.1')).body.code, 'bad_token')
+  assertEquals((await handle(deps, { action: 'drop', t: T }, '1.1.1.1')).status, 400)
+  assertEquals(calls.length, 0)
+})
+
+Deno.test('book: books, emails the confirmation with an .ics and the move/cancel link, marks it sent', async () => {
+  const { deps, calls, sent } = mk({}, { recruit_call_book: booked })
+  const r = await handle(deps, { action: 'book', t: T, at: '2026-12-19T20:30:00.000Z', tz: 'America/New_York' }, '1.1.1.1')
+  assertEquals(r.body, { ok: true, at: '2026-12-19T20:30:00Z', minutes: 15, moved: false, emailed: true })
+  assertEquals(calls[0], ['recruit_call_book', { p_token: T, p_at: '2026-12-19T20:30:00.000Z', p_tz: 'America/New_York' }])
+  assertEquals(calls[1], ['recruit_call_mail_mark', { p_id: 'c1', p_kind: 'confirm', p_sent: true }])
+  assertEquals(sent[0].to, 'maria@example.com')
+  assert(sent[0].subject.startsWith('Your call is booked: Saturday, December 19 at 3:30 PM EST'))
+  assert(sent[0].text.includes(`https://saintimperialgroup.com/call?t=${T}`))
+  assert(sent[0].ics?.includes('DTSTART:20261219T203000Z') && sent[0].ics.includes('DTEND:20261219T204500Z'))
+})
+
+Deno.test('book: a taken time comes back as the database says it; email down → not marked (the sweep retries)', async () => {
+  const taken = mk({}, { recruit_call_book: { data: null, error: { message: 'That time was just taken. Pick another.', hint: 'taken' } } })
+  assertEquals((await handle(taken.deps, { action: 'book', t: T, at: '2026-12-19T20:30:00Z' }, null)).body, { error: 'That time was just taken. Pick another.', code: 'taken' })
+  const down = mk({ send: async () => false }, { recruit_call_book: booked })
+  assertEquals((await handle(down.deps, { action: 'book', t: T, at: '2026-12-19T20:30:00Z' }, null)).body.emailed, false)
+  assertEquals(down.calls.length, 1)
+  assertEquals((await handle(down.deps, { action: 'book', t: T, at: 'soon' }, null)).body.error, 'Pick a time.')
+})
+
+Deno.test('limits: too many tries', async () => {
+  const { deps } = mk({ overLimit: async b => b === 'recruit-call-change' })
+  assertEquals((await handle(deps, { action: 'book', t: T, at: '2026-12-19T20:30:00Z' }, '1.1.1.1')).body.code, 'limit')
+})
+
+Deno.test('sweep: only for pg_cron; sends reminders, gives back failures', async () => {
+  const due = { data: [{ id: 'c1', kind: 'remind', at: '2026-12-19T20:30:00Z', minutes: 15, tz: null, first: 'Maria', email: 'm@x.co', token: T, team: 'Saint Imperial' },
+                       { id: 'c2', kind: 'confirm', at: '2026-12-20T20:30:00Z', minutes: 15, tz: null, first: 'Sam', email: 'fail@x.co', token: T, team: 'Saint Imperial' }], error: null }
+  assertEquals((await handle(mk({}, { recruit_call_mail_take: due }).deps, { action: 'sweep' }, null)).status, 401)
+  const { deps, calls, sent } = mk({ isCron: async () => true, send: async m => m.to !== 'fail@x.co' }, { recruit_call_mail_take: due })
+  assertEquals((await handle(deps, { action: 'sweep' }, null)).body, { ok: true, due: 2, sent: 1 })
+  assertEquals(calls[1], ['recruit_call_mail_mark', { p_id: 'c2', p_kind: 'confirm', p_sent: false }])
+  void sent
+})
+
+Deno.test('times and the calendar file', () => {
+  assertEquals(whenText('2026-12-19T20:30:00Z', 'America/Chicago'), 'Saturday, December 19 at 2:30 PM CST')
+  assertEquals(whenText('2026-12-19T20:30:00Z', 'Not/AZone'), 'Saturday, December 19 at 2:30 PM CST')
+  assertEquals(zoneOk('America/Los_Angeles'), 'America/Los_Angeles')
+  assertEquals(zoneOk('x'.repeat(80)), null)
+  const f = ics({ id: 'c1', at: '2026-12-19T20:30:00Z', minutes: 15, team: 'Saint Imperial' }, 'https://s/call?t=1', new Date('2026-12-18T00:00:00Z'))
+  assert(f.includes('\r\nUID:c1@saintimperialgroup.com\r\n') && f.includes('SUMMARY:Call with Saint Imperial'))
+  assert(confirmMail({ id: 'c1', at: '2026-12-19T20:30:00Z', minutes: 15, first: '<b>', email: 'a@b.co', token: T }, 'https://s', true).html.includes('&lt;b&gt;'))
+})

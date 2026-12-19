@@ -24,10 +24,13 @@ import { calLanes, boxMinutes } from '../../lib/calLanes'
 import { EV_MIN_PX, agentCallLook, clientAt, evClass, evLine2 } from '../cal958'
 import { EvText } from '../CalEv'
 import { useDayFirst, useSettled } from '../useCal958'
+import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
+import { RecruitCallDrawer } from '../RecruitCall1211'
+import { callLook, gridHours } from '../../lib/recruitCall1211.js'
+import { minOf as clockMin } from '../hoursModel'
 
 // P848: the week shown comes from data useWeek (the sample week of Nov 2, or the real current week).
-const START = 9 // the grid runs 9:00 AM to 6:00 PM, your working hours
-const HOURS = Array.from({ length: 9 }, (_, i) => START + i)
+const START = 9 // the grid runs 9:00 AM to 6:00 PM, your working hours (P1211: stretched to fit a recruitment call outside them)
 const label12 = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`
 
 // P878 (N-K-04, N-C-38, N-H-13): your hours per weekday and your calendar link, with any booked appointments the new
@@ -93,9 +96,9 @@ export function CantMakeIt({ appt, lead, onClose }) {
 }
 // '3:30 PM' -> minutes after 9:00 AM
 const BOX_MIN_PX = EV_MIN_PX // P958: two lines (time · name, type · client time) always fit
-function minutesIn(time) {
+function minutesIn(time, start = START) {
   const [, h, m, ap] = /(\d+):(\d+)\s*(AM|PM)/.exec(time) || [0, 9, 0, 'AM']
-  return ((Number(h) % 12) + (ap === 'PM' ? 12 : 0) - START) * 60 + Number(m)
+  return ((Number(h) % 12) + (ap === 'PM' ? 12 : 0) - start) * 60 + Number(m)
 }
 
 // P958: one call box, defined here (not inside Calendar) so opening or closing a lead never remounts the boxes and
@@ -103,7 +106,7 @@ function minutesIn(time) {
 // takes the result's colour, dimmed; passed with no result yet, a "Mark result" dot.
 function Ev({ e, look, top, height, lane: [k, of], onPick }) {
   return (
-    <button type="button" className={`tp-ev ${e.kind} ${evClass(look)}${of > 1 ? ' is-lane' : ''}`} onClick={() => onPick(e)}
+    <button type="button" className={`tp-ev ${e.kind} ${evClass(look)}${of > 1 ? ' is-lane' : ''}${look.theirs ? ' is-theirs' : ''}`} onClick={() => onPick(e)}
       aria-label={`${e.time}, ${e.who}, ${e.label}${look.done ? ', done' : look.mark ? ', mark the result' : ''}`}
       style={{ top: `${top}%`, height: `${height}%`, minHeight: 0, left: `calc(${(k / of) * 100}% + ${of > 1 ? 2 : 4}px)`, width: `calc(${100 / of}% - ${of > 1 ? 4 : 8}px)` }}>
       <EvText l1={`${e.time} · ${e.who}`} l2={evLine2(e.label, e.client)} mark={look.mark} />
@@ -176,17 +179,6 @@ export default function Calendar() {
   // P929: grid pixels per minute, so a box is never shorter than its words.
   const gridRef = useRef(null)
   const [pxPerMin, setPxPerMin] = useState(0)
-  useLayoutEffect(() => {
-    const el = gridRef.current
-    if (!el) return undefined
-    const col = () => el.querySelector('.tp-tcol')
-    const read = () => { const h = col()?.getBoundingClientRect().height || 0; setPxPerMin(h ? h / (HOURS.length * 60) : 0) }
-    read()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(read)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
   const { data: raw } = useSampleAppointments()
   const { data: leads } = useSampleLeads()
   const { data: settings } = useSampleSettings()
@@ -194,12 +186,33 @@ export default function Calendar() {
   const [open, setOpen] = useState(null)
   const [panel, setPanel] = useState(null)
   const tz = settings.timeZone || AGENT_TZ
-  const events = raw.map(e => (e.iso ? { ...e, ...onAgentClock(e.iso, tz), on: dateOf(e.iso, tz), when: blockTime(e.iso, tz, e.tz), client: clientAt(e.iso, tz, e.tz) } : { ...e, on: week.isoOf(e.date), when: e.time, client: '' }))
+  // P1211: recruitment calls (saintimperialgroup.com) on every Team Leader's calendar, a "Recruiting" layer they can
+  // hide. Violet; someone else's greyed; open one to Accept / Request it (RecruitCall1211.jsx).
+  const houseLeader = useIsHouseLeader()
+  const [layer, setLayer] = useRecruitLayer()
+  const rc = useRecruitCalls(houseLeader)
+  const recruits = houseLeader && layer ? (rc.data?.calls || []).map(c => ({ id: `rc:${c.id}`, kind: 'recruit', rcId: c.id, iso: c.at, who: c.app?.name || 'Applicant', label: 'Recruitment call', mins: c.minutes || 15, call: c })) : []
+  const events = [...raw, ...recruits].map(e => (e.iso ? { ...e, ...onAgentClock(e.iso, tz), on: dateOf(e.iso, tz), when: blockTime(e.iso, tz, e.tz), client: clientAt(e.iso, tz, e.tz) } : { ...e, on: week.isoOf(e.date), when: e.time, client: '' }))
+  // P1211: 9 AM-6 PM, stretched to fit any call on screen outside it (recruiting hours run to 7 PM).
+  const [h0, h1] = gridHours(events.filter(e => weekIsos(wk).includes(e.on)), clockMin, [START, 18])
+  const HOURS = Array.from({ length: h1 - h0 }, (_, i) => h0 + i)
+  const nHours = HOURS.length
+  useLayoutEffect(() => {
+    const el = gridRef.current
+    if (!el) return undefined
+    const col = () => el.querySelector('.tp-tcol')
+    const read = () => { const h = col()?.getBoundingClientRect().height || 0; setPxPerMin(h ? h / (nHours * 60) : 0) }
+    read()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [nHours])
   // P958: how each box looks. A lead's appointment that has ended takes the lead's result colour (Sold, No show,
   // Follow up, Not interested), dimmed; ended with no result yet, it keeps its colour with the Mark result dot.
   const now = clockNow()
   // P992: the rule lives in cal958 agentCallLook, shared with the Overview "This week" card.
-  const lookOf = e => agentCallLook(e, e.kind === 'lead' ? leads.find(l => l.id === e.ref) : null, now)
+  const lookOf = e => (e.kind === 'recruit' ? { ...callLook(e.call, rc.data?.me, rc.now), theirs: !!e.call?.owner_id && e.call.owner_id !== rc.data?.me } : agentCallLook(e, e.kind === 'lead' ? leads.find(l => l.id === e.ref) : null, now))
   const settled = useSettled()
   const dayFirst = useDayFirst()
   const { day, open: openDay, close } = useOpenDay(NUMS, { esc: !open, isoOf })
@@ -209,7 +222,11 @@ export default function Calendar() {
   const list = view != null ? ofDay(view) : []
   // P947: Today (CalBar) goes back to this week and opens today's day.
   // On Next week the day can't be opened by its number (that week's numbers are on screen), so it goes in the URL directly.
-  const [, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  // P1211: a bell alert opens the call: /agent/calendar?recruit=<id>
+  const urlRc = params.get('recruit')
+  const rcId = open?.kind === 'recruit' ? open.rcId : urlRc
+  const closeRc = () => { setOpen(null); if (urlRc) setParams(p => { const q = new URLSearchParams(p); q.delete('recruit'); return q }, { replace: true }) }
   const goToday = () => {
     if (wk === 'this') { if (view !== week.today) openDay(week.today); return }
     setWk('this')
@@ -230,6 +247,7 @@ export default function Calendar() {
           week and opens today. Hours and Block a day are the agent's own buttons after it. */}
       <CalBar week={wk} keys={WEEKS.map(w => w.key)} onWeek={k => { if (view != null) close(); setWk(k) }} counts={WEEKS.map(w => events.filter(e => weekIsos(w.key).includes(e.on)).length)}
         clock={`Your time (${zoneAbbr(tz)}) · client times beside theirs`} todayOn={view != null && view === TODAY} onToday={goToday}>
+        {houseLeader && <button type="button" className="fx-pillbtn rc11-layer" aria-pressed={layer} data-rc-layer title={layer ? 'Hide recruitment calls' : 'Show recruitment calls'} onClick={() => setLayer(!layer)}><i aria-hidden="true" />Recruiting</button>}
         <button type="button" className="fx-pillbtn" onClick={() => setPanel('month')}><CalendarDays size={14} aria-hidden="true" />Month</button>
         <button type="button" className="fx-pillbtn" onClick={() => setPanel('hours')}><Settings2 size={14} aria-hidden="true" />Hours</button>
         <button type="button" className="fx-pillbtn" onClick={() => setPanel('block')}><Ban size={14} aria-hidden="true" />Block a day</button>
@@ -248,8 +266,8 @@ export default function Calendar() {
             <div className="tp-hours">{HOURS.map(h => <span key={h}>{label12(h)}</span>)}</div>
             {shown.map(([d, n]) => (
               <div key={d} className={`tp-tcol${n === TODAY ? ' today' : ''}${blocked.includes(d) ? ' is-blocked' : ''}`} data-day={n} title={blocked.includes(d) ? `${d} is blocked` : undefined} onClick={e => { if (view == null && e.target === e.currentTarget) openDay(n) }}>
-                {(() => { const day = ofDay(n); const lanes = lanesOf(day); return day.map(e => <Ev key={e.id} e={e} look={lookOf(e)} onPick={pick} lane={lanes[e.id] || [0, 1]} top={(minutesIn(e.time) / total) * 100} height={(span(e) / total) * 100} />) })()}
-                {n === TODAY && <i className="tp-now" style={{ top: `${(minutesIn(NOW_TIME) / (HOURS.length * 60)) * 100}%` }} aria-hidden="true" />}
+                {(() => { const day = ofDay(n); const lanes = lanesOf(day); return day.map(e => <Ev key={e.id} e={e} look={lookOf(e)} onPick={pick} lane={lanes[e.id] || [0, 1]} top={(minutesIn(e.time, h0) / total) * 100} height={(span(e) / total) * 100} />) })()}
+                {n === TODAY && <i className="tp-now" style={{ top: `${(minutesIn(NOW_TIME, h0) / (HOURS.length * 60)) * 100}%` }} aria-hidden="true" />}
               </div>
             ))}
           </div>
@@ -270,7 +288,8 @@ export default function Calendar() {
         )}
       </div>
 
-      <CallDrawer open={open} onClose={() => setOpen(null)} />
+      <CallDrawer open={open?.kind === 'recruit' ? null : open} onClose={() => setOpen(null)} />
+      {houseLeader && <RecruitCallDrawer id={rcId} rc={rc} tz={tz} onClose={closeRc} />}
       <MonthDrawer open={panel === 'month'} onClose={() => setPanel(null)} events={events} todayIso={now.slice(0, 10)} lookOf={lookOf} onOpen={e => setOpen(e)} />
       <HoursDrawer key={panel === 'hours' ? 'h-open' : 'h'} open={panel === 'hours'} onClose={() => setPanel(null)} settings={settings} appts={raw} />
       <BlockDrawer key={panel === 'block' ? 'b-open' : 'b'} open={panel === 'block'} onClose={() => setPanel(null)} appts={raw} blocked={blocked} />

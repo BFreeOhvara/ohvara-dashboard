@@ -1,0 +1,352 @@
+[
+  {
+    "name": "cal: 4 recruitment calls on the leader's week",
+    "pass": true,
+    "info": "4"
+  },
+  {
+    "name": "cal: violet",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal: someone else's call greyed",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal: grid stretched past 7 PM for a 6:30 PM call",
+    "pass": true,
+    "info": "11 hour rows"
+  },
+  {
+    "name": "cal: every call box inside its day column",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal: Recruiting layer hides them",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal: and shows them again",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: open call says nobody has it, offers Accept",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: name, path, state, source, note, call/text",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: Accept → Yours",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: someone else's → \"Marcus’s call\" + Request",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: requested → waiting for them",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: an ask to me shows Accept / Deny",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: Deny → ask gone, still mine",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: after the call → How did it go? (3 choices)",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "pop-up: Next step closes it and says Interview",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "cal dark: 4 calls",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "bell link ?recruit= opens the call",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "regular agent: no Recruiting toggle, no calls",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 390: the week's recruitment calls listed",
+    "pass": true,
+    "info": "4"
+  },
+  {
+    "name": "phone 390: violet, someone else's faded",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 390: Recruiting layer hides them",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 390: no sideways scroll",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone: tap opens the call pop-up",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 390: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 360: the week's recruitment calls listed",
+    "pass": true,
+    "info": "4"
+  },
+  {
+    "name": "phone 360: violet, someone else's faded",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 360: Recruiting layer hides them",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 360: no sideways scroll",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "phone 360: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 1440: call line on the 4 booked applicants",
+    "pass": true,
+    "info": "4"
+  },
+  {
+    "name": "recruiting 1440: \"Call booked\" stage in the filters",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 1440: no sideways scroll",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting: Accept opens the call",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting: Your call hours (Mon-Sat 9-7 default)",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting: hours saved",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 1440: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 390: call line on the 4 booked applicants",
+    "pass": true,
+    "info": "4"
+  },
+  {
+    "name": "recruiting 390: \"Call booked\" stage in the filters",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 390: no sideways scroll",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "recruiting 390: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "admin: Unclaimed warning on the open call",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "admin: no Accept buttons",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "admin: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: after applying, pick a time",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: days + times in their zone",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: Skip for now offered",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: Book button names the time",
+    "pass": true,
+    "info": "Book Mon, Dec 21 at 9:00 AM"
+  },
+  {
+    "name": "site 1440: no sideways scroll (picking)",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: no stray \"null\"/\"undefined\" text",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: booked + add to calendar",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 1440: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: after applying, pick a time",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: days + times in their zone",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: Skip for now offered",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: Book button names the time",
+    "pass": true,
+    "info": "Book Mon, Dec 21 at 9:00 AM"
+  },
+  {
+    "name": "site 390: no sideways scroll (picking)",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site: a time just taken → says so, list reloaded",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: no stray \"null\"/\"undefined\" text",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: booked + add to calendar",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "site 390: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: shows their call with Move it / Cancel",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: private link taken out of the address bar",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: no stray \"null\"/\"undefined\" text",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: Move it → pick a new time (keep current offered)",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: moved",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: canceled → pick a new time offered",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: no page errors",
+    "pass": true,
+    "info": ""
+  },
+  {
+    "name": "/call: a bad link says so",
+    "pass": true,
+    "info": ""
+  }
+]

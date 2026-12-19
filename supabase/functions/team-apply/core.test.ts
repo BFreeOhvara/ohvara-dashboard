@@ -43,3 +43,14 @@ Deno.test('P1210: path and the ad source come through, nothing else', () => {
   assertEquals(parse({ ...good, path: 'boss', utm: 'x' }).app?.path, null)
   assertEquals(parse({ ...good, utm: ['a'] }).app?.utm, {})
 })
+
+Deno.test('P1211: a saved application hands back the booking link; a failure there still says thanks', async () => {
+  const { deps } = mk({ bookToken: async e => (e === 'jane@example.com' ? { token: 't'.repeat(64) } : null) })
+  assertEquals((await handle(deps, good, '1.2.3.4')).body, { ok: true, book: 't'.repeat(64) })
+  const booked = mk({ bookToken: async () => ({ booked: true, at: '2026-12-19T20:30:00Z' }) })
+  assertEquals((await handle(booked.deps, good, '1.2.3.4')).body, { ok: true, booked: '2026-12-19T20:30:00Z' })
+  const broken = mk({ bookToken: async () => { throw new Error('db down') } })
+  assertEquals((await handle(broken.deps, good, '1.2.3.4')).body, { ok: true })
+  const limited = mk({ overLimit: async b => b === 'team-apply-ip', bookToken: async () => ({ token: 'x'.repeat(64) }) })
+  assertEquals((await handle(limited.deps, good, '1.2.3.4')).body, { ok: true })
+})

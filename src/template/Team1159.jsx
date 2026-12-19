@@ -21,6 +21,7 @@ import TeamWins from './TeamWins1188'
 import { withSellers } from '../lib/team1183.js'
 import Recruiting from './Recruiting1210'
 import { useRecruits } from './useRecruits1210'
+import { useRecruitCalls } from './recruitCalls1211'
 import WaTeam from './WaTeam1210'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
@@ -163,6 +164,7 @@ function TeamBody({ page, phone }) {
   const tabs = teamTabsFor(owner, house)
   // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
   const rec = useRecruits(api, house)
+  const rcalls = useRecruitCalls(house) // P1211: booked recruitment calls on the cards
   const tab = tabs.some(([k]) => k === tabPick) ? tabPick : 'agents'
   const agents = withLive(d.agents || [], live)
   // P1169: one colour per person (the profile's saved avatar_color), the same here as everywhere else.
@@ -325,7 +327,7 @@ function TeamBody({ page, phone }) {
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
       {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
 
-      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} />}
+      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">

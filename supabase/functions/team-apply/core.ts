@@ -11,6 +11,8 @@ export type Deps = {
   verifyCaptcha?: (token: string, ip: string | null) => Promise<boolean> // set only when TURNSTILE_SECRET is
   overLimit: (bucket: string, key: string | null, max: number, seconds: number) => Promise<boolean>
   add: (a: App) => Promise<{ ok: boolean; again?: boolean }>
+  // P1211: their private link to book the recruitment call (migration 351). booked = they already have one.
+  bookToken?: (email: string) => Promise<{ token?: string; booked?: boolean; at?: string } | null>
   log: (m: string) => void
 }
 export const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
@@ -62,5 +64,14 @@ export async function handle(deps: Deps, body: Record<string, unknown>, ip: stri
   if (await deps.overLimit('team-apply-ip', ip, 5, 3600)) return { status: 200, body: { ok: true } }
   if (await deps.overLimit('team-apply-email', app.email, 3, 86400)) return { status: 200, body: { ok: true } }
   const r = await deps.add(app)
-  return { status: 200, body: { ok: !!r.ok } }
+  if (!r.ok) return { status: 200, body: { ok: false } }
+  // P1211: next, the site asks them to pick a time. A failure here never loses the application: they land in
+  // Recruiting as "Needs a time" and the site just says thanks.
+  let book: { token?: string; booked?: boolean; at?: string } | null = null
+  if (deps.bookToken) {
+    try { book = await deps.bookToken(app.email) } catch (e) { deps.log(`book token: ${e instanceof Error ? e.message : String(e)}`) }
+  }
+  if (book?.token) return { status: 200, body: { ok: true, book: book.token } }
+  if (book?.booked) return { status: 200, body: { ok: true, booked: book.at ?? true } }
+  return { status: 200, body: { ok: true } }
 }

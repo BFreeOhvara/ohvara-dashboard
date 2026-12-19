@@ -2,13 +2,13 @@
 // Pure helpers only: the page (template/Recruiting1210.jsx, template/WaTeam1210.jsx) and the unit tests share them.
 
 export const STAGES = [
-  ['new', 'New'], ['contacted', 'Contacted'], ['interview', 'Interview'], ['contracting', 'Contracting'],
+  ['new', 'New'], ['booked', 'Call booked'], ['contacted', 'Contacted'], ['interview', 'Interview'], ['contracting', 'Contracting'],
   ['joined', 'Joined'], ['not_fit', 'Not a fit'],
 ]
 const STAGE_WORD = Object.fromEntries(STAGES)
 export const stageWord = s => STAGE_WORD[s] || 'New'
 // Chip colour per stage: new needs someone (warn), in progress (blue), joined (green), not a fit (mute).
-export const stageTone = s => (s === 'new' ? 'warn' : s === 'joined' ? 'green' : s === 'not_fit' ? 'mute' : 'blue')
+export const stageTone = s => (s === 'new' ? 'warn' : s === 'booked' ? 'violet' : s === 'joined' ? 'green' : s === 'not_fit' ? 'mute' : 'blue')
 
 export const PATHS = [['licensed', 'Licensed'], ['getting_licensed', 'Getting licensed'], ['team', 'Leads a team']]
 const PATH_WORD = Object.fromEntries(PATHS)
@@ -36,7 +36,7 @@ export function phoneShown(e) {
 export const phoneMasked = ends => (/^\d{4}$/.test(String(ends || '')) ? `(•••) •••-${ends}` : 'Hidden number')
 
 // Filters: stage ('all' | 'open' | a stage), path ('all' | a path), source ('all' | a sourceKey).
-export const OPEN = new Set(['new', 'contacted', 'interview', 'contracting'])
+export const OPEN = new Set(['new', 'booked', 'contacted', 'interview', 'contracting'])
 export function filterApps(apps = [], { stage = 'open', path = 'all', source = 'all', mine = null } = {}) {
   return (apps || []).filter(a =>
     (stage === 'all' || (stage === 'open' ? OPEN.has(a.stage) : a.stage === stage)) &&

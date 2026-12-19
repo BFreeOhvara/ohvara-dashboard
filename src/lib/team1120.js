@@ -47,6 +47,15 @@ export const teamApi = db => ({
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
   // P1210: the Recruiting tab (applications from saintimperialgroup.com) and the WhatsApp team roster (migration 350).
   recruits: () => rpc(db, 'team_recruits'),
+  // P1211: recruitment calls (migration 351): the leaders' calendar layer, Accept, Request to take it, Accept / Deny,
+  // How did it go, and each leader's recruiting hours.
+  recruitCalls: (from = null, to = null) => rpc(db, 'recruit_calls', { p_from: from, p_to: to }),
+  recruitClaim: id => rpc(db, 'recruit_call_claim', { p_id: id }),
+  recruitAsk: id => rpc(db, 'recruit_call_request', { p_id: id }),
+  recruitAnswer: (requestId, accept) => rpc(db, 'recruit_call_answer', { p_request: requestId, p_accept: accept === true }),
+  recruitOutcome: (id, outcome) => rpc(db, 'recruit_call_outcome', { p_id: id, p_outcome: outcome }),
+  recruitHours: () => rpc(db, 'recruit_hours_mine'),
+  recruitHoursSave: (week, tz) => rpc(db, 'recruit_hours_save', { p_week: week, p_tz: tz }),
   recruitUpdate: (id, { stage = null, note = null, assign = null, unassign = false } = {}) =>
     rpc(db, 'team_recruit_update', { p_id: id, p_stage: stage, p_note: note, p_assign: assign, p_unassign: unassign === true }),
   recruitInvite: id => invoke(db, 'send-agent-invite', { action: 'application', id, approve: true }),

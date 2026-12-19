@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megaphone, MapPin } from 'lucide-react'
+import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megaphone, MapPin, CalendarClock, Settings2 } from 'lucide-react'
 import { Chip, Empty, Avatar, useNote, PillTabs } from './kit'
 import { Select } from './Select'
 import { ago } from '../lib/team1120'
 import { STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, logWords } from '../lib/recruit1210.js'
 import './team1210.css'
+import { RecruitCallDrawer, RecruitHoursDrawer } from './RecruitCall1211'
+import { callForApp, needsTime, ownerLine, nextAction, callWhen } from '../lib/recruitCall1211.js'
 
 // P1210 (Brayden, Dec 18) — the Recruiting tab on the Team page, for every Team Leader of our house team.
 // Everyone who applies on saintimperialgroup.com (licensed, getting licensed, I lead a team) lands here; every leader
@@ -14,13 +16,17 @@ import './team1210.css'
 
 const FILTER_STAGES = [['open', 'Open'], ...STAGES.filter(([k]) => k !== 'not_fit'), ['not_fit', 'Not a fit'], ['all', 'All']]
 
-export default function Recruiting({ api, rec, real, phone = false }) {
+// P1211: `calls` (useRecruitCalls) adds each applicant's booked call (open it to Accept / Request), "Needs a time" for
+// those who didn't book, and the leader's recruiting hours.
+export default function Recruiting({ api, rec, real, phone = false, calls = null }) {
   const note = useNote()
   const [stage, setStage] = useState('open')
   const [path, setPath] = useState('all')
   const [source, setSource] = useState('all')
   const [who, setWho] = useState('all')
   const [busy, setBusy] = useState('')
+  const [rcOpen, setRcOpen] = useState(null)
+  const [hours, setHours] = useState(false)
   const d = rec.data
   if (!d) return <section className="fx-tile t59-sec" data-tab="recruit"><p className="tp-sub">{rec.error || 'Loading…'}</p></section>
   const apps = d.apps || []
@@ -37,7 +43,8 @@ export default function Recruiting({ api, rec, real, phone = false }) {
   return (
     <section className="fx-tile t59-sec t1210" aria-labelledby="t1210-h" data-tab="recruit">
       <header className="fx-tile-h"><span className="tp-grow"><h2 id="t1210-h">Recruiting</h2>
-        <p>Everyone who applied on saintimperialgroup.com. Every Team Leader sees the same list and gets a ping for each new one.</p></span></header>
+        <p>Everyone who applied on saintimperialgroup.com. Every Team Leader sees the same list and gets a ping for each new one.</p></span>
+        {calls?.data?.leader && <span className="rc11-head"><button type="button" className="fx-pillbtn" data-rc-hours onClick={() => setHours(true)}><Settings2 size={14} aria-hidden="true" />Your call hours</button></span>}</header>
 
       <PillTabs label="Stage" className="fx-ptabs t1210-stages" itemClass="fx-ptab" value={stage} onChange={setStage}
         items={FILTER_STAGES.map(([key, label]) => ({ key, label, ...(counts[key] ? { count: counts[key] } : null) }))} />
@@ -53,23 +60,28 @@ export default function Recruiting({ api, rec, real, phone = false }) {
       {apps.length === 0 ? <Empty title="No applications yet" sub="When someone applies on saintimperialgroup.com they show up here, and every Team Leader gets a ping." />
         : shown.length === 0 ? <Empty title="Nobody here" sub="No application matches these filters." />
           : <ul className="t1210-list">{shown.map(a => (
-            <RecruitCard key={a.id} a={a} me={d.me} leaders={leaders} busy={busy} phone={phone}
+            <RecruitCard key={a.id} a={a} me={d.me} leaders={leaders} busy={busy} phone={phone} calls={calls} onCall={setRcOpen}
               onStage={s => run(`s:${a.id}`, () => api.recruitUpdate(a.id, { stage: s }), `${a.first} is ${stageWord(s)}`)}
               onAssign={id => run(`a:${a.id}`, () => api.recruitUpdate(a.id, id ? { assign: id } : { unassign: true }),
                 id ? `${(d.leaders || []).find(l => l.id === id)?.name || 'They'}${id === d.me ? ' (you)' : ''} handling ${a.first}` : `Nobody handling ${a.first}`)}
               onNote={t => run(`n:${a.id}`, () => api.recruitUpdate(a.id, { note: t }), 'Note saved')}
               onInvite={() => run(`i:${a.id}`, () => api.recruitInvite(a.id), `Invite emailed to ${a.first}`)} />
           ))}</ul>}
+      {calls && <RecruitCallDrawer id={rcOpen} rc={calls} onClose={() => { setRcOpen(null); rec.reload() }} />}
+      {calls?.data?.leader && <RecruitHoursDrawer open={hours} onClose={() => setHours(false)} rc={calls} />}
     </section>
   )
 }
 
-function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite }) {
+function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite, calls, onCall }) {
   const [text, setText] = useState('')
   const tel = String(a.phone || '').replace(/[^\d+]/g, '')
   const src = sourceOf(a)
   const years = yearsWord(a.years)
   const lines = String(a.note || '').split('\n').filter(l => !/^Team builder:/i.test(l)).join(' ').trim()
+  const call = calls ? callForApp(calls.data?.calls, a.id) : null
+  const cme = calls?.data?.me
+  const act = call ? nextAction(call, cme, calls.now) : 'none'
   return (
     <li className={`t1210-card is-${a.stage}`} data-app={a.id} data-stage={a.stage}>
       <div className="t1210-top">
@@ -78,7 +90,7 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
           <b>{a.name}</b>
           <small><MapPin size={11} aria-hidden="true" />{a.state}{years ? ` · ${years}` : ''} · {ago(a.at)}</small>
         </span>
-        <span className="t1210-chips"><Chip tone={stageTone(a.stage)}>{stageWord(a.stage)}</Chip><Chip tone={a.path === 'team' ? 'teal' : 'mute'}>{pathWord(a.path, a.licensed)}</Chip></span>
+        <span className="t1210-chips"><Chip tone={stageTone(a.stage)}>{stageWord(a.stage)}</Chip>{calls && needsTime(a, call) && <Chip tone="warn">Needs a time</Chip>}<Chip tone={a.path === 'team' ? 'teal' : 'mute'}>{pathWord(a.path, a.licensed)}</Chip></span>
       </div>
 
       <div className="t1210-reach">
@@ -87,6 +99,16 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
         <a className="fx-pillbtn t1210-mail" href={`mailto:${a.email}`} aria-label={`Email ${a.first} at ${a.email}`}><Mail size={13} aria-hidden="true" /><span>{a.email}</span></a>
       </div>
 
+      {call && (
+        <div className="rc11-line" data-rc-line={call.id}>
+          <button type="button" className="rc11-open" onClick={() => onCall(call.id)} aria-label={`Open the recruitment call with ${a.name}`}>
+            <CalendarClock size={14} aria-hidden="true" /><b>Call {callWhen(call.at)}</b><span>· {ownerLine(call, cme)}</span></button>
+          {calls.data?.leader && act === 'accept' && <button type="button" className="fx-pillbtn" onClick={() => onCall(call.id)}>Accept</button>}
+          {calls.data?.leader && act === 'request' && <button type="button" className="fx-pillbtn" onClick={() => onCall(call.id)}>Request it</button>}
+          {calls.data?.leader && (act === 'answer' || act === 'outcome') && <button type="button" className="fx-pillbtn" onClick={() => onCall(call.id)}>{act === 'answer' ? 'Answer' : 'How did it go?'}</button>}
+          {!calls.data?.leader && !call.owner_id && <Chip tone="warn">Unclaimed</Chip>}
+        </div>
+      )}
       <p className="t1210-src" data-source={a.utm?.source || 'website'}><Megaphone size={12} aria-hidden="true" />{src}{a.utm?.content ? ` · ${a.utm.content}` : ''}{a.utm?.landing ? ` · landed on ${a.utm.landing}` : ''}</p>
       {lines ? <p className="t1210-note">“{lines}”</p> : null}
 

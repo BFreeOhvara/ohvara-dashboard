@@ -10,6 +10,7 @@ import { Applications } from '../../template/Team1120'
 import { SAMPLE_TEAM_API } from '../../template/useTeamPage'
 import Recruiting from '../../template/Recruiting1210'
 import { useRecruits } from '../../template/useRecruits1210'
+import { useRecruitCallsWith, SAMPLE_RECRUIT_API } from '../../template/recruitCalls1211'
 import WaTeam from '../../template/WaTeam1210'
 import '../../template/team1120.css'
 
@@ -62,15 +63,18 @@ export function JoinRequests() {
 
 // P1210: Brayden sees what our Team Leaders see: the WhatsApp team (everyone posting deals, account or not, and who
 // still needs a name) and Recruiting (applications from saintimperialgroup.com, stages, who's handling it).
+// P1211: the admin sees the calls (and which are unclaimed) but doesn't take them: leaders decide.
+const ADMIN_SAMPLE_CALLS = { ...SAMPLE_RECRUIT_API, async recruitCalls() { return { ...(await SAMPLE_RECRUIT_API.recruitCalls()), me: 'admin', admin: true, leader: false } } }
 export function OurTeamTracking() {
   const real = useAdmSource() === 'real'
   const tapi = real ? api : SAMPLE_TEAM_API
   const rec = useRecruits(tapi, true)
+  const rcalls = useRecruitCallsWith(real ? api : ADMIN_SAMPLE_CALLS, real, true) // P1211: calls + Unclaimed warnings
   return <>
     <WaTeam api={tapi} real={real} />
     <details className="fx-tile adm-tools-d" data-admin-recruiting>
       <summary>Recruiting{rec.badge ? ` · ${rec.badge} new` : ''}</summary>
-      <Recruiting api={tapi} rec={rec} real={real} />
+      <Recruiting api={tapi} rec={rec} real={real} calls={rcalls} />
     </details>
   </>
 }

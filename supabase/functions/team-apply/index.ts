@@ -5,7 +5,8 @@
 //
 //   POST { first, last, email, phone, state (2 letters), licensed (bool), years, note?, source?, turnstile,
 //          path? ('licensed' | 'getting_licensed' | 'team'), utm? { source, medium, campaign, content, term, landing, referrer } }
-//     → { ok: true }   saved as a team application on our house team (migration 327, team_application_add), which
+//     → { ok: true, book?: token, booked?: at }   P1211: book = their private link to pick a call time (recruit-call);
+//                      booked = they already have a call. Then: saved as a team application on our house team (migration 327, team_application_add), which
 //                      alerts every Team Leader (P1210) and every admin (bell + push + email). Over the limits: same answer, not saved.
 //     → { error } 400  a field is missing or wrong, or the Turnstile check failed
 // TURNSTILE_SECRET (already set for sign-up): every application must pass the Turnstile check.
@@ -42,6 +43,11 @@ const deps: Deps = {
     })
     if (error) throw new Error(error.message)
     return data as { ok: boolean; again?: boolean }
+  },
+  async bookToken(email) {
+    const { data, error } = await db.rpc('recruit_book_token', { p_email: email })  // P1211 (migration 351)
+    if (error) throw new Error(error.message)
+    return data as { token?: string; booked?: boolean; at?: string }
   },
   log: m => console.error('[team-apply]', m),
 }

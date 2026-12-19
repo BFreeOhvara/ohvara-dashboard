@@ -134,6 +134,15 @@ export function recruitText(a = {}) {
   return `📥 **New applicant:** ${name}${st} · ${path}${lic}${from}. In the portal: Team › Recruiting.`
 }
 
+// P1211: a recruitment call booked on saintimperialgroup.com → one line in leaders-chat (no phone / email).
+export function callText(c = {}) {
+  const name = md(c.name).slice(0, 80) || 'Someone'
+  const st = /^[A-Z]{2}$/.test(String(c.state || '')) ? ` (${c.state})` : ''
+  const path = PATH_WORD[c.path] || (c.licensed ? 'Licensed' : 'Getting licensed')
+  const when = md(c.when).slice(0, 60)
+  return `📅 **Recruitment call booked:** ${name}${st} · ${path}${when ? ` · ${when}` : ''}. First leader to accept it in the portal gets it: Calendar › Recruiting.`
+}
+
 export function nameReply(r) {
   if (!r) return null
   if (r.state === 'saved') {

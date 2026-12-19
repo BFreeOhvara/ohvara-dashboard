@@ -43,3 +43,11 @@ test('recruitText: name, state, path, source; no phone / email; markdown made sa
   const t = recruitText({ name: 'X Y', phone: '+15125550101', email: 'x@y.co', source: '/leaders' })
   assert.ok(!t.includes('5550101') && !t.includes('@'))
 })
+
+import { callText } from '../src/pure.js'
+test('callText (P1211): name, state, path, time; no phone / email', () => {
+  assert.equal(callText({ name: 'Maria Lopez', state: 'TX', path: 'licensed', when: 'Sat, Dec 19 at 2:30 PM CT', phone: '+15125550101', email: 'm@x.co' }),
+    '📅 **Recruitment call booked:** Maria Lopez (TX) · Licensed · Sat, Dec 19 at 2:30 PM CT. First leader to accept it in the portal gets it: Calendar › Recruiting.')
+  const t = callText({ name: 'X *Y*', phone: '+15125550101', email: 'x@y.co' })
+  assert.ok(!t.includes('5550101') && !t.includes('@') && !t.includes('*Y*'))
+})
