@@ -3,6 +3,7 @@
 // Pure math, no React. Rules are state_call_rules rows (my_dialer_hours, migration 312); every time is shown in the
 // agent's own zone. The server enforces the same rules (call_window_ok); this only says them out loud.
 import { zonedTimeToUtcIso, zonedDateStr } from './timezones.js'
+import { US_STATES } from './usStates.js'
 
 export const ZONES = [
   { key: 'eastern', label: 'Eastern', tz: 'America/New_York' },
@@ -120,4 +121,41 @@ export function nextOpenWords(hours, rows, nowMs, agentTz) {
 export function nobodyLine(hours, rows, nowMs, agentTz) {
   const w = nextOpenWords(hours, rows, nowMs, agentTz)
   return `No one on your list can be called right now.${w ? ` ${w}.` : ''}`
+}
+
+// P1011 (Brayden, Dec 19) — with nobody ready, name the next person and why it isn't now, in that lead's own state
+// and day: "Robot Tester can be called at 10:00 AM CT." / "Texas calls run 9:00 AM–9:00 PM on Saturdays, and part of
+// Texas is on Mountain time, so 9:00 AM there is 10:00 AM your time." next = dialer-call next_up:
+// { name, state, at (ISO), called_today }. null when it can't say (the page falls back to nextOpenWords).
+const ABBR = { eastern: 'ET', central: 'CT', mountain: 'MT', pacific: 'PT' }
+const clock = t => { const [h, m] = hm(t).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+export function nextPersonWords(next, rules, nowMs, agentTz) {
+  const when = next?.at ? Date.parse(next.at) : NaN
+  if (!next?.name || !Number.isFinite(when) || when <= nowMs) return null
+  const mine = ABBR[rowOf(agentTz)]
+  const today = zonedDateStr(nowMs, agentTz), day = zonedDateStr(when, agentTz)
+  const tomorrow = zonedDateStr(Date.parse(`${today}T12:00:00Z`) + 86_400_000, 'UTC')
+  const dayWord = day === today ? '' : day === tomorrow ? 'tomorrow ' : `${new Date(when).toLocaleDateString('en-US', { weekday: 'long', timeZone: agentTz })} `
+  const line = `${next.name} can be called ${dayWord}at ${fmtTime(when, agentTz)}${mine ? ` ${mine}` : ''}`
+  if (next.called_today) return { when: line, why: `${next.name} was already called today. Each lead gets one try a day.` }
+  const r = (rules?.length ? rules : DEFAULT_RULES).find(x => x.state === next.state)
+  if (!r) return { when: line, why: null }
+  const st = US_STATES.find(x => x.code === r.state)?.name || r.state
+  // The zone whose opening sets the time: the one whose start is latest on that day (call_window_ok needs them all).
+  let bind = null
+  for (const t of r.tz || []) {
+    const d = zonedDateStr(when, t), [a] = hoursOn(r, d)
+    const ms = at(d, a, t)
+    if (!bind || ms > bind.ms) bind = { tz: t, ms, date: d }
+  }
+  if (!bind) return { when: line, why: null }
+  const [a, b] = hoursOn(r, bind.date)
+  const wd = new Date(`${bind.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+  const base = `${st} calls run ${clock(a)}–${clock(b)} on ${wd}s`
+  const zone = ZONES.find(z => z.key === rowOf(bind.tz))?.label
+  const otherZone = zone && rowOf(bind.tz) !== rowOf(agentTz)
+  const sets = Math.abs(bind.ms - when) < 60_000   // that zone's opening is the time we said
+  const why = otherZone && sets && (r.tz || []).length > 1 ? `${base}, and part of ${st} is on ${zone} time, so ${clock(a)} there is ${fmtTime(when, agentTz)} your time.`
+    : otherZone ? `${base}, ${zone} time.` : `${base}.`
+  return { when: line, why }
 }

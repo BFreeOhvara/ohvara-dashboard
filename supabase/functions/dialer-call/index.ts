@@ -20,6 +20,10 @@ const cors = {
 }
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
+// P1011 (Dec 19): my_dialer and my_dialer_hours run as the signed-in agent (they read auth.uid()).
+const asAgent = (jwt: string) => createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: `Bearer ${jwt}` } } })
+const CALLABLE = ['queued', 'texting', 'link_sent', 'no_answer']
+
 const store: CallStore = {
   async rpc(fn, args) {
     const { data, error } = await admin.rpc(fn, args)
@@ -61,6 +65,33 @@ const store: CallStore = {
   },
 }
 
+async function readyNowFor(jwt: string) {
+  const { data, error } = await asAgent(jwt).rpc('my_dialer')
+  return error || typeof data?.ready !== 'number' ? null : data.ready
+}
+// The next person: my_dialer_hours gives the state and time; the name is the first one in that state still to call,
+// not-called-today first (they open sooner than anyone already called today).
+async function nextUpFor(jwt: string, agent: string) {
+  const { data: h } = await asAgent(jwt).rpc('my_dialer_hours')
+  if (!h?.next_open || !h?.next_state) return null
+  const { data: st } = await admin.from('dialer_settings').select('max_tries').eq('id', true).maybeSingle()
+  const { data: lists } = await admin.from('reactivation_lists').select('id').eq('agent_id', agent).eq('status', 'working').in('mode', ['dialer', 'both'])
+  const ids = (lists || []).map((l: { id: string }) => l.id)
+  if (!ids.length) return null
+  const { data: rows } = await admin.from('reactivation_contacts').select('first_name, last_name, state, dial_last_at, created_at')
+    .in('list_id', ids).eq('state', h.next_state).in('status', CALLABLE).is('spoken_at', null).lt('dial_tries', st?.max_tries ?? 3)
+    .order('created_at', { ascending: true }).limit(200)
+  const { data: rule } = await admin.from('state_call_rules').select('tz').eq('state', h.next_state).maybeSingle()
+  const tz = rule?.tz?.[0] || 'America/New_York'
+  const day = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: tz })
+  const today = day(Date.now())
+  const called = (r: { dial_last_at: string | null }) => !!r.dial_last_at && day(Date.parse(r.dial_last_at)) >= today
+  const pick = (rows || []).find((r: { dial_last_at: string | null }) => !called(r)) || (rows || [])[0]
+  if (!pick) return null
+  const name = [pick.first_name, pick.last_name].filter(Boolean).join(' ').trim() || 'Your next lead'
+  return { name, state: h.next_state, at: h.next_open, called_today: called(pick) }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
@@ -73,8 +104,10 @@ Deno.serve(async req => {
   if (!SID || !TOKEN) return json({ error: 'Calling isn’t set up yet.', code: 'not_configured' }, 503)
   let body: any = {}
   try { body = await req.json() } catch { return json({ error: 'Bad JSON' }, 400) }
+  // Per request: these two run as this agent.
+  const mine: CallStore = { ...store, readyNow: () => readyNowFor(jwt), nextUp: a => nextUpFor(jwt, a) }
   try {
-    return json(await callAction(store, twilioClient(SID, TOKEN), { voiceUrl: `${SUPABASE_URL}/functions/v1/dialer-voice` }, me, body))
+    return json(await callAction(mine, twilioClient(SID, TOKEN), { voiceUrl: `${SUPABASE_URL}/functions/v1/dialer-voice` }, me, body))
   } catch (e) {
     if (e instanceof Refusal) return json({ error: e.message, code: e.code }, e.status)
     console.error('dialer-call', (e as Error).message)

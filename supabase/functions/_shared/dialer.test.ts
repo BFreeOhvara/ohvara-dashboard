@@ -270,3 +270,27 @@ test('stop never saves a result; pending returns the call still owing one, with 
   assert.deepEqual(r, { ok: true, next: { dialing: false, reason: 'ended' } })
   assert.equal(late.calls.some(c => c.fn === 'dialer_claim_next'), false)
 })
+
+// P1011 (Dec 19): nobody callable this minute: Start refuses before ringing the agent's phone. next_up is read-only.
+test('start with nobody ready rings no one and opens no session', async () => {
+  const f = fakes({ dialer_session_open: { ok: true, session_id: S, cell: '+15125550101', from: '+15125550199' } })
+  f.store.readyNow = async () => 0
+  await assert.rejects(callAction(f.store, f.twilio, env, ME, { action: 'start' }), (e: Refusal) => e.code === 'nobody_ready' && e.status === 409)
+  assert.equal(f.rest.length, 0)
+  assert.equal(f.calls.some(c => c.fn === 'dialer_session_open'), false)
+  // Someone ready (or the count unknown): starts as before.
+  for (const n of [1, null]) {
+    const g = fakes({ dialer_session_open: { ok: true, session_id: S, cell: '+15125550101', from: '+15125550199' } })
+    g.store.readyNow = async () => n
+    const r = await callAction(g.store, g.twilio, env, ME, { action: 'start' })
+    assert.equal(r.ok, true)
+    assert.equal(g.rest.length, 1)
+  }
+})
+
+test('next_up returns the next person and needs no session', async () => {
+  const f = fakes({})
+  f.store.nextUp = async me => (me === ME ? { name: 'Robot Tester', state: 'TX', at: '2026-12-19T16:00:00Z', called_today: false } : null)
+  assert.deepEqual(await callAction(f.store, f.twilio, env, ME, { action: 'next_up' }), { ok: true, next: { name: 'Robot Tester', state: 'TX', at: '2026-12-19T16:00:00Z', called_today: false } })
+  assert.equal(f.rest.length, 0)
+})

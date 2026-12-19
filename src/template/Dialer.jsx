@@ -423,13 +423,21 @@ export default function DialerPage({ phone = false }) {
                 {missed && !app && <p className="bi-err" role="alert" data-testid="dialer-no-press"><TriangleAlert size={15} aria-hidden="true" />{NO_PRESS}</p>}
                 {/* P1172: one Dialer per account: starting it on another device stopped this one */}
                 {d.taken_over && <p className="bi-err" role="alert" data-testid="dialer-taken"><TriangleAlert size={15} aria-hidden="true" />{TAKEN_OVER}</p>}
-                {!block && d.ready === 0 && <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>}
+                {/* P1011 (Dec 19): nobody callable: Start stays off and this names who's next, when, and why (their
+                    state's hours that day), so it never reads against the Calling hours panel. */}
+                {!block && d.ready === 0 && (z.nextPerson ? (
+                  <div className="dl-nobody" role="status" data-testid="dialer-next-up">
+                    <p className="dl-nobody-when">{z.nextPerson.when}.</p>
+                    {z.nextPerson.why && <p className="dl-nobody-why">{z.nextPerson.why}</p>}
+                  </div>
+                ) : <p className="dl-nobody" role="status">No one on your list can be called right now.{z.nextOpen ? ` ${z.nextOpen}.` : ''}</p>)}
                 {block && block !== NO_CELL && <p className="bi-err" role="status"><TriangleAlert size={15} aria-hidden="true" />{block}</p>}
                 <div className="dl-go-row">
-                  <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || busy === 'start'} onClick={start}>
+                  <button type="button" className="tp-primary fx-accent dl-go" disabled={!!block || ready === 0 || busy === 'start'} onClick={start}>
                     {via === 'app' ? <Smartphone size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}{busy === 'start' ? 'Starting…' : 'Start dialing'}
                   </button>
                   <p className="dl-fine">{block === NO_CELL ? (onFile ? 'Verify your number first' : 'Connect your number first')
+                    : ready === 0 ? 'Start dialing turns on when someone can be called. We won’t ring your phone before then.'
                     : via === 'app' ? 'Your phone dials in and we connect you. You don’t answer anything.' : DESKTOP_HINT(d.cell ? shown(d.cell) : '')}</p>
                 </div>
               </div>

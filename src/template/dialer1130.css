@@ -92,6 +92,10 @@
 .dl-go:disabled { box-shadow: none; }
 .dl-nobody { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--ov-mid);
   background: color-mix(in srgb, var(--ov-mute) 10%, var(--bg-surface)); }
+/* P1011 (Dec 19): who's next, then why (their state's hours that day). */
+.dl-nobody p { margin: 0; }
+.dl-nobody .dl-nobody-when { color: var(--ov-hi); font-weight: 600; }
+.dl-nobody .dl-nobody-why { margin-top: 4px; }
 
 /* Hours used, as a ring, at the foot of the hero */
 .dl-meter { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--ov-hi) 9%, transparent); min-width: 0; }

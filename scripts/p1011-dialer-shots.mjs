@@ -97,6 +97,26 @@ for (const theme of ['dark', 'light']) {
   ok('phone: no page errors', errors.length === 0, errors.join(' | '))
   await page.close()
 }
+// 6. P1011 (Dec 19): nobody ready: Start is off, the line names who's next, when and why.
+for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true]]) {
+  const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 860 } })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(t => { try { localStorage.setItem('ohvara-theme', t) } catch { /* */ } }, theme)
+  await page.route('https://mock.supabase.co/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('/auth/') ? '{}' : '[]' }))
+  await page.goto(base + '/template/leads?tab=dialer&dialer=wait', { waitUntil: 'networkidle' })
+  await page.locator('[data-testid=dialer-next-up]').waitFor({ timeout: 15000 })
+  const st = await page.evaluate(() => ({
+    off: document.querySelector('.dl-go')?.disabled,
+    when: document.querySelector('.dl-nobody-when')?.textContent,
+    why: document.querySelector('.dl-nobody-why')?.textContent,
+  }))
+  ok(`${theme}${phone ? ' phone' : ''}: nobody ready: Start is off and the line names the next person`, st.off === true && /^Marcus Webb can be called .*at \d/.test(st.when || '') && /^Texas calls run 9:00 AM–9:00 PM on \w+days/.test(st.why || ''), JSON.stringify(st))
+  await page.waitForTimeout(400)
+  await shot(page, `7-nobody-ready-${theme}${phone ? '-phone' : ''}`)
+  ok(`${theme}${phone ? ' phone' : ''} nobody ready: no page errors`, errors.length === 0, errors.join(' | '))
+  await page.close()
+}
 await browser.close(); await server.close()
 console.log(fails ? `${fails} FAILED` : 'ALL PASS')
 process.exit(fails ? 1 : 0)

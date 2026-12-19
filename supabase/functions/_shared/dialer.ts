@@ -182,6 +182,7 @@ export const WORDS: Record<string, string> = {
   already_on: 'Your Dialer is already on.',
   not_on: 'Your Dialer isn’t on.',
   ring_failed: 'We couldn’t ring your cell. Check the number in Settings and try again.',
+  nobody_ready: 'No one can be called right now, so we didn’t ring your phone.',
 }
 export class Refusal extends Error {
   status: number
@@ -196,6 +197,10 @@ export type CallStore = DialerStore & {
   // P1011: one Dialer call (its owner, state and Twilio sid), and the agent's last answered call with no result yet.
   callOf?(id: string): Promise<{ id: string; agent_id: string; status: string; call_sid: string | null; outcome: string | null } | null>
   pending?(agent: string): Promise<Record<string, unknown> | null>
+  // P1011 (Dec 19): how many can be called this minute (my_dialer's ready, null when it can't tell), and the next
+  // person when nobody can: { name, state, at, called_today }.
+  readyNow?(agent: string): Promise<number | null>
+  nextUp?(agent: string): Promise<Record<string, unknown> | null>
 }
 export const OUTCOMES = ['no_answer', 'follow_up', 'not_interested', 'sold']
 
@@ -205,6 +210,8 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
     // P1143: the headset mode is gone; on a computer we always ring the verified cell ('browser' reads as desktop).
     const via = body?.via === 'app' ? 'app' : 'desktop'
     if (!(await store.voiceLive())) refuse('calling_off')
+    // P1011 (Dec 19): nobody callable this minute: don't ring the agent's phone only to say so.
+    if (store.readyNow && (await store.readyNow(me).catch(() => null)) === 0) refuse('nobody_ready')
     let o = await store.rpc('dialer_session_open', { p_agent: me, p_via: via })
     // P1172: one Dialer per account. Running on another device: that one stops (its calls hang up, it is told
     // 'taken_over' through my_dialer_end_reason) and this one starts.
@@ -230,6 +237,8 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
   // P1011: the last call a person answered that still has no result (its session ended: Stop, or the agent hung up).
   // The Dialer page asks for that result before anything else. Read-only.
   if (action === 'pending') return { ok: true, call: store.pending ? await store.pending(me) : null }
+  // P1011 (Dec 19): who is next and when, for the "nobody ready" line. Read-only.
+  if (action === 'next_up') return { ok: true, next: store.nextUp ? await store.nextUp(me) : null }
 
   const sid = String(body?.session_id || '')
   if (!UUID.test(sid)) throw new Refusal('session_id required', 400, 'bad_request')

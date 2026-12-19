@@ -76,3 +76,30 @@ test('Dialer page: one pop-up that can\'t be closed, End call, Stop dialing asks
   assert.match(kit, /if \(!open \|\| locked\) return undefined/)
   assert.match(kit, /\{!locked && <button type="button" className="fx-x"/)
 })
+
+// P1011 (Brayden, Dec 19): 0 ready = Start is off and the page names who's next, when, and why in that lead's state
+// and day (Texas runs on Central and Mountain time, so 9 AM in El Paso is 10 AM Central).
+import { nextPersonWords } from './lib/callZones.js'
+test('who is next, when, and why: the lead\'s own state and day', () => {
+  const sat930 = Date.parse('2026-12-19T15:30:00Z') // Saturday 9:30 AM Central
+  const tx = nextPersonWords({ name: 'Robot Tester', state: 'TX', at: '2026-12-19T16:00:00Z' }, null, sat930, 'America/Chicago')
+  assert.equal(tx.when, 'Robot Tester can be called at 10:00 AM CT')
+  assert.equal(tx.why, 'Texas calls run 9:00 AM–9:00 PM on Saturdays, and part of Texas is on Mountain time, so 9:00 AM there is 10:00 AM your time.')
+  const sun = nextPersonWords({ name: 'Robot Tester', state: 'TX', at: '2026-12-20T19:00:00Z' }, null, Date.parse('2026-12-20T16:00:00Z'), 'America/Chicago')
+  assert.equal(sun.when, 'Robot Tester can be called at 1:00 PM CT')
+  assert.match(sun.why, /^Texas calls run 12:00 PM–9:00 PM on Sundays, and part of Texas is on Mountain time, so 12:00 PM there is 1:00 PM your time\.$/)
+  const ca = nextPersonWords({ name: 'Ann Lee', state: 'CA', at: '2026-12-19T16:00:00Z' }, null, Date.parse('2026-12-19T13:00:00Z'), 'America/Chicago')
+  assert.equal(ca.why, 'California calls run 8:00 AM–9:00 PM on Saturdays, Pacific time.')
+  const again = nextPersonWords({ name: 'Ann Lee', state: 'OH', at: '2026-12-20T13:00:00Z', called_today: true }, null, sat930, 'America/Chicago')
+  assert.equal(again.when, 'Ann Lee can be called tomorrow at 7:00 AM CT')
+  assert.equal(again.why, 'Ann Lee was already called today. Each lead gets one try a day.')
+  assert.equal(nextPersonWords(null, null, sat930, 'America/Chicago'), null)
+  assert.equal(nextPersonWords({ name: 'X', state: 'TX', at: '2026-12-19T15:00:00Z' }, null, sat930, 'America/Chicago'), null) // already past
+})
+
+test('Dialer page: Start is off with nobody ready, and the next-up line replaces the generic one', () => {
+  const src = read('./template/Dialer.jsx')
+  assert.match(src, /disabled=\{!!block \|\| ready === 0 \|\| busy === 'start'\}/)
+  assert.match(src, /data-testid="dialer-next-up"/)
+  assert.match(read('./template/useZones.js'), /nextPerson: ready === 0 \? nextPersonWords\(next, hours\?\.rules, now, tz\) : null/)
+})

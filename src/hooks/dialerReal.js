@@ -96,4 +96,9 @@ export const REAL_DIALER = {
     return error ? null : data?.call || null
   },
   result: (c, outcome) => call({ action: 'next', session_id: c.session_id || sessionId, call_id: c.call_id, outcome }),
+  // P1011 (Dec 19): with nobody ready, who is next and when ({ name, state, at, called_today } or null).
+  async nextUp() {
+    const { data, error } = await supabase.functions.invoke('dialer-call', { body: { action: 'next_up' } })
+    return error ? null : data?.next || null
+  },
 }

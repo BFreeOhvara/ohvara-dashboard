@@ -6,6 +6,7 @@
 // Sample: nobody is called and nothing is charged. A session plays out on timers: your phone connects, one machine is
 // skipped, then someone picks up. ?dialer=none = no add-on yet; ?dialer=80 / ?dialer=100 = the usage warnings.
 import { DEFAULT_RULES } from '../lib/callZones.js'
+import { zonedTimeToUtcIso } from '../lib/timezones.js'
 import { useSyncExternalStore } from 'react'
 import { sampleListModes } from './reactivation.js'
 import { sampleCell, subscribeSampleCell } from './deedstone.js'
@@ -26,6 +27,8 @@ const PEOPLE = [
   { name: 'Grant Fuller', state: 'GA', age: 47, mortgage_cents: 26000000, lead_type: 'mortgage_protection', lead_date: '2024-01', source: 'Web form', phone: '(404) 555-0119' },
 ]
 const NONE = q() === 'none'
+// P1011: ?dialer=wait = nobody callable yet (the first person's state opens later today).
+const WAIT = q() === 'wait'
 const used = q() === '100' ? 1520 : q() === '80' ? 1230 : 645
 let state = {
   live: true,
@@ -38,7 +41,7 @@ let state = {
   usage: { minutes: NONE ? 0 : used, included: 1500, pct: NONE ? 0 : Math.round(used / 15) },
   texts: { sent: 0, included: 2000, pct: 0 },
   cell: '(512) 555-0101',
-  session: null, call: null, lines: [], ready: PEOPLE.length,
+  session: null, call: null, lines: [], ready: WAIT ? 0 : PEOPLE.length,
   campaigns: [],
   today: { dials: 0, connects: 0, talk_secs: 0, sold: 0 },
   month: { dials: 214, connects: 37, talk_secs: 21960, sold: 4 },
@@ -90,7 +93,15 @@ export const SAMPLE_DIALER = {
     put({ subscription: { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
     texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(today),
     period_start: iso(today), period_end: iso(new Date(today.getTime() + 7 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 }, texts: { sent: 0, included: 2000, pct: 0 } }); return { status: 'active', sample: true } },
-  async hours() { return { rules: DEFAULT_RULES } }, // P1136: the seeded calling rules; the next-open time comes from the panel
+  async hours() { return { rules: DEFAULT_RULES } },
+  // P1011: the next person when nobody's ready: Marcus Webb (TX), when Texas next opens (9 AM in El Paso's time).
+  async nextUp() {
+    if (state.ready) return null
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' })
+    let at = Date.parse(zonedTimeToUtcIso(`${day}T09:00`, 'America/Denver'))
+    if (at <= Date.now()) at += 86_400_000
+    return { name: PEOPLE[0].name, state: 'TX', at: new Date(at).toISOString(), called_today: false }
+  }, // P1136: the seeded calling rules; the next-open time comes from the panel
   async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
   async start(via = 'desktop') {
     clear(); idx = 0
