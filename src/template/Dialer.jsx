@@ -163,21 +163,16 @@ function Offer({ d, rx }) {
       <header><PhoneCall size={18} aria-hidden="true" /><b>{PLAN_NAME}</b>{(p.team || p.agency) && <Chip tone="sage">Team price</Chip>}</header>
       <p className="dl-big"><span className="tp-money">{money0(weekCents(p))}</span><small>/week</small></p>
       <p>Turn your leads on and we call them for you, two at a time. Machines and no-answers are skipped. The first person who picks up is on the line with you, their details on your screen. No typing numbers.</p>
-      <ul className="dl-list">
-        <li>{includesLine(p)}. Resets every week, unused time doesn’t roll over</li>
-        <li>{extraLine(p)}, added to that week’s charge</li>
-        <li>Uploading your own leads is included</li>
-        {!d.texting_live && <li>{TEXTS_SOON}. Until then only the Dialer works</li>}
-        <li>No setup fee. Cancel any time</li>
-      </ul>
-      {/* P1011 (Brayden, Dec 19): one row under the list: the small lines on the left, Start on the right (the phone
-          stacks them, Start first). */}
-      <div className="dl-go">
-        <span className="dl-go-l">
-          {isNativeApp() && <small className="dl-fine">{NATIVE_BILLING_TEXT}</small>}
-          {!isNativeApp() && !d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
-          {!isNativeApp() && <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>}
-        </span>
+      {/* P1011 (Brayden, Dec 19): Start sits above the line under the list, on the right of the list; the two small
+          lines sit under that line on the right (the phone stacks: list, Start full width, then the lines). */}
+      <div className="dl-mid">
+        <ul className="dl-list">
+          <li>{includesLine(p)}. Resets every week, unused time doesn’t roll over</li>
+          <li>{extraLine(p)}, added to that week’s charge</li>
+          <li>Uploading your own leads is included</li>
+          {!d.texting_live && <li>{TEXTS_SOON}. Until then only the Dialer works</li>}
+          <li>No setup fee. Cancel any time</li>
+        </ul>
       {isNativeApp()
         ? <button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button>
         : step && !direct
@@ -190,6 +185,11 @@ function Offer({ d, rx }) {
             </div>
           : <button type="button" className="tp-primary fx-accent" disabled={paying} onClick={open} data-testid="dialer-start">{paying ? 'Opening the payment window…' : `Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
       </div>
+      <span className="dl-go-l">
+          {isNativeApp() && <small className="dl-fine">{NATIVE_BILLING_TEXT}</small>}
+          {!isNativeApp() && !d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
+          {!isNativeApp() && <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>}
+      </span>
       {err && <p className="ds-err" role="alert" data-testid="dialer-offer-err">{err}</p>}
     </section>
   )

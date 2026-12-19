@@ -41,6 +41,7 @@
 .pw-two > .pw-done { grid-column: 1 / -1; }
 .pw-l, .pw-r { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pw-two .pw-sum { gap: 10px; padding: 18px; }
+.tp .pw-two .pw-pay { margin-top: 10px; } /* a little room under Stripe's fields */
 .pw-pts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pw-pts li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--ov-mid); }
 .pw-pts li svg { flex: none; margin-top: 2px; color: var(--accent); }

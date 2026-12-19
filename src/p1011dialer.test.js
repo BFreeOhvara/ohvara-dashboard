@@ -153,9 +153,10 @@ test('P1011: Dialer tab stays stacked (verify on top, plan card under it); Start
   const css = readFileSync(new URL('./template/dialer1130.css', import.meta.url), 'utf8')
   assert.match(src, /\{!d\.cell && !has && <ConnectCell onFile=\{onFile\} onDone=\{refresh\} \/>\}\s*\{!has \? <Offer d=\{d\} rx=\{rx\} \/>/)
   assert.doesNotMatch(src + css, /dl-buy/)
-  // one row right under the list: the small lines on the left, Start on the right
-  assert.match(src, /<\/ul>\s*\{\/\*[^]*?\*\/\}\s*<div className="dl-go">\s*<span className="dl-go-l">/)
-  assert.match(css, /\.dl-go \{ display: flex; align-items: center; justify-content: space-between;/)
+  // Start above the line under the list (in the list's row, on the right); the small lines under that line, right
+  assert.match(src, /<div className="dl-mid">\s*<ul className="dl-list">[^]*?<\/ul>[^]*?data-testid="dialer-start"[^]*?<\/div>\s*<span className="dl-go-l">/)
+  assert.match(css, /\.dl-mid > \.dl-list \{ flex: 1 1 auto; min-width: 0; padding: 0; border: 0; \}/)
+  assert.match(css, /\.dl-go-l \{[^}]*align-items: flex-end;[^}]*min-height: 52px; text-align: right; \}/)
 })
 
 test('P1011: the window lists the charge words as points without the title', async () => {
