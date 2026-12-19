@@ -43,8 +43,9 @@ let state = {
   cell: '(512) 555-0101',
   session: null, call: null, lines: [], ready: WAIT ? 0 : PEOPLE.length,
   campaigns: [],
-  today: { dials: 0, connects: 0, talk_secs: 0, sold: 0 },
-  month: { dials: 214, connects: 37, talk_secs: 21960, sold: 4 },
+  // P1212: texts_sent / replies (migration 353) feed Outreach's combined Today row.
+  today: { dials: 0, connects: 0, talk_secs: 0, sold: 0, texts_sent: 0, replies: 0 },
+  month: { dials: 214, connects: 37, talk_secs: 21960, sold: 4, texts_sent: 0, replies: 0 },
 }
 const subs = new Set()
 const put = patch => { state = { ...state, ...patch }; subs.forEach(f => f()) }

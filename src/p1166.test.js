@@ -39,7 +39,7 @@ test('desktop All leads: no status chip row; search and Import leads stay', () =
   assert.doesNotMatch(d, /label="Status"/)
   assert.doesNotMatch(d, /All statuses/)
   assert.match(d, /aria-label="Find a lead"/)
-  assert.match(d, /\(tab === 'campaigns' \|\| tab === 'all'\) && <button[^>]*>.*Import leads/)
+  assert.match(d, /\(tab === 'outreach' \|\| tab === 'all'\) && <button[^>]*>.*Import leads/) // P1212
 })
 
 test('Overview mode from what the agent pays for', () => {

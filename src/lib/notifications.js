@@ -79,7 +79,10 @@ export function appLink(link, role) {
   const l = safeLink(link)
   if (!l) return null
   if (role === 'agent') {
-    if (/^(\/agent)?\/dialer(\?|$)/.test(l)) return '/agent/leads?tab=dialer' // P1178
+    if (/^(\/agent)?\/dialer(\?|$)/.test(l)) return '/agent/leads?tab=outreach&show=calls' // P1178, P1212: Outreach › Calls
+    // P1212: the Dialer and Message campaigns tabs are Outreach (Calls / Texts).
+    const old = /^((?:\/agent)?\/leads)\?(?:.*&)?tab=(dialer|campaigns)(?:&|$)/.exec(l)
+    if (old) return `${old[1]}?tab=outreach&show=${old[2] === 'dialer' ? 'calls' : 'texts'}`
     if (l === '/billing' || l.startsWith('/billing?')) return '/agent/billing'
     if (l === '/clients') return '/agent/clients'
   }

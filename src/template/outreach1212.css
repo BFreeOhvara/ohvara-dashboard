@@ -1,0 +1,93 @@
+/* P1212 — Leads › Outreach (Outreach1212.jsx): the All · Calls · Texts filter, the All and Texts views, and the campaign
+   list under every view. Tokens only (DESIGN v16); the tiles reuse the Dialer's (dialer1130.css). */
+.or-page { --or-ease: var(--fx-ease, cubic-bezier(0.2, 0.8, 0.2, 1)); display: flex; flex-direction: column; gap: 16px; min-width: 0; width: 100%; }
+.or-page.is-phone { gap: 12px; padding-bottom: 24px; }
+.or-calls[hidden] { display: none; }
+.or-calls > .dl-page { max-width: none; margin: 0; width: 100%; }
+
+/* The filter: a segmented control at the top. On the phone it sticks under the tab row while the page scrolls. */
+.or-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.or-seg.tp-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fx-fill, var(--sh-card)); border: 1px solid var(--fx-edge, var(--sh-edge)); }
+.or-seg > .or-opt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ov-mid); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: color .2s var(--or-ease), background-color .2s var(--or-ease); }
+.or-seg > .or-opt:hover:not(.is-on) { color: var(--ov-hi); }
+.or-seg > .or-opt.is-on { cursor: default; }
+.or-seg > .or-opt .fx-pt-n { min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600; text-align: center;
+  color: var(--ov-mid); background: color-mix(in srgb, var(--ov-hi) 10%, transparent); }
+.or-seg > .or-opt:focus-visible { outline: 2px solid var(--ov-data-a); outline-offset: 2px; }
+/* .ma-embed hides sideways overflow, which would make it the sticky box; clip keeps the page's own scroller in charge. */
+.ma-embed.ma-loutreach { overflow: visible; overflow-x: clip; }
+.or-page.is-phone .or-bar { position: sticky; top: 0; z-index: 6; margin: 0 -2px; padding: 4px 2px 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--ov-page) 94%, transparent) 0%, color-mix(in srgb, var(--ov-page) 82%, transparent) 75%, transparent 100%); }
+.or-page.is-phone .or-seg.tp-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.or-page.is-phone .or-seg > .or-opt { min-height: 40px; padding: 0 8px; font-size: 14px; }
+@media (max-width: 380px) { .or-page.is-phone .or-seg > .or-opt svg { display: none; } }
+
+/* A Dialer session is on while All or Texts shows. */
+.fx-tile.or-live { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; font: inherit; cursor: pointer; color: var(--ov-hi);
+  border-color: color-mix(in srgb, var(--ov-up) 40%, transparent); background: color-mix(in srgb, var(--ov-up) 9%, var(--fx-fill, var(--sh-card))); }
+.or-live-ic { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--ov-up); background: color-mix(in srgb, var(--ov-up) 16%, transparent); }
+.or-live-ic svg { animation: or-pulse 1.6s ease-in-out infinite; }
+.or-live-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.or-live-t b { font-size: 14px; font-weight: 600; }
+.or-live-t small { font-size: 12.5px; color: var(--ov-mid); }
+@keyframes or-pulse { 50% { opacity: .45; } }
+
+/* What needs them now: two wide tiles. */
+.or-now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.fx-tile.or-need { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 18px 20px; text-align: left; font: inherit; color: var(--ov-hi); cursor: pointer;
+  transition: transform .2s var(--or-ease), border-color .2s var(--or-ease); }
+.fx-tile.or-need:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+.or-need.is-calls { --c: var(--ov-data-a); } .or-need.is-texts { --c: var(--sh-coral); }
+.or-need-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.or-need-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.or-need-t b { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+.or-need-t small { font-size: 13px; color: var(--ov-mid); }
+.or-need-go { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--c); }
+
+/* Today: one row of tiles (six on a wide screen). */
+.or-today, .or-usage, .or-camps { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.or-tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1280px) { .or-tiles[data-n="6"], .or-tiles[data-n="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.or-tiles.is-texts { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr); align-items: stretch; }
+.or-tiles.is-texts > .or-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fx-tile.or-tile { gap: 12px; padding: 16px; animation: or-in .45s var(--or-ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.or-tile .dl-stat-v { font-size: 30px; }
+@keyframes or-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* This week: two meters. */
+.or-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.fx-tile.or-meter { gap: 10px; padding: 16px 18px; }
+.or-meter-l { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.or-meter-l b { font-size: 13.5px; font-weight: 600; color: var(--ov-hi); }
+.or-meter-l small { font-size: 13px; color: var(--ov-mid); }
+.or-bar-t { display: block; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ov-hi) 10%, transparent); }
+.or-bar-t > i { display: block; height: 100%; border-radius: inherit; background: var(--ov-up); transform-origin: 0 50%; animation: or-grow .8s var(--or-ease) both; }
+.or-meter.is-warn .or-bar-t > i { background: var(--ov-warn); }
+.or-meter.is-over .or-bar-t > i { background: var(--danger); }
+.or-meter.is-soon .or-meter-l small { color: var(--ov-mute); }
+@keyframes or-grow { from { transform: scaleX(0); } }
+
+.or-soon { margin: 0; }
+.or-none { margin: 0; font-size: 13.5px; color: var(--ov-mid); }
+
+/* Campaigns: under every view; cards wrap into a grid here (the old tab scrolled them sideways). */
+.or-camps .rx-cards { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); grid-auto-columns: auto; overflow: visible; margin: 0; padding: 0; }
+.or-camps .rx-cards-bar { margin-top: -4px; }
+
+/* Narrow screens and the phone app: everything stacks, Start dialing is big and full width. */
+@media (max-width: 760px) {
+  .or-now, .or-meters, .or-tiles.is-texts { grid-template-columns: minmax(0, 1fr); }
+  .or-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+.or-page.is-phone .or-now, .or-page.is-phone .or-meters, .or-page.is-phone .or-tiles.is-texts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.or-page.is-phone .or-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.or-page.is-phone .fx-tile.or-need { padding: 14px 16px; }
+.or-page.is-phone .or-need-t b { font-size: 26px; }
+.or-page.is-phone .or-camps .rx-cards { grid-template-columns: minmax(0, 1fr); }
+.or-page.is-phone .dl-go-row { flex-direction: column; align-items: stretch; }
+.or-page.is-phone .dl-go { width: 100%; min-height: 56px; font-size: 17px; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-tile.or-tile, .or-bar-t > i, .or-live-ic svg { animation: none; }
+  .fx-tile.or-need { transition: none; }
+}

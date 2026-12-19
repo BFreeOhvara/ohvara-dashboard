@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 export function ToDialer({ leads }) {
   const { search } = useLocation()
   const p = new URLSearchParams(search)
-  p.set('tab', 'dialer')
+  p.set('tab', 'outreach') // P1212: the Dialer is Outreach › Calls
+  p.set('show', 'calls')
   return <Navigate to={`${leads}?${p}`} replace />
 }

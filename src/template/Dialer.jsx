@@ -18,7 +18,8 @@ import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
 import { leadTypeLabel } from '../lib/reactivation.js'
 import { TEAM } from '../hooks/teamReal'
 import { listeningWords } from '../lib/team1120'
-import { MODES, MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, lineWords, lineName, maskedPhone, tryWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
+import { MODE_HINT, PLAN_NAME, TEXTS_SOON, weekCents, includesLine, extraLine, weekQuoteWords, textsOf, textsBanner, usageOf, usageBanner, sessionWords, lineWords, lineName, maskedPhone, tryWords, startBlock, talkTime, hours, shortDay, NO_CELL, VERIFY_TITLE, NO_PRESS, DESKTOP_HINT } from '../lib/dialer.js'
+import { SWITCH, switchLabel } from './outreachLogic1212.js'
 import './dialer1130.css'
 import './p1181.css'
 
@@ -132,7 +133,7 @@ function Stats({ d }) {
 // Saturday", so it is the confirm step). A saved card is charged by the server on the spot, with no window, so that
 // agent still gets the one-line confirm. Any refusal shows right here in the card. An unverified cell never blocks
 // paying: they verify it after, before their first call.
-function Offer({ d, rx }) {
+export function Offer({ d, rx }) {
   const note = useNote()
   const { data: bill } = useSampleBilling()
   const direct = !!bill?.card && !bill.card.onFile
@@ -342,10 +343,17 @@ function Pulse({ Icon, count }) {
 
 export const TAKEN_OVER = 'Your Dialer stopped here because it was started on another device. Start it here to take it back.'
 
+// P1212: Leads › Outreach holds one fast Dialer read for all three filters and hands it in (DialerBody dial=…), so the
+// Calls view never polls twice. embedded = inside Outreach: its usage banner and campaign list are Outreach's own.
 export default function DialerPage({ phone = false }) {
+  const dial = useDialerSide().useDialer({ fast: true })
+  return <DialerBody phone={phone} dial={dial} />
+}
+
+export function DialerBody({ phone = false, dial, embedded = false }) {
   const rx = useDialerSide()
   const source = useDataSource()
-  const { data: d, loading, refresh } = rx.useDialer({ fast: true })
+  const { data: d, loading, refresh } = dial
   const { data: settings } = useSampleSettings()
   const tz = settings?.timeZone || DEFAULT_TIMEZONE
   const z = useZones(rx, tz, d?.ready)
@@ -428,7 +436,7 @@ export default function DialerPage({ phone = false }) {
 
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
-      <DialerUsageBanner data={d} phone={false} />
+      {!embedded && <DialerUsageBanner data={d} phone={false} />}
       {!d.cell && !has && <ConnectCell onFile={onFile} onDone={refresh} />}
       {!has ? <Offer d={d} rx={rx} /> : <>
         {/* P1181: the connect / verify card sits in the top row beside the hero and the calling hours (above them on
@@ -495,10 +503,10 @@ export default function DialerPage({ phone = false }) {
 
         <Stats d={d} />
 
-        <section className="fx-tile dl-camps" aria-label="Campaigns the Dialer calls" style={{ '--i': 4 }}>
-          <header className="dl-sec-h"><b>Campaigns</b><small>Switch a campaign to Dialer or Both on your Leads page to have us call it.</small></header>
-          <ul>{(d.campaigns || []).map(x => <li key={x.id} className={x.mode === 'texts' ? '' : 'is-on'}><i aria-hidden="true" /><span>{x.name}</span><Chip tone={x.mode === 'texts' ? 'stone' : 'blue'}>{MODES.find(([k]) => k === x.mode)?.[1] || 'Texts'}</Chip></li>)}</ul>
-        </section>
+        {!embedded && <section className="fx-tile dl-camps" aria-label="Campaigns the Dialer calls" style={{ '--i': 4 }}>
+          <header className="dl-sec-h"><b>Campaigns</b><small>Switch a campaign to Calls or Both in Leads › Outreach to have us call it.</small></header>
+          <ul>{(d.campaigns || []).map(x => <li key={x.id} className={x.mode === 'texts' ? '' : 'is-on'}><i aria-hidden="true" /><span>{x.name}</span><Chip tone={x.mode === 'texts' ? 'stone' : 'blue'}>{switchLabel(x.mode)}</Chip></li>)}</ul>
+        </section>}
 
         <ManageDialer d={d} rx={rx} />
       </>}
@@ -528,20 +536,21 @@ function ManageDialer({ d, rx }) {
   )
 }
 
-// The Texts / Dialer / Both switch on each campaign card (Reactivate.jsx ListCard).
+// The Calls / Texts / Both switch on each campaign card (Reactivate.jsx ListCard). P1212: the labels read Calls / Texts /
+// Both to match Outreach's filter; the stored modes stay dialer / texts / both.
 export function ModeSwitch({ list, rx }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const pick = async mode => {
     if (mode === (list.mode || 'texts')) return
     setBusy(true)
-    try { await rx.setMode(list.id, mode); note(mode === 'texts' ? 'Texts only now' : mode === 'dialer' ? 'Dialer on. Open the Dialer to start calling' : 'Texts and Dialer on') }
-    catch (e) { note(e.code === 'no_dialer' ? 'Add the Dialer first. Open the Dialer to add it' : e.message) } finally { setBusy(false) }
+    try { await rx.setMode(list.id, mode); note(mode === 'texts' ? 'Texts only now' : mode === 'dialer' ? 'Calls on. Start dialing in Outreach › Calls' : 'Calls and texts on') }
+    catch (e) { note(e.code === 'no_dialer' ? `Add the ${PLAN_NAME} first, in Outreach › Calls` : e.message) } finally { setBusy(false) }
   }
   if (!rx.setMode) return null
   return (
     <div className="dl-mode" title={MODE_HINT[list.mode || 'texts']}>
-      <Seg role="radiogroup" options={MODES.map(([key, label]) => ({ key, label, title: MODE_HINT[key] }))} value={list.mode || 'texts'} onChange={busy ? () => {} : pick} label={`How we reach ${list.name}`} />
+      <Seg role="radiogroup" options={SWITCH.map(([key, label]) => ({ key, label, title: MODE_HINT[key] }))} value={list.mode || 'texts'} onChange={busy ? () => {} : pick} label={`How we reach ${list.name}`} />
     </div>
   )
 }

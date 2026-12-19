@@ -30,7 +30,9 @@ export const paths = {
   // P1120: the Team Leader's page.
   team: both('/team', '/agent/team'),
   // P1130: the Dialer. P1178: one Dialer, the tab inside Leads; the old /agent/dialer address redirects there.
-  dialer: both('/leads?tab=dialer', '/agent/leads?tab=dialer'),
+  // P1212: the tab is Outreach; the Dialer is its Calls filter, the Text campaign its Texts filter.
+  dialer: both('/leads?tab=outreach&show=calls', '/agent/leads?tab=outreach&show=calls'),
+  outreach: (show = 'all') => `${both('/leads', '/agent/leads')()}?tab=outreach&show=${show}`,
   signup: () => '/signup',
   welcome: () => '/welcome',
   // P878: the pages a lead sees (Kinward). Template only: the real ones live on Kinward's own address.

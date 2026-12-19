@@ -9,10 +9,14 @@ import { useEffect } from 'react'
 import { useOptionalAuth } from '../hooks/authContext.js'
 import { isLeadsAddress } from './paths.js'
 import { onAccountReset } from '../lib/accountScope.js'
+import { OLD_FILTER, pickOutreachFilter, readFilter } from './outreachLogic1212.js'
 
-export const LEADS_TABS = [['all', 'All leads'], ['dialer', 'Dialer'], ['campaigns', 'Message campaigns'], ['hot', 'Hot leads & live transfers']]
-// Old keys still work: Live transfers now live in the Hot leads & live transfers tab.
-const OLD = { live: 'hot' }
+// P1212 (Brayden, Dec 19): the Dialer and Message campaigns tabs are one tab, Outreach, with an All · Calls · Texts filter
+// (outreachLogic1212.js). The product names stay ("Dialer", "Text campaign"); only the tab is Outreach.
+export const LEADS_TABS = [['all', 'All leads'], ['outreach', 'Outreach'], ['hot', 'Hot leads & live transfers']]
+// Old keys still work: Live transfers now live in the Hot leads & live transfers tab; Dialer and Message campaigns open
+// Outreach (on Calls / Texts, outreachLogic1212.js OLD_FILTER).
+const OLD = { live: 'hot', dialer: 'outreach', campaigns: 'outreach' }
 const keyOf = k => OLD[k] || k
 const KEYS = new Set(LEADS_TABS.map(([k]) => k))
 export const isLeadsTab = k => KEYS.has(k)
@@ -30,11 +34,11 @@ onAccountReset(forgetLeadsTab) // P1173
 export const leaveLeads = pathname => { if (!isLeadsPath(pathname)) forgetLeadsTab() }
 
 // Which tab shows: the URL's, else the tab picked earlier in this visit to Leads, else All leads. ?react=1 (Billing →
-// Start a campaign) lands on Message campaigns.
+// Start a campaign) lands on Outreach (Texts).
 export function pickLeadsTab(params, remembered) {
   const q = keyOf(params.get('tab'))
   if (isLeadsTab(q)) return q
-  if (params.get('react') === '1') return 'campaigns'
+  if (params.get('react') === '1') return 'outreach'
   if (isLeadsTab(keyOf(remembered))) return keyOf(remembered)
   return 'all'
 }
@@ -44,12 +48,17 @@ const useUid = () => {
   return auth?.user?.id || auth?.profile?.id || null
 }
 
-// P1178: is the Dialer what's on screen (Leads, Dialer tab)? The rail's Dialer button lights on it, and the frames
-// leave their usage banner off (the Dialer shows its own).
+// P1178/P1212: is Outreach on screen? The frames leave their usage banner off there (Outreach shows its own, once, at
+// the top of every filter). showsDialer = Outreach on Calls: the rail's Dialer button lights only then.
+export const showsOutreach = (pathname, search, uid) =>
+  isLeadsPath(pathname) && pickLeadsTab(new URLSearchParams(search), readLeadsTab(uid)) === 'outreach'
 export const showsDialer = (pathname, search, uid) =>
-  isLeadsPath(pathname) && pickLeadsTab(new URLSearchParams(search), readLeadsTab(uid)) === 'dialer'
+  showsOutreach(pathname, search, uid) && pickOutreachFilter(new URLSearchParams(search), readFilter(uid)) === 'calls'
 export function useShowsDialer({ pathname, search }) {
   return showsDialer(pathname, search, useUid())
+}
+export function useShowsOutreach({ pathname, search }) {
+  return showsOutreach(pathname, search, useUid())
 }
 
 export function useLeadsTab(params, setParams) {
@@ -59,6 +68,13 @@ export function useLeadsTab(params, setParams) {
   // back to the same tab.
   const named = isLeadsTab(keyOf(params.get('tab'))) || params.get('react') === '1'
   useEffect(() => { if (named) keepLeadsTab(uid, tab) }, [named, uid, tab])
+  // P1212: an old link (?tab=dialer, ?tab=campaigns: bell, emails, the phone app, help) is rewritten in place to
+  // ?tab=outreach&show=calls|texts, so the address always names what's on screen.
+  const old = OLD_FILTER[params.get('tab')]
+  useEffect(() => {
+    if (!old) return
+    setParams(prev => { const p = new URLSearchParams(prev); p.set('tab', 'outreach'); if (!p.get('show')) p.set('show', old); return p }, { replace: true })
+  }, [old, setParams])
   useEffect(() => () => leaveLeads(typeof window === 'undefined' ? '' : window.location.pathname), [])
   const pick = k => {
     keepLeadsTab(uid, k)

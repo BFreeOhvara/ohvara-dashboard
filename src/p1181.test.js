@@ -86,7 +86,8 @@ test('the card line says what we know', () => {
 
 test('wired: Leads tabs, Billing pairs, no bare usage bars', () => {
   const leads = read('./template/screens/Leads.jsx'), phone = read('./template/m/ALeads.jsx')
-  for (const s of [leads, phone]) { assert.match(s, /<HotPage/); assert.match(s, /<CenterEmpty/) }
+  for (const s of [leads, phone]) assert.match(s, /<HotPage/)
+  assert.match(read('./template/Outreach1212.jsx'), /<CenterEmpty/) // P1212: the campaigns' empty state lives in Outreach
   assert.match(read('./template/Dialer.jsx'), /has-cell-card/)
   const css = read('./template/p1181.css')
   assert.match(css, /\.lc-dialer > \.dl-page \{ max-width: none/)

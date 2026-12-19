@@ -19,16 +19,16 @@ test('Hot leads badge = open replies + live transfers waiting for a result', () 
   assert.equal(hotCount([], []), 0)
 })
 
-test('desktop and phone: Dialer tab is the Dialer page; Hot leads holds live transfers too', () => {
+test('desktop and phone: Outreach holds the Dialer (P1212); Hot leads holds live transfers too', () => {
   const d = read('./template/screens/Leads.jsx')
-  assert.match(d, /tab === 'dialer' && <div className="lc-dialer"><DialerPage \/><\/div>/)
+  assert.match(d, /tab === 'outreach' && <div className="lc-dialer"><Outreach /)
   assert.match(d, /function HotTab\(/)
   assert.ok(d.indexOf('<HotPage') > d.indexOf('function HotTab(')) // P1181: the switch is in the Live transfers banner (Hot1181.jsx)
   assert.match(read('./template/Hot1181.jsx'), /function LiveBanner\(/)
   assert.ok(!d.includes("tab === 'live'"))
   assert.doesNotMatch(d, /<FilterPills label="Status"/) // P1166: no status chip row
   const m = read('./template/m/ALeads.jsx')
-  assert.match(m, /<DialerPage phone \/>/)
+  assert.match(m, /<Outreach phone /)
   assert.ok(!m.includes("tab === 'live'"))
 })
 

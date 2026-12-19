@@ -161,7 +161,7 @@ export default function App() {
             <Route path="/agent/*" element={<OldPortalGone role="agent" />} />
             <Route path="/agent/inbounds" element={<InboundsToLeads />} />
             {/* P1178: the usage emails and pushes link /dialer (migrations 307/320); the Dialer is a tab in Leads */}
-            <Route path="/dialer" element={<Navigate to="/agent/leads?tab=dialer" replace />} />
+            <Route path="/dialer" element={<Navigate to="/agent/leads?tab=outreach&show=calls" replace />} />
             <Route path="/agent/plan" element={<Navigate to="/agent/billing" replace />} />
             {/* Book a call became Submit: the whole query string is kept (?change=<id>). */}
             <Route path="/agent/book" element={<BookToSubmit />} />

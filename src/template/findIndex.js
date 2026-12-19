@@ -13,8 +13,9 @@ import { fp, FUL_TABS } from './ful/paths.js'
 
 const LEADS_WORDS = {
   all: 'list every lead status booked follow up sold to mark',
+  outreach: 'outreach calls texts campaigns dialer text campaign',
   dialer: 'calls call dial dialing power dialer two at a time',
-  campaigns: 'text texts sms reactivation uploaded lists message campaigns',
+  campaigns: 'text texts sms reactivation uploaded lists message campaigns text campaign',
   hot: 'replies reply live transfers transfer hot leads waiting',
 }
 const TEAM_WORDS = {
@@ -67,12 +68,13 @@ export function agentIndex(ctx = {}) {
   if (leads) {
     add({ id: 'p-leads', kind: 'page', title: 'Leads', words: 'prospects', to: paths.leads() })
     for (const [k, label] of LEADS_TABS) {
-      if (k === 'dialer') continue // the Dialer has its own entry below
       if (phone) continue // the phone's Leads has its own stages, not these tabs
       add({ id: `p-leads-${k}`, kind: 'page', title: label, sub: `Leads › ${label}`, words: LEADS_WORDS[k], to: `${paths.leads()}?tab=${k}`, suggest: k === 'hot' ? 3 : 0 })
     }
   }
-  add({ id: 'p-dialer', kind: 'page', title: 'Dialer', sub: 'Leads › Dialer', words: LEADS_WORDS.dialer, to: paths.dialer(), suggest: 2, suggestTitle: 'Open the Dialer' })
+  // P1212: the Dialer is Outreach › Calls, the Text campaign Outreach › Texts.
+  add({ id: 'p-dialer', kind: 'page', title: 'Dialer', sub: 'Leads › Outreach › Calls', words: LEADS_WORDS.dialer, to: paths.dialer(), suggest: 2, suggestTitle: 'Open the Dialer' })
+  if (leads && !phone) add({ id: 'p-texts', kind: 'page', title: 'Text campaign', sub: 'Leads › Outreach › Texts', words: LEADS_WORDS.campaigns, to: paths.outreach('texts') })
   if (nav.has('clients')) {
     add({ id: 'p-clients', kind: 'page', title: 'Clients', words: 'book policies customers servicing', to: paths.clients() })
     for (const [k, label] of [['needs_attention', 'Needs attention'], ['working', 'Working'], ['protected', 'Protected']]) {

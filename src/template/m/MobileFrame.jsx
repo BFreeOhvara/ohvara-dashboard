@@ -10,7 +10,7 @@ import { SpendFailedBanner } from '../SpendFailed'
 import { PayHost } from '../PayWindow' // P1160: the in-portal payment window
 import { AgencyDueBanner } from '../Agency1131'
 import { DialerUsageBanner } from '../Dialer'
-import { useShowsDialer } from '../leadsTabs1147'
+import { useShowsOutreach } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
 import { useAccount } from '../kit'
 import { useNavKeys, useProducts } from '../useProducts'
@@ -108,7 +108,7 @@ function Frame() {
   const { saveSettings: saveZone } = useSampleActions()
   const navKeys = useNavKeys() // P955: tabs for what they bought; P974: Clients in Leads' place when servicing only
   const tabs = tabsFromNav(navKeys)
-  const onDialer = useShowsDialer(loc)
+  const onOutreach = useShowsOutreach(loc) // P1212: Outreach shows its own usage banner
   const route = routeForTabs(routeOf(loc.pathname, loc.search), tabs)
   const fromTab = loc.state?.tab
   const tab = baseTabFor(route, fromTab, tabs)
@@ -222,7 +222,7 @@ function Frame() {
         {!body && <SpendFailedBanner phone />}
         <PayHost />
         {!body && <AgencyDueBanner phone />}
-        {!body && !onDialer && <DialerUsageBanner phone />}
+        {!body && !onOutreach && <DialerUsageBanner phone />}
         {wait}
         {body
           ? <main className="ma-solo">{body}</main>

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, MessagesSquare, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, Lock } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
@@ -21,10 +21,10 @@ import { paths } from '../paths'
 import '../leads873.css'
 import '../p878.css'
 import { FilterPills } from '../FilterPills'
-import { ReactivateDrawer, ReactivationCards } from '../Reactivate'
-import { HotPage, CenterEmpty } from '../Hot1181'
+import { ReactivateDrawer } from '../Reactivate'
+import { HotPage } from '../Hot1181'
 import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
-import DialerPage from '../Dialer'
+import Outreach from '../Outreach1212'
 import '../leads1147.css'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
@@ -242,13 +242,13 @@ export default function Leads() {
   const [react, setReact] = useState(() => params.get('react') === '1')
   const { has } = useProducts()
   const closeReact = () => { setReact(false); if (params.get('react')) { const p = new URLSearchParams(params); p.delete('react'); setParams(p, { replace: true }) } }
-  // P1161: All leads · Dialer · Message campaigns · Hot leads (leadsTabs1147.js). The badges count what each tab holds;
-  // Hot leads = open replies + live transfers waiting for a result.
+  // P1161/P1212: All leads · Outreach · Hot leads (leadsTabs1147.js). The badges count what each tab holds (Outreach =
+  // running campaigns, as Message campaigns counted); Hot leads = open replies + live transfers waiting for a result.
   const rx = useReactivation()
   const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
   const { lists = [] } = rx.useLists()
   const [tab, pickTab] = useLeadsTab(params, setParams)
-  const counts = { all: badge(leads.length), dialer: null, campaigns: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, liveCalls(leads))) }
+  const counts = { all: badge(leads.length), outreach: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, liveCalls(leads))) }
   const money = usd()
   // P978: a drop opens the same result prompt the Mark result button opens, started on that result (Sold: the submit
   // step; Follow up: the day; No show: the rebook text with its Undo; Not interested: one tap). A refused drop says so.
@@ -268,7 +268,7 @@ export default function Leads() {
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
         <Pair>
-        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)} data-import-btn><Plus size={15} aria-hidden="true" />Import leads</button>}
+        {(tab === 'outreach' || tab === 'all') && <button type="button" className="fx-pillbtn" onClick={() => setReact(true)} data-import-btn><Plus size={15} aria-hidden="true" />Import leads</button>}
         {tab === 'all' && has('leads') && <button type="button" className="fx-pillbtn" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><Wallet size={15} aria-hidden="true" /><b className="tp-money">{money(dailyTotal(billing.spend))}</b><small>a day</small></button>}
         </Pair>
       </div>
@@ -277,13 +277,9 @@ export default function Leads() {
         {/* P1155 (Brayden, Dec 11): no promo banners or big empty cards; an empty tab is just its empty list */}
         {tab === 'all' && <AllLeads leads={leads} q={q} setQ={setQ} params={params} setParams={setParams} dragUi={dragUi} grab={grab} onResult={result} />}
 
-        {/* P1161/P1178: the Dialer (the only one; the sidebar button opens this tab) */}
-        {tab === 'dialer' && <div className="lc-dialer"><DialerPage /></div>}
-
-        {tab === 'campaigns' && (
-          <ReactivationCards hot={false} empty={<CenterEmpty icon={MessagesSquare} title="No message campaigns yet" sub="Import a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads & live transfers."
-            action={<button type="button" className="tp-primary fx-accent" onClick={() => setReact(true)}><Plus size={16} aria-hidden="true" />Import leads</button>} />} />
-        )}
+        {/* P1212: Outreach = the Dialer (Calls) and the Text campaign (Texts) with an All · Calls · Texts filter
+            (Outreach1212.jsx); the sidebar's Dialer button opens it on Calls */}
+        {tab === 'outreach' && <div className="lc-dialer"><Outreach onImport={() => setReact(true)} onHot={() => pickTab('hot')} /></div>}
 
         {tab === 'hot' && <HotTab rx={rx} hotRows={hotRows} leads={leads} onResult={result} />}
       </section>

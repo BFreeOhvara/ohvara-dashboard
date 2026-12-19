@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X, MessagesSquare } from 'lucide-react'
+import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings, useReactivation } from '../data'
 import { whenBoth, theirTime } from './zoneTime'
 import { CantMakeIt } from '../screens/Calendar'
@@ -11,10 +11,9 @@ import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, loc
 import { agentCallTask, atLabel, clockNow, timeLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
-import { ReactivationCards } from '../Reactivate'
-import { HotPage, CenterEmpty } from '../Hot1181'
+import { HotPage } from '../Hot1181'
 import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
-import DialerPage from '../Dialer'
+import Outreach from '../Outreach1212'
 import '../leads1147.css'
 import { usd } from '../motion'
 import { paths } from '../paths'
@@ -71,7 +70,7 @@ export default function ALeads() {
   const info = LANES.find(s => s.key === lane)
   const rows = staged.filter(x => x.lane === lane).sort((a, b) => (b.stage === 'mark') - (a.stage === 'mark'))
   const pick = k => setParams(prev => { const p = new URLSearchParams(prev); p.set('stage', k); p.delete('lane'); return p }, { replace: true })
-  // P1161: All leads · Dialer · Message campaigns · Hot leads as one row of pills (leadsTabs1147.js). The status lanes,
+  // P1161/P1212: All leads · Outreach · Hot leads as one row of pills (leadsTabs1147.js). The status lanes,
   // search and spend live only on All leads; Hot leads holds text replies and live transfers.
   const rx = useReactivation()
   const { leads: hotRows = [] } = rx.useHotLeads ? rx.useHotLeads() : { leads: [] }
@@ -79,7 +78,7 @@ export default function ALeads() {
   const [tab, pickTab] = useLeadsTab(params, setParams)
   const pinned = useMemo(() => liveCalls(leads), [leads])
   const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
-  const tabN = { all: badge(leads.length), dialer: null, campaigns: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, pinned)) }
+  const tabN = { all: badge(leads.length), outreach: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, pinned)) }
   const ltabs = useRef(null)
   const lt = useEdgeFade(ltabs, [tab])
   useStretchPill(ltabs, { activeKey: tab, selector: 'button.is-on' })
@@ -100,7 +99,7 @@ export default function ALeads() {
       <div className="ma-top ma-rise">
         <span className="ma-grow"><h1>Leads</h1><small>{dl.total} sent to you this week</small></span>
         <Pair>
-        {(tab === 'campaigns' || tab === 'all') && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
+        {(tab === 'outreach' || tab === 'all') && <button type="button" className="ma-chip is-solid ma-press" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import</button>}
         {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
         </Pair>
       </div>
@@ -113,16 +112,10 @@ export default function ALeads() {
         ))}
       </div>
 
-      {/* P1161/P1178: the Dialer (the only one; Account's Dialer row opens this tab) */}
-      {tab === 'dialer' && (
-        <div className="ma-embed ma-ldialer" role="tabpanel" aria-label="Dialer"><DialerPage phone /></div>
-      )}
-
-      {tab === 'campaigns' && (
-        <div className="ma-embed ma-pinned" role="tabpanel" aria-label="Message campaigns">
-          <ReactivationCards hot={false} empty={<CenterEmpty phone icon={MessagesSquare} title="No message campaigns yet" sub="Add a list of your own leads. We text them, and anyone who wants to talk shows in Hot leads & live transfers."
-            action={<button type="button" className="ma-chip is-solid ma-press h81-ma-go" onClick={() => app.openSub('import')}><Upload size={16} aria-hidden="true" />Import leads</button>} />} />
-        </div>
+      {/* P1212: Outreach (Outreach1212.jsx): a sticky All · Calls · Texts control, the Dialer on Calls (Account's Dialer
+          row opens it there), the Text campaign on Texts, the campaigns under every view */}
+      {tab === 'outreach' && (
+        <div className="ma-embed ma-loutreach" role="tabpanel" aria-label="Outreach"><Outreach phone onImport={() => app.openSub('import')} onHot={() => pickTab('hot')} /></div>
       )}
 
       {/* P1161: Hot leads = text replies + live transfers (the switch, calls waiting for a result, replies, history) */}

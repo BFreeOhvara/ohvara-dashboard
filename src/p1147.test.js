@@ -7,17 +7,17 @@ import { LEADS_TABS, pickLeadsTab, badge, openHot, liveCampaigns, transfers } fr
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const P = q => new URLSearchParams(q)
 
-test('four tabs in order (P1161: All leads · Dialer · Message campaigns · Hot leads)', () => {
-  assert.deepEqual(LEADS_TABS.map(([, l]) => l), ['All leads', 'Dialer', 'Message campaigns', 'Hot leads & live transfers']) // P1166
+test('tabs in order (P1212: All leads · Outreach · Hot leads)', () => {
+  assert.deepEqual(LEADS_TABS.map(([, l]) => l), ['All leads', 'Outreach', 'Hot leads & live transfers']) // P1166, P1212
 })
 
 test('which tab shows: URL, then ?react=1, then the last pick, else All leads (P1161: old Live transfers = Hot leads)', () => {
   assert.equal(pickLeadsTab(P('tab=live'), 'all'), 'hot')
-  assert.equal(pickLeadsTab(P('tab=nope'), 'campaigns'), 'campaigns')
-  assert.equal(pickLeadsTab(P('react=1'), 'all'), 'campaigns')
+  assert.equal(pickLeadsTab(P('tab=nope'), 'campaigns'), 'outreach') // P1212: old keys open Outreach
+  assert.equal(pickLeadsTab(P('react=1'), 'all'), 'outreach')
   assert.equal(pickLeadsTab(P(''), 'live'), 'hot')
   assert.equal(pickLeadsTab(P(''), null), 'all')
-  assert.equal(pickLeadsTab(P('tab=dialer'), null), 'dialer')
+  assert.equal(pickLeadsTab(P('tab=dialer'), null), 'outreach')
 })
 
 test('badges count what each tab holds; 0 shows nothing', () => {

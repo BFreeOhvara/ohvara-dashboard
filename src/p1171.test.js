@@ -17,7 +17,7 @@ test('the spec cases: import leads, dialer, next up, submitted AP, fresh leads',
   const imp = top(agent(), 'import leads')
   assert.equal(imp.id, 'a-import'); assert.equal(imp.act, 'import') // opens the Import drawer
   const dial = top(agent(), 'dialer')
-  assert.equal(dial.id, 'p-dialer'); assert.equal(dial.to, '/agent/leads?tab=dialer')
+  assert.equal(dial.id, 'p-dialer'); assert.equal(dial.to, '/agent/leads?tab=outreach&show=calls') // P1212
   const next = top(agent(), 'next up')
   assert.equal(next.kind, 'section'); assert.equal(next.find, '.fx-ovl-next'); assert.equal(next.to, '/agent')
   const ap = top(leader(), 'submitted AP')
@@ -38,7 +38,7 @@ test('an agent never finds admin or Team Leader things', () => {
   // the plan decides: no Leads tabs without Leads, no Carrier emails or Add a client without servicing
   const svcOnly = agentIndex({ nav: new Set(['overview', 'clients', 'calendar', 'activity', 'billing']), serve: true })
   assert.ok(!svcOnly.some(e => e.id.startsWith('p-leads')))
-  assert.equal(svcOnly.find(e => e.id === 'p-dialer').to, '/agent/leads?tab=dialer')
+  assert.equal(svcOnly.find(e => e.id === 'p-dialer').to, '/agent/leads?tab=outreach&show=calls')
   const noSvc = agentIndex({ nav: new Set(NAV), serve: false })
   assert.ok(!noSvc.some(e => e.id === 'a-client' || e.id === 'p-set-email'))
   assert.ok(noSvc.some(e => e.id === 'a-servicing' && e.to === '/agent/billing?add=servicing'))
@@ -53,7 +53,7 @@ test('forgiving words: synonyms, typos, partial words', () => {
   assert.equal(top(idx, 'imp').id, 'a-import')
   assert.equal(top(idx, 'dialr').id, 'p-dialer')
   assert.ok(ids(idx, 'calls').slice(0, 2).includes('p-dialer'))
-  assert.ok(ids(idx, 'texts').includes('p-leads-campaigns'))
+  assert.ok(ids(idx, 'texts').includes('p-texts')) // P1212: Outreach › Texts
   assert.equal(top(idx, 'money').id, 'p-billing')
   assert.equal(top(idx, 'help').id, 'a-help')
   assert.equal(top(idx, 'support').id, 'a-help')

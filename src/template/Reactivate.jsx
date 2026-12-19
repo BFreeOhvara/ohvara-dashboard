@@ -319,11 +319,14 @@ const HOVER = {
 
 // One card per list: texted / replied / hot leads / booked / remaining. P1100: hot leads sit on top (HotLeads).
 // P1147: the Campaigns tab passes hot={false} (Hot leads has its own tab) and an empty state for no campaigns yet.
-export function ReactivationCards({ hot = true, empty = null }) {
+// P1212: Outreach passes only (its All · Calls · Texts filter narrows the cards), none (what shows when campaigns exist but
+// none fits the filter) and dialerLink={false} (Outreach is where the Dialer is).
+export function ReactivationCards({ hot = true, empty = null, only = null, none = null, dialerLink = true }) {
   const rx = useReactivation()
   const { lists = [] } = rx.useLists()
   const types = rx.useLeadTypes ? rx.useLeadTypes() : mergeLeadTypes(null)
-  const shown = lists.filter(l => l.status !== 'cancelled' && l.status !== 'merged')
+  const all = lists.filter(l => l.status !== 'cancelled' && l.status !== 'merged')
+  const shown = only ? all.filter(only) : all
   const [merging, setMerging] = useState(false)
   // Merge needs two running (or not-yet-started) campaigns of one lead type.
   const mergeable = Object.values(shown.filter(l => ['working', 'draft'].includes(l.status))
@@ -331,10 +334,11 @@ export function ReactivationCards({ hot = true, empty = null }) {
   return (
     <>
       {hot && <HotLeads rx={rx} />}
-      {shown.length === 0 && empty}
-      {shown.length > 0 && (rx.merge || shown.some(l => l.mode && l.mode !== 'texts')) && (
+      {all.length === 0 && empty}
+      {all.length > 0 && shown.length === 0 && none}
+      {shown.length > 0 && (rx.merge || (dialerLink && shown.some(l => l.mode && l.mode !== 'texts'))) && (mergeable || dialerLink) && (
         <Pair sm className="rx-cards-bar">
-          {shown.some(l => l.mode && l.mode !== 'texts') && <Link to={paths.dialer()} className="tp-btn ov-ghost sm"><PhoneOutgoing size={14} aria-hidden="true" />Open the Dialer</Link>}
+          {dialerLink && shown.some(l => l.mode && l.mode !== 'texts') && <Link to={paths.dialer()} className="tp-btn ov-ghost sm"><PhoneOutgoing size={14} aria-hidden="true" />Open the Dialer</Link>}
           {rx.merge && mergeable && <button type="button" className="tp-btn ov-ghost sm" onClick={() => setMerging(true)}><Merge size={14} aria-hidden="true" />Merge campaigns</button>}
         </Pair>
       )}

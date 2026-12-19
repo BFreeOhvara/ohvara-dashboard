@@ -17,8 +17,8 @@ test('Leads: no start banner or big empty card, Import leads in the header on Al
   }
   assert.doesNotMatch(desk, /FirstRun/)
   assert.match(prod, /if \(picked\.length === 0\) return null/)
-  assert.match(desk, /\(tab === 'campaigns' \|\| tab === 'all'\) && <button.{0,120}onClick=\{\(\) => setReact\(true\)\}/)
-  assert.match(phone, /\(tab === 'campaigns' \|\| tab === 'all'\) && <button.{0,120}openSub\('import'\)/)
+  assert.match(desk, /\(tab === 'outreach' \|\| tab === 'all'\) && <button.{0,120}onClick=\{\(\) => setReact\(true\)\}/) // P1212
+  assert.match(phone, /\(tab === 'outreach' \|\| tab === 'all'\) && <button.{0,120}openSub\('import'\)/)
   assert.match(desk, /<Empty title="Nothing here"/) // the five sections keep their own small empty line
 })
 
