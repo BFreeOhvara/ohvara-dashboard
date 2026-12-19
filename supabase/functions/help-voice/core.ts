@@ -506,8 +506,8 @@ export async function handle(req: Request, store: Store, twilio: Twilio | null, 
   const event = q.get('event')
   if (!event) return inbound(store, twilio, env, form, route)
   // P916: an agent's Call through Kinward (the agent's leg, then the client).
-  if (event.startsWith('ds_bridge') || event === 'ds_client_leg' || event === 'ds_agent_leg') {
-    return bridge ? bridgeEvent(event, q, form, bridge, env.publicUrl) : twiml('<Hangup/>')
+  if (event.startsWith('ds_bridge') || ['ds_client', 'ds_client_leg', 'ds_agent_leg', 'ds_conf_done'].includes(event)) {
+    return bridge ? bridgeEvent(event, q, form, bridge, env.publicUrl, twilio) : twiml('<Hangup/>')
   }
 
   // P1120: team calls (team.ts). Servicing agents' missed calls go to the VA desk.

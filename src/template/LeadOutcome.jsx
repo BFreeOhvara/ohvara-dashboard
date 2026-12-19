@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, ChevronRight } from 'lucide-react'
+import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, ChevronRight, PhoneMissed } from 'lucide-react'
 import { Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { useSampleActions, useSampleAppointments, useSampleSettings } from './data'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
-import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL, RESULT_MEANING } from './agentView'
+import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL as LABEL0, RESULT_MEANING as MEANING0, AGENT_RESULTS } from './agentView'
 import { whenLabel, timeLabel, followReminders, clockNow } from './leadLifecycle'
 import { clocksBetween } from '../lib/callSlots'
 import { laneOf } from './stages'
@@ -43,7 +43,11 @@ function UndoBar({ lead }) {
   )
 }
 
-const ICON = { sold: BadgeCheck, no_show: CalendarX2, follow_up: CalendarClock, not_interested: Ban, booked: CalendarCheck }
+const ICON = { sold: BadgeCheck, no_show: CalendarX2, follow_up: CalendarClock, not_interested: Ban, booked: CalendarCheck, no_answer: PhoneMissed }
+// P1190: a bridged call that connected can still have been a voicemail: "No answer" saves at once (no step 2) and runs
+// the lead's No answer flow, like a call that rang out.
+const RESULT_LABEL = { ...LABEL0, no_answer: 'No answer' }
+const RESULT_MEANING = { ...MEANING0, no_answer: 'Voicemail, or they didn’t really pick up. We follow up for you.' }
 const SAVE = { sold: 'Mark sold', no_show: 'Mark no show', follow_up: 'Save follow-up', not_interested: 'Mark not interested', booked: 'Move to Booked' }
 // P1215: optional Not interested reasons (none picked sends the plain one-tap reason, agentRealData NI_ONE_TAP).
 const NI_WHY = ['Too expensive', 'Already covered', 'Not the right time', 'Didn’t qualify', 'Other']
@@ -62,19 +66,21 @@ const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
 // P1215 (Brayden, Dec 19): ONE result pop-up everywhere (appointments, the Dialer, the phone app): step 1 is the big
 // result cards (P1214 colours); tapping one slides over to step 2, that result's details, with a back arrow top-left
 // (Escape goes back too). The sheet keeps one height across both steps; step 2 scrolls inside. start: open on step 2.
-export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = null }) {
+// P1190 (Brayden, Dec 16): call = { short, onNoAnswer, onSubmitSold } after a Call that connected: the live-call results
+// (Sold / Follow up / Not interested, whatever the lead's board status) plus No answer, first when the call was short.
+export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = null, call = null }) {
   const { moveLead: move, markNoShow } = useSampleActions()
   const go = useNavigate()
   const [soldNote, setSoldNote] = useState('')
   // P1169: Sold asks for the annual premium (required) + carrier and product (optional), in this same sheet.
   const [sale, setSale] = useState(() => blankSale())
   const [triedSale, setTriedSale] = useState(false)
-  const moveLead = (id, stage, extra = {}) => { move(id, stage, lead?.hot ? { ...extra, hot: true } : extra); onSaved?.(stage) }
+  const moveLead = (id, stage, extra = {}) => { move(id, stage, lead?.hot || call ? { ...extra, hot: true } : extra); onSaved?.(stage) }
   const { data: appts } = useSampleAppointments()
   const { data: settings } = useSampleSettings()
   const note = useNote()
   const { serve } = useProducts()
-  const allowed = lead ? resultsFor(lead, clockNow()) : []
+  const allowed = !lead ? [] : call ? (call.short ? ['no_answer', ...AGENT_RESULTS.live] : [...AGENT_RESULTS.live, 'no_answer']) : resultsFor(lead, clockNow())
   const first = allowed.includes(start) ? start : null
   // how: the step-2 result (null = step 1). pane: what step 2 shows, kept while it slides back out.
   const [how, setHow] = useState(first)
@@ -109,13 +115,16 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const times = pickDate ? FOLLOW_CLOCKS.map(c => ({ value: c, label: c, disabled: !slotOf(c)?.free, sub: slotOf(c)?.free ? undefined : 'Too close to a call, or outside your hours' })) : []
   const ready = !!how && (how !== 'follow_up' || (!!slot && slot.free !== false))
   const saleOk = !!saleOf(sale)
-  const pick = k => { setPane(k); setHow(k) }
+  const pick = k => {
+    if (k === 'no_answer' && call) { call.onNoAnswer?.(); onClose(); return }
+    setPane(k); setHow(k)
+  }
   const back = () => setHow(null)
   const save = () => {
     if (how === 'no_show') { markNoShow(lead.id); onSaved?.('no_show'); onClose(); return }
     if (how === 'booked') { moveLead(lead.id, 'booked'); note(`${name} moved to Booked`); onClose(); return }
     if (how === 'not_interested') { markNo({ ...(why ? { reason: why } : {}), ...(noNote.trim() ? { note: noNote.trim() } : {}) }); return }
-    if (how === 'sold' && serve) { onClose(); go(paths.submit(lead.id), lead.hot ? { state: { lead } } : undefined); return }
+    if (how === 'sold' && serve) { call?.onSubmitSold?.(); onClose(); go(paths.submit(lead.id), lead.hot ? { state: { lead } } : undefined); return }
     if (how === 'sold' && !saleOk) { setTriedSale(true); return }
     const memo = how === 'sold' ? soldNote.trim() : followNote.trim()
     moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso, ...(memo ? { note: memo } : {}) } : how === 'sold' ? { sale: saleOf(sale), ...(memo ? { note: memo } : {}) } : {})

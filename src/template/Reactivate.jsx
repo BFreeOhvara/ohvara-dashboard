@@ -382,7 +382,8 @@ export function HotLeads({ rx: given, empty = null }) {
                 {h.reply && <q>{h.reply}</q>}
               </div>
               <div className="rx-hot-acts">
-                <CallOrCopy phone={h.phone} target={targetOf('lead', { id: h.lead_id, name: h.name, phone: h.phone })}
+                <CallOrCopy phone={h.phone} target={{ ...targetOf('lead', { id: h.lead_id, name: h.name, phone: h.phone }), hot: true }}
+                  lead={hotLead(h)} onSaved={r => rx.resolved?.(h.lead_id, r)}
                   onCall={() => { setAsking(a => ({ ...a, [h.lead_id]: true })); if (!h.called_at) rx.called(h.lead_id).catch(() => {}) }} />
               </div>
               <div className={`rx-hot-res${ask ? ' is-ask' : ''}`} role="group" aria-label={`How did it go with ${h.name || 'them'}?`}>

@@ -164,42 +164,101 @@ function helpWorld(over: { inbound?: { agent: boolean; phone: string | null; nam
   }
   const bridge: BridgeStore = {
     async bridgeCall(id) { return id === CALL ? { ...bridgeRow } : null },
-    async bridgeConnect(id) { log.push(['connect', id]); return over.connect ?? { ok: true, from: DS, client_phone: '+12145550301', name: 'Lou Lead' } },
-    async bridgeSave(id, patch) { log.push(['bsave', id, patch]) },
+    async bridgeConnect(id) {
+      log.push(['connect', id])
+      const r = over.connect ?? { ok: true, from: DS, client_phone: '+12145550301', name: 'Lou Lead', conference: `call-${CALL}`, notice: null }
+      if (r.ok) Object.assign(bridgeRow, { status: 'calling_client', conference: r.conference })
+      return r
+    },
+    async bridgeSave(id, patch) { log.push(['bsave', id, patch]); Object.assign(bridgeRow, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))) },
+    // P1190: like deedstone_call_finish — the lead not answering while it rang is an automatic No answer.
+    async bridgeFinish(id, reason) {
+      log.push(['finish', id, reason, bridgeRow.status])
+      const was = bridgeRow.status
+      bridgeRow.status = 'ended'
+      if (was === 'calling_client' && ['client_no_answer', 'client_busy', 'client_failed'].includes(reason)) return { ok: true, outcome: 'no_answer' }
+      return { ok: true, connected: was === 'live' }
+    },
   }
-  return { store, route, bridge, rows, log }
+  // Twilio's REST API, recorded.
+  const rest: any[] = []
+  const twilio = async (method: string, path: string, params?: Record<string, unknown>) => {
+    rest.push([method, path, params])
+    return { status: 201, data: path === '/Calls.json' ? { sid: 'CAclient' } : {} }
+  }
+  return { store, route, bridge, rows, log, rest, twilio, bridgeRow }
 }
 const env = { authToken: TOKEN, publicUrl: HURL }
 const run = async (w: ReturnType<typeof helpWorld>, q: string, form: Record<string, string>) =>
-  (await help(await signed(q, form), w.store, null, env, w.route, w.bridge)).text()
+  (await help(await signed(q, form), w.store, w.twilio as any, env, w.route, w.bridge)).text()
 
-test('bridge: the agent answers → press 1 → the client is dialed from the agent\'s Kinward number', async () => {
+test('bridge (P1190): the agent answers → press 1 → the lead is dialed from the agent\'s number into a conference', async () => {
   const w = helpWorld()
   const ask = await run(w, `?event=ds_bridge&dc=${CALL}`, { CallSid: 'CAagent' })
   assert.match(ask, /<Gather numDigits="1"[^>]*event=ds_bridge_go&amp;dc=/)
-  assert.match(ask, /Kinward call to Lou\. Press 1 to connect\./)
+  assert.match(ask, /Ohvara call\. Press 1 to call Lou Lead\./)
   assert.equal(w.log[0][2].status, 'agent_on')
-  const dial = await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
-  assert.match(dial, new RegExp(`<Dial callerId="\\${DS}"`), 'the client sees the Kinward number')
-  assert.match(dial, />\+12145550301<\/Number><\/Dial>/)
-  assert.ok(!/record/i.test(dial), 'no recording')
-  assert.deepEqual(w.log.find(l => l[0] === 'connect'), ['connect', CALL])
-  await run(w, `?event=ds_client_leg&dc=${CALL}`, { CallSid: 'CAclient', CallStatus: 'in-progress' })
-  assert.equal(w.log.at(-1)[2].status, 'live')
-  const done = await run(w, `?event=ds_bridge_done&dc=${CALL}`, { CallSid: 'CAagent', DialCallStatus: 'no-answer' })
-  assert.match(done, /didn't answer/)
-  assert.equal(w.log.at(-1)[2].end_reason, 'client_no_answer')
+  const wait = await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
+  const [, path, p] = w.rest.find(r => r[1] === '/Calls.json')
+  assert.equal(path, '/Calls.json')
+  assert.equal(p.To, '+12145550301')
+  assert.equal(p.From, DS, 'the lead sees the agent\'s number')
+  assert.match(p.Url, /event=ds_client/)
+  assert.match(p.StatusCallback, /event=ds_client_leg/)
+  assert.match(wait, new RegExp(`startConferenceOnEnter="false"[^>]*>call-${CALL}</Conference>`), 'the agent waits in the call\'s conference')
+  assert.match(wait, /event=tm_ring/, 'hearing ringback')
+  assert.match(wait, /event=ds_conf_done/)
+  assert.ok(!/record/i.test(wait), 'no recording')
+  const joined = await run(w, `?event=ds_client&dc=${CALL}`, { CallSid: 'CAclient' })
+  assert.match(joined, new RegExp(`startConferenceOnEnter="true"[^>]*>call-${CALL}</Conference>`))
+  assert.equal(w.bridgeRow.status, 'live')
+  await run(w, `?event=ds_conf_done&dc=${CALL}`, { CallSid: 'CAagent' })
+  assert.deepEqual(w.log.find(l => l[0] === 'finish').slice(2), ['done', 'live'], 'a talked call closes with its length; the pop-up asks the result')
 })
 
-test('bridge: no key (voicemail) cancels; a pre-dial refusal at the dial is said; a bad signature is 403', async () => {
+test('bridge (P1190): a team agent\'s lead hears the monitoring notice first', async () => {
+  const w = helpWorld({ connect: { ok: true, from: DS, client_phone: '+12145550301', name: 'Lou Lead', conference: `call-${CALL}`, notice: 'This call may be monitored.' } })
+  await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
+  const u = new URL(w.rest.find(r => r[1] === '/Calls.json')[2].Url)
+  const joined = await run(w, `${u.search}`, { CallSid: 'CAclient' })
+  assert.match(joined, /<Say>This call may be monitored\.<\/Say><Dial/)
+})
+
+test('bridge (P1190): the lead doesn\'t answer → No answer automatically, and the agent is told', async () => {
+  for (const status of ['no-answer', 'busy', 'failed']) {
+    const w = helpWorld()
+    await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
+    w.bridgeRow.agent_call_sid = 'CAagent'
+    await run(w, `?event=ds_client_leg&dc=${CALL}`, { CallSid: 'CAclient', CallStatus: status })
+    assert.deepEqual(w.log.find(l => l[0] === 'finish').slice(2), [`client_${status.replace('-', '_')}`, 'calling_client'])
+    const told = w.rest.find(r => r[1] === '/Calls/CAagent.json')
+    assert.match(told[2].Twiml, /didn't answer\. We marked it no answer/)
+  }
+})
+
+test('bridge (P1190): the agent hangs up while the lead rings → the lead\'s phone stops, nothing marked', async () => {
+  const w = helpWorld()
+  await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
+  await run(w, `?event=ds_agent_leg&dc=${CALL}`, { CallSid: 'CAagent', CallStatus: 'completed' })
+  assert.deepEqual(w.rest.find(r => r[1] === '/Calls/CAclient.json')[2], { Status: 'canceled' })
+  assert.deepEqual(w.log.find(l => l[0] === 'finish').slice(2), ['done', 'calling_client'], 'finish sees calling_client: agent_hung_up, no outcome')
+  // The lead's leg then reports canceled: it is not a no answer.
+  await run(w, `?event=ds_client_leg&dc=${CALL}`, { CallSid: 'CAclient', CallStatus: 'canceled' })
+  assert.equal(w.log.filter(l => l[0] === 'finish').at(-1)[2], 'agent_hung_up')
+})
+
+test('bridge: no key (voicemail) cancels and nothing is dialed; a pre-dial refusal at the dial is said; a bad signature is 403', async () => {
   const w = helpWorld()
   const vm = await run(w, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '' })
   assert.match(vm, /Cancelled/)
   assert.ok(!w.log.some(l => l[0] === 'connect'), 'the client is never dialed into a voicemail')
+  assert.ok(!w.rest.length, 'nothing dialed')
+  assert.deepEqual(w.log.find(l => l[0] === 'finish').slice(2), ['agent_cancelled', 'calling_agent'], 'nothing marked')
   const late = helpWorld({ connect: { ok: false, reason: 'outside_hours' } })
   const said = await run(late, `?event=ds_bridge_go&dc=${CALL}`, { CallSid: 'CAagent', Digits: '1' })
   assert.match(said, /outside legal calling hours/)
   assert.ok(!/<Dial/.test(said))
+  assert.ok(!late.rest.length)
   const forged = new Request(`http://internal/help-voice?event=ds_bridge&dc=${CALL}`, { method: 'POST', headers: { 'X-Twilio-Signature': 'nope' }, body: '' })
   assert.equal((await help(forged, w.store, null, env, w.route, w.bridge)).status, 403)
 })

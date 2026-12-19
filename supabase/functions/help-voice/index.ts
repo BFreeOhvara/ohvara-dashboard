@@ -149,10 +149,17 @@ const route: RouteStore = {
 }
 
 // P916: an agent's Call through Kinward (fulfillment-call agent_call rang their phone; this answers it).
+// P1190: every Call button; the lead joins a conference, and deedstone_call_finish closes the row (auto No answer).
 const bridge: BridgeStore = {
   async bridgeCall(id) {
-    const { data } = await admin.from('deedstone_calls').select('id, status, client_name, ended_at').eq('id', id).maybeSingle()
+    const { data } = await admin.from('deedstone_calls')
+      .select('id, status, client_name, ended_at, conference, agent_call_sid, client_call_sid').eq('id', id).maybeSingle()
     return data
+  },
+  async bridgeFinish(id, reason) {
+    const { data, error } = await admin.rpc('deedstone_call_finish', { p_call: id, p_reason: reason })
+    if (error) { console.error('deedstone_call_finish', id, error.message); return {} }
+    return (data ?? {}) as Record<string, unknown>
   },
   bridgeConnect: async id => (await rpc('deedstone_call_connect', { p_call: id })) ?? { ok: false, reason: 'gone' },
   async bridgeSave(id, patch, whenOpen) {

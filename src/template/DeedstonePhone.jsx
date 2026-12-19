@@ -108,8 +108,8 @@ export function DeedstonePhone({ team = false }) {
         <div className="tp-grow">
           <b id="ds-phone-h">Your cell</b>
           <p className="tp-sub">{team
-            ? 'The Dialer and live transfers ring it, and when you call your Kinward number from it we know it’s you.'
-            : 'The Dialer and live transfers ring it. You call clients from it like any call.'}</p>
+            ? 'Every Call rings it first, then we connect them from your Kinward number. The Dialer and live transfers ring it too, and when you dial your Kinward number from it we know it’s you.'
+            : 'Every Call rings it first, then we connect them from your Kinward number. The Dialer and live transfers ring it too.'}</p>
         </div>
         {me.loading ? null : me.phone ? <Chip tone="green">Verified</Chip> : <Chip tone="red">Add your cell</Chip>}
       </div>

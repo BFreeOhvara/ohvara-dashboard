@@ -52,6 +52,21 @@ export const REAL_DEEDSTONE = {
     if (error) throw new Error('Couldn’t disconnect. Try again.')
   },
   call: target => callDeedstone(supabase, 'agent_call', callBody(target)),
+  // P1190: the last answered call still owing a result (the pop-up comes back), the pop-up's result, Undo.
+  async pending() {
+    const { data, error } = await supabase.rpc('my_pending_call')
+    return error ? null : data || null
+  },
+  async outcome(id, k) {
+    const { data, error } = await supabase.rpc('my_call_outcome', { p_call: id, p_outcome: k })
+    if (error) throw new Error(error.message || 'Not saved')
+    return data
+  },
+  async undo(id) {
+    const { data, error } = await supabase.rpc('my_call_undo', { p_call: id })
+    if (error) throw new Error(error.message || 'Not undone')
+    return data
+  },
   hangup: id => callDeedstone(supabase, 'agent_hangup', { call_id: id }),
   useCall(id) {
     const [row, setRow] = useState(null)
@@ -60,7 +75,7 @@ export const REAL_DEEDSTONE = {
       let alive = true
       let t = null
       const read = async () => {
-        const { data } = await supabase.from('deedstone_calls').select('status, end_reason').eq('id', id).maybeSingle()
+        const { data } = await supabase.from('deedstone_calls').select('status, end_reason, lead_id, connected_at, ended_at, talk_secs, outcome, outcome_auto, outcome_flow, texted').eq('id', id).maybeSingle()
         if (!alive) return
         if (data) setRow(data)
         if (data?.status !== 'ended') t = setTimeout(read, 1500)

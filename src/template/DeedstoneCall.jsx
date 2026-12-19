@@ -1,114 +1,191 @@
-import { useCallback, useRef, useState } from 'react'
-import { Phone } from 'lucide-react'
-import { Drawer } from './kit'
-import { useDeedstone } from './data'
-import { telOf } from './phoneMask.js'
-import { endWords } from '../lib/deedstoneCall'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Phone, PhoneOff, Undo2, Smartphone } from 'lucide-react'
+import { Drawer, useNote } from './kit'
+import { useDeedstone, useDataSource, useSampleLeads } from './data'
+import { telOf, phoneDigits } from './phoneMask.js'
+import { callOutcomeOf, callLen, isShortCall, noAnswerWords, leadForCall } from '../lib/callBridge1190'
 import { DeedstoneCallCtx as Ctx, useDeedstoneCall } from './deedstoneCtx'
+import { CellVerify } from './DeedstonePhone'
+import { OutcomePrompt } from './LeadOutcome'
+import { agentStatusOf, FINAL_STATUSES } from './agentView'
+import { sampleOnFile } from './deedstone.js'
+import { useOptionalAuth } from '../hooks/useAuth'
+import { endWords, stepOf, NOT_ON_YET, shown } from '../lib/deedstoneCall'
 import './deedstone916.css'
 import './team1120.css'
-import { TEAM as team } from '../hooks/teamReal'
-import { teamStep, canDial, telLink, shownPhone } from '../lib/team1120'
-import { useDataSource } from './data'
 
-// P1120: team agents call through their own Kinward number (call-through): Call records the client for about a
-// minute and opens the phone app dialing that number; Twilio knows the agent's cell and connects the client in a
-// conference the Team Leader can drop in on. On a desktop the sheet shows the number to dial instead.
-const TEAM_AT = { dial_wait: 0, calling_client: 1, live: 2 }
-const NOT_TEAM = ['not_team', 'routing_off', 'no_team_number']
+// P916 → P1126 → P1190 (Brayden, Dec 16): "They click Call. It calls the agent and connects them in. We'd know if it
+// connected or not, no answer, so they don't even have to mark no answer."
+// Every Call button (lead page, All leads, Hot leads, Calendar, Clients, the phone app) is one path: the agent's verified
+// cell rings first ("Ohvara call. Press 1 to call Wendy Castillo"), then the lead is dialed from the agent's number and
+// joins a conference (a Team Leader can Listen in). This reverses P1126's "no bridge" on purpose. Team agents use this
+// same path (their call-through on their own number, P1120, still works when they dial it themselves).
+//   Not verified → "Verify your number to call from Ohvara" (the P1176 box), with "Call from my own phone instead".
+//   The lead didn't answer / busy → No answer is marked by the system (help-voice → deedstone_call_finish): the sheet
+//     says "No answer · texted them" with Undo. The agent didn't press 1 → nothing dialed, nothing marked.
+//   Connected → when it ends, "How did the call go?" (the shared result pop-up), which can't be skipped; it comes back
+//     on the next page load until answered (my_pending_call).
+const TALK_AT = { calling_agent: 0, agent_on: 0, calling_client: 1, live: 2 }
 
-// P916 → P1126 (Brayden, Dec 3): agents don't connect a calling number any more. A team agent calls through their own
-// Kinward number (P1120 above); everyone else calls the client from their own phone: on a phone Call opens the dialer,
-// on a computer the sheet shows the number with a Call link. No bridge, no "connect your phone" step.
+function useNumberOnFile() {
+  const profile = useOptionalAuth()?.profile
+  const sample = useDataSource() === 'sample'
+  const d = phoneDigits(sample ? sampleOnFile() : profile?.phone)
+  return d.length === 10 ? d : ''
+}
 
 export function DeedstoneCallProvider({ children }) {
   const ds = useDeedstone()
-  const [cur, setCur] = useState(null)   // { target, id, err, starting, open, team?, dial? }
+  const note = useNote()
+  const { data: leads } = useSampleLeads()
+  const onFile = useNumberOnFile()
+  // cur: { target, opts, id, err, starting, open, verify, own, hanging }
+  const [cur, setCur] = useState(null)
+  // ask: the "How did the call go?" pop-up { callId, lead, secs }
+  const [ask, setAsk] = useState(null)
   const row = ds.useCall(cur?.id ?? null)
-  const real = useDataSource() === 'real'
-  const teamReady = useRef({ at: 0, ready: false })
+  const me = ds.usePhone()
+  const seen = useRef(null)
 
-  const start = useCallback(async target => {
+  const start = useCallback(async (target, opts = {}) => {
     if (!target) return
-    setCur({ target, id: null, err: null, starting: true, open: true })
-    // P1120: is this agent on a team with their own number and a confirmed phone? (checked at most every 5 minutes)
-    if (real && Date.now() - teamReady.current.at > 300000) {
-      try { const l = await team.line(); teamReady.current = { at: Date.now(), ready: !!l?.ready } } catch { teamReady.current = { at: Date.now(), ready: false } }
+    setCur({ target, opts, id: null, err: null, starting: true, open: true })
+    try {
+      const r = await ds.call(target)
+      setCur(c => (c && c.target === target ? { ...c, id: r.call_id, starting: false } : c))
+    } catch (e) {
+      const verify = e.code === 'no_agent_phone'
+      setCur(c => (c && c.target === target ? { ...c, starting: false, verify, err: verify ? null : { code: e.code || 'error', message: e.message } } : c))
     }
-    if (real && teamReady.current.ready) {
-      try {
-        const r = await team.call(target)
-        setCur(c => (c && c.target === target ? { ...c, id: r.call_id, starting: false, team: true, dial: r.dial } : c))
-        if (canDial()) window.location.href = telLink(r.dial)
-        return
-      } catch (e) {
-        if (!NOT_TEAM.includes(e.code)) {
-          setCur(c => (c && c.target === target ? { ...c, starting: false, err: { code: e.code || 'error', message: e.message, next_at: null } } : c))
-          return
-        }
-        teamReady.current = { at: Date.now(), ready: false }   // not routed after all: the usual Call
-      }
-    }
-    setCur(c => (c && c.target === target ? { ...c, starting: false, own: true, open: !(canDial() && target.phone) } : c))
-    if (canDial() && target.phone) window.location.href = telOf(target.phone)
-  }, [real])
+  }, [ds])
 
   const close = useCallback(() => setCur(c => (c ? { ...c, open: false } : c)), [])
-  const t = cur?.target
+  const hangup = async () => {
+    if (!cur?.id) { close(); return }
+    setCur(c => ({ ...c, hanging: true }))
+    try { await ds.hangup(cur.id) } catch { note('Couldn’t hang up from here. Hang up on your phone.') }
+  }
+
+  // The call ended: a talked call asks how it went; an automatic No answer stays on the sheet with Undo.
   const ended = row?.status === 'ended'
+  const kind = ended ? callOutcomeOf(row) : null
+  useEffect(() => {
+    if (!ended || !cur?.id || seen.current === cur.id) return
+    seen.current = cur.id
+    const t = cur.target
+    if (kind === 'talked' && t.kind === 'lead') {
+      const lead = leadForCall(t, leads, cur.opts?.lead)
+      if (lead && !FINAL_STATUSES.includes(agentStatusOf(lead))) {
+        setCur(c => (c ? { ...c, open: false } : c))
+        setAsk({ callId: cur.id, lead, secs: row.talk_secs, onSaved: cur.opts?.onSaved })
+      }
+    }
+  }, [ended, kind, cur, row, leads])
+
+  // An answered call from before (closed the app mid-call, a reload) still owes its result.
+  useEffect(() => {
+    let alive = true
+    ds.pending?.().then(p => {
+      if (!alive || !p?.call_id || !p.lead_id) return
+      const lead = leadForCall({ kind: 'lead', id: p.lead_id, name: p.name, phone: p.phone }, leads)
+      if (lead && !FINAL_STATUSES.includes(agentStatusOf(lead))) setAsk(a => a || { callId: p.call_id, lead, secs: p.talk_secs })
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [ds, leads?.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveResult = (callId, k) => ds.outcome?.(callId, k).catch(() => {})
+  const noAnswer = async a => {
+    try {
+      const r = await ds.outcome?.(a.callId, 'no_answer')
+      note(noAnswerWords(r, a.lead.first_name))
+      a.onSaved?.('no_answer')
+    } catch { note('No answer not saved. Try again from the lead.') }
+  }
+  const undo = async () => {
+    try { await ds.undo?.(cur.id); note('Undone. Back as it was'); setCur(c => ({ ...c, undone: true })) } catch (e) { note(e.message || 'Not undone') }
+  }
+
+  const t = cur?.target
+  const first = t?.name?.split(' ')[0] || 'them'
   let title = ''
   let sub = ''
   let body = null
   let footer = null
-  if (cur?.err) {
-    title = 'Can’t call now'
-    sub = cur.err.message?.replace(/^Can't call now: /, '') || 'Try again in a moment.'
-    footer = t?.phone ? <a href={telOf(t.phone)} className="tp-primary fx-accent ds-tel" onClick={close}><Phone size={16} aria-hidden="true" />Call from my phone</a> : null
-  } else if (cur?.team) {
-    const st = ended ? { title: 'Call ended', sub: endWords(row.end_reason, t?.name) } : teamStep(row?.status || 'dial_wait', t?.name)
-    title = st.title
-    sub = st.sub
-    const at = ended ? 3 : TEAM_AT[row?.status] ?? 0
+  const ownPhone = t?.phone && <a href={telOf(t.phone)} className="ds-own" onClick={close}>Call from my own phone instead</a>
+  if (cur?.verify) {
+    title = 'Verify your number to call from Ohvara'
+    sub = `We ring your cell, you press 1, and we connect ${first}. They see your Kinward number.`
     body = (
       <>
-        {!ended && at === 0 && !canDial() && <p className="ds-note">From your phone, call <b className="tm-dial">{shownPhone(cur.dial)}</b> in the next minute. We know it’s you and connect {t?.name?.split(' ')[0] || 'them'}.</p>}
-        <ol className="ds-steps" aria-label="Call progress">
-          {['Your phone', t?.name?.split(' ')[0] || 'Them', 'Talking'].map((label, i) => <li key={label} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}><i aria-hidden="true">{i + 1}</i>{label}</li>)}
-        </ol>
-        <p className="ds-hint">Calls on your team line may be coached by your Team Leader.</p>
+        {!me.loading && <CellVerify me={me} onFile={onFile} autoFocus onDone={() => start(t, cur.opts)} />}
+        <p className="ds-hint">{ownPhone}{' '}<small>(not tracked)</small></p>
       </>
     )
-    footer = !ended && at === 0 && canDial()
-      ? <><a href={telLink(cur.dial)} className="tp-primary fx-accent ds-tel"><Phone size={16} aria-hidden="true" />Dial again</a><button type="button" className="tp-btn ov-ghost" onClick={close}>Close</button></>
-      : <button type="button" className="tp-btn ov-ghost" onClick={close}>{ended ? 'Done' : 'Close'}</button>
-  } else if (cur?.own) {
-    // P1126: no team line → their own phone. On a phone the dialer is already open; on a computer, dial it from there.
-    const first = t?.name?.split(' ')[0] || 'them'
-    title = `Call ${first}`
-    sub = canDial() ? 'Your phone app is open with their number.' : 'Call from your own phone.'
-    body = t?.phone ? <p className="ds-note"><b className="tm-dial">{shownPhone(t.phone)}</b></p> : null
-    footer = <>{t?.phone && <a href={telOf(t.phone)} className="tp-primary fx-accent ds-tel"><Phone size={16} aria-hidden="true" />{canDial() ? 'Dial again' : 'Call'}</a>}<button type="button" className="tp-btn ov-ghost" onClick={close}>Close</button></>
+    footer = <button type="button" className="tp-btn ov-ghost" onClick={close}>Close</button>
+  } else if (cur?.err) {
+    const notYet = NOT_ON_YET.includes(cur.err.code)
+    title = notYet ? 'Calling from Ohvara isn’t on yet' : 'Can’t call now'
+    sub = notYet ? 'Call from your own phone for now.' : cur.err.message?.replace(/^Can't call now: /, '') || 'Try again in a moment.'
+    footer = <>{t?.phone && <a href={telOf(t.phone)} className="tp-primary fx-accent ds-tel" onClick={close}><Phone size={16} aria-hidden="true" />Call from my phone</a>}<button type="button" className="tp-btn ov-ghost" onClick={close}>Close</button></>
+  } else if (cur && !ended) {
+    const st = cur.starting ? { title: 'Calling your phone', sub: 'One moment.' } : stepOf(row?.status || 'calling_agent', t?.name)
+    title = st.title
+    sub = st.sub
+    const at = TALK_AT[row?.status] ?? 0
+    body = (
+      <ol className="ds-steps" aria-label="Call progress">
+        {['Your phone', first, 'Talking'].map((label, i) => <li key={label} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}><i aria-hidden="true">{i + 1}</i>{label}</li>)}
+      </ol>
+    )
+    footer = <>
+      <button type="button" className="tp-btn ds-hang" onClick={hangup} disabled={cur.hanging || cur.starting} data-testid="call-hangup"><PhoneOff size={16} aria-hidden="true" />{cur.hanging ? 'Hanging up…' : 'Hang up'}</button>
+      <button type="button" className="tp-btn ov-ghost" onClick={close}>Hide</button>
+    </>
+  } else if (cur && ended) {
+    if (kind === 'auto_no_answer' && !cur.undone) {
+      title = `No answer · ${first}`
+      sub = noAnswerWords(row, first)
+      footer = <><button type="button" className="tp-btn ov-ghost" onClick={undo} data-testid="call-undo"><Undo2 size={14} aria-hidden="true" />Undo</button><button type="button" className="tp-primary fx-accent" onClick={close}>Done</button></>
+    } else if (kind === 'talked') {
+      title = 'Call ended'
+      sub = `${t?.kind === 'client' ? '' : `${first} · `}${callLen(row.talk_secs)}`
+      footer = <button type="button" className="tp-primary fx-accent" onClick={close}>Done</button>
+    } else {
+      title = 'Call ended'
+      sub = cur.undone ? 'Undone. Nothing marked.' : endWords(row.end_reason, t?.name)
+      footer = <button type="button" className="tp-primary fx-accent" onClick={close}>Done</button>
+    }
   }
   return (
     <Ctx.Provider value={start}>
       {children}
       <Drawer open={!!cur?.open} onClose={close} center title={title} sub={sub} footer={footer}>
-        {body}
-        {cur?.team && !cur?.err && <p className="ds-brand"><Phone size={13} aria-hidden="true" />They see <b>Kinward Protection</b></p>}
+        <div data-testid="call-sheet" data-call={cur?.verify ? 'verify' : cur?.err ? 'error' : ended ? kind : row?.status || 'starting'}>
+          {body}
+          {!cur?.verify && !cur?.err && !ended && <p className="ds-brand"><Smartphone size={13} aria-hidden="true" />Answer your phone and press 1. They see <b>{me.phone ? 'your Kinward number' : 'Kinward Protection'}</b>{me.phone ? <> · rings {shown(me.phone)}</> : null}</p>}
+        </div>
       </Drawer>
+      {ask && (
+        <OutcomePrompt key={ask.callId} lead={ask.lead}
+          dialer={{ locked: true, sub: `Call · ${callLen(ask.secs)}` }}
+          call={{ short: isShortCall(ask.secs), onNoAnswer: () => noAnswer(ask), onSubmitSold: () => saveResult(ask.callId, 'sold') }}
+          onSaved={k => { saveResult(ask.callId, k); ask.onSaved?.(k) }}
+          onClose={() => setAsk(null)} />
+      )}
     </Ctx.Provider>
   )
 }
 
-// A Call button that goes through Kinward (falls back to tap-to-call outside the agent shell).
-export function DeedstoneCallButton({ target, className, children, label, onCall, stop = false }) {
+// A Call button: through Ohvara (the agent's cell rings first) inside the agent shell, tap-to-call outside it.
+// lead / onSaved (optional): the lead the result pop-up uses (e.g. a Hot leads row) and what to do once it's saved.
+export function DeedstoneCallButton({ target, className, children, label, onCall, stop = false, lead = null, onSaved = null }) {
   const start = useDeedstoneCall()
   if (!target?.phone) return null
   if (!start) {
     return <a href={telOf(target.phone)} className={className} aria-label={label} onClick={e => { if (stop) e.stopPropagation(); onCall?.() }}>{children}</a>
   }
   return (
-    <button type="button" className={className} aria-label={label} onClick={e => { if (stop) e.stopPropagation(); onCall?.(); start(target) }}>
+    <button type="button" className={className} aria-label={label} onClick={e => { if (stop) e.stopPropagation(); onCall?.(); start(target, { lead, onSaved }) }}>
       {children}
     </button>
   )

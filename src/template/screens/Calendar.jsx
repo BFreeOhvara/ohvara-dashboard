@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import '../leads873.css'
 import { Link, useSearchParams } from 'react-router-dom'
+import { DeedstoneCallButton } from '../DeedstoneCall'
+import { targetOf } from '../../lib/deedstoneCall'
 import { Phone, MapPin, ChevronRight, Clock, ClipboardCheck, CalendarX2, Settings2, Ban, CalendarDays } from 'lucide-react'
 import { MonthDrawer } from '../MonthDrawer1002'
 import { useSampleAppointments, useSampleLeads, useSampleClients, useSampleSettings, useSampleActions, useSampleBlocks, useWeek, AGENT_TZ, onAgentClock } from '../data'
@@ -133,7 +135,9 @@ export function CallDrawer({ open, onClose }) {
       {open?.kind === 'lead' && leadRef && <LeadDrawer id={open.ref} onClose={() => onClose()}
         extra={leadRef.stage === 'booked' && resultsLocked(leadRef, clockNow()) ? <button type="button" className="tp-btn ov-ghost" data-cant onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button> : null} />}
       <Drawer open={!!open && open.kind !== 'lead'} onClose={() => onClose()} title={open?.who || ''} sub={open && `${open.day}, ${monthOf(open)} ${open.date}, ${open.time} your time${open.iso && open.tz && clockOf(open.iso, open.tz) !== open.time ? ` · ${clockOf(open.iso, open.tz)} ${zoneAbbr(open.tz, open.iso)} for them` : ''}`}
-        footer={<><Link to={open?.kind === 'lead' ? paths.lead(open.ref) : paths.client(open?.ref)} className="tp-primary fx-accent" onClick={() => onClose()}>{open?.kind === 'lead' ? 'Open lead' : 'Open client'}</Link>
+        footer={<>{/* P1190: a client's call has Call too (rings the agent's cell, then the client) */}
+          {open?.kind === 'client' && ref && <DeedstoneCallButton target={targetOf('client', ref)} className="tp-primary fx-accent"><Phone size={16} aria-hidden="true" />Call</DeedstoneCallButton>}
+          <Link to={open?.kind === 'lead' ? paths.lead(open.ref) : paths.client(open?.ref)} className={open?.kind === 'client' && phone ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} onClick={() => onClose()}>{open?.kind === 'lead' ? 'Open lead' : 'Open client'}</Link>
           {/* P1107: no "Ask the team to move it" (it sent nothing); agents reach Ohvara through Messages */}
           {open?.kind === 'lead' && leadRef && leadRef.stage === 'booked' && resultsLocked(leadRef, clockNow()) && <button type="button" className="tp-btn ov-ghost" onClick={() => { setCant(open); onClose() }}><CalendarX2 size={14} />Can{'’'}t make it</button>}</>}>
         {open && <>

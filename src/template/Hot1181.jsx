@@ -138,7 +138,8 @@ export function HotList({ rx, rows, na, phone = false }) {
               </div>
               <p className="h81-line">{r.line ? (r.kind === 'reply' ? <q>{r.line}</q> : <><b>Wants</b> {r.line}</>) : <span className="h81-none">{r.kind === 'reply' ? 'Replied to your text' : 'Talked to our team'}</span>}</p>
               <div className="h81-acts" role="group" aria-label={`How did it go with ${r.name}?`}>
-                {r.phone && <DeedstoneCallButton target={targetOf('lead', { id: r.id, name: r.name, phone: r.phone })} className="tp-primary fx-accent h81-call"
+                {r.phone && <DeedstoneCallButton target={{ ...targetOf('lead', { id: r.id, name: r.name, phone: r.phone }), hot: r.kind === 'reply' }} className="tp-primary fx-accent h81-call"
+                  lead={r.kind === 'reply' ? hotLead(r.h) : r.l || null} onSaved={res => { if (r.kind === 'reply') rx.resolved?.(r.id, res) }}
                   onCall={() => { if (r.kind !== 'reply') return; setAsking(a => ({ ...a, [r.key]: true })); if (!r.h.called_at) rx.called?.(r.id)?.catch?.(() => {}) }}><Phone size={15} aria-hidden="true" />Call</DeedstoneCallButton>}
                 {!r.phone && <span className="h81-nophone"><PhoneOff size={14} aria-hidden="true" />No number</span>}
                 {ask && <b className="h81-q">How did it go?</b>}

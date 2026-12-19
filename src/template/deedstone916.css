@@ -60,3 +60,7 @@ button.lc-nudge-go { background: none; border: 0; padding: 0; color: inherit; }
 .ds-need > p.ds-hint { font-size: 13.5px; line-height: 1.5; max-width: 62ch; color: var(--ov-mid); }
 .ds-need .ds-verify { margin-top: 2px; }
 @media (max-width: 560px) { .fx-tile.ds-need { padding: 16px; } }
+/* P1190: the verify step's small way out (calls from the agent's own phone aren't tracked). */
+.ds-verify + .ds-hint { margin-top: 12px; }
+.ds-own { color: var(--ov-mid); text-decoration: underline; text-underline-offset: 2px; }
+.ds-own:hover { color: var(--ov-hi); }

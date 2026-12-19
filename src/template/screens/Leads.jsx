@@ -17,6 +17,7 @@ import { dailyTotal, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendP
 import { usd } from '../motion'
 import { FeedbackDrawer } from '../Talk'
 import { CallOrCopy as CallOr } from '../CallOrCopy'
+import { targetOf } from '../../lib/deedstoneCall'
 import { paths } from '../paths'
 import '../leads873.css'
 import '../p878.css'
@@ -93,9 +94,9 @@ function LeadCard({ l, i, onResult, onGrab, showType = false }) {
   )
 }
 
-// P898: the number with copy (CallOrCopy.jsx, shared with the client drawer). P929: no Call on a desktop (calls go out
-// from the agent's phone, P916's phone flow in src/template/m); the number and Copy stay.
-const CallOrCopy = ({ lead, closed }) => <CallOr phone={lead.phone} target={null} closed={closed} />
+// P898: the number with copy (CallOrCopy.jsx, shared with the client drawer). P1190 (Brayden, Dec 16): Call is back on
+// a desktop too (P929 took it off): it rings the agent's verified cell, then connects the lead (DeedstoneCall.jsx).
+const CallOrCopy = ({ lead, closed }) => <CallOr phone={lead.phone} target={targetOf('lead', lead)} closed={closed} />
 
 // P1029: a lead's messages look like a phone's text thread. Only the texts, as chat bubbles: ours on the right with our
 // avatar (Ohvara: we never show a staff member's own name, so the avatar is the only mark and the name is never printed),

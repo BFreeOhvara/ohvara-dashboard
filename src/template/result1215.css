@@ -13,6 +13,7 @@
 
 .rs2 [data-result="sold"] { --r-b: var(--rb-sold-b); --r-h: var(--rb-sold-h); --r-i: var(--rb-sold-i); --r-o: var(--rb-sold-o); --r-oi: var(--rb-sold-oi); }
 .rs2 [data-result="no_show"] { --r-b: var(--rb-none-b); --r-h: var(--rb-none-h); --r-i: var(--rb-none-i); --r-o: var(--rb-none-o); --r-oi: var(--rb-none-oi); }
+.rs2 [data-result="no_answer"] { --r-b: var(--rb-none-b); --r-h: var(--rb-none-h); --r-i: var(--rb-none-i); --r-o: var(--rb-none-o); --r-oi: var(--rb-none-oi); }
 .rs2 [data-result="follow_up"] { --r-b: var(--rb-follow-b); --r-h: var(--rb-follow-h); --r-i: var(--rb-follow-i); --r-o: var(--rb-follow-o); --r-oi: var(--rb-follow-oi); }
 .rs2 [data-result="not_interested"] { --r-b: var(--rb-no-b); --r-h: var(--rb-no-h); --r-i: var(--rb-no-i); --r-o: var(--rb-no-o); --r-oi: var(--rb-no-oi); }
 .rs2 [data-result="booked"] { --r-b: var(--rb-booked-b); --r-h: var(--rb-booked-h); --r-i: var(--rb-booked-i); --r-o: var(--rb-booked-o); --r-oi: var(--rb-booked-oi); }
