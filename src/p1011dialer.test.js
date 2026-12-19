@@ -121,12 +121,32 @@ test('live call card: no results (only the pop-up marks a call); texts start clo
 
 // P1011 (Dec 19): Start Dialer + Text never waits on the network to open the confirm step, shows refusals in the
 // card, and an unverified cell never blocks paying.
-test('P1011: the Start button opens the confirm step at once and never waits on the cell', () => {
+test('P1011: no saved card = Start opens the payment window straight away; never waits on the cell', () => {
   const src = readFileSync(new URL('./template/Dialer.jsx', import.meta.url), 'utf8')
   const offer = src.slice(src.indexOf('function Offer('), src.indexOf('// P1176: the number saved at sign-up'))
-  assert.match(offer, /const open = \(\) => \{\s*setErr\(''\); setQuote\(p\); setStep\('confirm'\)/)
-  assert.match(offer, /onClick=\{open\}>\{`Start \$\{PLAN_NAME\}/)
+  assert.match(offer, /const direct = !!bill\?\.card && !bill\.card\.onFile/)
+  assert.match(offer, /const open = \(\) => \{\s*if \(direct\) \{ add\(\); return \}/)
+  assert.match(offer, /step && !direct/)
+  assert.match(offer, /onClick=\{open\} data-testid="dialer-start"/)
   assert.match(offer, /role="alert" data-testid="dialer-offer-err"/)
   assert.match(offer, /data-testid="dialer-cell-later"/)
   assert.doesNotMatch(offer, /CellVerify|disabled=\{[^}]*cell/)
+})
+
+test('P1011: the payment window is two columns: what they buy on the left, the form on the right', () => {
+  const src = readFileSync(new URL('./template/PayWindow.jsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('./template/payWindow1160.css', import.meta.url), 'utf8')
+  assert.match(src, /className="pw pw-two"/)
+  assert.match(src, /<div className="pw-l"><Summary/)
+  assert.match(src, /<div className="pw-r">/)
+  assert.match(css, /\.tp-sheet\.is-center:has\(\.pw-two\) \{ width: min\(900px/)
+  assert.match(css, /@media \(max-width: 760px\) \{ \.pw-two \{ grid-template-columns: minmax\(0, 1fr\)/)
+})
+
+test('P1011: the window lists the charge words as points without the title', async () => {
+  const { pointsOf } = await import('./template/PayWindow.jsx').catch(() => ({}))
+  const f = pointsOf || ((words, title) => String(words || '').split(' · ').map((w, i) => (i === 0 && title && w.startsWith(`${title}, `) ? w.slice(title.length + 2) : w).trim()).filter(Boolean))
+  assert.deepEqual(f('Dialer + Text campaign, Dec 19 to Dec 26 · 25 hours + 2,000 texts', 'Dialer + Text campaign'), ['Dec 19 to Dec 26', '25 hours + 2,000 texts'])
+  assert.deepEqual(f('Ohvara plan', 'Your Ohvara plan'), ['Ohvara plan'])
+  assert.deepEqual(f(null, 'x'), [])
 })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, MessageSquare, ChevronDown, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
-import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
+import { useDialerSide, useDataSource, useSampleSettings, useDeedstone, useSampleBilling } from './data'
 import { CellVerify } from './DeedstonePhone'
 import { sampleOnFile } from './deedstone.js'
 import { phoneDigits } from './phoneMask'
@@ -127,20 +127,19 @@ function Stats({ d }) {
   )
 }
 
-// P1011 (Brayden, Dec 19): a new agent's tap on Start did nothing (no price, no window, no error). The tap now opens
-// the confirm step at once on the price already on the page (the server's quote fills in the exact day when it
-// answers), the pay step says what it's doing, and any refusal shows right here in the card. An unverified cell
-// never blocks paying: they verify it after, before their first call.
+// P1011 (Brayden, Dec 19): a new agent's tap on Start did nothing (no price, no window, no error). Then: no confirm
+// step. With no saved card the tap opens the payment window straight away (it shows "$149 today, then $149 every
+// Saturday", so it is the confirm step). A saved card is charged by the server on the spot, with no window, so that
+// agent still gets the one-line confirm. Any refusal shows right here in the card. An unverified cell never blocks
+// paying: they verify it after, before their first call.
 function Offer({ d, rx }) {
   const note = useNote()
+  const { data: bill } = useSampleBilling()
+  const direct = !!bill?.card && !bill.card.onFile
   const [step, setStep] = useState(null) // null | 'confirm' | 'paying'
   const [quote, setQuote] = useState(null)
   const [err, setErr] = useState('')
   const p = d.price || {}
-  const open = () => {
-    setErr(''); setQuote(p); setStep('confirm')
-    if (rx.quote) Promise.resolve().then(() => rx.quote()).then(q => { if (q) setQuote(q) }).catch(() => { /* keep the page's price */ })
-  }
   const add = async () => {
     setStep('paying'); setErr('')
     try {
@@ -148,10 +147,15 @@ function Offer({ d, rx }) {
       note(rx.source === 'sample' ? `${PLAN_NAME} added. Sample only, nothing was charged` : `${PLAN_NAME} added`)
       setStep(null)
     } catch (e) {
-      setStep('confirm')
+      setStep(direct ? null : 'confirm')
       if (e?.code === 'closed') note('Nothing was charged')
       else setErr(e?.message || `Couldn’t start the ${PLAN_NAME}. Try again.`)
     }
+  }
+  const open = () => {
+    if (direct) { add(); return }
+    setErr(''); setQuote(p); setStep('confirm')
+    if (rx.quote) Promise.resolve().then(() => rx.quote()).then(q => { if (q) setQuote(q) }).catch(() => { /* keep the page's price */ })
   }
   const paying = step === 'paying'
   return (
@@ -168,16 +172,16 @@ function Offer({ d, rx }) {
       </ul>
       {isNativeApp()
         ? <><small className="dl-fine">{NATIVE_BILLING_TEXT}</small><button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button></>
-        : step
+        : step && !direct
           ? <div className="dl-confirm" data-testid="dialer-quote">
               <p className="tp-money">{weekQuoteWords(quote || p)}</p>
               <span className="dl-confirm-b">
                 <button type="button" className="tp-primary fx-accent" disabled={paying} onClick={add}>{paying ? 'Opening the payment window…' : 'Confirm'}</button>
                 <button type="button" className="tp-btn ov-ghost sm" disabled={paying} onClick={() => { setStep(null); setErr('') }}>Not now</button>
               </span>
-              {err && <p className="ds-err" role="alert" data-testid="dialer-offer-err">{err}</p>}
             </div>
-          : <button type="button" className="tp-primary fx-accent" onClick={open}>{`Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+          : <button type="button" className="tp-primary fx-accent" disabled={paying} onClick={open} data-testid="dialer-start">{paying ? 'Opening the payment window…' : `Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+      {err && <p className="ds-err" role="alert" data-testid="dialer-offer-err">{err}</p>}
       {!d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
       <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>
     </section>
@@ -418,8 +422,14 @@ export default function DialerPage({ phone = false }) {
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
       <DialerUsageBanner data={d} phone={false} />
-      {!d.cell && !has && <ConnectCell onFile={onFile} onDone={refresh} />}
-      {!has ? <Offer d={d} rx={rx} /> : <>
+      {/* P1011 (Dec 19): not on the plan yet = the verify card on the left, the plan card on the right (phone: the plan
+          card first, then verify). */}
+      {!has ? (
+        <div className={`dl-buy${d.cell ? '' : ' has-cell-card'}`}>
+          {!d.cell && <ConnectCell onFile={onFile} onDone={refresh} />}
+          <Offer d={d} rx={rx} />
+        </div>
+      ) : <>
         {/* P1181: the connect / verify card sits in the top row beside the hero and the calling hours (above them on
             narrower screens and the phone). */}
         <div className={`dl-top${d.cell ? '' : ' has-cell-card'}`}>

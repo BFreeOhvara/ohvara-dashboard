@@ -10,7 +10,7 @@
 // Sample data: the same window with a sample card (?pay=declined shows a declined card). Nothing is charged.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { BadgeCheck, CreditCard, Loader2, Lock, Plus, Trash2 } from 'lucide-react'
+import { BadgeCheck, Check, CreditCard, Loader2, Lock, Plus, Trash2 } from 'lucide-react'
 import { Drawer, Chip, useNote } from './kit'
 import { useDataSource, useSampleActions } from './data'
 import { usePayWindow, settle, invokeLeadSpend, usd2, closedError } from '../lib/payHere'
@@ -30,14 +30,20 @@ export function PayHost() {
   return <PayWindow key={s.id} s={s} sample={sample} />
 }
 
-// What they're paying for: the amount today, what it is, then what happens next.
+// What they're paying for: the amount today, what it is, then what happens next. P1011: one line per point — the
+// charge's words ("Dialer + Text campaign, Dec 19 to Dec 26 · 25 hours + 2,000 texts") without the title the window
+// already shows, then "Then $149 every Saturday.", then s.line ("Cancel any time.").
+export const pointsOf = (words, title) => String(words || '').split(' · ').map((w, i) => (i === 0 && title && w.startsWith(`${title}, `) ? w.slice(title.length + 2) : w).trim()).filter(Boolean)
 function Summary({ s, amount, words }) {
+  const pts = pointsOf(words ?? s.words, s.title)
   return (
     <div className="pw-sum" data-testid="pay-summary">
       {amount != null && <p className="pw-big"><b className="tp-money">{usd2(amount)}</b><small>today</small></p>}
-      {words && <p className="pw-words">{words}</p>}
-      {s.then && <p className="pw-then" data-testid="pay-then">{s.then}</p>}
-      {s.line && <p className="pw-then">{s.line}</p>}
+      <ul className="pw-pts">
+        {pts.map(w => <li key={w}><Check size={15} aria-hidden="true" />{w}</li>)}
+        {s.then && <li className="is-then" data-testid="pay-then"><Check size={15} aria-hidden="true" />{s.then}</li>}
+        {s.line && <li><Check size={15} aria-hidden="true" />{s.line}</li>}
+      </ul>
     </div>
   )
 }
@@ -108,9 +114,10 @@ function PayWindow({ s, sample }) {
   const payLabel = isCard ? 'Save card and turn it on' : amount != null ? `Pay ${usd2(amount)}` : 'Pay'
   return (
     <Drawer open={open} center onClose={close} title={s.title || 'Pay'} sub={isCard ? 'Your card is saved for these charges' : 'Pay right here. Your card is saved only for what renews.'}>
-      <div className="pw" data-testid="pay-window" data-kind={s.kind} data-phase={st.phase}>
+      <div className="pw pw-two" data-testid="pay-window" data-kind={s.kind} data-phase={st.phase}>
         {st.phase === 'done' ? <Done status={st.status} card={st.card} /> : <>
-          <Summary s={s} amount={isCard ? null : amount} words={st.words} />
+          <div className="pw-l"><Summary s={s} amount={isCard ? null : amount} words={st.words} /></div>
+          <div className="pw-r">
           {st.phase === 'loading' && <Opening />}
           {st.phase === 'fatal' && <p className="pw-err" role="alert">{st.error}</p>}
           {st.phase === 'checking' && <Opening label="Confirming with your bank…" />}
@@ -119,6 +126,7 @@ function PayWindow({ s, sample }) {
             : isCard
               ? <Suspense fallback={<Opening />}><CardForm onCancel={close} onSaved={d => setSt({ phase: 'done', status: 'paid', card: d?.card?.label || null })} /></Suspense>
               : <Suspense fallback={<Opening />}><PayForm clientSecret={st.secret} publishableKey={st.pk} payLabel={payLabel} onConfirmed={confirmed} /></Suspense>)}
+          </div>
         </>}
       </div>
     </Drawer>

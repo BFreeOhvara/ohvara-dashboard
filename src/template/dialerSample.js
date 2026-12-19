@@ -89,7 +89,12 @@ export const SAMPLE_DIALER = {
   async quote() { return { ...state.price, today_cents: state.price.cents, then_cents: state.price.cents, weekday: weekday(today), team_pays: false } },
   // P1160: ?card=none (a new agent) pays the first week in the sample payment window first; closing it starts nothing.
   async subscribe() {
-    if (!sampleCard.saved) { await openPay({ title: 'Dialer + Text campaign', amount_cents: 14900, then: weeklyThen(14900, iso(new Date(today.getTime() + 7 * 864e5))) }); sampleCard.saved = true }
+    if (!sampleCard.saved) {
+      const end = new Date(today.getTime() + 7 * 864e5)
+      const md = x => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      await openPay({ title: 'Dialer + Text campaign', amount_cents: 14900, words: `Dialer + Text campaign, ${md(today)} to ${md(end)} · 25 hours + 2,000 texts`, then: weeklyThen(14900, iso(end)), line: 'Cancel any time.' })
+      sampleCard.saved = true
+    }
     put({ subscription: { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
     texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(today),
     period_start: iso(today), period_end: iso(new Date(today.getTime() + 7 * 864e5)), cancel_at: null }, usage: { minutes: 0, included: 1500, pct: 0 }, texts: { sent: 0, included: 2000, pct: 0 } }); return { status: 'active', sample: true } },

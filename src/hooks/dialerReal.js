@@ -72,7 +72,7 @@ export const REAL_DIALER = {
   // once Stripe says it's paid); closing it throws { code: 'closed' } and nothing is on.
   subscribe: async () => {
     const r = await rpc('dialer_subscribe', 'Couldn’t start the Dialer + Text campaign.')
-    const done = await payIfAsked(r, { title: 'Dialer + Text campaign', then: r?.price_cents ? weeklyThen(r.price_cents, r.period_end) : null })
+    const done = await payIfAsked(r, { title: 'Dialer + Text campaign', then: r?.price_cents ? weeklyThen(r.price_cents, r.period_end) : null, line: 'Cancel any time.' })
     if (done !== r) bump()
     return done
   },
