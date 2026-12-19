@@ -1,4 +1,4 @@
--- Migration 352 (number pending Brayden's yes): a contact marked Sold from the Dialer gets status 'sold' (Prompt 1011,
+-- Migration 352 (Brayden's yes Dec 19): a contact marked Sold from the Dialer gets status 'sold' (Prompt 1011,
 -- Brayden Dec 19: "marking Sold should update the contact's status like Not interested does").
 --
 -- In plain words:
