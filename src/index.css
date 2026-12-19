@@ -5452,3 +5452,22 @@ html body :is(.fx-tb, .fx-badge, .tp-tb, .tp-ovcount, .mx-badge, .mx-count, .ov-
   background: var(--sh-acc); color: var(--sh-on-accent);
 }
 .ov-crash .ov-crash-actions .ov-ghost { height: 48px; color: var(--sh-ink); border: 1px solid var(--sh-edge); background: transparent; }
+
+/* ── Prompt 1214 — result ribbon colours, fuller (Brayden, Dec 19: "a little bit fuller ... they look really light").
+   One opaque set per theme so every ribbon (lead panel, appointment card, live call, Hot leads, Dialer pop-up, phone
+   app) shows the exact same colours whatever sits behind it. Per result: rest fill (-b), hover (-h), icon + label ink
+   (-i, a darker/lighter shade of its own hue), picked fill (-o) + its ink (-oi). Every ink pair is AA (>= 4.5:1). */
+:root {
+  --rb-sold-b: #2C4D1D;   --rb-sold-h: #386227;   --rb-sold-i: #B4E592;   --rb-sold-o: #2F7A1E;   --rb-sold-oi: #FFFFFF;
+  --rb-none-b: #3B3E37;   --rb-none-h: #494D44;   --rb-none-i: #D2D5CC;   --rb-none-o: #5D6157;   --rb-none-oi: #FFFFFF;
+  --rb-follow-b: #4B3D0E; --rb-follow-h: #5E4D12; --rb-follow-i: #F4D670; --rb-follow-o: #C79A12; --rb-follow-oi: #211700;
+  --rb-no-b: #512B15;     --rb-no-h: #66361A;     --rb-no-i: #F8B48A;     --rb-no-o: #D9652E;     --rb-no-oi: #1F0C03;
+  --rb-booked-b: #1F3552; --rb-booked-h: #284466; --rb-booked-i: #A9C9EF; --rb-booked-o: #3B6EAD; --rb-booked-oi: #FFFFFF;
+}
+[data-theme="light"] {
+  --rb-sold-b: #C6E6AE;   --rb-sold-h: #B0DA93;   --rb-sold-i: #285A12;   --rb-sold-o: #2F7A1E;   --rb-sold-oi: #FFFFFF;
+  --rb-none-b: #D5D8D0;   --rb-none-h: #C5C9BF;   --rb-none-i: #3B3F36;   --rb-none-o: #5D6157;   --rb-none-oi: #FFFFFF;
+  --rb-follow-b: #F5D978; --rb-follow-h: #EFCB55; --rb-follow-i: #5E4300; --rb-follow-o: #C79A12; --rb-follow-oi: #211700;
+  --rb-no-b: #F7BE9B;     --rb-no-h: #F2A87C;     --rb-no-i: #76300E;     --rb-no-o: #D9652E;     --rb-no-oi: #1F0C03;
+  --rb-booked-b: #BFD6F2; --rb-booked-h: #A8C6EC; --rb-booked-i: #1D426E; --rb-booked-o: #3B6EAD; --rb-booked-oi: #FFFFFF;
+}

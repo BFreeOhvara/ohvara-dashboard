@@ -69,7 +69,10 @@ test('result buttons use the Leads-board status colours', () => {
   // Not interested apricot, No show stone)
   assert.match(src('./template/LiveCall.jsx'), /<ResultRibbon items=\{RESULTS\}/)
   const css = src('./template/ribbon1213.css')
-  for (const [k, hue] of [['sold', 'sage'], ['follow_up', 'butter'], ['not_interested', 'apricot'], ['no_show', 'stone']]) assert.match(css, new RegExp(`\\.rb-seg\\.is-${k}[^{]*\\{ --rb-f: var\\(--sh-f-${hue}\\)`))
+  // P1214: fuller, opaque per-result tokens (--rb-<result>-b/h/i/o/oi in index.css), both themes
+  for (const [k, t] of [['sold', 'sold'], ['follow_up', 'follow'], ['not_interested', 'no'], ['no_show', 'none']]) assert.match(css, new RegExp(`\\.rb-seg\\.is-${k}[^{]*\\{ --rb-b: var\\(--rb-${t}-b\\)`))
+  const idx = src('./index.css')
+  for (const t of ['sold', 'none', 'follow', 'no', 'booked']) for (const p of ['b', 'h', 'i', 'o', 'oi']) assert.equal(idx.match(new RegExp(`--rb-${t}-${p}: #`, 'g'))?.length, 2, `--rb-${t}-${p} light + dark`)
 })
 
 test('no page scroll behind any panel or pop-up, every role', () => {
