@@ -10,6 +10,9 @@ test('role changes', () => {
   assert.deepEqual(planRoles(['Agent'], '-Leader'), { add: [], remove: [] })
   assert.deepEqual(planRoles(['Unlicensed'], 'Unlicensed'), { add: [], remove: [] })
   assert.throws(() => planRoles([], 'Admin'))
+  // P1218: Senior Agent is a tier: giving it takes Agent off, and back
+  assert.deepEqual(planRoles(['Agent'], 'Senior Agent'), { add: ['Senior Agent'], remove: ['Agent'] })
+  assert.deepEqual(planRoles(['Senior Agent', 'Leader'], 'Agent'), { add: ['Agent'], remove: ['Senior Agent'] })
 })
 
 test('who may change roles', () => {

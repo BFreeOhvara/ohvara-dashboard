@@ -3,10 +3,10 @@
 
 // ── Discord roles (/role, /leader) ───────────────────────────────────────────────────────────────────────────────────
 // Agent, New Agent and Unlicensed are one-of (setting one takes the others off); Leader sits on top of any of them.
-export const TIERS = ['Agent', 'New Agent', 'Unlicensed']
+export const TIERS = ['Senior Agent', 'Agent', 'New Agent', 'Unlicensed']   // P1218: Senior Agent (one tier at a time)
 export const LEADER = 'Leader'
 
-// What to add and take off. have: the member's role names now. want: 'Agent' | 'New Agent' | 'Unlicensed' | 'Leader' |
+// What to add and take off. have: the member's role names now. want: 'Senior Agent' | 'Agent' | 'New Agent' | 'Unlicensed' | 'Leader' |
 // '-Leader' (take Leader off). Names compare case-insensitively; the result uses the server's spelling from `have`/TIERS.
 export function planRoles(have, want) {
   const lc = s => String(s).toLowerCase()
