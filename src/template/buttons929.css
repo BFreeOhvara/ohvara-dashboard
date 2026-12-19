@@ -35,6 +35,9 @@ html :is(.mx, .mx-layer) .mx-btn:not(.is-ghost):not(.is-danger):active:not(:disa
   box-shadow: var(--btn-press);
   transform: translateY(1px);
 }
+/* P1219: the money and the small word inside a button take the button's ink (they kept the page's grey/white, 2:1 on blue in dark) */
+html .tp .fx-pillbtn :is(.tp-money, small) { color: inherit; }
+html .tp .fx-pillbtn small { opacity: .8; }
 
 /* Coloured cards, filled tiles, attention blocks: solid white, dark text */
 html .tp :is(.fx-card, .fx-tile.is-fill, .fx-attn, .fx-rec-hero) :is(.tp-btn, .ov-ghost, .fx-pillbtn, .fx-accent, .tp-primary):not(.tp-danger):not(.tp-white),

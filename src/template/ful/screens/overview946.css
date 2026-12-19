@@ -81,6 +81,7 @@
 .ov946-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--ci);
   background: color-mix(in srgb, var(--ci) 12%, transparent); }
 .ov946-tag.is-next { color: var(--cf); background: var(--ci); }
+:root:not([data-theme="light"]) .ov946-tag.is-next { color: var(--sh-surface); } /* P1219: the see-through card fill read as light-on-light in dark */
 
 /* P947: the training card in the side column, above Today's calls: icon and title on one line, then the line, the
    bar and a full-width button, so it never makes the page scroll. */

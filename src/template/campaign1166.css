@@ -37,6 +37,12 @@
 .gs69-plan ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
 .gs69-plan li { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; color: var(--ov-mid); }
 .gs69-plan li svg { flex: none; margin-top: 2px; color: var(--sh-fi-sage); }
+/* P1219: dark mode. The light look is a dark badge with a light number; the dark-theme ink (--fi) is near black, so
+   the badge, the arrows and the check marks went blank. Dark gets the mirror: an off-white badge with the hue's ink,
+   a readable arrow on a ringed circle, and the sage page ink for the checks. Light is unchanged. */
+:root:not([data-theme="light"]) .gs69-ic b.tp-num { background: var(--sh-ink); color: var(--fi); }
+:root:not([data-theme="light"]) .gs69-arrow { color: var(--ov-hi); box-shadow: 0 0 0 1px var(--sh-edge); }
+:root:not([data-theme="light"]) .gs69-plan li svg { color: var(--sh-sage); }
 .gs69-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .gs69-acts a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
 @media (max-width: 760px) {

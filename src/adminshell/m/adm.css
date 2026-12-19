@@ -27,6 +27,8 @@
 /* Needs you */
 .am-needs .ma-need + .ma-need { margin-top: 10px; }
 .am-needs .ma-h2 span { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: inline-grid; place-items: center; background: var(--sh-coral); color: white; font-weight: 800; font-size: 12px; }
+/* P1219: white on the light dark-theme coral was 2.7:1; dark uses the coral fill with its own ink. */
+:root:not([data-theme="light"]) .am-needs .ma-h2 span { background: var(--sh-f-coral); color: var(--sh-fi-coral); }
 .am-warn { color: color-mix(in srgb, var(--sh-f-coral) 70%, var(--sh-fi-coral)) !important; font-weight: 700; }
 .ma:not(:is([data-theme="light"] *)) .am-warn { color: var(--sh-f-coral) !important; }
 .am-ok { color: color-mix(in srgb, var(--sh-f-sage) 60%, var(--sh-fi-sage)) !important; font-weight: 700; }

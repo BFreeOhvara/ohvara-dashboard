@@ -12,3 +12,4 @@
 .sl-line.is-nudge { background: var(--sh-f-butter); color: var(--sh-fi-butter); }
 .sl-line.is-compact { padding: 6px 10px; font-size: 12.5px; }
 .sl-err { color: var(--sh-fi-apricot); }
+:root:not([data-theme="light"]) .sl-err { color: var(--sh-apricot); } /* P1219: near-black in dark */

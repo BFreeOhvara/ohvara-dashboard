@@ -40,6 +40,7 @@
 .b48 .b48-meter { height: 8px; border-radius: 999px; background: var(--ov-stub, color-mix(in srgb, var(--ov-hi) 10%, transparent)); overflow: hidden; }
 .b48 .b48-meter i { display: block; height: 100%; width: calc(var(--w, 0) * 100%); border-radius: inherit; background: var(--ov-data-b, var(--accent)); transform-origin: 0 50%; animation: fx-grow .9s var(--fx-ease) .2s both; }
 .b48 .b48-meter.is-warn i { background: var(--sh-fi-apricot); }
+:root:not([data-theme="light"]) .b48 .b48-meter.is-warn i { background: var(--sh-apricot); } /* P1219: the dark ink was invisible on the dark track */
 .b48 .b48-meter.is-over i { background: var(--ov-bad, var(--sh-fi-coral)); }
 
 .b48 .b48-acts { margin-top: auto; gap: 8px; }

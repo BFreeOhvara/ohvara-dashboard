@@ -121,6 +121,8 @@
 .adm-mf li { display: flex; flex-direction: column; align-items: center; min-width: 40px; padding: 4px 6px; border-radius: 10px; background: color-mix(in srgb, var(--ov-hi) 5%, transparent); }
 .adm-mf li:last-child { background: var(--sh-f-sage); color: var(--sh-fi-sage); }
 .adm-mf b { font-size: 15px; font-weight: 600; font-family: var(--font-display); } .adm-mf small { font-size: 10px; opacity: .8; }
+/* P1219: the Sold cell's number and label take the cell's sage ink (they kept the page's off-white in dark). */
+.adm-mf li:last-child :is(b, small) { color: inherit; }
 .adm-bills .adm-tr { grid-template-columns: minmax(200px, 1.5fr) minmax(140px, 1fr) minmax(110px, .7fr) minmax(110px, .7fr) minmax(150px, 1fr); }
 .adm-invites { margin-top: 14px; }
 
@@ -355,6 +357,13 @@
 .adm-steps li small { display: block; font-size: 11px; font-weight: 600; color: var(--sh-fi-sky); }
 .adm-steps li.is-done { background: var(--sh-f-sage); color: var(--sh-fi-sage); }
 .adm-steps li.is-done > svg { opacity: 1; }
+/* P1219: dark mode. --sh-fi-* is the dark ink for a solid --sh-f-* fill; on the plain card it is near black, so these
+   marks and words take the hue's page ink (--sh-<hue>) in dark. Light is unchanged. */
+:root:not([data-theme="light"]) .adm-steps li:not(.is-done) small { color: var(--sh-sky); }
+:root:not([data-theme="light"]) .adm-scard-wait.is-warn, :root:not([data-theme="light"]) .adm-declined { color: var(--sh-apricot); }
+:root:not([data-theme="light"]) .adm-ok { color: var(--sh-sage); }
+:root:not([data-theme="light"]) .adm-wave em, :root:not([data-theme="light"]) .adm-warndot { background: var(--sh-apricot); }
+:root:not([data-theme="light"]) .adm-fall-profit i { background: var(--sh-sage); }
 .adm-log { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .adm-log li { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--ov-hi); }
 .adm-log li small { font-size: 11.5px; color: var(--ov-mid); }

@@ -91,6 +91,7 @@
 .fs-rows .fx-mrow { gap: 12px; }
 .fs-rows .tp-money { min-width: 64px; text-align: right; font-size: 14px; color: var(--ov-hi); }
 .fs-ok { color: var(--sh-fi-sage, var(--ov-hi)); }
+:root:not([data-theme="light"]) .fs-ok { color: var(--sh-sage); } /* P1219 */
 .fs-pay-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .fs-payout { gap: 12px; }
 .fs-payout .fx-huge { font-size: 56px; }
