@@ -12,7 +12,7 @@ import { agentCallTask, atLabel, clockNow, timeLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
 import { HotPage } from '../Hot1181'
-import { leadsTabsFor } from '../liveTransfers1220'
+import { leadsTabsFor, hotTabLabel } from '../liveTransfers1220'
 import { useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
 import Outreach from '../Outreach1212'
 import '../leads1147.css'
@@ -121,10 +121,10 @@ export default function ALeads() {
 
       {/* P1161: Hot leads = text replies + live transfers (the switch, calls waiting for a result, replies, history) */}
       {tab === 'hot' && (
-        <section className="ma-lpanel" role="tabpanel" aria-label="Hot leads & live transfers">
+        <section className="ma-lpanel" role="tabpanel" aria-label={hotTabLabel(has('leads'))}>
           {/* P1181: the same pieces as the desktop (Hot1181.jsx), stacked: stat row, Live transfers, the hot list */}
           <HotPage phone rx={rx} hotRows={hotRows} leads={leads} history={null} />
-          {past.length > 0 && <>
+          {has('leads') && past.length > 0 && <>{/* P1220: history only with Fresh leads, as on the desktop */}
             <p className="ma-cap is-out">Live transfer history</p>
             <ul className="ma-cards">
               {past.map((l, i) => {

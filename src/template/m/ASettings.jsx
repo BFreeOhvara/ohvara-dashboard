@@ -21,6 +21,7 @@ import { CarrierSelect } from '../CarrierSelect'
 import { isNativeApp } from '../../lib/native'
 import { NATIVE_BILLING_TEXT } from '../../components/native/NativeBillingNote'
 import { useProducts } from '../useProducts'
+import { hoursLine } from '../liveTransfers1220'
 import { label as productsLabel } from '../../lib/products.js'
 import '../settings929.css'
 import { useApp, SubPage, Row, Toggle, Ini } from './AppKit'
@@ -179,6 +180,7 @@ function Section({ k }) {
   const [theme, saveTheme] = useThemePref()
   const note = useNote()
   const setupView = useLaunchView()
+  const hasLive = useProducts().has('leads') // P1220
   const [p, setP] = useState(s.profile || {})
   const [tz, setTz] = useState(s.timeZone)
   const [week, setWeek] = useState(s.week)
@@ -256,7 +258,7 @@ function Section({ k }) {
     const dirty = JSON.stringify(week) !== JSON.stringify(s.week)
     return (
       <div className="ma-embed">
-        {intro('When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on.')}
+        {intro(hoursLine(hasLive))}
         <HoursEditor week={week} onChange={setWeek} tz={s.timeZone} />
         {save(dirty, () => { saveWeek(week); done('Hours saved. Clashes with booked calls show on Calendar') })}
       </div>

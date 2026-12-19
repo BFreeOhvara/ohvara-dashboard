@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { leadsTabsFor, hotTabLabel, cellLine, LIVE_SOON } from './template/liveTransfers1220.js'
+import { leadsTabsFor, hotTabLabel, cellLine, hoursLine, LIVE_SOON } from './template/liveTransfers1220.js'
 
 const src = f => readFileSync(new URL(`./template/${f}`, import.meta.url), 'utf8')
 
@@ -32,4 +32,11 @@ test('every live-transfer switch waits on the Fresh leads product', () => {
 test('sample: texting is on, and a sample without Leads has no live transfers', () => {
   assert.match(src('dialerSample.js'), /texting_live: true/)
   assert.match(src('data/index.js'), /SAMPLE_LEADS \? seedLeads : seedLeads\.filter\(l => l\.kind !== 'live_call'\)/)
+})
+
+test('Booking hours names live transfers only with Fresh leads', () => {
+  assert.match(hoursLine(true), /Live transfers don’t follow these hours/)
+  assert.doesNotMatch(hoursLine(false), /live transfer/i)
+  assert.match(src('screens/Settings.jsx'), /sub=\{hoursLine\(has\('leads'\)\)\}/)
+  assert.match(src('m/ASettings.jsx'), /intro\(hoursLine\(hasLive\)\)/)
 })

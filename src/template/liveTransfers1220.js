@@ -14,6 +14,9 @@ export const HOT_EMPTY_OWN = 'When someone replies to your texts wanting to talk
 export const hotTabLabel = live => (live ? 'Hot leads & live transfers' : 'Hot leads')
 export const leadsTabsFor = live => LEADS_TABS.map(([k, name]) => [k, k === 'hot' ? hotTabLabel(live) : name])
 
+// Booking hours on Settings: name live transfers only with Fresh leads.
+export const hoursLine = live => (live ? 'When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on.' : 'When clients can book a call with you, in your time zone.')
+
 // The cell line on Settings: name live transfers only when they can ring it.
 export const cellLine = ({ team = false, live = true } = {}) =>
   `Every Call rings it first, then we connect them from your Kinward number. ${live ? 'The Dialer and live transfers ring it too' : 'The Dialer rings it too'}${team ? ', and when you dial your Kinward number from it we know it’s you.' : '.'}`

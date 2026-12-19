@@ -27,6 +27,7 @@ import { DeedstonePhone } from '../DeedstonePhone'
 import { KinwardLineCard, TeamCard } from '../Team1120'
 import { StartTeamCard, TeamPaysCard } from '../Agency1131'
 import { useProducts } from '../useProducts'
+import { hoursLine } from '../liveTransfers1220'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
@@ -238,7 +239,7 @@ export default function Settings() {
           </>}
 
           {tab === 'calls' && <>
-            <Head title="Booking hours" sub="When clients can book a call with you. Live transfers don’t follow these hours: they ring your cell while Taking live transfers is on." />
+            <Head title="Booking hours" sub={hoursLine(has('leads'))} />
             {/* P1126: hours are for booking only; live transfers follow the switch (rail / phone Home). */}
             <HoursEditor week={cDraft.week} onChange={week => setCDraft({ ...cDraft, week })} tz={s.timeZone} />
             {/* P1120: a team agent's own Kinward number (calls back ring their phone; where missed calls go). */}
