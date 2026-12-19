@@ -170,8 +170,16 @@ function Offer({ d, rx }) {
         {!d.texting_live && <li>{TEXTS_SOON}. Until then only the Dialer works</li>}
         <li>No setup fee. Cancel any time</li>
       </ul>
+      {/* P1011 (Brayden, Dec 19): one row under the list: the small lines on the left, Start on the right (the phone
+          stacks them, Start first). */}
+      <div className="dl-go">
+        <span className="dl-go-l">
+          {isNativeApp() && <small className="dl-fine">{NATIVE_BILLING_TEXT}</small>}
+          {!isNativeApp() && !d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
+          {!isNativeApp() && <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>}
+        </span>
       {isNativeApp()
-        ? <><small className="dl-fine">{NATIVE_BILLING_TEXT}</small><button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button></>
+        ? <button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button>
         : step && !direct
           ? <div className="dl-confirm" data-testid="dialer-quote">
               <p className="tp-money">{weekQuoteWords(quote || p)}</p>
@@ -181,9 +189,8 @@ function Offer({ d, rx }) {
               </span>
             </div>
           : <button type="button" className="tp-primary fx-accent" disabled={paying} onClick={open} data-testid="dialer-start">{paying ? 'Opening the payment window…' : `Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+      </div>
       {err && <p className="ds-err" role="alert" data-testid="dialer-offer-err">{err}</p>}
-      {!d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
-      <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>
     </section>
   )
 }
