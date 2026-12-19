@@ -17,8 +17,9 @@ test('the pop-up: iPhone first, one scan line each, no store button on a compute
   assert.match(STORES[1].scan, /Android camera to join and install/)
   const f = read('src/template/TemplateFrame.jsx')
   const app = f.slice(f.indexOf('export function GetApp('), f.indexOf('// Help and support: where to ask'))
-  assert.equal(app.match(/openExternal\(/g).length, 1, 'the phone button is the only one that opens a link')
-  assert.match(app, /phone \? \(\s*<button[^\n]*openExternal/)
+  // P1221: the phone's store button is a real link (works in in-app browsers); nothing calls window.open.
+  assert.equal((app.match(/openExternal\(/g) || []).length, 0)
+  assert.match(app, /<a className="tp-primary fx-accent fx-app-big" href=\{link\}/)
   assert.match(app, /<Seg label="Your phone"/)
 })
 

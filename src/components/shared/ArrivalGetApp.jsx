@@ -3,8 +3,9 @@ import { takeSheet } from '../../lib/appArrival'
 import { arrivalOf } from './arrivalLive'
 import { GetApp } from '../../template/TemplateFrame'
 
-// Mounted once in each portal (agent, Fulfillment, admin). Opens the same "Get the phone app" sheet as the menu, by
-// itself, right after a new account first lands on a phone's web browser. Never in the phone app; computers unchanged.
+// Mounted once in each portal (agent, Fulfillment, admin). Opens the same Get the app pop-up as the menu, by itself,
+// on every phone-browser sign-in / visit until the account has opened the phone app (P1221, lib/appArrival.js).
+// Never in the phone app; computers unchanged.
 export function ArrivalGetApp({ account }) {
   const userId = account?.live ? account.id : null
   const [open, setOpen] = useState(false)

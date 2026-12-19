@@ -58,10 +58,10 @@ import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { isSearchKey } from '../lib/searchKey'
 import { needsResult } from './agentView'
 import { loadAppConfig } from '../lib/appConfig'
-import { openExternal, isNativeApp } from '../lib/native'
-import { isMobileDevice, isIOS } from '../lib/platform'
+import { isNativeApp } from '../lib/native'
+import { isMobileDevice, isIOS, isInAppBrowser } from '../lib/platform'
 import { createItems } from '../lib/products.js'
-import { STORES, STORES_SOON, appQr } from '../lib/appStores'
+import { STORES, STORES_SOON, PHONE_TITLE, OTHER_PHONE, IN_APP_HELP, appQr } from '../lib/appStores'
 import { dailyTotal, rangeWords, tierOf } from './spendPlan'
 import './glass.css'
 import './p911.css'
@@ -212,14 +212,20 @@ export function AddNote({ open, onClose }) {
 }
 
 // Get the phone app (P1177). A computer: an iPhone / Android switch, each with its own QR code; nothing opens a store
-// website on the computer. A phone's web browser: just that phone's own button (iPhone: App Store, Android: the
-// join-and-install page), no QR. P857: exported so the VA rail uses the same sheet.
+// website on the computer. P857: exported so the VA rail uses the same sheet.
+// P1221: a phone's web browser gets "Get the Ohvara app": one big button for that phone's own store (iPhone: App Store,
+// Android: the join-and-install page), no QR, a small "Not your phone?" switch, and inside a social app's own
+// browser a way out (open in Safari / Chrome, or copy the link). ArrivalGetApp opens it by itself on every phone visit.
 export function GetApp({ open, onClose }) {
   const [cfg, setCfg] = useState(null)
   const [os, setOs] = useState(STORES[0].key)
   const [qr, setQr] = useState({ link: null, url: null })
+  const [swap, setSwap] = useState(false)
+  const [copied, setCopied] = useState(false)
   const phone = !isNativeApp() && isMobileDevice()
-  const link = cfg?.[os]
+  const ios = isIOS()
+  const pick = phone ? (ios !== swap ? 'ios' : 'android') : os
+  const link = cfg?.[pick]
   useEffect(() => {
     if (!open) return undefined
     let on = true
@@ -235,14 +241,24 @@ export function GetApp({ open, onClose }) {
   const keep = useKeep(open)
   if (!keep) return null
   const live = !cfg || !!(cfg.ios || cfg.android)
-  const mine = STORES.find(x => x.key === (phone ? (isIOS() ? 'ios' : 'android') : os))
+  const mine = STORES.find(x => x.key === pick)
   const code = link && qr.link === link ? qr.url : null
+  const copy = () => { try { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {}) } catch { /* no clipboard */ } }
+  const close = () => { setSwap(false); setCopied(false); onClose() }
+  const big = <><Smartphone size={18} aria-hidden="true" />Get it on {mine.key === 'ios' ? 'the ' : ''}{mine.label}</>
   return (
-    <Drawer open={open} center onClose={onClose} title="Get the phone app" sub={live ? 'Your portal on your phone, with alerts.' : STORES_SOON}>
+    <Drawer open={open} center onClose={close} title={phone ? PHONE_TITLE : 'Get the phone app'} sub={live ? 'Your portal on your phone, with alerts.' : STORES_SOON}>
       <div className="fx-app">
-        {phone ? (
-          <button type="button" className="tp-primary fx-accent fx-app-big" disabled={!cfg?.[mine.key]} onClick={() => openExternal(cfg[mine.key])}><Smartphone size={18} aria-hidden="true" />Get it on {mine.key === 'ios' ? 'the ' : ''}{mine.label}</button>
-        ) : (<>
+        {phone ? (<>
+          {/* A real link, not window.open: the App Store hands off from the same tab, and in-app browsers allow it. */}
+          {link
+            ? <a className="tp-primary fx-accent fx-app-big" href={link} {...(mine.key === 'ios' ? {} : { target: '_blank', rel: 'noopener' })} data-testid="getapp-store">{big}</a>
+            : <button type="button" className="tp-primary fx-accent fx-app-big" disabled>{big}</button>}
+          {isInAppBrowser() && link && (
+            <p className="tp-sub fx-app-iab">{IN_APP_HELP[ios ? 'ios' : 'android']} <button type="button" className="fx-app-link" onClick={copy}>{copied ? 'Link copied' : 'Copy the link'}</button></p>
+          )}
+          {cfg?.[pick === 'ios' ? 'android' : 'ios'] && <button type="button" className="fx-app-link fx-app-other" onClick={() => { setSwap(v => !v); setCopied(false) }}>{OTHER_PHONE[pick]}</button>}
+        </>) : (<>
           <span className="fx-app-qr">{code ? <img src={code} alt={`QR code for ${link}`} width={176} height={176} /> : null}</span>
           <p className="tp-sub" aria-live="polite">{cfg && !link ? 'Coming soon' : mine.scan}</p>
           <Seg label="Your phone" value={os} onChange={setOs} options={STORES.map(x => ({ key: x.key, label: x.sub }))} />

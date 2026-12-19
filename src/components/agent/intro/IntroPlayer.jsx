@@ -10,8 +10,8 @@ import './introPlayer.css'
 // switch agent_intro_video_live on; the server remembers per person, not per device), and from Help any time.
 // `live` is a real signed-in agent (reads and saves on the server); the /template preview passes nothing (never opens by
 // itself, nothing saved). Lives outside src/template because it talks to the server (templateScan.test.js).
-// P1140: on a phone's web browser it waits for the app. Not on the visit where the Get the app sheet opened; on a later
-// phone-browser visit only if they still haven't opened the app. The sheet never marks the video seen.
+// P1221: never opens by itself on a phone's web browser (the Get the Ohvara app pop-up takes its place there); a computer
+// or the phone app plays it once. The pop-up never marks the video seen.
 const Ctx = createContext(null)
 export const useIntro = () => useContext(Ctx)
 

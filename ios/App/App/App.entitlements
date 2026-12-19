@@ -7,5 +7,11 @@
 	<!-- P880: live-transfer pushes break through Focus (interruption-level time-sensitive). -->
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>
+	<!-- P1221: ohvara.com's Log in / Get started (portal.ohvara.com/login, /signup) open the app when it's installed.
+	     Needs Associated Domains ticked on the com.ohvara.portal identifier at developer.apple.com first. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:portal.ohvara.com</string>
+	</array>
 </dict>
 </plist>

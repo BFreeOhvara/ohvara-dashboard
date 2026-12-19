@@ -804,6 +804,12 @@ button.fx-step:hover { color: var(--ov-hi); background: color-mix(in srgb, var(-
 .fx-app .tp-seg { align-self: center; min-width: 240px; }
 /* P1140: the phone's own store, first and big (a phone's web browser) */
 .fx-app-big { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: 16px; font-size: 16px; font-weight: 600; }
+/* P1221: the phone pop-up's store button is a real link; its small "Not your phone?" switch and the in-app-browser help. */
+a.fx-app-big { text-decoration: none; }
+.fx-app-link { background: none; border: 0; padding: 4px 2px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); min-height: 0; }
+.fx-app-link:hover { text-decoration: underline; }
+.fx-app-other { color: var(--ov-mute); font-weight: 500; font-size: 13.5px; }
+.fx-app-iab { margin: 0; line-height: 1.45; }
 
 /* Visible resting state: entrance motion only runs once the page is really painting (.is-anim, added on the first
    animation frame and dropped when the tab hides). In a background tab everything sits at its final look. */

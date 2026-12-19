@@ -21,6 +21,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- P1221: ohvara.com's Log in / Get started open the app when it's installed (verified by
+                 portal.ohvara.com/.well-known/assetlinks.json). Other portal links stay in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="portal.ohvara.com" android:path="/login" />
+                <data android:scheme="https" android:host="portal.ohvara.com" android:path="/signup" />
+            </intent-filter>
             <!-- P880: the live-transfer Yes / No buttons open ohvara://transfer?check=…&answer=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

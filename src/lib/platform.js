@@ -19,3 +19,9 @@ export function isIOS() {
 export function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
+
+// P1221 — a phone app's own built-in browser (Instagram, Facebook, Messenger, TikTok, Snapchat, LinkedIn, X, LINE).
+// Store links can fail to open from there, so the Get the app pop-up adds an "open in your browser" fallback.
+export function isInAppBrowser(ua = navigator.userAgent) {
+  return /Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|musical_ly|Bytedance|TikTok|Snapchat|LinkedInApp|Twitter|\bLine\//i.test(ua)
+}
