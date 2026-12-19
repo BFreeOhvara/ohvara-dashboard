@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PhoneIncoming, BadgeCheck, CalendarClock, Ban, GripVertical } from 'lucide-react'
+import { PhoneIncoming, GripVertical } from 'lucide-react'
 import { paths } from './paths'
-import { liveAt, liveFacts, agentStatus, RESULT_STATUS } from './agentView'
+import { liveAt, liveFacts } from './agentView'
 import { dayLabel, timeLabel, clockNow } from './leadLifecycle'
 import { OutcomePrompt } from './LeadOutcome'
+import { ResultRibbon } from './ResultRibbon'
 import { canDrag } from './leadDrag'
 import './live910.css'
 
@@ -14,7 +15,7 @@ import './live910.css'
 // marked it moves to that status and the card goes away. P917: it says "Live call" only (no Answer), in the live call's
 // own lilac, and until it's marked it's also in Your to-dos (leadLifecycle.js liveToMark); the Overview has no cards.
 // P929: each result in its own status colour from the Leads board (agentView AGENT_STATUSES via RESULT_STATUS).
-const RESULTS = [['sold', 'Sold', BadgeCheck], ['follow_up', 'Follow up', CalendarClock], ['not_interested', 'Not interested', Ban]].map(r => [...r, agentStatus(RESULT_STATUS[r[0]]).tone])
+const RESULTS = ['sold', 'follow_up', 'not_interested'] // P1213: the ribbon (ResultRibbon.jsx) brings the icons and colours
 
 function whenOf(l) {
   if (l.stage === 'ringing') return 'Ringing now'
@@ -42,10 +43,8 @@ export function LiveCallCard({ l, i = 0, compact = false, onGrab = null }) {
       </header>
       <Link to={paths.lead(l.id)} className="lv-name"><h3>{name}</h3></Link>
       <dl className="lv-facts">{facts.map(([k, v]) => <div key={k} className={k === 'Notes' || k === 'Wants' ? 'is-wide' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <div className="lv-acts" role="group" aria-label={`How did it go with ${l.first_name}?`}>
-        {RESULTS.map(([k, label, Icon, tone]) => (
-          <button key={k} type="button" className={`lv-res is-${tone}`} data-result={k} onClick={() => setPick(k)}><Icon size={15} aria-hidden="true" />{label}</button>
-        ))}
+      <div className="lv-acts">
+        <ResultRibbon items={RESULTS} value={pick} label={`How did it go with ${l.first_name}?`} onPick={setPick} />
       </div>
       {pick && <OutcomePrompt lead={l} start={pick} onClose={() => setPick(null)} />}
     </article>

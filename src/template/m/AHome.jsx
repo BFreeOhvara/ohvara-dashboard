@@ -22,9 +22,10 @@ import { AddLeadsCard } from '../Products955'
 import { GoLiveNote } from '../GoLive1135'
 import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
+import { ResultRibbon } from '../ResultRibbon'
 import { AllClear } from '../AllClear'
 import { useAnswer } from './MClients'
-import { greeting, minutesOf, untilWords, stageOf, TONE, RESULT } from './appModel'
+import { greeting, minutesOf, untilWords, stageOf, TONE } from './appModel'
 import { clockNow } from '../leadLifecycle'
 import { LeadMixTile, WeekStripTile, BookTile } from './HomeTiles1002'
 
@@ -98,7 +99,8 @@ export function NeedCard({ item, leads, lists }) {
   const live = item.trigger === 'live'
   const can = resultsFor(l)
   const third = can.includes('no_show') ? 'no_show' : can.includes('follow_up') ? 'follow_up' : null
-  const keys = ['sold', 'not_interested', third].filter(k => k && can.includes(k))
+  // P1213: the result ribbon, in the same order as everywhere else (Sold, No show / Follow up, Not interested)
+  const keys = ['sold', third, 'not_interested'].filter(k => k && can.includes(k))
   const when = l.stage === 'ringing' ? 'ringing now' : item.when === 'Today' ? (live ? 'today' : (l.appt || '').split(', ').pop()) : item.when
   return (
     <div className="ma-need is-apricot">
@@ -108,7 +110,7 @@ export function NeedCard({ item, leads, lists }) {
         <span className="ma-grow"><b>{leadName(l)}</b><small>{live ? 'Live call' : 'Booked call'}{when ? ` · ${when}` : ''} · how did it go?</small></span>
       </div>
       <div className="ma-need-btns">
-        {keys.map((k, i) => <button key={k} type="button" className={`ma-nb${i === 0 ? ' is-main' : ''} ma-press`} onClick={() => mark(l, k)}>{k === 'follow_up' ? 'Call back' : RESULT[k].label}</button>)}
+        {keys.length > 0 && <ResultRibbon items={keys} label={`How did it go with ${l.first_name}?`} onPick={k => mark(l, k)} />}
         {!keys.length && <button type="button" className="ma-nb is-main ma-press" onClick={() => app.markLead(l)}>Mark</button>}
       </div>
     </div>

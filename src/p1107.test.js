@@ -95,7 +95,7 @@ test('no Ask our team to call, no Send booking link, no talk-to-Ohvara option on
 test('the lead drawer has no stage chevrons: results only in the bottom bar', () => {
   const leads = src[join('src/template/screens/Leads.jsx')]
   assert.doesNotMatch(leads, /<Stepper/)
-  assert.match(leads, /allowed\.map\(k =>/)
+  assert.match(leads, /<ResultRibbon items=\{allowed\}/) // P1213: the allowed results as one ribbon
   assert.match(leads, /data-locked="results"/)
 })
 

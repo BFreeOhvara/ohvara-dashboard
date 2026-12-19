@@ -14,7 +14,8 @@ import { DeedstoneCallButton } from '../DeedstoneCall'
 import { telOf } from '../phoneMask'
 import { paths } from '../paths'
 import { useProducts } from '../useProducts'
-import { RESULT, RESULT_ORDER, initialsOf } from './appModel'
+import { initialsOf } from './appModel'
+import { ResultRibbon } from '../ResultRibbon'
 import { useSheetDrag } from './useBackSwipe'
 import { SaleFields } from '../Sale1169'
 import { apWords, blankSale, saleOf } from '../saleAp1169.js'
@@ -168,21 +169,14 @@ export function useMark() {
 export function ResultSheet({ lead, onClose }) {
   const mark = useMark()
   const app = useApp()
-  const allowed = lead ? RESULT_ORDER.filter(k => resultsFor(lead).includes(k)) : []
+  // P1213: the same result ribbon as the web app (Sold, No show, Follow up, Not interested), one tap marks it.
+  const allowed = lead ? resultsFor(lead) : []
   return (
     <BottomSheet open={!!lead} onClose={onClose} label="How did it go?">
       {lead && <>
         <p className="ma-sheet-t">How did it go with {lead.first_name}?</p>
         <p className="ma-sheet-s">One tap. Our team handles what comes next.</p>
-        {allowed.map(k => {
-          const r = RESULT[k]
-          return (
-            <button key={k} type="button" className="ma-pick" data-result={k} onClick={() => { onClose(); mark(lead, k) }}>
-              <span className={`ma-pick-ic is-${r.tone}`} aria-hidden="true">{r.sym}</span>
-              <span className="ma-grow"><b>{r.label}</b><small>{r.sub}</small></span>
-            </button>
-          )
-        })}
+        {allowed.length > 0 && <div className="ma-sheet-rb"><ResultRibbon items={allowed} label={`How did it go with ${lead.first_name}?`} onPick={k => { onClose(); mark(lead, k) }} /></div>}
         {allowed.includes('follow_up') && <button type="button" className="ma-link-btn" onClick={() => { onClose(); app.pickFollow(lead) }}>Follow up on a day you pick</button>}
         {!allowed.length && <p className="ma-sheet-s">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
       </>}

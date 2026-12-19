@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, Check, X, MessagesSquare, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, CalendarClock, Lock } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, MessagesSquare, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
 import { stageChip, OutcomeDrawer, OutcomePrompt, NoShowUndo } from '../LeadOutcome'
+import { ResultRibbon } from '../ResultRibbon'
 import { RecordDrawer, Block } from '../Record'
 import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
 import { agentCallTask, confirmedByText, atLabel, clockNow } from '../leadLifecycle'
-import { agentStatusOf, agentStatus, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, liveAt, awaitingResult, resultsLocked, lockedWhy, RESULT_LABEL, RESULT_STATUS } from '../agentView'
+import { agentStatusOf, knownFacts, leadMessages, notInterestedLine, closedReason, needsResult, resultsFor, isLiveCall, liveCalls, liveAt, awaitingResult, resultsLocked, lockedWhy } from '../agentView'
 import { useResultDrag } from '../ResultDrag'
 import { canDrag, DRAG_REFUSED } from '../leadDrag'
 import { dailyTotal, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
@@ -123,8 +124,6 @@ function Thread({ lead, events }) {
   )
 }
 
-const RES_ICON = { sold: Check, no_show: CalendarX2, follow_up: CalendarClock, not_interested: X }
-
 // P949: also the pop-up a booking opens on Calendar (`extra` = the calendar's own buttons, e.g. Can't make it).
 export function LeadDrawer({ id, onClose, extra = null }) {
   const { data: lead } = useSampleLead(id)
@@ -175,7 +174,8 @@ export function LeadDrawer({ id, onClose, extra = null }) {
         {canCant && <button type="button" className="tp-btn ov-ghost" onClick={() => setCant(true)}><CalendarX2 size={14} />Can{'’'}t make it</button>}
         {(why || allowed.length > 0) && <div className="lc-res">
           {why && <span className="lc-lock" data-locked="results"><Lock size={13} aria-hidden="true" />{why}</span>}
-          {allowed.map(k => { const Icon = RES_ICON[k]; return <button key={k} type="button" data-result={k} className={`tp-btn is-res is-${agentStatus(RESULT_STATUS[k]).tone}`} onClick={() => setOutcome(k)}><Icon size={14} />{RESULT_LABEL[k]}</button> })}
+          {/* P1213: one connected ribbon, never two rows; the one being marked fills solid while its sheet is open */}
+          {allowed.length > 0 && <ResultRibbon items={allowed} value={outcome} label={`Mark the result for ${lead.first_name}`} onPick={setOutcome} />}
         </div>}
       </>}>
       <NoShowUndo lead={lead} />

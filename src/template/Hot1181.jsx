@@ -5,6 +5,7 @@ import { Chip, Switch, useNote } from './kit'
 import { useLiveSwitch, OFF_CHOICES, backOnWords } from './liveSwitch'
 import { useSampleSettings } from './data'
 import { OutcomePrompt } from './LeadOutcome'
+import { ResultRibbon } from './ResultRibbon'
 import { DeedstoneCallButton } from './DeedstoneCall'
 import { targetOf } from '../lib/deedstoneCall'
 import { leadTypeLabel } from '../lib/reactivation'
@@ -142,9 +143,7 @@ export function HotList({ rx, rows, na, phone = false }) {
                 {!r.phone && <span className="h81-nophone"><PhoneOff size={14} aria-hidden="true" />No number</span>}
                 {ask && <b className="h81-q">How did it go?</b>}
                 <span className="h81-res">
-                  {results.map(([k, label, Icon]) => (
-                    <button key={k} type="button" className={`tp-btn ov-ghost sm h81-r is-${k}`} data-result={k} onClick={() => pick(r, k)}><Icon size={14} aria-hidden="true" />{label}</button>
-                  ))}
+                  <ResultRibbon items={results.map(([k, label]) => [k, label])} value={prompt?.r.key === r.key ? prompt.start : null} label={`Result for ${r.name}`} onPick={k => pick(r, k)} />
                 </span>
               </div>
             </li>

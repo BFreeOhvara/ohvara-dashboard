@@ -65,7 +65,11 @@ test('Not interested: one tap, no reason, card and drawer show the date', () => 
 })
 
 test('result buttons use the Leads-board status colours', () => {
-  assert.match(src('./template/LiveCall.jsx'), /agentStatus\(RESULT_STATUS\[r\[0\]\]\)\.tone/)
+  // P1213: the live call card uses the result ribbon; its colours are the status fills (Sold sage, Follow up butter,
+  // Not interested apricot, No show stone)
+  assert.match(src('./template/LiveCall.jsx'), /<ResultRibbon items=\{RESULTS\}/)
+  const css = src('./template/ribbon1213.css')
+  for (const [k, hue] of [['sold', 'sage'], ['follow_up', 'butter'], ['not_interested', 'apricot'], ['no_show', 'stone']]) assert.match(css, new RegExp(`\\.rb-seg\\.is-${k}[^{]*\\{ --rb-f: var\\(--sh-f-${hue}\\)`))
 })
 
 test('no page scroll behind any panel or pop-up, every role', () => {

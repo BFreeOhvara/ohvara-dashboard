@@ -1,0 +1,91 @@
+/* P1213 — the result ribbon (ResultRibbon.jsx): one rounded strip, equal segments, thin dividers, each segment its own
+   soft status colour; hover lifts + brightens, press sinks, the picked one (.is-on) fills solid. Never wraps: .rb is a
+   size container, so its strip (.rb-in) goes icon-over-label under 560px and to short labels under 400px. Taps >= 44px. */
+.rb { container: rb / inline-size; width: 100%; min-width: 0; }
+.rb, html .dl-out.dl-out.dl-out, html .dl-gate.dl-gate.dl-gate {
+  --rb-line: var(--ov-line, var(--ma-glass-b, rgba(127, 127, 127, .28)));
+  --rb-to: var(--ov-hi, var(--ma-ink)); --rb-tp: 72%;   /* segment text = its hue mixed toward the page's own text colour */
+}
+[data-theme="light"] :is(.rb, .dl-out, .dl-gate) { --rb-tp: 38%; }
+
+/* Each result's hue: solid fill + its own ink (index.css shell tokens), the same in the app and on the phone. */
+.rb-seg.is-sold, .dl-res.is-sold { --rb-f: var(--sh-f-sage); --rb-fi: var(--sh-fi-sage); }
+.rb-seg.is-no_show, .rb-seg.is-no_answer, .dl-res.is-none { --rb-f: var(--sh-f-stone); --rb-fi: var(--sh-fi-stone); }
+.rb-seg.is-follow_up, .dl-res.is-follow { --rb-f: var(--sh-f-butter); --rb-fi: var(--sh-fi-butter); }
+.rb-seg.is-not_interested, .dl-res.is-no { --rb-f: var(--sh-f-apricot); --rb-fi: var(--sh-fi-apricot); }
+.rb-seg.is-booked { --rb-f: var(--sh-f-sky); --rb-fi: var(--sh-fi-sky); }
+
+/* The strip (the Dialer's rows get it too: Dialer.jsx / dialer1130.css belong to P1011, still open, so no logic is
+   touched; always one row, also on phones) */
+.rb-in, html .dl-out.dl-out.dl-out, html .dl-gate.dl-gate.dl-gate {
+  display: grid; grid-template-columns: repeat(var(--rb-n, 4), minmax(0, 1fr)); gap: 0; padding: 0;
+  border: 1px solid var(--rb-line); border-radius: 999px; overflow: hidden; isolation: isolate;
+  background: color-mix(in srgb, var(--rb-line) 22%, transparent);
+}
+html .dl-out.dl-out.dl-out, html .dl-gate.dl-gate.dl-gate { container: rb / inline-size; border-radius: 16px; }
+
+/* A segment */
+html .rb .rb-seg.rb-seg, html :is(.dl-out, .dl-gate) > .dl-res.dl-res {
+  --rb-f: var(--sh-f-stone);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 46px; margin: 0;
+  padding: 0 10px; border: 0; border-radius: 0; box-shadow: none; filter: none;
+  font: inherit; font-size: 13.5px; font-weight: 650; line-height: 1.15; letter-spacing: 0; white-space: nowrap;
+  color: color-mix(in srgb, var(--rb-f) var(--rb-tp), var(--rb-to));
+  background: color-mix(in srgb, var(--rb-f) 17%, transparent);
+  cursor: pointer; transition: background .16s ease, transform .16s ease, box-shadow .16s ease, color .16s ease;
+}
+html :is(.dl-out, .dl-gate) > .dl-res.dl-res.is-sold { --rb-f: var(--sh-f-sage); }
+html :is(.dl-out, .dl-gate) > .dl-res.dl-res.is-follow { --rb-f: var(--sh-f-butter); }
+html :is(.dl-out, .dl-gate) > .dl-res.dl-res.is-no { --rb-f: var(--sh-f-apricot); }
+html .rb .rb-seg.rb-seg.is-sold { --rb-f: var(--sh-f-sage); }
+html .rb .rb-seg.rb-seg.is-follow_up { --rb-f: var(--sh-f-butter); }
+html .rb .rb-seg.rb-seg.is-not_interested { --rb-f: var(--sh-f-apricot); }
+html .rb .rb-seg.rb-seg.is-booked { --rb-f: var(--sh-f-sky); }
+html .rb .rb-seg + .rb-seg, html :is(.dl-out, .dl-gate) > .dl-res + .dl-res { border-left: 1px solid var(--rb-line); }
+html .rb .rb-seg .rb-ic { flex: none; }
+html .rb .rb-seg .rb-l, html .rb .rb-seg .rb-s { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html .rb .rb-seg .rb-s { display: none; }
+html .rb .rb-seg:hover:not(:disabled), html :is(.dl-out, .dl-gate) > .dl-res:hover:not(:disabled) {
+  z-index: 1; background: color-mix(in srgb, var(--rb-f) 30%, transparent); transform: translateY(-1px);
+  box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--rb-f) 70%, transparent);
+}
+html .rb .rb-seg:active:not(:disabled), html :is(.dl-out, .dl-gate) > .dl-res:active:not(:disabled) {
+  transform: translateY(1px); background: color-mix(in srgb, var(--rb-f) 40%, transparent); box-shadow: inset 0 2px 5px -2px rgba(0, 0, 0, .35);
+}
+html .rb .rb-seg.is-on, html .rb .rb-seg.is-on:active:not(:disabled) { z-index: 1; color: var(--rb-fi); background: var(--rb-f); }
+html .rb .rb-seg.is-on:hover:not(:disabled) { background: color-mix(in srgb, var(--rb-f) 90%, var(--rb-to)); }
+html .rb .rb-seg:focus-visible, html :is(.dl-out, .dl-gate) > .dl-res:focus-visible { z-index: 2; outline: 2px solid var(--sh-acc-line, currentColor); outline-offset: -3px; }
+html .rb .rb-seg:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+html .rb.is-lg .rb-seg.rb-seg, html .dl-gate > .dl-res.dl-res { min-height: 60px; font-size: 15px; }
+
+/* Narrow strip: icon over label in a 16px-cornered box */
+@container rb (max-width: 560px) {
+  .rb-in { border-radius: 16px; }
+  html .rb .rb-seg.rb-seg, html :is(.dl-out, .dl-gate) > .dl-res.dl-res { flex-direction: column; gap: 4px; min-height: 56px; padding: 6px 4px; font-size: 12.5px; }
+  html .rb.is-lg .rb-seg.rb-seg, html .dl-gate > .dl-res.dl-res { min-height: 64px; font-size: 13.5px; }
+}
+@container rb (max-width: 340px) {
+  html .dl-gate > .dl-res.dl-res { font-size: 12.5px; }
+  /* The Dialer's words can't be swapped from CSS: long ones break inside their segment, never into a second row */
+  html :is(.dl-out, .dl-gate) > .dl-res.dl-res { white-space: normal; text-align: center; }
+}
+/* Very narrow: short labels ("Not int."), the full words stay in the button's name and tooltip */
+@container rb (max-width: 400px) {
+  html .rb .rb-seg .rb-l:has(+ .rb-s) { display: none; }
+  html .rb .rb-seg .rb-s { display: inline; }
+}
+
+/* Where the ribbons sit */
+.lc-res .rb { flex: 1 1 100%; }
+.lv-acts.lv-acts { display: block; }
+.h81-res.h81-res { display: block; flex: 1 1 420px; max-width: 560px; }
+.h81-list.is-phone .h81-res.h81-res { flex-basis: 100%; max-width: none; }
+.ma .rb, .ma-layer .rb { --rb-line: var(--ma-glass-b); }
+.ma-sheet-rb { margin: 14px 0 4px; }
+.ma-need-btns:has(> .rb) { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  html .rb .rb-seg.rb-seg, html :is(.dl-out, .dl-gate) > .dl-res.dl-res { transition: none; }
+  html .rb .rb-seg:hover:not(:disabled), html .rb .rb-seg:active:not(:disabled),
+  html :is(.dl-out, .dl-gate) > .dl-res:hover:not(:disabled), html :is(.dl-out, .dl-gate) > .dl-res:active:not(:disabled) { transform: none; }
+}
