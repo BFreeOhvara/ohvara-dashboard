@@ -118,3 +118,15 @@ test('live call card: no results (only the pop-up marks a call); texts start clo
   assert.match(src, /<details className="dl-texts" data-testid="dialer-texts">/)
   assert.doesNotMatch(src, /<details className="dl-texts"[^>]*\sopen/)
 })
+
+// P1011 (Dec 19): Start Dialer + Text never waits on the network to open the confirm step, shows refusals in the
+// card, and an unverified cell never blocks paying.
+test('P1011: the Start button opens the confirm step at once and never waits on the cell', () => {
+  const src = readFileSync(new URL('./template/Dialer.jsx', import.meta.url), 'utf8')
+  const offer = src.slice(src.indexOf('function Offer('), src.indexOf('// P1176: the number saved at sign-up'))
+  assert.match(offer, /const open = \(\) => \{\s*setErr\(''\); setQuote\(p\); setStep\('confirm'\)/)
+  assert.match(offer, /onClick=\{open\}>\{`Start \$\{PLAN_NAME\}/)
+  assert.match(offer, /role="alert" data-testid="dialer-offer-err"/)
+  assert.match(offer, /data-testid="dialer-cell-later"/)
+  assert.doesNotMatch(offer, /CellVerify|disabled=\{[^}]*cell/)
+})

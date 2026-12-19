@@ -127,20 +127,33 @@ function Stats({ d }) {
   )
 }
 
+// P1011 (Brayden, Dec 19): a new agent's tap on Start did nothing (no price, no window, no error). The tap now opens
+// the confirm step at once on the price already on the page (the server's quote fills in the exact day when it
+// answers), the pay step says what it's doing, and any refusal shows right here in the card. An unverified cell
+// never blocks paying: they verify it after, before their first call.
 function Offer({ d, rx }) {
   const note = useNote()
-  const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState(null) // null | 'confirm' | 'paying'
   const [quote, setQuote] = useState(null)
+  const [err, setErr] = useState('')
   const p = d.price || {}
-  const ask = async () => {
-    setBusy(true)
-    try { setQuote((rx.quote && await rx.quote()) || p) } catch { setQuote(p) } finally { setBusy(false) }
+  const open = () => {
+    setErr(''); setQuote(p); setStep('confirm')
+    if (rx.quote) Promise.resolve().then(() => rx.quote()).then(q => { if (q) setQuote(q) }).catch(() => { /* keep the page's price */ })
   }
   const add = async () => {
-    setBusy(true)
-    try { await rx.subscribe(); note(rx.source === 'sample' ? `${PLAN_NAME} added. Sample only, nothing was charged` : `${PLAN_NAME} added`); setQuote(null) }
-    catch (e) { note(e.message) } finally { setBusy(false) }
+    setStep('paying'); setErr('')
+    try {
+      await rx.subscribe()
+      note(rx.source === 'sample' ? `${PLAN_NAME} added. Sample only, nothing was charged` : `${PLAN_NAME} added`)
+      setStep(null)
+    } catch (e) {
+      setStep('confirm')
+      if (e?.code === 'closed') note('Nothing was charged')
+      else setErr(e?.message || `Couldn’t start the ${PLAN_NAME}. Try again.`)
+    }
   }
+  const paying = step === 'paying'
   return (
     <section className="fx-tile dl-offer" aria-label={`Start ${PLAN_NAME}`}>
       <header><PhoneCall size={18} aria-hidden="true" /><b>{PLAN_NAME}</b>{(p.team || p.agency) && <Chip tone="sage">Team price</Chip>}</header>
@@ -155,15 +168,17 @@ function Offer({ d, rx }) {
       </ul>
       {isNativeApp()
         ? <><small className="dl-fine">{NATIVE_BILLING_TEXT}</small><button type="button" className="tp-primary fx-accent" onClick={() => openExternal(webUrl(paths.dialer()))}><ExternalLink size={15} />Start it on the website</button></>
-        : quote
+        : step
           ? <div className="dl-confirm" data-testid="dialer-quote">
-              <p className="tp-money">{weekQuoteWords(quote)}</p>
+              <p className="tp-money">{weekQuoteWords(quote || p)}</p>
               <span className="dl-confirm-b">
-                <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={add}>{busy ? 'Starting…' : 'Confirm'}</button>
-                <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => setQuote(null)}>Not now</button>
+                <button type="button" className="tp-primary fx-accent" disabled={paying} onClick={add}>{paying ? 'Opening the payment window…' : 'Confirm'}</button>
+                <button type="button" className="tp-btn ov-ghost sm" disabled={paying} onClick={() => { setStep(null); setErr('') }}>Not now</button>
               </span>
+              {err && <p className="ds-err" role="alert" data-testid="dialer-offer-err">{err}</p>}
             </div>
-          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={ask}>{`Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+          : <button type="button" className="tp-primary fx-accent" onClick={open}>{`Start ${PLAN_NAME}, ${money0(weekCents(p))}/week`}</button>}
+      {!d.cell && <small className="dl-fine" data-testid="dialer-cell-later">Your cell doesn’t need to be verified to pay. Verify it after, before your first call.</small>}
       <small className="dl-fine">You pay right here today, then every week on the same day. Your card is saved for the weekly renewal.</small>
     </section>
   )
