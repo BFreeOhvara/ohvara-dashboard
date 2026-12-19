@@ -15,6 +15,9 @@ import { hoursWords, transfersToday, soldThisWeek, hotList, SOURCE, agoText, HOT
 import './p1181.css'
 import { Pair } from './Pair1181'
 import { useNoAnswer } from './noAnswer1186'
+import { useProducts } from './useProducts'
+import { useFreshOpen } from './useFreshOpen'
+import { LIVE_SOON, LIVE_SOON_LINE, HOT_EMPTY_LIVE, HOT_EMPTY_OWN } from './liveTransfers1220'
 
 // P1181 (Brayden, Dec 14) — Leads › Hot leads & live transfers as a full page: a stat row (the Leads head's look), Live
 // transfers as one wide banner (switch, what it does, your hours, today's transfers), then everyone hot as one list
@@ -33,14 +36,14 @@ export function CenterEmpty({ icon: Icon, title, sub, action = null, phone = fal
   )
 }
 
-export function HotStats({ waiting, today, sold, phone = false }) {
+export function HotStats({ waiting, today, sold, live = true, phone = false }) {
   const items = [
     [Flame, waiting, waiting === 1 ? 'hot lead waiting' : 'hot leads waiting', waiting ? ['Call them', 'warn'] : null],
-    [PhoneIncoming, today.total, today.total === 1 ? 'live transfer today' : 'live transfers today', today.total ? [`${today.answered} answered`, 'blue'] : null],
+    live && [PhoneIncoming, today.total, today.total === 1 ? 'live transfer today' : 'live transfers today', today.total ? [`${today.answered} answered`, 'blue'] : null],
     [BadgeCheck, sold, 'sold this week', null],
-  ]
+  ].filter(Boolean)
   return (
-    <ul className={`fx-kpis h81-kpis${phone ? ' is-phone' : ''}`} aria-label="Hot leads at a glance">
+    <ul className={`fx-kpis h81-kpis${phone ? ' is-phone' : ''}${live ? '' : ' is-two'}`} aria-label="Hot leads at a glance">
       {items.map(([Icon, n, label, chip]) => (
         <li key={label}>
           <span className="fx-kpi-ic"><Icon size={17} aria-hidden="true" /></span>
@@ -92,6 +95,19 @@ export function LiveBanner({ today, phone = false }) {
           : <button type="button" className="tp-btn ov-ghost sm" onClick={() => set(true, null, 'Live transfers on. They ring your phone')}><Power size={14} aria-hidden="true" />Turn back on</button>}
       </div>
       {sw.error && <p className="h81-live-err" role="status">{sw.error}</p>}
+    </section>
+  )
+}
+
+// P1220: without Fresh leads there are no live transfers. While Fresh leads is closed, one quiet Coming soon line.
+export function LiveSoon({ phone = false }) {
+  return (
+    <section className={`fx-tile h81-soon${phone ? ' is-phone' : ''}`} aria-label="Live transfers" data-live="soon">
+      <span className="h81-live-ic" aria-hidden="true"><Radio size={18} /></span>
+      <span className="h81-live-t">
+        <span className="h81-live-h"><b>Live transfers</b><Chip tone="mute">{LIVE_SOON}</Chip></span>
+        <small>{LIVE_SOON_LINE}</small>
+      </span>
     </section>
   )
 }
@@ -163,15 +179,17 @@ export function HotPage({ rx, hotRows, leads, history = null, phone = false }) {
   const na = useNoAnswer(rx)
   const rows = hotList(hotRows, leads).filter(r => !na.gone(r.key))
   const today = transfersToday(leads)
+  const live = useProducts().has('leads') // P1220: live transfers only with Fresh leads
+  const freshOpen = useFreshOpen()
   return (
     <div className={`h81-page${phone ? ' is-phone' : ''}${rows.length ? '' : ' is-empty'}`} data-hot-page>
-      <HotStats waiting={rows.length} today={today} sold={soldThisWeek(leads)} phone={phone} />
-      <LiveBanner today={today} phone={phone} />
+      <HotStats waiting={rows.length} today={today} sold={soldThisWeek(leads)} live={live} phone={phone} />
+      {live ? <LiveBanner today={today} phone={phone} /> : !freshOpen && <LiveSoon phone={phone} />}
       {rows.length > 0
         ? <HotList rx={rx} rows={rows} na={na} phone={phone} />
         : <CenterEmpty icon={Flame} phone={phone} title="No hot leads right now"
-          sub="When someone replies to your texts wanting to talk, or a live transfer comes in, they show here first. Call them fast." />}
-      {history}
+          sub={live ? HOT_EMPTY_LIVE : HOT_EMPTY_OWN} />}
+      {live && history}
       {na.toast}
     </div>
   )

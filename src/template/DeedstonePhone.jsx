@@ -6,6 +6,8 @@ import { phoneDigits } from './phoneMask'
 import { useDeedstone, useDataSource } from './data'
 import { CODE_WORDS, codeOk, shown } from '../lib/deedstoneCall'
 import { SAMPLE_CODE } from './deedstone.js'
+import { useProducts } from './useProducts'
+import { cellLine } from './liveTransfers1220'
 import './deedstone916.css'
 
 // P1139 (Brayden, Dec 9) — one verified cell per agent. The Dialer rings it on desktop, live transfers ring it, and for
@@ -98,6 +100,7 @@ export function CellVerify({ me, onDone, autoFocus = false, cancel = null, initi
 // Settings: "Your cell".
 export function DeedstonePhone({ team = false }) {
   const ds = useDeedstone()
+  const hasLive = useProducts().has('leads') // P1220: name live transfers only with Fresh leads
   const me = ds.usePhone()
   const [editing, setEditing] = useState(false)
   const asking = editing || !me.phone
@@ -107,9 +110,7 @@ export function DeedstonePhone({ team = false }) {
       <div className="ds-phone-h">
         <div className="tp-grow">
           <b id="ds-phone-h">Your cell</b>
-          <p className="tp-sub">{team
-            ? 'Every Call rings it first, then we connect them from your Kinward number. The Dialer and live transfers ring it too, and when you dial your Kinward number from it we know it’s you.'
-            : 'Every Call rings it first, then we connect them from your Kinward number. The Dialer and live transfers ring it too.'}</p>
+          <p className="tp-sub">{cellLine({ team, live: hasLive })}</p>
         </div>
         {me.loading ? null : me.phone ? <Chip tone="green">Verified</Chip> : <Chip tone="red">Add your cell</Chip>}
       </div>

@@ -24,7 +24,8 @@ import '../p878.css'
 import { FilterPills } from '../FilterPills'
 import { ReactivateDrawer } from '../Reactivate'
 import { HotPage } from '../Hot1181'
-import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import { leadsTabsFor } from '../liveTransfers1220'
+import { useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
 import Outreach from '../Outreach1212'
 import '../leads1147.css'
 import { AddLeadsCard, AddServicingCard } from '../Products955'
@@ -259,12 +260,13 @@ export default function Leads() {
   const askedLead = asked && leads.find(x => x.id === asked.id)
   const undoing = leads.filter(l => l.undo && l.id !== id)
   const result = l => navigate(`${paths.lead(l.id)}?outcome=1`)
-  const label = LEADS_TABS.find(([k]) => k === tab)[1]
+  const tabs = leadsTabsFor(has('leads')) // P1220: "Hot leads" without Fresh leads
+  const label = tabs.find(([k]) => k === tab)[1]
   return (
     <div className="tp-page fx-page fx-leads" data-tab={tab}>
       <div className="fx-tools lc-tabbar">
         <PillTabs label="Leads" className="fx-ptabs lc-tabs" itemClass="fx-ptab" value={tab} onChange={pickTab}
-          items={LEADS_TABS.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
+          items={tabs.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
         <span className="tp-grow" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}

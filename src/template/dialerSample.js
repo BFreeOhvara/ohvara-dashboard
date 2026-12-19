@@ -33,7 +33,7 @@ const used = q() === '100' ? 1520 : q() === '80' ? 1230 : 645
 let state = {
   live: true,
   settings: { max_tries: 3 },
-  texting_live: false,   // sms_live stays off until A2P: the text half says "Texting turns on soon"
+  texting_live: true,    // P1220: sms_live is on in the real portal (Dec 19); false shows "Texting turns on soon"
   price: { team: false, cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500, texts_included: 2000, text_block: 1000, text_block_cents: 1000 },
   subscription: NONE ? null : { status: 'active', price_cents: 14900, included_minutes: 1500, overage_cents_per_hour: 500,
     texts_included: 2000, text_block: 1000, text_block_cents: 1000, weekday: weekday(new Date(today.getTime() + 4 * 864e5)),

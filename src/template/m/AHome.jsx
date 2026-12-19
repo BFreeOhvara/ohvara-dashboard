@@ -175,7 +175,7 @@ export default function AHome() {
 
       <div className="ma-hello ma-rise" style={rise(0)}>
         <PhoneClock tz={zoneSet?.timeZone} />
-        <LiveRow />
+        {has('leads') && <LiveRow />}{/* P1220: live transfers only with Fresh leads */}
         <h1>{greeting(hour)}, {o.name}</h1>
       </div>
 

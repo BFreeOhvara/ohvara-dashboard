@@ -303,7 +303,8 @@ const chargesFor = rows => rows.filter(c => (SAMPLE_LEADS || !['lead', 'plan'].i
 const seed = {
   // P955: no clients without Leads or Servicing (the reactivation-only sample), so its nav shows what it would.
   // P1114b: ?products=none = a brand-new agent: no leads or appointments yet, so every page shows its empty state.
-  leads: SAMPLE_NONE ? [] : seedLeads, clients: SAMPLE_MONTHLY ? seedClients : [], threads: seedThreads, activity: seedActivity,
+  // P1220: live transfers only come from Fresh leads, so a sample without Leads has none.
+  leads: SAMPLE_NONE ? [] : SAMPLE_LEADS ? seedLeads : seedLeads.filter(l => l.kind !== 'live_call'), clients: SAMPLE_MONTHLY ? seedClients : [], threads: seedThreads, activity: seedActivity,
   appointments: SAMPLE_NONE ? [] : SAMPLE_MONTHLY ? seedAppointments : seedAppointments.filter(a => a.kind !== 'client'),
   tasks: { t1: false, t2: false, t3: false },
   // P878: Talk to someone requests (N-I-01), feedback on the team (N-F-43), blocked days (N-C-38), setup progress (N-H-05).

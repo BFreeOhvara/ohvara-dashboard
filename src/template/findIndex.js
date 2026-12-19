@@ -7,7 +7,7 @@
 //   lights up), soon (shows "Coming soon"), suggest (shown on an empty search), phone (false: desktop only) }.
 // No React here: it runs under node --test.
 import { paths } from './paths.js'
-import { LEADS_TABS } from './leadsTabs1147.js'
+import { leadsTabsFor } from './liveTransfers1220.js'
 import { TEAM_TABS } from '../lib/team1120.js'
 import { fp, FUL_TABS } from './ful/paths.js'
 
@@ -54,7 +54,7 @@ export function agentIndex(ctx = {}) {
   add({ id: 'a-submit', kind: 'action', title: 'Submit a policy', sub: 'A sale you closed', words: 'submit sale sold policy app application', to: paths.submit() })
   if (!ctx.serve) add({ id: 'a-servicing', kind: 'action', title: 'Add servicing', sub: 'Billing › Add a product', words: 'servicing service clients cancellations add product', to: `${paths.billing()}?add=servicing`, soon: !!ctx.servicingSoon, find: ctx.servicingSoon ? '.b48-add' : null })
   if (!has('leads')) add({ id: 'a-fresh', kind: 'action', title: 'Fresh leads', sub: 'Billing › Add a product', words: 'fresh leads buy leads new leads get leads', to: paths.billing(), find: '.b48-add', soon: !ctx.freshOpen })
-  if (leads) add({ id: 'a-live', kind: 'action', title: 'Taking live transfers', sub: 'Turn live transfers on or off', words: 'live transfers on off duty available switch', act: 'live', phone: false })
+  if (has('leads')) add({ id: 'a-live', kind: 'action', title: 'Taking live transfers', sub: 'Turn live transfers on or off', words: 'live transfers on off duty available switch', act: 'live', phone: false })
   add({ id: 'a-password', kind: 'action', title: 'Change password', sub: 'Settings › Profile', words: 'password reset change login security', to: `${paths.settings()}?tab=profile&open=password` })
   add({ id: 'a-theme', kind: 'action', title: ctx.theme === 'dark' ? 'Light mode' : 'Dark mode', sub: 'Switch the theme', words: 'dark mode light mode theme night appearance', act: 'theme' })
   add({ id: 'a-app', kind: 'action', title: 'Get the phone app', sub: 'iPhone and Android', words: 'phone app mobile iphone android download install', act: 'app', phone: false })
@@ -67,7 +67,7 @@ export function agentIndex(ctx = {}) {
   add({ id: 'p-overview', kind: 'page', title: 'Overview', words: 'home dashboard start today', to: paths.home() })
   if (leads) {
     add({ id: 'p-leads', kind: 'page', title: 'Leads', words: 'prospects', to: paths.leads() })
-    for (const [k, label] of LEADS_TABS) {
+    for (const [k, label] of leadsTabsFor(has('leads'))) {
       if (phone) continue // the phone's Leads has its own stages, not these tabs
       add({ id: `p-leads-${k}`, kind: 'page', title: label, sub: `Leads › ${label}`, words: LEADS_WORDS[k], to: `${paths.leads()}?tab=${k}`, suggest: k === 'hot' ? 3 : 0 })
     }

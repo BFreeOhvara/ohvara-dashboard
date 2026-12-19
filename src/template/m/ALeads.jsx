@@ -12,7 +12,8 @@ import { agentCallTask, atLabel, clockNow, timeLabel } from '../leadLifecycle'
 import { dailyTotal, deliveredOf, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { SpendSliders } from '../PlanBuilder'
 import { HotPage } from '../Hot1181'
-import { LEADS_TABS, useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
+import { leadsTabsFor } from '../liveTransfers1220'
+import { useLeadsTab, badge, liveCampaigns, transfers, hotCount } from '../leadsTabs1147'
 import Outreach from '../Outreach1212'
 import '../leads1147.css'
 import { usd } from '../motion'
@@ -105,7 +106,7 @@ export default function ALeads() {
       </div>
 
       <div className={`ma-seg is-lanes ma-ltabs ma-rise${lt.fade}`} role="tablist" aria-label="Leads" ref={ltabs} onScroll={lt.onScroll}>
-        {LEADS_TABS.map(([key, name]) => (
+        {leadsTabsFor(has('leads')).map(([key, name]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : undefined} onClick={() => tab !== key && pickTab(key)}>
             {name}{tabN[key] != null && <span>{tabN[key]}</span>}
           </button>

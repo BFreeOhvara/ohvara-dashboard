@@ -435,7 +435,7 @@ export default function TemplateFrame() {
   const navKeys = useNavKeys()
   const teamTab = useTeamTab() // P1159: the Team tab
   // P1107: the + offers only what this agent's plan includes; none, no +.
-  const { serve } = useProducts()
+  const { serve, has } = useProducts()
   // P1166: Team Leaders and agency owners also get Invite an agent.
   const creates = [...createItems({ serve }), ...(canInvite(teamTab) ? ['invite'] : [])]
   const stats = useHeadStats(layout)
@@ -556,9 +556,9 @@ export default function TemplateFrame() {
         {/* P1130: the Dialer. P1178/P1212: opens Leads › Outreach on Calls; lit only while Calls shows (NavLink would light on every tab) */}
         <Link to={paths.dialer()} className={`fx-ri tp-wig${onDialer ? ' active' : ''}`} aria-current={onDialer ? 'page' : undefined} aria-label="Dialer" data-tip="Dialer" {...wig}><PhoneOutgoing size={18} /></Link>
         <i className="fx-hair" />
-        {/* P1107: live transfers only exist with Leads */}
-        <button type="button" className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'live'} aria-label={duty ? 'Taking live transfers: on' : 'Taking live transfers: off'} data-tip={duty ? 'Live transfers: on' : 'Live transfers: off'} {...wig} onClick={openLive}><Radio size={18} /><i aria-hidden="true" /></button>
-        <i className="fx-hair" />
+        {/* P1107/P1220: live transfers only exist with Fresh leads (liveTransfers1220.js) */}
+        {has('leads') && <><button type="button" className={`fx-ri fx-duty tp-wig${duty ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'live'} aria-label={duty ? 'Taking live transfers: on' : 'Taking live transfers: off'} data-tip={duty ? 'Live transfers: on' : 'Live transfers: off'} {...wig} onClick={openLive}><Radio size={18} /><i aria-hidden="true" /></button>
+        <i className="fx-hair" /></>}
         <button type="button" className="fx-ri tp-wig" aria-label="Get the phone app" aria-expanded={panel === 'app'} data-tip="Get the phone app" {...wig} onClick={open('app')}><Smartphone size={18} /></button>
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>
         <i className="fx-hair" />
