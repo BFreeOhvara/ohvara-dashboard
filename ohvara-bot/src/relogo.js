@@ -76,7 +76,7 @@ export function sameAs(oldM, newM) {
 const firstLine = m => (m.content || m.embeds?.[0]?.title || m.embeds?.[0]?.description || (m.attachments?.[0]?.filename ?? '')).split('\n')[0].slice(0, 80)
 
 // ── Discord calls (raw REST through discord.js) ─────────────────────────────────────────────────────────────────────
-async function allMessages(rest, channelId) {
+export async function allMessages(rest, channelId) {
   const out = []
   let before
   for (;;) {

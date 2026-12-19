@@ -7,6 +7,7 @@ import { discord, rpc, TEAM } from './services.js'
 import { health, confirmUI, confirmDeal } from './deals.js'
 import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding, setAlerts, checkUnnamed } from './leaders.js'
 import { winsTick } from './wins.js'
+import { compTick } from './comp.js'
 import { relogoTick, INVITE_PERMS } from './relogo.js'
 import { rosterEmbed, periodKind } from './schedule.js'
 
@@ -136,6 +137,8 @@ export async function startDiscordBot() {
   client.once('ready', () => { relogoTick(client); setInterval(() => relogoTick(client), 2 * 60 * 1000) })
   // P1205: test card, #wins rebuild (on go), edits, and the paused name alerts taken down. Every 2 min.
   client.once('ready', () => { winsTick(client); setInterval(() => winsTick(client), 2 * 60 * 1000) })
+  // P1208: list every bot/webhook post that mentions comp; edits from bot state 'p1208_comp'. Every 2 min.
+  client.once('ready', () => { compTick(client); setInterval(() => compTick(client), 2 * 60 * 1000) })
 
   // P1199: "Who is this?" → Add name (Leaders and admins only) → First / Last name → saved like the /name page (locked).
   client.on('interactionCreate', async ix => {
