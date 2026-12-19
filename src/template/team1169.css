@@ -17,7 +17,8 @@
 
 .t69-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--sh-f-butter); color: var(--sh-fi-butter); min-width: 0; }
 .t69-top.is-empty { background: color-mix(in srgb, var(--bg-surface) 55%, transparent); color: var(--ov-mid); border: 1px dashed var(--ov-line); }
-.t69-top small { display: block; font-size: 11.5px; font-weight: 600; opacity: .85; color: inherit; } /* P1219: the phone kept the page ink (off-white on butter in dark) */
+.t69-top small { display: block; font-size: 11.5px; font-weight: 600; opacity: .85; color: inherit; }
+.ma .t69-top small { color: inherit; } /* P1219: the phone's .ma small kept the page ink (off-white on butter in dark) */
 .t69-top b { display: block; font-size: 16px; font-weight: 700; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t69-top-line { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t69-top .t69-top-line b.tp-money { display: inline; font-size: 13px; font-family: var(--font-mono); }
