@@ -116,7 +116,7 @@ export default function Settings() {
   const loc = useLocation()
   // P955: Your setup (the Leads setup steps) only with Leads.
   // P1107: Carrier emails only with a plan that includes servicing (they feed the servicing checks).
-  const { has, serve } = useProducts()
+  const { has, serve, picked } = useProducts()
   const tabs = TABS.filter(([k]) => (k !== 'setup' || has('leads')) && (k !== 'email' || serve))
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(loc.search).get('tab'); return tabs.some(([k]) => k === t) ? t : 'profile' })
   // P1171: ?open=password (search's Change password) opens it; a new ?tab= / ?open= while Settings is open lands too.
@@ -196,7 +196,8 @@ export default function Settings() {
             <div className="fx-form-grid">
               <Field label="Full name"><input value={pDraft.name} onChange={e => setPDraft({ ...pDraft, name: e.target.value })} /></Field>
               <Field label="Email" hint={real ? 'This is how you sign in. Message Ohvara support to change it' : undefined}><input type="email" value={pDraft.email} readOnly={real} onChange={e => setPDraft({ ...pDraft, email: e.target.value })} /></Field>
-              <Field label="What you pay for" hint="Change your lead spend on the Billing page"><input value={pDraft.plan} readOnly /></Field>
+              {/* P1220: the plan name only with Fresh leads; otherwise what they have, as on the phone */}
+              <Field label="What you pay for" hint={has('leads') ? 'Change your lead spend on the Billing page' : 'See it on the Billing page'}><input value={has('leads') ? pDraft.plan : productsLabel(picked)} readOnly /></Field>
               <Field label="Time zone" hint="The clock on your Overview uses it"><TimeZoneSelect value={tz} onChange={setTz} /></Field>
             </div>
             <div className="fx-form-grid">
