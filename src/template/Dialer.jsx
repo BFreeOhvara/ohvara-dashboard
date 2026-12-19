@@ -422,14 +422,8 @@ export default function DialerPage({ phone = false }) {
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
       <DialerUsageBanner data={d} phone={false} />
-      {/* P1011 (Dec 19): not on the plan yet = the verify card on the left, the plan card on the right (phone: the plan
-          card first, then verify). */}
-      {!has ? (
-        <div className={`dl-buy${d.cell ? '' : ' has-cell-card'}`}>
-          {!d.cell && <ConnectCell onFile={onFile} onDone={refresh} />}
-          <Offer d={d} rx={rx} />
-        </div>
-      ) : <>
+      {!d.cell && !has && <ConnectCell onFile={onFile} onDone={refresh} />}
+      {!has ? <Offer d={d} rx={rx} /> : <>
         {/* P1181: the connect / verify card sits in the top row beside the hero and the calling hours (above them on
             narrower screens and the phone). */}
         <div className={`dl-top${d.cell ? '' : ' has-cell-card'}`}>

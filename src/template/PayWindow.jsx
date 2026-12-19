@@ -8,7 +8,8 @@
 //            for his agents): the card is saved, then the purchase runs.
 //   methods  Billing › Payment method › Change: the saved cards, which one renewals use, add one, remove one.
 // Sample data: the same window with a sample card (?pay=declined shows a declined card). Nothing is charged.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { BadgeCheck, Check, CreditCard, Loader2, Lock, Plus, Trash2 } from 'lucide-react'
 import { Drawer, Chip, useNote } from './kit'
@@ -65,6 +66,7 @@ function PayWindow({ s, sample }) {
   // loading | form | checking | done | fatal. Sample data and the card form (it makes its own SetupIntent) start on the form.
   const [st, setSt] = useState(() => (sample || isCard ? { phase: 'form', amount: sample ? s.amount_cents ?? null : null } : { phase: 'loading' }))
   const [open, setOpen] = useState(true)
+  const [slot, setSlot] = useState(null) // P1011: the left column's Pay spot, under the summary
   const doneRef = useRef(null)
 
   useEffect(() => {
@@ -117,15 +119,16 @@ function PayWindow({ s, sample }) {
       <div className="pw pw-two" data-testid="pay-window" data-kind={s.kind} data-phase={st.phase}>
         {st.phase === 'done' ? <Done status={st.status} card={st.card} /> : <>
           <div className="pw-l"><Summary s={s} amount={isCard ? null : amount} words={st.words} /></div>
+          {!isCard && <div className="pw-go" ref={setSlot} />}
           <div className="pw-r">
           {st.phase === 'loading' && <Opening />}
           {st.phase === 'fatal' && <p className="pw-err" role="alert">{st.error}</p>}
           {st.phase === 'checking' && <Opening label="Confirming with your bank…" />}
           {st.phase === 'form' && (sample
-            ? <SampleFields payLabel={payLabel} declined={/[?&]pay=declined/.test(search)} onPaid={() => setSt({ phase: 'done', status: 'paid', card: 'Visa ending 4242' })} />
+            ? <SampleFields payLabel={payLabel} slot={slot} declined={/[?&]pay=declined/.test(search)} onPaid={() => setSt({ phase: 'done', status: 'paid', card: 'Visa ending 4242' })} />
             : isCard
               ? <Suspense fallback={<Opening />}><CardForm onCancel={close} onSaved={d => setSt({ phase: 'done', status: 'paid', card: d?.card?.label || null })} /></Suspense>
-              : <Suspense fallback={<Opening />}><PayForm clientSecret={st.secret} publishableKey={st.pk} payLabel={payLabel} onConfirmed={confirmed} /></Suspense>)}
+              : <Suspense fallback={<Opening />}><PayForm clientSecret={st.secret} publishableKey={st.pk} payLabel={payLabel} onConfirmed={confirmed} slot={slot} /></Suspense>)}
           </div>
         </>}
       </div>
@@ -134,7 +137,8 @@ function PayWindow({ s, sample }) {
 }
 
 // Sample data: the window's look with a sample card. Nothing is charged; ?pay=declined shows Stripe's decline words.
-function SampleFields({ payLabel, declined, onPaid }) {
+function SampleFields({ payLabel, declined, onPaid, slot = null }) {
+  const formId = useId()
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const pay = async e => {
@@ -146,15 +150,17 @@ function SampleFields({ payLabel, declined, onPaid }) {
     onPaid()
   }
   return (
-    <form className="pw-form" onSubmit={pay} data-testid="pay-form">
+    <form id={formId} className="pw-form" onSubmit={pay} data-testid="pay-form">
       <div className="pw-sample" aria-label="Sample card (nothing is charged)">
         <span className="pw-tabs"><b><CreditCard size={15} aria-hidden="true" />Card</b><i>Wallet</i></span>
         <label>Card number<input readOnly value="4242 4242 4242 4242" /></label>
         <span className="pw-row"><label>Expiry<input readOnly value="08 / 28" /></label><label>CVC<input readOnly value="123" /></label><label>ZIP<input readOnly value="75201" /></label></span>
       </div>
       {err && <p role="alert" className="pw-err" data-testid="pay-error">{err}</p>}
-      <button type="submit" className="tp-primary fx-accent pw-pay" disabled={busy} data-testid="pay-submit">{busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}</button>
-      <span className="pw-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Sample only. Nothing is charged.</span>
+      {(c => (slot ? createPortal(c, slot) : c))(<>
+        <button type="submit" form={formId} className="tp-primary fx-accent pw-pay" disabled={busy} data-testid="pay-submit">{busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}</button>
+        <span className="pw-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Sample only. Nothing is charged.</span>
+      </>)}
     </form>
   )
 }

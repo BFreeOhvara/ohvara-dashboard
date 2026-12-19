@@ -34,15 +34,19 @@
 .pw-methods small { font-size: 12.5px; color: var(--ov-mute); }
 .pw-none { font-size: 13.5px; }
 @media (max-width: 520px) { .pw { min-width: 0; } .pw-row { flex-wrap: wrap; } .pw-big b { font-size: 28px; } }
-/* P1011 (Brayden, Dec 19): wide, not tall. What they're buying on the left, Stripe's form and Pay on the right;
-   nothing inside scrolls on a laptop. Phones stack it. */
-.tp-layer .tp-sheet.is-center:has(.pw-two) { width: min(900px, calc(100vw - 48px)); }
-.pw-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px; align-items: start; min-width: 0; }
-.pw-two > .pw-done { grid-column: 1 / -1; }
-.pw-l, .pw-r { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* P1011 (Brayden, Dec 19): wide, not tall, nothing inside scrolls. Left: what they're buying, then Pay (always in
+   view). Right: Stripe's fields. The window may use the screen's height. Phones: summary, fields, Pay. */
+.tp-layer .tp-sheet.is-center:has(.pw-two) { width: min(940px, calc(100vw - 48px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.pw-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; grid-template-areas: 'sum fields' 'go fields'; column-gap: 24px; row-gap: 14px; align-items: start; min-width: 0; }
+.pw-two > .pw-l { grid-area: sum; }
+.pw-two > .pw-go { grid-area: go; }
+.pw-two > .pw-r { grid-area: fields; }
+.pw-two > .pw-done { grid-column: 1 / -1; grid-row: 1 / -1; }
+.pw-l, .pw-r, .pw-go { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pw-go:empty { display: none; }
 .pw-two .pw-sum { gap: 10px; padding: 18px; }
 .pw-pts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pw-pts li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--ov-mid); }
 .pw-pts li svg { flex: none; margin-top: 2px; color: var(--accent); }
 .pw-pts li.is-then { color: var(--ov-hi); font-weight: 500; }
-@media (max-width: 760px) { .pw-two { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+@media (max-width: 760px) { .pw-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'sum' 'fields' 'go'; } }

@@ -139,8 +139,24 @@ test('P1011: the payment window is two columns: what they buy on the left, the f
   assert.match(src, /className="pw pw-two"/)
   assert.match(src, /<div className="pw-l"><Summary/)
   assert.match(src, /<div className="pw-r">/)
-  assert.match(css, /\.tp-sheet\.is-center:has\(\.pw-two\) \{ width: min\(900px/)
-  assert.match(css, /@media \(max-width: 760px\) \{ \.pw-two \{ grid-template-columns: minmax\(0, 1fr\)/)
+  assert.match(css, /\.tp-sheet\.is-center:has\(\.pw-two\) \{ width: min\(940px, calc\(100vw - 48px\)\); max-height: calc\(100vh - 32px\)/)
+  assert.match(css, /grid-template-areas: 'sum fields' 'go fields'/)
+  assert.match(css, /@media \(max-width: 760px\) \{ \.pw-two \{ grid-template-columns: minmax\(0, 1fr\); grid-template-rows: none; grid-template-areas: 'sum' 'fields' 'go'/)
+  // Pay sits in the left column under the summary, still the form's own submit button
+  assert.match(src, /<div className="pw-go" ref=\{setSlot\} \/>/)
+  assert.match(src, /<PayForm [^>]*slot=\{slot\}/)
+  const sf = readFileSync(new URL('./components/agent/StripeForms.jsx', import.meta.url), 'utf8')
+  assert.match(sf, /there\(slot, <>\s*<button type="submit" form=\{formId\}/)
+  // No Stripe Link "save my information" box in either card form
+  assert.equal((sf.match(/wallets: \{ applePay: 'auto', googlePay: 'auto', link: 'never' \}/g) || []).length, 2)
+})
+
+test('P1011: Dialer tab stays stacked (verify on top, plan card under it); Start sits on the right', () => {
+  const src = readFileSync(new URL('./template/Dialer.jsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('./template/dialer1130.css', import.meta.url), 'utf8')
+  assert.match(src, /\{!d\.cell && !has && <ConnectCell onFile=\{onFile\} onDone=\{refresh\} \/>\}\s*\{!has \? <Offer d=\{d\} rx=\{rx\} \/>/)
+  assert.doesNotMatch(src + css, /dl-buy/)
+  assert.match(css, /\.dl-offer > button, \.dl-offer > \.dl-fine \{ align-self: flex-end; text-align: right; \}/)
 })
 
 test('P1011: the window lists the charge words as points without the title', async () => {

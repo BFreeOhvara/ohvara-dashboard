@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Elements, PaymentElement, useElements, useStripe, EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js'
 import { Loader2, Lock } from 'lucide-react'
 import { getStripe, invokeBilling, stripeAppearance } from '../../lib/billing'
 import { useTheme } from '../../hooks/useTheme'
+
+// Render into the payment window's left column when it gave one, else right here.
+export const there = (slot, node) => (slot ? createPortal(node, slot) : node)
 
 // Prompt 734 — the two places a card is typed, both Stripe's own fields
 // inside our page (never our inputs, never through our server). Loaded with
@@ -70,7 +74,7 @@ function CardFields({ onSaved, onCancel, saveAction }) {
 
   return (
     <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} />
+      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} />
       {!ready && <Waiting label="Loading the card form…" />}
       {error && <p role="alert" className="ov-mb-error">{error}</p>}
       <div className="ov-mb-actions">
@@ -119,16 +123,19 @@ export function CheckoutEmbed({ tier, onError, returnUrl, onSession, waiting }) 
 // window. Card, Apple Pay and Google Pay (wallets show where the device offers them). 3-D Secure, if the bank asks, is
 // Stripe's in-page pop-up; redirect only 'if_required', which card payments never are. onConfirmed hears Stripe's
 // answer; the server then checks it (pay_check) before anything turns on.
-export function PayForm({ clientSecret, publishableKey, payLabel, onConfirmed }) {
+// P1011 (Brayden, Dec 19): no Stripe Link "save my information" box (it doubled the height), and slot = the window's
+// left column: the Pay button renders there (still this form's submit button) so it is always in view.
+export function PayForm({ clientSecret, publishableKey, payLabel, onConfirmed, slot = null }) {
   const [theme] = useTheme()
   return (
     <Elements stripe={getStripe(publishableKey)} options={{ clientSecret, appearance: stripeAppearance(theme) }}>
-      <PayFields payLabel={payLabel} onConfirmed={onConfirmed} />
+      <PayFields payLabel={payLabel} onConfirmed={onConfirmed} slot={slot} />
     </Elements>
   )
 }
 
-function PayFields({ payLabel, onConfirmed }) {
+function PayFields({ payLabel, onConfirmed, slot }) {
+  const formId = useId()
   const stripe = useStripe()
   const elements = useElements()
   const [ready, setReady] = useState(false)
@@ -145,14 +152,16 @@ function PayFields({ payLabel, onConfirmed }) {
     setBusy(false)
   }
   return (
-    <form onSubmit={pay} className="pw-form" data-testid="pay-form">
-      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} />
+    <form id={formId} onSubmit={pay} className="pw-form" data-testid="pay-form">
+      <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} />
       {!ready && <Waiting label="Loading the secure payment form…" />}
       {error && <p role="alert" className="pw-err" data-testid="pay-error">{error}</p>}
-      <button type="submit" className="tp-primary fx-accent pw-pay" disabled={!ready || busy} data-testid="pay-submit">
-        {busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}
-      </button>
-      <span className="pw-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Your card goes straight to Stripe. We never see the number.</span>
+      {there(slot, <>
+        <button type="submit" form={formId} className="tp-primary fx-accent pw-pay" disabled={!ready || busy} data-testid="pay-submit">
+          {busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}
+        </button>
+        <span className="pw-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Your card goes straight to Stripe. We never see the number.</span>
+      </>)}
     </form>
   )
 }
