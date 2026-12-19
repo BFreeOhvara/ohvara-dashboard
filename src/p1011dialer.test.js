@@ -113,3 +113,10 @@ test('one-tap Not interested sends a reason (the database refuses it without one
   assert.match(src, /const reason = extra\.reason \|\| \(o === 'not_interested' \? NI_ONE_TAP : undefined\)/)
   assert.match(src, /export const NI_ONE_TAP = 'Said not interested on the call'/)
 })
+
+test('live call card: no results (only the pop-up marks a call); texts start closed', () => {
+  const src = read('./template/Dialer.jsx')
+  assert.doesNotMatch(src, /ResultRibbon|data-result|dl-res-wrap/)
+  assert.match(src, /<details className="dl-texts" data-testid="dialer-texts">/)
+  assert.doesNotMatch(src, /<details className="dl-texts"[^>]*\sopen/)
+})

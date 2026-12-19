@@ -187,9 +187,14 @@
 .dl-lead-ph:hover { text-decoration: underline; }
 .dl-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .dl-facts li { font-size: 12.5px; color: var(--ov-mid); padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ov-hi) 10%, transparent); }
-.dl-texts { display: flex; flex-direction: column; gap: 6px; }
-.dl-texts > b { font-size: 12px; color: var(--ov-mute); font-weight: 600; }
-.dl-texts > small { font-size: 13px; color: var(--ov-mute); }
+.dl-texts { border: 1px solid var(--ov-line); border-radius: 12px; padding: 0 12px; }
+.dl-texts > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; color: var(--ov-mid); }
+.dl-texts > summary::-webkit-details-marker { display: none; }
+.dl-texts > summary:hover { color: var(--ov-hi); }
+.dl-texts > summary:focus-visible { outline: 2px solid var(--ov-line); outline-offset: 2px; border-radius: 8px; }
+.dl-texts .dl-texts-chev { margin-left: auto; transition: transform .18s ease; }
+.dl-texts[open] .dl-texts-chev { transform: rotate(180deg); }
+.dl-texts[open] > ul { padding-bottom: 12px; }
 .dl-texts ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .dl-texts li { display: flex; flex-direction: column; gap: 2px; max-width: 86%; padding: 8px 12px; border-radius: 14px 14px 14px 4px; font-size: 13.5px; line-height: 1.45; color: var(--ov-hi);
   background: color-mix(in srgb, var(--ov-hi) 6%, transparent); }
@@ -199,9 +204,6 @@
 /* P1011 — results and call controls never look alike. Results: the ResultRibbon strip (ribbon1011.css: Sold green,
    Follow up yellow, Not interested orange). Call controls (End call, Pause, Stop dialing): plain, square-cornered,
    never coloured; End call is the one solid control while someone is on the line. */
-.dl-res-wrap { display: grid; gap: 8px; }
-.dl-res-wrap .rb { animation: dl-swap .42s var(--dl-ease) .08s both; }
-.dl-res-h { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ov-mute); }
 .dl-ctl { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--ov-line); }
 .dl-ctl-btn { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 14px;
   border-radius: 8px; border: 1px solid var(--ov-line); background: transparent; color: var(--ov-hi); font-weight: 500; font-size: 14px; cursor: pointer; }
@@ -309,7 +311,7 @@
 .dl-page.is-phone .dl-camps ul { grid-template-columns: minmax(0, 1fr); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-swap, .dl-ready b, .dl-res-wrap .rb, .dl-zones li, .dl-zone-track b, .dl-bar, .dl-ring-fg, .dl-steps li.is-on::before { animation: none; }
+  .dl-swap, .dl-ready b, .dl-zones li, .dl-zone-track b, .dl-bar, .dl-ring-fg, .dl-steps li.is-on::before { animation: none; }
   .dl-pulse > i, .dl-pulse-c svg, .dl-eyebrow i.is-live { animation: none; }
   .dl-pulse > i { opacity: .35; transform: scale(1.1); }
   .fx-tile.dl-hero, .dl-steps li::before, .dl-steps li i, .dl-go { transition: none; }

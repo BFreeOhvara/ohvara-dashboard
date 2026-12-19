@@ -85,7 +85,7 @@ test('screens carry the pieces', () => {
   assert.match(dialer, /Start dialing/)
   assert.match(dialer, />Pause</)
   assert.match(dialer, />Stop dialing</) // P1011: the control reads Stop dialing
-  assert.match(dialer, /Past texts/)
+  assert.match(dialer, /Texts with /) // P1011: the texts dropdown
   const admin = read('./adminshell/screens/Dialer1130.jsx')
   assert.match(admin, /Coming later/)
   assert.match(read('./template/Team1159.jsx'), /Talk time/) // P1159: the Team tab's agent drawer

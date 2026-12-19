@@ -32,7 +32,7 @@ async function connected(theme, phone = false, width = 390) {
   // While ringing: never the pop-up.
   await o.page.waitForTimeout(1200)
   ok(`${theme}${phone ? ` phone ${width}` : ''}: no pop-up while ringing`, (await o.page.locator('[data-testid=dialer-result-gate]').count()) === 0)
-  await o.page.locator('.dl-res-wrap').waitFor({ timeout: 20000 })
+  await o.page.locator('[data-ctl=end]').waitFor({ timeout: 20000 })
   await o.page.waitForTimeout(700)
   return o
 }
@@ -42,16 +42,22 @@ const gate = '[data-testid=dialer-result-gate]'
 for (const theme of ['dark', 'light']) {
   // 1. On a call: the ribbon (three results), the plain call controls under it.
   const { page, errors } = await connected(theme)
-  const look = await page.evaluate(() => {
-    const css = el => { const s = getComputedStyle(el); return { bg: s.backgroundColor, color: s.color, radius: s.borderTopLeftRadius } }
-    const segs = [...document.querySelectorAll('.dl-res-wrap .rb-seg')]
-    const res = segs.map(b => ({ k: b.dataset.result, icon: getComputedStyle(b.querySelector('svg')).color, top: b.getBoundingClientRect().top }))
-    const ctl = [...document.querySelectorAll('.dl-ctl .dl-ctl-btn')].map(b => ({ k: b.textContent.trim(), ...css(b) }))
-    return { res, ctl }
-  })
-  ok(`${theme}: ribbon = Sold / Follow up / Not interested, one row, three colours`, look.res.map(r => r.k).join() === 'sold,follow_up,not_interested'
-    && new Set(look.res.map(r => r.top)).size === 1 && new Set(look.res.map(r => r.icon)).size === 3, look.res.map(r => `${r.k}:${r.icon}`).join(' '))
+  const look = await page.evaluate(() => ({
+    results: document.querySelectorAll('.dl-hero [data-result], .dl-hero .rb').length,
+    ctl: [...document.querySelectorAll('.dl-ctl .dl-ctl-btn')].map(b => ({ k: b.textContent.trim(), radius: getComputedStyle(b).borderTopLeftRadius })),
+    texts: (() => { const t = document.querySelector('[data-testid=dialer-texts]'); return t ? { open: t.open, label: t.querySelector('summary').textContent.trim() } : null })(),
+  }))
+  ok(`${theme}: live call card has no result buttons`, look.results === 0, `results ${look.results}`)
   ok(`${theme}: controls End call / Pause / Stop dialing, square corners`, look.ctl.map(c => c.k).join('|') === 'End call|Pause|Stop dialing' && look.ctl.every(c => c.radius === '8px'))
+  ok(`${theme}: texts start closed ("Texts with Denise (1)")`, look.texts && !look.texts.open && look.texts.label === 'Texts with Denise (1)', JSON.stringify(look.texts))
+  if (theme === 'dark') {
+    await page.locator('[data-testid=dialer-texts] summary').click()
+    await page.waitForTimeout(300)
+    ok('a tap opens the text history', await page.evaluate(() => document.querySelector('[data-testid=dialer-texts]').open && document.querySelectorAll('[data-testid=dialer-texts] li').length === 1))
+    await shot(page, '1b-texts-open-dark')
+    await page.locator('[data-testid=dialer-texts] summary').click()
+    await page.waitForTimeout(200)
+  }
   await shot(page, `1-on-call-${theme}`)
   // 2. End call: both sides hang up (the session ends), one pop-up that stays: no flicker for 5 s.
   await page.getByRole('button', { name: 'End call' }).click()

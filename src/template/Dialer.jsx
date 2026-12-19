@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, MessageSquare, ChevronDown, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
@@ -11,8 +11,7 @@ import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
 import { DEFAULT_TIMEZONE, inferTimezoneFromState, timezoneAbbr } from '../lib/timezones.js'
 import { OutcomePrompt } from './LeadOutcome'
-import { DIAL_RESULTS, owedCall, stopNeedsResult, saveMode, callSecs, gateSub } from '../lib/dialerResult1011.js'
-import { ResultRibbon } from './ResultRibbon'
+import { owedCall, stopNeedsResult, saveMode, callSecs, gateSub } from '../lib/dialerResult1011.js'
 import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
@@ -250,12 +249,14 @@ function LeadCard({ c, max }) {
         {c.phone && <div><dt><Phone size={13} aria-hidden="true" />Phone</dt><dd><a className="dl-lead-ph tp-num" href={`tel:${c.phone}`}>{fmtPhone(c.phone)}</a></dd></div>}
       </dl>
       {facts.length > 0 && <ul className="dl-facts">{facts.map(f => <li key={f}>{f}</li>)}</ul>}
-      <section className="dl-texts" aria-label="Past texts">
-        <b>Past texts</b>
-        {(c.texts || []).length === 0 ? <small>No texts with them yet.</small> : (
+      {/* P1011 (Dec 19): the texts with this lead start closed ("Texts with Denise (1)"); a tap opens the whole history.
+          No texts: nothing shown (most Dialer leads have none). */}
+      {(c.texts || []).length > 0 && (
+        <details className="dl-texts" data-testid="dialer-texts">
+          <summary><MessageSquare size={14} aria-hidden="true" />Texts with {String(c.name || 'them').split(/\s+/)[0]} <span className="tp-num">({c.texts.length})</span><ChevronDown size={15} className="dl-texts-chev" aria-hidden="true" /></summary>
           <ul>{c.texts.map((t, i) => <li key={i} className={t.from === 'them' ? 'is-them' : 'is-us'}><small>{t.from === 'them' ? 'They said' : 'We texted'}</small>{t.body}</li>)}</ul>
-        )}
-      </section>
+        </details>
+      )}
     </article>
   )
 }
@@ -324,7 +325,6 @@ export default function DialerPage({ phone = false }) {
   const z = useZones(rx, tz, d?.ready)
   const note = useNote()
   const [busy, setBusy] = useState(null)
-  const [prompt, setPrompt] = useState(null) // { c, start }
   // P1011: gate = Stop was pressed with an answered call that has no result ({ call, then: 'stop' }); pending = the
   // answered call still owing a result after its session ended (asked for again after a reload too).
   const [gate, setGate] = useState(null)
@@ -387,11 +387,6 @@ export default function DialerPage({ phone = false }) {
     if (mode === 'stop') { stopping.current = true; return run('stop', async () => { await rx.stop(); return rx.result(call, k) }, 'Saved. Dialer stopped').then(back) }
     if (mode === 'next') return run('next', () => rx.next(call.call_id, k), 'Saved. Next call starting').then(back)
     return run('result', () => rx.result(call, k), 'Saved').then(back)
-  }
-  const pick = (k, call) => {
-    if (!call) return
-    const x = withSid(call)
-    setPrompt({ c: x, start: k })
   }
   // P1011 (Dec 19): End call hangs up both sides (the lead and your phone) and ends the session; the pop-up asks once.
   const endCall = () => { if (!c) return; stopping.current = true; setHeld({ ...withSid(c), status: 'completed', secs: callSecs(c) }); run('end', () => rx.hangup(c.call_id), null).then(r => { if (r === undefined) setHeld(null) }) }
@@ -457,14 +452,8 @@ export default function DialerPage({ phone = false }) {
                 {phase === 'dial' && <Lines list={d.lines} />}
               </div>
               {s.status === 'dial_wait' && s.dial && <a className="tp-btn ov-ghost dl-dialin" href={`tel:${s.dial}`}><Smartphone size={15} aria-hidden="true" />Dial in again</a>}
-              {/* P1011: the result row (coloured, one per result) and, under it, the call controls (plain, never coloured
-                  like a result): End call while someone's on the line, Pause, Stop dialing. */}
-              {c && c.status !== 'dialing' && (
-                <div className="dl-res-wrap">
-                  <span className="dl-res-h">Result</span>
-                  <ResultRibbon keys={DIAL_RESULTS.map(r => r.key)} busy={busy} label="Result for this call" onPick={k => pick(k, c)} />
-                </div>
-              )}
+              {/* P1011 (Brayden, Dec 19): no results on the live call: every call is marked in one place, the pop-up after
+                  an answered call ends. Here only the call controls: End call, Pause, Stop dialing. */}
               <div className="dl-ctl" role="group" aria-label="Call controls">
                 {c && c.status === 'connected' && <button type="button" className="dl-ctl-btn is-end" disabled={!!busy} onClick={endCall} data-ctl="end"><PhoneOff size={15} aria-hidden="true" />{busy === 'end' ? 'Ending…' : 'End call'}</button>}
                 {s.status === 'paused'
@@ -489,13 +478,9 @@ export default function DialerPage({ phone = false }) {
       </>}
       {/* P1011 (Dec 19): the result pop-up, after an answered call ends. One locked sheet: the ribbon (Sold, Follow up,
           Not interested), the lead's name and call length on top, Sold's AP and Follow up's day right in it. */}
-      {gateCall && !prompt && (
+      {gateCall && (
         <OutcomePrompt key={gateCall.call_id} lead={asLead(gateCall)} dialer={{ locked: true, sub: gateSub(gateCall.secs ?? callSecs(gateCall), gate?.then === 'stop') }}
           onClose={() => {}} onSaved={k => save(k, gateCall)} />
-      )}
-      {prompt && (
-        <OutcomePrompt lead={asLead(prompt.c)} start={prompt.start} dialer={{ locked: false, sub: gateSub(callSecs(prompt.c)) }} onClose={() => setPrompt(null)}
-          onSaved={() => { const cc = prompt.c, k = prompt.start; setPrompt(null); save(k, cc) }} />
       )}
     </section>
   )
