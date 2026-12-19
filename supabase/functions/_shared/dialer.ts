@@ -256,15 +256,18 @@ export async function callAction(store: CallStore, twilio: Twilio, env: DialerEn
     if (r?.ok) await hangUp(twilio, [...(r.lead_call_sids || []), r.agent_call_sid])
     return { ok: true, status: 'ended' }
   }
-  // P1011: End call. Hangs up the person on the line and keeps the session on. Never saves a result: the call stays
-  // waiting for one (my_dialer shows it as completed with no outcome) and nothing new is dialed until it gets one.
+  // P1011 (Brayden, Dec 19): End call really ends the call: the lead AND the agent's own phone leg hang up, and the
+  // session ends (nothing new is dialed). Never saves a result: the answered call waits for one (dialer-call
+  // 'pending'), and the page asks for it once.
   if (action === 'hangup') {
     const id = String(body?.call_id || '')
     if (!UUID.test(id)) throw new Refusal('call_id required', 400, 'bad_request')
     const c = store.callOf ? await store.callOf(id) : null
     if (!c || c.agent_id !== me) throw new Refusal('Not your call.', 403, 'not_yours')
-    if (c.status === 'connected' && c.call_sid) await hangUp(twilio, [c.call_sid])
-    return { ok: true, ended: c.status === 'connected' }
+    const e = await store.rpc('dialer_session_end', { p_session: sid, p_reason: 'end_call', p_agent: me })
+    if (e?.ok) await hangUp(twilio, [...(e.lead_call_sids || []), e.agent_call_sid])
+    else if (c.status === 'connected' && c.call_sid) await hangUp(twilio, [c.call_sid])
+    return { ok: true, ended: true }
   }
   if (action === 'next') {
     if (body?.call_id) {

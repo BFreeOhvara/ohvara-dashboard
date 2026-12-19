@@ -196,25 +196,12 @@
 .dl-texts li small { font-size: 11px; color: var(--ov-mute); }
 .dl-texts li.is-them { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--ov-up) 14%, transparent); }
 
-/* P1011 — results and call controls never look alike. Results: rounded pills, each tinted its own colour (Sold green,
-   Follow up yellow, No answer gray, Not interested red). Call controls (End call, Pause, Stop dialing): plain, square-
-   cornered, never coloured; End call is the one solid control while someone is on the line. */
+/* P1011 — results and call controls never look alike. Results: the ResultRibbon strip (ribbon1011.css: Sold green,
+   Follow up yellow, Not interested orange). Call controls (End call, Pause, Stop dialing): plain, square-cornered,
+   never coloured; End call is the one solid control while someone is on the line. */
 .dl-res-wrap { display: grid; gap: 8px; }
+.dl-res-wrap .rb { animation: dl-swap .42s var(--dl-ease) .08s both; }
 .dl-res-h { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ov-mute); }
-.dl-out { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; animation: dl-swap .42s var(--dl-ease) .08s both; }
-.dl-res { --c: var(--ov-mute); display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 14px;
-  border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 13%, transparent);
-  color: var(--c); font-weight: 600; font-size: 14px; cursor: pointer; transition: background .15s ease, transform .15s ease; }
-.dl-res:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 22%, transparent); transform: translateY(-1px); }
-.dl-res:active:not(:disabled) { transform: translateY(0); }
-.dl-res:disabled { opacity: .5; cursor: default; }
-.dl-res:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-.dl-res.is-sold { --c: var(--ov-up); }
-.dl-res.is-follow { --c: var(--ov-warn); }
-.dl-res.is-none { --c: var(--ov-mute); }
-.dl-res.is-no { --c: var(--danger); }
-.dl-res.is-big { min-height: 64px; font-size: 16px; }
-.dl-gate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 0 6px; }
 .dl-ctl { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--ov-line); }
 .dl-ctl-btn { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 14px;
   border-radius: 8px; border: 1px solid var(--ov-line); background: transparent; color: var(--ov-hi); font-weight: 500; font-size: 14px; cursor: pointer; }
@@ -222,8 +209,6 @@
 .dl-ctl-btn:disabled { opacity: .5; cursor: default; }
 .dl-ctl-btn.is-end { background: var(--ov-hi); color: var(--ov-page); border-color: var(--ov-hi); }
 .dl-ctl-btn.is-end:hover:not(:disabled) { background: color-mix(in srgb, var(--ov-hi) 85%, transparent); }
-.dl-page.is-phone .dl-out { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 640px) { .dl-out { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Calling hours, a timeline */
 .fx-tile.dl-zones { gap: 12px; padding: 18px; min-width: 0; align-self: start; }
@@ -324,7 +309,7 @@
 .dl-page.is-phone .dl-camps ul { grid-template-columns: minmax(0, 1fr); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-swap, .dl-ready b, .dl-out, .dl-zones li, .dl-zone-track b, .dl-bar, .dl-ring-fg, .dl-steps li.is-on::before { animation: none; }
+  .dl-swap, .dl-ready b, .dl-res-wrap .rb, .dl-zones li, .dl-zone-track b, .dl-bar, .dl-ring-fg, .dl-steps li.is-on::before { animation: none; }
   .dl-pulse > i, .dl-pulse-c svg, .dl-eyebrow i.is-live { animation: none; }
   .dl-pulse > i { opacity: .35; transform: scale(1.1); }
   .fx-tile.dl-hero, .dl-steps li::before, .dl-steps li i, .dl-go { transition: none; }

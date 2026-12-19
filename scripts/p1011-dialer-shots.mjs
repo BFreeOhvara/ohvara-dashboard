@@ -17,86 +17,96 @@ const browser = await chromium.launch()
 let fails = 0
 const ok = (name, pass, info = '') => { if (!pass) fails++; console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? `  (${info})` : ''}`) }
 
-async function connected(theme, phone = false) {
-  const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 860 } })
+async function open(theme, phone = false, width = 390) {
+  const page = await browser.newPage({ viewport: phone ? { width, height: 844 } : { width: 1366, height: 860 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(t => { try { localStorage.setItem('ohvara-theme', t) } catch { /* */ } }, theme)
   await page.route('https://mock.supabase.co/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('/auth/') ? '{}' : '[]' }))
   await page.goto(base + '/template/leads?tab=dialer', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /Start dialing/ }).first().click()
-  await page.locator('.dl-res-wrap').waitFor({ timeout: 20000 })
-  await page.waitForTimeout(700)
   return { page, errors }
 }
+async function connected(theme, phone = false, width = 390) {
+  const o = await open(theme, phone, width)
+  await o.page.getByRole('button', { name: /Start dialing/ }).first().click()
+  // While ringing: never the pop-up.
+  await o.page.waitForTimeout(1200)
+  ok(`${theme}${phone ? ` phone ${width}` : ''}: no pop-up while ringing`, (await o.page.locator('[data-testid=dialer-result-gate]').count()) === 0)
+  await o.page.locator('.dl-res-wrap').waitFor({ timeout: 20000 })
+  await o.page.waitForTimeout(700)
+  return o
+}
 const shot = async (page, name) => { await page.screenshot({ path: join(OUT, `${name}.png`) }) }
+const gate = '[data-testid=dialer-result-gate]'
 
 for (const theme of ['dark', 'light']) {
-  // 1. On a call: the coloured result row, the plain call controls under it.
+  // 1. On a call: the ribbon (three results), the plain call controls under it.
   const { page, errors } = await connected(theme)
   const look = await page.evaluate(() => {
     const css = el => { const s = getComputedStyle(el); return { bg: s.backgroundColor, color: s.color, radius: s.borderTopLeftRadius } }
-    const res = [...document.querySelectorAll('.dl-out .dl-res')].map(b => ({ k: b.dataset.result, ...css(b) }))
+    const segs = [...document.querySelectorAll('.dl-res-wrap .rb-seg')]
+    const res = segs.map(b => ({ k: b.dataset.result, icon: getComputedStyle(b.querySelector('svg')).color, top: b.getBoundingClientRect().top }))
     const ctl = [...document.querySelectorAll('.dl-ctl .dl-ctl-btn')].map(b => ({ k: b.textContent.trim(), ...css(b) }))
     return { res, ctl }
   })
-  ok(`${theme}: four results, four different colours`, look.res.length === 4 && new Set(look.res.map(r => r.color)).size === 4, look.res.map(r => `${r.k}:${r.color}`).join(' '))
-  ok(`${theme}: controls End call / Pause / Stop dialing, square corners, not a result colour`,
-    look.ctl.map(c => c.k).join('|') === 'End call|Pause|Stop dialing' && look.ctl.every(c => c.radius === '8px') && look.ctl.every(c => !look.res.some(r => r.color === c.color && r.k !== 'no_answer')),
-    look.ctl.map(c => `${c.k}:${c.color}/${c.radius}`).join(' '))
+  ok(`${theme}: ribbon = Sold / Follow up / Not interested, one row, three colours`, look.res.map(r => r.k).join() === 'sold,follow_up,not_interested'
+    && new Set(look.res.map(r => r.top)).size === 1 && new Set(look.res.map(r => r.icon)).size === 3, look.res.map(r => `${r.k}:${r.icon}`).join(' '))
+  ok(`${theme}: controls End call / Pause / Stop dialing, square corners`, look.ctl.map(c => c.k).join('|') === 'End call|Pause|Stop dialing' && look.ctl.every(c => c.radius === '8px'))
   await shot(page, `1-on-call-${theme}`)
-  // 2. Stop dialing with the call unmarked: the pop-up, no X, Escape and the scrim don't close it.
-  await page.getByRole('button', { name: 'Stop dialing' }).click()
-  await page.locator('[data-testid=dialer-result-gate]').waitFor()
-  await page.keyboard.press('Escape'); await page.mouse.click(20, 20); await page.waitForTimeout(400)
-  const gate = await page.evaluate(() => ({ open: !!document.querySelector('[data-testid=dialer-result-gate]'), x: !!document.querySelector('.tp-sheet .fx-x'), session: !!document.querySelector('.dl-ctl') }))
-  ok(`${theme}: Stop asks first; the pop-up can't be closed; the Dialer is still on`, gate.open && !gate.x && gate.session, JSON.stringify(gate))
+  // 2. End call: both sides hang up (the session ends), one pop-up that stays: no flicker for 5 s.
+  await page.getByRole('button', { name: 'End call' }).click()
+  await page.locator(gate).waitFor({ timeout: 5000 })
+  let gone = 0
+  for (let i = 0; i < 25; i++) { if (!(await page.locator(gate).count())) gone++; await page.waitForTimeout(200) }
+  const st = await page.evaluate(g => ({ on: !!document.querySelector('.dl-ctl'), x: !!document.querySelector('.tp-sheet .fx-x'), cancel: [...document.querySelectorAll('.tp-sheet button')].some(b => b.textContent.trim() === 'Cancel'), sub: document.querySelector('.tp-sheet .tp-sub')?.textContent, segs: [...document.querySelectorAll(`${g} .rb-seg`)].map(b => b.dataset.result).join() }), gate)
+  ok(`${theme}: End call ends the session; the pop-up shows once and stays (no flicker), can't be closed`, !st.on && gone === 0 && !st.x && !st.cancel && /^Call \d+:\d\d · /.test(st.sub || '') && st.segs === 'sold,follow_up,not_interested', JSON.stringify({ ...st, gone }))
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 10); await page.waitForTimeout(300)
+  ok(`${theme}: Escape and the scrim don't close it`, (await page.locator(gate).count()) === 1)
+  await shot(page, `2-end-call-${theme}`)
+  // 3. Sold asks for the AP right there; saving closes it.
+  await page.locator(`${gate} [data-result=sold]`).click()
+  await page.locator(`${gate} [data-sold-sale]`).waitFor()
   await page.waitForTimeout(300)
-  await shot(page, `2-stop-asks-${theme}`)
-  if (theme === 'dark') {
-    // 3. Sold opens the AP sheet over it; Cancel comes back to the pop-up; saving stops the Dialer.
-    await page.locator('[data-testid=dialer-result-gate] [data-result=sold]').click()
-    await page.locator('[data-sold-sale]').waitFor()
-    await page.waitForTimeout(300)
-    await shot(page, '3-sold-ap-dark')
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await page.waitForTimeout(500)
-    ok('Cancel on the AP sheet comes back to the pop-up', await page.locator('[data-testid=dialer-result-gate]').isVisible())
-    await page.locator('[data-testid=dialer-result-gate] [data-result=no_answer]').click()
-    await page.waitForTimeout(1200)
-    const after = await page.evaluate(() => ({ gate: !!document.querySelector('[data-testid=dialer-result-gate]'), on: !!document.querySelector('.dl-ctl') }))
-    ok('No answer saves, the pop-up closes, the Dialer stops', !after.gate && !after.on, JSON.stringify(after))
-  }
+  await shot(page, `3-sold-ap-${theme}`)
+  await page.locator(`${gate} [data-sold-sale] input`).first().fill('1500')
+  await page.getByRole('button', { name: 'Mark sold' }).click()
+  await page.waitForTimeout(900)
+  ok(`${theme}: Sold + AP 1500 saves and the pop-up closes for good`, (await page.locator(gate).count()) === 0)
   ok(`${theme}: no page errors`, errors.length === 0, errors.join(' | '))
   await page.close()
 }
 
-// 4. End call keeps the session and asks for the result at once.
+// 4. Stop dialing mid-call asks first; Follow up asks for a day right there; Not interested is one tap.
 {
   const { page, errors } = await connected('dark')
-  await page.getByRole('button', { name: 'End call' }).click()
-  await page.locator('[data-testid=dialer-result-gate]').waitFor({ timeout: 5000 })
-  await page.waitForTimeout(400)
-  const st = await page.evaluate(() => ({ gate: !!document.querySelector('[data-testid=dialer-result-gate]'), on: !!document.querySelector('.dl-ctl'), end: !!document.querySelector('[data-ctl=end]') }))
-  ok('End call: the pop-up comes up, the Dialer stays on, End call is gone', st.gate && st.on && !st.end, JSON.stringify(st))
-  await shot(page, '4-end-call-dark')
-  await page.locator('[data-testid=dialer-result-gate] [data-result=follow_up]').click()
-  await page.waitForTimeout(500)
-  ok('Follow up opens its day sheet', (await page.locator('.tp-sheet').count()) > 0)
-  ok('end call: no page errors', errors.length === 0, errors.join(' | '))
-  await page.close()
-}
-// 5. Phone width: the pop-up.
-{
-  const { page, errors } = await connected('dark', true)
-  await shot(page, '5-phone-on-call-dark')
   await page.getByRole('button', { name: 'Stop dialing' }).click()
-  await page.locator('[data-testid=dialer-result-gate]').waitFor()
-  await page.waitForTimeout(400)
-  await shot(page, '6-phone-stop-asks-dark')
-  ok('phone: no page errors', errors.length === 0, errors.join(' | '))
+  await page.locator(gate).waitFor()
+  ok('Stop asks first (the Dialer still on, "then the Dialer stops")', !!(await page.evaluate(() => document.querySelector('.dl-ctl'))) && /then the Dialer stops/.test(await page.locator('.tp-sheet .tp-sub').first().textContent()))
+  await page.locator(`${gate} [data-result=follow_up]`).click()
+  await page.locator(`${gate} .rs-days`).waitFor()
+  await page.waitForTimeout(300)
+  await shot(page, '4-follow-up-dark')
+  await page.locator(`${gate} [data-result=not_interested]`).click()
+  await page.waitForTimeout(1200)
+  const after = await page.evaluate(g => ({ gate: !!document.querySelector(g), on: !!document.querySelector('.dl-ctl') }), gate)
+  ok('Not interested saves in one tap, the pop-up closes, the Dialer stops', !after.gate && !after.on, JSON.stringify(after))
+  ok('stop: no page errors', errors.length === 0, errors.join(' | '))
   await page.close()
 }
+// 5. Phone widths: the pop-up never wraps the ribbon.
+for (const w of [390, 360]) {
+  const { page, errors } = await connected('dark', true, w)
+  await page.getByRole('button', { name: 'End call' }).click()
+  await page.locator(gate).waitFor()
+  await page.waitForTimeout(400)
+  const rows = await page.evaluate(g => new Set([...document.querySelectorAll(`${g} .rb-seg`)].map(b => Math.round(b.getBoundingClientRect().top))).size, gate)
+  const h = await page.evaluate(g => Math.min(...[...document.querySelectorAll(`${g} .rb-seg`)].map(b => b.getBoundingClientRect().height)), gate)
+  ok(`phone ${w}: ribbon on one row, taps >= 44 px`, rows === 1 && h >= 44, `rows ${rows}, h ${h}`)
+  await shot(page, `5-phone-${w}-dark`)
+  ok(`phone ${w}: no page errors`, errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
 // 6. P1011 (Dec 19): nobody ready: Start is off, the line names who's next, when and why.
 for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true]]) {
   const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 860 } })
@@ -111,7 +121,7 @@ for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true]]
     when: document.querySelector('.dl-nobody-when')?.textContent,
     why: document.querySelector('.dl-nobody-why')?.textContent,
   }))
-  ok(`${theme}${phone ? ' phone' : ''}: nobody ready: Start is off and the line names the next person`, st.off === true && /^Marcus Webb can be called .*at \d/.test(st.when || '') && /^Texas calls run 9:00 AM–9:00 PM on \w+days/.test(st.why || ''), JSON.stringify(st))
+  ok(`${theme}${phone ? ' phone' : ''}: nobody ready: Start is off and the line names the next person`, st.off === true && /^Marcus Webb can be called .*at \d/.test(st.when || '') && /^Texas calls run (9:00 AM|12:00 PM)–9:00 PM on \w+days, and part of Texas is on Mountain time/.test(st.why || ''), JSON.stringify(st))
   await page.waitForTimeout(400)
   await shot(page, `7-nobody-ready-${theme}${phone ? '-phone' : ''}`)
   ok(`${theme}${phone ? ' phone' : ''} nobody ready: no page errors`, errors.length === 0, errors.join(' | '))

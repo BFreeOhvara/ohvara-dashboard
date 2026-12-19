@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, PhoneMissed, CalendarClock, Ban, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
-import { Chip, useNote, Seg, Drawer } from './kit'
+import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
+import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone } from './data'
 import { CellVerify } from './DeedstonePhone'
 import { sampleOnFile } from './deedstone.js'
@@ -11,7 +11,8 @@ import { ZonePanel } from './DialerZones'
 import { useZones } from './useZones'
 import { DEFAULT_TIMEZONE, inferTimezoneFromState, timezoneAbbr } from '../lib/timezones.js'
 import { OutcomePrompt } from './LeadOutcome'
-import { DIAL_RESULTS, owedCall, stopNeedsResult, saveMode, GATE_TITLE, gateLine, STOP_LINE } from '../lib/dialerResult1011.js'
+import { DIAL_RESULTS, owedCall, stopNeedsResult, saveMode, callSecs, gateSub } from '../lib/dialerResult1011.js'
+import { ResultRibbon } from './ResultRibbon'
 import { paths } from './paths'
 import { isNativeApp, openExternal, webUrl } from '../lib/native'
 import { NATIVE_BILLING_TEXT } from '../components/native/NativeBillingNote'
@@ -28,18 +29,11 @@ import './p1181.css'
 // in the phone app their phone dials in (call-through, like team calls); on a computer (P1139) we ring their verified
 // cell once (P1143: a recorded "Press 1 to start dialing", and nothing is dialed until they press 1, so a voicemail
 // never gets a lead; the headset mode is gone). P1139: no verified cell = no dialing; P1176: a calm "Verify your number" (or connect) card holds the box. Machines and no-answers are skipped; a person who picks up is connected at once with their card on
-// screen. After each call: No answer / Follow up / Not interested / Sold (the P1126 words and Sold flow), then the next
-// call starts. Pause and Stop always show. P1157: the weekly Dialer + Text campaign plan ($149 / $129 agency / $109 our
+// screen. After each answered call: Sold / Follow up / Not interested (P1011: one locked pop-up; no-answers are logged
+// on their own and never asked about), then the next call starts. Pause and Stop always show. P1157: the weekly Dialer + Text campaign plan ($149 / $129 agency / $109 our
 // team), 25 dialer hours + 2,000 texts a week, extra time and texts added to the next weekly charge, no setup fee, cancel any time. Usage warnings at 80% and 100% (banner here and
 // on every page, plus push and email; never a text).
 
-// P1011: each result its own colour (dialer1130.css .dl-res): Sold green, Follow up yellow, No answer gray, Not interested red.
-const RES_ICON = { sold: BadgeCheck, follow_up: CalendarClock, no_answer: PhoneMissed, not_interested: Ban }
-function ResultButtons({ onPick, busy, big = false }) {
-  return DIAL_RESULTS.map(r => { const Icon = RES_ICON[r.key]; return (
-    <button key={r.key} type="button" className={`dl-res is-${r.tone}${big ? ' is-big' : ''}`} data-result={r.key} disabled={!!busy} onClick={() => onPick(r.key)}><Icon size={big ? 18 : 16} aria-hidden="true" />{r.label}</button>
-  ) })
-}
 const fmtPhone = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p || '' }
 const money0 = c => `$${Math.round((c || 0) / 100).toLocaleString('en-US')}`
 const asLead = c => {
@@ -337,6 +331,9 @@ export default function DialerPage({ phone = false }) {
   const [owedRow, setPending] = useState(null)
   // Calls whose result was just picked here: never asked again, even if a check raced the save.
   const [savedIds, setSavedIds] = useState([])
+  // P1011 (Dec 19): the answered call owing a result, held here once seen, so the pop-up shows once and stays while
+  // the session ends (End call, or a phone hung up) and the call moves from my_dialer to 'pending': no flicker.
+  const [held, setHeld] = useState(null)
   // P1143: we rang their cell and the session ended before they pressed 1 (no answer, or a voicemail): say so.
   const [missed, setMissed] = useState(false)
   const onFile = useNumberOnFile()
@@ -394,17 +391,19 @@ export default function DialerPage({ phone = false }) {
   const pick = (k, call) => {
     if (!call) return
     const x = withSid(call)
-    if (k === 'no_answer') return save(k, x)
     setPrompt({ c: x, start: k })
   }
-  const endCall = () => c && run('end', () => rx.hangup(c.call_id), 'Call ended. Pick a result')
+  // P1011 (Dec 19): End call hangs up both sides (the lead and your phone) and ends the session; the pop-up asks once.
+  const endCall = () => { if (!c) return; stopping.current = true; setHeld({ ...withSid(c), status: 'completed', secs: callSecs(c) }); run('end', () => rx.hangup(c.call_id), null).then(r => { if (r === undefined) setHeld(null) }) }
   const askStop = () => {
     if (stopNeedsResult(d)) { setGate({ call: withSid(c), then: 'stop' }); return }
     stopping.current = true; run('stop', rx.stop, 'Dialer stopped')
   }
   const pending = sid || !owedRow || savedIds.includes(owedRow.call_id) ? null : owedRow   // a new session draws its own call card
   const owed = owedCall(d, pending)
-  const gateCall = gate?.call || (owed && !savedIds.includes(owed.call.call_id) ? owed.call : null)
+  const fresh = owed && !savedIds.includes(owed.call.call_id) ? owed.call : null
+  if (fresh && fresh.call_id !== held?.call_id) setHeld({ ...withSid(fresh), secs: callSecs(fresh) })   // adjust-state-in-render
+  const gateCall = gate?.call || (held && !savedIds.includes(held.call_id) ? held : null)
 
   return (
     <section className={`dl-page${phone ? ' is-phone' : ''}`} aria-label="Dialer">
@@ -463,7 +462,7 @@ export default function DialerPage({ phone = false }) {
               {c && c.status !== 'dialing' && (
                 <div className="dl-res-wrap">
                   <span className="dl-res-h">Result</span>
-                  <div className="dl-out" role="group" aria-label="Result for this call"><ResultButtons busy={busy} onPick={k => pick(k, c)} /></div>
+                  <ResultRibbon keys={DIAL_RESULTS.map(r => r.key)} busy={busy} label="Result for this call" onPick={k => pick(k, c)} />
                 </div>
               )}
               <div className="dl-ctl" role="group" aria-label="Call controls">
@@ -488,14 +487,14 @@ export default function DialerPage({ phone = false }) {
 
         <ManageDialer d={d} rx={rx} />
       </>}
-      {/* P1011: the result pop-up. It can't be closed: the call that just ended (or the one on screen when Stop was
-          pressed) gets a result first. Its sheets (Sold's AP, Follow up's day) open over it; Cancel there comes back. */}
-      <Drawer open={!!gateCall && !prompt} center locked title={GATE_TITLE}
-        sub={gate?.then === 'stop' ? STOP_LINE : gateLine(gateCall?.name, !!owed?.ended)}>
-        <div className="dl-gate" data-testid="dialer-result-gate"><ResultButtons big busy={busy} onPick={k => pick(k, gateCall)} /></div>
-      </Drawer>
+      {/* P1011 (Dec 19): the result pop-up, after an answered call ends. One locked sheet: the ribbon (Sold, Follow up,
+          Not interested), the lead's name and call length on top, Sold's AP and Follow up's day right in it. */}
+      {gateCall && !prompt && (
+        <OutcomePrompt key={gateCall.call_id} lead={asLead(gateCall)} dialer={{ locked: true, sub: gateSub(gateCall.secs ?? callSecs(gateCall), gate?.then === 'stop') }}
+          onClose={() => {}} onSaved={k => save(k, gateCall)} />
+      )}
       {prompt && (
-        <OutcomePrompt lead={asLead(prompt.c)} start={prompt.start} onClose={() => setPrompt(null)}
+        <OutcomePrompt lead={asLead(prompt.c)} start={prompt.start} dialer={{ locked: false, sub: gateSub(callSecs(prompt.c)) }} onClose={() => setPrompt(null)}
           onSaved={() => { const cc = prompt.c, k = prompt.start; setPrompt(null); save(k, cc) }} />
       )}
     </section>

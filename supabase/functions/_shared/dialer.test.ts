@@ -237,19 +237,16 @@ test('voice lead_leg: a line with no person is refilled while the other still ri
 
 // P1011: End call hangs up the person and keeps the session; it never saves a result. pending = the last answered call
 // with no result after its session ended.
-test('hangup (End call): hangs up only this agent\'s connected call, saves no result, dials no one', async () => {
-  const f = fakes({})
+test('hangup (End call): hangs up the lead AND the agent\'s phone, ends the session, saves no result', async () => {
+  const f = fakes({ dialer_session_end: { ok: true, lead_call_sids: ['CAlead9'], agent_call_sid: 'CAagent9' } })
   f.store.callOf = async () => ({ id: C, agent_id: ME, status: 'connected', call_sid: 'CAlead9', outcome: null })
   const r = await callAction(f.store, f.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C })
   assert.deepEqual(r, { ok: true, ended: true })
-  assert.deepEqual(f.rest.map(x => [x.path, x.params?.Status]), [['/Calls/CAlead9.json', 'completed']])
+  assert.deepEqual(f.rest.map(x => [x.path, x.params?.Status]), [['/Calls/CAlead9.json', 'completed'], ['/Calls/CAagent9.json', 'completed']])
+  const end = f.calls.find(c => c.fn === 'dialer_session_end')
+  assert.deepEqual(end?.args, { p_session: S, p_reason: 'end_call', p_agent: ME })
   assert.equal(f.calls.some(c => c.fn === 'dialer_call_outcome' || c.fn === 'dialer_claim_next'), false)
-  // Already over: nothing to hang up.
-  const done = fakes({})
-  done.store.callOf = async () => ({ id: C, agent_id: ME, status: 'completed', call_sid: 'CAlead9', outcome: null })
-  assert.deepEqual(await callAction(done.store, done.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C }), { ok: true, ended: false })
-  assert.equal(done.rest.length, 0)
-  // Someone else's call, or no call id.
+  // Someone else's call, or no call id: nothing is hung up.
   const other = fakes({})
   other.store.callOf = async () => ({ id: C, agent_id: 'someone-else', status: 'connected', call_sid: 'CAx', outcome: null })
   await assert.rejects(callAction(other.store, other.twilio, env, ME, { action: 'hangup', session_id: S, call_id: C }), (e: Refusal) => e.status === 403)

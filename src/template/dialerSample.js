@@ -97,9 +97,12 @@ export const SAMPLE_DIALER = {
   // P1011: the next person when nobody's ready: Marcus Webb (TX), when Texas next opens (9 AM in El Paso's time).
   async nextUp() {
     if (state.ready) return null
-    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' })
-    let at = Date.parse(zonedTimeToUtcIso(`${day}T09:00`, 'America/Denver'))
-    if (at <= Date.now()) at += 86_400_000
+    // Texas: 9 AM Mon–Sat, noon on Sunday, in El Paso's (Mountain) time.
+    let at = NaN
+    for (let i = 0; i < 3 && !(at > Date.now()); i++) {
+      const day = new Date(Date.now() + i * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' })
+      at = Date.parse(zonedTimeToUtcIso(`${day}T${new Date(`${day}T12:00:00Z`).getUTCDay() === 0 ? '12:00' : '09:00'}`, 'America/Denver'))
+    }
     return { name: PEOPLE[0].name, state: 'TX', at: new Date(at).toISOString(), called_today: false }
   }, // P1136: the seeded calling rules; the next-open time comes from the panel
   async cancel() { put({ subscription: { ...state.subscription, status: 'canceling', cancel_at: state.subscription.period_end } }); return { status: 'canceling' } },
@@ -113,8 +116,13 @@ export const SAMPLE_DIALER = {
   async resume() { put({ session: { ...state.session, status: 'live' } }); if (!state.call) later(400, dialOne) },
   // P1011: Stop never saves a result: an answered call with none is kept (owed) and the page asks for it.
   async stop() { clear(); const c = state.call; put({ session: null, call: null, lines: [], owed: c && c.status !== 'dialing' && c.connected_at ? { ...c, status: 'completed', session_id: 'ds-1' } : state.owed || null }) },
-  // P1011: End call hangs up the person; the call waits for its result, nothing new is dialed until it has one.
-  async hangup(callId) { if (state.call?.call_id === callId && state.call.status === 'connected') put({ call: { ...state.call, status: 'completed' } }); return { ok: true } },
+  // P1011 (Dec 19): End call hangs up both sides and ends the session; the answered call waits for its result.
+  async hangup(callId) {
+    const c = state.call
+    if (c?.call_id !== callId) return { ok: true, ended: false }
+    clear(); put({ session: null, call: null, lines: [], owed: { ...c, status: 'completed', session_id: 'ds-1', talk_secs: c.connected_at ? Math.round((Date.now() - Date.parse(c.connected_at)) / 1000) : 0 } })
+    return { ok: true, ended: true }
+  },
   async pending() { return state.session ? null : state.owed || null },
   async result(c, outcome) {
     if (state.owed?.call_id === c?.call_id) put({ owed: null, today: { ...state.today, sold: state.today.sold + (outcome === 'sold' ? 1 : 0) } })

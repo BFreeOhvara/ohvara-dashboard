@@ -12,6 +12,8 @@ import { clocksBetween } from '../lib/callSlots'
 import { laneOf } from './stages'
 import { leadText } from './leadTexts'
 import { SaleFields } from './Sale1169'
+import { ResultRibbon } from './ResultRibbon'
+import './ribbon1011.css'
 import { apWords, blankSale, saleOf } from './saleAp1169.js'
 import './result898.css'
 
@@ -57,7 +59,10 @@ const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
 // P1126 (Brayden, Dec 3): one Sold flow. With Servicing, Sold opens Submit (carrier, policy number, draft day, premium,
 // best phone, email); submitting it marks them Sold and starts servicing. Without it, Sold is one tap with an optional
 // note. onSaved(result) tells the caller what was saved (the Hot leads card drops the lead).
-export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
+// P1011 (Dec 19): dialer = { locked, sub } for the Dialer's "How did the call go?" pop-up: the results as one ribbon,
+// the lead's name and call length on top, Sold's AP and Follow up's day right here. locked: no X, no Cancel, no
+// Escape (the answered call gets its result first).
+export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = null }) {
   const { moveLead: move, markNoShow } = useSampleActions()
   const go = useNavigate()
   const [soldNote, setSoldNote] = useState('')
@@ -114,12 +119,17 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved }) {
   }
 
   const now = agentStatus(agentStatusOf(lead))
-  const sub = lead.hot ? 'Hot lead · how did it go?' : live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`
+  const sub = dialer?.sub || (lead.hot ? 'Hot lead · how did it go?' : live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`)
+  const locked = !!dialer?.locked
   return (
-    <Drawer open center onClose={onClose} title={name} sub={sub}
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how === 'sold' && serve ? 'Next: the policy' : how ? SAVE[how] : 'Pick a result'}</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
-      <div className="rs" data-sheet="result">
-        {allowed.length
+    <Drawer open center locked={locked} onClose={onClose} title={name} sub={sub}
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how === 'sold' && serve ? 'Next: the policy' : how ? SAVE[how] : 'Pick a result'}</button>{!locked && <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>}</>}>
+      <div className={`rs${dialer ? ' is-dialer' : ''}`} data-sheet="result" data-testid={dialer ? 'dialer-result-gate' : undefined}>
+        {dialer && allowed.length > 0 && <>
+          <b className="rs-ask">How did the call go?</b>
+          <ResultRibbon items={allowed} value={how} size="lg" label="Result for this call" onPick={k => (k === 'not_interested' ? markNo() : setHow(k))} />
+        </>}
+        {dialer ? null : allowed.length
           ? <div className="rs-opts" role="radiogroup" aria-label="Result">
             {allowed.map(k => {
               const st = agentStatus(RESULT_STATUS[k])

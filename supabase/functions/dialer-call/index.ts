@@ -47,7 +47,7 @@ const store: CallStore = {
   // already has a result (marked from the lead itself). Same fields as my_dialer's call card.
   async pending(agent) {
     const since = new Date(Date.now() - 24 * 3600_000).toISOString()
-    const { data: c } = await admin.from('dialer_calls').select('id, session_id, lead_id, contact_id, list_id, status, connected_at')
+    const { data: c } = await admin.from('dialer_calls').select('id, session_id, lead_id, contact_id, list_id, status, connected_at, ended_at, talk_secs')
       .eq('agent_id', agent).not('connected_at', 'is', null).is('outcome', null).gte('created_at', since)
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (!c) return null
@@ -60,7 +60,7 @@ const store: CallStore = {
     const { data: rc } = c.contact_id ? await admin.from('reactivation_contacts').select('first_name, last_name, phone, state').eq('id', c.contact_id).maybeSingle() : { data: null }
     const { data: rl } = c.list_id ? await admin.from('reactivation_lists').select('lead_type, name').eq('id', c.list_id).maybeSingle() : { data: null }
     const name = [rc?.first_name, rc?.last_name].filter(Boolean).join(' ').trim() || null
-    return { call_id: c.id, session_id: c.session_id, lead_id: c.lead_id, status: 'completed', connected_at: c.connected_at,
+    return { call_id: c.id, session_id: c.session_id, lead_id: c.lead_id, status: 'completed', connected_at: c.connected_at, talk_secs: c.talk_secs ?? null,
       name, phone: rc?.phone || null, state: rc?.state || null, lead_type: rl?.lead_type || null, campaign: rl?.name || null }
   },
 }
