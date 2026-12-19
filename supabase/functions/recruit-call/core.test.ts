@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert'
-import { handle, ics, confirmMail, whenText, zoneOk, type Deps, type Mail } from './core.ts'
+import { handle, ics, confirmMail, nudgeMail, whenText, zoneOk, type Deps, type Mail } from './core.ts'
 
 const T = 'a'.repeat(64)
 const mk = (over: Partial<Deps> = {}, rows: Record<string, unknown> = {}) => {
@@ -65,4 +65,39 @@ Deno.test('times and the calendar file', () => {
   const f = ics({ id: 'c1', at: '2026-12-19T20:30:00Z', minutes: 15, team: 'Saint Imperial' }, 'https://s/call?t=1', new Date('2026-12-18T00:00:00Z'))
   assert(f.includes('\r\nUID:c1@saintimperialgroup.com\r\n') && f.includes('SUMMARY:Call with Saint Imperial'))
   assert(confirmMail({ id: 'c1', at: '2026-12-19T20:30:00Z', minutes: 15, first: '<b>', email: 'a@b.co', token: T }, 'https://s', true).html.includes('&lt;b&gt;'))
+})
+
+// P1216: closed the apply dialog on "pick your call time" without booking.
+const open = { data: { ok: true, first: 'Maria', team: 'Saint Imperial', closed: false, call: null, slots: [] }, error: null }
+const app = async () => ({ first: 'Maria', email: 'maria@example.com' })
+Deno.test('nudge: no call yet → one "pick your call time" email with their link', async () => {
+  const { deps, sent } = mk({ app }, { recruit_call_view: open })
+  const r = await handle(deps, { action: 'nudge', t: T }, '1.1.1.1')
+  assertEquals(r.body, { ok: true, sent: true })
+  assertEquals(sent.length, 1)
+  assertEquals(sent[0].to, 'maria@example.com')
+  assert(sent[0].text.includes(`https://saintimperialgroup.com/call?t=${T}`))
+  assert(sent[0].html.includes('Pick my call time'))
+})
+Deno.test('nudge: never when they have a call, the application is closed, or one went out today', async () => {
+  for (const view of [{ ...open.data, call: { at: '2026-12-20T15:00:00Z' } }, { ...open.data, closed: true }]) {
+    const { deps, sent } = mk({ app }, { recruit_call_view: { data: view, error: null } })
+    assertEquals((await handle(deps, { action: 'nudge', t: T }, '1.1.1.1')).body, { ok: true, sent: false })
+    assertEquals(sent.length, 0)
+  }
+  const buckets: string[] = []
+  const { deps, sent } = mk({ app, overLimit: async b => { buckets.push(b); return b === 'recruit-call-nudge' } }, { recruit_call_view: open })
+  assertEquals((await handle(deps, { action: 'nudge', t: T }, '1.1.1.1')).body, { ok: true, sent: false })
+  assertEquals(sent.length, 0)
+  assertEquals(buckets, ['recruit-call-change', 'recruit-call-nudge'])
+})
+Deno.test('nudge: a bad link is refused before the database', async () => {
+  const { deps, calls } = mk({ app })
+  assertEquals((await handle(deps, { action: 'nudge', t: 'x' }, '1.1.1.1')).body.code, 'bad_token')
+  assertEquals(calls.length, 0)
+})
+Deno.test('nudgeMail: plain words, no team → Saint Imperial Group', () => {
+  const m = nudgeMail({ first: 'Jo', email: 'jo@example.com', token: T }, 'https://saintimperialgroup.com/')
+  assertEquals(m.subject, 'One step left: pick your call time')
+  assert(m.text.includes('Thanks for applying to Saint Imperial Group.'))
 })

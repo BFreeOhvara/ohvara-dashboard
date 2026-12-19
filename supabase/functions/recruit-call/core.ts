@@ -5,6 +5,8 @@
 //   book   → book or move the call; emails a confirmation with an .ics and the reschedule / cancel link
 //   cancel → cancel it; emails that it's canceled
 //   sweep  → (pg_cron only, x-ohvara-cron) the confirmations that didn't go out, and the 1-hour-before reminders
+//   nudge  → (P1216) they closed the apply dialog on "pick your call time" without booking: one email with their link
+//            to pick a time (at most one a day per application; none if they have a call or the application is closed)
 // No texts: SMS reminders wait on Brayden's yes (A2P / consent).
 
 export type Call = { id: string; at: string; minutes: number; tz?: string | null; first: string; email: string; token: string; team?: string }
@@ -14,6 +16,8 @@ export type Deps = {
   send: ((m: Mail) => Promise<boolean>) | null
   overLimit: (bucket: string, key: string | null, max: number, seconds: number) => Promise<boolean>
   isCron: () => Promise<boolean>
+  // P1216: the applicant's first name + email for their link (service role read of team_applications).
+  app?: (token: string) => Promise<{ first: string; email: string } | null>
   site: string
   log: (m: string) => void
 }
@@ -83,6 +87,14 @@ export function cancelMail(c: Call, site: string): Mail {
   return { to: c.email, subject: 'Your call is canceled', html: page('Your call is canceled', lines, link, 'Pick a new time'), text: [...lines, link].join('\n\n'), ics: ics(c, link, new Date(), true) }
 }
 
+// P1216: they applied but closed the dialog before picking a time.
+export function nudgeMail(a: { first: string; email: string; token: string; team?: string | null }, site: string): Mail {
+  const link = manageLink(site, a.token), team = a.team || 'Saint Imperial Group'
+  const lines = [`Hi ${a.first || 'there'},`, `Thanks for applying to ${team}. One step left: pick a time for a quick 15-minute call with a Team Leader.`,
+    'They call you at the time you pick. Choose one that works for you here:']
+  return { to: a.email, subject: 'One step left: pick your call time', html: page('Pick your call time', lines, link, 'Pick my call time'), text: [...lines, link].join('\n\n') }
+}
+
 type Out = { status: number; body: Record<string, unknown> }
 const bad = (error: string, code?: string): Out => ({ status: 400, body: { error, ...(code ? { code } : {}) } })
 
@@ -92,7 +104,7 @@ export async function handle(deps: Deps, b: Record<string, unknown>, ip: string 
     if (!(await deps.isCron())) return { status: 401, body: { error: 'Not allowed' } }
     return { status: 200, body: await sweep(deps) }
   }
-  if (!['view', 'book', 'cancel'].includes(action)) return bad('Unknown action')
+  if (!['view', 'book', 'cancel', 'nudge'].includes(action)) return bad('Unknown action')
   const t = typeof b.t === 'string' ? b.t.trim().toLowerCase() : ''
   if (!TOKEN_RE.test(t)) return bad('That link isn\'t right. Use the link from your email.', 'bad_token')
   const heavy = action !== 'view'
@@ -102,6 +114,18 @@ export async function handle(deps: Deps, b: Record<string, unknown>, ip: string 
     const { data, error } = await deps.rpc('recruit_call_view', { p_token: t })
     if (error) return bad(error.message, error.hint)
     return { status: 200, body: data as Record<string, unknown> }
+  }
+  if (action === 'nudge') {
+    const { data, error } = await deps.rpc('recruit_call_view', { p_token: t })
+    if (error) return bad(error.message, error.hint)
+    const v = (data || {}) as { closed?: boolean; call?: unknown; team?: string | null }
+    if (v.closed || v.call || !deps.send || !deps.app) return { status: 200, body: { ok: true, sent: false } }
+    if (await deps.overLimit('recruit-call-nudge', t, 1, 86400)) return { status: 200, body: { ok: true, sent: false } }
+    const a = await deps.app(t)
+    if (!a?.email) return { status: 200, body: { ok: true, sent: false } }
+    let sent = false
+    try { sent = await deps.send(nudgeMail({ ...a, token: t, team: v.team }, deps.site)) } catch (e) { deps.log(`nudge: ${e instanceof Error ? e.message : String(e)}`) }
+    return { status: 200, body: { ok: true, sent } }
   }
   if (action === 'book') {
     const at = typeof b.at === 'string' ? b.at : ''

@@ -7,6 +7,7 @@
 //   POST { action: 'view', t }               → { first, team, minutes, closed, call: { at, minutes, tz, past } | null, slots: [iso] }
 //   POST { action: 'book', t, at, tz? }      → { ok, at, minutes, moved, emailed }   books or moves; confirmation email + .ics
 //   POST { action: 'cancel', t, tz? }        → { ok }                                cancels; "canceled" email
+//   POST { action: 'nudge', t }             → { ok, sent }                          P1216: closed the dialog without booking → one "pick your time" email (max 1/day)
 //   POST { action: 'sweep' } + x-ohvara-cron → emails due (confirmations not sent yet, 1-hour reminders)
 //   → { error, code? } 400                   bad link, time taken, closed, too many tries
 // Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL's address, sent as "Saint Imperial Group"). SITE_URL (optional):
@@ -61,6 +62,11 @@ Deno.serve(async req => {
     } : null,
     overLimit: (bucket, key, max, seconds) => overLimit(db, bucket, key, max, seconds),
     isCron: () => isCron(req, db),
+    app: async token => {
+      const { data, error } = await db.from('team_applications').select('first_name, email').eq('book_token', token).maybeSingle()
+      if (error || !data) return null
+      return { first: data.first_name as string, email: data.email as string }
+    },
     site: SITE,
     log: m => console.error('[recruit-call]', m),
   }
