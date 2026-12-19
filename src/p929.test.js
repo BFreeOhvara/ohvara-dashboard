@@ -57,10 +57,11 @@ test('Messages: only texts sent and received, nothing planned or skipped', () =>
   assert.match(src('./template/screens/Leads.jsx'), /events\.length > 0 && /)
 })
 
+// P1215: one tap from the lead's own Not interested button (start); in the result pop-up it slides to an optional reason.
 test('Not interested: one tap, no reason, card and drawer show the date', () => {
   assert.equal(notInterestedLine({ niAt: '2026-11-02T09:00:00' }), 'Not interested · Nov 2')
   const o = src('./template/LeadOutcome.jsx')
-  assert.equal(/REASONS/.test(o), false)
+  assert.match(o, /const oneTapNo = !!lead && start === 'not_interested'/)
   assert.match(src('./template/screens/Leads.jsx'), /return notInterestedLine\(l\)/)
 })
 

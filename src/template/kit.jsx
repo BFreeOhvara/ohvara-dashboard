@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { X, Check } from 'lucide-react'
+import { X, Check, ArrowLeft } from 'lucide-react'
 import { useStretchPill } from '../hooks/useStretchPill'
 import { hueFor, avatarHue, isSupportPerson } from './avatarHue'
 import { SupportAvatar } from '../components/ui/SupportAvatar'
@@ -44,7 +44,9 @@ export function NoteProvider({ children }) {
 // closes it from its own button (Cancel, Save) keeps it on screen for the play-out with useKeep(open) below.
 // P1011: locked = it can't be closed (no X, no scrim click, no Escape) until the caller closes it, e.g. the Dialer's
 // result pop-up.
-export function Drawer({ open, onClose, center = false, locked = false, title: t, sub: s, children: c, footer: f }) {
+// P1215: onBack shows a back arrow top-left (a two-step sheet's second step); Escape then goes back a step, even when
+// locked (locked only stops it from closing).
+export function Drawer({ open, onClose, center = false, locked = false, onBack = null, title: t, sub: s, children: c, footer: f }) {
   const [shown, leaving] = useExit(open)
   const [shutting, setShutting] = useState(false)
   // Played out by shut: once the caller closes it, don't play the way out a second time (useExit's leave).
@@ -65,12 +67,12 @@ export function Drawer({ open, onClose, center = false, locked = false, title: t
   if (open && !shutting && (held.t !== t || held.s !== s || held.c !== c || held.f !== f)) setHeld({ t, s, c, f })
   const { t: title, s: sub, c: children, f: footer } = open && !shutting ? { t, s, c, f } : held
   useEffect(() => {
-    if (!open || locked) return undefined
+    if (!open || (locked && !onBack)) return undefined
     // P1160: Escape closes only the top one (the payment window over a Start drawer closes alone).
-    const onKey = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.tp-layer'); if (!layer.current || all[all.length - 1] === layer.current) shut() } }
+    const onKey = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.tp-layer'); if (!layer.current || all[all.length - 1] === layer.current) { if (onBack) onBack(); else shut() } } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, shut, locked])
+  }, [open, shut, locked, onBack])
   if (!shown || (gone && !open)) return null
   const out = leaving || shutting
   return createPortal(
@@ -78,6 +80,7 @@ export function Drawer({ open, onClose, center = false, locked = false, title: t
       {locked ? <div className="tp-scrim tp-bare" aria-hidden="true" /> : <button type="button" className="tp-scrim tp-bare" aria-label="Close" tabIndex={out ? -1 : undefined} onClick={shut} />}
       <section className={`tp-sheet ov-card${center ? ' is-center' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="tp-sheet-h">
+          {onBack && !out && <button type="button" className="fx-x tp-back" aria-label="Back" onClick={onBack}><ArrowLeft size={18} /></button>}
           <div className="tp-grow"><h2 className="tp-h2">{title}</h2>{sub && <p className="tp-sub">{sub}</p>}</div>
           {/* The record drawer's round X: turns a quarter on hover (flow.css .fx-x) */}
           {!locked && <button type="button" className="fx-x" aria-label="Close" onClick={shut}><X size={18} /></button>}

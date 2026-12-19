@@ -201,7 +201,7 @@
 .dl-texts li small { font-size: 11px; color: var(--ov-mute); }
 .dl-texts li.is-them { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--ov-up) 14%, transparent); }
 
-/* P1011 — results and call controls never look alike. Results: the ResultRibbon strip (ribbon1011.css: Sold green,
+/* P1011 — results and call controls never look alike. Results: the ResultRibbon strip (ribbon1213.css: Sold green,
    Follow up yellow, Not interested orange). Call controls (End call, Pause, Stop dialing): plain, square-cornered,
    never coloured; End call is the one solid control while someone is on the line. */
 .dl-ctl { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--ov-line); }

@@ -1,0 +1,55 @@
+/* P1215 — one result pop-up everywhere (LeadOutcome.jsx OutcomePrompt): step 1 the big result cards, step 2 slides over
+   with that result's details. One fixed height across both steps (step 2 scrolls inside). Colours: P1214's opaque
+   per-result tokens (index.css --rb-<result>-b/h/i/o/oi, both themes). Transform-only slide, ~250 ms. */
+.tp-layer .tp-sheet.is-center:has(.rs2) { height: min(620px, calc(100vh - 48px)); max-height: none; overflow: hidden; }
+.tp-sheet:has(.rs2) .tp-sheet-b { padding: 0; overflow: hidden; gap: 0; min-height: 0; }
+.tp-sheet:has(.rs2) .tp-sheet-h { align-items: center; min-height: 64px; }
+.tp-sheet:has(.rs2) .tp-back { flex: none; }
+.tp-sheet:has(.rs2) .tp-back:hover { transform: translateX(-2px); }
+.rs2 { flex: 1; min-height: 0; overflow: hidden; gap: 0; }
+.rs-track { display: flex; width: 200%; height: 100%; transform: translateX(0); transition: transform .25s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
+.rs2[data-step="2"] .rs-track { transform: translateX(-50%); }
+.rs-pane { flex: none; width: 50%; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+.rs2 [data-result="sold"] { --r-b: var(--rb-sold-b); --r-h: var(--rb-sold-h); --r-i: var(--rb-sold-i); --r-o: var(--rb-sold-o); --r-oi: var(--rb-sold-oi); }
+.rs2 [data-result="no_show"] { --r-b: var(--rb-none-b); --r-h: var(--rb-none-h); --r-i: var(--rb-none-i); --r-o: var(--rb-none-o); --r-oi: var(--rb-none-oi); }
+.rs2 [data-result="follow_up"] { --r-b: var(--rb-follow-b); --r-h: var(--rb-follow-h); --r-i: var(--rb-follow-i); --r-o: var(--rb-follow-o); --r-oi: var(--rb-follow-oi); }
+.rs2 [data-result="not_interested"] { --r-b: var(--rb-no-b); --r-h: var(--rb-no-h); --r-i: var(--rb-no-i); --r-o: var(--rb-no-o); --r-oi: var(--rb-no-oi); }
+.rs2 [data-result="booked"] { --r-b: var(--rb-booked-b); --r-h: var(--rb-booked-h); --r-i: var(--rb-booked-i); --r-o: var(--rb-booked-o); --r-oi: var(--rb-booked-oi); }
+/* step 2's own controls (the day picker, chips) take the picked result's colour (result898.css reads --cs/--csi/--cf) */
+.rs2 .rs-pane[data-result] { --cs: var(--r-o); --csi: var(--r-oi); --cf: var(--r-b); }
+
+.tp .rs2 .rs-opt.rs-opt { grid-template-columns: 40px minmax(0, 1fr) 20px; min-height: 72px; color: var(--r-i); background: var(--r-b); border: 1px solid transparent; }
+.tp .rs2 .rs-opt.rs-opt:hover { background: var(--r-h); border-color: transparent; }
+.tp .rs2 .rs-opt.rs-opt:active { transform: scale(.99); }
+.tp .rs2 .rs-opt.rs-opt:focus-visible { outline: 2px solid var(--r-o); outline-offset: 2px; }
+.tp .rs2 .rs-opt.rs-opt .rs-t b { color: var(--r-i); }
+.tp .rs2 .rs-opt.rs-opt .rs-t small { color: var(--r-i); }
+.rs2 .rs-ic { color: var(--r-oi); background: var(--r-o); }
+.rs2 .rs-go { color: var(--r-i); transition: transform .18s; }
+.tp .rs2 .rs-opt.rs-opt:hover .rs-go { transform: translateX(2px); }
+
+.rs-pick { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px 12px 12px; border-radius: 16px; background: var(--r-b); color: var(--r-i); }
+.rs-pick small { font-size: 13px; line-height: 1.4; font-weight: 500; }
+.rs2 .rs-more { padding: 0; background: none; border: 0; animation: none; }
+.rs-why { display: flex; flex-wrap: wrap; gap: 8px; }
+.rs-chip { padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: var(--ov-hi); background: var(--bg-surface); border: 1px solid var(--ov-line); transition: background-color .15s, border-color .15s; }
+.rs-chip:hover { border-color: var(--r-o); }
+.rs-chip:focus-visible { outline: 2px solid var(--r-o); outline-offset: 2px; }
+.rs-chip.is-on { color: var(--r-oi); background: var(--r-o); border-color: transparent; }
+
+/* the Dialer's quiet question over the cards (was ribbon1011.css) */
+.rs2.is-dialer .rs-ask { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ov-mute); }
+
+/* Phone: a full-height sheet from the bottom, the same slide. */
+@media (max-width: 767.98px) {
+  .tp-layer .tp-sheet.is-center:has(.rs2) { height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); max-height: none; }
+  .tp-sheet:has(.rs2) .tp-sheet-f { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .tp-sheet:has(.rs2) .tp-sheet-f > * { flex: 1; }
+  .rs-pane { padding: 6px 16px 18px; }
+  .tp .rs2 .rs-opt.rs-opt { min-height: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-track, .rs2 .rs-go { transition: none; }
+  .tp .rs2 .rs-opt.rs-opt:active, .tp-sheet:has(.rs2) .tp-back:hover { transform: none; }
+}

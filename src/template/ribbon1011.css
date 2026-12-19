@@ -1,4 +1,0 @@
-/* P1011 — the Dialer pop-up (OutcomePrompt dialer mode): a quiet question over the ribbon (ResultRibbon + ribbon1213.css). */
-.rs.is-dialer { gap: 12px; }
-.rs.is-dialer .rs-ask { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ov-mute); }
-.rs.is-dialer .rs-more { margin-top: 2px; }

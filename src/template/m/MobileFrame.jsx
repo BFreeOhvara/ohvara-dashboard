@@ -19,7 +19,7 @@ import { clockNow } from '../leadLifecycle'
 import { paths } from '../paths'
 import { usePhoneBody } from '../useDataBody'
 import { NoShowUndo } from '../LeadOutcome'
-import { AppCtx, SubPage, ResultSheet, SoldSheet, FollowPicker, Ini, useStill } from './AppKit'
+import { AppCtx, SubPage, ResultSheet, FollowPicker, Ini, useStill } from './AppKit'
 import { SupportProvider, AThread } from './AMessages'
 import AHome from './AHome'
 import ALeads, { ALead, ALeadsSub } from './ALeads'
@@ -282,7 +282,7 @@ function Frame() {
         </nav>
 
         <ResultSheet lead={marking} onClose={() => setMarking(null)} />
-        <SoldSheet lead={sold} onClose={() => setSold(null)} />
+        <ResultSheet lead={sold} start="sold" onClose={() => setSold(null)} />
         <FollowPicker lead={follow} onClose={() => setFollow(null)} />
         {undoLead?.undo && <div className="ma-undo-host"><NoShowUndo lead={undoLead} /></div>}
       </div>

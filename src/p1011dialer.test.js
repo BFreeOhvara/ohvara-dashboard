@@ -73,10 +73,11 @@ test('Dialer page: one locked pop-up after an answered call, held so it never fl
   for (const m of src.matchAll(/rx\.(next|result)\(([^)]*)\)/g)) assert.match(m[2], /\bk\b/, m[0])
   const lo = read('./template/LeadOutcome.jsx')
   assert.match(lo, /<Drawer open center locked=\{locked\}/)
-  assert.match(lo, /\{!locked && <button type="button" className="tp-btn ov-ghost" onClick=\{onClose\}>Cancel<\/button>\}/)
-  assert.match(lo, /<ResultRibbon items=\{allowed\} value=\{how\} size="lg"/)
+  assert.match(lo, /const cancel = !locked && <button type="button" className="tp-btn ov-ghost" onClick=\{onClose\}>Cancel<\/button>/)
+  // P1215: the Dialer uses the same big result cards as appointments (no ribbon), one locked pop-up
+  assert.match(lo, /\{allowed\.map\(k => \{/)
   const kit = read('./template/kit.jsx')
-  assert.match(kit, /if \(!open \|\| locked\) return undefined/)
+  assert.match(kit, /if \(!open \|\| \(locked && !onBack\)\) return undefined/)
 })
 
 // P1011 (Brayden, Dec 19): 0 ready = Start is off and the page names who's next, when, and why in that lead's state

@@ -7,18 +7,13 @@ import { useNote, useAccount } from '../kit'
 import { avatarHue, isSupportPerson } from '../avatarHue'
 import { SupportAvatar } from '../../components/ui/SupportAvatar'
 import { useExit, still } from '../motion'
-import { resultsFor, lockedWhy, followUpPick } from '../agentView'
+import { resultsFor, followUpPick } from '../agentView'
 import { whenLabel, clockNow } from '../leadLifecycle'
-import { OutcomeDrawer } from '../LeadOutcome'
+import { OutcomeDrawer, OutcomePrompt } from '../LeadOutcome'
 import { DeedstoneCallButton } from '../DeedstoneCall'
 import { telOf } from '../phoneMask'
-import { paths } from '../paths'
-import { useProducts } from '../useProducts'
 import { initialsOf } from './appModel'
-import { ResultRibbon } from '../ResultRibbon'
 import { useSheetDrag } from './useBackSwipe'
-import { SaleFields } from '../Sale1169'
-import { apWords, blankSale, saleOf } from '../saleAp1169.js'
 
 // P967 — the pieces every screen of the phone app shares. The frame (MobileFrame) provides the app's navigation
 // through AppCtx: open a page or a small sub-screen over the current tab, go back, switch tabs.
@@ -166,74 +161,12 @@ export function useMark() {
   }, [moveLead, markNoShow, appts, settings, note, app])
 }
 
-export function ResultSheet({ lead, onClose }) {
-  const mark = useMark()
+// P1215: the shared result pop-up (LeadOutcome OutcomePrompt): the big result cards, a tap slides over to that result's
+// details (Sold's AP, Follow up's day, No show's rebook text, Not interested's reason), a full-height sheet on the phone.
+// start: open on that result's step (Sold from a one-tap ribbon). A no-show keeps its 10-second Undo (the frame shows it).
+export function ResultSheet({ lead, start = null, onClose }) {
   const app = useApp()
-  // P1213: the same result ribbon as the web app (Sold, No show, Follow up, Not interested), one tap marks it.
-  const allowed = lead ? resultsFor(lead) : []
-  return (
-    <BottomSheet open={!!lead} onClose={onClose} label="How did it go?">
-      {lead && <>
-        <p className="ma-sheet-t">How did it go with {lead.first_name}?</p>
-        <p className="ma-sheet-s">One tap. Our team handles what comes next.</p>
-        {allowed.length > 0 && <div className="ma-sheet-rb"><ResultRibbon items={allowed} label={`How did it go with ${lead.first_name}?`} onPick={k => { onClose(); mark(lead, k) }} /></div>}
-        {allowed.includes('follow_up') && <button type="button" className="ma-link-btn" onClick={() => { onClose(); app.pickFollow(lead) }}>Follow up on a day you pick</button>}
-        {!allowed.length && <p className="ma-sheet-s">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
-      </>}
-    </BottomSheet>
-  )
-}
-
-// After Sold: submit it for servicing (or how to get servicing). Mirrors LeadOutcome's "Marked sold".
-export function SoldSheet({ lead, onClose }) {
-  const { serve } = useProducts()
-  const { moveLead } = useSampleActions()
-  const note = useNote()
-  // P1169: step 1 the AP (required) + carrier and product; step 2 the "Nice work" with what's next.
-  const [sale, setSale] = useState(() => blankSale())
-  const [tried, setTried] = useState(false)
-  const [done, setDone] = useState(false)
-  const [seen, setSeen] = useState(lead)
-  if (lead !== seen) { setSeen(lead); setSale(blankSale()); setTried(false); setDone(false) }
-  const v = saleOf(sale)
-  const mark = () => {
-    setTried(true)
-    if (!v) return
-    moveLead(lead.id, 'sold', lead.hot ? { sale: v, hot: true } : { sale: v })
-    note(`${lead.first_name} marked sold · ${apWords(v.ap)} AP`)
-    setDone(true)
-  }
-  if (lead && !done) {
-    return (
-      <BottomSheet open onClose={onClose} label="Mark sold">
-        <p className="ma-sheet-t">Mark {lead.first_name} sold</p>
-        <p className="ma-sheet-s">What did they buy? The AP goes on your numbers and your Team Leader's board.</p>
-        <SaleFields sale={sale} onChange={setSale} bad={tried && !v} />
-        {tried && !v && <p className="ma-sheet-s sl-err" role="alert">Add the annual premium in dollars, like 1,800.</p>}
-        <div className="ma-two">
-          <button type="button" className="ma-btn is-soft ma-press" onClick={onClose}>Cancel</button>
-          <button type="button" className="ma-btn is-solid ma-press" onClick={mark} data-sold-save>Mark sold</button>
-        </div>
-      </BottomSheet>
-    )
-  }
-  return (
-    <BottomSheet open={!!lead} onClose={onClose} label="Marked sold">
-      {lead && <>
-        <p className="ma-sheet-t">Nice work.</p>
-        {/* P1107: plan-aware. With servicing, Submit; without it, no submit and no "turn it on" button. */}
-        {serve
-          ? <p className="ma-sheet-s">Submit the policy and our team takes it from there: the review call, the carrier and every change after. {lead.first_name}{'’'}s details fill in for you.</p>
-          : <p className="ma-sheet-s">{lead.first_name} stays on Leads under Sold.</p>}
-        {serve
-          ? <div className="ma-two">
-            <button type="button" className="ma-btn is-soft ma-press" onClick={onClose}>Later</button>
-            <Link to={paths.submit(lead.id)} className="ma-btn is-solid ma-press" onClick={onClose}>Submit for servicing</Link>
-          </div>
-          : <button type="button" className="ma-btn is-solid ma-press" onClick={onClose}>Done</button>}
-      </>}
-    </BottomSheet>
-  )
+  return <OutcomePrompt key={lead ? `${lead.id}-${start || ''}` : 'none'} lead={lead} start={start} onClose={onClose} onSaved={k => { if (k === 'no_show' && lead) app.undoFor(lead.id) }} />
 }
 
 // Follow up at a time the agent picks: the portal's own picker (days, times, the reminder texts).

@@ -1,21 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, Check } from 'lucide-react'
+import { Undo2, BadgeCheck, CalendarX2, CalendarClock, Ban, CalendarCheck, ChevronRight } from 'lucide-react'
 import { Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { useSampleActions, useSampleAppointments, useSampleSettings } from './data'
 import { paths } from './paths'
 import { useProducts } from './useProducts'
-import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL, RESULT_MEANING, RESULT_STATUS } from './agentView'
+import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL, RESULT_MEANING } from './agentView'
 import { whenLabel, timeLabel, followReminders, clockNow } from './leadLifecycle'
 import { clocksBetween } from '../lib/callSlots'
 import { laneOf } from './stages'
 import { leadText } from './leadTexts'
 import { SaleFields } from './Sale1169'
-import { ResultRibbon } from './ResultRibbon'
-import './ribbon1011.css'
 import { apWords, blankSale, saleOf } from './saleAp1169.js'
 import './result898.css'
+import './result1215.css'
 
 // The status chip ([tone, words]) for the cards, the drawer, the palette and the Overview: the agent's five statuses
 // (agentView.js), never call attempts. With only a stage, the status that stage sits in.
@@ -45,23 +44,24 @@ function UndoBar({ lead }) {
 }
 
 const ICON = { sold: BadgeCheck, no_show: CalendarX2, follow_up: CalendarClock, not_interested: Ban, booked: CalendarCheck }
-const SAVE = { sold: 'Mark sold', no_show: 'Mark no show', follow_up: 'Set follow up', not_interested: 'Mark not interested', booked: 'Move to Booked' }
+const SAVE = { sold: 'Mark sold', no_show: 'Mark no show', follow_up: 'Save follow-up', not_interested: 'Mark not interested', booked: 'Move to Booked' }
+// P1215: optional Not interested reasons (none picked sends the plain one-tap reason, agentRealData NI_ONE_TAP).
+const NI_WHY = ['Too expensive', 'Already covered', 'Not the right time', 'Didn’t qualify', 'Other']
 
-// P898 — the status picker: one clean sheet (centred on desktop and tablet, sliding up from the bottom on a phone). The
-// lead's name on top, then only the results its status allows (agentView.js resultsFor) as large choices in each
-// status's colour with a one-line meaning; the Follow up day, the Not interested reason and the No show text show
-// inline under the picked choice. Sold offers "Submit for servicing" when the plan has servicing (P1107: never a
-// "turn it on" button in its place). start: open at that result.
+// P898 — the status picker: one clean sheet (centred on desktop and tablet, from the bottom on a phone), the lead's
+// name on top, only the results its status allows (agentView.js resultsFor) as large choices with a one-line meaning.
 // P910: Follow up is the agent's own call on their calendar. A day and time are optional: with none, the system books
 // the lead's best window (else afternoon), 30 minutes clear of other calls (agentView.js followUpPick), shown before
-// saving. The lead gets the two reminder texts. Sold opens Submit with what we already have filled in.
+// saving. The lead gets the two reminder texts.
 const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
 // P1126 (Brayden, Dec 3): one Sold flow. With Servicing, Sold opens Submit (carrier, policy number, draft day, premium,
-// best phone, email); submitting it marks them Sold and starts servicing. Without it, Sold is one tap with an optional
-// note. onSaved(result) tells the caller what was saved (the Hot leads card drops the lead).
-// P1011 (Dec 19): dialer = { locked, sub } for the Dialer's "How did the call go?" pop-up: the results as one ribbon,
-// the lead's name and call length on top, Sold's AP and Follow up's day right here. locked: no X, no Cancel, no
-// Escape (the answered call gets its result first).
+// best phone, email); submitting it marks them Sold and starts servicing. Without it, Sold asks the AP (P1169) here.
+// onSaved(result) tells the caller what was saved (the Hot leads card drops the lead, the Dialer saves the call).
+// P1011 (Dec 19): dialer = { locked, sub } for the Dialer's "How did the call go?" pop-up: the lead's name and call length
+// on top; locked: no X, no Cancel, no Escape-to-close (the answered call gets its result first).
+// P1215 (Brayden, Dec 19): ONE result pop-up everywhere (appointments, the Dialer, the phone app): step 1 is the big
+// result cards (P1214 colours); tapping one slides over to step 2, that result's details, with a back arrow top-left
+// (Escape goes back too). The sheet keeps one height across both steps; step 2 scrolls inside. start: open on step 2.
 export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = null }) {
   const { moveLead: move, markNoShow } = useSampleActions()
   const go = useNavigate()
@@ -75,14 +75,29 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const note = useNote()
   const { serve } = useProducts()
   const allowed = lead ? resultsFor(lead, clockNow()) : []
-  const [how, setHow] = useState(allowed.includes(start) ? start : allowed.length === 1 ? allowed[0] : null)
+  const first = allowed.includes(start) ? start : null
+  // how: the step-2 result (null = step 1). pane: what step 2 shows, kept while it slides back out.
+  const [how, setHow] = useState(first)
+  const [pane, setPane] = useState(first)
   const [day, setDay] = useState(null)
   const [time, setTime] = useState('')
-  // P929: Not interested saves with one tap, no reason asked (from the live call card, the drawer and the picker).
+  const [followNote, setFollowNote] = useState('')
+  const [why, setWhy] = useState('')
+  const [noNote, setNoNote] = useState('')
+  const backRef = useRef(null)
+  const listRef = useRef(null)
+  // P929: Not interested from a lead's own button (start) still saves with one tap, no reason asked.
   const oneTapNo = !!lead && start === 'not_interested' && allowed.includes('not_interested')
-  const markNo = () => { moveLead(lead.id, 'not_interested', { niAt: clockNow() }); note(`${lead.first_name} ${lead.last_name} marked not interested`); onClose() }
+  const markNo = (extra = {}) => { moveLead(lead.id, 'not_interested', { niAt: clockNow(), ...extra }); note(`${lead.first_name} ${lead.last_name} marked not interested`); onClose() }
   useEffect(() => { if (oneTapNo) markNo() }, [oneTapNo]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sold, setSold] = useState(false)
+  // Focus follows the slide: the back arrow on step 2, the picked card on step 1.
+  const stepped = useRef(false)
+  useEffect(() => {
+    if (!stepped.current) { stepped.current = true; return }
+    const t = setTimeout(() => (how ? backRef.current?.closest('.tp-sheet')?.querySelector('.tp-back') : listRef.current?.querySelector(`[data-result="${pane}"]`))?.focus(), 30)
+    return () => clearTimeout(t)
+  }, [how]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!lead || oneTapNo) return null
   const name = `${lead.first_name} ${lead.last_name}`
   const live = isLiveCall(lead) || !!lead.hot
@@ -94,14 +109,18 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const times = pickDate ? FOLLOW_CLOCKS.map(c => ({ value: c, label: c, disabled: !slotOf(c)?.free, sub: slotOf(c)?.free ? undefined : 'Too close to a call, or outside your hours' })) : []
   const ready = !!how && (how !== 'follow_up' || (!!slot && slot.free !== false))
   const saleOk = !!saleOf(sale)
+  const pick = k => { setPane(k); setHow(k) }
+  const back = () => setHow(null)
   const save = () => {
-    if (how === 'no_show') { markNoShow(lead.id); onClose(); return }
+    if (how === 'no_show') { markNoShow(lead.id); onSaved?.('no_show'); onClose(); return }
     if (how === 'booked') { moveLead(lead.id, 'booked'); note(`${name} moved to Booked`); onClose(); return }
+    if (how === 'not_interested') { markNo({ ...(why ? { reason: why } : {}), ...(noNote.trim() ? { note: noNote.trim() } : {}) }); return }
     if (how === 'sold' && serve) { onClose(); go(paths.submit(lead.id), lead.hot ? { state: { lead } } : undefined); return }
     if (how === 'sold' && !saleOk) { setTriedSale(true); return }
-    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso } : how === 'sold' ? { sale: saleOf(sale), ...(soldNote.trim() ? { note: soldNote.trim() } : {}) } : {})
+    const memo = how === 'sold' ? soldNote.trim() : followNote.trim()
+    moveLead(lead.id, how, how === 'follow_up' ? { follow: whenLabel(slot.at), followAt: slot.at, followAuto: !slot.picked, slotIso: slot.iso, ...(memo ? { note: memo } : {}) } : how === 'sold' ? { sale: saleOf(sale), ...(memo ? { note: memo } : {}) } : {})
     if (how === 'sold') { setSold(true); note(`${name} marked sold · ${apWords(saleOf(sale).ap)} AP`); return }
-    note(how === 'follow_up' ? `Follow up on your calendar: ${whenLabel(slot.at)}. ${lead.first_name} gets a reminder the day before and that morning` : `${name} marked not interested`)
+    note(`Follow up on your calendar: ${whenLabel(slot.at)}. ${lead.first_name} gets a reminder the day before and that morning`)
     onClose()
   }
 
@@ -121,64 +140,79 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const now = agentStatus(agentStatusOf(lead))
   const sub = dialer?.sub || (lead.hot ? 'Hot lead · how did it go?' : live ? 'Live call · how did it go?' : awaitingResult(lead) && lead.appt ? `${lead.appt} · how did it go?` : `On ${now.label} now · pick the result`)
   const locked = !!dialer?.locked
+  const step = how ? 2 : 1
+  const cancel = !locked && <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>
+  const footer = step === 2
+    ? <><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save} data-result-save={how}>{how === 'sold' && serve ? 'Next: the policy' : SAVE[how]}</button>{cancel}</>
+    : cancel || null
+  const PaneIcon = pane ? ICON[pane] : null
   return (
-    <Drawer open center locked={locked} onClose={onClose} title={name} sub={sub}
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={!ready} onClick={save}>{how === 'sold' && serve ? 'Next: the policy' : how ? SAVE[how] : 'Pick a result'}</button>{!locked && <button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button>}</>}>
-      <div className={`rs${dialer ? ' is-dialer' : ''}`} data-sheet="result" data-testid={dialer ? 'dialer-result-gate' : undefined}>
-        {dialer && allowed.length > 0 && <>
-          <b className="rs-ask">How did the call go?</b>
-          <ResultRibbon items={allowed} value={how} size="lg" label="Result for this call" onPick={k => (k === 'not_interested' ? markNo() : setHow(k))} />
-        </>}
-        {dialer ? null : allowed.length
-          ? <div className="rs-opts" role="radiogroup" aria-label="Result">
-            {allowed.map(k => {
-              const st = agentStatus(RESULT_STATUS[k])
-              const Icon = ICON[k]
-              const on = how === k
-              return (
-                <button key={k} type="button" role="radio" aria-checked={on} data-result={k} className={`rs-opt is-${st.tone}${on ? ' is-on' : ''}`} onClick={() => (k === 'not_interested' ? markNo() : setHow(k))}>
-                  <span className="rs-ic" aria-hidden="true"><Icon size={18} /></span>
-                  <span className="rs-t"><b>{RESULT_LABEL[k]}</b><small>{RESULT_MEANING[k]}</small></span>
-                  <span className="rs-dot" aria-hidden="true">{on && <Check size={13} strokeWidth={3} />}</span>
+    <Drawer open center locked={locked} onBack={step === 2 ? back : null} onClose={onClose} title={step === 2 ? `${RESULT_LABEL[how]} · ${lead.first_name}` : name} sub={sub} footer={footer}>
+      <div className={`rs rs2${dialer ? ' is-dialer' : ''}`} data-sheet="result" data-step={step} data-testid={dialer ? 'dialer-result-gate' : undefined} ref={backRef}>
+        <div className="rs-track">
+          <div className="rs-pane" inert={step !== 1} aria-hidden={step !== 1 || undefined} ref={listRef}>
+            {dialer && allowed.length > 0 && <b className="rs-ask">How did the call go?</b>}
+            {allowed.length
+              ? <div className="rs-opts" role="radiogroup" aria-label="Result">
+                {allowed.map(k => {
+                  const Icon = ICON[k]
+                  return (
+                    <button key={k} type="button" role="radio" aria-checked={how === k} data-result={k} className="rs-opt" onClick={() => pick(k)}>
+                      <span className="rs-ic" aria-hidden="true"><Icon size={18} /></span>
+                      <span className="rs-t"><b>{RESULT_LABEL[k]}</b><small>{RESULT_MEANING[k]}</small></span>
+                      <ChevronRight className="rs-go" size={18} aria-hidden="true" />
+                    </button>
+                  )
+                })}
+              </div>
+              : <p className="tp-sub">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
+          </div>
+          <div className="rs-pane" inert={step !== 2} aria-hidden={step !== 2 || undefined} data-result={pane || undefined}>
+            {pane && <div className="rs-pick"><span className="rs-ic" aria-hidden="true"><PaneIcon size={18} /></span><small>{RESULT_MEANING[pane]}</small></div>}
+            {pane === 'sold' && serve && <p className="rs-note">Next: the policy details our servicing team needs (carrier, draft day, premium). Submitting them marks {lead.first_name} Sold.</p>}
+            {pane === 'sold' && !serve && <div className="rs-more" data-sold-sale>
+              <SaleFields sale={sale} onChange={setSale} bad={triedSale && !saleOk} />
+              {triedSale && !saleOk && <p className="tp-sub sl-err" role="alert">Add the annual premium in dollars, like 1,800.</p>}
+              <Field label="A note, optional"><textarea className="tp-input fx-ta" value={soldNote} onChange={e => setSoldNote(e.target.value)} placeholder="e.g. Term 20, $45 a month" /></Field>
+            </div>}
+            {pane === 'follow_up' && <div className="rs-more">
+              <b className="rs-h">When do you call {lead.first_name} again? Optional</b>
+              <div className="rs-days" role="radiogroup" aria-label="Follow up day">
+                <button type="button" role="radio" aria-checked={!day} className={`rs-day is-auto${!day ? ' is-on' : ''}`} onClick={() => { setDay(null); setTime('') }}>
+                  <small>Best</small><b>time</b>
                 </button>
-              )
-            })}
+                {days.map(d => (
+                  <button key={d.at} type="button" role="radio" aria-checked={day === d.at} className={`rs-day${day === d.at ? ' is-on' : ''}`} onClick={() => { setDay(d.at); setTime('') }}>
+                    <small>{d.label.slice(0, 3)}</small><b>{d.label.slice(5)}</b>
+                  </button>
+                ))}
+              </div>
+              {day && <Field label="Time, optional" hint="Your time. Leave it and we pick the best open time that day."><Select label="Time" placeholder="Best open time" value={time} onChange={setTime} options={[{ value: '', label: 'Best open time' }, ...times]} /></Field>}
+              {how === 'follow_up' && <p className="rs-note" data-follow-slot={slot?.iso || ''}>{slot
+                ? slot.picked ? `On your calendar ${whenLabel(slot.at)}.` : `We book it for you: ${whenLabel(slot.at)}, ${slot.inWindow ? `in ${lead.first_name}’s ${slot.window || 'best'} window` : 'the next open time'}, 30 minutes clear of your other calls.`
+                : 'No open time in the next two weeks. Pick a day and time.'}</p>}
+              <Field label="A note, optional"><textarea className="tp-input fx-ta" value={followNote} onChange={e => setFollowNote(e.target.value)} placeholder="e.g. Wants to talk it over with his wife" /></Field>
+              {how === 'follow_up' && slot && (() => {
+                const texts = followReminders(slot.at, clockNow())
+                return texts.length > 0
+                  ? <div className="tp-chat">{texts.map(r => <div key={r.step} className="tp-bub me">{leadText(r.step, { lead: lead.first_name, appt: timeLabel(slot.at) })}<small>{r.step === 'follow_day_before' ? 'The day before, 6:30 PM' : 'That morning, 8:30 AM'} · sends when your leads go live</small></div>)}</div>
+                  : <p className="tp-sub" data-follow-texts="none">It{'’'}s today, so no reminder text goes out.</p>
+              })()}
+            </div>}
+            {pane === 'no_show' && <div className="rs-more">
+              <b className="rs-h">What happens next</b>
+              <p className="rs-note">{lead.first_name} gets a text right away with a one-tap link to pick a new time, and our team is booked to call and book them again (the next open time in their best window). When they rebook, they go back to Booked on your calendar. You have {UNDO_SECONDS} seconds to undo.</p>
+              <div className="tp-chat"><div className="tp-bub me">{leadText('no_show_link', { lead: lead.first_name })}<small>Kinward · sends when your leads go live</small></div></div>
+            </div>}
+            {pane === 'not_interested' && <div className="rs-more">
+              <b className="rs-h">Why? Optional</b>
+              <div className="rs-why" role="radiogroup" aria-label="Why not interested">
+                {NI_WHY.map(w => <button key={w} type="button" role="radio" aria-checked={why === w} className={`rs-chip${why === w ? ' is-on' : ''}`} onClick={() => setWhy(why === w ? '' : w)}>{w}</button>)}
+              </div>
+              <Field label="A note, optional"><textarea className="tp-input fx-ta" value={noNote} onChange={e => setNoNote(e.target.value)} placeholder="e.g. Got a policy through work" /></Field>
+            </div>}
           </div>
-          : <p className="tp-sub">{lockedWhy(lead) || 'Nothing to mark on this lead'}.</p>}
-
-        {how === 'sold' && serve && <p className="rs-note">Next: the policy details our servicing team needs (carrier, draft day, premium). Submitting them marks {lead.first_name} Sold.</p>}
-        {how === 'sold' && !serve && <div className="rs-more is-green" data-sold-sale>
-          <SaleFields sale={sale} onChange={setSale} bad={triedSale && !saleOk} />
-          {triedSale && !saleOk && <p className="tp-sub sl-err" role="alert">Add the annual premium in dollars, like 1,800.</p>}
-          <Field label="A note, optional"><textarea className="tp-input fx-ta" value={soldNote} onChange={e => setSoldNote(e.target.value)} placeholder="e.g. Term 20, $45 a month" /></Field>
-        </div>}
-        {how === 'follow_up' && <div className="rs-more is-teal">
-          <b className="rs-h">When do you call {lead.first_name} again? Optional</b>
-          <div className="rs-days" role="radiogroup" aria-label="Follow up day">
-            <button type="button" role="radio" aria-checked={!day} className={`rs-day is-auto${!day ? ' is-on' : ''}`} onClick={() => { setDay(null); setTime('') }}>
-              <small>Best</small><b>time</b>
-            </button>
-            {days.map(d => (
-              <button key={d.at} type="button" role="radio" aria-checked={day === d.at} className={`rs-day${day === d.at ? ' is-on' : ''}`} onClick={() => { setDay(d.at); setTime('') }}>
-                <small>{d.label.slice(0, 3)}</small><b>{d.label.slice(5)}</b>
-              </button>
-            ))}
-          </div>
-          {day && <Field label="Time, optional" hint="Your time. Leave it and we pick the best open time that day."><Select label="Time" placeholder="Best open time" value={time} onChange={setTime} options={[{ value: '', label: 'Best open time' }, ...times]} /></Field>}
-          <p className="rs-note" data-follow-slot={slot?.iso || ''}>{slot
-            ? slot.picked ? `On your calendar ${whenLabel(slot.at)}.` : `We book it for you: ${whenLabel(slot.at)}, ${slot.inWindow ? `in ${lead.first_name}’s ${slot.window || 'best'} window` : 'the next open time'}, 30 minutes clear of your other calls.`
-            : 'No open time in the next two weeks. Pick a day and time.'}</p>
-          {slot && (() => {
-            const texts = followReminders(slot.at, clockNow())
-            return texts.length > 0
-              ? <div className="tp-chat">{texts.map(r => <div key={r.step} className="tp-bub me">{leadText(r.step, { lead: lead.first_name, appt: timeLabel(slot.at) })}<small>{r.step === 'follow_day_before' ? 'The day before, 6:30 PM' : 'That morning, 8:30 AM'} · sends when your leads go live</small></div>)}</div>
-              : <p className="tp-sub" data-follow-texts="none">It{'’'}s today, so no reminder text goes out.</p>
-          })()}
-        </div>}
-        {how === 'no_show' && <div className="rs-more is-warn">
-          <p className="rs-note">{lead.first_name} gets a text right away with a one-tap link to pick a new time, and our team is booked to call and book them again (the next open time in their best window). When they rebook, they go back to Booked on your calendar. You have {UNDO_SECONDS} seconds to undo.</p>
-          <div className="tp-chat"><div className="tp-bub me">{leadText('no_show_link', { lead: lead.first_name })}<small>Kinward · sends when your leads go live</small></div></div>
-        </div>}
+        </div>
       </div>
     </Drawer>
   )

@@ -47,7 +47,8 @@ function RecordModal({ label, kicker, hero, stepper, children, actions, onClose,
     setTimeout(onClose, 220) // P914: the shared drawer play-out (shell914.css)
   }, [onClose])
   useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') close() }
+    // P1215: a sheet open over the record (the result pop-up) takes Escape itself (a step back, or closing just it).
+    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('.tp-layer:not(.is-leaving)')) close() }
     window.addEventListener('keydown', onKey)
     panel.current?.focus({ preventScroll: true })
     const html = document.documentElement

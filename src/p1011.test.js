@@ -113,7 +113,7 @@ test('Own-list lead reached on the Dialer: Sold offered, no Servicing needed', a
   const sold = toLead({ ...row, inbound_stage: 'sold', outcome: 'sold' }, [])
   assert.equal(sold.hot, undefined, 'a sold one stays final')
   const sheet = read('./template/LeadOutcome.jsx')
-  assert.match(sheet, /how === 'sold' && !serve && <div className="rs-more is-green" data-sold-sale>/)
+  assert.match(sheet, /pane === 'sold' && !serve && <div className="rs-more" data-sold-sale>/)
   assert.doesNotMatch(read('../supabase/migrations/331_p1169_sale_ap.sql').split('create or replace function public.lead_mark_sold')[1].split('$$;')[0], /servic/i)
 })
 
