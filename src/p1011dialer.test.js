@@ -107,3 +107,9 @@ test('Dialer page: Start is off with nobody ready, and the next-up line replaces
   assert.match(src, /data-testid="dialer-next-up"/)
   assert.match(read('./template/useZones.js'), /nextPerson: ready === 0 \? nextPersonWords\(next, hours\?\.rules, now, tz\) : null/)
 })
+
+test('one-tap Not interested sends a reason (the database refuses it without one)', () => {
+  const src = read('./hooks/agentRealData.js')
+  assert.match(src, /const reason = extra\.reason \|\| \(o === 'not_interested' \? NI_ONE_TAP : undefined\)/)
+  assert.match(src, /export const NI_ONE_TAP = 'Said not interested on the call'/)
+})

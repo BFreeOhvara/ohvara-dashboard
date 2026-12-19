@@ -7,6 +7,8 @@ import { atLabel, whenLabel, minutesFrom, needsYouNow, forYourInfo } from '../te
 import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../template/agentView'
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
+// P1011: the reason saved when Not interested is one tap (the agent gives none).
+export const NI_ONE_TAP = 'Said not interested on the call'
 import { openMethods } from '../lib/payHere'
 import { loadProducts, planState, productQuote, productAdd, productRemove, productKeep, signupQuote, signupPay, cardCheck, loadBilling, setLeadProduct, changePlan as planChange, payNow as payNowCall, failedNightOf } from '../lib/leadSpend'
 import { loadSignupDetails, saveSignupDetails } from '../lib/signupDetails'
@@ -590,7 +592,10 @@ export function useActionsReal() {
       // P1169: Sold saves its AP in the same call (lead_mark_sold: the same locks as set_inbound_outcome).
       if (o === 'sold' && extra.sale?.ap) return rpc('lead_mark_sold', { p_lead: id, p_ap: extra.sale.ap, p_carrier: extra.sale.carrier || null, p_product: extra.sale.product || null, p_note: extra.note || null }, 'Not marked sold')
       const followUpAt = extra.followAt ? isoOfWall(extra.followAt, tz) : extra.followUpAt
-      return rpc('set_inbound_outcome', outcomeArgs(id, { outcome: o, note: extra.note, followUpAt, reason: extra.reason }))
+      // P1011 (Dec 19): the database needs a reason for Not interested; the one-tap button (P929) asks none, so it said
+      // "Say why they are not interested" and nothing saved. One tap sends the plain reason.
+      const reason = extra.reason || (o === 'not_interested' ? NI_ONE_TAP : undefined)
+      return rpc('set_inbound_outcome', outcomeArgs(id, { outcome: o, note: extra.note, followUpAt, reason }), o === 'not_interested' ? 'Not marked not interested' : undefined)
     }
     const carrierId = async name => {
       if (!name) return null
