@@ -2,7 +2,11 @@
 export type App = {
   first: string; last: string; email: string; phone: string; state: string
   licensed: boolean; years: string; note: string | null; source: string | null
+  path: Path | null; utm: Record<string, string>   // P1210: what they picked, and where they came from (ads)
 }
+export type Path = 'licensed' | 'getting_licensed' | 'team'
+export const PATHS = new Set<Path>(['licensed', 'getting_licensed', 'team'])
+export const UTM_KEYS = ['source', 'medium', 'campaign', 'content', 'term', 'landing', 'referrer'] as const
 export type Deps = {
   verifyCaptcha?: (token: string, ip: string | null) => Promise<boolean> // set only when TURNSTILE_SECRET is
   overLimit: (bucket: string, key: string | null, max: number, seconds: number) => Promise<boolean>
@@ -32,7 +36,19 @@ export function parse(b: Record<string, unknown>): { app?: App; error?: string }
   if (!YEARS.has(years)) return { error: 'Pick your years in insurance.' }
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 1000) || null : null
   const source = str(b.source, 300) || null
-  return { app: { first, last, email, phone, state, licensed: b.licensed, years, note, source } }
+  const path = typeof b.path === 'string' && PATHS.has(b.path as Path) ? b.path as Path : null
+  return { app: { first, last, email, phone, state, licensed: b.licensed, years, note, source, path, utm: utmOf(b.utm) } }
+}
+
+// P1210: utm_source / medium / campaign / content / term, the landing page and the referrer, as short strings only.
+export function utmOf(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const k of UTM_KEYS) {
+    const x = str((v as Record<string, unknown>)[k], 200)
+    if (x) out[k] = x
+  }
+  return out
 }
 
 export async function handle(deps: Deps, body: Record<string, unknown>, ip: string | null) {

@@ -59,7 +59,7 @@ select is((select count(*)::int from team_applications), 1, 'one row');
 select is((select first_name || ' ' || last_name || ' ' || email || ' ' || state from team_applications),
           'Jane Doe jane@example.com TX', 'names capitalized, email lowercased, state upper');
 select is((select team_id from team_applications), 'b1164000-0000-4000-8000-000000000001'::uuid, 'on Saint Imperial');
-select is((select count(*)::int from notifications where profile_id = 'a1164000-0000-4000-8000-00000000000a' and type = 'team_application'), 0, 'P1165: no Team Leader alert (admins only)');
+select is((select count(*)::int from notifications where profile_id = 'a1164000-0000-4000-8000-00000000000a' and type = 'team_application'), 1, 'P1210: the Team Leader is told again (P1165 had it admins only)');
 select is((select count(*)::int from notifications where profile_id = 'a1164000-0000-4000-8000-00000000000c' and type = 'team_application_admin'), 1, 'admin alerted');
 select ok((select email_default and email_via = 'notify' from notification_types where type = 'team_application'), 'leader alert emails by default');
 select is(public.notify_email_on('a1164000-0000-4000-8000-00000000000c', 'team_application_admin'), true, 'admin email on by default');

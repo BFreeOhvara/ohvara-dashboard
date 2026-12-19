@@ -10,7 +10,7 @@ const mk = (over: Partial<Deps> = {}) => {
 
 Deno.test('parse cleans a good application', () => {
   const { app } = parse(good)
-  assertEquals(app, { first: 'jane', last: 'doe', email: 'jane@example.com', phone: '+14695550134', state: 'TX', licensed: true, years: '1-2', note: 'hi', source: '/saint-imperial' })
+  assertEquals(app, { first: 'jane', last: 'doe', email: 'jane@example.com', phone: '+14695550134', state: 'TX', licensed: true, years: '1-2', note: 'hi', source: '/saint-imperial', path: null, utm: {} })
 })
 
 Deno.test('parse names the one thing to fix', () => {
@@ -34,4 +34,12 @@ Deno.test('over a limit: same thanks, nothing saved', async () => {
   const { deps, added } = mk({ overLimit: async b => b === 'team-apply-email' })
   assertEquals((await handle(deps, good, '1.2.3.4')).body, { ok: true })
   assertEquals(added.length, 0)
+})
+
+Deno.test('P1210: path and the ad source come through, nothing else', () => {
+  const { app } = parse({ ...good, path: 'team', utm: { source: ' facebook ', medium: 'paid', campaign: 'dec', content: 'v1', landing: '/leaders', evil: 'x', term: 5 } })
+  assertEquals(app?.path, 'team')
+  assertEquals(app?.utm, { source: 'facebook', medium: 'paid', campaign: 'dec', content: 'v1', landing: '/leaders' })
+  assertEquals(parse({ ...good, path: 'boss', utm: 'x' }).app?.path, null)
+  assertEquals(parse({ ...good, utm: ['a'] }).app?.utm, {})
 })

@@ -64,7 +64,7 @@ select is(jsonb_array_length(public.admin_team_requests()), 1, 'a6 the admin see
 -- ── b. Saint Imperial page applications: admins only ──────────────────────────────────────────────────────────────────
 select pg_temp.as_owner();
 select public.team_application_add('Pat', 'Apply', 'pat@example.invalid', '+15125550165', 'tx', true, '1-2', null, 'test');
-select is(pg_temp.lee_alerts('team_application'), 0::bigint, 'b1 the Team Leader gets no application alert');
+select is(pg_temp.lee_alerts('team_application'), 1::bigint, 'b1 P1210: the Team Leader gets the application alert again');
 select is(pg_temp.dee_alerts('team_application_admin'), 1::bigint, 'b2 the admin gets it');
 select pg_temp.as_user('a1165000-0000-4000-8000-00000000000a');
 select throws_ok($$ select public.team_applications_open() $$, '42501', null, 'b3 the Team Leader can''t list applications');

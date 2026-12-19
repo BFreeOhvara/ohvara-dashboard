@@ -1,0 +1,80 @@
+// P1210 — the leader's Recruiting tab (applications from saintimperialgroup.com) and the WhatsApp team roster.
+// Pure helpers only: the page (template/Recruiting1210.jsx, template/WaTeam1210.jsx) and the unit tests share them.
+
+export const STAGES = [
+  ['new', 'New'], ['contacted', 'Contacted'], ['interview', 'Interview'], ['contracting', 'Contracting'],
+  ['joined', 'Joined'], ['not_fit', 'Not a fit'],
+]
+const STAGE_WORD = Object.fromEntries(STAGES)
+export const stageWord = s => STAGE_WORD[s] || 'New'
+// Chip colour per stage: new needs someone (warn), in progress (blue), joined (green), not a fit (mute).
+export const stageTone = s => (s === 'new' ? 'warn' : s === 'joined' ? 'green' : s === 'not_fit' ? 'mute' : 'blue')
+
+export const PATHS = [['licensed', 'Licensed'], ['getting_licensed', 'Getting licensed'], ['team', 'Leads a team']]
+const PATH_WORD = Object.fromEntries(PATHS)
+export const pathWord = (p, licensed) => PATH_WORD[p] || (licensed ? 'Licensed' : 'Getting licensed')
+
+export const YEARS_WORD = { new: 'New to insurance', lt1: 'Under 1 year', '1-2': '1–2 years', '3-5': '3–5 years', '6-10': '6–10 years', '10+': '10+ years' }
+export const yearsWord = y => YEARS_WORD[y] || ''
+
+// Where they came from: the ad's utm_source (+ campaign), else the page they applied on, else "Website".
+export function sourceOf(a) {
+  const u = a?.utm || {}
+  if (u.source) return u.campaign ? `${u.source} · ${u.campaign}` : u.source
+  const s = String(a?.source || '').split('?')[0]
+  return s && s !== '/' ? `Website ${s}` : 'Website'
+}
+// The filter key for "Source": the utm_source, or "website".
+export const sourceKey = a => String(a?.utm?.source || 'website').toLowerCase()
+
+// (512) 555-0101 from +15125550101.
+export function phoneShown(e) {
+  const d = String(e || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(e || '')
+}
+// Masked for lists of numbers we only know from WhatsApp: (•••) •••-0101.
+export const phoneMasked = ends => (/^\d{4}$/.test(String(ends || '')) ? `(•••) •••-${ends}` : 'Hidden number')
+
+// Filters: stage ('all' | 'open' | a stage), path ('all' | a path), source ('all' | a sourceKey).
+export const OPEN = new Set(['new', 'contacted', 'interview', 'contracting'])
+export function filterApps(apps = [], { stage = 'open', path = 'all', source = 'all', mine = null } = {}) {
+  return (apps || []).filter(a =>
+    (stage === 'all' || (stage === 'open' ? OPEN.has(a.stage) : a.stage === stage)) &&
+    (path === 'all' || a.path === path) &&
+    (source === 'all' || sourceKey(a) === source) &&
+    (!mine || a.assigned_to === mine))
+}
+export function stageCounts(apps = []) {
+  const c = Object.fromEntries(STAGES.map(([k]) => [k, 0]))
+  for (const a of apps || []) if (a && c[a.stage] !== undefined) c[a.stage]++
+  c.open = [...OPEN].reduce((n, k) => n + c[k], 0)
+  c.all = (apps || []).length
+  return c
+}
+// The tab's badge: applications nobody has picked up yet (stage New).
+export const newCount = apps => (apps || []).filter(a => a?.stage === 'new').length
+export const sourceOptions = apps => [...new Set((apps || []).map(sourceKey))].sort((a, b) => (a === 'website') - (b === 'website') || a.localeCompare(b))
+
+// The Joined card's invite button: only while the application is still open (not invited yet, not closed).
+export const canInvite = a => a?.stage === 'joined' && a?.status === 'pending' && !a?.invited
+
+// One log line in words.
+export function logWords(g) {
+  if (!g) return ''
+  if (g.kind === 'stage') return `${stageWord(g.from)} → ${stageWord(g.to)}`
+  if (g.kind === 'invite') return g.note || 'Invite emailed'
+  return g.note || ''
+}
+
+// ── WhatsApp roster ───────────────────────────────────────────────────────────────────────────────────────────────
+// Missing a name first (so leaders can chase them), then by last deal (newest), then name.
+export function rosterSplit(rows = []) {
+  const all = [...(rows || [])]
+  const missing = all.filter(r => !r.named)
+  return { all, missing, named: all.filter(r => r.named) }
+}
+export const rosterTotals = (rows = [], period = 'month') => (rows || []).reduce((t, r) => {
+  t.ap += Number(r?.[period]?.ap) || 0
+  t.deals += Number(r?.[period]?.deals) || 0
+  return t
+}, { ap: 0, deals: 0 })

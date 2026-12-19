@@ -110,6 +110,30 @@ export const SAMPLE_TEAM_API = {
   async waLink(key, agentId) { await wait(); set({ linkedWa: { ...(state().linkedWa || {}), [key]: agentId || null } }); return { ok: true, deals: 2 } },
   async waName(key, name) { await wait(); set({ namedWa: { ...(state().namedWa || {}), [key]: String(name || '').trim() || null } }); return { ok: true } },
   async listenStart(callId) { await wait(); set({ listening: callId }); return { ok: true } },
+  // P1210: Recruiting (sample applicants, in memory) and the WhatsApp team roster.
+  async recruits() { return sampleRecruits() },
+  async recruitUpdate(id, { stage = null, note = null, assign = null, unassign = false } = {}) {
+    await wait()
+    const cur = sampleRecruits().apps.find(a => a.id === id)
+    if (!cur) throw new Error('That application is gone')
+    const me = SAMPLE_ME
+    const log = [...cur.log]
+    const patch = {}
+    if (stage && stage !== cur.stage) { log.unshift({ at: new Date().toISOString(), by: me.name, kind: 'stage', from: cur.stage, to: stage }); Object.assign(patch, { stage, stage_at: new Date().toISOString(), status: stage === 'not_fit' ? 'declined' : 'pending' }) }
+    if (unassign) { log.unshift({ at: new Date().toISOString(), by: me.name, kind: 'assign', note: 'Nobody handling it' }); Object.assign(patch, { assigned_to: null, assigned_name: null }) }
+    else if (assign) { const l = SAMPLE_LEADERS.find(x => x.id === assign); log.unshift({ at: new Date().toISOString(), by: me.name, kind: 'assign', note: `${l?.name} is handling it` }); Object.assign(patch, { assigned_to: assign, assigned_name: l?.name || null }) }
+    if (note && note.trim()) log.unshift({ at: new Date().toISOString(), by: me.name, kind: 'note', note: note.trim() })
+    set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], ...patch, log } } })
+    return { ok: true }
+  },
+  async recruitInvite(id) {
+    await wait()
+    const cur = sampleRecruits().apps.find(a => a.id === id)
+    const log = [{ at: new Date().toISOString(), by: SAMPLE_ME.name, kind: 'invite', from: cur?.stage, to: 'joined', note: `Invite emailed to ${cur?.email}` }, ...(cur?.log || [])]
+    set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], status: 'invited', invited: true, stage: 'joined', log } } })
+    return { ok: true }
+  },
+  async waRoster() { return sampleRoster() },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
 
@@ -213,6 +237,60 @@ function sampleLeaderWins(agents) {
     ...(linkedTo ? [{ sender_key: wa, wa_name: 'Roos 🔥', agent_id: linkedTo.agent_id, agent_name: linkedTo.name, how: 'hand', ends: '0999' }] : []),
   ]
   return { wins, senders, linked }
+}
+
+// P1210: sample applicants from saintimperialgroup.com, one per stage-ish, with ad sources. Fictional people, 555 numbers.
+const SAMPLE_ME = { id: 's-own', name: 'Dana Whitfield' }
+const SAMPLE_LEADERS = [SAMPLE_ME, { id: 's-marcus', name: 'Marcus Taylor' }]
+const RECRUITS = [
+  ['sr1', 'Maria', 'Lopez', 'TX', false, 'getting_licensed', 'new', 0.4, { source: 'fb', medium: 'paid', campaign: 'dec-recruit', content: 'vsl-30s', landing: 'saintimperialgroup.com/get-licensed' }, 'Ready to start ASAP. Evenings work best.', null],
+  ['sr2', 'Andre', 'Wallace', 'GA', true, 'licensed', 'new', 2.5, { source: 'ig', medium: 'paid', campaign: 'dec-recruit', landing: 'saintimperialgroup.com/licensed' }, null, null],
+  ['sr3', 'Keisha', 'Morgan', 'FL', true, 'team', 'contacted', 26, { source: 'fb', medium: 'paid', campaign: 'leaders-q1', landing: 'saintimperialgroup.com/leaders' }, 'Team builder: leads a team (picked "I lead a team" on the site).\nI run 6 agents now.', 's-own'],
+  ['sr4', 'Tyler', 'Brooks', 'NC', true, 'licensed', 'interview', 50, {}, null, 's-marcus'],
+  ['sr5', 'Priya', 'Nair', 'AZ', false, 'getting_licensed', 'contracting', 96, { source: 'tt', medium: 'paid', campaign: 'dec-recruit' }, null, 's-own'],
+  ['sr6', 'Jordan', 'Ellis', 'OH', true, 'licensed', 'joined', 140, { source: 'fb', medium: 'paid', campaign: 'dec-recruit' }, null, 's-marcus'],
+  ['sr7', 'Chris', 'Dunn', 'CA', false, 'getting_licensed', 'not_fit', 200, {}, 'Only part-time on weekends.', null],
+]
+function sampleRecruits() {
+  const edits = state().recruitEdits || {}
+  const apps = RECRUITS.map(([id, first, last, st, licensed, path, stage, h, utm, note, who], i) => {
+    const base = {
+      id, first, last, name: `${first} ${last}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.com`, phone: `+1512555${String(1010 + i).slice(-4)}`,
+      state: st, licensed, path, years: ['new', '1-2', '6-10', '3-5', 'new', '1-2', 'new'][i], note, utm,
+      source: utm.landing || 'saintimperialgroup.com/apply', at: at(h), stage, stage_at: at(Math.max(0.2, h - 3)), status: stage === 'not_fit' ? 'declined' : 'pending', invited: false, team: 'Saint Imperial',
+      assigned_to: who, assigned_name: SAMPLE_LEADERS.find(l => l.id === who)?.name || null,
+      log: stage === 'new' ? [] : [{ at: at(Math.max(0.2, h - 3)), by: who === 's-marcus' ? 'Marcus Taylor' : 'Dana Whitfield', kind: 'stage', from: 'new', to: stage }],
+    }
+    return { ...base, ...(edits[id] || {}) }
+  })
+  return { me: SAMPLE_ME.id, leaders: SAMPLE_LEADERS, apps }
+}
+// P1210: the WhatsApp team: people who post deals in the team WhatsApp, account or not. Two still need a name.
+const ROSTER = [
+  ['+15125550901', 'Isa 🔥', null, null, [[1200, 0.5], [880, 30]], null],
+  ['+15125550905', 'Mike', null, null, [], null],
+  ['+15125550902', 'Patrick Page', 'Patrick Page', 'self', [[2400, 2], [2014, 75]], null],
+  ['+15125550903', 'Selena L', 'Selena Le', 'self', [[3000, 5], [1883, 26]], null],
+  ['+15125550904', 'Roosens', 'Marcus Taylor', 'self', [[2001, 7]], 'match'],
+  ['+15125550111', 'Benny', 'Ben Carter', 'leader', [[1440, 0.3]], 'linked'],
+]
+function sampleRoster() {
+  const s = state(); const names = s.namedWa || {}; const links = s.linkedWa || {}
+  const day = new Date(); day.setHours(0, 0, 0, 0)
+  const wk = new Date(day); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7))
+  const mo = new Date(day.getFullYear(), day.getMonth(), 1)
+  return ROSTER.map(([key, wa, realRaw, via, deals, kind]) => {
+    const real = key in names ? names[key] : realRaw
+    const linkedTo = links[key] ? { agent_id: links[key], name: links[key] === 's-marcus' ? 'Marcus Taylor' : 'Ben Carter' } : kind === 'linked' ? { agent_id: 's-ben', name: 'Ben Carter' } : null
+    const per = cut => { const x = deals.filter(([, h]) => Date.now() - h * 3600000 >= cut); return { ap: x.reduce((t, [a]) => t + a, 0), deals: x.length } }
+    return {
+      sender_key: key, wa_name: wa, real_name: real, named: !!real || !!linkedTo, name: linkedTo?.name || real || wa,
+      named_via: real ? (key in names ? 'leader' : via) : null, ends: key.slice(-4), agent_id: linkedTo?.agent_id || null, agent: linkedTo?.name || null,
+      by_hand: !!links[key], match: !linkedTo && kind === 'match' ? { agent_id: 's-marcus', name: 'Marcus Taylor' } : null,
+      today: per(+day), week: per(+wk), month: per(+mo), all: per(0),
+      last_deal: deals.length ? at(Math.min(...deals.map(([, h]) => h))) : null, first_at: at(deals.length ? Math.max(...deals.map(([, h]) => h)) : 3),
+    }
+  }).sort((a, b) => Number(a.named) - Number(b.named) || String(b.last_deal || '').localeCompare(String(a.last_deal || '')) || a.name.localeCompare(b.name))
 }
 
 // The members' page data. Real: team_member_page(); an agency that's off answers "Your team is off right now".

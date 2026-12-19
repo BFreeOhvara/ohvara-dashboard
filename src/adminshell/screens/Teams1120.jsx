@@ -7,6 +7,10 @@ import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from '../../templ
 import { MAIN_NAME } from '../split1145'
 import { Select } from '../../template/Select'
 import { Applications } from '../../template/Team1120'
+import { SAMPLE_TEAM_API } from '../../template/useTeamPage'
+import Recruiting from '../../template/Recruiting1210'
+import { useRecruits } from '../../template/useRecruits1210'
+import WaTeam from '../../template/WaTeam1210'
 import '../../template/team1120.css'
 
 // P1120 — admin Agent teams: who leads a team, who is on one (team prices switch automatically from the next bill),
@@ -54,6 +58,21 @@ export function JoinRequests() {
       <Applications api={api} admin onDecided={() => api.applications().then(r => setApps(r?.length || 0), () => {})} />
     </section>
   )
+}
+
+// P1210: Brayden sees what our Team Leaders see: the WhatsApp team (everyone posting deals, account or not, and who
+// still needs a name) and Recruiting (applications from saintimperialgroup.com, stages, who's handling it).
+export function OurTeamTracking() {
+  const real = useAdmSource() === 'real'
+  const tapi = real ? api : SAMPLE_TEAM_API
+  const rec = useRecruits(tapi, true)
+  return <>
+    <WaTeam api={tapi} real={real} />
+    <details className="fx-tile adm-tools-d" data-admin-recruiting>
+      <summary>Recruiting{rec.badge ? ` · ${rec.badge} new` : ''}</summary>
+      <Recruiting api={tapi} rec={rec} real={real} />
+    </details>
+  </>
 }
 
 export function AgentTeams() {

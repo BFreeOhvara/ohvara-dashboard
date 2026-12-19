@@ -3,9 +3,10 @@
 // Deployed with verify_jwt OFF (a public form):
 //   supabase functions deploy team-apply --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-//   POST { first, last, email, phone, state (2 letters), licensed (bool), years, note?, source?, turnstile }
+//   POST { first, last, email, phone, state (2 letters), licensed (bool), years, note?, source?, turnstile,
+//          path? ('licensed' | 'getting_licensed' | 'team'), utm? { source, medium, campaign, content, term, landing, referrer } }
 //     → { ok: true }   saved as a team application on our house team (migration 327, team_application_add), which
-//                      alerts the Team Leader and every admin (bell + email). Over the limits: same answer, not saved.
+//                      alerts every Team Leader (P1210) and every admin (bell + push + email). Over the limits: same answer, not saved.
 //     → { error } 400  a field is missing or wrong, or the Turnstile check failed
 // TURNSTILE_SECRET (already set for sign-up): every application must pass the Turnstile check.
 import { createClient } from 'npm:@supabase/supabase-js'
@@ -37,6 +38,7 @@ const deps: Deps = {
     const { data, error } = await db.rpc('team_application_add', {
       p_first: a.first, p_last: a.last, p_email: a.email, p_phone: a.phone, p_state: a.state,
       p_licensed: a.licensed, p_years: a.years, p_note: a.note, p_source: a.source,
+      p_path: a.path, p_utm: a.utm,  // P1210 (migration 350)
     })
     if (error) throw new Error(error.message)
     return data as { ok: boolean; again?: boolean }

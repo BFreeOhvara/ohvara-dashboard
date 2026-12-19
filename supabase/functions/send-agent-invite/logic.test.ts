@@ -213,8 +213,13 @@ test('application: an admin approves → team invite from the Team Leader with n
   assert.deepEqual(f.log.at(-1), ['settle', 'inv1'])
 })
 
-test('application: admins only (P1165) — not even the Team Leader of that team', async () => {
-  assert.equal((await handle(appFake(agent, { led: 'si' }).d, 'jwt', ask(false))).status, 403)
+test('application: P1210 a Team Leader of that team can invite (from himself); nobody else', async () => {
+  const f = appFake(agent, { led: 'si' })
+  assert.deepEqual(await handle(f.d, 'jwt', ask(true)), { status: 200, body: { ok: true } })
+  const ins = f.log.find(x => (x as unknown[])[0] === 'insert') as [string, Record<string, unknown>]
+  assert.equal(ins[1].created_by, agent.id)
+  assert.equal(ins[1].team_id, 'si')
+  assert.equal(f.status, 'invited')
   assert.equal((await handle(appFake(agent, { led: 'other' }).d, 'jwt', ask(true))).status, 403)
   assert.equal((await handle(appFake(agent).d, 'jwt', ask(true))).status, 403)
 })

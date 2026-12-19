@@ -45,6 +45,12 @@ export const teamApi = db => ({
   // P1188: the real name a leader sets once for a WhatsApp seller ('' = back to their WhatsApp name).
   waName: (senderKey, name) => rpc(db, 'team_wa_name', { p_sender: senderKey, p_name: name }),
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
+  // P1210: the Recruiting tab (applications from saintimperialgroup.com) and the WhatsApp team roster (migration 350).
+  recruits: () => rpc(db, 'team_recruits'),
+  recruitUpdate: (id, { stage = null, note = null, assign = null, unassign = false } = {}) =>
+    rpc(db, 'team_recruit_update', { p_id: id, p_stage: stage, p_note: note, p_assign: assign, p_unassign: unassign === true }),
+  recruitInvite: id => invoke(db, 'send-agent-invite', { action: 'application', id, approve: true }),
+  waRoster: () => rpc(db, 'team_wa_roster'),
   // P1184: the team's permanent sign-up link (Team Leaders only; migration 340).
   joinLink: () => rpc(db, 'team_join_link'),
   joinLinkSet: on => rpc(db, 'team_join_link_set', { p_on: on === true }),
@@ -271,9 +277,10 @@ export const onCallLine = (call, now = Date.now()) =>
   (call ? `On a call with ${call.client || 'a lead'} · ${clock((now - Date.parse(call.since)) / 1000)}` : '')
 // The Team page's tabs and where old links land: ?tab=board|billing|pays → that tab; invite → the Invite drawer;
 // live → Team settings; requests (retired, admins answer now) and anything else → Agents.
-export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['pays', 'What the team pays for']]
+export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['recruit', 'Recruiting'], ['pays', 'What the team pays for']]
 // P1187: what the team pays for is the owner's (his card); co-leaders get Agents and Leaderboard only.
-export const teamTabsFor = owner => (owner ? TEAM_TABS : TEAM_TABS.filter(([k]) => k !== 'pays'))
+// P1210: Recruiting (applications from saintimperialgroup.com) is for every leader of our house team, not agencies.
+export const teamTabsFor = (owner, house = false) => TEAM_TABS.filter(([k]) => (k !== 'pays' || owner) && (k !== 'recruit' || house))
 // P1187: a team can have several Team Leaders. The owner (who owns / pays for the team) is always one; a server from
 // before migration 342 sends no owner flags, so the page's leader is the owner there.
 export const isOwnerView = d => d?.owner !== false
@@ -289,6 +296,7 @@ export const leaderWord = (a, house) => (!a?.leader ? null : isOwnerRow(a) && !h
 export function teamTabFor(q) {
   if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
   if (q === 'billing' || q === 'pays') return { tab: 'pays' }
+  if (q === 'recruiting' || q === 'recruit' || q === 'applications') return { tab: 'recruit' }
   if (q === 'invite') return { tab: 'agents', open: 'invite' }
   if (q === 'live' || q === 'settings') return { tab: 'agents', open: 'settings' }
   return { tab: 'agents' }

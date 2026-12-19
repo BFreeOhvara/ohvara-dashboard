@@ -4,7 +4,7 @@
 import { money, dayOf, draftOf, draftWords } from './parse.js'
 import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
-import { nameNoteText } from './pure.js'
+import { nameNoteText, recruitText } from './pure.js'
 import { runReports, checkUnnamed, refreshBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 
@@ -158,11 +158,26 @@ export async function sweep() {
     // P1205: a name changed → the leaderboard posts already out get the new name too (edited in place)
     if (renamed) await refreshBoards().catch(e => note(e, 'board rename'))
     await postNameNotes()
+    await postRecruits()
     await runReports().catch(e => note(e, 'reports'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))
     health.last_sweep_at = new Date().toISOString()
     await rpc('team_bot_state_put', { p_key: 'heartbeat', p_value: { at: new Date().toISOString(), whatsapp: health.whatsapp } })
   } catch (e) { note(e, 'sweep') }
+}
+
+// P1210: new applications from saintimperialgroup.com → one line each in leaders-chat. Any that didn't post go back
+// for next minute (the portal bell + push already went to every Team Leader).
+export async function postRecruits() {
+  const rows = await rpc('team_bot_recruits_take', {}).catch(e => { note(e, 'recruits'); return [] })
+  const list = Array.isArray(rows) ? rows : []
+  for (let i = 0; i < list.length; i++) {
+    try { await discord.leaders(recruitText(list[i])) } catch (e) {
+      note(e, 'recruit post')
+      await rpc('team_bot_recruits_back', { p_ids: list.slice(i).map(a => a.id) }).catch(() => {})
+      return
+    }
+  }
 }
 
 // P1196: names saved on the /name page → one line each in leaders-chat. Any that didn't post go back for next minute.

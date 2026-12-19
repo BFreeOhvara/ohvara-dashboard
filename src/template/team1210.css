@@ -1,0 +1,71 @@
+/* P1210 — Team page: Recruiting tab (applications from saintimperialgroup.com) + WhatsApp team roster. Tokens only. */
+.t1210-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Recruiting */
+.t1210-stages { margin: 4px 0 10px; }
+.t1210-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.t1210-f { width: 190px; }
+.t1210-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.t1210-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--ov-line); border-radius: 14px; background: color-mix(in srgb, var(--ov-hi) 2%, transparent); min-width: 0; }
+.t1210-card.is-new { border-color: color-mix(in srgb, var(--ov-warn) 40%, var(--ov-line)); }
+.t1210-card.is-not_fit { opacity: .72; }
+.t1210-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.t1210-who { min-width: 0; }
+.t1210-who b { display: block; font-size: 14.5px; font-weight: 600; color: var(--ov-hi); overflow-wrap: anywhere; }
+.t1210-who small { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ov-mute); }
+.t1210-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
+.t1210-reach { display: flex; flex-wrap: wrap; gap: 6px; }
+.t1210-reach .fx-pillbtn { height: 34px; padding: 0 12px; text-decoration: none; min-width: 0; }
+.t1210-mail span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.t1210-src { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--ov-mute); overflow-wrap: anywhere; }
+.t1210-note { margin: 0; font-size: 13px; color: var(--ov-hi); overflow-wrap: anywhere; }
+.t1210-work { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.t1210-stage { width: 170px; }
+.t1210-assign { width: 210px; }
+.t1210-invite { height: 38px; }
+.t1210-mine { margin: -4px 0 0; font-size: 11.5px; color: var(--ov-mute); }
+.t1210-addnote { display: flex; align-items: center; gap: 8px; color: var(--ov-mute); }
+.t1210-addnote .tp-input { flex: 1; min-width: 0; height: 36px; }
+.t1210-addnote .fx-pillbtn { height: 34px; padding: 0 12px; flex: none; }
+.t1210-log summary { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ov-mute); cursor: pointer; }
+.t1210-log ol { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.t1210-log li { display: flex; gap: 10px; font-size: 12.5px; color: var(--ov-hi); }
+.t1210-log li small { flex: none; color: var(--ov-mute); font-size: 11.5px; }
+
+/* WhatsApp team */
+.t1210-missing { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; color: var(--ov-hi);
+  background: var(--ov-warn-tint); border: 1px solid color-mix(in srgb, var(--ov-warn) 30%, transparent); }
+.t1210-missing b { font-weight: 600; }
+.t1210-missing a { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 2px; }
+.t1210-wa-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; text-align: left; }
+.t1210-wa-who b { font-size: 13.5px; font-weight: 600; color: var(--ov-hi); }
+.t1210-wa-who small { flex-basis: 100%; font-size: 11.5px; color: var(--ov-mute); font-weight: 400; }
+.t1210-wa-table td, .t1210-wa-table th { vertical-align: middle; }
+.t1210-wa-table td b, .t1210-wa-nums dd b { display: block; }
+.t1210-wa-table td small, .t1210-wa-nums dd small { display: block; font-size: 11px; color: var(--ov-mute); }
+.t1210-wa-table td small::after, .t1210-wa-nums dd small::after { content: ' deals'; font-family: inherit; }
+.t1210-wa-when { white-space: nowrap; color: var(--ov-mute); font-size: 12px; }
+.t1210-wa-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.t1210-wa-acts .fx-pillbtn { height: 32px; padding: 0 10px; white-space: nowrap; }
+.t1210-nameform { min-width: 240px; }
+.t1210-wa-cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.t1210-wa-cards li { display: flex; flex-direction: column; gap: 8px; padding: 12px 4px; }
+.t1210-wa-cards li + li { border-top: 1px solid var(--ov-line); }
+.t1210-wa-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.t1210-wa-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.t1210-wa-nums div { padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--ov-hi) 4%, transparent); min-width: 0; }
+.t1210-wa-nums dt { font-size: 11px; color: var(--ov-mute); }
+.t1210-wa-nums dd { margin: 2px 0 0; font-size: 13px; }
+.t1210-wa-last { font-size: 11.5px; color: var(--ov-mute); }
+.t1210-wa-cards .t1210-wa-acts { justify-content: flex-start; }
+
+@media (max-width: 640px) {
+  .t1210-f { width: calc(50% - 4px); }
+  .t1210-f:last-child { width: 100%; }
+  .t1210-top { flex-wrap: wrap; }
+  .t1210-chips { width: 100%; justify-content: flex-start; padding-left: 42px; }
+  .t1210-stage, .t1210-assign { width: calc(50% - 4px); }
+  .t1210-invite { width: 100%; justify-content: center; }
+  .t1210-mail span { max-width: 180px; }
+  .t1210-nameform { min-width: 0; width: 100%; }
+}

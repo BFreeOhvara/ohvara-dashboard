@@ -19,6 +19,9 @@ import MemberTeam from './Team1183'
 import TeamJoinLink from './TeamJoinLink1184'
 import TeamWins from './TeamWins1188'
 import { withSellers } from '../lib/team1183.js'
+import Recruiting from './Recruiting1210'
+import { useRecruits } from './useRecruits1210'
+import WaTeam from './WaTeam1210'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -157,7 +160,9 @@ function TeamBody({ page, phone }) {
 
   const house = d.team.kind === 'house'
   const owner = isOwnerView(d)
-  const tabs = teamTabsFor(owner)
+  const tabs = teamTabsFor(owner, house)
+  // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
+  const rec = useRecruits(api, house)
   const tab = tabs.some(([k]) => k === tabPick) ? tabPick : 'agents'
   const agents = withLive(d.agents || [], live)
   // P1169: one colour per person (the profile's saved avatar_color), the same here as everywhere else.
@@ -250,7 +255,7 @@ function TeamBody({ page, phone }) {
       )}
 
       <PillTabs label="Team" className="fx-ptabs t65-tabs" itemClass="fx-ptab" value={tab} onChange={setTab}
-        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null) }))} />
+        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new` } : null) }))} />
 
       {tab === 'agents' && (
         <section className="fx-tile t59-sec t59-agents" aria-labelledby="t59-agents-h" data-tab="agents">
@@ -285,6 +290,8 @@ function TeamBody({ page, phone }) {
         </section>
       )}
       {/* P1184: the team's permanent sign-up link (Copy, QR, On / Off, Make a new link). */}
+      {/* P1210: everyone in the team WhatsApp, account or not, with their AP and who still needs a name. */}
+      {tab === 'agents' && house && <WaTeam api={api} real={page.real} phone={phone} onChange={refresh} />}
       {tab === 'agents' && <TeamJoinLink api={api} real={page.real} />}
 
       {tab === 'board' && (
@@ -317,6 +324,8 @@ function TeamBody({ page, phone }) {
       )}
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
       {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
+
+      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">

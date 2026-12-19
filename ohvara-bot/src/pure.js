@@ -119,6 +119,21 @@ export function nameNoteText(n = {}) {
   return `New name saved: ${name}, ${num(n.ends)}`
 }
 
+// P1210: a new application from saintimperialgroup.com → one line in #leaders-chat. Name, state, path, licensed, ad
+// source only: never the phone or email (those stay in the portal's Recruiting tab).
+const PATH_WORD = { licensed: 'Licensed', getting_licensed: 'Getting licensed', team: 'Leads a team' }
+const md = v => String(v ?? '').replace(/[\\*_~`|>#[\]()]/g, ' ').replace(/\s+/g, ' ').trim()
+export function recruitText(a = {}) {
+  const name = md(a.name).slice(0, 80) || 'Someone'
+  const st = /^[A-Z]{2}$/.test(String(a.state || '')) ? ` (${a.state})` : ''
+  const path = PATH_WORD[a.path] || (a.licensed ? 'Licensed' : 'Getting licensed')
+  const lic = a.path === 'team' ? (a.licensed ? ' · licensed' : '') : ''
+  const src = md(a.source).slice(0, 60)
+  const camp = md(a.campaign).slice(0, 60)
+  const from = src ? ` · from ${src}${camp ? ` (${camp})` : ''}` : ''
+  return `📥 **New applicant:** ${name}${st} · ${path}${lic}${from}. In the portal: Team › Recruiting.`
+}
+
 export function nameReply(r) {
   if (!r) return null
   if (r.state === 'saved') {

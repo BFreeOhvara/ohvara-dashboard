@@ -31,3 +31,15 @@ test('WhatsApp sender and message', () => {
   assert.equal(readMessage({ ...base, key: { ...base.key, fromMe: true }, message: { conversation: 'x' } }).kind, 'skip')
   assert.equal(readMessage({ ...base, message: { stickerMessage: {} } }).kind, 'skip')
 })
+
+// P1210: new applicant → one line in #leaders-chat, never the phone or email.
+import { recruitText } from '../src/pure.js'
+test('recruitText: name, state, path, source; no phone / email; markdown made safe', () => {
+  assert.equal(recruitText({ name: 'Maria Lopez', state: 'TX', path: 'getting_licensed', licensed: false, source: 'facebook', campaign: 'dec-recruit', phone: '+15125550101', email: 'm@x.co' }),
+    '📥 **New applicant:** Maria Lopez (TX) · Getting licensed · from facebook (dec-recruit). In the portal: Team › Recruiting.')
+  assert.equal(recruitText({ name: 'Tom *Team*', state: 'FL', path: 'team', licensed: true }),
+    '📥 **New applicant:** Tom Team (FL) · Leads a team · licensed. In the portal: Team › Recruiting.')
+  assert.equal(recruitText({ name: 'Al B', licensed: true }), '📥 **New applicant:** Al B · Licensed. In the portal: Team › Recruiting.')
+  const t = recruitText({ name: 'X Y', phone: '+15125550101', email: 'x@y.co', source: '/leaders' })
+  assert.ok(!t.includes('5550101') && !t.includes('@'))
+})
