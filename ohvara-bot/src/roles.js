@@ -9,6 +9,7 @@
 //              Manage Messages + Pin Messages in `mm`, and swaps the listed roles' slots into `order` (other roles stay
 //              put). Then reads everything back into `check`.
 //   * edits  — [{channel, id, content?, embeds?}]: edit our posts in place once each, read back into edits_done.
+//   * grant  — {grant:{role:<id>, add:'MANAGE_ROLES'}}: adds that one permission to a role below the bot (once).
 //   * undo   — {undo:true}: deletes the Senior Agent role (and so every overwrite of it).
 //   Any failure sets paused:true (nothing more is tried until paused is cleared).
 import { rpc } from './services.js'
@@ -124,7 +125,11 @@ async function checkAll(client, seniorId) {
   const order = roles.sort((a, b) => b.position - a.position).map(r => `${r.position} ${r.name}${r.managed ? ' (bot)' : ''}`)
   // Discord's rule: a member can give/take a role only if it sits below their own top role.
   const can = roles.filter(r => r.id !== gid && !r.managed).map(r => ({ name: r.name, senior_can_give: r.position < senior.position }))
-  return { at: iso(Date.now()), senior: short(senior), base: String(base),
+  const ob = await rest.get(`/guilds/${gid}/onboarding`).catch(e => ({ error: e.status || e.message }))
+  const ids = new Set(roles.map(r => r.id))
+  const onboarding = ob.error ? ob : { enabled: ob.enabled, prompts: (ob.prompts || []).map(p => ({ title: p.title,
+    options: (p.options || []).map(o => ({ title: o.title, roles: (o.role_ids || []).map(id => ids.has(id) ? roles.find(r => r.id === id).name : `missing ${id}`) })) })) }
+  return { at: iso(Date.now()), senior: short(senior), base: String(base), onboarding,
     base_has: Object.fromEntries(Object.entries(P).map(([k, v]) => [k, has(base, v)])), order, can, per }
 }
 
@@ -191,6 +196,13 @@ export async function rolesTick(client) {
     if (st.go && !st.applied?.done && !st.paused) {
       const applied = { ...(await applyGo(client, st)), done: true }
       st = { ...(await get()), applied, recheck: true }; await put(st)
+    }
+    if (st.grant && !st.granted) {
+      const gid = env('DISCORD_GUILD_ID'), r = (await client.rest.get(`/guilds/${gid}/roles`)).find(x => x.id === st.grant.role)
+      const bit = P[st.grant.add]
+      if (!r || !bit || bit & NEVER) throw new Error('grant: bad role or permission')
+      const after = await client.rest.patch(`/guilds/${gid}/roles/${r.id}`, { body: { permissions: String(BigInt(r.permissions) | bit) }, reason: 'P1218 grant' })
+      st = { ...(await get()), granted: { at: iso(Date.now()), role: r.name, before: r.permissions, after: after.permissions }, recheck: true }; await put(st)
     }
     if (st.recheck && st.applied?.senior) { st = { ...(await get()), check: await checkAll(client, st.applied.senior), recheck: false }; await put(st) }
     const edited = st.edits?.length ? await applyEdits(client, st) : 0
