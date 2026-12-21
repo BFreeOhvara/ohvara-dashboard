@@ -6,41 +6,7 @@
 // BARE ("$1,440" with no AP or monthly word): opts.bare = 'ap' (default: it's the AP), 'monthly' (×12) or 'skip'.
 // A post that says "/mo", "monthly" or "a month" anywhere (and no AP word) makes its bare amounts monthly (×12).
 
-export const CARRIERS = [
-  ['Mutual of Omaha', /\b(mutual\s*of\s*omaha|m\.?o\.?o\b|moo\b|omaha)\b/i],
-  ['Americo', /\bamerico\b/i],
-  ['American Amicable', /\b(american\s*amicable|amam|am\s*am)\b/i],
-  ['Aetna', /\b(cvs\s*\/?\s*aetna|aetna|accendo)\b/i],
-  ['Transamerica', /\b(transamerica|trans\s*america|trans|ta)\b/i],
-  ['Corebridge', /\b(corebridge|aig)\b/i],
-  ['Foresters', /\bforesters?\b/i],
-  ['Royal Neighbors', /\b(royal\s*neighbors?|rna)\b/i],
-  ['Gerber', /\bgerber\b/i],
-  ['Prosperity', /\bprosperity\b/i],
-  ['Liberty Bankers', /\b(liberty\s*bankers|lbl)\b/i],
-  ['Ethos', /\bethos\b/i],
-  ['F&G', /\b(f\s*&\s*g|fidelity\s*(&|and)\s*guaranty)\b/i],
-  ['National Life', /\b(national\s*life|nlg)\b/i],
-  ['John Hancock', /\b(john\s*hancock|hancock)\b/i],
-  ['Banner', /\bbanner\b/i],
-  ['Lincoln', /\blincoln\b/i],
-  ['SBLI', /\bsbli\b/i],
-  ['Baltimore Life', /\bbaltimore\s*life\b/i],
-  ['Assurity', /\bassurity\b/i],
-  ['CICA', /\bcica\b/i],
-  ['Polish Falcons', /\bpolish\s*falcons?\b/i],
-  ['Instabrain', /\binstabrain\b/i],
-  ['GTL', /\b(gtl|guarantee\s*trust)\b/i],
-  ['Sentinel', /\bsentinel\b/i],
-  ['Fidelity Life', /\bfidelity\s*life\b/i],
-  ['Protective', /\bprotective\b/i],
-  ['Securian', /\bsecurian\b/i],
-  ['Kansas City Life', /\b(kansas\s*city\s*life|kcl)\b/i],
-  ['Senior Life', /\bsenior\s*life\b/i],
-  ['UHL', /\b(uhl|united\s*home\s*life)\b/i],
-  ['Columbian', /\bcolumbian\b/i],
-  ['Great Western', /\bgreat\s*western\b/i],
-]
+import { findCarrier } from './carriers.js'
 
 export const PRODUCTS = [
   ['Final expense', /\b(final\s*expense|fex|f\.?e\.?|burial)\b/i],
@@ -111,7 +77,8 @@ export function parseDeals(raw, opts = {}) {
   if (RECAP.test(text) && !/\b(sold|closed)\b/i.test(text)) return []
   const found = amounts(text, opts)
   if (found.length === 0) return []
-  const anyCarrier = find(CARRIERS, text)
+  const carrierIn = t => findCarrier(t, opts.aliases)?.name ?? null
+  const anyCarrier = carrierIn(text)
   const anyProduct = find(PRODUCTS, text.replace(AMOUNT, m => m.replace(/\bmp\b/gi, '')))
   // a plain dollar amount alone (no AP/monthly word, no carrier, no deal word) is chatter: "who owes me $20"
   const strong = found.some(f => f.kind === 'ap' && /a\.?p|annual/i.test(text)) || found.some(f => f.kind === 'monthly')
@@ -138,7 +105,7 @@ export function parseDeals(raw, opts = {}) {
       const seg = inside.length === 1 ? text.slice(a, b) : fwd
       const noQ = s => s.replace(AMOUNT, m => m.replace(/\bmp\b/gi, ''))
       deals.push({
-        carrier: find(CARRIERS, seg) || (inside.length > 1 ? find(CARRIERS, back) : null),
+        carrier: carrierIn(seg) || (inside.length > 1 ? carrierIn(back) : null),
         product: find(PRODUCTS, noQ(seg)) || (inside.length > 1 ? find(PRODUCTS, noQ(back)) : null),
         ap: f.ap,
       })
@@ -207,17 +174,17 @@ export function readPostRules(raw, opts = {}) {
   if (!text) return { status: 'none', deals: [] }
   if (NOT_APPROVED.test(text)) return { status: 'not_approved', deals: [] }
   const tot = totalAp(text)
-  const found = tot ? [{ carrier: find(CARRIERS, text), ap: tot }] : parseDeals(raw, opts).map(({ carrier, ap }) => ({ carrier, ap }))
+  const found = tot ? [{ carrier: findCarrier(text, opts.aliases)?.name ?? null, ap: tot }] : parseDeals(raw, opts).map(({ carrier, ap }) => ({ carrier, ap }))
   if (!found.length) return { status: 'none', deals: [] }
   const draft = draftOf(text, opts.postedAt ?? Date.now())
   return { status: 'approved', deals: found.map(d => ({ ...d, draft })) }
 }
 
 // A carrier as the agent wrote it ("trans", "Moo", "Ethos") → our name for it; unknown names are kept as written.
-export function carrierName(s) {
+export function carrierName(s, aliases) {
   const t = String(s || '').trim()
   if (!t) return null
-  return find(CARRIERS, t) || t.slice(0, 60)
+  return findCarrier(t, aliases)?.name || t.slice(0, 60)
 }
 
 // What the Discord #wins line says: "🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3"

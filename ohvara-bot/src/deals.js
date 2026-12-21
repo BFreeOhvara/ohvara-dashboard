@@ -4,14 +4,16 @@
 import { money, dayOf, draftOf, draftWords } from './parse.js'
 import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
+import { findCarrier, aliasKey, aliasesNow, loadAliases, teach, unteach } from './carriers.js'
 import { nameNoteText, recruitText, callText } from './pure.js'
 import { runReports, checkUnnamed, refreshBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 
-export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', last_message_at: null, last_deal_at: null, last_sweep_at: null, reports: null, brand: 'starting', errors: 0, last_error: null }
+export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', carriers: null, last_message_at: null, last_deal_at: null, last_sweep_at: null, reports: null, brand: 'starting', errors: 0, last_error: null }
 
-// The leaders' "Needs a draft date" message with buttons. discordBot.js fills these in once Discord is ready; until then
-// (or if the bot can't post in the leaders channel) a plain message goes by webhook instead.
+// The leaders' "Needs a draft date" / "Needs a carrier" message with buttons: send(text, msg, ui) → { channel, id };
+// edit(ref, text, msg | null, ui) (null = no buttons). ui: see uiOf. discordBot.js fills these in once Discord is ready;
+// until then (or if the bot can't post in the leaders channel) a plain message goes by webhook instead.
 export const confirmUI = { send: null, edit: null }
 export const note = (e, where) => { health.errors++; health.last_error = `${new Date().toISOString()} ${where}: ${String(e?.message || e).slice(0, 200)}`; console.error(where, e?.message || e) }
 
@@ -44,9 +46,22 @@ export async function toDiscord(rows) {
   return touched
 }
 
+// One thing at a time per WhatsApp post (an edit and a leader's button, or two leaders at once).
+const queues = new Map()
+function inTurn(msg, fn) {
+  const run = (queues.get(msg) || Promise.resolve()).then(fn, fn)
+  const tail = run.catch(() => {})
+  queues.set(msg, tail)
+  tail.then(() => { if (queues.get(msg) === tail) queues.delete(msg) })
+  return run
+}
+
 // One WhatsApp post (or its edit / delete) → Ohvara → Discord. Only approved deals with a draft date are counted; an
 // approved deal with no date and no IMM waits for a leader ("confirm:<msg id>" in the bot state holds it, no client info).
-export async function handle(item, sender, senderName, opts = {}) {
+// P1222: a deal whose carrier can't be read still counts; the leaders get "Needs a carrier" and the card is edited once
+// one picks it. Both missing = one message.
+export const handle = (item, sender, senderName, opts = {}) => inTurn(item.id, () => handleOne(item, sender, senderName, opts))
+async function handleOne(item, sender, senderName, opts) {
   health.last_message_at = new Date(item.at).toISOString()
   if (item.kind === 'delete') {
     const rows = await rpc('team_win_revoke', { p_msg: item.id })
@@ -54,16 +69,36 @@ export async function handle(item, sender, senderName, opts = {}) {
     await toDiscord(rows)
     return
   }
-  const read = await readPost(item.text, { ...opts, postedAt: item.at, onError: e => note(e, 'ai') })
+  const read = await readPost(item.text, { aliases: aliasesNow(), ...opts, postedAt: item.at, onError: e => note(e, 'ai') })
   // a fresh post that isn't an approved deal is skipped without a call; an edit still syncs (it may take deals away)
   if (item.kind === 'post' && read.deals.length === 0) return
-  const ready = read.deals.filter(d => d.draft)
-  const waiting = read.deals.filter(d => !d.draft)
-  const deals = [...ready, ...waiting]                     // dated first, so confirming later only adds at the end
+  const prev = await rpc('team_bot_state_get', { p_key: 'confirm:' + item.id })
+  if (item.kind === 'post' && prev) return                  // WhatsApp re-sent a post the leaders already have
+  const found = keepFixes(read.deals, prev)
+  const ready = found.filter(d => d.draft)
+  const deals = [...ready, ...found.filter(d => !d.draft)] // dated first, so confirming later only adds at the end
   if (ready.length || item.kind === 'edit') await sync(item.id, sender, senderName, item.at, ready)
-  if (waiting.length) await askLeaders({ msg: item.id, sender, sender_name: senderName || null, posted_at: new Date(item.at).toISOString(), deals, name: await nameOf(sender, senderName) })
-  else await closeConfirm(item.id, '✏️ The agent edited the post. ' + (ready.length ? 'Counted with its draft date.' : 'Nothing to count now.'))
   if (ready.length) health.last_deal_at = new Date().toISOString()
+  const st = { msg: item.id, sender, sender_name: senderName || null, posted_at: new Date(item.at).toISOString(), deals }
+  if (isOpen(st)) await askLeaders({ ...st, name: await nameOf(sender, senderName) }, prev)
+  else if (prev && !prev.open && deals.some(d => d.carrier_by)) await show({ ...prev, deals, closed: false })
+  else await closeConfirm(item.id, '✏️ The agent edited the post. ' + (ready.length ? 'Counted with its draft date.' : 'Nothing to count now.'))
+}
+
+// An edited post keeps what a leader already filled in for the same deal (same AP), unless the post now says it itself.
+export function keepFixes(deals, prev) {
+  const old = [...(prev?.deals || [])]
+  return deals.map(d => {
+    const i = old.findIndex(o => o.ap === d.ap)
+    if (i < 0) return d
+    const [o] = old.splice(i, 1)
+    return {
+      ...d,
+      ...(!d.draft && o.draft_by ? { draft: o.draft, draft_by: o.draft_by } : {}),
+      ...(o.carrier_by && (!d.carrier || d.carrier === o.carrier) ? { carrier: o.carrier, carrier_by: o.carrier_by, raw: o.raw } : {}),
+      ...(!d.carrier && o.no_carrier && (d.raw || null) === (o.raw || null) ? { no_carrier: true } : {}),
+    }
+  })
 }
 
 async function sync(msg, sender, senderName, at, deals) {
@@ -83,53 +118,167 @@ async function nameOf(sender, senderName) {
   return known || senderName || 'Someone'
 }
 
-function confirmText(st) {
-  const what = st.deals.filter(d => !d.draft).map(d => [money(d.ap) + ' AP', d.carrier].filter(Boolean).join(' · ')).join(' and ')
-  const day = new Date(Date.parse(st.posted_at)).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
-  return `🕓 **Needs a draft date:** ${st.name} posted ${what} on ${day} with no draft date and no IMM. Not counted yet.`
+// ── What a post still needs from the leaders ────────────────────────────────────────────────────────────────────────
+// State 'confirm:<msg>': { msg, sender, sender_name, posted_at, name, open, discord, head, log, redo?,
+//   deals: [{ ap, carrier, draft, raw?, draft_by?, carrier_by?, no_carrier? }] }. raw = the carrier word nobody could read
+// (only that word; never the post). head = the question as first asked; log = what the leaders did since.
+const needsDraft = st => st.deals.some(d => !d.draft)
+const carrierAt = st => (st.redo != null ? st.redo : st.deals.findIndex(d => !d.carrier && !d.no_carrier))
+const isOpen = st => needsDraft(st) || carrierAt(st) >= 0
+// Which buttons the message shows: draft (with the post day), carrier (which deal), change (a carrier a leader picked).
+export function uiOf(st) {
+  const carrier = carrierAt(st)
+  return { day: dayOf(Date.parse(st.posted_at)), draft: needsDraft(st), carrier: carrier >= 0 ? carrier : null,
+    change: carrier >= 0 ? null : (i => (i >= 0 ? i : null))(st.deals.findLastIndex(d => d.carrier_by)) }
 }
+const quoted = raw => `"${String(raw).replace(/[\\*_~`|>@#]/g, m => '\\' + m)}"`
+const wrote = (st, d) => (d.raw ? `they wrote ${quoted(d.raw)}` : st.saved ? 'the post\'s words aren\'t saved, so check it in WhatsApp' : 'the post doesn\'t name one I can read')
 
-async function askLeaders(st) {
-  const key = 'confirm:' + st.msg
-  const prev = (await rpc('team_bot_state_get', { p_key: key }).catch(() => null)) || {}
-  const next = { ...st, open: true, discord: prev.discord || null }
-  const text = confirmText(next)
+function confirmText(st) {
+  const day = new Date(Date.parse(st.posted_at)).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+  const at = carrierAt(st); const c = at >= 0 ? st.deals[at] : null
+  if (needsDraft(st)) {
+    const what = st.deals.filter(d => !d.draft).map(d => [money(d.ap) + ' AP', d.carrier].filter(Boolean).join(' · ')).join(' and ')
+    return `🕓 **Needs a draft date${c ? ' and a carrier' : ''}:** ${st.name} posted ${what} on ${day} with no draft date and no IMM. Not counted yet.` +
+      (c ? `\nCarrier for ${money(c.ap)} AP: ${wrote(st, c)}.` : '')
+  }
+  return `🏷️ **Needs a carrier:** ${st.name} posted ${[money(c.ap) + ' AP', draftWords(c.draft)].filter(Boolean).join(' · ')} on ${day}: ${wrote(st, c)}. It's counted; the card shows no carrier until you pick one.`
+}
+function textOf(st) {
+  const at = carrierAt(st); const c = at >= 0 ? st.deals[at] : null
+  const left = !st.log?.length ? null : st.redo != null ? `Pick the right carrier for ${money(c.ap)} AP.`
+    : [needsDraft(st) ? 'a draft date' : null, c ? `a carrier for ${money(c.ap)} AP (${wrote(st, c)})` : null].filter(Boolean).join(' and ')
+  return [st.head, ...(st.log || []), left && (st.redo != null ? left : `Still needs ${left}.`)].filter(Boolean).join('\n')
+}
+const HOW = 'Ask them to edit the post with what\'s missing: the draft date (like 1/3) or IMM, and the carrier.'
+
+async function askLeaders(st, prev) {
+  const next = { ...st, open: true, discord: prev?.discord || null, log: [] }
+  next.head = confirmText(next)
   try {
-    if (prev.discord && confirmUI.edit) await confirmUI.edit(prev.discord, text, st.msg, dayOf(Date.parse(st.posted_at)))
-    else if (!prev.open && confirmUI.send) next.discord = await confirmUI.send(text, st.msg, dayOf(Date.parse(st.posted_at)))
-    else if (!prev.open) await discord.leaders(`${text}\nAsk them to edit the post with the draft date (like 1/3) or IMM.`)
+    if (prev?.discord && confirmUI.edit) await confirmUI.edit(prev.discord, next.head, st.msg, uiOf(next))
+    else if (!prev?.open && confirmUI.send) next.discord = await confirmUI.send(next.head, st.msg, uiOf(next))
+    else if (!prev?.open) await discord.leaders(`${next.head}\n${HOW}`)
   } catch (e) {
     note(e, 'confirm ask')
-    if (!prev.open) await discord.leaders(`${text}\nAsk them to edit the post with the draft date (like 1/3) or IMM.`).catch(() => {})
+    if (!prev?.open) await discord.leaders(`${next.head}\n${HOW}`).catch(() => {})
   }
-  await rpc('team_bot_state_put', { p_key: key, p_value: next })
+  await rpc('team_bot_state_put', { p_key: 'confirm:' + st.msg, p_value: next })
+}
+// Save the state and bring its message in leaders-chat in line.
+async function show(st) {
+  await rpc('team_bot_state_put', { p_key: 'confirm:' + st.msg, p_value: st })
+  if (st.discord && confirmUI.edit) await confirmUI.edit(st.discord, textOf(st), st.msg, uiOf(st)).catch(e => note(e, 'confirm show'))
 }
 
 async function closeConfirm(msg, why) {
   const key = 'confirm:' + msg
   const st = await rpc('team_bot_state_get', { p_key: key }).catch(() => null)
-  if (!st?.open) return
-  await rpc('team_bot_state_put', { p_key: key, p_value: { ...st, open: false } })
-  if (st.discord && confirmUI.edit) await confirmUI.edit(st.discord, `${confirmText(st)}\n${why}`, null).catch(e => note(e, 'confirm close'))
+  if (!st || st.closed || (!st.open && !st.deals?.some(d => d.carrier_by))) return   // nothing on it to press
+  const next = { ...st, head: st.head || confirmText(st), open: false, closed: true, redo: null }
+  await rpc('team_bot_state_put', { p_key: key, p_value: next })
+  if (st.discord && confirmUI.edit) await confirmUI.edit(st.discord, [next.head, ...(next.log || []), why].join('\n'), null).catch(e => note(e, 'confirm close'))
 }
 
-// A leader pressed a button: 'imm' (drafts the day it was posted), 'date' (with the date they typed) or 'skip'.
-// → the line to show on the message, or { error } to show only to them.
-export async function confirmDeal(msg, choice, dateText, who) {
-  const key = 'confirm:' + msg
-  const st = await rpc('team_bot_state_get', { p_key: key })
-  if (!st?.open) return { error: 'Already handled.' }
-  if (choice === 'skip') {
-    await rpc('team_bot_state_put', { p_key: key, p_value: { ...st, open: false } })
-    return { line: `${confirmText(st)}\n🚫 Not counted (${who}).` }
-  }
+// After a leader's button: saved, and → { line, ui } for the message.
+async function answered(st, line) {
+  const next = { ...st, log: [...(st.log || []), line] }
+  next.open = isOpen(next)
+  await rpc('team_bot_state_put', { p_key: 'confirm:' + st.msg, p_value: next })
+  return { line: textOf(next), ui: uiOf(next) }
+}
+async function stateFor(msg) {
+  const st = await rpc('team_bot_state_get', { p_key: 'confirm:' + msg })
+  return st && !st.closed ? { ...st, head: st.head || (isOpen(st) ? confirmText(st) : '') } : null
+}
+const counted = st => st.deals.filter(d => d.draft)
+
+// A leader pressed a draft button: 'imm' (drafts the day it was posted), 'date' (with the date they typed) or 'skip'.
+// → { line, ui } to show on the message, or { error } to show only to them.
+export const confirmDeal = (msg, choice, dateText, who) => inTurn(msg, async () => {
+  const st = await stateFor(msg)
+  if (!st?.open || !needsDraft(st)) return { error: 'Already handled.' }
+  if (choice === 'skip') return answered({ ...st, redo: null, deals: counted(st) }, `🚫 Not counted (${who}).`)
   const draft = choice === 'imm' ? dayOf(Date.parse(st.posted_at)) : draftOf(dateText, Date.parse(st.posted_at))
   if (!draft) return { error: 'I couldn\'t read that date. Type it like 1/3.' }
-  const deals = st.deals.map(d => (d.draft ? d : { ...d, draft }))
+  const deals = st.deals.map(d => (d.draft ? d : { ...d, draft, draft_by: who }))
   await sync(st.msg, st.sender, st.sender_name, Date.parse(st.posted_at), deals)
-  await rpc('team_bot_state_put', { p_key: key, p_value: { ...st, deals, open: false } })
   health.last_deal_at = new Date().toISOString()
-  return { line: `${confirmText(st)}\n✅ Counted, ${draftWords(draft)} (${who}).` }
+  return answered({ ...st, deals }, `✅ Counted, ${draftWords(draft)} (${who}).`)
+})
+
+// P1222: a leader picked or typed the carrier for deal number `at` of the post (null = leave it blank). The win and its
+// card are updated in place, and the word the agent used is remembered for next time.
+export const confirmCarrier = (msg, at, typed, who) => inTurn(msg, async () => {
+  const st = await stateFor(msg)
+  if (!st || carrierAt(st) !== at) return { error: 'Already handled.' }
+  const deal = st.deals[at]
+  let name = null
+  if (typed != null) {
+    const t = String(typed).trim().replace(/\s+/g, ' ')
+    if (!/\p{L}{2,}/u.test(t) || t.length > 40 || /[<>@`]/.test(t)) return { error: 'Type the carrier\'s name, like Baltimore Life.' }
+    name = findCarrier(t, aliasesNow())?.name || t
+  }
+  // the same unread word on another deal in this post gets the same answer
+  const same = d => d === deal || (name && deal.raw && !d.carrier && d.raw && aliasKey(d.raw) === aliasKey(deal.raw))
+  const deals = st.deals.map(d => {
+    if (!same(d)) return d
+    const { no_carrier, carrier_by, ...rest } = d
+    return name ? { ...rest, carrier: name, carrier_by: who } : { ...rest, carrier: null, no_carrier: true }
+  })
+  if (deals.some((d, i) => d.draft && d.carrier !== st.deals[i].carrier)) await sync(st.msg, st.sender, st.sender_name, Date.parse(st.posted_at), counted({ deals }))
+  let taught = false
+  try {
+    if (name) taught = await teach(deal.raw, name, who)
+    else if (st.redo != null && deal.raw) await unteach(deal.raw)
+  } catch (e) { note(e, 'carrier word') }                      // the deal is fixed either way
+  return answered({ ...st, redo: null, deals }, name
+    ? `✅ Carrier: ${name} (${who}).${taught ? ` From now on I read ${quoted(deal.raw)} as ${name}.` : ''}`
+    : `➖ Carrier left blank (${who}).`)
+})
+
+// "Change carrier" on a message a leader already answered: ask again for that deal.
+export const reopenCarrier = (msg, at) => inTurn(msg, async () => {
+  const st = await stateFor(msg)
+  if (!st?.deals[at]?.carrier_by) return { error: 'This one can\'t be changed here any more.' }
+  const next = { ...st, redo: at, open: true }
+  await rpc('team_bot_state_put', { p_key: 'confirm:' + msg, p_value: next })
+  return { line: textOf(next), ui: uiOf(next) }
+})
+
+// P1222, once: wins already saved without a carrier. Bot state 'p1222_carriers' { go, fixes: { '<msg id>#<n>': carrier } }:
+// a deal in fixes gets that carrier and its card is edited; every other blank one is asked in leaders-chat (the bot
+// never saved the posts, so it can't read them again). Result: { done_at, fixed, asked, skipped } (win ids).
+let backfilled = false
+export async function backfillCarriers() {
+  if (backfilled || health.confirm_buttons === 'starting') return
+  const KEY = 'p1222_carriers'
+  const job = await rpc('team_bot_state_get', { p_key: KEY })
+  if (!job?.go || job.done_at) { backfilled = true; return }
+  const posts = new Map()
+  for (const w of (await rpc('team_bot_posted_wins', { p_team: TEAM(), p_days: 365 })) || []) {
+    const [, msg, n] = String(w.msg || '').match(/^(.+)#(\d+)$/) || []
+    if (msg) posts.set(msg, [...(posts.get(msg) || []), { ...w, n: Number(n) }])
+  }
+  const out = { fixed: [], asked: [], skipped: [] }
+  for (const [msg, wins] of posts) {
+    wins.sort((a, b) => a.n - b.n)
+    const blank = wins.filter(w => !w.carrier)
+    if (!blank.length) continue
+    // the whole post is sent back to Ohvara, so it must be all here: every deal of it live, in order, with its draft date
+    if (wins.some((w, i) => w.n !== i + 1 || !w.draft)) { out.skipped.push(...blank.map(w => w.id)); continue }
+    await inTurn(msg, async () => {
+      if (await rpc('team_bot_state_get', { p_key: 'confirm:' + msg }).then(s => s?.open)) return   // already asked
+      const deals = wins.map(w => ({ ap: Number(w.ap), carrier: w.carrier || job.fixes?.[w.msg] || null, draft: w.draft }))
+      const st = { msg, sender: wins[0].sender, sender_name: null, posted_at: wins[0].posted_at, name: wins[0].name, deals, saved: true }
+      if (blank.some(w => job.fixes?.[w.msg])) await sync(msg, st.sender, null, Date.parse(st.posted_at), deals)
+      if (isOpen(st)) await askLeaders(st, null)
+      for (const w of blank) (job.fixes?.[w.msg] ? out.fixed : out.asked).push(w.id)
+    })
+  }
+  await rpc('team_bot_state_put', { p_key: KEY, p_value: { ...job, ...out, done_at: new Date().toISOString() } })
+  backfilled = true
+  console.log(`P1222: ${out.fixed.length} blank carriers filled in, ${out.asked.length} asked in leaders-chat, ${out.skipped.length} skipped`)
 }
 
 // P1199: the old edited-in-place #leaderboard message is retired; the board is now posted daily / weekly / monthly
@@ -162,6 +311,8 @@ export async function sweep() {
     await postCalls()
     await runReports().catch(e => note(e, 'reports'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))
+    await loadAliases().then(a => { health.carriers = `${Object.keys(a).length} learned words` }).catch(e => note(e, 'carrier words'))
+    await backfillCarriers().catch(e => note(e, 'carrier backfill'))
     health.last_sweep_at = new Date().toISOString()
     await rpc('team_bot_state_put', { p_key: 'heartbeat', p_value: { at: new Date().toISOString(), whatsapp: health.whatsapp } })
   } catch (e) { note(e, 'sweep') }

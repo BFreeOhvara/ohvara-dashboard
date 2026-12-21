@@ -9,6 +9,11 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    monthly premiums with a Total line = total × 12. Draft date = a date in the post ("1/3") or IMM (the post day). An
    approved deal with no date and no IMM goes to #🤴-leaders-chat with buttons (Drafts IMM / Set draft date / Don't
    count) and isn't counted until a Leader picks. Client names and notes are never stored or forwarded.
+   **Carriers (P1222)** are read like a person would (Balt / Baltyyy = Baltimore Life; list + shorthand + typos in
+   `src/carriers.js`, the AI for the rest, never a guess: the word must be in the post). One it can't read still counts;
+   #🤴-leaders-chat gets "Needs a carrier" (pick / type / leave blank, and Change carrier after), the #wins card is
+   edited in place, and the agent's word is remembered (bot state `carrier_aliases`). No date and no carrier = one
+   message. Only that one word is ever shown or kept.
 3. **Ohvara**: each deal becomes a team win on the Team page (matched to the agent by their verified cell; leaders link
    any other WhatsApp name once). A portal Sold for the same AP within 24 h counts once.
 4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins. **Leaderboard (P1199)**:

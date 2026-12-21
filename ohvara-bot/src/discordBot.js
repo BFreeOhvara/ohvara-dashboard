@@ -1,10 +1,11 @@
 // P1188 — the Discord /role and /leader commands. Discord won't let a Leader give the Leader role (a role can't hand
 // out its own level), so this bot's role sits just above Leader with Manage Roles only, and does it for them.
 // Only members with the Leader role can use the commands. Every change is logged to #🤴-leaders-chat.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, PermissionFlagsBits, ModalBuilder, REST, Routes, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, MessageFlags, PermissionFlagsBits, ModalBuilder, REST, Routes, SlashCommandBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
 import { planRoles, roleCheck, TIERS, LEADER, NAME_PAGE } from './pure.js'
 import { discord, rpc, TEAM } from './services.js'
-import { health, confirmUI, confirmDeal } from './deals.js'
+import { health, confirmUI, confirmDeal, confirmCarrier, reopenCarrier } from './deals.js'
+import { PICKS } from './carriers.js'
 import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding, setAlerts, checkUnnamed } from './leaders.js'
 import { winsTick } from './wins.js'
 import { compTick } from './comp.js'
@@ -177,25 +178,32 @@ export async function startDiscordBot() {
     }
   })
 
-  // "Needs a draft date" buttons (only Leaders): drafts IMM, set a date, or don't count.
+  // "Needs a draft date" (dc|) and "Needs a carrier" (cc|) answers, Leaders only (admins too for the carrier).
   client.on('interactionCreate', async ix => {
-    const id = ix.isButton() || ix.isModalSubmit() ? ix.customId : ''
-    if (!id.startsWith('dc|') || ix.guildId !== guildId) return
-    const [, choice, msg] = id.split('|')
-    const say = content => ix.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {})
+    const id = ix.isButton() || ix.isModalSubmit() || ix.isStringSelectMenu() ? ix.customId : ''
+    if (!/^(dc|cc)\|/.test(id) || ix.guildId !== guildId) return
+    const [kind, choice, msg, n] = id.split('|')
+    const at = Number(n)
+    const say = content => (ix.deferred ? ix.followUp({ content, flags: MessageFlags.Ephemeral }) : ix.reply({ content, flags: MessageFlags.Ephemeral })).catch(() => {})
+    const ask = (title, customId, label, max) => ix.showModal(new ModalBuilder().setCustomId(customId).setTitle(title).addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('d').setLabel(label)
+        .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(max))))
     try {
       const member = await ix.guild.members.fetch(ix.user.id)
-      if (!member.roles.cache.some(r => canonical(r.name) === LEADER)) return say('Only Leaders can confirm deals.')
-      if (ix.isButton() && choice === 'date') {
-        return ix.showModal(new ModalBuilder().setCustomId(`dc|typed|${msg}`).setTitle('Draft date').addComponents(
-          new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('d').setLabel('Draft date (like 1/3)')
-            .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12))))
-      }
+      const allowed = kind === 'cc' ? isLeader(member) : member.roles.cache.some(r => canonical(r.name) === LEADER)
+      if (!allowed) return say('Only Leaders can confirm deals.')
+      if (ix.isButton() && kind === 'dc' && choice === 'date') return ask('Draft date', `dc|typed|${msg}`, 'Draft date (like 1/3)', 12)
+      if (ix.isButton() && kind === 'cc' && choice === 'type') return ask('Carrier', `cc|typed|${msg}|${n}`, 'Carrier (like Baltimore Life)', 40)
+      // saving takes a few calls: tell Discord right away, then fill the message in
+      const onMessage = !ix.isModalSubmit() || ix.isFromMessage()
+      if (onMessage) await ix.deferUpdate(); else await ix.deferReply({ flags: MessageFlags.Ephemeral })
       const typed = ix.isModalSubmit() ? ix.fields.getTextInputValue('d') : ''
-      const r = await confirmDeal(msg, choice === 'typed' ? 'date' : choice, typed, member.displayName)
-      if (r.error) return say(r.error)
-      if (ix.isModalSubmit() && !ix.isFromMessage()) return say(r.line)
-      await ix.update({ content: r.line, components: [], allowedMentions: { parse: [] } })
+      const by = member.displayName
+      const r = kind === 'dc' ? await confirmDeal(msg, choice === 'typed' ? 'date' : choice, typed, by)
+        : choice === 'again' ? await reopenCarrier(msg, at)
+          : await confirmCarrier(msg, at, choice === 'blank' ? null : choice === 'pick' ? ix.values[0] : typed, by)
+      if (r.error) return onMessage ? say(r.error) : ix.editReply({ content: r.error })
+      await ix.editReply({ content: r.line, components: onMessage ? confirmRows(msg, r.ui) : [], allowedMentions: { parse: [] } })
     } catch (e) {
       console.error('confirm button', e?.message)
       await say('That didn\'t work. Try again in a minute.')
@@ -247,6 +255,24 @@ export async function startDiscordBot() {
   return client
 }
 
+// The buttons under a "Needs a draft date" / "Needs a carrier" message. ui: { day, draft, carrier, change } (deals.js uiOf).
+export function confirmRows(msg, ui = {}) {
+  const button = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style)
+  const rows = []
+  if (ui.draft) rows.push(new ActionRowBuilder().addComponents(
+    button(`dc|imm|${msg}`, `Drafts IMM (${new Date(ui.day + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })})`, ButtonStyle.Success),
+    button(`dc|date|${msg}`, 'Set draft date', ButtonStyle.Primary),
+    button(`dc|skip|${msg}`, 'Don\'t count', ButtonStyle.Secondary)))
+  if (ui.carrier != null) rows.push(
+    new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`cc|pick|${msg}|${ui.carrier}`)
+      .setPlaceholder('Pick the carrier').addOptions(PICKS.map(c => ({ label: c, value: c })))),
+    new ActionRowBuilder().addComponents(
+      button(`cc|type|${msg}|${ui.carrier}`, 'Type another carrier', ButtonStyle.Primary),
+      button(`cc|blank|${msg}|${ui.carrier}`, 'Leave blank', ButtonStyle.Secondary)))
+  if (ui.change != null) rows.push(new ActionRowBuilder().addComponents(button(`cc|again|${msg}|${ui.change}`, 'Change carrier', ButtonStyle.Secondary)))
+  return rows
+}
+
 // The leaders channel is the one its webhook posts to. The bot needs View Channel + Send Messages there.
 async function setupConfirm(client) {
   const hook = (process.env.DISCORD_LEADERS_WEBHOOK || '').trim()
@@ -256,18 +282,14 @@ async function setupConfirm(client) {
   const me = channel?.guild?.members?.me
   const can = channel && me && channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])
   if (!can) { health.confirm_buttons = 'off: add the bot to the leaders channel (View Channel + Send Messages)'; return }
-  const row = (msg, day) => [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`dc|imm|${msg}`).setLabel(`Drafts IMM (${new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })})`).setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`dc|date|${msg}`).setLabel('Set draft date').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`dc|skip|${msg}`).setLabel('Don\'t count').setStyle(ButtonStyle.Secondary))]
-  confirmUI.send = async (text, msg, day) => {
-    const m = await channel.send({ content: text, components: row(msg, day), allowedMentions: { parse: [] } })
+  confirmUI.send = async (text, msg, ui) => {
+    const m = await channel.send({ content: text, components: confirmRows(msg, ui), allowedMentions: { parse: [] } })
     return { channel: channel.id, id: m.id }
   }
-  confirmUI.edit = async (ref, text, msg, day) => {
+  confirmUI.edit = async (ref, text, msg, ui) => {
     const ch = ref.channel === channel.id ? channel : await client.channels.fetch(ref.channel)
     const m = await ch.messages.fetch(ref.id)
-    await m.edit({ content: text, components: msg ? row(msg, day) : [], allowedMentions: { parse: [] } })
+    await m.edit({ content: text, components: msg ? confirmRows(msg, ui) : [], allowedMentions: { parse: [] } })
   }
   const addRow = sender => [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`nm|add|${sender}`).setLabel('Add name').setStyle(ButtonStyle.Primary).setEmoji('🪪'))]

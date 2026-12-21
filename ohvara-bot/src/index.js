@@ -6,6 +6,7 @@ import QRCode from 'qrcode'
 import { startWhatsApp, wa } from './whatsapp.js'
 import { startDiscordBot } from './discordBot.js'
 import { health, sweep, retireOldBoard } from './deals.js'
+import { loadAliases } from './carriers.js'
 import { nameHealth } from './names.js'
 
 const PORT = Number(process.env.PORT || 8080)
@@ -32,6 +33,7 @@ createServer(async (req, res) => {
   res.writeHead(404); res.end()
 }).listen(PORT, () => console.log(`health on :${PORT}`))
 
+await loadAliases().catch(e => console.error('carrier words', e.message))   // P1222: before the first post is read
 await startWhatsApp()
 await startDiscordBot().catch(e => console.error('discord bot', e.message))
 await retireOldBoard().catch(e => console.error('retire old board', e.message))   // P1199: once

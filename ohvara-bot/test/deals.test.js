@@ -27,9 +27,9 @@ beforeEach(() => {
       return json(body.p_deals.map((d, i) => {
         const id = `${body.p_msg}#${i + 1}`
         const old = db.wins[id]
-        const state = !old ? 'new' : old.ap === d.ap ? 'same' : 'changed'
+        const state = !old ? 'new' : old.ap === d.ap && old.carrier === d.carrier && old.draft === d.draft ? 'same' : 'changed'
         const sender = body.p_sender
-        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, name: 'Roos S.', ...d, sender, posted_at: body.p_posted_at,
+        db.wins[id] = { ...(old || { discord_state: 'pending' }), id, msg: id, name: 'Roos S.', ...d, sender, posted_at: body.p_posted_at,
           matched: sender === '+15125550111', named: !!db.named[sender], ends: sender.slice(-4) }
         return { ...db.wins[id], state }
       }))
@@ -378,3 +378,116 @@ test('P1196: Discord down → the name notes go back and post next minute', asyn
   assert.equal(discordCalls().filter(c => c[1].endsWith('/3/l') && /New name saved/.test(c[2].content)).length, 2)
   assert.deepEqual(db.notes, [])
 })
+
+// ── P1222: Needs a carrier ─────────────────────────────────────────────────────────────────────────────────────────
+const { confirmCarrier, reopenCarrier, confirmUI, backfillCarriers, health: botHealth } = await import('../src/deals.js')
+const { loadAliases } = await import('../src/carriers.js')
+const D = (amount, carrier_text, carrier, draft) => ({ amount, basis: 'annual', carrier_text, carrier, draft })
+const ai = (...deals) => ({ aiRead: async () => ({ kind: 'approved_deal', deals }) })
+const card = id => { const c = discordCalls().filter(x => x[0] === 'PATCH' && x[1].includes('/1/w/messages/')).at(-1); return c && field(c[2], id) }
+async function withAI(fn) {
+  const ui = []
+  process.env.ANTHROPIC_API_KEY = 'test'
+  confirmUI.send = async (text, msg, u) => { ui.push(['send', text, msg, u]); return { channel: 'c', id: 'd1' } }
+  confirmUI.edit = async (ref, text, msg, u) => { ui.push(['edit', text, msg, u]) }
+  await loadAliases({ force: true })
+  try { await fn(ui) } finally { delete process.env.ANTHROPIC_API_KEY; confirmUI.send = null; confirmUI.edit = null }
+}
+
+test('P1222: unreadable carrier → counted, card blank, leaders asked; a pick edits the card and teaches the word', () => withAI(async ui => {
+  await handle(post('C1', '$900 / Zephyrr / 1/4'), '+1', 'Selena', ai(D(900, 'Zephyrr', '', '1/4')))
+  assert.equal(db.wins['C1#1'].carrier, null, 'counted right away')
+  const first = discordCalls().find(c => c[0] === 'POST' && c[1].endsWith('/1/w'))
+  assert.equal(field(first[2], 'Carrier'), '')
+  assert.equal(ui.length, 1)
+  assert.match(ui[0][1], /Needs a carrier:\*\* Selena posted \$900 AP · drafts Jan 4 on .*they wrote "Zephyrr".*It's counted/)
+  assert.deepEqual([ui[0][3].draft, ui[0][3].carrier, ui[0][3].change], [false, 0, null])
+  const r = await confirmCarrier('C1', 0, 'Zephyr Life', 'Nate')
+  assert.match(r.line, /✅ Carrier: Zephyr Life \(Nate\)\. From now on I read "Zephyrr" as Zephyr Life\.$/)
+  assert.deepEqual([r.ui.carrier, r.ui.change], [null, 0])
+  assert.equal(card('Carrier'), 'Zephyr Life'); assert.equal(card('AP'), '$900')
+  assert.equal(discordCalls().filter(c => c[0] === 'POST' && c[1].endsWith('/1/w')).length, 1, 'edited in place, not re-posted')
+  assert.deepEqual(await confirmCarrier('C1', 0, 'Ethos', 'Lee'), { error: 'Already handled.' })
+  await handle(post('C2', '$700 / zephyr / 1/5'), '+1', 'Selena', ai(D(700, 'zephyr', '', '1/5')))
+  assert.equal(db.wins['C2#1'].carrier, 'Zephyr Life', 'reads it next time')
+  assert.equal(ui.length, 1, 'and asks nobody')
+}))
+
+test('P1222: a leader\'s typed slang is read too; junk is refused; a wrong pick can be changed or cleared', () => withAI(async () => {
+  await handle(post('C3', '$900 Qwerty 1/4'), '+1', 'Selena', ai(D(900, 'Qwerty', '', '1/4')))
+  assert.match((await confirmCarrier('C3', 0, '<@123>', 'Nate')).error, /Type the carrier/)
+  await confirmCarrier('C3', 0, 'balt', 'Nate')
+  assert.equal(db.wins['C3#1'].carrier, 'Baltimore Life')
+  const again = await reopenCarrier('C3', 0)
+  assert.equal(again.ui.carrier, 0); assert.match(again.line, /Pick the right carrier for \$900 AP/)
+  await confirmCarrier('C3', 0, 'Ethos', 'Nate')
+  assert.equal(db.wins['C3#1'].carrier, 'Ethos'); assert.equal(db.state.carrier_aliases.qwerty.carrier, 'Ethos', 're-taught')
+  await reopenCarrier('C3', 0)
+  const blank = await confirmCarrier('C3', 0, null, 'Nate')
+  assert.match(blank.line, /➖ Carrier left blank \(Nate\)/)
+  assert.equal(db.wins['C3#1'].carrier, null); assert.equal(db.state.carrier_aliases.qwerty, undefined, 'and forgotten')
+}))
+
+test('P1222: draft and carrier both missing → one message, either order; nothing counts until the date', () => withAI(async ui => {
+  await handle(post('C4', '$900 Qwerty'), '+1', 'Selena', ai(D(900, 'Qwerty', '', '')))
+  assert.equal(ui.length, 1)
+  assert.match(ui[0][1], /Needs a draft date and a carrier:.*Not counted yet\.\nCarrier for \$900 AP: they wrote "Qwerty"/)
+  assert.deepEqual([ui[0][3].draft, ui[0][3].carrier], [true, 0])
+  const r = await confirmCarrier('C4', 0, 'Ethos', 'Nate')
+  assert.equal(db.wins['C4#1'], undefined, 'still no date: not counted')
+  assert.match(r.line, /Still needs a draft date\.$/)
+  const d = await confirmDeal('C4', 'date', '1/3', 'Nate')
+  assert.equal(db.wins['C4#1'].carrier, 'Ethos'); assert.match(d.line, /✅ Counted, drafts Jan 3 \(Nate\)\.$/)
+  await handle(post('C5', '$800'), '+1', 'Selena', ai(D(800, '', '', '')))
+  await confirmDeal('C5', 'imm', '', 'Nate')
+  assert.equal(db.wins['C5#1'].carrier, null, 'date first: counted, carrier still open'); assert.equal(db.state['confirm:C5'].open, true)
+  const s = await confirmDeal('C5', 'skip', '', 'Nate')
+  assert.deepEqual(s, { error: 'Already handled.' }, 'can\'t un-count it from here')
+}))
+
+test('P1222: two deals, one blank: only that one is asked; same word twice is answered once', () => withAI(async ui => {
+  await handle(post('C6', 'x 1'), '+1', 'Selena', ai(D(804, 'Ethos', 'Ethos', '1/4'), D(900, 'Qwerty', '', '1/4')))
+  // the fake post text has to hold the words
+  assert.equal(ui.length, 1)
+  await handle(post('C7', '$804 Ethos 1/4, $900 Qwerty 1/4, $950 qwerty 1/4'), '+1', 'Selena',
+    ai(D(804, 'Ethos', 'Ethos', '1/4'), D(900, 'Qwerty', '', '1/4'), D(950, 'qwerty', '', '1/4')))
+  assert.equal(ui.at(-1)[3].carrier, 1)
+  const r = await confirmCarrier('C7', 1, 'Aetna', 'Nate')
+  assert.deepEqual([1, 2, 3].map(n => db.wins[`C7#${n}`].carrier), ['Ethos', 'Aetna', 'Aetna'])
+  assert.equal(r.ui.carrier, null)
+}))
+
+test('P1222: an edit keeps what the leader filled in; a post that names the carrier wins; a delete closes it', () => withAI(async ui => {
+  const edit = (id, text) => ({ kind: 'edit', id, text, at: Date.now() })
+  await handle(post('C8', '$900 Qwerty'), '+1', 'Selena', ai(D(900, 'Qwerty', '', '')))
+  await confirmDeal('C8', 'date', '1/3', 'Nate'); await confirmCarrier('C8', 0, 'Ethos', 'Nate')
+  await handle(edit('C8', '$900 Qwerty!!'), '+1', 'Selena', ai(D(900, 'Qwertyy', '', '')))
+  assert.equal(db.wins['C8#1'].carrier, 'Ethos'); assert.match(db.wins['C8#1'].draft, /-01-03$/)
+  await handle(post('C8', '$900 Qwerty'), '+1', 'Selena', ai(D(900, 'Qwerty', '', '')))   // WhatsApp re-sends it
+  assert.equal(db.wins['C8#1'].carrier, 'Ethos'); assert.equal(db.state['confirm:C8'].open, false)
+  await handle(post('C9', '$900 Uiop 1/4'), '+1', 'Selena', ai(D(900, 'Uiop', '', '1/4')))
+  await handle(edit('C9', '$900 Americo 1/4'), '+1', 'Selena', ai(D(900, 'Americo', 'Americo', '1/4')))
+  assert.equal(db.wins['C9#1'].carrier, 'Americo'); assert.equal(db.state['confirm:C9'].open, false)
+  assert.equal(ui.at(-1)[2], null, 'buttons gone')
+  await handle({ kind: 'delete', id: 'C8', at: Date.now() }, '+1', 'Selena')
+  assert.match(ui.at(-1)[1], /deleted this post/); assert.equal(ui.at(-1)[2], null)
+  assert.ok((await reopenCarrier('C8', 0)).error, 'a deleted post can\'t be brought back by a button')
+}))
+
+test('P1222: blank wins already saved: known ones fixed and their card edited, the rest asked once', () => withAI(async ui => {
+  const w = (id, carrier, extra) => { db.wins[id] = { id, msg: id, name: 'Selena L.', sender: '+1', ap: 1000, draft: '2026-12-21', carrier, posted_at: '2026-12-18T20:20:36Z', discord_state: 'posted', discord_message_id: 'm' + id, ...extra } }
+  w('S1#1', null, { ap: 3534.24 }); w('S2#1', null); w('S3#1', 'Ethos'); w('S4#2', null)      // S4#1 was deleted
+  w('S5#1', 'Ethos'); w('S5#2', null, { ap: 500 })
+  botHealth.confirm_buttons = 'ready'
+  db.state.p1222_carriers = { go: true, fixes: { 'S1#1': 'Baltimore Life' } }
+  await backfillCarriers()
+  assert.equal(db.wins['S1#1'].carrier, 'Baltimore Life'); assert.equal(card('Carrier'), 'Baltimore Life'); assert.equal(card('AP'), '$3,534.24')
+  assert.deepEqual(ui.map(u => u[2]), ['S2', 'S5']); assert.match(ui[0][1], /aren't saved, so check it in WhatsApp/)
+  assert.equal(ui[1][3].carrier, 1)
+  const { fixed, asked, skipped, done_at } = db.state.p1222_carriers
+  assert.deepEqual([fixed, asked, skipped], [['S1#1'], ['S2#1', 'S5#2'], ['S4#2']]); assert.ok(done_at)
+  assert.equal(db.wins['S5#1'].ap, 1000, 'the other deal in the post is untouched')
+  await confirmCarrier('S5', 1, 'Aetna', 'Nate')
+  assert.deepEqual([db.wins['S5#1'].carrier, db.wins['S5#2'].carrier], ['Ethos', 'Aetna'])
+  await backfillCarriers(); assert.equal(ui.length, 2, 'once')
+}))
