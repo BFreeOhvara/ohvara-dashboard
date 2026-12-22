@@ -19,6 +19,7 @@ const dayList = ahead => Array.from({ length: ahead ? 90 : 60 }, (_, i) => {
   const d = new Date(); d.setDate(d.getDate() + (ahead ? i : -i))
   return { value: ymd(d), label: i === 0 ? 'Today' : i === 1 ? (ahead ? 'Tomorrow' : 'Yesterday') : dayDate(d) }
 })
+const CHECK_DAYS = dayList(true).slice(0, 30).map(x => ({ ...x, label: `Check ${/^To/.test(x.label) ? x.label.toLowerCase() : x.label}` }))
 const COUNTS = ['off', 'watch', 'on']
 const firstOf = n => String(n || '').split(' ')[0]
 
@@ -75,8 +76,8 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
       <Person p={open} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <AddPerson open={sheet === 'add'} busy={busy} onClose={() => setSheet(null)} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the Tracker`)) setSheet(null) }} />
-      <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
-      {admin && <TrackerImport open={sheet === 'import'} people={d.people} busy={busy} onClose={() => setSheet(null)} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
+      <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} admin={admin} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
+      {admin && <TrackerImport open={sheet === 'import'} people={d.people} leaders={d.leaders} busy={busy} onClose={() => setSheet(null)} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
     </section>
   )
 }
@@ -177,6 +178,8 @@ function Person({ p, d, rules, busy, onClose, change }) {
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
             onChange={id => { if (id !== (p.handler || '')) { const l = d.leaders.find(x => x.id === id); change({ handler: id || null, handler_name: l?.name || null }, l ? `${firstOf(l.name)} is handling ${first}` : `Nobody handling ${first}`) } }}
             options={[{ value: '', label: 'Nobody yet' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name }))]} />
+          <Select label={`Next check on ${p.name}`} value={p.check_at || ''} disabled={busy} search={false} onChange={v => v !== (p.check_at || '') && change({ check_at: v || null }, v ? `Check on ${first} ${dayDate(v)}` : 'No check date')}
+            options={[{ value: '', label: 'No check date' }, ...(p.check_at && !CHECK_DAYS.some(x => x.value === p.check_at) ? [{ value: p.check_at, label: `Check ${dayDate(p.check_at)}` }] : []), ...CHECK_DAYS]} />
           <p className="t23-conf">{p.confirmed_at ? `Last confirmed by ${firstOf(p.confirmed_by)}, ${ago(p.confirmed_at).toLowerCase()}` : 'Nobody has confirmed this yet'}
             <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')}>Still true</button></p></section>
 
@@ -280,7 +283,7 @@ const NUM = [
   ['Selling, no deal', 'days since the last one', 'deal_watch', 'deal_off'],
 ]
 const PICK_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
-function Rules({ open, rules, rows, busy, onClose, onSave }) {
+function Rules({ open, rules, rows, admin, busy, onClose, onSave }) {
   const [v, setV] = useState(rules)
   const set = p => setV(x => ({ ...x, ...p }))
   const flip = (k, x) => set({ [k]: v[k].includes(x) ? v[k].filter(y => y !== x) : [...v[k], x] })
@@ -306,9 +309,9 @@ function Rules({ open, rules, rows, busy, onClose, onSave }) {
         <section className="t23-sec"><h3>Lead states ({v.states.length})</h3>{picks('states', PICK_STATES, 'Lead states')}
           <div className="t23-rule"><span className="tp-grow"><b>States to start</b></span>{n('states_now', 'States to start')}</div>
           <div className="t23-rule"><span className="tp-grow"><b>States within 30 days</b></span>{n('states_later', 'States within 30 days')}</div></section>
-        <section className="t23-sec"><h3>Discord</h3>
+        {admin && <section className="t23-sec"><h3>Discord</h3>
           <div className="t23-rule"><span className="tp-grow"><b>One daily line in leaders-chat</b><small>{line ? `“${line}” with a link here` : 'Nothing to say today, so nothing would post'}. Agents never get a message.</small></span>
-            <Switch on={v.discord_daily} onChange={x => set({ discord_daily: x })} label="One daily line in leaders-chat" /></div></section>
+            <Switch on={v.discord_daily} onChange={x => set({ discord_daily: x })} label="One daily line in leaders-chat" /></div></section>}
       </div>
     </Drawer>
   )

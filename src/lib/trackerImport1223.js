@@ -148,18 +148,20 @@ export function changesFor(row, p, kind) {
 
 // The preview. `answers`: { rowIndex: personId | 'new' | 'skip' } for the ones we asked about. Two rows that land on
 // the same person are both asked, never merged by guess.
-export function previewImport(parsed, people, answers = {}) {
+// `leaders`: names left out (Team Leaders aren't tracked).
+export function previewImport(parsed, people, answers = {}, leaders = []) {
   const out = { fresh: [], changed: [], same: [], ask: [], skipped: [] }
-  const auto = parsed.rows.map(r => matchRow(r, people))
+  const lead = new Set(leaders.map(nameKey))
+  const auto = parsed.rows.map(r => { const m = matchRow(r, people); return !m.id && lead.has(nameKey(r.name)) ? { lead: true } : m })
   const taken = {}
   auto.forEach(m => { if (m.id) taken[m.id] = (taken[m.id] || 0) + 1 })
   // the same new person twice in one file
   const seenNew = {}
-  parsed.rows.forEach((r, i) => { if (!auto[i].id && !auto[i].ask) { const k = r.npn || nameKey(r.name); seenNew[k] = (seenNew[k] || 0) + 1 } })
+  parsed.rows.forEach((r, i) => { if (!auto[i].id && !auto[i].ask && !auto[i].lead) { const k = r.npn || nameKey(r.name); seenNew[k] = (seenNew[k] || 0) + 1 } })
   parsed.rows.forEach((row, i) => {
     const m = auto[i]; const a = answers[i]
     const twice = m.id ? taken[m.id] > 1 : !m.ask && seenNew[row.npn || nameKey(row.name)] > 1
-    if (a === 'skip') { out.skipped.push({ i, row }); return }
+    if (a === 'skip' || (m.lead && !a)) { out.skipped.push({ i, row }); return }
     if (!a && (m.ask || twice)) { out.ask.push({ i, row, options: m.ask || (m.id ? [m.id] : []), twice }); return }
     const id = a && a !== 'new' ? a : a === 'new' ? null : m.id
     const p = id ? people.find(x => x.id === id) : null

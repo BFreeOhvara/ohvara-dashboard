@@ -1,3 +1,4 @@
+import { logWords } from './recruit1210.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
 // client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
 // Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
@@ -60,6 +61,17 @@ export const teamApi = db => ({
     rpc(db, 'team_recruit_update', { p_id: id, p_stage: stage, p_note: note, p_assign: assign, p_unassign: unassign === true }),
   recruitInvite: id => invoke(db, 'send-agent-invite', { action: 'application', id, approve: true }),
   waRoster: () => rpc(db, 'team_wa_roster'),
+  // P1223 — the Agent Tracker (the server lets in admins and our house team's leaders only; import is admins only)
+  tracker: {
+    load: async () => {
+      const d = await rpc(db, 'team_tracker')
+      return { ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) }
+    },
+    change: (id, c) => rpc(db, 'team_tracker_change', { p_id: id, p_change: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'handler_name')) }),
+    add: ({ name, phone, step }) => rpc(db, 'team_tracker_add', { p_name: name, p_phone: phone || null, p_step: step }),
+    rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
+    importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),
+  },
   // P1184: the team's permanent sign-up link (Team Leaders only; migration 340).
   joinLink: () => rpc(db, 'team_join_link'),
   joinLinkSet: on => rpc(db, 'team_join_link_set', { p_on: on === true }),

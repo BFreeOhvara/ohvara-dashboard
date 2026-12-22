@@ -1,0 +1,275 @@
+// P1223 — the Agent Tracker's rules, shared by the page, the tests and (later) the server jobs that read the same data.
+// Pure: no React, no network. A person has one step on one path, one status and one plain reason.
+// Source of the rules: Nate's SIG Onboarding Rules (Dec 19). Every number, tier and state list below is a setting a
+// Team Leader can change (DEFAULT_RULES), never a constant in the page.
+
+const DAY = 86400000
+export const STEPS = [
+  ['applied', 'Applied'], ['call', 'Call booked'], ['studying', 'Studying'], ['exam', 'Exam booked'], ['passed', 'Passed'],
+  ['npn', 'NPN + fingerprints'], ['contracting', 'Contracting'], ['academy', 'Academy'], ['signoff', 'Orientation + sign-off'], ['selling', 'Selling'],
+]
+export const STEP_KEYS = STEPS.map(([k]) => k)
+const STEP_WORD = Object.fromEntries(STEPS)
+export const stepWord = k => STEP_WORD[k] || 'Applied'
+export const stepIndex = k => Math.max(0, STEP_KEYS.indexOf(k))
+export const nextStep = k => STEP_KEYS[stepIndex(k) + 1] || null
+
+// The Recruiting tab's stages on this path (one person, one list): what a stage there means here.
+export const stepOfStage = (stage, path) => ({ new: 'applied', contacted: 'applied', booked: 'call', interview: 'call', contracting: 'contracting' }[stage]
+  || (stage === 'joined' ? (path === 'getting_licensed' ? 'studying' : 'contracting') : STEP_KEYS.includes(stage) ? stage : 'applied'))
+
+export const CARRIERS = ['TransAmerica', 'Mutual of Omaha', 'Americo', 'Corebridge', 'Ethos', 'Fidelity Life', 'Fidelity & Guaranty', 'American Amicable', 'Foresters', 'NLG', 'SBLI', 'Augustar', 'North American']
+
+export const DEFAULT_RULES = {
+  exam_watch: 10, exam_off: 14,          // days since the course started with no exam booked
+  carrier_watch: 5, carrier_off: 14,     // days a carrier has been waiting
+  carriers_needed_only: false,           // true: only while they still need carriers
+  deal_watch: 7, deal_off: 14,           // days since the last approved deal
+  same_step: 14,                         // days in any other step before Watch (0 = off)
+  close_goal: 15, close_min_calls: 30,   // % and the calls before the close rate counts
+  stale_import: 7,                       // days before Eterna data is called old
+  tier1: ['Mutual of Omaha', 'TransAmerica', 'Americo'], tier2: ['Corebridge', 'Ethos'], carriers_total: 3,
+  partial_counts: ['Mutual of Omaha'],
+  states: 'AL AZ CO FL GA MD MI MS NV NM NC OH PA SC TN TX VA'.split(' '), states_now: 10, states_later: 15,
+  program: 'Spark',
+  discord_daily: false,
+}
+export const withRules = r => ({ ...DEFAULT_RULES, ...(r || {}) })
+
+// ── Dates ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Whole calendar days between two moments, in the viewer's zone (a date-only value is that day, not midnight UTC).
+export const toDate = v => (v instanceof Date ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? new Date(`${v}T12:00:00`) : new Date(v))
+// The Discord bot runs in UTC, so it counts days in a named zone; the page leaves this alone (the viewer's own zone).
+let zone = null
+export const setZone = z => { zone = z }
+const dayNo = v => {
+  const d = toDate(v)
+  if (zone && !/^\d{4}-\d{2}-\d{2}/.test(String(v).length <= 16 ? String(v) : '')) return Math.floor(Date.parse(`${d.toLocaleDateString('en-CA', { timeZone: zone })}T00:00:00Z`) / DAY)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY)
+}
+export const daysSince = (v, now = new Date()) => (v == null || v === '' || Number.isNaN(+toDate(v)) ? null : dayNo(now) - dayNo(v))
+export const shortDate = v => toDate(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+export const dayDate = v => toDate(v).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
+const days = n => `${n} ${n === 1 ? 'day' : 'days'}`
+const agoWord = n => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`)
+
+// ── Carriers ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Nate: Mutual of Omaha "Partial" counts as done. N/A, Rejected, Discarded and Not Started are never "stuck".
+export function carrierState(c, rules = DEFAULT_RULES) {
+  const s = String(c?.status || '').trim().toLowerCase()
+  if (s === 'completed') return 'done'
+  if (s === 'partial') return rules.partial_counts.includes(c.name) ? 'done' : 'waiting'
+  if (s === 'sent to carrier' || s === 'sent to producer') return 'waiting'
+  if (s === 'not started') return 'open'
+  return 'none'
+}
+export function carrierNeeds(p, rules = DEFAULT_RULES) {
+  const done = (p.carriers || []).filter(c => carrierState(c, rules) === 'done').map(c => c.name)
+  const has = list => done.some(n => list.includes(n))
+  return { done, tier1: has(rules.tier1), tier2: has(rules.tier2), total: done.length >= rules.carriers_total }
+}
+export const carriersMet = (p, rules) => { const n = carrierNeeds(p, rules); return n.tier1 && n.tier2 && n.total }
+export function waitingCarriers(p, rules = DEFAULT_RULES, now = new Date()) {
+  return (p.carriers || []).filter(c => carrierState(c, rules) === 'waiting')
+    .map(c => ({ ...c, days: daysSince(c.at, now) })).sort((a, b) => (b.days ?? -1) - (a.days ?? -1))
+}
+
+// ── Status: one color, one reason ──────────────────────────────────────────────────────────────────────────────────
+export const STATUS = { off: { word: 'Off Track', tone: 'rose' }, watch: { word: 'Watch', tone: 'warn' }, on: { word: 'On Track', tone: 'green' }, none: { word: 'No data yet', tone: 'mute' } }
+const ORDER = { off: 0, watch: 1, none: 2, on: 3 }
+const S = (status, reason, weight = 0) => ({ status, reason, weight })
+
+export function closeRateLow(p, rules = DEFAULT_RULES) {
+  const s = p.stats
+  return !!s && s.close != null && s.calls != null && s.calls >= rules.close_min_calls && s.close < rules.close_goal
+}
+
+function stepStatus(p, r, now) {
+  const d = p.dates || {}
+  const inStep = daysSince(p.step_at, now)
+  const slow = () => (inStep == null ? S('none', 'No data yet')
+    : r.same_step > 0 && inStep >= r.same_step ? S('watch', `${stepWord(p.step)} for ${days(inStep)}`, inStep)
+      : S('on', inStep <= 0 ? 'New in this step today' : `Day ${inStep} in this step`))
+  if (p.step === 'studying') {
+    if (['failed', 'no_show'].includes(d.exam_result)) {
+      const what = d.exam_result === 'failed' ? 'Failed the exam' : 'Missed the exam'
+      return d.retake_at ? (daysSince(d.retake_at, now) > 0 ? S('watch', `Retake was ${shortDate(d.retake_at)}. Result?`) : S('on', `Retake ${dayDate(d.retake_at)}`))
+        : S('watch', `${what}, no retake booked`, 5)
+    }
+    const n = daysSince(d.course_start, now)
+    if (n == null) return S('none', 'No course start date yet')
+    if (p.blocker?.note && n >= r.exam_watch) return S('watch', `Blocker: ${p.blocker.note}`, n)
+    if (n >= r.exam_off) return S('off', r.exam_off === 14 ? 'Past week-2 cutoff, no exam' : `No exam booked, day ${n}`, n)
+    if (n >= r.exam_watch) return S('watch', `No exam booked, day ${n}`, n)
+    return S('on', `${p.course_pct != null ? `Course ${p.course_pct}%, d` : 'D'}ay ${n}, exam not booked`)
+  }
+  if (p.step === 'exam') {
+    const n = daysSince(d.exam_at, now)
+    if (n == null) return S('none', 'No exam date yet')
+    return n > 0 ? S('watch', `Exam was ${shortDate(d.exam_at)}. Did they pass?`, 20 + n) : S('on', n === 0 ? 'Exam today' : `Exam ${dayDate(d.exam_at)}`)
+  }
+  if (p.step === 'selling') {
+    const last = p.sales?.last || d.live_at
+    const n = daysSince(last, now)
+    if (n == null) return S('none', 'No deals or first day yet')
+    const why = p.sales?.last ? `No deal in ${days(n)}` : `Live ${days(n)}, no deal yet`
+    if (n >= r.deal_off) return S('off', why, n)
+    if (n >= r.deal_watch) return S('watch', why, n)
+    if (closeRateLow(p, r)) return S('watch', `Close rate ${p.stats.close}%, goal ${r.close_goal}%`)
+    return S('on', p.sales?.last ? `Last deal ${agoWord(n)}` : `Live ${n <= 0 ? 'since today' : days(n)}`)
+  }
+  if (p.step === 'contracting' && !(p.carriers || []).length) return S('none', 'No Eterna data yet')
+  return slow()
+}
+
+export function statusOf(p, rules, now = new Date()) {
+  const r = withRules(rules)
+  const all = [stepStatus(p, r, now)]
+  if (!r.carriers_needed_only || !carriersMet(p, r)) {
+    const w = waitingCarriers(p, r, now)[0]
+    if (w?.days > r.carrier_off) all.push(S('off', `${w.name} stuck ${days(w.days)}`, w.days))
+    else if (w?.days > r.carrier_watch) all.push(S('watch', `${w.name} stuck ${days(w.days)}`, w.days))
+  }
+  // Nate: nobody is onboarded in Eterna before NPN + fingerprints.
+  if ((p.dates?.eterna_at || p.carriers?.length) && stepIndex(p.step) < stepIndex('contracting')) all.push(S('watch', 'In Eterna before NPN + fingerprints'))
+  const best = [...all].sort((a, b) => ORDER[a.status] - ORDER[b.status])[0]
+  return { status: best.status, reason: best.reason, weight: best.weight }
+}
+
+// The next thing with a date on it, shown on the row ("Exam Tue Dec 29").
+export function nextDate(p, now = new Date()) {
+  const d = p.dates || {}
+  const at = [['Exam', p.step === 'exam' ? d.exam_at : null], ['Retake', p.step === 'studying' ? d.retake_at : null], ['Fingerprints', d.fingerprints_done ? null : d.fingerprints_at],
+    ['Orientation', d.orientation_done ? null : d.orientation_at], ['First day', p.step === 'selling' && p.sales?.last ? null : d.live_at], ['Check', p.check_at]]
+    .filter(([, v]) => v && daysSince(v, now) <= 0).sort((a, b) => toDate(a[1]) - toDate(b[1]))[0]
+  return at ? { what: at[0], at: at[1], text: `${at[0]} ${daysSince(at[1], now) === 0 ? 'today' : dayDate(at[1])}` } : null
+}
+
+// ── The list ───────────────────────────────────────────────────────────────────────────────────────────────────────
+export function buildRows(people = [], rules, now = new Date()) {
+  return people.filter(p => !p.out).map(p => ({ ...p, ...statusOf(p, rules, now), next: nextDate(p, now) }))
+    .sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.weight - a.weight || a.name.localeCompare(b.name))
+}
+export const countRows = rows => rows.reduce((c, r) => { c[r.status]++; return c }, { off: 0, watch: 0, on: 0, none: 0 })
+export function filterRows(rows, { status = 'all', step = 'all', leader = 'all', q = '' } = {}) {
+  const n = q.trim().toLowerCase()
+  return rows.filter(r => (status === 'all' || r.status === status) && (step === 'all' || r.step === step)
+    && (leader === 'all' || (leader === 'none' ? !r.handler : r.handler === leader)) && (!n || r.name.toLowerCase().includes(n)))
+}
+// The one quiet line for leaders-chat. Nothing to say = no line.
+export function dailyLine(rows) {
+  const n = countRows(rows).off + countRows(rows).watch
+  return n ? `${n} ${n === 1 ? 'agent needs' : 'agents need'} a look` : null
+}
+
+// ── What they need next ────────────────────────────────────────────────────────────────────────────────────────────
+// One ordered list. `auto` items answer themselves from Eterna data; the rest are one tap. `date` = Done asks for a
+// date (it's what the next step or check hangs on). Anything from a step they're already past counts as done, except
+// auto items, which stay until the data says so.
+export const CHECKLIST = [
+  { key: 'course_start', step: 'studying', label: 'Start the course', date: 'course_start' },
+  { key: 'exam_booked', step: 'studying', label: 'Book the exam', date: 'exam_at', ahead: true, time: true, link: 'https://www.pearsonvue.com', linkWord: 'Pearson VUE' },
+  { key: 'exam_passed', step: 'exam', label: 'Pass the exam' },
+  { key: 'fingerprints_booked', step: 'passed', label: 'Book fingerprints', date: 'fingerprints_at', ahead: true },
+  { key: 'license', step: 'passed', label: 'Buy the state license', date: 'license_at', link: 'https://nipr.com', linkWord: 'NIPR' },
+  { key: 'npn_applied', step: 'passed', label: 'Apply for the NPN', date: 'npn_applied_at', link: 'https://nipr.com', linkWord: 'NIPR' },
+  { key: 'fingerprints_done', step: 'npn', label: 'Get fingerprints done' },
+  { key: 'npn_issued', step: 'npn', label: 'NPN issued', date: 'npn_at' },
+  { key: 'eterna', step: 'contracting', label: 'Onboard in Eterna', date: 'eterna_at', link: 'https://agent.goeterna.com/onboard', linkWord: 'Eterna' },
+  { key: 'program', step: 'contracting', auto: true },
+  { key: 'tier1', step: 'contracting', auto: true }, { key: 'tier2', step: 'contracting', auto: true }, { key: 'third', step: 'contracting', auto: true },
+  { key: 'states', step: 'contracting', auto: true },
+  { key: 'state_proof', step: 'contracting', label: 'Upload state proof' },
+  { key: 'prework', step: 'academy', label: 'Finish Academy pre-work', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'expectations', step: 'academy', label: 'Sign Expectations', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'carrier_proof', step: 'academy', label: 'Upload carrier proof', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'academy_exam', step: 'academy', label: 'Pass the Academy exam, 80%+', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'roleplay', step: 'academy', label: 'Roleplay: 3 to 5 short a day, 2 recordings reviewed' },
+  { key: 'upline', step: 'academy', label: 'Upline submission' },
+  { key: 'crm', step: 'signoff', label: 'Set up CRM + Dialpad' },
+  { key: 'orientation', step: 'signoff', label: 'Register for orientation (by Mon 9 AM ET)', date: 'orientation_at', ahead: true },
+  { key: 'mocks', step: 'signoff', label: 'Pass 8 mock calls (80+ on 1 to 7, 70+ on 8)' },
+  { key: 'signoff', step: 'signoff', label: 'Final sign-off', date: 'signoff_at' },
+]
+const CONTRACT_LINK = { link: 'https://agent.goeterna.com/contracting', linkWord: 'Eterna' }
+const orList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`)
+
+function autoItem(key, p, r, now) {
+  const seen = !!p.imported_at || (p.carriers || []).length > 0
+  const need = carrierNeeds(p, r)
+  const on = list => { const w = waitingCarriers(p, r, now).find(c => !list || list.includes(c.name)); return w ? `${w.name}: ${String(w.status).toLowerCase()}${w.days != null ? `, ${days(w.days)}` : ''}` : null }
+  if (key === 'program') return { done: !p.program || p.program === r.program || !!p.done?.program, skip: !p.program, tick: true, label: 'Confirm program', hint: `Eterna says ${p.program}, we use ${r.program}`, ...CONTRACT_LINK }
+  if (key === 'tier1') return { done: need.tier1, label: `Tier 1 carrier: ${orList(r.tier1)}`, hint: seen ? on(r.tier1) : 'No Eterna data yet', ...CONTRACT_LINK }
+  if (key === 'tier2') return { done: need.tier2, label: `Tier 2 carrier: ${orList(r.tier2)}`, hint: seen ? on(r.tier2) : 'No Eterna data yet', ...CONTRACT_LINK }
+  if (key === 'third') return { done: need.total, label: `${r.carriers_total} carriers in total`, hint: seen ? [`${need.done.length} done`, on(null)].filter(Boolean).join('. ') : 'No Eterna data yet', ...CONTRACT_LINK }
+  const have = (p.states || []).filter(s => r.states.includes(s)).length
+  return { done: have >= r.states_now, label: `${r.states_now}+ lead states licensed`, hint: p.states ? `${have} of ${r.states_now} now, ${r.states_later} within 30 days` : 'No Eterna data yet', link: 'https://nipr.com', linkWord: 'NIPR' }
+}
+export function checklist(p, rules, now = new Date()) {
+  const r = withRules(rules)
+  const at = stepIndex(p.step)
+  const items = CHECKLIST.map(i => {
+    const s = stepIndex(i.step)
+    if (i.auto) { const a = autoItem(i.key, p, r, now); return a.skip ? null : { ...i, ...a, later: s > at && !a.done } }
+    const mark = p.done?.[i.key]
+    const known = !!mark || (i.date && !!p.dates?.[i.date]) || (i.key === 'npn_issued' && !!p.npn) || (i.key === 'eterna' && !!p.carriers?.length)
+    const again = i.key === 'exam_booked' && failedExam(p)
+    if (again) return { ...i, label: 'Book the retake', date: 'retake_at', done: !!p.dates.retake_at, later: false }
+    return { ...i, done: known || s < at, by: mark?.by, at: mark?.at, assumed: !known && s < at, later: s > at }
+  }).filter(Boolean)
+  return { now: items.filter(i => !i.done && !i.later), later: items.filter(i => !i.done && i.later), done: items.filter(i => i.done) }
+}
+
+// Failed or missed: back at Studying until the retake is passed.
+export const failedExam = p => p.step === 'studying' && ['failed', 'no_show'].includes(p.dates?.exam_result)
+// The exam day is here (or past) and nobody said how it went.
+export const wantsResult = (p, now = new Date()) => (p.step === 'exam' && daysSince(p.dates?.exam_at, now) >= 0) || (failedExam(p) && daysSince(p.dates?.retake_at, now) >= 0)
+
+// ── One change to one person ───────────────────────────────────────────────────────────────────────────────────────
+// Every change is dated, logged with who made it, and counts as "a person confirmed this today".
+export const TRAIN_KEEP = 40
+export function applyChange(p, c, by, at = new Date().toISOString()) {
+  const n = { ...p, dates: { ...p.dates }, done: { ...p.done }, step_dates: { ...p.step_dates }, log: [...(p.log || [])], confirmed_at: at, confirmed_by: by }
+  const log = (kind, text) => n.log.unshift({ at, by, kind, text })
+  const go = (step, why) => { if (step === n.step) return; log('step', why || `${stepWord(n.step)} → ${stepWord(step)}`); n.step = step; n.step_at = at; n.step_dates[step] = at; if (step === 'selling' && !n.dates.live_at) n.dates.live_at = at.slice(0, 10) }
+  if (c.done) {
+    const item = CHECKLIST.find(i => i.key === c.done)
+    const retake = c.done === 'exam_booked' && failedExam(p)
+    if (!retake) n.done[c.done] = { at, by }
+    const dk = retake ? 'retake_at' : item?.date
+    if (dk) n.dates[dk] = c.date || at.slice(0, 10)
+    log('done', `${retake ? 'Retake booked' : item?.label || (c.done === 'program' ? 'Program confirmed' : c.done)}${dk && c.date ? `: ${dayDate(c.date)}` : ''}`)
+    if (c.done === 'exam_booked' && !retake && n.step === 'studying') go('exam')
+    if (c.done === 'exam_passed') { n.dates.exam_result = 'passed'; go('passed') }
+    if (c.done === 'fingerprints_done') n.dates.fingerprints_done = at.slice(0, 10)
+  }
+  if (c.undo) {
+    const item = CHECKLIST.find(i => i.key === c.undo)
+    delete n.done[c.undo]
+    if (item?.date) delete n.dates[item.date]
+    if (c.undo === 'fingerprints_done') delete n.dates.fingerprints_done
+    log('done', `Not done: ${item?.label || c.undo}`)
+  }
+  if (c.result) {
+    n.dates.exam_result = c.result
+    n.dates.exam_result_at = at.slice(0, 10)
+    if (c.result === 'passed') { n.done.exam_passed = { at, by }; go('passed') } else {
+      delete n.done.exam_booked; delete n.dates.retake_at
+      const what = c.result === 'failed' ? 'Failed the exam' : 'Missed the exam'
+      if (n.step === 'studying') log('step', what); else go('studying', `${what}, back to Studying`)
+    }
+  }
+  if (c.step) go(c.step)
+  if ('course_pct' in c) { n.course_pct = c.course_pct; log('note', `Course ${c.course_pct}%`) }
+  if ('blocker' in c) { n.blocker = c.blocker ? { note: c.blocker, at, by } : null; log('note', c.blocker ? `Blocker: ${c.blocker}` : 'Blocker cleared') }
+  if ('handler' in c) { n.handler = c.handler || null; n.handler_name = c.handler_name || null; log('assign', c.handler ? `${c.handler_name} is handling them` : 'Nobody handling them') }
+  if ('out' in c) { n.out = c.out || null; log('step', c.out ? 'Left the team' : 'Back on the team') }
+  if ('check_at' in c) { n.check_at = c.check_at || null; log('note', c.check_at ? `Check on them ${dayDate(c.check_at)}` : 'No check date') }
+  if (c.train) { const t = new Set(p.training || []); if (c.came === false) t.delete(c.train); else t.add(c.train); n.training = [...t].sort().slice(-TRAIN_KEEP) }
+  if (c.note) log('note', c.note)
+  if (c.confirm) log('confirm', 'Still true')
+  return n
+}
+
+// The path with the date each step was reached.
+export const pathOf = p => STEPS.map(([key, label], i) => ({ key, label, state: i < stepIndex(p.step) ? 'done' : i === stepIndex(p.step) ? 'now' : 'next', at: p.step_dates?.[key] || (key === p.step ? p.step_at : null) }))

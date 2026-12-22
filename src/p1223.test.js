@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { statusOf, buildRows, countRows, filterRows, checklist, applyChange, nextDate, dailyLine, DEFAULT_RULES, carriersMet, wantsResult, STEP_KEYS } from './lib/tracker1223.js'
 import { parseFile, previewImport, statesIn, kindOf } from './lib/trackerImport1223.js'
 import { SAMPLE_TRACKER, resetSample } from './template/trackerSample1223.js'
-import { teamTabsFor, teamTabFor } from './lib/team1120.js'
+import { readFileSync } from 'node:fs'
+import { teamTabsFor, teamTabFor, teamApi } from './lib/team1120.js'
+import { stageCounts, filterApps, canInvite, PICK_STAGES } from './lib/recruit1210.js'
 
 const NOW = new Date('2026-12-21T15:00:00')
 const d = n => { const x = new Date(NOW); x.setDate(x.getDate() - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
@@ -158,4 +160,36 @@ test('sample: every step is shown, and only our team’s leaders get the tab', a
   assert.ok(!teamTabsFor(true, false).some(([k]) => k === 'tracker'))
   assert.ok(teamTabsFor(false, true).some(([k]) => k === 'tracker'))
   assert.equal(teamTabFor('tracker').tab, 'tracker')
+})
+
+// ── The real calls ────────────────────────────────────────────────────────────────────────────────────────────────
+test('the Discord bot runs the page\'s own rules file', () => {
+  assert.equal(readFileSync(new URL('../ohvara-bot/src/tracker1223.js', import.meta.url), 'utf8'), readFileSync(new URL('./lib/tracker1223.js', import.meta.url), 'utf8'))
+})
+test('real API: one history in words, plain RPC shapes', async () => {
+  const sent = []
+  const t = teamApi({ rpc: async (fn, args) => { sent.push([fn, args]); return { data: fn === 'team_tracker' ? { rules: {}, leaders: [], people: [{ id: 'a', name: 'A B', step: 'npn', states: null, carriers: [], done: {}, dates: {}, training: [], log: [
+    { at: 'x', by: 'Lee', kind: 'stage', text: null, from: 'exam', to: 'npn' }, { at: 'x', by: 'Lee', kind: 'note', text: 'hi' }] }] } : { ok: true }, error: null } } }).tracker
+  const d = await t.load()
+  assert.deepEqual(d.people[0].log.map(g => g.text), ['Exam booked → NPN + fingerprints', 'hi'])
+  assert.equal(buildRows(d.people, d.rules).length, 1)
+  await t.change('a', { handler: 'x', handler_name: 'Lee' })
+  await t.importSave('contracting', [{ id: null, i: 0, row: { name: 'N N', carriers: [] }, words: [], patch: { npn: '1' } }])
+  assert.deepEqual(sent.slice(1), [['team_tracker_change', { p_id: 'a', p_change: { handler: 'x' } }], ['team_tracker_import', { p_kind: 'contracting', p_items: [{ id: null, name: 'N N', patch: { npn: '1' } }] }]])
+})
+test('Team Leaders in a file are left out; everyone else still matches', () => {
+  const v = previewImport({ kind: 'agent360', rows: [{ name: 'Lee Leader', stats: { close: 1 } }, { name: 'New One', stats: { close: 2 } }] }, [], {}, ['Lee  Leader'])
+  assert.deepEqual([v.skipped.length, v.fresh.map(x => x.name)], [1, ['New One']])
+})
+test('Recruiting: the new steps sit under Joined and can still be invited', () => {
+  const apps = [{ stage: 'studying', status: 'pending' }, { stage: 'joined', status: 'pending' }, { stage: 'new', status: 'pending' }]
+  assert.equal(stageCounts(apps).joined, 2); assert.equal(stageCounts(apps).open, 1)
+  assert.equal(filterApps(apps, { stage: 'joined' }).length, 2); assert.ok(canInvite(apps[0])); assert.ok(!canInvite(apps[2]))
+  assert.equal(new Set(PICK_STAGES.map(([k]) => k)).size, 14)
+})
+test('selling starts the first live day; carriers before NPN are flagged; a next check date shows', () => {
+  const p = applyChange({ id: 'a', name: 'A B', step: 'signoff', dates: {}, done: {} }, { step: 'selling' }, 'Lee', '2026-12-21T15:00:00.000Z')
+  assert.equal(p.dates.live_at, '2026-12-21')
+  assert.equal(statusOf({ step: 'npn', step_at: new Date().toISOString(), dates: {}, carriers: [{ name: 'Americo', status: 'Completed' }] }, {}).reason, 'In Eterna before NPN + fingerprints')
+  assert.equal(applyChange({ dates: {}, done: {} }, { check_at: '2026-12-28' }, 'Lee').check_at, '2026-12-28')
 })

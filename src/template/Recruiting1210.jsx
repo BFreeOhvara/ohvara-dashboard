@@ -3,7 +3,7 @@ import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megap
 import { Chip, Empty, Avatar, useNote, PillTabs } from './kit'
 import { Select } from './Select'
 import { ago } from '../lib/team1120'
-import { STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, logWords } from '../lib/recruit1210.js'
+import { STAGES, PICK_STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, logWords } from '../lib/recruit1210.js'
 import './team1210.css'
 import { RecruitCallDrawer, RecruitHoursDrawer } from './RecruitCall1211'
 import { callForApp, needsTime, ownerLine, nextAction, callWhen } from '../lib/recruitCall1211.js'
@@ -114,7 +114,7 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
 
       <div className="t1210-work">
         <Select className="t1210-stage" label={`Stage for ${a.name}`} value={a.stage} disabled={busy === `s:${a.id}`} onChange={s => s && s !== a.stage && onStage(s)}
-          options={STAGES.map(([value, label]) => ({ value, label }))} />
+          options={PICK_STAGES.map(([value, label]) => ({ value, label }))} />
         <Select className="t1210-assign" label={`Who's handling ${a.name}`} value={a.assigned_to || ''} placeholder="Nobody handling" disabled={busy === `a:${a.id}`}
           onChange={id => id !== (a.assigned_to || '') && onAssign(id || null)}
           options={[{ value: '', label: 'Nobody handling' }, ...leaders]} />

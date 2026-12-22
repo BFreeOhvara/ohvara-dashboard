@@ -8,6 +8,7 @@ import { findCarrier, aliasKey, aliasesNow, loadAliases, teach, unteach } from '
 import { nameNoteText, recruitText, callText } from './pure.js'
 import { runReports, checkUnnamed, refreshBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
+import { runTracker } from './trackerDaily.js'
 
 export const health = { whatsapp: 'starting', discord_bot: 'off', reader: aiOn() ? 'ai + rules' : 'rules only (no ANTHROPIC_API_KEY)', confirm_buttons: 'starting', carriers: null, last_message_at: null, last_deal_at: null, last_sweep_at: null, reports: null, brand: 'starting', errors: 0, last_error: null }
 
@@ -310,6 +311,7 @@ export async function sweep() {
     await postRecruits()
     await postCalls()
     await runReports().catch(e => note(e, 'reports'))
+    await runTracker().catch(e => note(e, 'tracker line'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))
     await loadAliases().then(a => { health.carriers = `${Object.keys(a).length} learned words` }).catch(e => note(e, 'carrier words'))
     await backfillCarriers().catch(e => note(e, 'carrier backfill'))

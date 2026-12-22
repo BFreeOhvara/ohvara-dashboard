@@ -39,7 +39,14 @@ export const withRules = r => ({ ...DEFAULT_RULES, ...(r || {}) })
 // ── Dates ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Whole calendar days between two moments, in the viewer's zone (a date-only value is that day, not midnight UTC).
 export const toDate = v => (v instanceof Date ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? new Date(`${v}T12:00:00`) : new Date(v))
-const dayNo = v => { const d = toDate(v); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY) }
+// The Discord bot runs in UTC, so it counts days in a named zone; the page leaves this alone (the viewer's own zone).
+let zone = null
+export const setZone = z => { zone = z }
+const dayNo = v => {
+  const d = toDate(v)
+  if (zone && !/^\d{4}-\d{2}-\d{2}/.test(String(v).length <= 16 ? String(v) : '')) return Math.floor(Date.parse(`${d.toLocaleDateString('en-CA', { timeZone: zone })}T00:00:00Z`) / DAY)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY)
+}
 export const daysSince = (v, now = new Date()) => (v == null || v === '' || Number.isNaN(+toDate(v)) ? null : dayNo(now) - dayNo(v))
 export const shortDate = v => toDate(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 export const dayDate = v => toDate(v).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
@@ -124,7 +131,7 @@ export function statusOf(p, rules, now = new Date()) {
     else if (w?.days > r.carrier_watch) all.push(S('watch', `${w.name} stuck ${days(w.days)}`, w.days))
   }
   // Nate: nobody is onboarded in Eterna before NPN + fingerprints.
-  if (p.dates?.eterna_at && stepIndex(p.step) < stepIndex('contracting')) all.push(S('watch', 'In Eterna before NPN + fingerprints'))
+  if ((p.dates?.eterna_at || p.carriers?.length) && stepIndex(p.step) < stepIndex('contracting')) all.push(S('watch', 'In Eterna before NPN + fingerprints'))
   const best = [...all].sort((a, b) => ORDER[a.status] - ORDER[b.status])[0]
   return { status: best.status, reason: best.reason, weight: best.weight }
 }
@@ -224,7 +231,7 @@ export const TRAIN_KEEP = 40
 export function applyChange(p, c, by, at = new Date().toISOString()) {
   const n = { ...p, dates: { ...p.dates }, done: { ...p.done }, step_dates: { ...p.step_dates }, log: [...(p.log || [])], confirmed_at: at, confirmed_by: by }
   const log = (kind, text) => n.log.unshift({ at, by, kind, text })
-  const go = (step, why) => { if (step === n.step) return; log('step', why || `${stepWord(n.step)} → ${stepWord(step)}`); n.step = step; n.step_at = at; n.step_dates[step] = at }
+  const go = (step, why) => { if (step === n.step) return; log('step', why || `${stepWord(n.step)} → ${stepWord(step)}`); n.step = step; n.step_at = at; n.step_dates[step] = at; if (step === 'selling' && !n.dates.live_at) n.dates.live_at = at.slice(0, 10) }
   if (c.done) {
     const item = CHECKLIST.find(i => i.key === c.done)
     const retake = c.done === 'exam_booked' && failedExam(p)
@@ -257,6 +264,7 @@ export function applyChange(p, c, by, at = new Date().toISOString()) {
   if ('blocker' in c) { n.blocker = c.blocker ? { note: c.blocker, at, by } : null; log('note', c.blocker ? `Blocker: ${c.blocker}` : 'Blocker cleared') }
   if ('handler' in c) { n.handler = c.handler || null; n.handler_name = c.handler_name || null; log('assign', c.handler ? `${c.handler_name} is handling them` : 'Nobody handling them') }
   if ('out' in c) { n.out = c.out || null; log('step', c.out ? 'Left the team' : 'Back on the team') }
+  if ('check_at' in c) { n.check_at = c.check_at || null; log('note', c.check_at ? `Check on them ${dayDate(c.check_at)}` : 'No check date') }
   if (c.train) { const t = new Set(p.training || []); if (c.came === false) t.delete(c.train); else t.add(c.train); n.training = [...t].sort().slice(-TRAIN_KEEP) }
   if (c.note) log('note', c.note)
   if (c.confirm) log('confirm', 'Still true')

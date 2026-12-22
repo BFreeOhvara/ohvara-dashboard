@@ -5,10 +5,16 @@ export const STAGES = [
   ['new', 'New'], ['booked', 'Call booked'], ['contacted', 'Contacted'], ['interview', 'Interview'], ['contracting', 'Contracting'],
   ['joined', 'Joined'], ['not_fit', 'Not a fit'],
 ]
-const STAGE_WORD = Object.fromEntries(STAGES)
+// P1223: the rest of the path (the Tracker's steps). On this tab they sit under Joined; a card says the exact step.
+export const LATER = [['studying', 'Studying'], ['exam', 'Exam booked'], ['passed', 'Passed'], ['npn', 'NPN + fingerprints'], ['academy', 'Academy'], ['signoff', 'Orientation + sign-off'], ['selling', 'Selling']]
+const LATER_SET = new Set(LATER.map(([k]) => k))
+const groupOf = s => (LATER_SET.has(s) ? 'joined' : s)
+// The stage picker on a card, in path order.
+export const PICK_STAGES = [...STAGES.slice(0, 4), ...LATER.slice(0, 4), STAGES[4], STAGES[5], ...LATER.slice(4), STAGES[6]]
+const STAGE_WORD = Object.fromEntries([...STAGES, ...LATER])
 export const stageWord = s => STAGE_WORD[s] || 'New'
 // Chip colour per stage: new needs someone (warn), in progress (blue), joined (green), not a fit (mute).
-export const stageTone = s => (s === 'new' ? 'warn' : s === 'booked' ? 'violet' : s === 'joined' ? 'green' : s === 'not_fit' ? 'mute' : 'blue')
+export const stageTone = s => (s === 'new' ? 'warn' : s === 'booked' ? 'violet' : groupOf(s) === 'joined' ? 'green' : s === 'not_fit' ? 'mute' : 'blue')
 
 export const PATHS = [['licensed', 'Licensed'], ['getting_licensed', 'Getting licensed'], ['team', 'Leads a team']]
 const PATH_WORD = Object.fromEntries(PATHS)
@@ -39,14 +45,14 @@ export const phoneMasked = ends => (/^\d{4}$/.test(String(ends || '')) ? `(â€¢â€
 export const OPEN = new Set(['new', 'booked', 'contacted', 'interview', 'contracting'])
 export function filterApps(apps = [], { stage = 'open', path = 'all', source = 'all', mine = null } = {}) {
   return (apps || []).filter(a =>
-    (stage === 'all' || (stage === 'open' ? OPEN.has(a.stage) : a.stage === stage)) &&
+    (stage === 'all' || (stage === 'open' ? OPEN.has(a.stage) : groupOf(a.stage) === stage)) &&
     (path === 'all' || a.path === path) &&
     (source === 'all' || sourceKey(a) === source) &&
     (!mine || a.assigned_to === mine))
 }
 export function stageCounts(apps = []) {
   const c = Object.fromEntries(STAGES.map(([k]) => [k, 0]))
-  for (const a of apps || []) if (a && c[a.stage] !== undefined) c[a.stage]++
+  for (const a of apps || []) if (a && c[groupOf(a.stage)] !== undefined) c[groupOf(a.stage)]++
   c.open = [...OPEN].reduce((n, k) => n + c[k], 0)
   c.all = (apps || []).length
   return c
@@ -56,7 +62,7 @@ export const newCount = apps => (apps || []).filter(a => a?.stage === 'new').len
 export const sourceOptions = apps => [...new Set((apps || []).map(sourceKey))].sort((a, b) => (a === 'website') - (b === 'website') || a.localeCompare(b))
 
 // The Joined card's invite button: only while the application is still open (not invited yet, not closed).
-export const canInvite = a => a?.stage === 'joined' && a?.status === 'pending' && !a?.invited
+export const canInvite = a => groupOf(a?.stage) === 'joined' && a?.status === 'pending' && !a?.invited
 
 // One log line in words.
 export function logWords(g) {

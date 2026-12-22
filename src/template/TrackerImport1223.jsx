@@ -7,14 +7,14 @@ import { parseFile, previewImport, KINDS } from '../lib/trackerImport1223.js'
 // P1223 — admin only: bring in Eterna's Contracting Status or Agent 360 export, or the team's Onboarding sheet. The
 // file is read here, shown as new / changed / couldn't match, and saved only on the button. Unsure matches are asked.
 const MAX = 5 * 1024 * 1024
-export default function TrackerImport({ open, people, busy, onClose, onSave }) {
+export default function TrackerImport({ open, people, leaders, busy, onClose, onSave }) {
   const file = useRef(null)
   const [got, setGot] = useState(null)   // parseFile + the file's name
   const [ans, setAns] = useState({})
   const [saved, setSaved] = useState(null)
   const [was, setWas] = useState(open)
   if (was !== open) { setWas(open); if (open) { setGot(null); setAns({}); setSaved(null) } }
-  const view = useMemo(() => (got?.kind && !got.error ? previewImport(got, people, ans) : null), [got, people, ans])
+  const view = useMemo(() => (got?.kind && !got.error ? previewImport(got, people, ans, (leaders || []).map(l => l.name)) : null), [got, people, leaders, ans])
   const pick = async e => {
     const f = e.target.files?.[0]
     e.target.value = ''
