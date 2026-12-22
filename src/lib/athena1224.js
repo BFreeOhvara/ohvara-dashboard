@@ -2,7 +2,7 @@
 // Pure: no React, no network, no AI. Shared by the chat (src/template/Athena1224.jsx), the sample portal, the tests and
 // the server (supabase/functions/_shared/athena1224.js is a copy; a test fails if they differ).
 // Nothing here is Saint Imperial's own: steps and rules come from the team's Tracker settings, timings from DEFAULT_CFG.
-import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carriersMet, carrierNeeds, failedExam, checklist, applyChange, statusOf, closeRateLow } from './tracker1223.js'
+import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carriersMet, carrierNeeds, failedExam, checklist, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
 
 export const DEFAULT_CFG = {
   name: 'Athena',
@@ -31,6 +31,8 @@ export function localParts(now = new Date(), tz = undefined) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(now).map(x => [x.type, x.value]))
   return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour, min: +p.minute, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) }
 }
+// The server's clock is UTC, a day ahead every evening: count days where the leader is. fn must not wait for anything.
+export const inZone = (tz, fn) => { setZone(tz || null); try { return fn() } finally { setZone(null) } }
 export const addDays = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const gap = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000)
 
@@ -81,7 +83,7 @@ export const applyAll = (p, changes, by, at) => changes.reduce((x, c) => applyOn
 export const needsConfirm = changes => changes.some(c => c.out === 'left')
 
 // ── Who is meant ───────────────────────────────────────────────────────────────────────────────────────────────────
-const bare = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s\b/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+export const bare = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s\b/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 // Letters to fix to turn one word into the other (two swapped letters = one).
 export function editDistance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
@@ -107,12 +109,6 @@ export function whoIs(said, people = []) {
   }
   return []
 }
-// Did the leader's own word plausibly mean this name? "sophia" → Sofia yes, "brandon" → Bianca no (then she asks).
-export const closeTo = (said, p) => {
-  const names = [p.name, ...(p.aliases || [])].map(bare).filter(Boolean)
-  return bare(said).split(' ').every(w => names.some(n => n.split(' ').some(t => t[0] === w[0] && editDistance(w, t) <= Math.max(1, Math.floor(Math.max(w.length, t.length) / 3)))))
-}
-export const PRONOUN = /^(he|she|they|him|her|them|his|hers|their|theirs|it|same|that one|this one)$/i
 
 // ── What she asks ──────────────────────────────────────────────────────────────────────────────────────────────────
 // A question: { key, person_id, topic, text, urgent (0 first), today?, multi?, answers }. An answer: { id, label, changes?,
@@ -122,7 +118,8 @@ const again = (label, n, id = 'not_yet') => ({ id, label, again: n })
 const remove = { id: 'remove', label: 'Remove', changes: [{ out: 'left' }], tone: 'rose' }
 const doneDate = (id, label, key, x = {}) => ({ id, label, date: key, ahead: true, ...x })
 
-export function asksFor(p, rules, cfg, now = new Date(), tz = undefined) {
+export const asksFor = (p, rules, cfg, now = new Date(), tz = undefined) => inZone(tz, () => asksIn(p, rules, cfg, now, tz))
+function asksIn(p, rules, cfg, now, tz) {
   if (p.out) return []
   const r = withRules(rules); const c = withCfg(cfg); const L = localParts(now, tz)
   const d = p.dates || {}; const f = firstOf(p.name); const out = []
@@ -277,10 +274,10 @@ export function ruleChange(rules, { rule, op, value }) {
 
 // ── What she's told about the team (names and progress only: no phone, email, NPN, commissions, balances or clients) ─
 export function brief(p, rules, now = new Date()) {
-  const s = statusOf(p, rules, now); const d = p.dates || {}; const next = checklist(p, rules, now).now.slice(0, 3).map(i => i.label.split(':')[0])
+  const s = statusOf(p, rules, now); const d = p.dates || {}; const next = checklist(p, rules, now).now.map(i => i.label.split(':')[0])
   const dates = [['course start', d.course_start], ['exam', p.step === 'exam' ? d.exam_at : null], ['retake', failedExam(p) ? d.retake_at : null], ['fingerprints', d.fingerprints_done ? null : d.fingerprints_at], ['orientation', d.orientation_at], ['first day', d.live_at]].filter(([, v]) => v && !(stepIndex(p.step) > 5 && v === d.course_start)).map(([k, v]) => `${k} ${v}`)
   return [p.name, stepWord(p.step), `${daysSince(p.step_at, now) ?? '?'}d in step`, `${{ off: 'OFF TRACK', watch: 'WATCH', on: 'on track', none: 'no data' }[s.status]}: ${s.reason}`,
-    p.handler_name ? `handled by ${p.handler_name}` : 'nobody handling', next.length ? `needs: ${next.join('; ')}` : null, dates.join(', ') || null,
+    p.handler_name ? `handled by ${p.handler_name}` : 'no leader is handling them', next.length ? `needs: ${next.join('; ')}` : null, dates.join(', ') || null,
     p.sales ? `sold this week $${Math.round(p.sales.week?.ap || 0)} (${p.sales.week?.deals || 0}), month $${Math.round(p.sales.month?.ap || 0)} (${p.sales.month?.deals || 0})` : null,
     p.stats?.close != null ? `close rate ${p.stats.close}% on ${p.stats.calls ?? '?'} calls` : null].filter(Boolean).join(' | ')
 }

@@ -33,8 +33,8 @@ const act = (pid, changes) => {
   S.actions[a.id] = a
   return a
 }
-const desk = words => ({
-  people: sampleTracker().people, rules: sampleTracker().rules, cfg: S.cfg, leaders: sampleTracker().leaders, me: me(), owner: team().owner, now: new Date(), tz: tz(), words, cards: [], touched: new Set(),
+const desk = text => ({
+  people: sampleTracker().people, rules: sampleTracker().rules, cfg: S.cfg, leaders: sampleTracker().leaders, me: me(), owner: team().owner, now: new Date(), tz: tz(), text, history: [], cards: [], touched: new Set(),
   asks: Object.values(S.asks).filter(a => a.status === 'open'),
   act: async (pid, changes) => act(pid, changes),
   add: async v => {
@@ -76,7 +76,7 @@ function dayIn(t) {
   return addDays(L.day, ((k - L.dow + 7) % 7) || 7)
 }
 const nameIn = (t, people) => { const w = t.match(/[A-Za-z'’]{3,}/g) || []; for (let i = 0; i < w.length; i++) for (const q of [`${w[i]} ${w[i + 1] || ''}`.trim(), w[i]]) { const hit = whoIs(q, people.filter(p => !p.out)); if (hit.length) return { said: q, name: hit[0].name } } return null }
-const blank = { item: '', date: '', text: '' }
+const blank = { item: '', date: '', text: '', words: '' }
 async function read(text, d) {
   const rows = buildRows(d.people, d.rules)
   const t = text.trim()
@@ -122,7 +122,7 @@ export const SAMPLE_ATHENA = {
   async home() { return home() },
   async say(text) {
     start(); say('you', text); emit(); await wait(900)
-    const d = desk(S.messages.filter(m => m.role === 'you').slice(-4).map(m => m.text).join('\n'))
+    const d = desk(text)
     const words = await read(text, d)
     const cards = d.cards.flatMap(c => (c.type === 'done' && c.words[0] === 'Passed the exam' ? [c, ...follow(c.person_id)] : [c]))
     say('athena', words, cards); emit()
@@ -136,7 +136,7 @@ export const SAMPLE_ATHENA = {
     if (a.error) throw new Error(a.error)
     const cards = []
     if (needsConfirm(a.changes)) {
-      const d = desk(''); await runTool(d, 'remove_person', { name: ask.name, said: ask.name, why: '' }); cards.push(...d.cards)
+      const d = desk(ask.name); await runTool(d, 'remove_person', { name: ask.name, said: ask.name, why: '' }); cards.push(...d.cards)
       S.asks[ask_id] = { ...ask, status: 'answered', said: a.a.label }; S.asked[ask_id] = { status: 'answered' }
       say('athena', 'Your call. Tap Remove and I’ll take them off.', cards); emit(); return
     }

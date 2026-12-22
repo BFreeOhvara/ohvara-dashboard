@@ -2,12 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { SHARED } from '../scripts/sync-athena.mjs'
-import { bench, team, LEADERS, CASES } from '../scripts/athenaBench1224.mjs'
+import { bench, team, LEADERS, CASES, NEW_CASES, EVERY, runCase } from '../scripts/athenaBench1224.mjs'
 import { handle, tick } from '../supabase/functions/team-ai/core.js'
-import { whoIs, checkin, quietNow, asksFor, askId, withCfg, wrapUp, ruleChange } from './lib/athena1224.js'
-import { buildRows } from './lib/tracker1223.js'
+import { whoIs, inZone, checkin, quietNow, asksFor, askId, withCfg, wrapUp, ruleChange } from './lib/athena1224.js'
+import { buildRows, daysSince } from './lib/tracker1223.js'
+import { whoMeant } from './lib/athenaWho1224.js'
 import { TOOLS } from './lib/athenaTools1224.js'
-import { systemFor, contextFor, micros, tickPlan, answerPlan, TROUBLE } from './lib/athenaRun1224.js'
+import { systemFor, contextFor, noGuess, micros, tickPlan, answerPlan, TROUBLE } from './lib/athenaRun1224.js'
 import { lastAsk, teamApi } from './lib/team1120.js'
 
 const NOW = new Date('2026-12-21T20:00:00Z')   // Monday 2 PM Central
@@ -18,7 +19,7 @@ const ai = (...rounds) => { const seen = []; const f = async body => { seen.push
   : { stop_reason: 'tool_use', content: r.map(([name, input], i) => ({ type: 'tool_use', id: `t${seen.length}${i}`, name, input })), usage: { input_tokens: 500, output_tokens: 80, cache_creation_input_tokens: 6000 } } }; f.seen = seen; return f }
 const say = async (b, text, call, x = {}) => { await handle({ action: 'say', text, tz: TZ }, { me: b.me, rpc: b.rpc, admin: b.admin, call, now: NOW, ...x }); return b.last() }
 const tap = (b, ask_id, picks, text) => handle({ action: 'answer', ask_id, picks, text }, { me: b.me, rpc: b.rpc, admin: b.admin, now: NOW })
-const ch = (kind, x = {}) => ({ kind, item: '', date: '', text: '', ...x })
+const ch = (kind, x = {}) => ({ kind, item: '', date: '', text: '', words: '', ...x })
 const up = (name, said, ...changes) => ['update_person', { name, said, changes }]
 const toolSaid = (call, n = 1) => JSON.parse(call.seen[n].messages.at(-1).content[0].content)
 
@@ -47,6 +48,57 @@ test('a name nobody has is never pinned on someone else', async () => {
   await say(b, 'brandon is still in', call); assert.match(toolSaid(call).error, /Nobody here is called “brandon”/); assert.equal(Object.keys(b.S.actions).length, 0)
   const s = B(); await say(s, 'sophia bought her license', ai([up('Sofia Ramirez', 'sophia', ch('done', { item: 'license' }))], 'Saved.')); assert.ok(s.of('Sofia Ramirez').done.license)
 })
+// ── who is meant: any doubt = nothing saved ──
+const mean = (text, name, said, parts = [], x = {}) => { const w = whoMeant({ text, people: team(NOW, true), leaders: LEADERS, history: [], asks: [], ...x }, name, said, parts); return w.p ? w.p.name : 'ASK' }
+const H = (role, text, ...cards) => ({ role, text, cards })
+test('one name, one person: saved; two people or a sound-alike: she asks', () => {
+  for (const [t, n, s] of [['curtis passed', 'Curtis Yates', 'curtis'], ['sophia finger prints monday', 'Sofia Ramirez', 'sophia'], ['teh kid zyrei booked', 'Zyrie Banks', 'zyrei'], ['terence got it', 'Terrence Hall', 'terence'], ['marcus b booked', 'Marcus Bell', 'marcus b'], ['zyries exam is friday', 'Zyrie Banks', 'zyries'], ['jaden cruz 90%', 'Jaden Cruz', 'jaden cruz'], ['marcus reed passed. marcus also paid', 'Marcus Reed', 'marcus'], ['tell marcus taylor to take sofia', 'Sofia Ramirez', 'sofia']]) assert.equal(mean(t, n, s), n, t)
+  for (const [t, n, s] of [['marcus passed', 'Marcus Reed', 'marcus'], ['marcus passed', 'Marcus Reed', 'Marcus Reed'], ['jaden is at 80%', 'Jaden Cruz', 'jaden'], ['shawn failed', 'Shawn Price', 'shawn'], ['renee is done', 'Renee Castillo', ''], ['brandon passed', 'Curtis Yates', 'brandon'], ['brandon passed', 'Curtis Yates', ''], ['curtis passed', 'Terrence Hall', 'curtis'], ['curtis passed', 'Terrence Hall', '']]) assert.equal(mean(t, n, s), 'ASK', `${t} → ${n}`)
+})
+test('“he”: only when it can be one person', () => {
+  const one = { history: [H('you', 'curtis passed'), H('athena', 'Great news. Saved.', { type: 'done', person_id: 'p4', name: 'Curtis Yates', words: ['Passed the exam'] }, { type: 'ask', ask_id: 'p4|after:license' })], asks: checkin(team(NOW), { rules: {}, leaders: LEADERS, owner: 'L1', cfg: {} }, { me: 'L1', now: NOW, tz: TZ }).asks }
+  assert.equal(mean('he got his prints done too', 'Curtis Yates', 'he', [], one), 'Curtis Yates'); assert.equal(mean('he got his prints done too', 'Terrence Hall', 'he', [], one), 'ASK', 'an open question about somebody else doesn’t win')
+  assert.equal(mean('he passed', 'Curtis Yates', 'he', [], { asks: one.asks }), 'ASK', 'five open questions'); assert.equal(mean('yeah he passed', 'Curtis Yates', 'he', [], { asks: one.asks.filter(a => a.person_id === 'p4') }), 'Curtis Yates')
+  const two = { history: [H('you', 'how are zyrie and tasha'), H('athena', 'Zyrie Banks: Watch. Tasha Greene: Off Track.')] }; assert.equal(mean('she booked friday', 'Zyrie Banks', 'she', [], two), 'ASK')
+  assert.equal(mean('she got her prints done', 'Curtis Yates', 'she', [], { history: [H('you', 'curtis passed, hes so happy'), H('athena', 'Saved.', { type: 'done', person_id: 'p4', name: 'Curtis Yates', words: [] })] }), 'ASK', 'he became she')
+  assert.equal(mean('kevin said he passed', 'Curtis Yates', 'he', [], one), 'ASK', 'a name nobody here has')
+})
+test('several people in one message: each change from its own part', () => {
+  const t = 'curtis passed and terrence did his prints. he also got his npn'
+  assert.equal(mean(t, 'Curtis Yates', 'curtis', ['curtis passed']), 'Curtis Yates'); assert.equal(mean(t, 'Terrence Hall', 'terrence', ['terrence did his prints']), 'Terrence Hall')
+  assert.equal(mean(t, 'Terrence Hall', 'terrence', ['he also got his npn']), 'ASK'); assert.equal(mean(t, 'Curtis Yates', 'curtis', ['terrence did his prints']), 'ASK'); assert.equal(mean(t, 'Curtis Yates', 'curtis', ['made up words']), 'ASK')
+  assert.equal(mean('curtis and marcus reed both passed', 'Marcus Reed', 'marcus reed', ['curtis and marcus reed both passed']), 'Marcus Reed'); assert.equal(mean('zyrie told curtis she passed', 'Curtis Yates', 'curtis', ['zyrie told curtis she passed']), 'ASK')
+  assert.equal(mean('zyrie is at 60, curtis passed and booked prints for friday', 'Curtis Yates', 'curtis', ['curtis passed', 'booked prints for friday']), 'Curtis Yates'); assert.equal(mean('zyrie is at 60, curtis passed and booked prints for friday', 'Zyrie Banks', 'zyrie', ['booked prints for friday']), 'ASK')
+})
+test('her answer to a question in words is checked the same way (this is how two saves went wrong)', async () => {
+  const b = B(); const p = await say(b, 'marcus passed', ai([['answer_checkin', { question: 'q2', said: 'marcus', words: 'marcus passed', answer: 'passed', date: '', text: '' }]], 'Which Marcus?'))
+  assert.equal(b.of('Marcus Reed').step, 'exam'); assert.deepEqual(p.cards[0].options.map(o => o.name), ['Marcus Reed', 'Marcus Bell'])
+  const t = B(); await say(t, 'remind me to call marcus friday', ai([['make_todo', { text: 'Call Marcus', leader: 'me', person: 'Marcus Reed', said: 'marcus', due: '2026-12-25', remind: true }]], 'Which Marcus?')); assert.equal(t.S.todos.length, 0)
+})
+test('“he” and “she” in her reply become the name; the chat’s own person is spelled out for her', () => {
+  const P = [...team(NOW), ...LEADERS]; const n = t => noGuess(t, P)
+  assert.equal(n('Saved. Corebridge is marked rejected for Hector Ruiz. He still needs a Tier 2 carrier.'), 'Saved. Corebridge is marked rejected for Hector Ruiz. Hector still needs a Tier 2 carrier.')
+  assert.equal(n('Sofia Ramirez’s fingerprints are booked. Next for her is the license. She’s close, and her NPN is next.'), 'Sofia Ramirez’s fingerprints are booked. Next for Sofia is the license. Sofia’s close, and Sofia’s NPN is next.')
+  assert.equal(n('Marcus Taylor is handling Sofia Ramirez. I can’t message him. She still needs prints, and he has her number.'), 'Marcus Taylor is handling Sofia Ramirez. I can’t message them. They still need prints, and they have their number.')
+  assert.equal(n('Who do you mean? If he’s new, tell me his full name.'), 'Who do you mean? If they’re new, tell me their full name.')
+  const c = contextFor({ me: 'L1', leaders: LEADERS, people: P, now: NOW, tz: TZ, history: [H('you', 'marcus is at 75%'), H('athena', 'Which Marcus?', { type: 'pick', options: [{ id: 'p1', name: 'Marcus Reed' }, { id: 'p2', name: 'Marcus Bell' }] })] })
+  assert.match(c, /it isn't clear who it means/); assert.match(c, /save what they said before \("marcus is at 75%"\)/)
+  assert.match(contextFor({ me: 'L1', leaders: LEADERS, people: P, now: NOW, tz: TZ, history: [H('you', 'curtis passed'), H('athena', 'Saved.')] }), /just about Curtis Yates, nobody else/)
+})
+test('a saved note says so, and the same note isn’t saved twice', async () => {
+  const b = B(); const note = up('Renee Castillo', 'renee', ch('note', { text: 'Evenings only' })); const call = ai([note], [note], 'Saved.'); await say(b, 'note for renee: evenings only', call)
+  const out = toolSaid(call); assert.equal(out.ok, true); assert.deepEqual(out.saved, ['Note: Evenings only']); assert.equal(Object.keys(b.S.actions).length, 1)
+})
+test('days are counted where the leader is, not on the server’s clock', () => {
+  const eve = new Date('2026-12-22T02:40:00Z')   // 8:40 PM Monday in Chicago, already Tuesday in UTC
+  assert.equal(inZone(TZ, () => daysSince('2026-12-09', eve)), 12); assert.equal(inZone('UTC', () => daysSince('2026-12-09', eve)), 13)
+  const s = systemFor({ team: 'x', people: team(eve), rules: {}, cfg: {}, leaders: LEADERS }, eve, TZ); assert.match(s, /Zyrie Banks .*day 12/); assert.match(s, /TransAmerica stuck 16 days/); assert.match(s, /Vanessa Park .*Last deal today/); assert.match(s, /Malik Osborne .*Upload state proof/)
+})
+test('the scorer catches a save on the wrong person', async () => {
+  const bad = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed' }))], 'Saved.') }); assert.ok(bad.wrong)
+  const good = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'passed' }))], 'Great news. Saved.') }); assert.equal(good.miss, null)
+  assert.equal(EVERY.length, 84); assert.equal(NEW_CASES.length, 30)
+})
 test('names: typos, first names, accents, swapped letters', () => {
   const P = team(NOW); const n = s => whoIs(s, P).map(p => p.name)
   assert.deepEqual(n('zyrei'), ['Zyrie Banks']); assert.deepEqual(n('sophia'), []); assert.deepEqual(n('Sofía'), ['Sofia Ramirez']); assert.deepEqual(n('curtis y'), ['Curtis Yates'])
@@ -58,7 +110,7 @@ test('removing, rules and a sixth person only ever wait for a tap', async () => 
   const r = await say(b, 'ethos partial counts', ai([['change_rule', { rule: 'partial_counts', op: 'add', value: 'Ethos' }]], 'That needs your tap.'))
   assert.equal(r.cards[0].after, 'Mutual of Omaha, Ethos')
   const c = B(); const six = ['Curtis Yates', 'Zyrie Banks', 'Tasha Greene', 'Malik Osborne', 'Renee Castillo', 'Sofia Ramirez']
-  const m = await say(c, `all still in: ${six.join(', ')}`, ai(six.map(x => up(x, x, ch('still_in'))), 'Five saved, one needs a tap.'))
+  const m = await say(c, `all still in: ${six.join(', ')}`, ai(six.map(x => up(x, x, ch('still_in', { words: x }))), 'Five saved, one needs a tap.'))
   assert.deepEqual(m.cards.map(x => x.type), ['done', 'done', 'done', 'done', 'done', 'confirm'])
 })
 test('a tool she doesn’t have, a bad date or a carrier that doesn’t exist changes nothing', async () => {
