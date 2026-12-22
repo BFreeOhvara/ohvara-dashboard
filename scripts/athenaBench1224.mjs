@@ -35,11 +35,11 @@ export function team(now = new Date(), more = false) {
 }
 
 // The database's answers, in memory: the same refusals migration 358 makes.
-export function bench({ now = new Date(), me = 'L1', asks = null, history = [], rules = {}, cap = false, more = false } = {}) {
-  const S = { people: team(now, more), rules: withRules(rules), log: [], posts: [], actions: {}, todos: [], asks: {}, usage: 0, n: 0 }
+export function bench({ now = new Date(), me = 'L1', world = null, asks = null, history = [], rules = {}, cap = false, more = false } = {}) {
+  const S = world || { people: team(now, more), rules: withRules(rules), log: [], posts: [], actions: {}, todos: [], asks: {}, usage: 0, n: 0 }
   const who = LEADERS.find(l => l.id === me).name
   const T = { rules: S.rules, leaders: LEADERS, owner: 'L1', cfg: withCfg() }
-  for (const a of asks || checkin(S.people, T, { me, now, tz: TZ }).asks) S.asks[askId(a)] = { ...a, id: askId(a), status: 'open' }
+  if (!world) for (const a of asks || checkin(S.people, T, { now, tz: TZ }).asks) S.asks[askId(a)] = { ...a, id: askId(a), status: 'open' }
   const fail = m => { throw Object.assign(new Error(m), { shown: true }) }
   const person = id => S.people.find(p => p.id === id && !p.out) || fail('That person is gone')
   const apply = (id, changes, out) => {
@@ -53,8 +53,9 @@ export function bench({ now = new Date(), me = 'L1', asks = null, history = [], 
     S.log.push([fn, a])
     switch (fn) {
       case 'team_tracker': return { me, admin: false, rules: S.rules, imports: { contracting: { at: iso(now, 3), by: 'Brayden' } }, leaders: LEADERS, people: S.people }
-      case 'team_ai_say': if (cap) fail('Athena has hit your team\'s limit for this month.'); return { id: 'm1', history, team_id: 'T1', team: 'Saint Imperial', owner: 'L1', cfg: {}, tz: TZ, asks: Object.values(S.asks).filter(x => x.status === 'open') }
-      case 'team_ai_home': return { on: true, team_id: 'T1', tz: TZ, cfg: {}, asks: S.asks }
+      case 'team_ai_say': if (cap) fail('Athena has hit your team\'s limit for this month.'); return { id: 'm1', history, team_id: 'T1', team: 'Saint Imperial', owner: 'L1', cfg: {}, tz: TZ, asks: Object.values(S.asks).filter(x => x.status === 'open' && !x.sure?.[me]) }
+      case 'team_ai_home': return { on: true, team_id: 'T1', tz: TZ, cfg: {}, asks: structuredClone(S.asks) }
+      case 'team_ai_unsure': S.asks[a.p_ask].sure = { ...S.asks[a.p_ask].sure, [me]: true }; return { ok: true }
       case 'team_ai_do': {
         const others = new Set(Object.values(S.actions).filter(x => x.status === 'done' && x.person_id !== a.p_person).map(x => x.person_id))
         if (others.size >= 5) fail('That many people at once needs your tap')
@@ -67,9 +68,13 @@ export function bench({ now = new Date(), me = 'L1', asks = null, history = [], 
       case 'team_ai_propose': S.actions[`w${++S.n}`] = { status: 'waiting', kind: a.p_kind, person_id: a.p_person, payload: a.p_payload, title: a.p_title }; return `w${S.n}`
       case 'team_ai_todo_add': S.todos.push(a); return { id: `t${++S.n}`, text: a.p_text, due: a.p_due }
       case 'team_ai_answer': {
-        const q = S.asks[a.p_ask]; if (!q || q.status !== 'open') fail('That one is already answered')
-        const did = a.p_changes.map(c => ({ id: apply(c.person_id, c.changes, false).id, person_id: c.person_id }))
-        S.asks[a.p_ask] = { ...q, status: a.p_next ? 'snoozed' : 'answered', said: a.p_said, next: a.p_next }; return did
+        S.race?.(); const q = S.asks[a.p_ask]; if (!q || q.status === 'closed') fail('That one is already up to date')
+        if (['answered', 'snoozed'].includes(q.status)) {
+          if (a.p_was == null || a.p_was !== q.said) throw Object.assign(new Error('That one is already answered'), { shown: true, code: 'taken' })
+          if (!a.p_keep) for (const x of Object.values(S.actions).filter(x => x.ask === a.p_ask && x.status === 'done')) { S.people = S.people.map(p => (p.id === x.person_id ? x.before : p)); x.status = 'undone' }
+        }
+        const did = a.p_changes.map(c => ({ id: apply(c.person_id, c.changes, false).id, person_id: c.person_id })); did.forEach(d => { S.actions[d.id].ask = a.p_ask })
+        S.asks[a.p_ask] = { ...q, status: a.p_next ? 'snoozed' : 'answered', said: a.p_said, next: a.p_next, by: who, by_id: me }; return did
       }
       default: throw new Error(`no ${fn}`)
     }
@@ -77,7 +82,7 @@ export function bench({ now = new Date(), me = 'L1', asks = null, history = [], 
   const admin = async (fn, a = {}) => {
     S.log.push([fn, a])
     if (fn === 'team_ai_post') { S.posts.push(a.p); if (a.p.usage) S.usage += a.p.usage.micros; return 'm' }
-    if (fn === 'team_ai_ask_set') { for (const k of a.p_keys) S.asks[k] = { ...S.asks[k], status: a.p_status }; return null }
+    if (fn === 'team_ai_ask_set') { for (const k of a.p_keys) S.asks[k] = { ...S.asks[k], status: a.p_status, ...(a.p_said ? { said: a.p_said, by_id: a.p_by } : {}) }; return null }
     throw new Error(`no ${fn}`)
   }
   return { S, rpc, admin, me, now, tz: TZ, of: n => S.people.find(p => p.name === n), last: () => S.posts[S.posts.length - 1] }

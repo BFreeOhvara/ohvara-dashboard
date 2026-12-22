@@ -36,7 +36,7 @@ const athenaApi = db => ({
     return d?.on ? { ...d, cfg: withCfg(d.cfg), prefs: withPrefs(d.prefs), messages: lastAsk(d.messages || []) } : d
   },
   say: text => invoke(db, 'team-ai', { action: 'say', text, tz: zone() }).then(moved),
-  answer: (id, picks, x = {}) => invoke(db, 'team-ai', { action: 'answer', ask_id: id, picks, ...(x.text ? { text: x.text } : {}) }).then(moved),
+  answer: (id, picks, x = {}) => invoke(db, 'team-ai', { action: 'answer', ask_id: id, picks, ...(x.text ? { text: x.text } : {}), ...(x.instead != null ? { instead: x.instead } : {}), ...(x.keep ? { keep: true } : {}) }).then(moved),
   undo: id => rpc(db, 'team_ai_undo', { p_action: id }).then(moved),
   confirm: (id, yes) => rpc(db, 'team_ai_confirm', { p_action: id, p_yes: yes === true }).then(moved),
   todoDone: (id, on) => rpc(db, 'team_ai_todo_done', { p_id: id, p_on: on === true }),

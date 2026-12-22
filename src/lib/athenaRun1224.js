@@ -2,7 +2,7 @@
 // check-in changes, and what the ten-minute run posts. No network here: the AI call and the database are handed in
 // (supabase/functions/team-ai/index.ts), so every line is tested with fakes and nothing costs money.
 import { buildRows, withRules, stepWord, statusOf } from './tracker1223.js'
-import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, leaderFor, RULE_WORDS, ruleShow, clock } from './athena1224.js'
+import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, RULE_WORDS, ruleShow, clock } from './athena1224.js'
 import { before, mentions } from './athenaWho1224.js'
 import { TOOLS, runTool } from './athenaTools1224.js'
 
@@ -50,7 +50,7 @@ SAVING WHAT LEADERS TELL YOU
 
 ANSWERING
 - Only from the list below and look_up. The list does have what each person sold this week and this month, their deals, close rate and calls: answer those. If it isn't there, say you don't know and where it would be found. Never guess a number, a date or a reason.
-- When you use carriers, states, close rate, calls or three-month numbers, say "as of" the Eterna date. What someone sold this week or month is up to date and needs no date.
+- When you use states, close rate, calls, three-month numbers or a carrier nobody told you about, say "as of" the Eterna date. A carrier a leader told you about: say who and when. What someone sold this week or month is up to date and needs no date.
 - "Who needs help": Off Track first, then Watch, with the reason. "What does X need": their next items.
 
 WHAT YOU CAN'T DO
@@ -85,7 +85,7 @@ export function contextFor({ me, leaders, people = [], history = [], asks = [], 
   const last = history[history.length - 1]; const which = last && last.role !== 'you' && ((last.cards || []).some(c => c.type === 'pick') || /\bwhich\b.*\?/i.test(last.text || '')); const earlier = [...history].reverse().find(m => m.role === 'you')?.text
   const talk = history.map(m => `${m.role === 'you' ? 'Leader' : 'You'}: ${plain(`${m.text} ${(m.cards || []).map(cardWords).filter(Boolean).join(' ')}`.trim()).slice(0, 600)}`).filter(l => !/: $/.test(l))
   return [`${calendar(now, tz)}\nYou're talking to ${plain(leaders.find(l => l.id === me)?.name || 'a Team Leader')}.`,
-    asks.length ? `Open questions you asked:\n${asks.slice(0, 12).map((a, i) => `q${i + 1}. ${plain(a.text)} ${a.multi ? 'Several answers fit: save them with update_person, not answer_checkin.' : 'Answers:'} ${a.multi ? '' : a.answers.map(x => `${x.id}${x.date ? ' (needs a day)' : x.words ? ' (needs their words)' : ''}`).join(', ')}`).join('\n')}` : null,
+    asks.length ? `Open questions you asked:\n${asks.slice(0, 12).map((a, i) => `q${i + 1}. ${plain(a.text)} ${a.rows ? `Save each carrier they name with update_person, kind carrier: ${a.rows.map(x => `${x.id}${x.status ? ` (still waiting = ${x.status})` : ''}`).join(', ')}.` : a.multi ? 'Several answers fit: save them with update_person, not answer_checkin.' : 'Answers:'} ${a.multi ? '' : a.answers.map(x => `${x.id}${x.date ? ' (needs a day)' : x.words ? ' (needs their words)' : ''}`).join(', ')}`).join('\n')}` : null,
     talk.length ? `Earlier in this chat:\n${talk.join('\n')}` : null,
     was.length === 1 ? `This chat was just about ${was[0]}, nobody else. If the new message names nobody ("he", "she", "they", "yes", "passed"), it means ${was[0]}.` : was.length ? `This chat was just about ${was.join(', ')}. If the new message names nobody ("he", "she", "they"), it isn't clear who it means: ask, save nothing.${was.length === 2 ? ` "Both" does mean those two: save it for each.` : ''}` : 'Nobody has come up in this chat yet. If the new message names nobody ("he", "she", "they"), ask who it means and save nothing.',
     which && earlier ? `You asked which person they meant. If the new message answers that, save what they said before ("${plain(earlier).slice(0, 300)}") for that person right away. Don't ask again.` : null,
@@ -141,65 +141,80 @@ export const askCard = a => ({ type: 'ask', ask_id: askId(a) })
 export const askRow = a => ({ key: askId(a), ask: a })
 
 // ── A tap on a question ────────────────────────────────────────────────────────────────────────────────────────────
-// picks: [{ id, date }]. → { error } or { said, next, changes: [{ person_id, changes }], draft, remove }
+// picks: [{ id, date, is (a row's choice) }]. → { error } or { said, next, unsure, changes: [{ person_id, changes }], draft, remove }
 export function answerPlan(ask, picks, text, now, tz) {
   const list = Array.isArray(picks) ? picks.slice(0, 80) : []
   if (!list.length || (list.length > 1 && !ask.multi)) return { error: 'Pick an answer' }
-  const by = new Map(); const said = []; let next = null; let draft = null; let remove = false
+  const by = new Map(); const said = []; let next = null; let draft = null; let remove = false; let unsure = false
   for (const k of list) {
-    const a = answerOf(ask, k.id, { date: k.date, text })
+    const a = answerOf(ask, k.id, { date: k.date, text, is: k.is })
     if (a.error) return a
     said.push(a.a.label)
     if (a.again) next = addDays(localParts(now, tz).day, a.again)
+    if (a.a.unsure) unsure = true
     if (a.draft) draft = a.draft
     if (needsConfirm(a.changes)) { remove = true; continue }
     const pid = a.a.person_id || ask.person_id
     if (a.changes.length) by.set(pid, [...(by.get(pid) || []), ...a.changes])
   }
-  return { said: said.join(', '), next, draft, remove, changes: [...by].map(([person_id, changes]) => ({ person_id, changes })) }
+  return { said: said.join(', '), next, unsure, draft, remove, changes: [...by].map(([person_id, changes]) => ({ person_id, changes })) }
+}
+
+// Somebody answered first. What this leader's picks still add, or what the two of them disagree on. Nothing is overwritten
+// unless the leader saw the other answer and changed it (`instead` = that answer).
+// → { same } | { clash, theirs, fight: picks, picks, said, keep } (picks = what they don't disagree on) | { picks, said, keep }
+const parts = said => new Map(String(said || '').split(', ').map(x => x.split(': ')).filter(x => x.length === 2))
+export function second(ask, picks, plan, instead) {
+  const seen = instead != null && instead === ask.said
+  if (!ask.rows || !plan.said.includes(': ') || !String(ask.said).includes(': ')) return plan.said === ask.said ? { same: true } : seen ? { picks, said: plan.said, keep: false } : { clash: plan.said, theirs: ask.said, fight: picks, picks: [], said: ask.said, keep: true }
+  const was = parts(ask.said); const now = parts(plan.said); const label = id => ask.rows.find(r => r.id === id)?.label
+  const line = m => [...m].map(x => x.join(': ')).join(', '); const only = (m, l) => line(l.map(k => [label(k.id), m.get(label(k.id))]))
+  const add = picks.filter(k => was.get(label(k.id)) !== now.get(label(k.id))); const fight = seen ? [] : add.filter(k => was.has(label(k.id)))
+  if (fight.length) return { clash: only(now, fight), theirs: only(was, fight), fight, picks: add.filter(k => !fight.includes(k)), said: line(new Map([...now, ...was])), keep: true }
+  return add.length ? { picks: add, said: line(new Map([...was, ...now])), keep: true } : { same: true }
 }
 
 // ── The ten-minute run ─────────────────────────────────────────────────────────────────────────────────────────────
 // team = one entry of team_ai_tick_data(). → what to write, in order. Nothing here uses AI.
 export function tickPlan(team, now = new Date()) {
-  const c = withCfg(team.cfg); const T = { rules: team.rules, leaders: team.leaders, owner: team.owner, cfg: c }
+  const c = withCfg(team.cfg); const T = { rules: team.rules, cfg: c }
   const byId = new Map(team.people.map(p => [p.id, p])); const day = l => localParts(now, l.tz).day
   const out = { close: [], unconfirmed: [], posts: [], todos: [] }
-  const lead = id => team.leaders.find(l => l.id === id) || team.leaders.find(l => l.id === team.owner) || team.leaders[0]
   if (!team.leaders.length) return out
+  const first = team.leaders.find(l => l.id === team.owner) || team.leaders[0]
   // answered by the Tracker itself since: nobody needs to tap it
   const live = team.asks.filter(a => {
     if (a.status === 'closed') return false
-    const shut = ['open', 'unconfirmed', 'snoozed'].includes(a.status) && !stillOpen(a.ask, byId.get(a.person_id), team.rules, c, now, lead(a.for_id).tz)
-    const old = !a.person_id && ['open', 'unconfirmed'].includes(a.status) && a.asked_on < addDays(day(lead(a.for_id)), -2)   // last week's training
+    const shut = ['open', 'unconfirmed', 'snoozed'].includes(a.status) && !stillOpen(a.ask, byId.get(a.person_id), team.rules, c, now, first.tz)
+    const old = !a.person_id && ['open', 'unconfirmed'].includes(a.status) && a.asked_on < addDays(day(first), -2)   // last week's training
     if (shut || old) out.close.push(a.key)
     return !shut && !old
   })
+  const rows = new Map(live.map(a => [a.key, a])); const lost = new Set()
+  const askable = a => team.leaders.some(l => withPrefs(l.prefs).on && !a.unsure?.[l.id])
   for (const l of team.leaders) {
-    const p = withPrefs(l.prefs); const L = localParts(now, l.tz); const quiet = quietNow(p, now, l.tz)
-    if (quiet) continue
-    const mine = live.filter(a => a.for_id === l.id)
-    const asked = Object.fromEntries(live.map(a => [a.key, { status: a.status, next: a.next }]))
-    // no answer yesterday: once more. No answer to that either: Unconfirmed.
-    const silent = mine.filter(a => a.status === 'open' && a.asked_on < L.day)
-    silent.filter(a => a.times < 2).forEach(a => { asked[a.key] = { status: 'snoozed', next: L.day } })
+    const p = withPrefs(l.prefs); const L = localParts(now, l.tz)
+    if (quietNow(p, now, l.tz)) continue
+    // every leader gets every question, once a day, two days at most; "Not sure" is only that leader's answer
+    const due = a => {
+      const r = rows.get(askId(a)); if (!r) return true
+      if (r.status === 'snoozed') return !r.next || r.next <= L.day
+      if (r.status !== 'open' || r.unsure?.[l.id] || lost.has(r.key)) return false
+      return r.asked_on < L.day ? r.times < 2 : r.shown?.[l.id] !== L.day
+    }
     let now5 = new Set()
     if (p.on && p.days.includes(L.dow) && L.hour >= p.hour && l.checked_on !== L.day) {
-      const lost = silent.filter(a => a.times >= 2)
-      if (lost.length) {
-        out.unconfirmed.push(...lost.map(a => a.key))
-        for (const o of team.leaders.filter(x => x.id !== l.id)) out.posts.push({ leader_id: o.id, text: `${firstOf(l.name)} hasn’t answered ${lost.length === 1 ? 'this' : 'these'} in two days. Do you know?`, cards: lost.slice(0, c.max).map(a => ({ type: 'ask', ask_id: a.key })),
-          ...(quietNow(withPrefs(o.prefs), now, o.tz) ? {} : { notify: { title: `${c.name}: do you know?`, detail: lost[0].ask.text, key: `lost:${o.id}:${l.id}:${L.day}` } }) })
-      }
-      const q = checkin(team.people, T, { me: l.id, asked, now, tz: l.tz })
+      // asked on two days and nobody answered: Unconfirmed, and she stops
+      live.filter(a => a.status === 'open' && a.asked_on < L.day && (a.times >= 2 || !askable(a))).forEach(a => lost.add(a.key))
+      const q = checkin(team.people, T, { due, now, tz: l.tz })
       now5 = new Set(q.asks.map(askId))
       out.posts.push(q.asks.length ? { leader_id: l.id, checked: L.day, text: `${hello(l.name, q.asks.length, now, l.tz)}${q.more ? ` ${q.more} more can wait.` : ''}`, cards: q.asks.map(askCard), asks: q.asks.map(askRow),
         notify: { title: `${c.name}: ${q.asks.length === 1 ? '1 thing' : `${q.asks.length} things`} today`, detail: q.asks[0].text, key: `day:${l.id}:${L.day}` } } : { leader_id: l.id, checked: L.day, text: '', cards: [], asks: [] })
     }
     // the one thing that doesn't wait: today's exam result
     if (p.on && L.hour >= p.hour) {
-      for (const x of team.people.filter(x => !x.out && leaderFor(x, T) === l.id)) for (const a of asksFor(x, team.rules, c, now, l.tz)) {
-        if (a.today && a.key.startsWith(`result:${L.day}`) && !now5.has(askId(a)) && isDue(a, asked, L.day)) out.posts.push({ leader_id: l.id, text: '', cards: [askCard(a)], asks: [askRow(a)], notify: { title: a.text, detail: 'Tap to answer.', key: `exam:${l.id}:${askId(a)}` } })
+      for (const x of team.people.filter(x => !x.out)) for (const a of asksFor(x, team.rules, c, now, l.tz)) {
+        if (a.today && a.key.startsWith(`result:${L.day}`) && !now5.has(askId(a)) && due(a)) out.posts.push({ leader_id: l.id, text: '', cards: [askCard(a)], asks: [askRow(a)], notify: { title: a.text, detail: 'Tap to answer.', key: `exam:${l.id}:${askId(a)}` } })
       }
     }
     for (const t of team.todos.filter(t => t.who === l.id)) {
@@ -210,6 +225,7 @@ export function tickPlan(team, now = new Date()) {
       out.posts.push({ leader_id: l.id, wrapped: L.day, text: `Here’s the week.\n${wrapUp(inZone(l.tz, () => buildRows(team.people, team.rules, now)), team.rules, now, l.tz, team.weeks).join('\n')}`, cards: [], notify: { title: `The week on ${team.team}`, detail: `${c.name}’s Sunday wrap-up is ready.`, key: `week:${l.id}:${L.day}` } })
     }
   }
+  out.unconfirmed = [...lost]
   return out
 }
 export { stepWord, statusOf }

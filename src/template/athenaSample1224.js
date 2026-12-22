@@ -2,8 +2,9 @@
 // sample Tracker, in memory. Only the reading is different: a few phrases by pattern here, the AI on a real account.
 import { SAMPLE_TRACKER, putPerson, sampleTracker, subscribe } from './trackerSample1223.js'
 import { buildRows, checklist, statusOf, stepWord } from '../lib/tracker1223.js'
-import { checkin, answerOf, applyAll, asksFor, askId, diffWords, hello, isDue, localParts, addDays, luckText, needsConfirm, stillOpen, wrapUp, whoIs, withCfg, withPrefs, firstOf } from '../lib/athena1224.js'
+import { checkin, saidWords, applyAll, asksFor, askId, diffWords, hello, isDue, localParts, addDays, luckText, stillOpen, wrapUp, whoIs, withCfg, withPrefs, firstOf } from '../lib/athena1224.js'
 import { runTool } from '../lib/athenaTools1224.js'
+import { answerPlan, second } from '../lib/athenaRun1224.js'
 
 const wait = (ms = 500) => new Promise(r => setTimeout(r, ms))
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -15,6 +16,7 @@ const emit = () => subs.forEach(f => f())
 export const onAthenaSample = f => { subs.add(f); const off = subscribe(f); return () => { subs.delete(f); off() } }
 const team = () => { const t = sampleTracker(); return { rules: t.rules, leaders: t.leaders, owner: t.leaders[0].id, cfg: S.cfg } }
 const me = () => sampleTracker().me
+const nameOf = lid => sampleTracker().leaders.find(l => l.id === lid)?.name
 const myName = () => sampleTracker().leaders.find(l => l.id === me()).name
 const say = (role, text, cards = []) => { S.messages = [...S.messages, { id: id('m'), role, text, cards, at: new Date().toISOString() }] }
 const person = pid => sampleTracker().people.find(p => p.id === pid)
@@ -22,12 +24,20 @@ const person = pid => sampleTracker().people.find(p => p.id === pid)
 function start() {
   if (S) return
   S = { cfg: withCfg(), prefs: withPrefs(), messages: [], asks: {}, actions: {}, todos: [], asked: {}, unconfirmed: { t18: true }, on: true, cap: 1000, spent: 214 }
-  const c = checkin(sampleTracker().people, team(), { me: me(), tz: tz() })
+  const c = checkin(sampleTracker().people, team(), { tz: tz() })
   const cards = c.asks.map(a => { const k = askId(a); S.asks[k] = { ...a, id: k, status: 'open' }; S.asked[k] = { status: 'open' }; return { type: 'ask', ask_id: k } })
   say('athena', `${hello(myName(), c.asks.length, new Date(), tz())}${c.more ? ` ${c.more} more can wait until tomorrow.` : ''}`, cards)
+  // the other leader got the same questions and has already answered one
+  const q = [...c.asks].reverse().find(a => !a.multi && a.answers.some(x => x.id === 'not_yet'))
+  if (q) otherLeader(askId(q), [{ id: 'not_yet' }])
 }
-const act = (pid, changes) => {
-  const before = person(pid); const after = applyAll(before, changes, myName())
+// The other Team Leader taps an answer (the sample has one person at the screen).
+export function otherLeader(ask_id, picks) {
+  const lid = sampleTracker().leaders.find(l => l.id !== me()).id
+  settle(S.asks[ask_id], answerPlan(S.asks[ask_id], picks, '', new Date(), tz()), lid)
+}
+const act = (pid, changes, lid = me()) => {
+  const before = person(pid); const after = applyAll(before, changes, nameOf(lid))
   putPerson(pid, after)
   const a = { id: id('a'), person_id: pid, before, after, status: 'done' }
   S.actions[a.id] = a
@@ -35,7 +45,7 @@ const act = (pid, changes) => {
 }
 const desk = text => ({
   people: sampleTracker().people, rules: sampleTracker().rules, cfg: S.cfg, leaders: sampleTracker().leaders, me: me(), owner: team().owner, now: new Date(), tz: tz(), text, history: [], cards: [], touched: new Set(),
-  asks: Object.values(S.asks).filter(a => a.status === 'open'),
+  asks: Object.values(S.asks).filter(a => a.status === 'open' && !a.unsure),
   act: async (pid, changes) => act(pid, changes),
   add: async v => {
     await SAMPLE_TRACKER.add(v)
@@ -46,15 +56,14 @@ const desk = text => ({
   },
   propose: async x => { const a = { id: id('a'), status: 'waiting', ...x }; S.actions[a.id] = a; return a.id },
   todo: async t => { const row = { id: id('d'), text: t.text, due: t.due, person_id: t.person_id, who: t.who, remind: t.remind, done: false }; S.todos = [...S.todos, row]; return row },
-  answer: async (ask, answerId, x) => answer(ask, answerId, x),
+  answer: async (ask, answerId, x) => { const plan = answerPlan(ask, [{ id: answerId, date: x.date }], x.text, new Date(), tz()); if (plan.error) throw new Error(plan.error); return settle(ask, plan)[0] || null },
 })
-function answer(ask, answerId, x) {
-  const a = answerOf(ask, answerId, x)
-  if (a.error) throw new Error(a.error)
-  const day = localParts(new Date(), tz()).day
-  S.asks[ask.id] = { ...S.asks[ask.id], status: 'answered', said: a.a.label, next: a.again ? addDays(day, a.again) : null }
-  S.asked[ask.id] = a.again ? { status: 'snoozed', next: addDays(day, a.again) } : { status: 'answered' }
-  return a.changes.length ? act(a.a.person_id || ask.person_id, a.changes) : null
+// Saves an answer: the question is settled for every leader, and each person it changes gets one Undo.
+function settle(ask, plan, lid = me()) {
+  if (plan.unsure) { S.asks[ask.id] = { ...S.asks[ask.id], unsure: true }; return [] }
+  S.asks[ask.id] = { ...S.asks[ask.id], status: plan.next ? 'snoozed' : 'answered', said: plan.said, next: plan.next, by: nameOf(lid), by_id: lid }
+  S.asked[ask.id] = plan.next ? { status: 'snoozed', next: plan.next } : { status: 'answered' }
+  return plan.changes.map(c => { const r = act(c.person_id, c.changes, lid); r.ask = ask.id; return r })
 }
 // After a tap: what comes next for the same person, right away (passed → fingerprints, license, NPN; failed → the retake).
 function follow(pid) {
@@ -114,7 +123,7 @@ const home = () => {
   start()
   const t = sampleTracker()
   for (const a of Object.values(S.asks)) if (a.status === 'open' && !stillOpen(a, person(a.person_id), t.rules, S.cfg, new Date(), tz())) S.asks[a.id] = { ...a, status: 'closed' }
-  return { on: S.on, admin: false, day: localParts(new Date(), tz()).day, cfg: S.cfg, prefs: S.prefs, me: t.me, leaders: t.leaders, team: 'Saint Imperial', people: t.people.filter(p => !p.out).map(p => ({ id: p.id, name: p.name, phone: p.phone })), messages: S.messages, asks: S.asks,
+  return { on: S.on, admin: false, day: localParts(new Date(), tz()).day, cfg: S.cfg, prefs: S.prefs, me: t.me, leaders: t.leaders, team: 'Saint Imperial', people: t.people.filter(p => !p.out).map(p => ({ id: p.id, name: p.name, phone: p.phone, handler: p.handler })), messages: S.messages, asks: S.asks,
     actions: Object.fromEntries(Object.values(S.actions).map(a => [a.id, a.status])), todos: S.todos, unconfirmed: S.unconfirmed, cap: S.cap, spent: S.spent }
 }
 export const SAMPLE_ATHENA = {
@@ -127,38 +136,44 @@ export const SAMPLE_ATHENA = {
     const cards = d.cards.flatMap(c => (c.type === 'done' && c.words[0] === 'Passed the exam' ? [c, ...follow(c.person_id)] : [c]))
     say('athena', words, cards); emit()
   },
-  // picks: [{ id, date }] for a question with several answers; one answer = one pick
+  // picks: [{ id, date, is }]. x: text, instead (the answer they saw and are changing), keep (leave the other leader's)
   async answer(ask_id, picks, x = {}) {
     await wait(250)
     const ask = S.asks[ask_id]
-    if (!ask || ask.status !== 'open') throw new Error('That one is already answered')
-    const a = answerOf(ask, picks[0].id, { date: picks[0].date, text: x.text })
-    if (a.error) throw new Error(a.error)
-    const cards = []
-    if (needsConfirm(a.changes)) {
-      const d = desk(ask.name); await runTool(d, 'remove_person', { name: ask.name, said: ask.name, why: '' }); cards.push(...d.cards)
-      S.asks[ask_id] = { ...ask, status: 'answered', said: a.a.label }; S.asked[ask_id] = { status: 'answered' }
-      say('athena', 'Your call. Tap Remove and I’ll take them off.', cards); emit(); return
+    if (!ask || ask.status === 'closed') throw new Error('That one is already up to date')
+    if (x.keep) { say('athena', `OK, “${saidWords(ask)}” stays.`); emit(); return }
+    const planFor = l => { const p = answerPlan(ask, l, x.text, new Date(), tz()); if (p.error) throw new Error(p.error); return p }
+    let plan = planFor(picks); let clash = null
+    if (!plan.unsure && ['answered', 'snoozed'].includes(ask.status)) {
+      const s = second(ask, picks, plan, x.instead)
+      if (s.same) { emit(); return }
+      if (!s.keep) for (const a of Object.values(S.actions).filter(a => a.ask === ask_id && a.status === 'done').reverse()) { putPerson(a.person_id, a.before); a.status = 'undone' }
+      const by = ask.by_id === me() ? 'You' : firstOf(ask.by)
+      if (s.clash) clash = { text: `${by} already said “${saidWords(ask, s.theirs)}”. You${by === 'You' ? ' now' : ''} said “${saidWords(ask, s.clash)}”. Which is right?`, card: { type: 'clash', ask_id, was: s.said, by, theirs: saidWords(ask, s.theirs), mine: saidWords(ask, s.clash), picks: s.fight, text: x.text } }
+      plan = s.picks.length ? { ...planFor(s.picks), said: s.said } : null
     }
-    if (a.draft) {
-      answer(ask, picks[0].id, {}); const p = person(ask.person_id)
+    if (plan?.remove) {
+      settle(ask, plan)
+      const d = desk(ask.name); await runTool(d, 'remove_person', { name: ask.name, said: ask.name, why: '' })
+      say('athena', 'Your call. Tap Remove and I’ll take them off.', d.cards); emit(); return
+    }
+    const did = plan ? settle(ask, plan) : []
+    if (plan?.draft) {
+      const p = person(ask.person_id)
       say('athena', 'Here’s one. It opens in your own Messages.', [{ type: 'draft', person_id: p.id, name: p.name, text: luckText(p) }]); emit(); return
     }
-    const did = picks.map(k => answer(ask, k.id, { date: k.date, text: x.text })).filter(Boolean)
-    if (ask.multi) S.asks[ask_id].said = picks.map(k => ask.answers.find(q => q.id === k.id).label).join(', ')
-    // several ticks on one person = one Undo
-    const by = Object.values(did.reduce((m, r) => { m[r.person_id] = m[r.person_id] ? { ...m[r.person_id], after: r.after, all: [...m[r.person_id].all, r] } : { ...r, all: [r] }; return m }, {}))
-    by.forEach(r => { S.actions[r.id] = { ...S.actions[r.id], after: r.after }; cards.push({ type: 'done', action_id: r.id, person_id: r.person_id, name: r.after.name, words: diffWords(r.before, r.after, team().leaders).concat(x.text ? [`Note: ${x.text}`] : []) }) })
-    cards.forEach(c => { if (!c.words.length) c.words = ['Confirmed today'] })
-    const next = ask.person_id ? follow(ask.person_id).filter(c => c.ask_id !== ask_id) : []
-    if (cards.length || next.length) say('athena', '', [...cards, ...next])
+    const cards = did.map(r => { const w = diffWords(r.before, r.after, team().leaders).concat(x.text ? [`Note: ${x.text}`] : []); return { type: 'done', action_id: r.id, person_id: r.person_id, name: r.after.name, words: w.length ? w : ['Confirmed today'] } })
+    const next = did.length && ask.person_id ? follow(ask.person_id).filter(c => c.ask_id !== ask_id) : []
+    if (cards.length || next.length || clash) say('athena', clash?.text || '', [...cards, ...next, ...(clash ? [clash.card] : [])])
     emit()
   },
   async undo(action_id) {
     await wait(250)
     const a = S.actions[action_id]
     if (!a || a.status !== 'done') throw new Error('That can’t be undone')
-    putPerson(a.person_id, a.before); a.status = 'undone'; emit()
+    putPerson(a.person_id, a.before); a.status = 'undone'
+    if (a.ask) { S.asks[a.ask] = { ...S.asks[a.ask], status: 'open', said: null, by: null, by_id: null, next: null }; S.asked[a.ask] = { status: 'open' } }
+    emit()
   },
   async confirm(action_id, yes) {
     await wait(250)

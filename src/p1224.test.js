@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs'
 import { SHARED } from '../scripts/sync-athena.mjs'
 import { bench, team, LEADERS, CASES, NEW_CASES, EVERY, runCase } from '../scripts/athenaBench1224.mjs'
 import { handle, tick } from '../supabase/functions/team-ai/core.js'
-import { whoIs, inZone, checkin, quietNow, asksFor, askId, withCfg, wrapUp, ruleChange } from './lib/athena1224.js'
+import { whoIs, inZone, checkin, quietNow, asksFor, askId, applyAll, withCfg, wrapUp, ruleChange } from './lib/athena1224.js'
 import { buildRows, daysSince } from './lib/tracker1223.js'
 import { whoMeant } from './lib/athenaWho1224.js'
 import { TOOLS } from './lib/athenaTools1224.js'
 import { systemFor, contextFor, noGuess, micros, tickPlan, answerPlan, TROUBLE } from './lib/athenaRun1224.js'
 import { lastAsk, teamApi } from './lib/team1120.js'
+import { mergeCarriers, previewImport } from './lib/trackerImport1223.js'
 
 const NOW = new Date('2026-12-21T20:00:00Z')   // Monday 2 PM Central
 const TZ = 'America/Chicago'
@@ -189,7 +190,7 @@ test('she stops after six rounds', async () => {
 test('taps: no AI, one card per person, the next question, Not yet, Remove, the good-luck text', async () => {
   const b = B(); const k = Object.keys(b.S.asks).find(x => x.startsWith('p4|result'))
   await tap(b, k, [{ id: 'passed' }]); assert.deepEqual(b.last().cards.map(c => c.type), ['done', 'ask'])
-  await assert.rejects(() => tap(b, k, [{ id: 'passed' }]), /already answered/)
+  const n0 = b.S.posts.length; await tap(b, k, [{ id: 'passed' }]); assert.equal(b.S.posts.length, n0, 'the same answer again changes nothing')
   await assert.rejects(() => tap(B(), k, [{ id: 'passed' }, { id: 'failed' }]), /Pick an answer/)
   const after = b.last().cards[1].ask_id; b.S.asks[after] = { ...b.last().asks[0].ask, id: after, status: 'open' }
   await tap(b, after, [{ id: 'fingerprints_booked', date: '2026-12-24' }, { id: 'license' }])
@@ -222,15 +223,15 @@ test('today’s exam pings by itself three hours after it; nothing else does', (
   const t = T(); t.leaders.forEach(l => { l.checked_on = '2026-12-21' })
   assert.equal(mine(tickPlan(t, at('2026-12-21T12:50'))).length, 0)
   const [p] = mine(tickPlan(t, at('2026-12-21T13:10'))); assert.equal(p.asks[0].key, 'p1|result:2026-12-21T10:00'); assert.equal(p.notify.title, 'Did Marcus pass?')
-  t.asks = [{ key: 'p1|result:2026-12-21T10:00', for_id: 'L1', person_id: 'p1', ask: p.asks[0].ask, status: 'open', times: 1, asked_on: '2026-12-21', next: null }]
+  t.asks = [{ key: 'p1|result:2026-12-21T10:00', for_id: 'L1', person_id: 'p1', ask: p.asks[0].ask, status: 'open', times: 1, asked_on: '2026-12-21', shown: { L1: '2026-12-21', L2: '2026-12-21' }, next: null }]
   assert.equal(mine(tickPlan(t, at('2026-12-21T13:20'))).length, 0, 'once')
 })
-test('no answer: asked once more the next day, then Unconfirmed and the other leader hears; never a yes', () => {
+test('no answer: asked once more the next day, then Unconfirmed and no more pings to anyone; never a yes', () => {
   const ask = asksFor(team(NOW)[3], {}, {}, at('2026-12-21T09:00'), TZ)[0]; const row = { key: askId({ ...ask, person_id: 'p4' }), for_id: 'L1', person_id: 'p4', ask, status: 'open', times: 1, asked_on: '2026-12-21', next: null }
   const two = tickPlan(T({ asks: [row] }), at('2026-12-22T09:00')); assert.ok(mine(two)[0].asks.some(a => a.key === row.key)); assert.equal(two.unconfirmed.length, 0)
   const three = tickPlan(T({ asks: [{ ...row, times: 2, asked_on: '2026-12-22' }] }), at('2026-12-23T09:00'))
   assert.deepEqual(three.unconfirmed, [row.key]); assert.ok(!mine(three)[0].asks.some(a => a.key === row.key))
-  assert.match(three.posts.find(p => p.leader_id === 'L2' && /hasn’t answered/.test(p.text)).text, /^Dana hasn’t answered this in two days/)
+  assert.equal(three.posts.some(p => p.asks?.some(a => a.key === row.key) || /hasn’t answered/.test(p.text)), false)
   const quiet = tickPlan(T({ asks: [{ ...row, status: 'unconfirmed', times: 2, asked_on: '2026-12-22' }] }), at('2026-12-24T09:00')); assert.ok(!mine(quiet)[0].asks.some(a => a.key === row.key), 'and she stops asking')
 })
 test('what the Tracker already knows is never asked; a question that got answered there closes', () => {
@@ -249,6 +250,77 @@ test('reminders on time; the week on Sunday evening in under ten lines', () => {
   const [w] = mine(tickPlan(T(), at('2026-12-27T18:00'))); assert.equal(w.wrapped, '2026-12-27'); assert.ok(w.text.split('\n').length < 10); assert.match(w.text, /Sold \$5,567 this week/)
   assert.equal(mine(tickPlan(T(), at('2026-12-27T17:50'))).length, 0)
   assert.ok(wrapUp(buildRows(team(NOW), {}), {}, NOW, TZ).length < 10)
+})
+// ── everyone is asked, the first answer settles it (Dec 22) ──
+const both = asks => { const L1 = B(); if (asks) L1.S.asks = Object.fromEntries(asks.map(a => [askId(a), { ...a, id: askId(a), status: 'open' }])); return [L1, B({ me: 'L2', world: L1.S })] }
+const curtis = 'p4|result:2026-12-20T14:00'
+const cars = p => Object.fromEntries((p.carriers || []).map(c => [c.name, c]))
+test('every question goes to every leader, whoever is handling the person', () => {
+  const r = tickPlan(T({ cfg: { max: 20 } }), at('2026-12-21T09:00')); const k = id => mine(r, id)[0].asks.map(a => a.key)
+  assert.deepEqual(k('L1'), k('L2')); assert.ok(k('L2').includes(curtis), 'Dana’s own person')
+  const row = { key: curtis, person_id: 'p4', ask: asksFor(team(NOW)[3], {}, {}, NOW, TZ)[0], status: 'answered', times: 0, asked_on: '2026-12-21', shown: { L1: '2026-12-21' }, next: null }
+  assert.ok(!mine(tickPlan(T({ asks: [row], cfg: { max: 20 } }), at('2026-12-21T09:00')), 'L2')[0].asks.some(a => a.key === curtis), 'answered before the other’s check-in: never asked')
+  const open = { ...row, status: 'open', times: 1 }; assert.ok(mine(tickPlan(T({ asks: [open], cfg: { max: 20 } }), at('2026-12-21T09:00')), 'L2')[0].asks.some(a => a.key === curtis), 'a later check-in the same day still gets it')
+  const ns = tickPlan(T({ asks: [{ ...open, unsure: { L1: '2026-12-21' } }], cfg: { max: 20 } }), at('2026-12-22T09:00')); assert.ok(!mine(ns)[0].asks.some(a => a.key === curtis)); assert.ok(mine(ns, 'L2')[0].asks.some(a => a.key === curtis), '“Not sure” is only that leader’s')
+})
+test('two answers: the first stays, the same again is fine, a different one is shown and asked', async () => {
+  const [d, m] = both(); await tap(d, curtis, [{ id: 'passed' }]); assert.equal(d.of('Curtis Yates').step, 'passed')
+  const told = d.S.posts.find(p => p.leader_id === 'L2'); assert.match(told.text, /^Dana on Curtis Yates: Passed the exam/); assert.equal(told.notify, undefined, 'the next question reaches the other leader without a ping'); assert.ok(told.asks.length)
+  await tap(m, curtis, [{ id: 'passed' }]); assert.equal(Object.values(m.S.actions).length, 1)
+  await tap(m, curtis, [{ id: 'failed' }]); assert.equal(m.of('Curtis Yates').step, 'passed', 'nothing overwritten'); const c = m.last().cards[0]
+  assert.match(m.last().text, /^Dana already said “Passed”\. You said “.+”\. Which is right\?$/); assert.equal(c.type, 'clash')
+  await handle({ action: 'answer', ask_id: curtis, picks: c.picks, keep: true }, { me: 'L2', rpc: m.rpc, admin: m.admin, now: NOW }); assert.equal(m.of('Curtis Yates').step, 'passed')
+  await handle({ action: 'answer', ask_id: curtis, picks: c.picks, instead: c.was }, { me: 'L2', rpc: m.rpc, admin: m.admin, now: NOW }); assert.equal(m.of('Curtis Yates').step, 'studying', 'they saw it and corrected it')
+  assert.equal(m.of('Curtis Yates').done?.exam_passed, undefined, 'the first answer is put back, not piled on')
+})
+test('both tap at the same moment: first saved wins', async () => {
+  const [d, m] = both(); let n = 0; m.S.race = () => { if (n++) return; m.S.asks[curtis] = { ...m.S.asks[curtis], status: 'answered', said: 'Passed', by: 'Dana Whitfield', by_id: 'L1' } }
+  await tap(m, curtis, [{ id: 'failed' }]); assert.equal(m.last().cards[0].type, 'clash'); assert.equal(d.of('Curtis Yates').step, 'exam'); assert.equal(Object.keys(m.S.actions).length, 0)
+})
+test('“Not sure” saves nothing and leaves it open for the others', async () => {
+  const p = { ...team(NOW)[1], confirmed_at: null, step_at: '2026-12-10T12:00:00Z', course_pct: 60, dates: { course_start: '2026-12-18' } }
+  const a = asksFor(p, {}, {}, NOW, TZ).find(x => x.key.startsWith('still:')); assert.ok(a, 'never confirmed: counted from the day they came to this step')
+  const [d, m] = both([a]); d.S.people = d.S.people.map(x => (x.id === p.id ? p : x)); const k = askId(a)
+  await tap(d, k, [{ id: a.answers.find(x => x.unsure).id }]); assert.equal(d.S.asks[k].status, 'open'); assert.equal(Object.keys(d.S.actions).length, 0)
+  await tap(m, k, [{ id: 'yes' }]); assert.equal(m.S.asks[k].said, 'Still in')
+})
+test('carriers: one question a person, a tick each, kept with who and when', async () => {
+  const day = n => `2026-12-${String(21 - n).padStart(2, '0')}`; const c = (name, status, n) => ({ name, status, at: day(n) })
+  const p = { ...team(NOW)[5], carriers: [c('TransAmerica', 'Sent to Carrier', 16), c('Mutual of Omaha', 'Sent to Producer', 9), c('Ethos', 'Sent to Carrier', 2), c('Corebridge', 'Completed', 12)] }
+  const of = x => asksFor(x, {}, {}, NOW, TZ).filter(a => a.topic === 'carrier'); const [a, ...rest] = of(p); assert.equal(rest.length, 0)
+  assert.deepEqual(a.rows.map(r => [r.id, r.note]), [['TransAmerica', '16 days'], ['Mutual of Omaha', '9 days'], ['Ethos', '2 days'], ['Americo', 'nothing on file']]); assert.deepEqual(a.choices.map(x => x.label), ['Done', 'Partial', 'Waiting', 'Rejected'])
+  const [d, m] = both([a]); d.S.people = d.S.people.map(x => (x.id === p.id ? p : x)); const k = askId(a)
+  await assert.rejects(() => tap(d, k, [{ id: 'Ethos', is: 'great' }]), /Pick an answer/)
+  await tap(d, k, [{ id: 'Mutual of Omaha', is: 'done' }, { id: 'TransAmerica', is: 'waiting' }])
+  let now = cars(d.of(p.name)); assert.equal(now['Mutual of Omaha'].status, 'Completed'); assert.equal(now['Mutual of Omaha'].src, 'leader'); assert.match(now['Mutual of Omaha'].by, /^Dana/); assert.equal(now['Mutual of Omaha'].on, '2026-12-21')
+  assert.deepEqual([now.TransAmerica.status, now.TransAmerica.at, now.TransAmerica.on], ['Sent to Carrier', day(16), '2026-12-21'], 'still waiting keeps the day it was sent')
+  assert.deepEqual(d.last().cards.filter(x => x.type === 'done').map(x => x.words), [['Mutual of Omaha: Completed', 'TransAmerica: still waiting']])
+  assert.equal(of(d.of(p.name)).length, 0, 'what she was just told isn’t asked tomorrow')
+  assert.equal(of({ ...p, carriers: [c('TransAmerica', 'Sent to Carrier', 16), c('Ethos', 'Completed', 12), c('Mutual of Omaha', 'Partial', 12), c('Americo', 'Completed', 12)] })[0].text, 'Any news on TransAmerica for Malik? It’s been 16 days.')
+  // the second leader: one carrier agrees, one is new, one disagrees
+  await tap(m, k, [{ id: 'Mutual of Omaha', is: 'no' }, { id: 'TransAmerica', is: 'waiting' }, { id: 'Ethos', is: 'partial' }])
+  now = cars(m.of(p.name)); assert.equal(now['Mutual of Omaha'].status, 'Completed'); assert.equal(now.Ethos.status, 'Partial', 'the new one is saved')
+  const clash = m.last().cards.at(-1); assert.deepEqual([clash.theirs, clash.mine, clash.picks], ['Mutual of Omaha done', 'Mutual of Omaha rejected', [{ id: 'Mutual of Omaha', is: 'no' }]])
+  await handle({ action: 'answer', ask_id: k, picks: clash.picks, instead: clash.was }, { me: 'L2', rpc: m.rpc, admin: m.admin, now: NOW })
+  now = cars(m.of(p.name)); assert.equal(now['Mutual of Omaha'].status, 'Rejected'); assert.equal(now.Ethos.status, 'Partial'); assert.match(now['Mutual of Omaha'].by, /^Marcus/)
+})
+test('Contracting with nothing on file is asked about, and so are the needed ones never mentioned', () => {
+  const p = { ...team(NOW)[11], carriers: [], confirmed_at: null }; const of = x => asksFor(x, {}, {}, NOW, TZ).filter(a => a.topic === 'carrier')
+  const [a] = of(p); assert.equal(a.text, 'Where is Hector with carriers? Nothing is on file yet.'); assert.deepEqual(a.rows.map(r => r.id), ['Mutual of Omaha', 'TransAmerica', 'Americo', 'Corebridge', 'Ethos'])
+  const told = on => ({ ...p, carriers: [{ name: 'Americo', status: 'Completed', at: on, src: 'leader', by: 'Dana', on }] })
+  assert.equal(of(told('2026-12-20')).length, 0, 'not right after they told her'); assert.deepEqual(of(told('2026-12-15'))[0].rows.map(r => r.id), ['Mutual of Omaha', 'TransAmerica', 'Corebridge', 'Ethos'])
+  assert.equal(of({ ...p, step: 'studying' }).length, 0)
+})
+test('a leader’s word beats an older file; a newer one that disagrees is asked about', () => {
+  const told = { name: 'Ethos', status: 'Completed', at: '2026-12-18', src: 'leader', by: 'Nate Hester', on: '2026-12-18' }; const row = s => [{ name: 'Ethos', status: s, at: '2026-12-01' }]
+  assert.deepEqual(mergeCarriers([told], row('Partial'), '2026-12-10'), [told]); const [x] = mergeCarriers([told], row('Partial'), '2026-12-20'); assert.equal(x.status, 'Completed'); assert.equal(x.file.status, 'Partial')
+  assert.equal(mergeCarriers([told], [], '2026-12-20').length, 1); assert.deepEqual(mergeCarriers([], row('Partial'), '2026-12-20'), [{ ...row('Partial')[0], src: 'eterna', on: '2026-12-20' }])
+  const p = { ...team(NOW)[11], carriers: [x] }; const q = asksFor(p, {}, {}, NOW, TZ).find(a => a.key.startsWith('file:'))
+  assert.equal(q.text, 'Eterna’s Dec 20 file has Ethos as Partial for Hector. Nate said Done on Dec 18. Which is right?')
+  const after = applyAll(p, q.answers[0].changes, 'Nate Hester', NOW.toISOString()); assert.equal(after.carriers[0].file_no, 'Partial'); assert.equal(after.carriers[0].file, undefined)
+  assert.deepEqual(mergeCarriers(after.carriers, row('Partial'), '2026-12-22'), after.carriers, 'the same file again: not asked twice')
+  const see = asOf => previewImport({ kind: 'contracting', asOf, rows: [{ name: p.name, npn: null, states: [], program: null, carriers: row('Partial') }] }, [{ ...p, carriers: [told] }])
+  assert.equal(see('2026-12-10').same.length, 1); assert.match(see('2026-12-20').changed[0].words[0], /a leader said Completed\. We’ll ask/)
 })
 test('one team’s trouble doesn’t stop the next', async () => {
   const seen = []; const admin = async fn => { if (fn === 'team_ai_tick_data') return [{ ...T(), people: null }, T()]; seen.push(fn); return 'ok' }

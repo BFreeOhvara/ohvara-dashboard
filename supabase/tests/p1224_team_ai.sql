@@ -74,6 +74,7 @@ insert into calls values
   ('add', $q$select public.team_ai_add(gen_random_uuid(), 'Some One')$q$, 'leader'), ('propose', $q$select public.team_ai_propose(gen_random_uuid(), null, 'rule', null, '{"rules":{}}', 'x')$q$, 'leader'),
   ('confirm', 'select public.team_ai_confirm(gen_random_uuid(), true)', 'leader'), ('undo', 'select public.team_ai_undo(gen_random_uuid())', 'leader'), ('answer', $q$select public.team_ai_answer('x', 'x', null, '[]')$q$, 'leader'),
   ('todo', $q$select public.team_ai_todo_add(auth.uid(), null, 'x', null, false)$q$, 'leader'), ('todo done', 'select public.team_ai_todo_done(gen_random_uuid(), true)', 'leader'), ('prefs', $q$select public.team_ai_prefs_set('{"hour":10}')$q$, 'leader'),
+  ('unsure', $q$select public.team_ai_unsure('x', '2026-12-24')$q$, 'leader'),
   ('settings', $q$select public.team_ai_settings('{"on":true}')$q$, 'admin'),
   ('post', $q$select public.team_ai_post('{}')$q$, 'bot'), ('ask set', $q$select public.team_ai_ask_set(gen_random_uuid(), '{}', 'closed')$q$, 'bot'), ('tick', 'select public.team_ai_tick_data()', 'bot'), ('pinged', 'select public.team_ai_todo_pinged(gen_random_uuid())', 'bot'),
   ('apply', $q$select public.team_ai_apply(gen_random_uuid(), gen_random_uuid(), '[]', null, null, true)$q$, 'nobody'), ('person', 'select public.team_ai_person(gen_random_uuid(), gen_random_uuid())', 'nobody'), ('snap', 'select public.team_ai_snap(gen_random_uuid())', 'nobody'),
@@ -232,5 +233,81 @@ select pg_temp.lee();
 select throws_ok($q$select public.team_ai_answer('x', 'x', null, '[]')$q$, 'P0001', 'This isn''t on for your team yet', 'f off again means off');
 select pg_temp.as_owner();
 select is(public.team_ai_kick(), false, 'f and the ten-minute run does nothing');
+
+-- ── g. every leader is asked, the first answer settles it; carriers keep who said it ───────────────────────────────
+select pg_temp.as_owner();
+create function pg_temp.q(k text) returns public.team_ai_asks language sql security definer as $$ select a from public.team_ai_asks a where ask_key = k $$;
+create function pg_temp.car(n text, c text) returns jsonb language sql security definer as $$ select x from public.team_people p, jsonb_array_elements(p.carriers) x where p.name = n and x ->> 'name' = c $$;
+create temp table g as select pg_temp.pid('Tom Team') pid, pg_temp.pid('Tom Team') || '|carriers:a' k, pg_temp.pid('Tom Team') || '|still:b' k2; grant select on g to authenticated, service_role;
+create function pg_temp.ask(k text, who text) returns uuid language sql as $$ select pg_temp.post(jsonb_build_object('leader_id', 'a1224000-0000-4000-8000-00000000000' || who, 'text', 'q', 'cards', jsonb_build_array(jsonb_build_object('type', 'ask', 'ask_id', k)),
+  'asks', jsonb_build_array(jsonb_build_object('key', k, 'ask', jsonb_build_object('key', split_part(k, '|', 2), 'person_id', split_part(k, '|', 1), 'text', 'Any news?', 'urgent', 5, 'answers', '[]'::jsonb))))) $$;
+create function pg_temp.chg(c text, s text) returns jsonb language sql as $$ select jsonb_build_array(jsonb_build_object('person_id', (select pid from g), 'changes', jsonb_build_array(jsonb_build_object('carrier', jsonb_build_object('name', c, 'status', s))))) $$;
+select pg_temp.ada();
+select public.team_ai_settings('{"on":true,"cap":5000}');
+select pg_temp.as_bot();
+select pg_temp.ask(k, 'a') from g; select pg_temp.ask(k, 'c') from g; select pg_temp.ask(k2, 'a') from g; select pg_temp.ask(k2, 'c') from g;
+select pg_temp.as_owner();
+select is((select count(*)::int from jsonb_object_keys((pg_temp.q((select k from g))).shown)), 2, 'g one question, both leaders have it');
+select is((pg_temp.q((select k from g))).times, 1, 'g two leaders on one day is still the first time');
+update public.team_ai_asks set asked_on = asked_on - 1 where ask_key = (select k from g);
+select pg_temp.as_bot(); select pg_temp.ask(k, 'a') from g; select pg_temp.ask(k, 'c') from g;
+select is((pg_temp.q((select k from g))).times, 2, 'g the next day is the second, once');
+select pg_temp.ross();
+select is(public.team_ai_home() -> 'asks' -> (select k from g) ->> 'status', 'open', 'g open for Ross');
+insert into v select 'g1', (public.team_ai_answer((select k from g), 'Mutual of Omaha: Done', null, pg_temp.chg('Mutual of Omaha', 'Completed')) -> 0 ->> 'id')::uuid;
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') - 'on' - 'at', '{"name":"Mutual of Omaha","status":"Completed","src":"leader","by":"Ross Colead"}'::jsonb, 'g saved with who said it');
+select isnt(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'on', null, 'g and when');
+select pg_temp.lee();
+select is(public.team_ai_home() -> 'asks' -> (select k from g) ->> 'by', 'Ross Colead', 'g Lee sees it closed, and by whom');
+select throws_ok(format($q$select public.team_ai_answer(%L, 'Mutual of Omaha: Rejected', null, pg_temp.chg('Mutual of Omaha', 'Rejected'))$q$, (select k from g)), 'P0001', 'That one is already answered', 'g the second answer never overwrites');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'status', 'Completed', 'g still Ross''s answer');
+select throws_ok(format($q$select public.team_ai_answer(%L, 'x', null, '[]', 'Something else')$q$, (select k from g)), 'P0001', 'That one is already answered', 'g nor when it isn''t the answer they saw');
+select pg_temp.as_bot();
+select pg_temp.ask(k, 'a') from g;
+select is(pg_temp.asks((select k from g)), 'answered', 'g a late check-in doesn''t open it again');
+select pg_temp.lee();
+select lives_ok(format($q$select public.team_ai_answer(%L, 'Mutual of Omaha: Done, Ethos: Partial', null, pg_temp.chg('Ethos', 'Partial'), 'Mutual of Omaha: Done', true)$q$, (select k from g)), 'g a carrier Ross didn''t answer is added');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'status', 'Completed', 'g beside his');
+-- not sure
+select public.team_ai_unsure((select k2 from g), '2027-01-05');
+select is(pg_temp.asks((select k2 from g)), 'open', 'g "Not sure" leaves it open for Ross');
+select is(public.team_ai_home() -> 'asks' -> (select k2 from g) ->> 'unsure', 'true', 'g and Lee isn''t asked again');
+select pg_temp.ross();
+insert into v select 'g2', (public.team_ai_answer((select k2 from g), 'Still in', null, jsonb_build_array(jsonb_build_object('person_id', (select pid from g), 'changes', '[{"course_pct":40}]'::jsonb))) -> 0 ->> 'id')::uuid;
+select pg_temp.lee();
+select lives_ok(format($q$select public.team_ai_answer(%L, 'No', null, %L, 'Still in')$q$, (select k2 from g), jsonb_build_array(jsonb_build_object('person_id', (select pid from g), 'changes', '[{"note":"no"}]'::jsonb))), 'g Lee saw it and corrects it');
+select is(pg_temp.act_status(pg_temp.v('g2')), 'undone', 'g Ross''s is put back first');
+select is((pg_temp.person('Tom Team')).course_pct, null, 'g exactly');
+select throws_ok(format($q$select public.team_ai_unsure(%L, '2027-01-05')$q$, (select k2 from g)), 'P0001', 'That one is already answered', 'g not sure about a settled one');
+select pg_temp.as_bot(); select pg_temp.ask((select pid || '|still:c' from g), 'a'); select pg_temp.ask((select pid || '|still:c' from g), 'c');
+select pg_temp.lee(); select public.team_ai_unsure((select pid || '|still:c' from g), '2027-01-05');
+select pg_temp.ross(); select public.team_ai_unsure((select pid || '|still:c' from g), '2027-01-05');
+select is(pg_temp.asks((select pid || '|still:c' from g)), 'snoozed', 'g nobody is sure: she comes back to it');
+-- "Remove" and then "No, leave it"
+select pg_temp.as_bot(); select pg_temp.ask((select pid || '|cut:d' from g), 'a');
+select pg_temp.lee(); select public.team_ai_answer((select pid || '|cut:d' from g), 'Remove', null, '[]');
+insert into v select 'g3', public.team_ai_propose(null, (select pid || '|cut:d' from g), 'change', (select pid from g), '{"changes":[{"out":"left"}]}', 'Remove?');
+select public.team_ai_confirm(pg_temp.v('g3'), false);
+select is(pg_temp.asks((select pid || '|cut:d' from g)), 'open', 'g left as they were: the question is open again');
+-- a file never changes what a leader said
+select pg_temp.ada();
+create function pg_temp.file(asof text, cars jsonb) returns jsonb language sql as $$ select public.team_tracker_import('contracting', jsonb_build_array(jsonb_build_object('id', (select pid from g), 'name', 'Tom Team', 'patch', jsonb_build_object('as_of', asof, 'carriers', cars)))) $$;
+select pg_temp.file('2020-01-01', '[{"name":"Mutual of Omaha","status":"Sent to Carrier","at":"2019-12-01"},{"name":"Americo","status":"Partial","at":"2019-12-01"}]');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'status' || coalesce(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'file', ''), 'Completed', 'g an older file is ignored where a leader spoke');
+select is(pg_temp.car('Tom Team', 'Americo') - 'at', '{"name":"Americo","status":"Partial","src":"eterna","on":"2020-01-01"}'::jsonb, 'g what nobody said comes from the file, with its date');
+select is(pg_temp.car('Tom Team', 'Ethos') ->> 'status', 'Partial', 'g and what the file leaves out stays');
+select pg_temp.file(null, '[{"name":"Mutual of Omaha","status":"Rejected","at":"2026-12-20"}]');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'status', 'Completed', 'g a newer file that disagrees doesn''t change it');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') -> 'file' ->> 'status', 'Rejected', 'g it is kept beside it to ask about');
+select pg_temp.lee();
+insert into v select 'g4', pg_temp.msg('toms mutual is done');
+select public.team_ai_do(pg_temp.v('g4'), (select pid from g), '[{"carrier":{"name":"Mutual of Omaha","status":"Completed"}}]');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') - 'on' - 'at', '{"name":"Mutual of Omaha","status":"Completed","src":"leader","by":"Lee Leader","file_no":"Rejected"}'::jsonb, 'g the leader decides');
+select pg_temp.ada();
+select pg_temp.file(null, '[{"name":"Mutual of Omaha","status":"Rejected","at":"2026-12-20"}]');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') -> 'file', null, 'g and the same file isn''t asked about again');
+select pg_temp.file(null, '[{"name":"Mutual of Omaha","status":"Completed","at":"2026-12-21"}]');
+select is(pg_temp.car('Tom Team', 'Mutual of Omaha') ->> 'src', 'eterna', 'g once the file agrees, that''s settled too');
+select pg_temp.as_owner();
 select * from finish();
 rollback;

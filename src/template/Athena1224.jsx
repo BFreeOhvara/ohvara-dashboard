@@ -6,7 +6,7 @@ import { Select } from './Select'
 import { timeOptions } from './selectOptions'
 
 import { dayDate } from '../lib/tracker1223.js'
-import { addDays, localParts, whenWord, withPrefs } from '../lib/athena1224.js'
+import { addDays, firstOf, localParts, saidWords, whenWord, withPrefs } from '../lib/athena1224.js'
 import { paths } from './paths'
 import AthenaMark from './AthenaMark'
 import { useAthena, useAthenaUi, useRun, openAthena, closeAthena } from './useAthena1224'
@@ -123,7 +123,7 @@ function Chat({ a, d, sent, busy, run, openPerson, send }) {
             {m.role !== 'you' && <span className="at-mark"><AthenaMark size={18} /></span>}
             <div className="at-body">
               {m.text && <p className="at-text">{m.role === 'you' ? m.text : lines(m.text)}</p>}
-              {(m.cards || []).map((c, i) => <Card key={i} c={c} d={d} api={a.api} busy={busy} run={run} openPerson={openPerson} send={send} />)}
+              {(m.cards || []).map((c, i) => <Card key={i} c={c} d={d} last={m.id === d.messages[d.messages.length - 1].id} api={a.api} busy={busy} run={run} openPerson={openPerson} send={send} />)}
             </div>
           </li>
         )
@@ -144,8 +144,8 @@ function linker(people, openPerson) {
   return t => t.split(re).map((s, i) => (by.has(s) ? <button key={i} type="button" className="at-name" onClick={() => openPerson(by.get(s).id)}>{s}</button> : s))
 }
 
-function Card({ c, d, api, busy, run, openPerson, send }) {
-  if (c.type === 'ask') return d.asks[c.ask_id] ? <Ask q={d.asks[c.ask_id]} api={api} busy={busy} run={run} openPerson={openPerson} /> : null
+function Card({ c, d, last, api, busy, run, openPerson, send }) {
+  if (c.type === 'ask') return d.asks[c.ask_id] ? <Ask q={d.asks[c.ask_id]} d={d} api={api} busy={busy} run={run} openPerson={openPerson} /> : null
   if (c.type === 'pick') return <div className="at-ans">{c.options.map(o => <button key={o.id} type="button" className="fx-pillbtn" disabled={!!busy} onClick={() => send(o.name)}>{o.name}</button>)}</div>
   const st = d.actions[c.action_id]
   if (c.type === 'done') return (
@@ -165,6 +165,19 @@ function Card({ c, d, api, busy, run, openPerson, send }) {
       </span> : <span className="at-state">{st === 'no' ? 'Left as it was' : st === 'undone' ? 'Undone' : 'Done'}{st === 'done' && <button type="button" className="fx-pillbtn" disabled={!!busy} onClick={() => run('undo', () => api.undo(c.action_id), 'Put back how it was')} data-undo><RotateCcw size={14} aria-hidden="true" />Undo</button>}</span>}
     </div>
   )
+  // two leaders, two answers: both are shown and the one who came second picks
+  if (c.type === 'clash') {
+    const q = d.asks[c.ask_id]; const go = (picks, x) => run(`ask:${c.ask_id}`, () => api.answer(c.ask_id, picks, x))
+    if (!q || !last || q.said !== c.was) return null
+    return (
+      <div className="at-ask" data-card="clash">
+        <div className="at-ans">
+          <button type="button" className="fx-pillbtn" disabled={!!busy} onClick={() => go(c.picks, { keep: true })} data-keep>{c.by === 'You' ? 'Before' : c.by}: {c.theirs}</button>
+          <button type="button" className="fx-pillbtn" disabled={!!busy} onClick={() => go(c.picks, { instead: c.was, text: c.text })} data-mine>{c.by === 'You' ? 'Now' : 'Me'}: {c.mine}</button>
+        </div>
+      </div>
+    )
+  }
   if (c.type === 'draft') return <DraftCard c={c} phone={d.people.find(p => p.id === c.person_id)?.phone} />
   if (c.type === 'todo') return (
     <div className="at-card"><CalendarClock size={16} aria-hidden="true" /><span className="tp-grow"><b>{c.text}</b><small>{[c.due && whenWord(c.due), c.who !== 'you' && `for ${c.who}`, c.remind && 'reminder on'].filter(Boolean).join(' · ') || 'On your to-dos'}</small></span></div>
@@ -191,17 +204,31 @@ function DraftCard({ c, phone }) {
 
 // One question. A tap answers it; an answer with a day opens the day picker; several ticks are saved together.
 const pickDays = ahead => { const t = localParts().day; return Array.from({ length: ahead ? 90 : 45 }, (_, i) => { const v = addDays(t, ahead ? i : -i); return { value: v, label: i === 0 ? 'Today' : i === 1 ? (ahead ? 'Tomorrow' : 'Yesterday') : dayDate(v) } }) }
-function Ask({ q, api, busy, run, openPerson }) {
+function Ask({ q, d, api, busy, run, openPerson }) {
+  const [edit, setEdit] = useState(null) // the answer being changed
   const [on, setOn] = useState({}) // multi: { id: date | true }
   const [ask, setAsk] = useState(null) // the answer waiting for a day or a line
   const [day, setDay] = useState('')
   const [time, setTime] = useState('')
   const [words, setWords] = useState('')
   const wait = !!busy
-  const go = (picks, x) => run(`ask:${q.id}`, () => api.answer(q.id, picks, x))
+  const go = (picks, x) => run(`ask:${q.id}`, () => api.answer(q.id, picks, edit != null ? { ...x, instead: edit } : x)).then(ok => { if (ok) { setEdit(null); setOn({}); setAsk(null) } })
   const last = q.person_id && q.name && q.text.includes(q.name.split(' ')[0])
   const head = <p className="at-q">{last ? <>{q.text.split(q.name.split(' ')[0])[0]}<button type="button" className="at-name" onClick={() => openPerson(q.person_id)}>{q.name.split(' ')[0]}</button>{q.text.split(q.name.split(' ')[0]).slice(1).join(q.name.split(' ')[0])}</> : q.text}</p>
-  if (!['open', 'unconfirmed'].includes(q.status)) return <div className="at-ask is-shut" data-ask={q.id} data-status={q.status}>{head}<span className="at-state">{q.status === 'closed' ? 'Already up to date' : q.said}{q.next ? ` · I’ll ask again ${dayDate(q.next)}` : ''}</span></div>
+  const open = ['open', 'unconfirmed'].includes(q.status)
+  // who is on it, so everyone can see whose question it probably is
+  const p = q.person_id && d.people.find(x => x.id === q.person_id); const on_ = p && d.leaders.find(l => l.id === p.handler)
+  const hand = p && d.leaders.length > 1 && <small className="at-hand">{!on_ ? `Nobody is handling ${firstOf(p.name)} yet` : on_.id === d.me ? `You’re handling ${firstOf(p.name)}` : `${firstOf(on_.name)} is handling ${firstOf(p.name)}`}</small>
+  if ((!open || q.unsure) && edit == null) {
+    const by = q.said && q.by_id && q.by_id !== d.me ? `${firstOf(q.by)}: ` : ''
+    const line = open ? 'You’re not sure. The other leaders can still answer' : q.said ? `${by}${saidWords(q)}` : 'Already up to date'
+    return (
+      <div className="at-ask is-shut" data-ask={q.id} data-status={open ? 'unsure' : q.status}>{head}
+        <span className="at-state">{line}{q.next ? ` · I’ll ask again ${dayDate(q.next)}` : ''}
+          {q.status !== 'closed' && <button type="button" className="at-name at-change" disabled={wait} onClick={() => setEdit(q.said || '')} data-change>{open ? 'Answer' : 'Change'}</button>}</span>
+      </div>
+    )
+  }
   const tap = a => {
     if (a.date || a.words) { setAsk(ask?.id === a.id ? null : a); setDay(''); setTime(''); setWords(''); return }
     if (q.multi && !a.again && a.id !== 'nobody') { setOn(o => { const n = { ...o }; if (n[a.id]) delete n[a.id]; else n[a.id] = true; return n }); return }
@@ -213,13 +240,18 @@ function Ask({ q, api, busy, run, openPerson }) {
     go([{ id: ask.id, ...(ask.date ? { date } : {}) }], ask.words ? { text: words } : {})
   }
   const picked = Object.keys(on)
+  const pick = (id, is) => setOn(o => { const n = { ...o }; if (n[id] === is) delete n[id]; else n[id] = is; return n })
   return (
     <div className="at-ask" data-ask={q.id} data-status="open">
-      {head}
-      <div className="at-ans">
-        {q.answers.map(a => <button key={a.id} type="button" className={`${a.tone === 'rose' ? 'tp-btn tp-danger' : 'fx-pillbtn'}${on[a.id] || ask?.id === a.id ? ' is-on' : ''}`} aria-pressed={q.multi && !a.again && a.id !== 'nobody' ? !!on[a.id] : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>
+      <div>{head}{hand}</div>
+      {q.rows && <ul className="at-rows">{q.rows.map(r => (
+        <li key={r.id} role="group" aria-label={r.label}><span><b>{r.label}</b>{r.note && <small>{r.note}</small>}</span>
+          <div className="at-seg">{q.choices.map(c => <button key={c.id} type="button" className={`fx-pillbtn${on[r.id] === c.id ? ' is-on' : ''}`} aria-pressed={on[r.id] === c.id} disabled={wait} onClick={() => pick(r.id, c.id)} data-pick={`${r.id}:${c.id}`}>{c.label}</button>)}</div></li>))}</ul>}
+      {(q.answers.length > 0 || edit != null) && <div className="at-ans">
+        {q.answers.filter(() => !q.rows || !picked.length).map(a => <button key={a.id} type="button" className={`${a.tone === 'rose' ? 'tp-btn tp-danger' : 'fx-pillbtn'}${on[a.id] || ask?.id === a.id ? ' is-on' : ''}`} aria-pressed={q.multi && !a.again && a.id !== 'nobody' ? !!on[a.id] : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>
           {on[a.id] && <Check size={14} aria-hidden="true" />}{a.label}{typeof on[a.id] === 'string' ? `, ${dayDate(on[a.id])}` : ''}</button>)}
-      </div>
+        {edit != null && <button type="button" className="at-name at-change" disabled={wait} onClick={() => { setEdit(null); setOn({}); setAsk(null) }}>Never mind</button>}
+      </div>}
       {ask && (
         <form className="at-more" onSubmit={e => { e.preventDefault(); save() }}>
           {ask.date ? <>
@@ -229,7 +261,7 @@ function Ask({ q, api, busy, run, openPerson }) {
           <button type="submit" className="fx-pillbtn is-on" disabled={wait || (ask.date ? !day : !words.trim())}>Save</button>
         </form>
       )}
-      {q.multi && picked.length > 0 && !ask && <button type="button" className="fx-pillbtn is-on at-save" disabled={wait} onClick={() => go(picked.map(id => ({ id, ...(typeof on[id] === 'string' ? { date: on[id] } : {}) })))} data-save>Save {picked.length}</button>}
+      {q.multi && picked.length > 0 && !ask && <button type="button" className="fx-pillbtn is-on at-save" disabled={wait} onClick={() => go(picked.map(id => ({ id, ...(q.rows ? { is: on[id] } : typeof on[id] === 'string' ? { date: on[id] } : {}) })))} data-save>Save {picked.length}</button>}
     </div>
   )
 }

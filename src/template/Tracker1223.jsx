@@ -11,6 +11,7 @@ import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1
 import { useLeaderLink } from './useLeaderLink1225'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAthena } from './useAthena1224'
+import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
 import './tracker1223.css'
 
@@ -116,6 +117,8 @@ function Row({ r, quiet, onOpen }) {
   )
 }
 
+// P1224: who said it and when, or the Eterna file it came from
+const From = ({ c }) => (c.on ? <small className="t23-from">{c.src === 'leader' ? firstOf(c.by) : 'Eterna'}, {shortDate(c.on)}{c.file ? `. Eterna’s file says ${carWord(c.file.status)}` : ''}</small> : null)
 // ── One person ─────────────────────────────────────────────────────────────────────────────────────────────────────
 function Person({ p, from, d, rules, busy, onClose, change }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date, or 'retake'
@@ -132,6 +135,7 @@ function Person({ p, from, d, rules, busy, onClose, change }) {
   const left = list.now.length
   const waiting = waitingCarriers(p, rules)
   const done = (p.carriers || []).filter(c => carrierState(c, rules) === 'done')
+  const turned = (p.carriers || []).filter(c => c.status === 'Rejected')
   const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
   const foot = result ? <>
     <span className="t23-ask">Did {first} pass?</span>
@@ -187,8 +191,9 @@ function Person({ p, from, d, rules, busy, onClose, change }) {
 
         {(p.carriers || []).length > 0 && <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
           <ul className="t23-cars">
-            {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}</span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
-            {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}</span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}
+            {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
+            {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}
+            {turned.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><Chip tone="rose">Rejected</Chip></li>)}
           </ul></section>}
 
         <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>

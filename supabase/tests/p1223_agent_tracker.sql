@@ -149,7 +149,8 @@ insert into f values (jsonb_build_array(
 select is((select public.team_tracker_import('contracting', v) from f), '{"ok":true,"added":1,"changed":1}'::jsonb, 'e1 one new, one changed');
 select is((select public.team_tracker_import('contracting', v) from f), '{"ok":true,"added":0,"changed":2}'::jsonb, 'e2 the same file again adds nobody');
 select is(pg_temp.people(), 7, 'e3 no duplicates');
-select is((pg_temp.person('Ben Agent')).carriers, '[{"at":"2026-12-01","name":"Americo","status":"Completed"},{"at":null,"name":"Ethos","status":"Sent to Carrier"}]'::jsonb, 'e4 carrier, status, date: nothing else');
+select is((select jsonb_agg(c - 'src' - 'on') from jsonb_array_elements((pg_temp.person('Ben Agent')).carriers) c), '[{"at":"2026-12-01","name":"Americo","status":"Completed"},{"at":null,"name":"Ethos","status":"Sent to Carrier"}]'::jsonb, 'e4 carrier, status, date: nothing else');
+select is((pg_temp.person('Ben Agent')).carriers -> 0 ->> 'src', 'eterna', 'e4 and that it came from Eterna (P1224)');
 select is((pg_temp.person('Ben Agent')).states, array['FL', 'TX'], 'e5 state codes only');
 select ok((select to_jsonb(pg_temp.person('Ben Agent'))::text !~* 'commission|balance|debt|WN-77'), 'e6 money and writing numbers never reach the record');
 select ok((pg_temp.person('Zyire New')).phone is null and (pg_temp.person('Zyire New')).stats is null, 'e7 a contracting file only sets contracting');

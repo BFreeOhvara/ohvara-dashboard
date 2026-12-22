@@ -2,7 +2,7 @@
 // Pure: no React, no network, no AI. Shared by the chat (src/template/Athena1224.jsx), the sample portal, the tests and
 // the server (supabase/functions/_shared/athena1224.js is a copy; a test fails if they differ).
 // Nothing here is Saint Imperial's own: steps and rules come from the team's Tracker settings, timings from DEFAULT_CFG.
-import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carriersMet, carrierNeeds, failedExam, checklist, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
+import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carrierState, DEFAULT_RULES, carriersMet, carrierNeeds, failedExam, checklist, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
 
 export const DEFAULT_CFG = {
   name: 'Athena',
@@ -64,19 +64,23 @@ export function diffWords(before, after, leaders = []) {
   if ((a.handler || null) !== (b.handler || null)) out.push(a.handler ? `${leaders.find(l => l.id === a.handler)?.name || a.handler_name || 'A leader'} is handling them` : 'Nobody handling them')
   if ((a.check_at || null) !== (b.check_at || null)) out.push(a.check_at ? `Check on them ${dayDate(a.check_at)}` : 'No check date')
   if ((a.out || null) !== (b.out || null)) out.push(a.out ? 'Removed from the Tracker' : 'Back on the Tracker')
-  for (const c of a.carriers || []) { const was = (b.carriers || []).find(x => x.name === c.name); if (was?.status !== c.status) out.push(`${c.name}: ${c.status}`) }
+  for (const c of a.carriers || []) { const was = (b.carriers || []).find(x => x.name === c.name); if (was?.status !== c.status) out.push(`${c.name}: ${c.status}`); else if (c.on && was.on !== c.on) out.push(`${c.name}: still ${carrierState(c, DEFAULT_RULES) === 'waiting' ? 'waiting' : c.status.toLowerCase()}`) }
   const bt = b.training || []; for (const d of a.training || []) if (!bt.includes(d)) out.push(`At training ${shortDate(d)}`)
   for (const d of bt) if (!(a.training || []).includes(d)) out.push(`Not at training ${shortDate(d)}`)
   return out
 }
 
-// One change on top of the Tracker's own (a carrier a leader heard about; the next Eterna file replaces it).
+// One change on top of the Tracker's own: a carrier. What a leader says is the main source; each fact keeps who said it and
+// when (src, by, on), or the Eterna file's date. Saying the same again keeps the day it was sent. `file` = a newer Eterna
+// file that disagrees (she asks); `file_no` = what the file said when a leader overruled it. team_ai_apply does the same.
 export const CARRIER_STATUS = ['Completed', 'Partial', 'Sent to Carrier', 'Sent to Producer', 'Rejected', 'Not Started']
 export function applyOne(p, c, by, at = new Date().toISOString()) {
   if (!c.carrier) return applyChange(p, c, by, at)
   const { name, status } = c.carrier
-  const rest = (p.carriers || []).filter(x => x.name !== name)
-  return { ...applyChange(p, { note: `${name}: ${status} (told by ${by})` }, by, at), carriers: [...rest, { name, status, at: at.slice(0, 10) }] }
+  const day = at.slice(0, 10); const { file, file_no, ...old } = (p.carriers || []).find(x => x.name === name) || {}
+  const same = old.status === status; const no = file?.status || file_no
+  const fact = { ...(same ? old : { name, status, at: day }), src: 'leader', by, on: day, ...(no && no !== status ? { file_no: no } : {}) }
+  return { ...applyChange(p, { note: `${name}: ${same ? 'still ' : ''}${status}` }, by, at), carriers: [...(p.carriers || []).filter(x => x.name !== name), fact] }
 }
 export const applyAll = (p, changes, by, at) => changes.reduce((x, c) => applyOne(x, c, by, at), p)
 // Taking someone off is never done on her word alone.
@@ -112,11 +116,21 @@ export function whoIs(said, people = []) {
 
 // ── What she asks ──────────────────────────────────────────────────────────────────────────────────────────────────
 // A question: { key, person_id, topic, text, urgent (0 first), today?, multi?, answers }. An answer: { id, label, changes?,
-//   date? (a day to pick: its key), time?, words? (a line to type), again? (days until she asks again), draft?, tone? }.
+//   date? (a day to pick: its key), time?, words? (a line to type), again? (days until she asks again), draft?, tone?,
+//   unsure? (that leader doesn't know: it stays open for the others) }. With rows (one per carrier), each row takes one of
+//   `choices`: { id, label, status } (no status = the row's own: still waiting).
 // key changes when the thing itself changes, so an answered question never comes back for the same date.
 const again = (label, n, id = 'not_yet') => ({ id, label, again: n })
+const unsure = (label, n) => ({ ...again(label, n), unsure: true })
 const remove = { id: 'remove', label: 'Remove', changes: [{ out: 'left' }], tone: 'rose' }
 const doneDate = (id, label, key, x = {}) => ({ id, label, date: key, ahead: true, ...x })
+
+const CHOICE = { done: { id: 'done', label: 'Done', status: 'Completed' }, partial: { id: 'partial', label: 'Partial', status: 'Partial' }, no: { id: 'no', label: 'Rejected', status: 'Rejected' } }
+// what was answered, in a line: "Mutual of Omaha done, Ethos waiting"
+export const saidWords = (ask, said = ask.said) => (ask.rows ? String(said || '').replace(/: (.)/g, (_, x) => ` ${x.toLowerCase()}`) : said)
+export const carWord = s => (s === 'Completed' ? 'Done' : s)
+// a short name for a set of facts: changes when any of them does
+const short = s => { let h = 5381; for (const x of s) h = ((h * 33) ^ x.codePointAt(0)) >>> 0; return h.toString(36) }
 
 export const asksFor = (p, rules, cfg, now = new Date(), tz = undefined) => inZone(tz, () => asksIn(p, rules, cfg, now, tz))
 function asksIn(p, rules, cfg, now, tz) {
@@ -144,7 +158,7 @@ function asksIn(p, rules, cfg, now, tz) {
     else if (n >= c.start_day && !has('course_start') && p.course_pct == null) add(8, `start:${d.course_start}`, 'course', `Did ${f} start the course?`, [{ id: 'yes', label: 'Yes', changes: [{ done: 'course_start', date: d.course_start }] }, again('Not yet', 1)])
   }
   const examAt = p.step === 'exam' ? d.exam_at : failedExam(p) ? d.retake_at : null
-  if (p.step === 'exam' && !d.exam_at) add(3, 'noexamdate', 'exam', `What day is ${poss(f)} exam?`, [booked('booked', 'Pick the day'), again('Not sure yet', 2)])
+  if (p.step === 'exam' && !d.exam_at) add(3, 'noexamdate', 'exam', `What day is ${poss(f)} exam?`, [booked('booked', 'Pick the day'), unsure('Not sure yet', 2)])
   if (examAt) {
     const n = since(examAt); const at = clock(examAt); const h = at ? +examAt.slice(11, 13) + +examAt.slice(14, 16) / 60 + c.exam_after_hours : c.exam_no_time_hour
     if (n === -1) add(2, `luck:${examAt}`, 'exam', `${f} tests tomorrow${at ? ` at ${at}` : ''}. Want a good-luck text to send?`, [{ id: 'draft', label: 'Write it', draft: 'luck' }, { id: 'no', label: 'No need' }])
@@ -161,10 +175,21 @@ function asksIn(p, rules, cfg, now, tz) {
     if (!inHand && prints && !left.length) { const w = Math.max(0, since(d.npn_applied_at || d.fingerprints_done || String(p.step_at).slice(0, 10)) ?? 0); if (w >= c.npn_every) add(6, `npn:${Math.floor(w / c.npn_every)}`, 'license', `Is ${poss(f)} NPN in yet?`, [{ id: 'yes', label: 'It’s in', changes: [{ done: 'npn_issued' }], tone: 'green' }, again('Not yet', c.npn_every)]) }
     if (inHand && prints) add(3, 'eterna', 'license', `${f} has the NPN and fingerprints. Ready to be onboarded in Eterna. Is that done?`, [{ id: 'yes', label: 'Onboarded', changes: [{ done: 'eterna' }, { step: 'contracting' }], tone: 'green' }, again('Not yet', 1)])
   }
-  if (!r.carriers_needed_only || !carriersMet(p, r)) {
-    const w = waitingCarriers(p, r, now).find(x => x.days > r.carrier_watch)
-    if (w) add(w.days > r.carrier_off ? 4 : 6, `carrier:${w.name}:${w.at}`, 'carrier', `Any news on ${w.name} for ${f}? It’s been ${w.days} days.`, [{ id: 'done', label: 'Approved', changes: [{ carrier: { name: w.name, status: 'Completed' } }], tone: 'green' }, { id: 'no', label: 'Rejected', changes: [{ carrier: { name: w.name, status: 'Rejected' } }] }, again('Still waiting', c.carrier_every, 'waiting')])
+  // One question for all of a person's open carriers: the ones waiting and, in Contracting, the needed ones nobody has said a
+  // word about. What a leader told her in the last few days isn't asked again.
+  const cars = p.carriers || []; const met = carriersMet(p, r); const lately = x => since(x.on || x.at) != null && since(x.on || x.at) < c.carrier_every
+  const w = r.carriers_needed_only && met ? [] : waitingCarriers(p, r, now).filter(x => !x.file && !(x.src === 'leader' && lately(x)))
+  const blank = p.step === 'contracting' && !met ? [...new Set([...r.tier1, ...r.tier2])].filter(x => !cars.some(k => k.name === x)) : []
+  const stuck = w.some(x => x.days > r.carrier_watch)
+  if (stuck || (blank.length && !cars.some(lately))) {
+    const ago = n => (n == null ? '' : n < 1 ? 'today' : n === 1 ? '1 day' : `${n} days`)
+    const rows = [...w.map(x => ({ id: x.name, label: x.name, note: ago(x.days), status: x.status })), ...blank.map(x => ({ id: x, label: x, note: cars.length ? 'nothing on file' : '', status: 'Sent to Carrier' }))]
+    add(stuck ? (w[0].days > r.carrier_off ? 4 : 6) : 5, cars.length ? `carriers:${short([...w.map(x => [x.name, x.status, x.at, x.on].join('.')), ...blank].join('|'))}` : 'nocarriers', 'carrier',
+      !cars.length ? `Where is ${f} with carriers? Nothing is on file yet.` : rows.length === 1 && w.length ? `Any news on ${w[0].name} for ${f}? It’s been ${ago(w[0].days)}.` : `Any news on ${poss(f)} carriers?`,
+      rows.length > 1 || !w.length ? [again(cars.length ? 'Nothing new' : 'None sent yet', c.carrier_every, 'none')] : [], { multi: true, rows, choices: [CHOICE.done, CHOICE.partial, { id: 'waiting', label: 'Waiting' }, CHOICE.no] })
   }
+  for (const x of (p.carriers || []).filter(x => x.file)) add(2, `file:${x.name}:${x.file.status}:${x.file.on}`, 'carrier', `Eterna’s ${shortDate(x.file.on)} file has ${x.name} as ${carWord(x.file.status)} for ${f}. ${firstOf(x.by)} said ${carWord(x.status)} on ${shortDate(x.on)}. Which is right?`,
+    [{ id: 'leader', label: carWord(x.status), changes: [{ carrier: { name: x.name, status: x.status } }] }, { id: 'file', label: carWord(x.file.status), changes: [{ carrier: { name: x.name, status: x.file.status } }] }])
   if (p.step === 'signoff') {
     if (!d.orientation_at && !has('orientation') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'training', `Is ${f} registered for orientation? It closes Monday at 9 AM ET.`, [doneDate('yes', 'Registered', 'orientation'), again('Not yet', 1)])
     else if (d.orientation_at && since(d.orientation_at) > 0 && !has('mocks')) add(6, `mocks:${d.orientation_at}`, 'training', `Did ${f} pass all 8 mock calls?`, [{ id: 'yes', label: 'All 8', changes: [{ done: 'mocks' }], tone: 'green' }, again('Not yet', 2)])
@@ -175,9 +200,10 @@ function asksIn(p, rules, cfg, now, tz) {
     const quiet = since(last || d.live_at)
     if (quiet >= r.deal_watch) add(5, `quiet:${last || d.live_at}:${quiet >= r.deal_off ? 2 : 1}`, 'selling', `${f} hasn’t posted a deal since ${quiet < 7 ? dayDate(last || d.live_at).split(' ')[0] : shortDate(last || d.live_at)}. Everything ok?`, [{ id: 'ok', label: 'All good', changes: [{ confirm: true }] }, { id: 'help', label: 'Needs help', words: 'What do they need?', as: 'note' }, remove])
   }
-  const conf = p.confirmed_at ? since(localParts(new Date(p.confirmed_at), tz).day) : null
+  // nobody ever confirmed them: counted from the day they came to this step
+  const seen = p.confirmed_at || p.step_at; const conf = seen ? since(localParts(new Date(seen), tz).day) : null
   if (!out.length && conf != null && conf >= c.stale && !(p.sales?.last && since(localParts(new Date(p.sales.last), tz).day) < c.stale)) {
-    add(8, `still:${String(p.confirmed_at).slice(0, 10)}`, 'still', `Is ${f} still in? Nobody has said anything in ${conf} days.`, [{ id: 'yes', label: 'Still in', changes: [{ confirm: true }], tone: 'green' }, again('Not sure', 2), remove])
+    add(8, `still:${String(seen).slice(0, 10)}`, 'still', `Is ${f} still in? Nobody has said anything in ${conf} days.`, [{ id: 'yes', label: 'Still in', changes: [{ confirm: true }], tone: 'green' }, unsure('Not sure', 2), remove])
   }
   return out
 }
@@ -197,16 +223,15 @@ export function trainingAsk(people, cfg, now = new Date(), tz = undefined) {
 }
 
 // ── One check-in ───────────────────────────────────────────────────────────────────────────────────────────────────
-// Who answers for a person: the leader handling them; with nobody on it, the team's owner.
-export const leaderFor = (p, team) => (p.handler && (team.leaders || []).some(l => l.id === p.handler) ? p.handler : team.owner)
+// Every question goes to all of the team's leaders; the first real answer settles it for everyone (Brayden, Dec 21).
 export const askId = a => `${a.person_id || 'team'}|${a.key}`
 // asked: { askId: { status: 'open'|'answered'|'snoozed'|'unconfirmed', next: 'YYYY-MM-DD'|null } }
 export const isDue = (a, asked, day) => { const s = asked?.[askId(a)]; return !s || (s.status === 'snoozed' && (!s.next || s.next <= day)) }
-export function checkin(people, team, { me, asked = {}, now = new Date(), tz } = {}) {
+export function checkin(people, team, { asked = {}, now = new Date(), tz, due } = {}) {
   const c = withCfg(team.cfg); const L = localParts(now, tz)
-  const mine = people.filter(p => !p.out && leaderFor(p, team) === me)
-  const all = [...mine.flatMap(p => asksFor(p, team.rules, c, now, tz)), ...[trainingAsk(mine, c, now, tz)].filter(Boolean)]
-    .filter(a => isDue(a, asked, L.day)).sort((a, b) => a.urgent - b.urgent || String(a.name).localeCompare(String(b.name)))
+  const here = people.filter(p => !p.out)
+  const all = [...here.flatMap(p => asksFor(p, team.rules, c, now, tz)), ...[trainingAsk(here, c, now, tz)].filter(Boolean)]
+    .filter(due || (a => isDue(a, asked, L.day))).sort((a, b) => a.urgent - b.urgent || String(a.name).localeCompare(String(b.name)))
   return { asks: all.slice(0, c.max), more: Math.max(0, all.length - c.max) }
 }
 export const quietNow = (prefs, now = new Date(), tz) => { const p = withPrefs(prefs); const h = localParts(now, tz).hour; return p.quiet_from > p.quiet_to ? h >= p.quiet_from || h < p.quiet_to : h >= p.quiet_from && h < p.quiet_to }
@@ -217,7 +242,9 @@ export function hello(name, n, now = new Date(), tz) {
   return `${h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'}, ${firstOf(name)}. ${n === 1 ? '1 thing' : `${n} things`} today.`
 }
 // What a tap does. date / text come from the leader. → { changes, again, draft, then, error }
-export function answerOf(ask, id, { date, text } = {}) {
+export function answerOf(ask, id, { date, text, is } = {}) {
+  const row = ask.rows?.find(x => x.id === id)
+  if (row) { const c = ask.choices.find(x => x.id === is); return c ? { changes: [{ carrier: { name: row.id, status: c.status || row.status } }], a: { id, label: `${row.label}: ${c.label}` } } : { error: 'Pick an answer' } }
   const a = ask.answers.find(x => x.id === id)
   if (!a) return { error: 'That answer is gone' }
   if (a.date) {
@@ -284,7 +311,7 @@ export function brief(p, rules, now = new Date()) {
 export function detail(p, rules, now = new Date()) {
   const l = checklist(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined)
   return { name: p.name, step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => i.label.split(':')[0]),
-    dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` (${c.at})` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
+    dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` since ${c.at}` : ''}${c.src === 'leader' ? `, told by ${firstOf(c.by)} ${c.on}` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
     trainings: (p.training || []).slice(-5), last_confirmed: p.confirmed_at ? `${String(p.confirmed_at).slice(0, 10)} by ${p.confirmed_by}` : null, eterna_data_from: p.imported_at ? String(p.imported_at).slice(0, 10) : null,
     recent_notes: (p.log || []).slice(0, 8).map(g => `${String(g.at).slice(0, 10)} ${g.by || ''}: ${String(g.text || '').slice(0, 200)}`) }
 }

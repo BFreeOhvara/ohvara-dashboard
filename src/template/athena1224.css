@@ -29,6 +29,14 @@
 .at-ask, .at-card { border: 1px solid var(--ov-line); border-radius: 16px; padding: 12px 14px; background: color-mix(in srgb, var(--bg-surface) 60%, transparent); }
 .at-ask { display: flex; flex-direction: column; gap: 10px; }
 .at-q { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.4; color: var(--ov-hi); }
+.at-ans .tp-btn { min-height: 38px; }
+.at-change { min-height: 38px; display: inline-flex; align-items: center; }
+.at-hand { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ov-mute); }
+.at-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.at-rows li > span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.at-rows b { font-size: 14px; font-weight: 500; color: var(--ov-hi); } .at-rows small { font-size: 12.5px; color: var(--ov-mute); }
+.at-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.at-seg .fx-pillbtn { padding: 0 2px; justify-content: center; font-size: 13px; }
 .at-ans { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .at-ask.is-shut { gap: 2px; padding: 10px 14px; background: none; }
 .at-ask.is-shut .at-q { font-size: 13.5px; font-weight: 400; color: var(--ov-mid); }

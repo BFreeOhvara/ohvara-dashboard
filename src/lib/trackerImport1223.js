@@ -115,18 +115,36 @@ export function matchRow(row, people) {
   return maybe.length ? { ask: maybe.map(p => p.id) } : { id: null }
 }
 
+// P1224: what the carriers become. Each keeps where it came from (src, on). A leader's word is never overwritten by a file: an
+// older file is ignored, a newer one that disagrees is kept beside it (file) and Athena asks; once a leader overruled it
+// (file_no) it isn't asked again. team_tracker_import (migration 360) does the same on the server.
+export function mergeCarriers(was, cars, on) {
+  const old = Object.fromEntries((was || []).map(c => [c.name, c]))
+  return [...cars.map(n => {
+    const o = old[n.name]
+    if (o?.src !== 'leader' || o.status === n.status) return { ...n, at: n.at || o?.at || null, src: 'eterna', on }
+    if (on < o.on || o.file_no === n.status) return o
+    return { ...o, file: { status: n.status, at: n.at || null, on: o.file?.status === n.status ? o.file.on : on } }
+  }), ...(was || []).filter(c => c.src === 'leader' && !cars.some(n => n.name === c.name)).map(c => { const x = { ...c }; delete x.file; return x })]
+}
+
 // What a row would change on a person: { patch, words }.
-export function changesFor(row, p, kind) {
+export function changesFor(row, p, kind, asOf = null) {
   const patch = {}; const words = []
   if (row.npn && row.npn !== p?.npn) { patch.npn = row.npn; words.push('NPN') }
   if (kind === 'contracting') {
     if (row.program && row.program !== p?.program) { patch.program = row.program; words.push(`Program: ${row.program}`) }
     if (row.states.length && row.states.join() !== [...(p?.states || [])].sort().join()) { patch.states = row.states; words.push(`${row.states.length} ${row.states.length === 1 ? 'state' : 'states'}`) }
     const old = Object.fromEntries((p?.carriers || []).map(c => [c.name, c]))
-    const moved = row.carriers.filter(c => old[c.name]?.status !== c.status || (old[c.name]?.at || null) !== c.at)
-    if (moved.length || row.carriers.length !== (p?.carriers || []).length) {
+    // P1224: what a leader said is never changed by a file. One that disagrees is asked about; one made before they said it is ignored (migration 360).
+    const told = c => old[c.name]?.src === 'leader' && old[c.name].status !== c.status
+    const settled = c => told(c) && (old[c.name].file_no === c.status || old[c.name].file?.status === c.status || (asOf && asOf < old[c.name].on))
+    const moved = row.carriers.filter(c => !settled(c) && (old[c.name]?.status !== c.status || (old[c.name]?.at || null) !== c.at))
+    const gone = (p?.carriers || []).filter(c => c.src !== 'leader' && !row.carriers.some(x => x.name === c.name))
+    if (moved.length || gone.length) {
       patch.carriers = row.carriers
-      words.push(...(!p || moved.length > 3 || !moved.length ? [`${moved.length || row.carriers.length} carriers`] : moved.map(c => `${c.name}: ${c.status}`)))
+      if (asOf) patch.as_of = asOf
+      words.push(...(!p || moved.length > 3 || !moved.length ? [`${moved.length || row.carriers.length} carriers`] : moved.map(c => (told(c) ? `${c.name}: file says ${c.status}, a leader said ${old[c.name].status}. We’ll ask` : `${c.name}: ${c.status}`))))
     }
   } else if (kind === 'agent360') {
     const s = p?.stats || {}
@@ -165,7 +183,7 @@ export function previewImport(parsed, people, answers = {}, leaders = []) {
     if (!a && (m.ask || twice)) { out.ask.push({ i, row, options: m.ask || (m.id ? [m.id] : []), twice }); return }
     const id = a && a !== 'new' ? a : a === 'new' ? null : m.id
     const p = id ? people.find(x => x.id === id) : null
-    const c = changesFor(row, p, parsed.kind)
+    const c = changesFor(row, p, parsed.kind, parsed.asOf)
     // an answered name is remembered, so the next file doesn't ask again
     if (p && a && ![p.name, ...(p.aliases || [])].some(n => nameKey(n) === nameKey(row.name))) { c.patch.aliases = [...(p.aliases || []), row.name]; c.words.push(`Also ${row.name}`) }
     const item = { i, row, id: p?.id || null, name: p?.name || row.name, ...c }

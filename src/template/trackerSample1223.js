@@ -1,5 +1,6 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
 import { DEFAULT_RULES, applyChange, withRules } from '../lib/tracker1223.js'
+import { mergeCarriers } from '../lib/trackerImport1223.js'
 
 const pad = n => String(n).padStart(2, '0')
 const day = (n, t = '') => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${t && `T${t}`}` }
@@ -79,7 +80,8 @@ export const SAMPLE_TRACKER = {
     const first = { contracting: 'contracting', agent360: 'selling', sheet: 'studying' }[kind]
     let people = [...get().people]
     items.forEach((x, n) => {
-      const { dates, ...patch } = x.patch
+      const { dates, as_of, ...patch } = x.patch
+      if (patch.carriers) patch.carriers = mergeCarriers(people.find(p => p.id === x.id)?.carriers, patch.carriers, as_of || day(0))
       if (x.id) people = people.map(p => (p.id === x.id ? { ...p, ...patch, dates: { ...p.dates, ...dates }, imported_at: at } : p))
       else { const step = patch.step || first; people.push({ id: `n${Date.now()}${n}`, name: x.row.name, step_at: at, step_dates: { [step]: at }, done: {}, carriers: [], training: [], log: [{ at, by: meName(), kind: 'step', text: 'Added from a file' }], ...patch, step, dates: dates || {}, imported_at: at }) }
     })

@@ -21,7 +21,7 @@ export default function TrackerImport({ open, people, leaders, busy, onClose, on
     if (!f) return
     setAns({}); setSaved(null)
     if (f.size > MAX) { setGot({ error: 'That file is over 5 MB. Export it again as a CSV.', rows: [] }); return }
-    setGot({ ...parseFile(await f.text()), file: f.name })
+    setGot({ ...parseFile(await f.text()), file: f.name, asOf: f.lastModified ? new Date(f.lastModified).toLocaleDateString('en-CA') : null })
   }
   const items = view ? [...view.fresh, ...view.changed] : []
   const nameOf = id => people.find(p => p.id === id)?.name
