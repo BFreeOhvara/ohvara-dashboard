@@ -1,0 +1,124 @@
+// P1224 — who a leader means. The AI proposes a person; this file checks it against the words the leader really typed and
+// says no when there is any doubt (Brayden, Dec 21: "if there's any doubt who they mean, she asks and saves nothing").
+// Doubt = two people fit the word (same or sound-alike names), "he" could be two people, a name nobody here has, or a
+// change taken from the part of the message about somebody else. Pure: no AI, no network.
+import { bare, editDistance } from './athena1224.js'
+
+const toks = s => bare(String(s || '').replace(/['’](s|re|ll|d|ve)\b/gi, '')).split(' ').filter(Boolean)
+const SHE = /^(she|her|hers|shes)$/; const HE = /^(he|him|his|hes)$/; const THEY = /^(they|them|their|theirs|theyre)$/
+const isPro = t => SHE.test(t) || HE.test(t) || THEY.test(t)
+const BOTH = /^(both|all|everyone|everybody)$/
+const JOIN = /^(and|n|plus|with|both|all|then|also|or)$/
+// Common first names: one of these in the message that isn't on the team is somebody else, so "he" isn't clear any more.
+const NAMES = new Set(`james robert john michael david william richard joseph thomas christopher charles daniel matthew anthony steven andrew paul joshua kenneth kevin brian george timothy ronald jason edward jeffrey ryan jacob gary nicholas eric jonathan stephen larry justin scott brandon benjamin samuel gregory alexander patrick jack dennis jerry tyler aaron jose adam nathan henry zachary douglas peter kyle noah ethan jeremy walter christian keith roger terry austin sean gerald carl harold dylan arthur lawrence jordan jesse bryan billy bruce gabriel joe logan alan juan albert willie elijah wayne randy vincent mason roy ralph bobby russell bradley philip eugene mary patricia jennifer linda elizabeth barbara susan jessica karen sarah lisa nancy sandra betty ashley emily kimberly margaret donna michelle carol amanda melissa deborah stephanie rebecca sharon laura cynthia dorothy amy kathleen angela shirley emma brenda pamela nicole anna samantha katherine christine debra rachel carolyn janet maria olivia heather helen catherine diane julie victoria joyce lauren kelly christina ruth joan virginia judith evelyn hannah andrea megan cheryl jacqueline madison teresa abigail sophia martha sara gloria janice kathryn ann isabella judy charlotte julia amber alice jean denise frances danielle marilyn natalie beverly diana brittany theresa kayla alexis doris lori tiffany mike dave chris matt tony steve josh ken tim ron jeff nick greg sam alex ben zach pete kate katie jen jenny liz beth sue kim nate oscar carlos luis miguel jorge pedro rosa carmen darius jamal tyrone andre terrell deshawn malcolm isaiah xavier devin marcus trevor curtis malik jada jasmine destiny kiara aaliyah imani keisha latoya tasha monique ebony brianna`.split(/\s+/))
+
+// Sounds the same out loud: Jaden / Jayden, Marcus / Markus, Sean / Shawn. Voice-to-text can't tell them apart.
+const skel = w => w[0] + w.slice(1).replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/[aeiouyhw]/g, '').replace(/(.)\1+/g, '$1')
+const hit = (w, t) => {
+  if (w === t || w === `${t}s` || (w.length === 1 && t[0] === w)) return 3
+  const n = Math.max(w.length, t.length); const m = Math.min(w.length, t.length)
+  if (m < 3 || Math.abs(w.length - t.length) > 3) return 0
+  const d = editDistance(w, t)
+  if (w[0] === t[0] && d <= 2 && skel(w) === skel(t)) return 2
+  if (m >= 4 && (d <= 1 || (w[0] === t[0] && d <= Math.max(1, Math.floor(n / 3))))) return 1
+  return 0
+}
+const levelOf = (ws, p) => Math.max(0, ...[p.name, ...(p.aliases || [])].map(n => { const t = toks(n); return t.length && ws.length ? Math.min(...ws.map(w => Math.max(0, ...t.map(x => hit(w, x))))) : 0 }))
+// Everybody the words could mean. A full name typed right settles it; a lone first name also brings in sound-alikes.
+export function couldBe(ws, people) {
+  const l = people.map(p => [levelOf(ws, p), p]).filter(([n]) => n > 0)
+  const exact = l.filter(([n]) => n === 3)
+  if (exact.length && ws.filter(w => w.length > 1).length > 1) return exact.map(([, p]) => p)
+  return (exact.length ? l.filter(([n]) => n >= 2) : l).map(([, p]) => p)
+}
+
+// The names in a message, in order: [{ at, len, who: [people it could be] }], and names nobody here has.
+export function mentions(text, people, leaders = []) {
+  let t = toks(String(text || '').replace(/\b(will|may)\b/g, '')); const out = []; const strangers = []
+  const lead = leaders.map(l => toks(l.name)).filter(x => x.length > 1)
+  const isLead = i => lead.find(n => n.every((w, k) => t[i + k] === w))
+  for (let i = 0; i < t.length;) {
+    const ld = isLead(i); if (ld) { i += ld.length; continue }
+    let took = 0
+    for (const n of [3, 2, 1]) {
+      const ws = t.slice(i, i + n); if (ws.length < n || (n === 1 && ws[0].length < 2) || ws[0].length < 2) continue
+      // a lone word that is only nearly a name must be long and one letter off ("zyrei"), or ordinary words turn into people
+      const who = couldBe(ws, people).filter(p => n > 1 ? levelOf(ws, p) === 3 : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1)))
+      if (who.length) { out.push({ at: i, len: n, who }); took = n; break }
+    }
+    if (!took && NAMES.has(t[i]) && !leaders.some(l => toks(l.name).includes(t[i]))) strangers.push({ at: i, len: 1, word: t[i], who: [] })
+    i += took || 1
+  }
+  return { t, list: out, strangers }
+}
+const uniq = a => [...new Map(a.map(p => [p.id, p])).values()]
+const names = a => { const n = a.map(p => p.name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` }
+
+// Who the chat was about just before this message: her last message (its cards, questions and names) and the leader's.
+export function before(desk, here = desk.people.filter(p => !p.out)) {
+  const h = desk.history || []
+  const byName = n => here.filter(p => p.name === n); const byId = id => here.filter(p => p.id === id)
+  const inText = m => mentions(m.text, here, desk.leaders).list.flatMap(x => x.who)
+  const inCards = m => (m.cards || []).flatMap(c => [...(c.person_id ? byId(c.person_id) : c.name ? byName(c.name) : []), ...(c.options || []).flatMap(o => (o.id ? byId(o.id) : byName(o.name))), ...(c.ask_id ? byId(String(c.ask_id).split('|')[0]) : [])])
+  if (!h.length) return { who: uniq((desk.asks || []).flatMap(a => (a.person_id ? byId(a.person_id) : []))), text: '' }
+  const last = h.length - 1; const said = [...h].reverse().find(m => m.role === 'you')
+  return { who: uniq([...(h[last].role === 'you' ? [] : [...inText(h[last]), ...inCards(h[last])]), ...(said ? inText(said) : [])]), text: said?.text || '' }
+}
+
+// name = who the AI picked, said = the leader's word for them, parts = the leader's words behind each change (or none).
+// → { p } or { error, ask: [people it could be] } or { error } (the AI can fix that one itself and try again)
+export function whoMeant(desk, name, said, parts = []) {
+  const here = desk.people.filter(p => !p.out)
+  const n = toks(name).join(' '); const same = here.filter(p => toks(p.name).join(' ') === n)
+  const named = same.length ? same : couldBe(toks(name), here)
+  if (!named.length) return { error: `Nobody called ${String(name).slice(0, 60)} is on this team’s Tracker. Nothing was saved. Say so; offer to add them if they’re new.` }
+  const M = mentions(desk.text, here, desk.leaders); const inMsg = uniq(M.list.flatMap(m => m.who))
+  const doubt = (people, why) => ({ ask: uniq(people), error: `${why} Nothing was saved. Ask which person in a few words and wait for the answer.` })
+  if (named.length > 1) return doubt(named, `${names(named)} both fit “${String(name).slice(0, 60)}”.`)
+  const p = named[0]
+  // only the words the leader really typed count, whatever the AI says they typed
+  const word = toks(said).filter(w => !isPro(w) && M.t.includes(w) && !JOIN.test(w))
+  if (word.length) {
+    let could = couldBe(word, here)
+    if (!could.length) return { error: `Nobody here is called “${word.join(' ')}”. Nothing was saved. Say so, and ask who they mean; offer to add them if they’re new.` }
+    if (could.length > 1) { const full = uniq(M.list.filter(m => m.len > 1 && m.who.length === 1).flatMap(m => m.who)).filter(x => could.includes(x)); if (full.length === 1) could = full }
+    if (could.length > 1) return doubt(could, `${names(could)} both fit “${word.join(' ')}”.`)
+    if (could[0].id !== p.id) return doubt([could[0], p], `“${word.join(' ')}” is ${could[0].name}, not ${p.name}.`)
+  } else {
+    // "he", or nobody named: there has to be exactly one person it can be
+    if (M.strangers.length) return doubt(inMsg, `“${M.strangers[0].word}” isn’t on the Tracker, so it isn’t clear who this is about.`)
+    if (inMsg.length > 1) return doubt(inMsg, `This could be ${names(inMsg)}.`)
+    if (inMsg.length === 1) { if (inMsg[0].id !== p.id) return doubt([inMsg[0], p], `The message names ${inMsg[0].name}, not ${p.name}.`) } else {
+      const b = before(desk, here); const was = toks(b.text); const is = M.t
+      const all = is.some(t => BOTH.test(t)) || is.some(t => THEY.test(t))
+      if (all && b.who.length === 2 && b.who.includes(p) && is.includes('both')) return { p }
+      if (b.who.length !== 1 || b.who[0].id !== p.id) return doubt(b.who, b.who.length ? `This could be ${names(b.who)}.` : 'The message doesn’t say who this is about.')
+      if ((was.some(t => HE.test(t)) && !was.some(t => SHE.test(t)) && is.some(t => SHE.test(t))) || (was.some(t => SHE.test(t)) && !was.some(t => HE.test(t)) && is.some(t => HE.test(t)))) return doubt(b.who, 'The leader switched between “he” and “she”, so this may be somebody else.')
+    }
+  }
+  // Several people in one message: each change must come from the part about this person.
+  const people = [...M.list, ...M.strangers].sort((a, b) => a.at - b.at)
+  if (inMsg.length + M.strangers.length > 1) for (const part of parts) {
+    const q = toks(String(part || '').replace(/\b(will|may)\b/g, '')); let at = -1
+    for (let i = 0; q.length && i + q.length <= M.t.length; i++) if (q.every((w, k) => M.t[i + k] === w)) { at = i; if (people.some(m => m.at >= i && m.at < i + q.length && m.who.includes(p))) break }
+    if (at < 0) return { error: `Several people are in this message. In “words”, copy the exact words about ${p.name}, name included, and try again. Nothing was saved.` }
+    const inside = people.filter(m => m.at >= at && m.at < at + q.length); const pro = q.some(isPro); const mine = inside.filter(m => m.who.includes(p)); const others = inside.filter(m => !m.who.includes(p))
+    if (mine.length && !others.length) continue
+    if (mine.length) {
+      // "curtis and marcus reed both passed": fine only when the names stand side by side
+      const run = M.t.slice(inside[0].at, inside[inside.length - 1].at + inside[inside.length - 1].len).filter((_, k) => !inside.some(m => m.at <= inside[0].at + k && m.at + m.len > inside[0].at + k))
+      if (run.every(w => JOIN.test(w)) && (!q.some(t => HE.test(t) || SHE.test(t)))) continue
+      if (pro) return doubt(uniq(inside.flatMap(m => m.who)), 'It isn’t clear which of them this part is about.')
+      return { error: `In “words”, copy only the part about ${p.name}, not the part about anybody else, and try again. Nothing was saved.` }
+    }
+    if (others.length) return doubt([p, ...others.flatMap(m => m.who)], `“${String(part).slice(0, 80)}” is about somebody else, not ${p.name}.`)
+    const prior = people.filter(m => m.at < at); const wide = uniq(prior.flatMap(m => m.who))
+    if (prior.some(m => !m.who.length) && pro) return doubt(wide, 'It isn’t clear who that part is about.')
+    if (pro && wide.length > 1 && !(q.includes('both') && wide.length === 2)) return doubt(wide, `“${q.find(isPro)}” could be ${names(wide)}.`)
+    const near = prior[prior.length - 1] || people.find(m => m.at > at)
+    if (q.includes('both') && wide.length === 2 && wide.includes(p)) continue
+    const joined = prior.length > 1 && M.t.slice(prior[prior.length - 2].at + prior[prior.length - 2].len, near.at).every(w => JOIN.test(w))
+    if (!near.who.includes(p) || joined) return doubt([p, ...near.who, ...(joined ? prior[prior.length - 2].who : [])], `It isn’t clear that “${String(part).slice(0, 80)}” is about ${p.name}.`)
+  }
+  return { p }
+}

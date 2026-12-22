@@ -16,7 +16,7 @@ export async function handle(body, { me, rpc, admin, call, log = () => {}, now =
 function deskFor({ t, s, me, rpc, now, msg = null }) {
   const cfg = withCfg(s.cfg)
   return {
-    people: t.people, rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, words: '', asks: s.asks || [], cards: [], touched: new Set(),
+    people: t.people, rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, text: '', history: s.history || [], asks: s.asks || [], cards: [], touched: new Set(),
     act: async (id, changes) => { const before = t.people.find(p => p.id === id); const r = await rpc('team_ai_do', { p_msg: msg, p_person: id, p_changes: changes }); return { id: r.id, before, after: keep(t, r.after) } },
     add: async v => { const r = await rpc('team_ai_add', { p_msg: msg, p_name: v.name, p_phone: v.phone, p_step: v.step, p_start: v.course_start }); return { id: r.id, person: keep(t, r.person) } },
     propose: async x => rpc('team_ai_propose', { p_msg: msg, p_ask: null, p_kind: x.kind, p_person: x.person_id, p_payload: x.payload, p_title: x.title }),
@@ -43,9 +43,9 @@ async function say(body, { me, rpc, admin, call, log, now }) {
   try {
     const t = await rpc('team_tracker')
     desk = deskFor({ t, s, me, rpc, now, msg: s.id })
-    desk.words = [...(s.history || []).filter(m => m.role === 'you').slice(-3).map(m => m.text), text].join('\n')
-    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: t.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now),
-      context: contextFor({ me, leaders: t.leaders, history: s.history, asks: desk.asks, now, tz: s.tz }) })
+    desk.text = text
+    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: t.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
+      context: contextFor({ me, leaders: t.leaders, people: t.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
     if (r.failed) log('[team-ai] say', r.failed.raw || r.failed.message)
     // questions this message settled some other way
     const shut = (s.asks || []).filter(a => a.person_id && desk.touched.has(a.person_id) && !stillOpen(a, desk.people.find(p => p.id === a.person_id), desk.rules, desk.cfg, now, s.tz)).map(a => a.id)
