@@ -54,6 +54,8 @@ export function textOf(m) {
 }
 
 // { kind: 'post' | 'edit' | 'delete' | 'skip', id, text, at } for one Baileys message. REVOKE = 0, MESSAGE_EDIT = 14.
+// P1227: { kind: 'sealed', id, author, payload, iv, at } = an edit WhatsApp sent encrypted (secretEncType 2 =
+// MESSAGE_EDIT); edits.js opens it.
 export function readMessage(msg) {
   const id = msg?.key?.id
   if (!id || msg.key.fromMe) return { kind: 'skip' }
@@ -65,6 +67,13 @@ export function readMessage(msg) {
     if (t === 0 && pm.key?.id) return { kind: 'delete', id: pm.key.id, at }
     if (t === 14 && pm.key?.id) return { kind: 'edit', id: pm.key.id, text: textOf(pm.editedMessage || {}), at }
     return { kind: 'skip' }
+  }
+  const sealed = m.secretEncryptedMessage
+  if (sealed) {
+    const id = sealed.targetMessageKey?.id
+    return Number(sealed.secretEncType) === 2 && id && sealed.encPayload?.length > 16 && sealed.encIv?.length
+      ? { kind: 'sealed', id, author: sealed.targetMessageKey.participant || null, payload: sealed.encPayload, iv: sealed.encIv, at }
+      : { kind: 'skip' }
   }
   const text = textOf(m)
   if (!text) return { kind: 'skip' }

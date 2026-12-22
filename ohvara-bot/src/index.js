@@ -4,6 +4,7 @@
 import { createServer } from 'node:http'
 import QRCode from 'qrcode'
 import { startWhatsApp, wa } from './whatsapp.js'
+import { checkHistory } from './history.js'
 import { startDiscordBot } from './discordBot.js'
 import { health, sweep, retireOldBoard } from './deals.js'
 import { loadAliases } from './carriers.js'
@@ -39,5 +40,6 @@ await startDiscordBot().catch(e => console.error('discord bot', e.message))
 await retireOldBoard().catch(e => console.error('retire old board', e.message))   // P1199: once
 await sweep()
 setInterval(sweep, 60 * 1000)
+setInterval(() => checkHistory(wa), 60 * 1000)      // P1227: once, when the bot state asks for it
 
 process.on('unhandledRejection', e => console.error('unhandled', e?.message || e))

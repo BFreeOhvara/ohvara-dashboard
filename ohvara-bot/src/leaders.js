@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { rpc, discord, TEAM } from './services.js'
 import { health, note } from './deals.js'
-import { dueReports, windowOf, reportEmbed, unnamedText, lateUnnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
+import { dueReports, windowOf, reportEmbed, local, unnamedText, lateUnnamedText, stillUnnamedText, REPORTS, BRAND } from './schedule.js'
 import { NAME_PAGE } from './pure.js'
 import { cardBody } from './cards.js'
 
@@ -22,8 +22,8 @@ const boardFor = (kind, from, to) => rpc('team_board_range', {
 })
 
 // One report as a Discord embed. Weekly also reads the week before (for the change line).
-export async function buildReport(kind, from, to, { now = Date.now(), preview = false, prev = null } = {}) {
-  const board = await boardFor(kind, from, to)
+export async function buildReport(kind, from, to, { now = Date.now(), preview = false, prev = null, until = to } = {}) {
+  const board = await boardFor(kind, from, until)
   let prevBoard = null
   if (kind === 'weekly') {
     const p = prev || windowOf('weekly', from - 3 * 86400000)
@@ -59,28 +59,55 @@ export async function leaderboardNow(kind, post, now = Date.now()) {
   return embed
 }
 
-// P1205: every leaderboard post is remembered (last 60), so when someone gets their real name the posts already out are
-// edited to show it (refreshBoards, run by the sweep when a name changed). Same window, same "as of" time.
+// P1205: every leaderboard post is remembered. P1227: a post already out corrects itself (totals, order, medals, names)
+// when any sale it covers changes: approved late, edited, deleted, given its draft date, renamed, or changed in the
+// portal. Every minute the sweep compares one fingerprint per Central day (team_board_days) with the last one and edits
+// only the posts covering a day that changed, in place (Discord never pings for an edit). A sale belongs to the day it
+// was posted in WhatsApp. A "so far" post (/leaderboard) keeps to the deals posted by its "as of" time.
 const BOARDS = 'board_posts'
-async function trackBoard(id, b) {
-  if (!id) return
+const DAYS = 'board_days'
+const KEEP_BOARDS = 90
+const FIX_DAYS = 62                                              // how long after it went up a post still corrects itself
+let boardQueue = Promise.resolve()                               // one writer of the list at a time
+const boardTurn = fn => { const run = boardQueue.then(fn, fn); boardQueue = run.catch(() => {}); return run }
+const trackBoard = (id, b) => id && boardTurn(async () => {
   const list = (await rpc('team_bot_state_get', { p_key: BOARDS }).catch(() => null)) || []
   list.push({ id, ...b })
-  await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.slice(-60) }).catch(e => note(e, 'board track'))
-}
-export async function refreshBoards(now = Date.now()) {
+  await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.slice(-KEEP_BOARDS) }).catch(e => note(e, 'board track'))
+})
+// Does a post's window (or, weekly, the week it's compared with) hold any of these days ('YYYY-MM-DD')?
+const covers = (b, days) => [b, b.prev].filter(Boolean).some(w => days.some(d => d >= local(w.from).date && d <= local(w.to - 1).date))
+// days: only posts covering these (null = all). → { edited, failed }
+export const refreshBoards = (now = Date.now(), days = null) => boardTurn(async () => {
   const list = (await rpc('team_bot_state_get', { p_key: BOARDS })) || []
-  let n = 0
+  let edited = 0; let failed = 0
   for (const b of list) {
-    if (now - b.now > 40 * 86400000) continue
-    const { embed } = await buildReport(b.kind, b.from, b.to, { now: b.now, preview: !!b.preview, prev: b.prev })
-    if (b.desc === embed.description) continue
-    try { await discord.editBoard(b.id, embed); b.desc = embed.description; n++ } catch (e) {
-      if (/ 404 /.test(e.message)) b.now = 0; else note(e, 'board edit')     // deleted by hand: stop trying
+    if (now - b.now > FIX_DAYS * 86400000 || (days && !covers(b, days))) continue
+    try {
+      const { embed } = await buildReport(b.kind, b.from, b.to, { now: b.now, preview: !!b.preview, prev: b.prev, until: b.preview ? Math.min(b.to, b.now) : b.to })
+      if (b.desc === embed.description) continue
+      await discord.editBoard(b.id, embed)
+      b.desc = embed.description; edited++
+    } catch (e) {
+      if (/^Discord PATCH 404 /.test(e.message)) b.now = 0; else { failed++; note(e, 'board edit') }     // deleted by hand: stop trying
     }
   }
-  if (n || list.some(b => !b.now)) await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.filter(b => b.now) })
-  return n
+  if (edited || list.some(b => !b.now)) await rpc('team_bot_state_put', { p_key: BOARDS, p_value: list.filter(b => b.now) })
+  return { edited, failed }
+})
+// Which days' sales changed since last time (never looked: check every post). The fingerprints are saved only once
+// every edit went through, so a Discord hiccup is tried again the next minute.
+export async function correctBoards(now = Date.now()) {
+  const from = now - (FIX_DAYS + 48) * 86400000
+  const is = (await rpc('team_board_days', { p_team: TEAM(), p_from: iso(from) })) || {}
+  const was = await rpc('team_bot_state_get', { p_key: DAYS })
+  const start = local(from + 86400000).date                      // the first day is cut short by p_from: never compared
+  const changed = was && [...new Set([...Object.keys(is), ...Object.keys(was)])].filter(d => d >= start && is[d] !== was[d])
+  if (changed && !changed.length) return 0
+  const r = await refreshBoards(now, changed)
+  if (!r.failed) await rpc('team_bot_state_put', { p_key: DAYS, p_value: is })
+  if (r.edited) { health.boards_corrected = { at: iso(now), posts: r.edited }; console.log(`Leaderboard: ${r.edited} posts corrected`) }
+  return r.edited
 }
 
 // ── Numbers with no name ────────────────────────────────────────────────────────────────────────────────────────────

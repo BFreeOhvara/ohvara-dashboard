@@ -8,12 +8,15 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    is ignored completely. A dollar amount is the AP unless the post says mo / monthly / a month (then × 12); a list of
    monthly premiums with a Total line = total × 12. Draft date = a date in the post ("1/3") or IMM (the post day). An
    approved deal with no date and no IMM goes to #🤴-leaders-chat with buttons (Drafts IMM / Set draft date / Don't
-   count) and isn't counted until a Leader picks. Client names and notes are never stored or forwarded.
+   count) and isn't counted until a Leader picks. Chatter and posts that aren't deals are never stored.
+   **The post's words (P1227)**: a post read as a deal is kept word for word for 60 days in `team_win_posts` (only the
+   bot can read it), so an alert can QUOTE it in #🤴-leaders-chat while it's open, and the bot can read it again when it
+   learns a word. They're deleted with the post, and never put in #🎉-wins, bot state or logs.
    **Carriers (P1222)** are read like a person would (Balt / Baltyyy = Baltimore Life; list + shorthand + typos in
    `src/carriers.js`, the AI for the rest, never a guess: the word must be in the post). One it can't read still counts;
    #🤴-leaders-chat gets "Needs a carrier" (pick / type / leave blank, and Change carrier after), the #wins card is
    edited in place, and the agent's word is remembered (bot state `carrier_aliases`). No date and no carrier = one
-   message. Only that one word is ever shown or kept.
+   message. A learned word is tried on every deal still missing a carrier, and the alerts it answers close themselves.
 3. **Ohvara**: each deal becomes a team win on the Team page (matched to the agent by their verified cell; leaders link
    any other WhatsApp name once). A portal Sold for the same AP within 24 h counts once.
 4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins. **Leaderboard (P1199)**:
@@ -44,8 +47,16 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    pinned index. The words live in bot state `p1226_resources` (first copy: `assets/leader-resources.json`). Leaders change
    one with `/resource` in leaders-chat; to add one, add it to `posts` in the state and it goes up within 2 minutes.
 
-Edits in WhatsApp edit the Discord post; a deleted WhatsApp post deletes it; a leader deleting a win on the Team page
-takes it off Discord within a minute. If WhatsApp logs the bot out, #🤴-leaders-chat and Ohvara admins get an alert.
+**Edits (P1227)**: WhatsApp sends edits sealed; `src/edits.js` opens them with the first message's secret (kept 2 days in
+`edit-keys.json` next to the login). An edit updates AP, carrier, draft date, the #wins card and the boards; the deal stays
+on the day it was POSTED. One it can't open is reported in #🤴-leaders-chat. A deleted WhatsApp post removes the deal; a
+leader deleting a win on the Team page takes it off Discord within a minute.
+**Boards correct themselves (P1227)**: every minute the bot compares one fingerprint per Central day (`team_board_days`) and
+edits any daily / weekly / monthly board already posted that covers a changed day (62 days back). No new post, no ping.
+**One-time jobs** (bot state, `go: true`): `p1227_fix` re-reads given posts; `p1227_history` asks the phone for older messages
+and lists where saved deals differ from WhatsApp (it changes no deal).
+
+ If WhatsApp logs the bot out, #🤴-leaders-chat and Ohvara admins get an alert.
 
 ## Run locally
 

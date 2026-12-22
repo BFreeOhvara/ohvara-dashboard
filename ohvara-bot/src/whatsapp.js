@@ -4,10 +4,12 @@
 // John Smith" → saved against their number). Never messages anyone first; rate-limited; quiet in a chat where a person
 // answered from the bot phone in the last 12 hours.
 import { rmSync } from 'node:fs'
-import makeWASocket, { useMultiFileAuthState as loadAuth, DisconnectReason, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys'
+import { join } from 'node:path'
+import makeWASocket, { proto, useMultiFileAuthState as loadAuth, DisconnectReason, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { readMessage, senderKey, isDirectChat } from './pure.js'
-import { handle, health, alert } from './deals.js'
+import { handle, health, alert, unreadEdit } from './deals.js'
+import { makeEditKeys } from './edits.js'
 import { rpc } from './services.js'
 import { nameFromDM } from './names.js'
 
@@ -16,7 +18,9 @@ const GROUP_JID = (process.env.WA_GROUP_JID || '').trim()
 const GROUP_NAME = (process.env.WA_GROUP_NAME || 'Saint Imperial').trim().toLowerCase()
 const BARE = (process.env.BARE_AMOUNT || 'ap').trim()
 
-export const wa = { qr: null, group: null, groupName: null }
+export const wa = { qr: null, group: null, groupName: null, sock: null, openAt: 0, last: null, onHistory: null }
+export const edits = makeEditKeys({ file: join(AUTH_DIR, 'edit-keys.json') })
+const ON_DEMAND = proto.HistorySync.HistorySyncType.ON_DEMAND
 let cursor = 0                                  // newest message time handled (ms); older re-sends are skipped
 let tries = 0
 let warnedLogout = false
@@ -51,18 +55,22 @@ export async function startWhatsApp() {
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }))
   const sock = makeWASocket({
     version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.ubuntu('Chrome'),
-    markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: () => false,
+    markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: h => h?.syncType === ON_DEMAND,   // P1227: only history the bot itself asked for (history.js)
     getMessage: async () => undefined,
   })
+  wa.sock = sock
   sock.ev.on('creds.update', saveCreds)
+  sock.ev.on('messaging-history.set', h => { if (h.syncType === ON_DEMAND) wa.onHistory?.(h.messages || []) })
 
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) { wa.qr = qr; health.whatsapp = 'scan_qr'; console.log('WhatsApp: scan the QR at /qr') }
     if (connection === 'open') {
       wa.qr = null; tries = 0; warnedLogout = false; health.whatsapp = 'open'
       await pickGroup(sock)
+      wa.openAt = Date.now()
     }
     if (connection === 'close') {
+      wa.openAt = 0
       const code = lastDisconnect?.error?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
         health.whatsapp = 'logged_out'
@@ -89,11 +97,17 @@ export async function startWhatsApp() {
       learnLid(msg.key)
       if (isDirectChat(msg.key?.remoteJid)) { await direct(sock, msg, type); continue }
       if (!wa.group || msg.key?.remoteJid !== wa.group) continue
-      const item = readMessage(msg)
+      let item = readMessage(msg)
       if (item.kind === 'skip') continue
+      if (item.kind === 'post') { edits.remember(msg); wa.last = { key: msg.key, at: item.at } }
+      if (item.kind === 'sealed') item = edits.open(item, msg.key)
+      if (item.kind !== 'post') health.edits[item.kind] = (health.edits[item.kind] || 0) + 1
+      // only the person who posted it can edit it (deletes may come from a group admin)
+      if ((item.kind === 'edit' || item.kind === 'unreadable') && !edits.sameAuthor(item.id, msg.key)) continue
       if (item.kind === 'post' && item.at < cursor - 10 * 60 * 1000) continue     // old re-send from before the cursor
       try {
-        await handle(item, senderKey(msg.key), msg.pushName || null, { bare: BARE })
+        if (item.kind === 'unreadable') await unreadEdit(item.id)
+        else await handle(item, senderKey(msg.key), msg.pushName || null, { bare: BARE, firstAt: edits.postedAt(item.id) })
         await saveCursor(item.at)
       } catch (e) {
         health.errors++; health.last_error = `${new Date().toISOString()} message: ${e.message}`

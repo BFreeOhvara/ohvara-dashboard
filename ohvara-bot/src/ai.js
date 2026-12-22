@@ -5,7 +5,7 @@
 // Needs ANTHROPIC_API_KEY in the environment; without it (or if the call fails) the rules read the post.
 import Anthropic from '@anthropic-ai/sdk'
 import { readPostRules, draftOf, NOT_APPROVED } from './parse.js'
-import { findCarrier, aliasKey, everyday } from './carriers.js'
+import { findCarrier, aliasKey, everyday, INSTA } from './carriers.js'
 
 const MODEL = () => (process.env.DEAL_AI_MODEL || 'claude-haiku-5-5').trim()
 export const aiOn = () => !!(process.env.ANTHROPIC_API_KEY || '').trim()
@@ -42,7 +42,7 @@ kind:
 For each approved deal:
 - amount + basis: a dollar amount is the annual premium (basis "annual") unless the post says "mo", "/mo", "monthly", "a month" or "per month" (basis "monthly"). A list of monthly premiums with a "Total" line is ONE deal: amount = the total, basis "monthly".
 - carrier_text: the word (or few words) in the post that names the insurance carrier, copied exactly as typed, even if you don't recognise it. Only that word: never a person's name, an amount, a date, a product or a lead note. "" if the post names no carrier.
-- carrier: the full name of the US life insurance carrier that word means. Read it like a teammate would: nicknames, abbreviations, typos, stretched letters ("Ethosss"), lowercase, emoji. Common shorthand: trans / TA / transam = Transamerica; Moo / MOO / Omaha / Mutual / 🐮 = Mutual of Omaha; balt / balty / baltimore = Baltimore Life; AmAm = American Amicable; AIG / core = Corebridge; CVS / Accendo = Aetna; RNA / royal = Royal Neighbors of America; LBL = Liberty Bankers; F&G / FnG; LSW / NLG = National Life; LGA = Banner; hancock = John Hancock; UHL = United Home Life; also Americo, Ethos, CICA, Foresters, SBLI, Gerber, GTL, Lincoln, Protective, Senior Life. If the word could mean more than one carrier or you aren't sure, carrier is "" (keep carrier_text): a wrong carrier is worse than a blank one.
+- carrier: the full name of the US life insurance carrier that word means. Read it like a teammate would: nicknames, abbreviations, typos, stretched letters ("Ethosss"), lowercase, emoji. Common shorthand: trans / TA / transam = Transamerica; Moo / MOO / Omaha / Mutual / 🐮 = Mutual of Omaha; balt / balty / baltimore = Baltimore Life; AmAm = American Amicable; AIG / core = Corebridge; CVS / Accendo = Aetna; RNA / royal = Royal Neighbors of America; LBL = Liberty Bankers; F&G / FnG; LSW / NLG = National Life; LGA = Banner; hancock = John Hancock; UHL = United Home Life; insta / insta brain = Instabrain (but "insta lead", "off insta" or Instagram is where the lead came from, not a carrier); also Americo, Ethos, CICA, Foresters, SBLI, Gerber, GTL, Lincoln, Protective, Senior Life. If the word could mean more than one carrier or you aren't sure, carrier is "" (keep carrier_text): a wrong carrier is worse than a blank one.
 - Not carriers: WL (whole life), term, FE, IUL, eft, Inbound, lay down, his / hers, and other product or lead notes.
 - draft: "IMM" if it says IMM / immediate / drafts today; else the draft date exactly as M/D (or M/D/YYYY if a year is written); else "".
 
@@ -78,6 +78,8 @@ const inPost = (word, text) => (bare(word) ? bare(text).includes(bare(word)) : !
 // turned that word into a real name (an unknown word handed back as is, isn't a reading).
 export function settleCarrier(d, text, { aliases, ruled } = {}) {
   const word = String(d.carrier_text || '').trim()
+  // "insta" as a lead source ("insta lead") isn't a carrier, whatever the AI says
+  if (/^insta$/i.test(bare(word)) && !INSTA.test(text)) return { carrier: ruled ? ruled.name : null }
   const real = word && word.length <= 40 && !/\d{3}/.test(word) && inPost(word, text) ? word : null
   const known = real && findCarrier(real, aliases)
   if (known) return { carrier: known.name }

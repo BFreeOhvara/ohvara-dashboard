@@ -5,6 +5,9 @@
 // Anything else is left to the AI reader (ai.js), and what nobody can read goes to the leaders. Never a guess.
 import { rpc } from './services.js'
 
+// P1227: "insta" alone is the carrier Instabrain here, unless it's about Instagram as a lead source ("insta lead", "off insta").
+export const INSTA = /(?<!\b(?:from|off|via|through|on|my)\s+(?:an?\s+|the\s+|my\s+)?)\binsta\b(?![ \t-]*(?:gram\b|leads?\b|ads?\b|dms?\b|inbounds?\b|follow|page\b|posts?\b|story\b|stories\b|live\b|client\b))/i
+
 // First match wins, so a longer name sits above a shorter one it contains (Lincoln Heritage before Lincoln).
 export const CARRIERS = [
   ['Mutual of Omaha', /\b(mutual\s*of\s*omaha|united\s*of\s*omaha|m\.?o\.?o\b|moo\b|omaha)\b/i],
@@ -49,6 +52,7 @@ export const CARRIERS = [
   ['Occidental Life', /\boccidental\b/i],
   // "Mutual" on its own is Mutual of Omaha here; another company's "Mutual" is not
   ['Mutual of Omaha', /(?<!\b(?:liberty|penn|northwestern|western|mass|ohio|family|columbus|minnesota)\s*)\bmutual\b(?!\s*(trust|fund|first))/i],
+  ['Instabrain', INSTA],                                         // last: any other carrier named in the post wins
 ]
 
 // The leaders' pick list in Discord (25 at most; anything else is typed).

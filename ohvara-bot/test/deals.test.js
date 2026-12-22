@@ -55,6 +55,14 @@ beforeEach(() => {
     if (fn === 'team_bot_state_get') return json(db.state[body.p_key] ?? null)
     if (fn === 'team_bot_state_put') { db.state[body.p_key] = body.p_value; return json(null) }
     if (fn === 'team_win_label') return json(null)
+    if (fn === 'team_post_save') { if (body.p_body) (db.posts ||= {})[body.p_msg] = body; else delete db.posts?.[body.p_msg]; return json(null) }
+    if (fn === 'team_post_get') {
+      const p = db.posts?.[body.p_msg]
+      const wins = Object.values(db.wins).filter(w => w.id.startsWith(body.p_msg + '#')).map(w => ({ ...w, n: Number(w.id.split('#')[1]) }))
+      return json(p || wins.length ? { msg: body.p_msg, body: p?.p_body || null, edited: !!p?.p_edited, sender: wins[0]?.sender || p.p_sender, posted_at: wins[0]?.posted_at || p.p_posted_at, wins } : null)
+    }
+    if (fn === 'team_posts_blank' || fn === 'team_posts_purge' || fn === 'team_bot_recruits_take' || fn === 'team_bot_calls_take') return json([])
+    if (fn === 'team_board_days') return json(db.days || {})
     if (fn === 'team_bot_todo') return json({ post: [], remove: [], rename: db.rename || [] })
     if (fn === 'team_bot_name_notes_take') { const n = db.notes || []; db.notes = []; return json(n) }
     if (fn === 'team_bot_name_note_add') { (db.notes ||= []).push(body.p_note); return json(null) }
@@ -305,6 +313,9 @@ test('P1205: a name changes → the leaderboard posts already out are edited to 
   db.board = { team: 'Saint Imperial', rows: [{ rank: 1, name: 'Rosalind Smith', ap: 1440, deals: 1 }], total: { ap: 1440, deals: 1, people: 1 } }
   await handle(post('M5', 'SOLD $900 AP Aetna FE 1/3'), '+15125550999', 'Roos')
   db.rename = [{ ...db.wins['M5#1'], name: 'Rosalind Smith' }]
+  db.days = { '2026-12-18': 'renamed' }                       // the day's fingerprint carries the names
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())
+  db.state.board_reports = { daily: today, weekly: today, monthly: today }   // run after 9 PM: today's own board isn't this test's
   await sweep()
   const e = calls.find(c => c[0] === 'PATCH' && c[1].endsWith(`/2/b/messages/${id}`))
   assert.ok(e, 'board edited in place (not re-posted)')
