@@ -3,7 +3,7 @@
 // (supabase/functions/team-ai/index.ts), so every line is tested with fakes and nothing costs money.
 import { buildRows, withRules, stepWord, statusOf } from './tracker1223.js'
 import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, leaderFor, RULE_WORDS, ruleShow, clock } from './athena1224.js'
-import { before } from './athenaWho1224.js'
+import { before, mentions } from './athenaWho1224.js'
 import { TOOLS, runTool } from './athenaTools1224.js'
 
 export const MODEL = 'claude-haiku-5-5'
@@ -104,7 +104,7 @@ export function noGuess(text, people) {
     if (!w) return m   // the leader's own words, quoted
     const k = w.toLowerCase(); const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
     const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first)$/i.test(adv || after))
-    const one = [...who(whole.slice(0, at))]
+    const one = [...who(whole.slice(0, at)), ...mentions(whole.slice(0, at), all).strangers.map(x => x.word)]   // somebody not on the team counts too
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
     const t = own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
     const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after

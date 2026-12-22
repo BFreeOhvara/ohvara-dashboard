@@ -218,6 +218,7 @@ export async function runTool(desk, name, input) {
       const ask = desk.asks[Number(input.question.replace(/\D/g, '')) - 1]
       if (!ask) return err('That question isn’t open')
       input = { ...input }
+      if (DAY.test(input.date || '') && /^\d{2}:\d{2}$/.test(input.text || '')) input = { ...input, date: `${input.date}T${input.text}`, text: '' }   // the time in the wrong blank
       if (ask.multi) return err('Save that one with update_person')
       let a = answerOf(ask, input.answer, { date: input.date, text: input.text })
       const w = pinDown(desk, ask.name, input.said, (a.changes?.length ? a.changes : [{}]).map(c => ({ words: input.words, fits: fitsOf(asKind(c)) }))); if (w.error) return w
