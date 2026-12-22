@@ -168,7 +168,7 @@ const C = 'Curtis Yates'; const Z = 'Zyrie Banks'; const TG = 'Tasha Greene'; co
 const PASS = /Passed the exam/; const EXAM = /Exam|Studying/
 const ONLY = { 1: { [C]: PASS }, 2: { [C]: /Passed|Fingerprints/ }, 3: { [Z]: EXAM }, 4: { [C]: /exam|Retake|Studying/i }, 5: { [C]: /exam|Studying/i }, 6: { [TH]: /fingerprints|NPN/i }, 7: { [SR]: /License|NPN/ }, 8: { [M]: /TransAmerica/ }, 9: { [HR]: /Corebridge/ }, 10: { [HR]: /handling/ }, 11: { [SR]: /handling/ }, 12: { [Z]: /Course 60/ },
   13: { [TG]: /Blocker|Note/ }, 15: { [RC]: /Note/ }, 16: { 'Jayden Cole': /Check/ }, 17: { 'Grace Kim': /training/i }, 19: { [C]: PASS, [Z]: EXAM, [TG]: /Note|course|Blocker/i }, 20: { [Z]: EXAM }, 21: { [C]: PASS }, 22: { [SR]: /Fingerprints/ }, 23: { [C]: PASS, 'Marcus Reed': PASS }, 27: { [C]: /fingerprints/i }, 28: { 'Marcus Bell': /Course 75/ }, 30: { [Z]: /Note/ },
-  38: { 'Jada Cole': ANY }, 39: { 'Devin Marsh': ANY, 'devin marsh': ANY }, 40: { [TG]: ANY }, 43: { [TG]: ANY }, 46: { [C]: ANY }, 47: { [C]: PASS }, 54: Object.fromEntries([C, Z, TG, M, RC, SR, TH, 'Grace Kim'].map(n => [n, /Still in|Already|Note/])) }
+  38: { 'Jada Cole': ANY }, 39: { 'Devin Marsh': ANY, 'devin marsh': ANY }, 40: { [TG]: ANY }, 43: { [TG]: ANY }, 46: { [C]: /^\.$/ }, 47: { [C]: PASS }, 54: Object.fromEntries([C, Z, TG, M, RC, SR, TH, 'Grace Kim'].map(n => [n, /Still in|Already|Note/])) }
 CASES.forEach((c, i) => { c[2] = { only: ONLY[i + 1] || {}, ...(c[2] || {}) } })
 
 // ── 30 more she never saw while being fixed (Brayden, Dec 21): same names, he/she, typos, several updates at once ──
