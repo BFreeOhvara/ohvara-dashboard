@@ -86,5 +86,8 @@ export const SAMPLE_TRACKER = {
     put({ people, imports: kind === 'sheet' ? get().imports : { ...get().imports, [kind]: { at, by: meName() } } })
   },
 }
+// P1224: Athena saves a whole person at once (her change, or Undo putting the old one back); null = never added.
+export const putPerson = (id, p) => { const here = get().people.some(x => x.id === id); put({ people: p === null ? get().people.filter(x => x.id !== id) : here ? get().people.map(x => (x.id === id ? p : x)) : [...get().people, p] }) }
+export const sampleTracker = () => get()
 // Tests start clean.
 export const resetSample = () => { store = null }
