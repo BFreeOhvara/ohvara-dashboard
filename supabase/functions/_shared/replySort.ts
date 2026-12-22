@@ -110,7 +110,8 @@ export async function sortReply(body: string, o: { tz: string; now?: Date; ai?: 
   return { kind: k.time ? 'interested' : 'question', at: null, method: 'fallback', note: o.ai ? 'classifier answer unreadable' : 'no classifier' }
 }
 
-// The edge functions' Claude call (fetch, so tests can pass a fake). Small model, short answer, 8 s cap.
+// The edge functions' Claude call (fetch, so tests can pass a fake). Small model, low effort, 8 s cap.
+// Haiku 5.5 thinks by default and that counts toward max_tokens: a cap sized for the answer alone comes back empty.
 export function claudeAi(key: string, f: typeof fetch, model = 'claude-haiku-5-5'): Ai | null {
   if (!key) return null
   return async (system, user) => {
@@ -120,7 +121,7 @@ export function claudeAi(key: string, f: typeof fetch, model = 'claude-haiku-5-5
       const r = await f('https://api.anthropic.com/v1/messages', {
         method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: 80, system, messages: [{ role: 'user', content: user }] }),
+        body: JSON.stringify({ model, max_tokens: 1024, output_config: { effort: 'low' }, system, messages: [{ role: 'user', content: user }] }),
       })
       if (!r.ok) throw new Error(`claude ${r.status}`)
       const j: any = await r.json()

@@ -54,14 +54,16 @@ test('sortReply: keywords skip the classifier; no classifier or a failure never 
   assert.equal(claudeAi('', fetch), null)                         // no key = no classifier
 })
 
-test('claudeAi: small model, short answer, reads the text block', async () => {
+test('claudeAi: small model, low effort, room to think, reads the text block', async () => {
   let sent
   const f = async (url, init) => { sent = { url, body: JSON.parse(init.body), key: init.headers['x-api-key'] }; return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"kind":"no"}' }] }) } }
   const ai = claudeAi('k-test', f)
   assert.equal(await ai('sys', 'user'), '{"kind":"no"}')
   assert.equal(sent.url, 'https://api.anthropic.com/v1/messages')
   assert.equal(sent.body.model, 'claude-haiku-5-5')
-  assert.ok(sent.body.max_tokens <= 100)
+  // Thinking is on by default and counts toward max_tokens: leave room for it, and keep it short.
+  assert.ok(sent.body.max_tokens >= 1024)
+  assert.deepEqual(sent.body.output_config, { effort: 'low' })
 })
 
 // The webhook, signed like Twilio signs it.

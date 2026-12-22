@@ -9,7 +9,8 @@
 //   reader for unclear notices). The Resend webhook's signing secret lives in Vault (resend_inbound_secret), put there
 //   by the one-time POST ?setup=resend (setup.ts); RESEND_INBOUND_SECRET in env overrides it.
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, type AiRead, type Store } from './core.ts'
+import { handle, type Store } from './core.ts'
+import { aiRead } from './aiRead.ts'
 import { setup, type ResendApi } from './setup.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 
@@ -38,26 +39,7 @@ async function fetchResend(id: string) {
   return r.ok ? await r.json() : null
 }
 
-const PROMPT = `You read one email an insurance agent forwarded from a life insurance carrier. Reply with JSON only:
-{"category": one of "failed" (a premium payment failed or was not received), "returned" (bank returned/NSF), "grace" (policy is in its grace period), "pending_lapse" (will lapse/terminate soon), "lapsed" (has lapsed/terminated), "login" (says to log in to view a notice, no details), "paid" (payment received), "ignore" (not about a specific policy: marketing, newsletter, commissions, a test), "other" (about a policy, but none of these),
- "policy_number": string or null, "client_name": the insured's name or null, "due_date": "YYYY-MM-DD" or null, "amount": "12.34" or null}`
-
-const ai: AiRead | undefined = ANTHROPIC ? async (subject, text) => {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': ANTHROPIC, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: 'claude-haiku-5-5', max_tokens: 300, system: PROMPT,
-      messages: [{ role: 'user', content: `Subject: ${subject}\n\n${text}` }],
-    }),
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!r.ok) return null
-  const out = await r.json()
-  const t = (out?.content?.[0]?.text ?? '') as string
-  const j = t.match(/\{[\s\S]*\}/)
-  return j ? JSON.parse(j[0]) : null
-} : undefined
+const ai = aiRead(ANTHROPIC, fetch)
 
 // The signing secret: env first, else Vault (read once per instance).
 let vaultSecret: string | null | undefined
