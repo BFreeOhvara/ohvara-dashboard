@@ -7,6 +7,7 @@ import { timeOptions } from './selectOptions'
 
 import { dayDate } from '../lib/tracker1223.js'
 import { addDays, firstOf, localParts, saidWords, whenWord, withPrefs } from '../lib/athena1224.js'
+import { leadName } from '../lib/athenaWho1224.js'
 import { paths } from './paths'
 import AthenaMark from './AthenaMark'
 import { useAthena, useAthenaUi, useRun, openAthena, closeAthena } from './useAthena1224'
@@ -138,7 +139,7 @@ function Chat({ a, d, sent, busy, run, openPerson, send }) {
 // Names of people on the team become taps to their page.
 function linker(people, openPerson) {
   const by = new Map(people.map(p => [p.name, p]))
-  const names = [...by.keys()].filter(n => n.length > 2).sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const names = [...by.keys()].filter(n => n.length > 2 && people.filter(p => p.name === n).length === 1).sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   if (!names.length) return t => t
   const re = new RegExp(`(${names.join('|')})`, 'g')
   return t => t.split(re).map((s, i) => (by.has(s) ? <button key={i} type="button" className="at-name" onClick={() => openPerson(by.get(s).id)}>{s}</button> : s))
@@ -213,14 +214,15 @@ function Ask({ q, d, api, busy, run, openPerson }) {
   const [words, setWords] = useState('')
   const wait = !!busy
   const go = (picks, x) => run(`ask:${q.id}`, () => api.answer(q.id, picks, edit != null ? { ...x, instead: edit } : x)).then(ok => { if (ok) { setEdit(null); setOn({}); setAsk(null) } })
-  const last = q.person_id && q.name && q.text.includes(q.name.split(' ')[0])
-  const head = <p className="at-q">{last ? <>{q.text.split(q.name.split(' ')[0])[0]}<button type="button" className="at-name" onClick={() => openPerson(q.person_id)}>{q.name.split(' ')[0]}</button>{q.text.split(q.name.split(' ')[0]).slice(1).join(q.name.split(' ')[0])}</> : q.text}</p>
+  const nm = q.call || (q.name || '').split(' ')[0]; const last = q.person_id && nm && q.text.includes(nm)
+  const head = <p className="at-q">{last ? <>{q.text.split(nm)[0]}<button type="button" className="at-name" onClick={() => openPerson(q.person_id)}>{nm}</button>{q.text.split(nm).slice(1).join(nm)}</> : q.text}</p>
   const open = ['open', 'unconfirmed'].includes(q.status)
   // who is on it, so everyone can see whose question it probably is
   const p = q.person_id && d.people.find(x => x.id === q.person_id); const on_ = p && d.leaders.find(l => l.id === p.handler)
-  const hand = p && d.leaders.length > 1 && <small className="at-hand">{!on_ ? `Nobody is handling ${firstOf(p.name)} yet` : on_.id === d.me ? `You’re handling ${firstOf(p.name)}` : `${firstOf(on_.name)} is handling ${firstOf(p.name)}`}</small>
+  const lead = n => leadName(n, d.leaders, d.people); const who = p && (q.call || firstOf(p.name))
+  const hand = p && d.leaders.length > 1 && <small className="at-hand">{!on_ ? `Nobody is handling ${who} yet` : on_.id === d.me ? `You’re handling ${who}` : `${lead(on_.name)} is handling ${who}`}</small>
   if ((!open || q.unsure) && edit == null) {
-    const by = q.said && q.by_id && q.by_id !== d.me ? `${firstOf(q.by)}: ` : ''
+    const by = q.said && q.by_id && q.by_id !== d.me ? `${lead(q.by)}: ` : ''
     const line = open ? 'You’re not sure. The other leaders can still answer' : q.said ? `${by}${saidWords(q)}` : 'Already up to date'
     return (
       <div className="at-ask is-shut" data-ask={q.id} data-status={open ? 'unsure' : q.status}>{head}

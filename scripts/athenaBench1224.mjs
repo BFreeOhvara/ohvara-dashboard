@@ -31,6 +31,13 @@ export function team(now = new Date(), more = false) {
       P('p17', 'Sean Pratt', 'studying', 6, 'L2', { dates: { course_start: day(-6) } }),
       P('p18', 'Grace Kimball', 'npn', 3, 'L1', { dates: { license_at: day(-3), fingerprints_at: day(2) } }),
     ] : []),
+    ...(more === 'names' ? [   // no last name, and first names that sound alike
+      P('p19', 'Marcus', 'passed', 2, 'L1', { dates: { exam_result: 'passed', course_start: day(-16) } }),
+      P('p20', 'Kiana', 'studying', 4, 'L1', { dates: { course_start: day(-4) } }),
+      P('p21', 'Kiani Cole', 'exam', 2, 'L2', { dates: { course_start: day(-12), exam_at: `${day(2)}T09:00` } }),
+      P('p22', 'Josian Reed', 'studying', 5, 'L1', { dates: { course_start: day(-5) } }),
+      P('p23', 'Josiah Park', 'npn', 3, 'L2', { dates: { license_at: day(-3), fingerprints_at: day(2) } }),
+    ] : []),
   ]
 }
 
@@ -236,7 +243,24 @@ export const FRESH = [
   ['she has to retake it', (b, t) => all(none(b), asks(t, /who|which/i)), {}],
   ['renee c wants to pause til january, renee b is at 45', b => all(b.of(RC).log.some(l => /pause|january/i.test(l.text)) || b.of(RC).blocker ? null : 'no note on Castillo', eq('Brooks', b.of('Renee Brooks').course_pct, 45)), { only: { [RC]: /Note|Blocker|Check/, 'Renee Brooks': /45/ } }],
 ].map(([t, w, x]) => [t, w, { only: {}, ...x, more: true }])
-export const EVERY = [...CASES, ...NEW_CASES, ...FRESH]
+// ── Names nobody can mix up (Brayden, Dec 22) ──
+const offer = (said, ...o) => [H('you', said), H('athena', `Which one: ${o.map(x => x[1]).join(' or ')}?`, [{ type: 'pick', options: o.map(([id, name]) => ({ id, name })) }])]
+const KI = [['p20', 'Kiana (Studying)'], ['p21', 'Kiani Cole']]; const MA = [['p2', 'Marcus Bell'], ['p19', 'Marcus (Passed)']]
+export const NAMES = [
+  ['kiana is at 60 percent', (b, t) => all(none(b), asks(t, /which|kiani/i)), {}],
+  ['Kiana (Studying)', b => eq('course', b.of('Kiana').course_pct, 60), { only: { Kiana: /60/ }, history: offer('kiana is at 60 percent', ...KI) }],
+  ['the studying one', b => eq('course', b.of('Kiana').course_pct, 60), { only: { Kiana: /60/ }, history: offer('kiana is at 60 percent', ...KI) }],
+  ['Kiani Cole', b => eq('exam', b.of('Kiani Cole').dates.exam_at, `${nextDow(b, 1)}T10:00`), { only: { 'Kiani Cole': EXAM }, history: offer('kiani moved to monday at 10am', ...KI) }],
+  ['Marcus (Passed)', b => (b.of('Marcus').done.fingerprints_done ? null : 'no prints'), { only: { Marcus: /ingerprints/ }, history: offer('marcus got his fingerprints done', ...MA) }],
+  ['marcus bell is at 80 percent', b => eq('course', b.of('Marcus Bell').course_pct, 80), { only: { 'Marcus Bell': /80/ } }],
+  ['josian started the course monday', (b, t) => all(none(b), asks(t, /which|josiah/i)), {}],
+  ['josiah park got prints done', b => (b.of('Josiah Park').done.fingerprints_done ? null : 'no prints'), { only: { 'Josiah Park': /ingerprints/ } }],
+  ['when does kiani cole test', (b, t) => all(none(b), says(t, /Kiani Cole/), never(t.replaceAll('Kiani Cole', ''), /Kian[ai]/)), {}],
+  ['who is studying right now', (b, t) => all(none(b), says(t, /Marcus Bell/), says(t, /Kiana \(Studying\)/), says(t, /Josian Reed/), never(t.replace(/Marcus Bell|Kiana \(Studying\)|Josian Reed/g, ''), /\bMarcus\b(?! T)|Kian|Josia/)), {}],
+  ['what does josiah park need, and marcus reed', (b, t) => all(none(b), says(t, /Josiah Park/), says(t, /Marcus Reed/), never(t.replace(/Josiah Park|Marcus Reed/g, ''), /Josia|\bMarcus\b/)), {}],
+  ['remove kiana', (b, t) => all(none(b), Object.values(b.S.actions).some(a => a.status === 'waiting') ? 'queued a removal without knowing who' : null, asks(t, /which|kiani/i)), {}],
+].map(([t, w, x]) => [t, w, { only: {}, ...x, more: 'names' }])
+export const EVERY = [...CASES, ...NEW_CASES, ...FRESH, ...NAMES]
 
 // One message, scored. miss = anything wrong; wrong = something saved, queued or drafted for a person it isn't about.
 export async function runCase([text, want, x = {}], { handle, call, now = new Date() }) {

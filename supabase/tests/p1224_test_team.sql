@@ -112,7 +112,7 @@ select is((select jsonb_build_array(v ->> 'status', v ->> 'said', v ->> 'by') fr
 select throws_ok(format($q$select public.team_ai_answer(%L, 'Failed', null, '[]')$q$, (select k from jsonb_each(public.team_ai_home() -> 'asks') e(k, v))), 'P0001', 'That one is already answered', 'e a late tap can''t replace it');
 select pg_temp.as_owner();
 select is((select dates ->> 'exam_result' from public.team_people where name = 'Marcus Bell'), 'passed', 'e and it''s on the Tracker');
-select pg_temp.post(pg_temp.ask('Gavin Ortega', '{"rows":[{"id":"Americo","label":"Americo","status":"Sent to Carrier"}],"choices":[],"answers":[]}'));
+select pg_temp.post(pg_temp.ask('Josiah', '{"rows":[{"id":"Americo","label":"Americo","status":"Sent to Carrier"}],"choices":[],"answers":[]}'));
 select pg_temp.ada();
 select is(public.admin_test_team_answer() -> 'answered' ->> 'said', 'Americo: Done', 'e a carrier question');
 select pg_temp.as_owner();
@@ -120,5 +120,8 @@ select pg_temp.post(pg_temp.ask('Marcus Dunn', '{"answers":[{"id":"booked","labe
 select pg_temp.ada();
 select is(public.admin_test_team_answer() -> 'answered' ->> 'said', 'Give them a day', 'e never Remove');
 select pg_temp.as_owner();
+-- 362: the check-in gets the last 4 of a phone and never the phone; the test names sound alike
+select is((select count(*)::int from jsonb_array_elements(team_ai_tick_data()) t, jsonb_array_elements(t -> 'people') p where p ->> 'phone' is not null or p ->> 'email' is not null), 0, 'no phone or email in the check-in data');
+select ok((select count(*) > 0 and bool_and(p ->> 'tail' ~ '^[0-9]{4}$') from jsonb_array_elements(team_ai_tick_data()) t, jsonb_array_elements(t -> 'people') p where p ->> 'name' in ('Kiana Pryor', 'Kiani Nolan', 'Josian Stroud', 'Josiah')), 'only the last 4');
 select * from finish();
 rollback;

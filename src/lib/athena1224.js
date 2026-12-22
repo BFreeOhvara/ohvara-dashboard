@@ -15,12 +15,15 @@ export const DEFAULT_CFG = {
   training_days: [1, 2, 3, 4, 5], training_hour: 15,  // live training days (0 = Sunday) and the hour today's is over
   orientation_from: 4,          // from Thursday: registered by Monday 9 AM ET?
   wrap_day: 0, wrap_hour: 18,   // Sunday 6 PM
+  clear_names: true,            // two people who could be mixed up are named in full (athenaWho1224.js named())
 }
 export const withCfg = c => ({ ...DEFAULT_CFG, ...(c || {}) })
 export const DEFAULT_PREFS = { hour: 9, quiet_from: 21, quiet_to: 8, days: [1, 2, 3, 4, 5, 6], on: true, voice: false }
 export const withPrefs = p => ({ ...DEFAULT_PREFS, ...(p || {}) })
 
 export const firstOf = n => String(n || '').trim().split(/\s+/)[0] || 'They'
+// What she calls somebody in full: their name, plus what tells them apart when the name alone can't (named() sets call).
+export const fullOf = p => p.call || p.name
 const poss = n => `${n}${/s$/i.test(n) ? '’' : '’s'}`
 const list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`)
 export const clock = v => { const m = /T(\d{2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = +m[1]; return `${h % 12 || 12}${m[2] === '00' ? '' : `:${m[2]}`} ${h < 12 ? 'AM' : 'PM'}` }
@@ -136,8 +139,8 @@ export const asksFor = (p, rules, cfg, now = new Date(), tz = undefined) => inZo
 function asksIn(p, rules, cfg, now, tz) {
   if (p.out) return []
   const r = withRules(rules); const c = withCfg(cfg); const L = localParts(now, tz)
-  const d = p.dates || {}; const f = firstOf(p.name); const out = []
-  const add = (urgent, key, topic, text, answers, x = {}) => out.push({ key, person_id: p.id, name: p.name, topic, text, urgent, answers, ...x })
+  const d = p.dates || {}; const f = p.call || firstOf(p.name); const out = []
+  const add = (urgent, key, topic, text, answers, x = {}) => out.push({ key, person_id: p.id, name: p.name, ...(p.call ? { call: p.call } : {}), topic, text, urgent, answers, ...x })
   const since = v => (v ? gap(String(v).slice(0, 10), L.day) : null)
   const has = k => !!p.done?.[k]
   const booked = (id = 'booked', label = 'Booked') => doneDate(id, label, 'exam_booked', { time: true })
@@ -188,7 +191,7 @@ function asksIn(p, rules, cfg, now, tz) {
       !cars.length ? `Where is ${f} with carriers? Nothing is on file yet.` : rows.length === 1 && w.length ? `Any news on ${w[0].name} for ${f}? It’s been ${ago(w[0].days)}.` : `Any news on ${poss(f)} carriers?`,
       rows.length > 1 || !w.length ? [again(cars.length ? 'Nothing new' : 'None sent yet', c.carrier_every, 'none')] : [], { multi: true, rows, choices: [CHOICE.done, CHOICE.partial, { id: 'waiting', label: 'Waiting' }, CHOICE.no] })
   }
-  for (const x of (p.carriers || []).filter(x => x.file)) add(2, `file:${x.name}:${x.file.status}:${x.file.on}`, 'carrier', `Eterna’s ${shortDate(x.file.on)} file has ${x.name} as ${carWord(x.file.status)} for ${f}. ${firstOf(x.by)} said ${carWord(x.status)} on ${shortDate(x.on)}. Which is right?`,
+  for (const x of (p.carriers || []).filter(x => x.file)) add(2, `file:${x.name}:${x.file.status}:${x.file.on}`, 'carrier', `Eterna’s ${shortDate(x.file.on)} file has ${x.name} as ${carWord(x.file.status)} for ${f}. ${p.leads?.[x.by] || firstOf(x.by)} said ${carWord(x.status)} on ${shortDate(x.on)}. Which is right?`,
     [{ id: 'leader', label: carWord(x.status), changes: [{ carrier: { name: x.name, status: x.status } }] }, { id: 'file', label: carWord(x.file.status), changes: [{ carrier: { name: x.name, status: x.file.status } }] }])
   if (p.step === 'signoff') {
     if (!d.orientation_at && !has('orientation') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'training', `Is ${f} registered for orientation? It closes Monday at 9 AM ET.`, [doneDate('yes', 'Registered', 'orientation'), again('Not yet', 1)])
@@ -219,7 +222,7 @@ export function trainingAsk(people, cfg, now = new Date(), tz = undefined) {
   if (n > 3) return null
   const who = people.filter(p => !p.out && ['academy', 'signoff'].includes(p.step) && !(p.training || []).includes(day) && localParts(new Date(p.step_dates?.academy || p.step_at), tz).day <= day)
   return who.length ? { key: `training:${day}`, person_id: null, topic: 'training', text: `Who made it to training ${n === 0 ? 'today' : n === 1 ? 'yesterday' : `on ${dayDate(day).split(' ')[0]}`}?`, urgent: 6, multi: true,
-    answers: [...who.map(p => ({ id: p.id, label: p.name, person_id: p.id, changes: [{ train: day }] })), { id: 'nobody', label: 'Nobody' }] } : null
+    answers: [...who.map(p => ({ id: p.id, label: fullOf(p), person_id: p.id, changes: [{ train: day }] })), { id: 'nobody', label: 'Nobody' }] } : null
 }
 
 // ── One check-in ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -266,12 +269,12 @@ export function wrapUp(rows, rules, now = new Date(), tz, weeks = null) {
   const exams = rows.map(p => ({ p, at: p.step === 'exam' ? p.dates?.exam_at : failedExam(p) ? p.dates?.retake_at : null })).filter(x => x.at && gap(L.day, x.at.slice(0, 10)) > 0 && gap(L.day, x.at.slice(0, 10)) <= 7).sort((a, b) => a.at.localeCompare(b.at))
   const rate = rows.filter(p => p.stats?.close != null && p.stats.calls >= r.close_min_calls); const low = rate.filter(p => closeRateLow(p, r))
   const money = n => `$${Math.round(n).toLocaleString('en-US')}`
-  const some = (a, n = 4) => (a.length > n ? `${a.slice(0, n).map(p => p.name).join(', ')} and ${a.length - n} more` : list(a.map(p => p.name)))
+  const some = (a, n = 4) => (a.length > n ? `${a.slice(0, n).map(fullOf).join(', ')} and ${a.length - n} more` : list(a.map(fullOf)))
   return [
     moved.length ? `Moved forward: ${moved.length}. ${some(moved)}.` : 'Nobody changed step this week.',
-    off.length ? `Off Track: ${off.length}. ${off.slice(0, 3).map(p => `${p.name} (${p.reason})`).join(', ')}${off.length > 3 ? ` and ${off.length - 3} more` : ''}.` : 'Nobody is Off Track.',
+    off.length ? `Off Track: ${off.length}. ${off.slice(0, 3).map(p => `${fullOf(p)} (${p.reason})`).join(', ')}${off.length > 3 ? ` and ${off.length - 3} more` : ''}.` : 'Nobody is Off Track.',
     watch ? `On Watch: ${watch}.` : null,
-    exams.length ? `Exams this week: ${exams.slice(0, 5).map(x => `${x.p.name} ${whenWord(x.at)}`).join('; ')}.` : 'No exams booked this week.',
+    exams.length ? `Exams this week: ${exams.slice(0, 5).map(x => `${fullOf(x.p)} ${whenWord(x.at)}`).join('; ')}.` : 'No exams booked this week.',
     rate.length ? `Close rate: ${rate.length - low.length} of ${rate.length} at ${r.close_goal}% or better${low.length ? `. Under: ${some(low, 3)}` : ''}.` : null,
     weeks ? `Sold ${money(weeks.this)} this week, ${money(weeks.last)} last week.` : null,
   ].filter(Boolean)
@@ -303,15 +306,15 @@ export function ruleChange(rules, { rule, op, value }) {
 export function brief(p, rules, now = new Date()) {
   const s = statusOf(p, rules, now); const d = p.dates || {}; const next = checklist(p, rules, now).now.map(i => i.label.split(':')[0])
   const dates = [['course start', d.course_start], ['exam', p.step === 'exam' ? d.exam_at : null], ['retake', failedExam(p) ? d.retake_at : null], ['fingerprints', d.fingerprints_done ? null : d.fingerprints_at], ['orientation', d.orientation_at], ['first day', d.live_at]].filter(([, v]) => v && !(stepIndex(p.step) > 5 && v === d.course_start)).map(([k, v]) => `${k} ${v}`)
-  return [p.name, stepWord(p.step), `${daysSince(p.step_at, now) ?? '?'}d in step`, `${{ off: 'OFF TRACK', watch: 'WATCH', on: 'on track', none: 'no data' }[s.status]}: ${s.reason}`,
+  return [fullOf(p), stepWord(p.step), `${daysSince(p.step_at, now) ?? '?'}d in step`, `${{ off: 'OFF TRACK', watch: 'WATCH', on: 'on track', none: 'no data' }[s.status]}: ${s.reason}`,
     p.handler_name ? `handled by ${p.handler_name}` : 'no leader is handling them', next.length ? `needs: ${next.join('; ')}` : null, dates.join(', ') || null,
     p.sales ? `sold this week $${Math.round(p.sales.week?.ap || 0)} (${p.sales.week?.deals || 0}), month $${Math.round(p.sales.month?.ap || 0)} (${p.sales.month?.deals || 0})` : null,
     p.stats?.close != null ? `close rate ${p.stats.close}% on ${p.stats.calls ?? '?'} calls` : null].filter(Boolean).join(' | ')
 }
 export function detail(p, rules, now = new Date()) {
   const l = checklist(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined)
-  return { name: p.name, step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => i.label.split(':')[0]),
-    dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` since ${c.at}` : ''}${c.src === 'leader' ? `, told by ${firstOf(c.by)} ${c.on}` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
+  return { name: fullOf(p), step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => i.label.split(':')[0]),
+    dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` since ${c.at}` : ''}${c.src === 'leader' ? `, told by ${p.leads?.[c.by] || firstOf(c.by)} ${c.on}` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
     trainings: (p.training || []).slice(-5), last_confirmed: p.confirmed_at ? `${String(p.confirmed_at).slice(0, 10)} by ${p.confirmed_by}` : null, eterna_data_from: p.imported_at ? String(p.imported_at).slice(0, 10) : null,
     recent_notes: (p.log || []).slice(0, 8).map(g => `${String(g.at).slice(0, 10)} ${g.by || ''}: ${String(g.text || '').slice(0, 200)}`) }
 }

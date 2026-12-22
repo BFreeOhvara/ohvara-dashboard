@@ -6,7 +6,7 @@ import { bench, team, LEADERS, CASES, NEW_CASES, EVERY, runCase } from '../scrip
 import { handle, tick } from '../supabase/functions/team-ai/core.js'
 import { whoIs, inZone, checkin, quietNow, asksFor, askId, applyAll, withCfg, wrapUp, ruleChange } from './lib/athena1224.js'
 import { buildRows, daysSince } from './lib/tracker1223.js'
-import { whoMeant } from './lib/athenaWho1224.js'
+import { whoMeant, named, leadName, spellOut } from './lib/athenaWho1224.js'
 import { TOOLS } from './lib/athenaTools1224.js'
 import { systemFor, contextFor, noGuess, micros, tickPlan, answerPlan, TROUBLE } from './lib/athenaRun1224.js'
 import { lastAsk, teamApi } from './lib/team1120.js'
@@ -140,7 +140,7 @@ test('days are counted where the leader is, not on the server’s clock', () => 
 test('the scorer catches a save on the wrong person', async () => {
   const bad = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed' }))], 'Saved.') }); assert.ok(bad.wrong)
   const good = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'passed' }))], 'Great news. Saved.') }); assert.equal(good.miss, null)
-  assert.equal(EVERY.length, 100); assert.equal(NEW_CASES.length, 30)
+  assert.equal(EVERY.length, 112); assert.equal(NEW_CASES.length, 30)
 })
 test('names: typos, first names, accents, swapped letters', () => {
   const P = team(NOW); const n = s => whoIs(s, P).map(p => p.name)
@@ -222,7 +222,7 @@ test('nothing between 9 PM and 8 AM, even if she’s behind', () => {
 test('today’s exam pings by itself three hours after it; nothing else does', () => {
   const t = T(); t.leaders.forEach(l => { l.checked_on = '2026-12-21' })
   assert.equal(mine(tickPlan(t, at('2026-12-21T12:50'))).length, 0)
-  const [p] = mine(tickPlan(t, at('2026-12-21T13:10'))); assert.equal(p.asks[0].key, 'p1|result:2026-12-21T10:00'); assert.equal(p.notify.title, 'Did Marcus pass?')
+  const [p] = mine(tickPlan(t, at('2026-12-21T13:10'))); assert.equal(p.asks[0].key, 'p1|result:2026-12-21T10:00'); assert.equal(p.notify.title, 'Did Marcus Reed pass?')
   t.asks = [{ key: 'p1|result:2026-12-21T10:00', for_id: 'L1', person_id: 'p1', ask: p.asks[0].ask, status: 'open', times: 1, asked_on: '2026-12-21', shown: { L1: '2026-12-21', L2: '2026-12-21' }, next: null }]
   assert.equal(mine(tickPlan(t, at('2026-12-21T13:20'))).length, 0, 'once')
 })
@@ -342,4 +342,73 @@ test('the server function: leaders by their own token, cron by its secret, no ke
   assert.match(f, /auth\.getUser/); assert.match(f, /isCron\(req, service\)/); assert.match(f, /rpc: rpcOf\(leader\), admin: rpcOf\(service\)/)
   for (const p of ['src/template/Athena1224.jsx', 'src/template/useAthena1224.js', 'src/lib/team1120.js']) assert.doesNotMatch(readFileSync(p, 'utf8'), /anthropic|ELEVEN|api[_-]?key/i, p)
   assert.ok(CASES.length >= 40, `${CASES.length} real-style messages ready`); assert.equal(withCfg().name, 'Athena')
+})
+
+// ── Names nobody can mix up (Brayden, Dec 22) ───────────────────────────────────────────────────────────────────────
+const P = (id, name, step = 'studying', x = {}) => ({ id, name, step, step_at: '2026-12-10T15:00:00Z', dates: {}, done: {}, carriers: [], training: [], out: null, ...x })
+const calls = (l, leaders = []) => Object.fromEntries(named(l.map((x, i) => P(`n${i}`, ...x)), leaders).map(p => [p.id, p.call]))
+test('two people who could be mixed up are named in full; nobody else changes', () => {
+  for (const [a, b] of [['Kiana Brooks', 'Kiani Cole'], ['Josian Reed', 'Josiah Park'], ['Marcus Bell', 'Marcus Dunn'], ['Jaden Fox', 'Jayden Hall'], ['Sean Ortiz', 'Shawn Price'], ['Catherine Bell', 'Kathryn Moss'], ['Geoff Lane', 'Jeff Stone'], ['Chris Vale', 'Kris Horn'], ['Ava Reed', 'Eva Long'], ['Mia Cole', 'Mya West'], ['Ann-Merie Jones', 'Merie Fox'], ['KIANA Brooks', 'kiana Cole'], ['José Ruiz', 'Jose Vega']]) assert.deepEqual(calls([[a], [b]]), { n0: a, n1: b }, `${a} / ${b}`)
+  for (const [a, b] of [['Nariah Rudolph', 'Demari Mitchell'], ['Leo T', 'Liam McGlynn'], ['Tasha Monroe', 'Jada Whitfield'], ['Quincy Collins', 'Nate Hester'], ['Selena Le', 'Helyssa Sierra']]) assert.deepEqual(calls([[a], [b]]), { n0: undefined, n1: undefined }, `${a} / ${b}`)
+  assert.deepEqual(calls([['Marcus Bell'], ['Marcus Dunn', 'studying', { out: 'left' }]]), { n0: undefined, n1: undefined }, 'somebody who left doesn’t count')
+  assert.deepEqual(calls([['Nate Cole']], [{ id: 'L', name: 'Nate Hester' }]), { n0: 'Nate Cole' }, 'a leader counts too')
+  assert.deepEqual(calls([['Nate Hester']], [{ id: 'L', name: 'Nate Hester' }]), { n0: undefined }, 'a leader on their own Tracker is one person')
+  assert.equal(named([P('a', 'Marcus Bell'), P('b', 'Marcus Dunn')], [], { clear_names: false })[0].call, undefined, 'off for a team = as before')
+})
+test('no last name, or last names that match too: the step, else the last 4 of the phone, else the day', () => {
+  assert.deepEqual(calls([['Isaiah', 'selling'], ['Isaiah Grant', 'studying']]), { n0: 'Isaiah (Selling)', n1: 'Isaiah Grant' })
+  assert.deepEqual(calls([['merie🫶🏽', 'selling'], ['Ann-Merie Jones Lauray', 'contracting']]), { n0: 'merie🫶🏽 (Selling)', n1: 'Ann-Merie Jones Lauray' })
+  assert.deepEqual(calls([['Test Test', 'contracting'], ['Test Test', 'call']]), { n0: 'Test Test (Contracting)', n1: 'Test Test (Call booked)' })
+  assert.deepEqual(calls([['Isaiah', 'selling', { phone: '+15125550141' }], ['Isaiah', 'selling', { tail: '0142' }]]), { n0: 'Isaiah (phone ending 0141)', n1: 'Isaiah (phone ending 0142)' })
+  assert.deepEqual(calls([['Isaiah', 'selling'], ['Isaiah', 'selling', { step_at: '2026-12-02T15:00:00Z' }]]), { n0: 'Isaiah (Selling since Dec 10)', n1: 'Isaiah (Selling since Dec 2)' })
+  assert.deepEqual(calls([['Josian Reed', 'exam'], ['Josiah Reed', 'studying']]), { n0: 'Josian Reed (Exam booked)', n1: 'Josiah Reed (Studying)' })
+  assert.deepEqual(calls([['Marcus D', 'exam'], ['Marcus Dunn', 'studying']]), { n0: 'Marcus D (Exam booked)', n1: 'Marcus Dunn (Studying)' })
+})
+test('every question, ping, card and the Sunday wrap-up use that name', async () => {
+  const people = [P('a', 'Kiana', 'exam', { dates: { exam_at: '2026-12-21T09:00' } }), P('b', 'Kiani Cole', 'studying', { dates: { course_start: '2026-12-01' } }), P('c', 'Kiana', 'contracting', { tail: '0133', carriers: [{ name: 'Americo', status: 'Sent to Carrier', at: '2026-12-01' }] })]
+  const t = { team_id: 't', team: 'T', owner: 'L1', cfg: {}, rules: {}, people, asks: [], todos: [], leaders: [{ id: 'L1', name: 'Dana Whitfield', prefs: {}, tz: TZ }] }
+  const post = tickPlan(t, NOW).posts[0]; const said = post.asks.map(a => a.ask.text)
+  assert.ok(said.includes('Did Kiana (Exam booked) pass?'), said.join(' | ')); assert.ok(said.some(x => x.startsWith('Kiani Cole is past the cutoff'))); assert.ok(said.some(x => x.includes('Kiana (Contracting)’s carriers')))
+  assert.equal(post.notify.detail, 'Did Kiana (Exam booked) pass?')
+  assert.equal(tickPlan({ ...t, cfg: { clear_names: false } }, NOW).posts[0].notify.detail, 'Did Kiana pass?')
+  assert.match(wrapUp(buildRows(named(people), {}), {}, NOW, TZ).join(' '), /Kiana \(/)
+  const b = B(); await tap(b, 'p1|result:2026-12-21T10:00', [{ id: 'passed' }]).catch(() => {}); const m = b.last(); assert.equal(m.cards[0].name, 'Marcus Reed')
+})
+const desk2 = (text, history = []) => { const leaders = [{ id: 'L1', name: 'Dana Whitfield' }]; return { people: named([P('a', 'Marcus Bell', 'exam'), P('b', 'Marcus', 'studying'), P('c', 'Curtis Yates', 'passed')], leaders), leaders, text, history, asks: [] } }
+const offered = [{ role: 'you', text: 'marcus is at 60 percent' }, { role: 'athena', text: 'Which one, Marcus Bell or Marcus (Studying)?', cards: [{ type: 'pick', options: [{ id: 'a', name: 'Marcus Bell' }, { id: 'b', name: 'Marcus (Studying)' }] }] }]
+test('the person with no last name can be picked, by a tap or in words; a loose word never picks them', () => {
+  const who = (text, name, said, h = offered) => whoMeant(desk2(text, h), name, said)
+  assert.equal(who('Marcus (Studying)', 'Marcus (Studying)', 'Marcus (Studying)').p?.id, 'b')
+  assert.equal(who('Marcus (Studying)', 'Marcus (Studying)', 'marcus').p?.id, 'b')
+  assert.ok(who('Marcus (Studying)', 'Marcus Bell', 'marcus').ask, 'the AI picked the other one: refused')
+  assert.equal(who('the studying one', 'Marcus (Studying)', 'studying').p?.id, 'b')
+  assert.ok(who('the studying one', 'Marcus Bell', 'studying').ask)
+  assert.equal(who('marcus bell', 'Marcus Bell', 'marcus bell').p?.id, 'a')
+  assert.ok(who('marcus studying hard', 'Marcus (Studying)', 'marcus', []).ask, 'could be either: she asks')
+  assert.ok(who('marcus studying hard', 'Marcus (Studying)', 'marcus studying', []).p === undefined)
+  assert.ok(who('not the studying one', 'Marcus (Studying)', 'studying').p === undefined)
+  assert.ok(who('marcus passed', 'Marcus', 'marcus', []).ask, 'a bare first name still asks')
+})
+test('an exactly typed first name still asks when somebody else’s sounds like it; the full name never does', () => {
+  const leaders = [{ id: 'L1', name: 'Dana Whitfield' }]; const l = [P('a', 'Josian Reed'), P('b', 'Josiah Park'), P('c', 'Geoff Lane'), P('d', 'Jeff Stone'), P('e', 'Curtis Yates')]
+  const who = (text, name, said, cfg) => whoMeant({ people: named(l, leaders, cfg), leaders, text, history: [], asks: [] }, name, said)
+  for (const [t, n, s] of [['josian started monday', 'Josian Reed', 'josian'], ['josiah passed', 'Josiah Park', 'josiah'], ['geoff passed', 'Geoff Lane', 'geoff'], ['jeff passed', 'Jeff Stone', 'jeff']]) assert.ok(who(t, n, s).ask, t)
+  assert.equal(who('josian reed started monday', 'Josian Reed', 'josian reed').p?.id, 'a'); assert.equal(who('park passed', 'Josiah Park', 'park').p?.id, 'b')
+  assert.equal(who('curtis passed', 'Curtis Yates', 'curtis').p?.id, 'e')
+  assert.equal(who('josian started monday', 'Josian Reed', 'josian', { clear_names: false }).p?.id, 'a', 'off for a team = as before')
+})
+test('her own words: a bare first name becomes the full one only when it’s clear which', () => {
+  const l = desk2('').people
+  assert.equal(spellOut('Marcus Bell passed. Marcus has fingerprints next.', l), 'Marcus Bell passed. Marcus Bell has fingerprints next.')
+  assert.equal(spellOut('Marcus (Studying) is at 60%. Marcus needs a date.', l), 'Marcus (Studying) is at 60%. Marcus (Studying) needs a date.')
+  for (const s of ['Which Marcus?', 'Which one, Marcus Bell or Marcus (Studying)?', 'You said “Marcus passed”.', 'Curtis passed.']) assert.equal(spellOut(s, l), s)
+  assert.equal(spellOut('Marcus Bell passed. Marcus Taylor and Marcus Smith didn’t.', l, [{ name: 'Marcus Taylor' }]), 'Marcus Bell passed. Marcus Taylor and Marcus Smith didn’t.')
+  assert.equal(spellOut('Kiana is done.', named([P('a', 'Kiana Brooks'), P('b', 'Kiani Cole')])), 'Kiana Brooks is done.')
+  assert.equal(leadName('Nate Hester', [{ name: 'Nate Hester' }, { name: 'Roos Sainval' }], [{ name: 'Nate Hester' }]), 'Nate')
+  assert.equal(leadName('Nate Hester', [{ name: 'Nate Hester' }], [{ name: 'Nathan Cole' }, { name: 'Nate Cole' }]), 'Nate Hester')
+})
+test('she’s told which names are easy to mix up; a team with none gets the same words as before', () => {
+  const sys = people => systemFor({ team: 'T', people, rules: {}, cfg: {}, leaders: [{ name: 'Dana Whitfield' }] }, NOW, TZ)
+  assert.match(sys(desk2('').people), /Easy to mix up: Marcus Bell; Marcus \(Studying\)\. Always/)
+  assert.doesNotMatch(sys(named([P('a', 'Curtis Yates'), P('b', 'Tasha Greene')])), /mix up/)
 })

@@ -3,6 +3,7 @@
 import { SAMPLE_TRACKER, putPerson, sampleTracker, subscribe } from './trackerSample1223.js'
 import { buildRows, checklist, statusOf, stepWord } from '../lib/tracker1223.js'
 import { checkin, saidWords, applyAll, asksFor, askId, diffWords, hello, isDue, localParts, addDays, luckText, stillOpen, wrapUp, whoIs, withCfg, withPrefs, firstOf } from '../lib/athena1224.js'
+import { named } from '../lib/athenaWho1224.js'
 import { runTool } from '../lib/athenaTools1224.js'
 import { answerPlan, second } from '../lib/athenaRun1224.js'
 
@@ -19,12 +20,13 @@ const me = () => sampleTracker().me
 const nameOf = lid => sampleTracker().leaders.find(l => l.id === lid)?.name
 const myName = () => sampleTracker().leaders.find(l => l.id === me()).name
 const say = (role, text, cards = []) => { S.messages = [...S.messages, { id: id('m'), role, text, cards, at: new Date().toISOString() }] }
+const folk = () => named(sampleTracker().people, sampleTracker().leaders)
 const person = pid => sampleTracker().people.find(p => p.id === pid)
 
 function start() {
   if (S) return
   S = { cfg: withCfg(), prefs: withPrefs(), messages: [], asks: {}, actions: {}, todos: [], asked: {}, unconfirmed: { t18: true }, on: true, cap: 1000, spent: 214 }
-  const c = checkin(sampleTracker().people, team(), { tz: tz() })
+  const c = checkin(folk(), team(), { tz: tz() })
   const cards = c.asks.map(a => { const k = askId(a); S.asks[k] = { ...a, id: k, status: 'open' }; S.asked[k] = { status: 'open' }; return { type: 'ask', ask_id: k } })
   say('athena', `${hello(myName(), c.asks.length, new Date(), tz())}${c.more ? ` ${c.more} more can wait until tomorrow.` : ''}`, cards)
   // the other leader got the same questions and has already answered one
@@ -44,7 +46,7 @@ const act = (pid, changes, lid = me()) => {
   return a
 }
 const desk = text => ({
-  people: sampleTracker().people, rules: sampleTracker().rules, cfg: S.cfg, leaders: sampleTracker().leaders, me: me(), owner: team().owner, now: new Date(), tz: tz(), text, history: [], cards: [], touched: new Set(),
+  people: folk(), rules: sampleTracker().rules, cfg: S.cfg, leaders: sampleTracker().leaders, me: me(), owner: team().owner, now: new Date(), tz: tz(), text, history: [], cards: [], touched: new Set(),
   asks: Object.values(S.asks).filter(a => a.status === 'open' && !a.unsure),
   act: async (pid, changes) => act(pid, changes),
   add: async v => {
@@ -187,6 +189,6 @@ export const SAMPLE_ATHENA = {
   async prefs(patch) { await wait(150); S.prefs = withPrefs({ ...S.prefs, ...patch }); emit() },
   async settings(p) { start(); await wait(150); if (p.cfg?.name) S.cfg = withCfg({ ...S.cfg, name: p.cfg.name }); if ('on' in p) S.on = p.on; if (p.cap) S.cap = p.cap; emit() },
   // the Sunday evening message, on its own button in the sample
-  async wrap() { start(); say('athena', `Here’s the week.\n${wrapUp(buildRows(sampleTracker().people, sampleTracker().rules), sampleTracker().rules, new Date(), tz(), { this: 7897, last: 6240 }).join('\n')}`); emit() },
+  async wrap() { start(); say('athena', `Here’s the week.\n${wrapUp(buildRows(folk(), sampleTracker().rules), sampleTracker().rules, new Date(), tz(), { this: 7897, last: 6240 }).join('\n')}`); emit() },
 }
 export const resetAthena = () => { S = null; n = 0 }

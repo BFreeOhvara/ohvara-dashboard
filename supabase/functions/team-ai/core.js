@@ -1,7 +1,8 @@
 // team-ai — P1224: what each call does. Everything it needs is handed in, so node --test runs it with a fake database
 // and a fake AI. rpc = the database as the signed-in leader; admin = the service role (her words, the cost, the check-ins).
 import { withRules } from '../_shared/tracker1223.js'
-import { withCfg, diffWords, luckText, stillOpen, saidWords, firstOf } from '../_shared/athena1224.js'
+import { withCfg, diffWords, luckText, stillOpen, saidWords, fullOf } from '../_shared/athena1224.js'
+import { named, leadName } from '../_shared/athenaWho1224.js'
 import { systemFor, contextFor, converse, nextAsks, askCard, askRow, answerPlan, tickPlan, second, micros, MODEL, TROUBLE } from '../_shared/athenaRun1224.js'
 
 // What the next check of "already asked?" sees: everything open on this leader's side.
@@ -16,7 +17,7 @@ export async function handle(body, { me, rpc, admin, call, log = () => {}, now =
 function deskFor({ t, s, me, rpc, now, msg = null }) {
   const cfg = withCfg(s.cfg)
   return {
-    people: t.people, rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, text: '', history: s.history || [], asks: s.asks || [], cards: [], touched: new Set(),
+    people: named(t.people, t.leaders, cfg), rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, text: '', history: s.history || [], asks: s.asks || [], cards: [], touched: new Set(),
     act: async (id, changes) => { const before = t.people.find(p => p.id === id); const r = await rpc('team_ai_do', { p_msg: msg, p_person: id, p_changes: changes }); return { id: r.id, before, after: keep(t, r.after) } },
     add: async v => { const r = await rpc('team_ai_add', { p_msg: msg, p_name: v.name, p_phone: v.phone, p_step: v.step, p_start: v.course_start }); return { id: r.id, person: keep(t, r.person) } },
     propose: async x => rpc('team_ai_propose', { p_msg: msg, p_ask: null, p_kind: x.kind, p_person: x.person_id, p_payload: x.payload, p_title: x.title }),
@@ -37,9 +38,9 @@ function deskFor({ t, s, me, rpc, now, msg = null }) {
 function keep(t, p) { t.people = t.people.some(x => x.id === p.id) ? t.people.map(x => (x.id === p.id ? p : x)) : [...t.people, p]; return p }
 
 // What comes next about someone goes to the other leaders too, quietly (no ping). Never in the way of the leader's own card.
-async function share({ admin, log }, { team_id, leaders, me, cards, next }) {
+async function share({ admin, log }, { team_id, leaders, people, me, cards, next }) {
   if (!next.length) return
-  const who = firstOf((leaders || []).find(l => l.id === me)?.name)
+  const who = leadName((leaders || []).find(l => l.id === me)?.name, leaders, people)
   const text = cards.filter(c => c.type === 'done').map(c => `${who} on ${c.name}: ${c.words.join(', ')}.`).join('\n')
   for (const l of leaders || []) if (l.id !== me) try { await admin('team_ai_post', { p: { team_id, leader_id: l.id, text, cards: next.map(askCard), asks: next.map(askRow) } }) } catch (e) { log('[team-ai] share', e?.raw || e?.message) }
 }
@@ -53,8 +54,8 @@ async function say(body, { me, rpc, admin, call, log, now }) {
     const t = await rpc('team_tracker')
     desk = deskFor({ t, s, me, rpc, now, msg: s.id })
     desk.text = text
-    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: t.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
-      context: contextFor({ me, leaders: t.leaders, people: t.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
+    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
+      context: contextFor({ me, leaders: t.leaders, people: desk.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
     if (r.failed) log('[team-ai] say', r.failed.raw || r.failed.message)
     // questions this message settled some other way
     const shut = (s.asks || []).filter(a => a.person_id && desk.touched.has(a.person_id) && !stillOpen(a, desk.people.find(p => p.id === a.person_id), desk.rules, desk.cfg, now, s.tz)).map(a => a.id)
@@ -62,14 +63,16 @@ async function say(body, { me, rpc, admin, call, log, now }) {
     for (const id of new Set((s.asks || []).filter(a => shut.includes(a.id)).map(a => a.person_id))) await admin('team_ai_ask_set', { p_team: s.team_id, p_keys: s.asks.filter(a => a.person_id === id && shut.includes(a.id)).map(a => a.id), p_status: 'closed',
       p_said: desk.cards.filter(c => c.type === 'done' && c.person_id === id).flatMap(c => c.words).join(', ').slice(0, 300) || null, p_by: me })
   } catch (e) { log('[team-ai] say setup', e?.raw || e?.message) }
+  // named again from how things stand now: "Marcus (Studying)" may have just moved on
+  const now_ = desk && named(desk.people.map(p => ({ ...p, call: undefined })), desk.leaders, desk.cfg)
   const cards = []; const fresh = []; const asked = askedMap(s.asks)
   for (const c of desk?.cards || []) {
     cards.push(c)
     if (c.type !== 'done' || !c.words.some(w => /^(Passed|Failed|Missed) the exam$/.test(w))) continue
-    const next = nextAsks(desk.people.find(p => p.id === c.person_id), desk.rules, desk.cfg, asked, now, s.tz)
+    const next = nextAsks(now_.find(p => p.id === c.person_id), desk.rules, desk.cfg, asked, now, s.tz)
     cards.push(...next.map(askCard)); fresh.push(...next)
   }
-  await share({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, me, cards: cards.filter(c => fresh.some(a => a.person_id === c.person_id)), next: fresh })
+  await share({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, people: desk?.people, me, cards: cards.filter(c => fresh.some(a => a.person_id === c.person_id)), next: fresh })
   await admin('team_ai_post', { p: { team_id: s.team_id, leader_id: me, text: r.text, cards, asks: fresh.map(askRow), ...(r.usage && micros(r.usage) > 0 ? { usage: { model: MODEL, tokens: r.usage, micros: micros(r.usage) } } : {}) } })
   return { ok: true }
 }
@@ -97,7 +100,7 @@ async function answer(body, { me, rpc, admin, log, now }) {
         if (s.picks.length) plan = { ...planFor(s.picks), said: s.said }
         const did = s.picks.length ? await save(x) : []
         if (!s.clash) return { did }
-        const by = ask.by_id === me ? 'You' : firstOf(ask.by); const say = w => saidWords(ask, w)
+        const by = ask.by_id === me ? 'You' : leadName(ask.by, before.leaders, before.people); const say = w => saidWords(ask, w)
         return { did, clash: { text: `${by} already said “${say(s.theirs)}”. You${by === 'You' ? ' now' : ''} said “${say(s.clash)}”. Which is right?`, card: { type: 'clash', ask_id: ask.id, was: s.said, by, theirs: say(s.theirs), mine: say(s.clash), picks: s.fight, text } } }
       } catch (e) {
         if (e?.code !== 'taken' || n > 1) throw e
@@ -106,28 +109,29 @@ async function answer(body, { me, rpc, admin, log, now }) {
       }
     }
   }
-  const before = await rpc('team_tracker')
+  const read = async () => { const t = await rpc('team_tracker'); return { ...t, people: named(t.people, t.leaders, cfg) } }
+  const before = await read()
   const done = await settle()
   if (!done) return { ok: true }
   const person = before.people.find(p => p.id === ask.person_id)
   if (plan.remove && !done.clash) {
-    const title = `Remove ${ask.name} from the Tracker?`; const lines = ['They stay on file and can come back.']
+    const title = `Remove ${person ? fullOf(person) : ask.name} from the Tracker?`; const lines = ['They stay on file and can come back.']
     const id = await rpc('team_ai_propose', { p_msg: null, p_ask: ask.id, p_kind: 'change', p_person: ask.person_id, p_payload: { changes: [{ out: 'left' }] }, p_title: title })
     await post({ text: 'Your call. Tap Remove and I’ll take them off.', cards: [{ type: 'confirm', action_id: id, person_id: ask.person_id, title, lines, yes: 'Remove', tone: 'rose' }] })
     return { ok: true }
   }
   const { did, clash } = done
-  if (plan.draft && person && !done.clash) { await post({ text: 'Here’s one. It opens in your own Messages.', cards: [{ type: 'draft', person_id: person.id, name: person.name, text: luckText(person) }] }); return { ok: true } }
+  if (plan.draft && person && !done.clash) { await post({ text: 'Here’s one. It opens in your own Messages.', cards: [{ type: 'draft', person_id: person.id, name: fullOf(person), text: luckText(person) }] }); return { ok: true } }
   if (!did.length) { if (clash) await post({ text: clash.text, cards: [clash.card] }); return { ok: true } }
-  const after = await rpc('team_tracker')
+  const after = await read()
   const cards = did.map(x => {
     const a = after.people.find(p => p.id === x.person_id); const b = before.people.find(p => p.id === x.person_id)
     const note = plan.changes.find(c => c.person_id === x.person_id).changes.map(c => c.note).filter(Boolean).map(n => `Note: ${n}`)
     const words = [...diffWords(b, a, after.leaders), ...note]
-    return { type: 'done', action_id: x.id, person_id: x.person_id, name: a.name, words: words.length ? words : ['Confirmed today'] }
+    return { type: 'done', action_id: x.id, person_id: x.person_id, name: fullOf(b || a), words: words.length ? words : ['Confirmed today'] }
   })
   const next = ask.person_id ? nextAsks(after.people.find(p => p.id === ask.person_id), withRules(after.rules), cfg, { ...Object.fromEntries(Object.values(h.asks).map(a => [a.id, { status: a.status, next: a.next }])), [ask.id]: { status: 'answered' } }, now, h.tz) : []
-  await share({ admin, log }, { team_id: h.team_id, leaders: after.leaders, me, cards, next })
+  await share({ admin, log }, { team_id: h.team_id, leaders: after.leaders, people: after.people, me, cards, next })
   await post({ text: clash?.text || '', cards: [...cards, ...next.map(askCard), ...(clash ? [clash.card] : [])], asks: next.map(askRow) })
   return { ok: true }
 }

@@ -7,8 +7,8 @@
 //     answer(ask, answerId, { date, text }) }
 // She has no tool for texting, calling, posting, money, sign-ins or another team: those can't be asked for.
 import { CHECKLIST, STEP_KEYS, STEPS, CARRIERS, dayDate, statusOf, checklist, withRules } from './tracker1223.js'
-import { whoIs, inZone, diffWords, needsConfirm, ruleChange, ruleShow, RULE_WORDS, CARRIER_STATUS, detail, askId, answerOf, firstOf, whenWord, withCfg } from './athena1224.js'
-import { whoMeant } from './athenaWho1224.js'
+import { whoIs, inZone, diffWords, needsConfirm, ruleChange, ruleShow, RULE_WORDS, CARRIER_STATUS, detail, askId, answerOf, firstOf, fullOf, whenWord, withCfg } from './athena1224.js'
+import { named, whoMeant } from './athenaWho1224.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DAYTIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
@@ -70,9 +70,11 @@ const today = desk => desk.now.toLocaleDateString('en-CA', { timeZone: desk.tz }
 const err = error => ({ error })
 
 // The person a tool means, checked against the leader's own words (athenaWho1224.js). Any doubt = ask, whatever the AI picked.
+// What a question's person is called now: "Marcus (Studying)" may have moved on since it was asked.
+const nameNow = (desk, ask) => { const p = desk.people.find(x => x.id === ask.person_id && !x.out); return p ? fullOf(p) : ask.call || ask.name }
 export function pinDown(desk, name, said, parts) {
   const w = whoMeant(desk, name, said, parts)
-  if (w.ask?.length > 1) { const key = w.ask.map(p => p.id).sort().join(); if (!desk.cards.some(c => c.type === 'pick' && c.options.map(o => o.id).sort().join() === key)) desk.cards.push({ type: 'pick', options: w.ask.slice(0, 6).map(p => ({ id: p.id, name: p.name })) }) }
+  if (w.ask?.length > 1) { const key = w.ask.map(p => p.id).sort().join(); if (!desk.cards.some(c => c.type === 'pick' && c.options.map(o => o.id).sort().join() === key)) desk.cards.push({ type: 'pick', options: w.ask.slice(0, 6).map(p => ({ id: p.id, name: fullOf(p) })) }) }
   return w.p ? w : { error: w.error }
 }
 
@@ -133,12 +135,12 @@ export function toChange(c, desk) {
 // What was saved, told back to the AI: never empty, so she can't think it failed.
 const saved = (desk, r, p, changes = []) => {
   const words = [...diffWords(r.before, r.after, desk.leaders), ...changes.flatMap(c => (c.note ? [`Note: ${c.note}`] : c.confirm ? ['Still in'] : []))]
-  if (words.length || !desk.cards.some(c => c.type === 'done' && c.person_id === p.id)) desk.cards.push({ type: 'done', action_id: r.id, person_id: p.id, name: p.name, words: words.length ? words : ['Already on file'] })
-  desk.people = desk.people.map(x => (x.id === p.id ? r.after : x))
+  if (words.length || !desk.cards.some(c => c.type === 'done' && c.person_id === p.id)) desk.cards.push({ type: 'done', action_id: r.id, person_id: p.id, name: fullOf(p), words: words.length ? words : ['Already on file'] })
+  desk.people = desk.people.map(x => (x.id === p.id ? { ...r.after, ...(x.call ? { call: x.call } : {}), ...(x.leads ? { leads: x.leads } : {}) } : x))
   return inZone(desk.tz, () => {
     const s = statusOf(r.after, desk.rules, desk.now)
     const all = checklist(r.after, desk.rules, desk.now); const l = { ...all, now: all.now.filter(i => !(i.key === 'fingerprints_booked' && r.after.done?.fingerprints_done)) }; const left = l.now.length ? { still_needs: l.now.map(i => i.label) } : { still_needs: [], next_after_that: l.later.slice(0, 1).map(i => i.label) }
-    return { ok: true, person: r.after.name, saved: words.length ? words : ['It was already on file'], status: `${s.status}: ${s.reason}`, ...left }
+    return { ok: true, person: fullOf(p), saved: words.length ? words : ['It was already on file'], status: `${s.status}: ${s.reason}`, ...left }
   })
 }
 
@@ -152,14 +154,14 @@ export async function runTool(desk, name, input) {
       const w = pinDown(desk, input.name, input.said, input.changes.map(c => ({ words: c.words, fits: fitsOf(c) }))); if (w.error) return w
       const box = input.changes.map(c => (c.kind === 'exam_result' || (c.kind === 'done' && c.item === 'exam_passed') ? noResult(desk) : wrongBox(c, desk))).find(Boolean); if (box) return err(box)
       const all = input.changes.map(c => toChange(c.item === 'exam_booked' ? { ...c, date: keepTime(w.p, c.date) } : c, desk)); const seen = c => c.result && desk.results?.has(`${w.p.id}|${c.result}`)
-      const changes = all.filter(c => !seen(c)); if (all.length && !changes.length) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
+      const changes = all.filter(c => !seen(c)); if (all.length && !changes.length) return { ok: true, person: fullOf(w.p), saved: ['Already saved a moment ago'] }
       if (!changes.length || changes.length > 12) return err('Nothing to save')
       if (needsConfirm(changes)) return err('Use remove_person')
       const twice = `${w.p.id}|${JSON.stringify(changes)}`; if (desk.did?.has(twice)) return { ok: true, saved: ['Already saved a moment ago'] }
       const max = withCfg(desk.cfg).bulk_over
       if (!desk.touched.has(w.p.id) && desk.touched.size >= max) {
-        const id = await desk.propose({ kind: 'change', person_id: w.p.id, payload: { changes }, title: `Change ${w.p.name} too?`, lines: [`That’s more than ${max} people at once, so this one needs your tap.`] })
-        desk.cards.push({ type: 'confirm', action_id: id, person_id: w.p.id, title: `Change ${w.p.name} too?`, lines: [`More than ${max} people at once needs your tap`] })
+        const id = await desk.propose({ kind: 'change', person_id: w.p.id, payload: { changes }, title: `Change ${fullOf(w.p)} too?`, lines: [`That’s more than ${max} people at once, so this one needs your tap.`] })
+        desk.cards.push({ type: 'confirm', action_id: id, person_id: w.p.id, title: `Change ${fullOf(w.p)} too?`, lines: [`More than ${max} people at once needs your tap`] })
         return { waiting: `Not saved yet: more than ${max} people in one message, so the leader has to tap Yes for this one` }
       }
       desk.touched.add(w.p.id)
@@ -178,14 +180,15 @@ export async function runTool(desk, name, input) {
       if (!nm.includes(' ') && whoIs(nm, desk.people.filter(p => !p.out)).length) return err(`There is already a ${nm} on the Tracker. Ask for the new person’s last name, or if they meant that one. Nothing was saved.`)
       const r = await desk.add({ name: nm, phone, step: input.step, course_start: input.course_start || null })
       desk.touched.add(r.person.id)
-      desk.people = [...desk.people.filter(p => p.id !== r.person.id), r.person]
+      desk.people = named([...desk.people.filter(p => p.id !== r.person.id), r.person], desk.leaders, desk.cfg)
+      const who = fullOf(desk.people.at(-1))
       const words = [`Added at ${STEPS.find(([k]) => k === input.step)[1]}`, ...(r.person.dates?.course_start ? [`Course started ${dayDate(r.person.dates.course_start)}`] : []), ...(phone ? ['Phone saved'] : [])]
-      desk.cards.push({ type: 'done', action_id: r.id, person_id: r.person.id, name: r.person.name, words })
+      desk.cards.push({ type: 'done', action_id: r.id, person_id: r.person.id, name: who, words })
       return { saved: words, ...(digits && !phone ? { phone_not_saved: 'It needs all 10 digits: ask for the full number' } : {}) }
     }
     if (name === 'remove_person') {
       const w = pinDown(desk, input.name, input.said); if (w.error) return w
-      const title = `Remove ${w.p.name} from the Tracker?`; const lines = ['They stay on file and can come back.', ...(input.why ? [`Why: ${input.why.slice(0, 200)}`] : [])]
+      const title = `Remove ${fullOf(w.p)} from the Tracker?`; const lines = ['They stay on file and can come back.', ...(input.why ? [`Why: ${input.why.slice(0, 200)}`] : [])]
       const id = await desk.propose({ kind: 'change', person_id: w.p.id, payload: { changes: [...(input.why ? [{ note: `Why they left: ${input.why.slice(0, 300)}` }] : []), { out: 'left' }] }, title, lines })
       desk.cards.push({ type: 'confirm', action_id: id, person_id: w.p.id, title, lines, yes: 'Remove', tone: 'rose' })
       return { waiting: 'The leader has to tap Remove. Not done yet.' }
@@ -199,7 +202,7 @@ export async function runTool(desk, name, input) {
     }
     if (name === 'draft_message') {
       const w = pinDown(desk, input.name, input.said); if (w.error) return w
-      desk.cards.push({ type: 'draft', person_id: w.p.id, name: w.p.name, text: input.text.trim().slice(0, 1000) })
+      desk.cards.push({ type: 'draft', person_id: w.p.id, name: fullOf(w.p), text: input.text.trim().slice(0, 1000) })
       return { ready: 'The draft is on a card. The leader taps Open in Messages to send it from their own phone. Not sent, and not in their Messages yet.' }
     }
     if (name === 'make_todo') {
@@ -221,14 +224,14 @@ export async function runTool(desk, name, input) {
       if (DAY.test(input.date || '') && /^\d{2}:\d{2}$/.test(input.text || '')) input = { ...input, date: `${input.date}T${input.text}`, text: '' }   // the time in the wrong blank
       if (ask.multi) return err('Save that one with update_person')
       let a = answerOf(ask, input.answer, { date: input.date, text: input.text })
-      const w = pinDown(desk, ask.name, input.said, (a.changes?.length ? a.changes : [{}]).map(c => ({ words: input.words, fits: fitsOf(asKind(c)) }))); if (w.error) return w
+      const w = pinDown(desk, nameNow(desk, ask), input.said, (a.changes?.length ? a.changes : [{}]).map(c => ({ words: input.words, fits: fitsOf(asKind(c)) }))); if (w.error) return w
       input.date = keepTime(w.p, input.date)
       if (DAYTIME.test(input.date || '')) toChange({ kind: 'day', date: input.date, text: '' }, desk)
       a = answerOf(ask, input.answer, { date: input.date, text: input.text })
       if (a.error) return err(a.error)
       if (a.changes?.some(c => c.result) && noResult(desk)) return err(noResult(desk))
-      if (a.changes?.some(c => c.result && desk.results?.has(`${w.p.id}|${c.result}`))) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
-      if (needsConfirm(a.changes)) return runTool(desk, 'remove_person', { name: ask.name, said: input.said, why: input.text })
+      if (a.changes?.some(c => c.result && desk.results?.has(`${w.p.id}|${c.result}`))) return { ok: true, person: fullOf(w.p), saved: ['Already saved a moment ago'] }
+      if (needsConfirm(a.changes)) return runTool(desk, 'remove_person', { name: nameNow(desk, ask), said: input.said, why: input.text })
       const r = await desk.answer(ask, input.answer, { date: input.date, text: input.text })
       const p = desk.people.find(x => x.id === (a.a.person_id || ask.person_id))
       if (r?.after) { desk.touched.add(p.id); mark(desk, p, a.changes); return saved(desk, r, p, a.changes) }

@@ -2,7 +2,8 @@
 // says no when there is any doubt (Brayden, Dec 21: "if there's any doubt who they mean, she asks and saves nothing").
 // Doubt = two people fit the word (same or sound-alike names), "he" could be two people, a name nobody here has, or a
 // change taken from the part of the message about somebody else. Pure: no AI, no network.
-import { bare, editDistance } from './athena1224.js'
+import { bare, editDistance, firstOf, fullOf, withCfg } from './athena1224.js'
+import { shortDate, stepWord } from './tracker1223.js'
 
 const toks = s => bare(String(s || '').replace(/['’](s|re|ll|d|ve)\b/gi, '')).split(' ').filter(Boolean)
 const SHE = /^(she|her|hers|shes)$/; const HE = /^(he|him|his|hes)$/; const THEY = /^(they|them|their|theirs|theyre)$/
@@ -24,27 +25,84 @@ const hit = (w, t) => {
   if (m >= 4 && (d <= 1 || (w[0] === t[0] && d <= Math.max(1, Math.floor(n / 3))))) return 1
   return 0
 }
+
+// ── Names nobody can mix up (Brayden, Dec 22) ───────────────────────────────────────────────────────────────────────
+// Two people whose first names are the same or sound alike (Kiana / Kiani, Josian / Josiah, Geoff / Jeff) are always named
+// in full. No last name, or last names that sound alike too: their step is added, and if that's the same, the last 4 of the
+// phone. This only makes a name longer, so when in doubt two names count as alike.
+const sound = w => skel(w.replace(/^ph/, 'f').replace(/^c(?=[eiy])/, 's').replace(/^[cq]/, 'k').replace(/^g(?=[eiy])/, 'j').replace(/^[aeiouy]/, 'a'))
+const alike = (a, b) => hit(a, b) > 0 || hit(b, a) > 0 || (Math.min(a.length, b.length) > 2 && sound(a) === sound(b) && editDistance(a, b) <= Math.floor(Math.max(a.length, b.length) / 2))
+const split = n => { const first = toks(firstOf(n)); return { all: toks(n).join(' '), first: first.length > 1 ? first.filter(w => w.length > 1) : first, last: toks(n).slice(first.length) } }   // Ann-Merie = Ann and Merie
+const mixed = (a, b) => a.first.some(x => b.first.some(y => alike(x, y)))
+const sameLast = (a, b) => a.last.length > 0 && b.last.length > 0 && (alike(a.last.at(-1), b.last.at(-1)) || a.last.every(w => b.last.includes(w)) || b.last.every(w => a.last.includes(w)))
+const tail = p => p.tail || (/\d{4}$/.exec(String(p.phone || '').replace(/\D/g, '')) || [null])[0]
+// The team, with `call` on everyone who could be mixed up with somebody (a name already given in this chat stays), and `leads`
+// when two leaders' first names could be.
+export function named(people = [], leaders = [], cfg = {}) {
+  if (!withCfg(cfg).clear_names) return people
+  const here = people.filter(p => !p.out && p.name).map(p => ({ p, n: split(p.name) })); const lead = leaders.map(l => split(l.name))
+  const of = new Map(here.map(x => [x.p.id, x]))
+  const full = leaders.filter(l => leadName(l.name, leaders, people) === l.name).map(l => [l.name, l.name])
+  return people.map(p => {
+    const x = of.get(p.id); if (!x) return p
+    const q = full.length ? { ...p, leads: Object.fromEntries(full) } : p
+    if (p.call) return q
+    const near = here.filter(y => y !== x && mixed(x.n, y.n)); const l = lead.filter(y => y.all !== x.n.all && mixed(x.n, y))
+    if (!near.length && !l.length) return q
+    const rivals = x.n.last.length ? near.filter(y => sameLast(x.n, y.n)) : near
+    if (x.n.last.length && !rivals.length && !l.some(y => sameLast(x.n, y))) return { ...q, call: p.name }
+    const by = rivals.every(y => y.p.step !== p.step) ? stepWord(p.step) : tail(p) && rivals.every(y => tail(y.p) !== tail(p)) ? `phone ending ${tail(p)}` : `${stepWord(p.step)} since ${shortDate(p.step_at)}`
+    return { ...q, call: `${p.name} (${by})` }
+  })
+}
+// A leader's first name, or the full one when somebody else on the team could be meant.
+export function leadName(name, leaders = [], people = []) {
+  const n = split(name)
+  return [...leaders, ...people.filter(p => !p.out)].some(o => { const m = split(o.name); return m.all !== n.all && mixed(n, m) }) ? name : firstOf(name)
+}
+// Her own words: a bare first name that could be two people becomes the full one, when it's clear which of them she means.
+export function spellOut(text, people, leaders = []) {
+  const risky = people.filter(p => p.call); if (!risky.length) return text
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const longer = [...people, ...leaders].flatMap(p => [p.call, p.name]).filter(n => n && toks(n).length > 1).sort((a, b) => b.length - a.length)
+  const re = new RegExp(`["“][^"”]*["”]|(?:${longer.map(esc).join('|') || '$^'})|(?<![\\p{L}\\p{N}])(?:${[...new Set(risky.map(p => esc(firstOf(p.name))))].sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{N}])`, 'gu')
+  return text.replace(re, (m, at, whole) => {
+    if (/^["“]/.test(m) || longer.includes(m) || /\b(which|mean)\s+$/i.test(whole.slice(0, at)) || /^ \p{Lu}/u.test(whole.slice(at + m.length))) return m   // "Marcus Smith" is somebody else
+    const could = risky.filter(p => firstOf(p.name) === m); const up = could.filter(p => whole.slice(0, at).includes(p.call) || (toks(p.name).length > 1 && whole.slice(0, at).includes(p.name)))
+    return up.length === 1 ? up[0].call : could.length === 1 ? could[0].call : m
+  })
+}
+
 const levelOf = (ws, p) => Math.max(0, ...[p.name, ...(p.aliases || [])].map(n => { const t = toks(n); return t.length && ws.length ? Math.min(...ws.map(w => Math.max(0, ...t.map(x => hit(w, x))))) : 0 }))
 // Everybody the words could mean. A full name typed right settles it; a lone first name also brings in sound-alikes.
+// Someone whose first name is easy to mix up with the one first name typed (Josian / Josiah), even when it was typed exactly.
+const twin = (ws, p, exact) => !!p.call && ws.filter(w => w.length > 1).length === 1 && exact.some(e => e !== p && e.call && split(e.name).first.includes(ws[0]))
+  && split(p.name).first.some(x => alike(ws[0], x)) && ws.slice(1).every(w => toks(p.name).some(x => x[0] === w))
 export function couldBe(ws, people) {
   const l = people.map(p => [levelOf(ws, p), p]).filter(([n]) => n > 0)
   const exact = l.filter(([n]) => n === 3)
   if (exact.length && ws.filter(w => w.length > 1).length > 1) return exact.map(([, p]) => p)
-  return (exact.length ? l.filter(([n]) => n >= 2) : l).map(([, p]) => p)
+  if (!exact.length) return l.map(([, p]) => p)
+  const sure = exact.map(([, p]) => p)
+  return people.filter(p => levelOf(ws, p) >= 2 || twin(ws, p, sure))
 }
 
 // The names in a message, in order: [{ at, len, who: [people it could be] }], and names nobody here has.
 export function mentions(text, people, leaders = []) {
-  let t = toks(String(text || '').replace(/\b(will|may)\b/g, '')); const out = []; const strangers = []
+  const clean = s => toks(String(s || '').replace(/\b(will|may)\b/g, ''))
+  let t = clean(text); const out = []; const strangers = []
+  // a name with its brackets, exactly as she wrote it (a tap on "Marcus (Studying)"), is that one person
+  const tapped = new Map(people.filter(p => p.call && p.call !== p.name).flatMap(p => { const i = String(text || '').indexOf(p.call); return i < 0 ? [] : [[clean(String(text).slice(0, i)).length, people.filter(x => x.call === p.call)]] }))
   const lead = leaders.map(l => toks(l.name)).filter(x => x.length > 1)
   const isLead = i => lead.find(n => n.every((w, k) => t[i + k] === w))
   for (let i = 0; i < t.length;) {
+    if (tapped.has(i)) { const who = tapped.get(i); const len = toks(who[0].call).length; out.push({ at: i, len, who }); i += len; continue }
     const ld = isLead(i); if (ld) { i += ld.length; continue }
     let took = 0
     for (const n of [3, 2, 1]) {
       const ws = t.slice(i, i + n); if (ws.length < n || (n === 1 && ws[0].length < 2) || ws[0].length < 2) continue
       // a lone word that is only nearly a name must be long and one letter off ("zyrei"), or ordinary words turn into people
-      const who = couldBe(ws, people).filter(p => n > 1 ? levelOf(ws, p) === 3 || (n === 2 && ws[1].length > 2 && toks(p.name).includes(ws[1]) && toks(p.name)[0] !== ws[1] && levelOf(ws, p) >= 1) : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1)))
+      const all = couldBe(ws, people); const sure = all.filter(p => levelOf(ws, p) === 3)
+      const who = all.filter(p => twin(ws, p, sure) || (n > 1 ? levelOf(ws, p) === 3 || (n === 2 && ws[1].length > 2 && toks(p.name).includes(ws[1]) && toks(p.name)[0] !== ws[1] && levelOf(ws, p) >= 1) : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1))))
       if (who.length) { out.push({ at: i, len: n, who }); took = n; break }
     }
     if (!took && NAMES.has(t[i]) && !leaders.some(l => toks(l.name).includes(t[i]))) strangers.push({ at: i, len: 1, word: t[i], who: [] })
@@ -53,7 +111,7 @@ export function mentions(text, people, leaders = []) {
   return { t, list: out, strangers }
 }
 const uniq = a => [...new Map(a.map(p => [p.id, p])).values()]
-const names = a => { const n = a.map(p => p.name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` }
+const names = a => { const n = a.map(fullOf); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` }
 
 // Who the chat was about just before this message: her last message (its cards, questions and names) and the leader's.
 export function before(desk, here = desk.people.filter(p => !p.out)) {
@@ -68,8 +126,15 @@ export function before(desk, here = desk.people.filter(p => !p.out)) {
 
 // "The second one" after "Which Marcus, Reed or Bell?": the order she named them in. Text and card must agree, or it's a doubt.
 const NTH = /^(?:yeah |yes |yep |no |nah )?(?:the )?(first|1st|former|second|2nd|latter|third|3rd|last)(?: one| guy| person)?$/
+// "The studying one", "0133": what stands in the brackets of one of the names she just offered, in a short answer.
+function byExtra(desk, here, t) {
+  const last = (desk.history || []).at(-1); const pick = last && last.role !== 'you' && (last.cards || []).filter(c => c.type === 'pick').pop()
+  if (!pick || !t.length || t.length > 5 || t.some(w => /^(not|no|nah|isnt|neither|other)$/.test(w))) return undefined
+  const all = pick.options.flatMap(o => here.filter(p => p.id === o.id)); const said = all.filter(p => { const x = /\(([^()]*)\)$/.exec(p.call && p.call !== p.name ? p.call : ''); const w = x ? toks(x[1].replace('phone ending ', '')) : []; return w.length && w.every(k => t.includes(k)) })
+  return said.length === 1 && mentions(t.join(' '), here, desk.leaders).list.every(x => x.who.includes(said[0])) ? said[0] : undefined
+}
 function nth(desk, here, t) {
-  const m = NTH.exec(t.join(' ')); if (!m) return undefined
+  const m = NTH.exec(t.join(' ')); if (!m) return byExtra(desk, here, t)
   const h = desk.history || []; const last = h[h.length - 1]; if (!last || last.role === 'you') return null
   const text = String(last.text || ''); const from = Math.max(0, text.search(/\b(which|who|do you mean|did you mean)\b/i))
   const a = uniq(mentions(text.slice(from), here, desk.leaders).list.filter(x => x.who.length === 1).flatMap(x => x.who))
@@ -85,7 +150,8 @@ function nth(desk, here, t) {
 // → { p } or { error, ask: [people it could be] } or { error } (the AI can fix that one itself and try again)
 export function whoMeant(desk, name, said, parts = []) {
   const here = desk.people.filter(p => !p.out)
-  const n = toks(name).join(' '); const same = here.filter(p => toks(p.name).join(' ') === n)
+  const n = toks(name).join(' '); const byCall = w => here.filter(p => p.call && p.call !== p.name && toks(p.call).join(' ') === w)
+  const same = byCall(n).length ? byCall(n) : here.filter(p => toks(p.name).join(' ') === n)
   const named = same.length ? same : couldBe(toks(name), here)
   if (!named.length) return { error: `Nobody called ${String(name).slice(0, 60)} is on this team’s Tracker. Nothing was saved. Say so; offer to add them if they’re new.` }
   const M = mentions(desk.text, here, desk.leaders); const inMsg = uniq(M.list.flatMap(m => m.who))
@@ -97,16 +163,17 @@ export function whoMeant(desk, name, said, parts = []) {
   if (order !== undefined) return order?.id === p.id ? { p } : doubt(order ? [order, p] : before(desk, here).who, 'It isn’t clear which one that is.')
   const word = toks(said).filter(w => !isPro(w) && M.t.includes(w) && !JOIN.test(w))
   if (word.length) {
-    let could = couldBe(word, here)
+    // the name in brackets counts as typed only if it really was
+    const tap = byCall(toks(said).join(' ')).filter(x => String(desk.text).includes(x.call)); let could = tap.length === 1 ? tap : couldBe(word, here)
     if (!could.length) return { error: `Nobody here is called “${word.join(' ')}”. Nothing was saved. Say so, and ask who they mean; offer to add them if they’re new.` }
     if (could.length > 1) { const full = uniq(M.list.filter(m => m.len > 1 && m.who.length === 1).flatMap(m => m.who)).filter(x => could.includes(x)); if (full.length === 1) could = full }
     if (could.length > 1) return doubt(could, `${names(could)} both fit “${word.join(' ')}”.`)
-    if (could[0].id !== p.id) return doubt([could[0], p], `“${word.join(' ')}” is ${could[0].name}, not ${p.name}.`)
+    if (could[0].id !== p.id) return doubt([could[0], p], `“${word.join(' ')}” is ${fullOf(could[0])}, not ${fullOf(p)}.`)
   } else {
     // "he", or nobody named: there has to be exactly one person it can be
     if (M.strangers.length) return doubt(inMsg, `“${M.strangers[0].word}” isn’t on the Tracker, so it isn’t clear who this is about.`)
     if (inMsg.length > 1) return doubt(inMsg, `This could be ${names(inMsg)}.`)
-    if (inMsg.length === 1) { if (inMsg[0].id !== p.id) return doubt([inMsg[0], p], `The message names ${inMsg[0].name}, not ${p.name}.`) } else {
+    if (inMsg.length === 1) { if (inMsg[0].id !== p.id) return doubt([inMsg[0], p], `The message names ${fullOf(inMsg[0])}, not ${fullOf(p)}.`) } else {
       const b = before(desk, here); const was = toks(b.text); const is = M.t
       const all = is.some(t => BOTH.test(t)) || is.some(t => THEY.test(t))
       if (all && b.who.length === 2 && b.who.includes(p) && is.includes('both')) return { p }

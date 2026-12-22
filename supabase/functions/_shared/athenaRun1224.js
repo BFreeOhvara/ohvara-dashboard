@@ -2,8 +2,8 @@
 // check-in changes, and what the ten-minute run posts. No network here: the AI call and the database are handed in
 // (supabase/functions/team-ai/index.ts), so every line is tested with fakes and nothing costs money.
 import { buildRows, withRules, stepWord, statusOf } from './tracker1223.js'
-import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, RULE_WORDS, ruleShow, clock } from './athena1224.js'
-import { before, mentions } from './athenaWho1224.js'
+import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, fullOf, RULE_WORDS, ruleShow, clock } from './athena1224.js'
+import { before, mentions, named, spellOut } from './athenaWho1224.js'
 import { TOOLS, runTool } from './athenaTools1224.js'
 
 export const MODEL = 'claude-haiku-5-5'
@@ -20,7 +20,7 @@ const plain = s => String(s ?? '').replace(/[<>\s]+/g, ' ')
 export const systemFor = (x, now = new Date(), tz = undefined) => inZone(tz, () => systemIn(x, now))
 function systemIn({ team, people, rules, cfg, leaders, imports }, now) {
   const name = withCfg(cfg).name; const r = withRules(rules)
-  const here = people.filter(p => !p.out)
+  const here = people.filter(p => !p.out); const mix = here.filter(p => p.call)
   const eterna = imports?.contracting?.at || imports?.agent360?.at
   return `You are ${name}, an AI that helps the Team Leaders of ${plain(team)}, a life insurance team, look after their agents. You keep the team's Tracker up to date from what leaders tell you, and you answer questions from what's on it. You are she/her: calm, sharp, brief, a little warm. Asked if you're a real person: "No, I'm an AI."
 
@@ -66,7 +66,8 @@ Team Leaders: ${leaders.map(l => plain(l.name)).join(', ')}
 Eterna data: ${eterna ? `as of ${String(eterna).slice(0, 10)}` : 'none yet'}
 Rules: ${Object.keys(RULE_WORDS).map(k => `${k} (${RULE_WORDS[k]}) = ${k === 'states' ? `${r.states.length} states` : plain(ruleShow(r[k]))}`).join('; ')}
 Steps, in order: Applied, Call booked, Studying, Exam booked, Passed, NPN + fingerprints, Contracting, Academy, Orientation + sign-off, Selling
-People (${here.length}):
+${mix.length ? `Easy to mix up: ${mix.map(p => plain(fullOf(p))).join('; ')}. Always write these names in full, brackets included, every time.
+` : ''}People (${here.length}):
 ${here.map(p => plain(brief(p, rules, now))).join('\n') || 'Nobody yet'}`
 }
 
@@ -81,7 +82,7 @@ export function calendar(now, tz) {
 const cardWords = c => (c.type === 'done' ? `[card: ${c.name}: ${c.words.join(', ')}]` : c.type === 'confirm' ? `[card waiting for a tap: ${c.title}]` : c.type === 'pick' ? `[asked which: ${c.options.map(o => o.name).join(' or ')}]` : c.type === 'draft' ? `[draft text to ${c.name}]` : c.type === 'todo' ? `[to-do: ${c.text}]` : '')
 // The part that changes every message: kept out of the system text so that can be read from the cache.
 export function contextFor({ me, leaders, people = [], history = [], asks = [], now, tz }) {
-  const was = before({ people, leaders, history, asks }).who.slice(0, 6).map(p => plain(p.name))
+  const was = before({ people, leaders, history, asks }).who.slice(0, 6).map(p => plain(fullOf(p)))
   const last = history[history.length - 1]; const which = last && last.role !== 'you' && ((last.cards || []).some(c => c.type === 'pick') || /\bwhich\b.*\?/i.test(last.text || '')); const earlier = [...history].reverse().find(m => m.role === 'you')?.text
   const talk = history.map(m => `${m.role === 'you' ? 'Leader' : 'You'}: ${plain(`${m.text} ${(m.cards || []).map(cardWords).filter(Boolean).join(' ')}`.trim()).slice(0, 600)}`).filter(l => !/: $/.test(l))
   return [`${calendar(now, tz)}\nYou're talking to ${plain(leaders.find(l => l.id === me)?.name || 'a Team Leader')}.`,
@@ -99,7 +100,7 @@ const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').trim().slice(0, 
 // the reply so far, else "they" (never a guess at which of two).
 const PLURAL = { is: 'are', was: 'were', has: 'have', does: 'do', isn: 'aren', wasn: 'weren', hasn: 'haven', doesn: 'don' }
 export function noGuess(text, people) {
-  const all = people.filter(p => p.name); const who = before => new Set(all.filter(p => before.includes(p.name) || new RegExp(`\\b${firstOf(p.name)}\\b`).test(before)).map(p => firstOf(p.name)))
+  const all = people.filter(p => p.name); const who = before => new Set(all.filter(p => before.includes(p.name) || (!p.call && new RegExp(`\\b${firstOf(p.name)}\\b`).test(before))).map(p => p.call || firstOf(p.name)))
   return text.replace(/["“][^"”]*["”]|\b(he|she|him|his|hers|her)\b(['’](?:s|ll|d))?(\s+(?:still|also|now|just|then|already|only)\b)?(\s+[a-z]+)?/gi, (m, w, tail = '', adv = '', after = '', at, whole) => {
     if (!w) return m   // the leader's own words, quoted
     const k = w.toLowerCase(); const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
@@ -131,7 +132,7 @@ export async function converse({ desk, system, context, text, call, model = MODE
   }
   if (!words && !desk.cards.length) words = 'I didn’t catch that. Say it another way?'
   if (!words.includes('?')) desk.cards = desk.cards.filter(c => c.type !== 'pick')   // she worked it out: no leftover question
-  words = noGuess(words, [...desk.people, ...desk.leaders])
+  words = spellOut(noGuess(words, [...desk.people, ...desk.leaders]), desk.people, desk.leaders)
   return { text: words, cards: desk.cards, usage, calls, used, failed }
 }
 
@@ -176,8 +177,8 @@ export function second(ask, picks, plan, instead) {
 
 // ── The ten-minute run ─────────────────────────────────────────────────────────────────────────────────────────────
 // team = one entry of team_ai_tick_data(). → what to write, in order. Nothing here uses AI.
-export function tickPlan(team, now = new Date()) {
-  const c = withCfg(team.cfg); const T = { rules: team.rules, cfg: c }
+export function tickPlan(t0, now = new Date()) {
+  const c = withCfg(t0.cfg); const team = { ...t0, people: named(t0.people, t0.leaders, c) }; const T = { rules: team.rules, cfg: c }
   const byId = new Map(team.people.map(p => [p.id, p])); const day = l => localParts(now, l.tz).day
   const out = { close: [], unconfirmed: [], posts: [], todos: [] }
   if (!team.leaders.length) return out
