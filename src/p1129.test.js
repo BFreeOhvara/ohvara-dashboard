@@ -8,10 +8,10 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 // The code without its comments (they say what left, by name).
 const code = p => read(p).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')
 
-test('Settings keeps only Profile, People, Audit log and Preferences; old tab links land on Profile', () => {
+test('Settings keeps only Profile, People, Audit log, Preferences and Test team (P1224); old tab links land on Profile', () => {
   const s = code('./adminshell/screens/Settings.jsx')
   const tabs = s.match(/const TABS = \[([\s\S]*?)\]\]/)[1].match(/\['(\w+)'/g).map(t => t.slice(2, -1))
-  assert.deepEqual(tabs, ['profile', 'people', 'audit', 'prefs'])
+  assert.deepEqual(tabs, ['profile', 'people', 'audit', 'prefs', 'test'])
   for (const k of ['pay', 'stripe', 'servicing', 'ai', 'review']) assert.match(s, new RegExp(`${k}: 'profile'`))
   for (const w of ['Hourly rate', 'Live Room link', 'StripeBilling', 'AiCallerSettings', 'AppReviewLogins', 'BookingGap']) assert.ok(!s.includes(w), w)
 })

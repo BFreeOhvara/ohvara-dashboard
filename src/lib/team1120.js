@@ -56,6 +56,8 @@ const athenaApi = db => ({
 
 export const teamApi = db => ({
   athena: athenaApi(db),
+  // P1224: the admin's test team (migration 361)
+  testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
   mine: () => rpc(db, 'my_team'),
   requestJoin: teamId => rpc(db, 'team_request_join', teamId ? { p_team: teamId } : {}),
   cancelRequest: () => rpc(db, 'team_request_cancel'),

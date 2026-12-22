@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
-  User, Users, History, SlidersHorizontal, LogOut, Mail, UserPlus, ArrowUpRight, Search, ShieldCheck, ShieldOff, Lock, KeyRound,
+  User, Users, History, SlidersHorizontal, LogOut, Mail, UserPlus, ArrowUpRight, Search, ShieldCheck, ShieldOff, Lock, KeyRound, FlaskConical,
 } from 'lucide-react'
 import { useAdmSettings, useAdmActions, useAdmAgents, useAdmVas, useAdmInvites, useAdmAdmins, useAdmAudit, useAdmDay, useAdmSource } from '../data'
 import { useThemePref, previewTheme } from '../../hooks/useTheme'
@@ -16,6 +16,7 @@ import { PayoutBankSection } from '../PayoutBank1004'
 import { ap } from '../paths'
 import { PhoneInput } from '../../template/PhoneInput'
 import { ZONES } from '../words'
+import { TestTeam } from '../TestTeam1224'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
 import { Pair } from '../../template/Pair1181' // P1181: equal side-by-side buttons
@@ -35,7 +36,7 @@ import { Pair } from '../../template/Pair1181' // P1181: equal side-by-side butt
 // call's Start call opens, max daily lead spend, the nightly charge and morning retry hours, the upgrade nudge), Stripe
 // (setup checks, products, the $1 live check), Servicing (booking gap, Still on the books cadence, welcome calls a
 // day), AI caller (which agents, longest call, provider), App Review logins, and the Live Room link.
-const TABS = [['profile', 'Profile', User], ['people', 'People', Users], ['audit', 'Audit log', History], ['prefs', 'Preferences', SlidersHorizontal]]
+const TABS = [['profile', 'Profile', User], ['people', 'People', Users], ['audit', 'Audit log', History], ['prefs', 'Preferences', SlidersHorizontal], ['test', 'Test team', FlaskConical]]
 const MOVED = { bugs: 'bugs', numbers: 'team?tab=lines', compliance: 'compliance', hold: 'team?tab=lines' } // P936: wording, training, playbook gone
 // P950: Go live is gone; P1129: Pay, Stripe, Servicing, AI caller and Review left the screen. Old links land on Profile.
 const RENAMED = { switches: 'profile', golive: 'profile', billing: 'profile', split: 'profile', pay: 'profile', stripe: 'profile', servicing: 'profile', ai: 'profile', review: 'profile' }
@@ -246,6 +247,7 @@ export default function Settings() {
           {tab === 'people' && <People />}
           {tab === 'audit' && <Audit />}
           {tab === 'prefs' && <Prefs />}
+          {tab === 'test' && <TestTeam />}
         </div>
       </section>
       {panel === 'delete' && DeleteDialog && <DeleteDialog onClose={() => setPanel(null)} />}

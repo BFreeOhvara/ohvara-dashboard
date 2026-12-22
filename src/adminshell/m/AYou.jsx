@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ChevronRight, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp } from 'lucide-react'
+import { ChevronRight, FlaskConical, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp } from 'lucide-react'
 import { useThemePref } from '../../hooks/useTheme'
 import { useOptionalAuth } from '../../hooks/authContext'
 import { supabase } from '../../lib/supabase'
@@ -26,6 +26,7 @@ import {
 } from './admModel'
 import { useOwnerMe, useAdmName } from './useAdm'
 import { useMyPayoutBank, useOwnerPayouts, useOwnerLine } from '../payoutBank'
+import { TestTeam } from '../TestTeam1224'
 import { AssignSheet } from './ASubsAdm'
 import { useMessageTo } from './useAdm'
 import { AddVaSheet } from './AHelpAdm'
@@ -542,7 +543,7 @@ export function APlans() {
 // P989 — Settings, reworked to match the agent and VA apps: a list of sections, each its own screen
 // (?s=settings&t=<section>). Account = time zone, theme and (preview accounts) sample or real; Notifications; Privacy
 // and security. Admin-only rows (Payouts, Setup, Plans…) stay on the You page. Admins can't delete themselves here.
-const ADM_SECTIONS = { account: 'Account', alerts: 'Notifications', privacy: 'Privacy and security', zone: 'Time zone' }
+const ADM_SECTIONS = { account: 'Account', alerts: 'Notifications', privacy: 'Privacy and security', zone: 'Time zone', test: 'Test team' }
 const ADM_THEME = { light: 'Light', dark: 'Dark', system: 'Match my phone' }
 export function ASettingsAdm({ section }) {
   const app = useApp()
@@ -558,6 +559,7 @@ export function ASettingsAdm({ section }) {
         <Row onClick={() => go('account')} lead={<span className="ma-sym is-sky"><User size={16} aria-hidden="true" /></span>} title="Account" sub={`${zoneName(s.tz)} · ${ADM_THEME[pref] || 'Match my phone'}`} />
         <Row onClick={() => go('alerts')} lead={<span className="ma-sym is-coral"><Bell size={16} aria-hidden="true" /></span>} title="Notifications" sub={pushOn ? `${pushOn} of ${alertRows.length} come to your phone` : 'Only in the bell'} />
         <Row onClick={() => go('privacy')} lead={<span className="ma-sym is-stone"><Shield size={16} aria-hidden="true" /></span>} title="Privacy and security" sub="Password, privacy policy" />
+        <Row onClick={() => go('test')} lead={<span className="ma-sym is-sky"><FlaskConical size={16} aria-hidden="true" /></span>} title="Test team" sub="Made-up people for trying things out" />
       </div>
     </SubPage>
   )
@@ -602,6 +604,7 @@ function ASettingsSection({ k }) {
     )
   }
   if (k === 'alerts') return <PhoneNotifRows role="admin" />
+  if (k === 'test') return <TestTeam phone />
   if (k === 'privacy') {
     return (
       <>
