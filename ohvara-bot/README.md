@@ -40,6 +40,9 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    https://saintimperialgroup.com/brand/sig-avatar.png. On start the bot sets its own avatar and the three webhooks'
    name + picture once (version `BRAND_VERSION` in `src/leaders.js`; bump it to send a new logo) and re-posts the #wins
    posts already on Discord once (a webhook post's picture can't change after it's sent).
+9. **Leader resources (P1226)**: #📎-leader-resources, read-only, seen by Leaders and Admin only. One text per message + a
+   pinned index. The words live in bot state `p1226_resources` (first copy: `assets/leader-resources.json`). Leaders change
+   one with `/resource` in leaders-chat; to add one, add it to `posts` in the state and it goes up within 2 minutes.
 
 Edits in WhatsApp edit the Discord post; a deleted WhatsApp post deletes it; a leader deleting a win on the Team page
 takes it off Discord within a minute. If WhatsApp logs the bot out, #🤴-leaders-chat and Ohvara admins get an alert.

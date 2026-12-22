@@ -1,0 +1,68 @@
+[
+  {
+    "key": "recruit",
+    "title": "New recruit, haven't talked yet",
+    "when": "Send when someone's interested and you haven't had a real conversation yet. They fill out the form and book a call.",
+    "text": "Hey! Here's where to start with Saint Imperial Group:\nhttps://saintimperialgroup.com\n\nWatch the short video, fill out the form, and pick a time for your call. It only takes a few minutes."
+  },
+  {
+    "key": "whatsapp",
+    "title": "Just added to WhatsApp",
+    "when": "Send right after you add someone to the WhatsApp group.",
+    "text": "Welcome to the team! One quick thing: open this link and type your first and last name so your deals count under you.\nhttps://saintimperialgroup.com/name\n\nUse the same phone number you use for WhatsApp."
+  },
+  {
+    "key": "deal",
+    "title": "How to post a deal",
+    "when": "Send before someone's first deal, or when a post is missing something.",
+    "text": "When a deal is approved, post it in the WhatsApp group with these 4 things:\n1. Your name\n2. AP (the yearly premium)\n3. Draft date\n4. Carrier\n\nExample:\nJohn Smith\n$1,440 AP\nDrafts 1/3\nMutual of Omaha\n\nIf it drafts right away, write IMM for the date.\nStill pending or in underwriting? Wait until it's approved.\nNever post the client's name or info."
+  },
+  {
+    "key": "dayone",
+    "title": "Day-one message",
+    "when": "Send the day someone starts the course.",
+    "text": "Welcome to Saint Imperial Group. Here's the rule from day one:\n\nTest booked by end of week 2 or you're out of the group. No exceptions.\n\n- Complete the course and book your Pearson VUE Life exam by the end of week 2.\n- You pay for your own test.\n- Every day in the group, tell us two things: your course % and if your test is booked, yes or no.\n- Have a real, documented blocker, like no test dates in your area or an ID issue? Bring it once and we'll look at it."
+  },
+  {
+    "key": "passed",
+    "title": "Just passed the exam",
+    "when": "Send the same day they pass.",
+    "text": "Congrats on passing! Do these in order:\n\n1. Fingerprints. Book them for today if you can. See what your state needs:\nhttps://docs.google.com/spreadsheets/d/1oC3oNjDh9GJkFiws1n8tjL39rRemqQATLDzORI8YDBM/edit?usp=sharing\n\n2. State license. Buy it here:\nhttps://hub.app.nipr.com/my-nipr/frontend/identify-licensee\nPick Producer Licensing, Initial, Resident, your state, then Life.\n\n3. NPN. Apply for it when you buy your license, then look it up here:\nhttps://nipr.com/help/look-up-your-npn\n\nTell me when your fingerprints are done and send me your NPN. That's when we onboard you and your training opens. Until then, stay in the pre-license group chat."
+  },
+  {
+    "key": "sop1",
+    "title": "New Agent Standards & Expectations (part 1 of 2)",
+    "when": "Send to every new agent, then send part 2.",
+    "text": "NEW AGENT STANDARDS & EXPECTATIONS\nWhat we expect from you and what you can expect from us\n\nWelcome to Saint Imperial Group. We run a tight process because the goal is simple: get you licensed, trained, and closing at a high level as fast as possible. The standards below are clear so everyone knows exactly what is required to move forward.\n\nPRE-LICENSING STANDARD\nTest booked by the end of week 2 of the course.\n\nThis is the standard. If your test is not booked by the end of week 2, you will be removed from the group and the pipeline. We do this so the people who stay are the ones who are ready to move. It is not personal — it is how we protect the group’s momentum and make sure we are investing time in people who are bought in.\n\nWHAT THIS MEANS FOR YOU\n- Complete the course and book your Pearson VUE Life exam by the end of week 2.\n- You pay for your own test. We do not cover the fee.\n- Daily check in the group is simple: course progress and whether your test is booked.\n- If you have a genuine documented blocker (no available test dates in your area, ID issue, etc.), bring it once and we will look at it. Everything else follows the week-2 cutoff.\n\nDAY-ONE EXPECTATION:\n\"Test booked by end of week 2 or you're out of the group.\""
+  },
+  {
+    "key": "sop2",
+    "title": "New Agent Standards & Expectations (part 2 of 2)",
+    "when": "Send right after part 1.",
+    "text": "AFTER YOU PASS THE TEST\n1. Book your fingerprints for the same day as the test if possible.\n2. Buy your state license and apply for your NPN.\n3. Once your NPN is issued and fingerprints are done, we onboard you in the portal and Academy access opens.\n4. From that point you are expected in every live training with the active agents. You participate in roleplay — you are not just watching.\n5. Finish the Academy certification (80%) and the required roleplay volume before you take calls.\n\nWHAT WE EXPECT ONCE YOU ARE LIVE\n- Hit the 15% close rate standard. That is the Eterna inbound benchmark and our goal.\n- Show up to the weekly trainings and keep improving.\n- Follow the process. One script, one way, until you have proven you can close at a high level.\n\nWHY THE STANDARDS EXIST\nWe want agents who close at a high rate from the start and who stay. The week-2 booking rule, the Academy requirement, and the mandatory trainings exist so the people who reach the phones are ready. If you are serious about this, the path is clear and we will support you through it. If the standards are not something you want to meet, this is not the right place.\n\nQuestions? Ask in the group or reach out to your leader. Clear expectations make a better team."
+  },
+  {
+    "key": "why",
+    "title": "Why join us",
+    "when": "Send when someone asks what makes us different. The 3 clips are under this post: save one and send it.",
+    "text": "Here's how Saint Imperial Group works, in 3 minutes:\nhttps://saintimperialgroup.com/si/vsl.mp4\n\nLike what you see? Start here:\nhttps://saintimperialgroup.com",
+    "files": [
+      "clip1-zero-to-3m.mp4",
+      "clip2-no-man-drowning.mp4",
+      "clip5-why-roos-joined.mp4"
+    ]
+  },
+  {
+    "key": "discord",
+    "title": "Discord invite",
+    "when": "Send to new members. The link doesn't expire.",
+    "text": "Join our Discord:\n{invite}\n\nWhen you join, pick \"I'm licensed\" or \"I'm getting licensed\" and follow the steps in the channel that opens."
+  },
+  {
+    "key": "eterna",
+    "title": "Eterna links for leaders",
+    "when": "For you, not for new agents. Sign in with your own Eterna login.",
+    "plain": true,
+    "text": "• Onboard an agent: <https://agent.goeterna.com/onboard>\n   Only after their NPN is issued and fingerprints are done.\n• Contracting status: <https://agent.goeterna.com/contracting>\n• Change request: <https://agent.goeterna.com/change-form>"
+  }
+]

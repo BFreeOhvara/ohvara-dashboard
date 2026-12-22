@@ -10,6 +10,7 @@ import { unnamedUI, nameFromAlert, alertState, leaderboardNow, applyBranding, se
 import { winsTick } from './wins.js'
 import { compTick } from './comp.js'
 import { rolesTick } from './roles.js'
+import { resourcesTick, resourcePosts, editResource } from './resources.js'
 import { relogoTick, INVITE_PERMS } from './relogo.js'
 import { rosterEmbed, periodKind } from './schedule.js'
 
@@ -39,6 +40,9 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('alerts').setDescription('Leaders: turn the "Who is this?" name alerts on or off')
     .addStringOption(o => o.setName('state').setDescription('On or off').setRequired(true)
       .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })),
+  // P1226: change one of the texts in #📎-leader-resources
+  new SlashCommandBuilder().setName('resource').setDescription('Leaders: change a text in #leader-resources')
+    .addStringOption(o => o.setName('which').setDescription('Which one').setRequired(true).setAutocomplete(true)),
 ].map(c => c.toJSON())
 
 // Leaders (the role) and server admins.
@@ -106,6 +110,39 @@ async function nameCommands(ix, guildId) {
   return true
 }
 
+// P1226: /resource → pick a post → its words open in a box → save edits the post in place. Leaders only.
+async function resourceCommand(ix, client, guildId) {
+  if (ix.guildId !== guildId) return
+  const modal = ix.isModalSubmit() && ix.customId.startsWith('rs|')
+  if (!modal && !((ix.isAutocomplete() || ix.isChatInputCommand()) && ix.commandName === 'resource')) return
+  const reply = content => (ix.deferred ? ix.editReply({ content }) : ix.reply({ content, flags: MessageFlags.Ephemeral })).catch(() => {})
+  try {
+    if (modal) await ix.deferReply({ flags: MessageFlags.Ephemeral })
+    const member = await ix.guild.members.fetch(ix.user.id)
+    if (!isLeader(member)) return ix.isAutocomplete() ? ix.respond([]) : reply('Only Leaders can do that.')
+    if (modal) {
+      const r = await editResource(client, ix.customId.slice(3), ix.fields.getTextInputValue('text'), member.displayName)
+      if (r.error) return reply(r.error)
+      if (r.same) return reply('Nothing changed.')
+      await reply(`Done. ${r.title} is updated: ${r.url}`)
+      return discord.leaders(`📎 ${member.displayName} updated **${r.title}** in leader-resources: ${r.url}`).catch(() => {})
+    }
+    const posts = await resourcePosts()
+    if (ix.isAutocomplete()) {
+      const q = String(ix.options.getFocused() || '').toLowerCase()
+      return ix.respond(posts.filter(p => p.title.toLowerCase().includes(q)).slice(0, 25).map(p => ({ name: p.title.slice(0, 100), value: p.key })))
+    }
+    const p = posts.find(x => x.key === ix.options.getString('which', true))
+    if (!p) return reply('Pick one from the list as you type.')
+    await ix.showModal(new ModalBuilder().setCustomId(`rs|${p.key}`).setTitle(p.title.slice(0, 45)).addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('text').setLabel('The text leaders copy')
+        .setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setValue(p.text))))
+  } catch (e) {
+    console.error('resource command', e?.message)
+    if (!ix.isAutocomplete()) await reply('That didn\'t work. Try again in a minute.')
+  }
+}
+
 export async function startDiscordBot() {
   const token = (process.env.DISCORD_BOT_TOKEN || '').trim()
   const guildId = (process.env.DISCORD_GUILD_ID || '').trim()
@@ -118,7 +155,7 @@ export async function startDiscordBot() {
     try {
       await new REST().setToken(token).put(Routes.applicationGuildCommands(client.user.id, guildId), { body: COMMANDS })
       health.discord_bot = 'ready'
-      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name, /names, /leaderboard and /alerts registered`)
+      console.log(`Discord: ${client.user.tag} ready, /role, /leader, /name, /names, /leaderboard, /alerts and /resource registered`)
     } catch (e) {
       health.discord_bot = client.guilds.cache.has(guildId) ? 'commands failed' : 'not on the server yet (use discord_invite)'
       console.error('register commands', e.message)
@@ -143,6 +180,8 @@ export async function startDiscordBot() {
   client.once('ready', () => { compTick(client); setInterval(() => compTick(client), 2 * 60 * 1000) })
   // P1218: Senior Agent role (list, then go / edits / undo from bot state 'p1218_roles'). Every 2 min.
   client.once('ready', () => { rolesTick(client); setInterval(() => rolesTick(client), 2 * 60 * 1000) })
+  // P1226: #📎-leader-resources (bot state 'p1226_resources'). Every 2 min.
+  client.once('ready', () => { resourcesTick(client); setInterval(() => resourcesTick(client), 2 * 60 * 1000) })
 
   // P1199: "Who is this?" → Add name (Leaders and admins only) → First / Last name → saved like the /name page (locked).
   client.on('interactionCreate', async ix => {
@@ -210,6 +249,7 @@ export async function startDiscordBot() {
     }
   })
 
+  client.on('interactionCreate', ix => { resourceCommand(ix, client, guildId).catch(e => console.error('resource command', e?.message)) })
   client.on('interactionCreate', ix => { nameCommands(ix, guildId).catch(e => console.error('name command', e?.message)) })
 
   client.on('interactionCreate', async ix => {
