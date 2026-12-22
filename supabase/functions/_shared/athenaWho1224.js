@@ -7,6 +7,7 @@ import { bare, editDistance } from './athena1224.js'
 const toks = s => bare(String(s || '').replace(/['’](s|re|ll|d|ve)\b/gi, '')).split(' ').filter(Boolean)
 const SHE = /^(she|her|hers|shes)$/; const HE = /^(he|him|his|hes)$/; const THEY = /^(they|them|their|theirs|theyre)$/
 const isPro = t => SHE.test(t) || HE.test(t) || THEY.test(t)
+const SUBJ = /^(he|she|they|hes|shes|theyre)$/; const SAY = /^(says|said|thinks|swears|texted|told)$/
 const BOTH = /^(both|all|everyone|everybody)$/
 const JOIN = /^(and|n|plus|with|both|all|then|also|or)$/
 // Common first names: one of these in the message that isn't on the team is somebody else, so "he" isn't clear any more.
@@ -65,7 +66,22 @@ export function before(desk, here = desk.people.filter(p => !p.out)) {
   return { who: uniq([...(h[last].role === 'you' ? [] : [...inText(h[last]), ...inCards(h[last])]), ...(said ? inText(said) : [])]), text: said?.text || '' }
 }
 
-// name = who the AI picked, said = the leader's word for them, parts = the leader's words behind each change (or none).
+// "The second one" after "Which Marcus, Reed or Bell?": the order she named them in. Text and card must agree, or it's a doubt.
+const NTH = /^(?:yeah |yes |yep |no |nah )?(?:the )?(first|1st|former|second|2nd|latter|third|3rd|last)(?: one| guy| person)?$/
+function nth(desk, here, t) {
+  const m = NTH.exec(t.join(' ')); if (!m) return undefined
+  const h = desk.history || []; const last = h[h.length - 1]; if (!last || last.role === 'you') return null
+  const text = String(last.text || ''); const from = Math.max(0, text.search(/\b(which|who|do you mean|did you mean)\b/i))
+  const a = uniq(mentions(text.slice(from), here, desk.leaders).list.filter(x => x.who.length === 1).flatMap(x => x.who))
+  const b = ((last.cards || []).filter(c => c.type === 'pick').pop()?.options || []).flatMap(o => here.filter(p => (o.id ? p.id === o.id : p.name === o.name)))
+  if (a.length > 1 && b.length > 1 && a.map(p => p.id).join() !== b.map(p => p.id).join()) return null
+  const l = a.length > 1 ? a : b; if (l.length < 2) return null
+  const k = /first|1st|former/.test(m[1]) ? 0 : /second|2nd/.test(m[1]) ? 1 : /third|3rd/.test(m[1]) ? 2 : m[1] === 'latter' && l.length !== 2 ? -1 : l.length - 1
+  return l[k] || null
+}
+
+// name = who the AI picked, said = the leader's word for them, parts = the leader's words behind each change (or none):
+// [{ words, fits }], fits(words) = can this change come from these words?
 // → { p } or { error, ask: [people it could be] } or { error } (the AI can fix that one itself and try again)
 export function whoMeant(desk, name, said, parts = []) {
   const here = desk.people.filter(p => !p.out)
@@ -77,6 +93,8 @@ export function whoMeant(desk, name, said, parts = []) {
   if (named.length > 1) return doubt(named, `${names(named)} both fit “${String(name).slice(0, 60)}”.`)
   const p = named[0]
   // only the words the leader really typed count, whatever the AI says they typed
+  const order = nth(desk, here, M.t)
+  if (order !== undefined) return order?.id === p.id ? { p } : doubt(order ? [order, p] : before(desk, here).who, 'It isn’t clear which one that is.')
   const word = toks(said).filter(w => !isPro(w) && M.t.includes(w) && !JOIN.test(w))
   if (word.length) {
     let could = couldBe(word, here)
@@ -98,17 +116,28 @@ export function whoMeant(desk, name, said, parts = []) {
   }
   // Several people in one message: each change must come from the part about this person.
   const people = [...M.list, ...M.strangers].sort((a, b) => a.at - b.at)
-  if (inMsg.length + M.strangers.length > 1) for (const part of parts) {
+  if (inMsg.length + M.strangers.length > 1) for (const x of parts) {
+    const part = typeof x === 'string' ? x : x.words; const fits = typeof x === 'string' ? s => s.split(' ').length > 1 : x.fits
     const q = toks(String(part || '').replace(/\b(will|may)\b/g, '')); let at = -1
     for (let i = 0; q.length && i + q.length <= M.t.length; i++) if (q.every((w, k) => M.t[i + k] === w)) { at = i; if (people.some(m => m.at >= i && m.at < i + q.length && m.who.includes(p))) break }
     if (at < 0) return { error: `Several people are in this message. In “words”, copy the exact words about ${p.name}, name included, and try again. Nothing was saved.` }
     const inside = people.filter(m => m.at >= at && m.at < at + q.length); const pro = q.some(isPro); const mine = inside.filter(m => m.who.includes(p)); const others = inside.filter(m => !m.who.includes(p))
-    if (mine.length && !others.length) continue
+    // "terrence did his prints. he also got his npn": with somebody else in the message, what follows "he" may be about them
+    const fair = () => {
+      const from = mine[mine.length - 1].at + mine[mine.length - 1].len - at; const cut = q.findIndex((w, k) => k >= from && SUBJ.test(w))
+      if (cut < 0 || (cut === from + 1 && SAY.test(q[from]) && fits.loose)) return !M.t.some(w => SUBJ.test(w)) || fits(q.join(' ')) ? null : { error: `Those words don’t say that about ${p.name}. If it comes from the part that says “he” or “she”, ask who that is. Otherwise copy the words that say it. Nothing was saved.` }
+      if (fits(q.slice(0, cut).join(' '))) return null
+      const head = q.slice(from - mine[mine.length - 1].len, cut)
+      if (fits.loose && head.length > 3) return { ask: inMsg, error: `“${q[cut]}” could be ${names(inMsg)}. Nothing was saved yet. Save only what comes before it for ${p.name}, with words = “${head.join(' ')}” and nothing from after it in text, then ask who the rest is about.` }
+      return doubt(inMsg, `“${q[cut]}” could be ${names(inMsg)}.`)
+    }
+    if (mine.length && !others.length) { const no = fair(); if (no) return no; continue }
     if (mine.length) {
       // "curtis and marcus reed both passed": fine only when the names stand side by side
       const run = M.t.slice(inside[0].at, inside[inside.length - 1].at + inside[inside.length - 1].len).filter((_, k) => !inside.some(m => m.at <= inside[0].at + k && m.at + m.len > inside[0].at + k))
-      if (run.every(w => JOIN.test(w)) && (!q.some(t => HE.test(t) || SHE.test(t)))) continue
-      if (pro) return doubt(uniq(inside.flatMap(m => m.who)), 'It isn’t clear which of them this part is about.')
+      const side = run.every(w => JOIN.test(w))
+      if (side && (!q.some(t => HE.test(t) || SHE.test(t)))) { const no = fair(); if (no) return no; continue }
+      if (pro && (side || !inside[inside.length - 1].who.includes(p))) return doubt(uniq(inside.flatMap(m => m.who)), 'It isn’t clear which of them this part is about.')
       return { error: `In “words”, copy only the part about ${p.name}, not the part about anybody else, and try again. Nothing was saved.` }
     }
     if (others.length) return doubt([p, ...others.flatMap(m => m.who)], `“${String(part).slice(0, 80)}” is about somebody else, not ${p.name}.`)

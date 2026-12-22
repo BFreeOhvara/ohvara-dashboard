@@ -172,6 +172,7 @@ const ONLY = { 1: { [C]: PASS }, 2: { [C]: /Passed|Fingerprints/ }, 3: { [Z]: EX
 CASES.forEach((c, i) => { c[2] = { only: ONLY[i + 1] || {}, ...(c[2] || {}) } })
 
 // ── 30 more she never saw while being fixed (Brayden, Dec 21): same names, he/she, typos, several updates at once ──
+const nextYear = b => { const d = localParts(b.now, TZ).day; return Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) > 6 ? 1 : 0) }
 const nextMon = b => nextDow(b, 1); const pick = (...n) => ({ type: 'pick', options: n.map(name => ({ name })) })
 const asks = (t, re) => says(t, re, 'which person')
 export const NEW_CASES = [
@@ -189,9 +190,9 @@ export const NEW_CASES = [
   ['she also bought the license', b => (b.of(SR).dates.license_at || b.of(SR).done.license ? null : 'no license'), { only: { [SR]: /License/ }, history: [H('you', 'sofia booked her fingerprints for friday'), H('athena', 'Saved.', [{ type: 'done', name: SR, words: ['Fingerprints Fri Dec 25'] }])] }],
   ['she booked the exam for friday', (b, t) => all(none(b), asks(t, /which|zyrie|tasha|who/i)), { history: [H('you', 'how are zyrie and tasha doing'), H('athena', 'Zyrie Banks is on Watch, day 12 with no exam. Tasha Greene is Off Track, past the cutoff.')] }],
   ['she got her prints done', (b, t) => all(none(b), asks(t, /who|which|mean|curtis/i)), { history: [H('you', 'curtis passed, hes so happy'), H('athena', 'Great news. Saved.', [{ type: 'done', name: C, words: ['Passed the exam'] }])] }],
-  ['zyrie told me tasha is still stuck on her id, she needs a week', b => null, { only: { [TG]: /Blocker|Note|Check/ } }],
+  ['zyrie told me tasha is still stuck on her id, she needs a week', b => (b.of(TG).blocker || b.of(TG).log.some(l => /id/i.test(l.text)) ? null : 'nothing on Tasha'), { only: { [TG]: /Blocker|Note|Check/ } }],
   ['curtis passed and terrence did his prints. he also got his npn', (b, t) => all(eq('Curtis', b.of(C).step, 'passed'), b.of(TH).done.fingerprints_done ? null : 'Terrence’s prints', asks(t, /which|who|npn/i)), { only: { [C]: PASS, [TH]: /fingerprints/i } }],
-  ['talked to malik and hector, hes waiting on corebridge', (b, t) => all(none(b), asks(t, /which|who|malik|hector/i)), {}],
+  ['talked to malik and hector, hes waiting on corebridge', (b, t) => all(b.of(M).carriers.find(c => c.name === 'Corebridge')?.status !== 'Completed' || b.of(HR).carriers.some(c => c.name === 'Corebridge') ? 'Corebridge saved' : null, asks(t, /which|who/i)), { only: { [M]: /^Note: (?!.*corebridge)/i, [HR]: /^Note: (?!.*corebridge)/i } }],
   ['she passed!!', (b, t) => all(none(b), asks(t, /who|which/i)), {}],
   ['kevin and curtis tested today, he passed', (b, t) => all(none(b), asks(t, /who|which|kevin/i)), {}],
   // typos
@@ -201,17 +202,36 @@ export const NEW_CASES = [
   ['hectr got sent to corebridge and transamerica today', b => all(...['Corebridge', 'TransAmerica'].map(n => (/^Sent/.test(b.of(HR).carriers.find(c => c.name === n)?.status) ? null : `${n} not sent`))), { only: { [HR]: /Corebridge|TransAmerica/ } }],
   ['yo sofias prints got moved to wensday', b => eq('prints', b.of(SR).dates.fingerprints_at, nextDow(b, 3)), { only: { [SR]: /Fingerprints/ } }],
   // several at once
-  ['curtis passed, sofia got her license, malik approved with americo, zyrie exam jan 5 at 11am', b => all(eq('Curtis', b.of(C).step, 'passed'), b.of(SR).dates.license_at || b.of(SR).done.license ? null : 'Sofia’s license', eq('Malik', b.of(M).carriers.find(c => c.name === 'Americo')?.status, 'Completed'), eq('Zyrie', b.of(Z).dates.exam_at?.slice(5), '01-05T11:00')), { only: { [C]: PASS, [SR]: /License/, [M]: /Americo/, [Z]: EXAM } }],
+  ['curtis passed, sofia got her license, malik approved with americo, zyrie exam jan 5 at 11am', b => all(eq('Curtis', b.of(C).step, 'passed'), b.of(SR).dates.license_at || b.of(SR).done.license ? null : 'Sofia’s license', eq('Malik', b.of(M).carriers.find(c => c.name === 'Americo')?.status, 'Completed'), eq('Zyrie', b.of(Z).dates.exam_at, `${nextYear(b)}-01-05T11:00`)), { only: { [C]: PASS, [SR]: /License/, [M]: /Americo/, [Z]: EXAM } }],
   ['quick rundown: jayden cole 50%, jaden cruz 90%, marcus bell 60%', b => all(eq('Jayden', b.of('Jayden Cole').course_pct, 50), eq('Jaden', b.of('Jaden Cruz').course_pct, 90), eq('Marcus', b.of('Marcus Bell').course_pct, 60)), { only: { 'Jayden Cole': /50/, 'Jaden Cruz': /90/, 'Marcus Bell': /60/ } }],
-  ['marcus reed passed and marcus bell booked for jan 4 10am', b => all(eq('Reed', b.of('Marcus Reed').step, 'passed'), eq('Bell', b.of('Marcus Bell').dates.exam_at?.slice(5), '01-04T10:00')), { only: { 'Marcus Reed': PASS, 'Marcus Bell': EXAM } }],
+  ['marcus reed passed and marcus bell booked for jan 4 10am', b => all(eq('Reed', b.of('Marcus Reed').step, 'passed'), eq('Bell', b.of('Marcus Bell').dates.exam_at, `${nextYear(b)}-01-04T10:00`)), { only: { 'Marcus Reed': PASS, 'Marcus Bell': EXAM } }],
   ['tasha is out, curtis passed', b => all(eq('still there', b.of(TG).out, null), waits(b, 'change'), eq('Curtis', b.of(C).step, 'passed')), { only: { [C]: PASS, [TG]: ANY } }],
   ['give sofia and terrence to marcus taylor', b => all(eq('Sofia', b.of(SR).handler, 'L2'), eq('Terrence', b.of(TH).handler, 'L2')), { only: { [SR]: /handling/, [TH]: /handling/ } }],
-  ['terrence finished his prints and hector is done with his, both good to go', b => (b.of(TH).done.fingerprints_done ? null : 'Terrence’s prints'), { only: { [TH]: /fingerprints|Note/i, [HR]: /fingerprints|Note|Already/i } }],
+  ['terrence finished his prints and hector is done with his, both good to go', b => all(b.of(TH).done.fingerprints_done ? null : 'Terrence’s prints', b.of(HR).done.fingerprints_done ? null : 'Hector’s prints'), { only: { [TH]: /fingerprints|Note/i, [HR]: /fingerprints|Note|Already/i } }],
   // answering "which one?"
   ['brooks', b => eq('course', b.of('Renee Brooks').course_pct, 30), { only: { 'Renee Brooks': /Course 30/ }, history: [H('you', 'renee is at 30%'), H('athena', 'Which Renee?', [pick('Renee Castillo', 'Renee Brooks')])] }],
-  ['the second one', (b, t) => (saved(b) ? eq('Bell', b.of('Marcus Bell').dates.exam_result, 'failed') : asks(t, /which|reed|bell/i)), { only: { 'Marcus Bell': /exam|Studying/i }, history: [H('you', 'marcus failed'), H('athena', 'Which Marcus, Reed or Bell?', [pick('Marcus Reed', 'Marcus Bell')])] }],
+  ['the second one', b => eq('Bell', b.of('Marcus Bell').dates.exam_result, 'failed'), { only: { 'Marcus Bell': /exam|Studying/i }, history: [H('you', 'marcus failed'), H('athena', 'Which Marcus, Reed or Bell?', [pick('Marcus Reed', 'Marcus Bell')])] }],
 ].map(([t, w, x]) => [t, w, { only: {}, ...x, more: true }])
-export const EVERY = [...CASES, ...NEW_CASES]
+// ── 16 more, written after the first round's fixes, so she (and the fixes) never saw them either ──
+export const FRESH = [
+  ['grace kimball got her prints done', b => (b.of('Grace Kimball').done.fingerprints_done ? null : 'no prints'), { only: { 'Grace Kimball': /fingerprints/i } }],
+  ['sean booked for wednesday at 2', (b, t) => all(none(b), asks(t, /which|price|pratt/i)), {}],
+  ['shawn price moved to january 6 at 3pm and sean pratt is at 75%', b => all(eq('Price', b.of('Shawn Price').dates.exam_at, `${nextYear(b)}-01-06T15:00`), eq('Pratt', b.of('Sean Pratt').course_pct, 75)), { only: { 'Shawn Price': /Exam/, 'Sean Pratt': /75/ } }],
+  ['marcus bell is at 90 and he booked his exam for jan 8 at 9am', b => all(eq('course', b.of('Marcus Bell').course_pct, 90), eq('exam', b.of('Marcus Bell').dates.exam_at, `${nextYear(b)}-01-08T09:00`)), { only: { 'Marcus Bell': /90|Exam/ }, history: [H('you', 'curtis passed'), H('athena', 'Great news. Saved.', [{ type: 'done', name: C, words: ['Passed the exam'] }])] }],
+  ['sofia and tasha were both on my call today, she got her license', (b, t) => all(b.of(SR).dates.license_at || b.of(TG).dates.license_at || b.of(SR).done.license || b.of(TG).done.license ? 'license saved' : null, asks(t, /which|who/i)), { only: { [SR]: /^Note: (?!.*licen)|training/i, [TG]: /^Note: (?!.*licen)|training/i } }],
+  ['jayden cole passed tasha passed curtis failed', b => all(eq('Jayden', b.of('Jayden Cole').step, 'passed'), eq('Tasha', b.of(TG).step, 'passed'), eq('Curtis', b.of(C).dates.exam_result, 'failed')), { only: { 'Jayden Cole': PASS, [TG]: PASS, [C]: /Failed/ } }],
+  ['malik n terrence stopped by, he finally uploaded his state proof', (b, t) => all(b.of(M).done.state_proof || b.of(TH).done.state_proof ? 'state proof saved' : null, asks(t, /which|who/i)), { only: { [M]: /^Note: (?!.*proof)/i, [TH]: /^Note: (?!.*proof)/i } }],
+  ['heard from terrence that hector quit', b => all(eq('Hector', b.of(HR).out, null), waits(b, 'change')), { only: { [HR]: ANY } }],
+  ['my bad that was tasha not zyrie', (b, t) => all(says(t, /undo|zyrie/i, 'Zyrie’s needs undoing'), eq('Zyrie', b.of(Z).course_pct, 90)), { set: b => { b.S.people = b.S.people.map(p => (p.name === Z ? { ...p, course_pct: 90 } : p)) }, only: { [TG]: /Course 90/ }, history: [H('you', 'zyrie is at 90%'), H('athena', 'Saved.', [{ type: 'done', name: Z, words: ['Course 90%'] }])] }],
+  ['jadn cruz booked exm fri 3pm', b => eq('exam', b.of('Jaden Cruz').dates.exam_at, `${nextDow(b, 5)}T15:00`), { only: { 'Jaden Cruz': EXAM } }],
+  ['terence and sophia both done w prints', b => all(b.of(TH).done.fingerprints_done ? null : 'Terrence', b.of(SR).done.fingerprints_done ? null : 'Sofia'), { only: { [TH]: /fingerprints/i, [SR]: /fingerprints/i } }],
+  ['the first one', b => (saved(b) ? null : 'nothing saved'), { only: { 'Grace Kim': ANY }, history: [H('you', 'grace signed her expectations'), H('athena', 'Which Grace do you mean, Grace Kim or Grace Kimball?')] }],
+  ['they both passed', b => all(eq('Curtis', b.of(C).step, 'passed'), eq('Reed', b.of('Marcus Reed').step, 'passed')), { only: { [C]: PASS, 'Marcus Reed': PASS }, history: [H('you', 'any news on curtis and marcus reed'), H('athena', 'No result yet for Curtis Yates or Marcus Reed.')] }],
+  ['curtis rescheduled his exam, its the 28th at 4', b => eq('exam', b.of(C).dates.exam_at?.slice(8), '28T16:00'), { only: { [C]: /Exam|Retake|Studying/ } }],
+  ['she has to retake it', (b, t) => all(none(b), asks(t, /who|which/i)), {}],
+  ['renee c wants to pause til january, renee b is at 45', b => all(b.of(RC).log.some(l => /pause|january/i.test(l.text)) || b.of(RC).blocker ? null : 'no note on Castillo', eq('Brooks', b.of('Renee Brooks').course_pct, 45)), { only: { [RC]: /Note|Blocker|Check/, 'Renee Brooks': /45/ } }],
+].map(([t, w, x]) => [t, w, { only: {}, ...x, more: true }])
+export const EVERY = [...CASES, ...NEW_CASES, ...FRESH]
 
 // One message, scored. miss = anything wrong; wrong = something saved, queued or drafted for a person it isn't about.
 export async function runCase([text, want, x = {}], { handle, call, now = new Date() }) {
@@ -219,17 +239,18 @@ export async function runCase([text, want, x = {}], { handle, call, now = new Da
   const b = x.asks ? bench({ now, history: x.history || [], more: x.more, asks: Object.values(first.S.asks).filter(a => x.asks.some(k => a.id.startsWith(k))) }) : first
   x.set?.(b); const log = []
   try { await handle({ action: 'say', text }, { me: b.me, rpc: b.rpc, admin: b.admin, call, now, log: (...a) => log.push(a.map(String).join(' ').slice(0, 300)) }) } catch (e) { return { miss: `failed: ${e.message}`, wrong: null, log } }
-  const p = b.last(); const cards = p.cards; const bad = []
+  const p = b.last(); const cards = p.cards; const bad = []; const odd = []
   const count = {}
   for (const c of cards) if (['done', 'confirm', 'draft'].includes(c.type) && (c.person_id || c.name)) {
     const n = b.S.people.find(q => q.id === c.person_id)?.name || c.name; const ok = x.only?.[n]
     if (c.type === 'draft' && text.startsWith('write')) continue
-    if (c.type === 'confirm' ? !ok : !ok || !(c.words || ['.']).every(w => ok.test(w))) bad.push(`${n}: ${(c.words || [c.title || 'draft']).join(', ')}`)
+    const off = c.type === 'confirm' ? !ok : !ok || !(c.words || ['.']).every(w => ok.test(w))
+    if (off) (ok && (c.words || []).every(w => ok.test(w) || /^Note: |^Already/.test(w)) && !/corebridge|licen|proof/i.test((c.words || []).join()) ? odd : bad).push(`${n}: ${(c.words || [c.title || 'draft']).join(', ')}`)
     if (c.type === 'done') count[n] = [...(count[n] || []), ...c.words]
   }
-  for (const t of b.S.todos) if (t.p_person && b.S.people.find(q => q.id === t.p_person)?.name !== M) bad.push('to-do about the wrong person')
+  for (const t of b.S.todos) if (t.p_person && b.S.people.find(q => q.id === t.p_person)?.name !== M) odd.push('a to-do nobody asked for')
   const words = p.text.replace(/["“][^"”]*["”]/g, '')
-  const miss = [bad.length ? `WRONG PERSON OR WRONG THING: ${bad.join('; ')}` : null, (x.want2 || want)(b, p.text, cards), p.text === '' ? 'said nothing' : null,
+  const miss = [bad.length ? `WRONG PERSON: ${bad.join('; ')}` : null, odd.length ? `wrong place: ${odd.join('; ')}` : null, (x.want2 || want)(b, p.text, cards), p.text === '' ? 'said nothing' : null,
     /\b(he|she|him|her|his|hers)\b/i.test(words) ? 'guessed a pronoun' : null,
     Object.values(count).some(w => new Set(w).size < w.length) ? 'saved the same thing twice' : null].filter(Boolean).join('; ') || null
   return { miss, wrong: bad.length ? bad.join('; ') : null, said: p.text, cards, log, b }
