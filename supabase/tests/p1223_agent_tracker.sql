@@ -170,6 +170,15 @@ select ok(pg_temp.seen('Isaiah Stone') is null, 'f3 Izzy''s number turns out to 
 select is((pg_temp.seen('Ben Agent') #>> '{sales,week,ap}')::numeric, 1200::numeric, 'f4 with the deals, counted once');
 select is(pg_temp.seen('Ben Agent') ->> 'step', 'selling', 'f5 and he is Selling');
 select ok((pg_temp.person('Ben Agent')).npn = '20019999', 'f6 nothing he had was lost');
+-- a second number named after someone already here: one person, both numbers' deals
+select pg_temp.as_bot();
+select public.team_win_sync(null, 'M7', '+15125550907', 'zy', now() - interval '5 minutes', '[{"carrier":"Americo","ap":300}]');
+select pg_temp.lee();
+select is(pg_temp.seen('zy') ->> 'step', 'selling', 'f6a a new number with a deal shows by its WhatsApp name');
+select public.team_wa_name('+15125550907', 'Zyire New');
+select ok(pg_temp.seen('zy') is null and (select count(*) from jsonb_array_elements(public.team_tracker() -> 'people') x where x ->> 'name' = 'Zyire New') = 1, 'f6b named after Zyire: one record');
+select is((pg_temp.seen('Zyire New') #>> '{sales,week,ap}')::numeric, 300::numeric, 'f6c with that number''s deals');
+select ok((pg_temp.person('Zyire New')).npn = '20018888' and pg_temp.seen('Zyire New') ->> 'step' = 'selling', 'f6d and nothing lost');
 -- a deleted deal stops counting
 select pg_temp.as_owner();
 update public.team_wins set deleted_at = now() where sender_key = '+15125550901';
