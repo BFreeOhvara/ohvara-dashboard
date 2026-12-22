@@ -106,6 +106,14 @@ test('the day said again without the time keeps the time; a stray word around th
   assert.equal(b.of('Curtis Yates').dates.exam_at, '2026-12-28T16:00')
   assert.equal(mean('terence and sophia both done w prints', 'Terrence Hall', 'terence', ['next.terence and sophia both done w prints']), 'Terrence Hall')
 })
+test('a result nobody said is never saved', async () => {
+  const pass = [['answer_checkin', { question: 'q1', said: 'curtis', words: 'curtis congrats for me right now', answer: 'passed', date: '', text: '' }]]
+  for (const [t, h, n] of [['text curtis congrats for me right now', [], 0], ['text curtis congrats for me right now', [H('you', 'did curtis pass?'), H('athena', 'No result yet for Curtis Yates.')], 0], ['curtis pased', [], 1], ['curtis', [H('you', 'he passed'), H('athena', 'Who passed?')], 1], ['yeah curtis did', [H('you', 'any news'), H('athena', 'Did Curtis Yates pass?')], 1], ['how is curtis doing with everything these days', [], 0]]) {
+    const b = bench({ now: NOW, history: h }); const said = [['answer_checkin', { ...pass[0][1], words: t }]]
+    await handle({ action: 'say', text: t }, { me: b.me, rpc: b.rpc, admin: b.admin, call: ai(said, 'Ok.'), now: NOW, log: () => {} }); assert.equal(Object.keys(b.S.actions).length, n, t)
+  }
+  assert.equal(mean('jadn cruz booked exm fri 3pm', 'Jaden Cruz', 'jadn', ['jadn cruz booked exm fri 3pm']), 'Jaden Cruz'); assert.equal(mean('jadn booked exm fri 3pm', 'Jaden Cruz', 'jadn', ['jadn booked exm fri 3pm']), 'ASK')
+})
 test('“the second one”: the order she asked in, never a guess', () => {
   const q = (text, ...cards) => ({ history: [H('you', 'marcus failed'), H('athena', text, ...cards)] }); const pick = (...n) => ({ type: 'pick', options: n.map(name => ({ name })) })
   assert.equal(mean('the second one', 'Marcus Bell', 'the second one', [], q('Which Marcus, Reed or Bell?', pick('Marcus Reed', 'Marcus Bell'))), 'Marcus Bell'); assert.equal(mean('the first one', 'Marcus Reed', '', [], q('Which Marcus passed: Marcus Reed or Marcus Bell?')), 'Marcus Reed')

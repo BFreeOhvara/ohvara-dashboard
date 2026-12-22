@@ -51,6 +51,10 @@ const wrongBox = (c, desk) => {
   if (re.test(from) || (desk.history || []).slice(-2).some(m => re.test(low(m.text)))) return null
   return `“${String(c.words).slice(0, 80)}” doesn’t say “${CHECKLIST.find(i => i.key === c.item).label}”. Nothing was saved. Pick the item it does say, or ask`
 }
+// An exam result only counts when the leader said one, now or just before ("text curtis congrats" is not a pass).
+const RESULT = /\b(pas+e?d?|past|pased|pssed|pass(es|ing)|fail\w*|faild|bomb\w*|flunk\w*|miss\w*|no ?-?show\w*|didn.?t|did not|made it|got it|nailed|crushed|killed it|aced|smoked|licensed)\b/
+const YES = /\b(yes|yeah|yea|yep|yup|ya|correct|right|he did|she did|they did|both)\b/; const ASKS = /\b(text|write|send|draft|message|congrats|congratulate|remind)\b/
+const noResult = desk => { const t = low(desk.text); return RESULT.test(t) || (!ASKS.test(t) && (YES.test(t) || t.split(/\s+/).length <= 5) && (!(desk.history || []).length || desk.history.slice(-2).some(m => RESULT.test(low(m.text))))) ? null : 'The leader didn’t say how the exam went. Nothing was saved. Do what they did ask for; ask about the result if it matters' }
 const near = (w, words) => words.some(x => x === w || (w.length > 3 && x.slice(0, 4) === w.slice(0, 4)))
 function fitsOf(c) {
   const long = s => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(they|them|their|theirs|with|that|this|from|have|been|says|said|still)$/.test(w))
@@ -129,11 +133,11 @@ export function toChange(c, desk) {
 // What was saved, told back to the AI: never empty, so she can't think it failed.
 const saved = (desk, r, p, changes = []) => {
   const words = [...diffWords(r.before, r.after, desk.leaders), ...changes.flatMap(c => (c.note ? [`Note: ${c.note}`] : c.confirm ? ['Still in'] : []))]
-  desk.cards.push({ type: 'done', action_id: r.id, person_id: p.id, name: p.name, words: words.length ? words : ['Already on file'] })
+  if (words.length || !desk.cards.some(c => c.type === 'done' && c.person_id === p.id)) desk.cards.push({ type: 'done', action_id: r.id, person_id: p.id, name: p.name, words: words.length ? words : ['Already on file'] })
   desk.people = desk.people.map(x => (x.id === p.id ? r.after : x))
   return inZone(desk.tz, () => {
     const s = statusOf(r.after, desk.rules, desk.now)
-    const l = checklist(r.after, desk.rules, desk.now); const left = l.now.length ? { still_needs: l.now.map(i => i.label) } : { still_needs: [], next_after_that: l.later.slice(0, 1).map(i => i.label) }
+    const all = checklist(r.after, desk.rules, desk.now); const l = { ...all, now: all.now.filter(i => !(i.key === 'fingerprints_booked' && r.after.done?.fingerprints_done)) }; const left = l.now.length ? { still_needs: l.now.map(i => i.label) } : { still_needs: [], next_after_that: l.later.slice(0, 1).map(i => i.label) }
     return { ok: true, person: r.after.name, saved: words.length ? words : ['It was already on file'], status: `${s.status}: ${s.reason}`, ...left }
   })
 }
@@ -146,7 +150,7 @@ export async function runTool(desk, name, input) {
     if (name === 'look_up') { const w = pinDown(desk, input.name, input.said); return w.error ? w : inZone(desk.tz, () => detail(w.p, desk.rules, desk.now)) }
     if (name === 'update_person') {
       const w = pinDown(desk, input.name, input.said, input.changes.map(c => ({ words: c.words, fits: fitsOf(c) }))); if (w.error) return w
-      const box = input.changes.map(c => wrongBox(c, desk)).find(Boolean); if (box) return err(box)
+      const box = input.changes.map(c => (c.kind === 'exam_result' || (c.kind === 'done' && c.item === 'exam_passed') ? noResult(desk) : wrongBox(c, desk))).find(Boolean); if (box) return err(box)
       const all = input.changes.map(c => toChange(c.item === 'exam_booked' ? { ...c, date: keepTime(w.p, c.date) } : c, desk)); const seen = c => c.result && desk.results?.has(`${w.p.id}|${c.result}`)
       const changes = all.filter(c => !seen(c)); if (all.length && !changes.length) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
       if (!changes.length || changes.length > 12) return err('Nothing to save')
@@ -221,6 +225,7 @@ export async function runTool(desk, name, input) {
       if (DAYTIME.test(input.date || '')) toChange({ kind: 'day', date: input.date, text: '' }, desk)
       a = answerOf(ask, input.answer, { date: input.date, text: input.text })
       if (a.error) return err(a.error)
+      if (a.changes?.some(c => c.result) && noResult(desk)) return err(noResult(desk))
       if (a.changes?.some(c => c.result && desk.results?.has(`${w.p.id}|${c.result}`))) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
       if (needsConfirm(a.changes)) return runTool(desk, 'remove_person', { name: ask.name, said: input.said, why: input.text })
       const r = await desk.answer(ask, input.answer, { date: input.date, text: input.text })

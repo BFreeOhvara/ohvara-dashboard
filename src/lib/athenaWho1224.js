@@ -44,7 +44,7 @@ export function mentions(text, people, leaders = []) {
     for (const n of [3, 2, 1]) {
       const ws = t.slice(i, i + n); if (ws.length < n || (n === 1 && ws[0].length < 2) || ws[0].length < 2) continue
       // a lone word that is only nearly a name must be long and one letter off ("zyrei"), or ordinary words turn into people
-      const who = couldBe(ws, people).filter(p => n > 1 ? levelOf(ws, p) === 3 : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1)))
+      const who = couldBe(ws, people).filter(p => n > 1 ? levelOf(ws, p) === 3 || (n === 2 && ws[1].length > 2 && toks(p.name).includes(ws[1]) && toks(p.name)[0] !== ws[1] && levelOf(ws, p) >= 1) : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1)))
       if (who.length) { out.push({ at: i, len: n, who }); took = n; break }
     }
     if (!took && NAMES.has(t[i]) && !leaders.some(l => toks(l.name).includes(t[i]))) strangers.push({ at: i, len: 1, word: t[i], who: [] })
