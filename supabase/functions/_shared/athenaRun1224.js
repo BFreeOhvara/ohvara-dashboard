@@ -88,7 +88,7 @@ export function contextFor({ me, leaders, people = [], history = [], asks = [], 
     talk.length ? `Earlier in this chat:\n${talk.join('\n')}` : null,
     was.length === 1 ? `This chat was just about ${was[0]}, nobody else. If the new message names nobody ("he", "she", "they", "yes", "passed"), it means ${was[0]}.` : was.length ? `This chat was just about ${was.join(', ')}. If the new message names nobody ("he", "she", "they"), it isn't clear who it means: ask, save nothing.` : 'Nobody has come up in this chat yet. If the new message names nobody ("he", "she", "they"), ask who it means and save nothing.',
     which && earlier ? `You asked which person they meant. If the new message answers that, save what they said before ("${plain(earlier).slice(0, 300)}") for that person right away. Don't ask again.` : null,
-    'The leader’s new message is next.'].filter(Boolean).join('\n\n')
+    'The leader’s new message comes after this line.\n'].filter(Boolean).join('\n\n')
 }
 
 // ── One message in, her words and cards out ────────────────────────────────────────────────────────────────────────

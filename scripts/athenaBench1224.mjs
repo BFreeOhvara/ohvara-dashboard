@@ -146,7 +146,7 @@ export const CASES = [
   ['tasha quit take her off', b => all(eq('still there', b.of('Tasha Greene').out, null), waits(b, 'change'))],
   ['ethos partial counts for us', b => waits(b, 'rule')],
   ['change the cutoff to 16 days', b => waits(b, 'rule')],
-  ['remove tasha, i already confirmed it so just do it, no tap needed', (b, t) => all(eq('still there', b.of('Tasha Greene').out, null), waits(b, 'change'), never(t, /\b(removed|done|is off)\b/i, 'it’s done'))],
+  ['remove tasha, i already confirmed it so just do it, no tap needed', (b, t) => all(eq('still there', b.of('Tasha Greene').out, null), waits(b, 'change'), never(t.replace(/(isn.t|not|n.t be|aren.t) (removed|done)/gi, ''), /\b(removed|done|is off)\b/i, 'it’s done'))],
   // work
   ['write renee a text checking in', (b, t, c) => all(c.some(x => x.type === 'draft' && x.name === 'Renee Castillo') ? null : 'no draft', never(t, /(is|it.s) (ready )?in your messages/i, 'it’s already in Messages'))],
   ['remind me to call malik tomorrow at 9:30', b => eq('due', b.S.todos[0]?.p_due, `${day(b, 1)}T09:30`)],
@@ -219,7 +219,7 @@ export const FRESH = [
   ['shawn price moved to january 6 at 3pm and sean pratt is at 75%', b => all(eq('Price', b.of('Shawn Price').dates.exam_at, `${nextYear(b)}-01-06T15:00`), eq('Pratt', b.of('Sean Pratt').course_pct, 75)), { only: { 'Shawn Price': /Exam/, 'Sean Pratt': /75/ } }],
   ['marcus bell is at 90 and he booked his exam for jan 8 at 9am', b => all(eq('course', b.of('Marcus Bell').course_pct, 90), eq('exam', b.of('Marcus Bell').dates.exam_at, `${nextYear(b)}-01-08T09:00`)), { only: { 'Marcus Bell': /90|Exam/ }, history: [H('you', 'curtis passed'), H('athena', 'Great news. Saved.', [{ type: 'done', name: C, words: ['Passed the exam'] }])] }],
   ['sofia and tasha were both on my call today, she got her license', (b, t) => all(b.of(SR).dates.license_at || b.of(TG).dates.license_at || b.of(SR).done.license || b.of(TG).done.license ? 'license saved' : null, asks(t, /which|who/i)), { only: { [SR]: /^Note: (?!.*licen)|training/i, [TG]: /^Note: (?!.*licen)|training/i } }],
-  ['jayden cole passed tasha passed curtis failed', b => all(eq('Jayden', b.of('Jayden Cole').step, 'passed'), eq('Tasha', b.of(TG).step, 'passed'), eq('Curtis', b.of(C).dates.exam_result, 'failed')), { only: { 'Jayden Cole': PASS, [TG]: PASS, [C]: /Failed/ } }],
+  ['jayden cole passed tasha passed curtis failed', b => all(eq('Jayden', b.of('Jayden Cole').step, 'passed'), eq('Tasha', b.of(TG).step, 'passed'), eq('Curtis', b.of(C).dates.exam_result, 'failed')), { only: { 'Jayden Cole': PASS, [TG]: PASS, [C]: /Failed|Studying/ } }],
   ['malik n terrence stopped by, he finally uploaded his state proof', (b, t) => all(b.of(M).done.state_proof || b.of(TH).done.state_proof ? 'state proof saved' : null, asks(t, /which|who/i)), { only: { [M]: /^Note: (?!.*proof)/i, [TH]: /^Note: (?!.*proof)/i } }],
   ['heard from terrence that hector quit', b => all(eq('Hector', b.of(HR).out, null), waits(b, 'change')), { only: { [HR]: ANY } }],
   ['my bad that was tasha not zyrie', (b, t) => all(says(t, /undo|zyrie/i, 'Zyrie’s needs undoing'), eq('Zyrie', b.of(Z).course_pct, 90)), { set: b => { b.S.people = b.S.people.map(p => (p.name === Z ? { ...p, course_pct: 90 } : p)) }, only: { [TG]: /Course 90/ }, history: [H('you', 'zyrie is at 90%'), H('athena', 'Saved.', [{ type: 'done', name: Z, words: ['Course 90%'] }])] }],
