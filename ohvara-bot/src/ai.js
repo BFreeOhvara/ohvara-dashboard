@@ -5,7 +5,7 @@
 // Needs ANTHROPIC_API_KEY in the environment; without it (or if the call fails) the rules read the post.
 import Anthropic from '@anthropic-ai/sdk'
 import { readPostRules, draftOf, NOT_APPROVED } from './parse.js'
-import { findCarrier, aliasKey, everyday, INSTA } from './carriers.js'
+import { findCarrier, aliasKey, everyday, emojiWords, whichFidelity, INSTA, FIDELITY_LIFE } from './carriers.js'
 
 const MODEL = () => (process.env.DEAL_AI_MODEL || 'claude-haiku-5-5').trim()
 export const aiOn = () => !!(process.env.ANTHROPIC_API_KEY || '').trim()
@@ -42,7 +42,8 @@ kind:
 For each approved deal:
 - amount + basis: a dollar amount is the annual premium (basis "annual") unless the post says "mo", "/mo", "monthly", "a month" or "per month" (basis "monthly"). A list of monthly premiums with a "Total" line is ONE deal: amount = the total, basis "monthly".
 - carrier_text: the word (or few words) in the post that names the insurance carrier, copied exactly as typed, even if you don't recognise it. Only that word: never a person's name, an amount, a date, a product or a lead note. "" if the post names no carrier.
-- carrier: the full name of the US life insurance carrier that word means. Read it like a teammate would: nicknames, abbreviations, typos, stretched letters ("Ethosss"), lowercase, emoji. Common shorthand: trans / TA / transam = Transamerica; Moo / MOO / Omaha / Mutual / 🐮 = Mutual of Omaha; balt / balty / baltimore = Baltimore Life; AmAm = American Amicable; AIG / core = Corebridge; CVS / Accendo = Aetna; RNA / royal = Royal Neighbors of America; LBL = Liberty Bankers; F&G / FnG; LSW / NLG = National Life; LGA = Banner; hancock = John Hancock; UHL = United Home Life; insta / insta brain = Instabrain (but "insta lead", "off insta" or Instagram is where the lead came from, not a carrier); also Americo, Ethos, CICA, Foresters, SBLI, Gerber, GTL, Lincoln, Protective, Senior Life. If the word could mean more than one carrier or you aren't sure, carrier is "" (keep carrier_text): a wrong carrier is worse than a blank one.
+- carrier: the full name of the US life insurance carrier that word means. Read it like a teammate would: nicknames, abbreviations, typos, stretched letters ("Ethosss"), lowercase, emoji. Common shorthand: trans / TA / transam = Transamerica; Moo / MOO / Omaha / Mutual / 🐮 = Mutual of Omaha; balt / balty / baltimore = Baltimore Life; AmAm = American Amicable; AIG / core = Corebridge; CVS / Accendo = Aetna; RNA / royal = Royal Neighbors of America; LBL = Liberty Bankers; F&G / FnG; LSW / NLG = National Life; LGA = Banner; hancock = John Hancock; UHL = United Home Life; insta / insta brain / insta🧠 / 🧠 by itself next to an amount / Fidelity Life = ${FIDELITY_LIFE} (but "insta lead", "off insta" or Instagram is where the lead came from, not a carrier); F&G = Fidelity & Guaranty, a different company; "Fidelity" alone could be either, so carrier is ""; also Americo, Ethos, CICA, Foresters, SBLI, Gerber, GTL, Lincoln, Protective, Senior Life. If the word could mean more than one carrier or you aren't sure, carrier is "" (keep carrier_text): a wrong carrier is worse than a blank one.
+- An emoji can stand in for a word or part of one: 🧠 = brain, 🐮 = moo, "core🌉" = Corebridge. Read it as that word and copy it into carrier_text with the word it belongs to. An emoji that is only decoration (🔥 🎉 💰 🙏) names nothing.
 - Not carriers: WL (whole life), term, FE, IUL, eft, Inbound, lay down, his / hers, and other product or lead notes.
 - draft: "IMM" if it says IMM / immediate / drafts today; else the draft date exactly as M/D (or M/D/YYYY if a year is written); else "".
 
@@ -51,6 +52,8 @@ Examples:
 "$900 hers / Zephyrr / 1/4" -> approved_deal, 900 annual, carrier_text "Zephyrr", carrier "", "1/4"
 "$1176 trans WL / 1/3 / Inbound lay down" -> approved_deal, 1176 annual, Transamerica, "1/3"
 "$1,074 / Ethos eft imm" -> approved_deal, 1074 annual, Ethos, "IMM"
+"$1192 insta🧠 WL / 1/1" -> approved_deal, 1192 annual, carrier_text "insta🧠", ${FIDELITY_LIFE}, "1/1"
+"$840 Fidelity term / 1/5" -> approved_deal, 840 annual, carrier_text "Fidelity", carrier "", "1/5"
 "$2,283.36 / Trans term underwriting / Imm if approved" -> not_approved, no deals`
 
 // Claude's reading of one post, or null if it couldn't be read (refusal, cut off, bad JSON).
@@ -76,14 +79,17 @@ const inPost = (word, text) => (bare(word) ? bare(text).includes(bare(word)) : !
 // The AI's carrier for one deal, checked → { carrier } or { carrier: null, raw? } (raw = the word nobody could read).
 // Learned words and the known list decide first; the AI's own reading counts only when its word is in the post and it
 // turned that word into a real name (an unknown word handed back as is, isn't a reading).
-export function settleCarrier(d, text, { aliases, ruled } = {}) {
+export function settleCarrier(d, text, { aliases, ruled, single } = {}) {
   const word = String(d.carrier_text || '').trim()
   // "insta" as a lead source ("insta lead") isn't a carrier, whatever the AI says
-  if (/^insta$/i.test(bare(word)) && !INSTA.test(text)) return { carrier: ruled ? ruled.name : null }
+  if (/^insta$/i.test(bare(emojiWords(word))) && !INSTA.test(text)) return { carrier: ruled ? ruled.name : null }
   const real = word && word.length <= 40 && !/\d{3}/.test(word) && inPost(word, text) ? word : null
   const known = real && findCarrier(real, aliases)
   if (known) return { carrier: known.name }
   const said = String(d.carrier || '').trim()
+  // "Fidelity" alone is two carriers: the AI never picks one. The rest of a one-deal post may say which ("Fidelity 🧠").
+  const which = (real && whichFidelity(real, aliases)) || (!real && single && whichFidelity(text, aliases))
+  if (which || (real && said && whichFidelity(said))) return ruled ? { carrier: ruled.name } : { carrier: null, raw: which || real }
   const saidKnown = said && findCarrier(said, aliases)
   if (real && said && (saidKnown || aliasKey(said) !== aliasKey(real))) return { carrier: saidKnown?.name || said.slice(0, 60) }
   if (ruled && (saidKnown?.name === ruled.name || !everyday(ruled.word))) return { carrier: ruled.name }
@@ -109,7 +115,7 @@ export async function readPost(text, opts = {}) {
     const v = Number(d.amount)
     const ap = Math.round((d.basis === 'monthly' ? v * 12 : v) * 100) / 100
     const draft = draftOf(d.draft, opts.postedAt ?? Date.now()) || (ai.deals.length === 1 ? postDraft : null)
-    return { ap, draft, ...settleCarrier(d, text, { aliases: opts.aliases, ruled }) }
+    return { ap, draft, ...settleCarrier(d, text, { aliases: opts.aliases, ruled, single: ai.deals.length === 1 }) }
   }).filter(d => Number.isFinite(d.ap) && d.ap >= 50 && d.ap < 1000000)
   if (!deals.length) return { status: 'none', deals: [], by: 'ai' }
   return { status: 'approved', deals, by: 'ai' }

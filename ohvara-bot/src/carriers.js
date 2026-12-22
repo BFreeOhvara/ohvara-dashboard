@@ -5,7 +5,13 @@
 // Anything else is left to the AI reader (ai.js), and what nobody can read goes to the leaders. Never a guess.
 import { rpc } from './services.js'
 
-// P1227: "insta" alone is the carrier Instabrain here, unless it's about Instagram as a lead source ("insta lead", "off insta").
+// InstaBrain sells Fidelity Life: one carrier under one name (Brayden, Dec 22). Not F&G (Fidelity & Guaranty).
+export const FIDELITY_LIFE = 'Fidelity Life (InstaBrain)'
+const FG = 'F&G'
+// Names it was saved under before (deals.js renameCarriers).
+export const RENAMED = { Instabrain: FIDELITY_LIFE, 'Fidelity Life': FIDELITY_LIFE }
+
+// P1227: "insta" alone is the carrier InstaBrain here, unless it's about Instagram as a lead source ("insta lead", "off insta").
 export const INSTA = /(?<!\b(?:from|off|via|through|on|my)\s+(?:an?\s+|the\s+|my\s+)?)\binsta\b(?![ \t-]*(?:gram\b|leads?\b|ads?\b|dms?\b|inbounds?\b|follow|page\b|posts?\b|story\b|stories\b|live\b|client\b))/i
 
 // First match wins, so a longer name sits above a shorter one it contains (Lincoln Heritage before Lincoln).
@@ -22,7 +28,7 @@ export const CARRIERS = [
   ['Prosperity', /\bprosperity\b/i],
   ['Liberty Bankers', /\b(liberty\s*bankers?|lbl)\b/i],
   ['Ethos', /\bethos\b/i],
-  ['F&G', /\b(f\s*(&|n|and)\s*g|fg|fidelity\s*(&|and)\s*guaranty)\b/i],
+  [FG, /\b(f\s*(&|n|and)\s*g|fg|fidelity\s*(&|\+|n|and)?\s*guarant(y|ee))\b/i],
   ['American National', /\b(american\s*national|anico)\b/i],
   ['Security National', /\bsecurity\s*national\b/i],
   ['National Life', /\b(national\s*life|nat\s*life|nlg|lsw)\b/i],
@@ -35,10 +41,9 @@ export const CARRIERS = [
   ['Assurity', /\bassurity\b/i],
   ['CICA', /\bcica\b/i],
   ['Polish Falcons', /\bpolish\s*falcons?\b/i],
-  ['Instabrain', /\b(instabrain|insta\s*brain)\b/i],
+  [FIDELITY_LIFE, /\b(insta[\s.\/_-]*brains?|fidelity\s*life)\b/i],
   ['GTL', /\b(gtl|guarantee\s*trust)\b/i],
   ['Sentinel', /\bsentinel\b/i],
-  ['Fidelity Life', /\bfidelity\s*life\b/i],
   ['Protective', /\bprotective\b/i],
   ['Securian', /\bsecurian\b/i],
   ['Kansas City Life', /\b(kansas\s*city\s*life|kcl)\b/i],
@@ -52,21 +57,45 @@ export const CARRIERS = [
   ['Occidental Life', /\boccidental\b/i],
   // "Mutual" on its own is Mutual of Omaha here; another company's "Mutual" is not
   ['Mutual of Omaha', /(?<!\b(?:liberty|penn|northwestern|western|mass|ohio|family|columbus|minnesota)\s*)\bmutual\b(?!\s*(trust|fund|first))/i],
-  ['Instabrain', INSTA],                                         // last: any other carrier named in the post wins
+  [FIDELITY_LIFE, INSTA],                                        // last: any other carrier named in the post wins
 ]
 
 // The leaders' pick list in Discord (25 at most; anything else is typed).
 export const PICKS = ['Mutual of Omaha', 'Transamerica', 'Ethos', 'Americo', 'Corebridge', 'Baltimore Life', 'Aetna',
   'American Amicable', 'Foresters', 'Royal Neighbors', 'CICA', 'Liberty Bankers', 'F&G', 'Gerber', 'GTL', 'SBLI', 'Lincoln',
-  'Protective', 'John Hancock', 'National Life', 'Senior Life', 'Banner', 'Instabrain', 'Prosperity', 'UHL']
+  'Protective', 'John Hancock', 'National Life', 'Senior Life', 'Banner', FIDELITY_LIFE, 'Prosperity', 'UHL']
 
 // "Baltyyy" → "Baltyy" / "Balty", "MOOOO" → "MOO": a letter typed three or more times in a row.
 const squash = (s, n) => s.replace(/(\p{L})\1{2,}/giu, (_, c) => c.repeat(n))
 const clean = s => String(s || '').normalize('NFKC')
 
+// An emoji that stands in for a word. Joined to the word before it, it finishes the name ("insta🧠", "core 🌉"); by
+// itself it's the carrier only next to an amount or on a line with nothing else but deal words ("$900 🧠 WL", not
+// "so smart 🧠"). Any other emoji is left to the AI, and to what leaders teach.
+const EMOJI = { '🧠': FIDELITY_LIFE, '🐮': 'Mutual of Omaha', '🐄': 'Mutual of Omaha' }
+export const emojiWords = s => clean(s).replace(/\u{FE0F}/gu, '')
+  .replace(/\b(insta)[\s.\/_-]*🧠/giu, '$1brain ').replace(/\b(core)[\s.\/_-]*🌉/giu, '$1bridge ')
+const DEAL_WORDS = /\b(ap|annual|premium|mo|month|monthly|total|wl|whole|life|term|fe|fex|final|expense|iul|gul|ul|mp|mortgage|protection|rop|imm|immediate|eft|draft(s|ing)?|today|inbound|outbound|lay|down|laydown|leads?|fresh|aged|insta|instagram|ig|fb|facebook|sold|closed|approved|issued|deal|app|his|hers|him|her|husband|wife|and|a|per|on|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec|fidelity)\b/gi
+const AP = '(?:\\$\\s*\\d[\\d,.]*k?(?:\\s*(?:ap|annual|\\/?\\s*mo(?:nth(?:ly)?)?)\\b)?|\\d\\s*ap\\b)'
+const nextToAp = e => new RegExp(`${AP}\\s*${e}|${e}\\s*(?:\\$\\s*\\d|\\d[\\d,.]*k?\\s*ap\\b)`, 'iu')
+function emojiCarrier(t) {
+  for (const line of t.split('\n')) {
+    const e = Object.keys(EMOJI).find(k => line.includes(k))
+    if (e && (nextToAp(e).test(line) || !/\p{L}/u.test(line.replace(/\d(k|st|nd|rd|th)\b/gi, ' ').replace(DEAL_WORDS, ' ')))) return { name: EMOJI[e], word: e }
+  }
+  return null
+}
+
+// "Fidelity" and nothing that says which: Fidelity Life (InstaBrain) or F&G. The leaders are asked, every time.
+// Typos count ("Fidelty"), and so does "fid".
+const isFidelity = w => /^fid$/i.test(w) || (w.length >= 7 && typos(w.toLowerCase(), 'fidelity') <= 1)
+const spellFidelity = t => t.replace(/\p{L}+/gu, w => (isFidelity(w) ? 'fidelity' : w))
+export const whichFidelity = (text, aliases) => (findCarrier(text, aliases) ? null : clean(text).match(/\p{L}+/gu)?.find(isFidelity) || null)
+export const WHICH_FIDELITY = `${FIDELITY_LIFE} or ${FG}`
+
 // Long words that can't be mistaken for anything else, for typos.
 const LONG = [['baltimore', 'Baltimore Life'], ['transamerica', 'Transamerica'], ['corebridge', 'Corebridge'], ['foresters', 'Foresters'],
-  ['prosperity', 'Prosperity'], ['assurity', 'Assurity'], ['amicable', 'American Amicable'], ['securian', 'Securian'], ['instabrain', 'Instabrain'], ['occidental', 'Occidental Life']]
+  ['prosperity', 'Prosperity'], ['assurity', 'Assurity'], ['amicable', 'American Amicable'], ['securian', 'Securian'], ['instabrain', FIDELITY_LIFE], ['occidental', 'Occidental Life']]
 // Letters added, dropped, changed or swapped between two words.
 export function typos(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
@@ -94,7 +123,7 @@ export function aliasKey(s) {
 
 // The carrier a text names → { name, word } or null.
 export function findCarrier(text, aliases = {}) {
-  const t = clean(text)
+  const t = spellFidelity(emojiWords(text))
   if (!t.trim()) return null
   const whole = aliasKey(t)
   if (aliases[whole]) return { name: aliases[whole].carrier, word: t.trim() }
@@ -105,7 +134,7 @@ export function findCarrier(text, aliases = {}) {
   for (const v of new Set([t, squash(t, 2), squash(t, 1)])) {
     for (const [name, re] of CARRIERS) { const m = v.match(re); if (m) return { name, word: m[0] } }
   }
-  return nearMiss(squash(t, 1))
+  return nearMiss(squash(t, 1)) || emojiCarrier(t)
 }
 
 // Everyday words that are also carriers. When the AI has read the post and says no carrier is meant ("banner day"), one
@@ -123,7 +152,7 @@ export function teachable(raw) {
   const k = aliasKey(raw)
   if (k.length < 2 && /[\p{L}\p{N}]/u.test(k)) return false
   if (!k || k.length > 30 || k.split(' ').length > 3 || /^[\d\s]+$/.test(k)) return false
-  if (k.split(' ').every(w => NEVER.has(w))) return false
+  if (k.split(' ').every(w => NEVER.has(w)) || whichFidelity(raw)) return false   // "Fidelity" is two carriers: always ask
   return !findCarrier(raw)                                       // already reads as a carrier: nothing to teach
 }
 

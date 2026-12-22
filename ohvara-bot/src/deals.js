@@ -4,7 +4,7 @@
 import { money, dayOf, draftOf, draftWords } from './parse.js'
 import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
-import { findCarrier, aliasKey, aliasesNow, loadAliases, teach, unteach } from './carriers.js'
+import { findCarrier, aliasKey, aliasesNow, loadAliases, teach, unteach, whichFidelity, WHICH_FIDELITY, RENAMED } from './carriers.js'
 import { nameNoteText, recruitText, callText } from './pure.js'
 import { runReports, checkUnnamed, correctBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
@@ -163,7 +163,7 @@ export function uiOf(st) {
     change: carrier >= 0 ? null : (i => (i >= 0 ? i : null))(st.deals.findLastIndex(d => d.carrier_by)) }
 }
 const quoted = raw => `"${String(raw).replace(/[\\*_~`|>@#]/g, m => '\\' + m)}"`
-const wrote = (st, d) => (d.raw ? `they wrote ${quoted(d.raw)}` : st.saved && !st.words ? 'the post\'s words aren\'t saved, so check it in WhatsApp' : 'the post doesn\'t name one I can read')
+const wrote = (st, d) => (d.raw ? `they wrote ${quoted(d.raw)}${whichFidelity(d.raw) ? `. Which one: ${WHICH_FIDELITY}?` : ''}` : st.saved && !st.words ? 'the post\'s words aren\'t saved, so check it in WhatsApp' : 'the post doesn\'t name one I can read')
 
 // The post, quoted for Discord (first lines, nothing in it can format, link or ping).
 export function quotePost(words) {
@@ -183,7 +183,7 @@ function confirmText(st) {
     return `🕓 **Needs a draft date${c ? ' and a carrier' : ''}:** ${st.name} posted ${what} on ${day} with no draft date and no IMM. Not counted yet.` +
       (c ? `\nCarrier for ${money(c.ap)} AP: ${wrote(st, c)}.` : '')
   }
-  return `🏷️ **Needs a carrier:** ${st.name} posted ${[money(c.ap) + ' AP', draftWords(c.draft)].filter(Boolean).join(' · ')} on ${day}: ${wrote(st, c)}. It's counted; the card shows no carrier until you pick one.`
+  return `🏷️ **Needs a carrier:** ${st.name} posted ${[money(c.ap) + ' AP', draftWords(c.draft)].filter(Boolean).join(' · ')} on ${day}: ${wrote(st, c).replace(/[^?]$/, '$&.')} It's counted; the card shows no carrier until you pick one.`
 }
 function textOf(st) {
   const at = carrierAt(st); const c = at >= 0 ? st.deals[at] : null
@@ -261,7 +261,8 @@ export const confirmCarrier = (msg, at, typed, who) => inTurn(msg, async () => {
   let name = null
   if (typed != null) {
     const t = String(typed).trim().replace(/\s+/g, ' ')
-    if (!/\p{L}{2,}/u.test(t) || t.length > 40 || /[<>@`]/.test(t)) return { error: 'Type the carrier\'s name, like Baltimore Life.' }
+    if ((!/\p{L}{2,}/u.test(t) && !findCarrier(t)) || t.length > 40 || /[<>@`]/.test(t)) return { error: 'Type the carrier\'s name, like Baltimore Life.' }
+    if (whichFidelity(t)) return { error: `Which one: ${WHICH_FIDELITY}? Pick it from the list or type it in full.` }
     name = findCarrier(t, aliasesNow())?.name || t
   }
   // the same unread word on another deal in this post gets the same answer
@@ -411,6 +412,32 @@ export async function backfillCarriers() {
   console.log(`P1222: ${out.fixed.length} blank carriers filled in, ${out.asked.length} asked in leaders-chat, ${out.skipped.length} skipped`)
 }
 
+// Once per start: deals saved under a carrier's old name (carriers.js RENAMED) get the new one, card included, so they
+// all count as one carrier. Same whole-post rule as above; a leader's saved answer is renamed with it.
+let renamed = false
+export async function renameCarriers() {
+  if (renamed) return 0
+  const posts = new Map()
+  for (const w of (await rpc('team_bot_posted_wins', { p_team: TEAM(), p_days: 365 })) || []) {
+    const [, msg, n] = String(w.msg || '').match(/^(.+)#(\d+)$/) || []
+    if (msg) posts.set(msg, [...(posts.get(msg) || []), { ...w, n: Number(n) }])
+  }
+  let count = 0
+  for (const [msg, wins] of posts) {
+    wins.sort((a, b) => a.n - b.n)
+    if (!wins.some(w => RENAMED[w.carrier]) || wins.some((w, i) => w.n !== i + 1)) continue
+    await inTurn(msg, async () => {
+      const st = await rpc('team_bot_state_get', { p_key: 'confirm:' + msg })
+      if (st?.deals?.some(d => RENAMED[d.carrier])) await putState({ ...st, deals: st.deals.map(d => (RENAMED[d.carrier] ? { ...d, carrier: RENAMED[d.carrier] } : d)) })
+      await sync(msg, wins[0].sender, null, Date.parse(wins[0].posted_at), wins.map(w => ({ ap: Number(w.ap), carrier: RENAMED[w.carrier] || w.carrier, draft: w.draft })))
+      count += wins.filter(w => RENAMED[w.carrier]).length
+    })
+  }
+  renamed = true
+  if (count) console.log(`Carriers: ${count} deals moved to a carrier's new name`)
+  return count
+}
+
 // P1199: the old edited-in-place #leaderboard message is retired; the board is now posted daily / weekly / monthly
 // (leaders.js).
 // Once: delete the bot's old pinned board message (only the bot's own, by the id it saved).
@@ -445,6 +472,7 @@ export async function sweep() {
     await loadAliases().then(a => { health.carriers = `${Object.keys(a).length} learned words` }).catch(e => note(e, 'carrier words'))
     await backfillCarriers().catch(e => note(e, 'carrier backfill'))
     await fixPosts().catch(e => note(e, 'post fix'))
+    await renameCarriers().catch(e => note(e, 'carrier rename'))
     await recheckBlanks().catch(e => note(e, 'carrier recheck'))
     await purgeWords().catch(e => note(e, 'post words purge'))
     await correctBoards().catch(e => note(e, 'board correct'))     // last: after everything above that can change a deal

@@ -64,7 +64,7 @@ beforeEach(() => {
     return json(JSON.parse(JSON.stringify(fns[fn](body) ?? null)))
   }
 })
-const { handle, confirmUI, confirmDeal, confirmCarrier, recheckBlanks, learnedSomething, fixPosts, purgeWords, unreadEdit, quotePost, health } = await import('../src/deals.js')
+const { handle, confirmUI, confirmDeal, confirmCarrier, recheckBlanks, learnedSomething, fixPosts, purgeWords, unreadEdit, quotePost, renameCarriers, health } = await import('../src/deals.js')
 const { runReports, correctBoards, leaderboardNow } = await import('../src/leaders.js')
 const { loadAliases, findCarrier } = await import('../src/carriers.js')
 const { settleCarrier } = await import('../src/ai.js')
@@ -152,7 +152,7 @@ test('Discord down: tried again next minute; not approved never counts; "so far"
 // ── edits, words, slang ─────────────────────────────────────────────────────────────────────────────────────────────
 test('an edit updates AP, carrier, date and card; it stays on the day it was posted, and IMM means that day', () => withUI(async () => {
   await say('E1', '+1003', '2026-12-21T23:55:00', '$1190 insta WL\n01/01\nInbound')
-  assert.deepEqual([db.wins['E1#1'].ap, db.wins['E1#1'].carrier, db.wins['E1#1'].draft], [1190, 'Instabrain', '2027-01-01'])
+  assert.deepEqual([db.wins['E1#1'].ap, db.wins['E1#1'].carrier, db.wins['E1#1'].draft], [1190, 'Fidelity Life (InstaBrain)', '2027-01-01'])
   await say('E1', '+1003', '2026-12-22T00:05:00', '$1192 Ethos WL\nimm\nInbound', 'edit')
   const w = db.wins['E1#1']; assert.deepEqual([w.ap, w.carrier, w.draft, dayCT(w.posted_at)], [1192, 'Ethos', '2026-12-21', '2026-12-21'])
   assert.match(calls.filter(c => c[0] === 'PATCH').at(-1)[2].embeds[0].description, /\$1,192/)
@@ -189,28 +189,49 @@ test('a learned word fills in the other blank deals and closes their questions',
   assert.equal(db.wins['R3#1'].carrier, null); assert.equal(db.state['confirm:R3'].open, true)
   await confirmCarrier('R3', 0, null, 'Nate'); learnedSomething(); await recheckBlanks(); assert.equal(db.wins['R3#1'].carrier, null, 'left blank by a leader stays blank')
 }))
-test('"insta" is Instabrain, not a lead source; Balt is Baltimore Life', () => {
+test('"insta" is Fidelity Life (InstaBrain), not a lead source; Balt is Baltimore Life', () => {
   const is = t => findCarrier(t)?.name ?? null
-  for (const t of ['$1192 insta WL\n01/01\nInbound', 'Insta', 'instabrain', 'INSTA BRAIN', '$900 insta\ninbound']) assert.equal(is(t), 'Instabrain', t)
+  for (const t of ['$1192 insta WL\n01/01\nInbound', 'Insta', 'instabrain', 'INSTA BRAIN', '$900 insta\ninbound']) assert.equal(is(t), 'Fidelity Life (InstaBrain)', t)
   for (const t of ['$900 insta lead', 'off insta', 'from my insta', 'Instagram', 'insta-lead 1/3', 'insta ad']) assert.equal(is(t), null, t)
   assert.equal(is('$900 Ethos insta lead'), 'Ethos'); assert.equal(is('$1,009.80\nBalt\nImm'), 'Baltimore Life')
   assert.deepEqual(settleCarrier({ carrier_text: 'insta', carrier: 'Instabrain' }, '$900 insta lead 1/3'), { carrier: null })
-  assert.deepEqual(settleCarrier({ carrier_text: 'insta', carrier: '' }, '$1192 insta WL'), { carrier: 'Instabrain' })
+  assert.deepEqual(settleCarrier({ carrier_text: 'insta', carrier: '' }, '$1192 insta WL'), { carrier: 'Fidelity Life (InstaBrain)' })
 })
+test('"Fidelity" alone: leaders are asked which one, every time; a leader can\'t answer "Fidelity" either', () => withUI(async ui => {
+  await say('F1', '+1003', '2026-12-22T10:00:00', '$900 Fidelity WL\n1/4')
+  assert.equal(db.wins['F1#1'].carrier, null, 'counted, no carrier yet')
+  assert.match(ui.at(-1)[1], /Needs a carrier.*they wrote "Fidelity"\. Which one: Fidelity Life \(InstaBrain\) or F&G\? It's counted/)
+  assert.match((await confirmCarrier('F1', 0, 'fidelity', 'Nate')).error, /Which one/)
+  const r = await confirmCarrier('F1', 0, 'F&G', 'Nate')
+  assert.equal(db.wins['F1#1'].carrier, 'F&G'); assert.doesNotMatch(r.line, /From now on/); assert.deepEqual(db.state.carrier_aliases, {})
+  await say('F2', '+1003', '2026-12-22T11:00:00', '$950 Fidelity\nsold')
+  assert.match(ui.at(-1)[1], /Needs a draft date and a carrier.*\nCarrier for \$950 AP: they wrote "Fidelity"\. Which one/)
+  assert.ok(db.state['confirm:F2'].open)
+}))
+test('deals saved under the old names move to the new one: card edited in place, amounts and boards untouched, once', () => withUI(async ui => {
+  const row = (id, carrier, ap) => { db.wins[id] = { id, msg: id, sender: '+1003', name: 'Leo T.', ap, carrier, draft: '2027-01-01', posted_at: new Date(ct('2026-12-21T11:04:00')).toISOString(), discord_state: 'posted', discord_message_id: 'm' + id } }
+  row('A#1', 'Instabrain', 1192); row('B#1', 'Ethos', 500); row('B#2', 'Fidelity Life', 245.4); row('C#1', 'F&G', 700)
+  db.state['confirm:A'] = { msg: 'A', deals: [{ ap: 1192, carrier: 'Instabrain', carrier_by: 'Nate' }] }
+  assert.equal(await renameCarriers(), 2); assert.equal(await renameCarriers(), 0)
+  assert.deepEqual(['A#1', 'B#1', 'B#2', 'C#1'].map(k => [db.wins[k].carrier, db.wins[k].ap]), [['Fidelity Life (InstaBrain)', 1192], ['Ethos', 500], ['Fidelity Life (InstaBrain)', 245.4], ['F&G', 700]])
+  const cards = calls.filter(c => c[0] === 'PATCH'); assert.deepEqual(cards.map(c => c[1].split('/').at(-1)), ['mA#1', 'mB#2'])
+  assert.ok(cards.every(c => JSON.stringify(c[2]).includes('Fidelity Life (InstaBrain)'))); assert.ok(!calls.some(c => c[0] !== 'PATCH'))
+  assert.equal(db.state['confirm:A'].deals[0].carrier, 'Fidelity Life (InstaBrain)'); assert.equal(ui.length, 0)
+}))
 test('an edit WhatsApp wouldn\'t open: leaders are told for a deal, nothing for chatter', () => withUI(async () => {
   await say('X1', '+1003', '2026-12-21T11:00:00', '$1190 Ethos 1/1'); calls = []
   await unreadEdit('X1'); await unreadEdit('nope')
   assert.equal(calls.length, 1); assert.match(calls[0][2].content, /Leo T\. edited a deal post.*\$1,190 AP · Ethos/)
 }))
-test('the two real posts: Leo $1,192 Instabrain, Selena Baltimore Life; questions close, boards follow, once', () => withUI(async ui => {
+test('the two real posts: Leo $1,192 InstaBrain, Selena Baltimore Life; questions close, boards follow, once', () => withUI(async ui => {
   const row = (msg, who, ap, draft, at) => { db.wins[msg + '#1'] = { id: msg + '#1', msg: msg + '#1', sender: who, name: NAMES[who], ap, carrier: null, draft, posted_at: new Date(at).toISOString(), discord_state: 'posted', discord_message_id: 'm' + msg }
     db.state['confirm:' + msg] = { msg, sender: who, sender_name: null, posted_at: new Date(at).toISOString(), name: NAMES[who], open: true, saved: true, log: [], head: 'Needs a carrier', discord: { channel: 'c', id: 'd' }, deals: [{ ap, carrier: null, draft }] } }
   row('LEO', '+1003', 1190, '2027-01-01', ct('2026-12-21T11:04:23')); row('SEL', '+1001', 1009.8, '2026-12-21', ct('2026-12-21T16:33:25'))
   db.state.p1227_fix = { go: true, posts: [{ msg: 'LEO', text: '$1192 insta WL\n01/01\nInbound' }, { msg: 'SEL', text: '$1,009.80\nBalt\nImm' }, { msg: 'GONE', text: '$1 x' }] }
   await runReports(ct('2026-12-21T21:00:00')); await fixPosts(); await correctBoards(ct('2026-12-21T21:01:00'))
   const [l, s] = [db.wins['LEO#1'], db.wins['SEL#1']]
-  assert.deepEqual([l.ap, l.carrier, l.draft], [1192, 'Instabrain', '2027-01-01']); assert.deepEqual([s.ap, s.carrier, s.draft], [1009.8, 'Baltimore Life', '2026-12-21'])
-  assert.deepEqual(ui.map(u => u[2]), [null, null]); assert.match(ui[0][1], /Read again from the post: \$1,192 AP · Instabrain/)
+  assert.deepEqual([l.ap, l.carrier, l.draft], [1192, 'Fidelity Life (InstaBrain)', '2027-01-01']); assert.deepEqual([s.ap, s.carrier, s.draft], [1009.8, 'Baltimore Life', '2026-12-21'])
+  assert.deepEqual(ui.map(u => u[2]), [null, null]); assert.match(ui[0][1], /Read again from the post: \$1,192 AP · Fidelity Life \(InstaBrain\)/)
   assert.ok(!db.state['confirm:LEO'].open && !db.state['confirm:SEL'].open)
   assert.deepEqual([db.state.p1227_fix.fixed, db.state.p1227_fix.skipped, db.state.p1227_fix.posts], [['LEO', 'SEL'], ['GONE'], undefined])
 }))

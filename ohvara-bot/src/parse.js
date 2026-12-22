@@ -6,7 +6,7 @@
 // BARE ("$1,440" with no AP or monthly word): opts.bare = 'ap' (default: it's the AP), 'monthly' (×12) or 'skip'.
 // A post that says "/mo", "monthly" or "a month" anywhere (and no AP word) makes its bare amounts monthly (×12).
 
-import { findCarrier } from './carriers.js'
+import { findCarrier, whichFidelity, emojiWords } from './carriers.js'
 
 export const PRODUCTS = [
   ['Final expense', /\b(final\s*expense|fex|f\.?e\.?|burial)\b/i],
@@ -30,8 +30,9 @@ const BEFORE_MONTHLY = /\b(monthly(\s*premium)?)\s*[:=-]?\s*$/i
 // "mo" counts right after the amount only ("$120 mo"); on its own it could be Missouri or MOO.
 const SAYS_MONTHLY = /\/\s*mo\b|\bmonthly\b|\b(a|per)\s+month\b/i
 
-function stripEmoji(s) {
-  return String(s || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ').replace(/\u{FE0F}|\u{200D}/gu, '')
+// Emoji out, except the ones that name a carrier (🧠, 🐮 and any a leader taught).
+function stripEmoji(s, aliases) {
+  return emojiWords(s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, e => (/[🧠🐮🐄]/u.test(e) || aliases?.[e] ? e : ' ')).replace(/\u{FE0F}|\u{200D}/gu, '')
 }
 
 function find(list, text) {
@@ -71,22 +72,25 @@ export function amounts(text, opts = {}) {
 
 // The deals in a post: [{ carrier, product, ap }] (0 to 10). opts.bare: see the top of the file.
 export function parseDeals(raw, opts = {}) {
-  const text = stripEmoji(raw).replace(/[ \t]+/g, ' ').trim()
+  const text = stripEmoji(raw, opts.aliases).replace(/[ \t]+/g, ' ').trim()
   if (!text) return []
   const hasDealSignal = DEAL_WORD.test(raw)
   if (RECAP.test(text) && !/\b(sold|closed)\b/i.test(text)) return []
   const found = amounts(text, opts)
   if (found.length === 0) return []
   const carrierIn = t => findCarrier(t, opts.aliases)?.name ?? null
+  // "Fidelity" alone could be two carriers: no carrier, and the word goes to the leaders
+  const unsure = (carrier, t) => { const raw = carrier ? null : whichFidelity(t, opts.aliases); return raw ? { raw } : {} }
   const anyCarrier = carrierIn(text)
   const anyProduct = find(PRODUCTS, text.replace(AMOUNT, m => m.replace(/\bmp\b/gi, '')))
   // a plain dollar amount alone (no AP/monthly word, no carrier, no deal word) is chatter: "who owes me $20"
   const strong = found.some(f => f.kind === 'ap' && /a\.?p|annual/i.test(text)) || found.some(f => f.kind === 'monthly')
-  if (!strong && !anyCarrier && !hasDealSignal) return []
+  const fidelity = !anyCarrier && whichFidelity(text, opts.aliases) && (anyProduct || /\d\s*\/\s*\d|\bimm\b/i.test(text))
+  if (!strong && !anyCarrier && !hasDealSignal && !fidelity) return []
 
   if (found.length === 1 || (found.length === 2 && Math.abs(found[0].ap - found[1].ap) < 1)) {
     // one deal ("$1,440 AP ($120/mo)" is one deal said two ways)
-    return [{ carrier: anyCarrier, product: anyProduct, ap: found[0].ap }]
+    return [{ carrier: anyCarrier, product: anyProduct, ap: found[0].ap, ...unsure(anyCarrier, text) }]
   }
 
   // More than one deal: cut the post at line breaks and "and" / "+" / "&" / ";" / ", ", then read each piece that holds
@@ -104,8 +108,9 @@ export function parseDeals(raw, opts = {}) {
       const back = text.slice(i === 0 ? a : inside[i - 1].end, f.index)
       const seg = inside.length === 1 ? text.slice(a, b) : fwd
       const noQ = s => s.replace(AMOUNT, m => m.replace(/\bmp\b/gi, ''))
+      const carrier = carrierIn(seg) || (inside.length > 1 ? carrierIn(back) : null)
       deals.push({
-        carrier: carrierIn(seg) || (inside.length > 1 ? carrierIn(back) : null),
+        carrier, ...unsure(carrier, seg),
         product: find(PRODUCTS, noQ(seg)) || (inside.length > 1 ? find(PRODUCTS, noQ(back)) : null),
         ap: f.ap,
       })
@@ -170,11 +175,12 @@ function totalAp(text) {
 // The simple rules (the backup when the AI isn't set up or fails).
 // → { status: 'approved' | 'not_approved' | 'none', deals: [{ ap, carrier, draft }] } (draft null = needs a leader)
 export function readPostRules(raw, opts = {}) {
-  const text = stripEmoji(raw).replace(/[ \t]+/g, ' ').trim()
+  const text = stripEmoji(raw, opts.aliases).replace(/[ \t]+/g, ' ').trim()
   if (!text) return { status: 'none', deals: [] }
   if (NOT_APPROVED.test(text)) return { status: 'not_approved', deals: [] }
   const tot = totalAp(text)
-  const found = tot ? [{ carrier: findCarrier(text, opts.aliases)?.name ?? null, ap: tot }] : parseDeals(raw, opts).map(({ carrier, ap }) => ({ carrier, ap }))
+  const which = tot && whichFidelity(text, opts.aliases)
+  const found = tot ? [{ carrier: findCarrier(text, opts.aliases)?.name ?? null, ap: tot, ...(which ? { raw: which } : {}) }] : parseDeals(raw, opts).map(({ product, ...d }) => d)
   if (!found.length) return { status: 'none', deals: [] }
   const draft = draftOf(text, opts.postedAt ?? Date.now())
   return { status: 'approved', deals: found.map(d => ({ ...d, draft })) }

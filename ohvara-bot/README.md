@@ -16,7 +16,8 @@ Agents post deals in the Saint Imperial WhatsApp group as they always do. This b
    `src/carriers.js`, the AI for the rest, never a guess: the word must be in the post). One it can't read still counts;
    #🤴-leaders-chat gets "Needs a carrier" (pick / type / leave blank, and Change carrier after), the #wins card is
    edited in place, and the agent's word is remembered (bot state `carrier_aliases`). No date and no carrier = one
-   message. A learned word is tried on every deal still missing a carrier, and the alerts it answers close themselves.
+   message. InstaBrain and Fidelity Life are one carrier, `Fidelity Life (InstaBrain)` (insta🧠, 🧠 next to an amount,
+   insta WL…); F&G is another one, and "Fidelity" alone is always asked. A learned word is tried on every deal still missing a carrier, and the alerts it answers close themselves.
 3. **Ohvara**: each deal becomes a team win on the Team page (matched to the agent by their verified cell; leaders link
    any other WhatsApp name once). A portal Sold for the same AP within 24 h counts once.
 4. **Discord**: posts `🎉 Roos S. · Mutual of Omaha · $1,440 AP · drafts Jan 3` to #🎉-wins. **Leaderboard (P1199)**:
