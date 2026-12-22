@@ -22,7 +22,7 @@ const ch = (kind, x = {}) => ({ kind, item: '', date: '', text: '', ...x })
 const up = (name, said, ...changes) => ['update_person', { name, said, changes }]
 const toolSaid = (call, n = 1) => JSON.parse(call.seen[n].messages.at(-1).content[0].content)
 
-test('the server’s copies are the same files', () => { for (const f of SHARED) assert.equal(readFileSync(`src/lib/${f}`, 'utf8'), readFileSync(`supabase/functions/_shared/${f}`, 'utf8'), `${f}: run npm run sync:athena`) })
+test('the server’s copies are the same files', () => { for (const f of SHARED) assert.equal(readFileSync(`src/lib/${f}`, 'utf8').replaceAll('\r', ''), readFileSync(`supabase/functions/_shared/${f}`, 'utf8').replaceAll('\r', ''), `${f}: run npm run sync:athena`) })
 
 test('told → saved → repeated back from the record, with the next question', async () => {
   const b = B(); const p = await say(b, 'curtis passed today, fingerprints thursday', ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'passed' }), ch('done', { item: 'fingerprints_booked', date: '2026-12-24' }))], 'Great news. Saved.'))
