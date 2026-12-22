@@ -3,6 +3,7 @@
 // only thing it saves is the words of posts that are deals already saved (kept 60 days like any other deal post).
 // Bot state 'p1227_history' { go, since?: 'YYYY-MM-DD' } → { done_at, pages, messages, checked, same, different, missing,
 // deleted, not_found, error? }. missing = reads as an approved deal but was never saved.
+import { proto, jidNormalizedUser } from '@whiskeysockets/baileys'
 import { rpc, TEAM } from './services.js'
 import { note, health } from './deals.js'
 import { readPost } from './ai.js'
@@ -14,13 +15,29 @@ const KEY = 'p1227_history'
 const PAGE = 50
 const MAX_PAGES = 40
 
+// Baileys addresses our own phone by its number; WhatsApp may refuse that ("bad-request") for an account it has moved to
+// a hidden id (lid). Then ask the same phone by its lid. Only ever sent to the bot's own phone.
+export async function askPhone(sock, count, key, at) {
+  try { return await sock.fetchMessageHistory(count, key, at) } catch (e) {
+    const lid = sock.authState?.creds?.me?.lid
+    if (!lid || !/bad-request/.test(e.message)) throw e
+    const T = proto.Message
+    return sock.relayMessage(jidNormalizedUser(lid), { protocolMessage: {
+      type: T.ProtocolMessage.Type.PEER_DATA_OPERATION_REQUEST_MESSAGE,
+      peerDataOperationRequestMessage: {
+        peerDataOperationRequestType: T.PeerDataOperationRequestType.HISTORY_SYNC_ON_DEMAND,
+        historySyncOnDemandRequest: { chatJid: key.remoteJid, oldestMsgFromMe: !!key.fromMe, oldestMsgId: key.id, oldestMsgTimestampMs: at, onDemandMsgCount: count } } } },
+    { additionalAttributes: { category: 'peer', push_priority: 'high_force' } })
+  }
+}
+
 // One page of messages older than `anchor`, from the bot's phone ([] when it doesn't answer).
 function page(wa, anchor, wait) {
   return new Promise((resolve, reject) => {
     const done = v => { clearTimeout(t); wa.onHistory = null; resolve(v) }
     const t = setTimeout(() => done([]), wait)
     wa.onHistory = list => done(list.filter(m => m?.key?.remoteJid === wa.group))
-    wa.sock.fetchMessageHistory(PAGE, anchor.key, anchor.at).catch(e => { clearTimeout(t); wa.onHistory = null; reject(e) })
+    askPhone(wa.sock, PAGE, anchor.key, anchor.at).catch(e => { clearTimeout(t); wa.onHistory = null; reject(e) })
   })
 }
 

@@ -68,7 +68,7 @@ const { handle, confirmUI, confirmDeal, confirmCarrier, recheckBlanks, learnedSo
 const { runReports, correctBoards, leaderboardNow } = await import('../src/leaders.js')
 const { loadAliases, findCarrier } = await import('../src/carriers.js')
 const { settleCarrier } = await import('../src/ai.js')
-const { settle, compare, checkHistory } = await import('../src/history.js')
+const { settle, compare, checkHistory, askPhone } = await import('../src/history.js')
 
 const say = (id, who, when, text, kind = 'post') => handle({ kind, id, text, at: ct(when) }, who, null)
 const boardEdits = () => calls.filter(c => c[0] === 'PATCH' && c[1].includes('/2/b/messages/'))
@@ -241,4 +241,12 @@ test('history edits apply whatever order they come in', async () => {
   const p = settle([{ key: { id: 'A' }, messageTimestamp: 5, message: { editedMessage: { message: { protocolMessage: { type: 14, key: { id: 'A' }, editedMessage: { conversation: '$5 new' } } } } } }])
   assert.equal(p.A.text, '$5 new')
   assert.equal((await compare({}, { Z: { name: 'x', wins: [{ ap: 1, posted_at: new Date().toISOString() }] } }, async () => [])).not_found.length, 1)
+})
+test('history: refused by number → the same phone is asked by its lid; any other error stands', async () => {
+  const sent = []; const sock = m => ({ authState: { creds: { me: { id: '1555:3@s.whatsapp.net', lid: '777:3@lid' } } }, fetchMessageHistory: async () => { throw new Error(m) }, relayMessage: async (...a) => { sent.push(a) } })
+  await askPhone(sock('bad-request'), 50, { remoteJid: 'g@g.us', id: 'Z', fromMe: false }, 5)
+  assert.equal(sent[0][0], '777@lid'); assert.equal(sent[0][2].additionalAttributes.category, 'peer')
+  const r = sent[0][1].protocolMessage.peerDataOperationRequestMessage.historySyncOnDemandRequest
+  assert.deepEqual([r.chatJid, r.oldestMsgId, r.oldestMsgTimestampMs, r.onDemandMsgCount], ['g@g.us', 'Z', 5, 50])
+  await assert.rejects(askPhone(sock('Connection Closed'), 50, { id: 'Z' }, 5), /Closed/); assert.equal(sent.length, 1)
 })
