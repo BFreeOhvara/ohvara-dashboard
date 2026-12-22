@@ -5,6 +5,9 @@ import { Select } from './Select'
 import { ago } from '../lib/team1120'
 import { STAGES, PICK_STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, logWords } from '../lib/recruit1210.js'
 import './team1210.css'
+import AddPerson from './AddPerson1223'
+import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1225'
+import { useLeaderLink } from './useLeaderLink1225'
 import { RecruitCallDrawer, RecruitHoursDrawer } from './RecruitCall1211'
 import { callForApp, needsTime, ownerLine, nextAction, callWhen } from '../lib/recruitCall1211.js'
 
@@ -27,6 +30,8 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   const [busy, setBusy] = useState('')
   const [rcOpen, setRcOpen] = useState(null)
   const [hours, setHours] = useState(false)
+  const ll = useLeaderLink(calls?.data?.leader ? api?.tracker : null) // P1225: my sign-up link (Team Leaders only)
+  const [mine, setMine] = useState(null) // 'link' | 'add'
   const d = rec.data
   if (!d) return <section className="fx-tile t59-sec" data-tab="recruit"><p className="tp-sub">{rec.error || 'Loading…'}</p></section>
   const apps = d.apps || []
@@ -43,8 +48,9 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   return (
     <section className="fx-tile t59-sec t1210" aria-labelledby="t1210-h" data-tab="recruit">
       <header className="fx-tile-h"><span className="tp-grow"><h2 id="t1210-h">Recruiting</h2>
-        <p>Everyone who applied on saintimperialgroup.com. Every Team Leader sees the same list and gets a ping for each new one.</p></span>
-        {calls?.data?.leader && <span className="rc11-head"><button type="button" className="fx-pillbtn" data-rc-hours onClick={() => setHours(true)}><Settings2 size={14} aria-hidden="true" />Your call hours</button></span>}</header>
+        <p>Everyone who applied on saintimperialgroup.com. Every Team Leader sees the same list and gets a ping for each new one. People who use your own link ping only you.</p></span>
+        {calls?.data?.leader && <span className="rc11-head"><LeaderLinkButton ll={ll} onOpen={() => setMine('link')} /><button type="button" className="fx-pillbtn" data-rc-hours onClick={() => setHours(true)}><Settings2 size={14} aria-hidden="true" />Your call hours</button></span>}</header>
+      <LeaderCallAsks ll={ll} real={real} onDone={() => Promise.all([rec.reload(), calls?.reload?.()])} />
 
       <PillTabs label="Stage" className="fx-ptabs t1210-stages" itemClass="fx-ptab" value={stage} onChange={setStage}
         items={FILTER_STAGES.map(([key, label]) => ({ key, label, ...(counts[key] ? { count: counts[key] } : null) }))} />
@@ -67,6 +73,9 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
               onNote={t => run(`n:${a.id}`, () => api.recruitUpdate(a.id, { note: t }), 'Note saved')}
               onInvite={() => run(`i:${a.id}`, () => api.recruitInvite(a.id), `Invite emailed to ${a.first}`)} />
           ))}</ul>}
+      <LeaderLinkSheet ll={ll} real={real} open={mine === 'link'} onClose={() => setMine(null)} onAdd={() => setMine('add')} />
+      {ll.link?.leader && <AddPerson open={mine === 'add'} busy={busy === 'add'} onClose={() => setMine(null)}
+        onAdd={async v => { await run('add', async () => { await api.tracker.add(v); setMine(null) }, `${v.name.split(' ')[0]} is on the Tracker`) }} />}
       {calls && <RecruitCallDrawer id={rcOpen} rc={calls} onClose={() => { setRcOpen(null); rec.reload() }} />}
       {calls?.data?.leader && <RecruitHoursDrawer open={hours} onClose={() => setHours(false)} rc={calls} />}
     </section>

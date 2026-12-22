@@ -1,0 +1,40 @@
+/* P1225 — a Team Leader's own sign-up link (LeaderLink1225.jsx). Tokens only (DESIGN.md). */
+.t25-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; flex: none; }
+.t23.is-phone > .t25-open { width: 100%; }
+.t25 { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* The code is as wide as the sheet lets it be, so it scans across a table. Always dark on white (appQr). */
+.t25-qr { position: relative; width: min(100%, 400px); aspect-ratio: 1; border-radius: 20px; overflow: hidden; border: 1px solid var(--ov-line); }
+.t25-qr img { display: block; width: 100%; height: 100%; }
+.t25-qr.is-off img { opacity: .12; }
+.t25-qr b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: var(--ov-hi); }
+.t25-wait { display: block; width: 100%; height: 100%; background: var(--ov-line); opacity: .5; }
+.t25-url { max-width: 100%; font-family: var(--font-mono); font-size: 15px; color: var(--ov-hi); overflow-wrap: anywhere; text-align: center; user-select: all; }
+.t25-acts { display: flex; gap: 8px; width: min(100%, 400px); }
+.t25-acts > button { flex: 1 1 0; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.t25-how { margin: 0; max-width: 42ch; font-size: 13.5px; line-height: 1.45; text-align: center; color: var(--ov-mute); }
+.t25-set { width: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--ov-line); }
+.t25-line { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.t25-line b { display: block; font-size: 14px; font-weight: 600; color: var(--ov-hi); }
+.t25-line small { font-size: 12.5px; color: var(--ov-mute); }
+.t25-text { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13.5px; font-weight: 600; color: var(--ov-mid); }
+.t25-text:hover { color: var(--ov-hi); }
+.t25-ask { display: flex; flex-wrap: wrap; gap: 8px; }
+.t25-ask p { flex-basis: 100%; margin: 0; font-size: 13.5px; color: var(--ov-mid); }
+
+.t25-asks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.t25-asks li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: 18px; background: var(--sh-f-apricot); color: var(--sh-fi-apricot); }
+.t25-asks li > svg { flex: none; }
+.t25-asks b { display: block; font-size: 14.5px; font-weight: 600; color: inherit; }
+.t25-asks small { font-size: 13px; color: inherit; }
+.t25-asks .tp-grow { flex: 1 1 220px; min-width: 0; }
+.t25-ask-b { display: flex; gap: 8px; }
+.t25-ask-b .ov-ghost { color: inherit; border-color: currentColor; }
+@media (max-width: 560px) { .t25-ask-b { flex: 1 1 100%; } .t25-ask-b > button { flex: 1 1 0; } }
+.t25-ask-b { align-items: stretch; }
+.t25-ask-b > button { height: 48px; }
+/* Recruiting's header holds two buttons now: on a phone they take their own row under the words. */
+@media (max-width: 760px) {
+  .t1210 > .fx-tile-h:has(.rc11-head) { flex-wrap: wrap; }
+  .t1210 > .fx-tile-h > .rc11-head { flex: 1 1 100%; display: flex; gap: 8px; }
+  .t1210 > .fx-tile-h > .rc11-head > button { flex: 1 1 0; min-height: 44px; justify-content: center; }
+}

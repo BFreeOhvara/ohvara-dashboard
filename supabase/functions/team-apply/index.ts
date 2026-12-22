@@ -8,6 +8,9 @@
 //     → { ok: true, book?: token, booked?: at }   P1211: book = their private link to pick a call time (recruit-call);
 //                      booked = they already have a call. Then: saved as a team application on our house team (migration 327, team_application_add), which
 //                      alerts every Team Leader (P1210) and every admin (bell + push + email). Over the limits: same answer, not saved.
+//   POST { action: 'link', link } → { ok: true, name, first, team } | { ok: false }   P1225: whose link is /join/<link>?
+//   POST { ...the form, link, course_start? (YYYY-MM-DD) } → { ok: true, invited: 'Nate' }   P1225: signed up with a leader's
+//                      link: no call to book, straight to that leader (migration 357). Link off or old → as the normal form.
 //     → { error } 400  a field is missing or wrong, or the Turnstile check failed
 // TURNSTILE_SECRET (already set for sign-up): every application must pass the Turnstile check.
 import { createClient } from 'npm:@supabase/supabase-js'
@@ -48,6 +51,19 @@ const deps: Deps = {
     const { data, error } = await db.rpc('recruit_book_token', { p_email: email })  // P1211 (migration 351)
     if (error) throw new Error(error.message)
     return data as { token?: string; booked?: boolean; at?: string }
+  },
+  async linkView(slug) {
+    const { data, error } = await db.rpc('leader_link_view', { p_slug: slug })  // P1225 (migration 357)
+    if (error) { console.error('[team-apply] link:', error.message); return { ok: false } }  // the normal form still works
+    return data as { ok: boolean; name?: string; first?: string; team?: string }
+  },
+  async linkApply(slug, a, courseStart) {
+    const { data, error } = await db.rpc('leader_link_apply', {
+      p_slug: slug, p_first: a.first, p_last: a.last, p_email: a.email, p_phone: a.phone, p_state: a.state,
+      p_licensed: a.licensed, p_years: a.years, p_note: a.note, p_path: a.path, p_course_start: courseStart,
+    })
+    if (error) throw new Error(error.message)
+    return data as { ok: boolean; link?: boolean; first?: string }
   },
   log: m => console.error('[team-apply]', m),
 }

@@ -98,6 +98,7 @@ function stepStatus(p, r, now) {
     }
     const n = daysSince(d.course_start, now)
     if (n == null) return S('none', 'No course start date yet')
+    if (n < 0) return S('on', `Course starts ${dayDate(d.course_start)}`)
     if (p.blocker?.note && n >= r.exam_watch) return S('watch', `Blocker: ${p.blocker.note}`, n)
     if (n >= r.exam_off) return S('off', r.exam_off === 14 ? 'Past week-2 cutoff, no exam' : `No exam booked, day ${n}`, n)
     if (n >= r.exam_watch) return S('watch', `No exam booked, day ${n}`, n)

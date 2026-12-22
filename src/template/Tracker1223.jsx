@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Search, Settings, Upload, UserPlus, Users, ChevronRight, ChevronDown, Phone, MessageSquare, Check, ExternalLink, StickyNote, History, ArrowRight, CalendarClock, X, RotateCcw } from 'lucide-react'
-import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from './kit'
+import { Avatar, Chip, Drawer, Empty, Switch, useNote } from './kit'
 import { Select } from './Select'
 import { timeOptions } from './selectOptions'
 import { ago, ap } from '../lib/team1120'
 import { STEPS, STATUS, stepWord, stepIndex, nextStep, filterRows, checklist, pathOf, daysSince, dayDate, shortDate, carrierState, waitingCarriers, wantsResult, failedExam, closeRateLow, withRules, dailyLine, CARRIERS } from '../lib/tracker1223.js'
 import TrackerImport from './TrackerImport1223'
+import AddPerson from './AddPerson1223'
+import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1225'
+import { useLeaderLink } from './useLeaderLink1225'
 import './tracker1223.css'
 
 // P1223 (Nate's idea, Dec 21) — the Agent Tracker: every agent on one page, On Track / Watch / Off Track, and the ONE
@@ -27,8 +30,9 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   const note = useNote()
   const [f, setF] = useState({ status: 'all', step: 'all', leader: 'all', q: '' })
   const [openId, setOpenId] = useState(null)
-  const [sheet, setSheet] = useState(null) // 'settings' | 'import' | 'training' | 'add'
+  const [sheet, setSheet] = useState(null) // 'settings' | 'import' | 'training' | 'add' | 'link'
   const [busy, setBusy] = useState(false)
+  const ll = useLeaderLink(tr.api) // P1225: my sign-up link (Team Leaders), and who came from one
   const d = tr.data
   if (!d) return <section className="fx-tile t59-sec" data-tab="tracker"><p className="tp-sub">{tr.error || 'Loading…'}</p></section>
   const rules = withRules(d.rules)
@@ -48,11 +52,14 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
       <header className="t23-h">
         <span className="tp-grow"><h2 id="t23-h">Tracker</h2>
           <p data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{old > rules.stale_import && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p></span>
+        {!phone && !admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} />}
         <button type="button" className="t23-ib" onClick={() => setSheet('add')} aria-label="Add a person" title="Add a person"><UserPlus size={18} aria-hidden="true" /></button>
         <button type="button" className="t23-ib" onClick={() => setSheet('training')} aria-label="Who came to training" title="Who came to training"><Users size={18} aria-hidden="true" /></button>
         {admin && <button type="button" className="t23-ib" onClick={() => setSheet('import')} aria-label="Update from a file" title="Update from a file"><Upload size={18} aria-hidden="true" /></button>}
         <button type="button" className="t23-ib" onClick={() => setSheet('settings')} aria-label="Tracker settings" title="Tracker settings"><Settings size={18} aria-hidden="true" /></button>
       </header>
+      {phone && !admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} />}
+      {!admin && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
 
       <div className="t23-counts" role="group" aria-label="Show">
         {COUNTS.map(k => (
@@ -73,7 +80,8 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
           : <ul className="t23-list">{rows.map(r => <Row key={r.id} r={r} onOpen={() => setOpenId(r.id)} />)}</ul>}
       {filtered && rows.length > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => setF({ status: 'all', step: 'all', leader: 'all', q: '' })}>Show everyone</button>}
 
-      <Person p={open} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
+      <Person p={open} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
+      {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <AddPerson open={sheet === 'add'} busy={busy} onClose={() => setSheet(null)} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the Tracker`)) setSheet(null) }} />
       <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} admin={admin} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
@@ -100,7 +108,7 @@ function Row({ r, onOpen }) {
 }
 
 // ── One person ─────────────────────────────────────────────────────────────────────────────────────────────────────
-function Person({ p, d, rules, busy, onClose, change }) {
+function Person({ p, from, d, rules, busy, onClose, change }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date, or 'retake'
   const [note, setNote] = useState('')
   const [more, setMore] = useState(null)
@@ -124,7 +132,7 @@ function Person({ p, d, rules, busy, onClose, change }) {
   </> : to ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
 
   return (
-    <Drawer open={!!p} onClose={onClose} title={p.name} sub={`${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}`} footer={foot}>
+    <Drawer open={!!p} onClose={onClose} title={p.name} sub={`${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}${from ? ` · ${from}` : ''}`} footer={foot}>
       <div className="t23-p" data-tracker-person={p.id}>
         <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>
         {tel ? <div className="t23-reach">
@@ -255,23 +263,6 @@ function Training({ open, rows, busy, onClose, onTick }) {
           const came = (r.training || []).includes(day)
           return <li key={r.id}><button type="button" role="checkbox" aria-checked={came} disabled={busy} onClick={() => onTick(r, !came, day)}><Avatar name={r.name} id={r.agent_id || r.id} /><span className="tp-grow">{r.name}</span><i aria-hidden="true">{came && <Check size={14} />}</i></button></li>
         })}</ul>}
-      </div>
-    </Drawer>
-  )
-}
-
-function AddPerson({ open, busy, onClose, onAdd }) {
-  const [v, setV] = useState({ name: '', phone: '', step: 'studying' })
-  const [was, setWas] = useState(open)
-  if (was !== open) { setWas(open); if (open) setV({ name: '', phone: '', step: 'studying' }) }
-  const ok = v.name.trim().length > 1
-  return (
-    <Drawer open={open} onClose={onClose} title="Add a person" sub="You’ll be the one handling them"
-      footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={() => onAdd({ ...v, name: v.name.trim(), phone: v.phone.trim() || null })}>Add to the Tracker</button>}>
-      <div className="t23-p">
-        <Field label="Name"><input value={v.name} maxLength={80} autoComplete="off" onChange={e => setV({ ...v, name: e.target.value })} /></Field>
-        <Field label="Phone (optional)"><input value={v.phone} inputMode="tel" maxLength={20} autoComplete="off" onChange={e => setV({ ...v, phone: e.target.value })} /></Field>
-        <div className="tp-field"><span>Where are they now?</span><Select label="Step" value={v.step} search={false} onChange={step => setV({ ...v, step })} options={STEPS.map(([value, label]) => ({ value, label }))} /></div>
       </div>
     </Drawer>
   )

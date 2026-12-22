@@ -53,7 +53,7 @@ Deno.test('sweep: only for pg_cron; sends reminders, gives back failures', async
   assertEquals((await handle(mk({}, { recruit_call_mail_take: due }).deps, { action: 'sweep' }, null)).status, 401)
   const { deps, calls, sent } = mk({ isCron: async () => true, send: async m => m.to !== 'fail@x.co' }, { recruit_call_mail_take: due })
   assertEquals((await handle(deps, { action: 'sweep' }, null)).body, { ok: true, due: 2, sent: 1 })
-  assertEquals(calls[1], ['recruit_call_mail_mark', { p_id: 'c2', p_kind: 'confirm', p_sent: false }])
+  assertEquals(calls[2], ['recruit_call_mail_mark', { p_id: 'c2', p_kind: 'confirm', p_sent: false }])
   void sent
 })
 
@@ -100,4 +100,17 @@ Deno.test('nudgeMail: plain words, no team → Saint Imperial Group', () => {
   const m = nudgeMail({ first: 'Jo', email: 'jo@example.com', token: T }, 'https://saintimperialgroup.com/')
   assertEquals(m.subject, 'One step left: pick your call time')
   assert(m.text.includes('Thanks for applying to Saint Imperial Group.'))
+})
+
+// P1225: a Team Leader already met them and canceled the call.
+Deno.test('sweep: canceled because they already met: one email, no link to pick another time', async () => {
+  const met = { data: [{ id: 'c9', kind: 'met', at: '2026-12-19T20:30:00Z', minutes: 15, tz: null, first: 'Dre', email: 'dre@x.co', token: T, team: 'Saint Imperial', leader: 'Nate' }], error: null }
+  const { deps, sent } = mk({ isCron: async () => true }, { recruit_call_mail_take: { data: [], error: null }, recruit_call_mail_cancels: met })
+  assertEquals((await handle(deps, { action: 'sweep' }, null)).body, { ok: true, due: 1, sent: 1 })
+  const m = (sent as { to: string; html: string; text: string; ics?: string }[])[0]
+  assertEquals(m.to, 'dre@x.co')
+  assert(m.text.includes('already met Nate') && !m.html.includes('/call?t=') && !!m.ics?.includes('METHOD:CANCEL'))
+  const down = mk({ isCron: async () => true, send: async () => false }, { recruit_call_mail_take: { data: [], error: null }, recruit_call_mail_cancels: met })
+  await handle(down.deps, { action: 'sweep' }, null)
+  assertEquals(down.calls.at(-1), ['recruit_call_mail_mark', { p_id: 'c9', p_kind: 'met', p_sent: false }])
 })

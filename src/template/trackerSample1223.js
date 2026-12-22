@@ -62,6 +62,15 @@ export const SAMPLE_TRACKER = {
     const at = new Date().toISOString()
     put({ people: [...get().people, { id: `t${Date.now()}`, name, phone, step, step_at: at, step_dates: { [step]: at }, dates: step === 'studying' ? { course_start: day(0) } : {}, done: {}, carriers: [], training: [], handler: get().me, handler_name: meName(), confirmed_at: at, confirmed_by: meName(), log: [{ at, by: meName(), kind: 'step', text: 'Added' }] }] })
   },
+  // P1225: the leader's own sign-up link; Nadia booked a call before she met her.
+  async link() { return { leader: true, slug: 'dana', on: true, uses: 3, asks: [{ id: 'lc1', name: 'Nadia Voss', at: new Date(`${day(1)}T14:30:00`).toISOString() }], sources: { t9: 'Dana’s link' }, ...get().link } },
+  async linkSet({ on = null, reset = false } = {}) {
+    await wait()
+    const l = await SAMPLE_TRACKER.link()
+    put({ link: { ...l, ...(reset ? { slug: `dana-${Math.random().toString(16).slice(2, 8)}`, on: true, uses: 0 } : null), ...(on == null ? null : { on }) } })
+    return SAMPLE_TRACKER.link()
+  },
+  async linkCall(id) { await wait(); const l = await SAMPLE_TRACKER.link(); put({ link: { ...l, asks: l.asks.filter(a => a.id !== id) } }); return SAMPLE_TRACKER.link() },
   async rules(patch) { await wait(); put({ rules: withRules({ ...get().rules, ...patch }) }) },
   // items: previewImport's fresh + changed. A sheet fills blanks; an export replaces what it owns.
   async importSave(kind, items) {

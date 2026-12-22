@@ -5,6 +5,7 @@
 //   book   → book or move the call; emails a confirmation with an .ics and the reschedule / cancel link
 //   cancel → cancel it; emails that it's canceled
 //   sweep  → (pg_cron only, x-ohvara-cron) the confirmations that didn't go out, and the 1-hour-before reminders
+//            + (P1225) "your call is canceled" to people a Team Leader has already met
 //   nudge  → (P1216) they closed the apply dialog on "pick your call time" without booking: one email with their link
 //            to pick a time (at most one a day per application; none if they have a call or the application is closed)
 // No texts: SMS reminders wait on Brayden's yes (A2P / consent).
@@ -87,6 +88,13 @@ export function cancelMail(c: Call, site: string): Mail {
   return { to: c.email, subject: 'Your call is canceled', html: page('Your call is canceled', lines, link, 'Pick a new time'), text: [...lines, link].join('\n\n'), ics: ics(c, link, new Date(), true) }
 }
 
+// P1225: a Team Leader already met them and canceled the call they'd booked. Nothing to pick, nothing to do.
+export function metMail(c: Call & { leader?: string | null }, site: string): Mail {
+  const when = whenText(c.at, c.tz), who = c.leader || 'Your Team Leader'
+  const lines = [`Hi ${c.first},`, `You've already met ${c.leader || 'your Team Leader'}, so your call on ${when} is canceled.`, `There's nothing you need to do. ${who} will take it from here.`]
+  return { to: c.email, subject: 'You\'re set: no call needed', html: page('No call needed', lines, null, null), text: lines.join('\n\n'), ics: ics(c, manageLink(site, c.token), new Date(), true) }
+}
+
 // P1216: they applied but closed the dialog before picking a time.
 export function nudgeMail(a: { first: string; email: string; token: string; team?: string | null }, site: string): Mail {
   const link = manageLink(site, a.token), team = a.team || 'Saint Imperial Group'
@@ -155,12 +163,14 @@ export async function handle(deps: Deps, b: Record<string, unknown>, ip: string 
 export async function sweep(deps: Deps) {
   const { data, error } = await deps.rpc('recruit_call_mail_take', {})
   if (error) { deps.log(`take: ${error.message}`); return { ok: false } }
-  const due = (Array.isArray(data) ? data : []) as (Call & { kind: 'confirm' | 'remind' })[]
+  const met = await deps.rpc('recruit_call_mail_cancels', {})  // P1225
+  if (met.error) deps.log(`cancels: ${met.error.message}`)
+  const due = [...(Array.isArray(data) ? data : []), ...(Array.isArray(met.data) ? met.data : [])] as (Call & { kind: 'confirm' | 'remind' | 'met'; leader?: string | null })[]
   let sent = 0
   for (const c of due) {
     let ok = false
     if (deps.send) {
-      try { ok = await deps.send(c.kind === 'remind' ? remindMail(c, deps.site) : confirmMail(c, deps.site)) }
+      try { ok = await deps.send(c.kind === 'met' ? metMail(c, deps.site) : c.kind === 'remind' ? remindMail(c, deps.site) : confirmMail(c, deps.site)) }
       catch (e) { deps.log(`sweep send: ${e instanceof Error ? e.message : String(e)}`) }
     }
     if (ok) sent++

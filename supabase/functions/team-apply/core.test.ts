@@ -54,3 +54,44 @@ Deno.test('P1211: a saved application hands back the booking link; a failure the
   const limited = mk({ overLimit: async b => b === 'team-apply-ip', bookToken: async () => ({ token: 'x'.repeat(64) }) })
   assertEquals((await handle(limited.deps, good, '1.2.3.4')).body, { ok: true })
 })
+
+// ── P1225: a Team Leader's own link ──
+const linked = (over: Partial<Deps> = {}) => {
+  const got: unknown[] = []
+  const m = mk({
+    linkView: async s => (s === 'nate' ? { ok: true, name: 'Nate Hester', first: 'Nate', team: 'Saint Imperial' } : { ok: false }),
+    linkApply: async (s, a, d) => { got.push([s, a.email, d]); return { ok: true, link: true, first: 'Nate' } },
+    bookToken: async () => ({ token: 't'.repeat(64) }), ...over,
+  })
+  return { ...m, got }
+}
+Deno.test('P1225: whose link is it (the name, and nothing for a bad one)', async () => {
+  const { deps } = linked({ verifyCaptcha: async () => false })
+  assertEquals((await handle(deps, { action: 'link', link: 'Nate' }, null)).body, { ok: true, name: 'Nate Hester', first: 'Nate', team: 'Saint Imperial' })
+  for (const link of ['old', '', 7, '../x', undefined]) assertEquals((await handle(deps, { action: 'link', link }, null)).body, { ok: false })
+})
+Deno.test('P1225: signed up with a live link: that leader gets them, no booking link comes back', async () => {
+  const { deps, got, added } = linked()
+  assertEquals((await handle(deps, { ...good, licensed: false, link: 'nate', course_start: '2027-01-04' }, '1.2.3.4')).body, { ok: true, invited: 'Nate' })
+  assertEquals(got, [['nate', 'jane@example.com', '2027-01-04']])
+  assertEquals(added.length, 0)
+  await handle(deps, { ...good, link: 'nate', course_start: '2027-01-04' }, null)
+  await handle(deps, { ...good, licensed: false, link: 'nate', course_start: '2027-02-31' }, null)
+  assertEquals(got.slice(1), [['nate', 'jane@example.com', null], ['nate', 'jane@example.com', null]])
+})
+Deno.test('P1225: a bad link, or one switched off while they typed, is the normal form', async () => {
+  const bad = linked()
+  assertEquals((await handle(bad.deps, { ...good, link: 'old' }, null)).body, { ok: true, book: 't'.repeat(64) })
+  assertEquals([bad.added.length, bad.got.length], [1, 0])
+  const off = linked({ linkApply: async () => ({ ok: false, link: false }) })
+  assertEquals((await handle(off.deps, { ...good, link: 'nate' }, null)).body, { ok: true, book: 't'.repeat(64) })
+  assertEquals(off.added.length, 1)
+})
+Deno.test('P1225: the bot check and the fields still count; over the limit they are told, not thanked', async () => {
+  const bot = linked({ verifyCaptcha: async () => false })
+  assertEquals((await handle(bot.deps, { ...good, link: 'nate' }, null)).status, 400)
+  assertEquals((await handle(linked().deps, { ...good, email: 'x', link: 'nate' }, null)).status, 400)
+  const full = linked({ overLimit: async b => b === 'team-apply-link-ip' })
+  assertEquals((await handle(full.deps, { ...good, link: 'nate' }, null)).status, 429)
+  assertEquals([bot.got.length, full.got.length, full.added.length], [0, 0, 0])
+})

@@ -13,6 +13,9 @@ export type Deps = {
   add: (a: App) => Promise<{ ok: boolean; again?: boolean }>
   // P1211: their private link to book the recruitment call (migration 351). booked = they already have one.
   bookToken?: (email: string) => Promise<{ token?: string; booked?: boolean; at?: string } | null>
+  // P1225: a Team Leader's own link (saintimperialgroup.com/join/nate, migration 357). null / link: false = not a live link.
+  linkView?: (slug: string) => Promise<{ ok: boolean; name?: string; first?: string; team?: string }>
+  linkApply?: (slug: string, a: App, courseStart: string | null) => Promise<{ ok: boolean; link?: boolean; first?: string }>
   log: (m: string) => void
 }
 export const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
@@ -53,7 +56,25 @@ export function utmOf(v: unknown): Record<string, string> {
   return out
 }
 
+// P1225: /join/<slug>, and the day an unlicensed recruit starts the course (a real day, or nothing).
+export const slugOf = (v: unknown): string | null => {
+  const s = typeof v === 'string' ? v.trim().toLowerCase() : ''
+  return s.length >= 2 && s.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) ? s : null
+}
+export const dayOf = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === v ? v : null
+}
+
 export async function handle(deps: Deps, body: Record<string, unknown>, ip: string | null) {
+  // P1225: the page opened on a leader's link: whose is it? Name only; not a live link → the page shows the normal form.
+  if (body.action === 'link') {
+    const slug = slugOf(body.link)
+    if (!slug || !deps.linkView || await deps.overLimit('team-apply-link', ip, 200, 3600)) return { status: 200, body: { ok: false } }
+    const v = await deps.linkView(slug)
+    return { status: 200, body: v.ok ? { ok: true, name: v.name, first: v.first, team: v.team } : { ok: false } }
+  }
   // Honeypot-free: Turnstile is the bot check. Bots that get past it hit the limits below and get the same "thanks".
   if (deps.verifyCaptcha) {
     const t = typeof body.turnstile === 'string' ? body.turnstile : ''
@@ -61,6 +82,17 @@ export async function handle(deps: Deps, body: Record<string, unknown>, ip: stri
   }
   const { app, error } = parse(body)
   if (!app) return { status: 400, body: { error } }
+  // P1225: from a leader's link → straight onto their list, no call to book. People signing up together share one wifi, so
+  // the limit is higher, and over it they're told (nobody is sent away thinking they're in). Link off or old → on we go,
+  // as the normal form: saved, then pick a call time.
+  const slug = slugOf(body.link)
+  if (slug && deps.linkApply && (await deps.linkView?.(slug))?.ok) {
+    if (await deps.overLimit('team-apply-link-ip', ip, 40, 3600) || await deps.overLimit('team-apply-link-slug', slug, 100, 86400)) {
+      return { status: 429, body: { error: 'Too many sign-ups at once. Wait a few minutes and try again.' } }
+    }
+    const r = await deps.linkApply(slug, app, app.licensed ? null : dayOf(body.course_start))
+    if (r.ok) return { status: 200, body: { ok: true, invited: r.first ?? true } }
+  }
   if (await deps.overLimit('team-apply-ip', ip, 5, 3600)) return { status: 200, body: { ok: true } }
   if (await deps.overLimit('team-apply-email', app.email, 3, 86400)) return { status: 200, body: { ok: true } }
   const r = await deps.add(app)
