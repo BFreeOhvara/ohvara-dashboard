@@ -85,6 +85,33 @@ test('“he” and “she” in her reply become the name; the chat’s own pers
   assert.match(c, /it isn't clear who it means/); assert.match(c, /save what they said before \("marcus is at 75%"\)/)
   assert.match(contextFor({ me: 'L1', leaders: LEADERS, people: P, now: NOW, tz: TZ, history: [H('you', 'curtis passed'), H('athena', 'Saved.')] }), /just about Curtis Yates, nobody else/)
 })
+test('several people and a “he”: only what is said before it counts (the NPN that went on the wrong person)', async () => {
+  const t = 'curtis passed and terrence did his prints. he also got his npn'; const b = B()
+  await say(b, t, ai([up('Terrence Hall', 'terrence', ch('done', { item: 'npn_issued', words: 'terrence did his prints. he also got his npn' }))], 'Who got the NPN, Curtis or Terrence?')); assert.equal(Object.keys(b.S.actions).length, 0)
+  const c = B(); await say(c, t, ai([up('Terrence Hall', 'terrence', ch('done', { item: 'npn_issued', words: 'terrence did his prints' }))], 'Who?')); assert.equal(Object.keys(c.S.actions).length, 0, 'the wrong words behind it')
+  const d = B(); await say(d, t, ai([up('Terrence Hall', 'terrence', ch('done', { item: 'fingerprints_done', words: 'terrence did his prints. he also got his npn' }))], 'Saved.')); assert.equal(Object.keys(d.S.actions).length, 1)
+  const z = 'zyrie told me tasha is still stuck on her id, she needs a week'; const e = B(); await say(e, z, ai([up('Tasha Greene', 'tasha', ch('blocker', { text: 'Still stuck on ID', words: 'tasha is still stuck on her id' }))], 'Saved.')); assert.equal(Object.keys(e.S.actions).length, 1)
+  const h = B(); await say(h, 'talked to malik and hector, hes waiting on corebridge', ai([up('Hector Ruiz', 'hector', ch('note', { text: 'Waiting on Corebridge', words: 'talked to malik and hector' }))], [up('Hector Ruiz', 'hector', ch('note', { text: 'Waiting on Corebridge', words: 'hector, hes waiting on corebridge' }))], 'Which one?')); assert.equal(Object.keys(h.S.actions).length, 0)
+})
+test('an answer to a check-in is held to the same rule, and only the right box is ticked', async () => {
+  const b = B(); await say(b, 'kevin and curtis tested today, he passed', ai([['answer_checkin', { question: 'q1', said: 'curtis', words: 'curtis tested today, he passed', answer: 'passed', date: '', text: '' }]], 'Who passed?')); assert.equal(Object.keys(b.S.actions).length, 0)
+  const c = B(); const call = ai([up('Sofia Ramirez', 'sofia', ch('done', { item: 'state_proof', words: 'sofia got her license' }))], [up('Sofia Ramirez', 'sofia', ch('done', { item: 'license', words: 'sofia got her license' }))], 'Saved.'); await say(c, 'sofia got her license', call)
+  assert.ok(!c.of('Sofia Ramirez').done.state_proof); assert.equal(Object.keys(c.S.actions).length, 1); assert.equal(toolSaid(call, 2).person, 'Sofia Ramirez')
+  const h = B(); await say(h, 'terrence finished his prints and hector is done with his, both good to go', ai([up('Hector Ruiz', 'hector', ch('done', { item: 'fingerprints_done', words: 'hector is done with his, both good to go' }))], 'Saved.')); assert.equal(Object.keys(h.S.actions).length, 1)
+  const d = B(); await say(d, 'curtis didnt pass. retake is on the 30th', ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed', words: 'curtis didnt pass' }), ch('done', { item: 'exam_booked', date: '2026-12-30', words: 'retake is on the 30th' }))], [['answer_checkin', { question: 'q1', said: 'curtis', words: 'curtis didnt pass', answer: 'failed', date: '', text: '' }]], 'Saved.'))
+  assert.equal(d.of('Curtis Yates').dates.retake_at, '2026-12-30', 'the same result said twice doesn’t wipe the retake')
+})
+test('“the second one”: the order she asked in, never a guess', () => {
+  const q = (text, ...cards) => ({ history: [H('you', 'marcus failed'), H('athena', text, ...cards)] }); const pick = (...n) => ({ type: 'pick', options: n.map(name => ({ name })) })
+  assert.equal(mean('the second one', 'Marcus Bell', 'the second one', [], q('Which Marcus, Reed or Bell?', pick('Marcus Reed', 'Marcus Bell'))), 'Marcus Bell'); assert.equal(mean('the first one', 'Marcus Reed', '', [], q('Which Marcus passed: Marcus Reed or Marcus Bell?')), 'Marcus Reed')
+  assert.equal(mean('the second one', 'Marcus Reed', '', [], q('Which Marcus, Reed or Bell?')), 'ASK'); assert.equal(mean('the second one', 'Marcus Bell', '', [], q('Which Marcus, Bell or Reed?', pick('Marcus Reed', 'Marcus Bell'))), 'ASK', 'card and words disagree'); assert.equal(mean('the second one', 'Marcus Bell', '', []), 'ASK')
+})
+test('a day in the wrong year is refused; percents, carriers and blockers don’t end up as notes', async () => {
+  const b = B(); const c = ai([up('Marcus Bell', 'marcus bell', ch('done', { item: 'exam_booked', date: '2026-01-04T10:00' }))], [up('Marcus Bell', 'marcus bell', ch('done', { item: 'exam_booked', date: '2027-01-04T10:00' }))], 'Saved.'); await say(b, 'marcus bell booked for jan 4 10am', c)
+  assert.equal(b.of('Marcus Bell').dates.exam_at, '2027-01-04T10:00'); assert.equal(Object.keys(b.S.actions).length, 1)
+  for (const text of ['Course about 60% done', 'Approved with Americo', 'Stuck: ID expired']) { const n = B(); await say(n, 'zyrie: a note', ai([up('Zyrie Banks', 'zyrie', ch('note', { text }))], 'One more.')); assert.equal(Object.keys(n.S.actions).length, 0, text) }
+  const twice = B(); const note = up('Zyrie Banks', 'zyrie', ch('note', { text: 'Stuck on nights' })); await say(twice, 'zyrie: a note', ai([note], [note], 'Saved.')); assert.equal(Object.keys(twice.S.actions).length, 1, 'the AI may insist')
+})
 test('a saved note says so, and the same note isn’t saved twice', async () => {
   const b = B(); const note = up('Renee Castillo', 'renee', ch('note', { text: 'Evenings only' })); const call = ai([note], [note], 'Saved.'); await say(b, 'note for renee: evenings only', call)
   const out = toolSaid(call); assert.equal(out.ok, true); assert.deepEqual(out.saved, ['Note: Evenings only']); assert.equal(Object.keys(b.S.actions).length, 1)
@@ -97,7 +124,7 @@ test('days are counted where the leader is, not on the server’s clock', () => 
 test('the scorer catches a save on the wrong person', async () => {
   const bad = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed' }))], 'Saved.') }); assert.ok(bad.wrong)
   const good = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'passed' }))], 'Great news. Saved.') }); assert.equal(good.miss, null)
-  assert.equal(EVERY.length, 84); assert.equal(NEW_CASES.length, 30)
+  assert.equal(EVERY.length, 100); assert.equal(NEW_CASES.length, 30)
 })
 test('names: typos, first names, accents, swapped letters', () => {
   const P = team(NOW); const n = s => whoIs(s, P).map(p => p.name)

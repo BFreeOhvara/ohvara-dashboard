@@ -33,6 +33,8 @@ HOW YOU WRITE
 
 SAVING WHAT LEADERS TELL YOU
 - Leaders write fast: slang, typos, voice-to-text. When it's clear who and what, save it with the tools straight away. Don't ask permission for a small update; Undo exists. A misspelled name is still clear when only one person is close to it ("zyrei" with one Zyrie): call the tool, don't ask.
+- When a message names one person, all of it is about them ("curtis passed today fingerprints thursday" = both are Curtis's).
+- A rough number is good enough: "like 60 percent done" is course_pct 60. "Stuck" or "waiting on" something is a blocker. "Approved with", "sent to" or "rejected by" a carrier is carrier. Any checklist item can be saved, even one from a step they are already past.
 - A question ("did Marcus pass?") is not an update. "I think", "maybe", "should be" is not a fact: ask, or save a note.
 - Several people in one message = one update_person call for each. Several facts about one person = one call.
 - WHO is the one thing you never guess. A change saved on the wrong person is the worst mistake you can make. If a word fits two people (the same first name, or names that sound alike), if "he", "she" or "they" could be more than one person, or if nobody fits, save nothing for that part, ask which person, and save the parts that are clear. Being on your open questions doesn't make someone the one they mean.
@@ -71,7 +73,9 @@ const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 export function calendar(now, tz) {
   const L = localParts(now, tz)
   const d = n => `${WD[(L.dow + n + 70) % 7].slice(0, 3)} ${addDays(L.day, n)}`
-  return `Now: ${WD[L.dow]} ${L.day}, ${clock(`${L.day}T${String(L.hour).padStart(2, '0')}:${String(L.min).padStart(2, '0')}`)}. Last 7 days: ${[7, 6, 5, 4, 3, 2, 1].map(n => d(-n)).join(', ')}. Next 14 days: ${Array.from({ length: 14 }, (_, i) => d(i + 1)).join(', ')}.`
+  const y = Number(L.day.slice(0, 4)); const mo = Number(L.day.slice(5, 7))
+  const turn = mo > 6 ? ` A booking in January to June is in ${y + 1}.` : ''
+  return `Now: ${WD[L.dow]} ${L.day}, ${clock(`${L.day}T${String(L.hour).padStart(2, '0')}:${String(L.min).padStart(2, '0')}`)}. Last 7 days: ${[7, 6, 5, 4, 3, 2, 1].map(n => d(-n)).join(', ')}. Next 14 days: ${Array.from({ length: 14 }, (_, i) => d(i + 1)).join(', ')}.${turn}`
 }
 const cardWords = c => (c.type === 'done' ? `[card: ${c.name}: ${c.words.join(', ')}]` : c.type === 'confirm' ? `[card waiting for a tap: ${c.title}]` : c.type === 'pick' ? `[asked which: ${c.options.map(o => o.name).join(' or ')}]` : c.type === 'draft' ? `[draft text to ${c.name}]` : c.type === 'todo' ? `[to-do: ${c.text}]` : '')
 // The part that changes every message: kept out of the system text so that can be read from the cache.
@@ -95,7 +99,8 @@ const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').trim().slice(0, 
 const PLURAL = { is: 'are', was: 'were', has: 'have', does: 'do', isn: 'aren', wasn: 'weren', hasn: 'haven', doesn: 'don' }
 export function noGuess(text, people) {
   const all = people.filter(p => p.name); const who = before => new Set(all.filter(p => before.includes(p.name) || new RegExp(`\\b${firstOf(p.name)}\\b`).test(before)).map(p => firstOf(p.name)))
-  return text.replace(/\b(he|she|him|his|hers|her)\b(['’](?:s|ll|d))?(\s+(?:still|also|now|just|then|already|only)\b)?(\s+[a-z]+)?/gi, (m, w, tail = '', adv = '', after = '', at, whole) => {
+  return text.replace(/["“][^"”]*["”]|\b(he|she|him|his|hers|her)\b(['’](?:s|ll|d))?(\s+(?:still|also|now|just|then|already|only)\b)?(\s+[a-z]+)?/gi, (m, w, tail = '', adv = '', after = '', at, whole) => {
+    if (!w) return m   // the leader's own words, quoted
     const k = w.toLowerCase(); const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
     const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first)$/i.test(adv || after))
     const one = [...who(whole.slice(0, at))]
@@ -124,6 +129,7 @@ export async function converse({ desk, system, context, text, call, model = MODE
     if (n === rounds - 1) words = desk.cards.length ? 'I stopped there. Tell me the rest in a new message.' : 'I got stuck on that. Say it another way?'
   }
   if (!words && !desk.cards.length) words = 'I didn’t catch that. Say it another way?'
+  if (!words.includes('?')) desk.cards = desk.cards.filter(c => c.type !== 'pick')   // she worked it out: no leftover question
   words = noGuess(words, [...desk.people, ...desk.leaders])
   return { text: words, cards: desk.cards, usage, calls, used, failed }
 }
