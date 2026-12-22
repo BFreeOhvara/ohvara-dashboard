@@ -12,6 +12,7 @@ import { AgencyDueBanner } from '../Agency1131'
 import { DialerUsageBanner } from '../Dialer'
 import { useShowsOutreach } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
+import { AthenaFab, AthenaHost } from '../Athena1224' // P1224
 import { useAccount } from '../kit'
 import { useNavKeys, useProducts } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -281,6 +282,8 @@ function Frame() {
           })}
         </nav>
 
+        {!body && !notif && <AthenaFab low={hideBar} />}
+        <AthenaHost />
         <ResultSheet lead={marking} onClose={() => setMarking(null)} />
         <ResultSheet lead={sold} start="sold" onClose={() => setSold(null)} />
         <FollowPicker lead={follow} onClose={() => setFollow(null)} />

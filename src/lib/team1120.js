@@ -1,4 +1,5 @@
 import { logWords } from './recruit1210.js'
+import { withCfg, withPrefs } from './athena1224.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
 // client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
 // Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
@@ -19,7 +20,42 @@ async function rpc(db, fn, args) {
   return data
 }
 
+// P1224: something Athena did may have moved someone on the Tracker: an open Tracker reads itself again.
+export const TRACKER_MOVED = 'ohvara:tracker-moved'
+const moved = v => { globalThis.window?.dispatchEvent(new Event(TRACKER_MOVED)); return v }
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+// A question asked twice shows its buttons once, on the newest message.
+export function lastAsk(messages) {
+  const seen = new Set()
+  const first = c => { if (c.type !== 'ask') return true; if (seen.has(c.ask_id)) return false; seen.add(c.ask_id); return true }
+  return [...messages].reverse().map(m => ({ ...m, cards: (m.cards || []).filter(first) })).filter(m => m.text || m.cards.length).reverse()
+}
+const athenaApi = db => ({
+  home: async () => {
+    const d = await rpc(db, 'team_ai_home', { p_tz: zone() })
+    return d?.on ? { ...d, cfg: withCfg(d.cfg), prefs: withPrefs(d.prefs), messages: lastAsk(d.messages || []) } : d
+  },
+  say: text => invoke(db, 'team-ai', { action: 'say', text, tz: zone() }).then(moved),
+  answer: (id, picks, x = {}) => invoke(db, 'team-ai', { action: 'answer', ask_id: id, picks, ...(x.text ? { text: x.text } : {}) }).then(moved),
+  undo: id => rpc(db, 'team_ai_undo', { p_action: id }).then(moved),
+  confirm: (id, yes) => rpc(db, 'team_ai_confirm', { p_action: id, p_yes: yes === true }).then(moved),
+  todoDone: (id, on) => rpc(db, 'team_ai_todo_done', { p_id: id, p_on: on === true }),
+  prefs: p => rpc(db, 'team_ai_prefs_set', { p }),
+  // admins: { on, cap (cents a month), cfg: { name, ... } }
+  settings: p => rpc(db, 'team_ai_settings', { p }),
+  // a check-in may arrive while the portal is open
+  watch: f => {
+    const w = globalThis.window
+    if (!w) return () => {}
+    const see = () => { if (w.document.visibilityState === 'visible') f() }
+    const t = w.setInterval(see, 180000)
+    w.document.addEventListener('visibilitychange', see)
+    return () => { w.clearInterval(t); w.document.removeEventListener('visibilitychange', see) }
+  },
+})
+
 export const teamApi = db => ({
+  athena: athenaApi(db),
   mine: () => rpc(db, 'my_team'),
   requestJoin: teamId => rpc(db, 'team_request_join', teamId ? { p_team: teamId } : {}),
   cancelRequest: () => rpc(db, 'team_request_cancel'),

@@ -9,6 +9,9 @@ import TrackerImport from './TrackerImport1223'
 import AddPerson from './AddPerson1223'
 import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1225'
 import { useLeaderLink } from './useLeaderLink1225'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useAthena } from './useAthena1224'
+import AthenaAdmin from './AthenaAdmin1224'
 import './tracker1223.css'
 
 // P1223 (Nate's idea, Dec 21) — the Agent Tracker: every agent on one page, On Track / Watch / Off Track, and the ONE
@@ -29,7 +32,13 @@ const firstOf = n => String(n || '').split(' ')[0]
 export default function Tracker({ tr, real = false, phone = false, admin = false }) {
   const note = useNote()
   const [f, setF] = useState({ status: 'all', step: 'all', leader: 'all', q: '' })
-  const [openId, setOpenId] = useState(null)
+  // P1224: a name in Athena's chat opens the person here (?person=); closing drops it from the address
+  const loc = useLocation(); const nav = useNavigate()
+  const asked = new URLSearchParams(loc.search).get('person')
+  const [picked, setPicked] = useState(null)
+  const openId = picked || asked
+  const setOpenId = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
+  const unconfirmed = useAthena().data?.unconfirmed || {}
   const [sheet, setSheet] = useState(null) // 'settings' | 'import' | 'training' | 'add' | 'link'
   const [busy, setBusy] = useState(false)
   const ll = useLeaderLink(tr.api) // P1225: my sign-up link (Team Leaders), and who came from one
@@ -77,27 +86,27 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
 
       {tr.rows.length === 0 ? <Empty title="Nobody here yet" sub="People show up from Recruiting, or tap Add a person." />
         : rows.length === 0 ? <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />
-          : <ul className="t23-list">{rows.map(r => <Row key={r.id} r={r} onOpen={() => setOpenId(r.id)} />)}</ul>}
+          : <ul className="t23-list">{rows.map(r => <Row key={r.id} r={r} quiet={!!unconfirmed[r.id]} onOpen={() => setOpenId(r.id)} />)}</ul>}
       {filtered && rows.length > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => setF({ status: 'all', step: 'all', leader: 'all', q: '' })}>Show everyone</button>}
 
       <Person p={open} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
       {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <AddPerson open={sheet === 'add'} busy={busy} onClose={() => setSheet(null)} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the Tracker`)) setSheet(null) }} />
-      <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} admin={admin} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
+      <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
       {admin && <TrackerImport open={sheet === 'import'} people={d.people} leaders={d.leaders} busy={busy} onClose={() => setSheet(null)} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
     </section>
   )
 }
 
-function Row({ r, onOpen }) {
+function Row({ r, quiet, onOpen }) {
   const week = r.sales?.week?.ap || 0
   const showNext = r.next && !r.reason.includes(r.next.text)
   return (
     <li>
       <button type="button" className={`t23-row is-${r.status}`} onClick={onOpen} data-person={r.id} data-status={r.status} aria-label={`${r.name}, ${STATUS[r.status].word}: ${r.reason}`}>
         <Avatar name={r.name} id={r.agent_id || r.id} />
-        <span className="t23-who"><b>{r.name}</b><small>{stepWord(r.step)}</small></span>
+        <span className="t23-who"><b>{r.name}</b><small>{stepWord(r.step)}{quiet && <em className="t23-quiet" title="Nobody answered Athena about them"> · Unconfirmed</em>}</small></span>
         <span className="t23-why"><i aria-hidden="true" />{r.reason}</span>
         <span className="t23-next">{showNext && <><CalendarClock size={12} aria-hidden="true" />{r.next.text}</>}</span>
         <span className="t23-ap">{week > 0 ? <><b className="tp-money">{ap(week)}</b><small>this week</small></> : r.step === 'selling' ? <><b className="tp-money is-zero">$0</b><small>this week</small></> : null}</span>
@@ -274,7 +283,7 @@ const NUM = [
   ['Selling, no deal', 'days since the last one', 'deal_watch', 'deal_off'],
 ]
 const PICK_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
-function Rules({ open, rules, rows, admin, busy, onClose, onSave }) {
+function Rules({ open, rules, rows, admin, real, busy, onClose, onSave }) {
   const [v, setV] = useState(rules)
   const set = p => setV(x => ({ ...x, ...p }))
   const flip = (k, x) => set({ [k]: v[k].includes(x) ? v[k].filter(y => y !== x) : [...v[k], x] })
@@ -303,6 +312,7 @@ function Rules({ open, rules, rows, admin, busy, onClose, onSave }) {
         {admin && <section className="t23-sec"><h3>Discord</h3>
           <div className="t23-rule"><span className="tp-grow"><b>One daily line in leaders-chat</b><small>{line ? `“${line}” with a link here` : 'Nothing to say today, so nothing would post'}. Agents never get a message.</small></span>
             <Switch on={v.discord_daily} onChange={x => set({ discord_daily: x })} label="One daily line in leaders-chat" /></div></section>}
+        {admin && <AthenaAdmin real={real} />}
       </div>
     </Drawer>
   )
