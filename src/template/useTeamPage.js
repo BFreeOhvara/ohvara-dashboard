@@ -10,6 +10,7 @@ import { useAgency } from './useAgency'
 import { showsTeamTab } from '../lib/team1120'
 import { isTeamMember } from '../lib/team1183.js'
 import { isOn } from '../lib/agency1131.js'
+import { SAMPLE_TRACKER } from './trackerSample1223.js'
 
 const at = n => new Date(Date.now() - n * 3600000).toISOString()
 // P1169: the sample team's AP by day (last 30) and by month (last 12), for the header's sparkline.
@@ -72,6 +73,7 @@ const set = patch => { sample = { ...state(), ...patch }; emit() }
 const wait = () => new Promise(r => setTimeout(r, 300))
 
 export const SAMPLE_TEAM_API = {
+  tracker: SAMPLE_TRACKER, // P1223
   async invites() { return state().invites },
   async invite(channel, to) {
     await wait()

@@ -1,0 +1,81 @@
+// P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
+import { DEFAULT_RULES, applyChange, withRules } from '../lib/tracker1223.js'
+
+const pad = n => String(n).padStart(2, '0')
+const day = (n, t = '') => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${t && `T${t}`}` }
+const back = n => new Date(Date.now() - n * 86400000).toISOString()
+const LEADERS = [{ id: 's-own', name: 'Dana Whitfield' }, { id: 's-marcus', name: 'Marcus Taylor' }]
+const LEAD_STATES = DEFAULT_RULES.states
+const car = (...list) => list.map(([name, status, ago]) => ({ name, status, at: ago == null ? null : day(-ago) }))
+const by = 'Marcus Taylor'
+const mark = (keys, n) => Object.fromEntries(keys.map(k => [k, { at: back(n), by }]))
+const FULL = car(['Americo', 'Completed', 60], ['Corebridge', 'Completed', 58], ['Foresters', 'Completed', 55], ['Mutual of Omaha', 'Partial', 60])
+
+// id, name, step, days in step, handler, the rest
+const PEOPLE = [
+  ['t1', 'Tasha Greene', 'studying', 17, 's-marcus', { course_pct: 35, dates: { course_start: day(-17) } }],
+  ['t2', 'Malik Osborne', 'contracting', 21, 's-own', { npn: '20010002', program: 'Spark', states: LEAD_STATES.slice(0, 7), dates: { eterna_at: day(-21), npn_at: day(-24) }, carriers: car(['Mutual of Omaha', 'Partial', 18], ['TransAmerica', 'Sent to Carrier', 16], ['Corebridge', 'Completed', 12], ['Ethos', 'Not Started'], ['Foresters', 'Not Started'], ['North American', 'Rejected', 10]) }],
+  ['t3', 'Renee Castillo', 'selling', 64, 's-marcus', { npn: '20010003', program: 'Spark', states: LEAD_STATES.slice(0, 14), carriers: FULL, dates: { live_at: day(-60) }, stats: { close: 11, calls: 72, m3: 71 }, sales: { week: { ap: 0, deals: 0 }, month: { ap: 1880, deals: 2 }, last: back(15) } }],
+  ['t4', 'Owen Pratt', 'studying', 12, 's-own', { course_pct: 60, dates: { course_start: day(-12) } }],
+  ['t5', 'Bianca Flores', 'studying', 15, 's-marcus', { course_pct: 90, dates: { course_start: day(-15) }, blocker: { note: 'no test dates near her until January', at: back(2), by } }],
+  ['t6', 'Curtis Yates', 'exam', 6, null, { course_pct: 100, dates: { course_start: day(-20), exam_at: day(-1, '14:00') } }],
+  ['t7', 'Imani Brooks', 'contracting', 9, 's-own', { npn: '20010007', program: 'Limitless', states: LEAD_STATES.slice(0, 11), dates: { eterna_at: day(-9), npn_at: day(-11) }, carriers: car(['Americo', 'Completed', 6], ['Ethos', 'Sent to Producer', 8], ['Foresters', 'Sent to Carrier', 4]) }],
+  ['t8', 'Derek Lawson', 'selling', 40, 's-marcus', { npn: '20010008', program: 'Spark', states: LEAD_STATES.slice(0, 12), carriers: FULL, dates: { live_at: day(-38) }, stats: { close: 9, calls: 54, m3: 80 }, sales: { week: { ap: 1140, deals: 1 }, month: { ap: 4260, deals: 4 }, last: back(1) } }],
+  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { course_pct: 20, dates: { course_start: day(-4) } }],
+  ['t10', 'Peter Nolan', 'exam', 3, 's-marcus', { course_pct: 100, dates: { course_start: day(-9), exam_at: day(8, '10:30') } }],
+  ['t11', 'Sofia Ramirez', 'passed', 1, 's-own', { dates: { course_start: day(-16), exam_at: day(-1, '09:00'), exam_result: 'passed', fingerprints_at: day(3) }, done: mark(['exam_passed', 'fingerprints_booked'], 1) }],
+  ['t12', 'Terrence Hall', 'npn', 5, null, { dates: { npn_applied_at: day(-5), license_at: day(-5) }, done: mark(['fingerprints_done'], 3) }],
+  ['t13', 'Grace Kim', 'academy', 6, 's-marcus', { npn: '20010013', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL.slice(0, 3), dates: { eterna_at: day(-18), npn_at: day(-20) }, done: mark(['state_proof', 'prework', 'expectations'], 3), training: [day(-3), day(-4), day(-5)] }],
+  ['t14', 'Victor Andrade', 'signoff', 3, 's-own', { npn: '20010014', program: 'Spark', states: LEAD_STATES.slice(0, 15), carriers: FULL, dates: { orientation_at: day(7) }, done: mark(['crm', 'state_proof'], 1), training: [day(-3), day(-4), day(-5), day(-6)] }],
+  ['t15', 'Vanessa Park', 'selling', 90, 's-marcus', { npn: '20010015', program: 'Spark', states: LEAD_STATES, carriers: FULL, dates: { live_at: day(-88) }, stats: { close: 18, calls: 140, m3: 84 }, sales: { week: { ap: 5567, deals: 3 }, month: { ap: 14820, deals: 11 }, last: back(0.2) } }],
+  ['t16', 'Caleb Turner', 'selling', 33, 's-own', { npn: '20010016', program: 'Spark', states: LEAD_STATES.slice(0, 10), carriers: FULL, dates: { live_at: day(-30) }, stats: { close: 21, calls: 22, m3: null }, sales: { week: { ap: 1190, deals: 1 }, month: { ap: 3380, deals: 3 }, last: back(2) } }],
+  ['t17', 'Nadia Voss', 'call', 1, null, { dates: {} }],
+  ['t18', 'Hector Ruiz', 'contracting', 2, null, { npn: '20010018', dates: {} }],
+]
+let store = null
+const subs = new Set()
+export const subscribe = f => { subs.add(f); return () => subs.delete(f) }
+export const snapshot = () => store
+const wait = () => new Promise(r => setTimeout(r, 200))
+const get = () => {
+  if (!store) {
+    store = {
+      me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(3), by: 'Brayden' }, agent360: { at: back(3), by: 'Brayden' } },
+      people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
+        id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
+        phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
+        sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
+        imported_at: x.carriers ? back(3) : null,
+      })),
+    }
+  }
+  return store
+}
+const put = patch => { store = { ...get(), ...patch }; subs.forEach(f => f()) }
+const meName = () => LEADERS[0].name
+
+export const SAMPLE_TRACKER = {
+  async load() { return get() },
+  async change(id, c) { await wait(); put({ people: get().people.map(p => (p.id === id ? applyChange(p, c, meName()) : p)) }) },
+  async add({ name, phone, step }) {
+    await wait()
+    const at = new Date().toISOString()
+    put({ people: [...get().people, { id: `t${Date.now()}`, name, phone, step, step_at: at, step_dates: { [step]: at }, dates: step === 'studying' ? { course_start: day(0) } : {}, done: {}, carriers: [], training: [], handler: get().me, handler_name: meName(), confirmed_at: at, confirmed_by: meName(), log: [{ at, by: meName(), kind: 'step', text: 'Added' }] }] })
+  },
+  async rules(patch) { await wait(); put({ rules: withRules({ ...get().rules, ...patch }) }) },
+  // items: previewImport's fresh + changed. A sheet fills blanks; an export replaces what it owns.
+  async importSave(kind, items) {
+    await wait()
+    const at = new Date().toISOString()
+    const first = { contracting: 'contracting', agent360: 'selling', sheet: 'studying' }[kind]
+    let people = [...get().people]
+    items.forEach((x, n) => {
+      const { dates, ...patch } = x.patch
+      if (x.id) people = people.map(p => (p.id === x.id ? { ...p, ...patch, dates: { ...p.dates, ...dates }, imported_at: at } : p))
+      else { const step = patch.step || first; people.push({ id: `n${Date.now()}${n}`, name: x.row.name, step_at: at, step_dates: { [step]: at }, done: {}, carriers: [], training: [], log: [{ at, by: meName(), kind: 'step', text: 'Added from a file' }], ...patch, step, dates: dates || {}, imported_at: at }) }
+    })
+    put({ people, imports: kind === 'sheet' ? get().imports : { ...get().imports, [kind]: { at, by: meName() } } })
+  },
+}
+// Tests start clean.
+export const resetSample = () => { store = null }

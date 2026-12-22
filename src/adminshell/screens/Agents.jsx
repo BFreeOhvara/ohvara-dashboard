@@ -4,6 +4,8 @@ import { ChevronDown, Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Ra
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
 import { AgentTeams, JoinRequests, OurTeamTracking } from './Teams1120'
+import Tracker from '../../template/Tracker1223'
+import { useAdminTracker } from '../useAdminTracker1223'
 import { AdminAgencies } from './Agencies1131'
 import { useAdmTeams } from '../teams1145'
 import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
@@ -382,12 +384,14 @@ function AgentsList({ tab, tabs, split }) {
 // tools (leaders, prices, pause/remove) sit under each tab's "Prices and tools". Each tab shows its head count.
 export default function Agents() {
   const [sp, setSp] = useSearchParams()
-  const tab = splitTabOf(sp.get('tab'))
+  const tr = useAdminTracker() // P1223
+  const tab = tr.on && sp.get('tab') === 'tracker' ? 'tracker' : splitTabOf(sp.get('tab'))
   const { data: agents } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
   const { data: teams } = useAdmTeams()
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
-  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] })), ...(tr.on ? [{ key: 'tracker', label: 'Tracker', ...(tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null) }] : [])]} />
+  if (tab === 'tracker') return <div className="tp-page fx-page adm-agents-page">{tabs}<Tracker tr={tr} real={tr.real} admin /></div>
   return <AgentsList tab={tab} tabs={tabs} split={split} />
 }

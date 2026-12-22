@@ -41,8 +41,8 @@ test('P1210 roster: missing names first, totals', () => {
 })
 
 test('P1210 Recruiting tab: house team leaders only; ?tab=recruiting lands on it', () => {
-  assert.deepEqual(teamTabsFor(true, true).map(t => t[0]), ['agents', 'board', 'recruit', 'pays'])
-  assert.deepEqual(teamTabsFor(false, true).map(t => t[0]), ['agents', 'board', 'recruit'])
+  assert.deepEqual(teamTabsFor(true, true).map(t => t[0]), ['agents', 'tracker', 'board', 'recruit', 'pays'])
+  assert.deepEqual(teamTabsFor(false, true).map(t => t[0]), ['agents', 'tracker', 'board', 'recruit'])
   assert.deepEqual(teamTabsFor(true, false).map(t => t[0]), ['agents', 'board', 'pays'])
   assert.deepEqual(teamTabFor('recruiting'), { tab: 'recruit' })
 })

@@ -23,6 +23,8 @@ import Recruiting from './Recruiting1210'
 import { useRecruits } from './useRecruits1210'
 import { useRecruitCalls } from './recruitCalls1211'
 import WaTeam from './WaTeam1210'
+import Tracker from './Tracker1223'
+import { useTracker } from './useTracker1223'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -161,7 +163,9 @@ function TeamBody({ page, phone }) {
 
   const house = d.team.kind === 'house'
   const owner = isOwnerView(d)
-  const tabs = teamTabsFor(owner, house)
+  // P1223: the Tracker (house team's leaders only); hidden until its server calls exist on a real account.
+  const tr = useTracker(api, house)
+  const tabs = teamTabsFor(owner, house).filter(([k]) => k !== 'tracker' || tr.on)
   // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
   const rec = useRecruits(api, house)
   const rcalls = useRecruitCalls(house) // P1211: booked recruitment calls on the cards
@@ -206,7 +210,8 @@ function TeamBody({ page, phone }) {
     <div className={`tp-page fx-page tm-page t59 t65${phone ? ' is-phone' : ''}`}>
       {/* P1169 header: the team + Team Leader tag, the time filter, big stats (AP with its trend, sales, appointments,
           agents active now), this period's top agent. Invite agents + Team settings top right. */}
-      <section className="fx-tile t59-head t69-head" aria-labelledby="t59-name" data-team-kind={d.team.kind}>
+      {/* P1223: on a phone the Tracker opens straight on its counts */}
+      {!(phone && tab === 'tracker') && <section className="fx-tile t59-head t69-head" aria-labelledby="t59-name" data-team-kind={d.team.kind}>
         <div className="t59-id">
           <span className="t59-ic" aria-hidden="true"><Users size={20} /></span>
           <span className="tp-grow"><h2 id="t59-name">{d.team.name}</h2>
@@ -221,7 +226,7 @@ function TeamBody({ page, phone }) {
             <Settings size={18} aria-hidden="true" />
           </button>
         </div>
-        <PillTabs label="Time" className="fx-ptabs t69-when" itemClass="fx-ptab" value={period} onChange={setPeriod}
+        {tab !== 'tracker' && <><PillTabs label="Time" className="fx-ptabs t69-when" itemClass="fx-ptab" value={period} onChange={setPeriod}
           items={PERIODS.map(([key, label]) => ({ key, label: phone && key !== 'today' ? label.replace('This ', '') : label }))} />
         <div className="t69-body">
           <dl className="t69-kpis" aria-label={`Whole team, ${pw}`} data-period={period}>
@@ -245,8 +250,8 @@ function TeamBody({ page, phone }) {
             </> : <span className="tp-grow"><small>Top agent {pw}</small><b>Nobody yet</b><span className="t69-top-line">The first sale {pw === 'all time' ? '' : pw + ' '}takes the crown.</span></span>}
           </div>
         </div>
-        {tot.noAp > 0 && <p className="t69-noap" data-no-ap={tot.noAp}><b className="tm-mono">{tot.noAp}</b> {tot.noAp === 1 ? 'sale has' : 'sales have'} no AP yet, so {tot.noAp === 1 ? 'it counts' : 'they count'} as $0. Agents add it from the lead.</p>}
-      </section>
+        {tot.noAp > 0 && <p className="t69-noap" data-no-ap={tot.noAp}><b className="tm-mono">{tot.noAp}</b> {tot.noAp === 1 ? 'sale has' : 'sales have'} no AP yet, so {tot.noAp === 1 ? 'it counts' : 'they count'} as $0. Agents add it from the lead.</p>}</>}
+      </section>}
 
       {listen.on && (
         <div className="t65-listenbar" role="status">
@@ -257,7 +262,7 @@ function TeamBody({ page, phone }) {
       )}
 
       <PillTabs label="Team" className="fx-ptabs t65-tabs" itemClass="fx-ptab" value={tab} onChange={setTab}
-        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new` } : null) }))} />
+        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null), ...(key === 'tracker' && tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new` } : null) }))} />
 
       {tab === 'agents' && (
         <section className="fx-tile t59-sec t59-agents" aria-labelledby="t59-agents-h" data-tab="agents">
@@ -327,6 +332,7 @@ function TeamBody({ page, phone }) {
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
       {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
 
+      {tab === 'tracker' && <Tracker tr={tr} real={page.real} phone={phone} />}
       {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} />}
 
       {tab === 'pays' && (
