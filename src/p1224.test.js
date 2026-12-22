@@ -101,6 +101,11 @@ test('an answer to a check-in is held to the same rule, and only the right box i
   const d = B(); await say(d, 'curtis didnt pass. retake is on the 30th', ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed', words: 'curtis didnt pass' }), ch('done', { item: 'exam_booked', date: '2026-12-30', words: 'retake is on the 30th' }))], [['answer_checkin', { question: 'q1', said: 'curtis', words: 'curtis didnt pass', answer: 'failed', date: '', text: '' }]], 'Saved.'))
   assert.equal(d.of('Curtis Yates').dates.retake_at, '2026-12-30', 'the same result said twice doesn’t wipe the retake')
 })
+test('the day said again without the time keeps the time; a stray word around the quote is not a doubt', async () => {
+  const t = 'curtis rescheduled his exam, its the 28th at 4'; const b = B(); await say(b, t, ai([up('Curtis Yates', 'curtis', ch('done', { item: 'exam_booked', date: '2026-12-28T16:00', words: t }))], [['answer_checkin', { question: 'q1', said: 'curtis', words: t, answer: 'moved', date: '2026-12-28', text: '' }]], 'Saved.'))
+  assert.equal(b.of('Curtis Yates').dates.exam_at, '2026-12-28T16:00')
+  assert.equal(mean('terence and sophia both done w prints', 'Terrence Hall', 'terence', ['next.terence and sophia both done w prints']), 'Terrence Hall')
+})
 test('“the second one”: the order she asked in, never a guess', () => {
   const q = (text, ...cards) => ({ history: [H('you', 'marcus failed'), H('athena', text, ...cards)] }); const pick = (...n) => ({ type: 'pick', options: n.map(name => ({ name })) })
   assert.equal(mean('the second one', 'Marcus Bell', 'the second one', [], q('Which Marcus, Reed or Bell?', pick('Marcus Reed', 'Marcus Bell'))), 'Marcus Bell'); assert.equal(mean('the first one', 'Marcus Reed', '', [], q('Which Marcus passed: Marcus Reed or Marcus Bell?')), 'Marcus Reed')

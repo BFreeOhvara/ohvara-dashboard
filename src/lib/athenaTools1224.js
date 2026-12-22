@@ -73,6 +73,8 @@ export function pinDown(desk, name, said, parts) {
 }
 
 // One change from the tool → the Tracker's own change. Throws the reason if it can't be read.
+// "Monday" said again after "Monday at 4" must not wipe the time.
+const keepTime = (p, date) => (DAY.test(date || '') && [p.dates?.exam_at, p.dates?.retake_at].find(x => x && x.length > 10 && x.startsWith(date))) || date
 export function toChange(c, desk) {
   const now = today(desk); const off = v => Math.round((Date.parse(`${v.slice(0, 10)}T12:00Z`) - Date.parse(`${now}T12:00Z`)) / 864e5)
   if (DAYTIME.test(c.date || '')) {
@@ -145,7 +147,7 @@ export async function runTool(desk, name, input) {
     if (name === 'update_person') {
       const w = pinDown(desk, input.name, input.said, input.changes.map(c => ({ words: c.words, fits: fitsOf(c) }))); if (w.error) return w
       const box = input.changes.map(c => wrongBox(c, desk)).find(Boolean); if (box) return err(box)
-      const all = input.changes.map(c => toChange(c, desk)); const seen = c => c.result && desk.results?.has(`${w.p.id}|${c.result}`)
+      const all = input.changes.map(c => toChange(c.item === 'exam_booked' ? { ...c, date: keepTime(w.p, c.date) } : c, desk)); const seen = c => c.result && desk.results?.has(`${w.p.id}|${c.result}`)
       const changes = all.filter(c => !seen(c)); if (all.length && !changes.length) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
       if (!changes.length || changes.length > 12) return err('Nothing to save')
       if (needsConfirm(changes)) return err('Use remove_person')
@@ -211,10 +213,13 @@ export async function runTool(desk, name, input) {
     if (name === 'answer_checkin') {
       const ask = desk.asks[Number(input.question.replace(/\D/g, '')) - 1]
       if (!ask) return err('That question isn’t open')
+      input = { ...input }
       if (ask.multi) return err('Save that one with update_person')
-      if (DAYTIME.test(input.date || '')) toChange({ kind: 'day', date: input.date, text: '' }, desk)
-      const a = answerOf(ask, input.answer, { date: input.date, text: input.text })
+      let a = answerOf(ask, input.answer, { date: input.date, text: input.text })
       const w = pinDown(desk, ask.name, input.said, (a.changes?.length ? a.changes : [{}]).map(c => ({ words: input.words, fits: fitsOf(asKind(c)) }))); if (w.error) return w
+      input.date = keepTime(w.p, input.date)
+      if (DAYTIME.test(input.date || '')) toChange({ kind: 'day', date: input.date, text: '' }, desk)
+      a = answerOf(ask, input.answer, { date: input.date, text: input.text })
       if (a.error) return err(a.error)
       if (a.changes?.some(c => c.result && desk.results?.has(`${w.p.id}|${c.result}`))) return { ok: true, person: w.p.name, saved: ['Already saved a moment ago'] }
       if (needsConfirm(a.changes)) return runTool(desk, 'remove_person', { name: ask.name, said: input.said, why: input.text })

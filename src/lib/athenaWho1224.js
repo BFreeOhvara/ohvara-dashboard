@@ -119,6 +119,8 @@ export function whoMeant(desk, name, said, parts = []) {
   if (inMsg.length + M.strangers.length > 1) for (const x of parts) {
     const part = typeof x === 'string' ? x : x.words; const fits = typeof x === 'string' ? s => s.split(' ').length > 1 : x.fits
     const q = toks(String(part || '').replace(/\b(will|may)\b/g, '')); let at = -1
+    while (q.length && !M.t.includes(q[0])) q.shift()   // a stray word around the quote isn't the leader's
+    while (q.length && !M.t.includes(q[q.length - 1])) q.pop()
     for (let i = 0; q.length && i + q.length <= M.t.length; i++) if (q.every((w, k) => M.t[i + k] === w)) { at = i; if (people.some(m => m.at >= i && m.at < i + q.length && m.who.includes(p))) break }
     if (at < 0) return { error: `Several people are in this message. In “words”, copy the exact words about ${p.name}, name included, and try again. Nothing was saved.` }
     const inside = people.filter(m => m.at >= at && m.at < at + q.length); const pro = q.some(isPro); const mine = inside.filter(m => m.who.includes(p)); const others = inside.filter(m => !m.who.includes(p))
