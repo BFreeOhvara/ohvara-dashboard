@@ -75,13 +75,13 @@ export async function runOne([text, want], call) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d }
-  const dry = process.argv.includes('--dry'); const KEY = process.env.ANTHROPIC_API_KEY
-  if (!dry && !KEY) { console.error('Set ANTHROPIC_API_KEY first. This run is paid.'); process.exit(1) }
+  const dry = process.argv.includes('--dry'); const KEY = process.env.ANTHROPIC_API_KEY; const VIA = process.env.ATHENA_TEST_URL   // VIA: a temporary function that holds the key (needs Brayden's yes)
+  if (!dry && !KEY && !VIA) { console.error('Set ANTHROPIC_API_KEY first. This run is paid.'); process.exit(1) }
   let spent = 0; let calls = 0; const slow = []; const misses = []; const read = []
   const call = async body => {
     calls++; if (dry) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Okay.' }], usage: { input_tokens: 0, output_tokens: 0 } }
     for (let n = 0; ; n++) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) })
+      const r = await fetch(VIA || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', ...(VIA ? { 'x-test': process.env.ATHENA_TEST_CODE } : { 'x-api-key': KEY, 'anthropic-version': '2023-06-01' }) }, body: JSON.stringify(body) })
       if (!r.ok) { if (n < 3 && (r.status === 429 || r.status >= 500)) { await new Promise(x => setTimeout(x, 2000 * (n + 1))); continue } throw new Error(`claude ${r.status} ${(await r.text()).slice(0, 200)}`) }
       const j = await r.json(); const u = j.usage; spent += micros({ in: u.input_tokens, out: u.output_tokens, read: u.cache_read_input_tokens || 0, write: u.cache_creation_input_tokens || 0 }, MODEL)
       if (spent > 2e6) throw new Error('Stopped: over $2'); return j
