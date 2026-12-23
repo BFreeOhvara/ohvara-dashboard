@@ -16,7 +16,11 @@ export function useTracker(api, on = true) {
   const seen = useRef(snap)
   useEffect(() => { if (seen.current !== snap) { seen.current = snap; load() } }, [load, snap]) // a sample change
   useEffect(() => { if (!t) return undefined; window.addEventListener(TRACKER_MOVED, load); return () => window.removeEventListener(TRACKER_MOVED, load) }, [t, load])
-  const rows = useMemo(() => withCourse(buildRows(data?.people, data?.rules), data?.people, data?.rules), [data])
+  const rows = useMemo(() => {
+    const lead = new Set((data?.leaders || []).map(l => l.id)) // P1244: a leader is on the list, never judged
+    const people = data?.people?.map(p => (p.agent_id && lead.has(p.agent_id) ? { ...p, leader: true } : p))
+    return withCourse(buildRows(people, data?.rules), people, data?.rules)
+  }, [data])
   const counts = useMemo(() => countRows(rows), [rows])
   return { on: !!t, api: t, data, error, rows, counts, reload: load }
 }

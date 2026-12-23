@@ -153,7 +153,7 @@ export function whoMeant(desk, name, said, parts = []) {
   const n = toks(name).join(' '); const byCall = w => here.filter(p => p.call && p.call !== p.name && toks(p.call).join(' ') === w)
   const same = byCall(n).length ? byCall(n) : here.filter(p => toks(p.name).join(' ') === n)
   const named = same.length ? same : couldBe(toks(name), here)
-  if (!named.length) return { error: `Nobody called ${String(name).slice(0, 60)} is on this team’s Tracker. Nothing was saved. Say so; offer to add them if they’re new.` }
+  if (!named.length) return { error: `Nobody called ${String(name).slice(0, 60)} is on this team’s Agents list. Nothing was saved. Say so; offer to add them if they’re new.` }
   const M = mentions(desk.text, here, desk.leaders); const inMsg = uniq(M.list.flatMap(m => m.who))
   const doubt = (people, why) => ({ ask: uniq(people), error: `${why} Nothing was saved. Ask which person in a few words and wait for the answer.` })
   if (named.length > 1) return doubt(named, `${names(named)} both fit “${String(name).slice(0, 60)}”.`)
@@ -171,7 +171,7 @@ export function whoMeant(desk, name, said, parts = []) {
     if (could[0].id !== p.id) return doubt([could[0], p], `“${word.join(' ')}” is ${fullOf(could[0])}, not ${fullOf(p)}.`)
   } else {
     // "he", or nobody named: there has to be exactly one person it can be
-    if (M.strangers.length) return doubt(inMsg, `“${M.strangers[0].word}” isn’t on the Tracker, so it isn’t clear who this is about.`)
+    if (M.strangers.length) return doubt(inMsg, `“${M.strangers[0].word}” isn’t on the Agents list, so it isn’t clear who this is about.`)
     if (inMsg.length > 1) return doubt(inMsg, `This could be ${names(inMsg)}.`)
     if (inMsg.length === 1) { if (inMsg[0].id !== p.id) return doubt([inMsg[0], p], `The message names ${fullOf(inMsg[0])}, not ${fullOf(p)}.`) } else {
       const b = before(desk, here); const was = toks(b.text); const is = M.t

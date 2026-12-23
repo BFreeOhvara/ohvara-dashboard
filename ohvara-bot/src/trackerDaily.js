@@ -6,7 +6,7 @@ import { rpc, discord, TEAM } from './services.js'
 import { local, REPORTS } from './schedule.js'
 import { buildRows, dailyLine, setZone } from './tracker1223.js'
 
-export const TRACKER_LINK = 'https://portal.ohvara.com/agent/team?tab=tracker'
+export const TRACKER_LINK = 'https://portal.ohvara.com/agent/team?tab=agents'
 export const TRACKER_HOUR = 9
 export const trackerDue = (ms, last) => { const l = local(ms); return l.h === TRACKER_HOUR && last !== l.date ? l.date : null }
 export function trackerText(d, now = new Date()) {

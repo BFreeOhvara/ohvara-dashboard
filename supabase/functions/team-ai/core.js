@@ -140,7 +140,7 @@ async function answer(body, { me, rpc, admin, log, now }) {
   if (!done) return ok()
   const person = before.people.find(p => p.id === ask.person_id)
   if (plan.remove && !done.clash) {
-    const title = `Remove ${person ? fullOf(person) : ask.name} from the Tracker?`; const lines = ['They stay on file and can come back.']
+    const title = `Remove ${person ? fullOf(person) : ask.name} from the Agents list?`; const lines = ['They stay on file and can come back.']
     const id = await rpc('team_ai_propose', { p_msg: null, p_ask: ask.id, p_kind: 'change', p_person: ask.person_id, p_payload: { changes: [{ out: 'left' }] }, p_title: title })
     await post({ text: 'Your call. Tap Remove and I’ll take them off.', cards: [{ type: 'confirm', action_id: id, person_id: ask.person_id, title, lines, yes: 'Remove', tone: 'rose' }] })
     return ok()

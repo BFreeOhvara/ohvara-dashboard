@@ -136,7 +136,7 @@ select is((pg_temp.person('Isaiah Stone')).course_pct, 75, 'b the newer change i
 insert into v select 'm2', pg_temp.msg('add jada cole');
 insert into v select 'a3', (public.team_ai_add(pg_temp.v('m2'), 'Jada Cole', '5125550188', 'studying', '2026-12-15') ->> 'id')::uuid;
 select is((pg_temp.person('Jada Cole')).dates ->> 'course_start', '2026-12-15', 'c added with the day they started');
-select throws_ok(format($q$select public.team_ai_add(%L, 'Jada Cole')$q$, pg_temp.v('m2')), 'P0001', 'Jada Cole is already on the Tracker', 'c no doubles');
+select throws_ok(format($q$select public.team_ai_add(%L, 'Jada Cole')$q$, pg_temp.v('m2')), 'P0001', 'Jada Cole is already on the Agents list', 'c no doubles');
 select throws_ok(format($q$select public.team_ai_add(%L, 'Bad Phone', '555')$q$, pg_temp.v('m2')), 'P0001', null, 'c a bad phone is refused');
 select public.team_ai_undo(pg_temp.v('a3'));
 select is((pg_temp.person('Jada Cole')).out, 'left', 'c undo takes them back off (the record is kept)');
@@ -187,7 +187,7 @@ select is(pg_temp.post('{"text":"again","checked":"2026-12-21"}'), null, 'e one 
 select is((select count(*)::int from public.team_ai_tick_data() d, jsonb_array_elements(d) t where t ->> 'team_id' = 'b1224000-0000-4000-8000-000000000001'), 1, 'e the run sees the team');
 select is(public.team_ai_tick_data()::text ~ '(5125550101|maria@example|Doing great)', false, 'e without phones, emails or notes');
 select pg_temp.as_owner();
-select is((select count(*)::int from public.notifications where profile_id = 'a1224000-0000-4000-8000-00000000000a' and type = 'team_ai' and link = '/agent/team?tab=tracker&athena=1'), 1, 'e one notification, and it opens her');
+select is((select count(*)::int from public.notifications where profile_id = 'a1224000-0000-4000-8000-00000000000a' and type = 'team_ai' and link = '/agent/team?tab=agents&athena=1'), 1, 'e one notification, and it opens her');
 select pg_temp.lee();
 select is(public.team_ai_home() -> 'asks' -> (select k from asked) ->> 'status', 'open', 'e the question is on Lee''s sheet');
 select pg_temp.ross();

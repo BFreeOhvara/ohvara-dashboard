@@ -176,7 +176,7 @@ const RUN = {
 export async function runTool(desk, name, input) {
   try {
     if (name.startsWith('tracker_')) {
-      const n = name.slice(8); if (!desk.tracker || !TRACK.includes(n)) return no('Only Team Leaders can use the Tracker.')
+      const n = name.slice(8); if (!desk.tracker || !TRACK.includes(n)) return no('Only Team Leaders can use the Agents list.')
       const t = await desk.tracker(); const at = t.cards.length; const out = await runTracker(t, n, input)
       desk.cards.push(...t.cards.slice(at).map(c => ({ ...c, team: true }))); return out
     }

@@ -131,7 +131,7 @@ export function timeLabel(iso, now = new Date()) {
 // A row as the bell shows it (the phone kit's NoteRow shape too).
 export function toItem(n, role, now = new Date()) {
   return {
-    id: n.id, type: n.type, kind: kindOf(n.type), title: n.title || n.message || 'Notification', what: n.detail || '',
+    id: n.id, type: n.type, kind: kindOf(n.type), title: n.title || n.message || 'Notification', what: (n.detail || '').replace(' on the Tracker.', '.'), // P1244: rows saved before the Tracker became Agents
     time: timeLabel(n.created_at, now), group: dayOf(n.created_at, now).toLowerCase(), to: appLink(n.link, role),
     unread: !n.read, needs: !!n.needs_action, at: n.created_at,
   }
@@ -167,10 +167,10 @@ const SAMPLE_ROWS = {
     ['client_payment_failed', 'Linda M.’s policy payment didn’t go through', 'Our team is on it.', '/agent/clients', 3, false],
     ['message', 'New message from Vic (Ohvara)', 'Linda’s carrier confirmed the new draft date.', '/messages', 5, false],
     ['appointment_rebooked', 'We rebooked Carla J. on your calendar: Fri 9:00 AM', 'Tampa, FL', '/agent/calendar', 26, false],
-    ['tracker_exam', 'Peter tests in 3 days', '', '/agent/team?tab=tracker&person=t10', 1.2, false],
+    ['tracker_exam', 'Peter tests in 3 days', '', '/agent/team?tab=agents&person=t10', 1.2, false],
     ['team_news', 'Marcus posted: Most sales by Friday', 'Prize: Dinner for two, on me', '/agent?announcement=n-contest', 4.1, false],
-    ['tracker_move', 'Terrence moved to NPN + fingerprints', '', '/agent/team?tab=tracker&person=t12', 2.4, false],
-    ['tracker_stuck', 'Bianca is stuck: no test dates nearby until January', '', '/agent/team?tab=tracker&person=t5', 27, false],
+    ['tracker_move', 'Terrence moved to NPN + fingerprints', '', '/agent/team?tab=agents&person=t12', 2.4, false],
+    ['tracker_stuck', 'Bianca is stuck: no test dates nearby until January', '', '/agent/team?tab=agents&person=t5', 27, false],
     ['billing_charge_failed', 'Your card was declined', 'Leads are paused until it’s fixed. Update your card and we try again straight away.', '/agent/billing', 50, false],
   ],
   fulfillment: [

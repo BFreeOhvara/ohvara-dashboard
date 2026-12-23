@@ -157,9 +157,8 @@ test('Agent 360 and the Onboarding sheet', () => {
 test('sample: every step is shown, and only our team’s leaders get the tab', async () => {
   const people = (await SAMPLE_TRACKER.load()).people
   assert.ok(people.every(p => STEP_KEYS.includes(p.step)))
-  assert.ok(!teamTabsFor(true, false).some(([k]) => k === 'tracker'))
-  assert.ok(teamTabsFor(false, true).some(([k]) => k === 'tracker'))
-  assert.equal(teamTabFor('tracker').tab, 'tracker')
+  assert.ok(!teamTabsFor(true, true).some(([k]) => k === 'tracker')) // P1244: the steps are on the Agents tab
+  assert.equal(teamTabFor('tracker').tab, 'agents')
 })
 
 // ── The real calls ────────────────────────────────────────────────────────────────────────────────────────────────

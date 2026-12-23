@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Users, Crown, TrendingUp, DollarSign, Trophy, PhoneCall, PartyPopper } from 'lucide-react'
+import { Users, Crown, DollarSign, Trophy, PhoneCall, PartyPopper } from 'lucide-react'
 import { Chip, Empty, Avatar, PillTabs } from './kit'
 import { useTeamMemberPage } from './useTeamPage'
 import { rememberPerson } from './avatarHue'
 import { isHiccup } from '../lib/keep.js'
 import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
-import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints, leaderWord } from '../lib/team1120'
+import { ap, podium, PERIODS, periodWord, leaderWord } from '../lib/team1120'
 import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, withSellers, memberRoster } from '../lib/team1183.js'
 import './team1159.css'
 import './team1169.css'
@@ -42,13 +42,11 @@ export default function MemberTeam({ phone = false }) {
   const stand = podium(board)
   const me = board.find(a => a.you)
   const total = memberTotal(everyone, period)
-  const spark = trendFor(d.trend, period)
   const pw = periodWord(period)
   const roster = memberRoster(agents)
   const onCall = agents.filter(a => a.on_call).length
   const wins = d.wins || []
   const house = d.team.kind === 'house'
-  const span = period === 'all' ? 'Last 12 months' : period === 'month' ? 'Last 30 days' : 'Last 7 days'
 
   return (
     <div className={`tp-page fx-page tm-page t59 t83${phone ? ' is-phone' : ''}`} data-team-view="member">
@@ -65,10 +63,6 @@ export default function MemberTeam({ phone = false }) {
           <div className="t69-ap">
             <dt><DollarSign size={14} aria-hidden="true" />Team AP</dt>
             <dd className="tp-money" data-kpi="ap">{ap(total)}</dd>
-            <svg className="t69-spark" viewBox="0 0 120 36" preserveAspectRatio="none" role="img" aria-label={`Team AP trend, ${span.toLowerCase()}`}>
-              <polyline points={sparkPoints(spark)} fill="none" />
-            </svg>
-            <small className="t69-trend"><TrendingUp size={12} aria-hidden="true" />{span}</small>
           </div>
           <div className="t83-you" data-kpi="rank" data-rank={me?.rank || ''}>
             <dt><Trophy size={14} aria-hidden="true" />Your rank</dt>

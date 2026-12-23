@@ -59,7 +59,7 @@ function Sheet({ a, ui }) {
   const [text, setText] = useState('')
   const [sent, setSent] = useState(null)
   const close = useCallback(() => { closeAthena(); setView('chat') }, [])
-  const openPerson = useCallback(id => { closeAthena(); nav(`${paths.team()}?tab=tracker&person=${id}`) }, [nav])
+  const openPerson = useCallback(id => { closeAthena(); nav(`${paths.team()}?tab=agents&person=${id}`) }, [nav])
   const send = async t => {
     const v = (t ?? text).trim()
     if (!v || busy) return
@@ -111,7 +111,7 @@ function Chat({ a, d, sent, busy, run, openPerson, send }) {
   const lines = useMemo(() => linker(d.people, openPerson), [d.people, openPerson])
   if (!d.messages.length && !sent) return (
     <div className="at-empty"><span className="at-mark is-big"><AthenaMark size={34} /></span><b>Tell me what happened, or ask.</b>
-      <p>“Marcus passed today, fingerprints Thursday.” I’ll update the Tracker and show you what changed.</p></div>
+      <p>“Marcus passed today, fingerprints Thursday.” I’ll update the Agents list and show you what changed.</p></div>
   )
   const dayAt = m => (m ? localParts(new Date(m.at)).day : null)
   return (

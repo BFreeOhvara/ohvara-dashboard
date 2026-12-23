@@ -1,6 +1,4 @@
 /* P1225 — a Team Leader's own sign-up link (LeaderLink1225.jsx). Tokens only (DESIGN.md). */
-.t25-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; flex: none; }
-.t23.is-phone > .t25-open { width: 100%; }
 .t25 { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 /* The code is as wide as the sheet lets it be, so it scans across a table. Always dark on white (appQr). */
 .t25-qr { position: relative; width: min(100%, 400px); aspect-ratio: 1; border-radius: 20px; overflow: hidden; border: 1px solid var(--ov-line); }

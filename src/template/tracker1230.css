@@ -10,8 +10,6 @@
 .t30t-sw span { display: block; font-size: 12.5px; color: var(--ov-mute); }
 .t30t-sw em, .t30t .is-bad { font-style: normal; font-weight: 600; color: var(--sh-coral); }
 .t30t .is-soon { font-weight: 600; color: var(--ov-warn); }
-.t30t-tools { display: flex; align-items: center; gap: 6px; }
-.t30t-tools .t23-ib { border-color: transparent; background: none; }
 .t30t-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 0 4px 10px; }
 .t30t-find .t23-search { flex: 1 1 200px; max-width: 320px; }
 .t30t-find .t23-search .tp-input { width: 100%; min-height: 42px; }
@@ -41,19 +39,13 @@ button.t30t-r:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -
 .t30-age { margin: 10px 10px 0; font-size: 12.5px; color: var(--ov-mute); }
 .t30-age.is-old { margin: 0 8px 10px; }
 .t30t .t23-clear { margin-top: 10px; }
-.t30t-menu { list-style: none; margin: 0; padding: 0; }
-.t30t-menu li + li { border-top: 1px solid var(--ov-line); }
-.t30t-menu button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--ov-hi); cursor: pointer; }
 
 .t30t.is-phone .fx-tile.t30t-card { padding: 10px; }
 .t30t.is-phone .t30t-sw { flex: 1; min-width: 0; } .t30t.is-phone .t30t-sw button { flex: 1 1 0; min-width: 0; padding: 8px 10px; } .t30t.is-phone .t30t-sw span { font-size: 12px; }
 .t30t.is-phone .t30t-top { padding: 0 0 10px; }
 .t30t.is-phone .t30t-find { padding: 0 0 6px; }
 .t30t.is-phone .t30t-find .t23-search { flex: 1 1 130px; min-width: 0; max-width: none; } .t30t.is-phone .t30t-find .tp-input { font-size: 16px; }
-.t30t.is-phone .t30t-find .t25-open { flex: none; width: auto; min-height: 42px; margin: 0; }
 .t30t.is-phone .t30t-counts { flex: 1 1 100%; flex-wrap: wrap; margin: 0; } .t30t.is-phone .t30t-counts button { min-height: 44px; padding: 0 8px; }
-.t30t.is-phone .t30t-ic { width: 42px; justify-content: center; padding: 0; } .t30t.is-phone .t30t-ic:first-of-type { margin-left: auto; }
-.t30t.is-phone .t30t-counts [aria-expanded] { margin-left: auto; }
 .t30t-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 8px; }
 .t30t.is-phone .t30t-r[class] { grid-template-columns: minmax(0, 1fr) 16px; gap: 3px 8px; padding: 11px 4px; }
 .t30t.is-phone .t30t-r > .t30-p { grid-column: 1; } .t30t.is-phone .t30t-r > svg { grid-column: 2; grid-row: 1; }

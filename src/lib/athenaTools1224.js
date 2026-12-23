@@ -28,11 +28,11 @@ export const TOOLS = [
       text: str('exam_result: passed, failed or no_show. note / blocker: the words. course_pct: the number. handler: the leader’s name, "me" or "nobody". carrier: Completed (approved), Partial, Sent to Carrier, Sent to Producer or Rejected. training: came or missed. Else ""'),
       words: WORDS,
     }) } }) },
-  { name: 'add_person', description: 'Add someone new to the Tracker. Not for a person already on the team list.',
+  { name: 'add_person', description: 'Add someone new to the Agents list. Not for a person already on the team list.',
     input_schema: obj({ name: str('Their name as said'), phone: str('Digits as said, or ""'), step: { type: 'string', enum: STEP_KEYS, description: 'studying unless the leader says otherwise' }, course_start: str('YYYY-MM-DD they started the course if the leader said, else ""') }) },
   { name: 'look_up', description: 'Read everything on file about one person: checklist, dates, carriers, notes. Use it when the team list isn’t enough.', input_schema: obj({ name: NAME, said: SAID }) },
-  { name: 'remove_person', description: 'Ask to take someone off the Tracker. The leader confirms with a tap; it does not happen by itself.', input_schema: obj({ name: NAME, said: SAID, why: str('The reason said, or ""') }) },
-  { name: 'change_rule', description: 'Propose a change to the Tracker’s rules. The leader confirms with a tap.',
+  { name: 'remove_person', description: 'Ask to take someone off the Agents list. The leader confirms with a tap; it does not happen by itself.', input_schema: obj({ name: NAME, said: SAID, why: str('The reason said, or ""') }) },
+  { name: 'change_rule', description: 'Propose a change to the status rules (when someone is On Track, Watch or Off Track). The leader confirms with a tap.',
     input_schema: obj({ rule: { type: 'string', enum: Object.keys(RULE_WORDS) }, op: { type: 'string', enum: ['set', 'add', 'remove'], description: 'add / remove for lists (carriers, states); set for a number, yes/no or word' }, value: str('The number, true / false, or the names separated by commas') }) },
   { name: 'draft_message', description: 'Write a text message for the leader to send to someone from their own phone. You never send it.', input_schema: obj({ name: NAME, said: SAID, text: str('The message, in the leader’s voice, short and friendly') }) },
   { name: 'make_todo', description: 'A to-do or a reminder for a leader. Only when the leader asks for a to-do or to be reminded. Giving someone to a leader is update_person with handler, and needs no to-do.', input_schema: obj({ text: str('What to do, short'), leader: str('The leader’s name, or "me"'), person: str('Full name of the team member it’s about, or ""'), said: SAID, due: str('YYYY-MM-DD or YYYY-MM-DDTHH:MM, or ""'), remind: { type: 'boolean', description: 'true to ping them in the portal when it’s due' } }) },
@@ -176,8 +176,8 @@ export async function runTool(desk, name, input) {
       const phone = digits.length === 10 || (digits.length === 11 && digits[0] === '1') ? digits : null
       if (input.course_start && !DAY.test(input.course_start)) return err('That needs a date')
       const same = whoIs(nm, desk.people.filter(p => !p.out)).filter(p => p.name.toLowerCase() === nm.toLowerCase())
-      if (same.length) return err(`${same[0].name} is already on the Tracker`)
-      if (!nm.includes(' ') && whoIs(nm, desk.people.filter(p => !p.out)).length) return err(`There is already a ${nm} on the Tracker. Ask for the new person’s last name, or if they meant that one. Nothing was saved.`)
+      if (same.length) return err(`${same[0].name} is already on the Agents list`)
+      if (!nm.includes(' ') && whoIs(nm, desk.people.filter(p => !p.out)).length) return err(`There is already a ${nm} on the Agents list. Ask for the new person’s last name, or if they meant that one. Nothing was saved.`)
       const r = await desk.add({ name: nm, phone, step: input.step, course_start: input.course_start || null })
       desk.touched.add(r.person.id)
       desk.people = named([...desk.people.filter(p => p.id !== r.person.id), r.person], desk.leaders, desk.cfg)
@@ -188,7 +188,7 @@ export async function runTool(desk, name, input) {
     }
     if (name === 'remove_person') {
       const w = pinDown(desk, input.name, input.said); if (w.error) return w
-      const title = `Remove ${fullOf(w.p)} from the Tracker?`; const lines = ['They stay on file and can come back.', ...(input.why ? [`Why: ${input.why.slice(0, 200)}`] : [])]
+      const title = `Remove ${fullOf(w.p)} from the Agents list?`; const lines = ['They stay on file and can come back.', ...(input.why ? [`Why: ${input.why.slice(0, 200)}`] : [])]
       const id = await desk.propose({ kind: 'change', person_id: w.p.id, payload: { changes: [...(input.why ? [{ note: `Why they left: ${input.why.slice(0, 300)}` }] : []), { out: 'left' }] }, title, lines })
       desk.cards.push({ type: 'confirm', action_id: id, person_id: w.p.id, title, lines, yes: 'Remove', tone: 'rose' })
       return { waiting: 'The leader has to tap Remove. Not done yet.' }

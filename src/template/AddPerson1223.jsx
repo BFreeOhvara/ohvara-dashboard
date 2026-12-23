@@ -4,7 +4,7 @@ import { Select } from './Select'
 import { STEPS } from '../lib/tracker1223.js'
 import './tracker1223.css'
 
-// P1223, its own file since P1225: a Team Leader types someone in (the Tracker, and Recruiting's "My sign-up link").
+// P1223, its own file since P1225: a Team Leader types someone in (Add on the Team page).
 export default function AddPerson({ open, busy, onClose, onAdd }) {
   const [v, setV] = useState({ name: '', phone: '', step: 'studying' })
   const [was, setWas] = useState(open)
@@ -12,7 +12,7 @@ export default function AddPerson({ open, busy, onClose, onAdd }) {
   const ok = v.name.trim().length > 1
   return (
     <Drawer open={open} onClose={onClose} title="Add a person" sub="You’ll be the one handling them"
-      footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={() => onAdd({ ...v, name: v.name.trim(), phone: v.phone.trim() || null })}>Add to the Tracker</button>}>
+      footer={<button type="button" className="tp-primary fx-accent" disabled={!ok || busy} onClick={() => onAdd({ ...v, name: v.name.trim(), phone: v.phone.trim() || null })}>Add to the list</button>}>
       <div className="t23-p">
         <Field label="Name"><input value={v.name} maxLength={80} autoComplete="off" onChange={e => setV({ ...v, name: e.target.value })} /></Field>
         <Field label="Phone (optional)"><input value={v.phone} inputMode="tel" maxLength={20} autoComplete="off" onChange={e => setV({ ...v, phone: e.target.value })} /></Field>

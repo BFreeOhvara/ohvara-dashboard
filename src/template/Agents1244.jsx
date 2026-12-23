@@ -1,0 +1,275 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ChevronRight, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { PageError } from '../components/shared/PageError'
+import { LogoWait } from '../components/shared/Loader'
+import { Avatar, Chip, Drawer, Empty } from './kit'
+import { Select } from './Select'
+import { useExit } from './motion'
+import { BottomSheet } from './m/AppKit'
+import { ap, leaderWord, liveOf } from '../lib/team1120'
+import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } from '../lib/tracker1223.js'
+import { licensingOf, viewOf } from '../lib/team1230'
+import { countPeople, filterPeople, findOne, neediest, splitPeople, teamPeople, viewSteps } from '../lib/team1244.js'
+import { dayOfCourse } from '../lib/path1234.js'
+import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
+import { useAthena } from './useAthena1224'
+import { useTrackerAsks } from './useTrackerAsks1233'
+import { LeaderCallAsks, LeaderLinkSheet } from './LeaderLink1225'
+import TeamJoinLink from './TeamJoinLink1184'
+import TrackerImport from './TrackerImport1223'
+import AddPerson from './AddPerson1223'
+import { Rules, Training } from './Tracker1223'
+import Person from './Person1244'
+import { addItems, useRun } from './addMenu1244'
+import './team1210.css'
+import './team1230.css'
+import './tracker1223.css'
+import './tracker1230.css'
+import './agents1244.css'
+
+// P1244 (Brayden, Dec 23) — "It should just be an agents page, and you would see unlicensed and licensed, and they would
+// automatically be tracked." One list of everyone on the team in two views, Getting licensed and Licensed; each person is
+// in one of them, once, and moves across by themselves. A row opens the one page about that person (Person1244.jsx).
+// It replaces the Agents list (P1230) and the Tracker tab (P1223); Admin › Agents › Steps is the same list.
+const VIEWS = [['new', 'Getting licensed'], ['lic', 'Licensed']]
+const COUNTS = ['off', 'watch', 'on']
+const HEADS = { new: ['Course', 'Exam', 'Cutoff'], lic: ['Now', 'Carriers', 'Close rate', 'Sales', 'AP'], all: ['Now', 'Appointments', 'Sales', 'AP'] }
+const FIRST = 40 // a long view opens on this many; Show all has the rest, and Find always looks at everyone
+const firstOf = n => String(n || '').split(' ')[0]
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+const NONE = { status: 'all', step: 'all', leader: 'all', q: '' }
+
+// The view he picked last, on this device.
+const KEY = 'ohvara-team-view'
+const lastView = () => { try { const v = localStorage.getItem(KEY); return VIEWS.some(([k]) => k === v) ? v : null } catch { return null } }
+const keepView = v => { try { localStorage.setItem(KEY, v) } catch { /* private window: it opens on the needy one again */ } }
+
+// people = teamPeople() from the Team page (Admin has only the steps). tr = useTracker(): the steps. When a team has none (an agency), or they didn't load, it's one plain list of the agents.
+export default function Agents({ people: given, roster = null, tr, period = 'month', pw = 'this month', house = true, api, ll, listen, act, onChange, onSheet, admin = false, real = false, phone = false }) {
+  const loc = useLocation(), nav = useNavigate()
+  const asked = new URLSearchParams(loc.search).get('person')
+  const [viewPick, setView] = useState(() => (admin ? null : lastView()))
+  const [f, setF] = useState(NONE)
+  const [full, setFull] = useState(false)
+  const [filters, setFilters] = useState(false) // phone: step and leader
+  const [missing, setMissing] = useState(false) // only the numbers without a name
+  const [picked, setPicked] = useState(null)
+  const [link, setLink] = useState(asked) // a new link while someone's page is open shows the linked person
+  if (link !== asked) { setLink(asked); if (asked) setPicked(null) }
+  const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
+  const athena = useAthena().data
+  const marks = asks.on ? asks.marks : athena?.unconfirmed || {}
+  const reload = () => Promise.all([tr.on && tr.reload(), roster?.load?.(), onChange?.()])
+  const { busy, run } = useRun(reload, real)
+  const d = tr.data
+  const steps = tr.on && !!d
+  const people = given || teamPeople({ rows: steps ? tr.rows : [], leaders: d?.leaders, period })
+  if (tr.on && !d && !tr.error) return <section className="fx-tile t59-sec" data-tab="agents"><LogoWait h={260} onRetry={tr.reload} /></section>
+  if (admin && !d) return <section className="fx-tile t59-sec" data-tab="agents"><PageError part onRetry={tr.reload} /></section>
+
+  const rules = withRules(d?.rules)
+  const split = splitPeople(people)
+  const openId = picked || asked
+  const who = findOne(people, openId)
+  // a link to one person opens on their view, without changing what he picked
+  const view = !steps ? 'all' : viewPick || (asked && who?.view) || neediest(split)
+  const setOpen = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
+  const set = p => setF(x => ({ ...x, ...p }))
+  const pickView = k => { setView(k); if (!admin) keepView(k); setFull(false); setF(x => ({ ...x, status: 'all', step: 'all' })) }
+  const list = steps ? split[view] : people
+  const nameless = list.filter(p => p.needsName)
+  const only = missing && nameless.length > 0
+  const finding = !!f.q.trim()
+  const counts = countPeople(list)
+  const from = only && !finding ? nameless : people
+  const groups = !steps ? [['all', 'Agents', filterPeople(from, f)]] : VIEWS.map(([k, label]) => [k, label, filterPeople(from.filter(p => p.view === k), f)]).filter(([k, , l]) => (finding ? l.length : k === view))
+  const found = groups.reduce((n, [, , l]) => n + l.length, 0)
+  const at = d?.imports?.contracting?.at, old = at ? daysSince(at) : null, isOld = old > rules.stale_import
+  const age = steps && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
+  const filtered = f.status !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.q || only
+  const picks = steps && <>
+    <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />
+    <Select className="t23-f" label="Leader" value={f.leader} onChange={leader => set({ leader })} options={[{ value: 'all', label: 'All leaders' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name })), { value: 'none', label: 'Nobody yet' }]} />
+  </>
+  const accounts = people.filter(p => p.agent).length
+  const does = {
+    change: (id, c, done) => run(() => tr.api.change(id, c), done),
+    waName: (key, name) => run(() => api.waName(key, name), `Saved. Discord shows ${name.trim().split(' ')[0]} within a minute`),
+    waLink: (key, id, done) => run(() => api.waLink(key, id), done),
+    // Joining: a number goes to the account it belongs to; two people without one become one row.
+    same: async (p, q, yes) => {
+      const other = findOne(people, q.id)
+      const ok = await run(() => tr.api.same(p.id, q.id, yes), yes ? `One row now: ${q.name}` : `Two people: ${p.name} and ${q.name}`)
+      if (ok && yes) setOpen(other?.id || q.id)
+    },
+    remove: act ? a => { setOpen(null); act.remove(a) } : null,
+    lead: act ? (a, on) => { setOpen(null); act.lead(a, on) } : null,
+  }
+
+  return (
+    <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
+      {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
+      <div className="fx-tile t30t-card">
+        {(steps || admin) && <div className="t30t-top">
+          <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
+            const n = split[k].length, off = countPeople(split[k]).off
+            return <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => pickView(k)} data-view-tab={k}>
+              <b>{label}</b><span>{n} {n === 1 ? 'person' : 'people'}{off > 0 && <> · <em>{off} off track</em></>}</span></button>
+          })}</div>
+          {admin && <div className="t65-acts">
+            <button type="button" className="t65-gear" onClick={() => onSheet('gear')} aria-label="Team settings" title="Team settings"><Settings size={18} aria-hidden="true" /></button>
+            <AddButton phone={phone} onPick={onSheet} items={addItems({ steps, file: true, xcel: !!tr.api?.xcel })} />
+          </div>}
+        </div>}
+        {tr.on && tr.error && !d && <p className="t30-need" role="alert"><span>Their steps didn’t load, so this is just the list.</span><button type="button" onClick={tr.reload}>Try again</button></p>}
+        {isOld && age}
+        <div className="t30t-find">
+          <label className="t23-search"><Search size={16} aria-hidden="true" /><input className="tp-input" type="search" placeholder="Find anyone" aria-label="Find anyone on the team" value={f.q} onChange={e => set({ q: e.target.value })} /></label>
+          {phone && steps && <button type="button" className={`t44-fil${f.step !== 'all' || f.leader !== 'all' ? ' is-set' : ''}`} aria-expanded={filters} aria-label="Filter by step or leader" onClick={() => setFilters(o => !o)}><SlidersHorizontal size={17} aria-hidden="true" /></button>}
+          <div className="t30t-counts" role="group" aria-label="Show">
+            {counts.call > 0 && <button type="button" className="is-call" aria-pressed={f.status === 'call'} onClick={() => set({ status: f.status === 'call' ? 'all' : 'call' })} data-count="call"><i aria-hidden="true" /><b className="tm-mono">{counts.call}</b> <span>On a call</span></button>}
+            {steps && COUNTS.map(k => (
+              <button key={k} type="button" className={`is-${k}`} aria-pressed={f.status === k} onClick={() => set({ status: f.status === k ? 'all' : k })} data-count={k} aria-label={`${counts[k]} ${STATUS[k].word}`}>
+                <i aria-hidden="true" /><b className="tm-mono">{counts[k]}</b> <span>{phone ? STATUS[k].word.replace(' Track', '') : STATUS[k].word}</span>
+              </button>
+            ))}
+          </div>
+          {!phone && picks}
+        </div>
+        {phone && filters && <div className="t30t-picks">{picks}</div>}
+
+        {nameless.length > 0 && <p className="t30-need" data-missing={nameless.length}><span><b className="tm-mono">{nameless.length}</b> still {nameless.length === 1 ? 'needs' : 'need'} a name.</span>
+          <button type="button" aria-pressed={only} onClick={() => setMissing(m => !m)}>{only ? 'Show everyone' : 'Show them'}</button></p>}
+        {roster?.err && <p className="tp-sub">The WhatsApp people didn’t load: {roster.err}</p>}
+        {view === 'new' && !finding && <GroupStuck people={d?.people} rules={rules} />}
+
+        {people.length === 0 ? <Empty title="Nobody here yet" sub="Tap Add to bring your first person on." />
+          : found === 0 ? (list.length === 0 && !finding ? <Empty title={view === 'new' ? 'Nobody is getting licensed' : 'Nobody is licensed yet'} sub={view === 'new' ? 'New people show here by themselves, or tap Add.' : 'People move here by themselves once their NPN and fingerprints are done.'} />
+            : <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />)
+            : groups.map(([k, label, all]) => {
+              const rows = full || finding ? all : all.slice(0, FIRST)
+              return (
+                <div key={k} data-view-list={k}>
+                  {finding && steps && <h3 className="t30t-gh">{label}<span className="tm-mono">{all.length}</span></h3>}
+                  {!phone && <div className={`t30t-r is-h is-${k}`} aria-hidden="true"><span>Person</span>{k !== 'all' && <span>Where it stands</span>}{HEADS[k].map(h => <span key={h}>{h}</span>)}<i /></div>}
+                  <ul className="t30-rows t23-list30">{rows.map(p => <Row key={p.id} p={p} view={k} rules={rules} house={house} phone={phone} pw={pw} mark={p.row && !p.leader && marks[p.row.id]} onOpen={() => setOpen(p.id)} />)}</ul>
+                  {rows.length < all.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {all.length} people</button>}
+                </div>
+              )
+            })}
+        {filtered && found > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => { setF(NONE); setMissing(false) }}>Show everyone</button>}
+        {people.length > 0 && !admin && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}.</p>}
+        {!isOld && age}
+      </div>
+
+      <Person who={who} d={d} rules={rules} asks={steps ? asks : null} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} onClose={() => setOpen(null)} />
+    </section>
+  )
+}
+
+const Now = ({ a }) => (a ? <span className={`t30-now is-${a.status}`} data-live={a.status}><i aria-hidden="true" />{liveOf(a.status).word}</span> : <span className="t30-now is-none" title="No portal account">—</span>)
+
+// Who, where it stands and why, then the view's own facts. A Team Leader has a tag and their numbers, never a status.
+function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
+  const r = p.leader ? null : p.row
+  const lead = p.leader ? leaderWord(p.agent || { leader: true }, house) : null
+  const step = !r ? (p.needsName ? 'WhatsApp number' : p.agent ? '' : 'WhatsApp only') : view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
+  const next = r?.next && !r.reason.includes(r.next.text) ? r.next.text : null
+  const x = view === 'new' && r ? licensingOf(r, rules) : null
+  const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
+  const close = p.row?.stats?.close
+  const tag = p.same.length ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : null
+  const reason = p.guess && r ? 'Nobody has confirmed their step' : p.reason
+  const chapter = r?.course && r.step === 'studying'
+  const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
+  const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
+    x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
+    !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
+    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`]
+  return (
+    <li>
+      <button type="button" className={`t30t-r is-${view}`} onClick={onOpen} data-person={p.id} data-status={p.status} {...(p.agent ? { 'data-agent': p.agent.agent_id } : p.numbers[0] ? { 'data-sender': p.numbers[0].sender_key } : null)}
+        aria-label={`${p.name}${lead ? `, ${lead}` : ''}${step ? `, ${step}` : ''}. ${r ? `${STATUS[p.status].word}: ${reason}` : ''}${tag ? `. ${tag}` : ''}${view === 'new' ? '' : `. ${ap(p.ap)} AP, ${plural(p.sales, 'sale')} ${pw}`}`}>
+        <span className="t30-p"><Avatar name={p.name} id={p.agent?.agent_id || p.row?.agent_id || p.id} />
+          <span><b>{p.name}</b>{lead && <Chip tone="blue">{lead === 'Owner' ? 'Owner' : 'Leader'}</Chip>}{(small || tag) && <small>{small}{tag && <em className="t23-quiet">{small && ' · '}{tag}</em>}</small>}</span></span>
+        {view !== 'all' && (p.leader ? (phone ? null : <span className="t44-none">—</span>)
+          : <span className={`t30t-why is-${p.status}`}><span><i aria-hidden="true" />{reason}</span>{next && <small>{next}</small>}</span>)}
+        {phone && view !== 'new' && <span className="t30-ap tp-money">{ap(p.ap)}</span>}
+        {phone && chapter && view === 'new' && <span className="c34-row"><ChapterCell p={r} /></span>}
+        {phone ? facts.some(Boolean) && <small className="t30t-facts">{facts.filter(Boolean).map((t, i) => <span key={i}>{i > 0 && ' · '}{t}</span>)}</small>
+          : view === 'new' ? <>
+            <span>{chapter ? <ChapterCell p={r} /> : x?.course == null ? '—' : <span className="t30t-bar"><i aria-hidden="true"><s style={{ width: `${x.course}%` }} /></i><span className="tm-mono">{x.course}%</span></span>}</span>
+            <span>{x?.exam || '—'}</span><span className={x?.over ? 'is-bad' : x?.soon ? 'is-soon' : ''}>{x?.cutoff || '—'}{chapter && <small>{dayOfCourse(r, rules)}</small>}</span></>
+            : <><Now a={p.agent} />
+              {view === 'all' ? <span className="tm-mono">{p.appts ?? '—'}</span> : <><span className={wait ? '' : 't44-none'}>{wait ? `${wait} waiting` : '—'}</span><span className={`tm-mono${close == null ? ' t44-none' : ''}`}>{close != null ? `${close}%` : '—'}</span></>}
+              <span className="tm-mono">{p.sales}</span><span className="t30-ap tp-money">{ap(p.ap)}</span></>}
+        <ChevronRight size={16} aria-hidden="true" className="t23-go" />
+      </button>
+    </li>
+  )
+}
+
+// ── Add: the one way to bring someone on ───────────────────────────────────────────────────────────────────────────
+export function AddButton({ items, onPick, phone, waiting = 0 }) {
+  const [open, setOpen] = useState(false)
+  const [shown, leaving] = useExit(open, 200)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open || phone) return undefined
+    const key = e => { if (e.key === 'Escape') setOpen(false) }
+    const out = e => { if (!box.current?.contains(e.target)) setOpen(false) }
+    window.addEventListener('keydown', key); window.addEventListener('pointerdown', out)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', out) }
+  }, [open, phone])
+  const pick = k => { setOpen(false); onPick(k) }
+  const rows = items.map(([k, label, sub, Icon]) => <button key={k} type="button" role={phone ? undefined : 'menuitem'} className="fx-mrow" onClick={() => pick(k)} data-add={k}><Icon size={18} aria-hidden="true" /><span className="tp-grow"><b>{label}</b><small>{sub}</small></span></button>)
+  return (
+    <span className="t44-add" ref={box}>
+      <button type="button" className="tp-primary fx-accent t65-invite" aria-haspopup={phone ? 'dialog' : 'menu'} aria-expanded={open} onClick={() => setOpen(o => !o)} data-add-open aria-label={`Add someone${waiting ? `, ${waiting} invites waiting` : ''}`}>
+        <UserPlus size={16} aria-hidden="true" />Add{waiting ? <b className="t65-badge tm-mono" aria-hidden="true">{waiting}</b> : null}
+      </button>
+      {phone ? <BottomSheet open={open} onClose={() => setOpen(false)} label="Add someone"><div className="t44-sheet">{rows}</div></BottomSheet>
+        : shown && <div className={`fx-menu t44-menu${leaving ? ' is-leaving' : ''}`} role="menu" aria-label="Add someone">{rows}</div>}
+    </span>
+  )
+}
+
+// What Add and the gear open. sheet = 'link' | 'add' | 'file' | 'xcel' | 'training' | 'rules' | null (invite and the gear's own
+// drawer are the Team page's).
+export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false }) {
+  const { busy, run } = useRun(tr.on ? tr.reload : async () => {}, real)
+  const d = tr.data
+  const close = () => setSheet(null)
+  const rules = withRules(d?.rules)
+  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} /> : null
+  return <>
+    {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join && <div className="t44-join">{join}</div>}</LeaderLinkSheet>
+      : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
+    {d && <>
+      <AddPerson open={sheet === 'add'} busy={busy} onClose={close} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the list`)) close() }} />
+      <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
+      <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} onSave={async (p, w) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w) }, 'Rules saved')) close() }} />
+      {admin && <TrackerImport open={sheet === 'file'} people={d.people} leaders={d.leaders} busy={busy} onClose={close} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
+      {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={tr.rows.filter(r => !r.leader && viewOf(r) === 'new')} plan={tr.api.xcel} onClose={close} />}
+    </>}
+  </>
+}
+
+// The gear's rows for a team whose people have steps.
+export const GearRows = ({ onPick }) => (
+  <ul className="t44-gear">
+    <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
+    <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
+  </ul>
+)
+
+// Admin › Agents › Steps: the same list for our own team, and the only place a file is brought in.
+export function AdminAgents({ tr, phone = false }) {
+  const [sheet, setSheet] = useState(null)
+  return <>
+    <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
+    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} /></Drawer>
+    <AgentSheets sheet={sheet} setSheet={setSheet} tr={tr} real={tr.real} admin />
+  </>
+}

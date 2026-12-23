@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { apOf, apWords, saleOf, blankSale } from './template/saleAp1169.js'
-import { teamTotals, leaderboard, podium, trendFor, sparkPoints, periodOf } from './lib/team1120.js'
+import { teamTotals, leaderboard, podium, periodOf } from './lib/team1120.js'
 import { avatarHue, rememberPerson, forgetPeople } from './template/avatarHue.js'
 import { servicingPrice, tierOf, roleWord } from './template/tierWords1169.js'
 
@@ -46,16 +46,6 @@ test('podium: 2nd left, 1st middle, 3rd right, the rest below; ties go to more s
   assert.deepEqual(p.rest.map(a => a.rank), [4, 5])
   assert.deepEqual(podium(b.slice(0, 1)).stand.map(a => a.rank), [1])
   assert.deepEqual(podium(b.slice(0, 2)).stand.map(a => a.rank), [2, 1])
-})
-
-test('the sparkline: 7 days, 30 days or 12 months', () => {
-  const trend = { days: Array.from({ length: 30 }, (_, i) => i), months: Array(12).fill(5) }
-  assert.equal(trendFor(trend, 'today').length, 7)
-  assert.equal(trendFor(trend, 'week').length, 7)
-  assert.equal(trendFor(trend, 'month').length, 30)
-  assert.equal(trendFor(trend, 'all').length, 12)
-  assert.equal(sparkPoints([]).split(' ').length, 2)
-  assert.equal(sparkPoints([1, 2, 3]).split(' ').length, 3)
 })
 
 test('one avatar colour per person: the saved colour wins, by id and by name', () => {

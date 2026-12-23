@@ -88,5 +88,5 @@ test('screens carry the pieces', () => {
   assert.match(dialer, /Texts with /) // P1011: the texts dropdown
   const admin = read('./adminshell/screens/Dialer1130.jsx')
   assert.match(admin, /Coming later/)
-  assert.match(read('./template/Team1159.jsx'), /Talk time/) // P1159: the Team tab's agent drawer
+  assert.match(read('./template/Person1244.jsx'), /Talk time/) // P1159, P1244: a person's page on the Team tab
 })

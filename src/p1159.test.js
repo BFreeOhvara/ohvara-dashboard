@@ -66,7 +66,7 @@ test('wiring: top nav, phone, routes, Billing money lines, sections, cost confir
   assert.match(read('./template/m/AAccount.jsx'), /teamTab\.visible && <Row onClick=\{\(\) => app\.open\(paths\.team\(\)\)\}/)
   const billing = read('./template/screens/Billing.jsx')
   assert.match(billing, /teamTab\.show\s*\n\s*\? <TeamMoneyLines \/>/)
-  const page = read('./template/Team1159.jsx') + read('./template/TeamPeople1230.jsx') // P1230: the Agents tab is its own file
+  const page = read('./template/Team1159.jsx') + read('./template/Agents1244.jsx') + read('./template/Person1244.jsx') // P1244: the Agents list and a person's page
   // P1165: tabs (Agents, Leaderboard, What the team pays for), Invite drawer, Team settings drawer; no join requests.
   for (const k of ['agents', 'board', 'pays']) assert.match(page, new RegExp(`data-tab="${k}"`))
   for (const k of ['data-invite-drawer', 'data-settings-drawer']) assert.match(page, new RegExp(k))

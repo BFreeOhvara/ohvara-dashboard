@@ -1,18 +1,13 @@
 import { useEffect, useState } from 'react'
-import { QrCode, Copy, Check, Share2, RefreshCw, UserPlus, CalendarX } from 'lucide-react'
+import { Copy, Check, Share2, RefreshCw, UserPlus, CalendarX } from 'lucide-react'
 import { Drawer, Switch, useNote } from './kit'
 import { appQr } from '../lib/appStores'
 import { leaderUrl, shortUrl, shareWords, askWhen } from '../lib/leaderLink1225.js'
 import './leaderLink1225.css'
 
 // P1225 (Brayden, Dec 21) — "My sign-up link", for a Team Leader who has already met someone: they scan the code off his
-// phone (or tap the link), fill in one short form, and land on the Tracker under him. No recruitment call. On the Tracker
-// and Recruiting tabs. Leaders only, each their own (leader_link*, migration 357); an admin has none.
-
-export function LeaderLinkButton({ ll, onOpen }) {
-  if (!ll.link?.leader) return null
-  return <button type="button" className="fx-pillbtn t25-open" onClick={onOpen} data-leader-link><QrCode size={16} aria-hidden="true" />My sign-up link</button>
-}
+// phone (or tap the link), fill in one short form, and land in Agents under him. No recruitment call. Opened from
+// Add on the Team page (P1244). Leaders only, each their own (leader_link*, migration 357); an admin has none.
 
 // "Marcus still has a call booked": the leader met them, so does the call go? Never decided for him.
 export function LeaderCallAsks({ ll, real, onDone }) {
@@ -81,7 +76,7 @@ export function LeaderLinkSheet({ ll, real, open, onClose, onAdd }) {
           <button type="button" className="tp-primary fx-accent" onClick={copy} disabled={!link.on} data-copy-link>{copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}{copied ? 'Copied' : 'Copy link'}</button>
           {canShare && <button type="button" className="tp-btn ov-ghost" onClick={share} disabled={!link.on}><Share2 size={16} aria-hidden="true" />Share</button>}
         </div>
-        <p className="t25-how">They scan it, fill in one short form, and show up on your Tracker. Only you get a ping.</p>
+        <p className="t25-how">They scan it, fill in one short form, and show up in Agents under Getting licensed. Only you get a ping.</p>
 
         <div className="t25-set">
           <div className="t25-line"><span className="tp-grow"><b>Link is {link.on ? 'on' : 'off'}</b><small>{link.on ? `${link.uses || 0} ${link.uses === 1 ? 'person has' : 'people have'} used it` : 'Opens the normal form, with a call to book'}</small></span>
