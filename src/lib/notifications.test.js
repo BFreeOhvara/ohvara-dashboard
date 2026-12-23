@@ -4,7 +4,7 @@ import { ROLE_TYPES, TYPE_INFO, TYPE_KIND, sampleRows, sampleSettings, appLink, 
 
 // P1023 — exactly Brayden's lists, one sample of each, links that open today's pages.
 test('each role has exactly its list, every type has a label and a look', () => {
-  assert.equal(ROLE_TYPES.agent.length, 12) // P1233: the last four are Team Leaders' only
+  assert.equal(ROLE_TYPES.agent.length, 13) // P1233: the tracker four are Team Leaders' only; P1242: team_news, people on a team only
   assert.equal(ROLE_TYPES.fulfillment.length, 13) // 12 items; "booked call starting" is two types (5 min, handed to you)
   assert.equal(ROLE_TYPES.admin.length, 8)
   for (const t of Object.values(ROLE_TYPES).flat()) { assert.ok(TYPE_INFO[t], t); assert.ok(TYPE_KIND[t], t) }

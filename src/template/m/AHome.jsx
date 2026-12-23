@@ -20,6 +20,7 @@ import { paths } from '../paths'
 import { targetOf } from '../../lib/deedstoneCall'
 import { AddLeadsCard } from '../Products955'
 import { GoLiveNote } from '../GoLive1135'
+import { TeamNews, PastNews } from '../Announce1242'
 import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
 import { ResultRibbon } from '../ResultRibbon'
@@ -179,6 +180,8 @@ export default function AHome() {
         <h1>{greeting(hour)}, {o.name}</h1>
       </div>
 
+      <TeamNews phone />{/* P1242: the team's announcement until it's read or ends */}
+
       {next
         ? (
           <article className="ma-next ma-rise" style={rise(1)}>
@@ -271,6 +274,7 @@ export default function AHome() {
       {navKeys.has('leads') && <LeadMixTile />}
       <WeekStripTile />
       {serve && <BookTile />}
+      <PastNews phone />
     </div>
   )
 }

@@ -54,3 +54,10 @@ test('callText (P1211): name, state, path, time; no phone / email', () => {
   const t = callText({ name: 'X *Y*', phone: '+15125550101', email: 'x@y.co' })
   assert.ok(!t.includes('5550101') && !t.includes('@') && !t.includes('*Y*'))
 })
+
+import { newsText } from '../src/pure.js'
+test('newsText (P1242): title, words, the leader’s prize, end day; nobody can be pinged', () => {
+  assert.equal(newsText({ by: 'Marcus T.', title: 'Most sales by Friday', body: 'Go.\n\nPost your deals.', goal: 'sales', prize: 'Dinner', ends: 'Friday, November 6' }),
+    '🏆 **Most sales by Friday**\nGo.\nPost your deals.\nPrize from Marcus T.: Dinner\nCounts sales on the team leaderboard.\nEnds Friday, November 6.\nFrom Marcus T.')
+  assert.equal(newsText({ by: 'Lee L.', title: 'Call *moved*', body: '' }), '📣 **Call moved**\nFrom Lee L.')
+})

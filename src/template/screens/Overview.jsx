@@ -17,6 +17,7 @@ import { CountUp } from '../motion'
 import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
+import { TeamNews, PastNews } from '../Announce1242'
 import { useProducts } from '../useProducts'
 import { NeedCard, NeedRows } from '../NeedsNow'
 import { Drawer } from '../kit'
@@ -207,6 +208,8 @@ export default function Overview() {
 
   return (
     <div className="tp-page fx-page fx-ovl">
+      {/* P1242: the team's announcement, one card on top until it's read or ends */}
+      <TeamNews />
       <div className="fx-ovl-main">
         {/* P867 → P1173: the hero no longer fills the window; the top row is one fixed size (p1173.css) */}
         {/* P1166: the hero follows what the agent pays for: Fresh leads (Delivered this week), the Dialer + Text campaign
@@ -307,6 +310,7 @@ export default function Overview() {
         <WeekStrip days={weekDays} onPick={setCall} />
       </Tile>
       <CallDrawer open={call} onClose={() => setCall(null)} />
+      <PastNews />
     </div>
   )
 }

@@ -144,6 +144,14 @@ export function recruitText(a = {}) {
 }
 
 // P1211: a recruitment call booked on saintimperialgroup.com → one line in leaders-chat (no phone / email).
+export function newsText(a = {}) {
+  const body = String(a.body ?? '').split(/\r?\n/).map(l => l.split(' ').map(w => (/^https:\/\/[^\s<>()]+$/.test(w) ? w : md(w))).filter(Boolean).join(' ')).filter(Boolean).join('\n').slice(0, 1200)
+  const by = md(a.by).slice(0, 60) || 'Your Team Leader'
+  const prize = md(a.prize).slice(0, 240)
+  return [`${a.goal ? '🏆' : '📣'} **${md(a.title).slice(0, 160)}**`, body, prize && `Prize from ${by}: ${prize}`,
+    a.goal && `Counts ${a.goal === 'ap' ? 'AP' : 'sales'} on the team leaderboard.`, a.ends && `Ends ${md(a.ends)}.`, `From ${by}`].filter(Boolean).join('\n')
+}
+
 export function callText(c = {}) {
   const name = md(c.name).slice(0, 80) || 'Someone'
   const st = /^[A-Z]{2}$/.test(String(c.state || '')) ? ` (${c.state})` : ''

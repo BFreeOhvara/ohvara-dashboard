@@ -5,7 +5,7 @@
 // ── The lists (migration 282). Settings and the sample bell follow these. ─────────────────────────────────────
 export const ROLE_TYPES = {
   agent: ['live_transfer', 'appointment_booked', 'appointment_soon', 'transfer_missed', 'appointment_rebooked',
-    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move'],
+    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move', 'team_news'],
   fulfillment: ['va_ring', 'new_client', 'task_due', 'va_save_call', 'call_soon', 'call_handed_to_you', 'call_not_started',
     'message', 'client_request', 'shift_soon', 'missed_strike', 'paid', 'pay_problem'],
   admin: ['agent_ready', 'billing_payment_problem', 'message', 'rep_strikes', 'payout_problem', 'job_failed', 'bug_report',
@@ -22,6 +22,7 @@ export const TYPE_KIND = {
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
   tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved',
+  team_news: 'message',
 }
 export const kindOf = type => TYPE_KIND[type] || 'todo'
 
@@ -40,6 +41,8 @@ export const TYPE_INFO = {
   tracker_exam: ['Exam days and results', true, false, true],
   tracker_stuck: ['Someone is stuck or behind', false, false, true],
   tracker_move: ['Someone moves forward', false, false, true],
+  // P1242, people on a team only: at most two a day, bell only
+  team_news: ['Team announcements', false, false, true],
   va_ring: ['Incoming call', true, false, false],
   new_client: ['New client to service', true, false, true],
   task_due: ['Task due soon', true, false, true],
@@ -165,6 +168,7 @@ const SAMPLE_ROWS = {
     ['message', 'New message from Vic (Ohvara)', 'Linda’s carrier confirmed the new draft date.', '/messages', 5, false],
     ['appointment_rebooked', 'We rebooked Carla J. on your calendar: Fri 9:00 AM', 'Tampa, FL', '/agent/calendar', 26, false],
     ['tracker_exam', 'Peter tests in 3 days', '', '/agent/team?tab=tracker&person=t10', 1.2, false],
+    ['team_news', 'Marcus posted: Most sales by Friday', 'Prize: Dinner for two, on me', '/agent?announcement=n-contest', 4.1, false],
     ['tracker_move', 'Terrence moved to NPN + fingerprints', '', '/agent/team?tab=tracker&person=t12', 2.4, false],
     ['tracker_stuck', 'Bianca is stuck: no test dates nearby until January', '', '/agent/team?tab=tracker&person=t5', 27, false],
     ['billing_charge_failed', 'Your card was declined', 'Leads are paused until it’s fixed. Update your card and we try again straight away.', '/agent/billing', 50, false],
