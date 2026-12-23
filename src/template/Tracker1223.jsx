@@ -20,6 +20,8 @@ import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
 import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
 import { BottomSheet } from './m/AppKit'
+import { ChapterCell, CourseSection, GroupStuck, TheirPath, XcelSheet } from './Chapters1234'
+import { dayOfCourse } from '../lib/path1234.js'
 import './team1230.css'
 import './tracker1223.css'
 import './tracker1230.css'
@@ -87,7 +89,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
     <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />
     <Select className="t23-f" label="Leader" value={f.leader} onChange={leader => set({ leader })} options={[{ value: 'all', label: 'All leaders' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name })), { value: 'none', label: 'Nobody yet' }]} />
   </>
-  const tools = [['add', 'Add a person', UserPlus], ['training', 'Who came to training', Users], ...(admin ? [['import', 'Update from a file', Upload]] : []), ['settings', 'Tracker settings', Settings]]
+  const tools = [['add', 'Add a person', UserPlus], ['training', 'Who came to training', Users], ...(tr.api?.xcel ? [['xcel', 'Upload XCEL report', Upload]] : []), ...(admin ? [['import', 'Update from a file', Upload]] : []), ['settings', 'Tracker settings', Settings]]
   const isOld = old > rules.stale_import
   const age = <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
 
@@ -125,6 +127,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
         </div>
         {phone && filters && <div className="t30t-picks">{picks}</div>}
 
+        {view === 'new' && !finding && <GroupStuck people={d.people} rules={rules} />}
         {tr.rows.length === 0 ? <Empty title="Nobody here yet" sub="People show up from Recruiting, or tap Add a person." />
           : found === 0 ? (split[view].length === 0 && !finding ? <Empty title={view === 'new' ? 'Nobody is getting licensed' : 'Nobody is licensed yet'} sub={view === 'new' ? 'New people show here from Recruiting, or tap Add a person.' : 'People move here by themselves once their NPN and fingerprints are done.'} />
             : <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />)
@@ -150,6 +153,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
       <Person p={open} asks={asks} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
       {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
+      {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={split.new} plan={tr.api.xcel} onClose={() => setSheet(null)} />}
       <AddPerson open={sheet === 'add'} busy={busy} onClose={() => setSheet(null)} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the Tracker`)) setSheet(null) }} />
       <Rules key={sheet === 'settings' ? 'on' : 'off'} open={sheet === 'settings'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={() => setSheet(null)} onSave={async p => { if (await run(() => tr.api.rules(p), 'Rules saved')) setSheet(null) }} />
       {admin && <TrackerImport open={sheet === 'import'} people={d.people} leaders={d.leaders} busy={busy} onClose={() => setSheet(null)} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
@@ -165,7 +169,7 @@ function Row({ r, view, rules, phone, quiet, onOpen }) {
   const step = view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
   const deals = `${x.deals} ${x.deals === 1 ? 'deal' : 'deals'}`
   const facts = view === 'new'
-    ? [x.course != null && `Course ${x.course}%`, x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`), !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{/left|over/.test(x.cutoff) ? `${x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}` : x.cutoff}</b>]
+    ? [r.course && r.step === 'studying' ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`, x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`), !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{/left|over/.test(x.cutoff) ? `${x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}` : x.cutoff}</b>]
     : [`Carriers: ${x.carriers.toLowerCase()}`, x.training !== 'Done' && `training ${x.training}`, (r.step === 'selling' || x.deals > 0) && `${deals} this month`, x.week > 0 && <span key="w" className="tp-money">{ap(x.week)} this week</span>, x.close !== '—' && `closes ${x.close}`]
   return (
     <li>
@@ -173,10 +177,11 @@ function Row({ r, view, rules, phone, quiet, onOpen }) {
         <span className="t30-p"><Avatar name={r.name} id={r.agent_id || r.id} />
           <span><b>{r.name}</b><small>{step}{quiet && <em className="t23-quiet" title={quiet === true ? 'Nobody answered Athena about them' : 'Open to answer'}> · {quiet === true ? 'Unconfirmed' : quiet}</em>}</small></span></span>
         <span className={`t30t-why is-${r.status}`}><span><i aria-hidden="true" />{r.reason}</span>{showNext && <small>{r.next.text}</small>}</span>
+        {phone && r.course && view === 'new' && r.step === 'studying' && <span className="c34-row"><ChapterCell p={r} /></span>}
         {phone ? <small className="t30t-facts">{facts.filter(Boolean).map((t, i) => <span key={i}>{i > 0 && ' · '}{t}</span>)}</small>
           : view === 'new' ? <>
-            <span>{x.course == null ? '—' : <span className="t30t-bar"><i aria-hidden="true"><s style={{ width: `${x.course}%` }} /></i><span className="tm-mono">{x.course}%</span></span>}</span>
-            <span>{x.exam}</span><span className={x.over ? 'is-bad' : x.soon ? 'is-soon' : ''}>{x.cutoff}</span></>
+            <span>{r.course && r.step === 'studying' ? <ChapterCell p={r} /> : x.course == null ? '—' : <span className="t30t-bar"><i aria-hidden="true"><s style={{ width: `${x.course}%` }} /></i><span className="tm-mono">{x.course}%</span></span>}</span>
+            <span>{x.exam}</span><span className={x.over ? 'is-bad' : x.soon ? 'is-soon' : ''}>{x.cutoff}{r.course && r.step === 'studying' && <small>{dayOfCourse(r, rules)}</small>}</span></>
             : <><span>{x.carriers}</span><span>{x.training}</span>
               <span><span className="tm-mono">{x.deals}</span>{(x.week > 0 || r.step === 'selling') && <small><span className="tp-money">{ap(x.week)}</span> this week</small>}</span><span className="tm-mono">{x.close}</span></>}
         <ChevronRight size={16} aria-hidden="true" className="t23-go" />
@@ -223,6 +228,7 @@ function Person({ p, asks, from, d, rules, busy, onClose, change }) {
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div> : null}
 
+        {p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />}
         <section className="t23-sec" aria-labelledby="t23-needs">
           <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
           {left > 0 && <ul className="t23-needs">{list.now.map(i => (
@@ -244,6 +250,7 @@ function Person({ p, asks, from, d, rules, busy, onClose, change }) {
             {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
         </section>
 
+        {d.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} />}
         <section className="t23-sec" aria-label="Path">
           <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
           <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
@@ -312,11 +319,11 @@ function Studying({ p, busy, change }) {
   const [why, setWhy] = useState(null)
   return (
     <div className="t23-study">
-      <form onSubmit={async e => { e.preventDefault(); const n = Number(pct); if (pct !== '' && n >= 0 && n <= 100 && await change({ course_pct: Math.round(n) }, 'Course saved')) setPct('') }}>
+      {!p.course && <form onSubmit={async e => { e.preventDefault(); const n = Number(pct); if (pct !== '' && n >= 0 && n <= 100 && await change({ course_pct: Math.round(n) }, 'Course saved')) setPct('') }}>
         <span className="tp-grow">Course <b className="tm-mono">{p.course_pct != null ? `${p.course_pct}%` : 'not set'}</b></span>
         <input className="tp-input" inputMode="numeric" placeholder="%" aria-label="Course percent" value={pct} onChange={e => setPct(e.target.value.replace(/\D/g, '').slice(0, 3))} />
         <button type="submit" className="fx-pillbtn" disabled={pct === '' || Number(pct) > 100 || busy}>Save</button>
-      </form>
+      </form>}
       {p.blocker ? <p><span className="tp-grow">Blocker: {p.blocker.note}</span><button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ blocker: null }, 'Blocker cleared')}>Clear</button></p>
         : why == null ? <button type="button" className="t23-fold" onClick={() => setWhy('')}>Log a real blocker</button>
           : <form onSubmit={async e => { e.preventDefault(); if (why.trim() && await change({ blocker: why.trim() }, 'Blocker saved')) setWhy(null) }}>

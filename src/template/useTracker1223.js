@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useKept } from '../hooks/useKept'
 import { apiKey } from '../lib/keep.js'
 import { buildRows, countRows } from '../lib/tracker1223.js'
+import { withCourse } from '../lib/path1234.js'
 import { TRACKER_MOVED } from '../lib/team1120.js'
 import { subscribe, snapshot } from './trackerSample1223.js'
 
@@ -15,7 +16,7 @@ export function useTracker(api, on = true) {
   const seen = useRef(snap)
   useEffect(() => { if (seen.current !== snap) { seen.current = snap; load() } }, [load, snap]) // a sample change
   useEffect(() => { if (!t) return undefined; window.addEventListener(TRACKER_MOVED, load); return () => window.removeEventListener(TRACKER_MOVED, load) }, [t, load])
-  const rows = useMemo(() => buildRows(data?.people, data?.rules), [data])
+  const rows = useMemo(() => withCourse(buildRows(data?.people, data?.rules), data?.people, data?.rules), [data])
   const counts = useMemo(() => countRows(rows), [rows])
   return { on: !!t, api: t, data, error, rows, counts, reload: load }
 }

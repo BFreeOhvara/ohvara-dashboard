@@ -19,6 +19,7 @@ import TeamPage from './Team1159'
 import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
+import PathPreview from './PathPreview1234'
 import Deedstone from './client/Deedstone'
 import { VaShellFrame } from './m/va/VaFrame'
 import { fulRoutes } from './ful/routes'
@@ -55,6 +56,8 @@ export default function TemplateApp() {
         <Routes>
           <Route path="signup" element={<Signup />} />
           <Route path="welcome" element={<Welcome />} />
+          {/* P1234: the recruit's own page, on made-up recruits */}
+          <Route path="path/:who" element={<PathPreview />} />
           <Route path="d/:page" element={<Deedstone />} />
           {/* P908: below 768 px the phone build (src/template/m) at the same addresses; desktop unchanged */}
           {/* P1178: the Dialer is a tab in Leads */}
