@@ -16,7 +16,7 @@ const FULL = car(['Americo', 'Completed', 60], ['Corebridge', 'Completed', 58], 
 
 // id, name, step, days in step, handler, the rest
 const PEOPLE = [
-  ['t1', 'Tasha Greene', 'studying', 17, 's-marcus', { course_pct: 35, course: courseOf([16, 14, 10, 4], { src: 'xcel', at: 0.2, mins: [95, 140, 210, 260], quiz: [88, 76, 74, 71] }), path_link: { sent_at: back(17), opened_at: back(4) }, dates: { course_start: day(-17) } }],
+  ['t1', 'Tasha Greene', 'studying', 17, 's-marcus', { course_pct: 35, course: courseOf([16, 14, 10, 4], { src: 'xcel', at: 0.2, mins: [95, 140, 210, 260], quiz: [88, 76, 74, 71] }), path_link: { token: 'a'.repeat(64), sent_at: back(17), opened_at: back(4) }, dates: { course_start: day(-17) } }],
   ['t2', 'Malik Osborne', 'contracting', 21, 's-own', { npn: '20010002', program: 'Spark', states: LEAD_STATES.slice(0, 7), dates: { eterna_at: day(-21), npn_at: day(-24) }, carriers: car(['Mutual of Omaha', 'Partial', 18], ['TransAmerica', 'Sent to Carrier', 16], ['Corebridge', 'Completed', 12], ['Ethos', 'Not Started'], ['Foresters', 'Not Started'], ['North American', 'Rejected', 10]) }],
   ['t3', 'Renee Castillo', 'selling', 64, 's-marcus', { npn: '20010003', program: 'Spark', states: LEAD_STATES.slice(0, 14), carriers: FULL, dates: { live_at: day(-60) }, stats: { close: 11, calls: 72, m3: 71 }, sales: { week: { ap: 0, deals: 0 }, month: { ap: 1880, deals: 2 }, last: back(15) } }],
   ['t4', 'Owen Pratt', 'studying', 12, 's-own', { course_pct: 60, course: courseOf([11, 10, 9, 8, 6, 4, 2], { at: 2 }), dates: { course_start: day(-12) } }],
@@ -24,7 +24,7 @@ const PEOPLE = [
   ['t6', 'Curtis Yates', 'exam', 6, null, { course_pct: 100, course: courseOf([19, 18, 17, 16, 14, 13, 12, 11, 10, 9, 8, 7]), dates: { course_start: day(-20), exam_at: day(-1, '14:00') } }],
   ['t7', 'Imani Brooks', 'contracting', 9, 's-own', { npn: '20010007', program: 'Limitless', states: LEAD_STATES.slice(0, 11), dates: { eterna_at: day(-9), npn_at: day(-11) }, carriers: car(['Americo', 'Completed', 6], ['Ethos', 'Sent to Producer', 8], ['Foresters', 'Sent to Carrier', 4]) }],
   ['t8', 'Derek Lawson', 'selling', 40, 's-marcus', { npn: '20010008', program: 'Spark', states: LEAD_STATES.slice(0, 12), carriers: FULL, dates: { live_at: day(-38) }, stats: { close: 9, calls: 54, m3: 80 }, sales: { week: { ap: 1140, deals: 1 }, month: { ap: 4260, deals: 4 }, last: back(1) } }],
-  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { sent_at: back(4), opened_at: back(0) }, agreed_at: back(4), info: { name: 'Jasmine Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
+  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { token: 'a'.repeat(64), sent_at: back(4), opened_at: back(0) }, agreed_at: back(4), info: { name: 'Jasmine Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
   ['t10', 'Peter Nolan', 'exam', 3, 's-marcus', { course_pct: 100, course: courseOf([8, 7, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1]), dates: { course_start: day(-9), exam_at: day(8, '10:30') } }],
   ['t11', 'Sofia Ramirez', 'passed', 1, 's-own', { dates: { course_start: day(-16), exam_at: day(-1, '09:00'), exam_result: 'passed', fingerprints_at: day(3) }, done: mark(['exam_passed', 'fingerprints_booked'], 1) }],
   ['t12', 'Terrence Hall', 'npn', 5, null, { dates: { npn_applied_at: day(-5), license_at: day(-5) }, done: mark(['fingerprints_done'], 3) }],
@@ -80,6 +80,17 @@ export const SAMPLE_TRACKER = {
     return SAMPLE_TRACKER.link()
   },
   async linkCall(id) { await wait(); const l = await SAMPLE_TRACKER.link(); put({ link: { ...l, asks: l.asks.filter(a => a.id !== id) } }); return SAMPLE_TRACKER.link() },
+  // P1234: nothing is emailed from the sample
+  path: {
+    async send(id, { email = null, replace = false } = {}) {
+      await wait()
+      const at = new Date().toISOString(), to = email || get().people.find(p => p.id === id)?.path_link?.email || get().people.find(p => p.id === id)?.info?.email
+      put({ people: get().people.map(p => (p.id === id ? { ...p, path_link: { ...(replace ? null : p.path_link), sent_at: at, email: to, token: replace || !p.path_link ? 'b'.repeat(64) : p.path_link.token || 'a'.repeat(64) } } : p)) })
+      return { ok: true, sent: true, email: `${to}. Sample only` }
+    },
+    async file() { throw new Error('Sample only') },
+    async rules(r) { await wait(); put({ rules: withRules({ ...get().rules, path: { ...get().rules?.path, ...r } }) }) },
+  },
   async rules(patch) { await wait(); put({ rules: withRules({ ...get().rules, ...patch }) }) },
   // items: previewImport's fresh + changed. A sheet fills blanks; an export replaces what it owns.
   async importSave(kind, items) {

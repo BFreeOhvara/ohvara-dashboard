@@ -175,6 +175,7 @@ export async function tick({ admin, log = () => {}, now = new Date(), calls = nu
       if (plan.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: plan.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += plan.unconfirmed.length }
       for (const p of plan.posts) if (await admin('team_ai_post', { p: { team_id: t.team_id, ...p } })) n.posts++
       if (t.notes) {   // P1233: the questions and the news, in the bell
+        try { t.cfg = { ...t.cfg, first_ids: await admin('my_path_first', { p_team: t.team_id }) || [] } } catch { /* P1234 not there: the leaders are asked right away */ }
         const say = notePlan(t, plan.live, now)
         if (say.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: say.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += say.unconfirmed.length }
         for (const x of say.retext) await admin('team_ai_ask_text', { p_team: t.team_id, p_key: x.key, p_ask: x.ask })

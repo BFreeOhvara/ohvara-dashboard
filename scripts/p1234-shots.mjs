@@ -14,6 +14,13 @@ const VIEWS = [
     { n: `leader-desktop-${t}`, url: '/template/team?agency=house&tab=tracker', wait: '[data-person]', w: 1440, h: 900, t },
     { n: `leader-phone-${t}`, url: '/template/team?agency=house&tab=tracker', wait: '[data-person]', w: 390, h: 844, t }]),
   { n: 'leader-stuck', url: '/template/team?agency=house&tab=tracker&person=t1', wait: '[data-chapters]', w: 390, h: 1300, t: 'light', act: p => p.click('[data-chapters]') },
+  { n: 'leader-send', url: '/template/team?agency=house&tab=tracker&person=t6', wait: '[data-path-send]', w: 390, h: 844, t: 'light', act: async p => {
+    await p.click('[data-path-send]'); await p.fill('[data-path-email]', 'curtis@example.com'); await p.click('.c34-ask button[type="submit"]'); await p.waitForSelector('[data-path-replace]')
+    await p.click('[data-path-replace]'); await p.click('[data-path-replace-yes]'); await p.waitForSelector('[data-path-replace-yes]', { state: 'detached' }); await p.locator('[data-their-path]').scrollIntoViewIfNeeded() } },
+  { n: 'leader-settings', url: '/template/team?agency=house&tab=tracker', wait: '[data-person]', w: 1440, h: 900, t: 'light', act: async p => {
+    await p.click('[aria-label="Tracker settings"]'); await p.locator('[data-path-rules]').scrollIntoViewIfNeeded(); await p.fill('[data-path-rules] input[type="url"]', 'http://x'); await p.waitForSelector('text=The course link starts with https://')
+    await p.fill('[data-path-rules] input[type="url"]', 'https://course.example.com'); await p.click('.tp-sheet-f .tp-primary'); await p.waitForSelector('[data-tracker-rules]', { state: 'detached' })
+    await p.click('[aria-label="Tracker settings"]'); if (await p.inputValue('[data-path-rules] input[type="url"]') !== 'https://course.example.com') throw new Error('the course link did not stick'); await p.locator('[data-path-rules]').scrollIntoViewIfNeeded() } },
   { n: 'leader-copy', url: '/template/team?agency=house&tab=tracker&person=t9', wait: '[data-copy-info]', w: 390, h: 1700, t: 'dark', act: p => p.click('[data-copy-info]') },
   { n: 'leader-xcel', url: '/template/team?agency=house&tab=tracker', wait: '[data-person]', w: 1440, h: 900, t: 'light', act: async p => { await p.click('[aria-label="Upload XCEL report"]'); await p.waitForSelector('[data-xcel]') } },
 ].filter(v => !only || new RegExp(only).test(v.n))

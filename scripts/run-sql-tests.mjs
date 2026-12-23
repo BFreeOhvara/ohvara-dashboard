@@ -807,11 +807,15 @@ async function main() {
   return code
 }
 
-let exitCode = 1
-try {
-  exitCode = await main()
-} catch (e) {
-  console.error(`CRASH: ${e.stack ?? e}`)
-  exitCode = 1
+// Run as a script. scripts/p1234-walk.mjs borrows the same database instead.
+export { PGlite, EXTENSIONS, SUPABASE_STANDIN, replay }
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let exitCode = 1
+  try {
+    exitCode = await main()
+  } catch (e) {
+    console.error(`CRASH: ${e.stack ?? e}`)
+    exitCode = 1
+  }
+  process.exit(exitCode)
 }
-process.exit(exitCode)

@@ -164,10 +164,11 @@ test('questions from her chat move over: kept, not asked twice, no new ones of t
   const n = world([p], [L('a', 'Dana')]); n.tick(NOW); assert.equal(n.asks.size, 0); assert.deepEqual(n.pushes.map(x => x.title), ['Today is Quinn’s first day'])
 })
 
-test('P1234’s hook: off = leaders are asked; on = held for the recruit', () => {
-  const p = [P('p1', 'Marcus Reed', 'exam', { dates: { exam_at: `${day(-1)}T10:00` } })]
-  const off = world(p, [L('a', 'Dana')]); assert.equal(off.tick(NOW).hold.length, 0); assert.equal(off.asks.size, 1)
-  const on = world(p, [L('a', 'Dana')], { cfg: { ask_recruit_first: true } }); assert.equal(on.tick(NOW).hold.length, 1); assert.equal(on.asks.size, 0)
+test('P1234’s hook: someone with their own page is asked first; the leaders get it the next morning', () => {
+  const who = (d, cfg) => { const w = world([P('p1', 'Marcus Reed', 'exam', { dates: { exam_at: `${day(d)}T06:00` } })], [L('a', 'Dana')], { cfg }); const r = w.tick(NOW); return [r.hold.length, w.asks.size] }
+  assert.deepEqual(who(0, {}), [0, 1])                      // no page: the leader, like before
+  assert.deepEqual(who(0, { first_ids: ['p1'] }), [1, 0])   // theirs to answer today
+  assert.deepEqual(who(-1, { first_ids: ['p1'] }), [0, 1])  // no answer by the next morning
 })
 
 test('countdown words', () => {

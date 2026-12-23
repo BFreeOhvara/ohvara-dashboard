@@ -29,6 +29,8 @@ import Messages from './pages/Messages'
 
 // The clickable template (sample info only). Lazy, and chosen below before any provider mounts.
 const TemplateApp = lazy(() => import('./template/TemplateApp'))
+// P1234 — a recruit's own page. Lazy: nobody else loads it.
+const PathLink = lazy(() => import('./pages/PathLink'))
 import { GettingPaidRedirect } from './pages/fulfillment/MyPay'
 
 const qc = new QueryClient({
@@ -129,6 +131,8 @@ export default function App() {
             <Route path="/b/:token" element={<BookLink />} />
             {/* P886 — private e-sign / upload link (doc-sign function); /sign/sample plays it on sample data. */}
             <Route path="/sign/:token" element={<SignLink />} />
+            {/* P1234 — My Path: a recruit's private page (recruit-path function). The link is after the #. */}
+            <Route path="/path" element={<Suspense fallback={<Loader />}><PathLink /></Suspense>} />
             <Route path="/" element={<RoleRedirect />} />
 
             {/* Settings — shared across every role (Prompt 226) */}

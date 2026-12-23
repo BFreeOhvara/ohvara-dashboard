@@ -1,0 +1,72 @@
+// recruit-path — P1234. My Path: the recruit's own page (portal.ohvara.com/path), its emails, and "Send their page" for leaders.
+//
+// Deployed with verify_jwt OFF (the recruit has no login; the link is the key, and leaders are checked below):
+//   supabase functions deploy recruit-path --no-verify-jwt --project-ref jjextitmbptoaolacocs
+//
+// What each action does: core.js. Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL's address, sent as "Saint Imperial Group").
+// SITE_URL (optional): the site the link points at (default https://saintimperialgroup.com, which hands /path to the portal).
+import { createClient } from 'npm:@supabase/supabase-js'
+import { handle, originOk } from './core.js'
+import { MAIL_FROM } from '../_shared/pathMails1234.js'
+import { overLimit } from '../_shared/rateHit.ts'
+import { isCron } from '../_shared/cronAuth.ts'
+
+const URL_ = Deno.env.get('SUPABASE_URL')!
+const service = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+const RESEND = Deno.env.get('RESEND_API_KEY')
+const RAW = Deno.env.get('INVITE_FROM_EMAIL') ?? ''
+const ADDR = (/<([^>]+)>/.exec(RAW)?.[1] ?? RAW).trim()
+const FILES = service.storage.from('recruit-files')
+
+// deno-lint-ignore no-explicit-any
+const rpcOf = (db: any) => async (fn: string, args: Record<string, unknown> = {}) => {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) { const shown = error.code === 'P0001' || error.code === '42501'; throw Object.assign(new Error(shown ? error.message : 'That didn’t save. Try again.'), { code: error.hint || undefined, shown, raw: `${fn}: ${error.message}` }) }
+  return data
+}
+
+Deno.serve(async req => {
+  const origin = req.headers.get('origin')
+  const headers = { 'Access-Control-Allow-Origin': origin && originOk(origin) ? origin : 'https://portal.ohvara.com', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', Vary: 'Origin' }
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
+  // deno-lint-ignore no-explicit-any
+  let body: any
+  const code = new URL(req.url).searchParams.get('stop')   // an email app's own unsubscribe button posts a form, not JSON
+  if (code) body = { action: 'stop', code }
+  else { try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) } }
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('cf-connecting-ip') || null
+  try {
+    const r = await handle({
+      admin: rpcOf(service),
+      leader: async () => {
+        const auth = req.headers.get('Authorization') ?? ''
+        const db = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+        const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
+        return user ? { id: user.id, rpc: rpcOf(db) } : null
+      },
+      // deno-lint-ignore no-explicit-any
+      send: RESEND && ADDR ? async (m: any) => {
+        const x = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: `${MAIL_FROM} <${ADDR}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers }) })
+        if (!x.ok) console.error('[recruit-path] resend', x.status)
+        return x.ok
+      } : null,
+      upload: async (path: string) => { const { data, error } = await FILES.createSignedUploadUrl(path); if (error) throw error; return { path, token: data.token, url: data.signedUrl } },
+      sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
+      over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),
+      isCron: () => isCron(req, service),
+      site: Deno.env.get('SITE_URL') || 'https://saintimperialgroup.com', fn: `${URL_}/functions/v1/recruit-path`,
+      log: (m: string) => console.error('[recruit-path]', m),
+    }, body, ip)
+    return json(r.body, r.status)
+  } catch (e) {
+    // Error text only: never a name, an email or a link.
+    // deno-lint-ignore no-explicit-any
+    const x = e as any
+    if (!x?.shown) console.error('[recruit-path]', x?.raw || x?.message || String(e))
+    return json({ error: x?.shown ? x.message : 'That didn’t work. Try again in a minute.', code: x?.code }, 400)
+  }
+})

@@ -1,0 +1,284 @@
+// P1234 — My Path: the recruit's own page, and what leaders see of the course. Pure: no React, no network.
+// Same person, same steps as the Tracker (lib/tracker1223.js): this file only says them in the recruit's words, adds the
+// course chapters (XCEL, 12 + the course exam) and works out the one next step, the countdown and who is stuck.
+// Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
+import { daysSince, dayDate, stepIndex, toDate } from './tracker1223.js'
+import { US_STATES } from './usStates.js'
+
+export const CHAPTERS = 12
+export const PATH_RULES = {
+  course_days: 14,       // the exam has to be booked by this day (the Tracker's exam_off)
+  chapter_watch: 2,      // days on the same chapter
+  chapter_off: 3,
+  behind_by: 2,          // chapters behind a chapter a day
+  quiz_low: 70,          // %
+  slow_times: 2,         // this many times the group's usual time on a chapter
+  quiet_nudge: 24,       // hours with no check-in before the recruit gets one email
+  quiet_leader: 48,      // hours before the leaders are told
+}
+export const pathRules = r => ({ ...PATH_RULES, ...(r?.exam_off ? { course_days: r.exam_off } : null), ...(r?.path || null) })
+
+const days = n => `${n} ${n === 1 ? 'day' : 'days'}`
+const chapters = n => `${n} ${n === 1 ? 'chapter' : 'chapters'}`
+export const firstName = n => String(n || '').trim().split(/\s+/)[0] || ''
+
+// ── Chapters ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// course = { src: 'self' | 'xcel', at, list: [{ n, start, end, mins, quiz }] }. Time and score are only ever XCEL's own;
+// missing ones stay blank.
+export function chapterBlocks(course) {
+  const by = new Map((course?.list || []).map(c => [c.n, c]))
+  let nowAt = null
+  const list = Array.from({ length: CHAPTERS }, (_, i) => ({ n: i + 1, start: null, end: null, mins: null, quiz: null, ...by.get(i + 1) }))
+  for (const c of list) { c.state = c.end ? 'done' : nowAt == null ? 'now' : 'next'; if (!c.end && nowAt == null) nowAt = c.n }
+  return list
+}
+export const chaptersDone = course => chapterBlocks(course).filter(c => c.end).length
+export const currentChapter = course => chapterBlocks(course).find(c => c.state === 'now') || null
+
+// XCEL's number beats the recruit's own tap; a report never takes a chapter back that XCEL itself said was finished.
+export function mergeCourse(old, next) {
+  if (!next) return old || null
+  if (!old || next.src === 'xcel') return next
+  return old.src === 'xcel' ? { ...old, list: [...old.list, ...next.list.filter(c => !old.list.some(o => o.n === c.n))] } : next
+}
+// "Marcus says, today" / "from XCEL, today"
+export function courseFrom(name, course, now = new Date()) {
+  if (!course?.at) return 'No check-in yet'
+  const n = daysSince(course.at, now)
+  const when = n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`
+  return course.src === 'xcel' ? `from XCEL, ${when}` : `${firstName(name)} says, ${when}`
+}
+
+const median = l => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null }
+const daysOn = (c, now) => (c.start ? daysSince(c.start, c.end ? toDate(c.end) : now) : null)
+
+// The group's usual minutes on each chapter (three people or more, or it says nothing).
+export function usualMinutes(people) {
+  const out = {}
+  for (let n = 1; n <= CHAPTERS; n++) {
+    const m = people.flatMap(p => (p.course?.list || []).filter(c => c.n === n && c.end && c.mins).map(c => c.mins))
+    if (m.length >= 3) out[n] = median(m)
+  }
+  return out
+}
+
+// Why someone studying needs a look: which chapter, and the reason, in plain words. null = nothing to say.
+export function courseTrouble(p, rules, { now = new Date(), usual = {} } = {}) {
+  const r = pathRules(rules)
+  if (!p.course?.list?.length) return null
+  const cur = currentChapter(p.course)
+  const done = chaptersDone(p.course)
+  const on = cur && daysOn(cur, now)
+  if (cur && on >= r.chapter_off) return { status: 'off', reason: `Stuck on chapter ${cur.n} for ${days(on)}`, chapter: cur.n }
+  if (cur && on >= r.chapter_watch) return { status: 'watch', reason: `On chapter ${cur.n} for ${days(on)}`, chapter: cur.n }
+  const day = daysSince(p.dates?.course_start, now)
+  const behind = day == null ? 0 : Math.min(CHAPTERS, day) - done
+  if (cur && behind >= r.behind_by) return { status: 'watch', reason: `${chapters(behind)} behind, on chapter ${cur.n}`, chapter: cur.n }
+  const last = chapterBlocks(p.course).filter(c => c.end).pop()
+  if (last?.quiz != null && last.quiz < r.quiz_low) return { status: 'watch', reason: `Scored ${last.quiz}% on chapter ${last.n}`, chapter: last.n }
+  if (last?.mins && usual[last.n] && last.mins >= usual[last.n] * r.slow_times) return { status: 'watch', reason: `Chapter ${last.n} took much longer than usual`, chapter: last.n }
+  return null
+}
+
+// Where people slow down as a group: the chapter most of the people who reached it spent the limit or longer on.
+export function groupStuck(people, rules, now = new Date()) {
+  const r = pathRules(rules)
+  let best = null
+  for (let n = 1; n <= CHAPTERS; n++) {
+    const on = people.map(p => (p.course?.list || []).find(c => c.n === n)).filter(c => c?.start).map(c => daysOn(c, now))
+    const slow = on.filter(d => d >= r.chapter_watch).length
+    if (on.length >= 3 && slow * 2 > on.length && (!best || slow > best.slow)) best = { chapter: n, slow, of: on.length }
+  }
+  return best
+}
+
+// Quiet while studying: one email to them first, then the leaders are told. A person decides what happens next.
+export function quietState(p, rules, now = new Date()) {
+  const r = pathRules(rules)
+  const last = p.course?.at || p.dates?.course_start
+  if (p.step !== 'studying' || !last) return null
+  const h = (+now - +toDate(last)) / 3600000
+  return h >= r.quiet_leader ? 'leader' : h >= r.quiet_nudge ? 'nudge' : null
+}
+
+// ── The countdown and the pace ─────────────────────────────────────────────────────────────────────────────────────
+export function courseDay(p, rules, now = new Date()) {
+  const r = pathRules(rules)
+  const n = daysSince(p.dates?.course_start, now)
+  return n == null || n < 0 ? null : { day: n, of: r.course_days, left: r.course_days - n }
+}
+export function paceLine(p, rules, now = new Date()) {
+  const d = courseDay(p, rules, now)
+  if (!d) return null
+  const left = CHAPTERS - chaptersDone(p.course)
+  if (left === 0) return 'All 12 chapters done. The course exam is next.'
+  if (d.left <= 1) return `${chapters(left)} left. Talk to your leader today about your test date.`
+  const per = Math.ceil(left / (d.left - 1)) // the last day is for the course exam and booking
+  return per === 1 ? 'One chapter a day gets you to your test on time.' : `${per} chapters a day gets you to your test on time.`
+}
+// The big line on top of the page: { n, text } or null once nothing is counting down.
+export function countdown(p, rules, now = new Date()) {
+  const d = p.dates || {}
+  const exam = p.step === 'exam' ? d.exam_at : p.step === 'studying' && d.exam_result ? d.retake_at : null
+  if (exam) {
+    const n = -daysSince(exam, now)
+    if (n > 0) return { n, text: `${n === 1 ? 'day' : 'days'} to your test`, sub: dayTime(exam) }
+    return n === 0 ? { n: null, text: 'Your test is today', sub: dayTime(exam) } : null
+  }
+  if (p.step !== 'studying' || d.exam_result) return null
+  const c = courseDay(p, rules, now)
+  if (!c) return null
+  if (c.left > 0) return { n: c.left, text: `${c.left === 1 ? 'day' : 'days'} to book your test`, sub: `Day ${c.day} of ${c.of}` }
+  return { n: null, text: 'Book your test today', sub: `Day ${c.day}. The goal was day ${c.of}.` }
+}
+export function dayTime(v) {
+  const t = /T\d{2}:\d{2}/.test(String(v)) ? `, ${toDate(v).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''
+  return `${dayDate(v)}${t}`
+}
+
+// ── The path, in the recruit's words ───────────────────────────────────────────────────────────────────────────────
+// who: 'you' taps it done, 'leader' is the leader's part, 'auto' answers itself. up = they can add a file.
+// tk = the Tracker's own checklist item it settles. wait = shown in the pictures, built only after Brayden's answer.
+export const STAGES = [
+  ['start', 'Get set'], ['course', 'The course'], ['test', 'The state test'], ['license', 'Your license'],
+  ['join', 'Join the team'], ['train', 'Training'], ['calls', 'Taking calls'],
+]
+export const PATH = [
+  { key: 'info', stage: 'start', label: 'Your info', does: 'Fill it in once. We use it for the rest.', button: 'Add my info' },
+  { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like your.name.vtr@gmail.com', button: 'Add my new email' },
+  { key: 'course_start', tk: 'course_start', stage: 'start', label: 'Start the course', does: 'We send you the link. It can take 15 minutes to show up.', button: 'I started the course' },
+  { key: 'chapters', stage: 'course', label: '12 chapters', does: 'Tap each one when you finish it.' },
+  { key: 'course_exam', stage: 'course', label: 'Course exam and certificate', does: 'Save the certificate. You can add it here.', button: 'I passed the course exam', up: 'Certificate' },
+  { key: 'exam_booked', tk: 'exam_booked', stage: 'test', label: 'Book your state test', does: 'Book it by the end of week 2. That’s the team rule.', button: 'I booked my test', date: true, up: 'Test confirmation' },
+  { key: 'fingerprints_booked', tk: 'fingerprints_booked', stage: 'test', label: 'Book fingerprints', does: 'The same day as your test, if you can.', button: 'I booked them', date: true, when: 'fingerprints' },
+  { key: 'exam_passed', tk: 'exam_passed', stage: 'test', label: 'Pass the state test', does: 'You pay the test fee yourself.' },
+  { key: 'license', tk: 'license', stage: 'license', label: 'Buy your state license', does: 'Save the receipt and add it here.', button: 'I bought it', up: 'License receipt', link: 'https://nipr.com', linkWord: 'NIPR' },
+  { key: 'fingerprints_done', tk: 'fingerprints_done', stage: 'license', label: 'Get your fingerprints done', does: 'Your license waits on these.', button: 'They’re done', when: 'fingerprints' },
+  { key: 'npn_issued', tk: 'npn_issued', stage: 'license', label: 'Your license comes back', does: 'Usually up to 3 business days. Then you have an NPN, your agent number.', button: 'Add my NPN' },
+  { key: 'eo', stage: 'license', label: 'E&O insurance', does: 'Covers you if a client says you made a mistake.', button: 'I have it', up: 'E&O certificate', link: 'https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health', linkWord: 'NAPA' },
+  { key: 'aml', stage: 'license', label: 'AML training', does: 'A short online class every agent takes.', button: 'I finished it', up: 'AML certificate', link: 'https://aml.surancebay.com/', linkWord: 'SuranceBay' },
+  { key: 'profile', stage: 'join', label: 'Finish your profile', does: 'Address, past carriers and when you can start.', button: 'Finish my profile' },
+  { key: 'groups', stage: 'join', label: 'Join Discord and WhatsApp', does: 'Where the team talks every day.', button: 'I joined both' },
+  { key: 'eterna', tk: 'eterna', stage: 'join', label: 'Your leader sends your Eterna invite', does: 'Eterna holds the carrier contracts.', who: 'leader' },
+  { key: 'contracts', stage: 'join', label: 'Sign your carrier contracts', does: 'They come by email. Only you can sign them.', button: 'I signed them all' },
+  { key: 'old_contracts', stage: 'join', label: 'End your old contracts', does: 'Only if you were with another agency.', button: 'I ended them', when: 'past', link: 'https://signoff.eternaops.com/termination', linkWord: 'Eterna form' },
+  { key: 'academy', tk: 'academy_exam', stage: 'train', label: 'Eterna Academy, 80% or better', does: 'Finish the lessons, then pass the exam.', button: 'I passed', up: 'Academy certificate', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'expectations', tk: 'expectations', stage: 'train', label: 'Sign the expectations', does: 'What we expect, and what you can expect from us.', button: 'I signed it', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
+  { key: 'dialpad', tk: 'crm', stage: 'train', label: 'Get Dialpad', does: 'Your phone line. Ask for it in the Eterna portal.', button: 'I have it', link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
+  { key: 'states', stage: 'train', label: 'Get 10 or more states', does: 'More states means more people you can help.', button: 'I bought my states', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
+  { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'Your NIPR receipt.', button: 'I sent it', up: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'Eterna form' },
+  { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'Monday to Friday, with the agents taking calls now.', who: 'leader' },
+  { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: 'Live, with Eterna.', button: 'I’m signed up', date: true, link: 'https://signoff.eternaops.com/orientation', linkWord: 'Sign up' },
+  { key: 'mocks', tk: 'mocks', stage: 'train', label: 'Pass 8 practice calls', does: 'Practice until it feels easy.', who: 'leader' },
+  { key: 'upline', tk: 'upline', stage: 'calls', label: 'Your leader clears you for calls', does: 'The last form is theirs to send.', who: 'leader' },
+]
+
+// Steps from an earlier Tracker step count as done, like on the Tracker: nobody already contracting sees the course.
+const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
+const ASK_ANYWAY = ['info', 'new_email', 'eo', 'aml', 'profile', 'groups'] // the Tracker doesn't know these, so a later step proves nothing
+const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
+export function pathItems(p) {
+  const co = testCompany(p.st)
+  const licensed = p.path === 'licensed'
+  const done = p.done || {}
+  return PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
+    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : true))
+    .map(i => {
+      const own = i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : !!done[i.key] || !!(i.tk && done[i.tk])
+      const own2 = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
+      return { ...i, ...(own2 ? { does: `Something like ${own2}.vtr@gmail.com` } : null), ...(i.when === 'fingerprints' && p.fingerprints === undefined && i.key === 'fingerprints_booked' ? { does: 'If your state asks for them. Your leader can tell you.' } : null), ...(i.key === 'exam_booked' && co ? { does: `Your state uses ${co}. Book it by the end of week 2.` } : null), done: own || settled(p, i) }
+    })
+}
+export function pathView(p) {
+  const items = pathItems(p)
+  // A failed test: the retake is the next step, whatever else is open.
+  const retake = p.step === 'studying' && ['failed', 'no_show'].includes(p.dates?.exam_result)
+  const at = retake ? items.findIndex(i => i.key === 'exam_booked') : items.findIndex(i => !i.done)
+  const next = at < 0 ? null : retake ? { ...items[at], done: false, label: p.dates.retake_at ? 'Your new test date is set' : 'Book your new test date', does: 'Pick the first date your state allows.', button: 'I booked my new date' } : items[at]
+  const list = items.map((i, n) => ({ ...i, ...(retake && n === at ? next : null), state: i.done && !(retake && n === at) ? 'done' : n === at ? 'now' : 'later' }))
+  const stages = STAGES.map(([key, label]) => {
+    const own = list.filter(i => i.stage === key)
+    return { key, label, items: own, done: own.filter(i => i.state === 'done').length, state: own.every(i => i.state === 'done') ? 'done' : own.some(i => i.state === 'now') ? 'now' : 'later' }
+  }).filter(s => s.items.length)
+  return { next: at < 0 ? null : { ...next, state: 'now' }, stages, done: list.filter(i => i.state === 'done').length, total: list.length }
+}
+
+// The question that goes to the recruit first: how did the test go? From 3 hours after it starts.
+export function testQuestion(p, now = new Date()) {
+  const at = p.step === 'exam' ? p.dates?.exam_at : p.step === 'studying' ? p.dates?.retake_at : null
+  if (!at || p.dates?.said_result) return null
+  return +now >= +toDate(at) + 3 * 3600000 ? { at, text: 'How did the test go?' } : null
+}
+
+// ── The board: first name, last initial, chapter. Nobody is shown as behind or failing. ────────────────────────────
+export function board(people, me) {
+  // others arrive from the server as { id, name: 'Alana P.', done }, already cut down to that
+  return people.filter(p => p.done >= 0 || (p.step === 'studying' && p.course?.list?.length && !p.dates?.exam_result))
+    .map(p => { if (p.done >= 0) return { id: p.id, name: p.name, done: p.done, me: false }; const [f, ...l] = String(p.name).trim().split(/\s+/); return { id: p.id, name: l.length ? `${f} ${l[l.length - 1][0]}.` : f, done: chaptersDone(p.course), me: p.id === me } })
+    .sort((a, b) => b.done - a.done || a.name.localeCompare(b.name))
+    .map((r, i, all) => ({ ...r, place: all.findIndex(x => x.done === r.done) + 1 }))
+}
+
+// ── The one form ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Never asked, never stored: Social Security number, birth date, bank details, license photos, passwords.
+export const FORM = [
+  ['name', 'Full name', 'As it’s on your ID'], ['email', 'Insurance email'], ['phone', 'Cell phone'], ['address', 'Home address'], ['state', 'State you live in'],
+  ['npn', 'NPN', 'Add it when you have it'], ['past', 'Past carriers', 'Leave blank if none'], ['start', 'When you can start'],
+]
+export const NEVER = ['Social Security number', 'birth date', 'bank details', 'license photos', 'passwords']
+// The leader's Eterna invite, in the order its form asks. from: 'recruit' | 'leader'
+export const ETERNA_ORDER = [['name', 'Full name'], ['email', 'Email'], ['phone', 'Phone'], ['npn', 'NPN'], ['state', 'State'], ['upline', 'Upline', 'leader'], ['program', 'Program', 'leader'], ['referral', 'Referral', 'leader'], ['debt', 'Carrier debt', 'leader'], ['concerns', 'Concerns', 'leader']]
+export const eternaRows = (info = {}, mine = {}) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)[k] || '' }))
+
+// Quincy's message for the VTR group, exactly as he wrote it.
+export function completeMessage({ name, states = [], npn, surelc }) {
+  return ['Onboarding complete:', `Full Name: ${name}`, `State(s): ${states.join(', ')}`, `NPN: ${npn}`, 'All 4 forms submitted + NIPR uploaded', `SureLC email: ${surelc ? 'Received' : 'Not received'}`].join('\n')
+}
+
+// ── The state test ─────────────────────────────────────────────────────────────────────────────────────────────────
+// Who runs the life test and whether fingerprints are needed, for our lead states (state, NIPR and test company pages,
+// read Dec 23, 2026). Not every state is Pearson VUE. fp null = the state page doesn't say, so we don't either.
+// bring: only from that state's own test handbook; a state without one gets "check your confirmation email".
+export const STATE_TEST = {
+  AL: ['University of Alabama', true], AZ: ['PSI', true], CO: ['Pearson VUE', null], FL: ['Pearson VUE', true], GA: ['Pearson VUE', true], MD: ['Prometric', null], MI: ['PSI', null],
+  MS: ['Pearson VUE', null], NV: ['Pearson VUE', true], NM: ['PSI', true], NC: ['Pearson VUE', true], OH: ['PSI', true], PA: ['PSI', true], SC: ['Pearson VUE', true], TN: ['Pearson VUE', true],
+  TX: ['Pearson VUE', true], VA: ['Prometric', true],
+}
+const TWO_IDS = ['A government photo ID with your signature', 'A second ID with your signature, like a debit card', 'Both names have to match your booking, and neither can be expired']
+const BRING = { TX: TWO_IDS, GA: TWO_IDS, FL: ['A government photo ID with your signature', 'The name has to match your booking, and it can’t be expired'] }
+// What the page and the emails need from the state: does it want fingerprints? Unknown = still a step, in careful words.
+export const forState = me => { const st = US_STATES.find(s => s.name === me.info?.state)?.code || me.st || null; return { ...me, st, fingerprints: STATE_TEST[st] ? STATE_TEST[st][1] ?? undefined : undefined } }
+// The one form's own words for sharing, kept with their answer.
+export const agreeWords = team => `Who gets this: Your leaders at ${team}, to help you. Eterna, to set up your carrier contracts. VTR, our bigger team, to register you. Yes, share my info with them to get me set up.`
+// Amounts wait for Brayden. Nothing shows as a price until he has checked it.
+const ASK = 'Being confirmed'
+export const COSTS = [
+  { label: 'Course', sub: 'Price and deposit still being set', wait: ASK }, { label: 'State test', sub: 'You pay this one', wait: ASK },
+  { label: 'State license and fingerprints', sub: 'Depends on your state', wait: ASK }, { label: 'Your first 10 states', sub: 'After you’re licensed', wait: ASK },
+]
+// Where to book, by state. We only know the page for one company; the others are named and the recruit's own page says how.
+const BOOK_AT = { 'Pearson VUE': 'https://www.pearsonvue.com' }
+export const examLink = st => { const co = testCompany(st); return { hint: co ? `${st} uses ${co}` : null, link: BOOK_AT[co] || null, linkWord: co } }
+// The recruit's page, folded onto their Tracker row (team_tracker's paths). People without a page are left alone.
+export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => (d.paths[p.id] ? { ...p, ...d.paths[p.id] } : p)) } : d)
+export const testCompany = st => STATE_TEST[st]?.[0] || null
+export const bringList = st => (BRING[st] ? [...BRING[st], 'Get there 30 minutes early'] : ['Check your test confirmation email for what ID to bring'])
+
+// ── What leaders see ───────────────────────────────────────────────────────────────────────────────────────────────
+// Tracker rows with the course folded in: which chapter, and who is stuck. Rows without chapters are left alone.
+const RANK = { off: 0, watch: 1, none: 2, on: 3 }
+export function withCourse(rows, people, rules, now = new Date()) {
+  if (!(people || []).some(p => p.course?.list?.length)) return rows
+  const usual = usualMinutes(people)
+  return rows.map(r => {
+    if (r.step !== 'studying' || !r.course?.list?.length || r.dates?.exam_result) return r
+    const t = courseTrouble(r, rules, { now, usual })
+    if (t && RANK[t.status] <= RANK[r.status]) return { ...r, status: t.status, reason: t.reason, weight: Math.max(r.weight || 0, 1), chapter: t.chapter }
+    const cur = currentChapter(r.course)
+    return r.status === 'on' ? { ...r, reason: cur ? `On chapter ${cur.n}` : 'All 12 chapters done' } : r
+  }).sort((a, b) => RANK[a.status] - RANK[b.status] || b.weight - a.weight || a.name.localeCompare(b.name))
+}
+export const onChapter = (course, now = new Date()) => { const c = currentChapter(course); return c ? { n: c.n, days: daysOn(c, now) ?? 0 } : null }
+export const dayOfCourse = (p, rules) => { const d = courseDay(p, rules); return !d ? null : d.day > d.of ? `Day ${d.day}, goal was ${d.of}` : `Day ${d.day} of ${d.of}` }
+export const minutesWord = m => (m == null ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`)
+export const chapterRows = (course, now = new Date()) => chapterBlocks(course).map(c => ({ ...c, days: daysOn(c, now) }))

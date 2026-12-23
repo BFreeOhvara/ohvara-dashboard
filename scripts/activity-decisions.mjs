@@ -42,7 +42,9 @@ const DECISIONS = [
   ['stage assigned', 'team_recruit_update team_recruit_offer'],
   ['tracker_added tracker_step carrier assigned', 'team_tracker_add team_tracker_change'],
   ['tracker_file', 'team_tracker_import'],
-  ['tracker_rules', 'team_tracker_rules'],
+  ['tracker_rules', 'team_tracker_rules team_path_rules'],
+  // P1234: every step the recruit finishes on their own page, and a leader sending it (team_people_log). A file or "I'm stuck" stays on the person's page.
+  ['tracker_step', 'edge recruit-path'],
   ['athena', 'team_ai_answer team_ai_confirm team_ai_undo team_tracker_ask_undo edge team-ai'],
   // ── admin ──
   ['admin', 'admin_set_user_access admin_swap_decide admin_set_user_role admin_billing_settings_save admin_meta_settings_save edge delete-account table profiles.update'],

@@ -3,6 +3,7 @@
 // course chapters (XCEL, 12 + the course exam) and works out the one next step, the countdown and who is stuck.
 // Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
 import { daysSince, dayDate, stepIndex, toDate } from './tracker1223.js'
+import { US_STATES } from './usStates.js'
 
 export const CHAPTERS = 12
 export const PATH_RULES = {
@@ -144,7 +145,7 @@ export const STAGES = [
 ]
 export const PATH = [
   { key: 'info', stage: 'start', label: 'Your info', does: 'Fill it in once. We use it for the rest.', button: 'Add my info' },
-  { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like marcus.reed.vtr@gmail.com', button: 'Add my new email' },
+  { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like your.name.vtr@gmail.com', button: 'Add my new email' },
   { key: 'course_start', tk: 'course_start', stage: 'start', label: 'Start the course', does: 'We send you the link. It can take 15 minutes to show up.', button: 'I started the course' },
   { key: 'chapters', stage: 'course', label: '12 chapters', does: 'Tap each one when you finish it.' },
   { key: 'course_exam', stage: 'course', label: 'Course exam and certificate', does: 'Save the certificate. You can add it here.', button: 'I passed the course exam', up: 'Certificate' },
@@ -184,7 +185,8 @@ export function pathItems(p) {
     .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : true))
     .map(i => {
       const own = i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : !!done[i.key] || !!(i.tk && done[i.tk])
-      return { ...i, ...(i.key === 'exam_booked' && co ? { does: `Your state uses ${co}. Book it by the end of week 2.` } : null), done: own || settled(p, i) }
+      const own2 = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
+      return { ...i, ...(own2 ? { does: `Something like ${own2}.vtr@gmail.com` } : null), ...(i.when === 'fingerprints' && p.fingerprints === undefined && i.key === 'fingerprints_booked' ? { does: 'If your state asks for them. Your leader can tell you.' } : null), ...(i.key === 'exam_booked' && co ? { does: `Your state uses ${co}. Book it by the end of week 2.` } : null), done: own || settled(p, i) }
     })
 }
 export function pathView(p) {
@@ -203,15 +205,16 @@ export function pathView(p) {
 
 // The question that goes to the recruit first: how did the test go? From 3 hours after it starts.
 export function testQuestion(p, now = new Date()) {
-  const at = p.step === 'exam' ? p.dates?.exam_at : p.dates?.retake_at
+  const at = p.step === 'exam' ? p.dates?.exam_at : p.step === 'studying' ? p.dates?.retake_at : null
   if (!at || p.dates?.said_result) return null
   return +now >= +toDate(at) + 3 * 3600000 ? { at, text: 'How did the test go?' } : null
 }
 
 // ── The board: first name, last initial, chapter. Nobody is shown as behind or failing. ────────────────────────────
 export function board(people, me) {
-  return people.filter(p => p.step === 'studying' && p.course?.list?.length && !p.dates?.exam_result && !p.hide_board)
-    .map(p => { const [f, ...l] = String(p.name).trim().split(/\s+/); return { id: p.id, name: l.length ? `${f} ${l[l.length - 1][0]}.` : f, done: chaptersDone(p.course), me: p.id === me } })
+  // others arrive from the server as { id, name: 'Alana P.', done }, already cut down to that
+  return people.filter(p => p.done >= 0 || (p.step === 'studying' && p.course?.list?.length && !p.dates?.exam_result))
+    .map(p => { if (p.done >= 0) return { id: p.id, name: p.name, done: p.done, me: false }; const [f, ...l] = String(p.name).trim().split(/\s+/); return { id: p.id, name: l.length ? `${f} ${l[l.length - 1][0]}.` : f, done: chaptersDone(p.course), me: p.id === me } })
     .sort((a, b) => b.done - a.done || a.name.localeCompare(b.name))
     .map((r, i, all) => ({ ...r, place: all.findIndex(x => x.done === r.done) + 1 }))
 }
@@ -243,6 +246,21 @@ export const STATE_TEST = {
 }
 const TWO_IDS = ['A government photo ID with your signature', 'A second ID with your signature, like a debit card', 'Both names have to match your booking, and neither can be expired']
 const BRING = { TX: TWO_IDS, GA: TWO_IDS, FL: ['A government photo ID with your signature', 'The name has to match your booking, and it can’t be expired'] }
+// What the page and the emails need from the state: does it want fingerprints? Unknown = still a step, in careful words.
+export const forState = me => { const st = US_STATES.find(s => s.name === me.info?.state)?.code || me.st || null; return { ...me, st, fingerprints: STATE_TEST[st] ? STATE_TEST[st][1] ?? undefined : undefined } }
+// The one form's own words for sharing, kept with their answer.
+export const agreeWords = team => `Who gets this: Your leaders at ${team}, to help you. Eterna, to set up your carrier contracts. VTR, our bigger team, to register you. Yes, share my info with them to get me set up.`
+// Amounts wait for Brayden. Nothing shows as a price until he has checked it.
+const ASK = 'Being confirmed'
+export const COSTS = [
+  { label: 'Course', sub: 'Price and deposit still being set', wait: ASK }, { label: 'State test', sub: 'You pay this one', wait: ASK },
+  { label: 'State license and fingerprints', sub: 'Depends on your state', wait: ASK }, { label: 'Your first 10 states', sub: 'After you’re licensed', wait: ASK },
+]
+// Where to book, by state. We only know the page for one company; the others are named and the recruit's own page says how.
+const BOOK_AT = { 'Pearson VUE': 'https://www.pearsonvue.com' }
+export const examLink = st => { const co = testCompany(st); return { hint: co ? `${st} uses ${co}` : null, link: BOOK_AT[co] || null, linkWord: co } }
+// The recruit's page, folded onto their Tracker row (team_tracker's paths). People without a page are left alone.
+export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => (d.paths[p.id] ? { ...p, ...d.paths[p.id] } : p)) } : d)
 export const testCompany = st => STATE_TEST[st]?.[0] || null
 export const bringList = st => (BRING[st] ? [...BRING[st], 'Get there 30 minutes early'] : ['Check your test confirmation email for what ID to bring'])
 

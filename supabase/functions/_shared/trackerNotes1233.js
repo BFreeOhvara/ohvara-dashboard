@@ -81,8 +81,9 @@ export function openAt(list, was) {
 }
 // The database hands an object back with its keys in another order: compare what's in it.
 const flat = v => (Array.isArray(v) ? `[${v.map(flat).join()}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => `${k}:${flat(v[k])}`).join()}}` : JSON.stringify(v ?? null))
-// P1234 will ask the recruit first and the leaders only if nobody answers. Off until then: cfg.ask_recruit_first is never set.
-export const recruitFirst = (ask, cfg) => cfg?.ask_recruit_first === true && !!ask.person_id && /^(result|start|week|warn|prints|npn|noexamdate|retake)/.test(ask.key)
+// P1234: "Did they pass?" goes to the recruit first, on their own page. The leaders get it the next morning if nobody answered.
+// cfg.first_ids = the people who opened their page and can be reached (my_path_first); the ten-minute run fills it in.
+export const recruitFirst = (ask, cfg, day) => !!cfg?.first_ids?.includes(ask.person_id) && ask.key.startsWith(`result:${day}`)
 // Follow-ups right after an answer (passed → fingerprints; didn't pass → the retake).
 export const isFollow = key => /^(after|retake|eterna)/.test(key)
 
@@ -168,7 +169,7 @@ export function notePlan(t0, live, now = new Date()) {
     const mine = a => a.unsure?.[l.id] !== L.day   // "Not sure" is that leader's answer for today
     const due = a => {
       if (!worthAsking(a)) { const r = rows.get(askId(a)); return !!r && open(r) && mine(r) }   // asked before this went live: kept, not started
-      if (recruitFirst(a, c)) { if (!held.has(askId(a)) && !rows.has(askId(a))) { held.add(askId(a)); out.hold.push({ key: askId(a), ask: noteAsk(a, c) }) } return false }
+      if (recruitFirst(a, c, L.day)) { if (!held.has(askId(a)) && !rows.has(askId(a))) { held.add(askId(a)); out.hold.push({ key: askId(a), ask: noteAsk(a, c) }) } return false }
       const r = rows.get(askId(a)); if (!r) return true
       if (r.status === 'snoozed') return !r.next || r.next <= L.day
       return open(r) && mine(r)

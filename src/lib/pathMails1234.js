@@ -7,6 +7,7 @@ export const MAIL_FROM = 'Saint Imperial Group'
 export const FOOT = 'You’re getting this because you’re joining Saint Imperial Group. Stop reminders'
 const time = v => toDate(v).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
+const testAt = p => (p.step === 'exam' ? p.dates?.exam_at : p.dates?.retake_at) || p.dates?.exam_at
 // key: [subject, lines, button]. p = the recruit, r = the rules.
 export const MAILS = {
   page: p => ['Your path to getting licensed', [`${p.leader} set up your own page. It shows your next step, how many days you have, and everything after that.`, 'It’s only for you, so please don’t forward it.'], 'Open my page'],
@@ -14,9 +15,9 @@ export const MAILS = {
   quiet: p => [`Where are you, ${firstName(p.name)}?`, [`We haven’t heard from you since yesterday. You were on chapter ${currentChapter(p.course)?.n || 1}.`, 'Tap your chapter so we know you’re moving. Stuck? Tell us that too.'], 'Update my chapter'],
   cutoff4: (p, r) => ['4 days left to book your test', [`You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r)}`, 'Test dates fill up, so look at them now.'], 'See my next step'],
   cutoff1: p => ['Book your test by tomorrow', [`Tomorrow is the end of week 2. If you can’t get a date, tell ${p.leader} today and say why.`], 'Book my test'],
-  exam3: p => ['Your test is in 3 days', [`${dayTime(p.dates.exam_at)}. Take the practice exams until you pass them easily.`, 'Check that the name on your ID matches your booking.'], 'See what to bring'],
-  exam1: p => [`Tomorrow at ${time(p.dates.exam_at)}: your test`, [`What to bring: ${bringList(p.st).join('. ')}.`, 'Get some sleep. You’ve done the work.'], 'Open my page'],
-  exam0: p => ['Good luck today', [`Your test is at ${time(p.dates.exam_at)}. Leave early.`, 'Tell us how it went when you’re done.'], 'Open my page'],
+  exam3: p => ['Your test is in 3 days', [`${dayTime(testAt(p))}. Take the practice exams until you pass them easily.`, 'Check that the name on your ID matches your booking.'], 'See what to bring'],
+  exam1: p => [`Tomorrow at ${time(testAt(p))}: your test`, [`What to bring: ${bringList(p.st).join('. ')}.`, 'Get some sleep. You’ve done the work.'], 'Open my page'],
+  exam0: p => ['Good luck today', [`Your test is at ${time(testAt(p))}. Leave early.`, 'Tell us how it went when you’re done.'], 'Open my page'],
   result: p => ['How did the test go?', [`Tap one answer and we’ll tell ${p.leader} for you.`], 'Tell us how it went'],
   passed: () => ['You passed! Here’s what’s next', ['Buy your state license today, and get your fingerprints done if your state needs them.', 'Your license usually comes back in up to 3 business days.'], 'See my next step'],
   retake: () => ['Let’s get your new test date', ['It happens. Look back at the parts that felt hard, then book the first date your state allows.'], 'Book my new date'],
@@ -26,8 +27,12 @@ export const MAILS = {
   orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`], 'Open my page'],
 }
 
-// Which one is due right now, or null. sent = { key: iso } (each goes once; quiet may repeat after a new check-in).
-// hour = the hour on the recruit's own clock.
+// How an email is remembered, so each goes once. One about a day goes once per day it is about: a moved or second test gets its own.
+const ABOUT = { exam3: testAt, exam1: testAt, exam0: testAt, result: testAt, retake: p => p.dates?.exam_result_at, prints: p => p.dates?.fingerprints_at, orient: p => p.dates?.orientation_at }
+export const mailKey = (k, p) => (ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
+
+// Which one is due right now, or null. sent = { mailKey: when } plus anything else sent (one a day of any kind).
+// now and hour = the recruit's own clock. "Where are you" repeats only after a new check-in.
 export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = {} } = {}) {
   if (p.out || p.reminders === false || hour < 9 || hour >= 20) return null
   if (Object.values(sent).some(at => daysSince(at, now) === 0)) return null
@@ -35,7 +40,7 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   const until = v => (v ? -daysSince(v, now) : null)
   const day = courseDay(p, r, now)
   const failed = ['failed', 'no_show'].includes(d.exam_result) && p.step === 'studying'
-  const exam = p.step === 'exam' ? d.exam_at : null
+  const exam = p.step === 'exam' ? d.exam_at : failed ? d.retake_at : null
   const due = []
   if (exam) { const n = until(exam); if (n === 0 && +now < +toDate(exam)) due.push('exam0'); if (n === 1) due.push('exam1'); if (n > 1 && n <= 3) due.push('exam3'); if (+now >= +toDate(exam) + 3 * 3600000 && !d.said_result) due.push('result') }
   if (until(d.fingerprints_at) === 1 && !p.done?.fingerprints_done) due.push('prints')
@@ -44,11 +49,12 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   if (p.step === 'studying' && !failed && day) {
     if (day.left === 1) due.push('cutoff1')
     if (day.left > 1 && day.left <= 4) due.push('cutoff4')
-    if (day.day === 0) due.push('day1')
+    if (day.day <= 1) due.push('day1')
     if (quietState(p, r, now)) due.push('quiet')
   }
-  if (p.step === 'passed') due.push(daysSince(d.license_at, now) >= 3 ? 'license' : 'passed')
-  if (p.step === 'npn' && daysSince(d.license_at, now) >= 3) due.push('license')
+  const back = p.npn || p.done?.npn_issued // the license is back: stop asking about it
+  if (p.step === 'passed' && !back) due.push(d.license_at ? (daysSince(d.license_at, now) >= 3 ? 'license' : null) : 'passed')
+  if (p.step === 'npn' && !back && daysSince(d.license_at, now) >= 3) due.push('license')
   if (p.step === 'contracting' && p.done?.eterna && !p.done?.contracts) due.push('contracts')
-  return due.find(k => !sent[k] || (k === 'quiet' && +toDate(sent.quiet) < +toDate(p.course?.at || 0))) || null
+  return due.filter(Boolean).find(k => !sent[mailKey(k, p)] || (k === 'quiet' && +toDate(sent.quiet) < +toDate(p.course?.at || 0))) || null
 }

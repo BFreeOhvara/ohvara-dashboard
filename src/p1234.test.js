@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildRows } from './lib/tracker1223.js'
-import { NEVER, FORM, PATH, STAGES, board, bringList, chapterBlocks, chaptersDone, completeMessage, countdown, courseFrom, courseTrouble, eternaRows, groupStuck, mergeCourse, paceLine, pathRules, pathView, quietState, usualMinutes, withCourse } from './lib/path1234.js'
-import { MAILS, dueMail } from './lib/pathMails1234.js'
-import { CLASS, COSTS, RECRUITS, courseOf, dayOf } from './template/pathSample1234.js'
+import { COSTS, NEVER, FORM, PATH, STAGES, board, bringList, chapterBlocks, chaptersDone, completeMessage, countdown, courseFrom, courseTrouble, eternaRows, groupStuck, mergeCourse, paceLine, pathRules, pathView, quietState, usualMinutes, withCourse } from './lib/path1234.js'
+import { MAILS, dueMail, mailKey } from './lib/pathMails1234.js'
+import { CLASS, RECRUITS, courseOf, dayOf } from './template/pathSample1234.js'
 
 const R = pathRules()
 const at = (h, d = 0) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x }
@@ -82,7 +82,10 @@ test('reminders: one a day, never at night, none after Stop, and the right one',
   assert.equal(dueMail(p, R, { now: noon }), 'exam3')
   assert.equal(dueMail(p, R, { now: noon, hour: 22 }), null); assert.equal(dueMail(p, R, { now: noon, hour: 8 }), null)
   assert.equal(dueMail(p, R, { now: noon, sent: { day1: noon.toISOString() } }), null)
-  assert.equal(dueMail(p, R, { now: noon, sent: { exam3: at(12, -1).toISOString() } }), null)
+  assert.equal(dueMail(p, R, { now: noon, sent: { [mailKey('exam3', p)]: at(12, -1).toISOString() } }), null)
+  assert.equal(dueMail({ ...p, dates: { exam_at: dayOf(2, '09:00') } }, R, { now: noon, sent: { [mailKey('exam3', p)]: at(12, -1).toISOString() } }), 'exam3') // moved date: its own reminder
+  const again = { ...RECRUITS.failed, dates: { ...RECRUITS.failed.dates, retake_at: dayOf(1, '09:00') } }
+  assert.equal(dueMail(again, R, { now: noon }), 'exam1') // a second try is reminded like the first
   assert.equal(dueMail({ ...p, reminders: false }, R, { now: noon }), null); assert.equal(dueMail(RECRUITS.gone, R, { now: noon }), null)
   assert.equal(dueMail({ ...p, dates: { exam_at: dayOf(1, '10:30') } }, R, { now: noon }), 'exam1')
   assert.equal(dueMail({ ...p, dates: { exam_at: dayOf(0, '10:30') } }, R, { now: at(9) }), 'exam0')
