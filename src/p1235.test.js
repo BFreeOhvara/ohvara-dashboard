@@ -239,6 +239,7 @@ test('rules: one that fits is just done; “which one?” only when two do', asy
 })
 test('rules: he or she when somebody said so, else they, and the name once', async () => {
   assert.equal((await say(world(), 'did denise carter text back', talkOnly('Yes, Denise Carter texted back. She’s a hot lead.'))).text, 'Yes, Denise Carter texted back. They’re a hot lead.')
+  assert.equal((await say(world(), 'kyle?', talkOnly('Call Kyle Brandt to see what he actually wants. He’s in NC and was looking at term. Her 11:00 AM is free. He’s booked today.'))).text, 'Call Kyle Brandt to see what they actually want. They’re in NC and were looking at term. Their 11:00 AM is free. They’re booked today.')
   assert.equal((await say(world(), 'did denise carter text back, she said she would', talkOnly('Yes, she did. She’s a hot lead.'))).text, 'Yes, she did. She’s a hot lead.')
 })
 test('rules: a refusal is never nudged into doing more, and nothing goes to everyone', async () => {

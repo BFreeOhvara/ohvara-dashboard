@@ -123,7 +123,10 @@ export function pageOf(desk, p) {
 // "He" and "she" when the person says it, or a note does. When nothing says, "they": never a guess from a name.
 export function heShe(desk, words, used = []) {
   const s = [desk.text, ...desk.history.filter(m => m.role === 'you').map(m => m.text), ...used.flatMap(u => u.out?.notes || [])].join(' '); const he = /\b(he|him|his)\b/i.test(s); const she = /\b(she|her|hers)\b/i.test(s)
-  return noGuess(words, [], { keep: k => (/^h(e|im|is)$/.test(k) ? he : she) })
+  const t = noGuess(words, [], { keep: k => (/^h(e|im|is)$/.test(k) ? he : she) })
+  if (t === words) return t   // nothing changed, so nothing to agree with "they"
+  return t.replace(/\b(they (?:actually|really|probably|usually|always|never|currently|recently|first|only) )([a-z]+)\b/gi, (m, a, v) => a + ({ is: 'are', was: 'were', has: 'have', does: 'do' }[v] || (/[^s]s$/.test(v) ? v.slice(0, -1) : v)))
+    .replace(/\b(they(?:[’']re| are| were)\b[^.!?,;]{0,40}? and )(is|was|has)\b/gi, (m, a, v) => a + { is: 'are', was: 'were', has: 'have' }[v])
 }
 const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
 export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
