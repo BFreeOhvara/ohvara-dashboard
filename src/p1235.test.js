@@ -8,6 +8,8 @@ import { TOOLS, toolsFor, runTool, PAGES, neat } from '../supabase/functions/ath
 import { pin, peopleOf } from '../supabase/functions/athena/desk.js'
 import { hook, talk, llmBody } from '../supabase/functions/athena/voice.js'
 import { agentIndex } from './template/findIndex.js'
+import { pageNow, wayTo } from './template/athenaPage35.js'
+import { athenaApi } from './lib/athenaApi1235.js'
 
 
 // ai: each round is either words, or [[tool, input], ...]
@@ -140,4 +142,21 @@ test('talking: notes save, cards wait on the screen, and a spoken yes taps nothi
 test('talking: the call is as long as the money left, and the price is counted at the end', async () => {
   const w = voiceWorld(); let sent; const r = await talk({ page: { key: 'home' } }, { ...w.ctx, api: async (m, p, b) => { sent = b; return { call_id: 'rc', access_token: 'tok' } } }); assert.equal(r.token, 'tok'); assert.equal(sent.agent_override.agent.max_call_duration_ms, 300000); assert.deepEqual(w.changes(), [])
   await hook({ event: 'call_analyzed', call: { ...TALKING, duration_ms: 60000, call_cost: { combined_cost: 11 } } }, w.ctx); assert.equal(w.done.at(-1).p.micros, 110000); await assert.rejects(talk({}, { ...w.ctx, api: null }), /isn’t set up/); assert.ok(llmBody('u').general_tools.length > 15)
+})
+
+test('the screens: every page they can be on is one the server knows, and every page she names opens', () => {
+  const on = { '/agent': 'p-overview', '/agent/inbounds': 'p-leads', '/agent/inbounds?tab=hot': 'p-leads-hot', '/agent/inbounds?tab=outreach&show=texts': 'p-texts', '/agent/inbounds?tab=outreach': 'p-dialer', '/template/calendar': 'p-calendar', '/agent/settings?tab=calls': 'p-set-calls', '/agent/team?tab=board': 'p-team-board', '/agent/submit': 'a-submit', '/agent/nowhere': 'p-overview' }
+  for (const [u, key] of Object.entries(on)) { const [p, q] = u.split('?'); assert.equal(pageNow(p, q).key, key, u); assert.ok(PAGES[key], key) }
+  assert.deepEqual(pageNow('/agent/inbounds/abc'), { key: 'lead', id: 'abc' }); assert.deepEqual(pageNow('/preview/clients/c1'), { key: 'client', id: 'c1' })
+  const acts = { import: () => 'import', help: () => 'help' }
+  for (const phone of [false, true]) {
+    const index = agentIndex({ nav: new Set(['overview', 'leads', 'clients', 'calendar', 'activity']), has: () => true, serve: true, team: true, invite: true, phone })
+    for (const k of Object.keys(PAGES)) { const w = wayTo(k, index, acts); assert.ok(w.act || /^\//.test(w.to), `${k} ${JSON.stringify(w)}`) }
+    assert.equal(wayTo('lead:abc', index).to.endsWith('/abc'), true); assert.ok(wayTo('client:c1', index).to.includes('c1')); assert.ok(wayTo('made-up', index).to)
+  }
+})
+test('the screens: the server’s own words reach them, and a Tracker card goes to the Tracker', async () => {
+  const seen = []; const db = { rpc: async (fn, a) => { seen.push([fn, a]); return { data: { ok: true } } }, functions: { invoke: async (fn, { body }) => { seen.push([fn, body]); return body.text === 'x' ? { error: { context: { json: async () => ({ error: 'One moment.' }) } } } : { data: { ok: true } } } } }
+  const api = athenaApi(db); await api.say('hi', { key: 'p-leads' }, 'lead:1'); assert.equal(seen[0][1].pick, 'lead:1'); await assert.rejects(api.say('x', {}), /One moment/)
+  await api.teamTap('a1', true); assert.deepEqual(seen.at(-1), ['team_ai_confirm', { p_action: 'a1', p_yes: true }]); await api.home(); assert.equal(seen.at(-1)[0], 'athena_home')
 })

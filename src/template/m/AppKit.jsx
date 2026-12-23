@@ -59,7 +59,7 @@ export function SubPage({ title, line, foot, children, className = '', right, cl
         <div className="ma-pinh">
           <BackArrow label={close || 'Back'} />
           <span className="ma-grow ma-pinh-t"><b>{title}</b>{line && <small>{line}</small>}</span>
-          {right && <span className="ma-sub-r">{right}</span>}
+          <span className="ma-sub-r">{right}<Owl35 className="a35-sub" size={24} /></span>
         </div>
       )}
       {foot && <div className="ma-foot">{foot}</div>}

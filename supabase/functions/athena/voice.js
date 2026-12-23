@@ -68,7 +68,8 @@ export async function setup(body, { admin, api, url }) {
   const was = await admin('athena_line_set', { p: {} })
   const llm = was.llm_id ? await api('PATCH', `/update-retell-llm/${was.llm_id}`, llmBody(url)) : await api('POST', '/create-retell-llm', llmBody(url))
   await admin('athena_line_set', { p: { llm_id: llm.llm_id } })
-  const { ring_duration_ms: _r, ivr_option: _i, ...b } = agentBody({ llmId: llm.llm_id, voiceId: body.voice_id || was.voice_id || VOICE, url, voice: { agent_name: 'Athena (in the app)', max_call_duration_ms: MAX_MIN * 6e4, end_call_after_silence_ms: 45000, ...(body.voice || {}) } })
+  const b = agentBody({ llmId: llm.llm_id, voiceId: body.voice_id || was.voice_id || VOICE, url, voice: { agent_name: 'Athena (in the app)', max_call_duration_ms: MAX_MIN * 6e4, end_call_after_silence_ms: 45000, ...(body.voice || {}) } })
+  delete b.ring_duration_ms; delete b.ivr_option   // phone calls only
   const agent = was.agent_id ? await api('PATCH', `/update-agent/${was.agent_id}`, b) : await api('POST', '/create-agent', b)
   return { ok: true, line: await admin('athena_line_set', { p: { agent_id: agent.agent_id, voice_id: b.voice_id } }) }
 }

@@ -16,7 +16,7 @@ import TeamPage from '../Team1159'
 import { AthenaFab, AthenaHost } from '../Athena1224' // P1224
 import { useAthena } from '../useAthena1224'
 import Athena1235, { Owl35 } from '../Athena1235'
-import { showOwl } from '../athenaScenes1235'
+import { useAthena35 } from '../useAthena35'
 import { useAccount } from '../kit'
 import { useNavKeys, useProducts } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -221,7 +221,8 @@ function Frame() {
   // bar goes: screens with their own bottom button (a client, a conversation) have neither.
   const hideBar = OWN_BAR.includes(route.sub) || notif || (route.sub === 'clients' && !!route.id) // P972: a client has its own button at the bottom
   const { body } = usePhoneBody(status, TAB_LABEL[tab])
-  const athena = useAthena().on && !body; const owl = athena || (!body && showOwl())
+  const athena = useAthena().on && !body; const her = useAthena35().on; const owl = athena || (her && !body) // P1235: one owl; the Tracker's own steps aside (useAthena1224)
+  const owlActs = useMemo(() => ({ import: () => openSub('import'), help: () => openSub('help') }), [openSub])
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: tabs.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
 
@@ -293,8 +294,8 @@ function Frame() {
           })}
         </nav>
 
-        {athena && !hideBar && <AthenaFab />}{!athena && !hideBar && <Owl35 className="at-fab" size={28} />}
-        <AthenaHost /><Athena1235 />
+        {athena && !hideBar && <AthenaFab />}{!athena && !body && !hideBar && <Owl35 className="at-fab" size={28} />}
+        <AthenaHost />{!body && <Athena1235 acts={owlActs} go={open} />}
         <ResultSheet lead={marking} onClose={() => setMarking(null)} />
         <ResultSheet lead={sold} start="sold" onClose={() => setSold(null)} />
         <FollowPicker lead={follow} onClose={() => setFollow(null)} />
