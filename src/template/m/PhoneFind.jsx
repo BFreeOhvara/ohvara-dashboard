@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { Zap, LayoutGrid, TrendingUp, Sparkles, History, ChevronRight } from 'lucide-react'
 import { rank, addRecent } from '../../lib/finder.js'
 import { suggestions } from '../findIndex.js'
-import { useAgentIndex, useTeamAnswers } from '../useAgentFind'
+import { useAgentIndex } from '../useAgentFind'
+import { TeamNumbers } from '../AgentFind'
 import { useTeamTab } from '../useTeamPage'
 import { useTheme } from '../../hooks/useTheme'
 import { useAccount } from '../kit'
@@ -64,12 +65,10 @@ function List({ q, setQ, answers }) {
   )
 }
 
-function TeamList(props) {
-  const answers = useTeamAnswers()
-  return <List {...props} answers={answers} />
-}
-
+// P1230: one List, kept while the team's numbers load beside it (AgentFind.jsx TeamNumbers says why)
+const NONE = []
 export default function PhoneFind({ q, setQ }) {
   const team = useTeamTab().show
-  return team ? <TeamList q={q} setQ={setQ} /> : <List q={q} setQ={setQ} answers={[]} />
+  const [answers, setAnswers] = useState(NONE)
+  return <>{team && <TeamNumbers onRows={setAnswers} />}<List q={q} setQ={setQ} answers={team ? answers : NONE} /></>
 }
