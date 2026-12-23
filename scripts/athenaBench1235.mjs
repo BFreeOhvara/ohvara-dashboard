@@ -2,6 +2,7 @@
 // (scripts/athenaWorld1235.mjs: nothing real, no database). Every one is graded on what she DID, then on what she said.
 // PAID (about a dollar at most): only on Brayden's yes. The key comes from ANTHROPIC_API_KEY in the environment and is never printed.
 //   node scripts/athenaBench1235.mjs [--runs 1] [--only 12,40]    --dry = a stand-in AI that only talks: checks this script, free
+import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { world, TZ, NOW } from './athenaWorld1235.mjs'
 import { handle } from '../supabase/functions/athena/core.js'
@@ -70,14 +71,14 @@ export async function runOne([text, want], call) {
   const w = world(); for (const [role, t] of want.history || []) w.messages.push({ id: `h${w.messages.length}`, role, text: t, cards: [] })
   const from = w.messages.length; const page = typeof want.page === 'object' ? want.page : { key: want.page || 'p-overview' }
   const r = await handle({ action: 'say', text, page, tz: TZ }, { ...w.ctx, now: NOW, call }); const posted = w.messages.slice(from).filter(m => m.role === 'athena')
-  return { bad: grade(w, r, want, posted), said: posted.map(m => m.text).join(' / '), errors: w.errors }
+  return { bad: grade(w, r, want, posted), said: posted.map(m => m.text).join(' / '), errors: w.errors, cards: posted.flatMap(m => m.cards), did: w.changes(), open: r?.open }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d }
   const dry = process.argv.includes('--dry'); const KEY = process.env.ANTHROPIC_API_KEY; const VIA = process.env.ATHENA_TEST_URL   // VIA: a temporary function that holds the key (needs Brayden's yes)
   if (!dry && !KEY && !VIA) { console.error('Set ANTHROPIC_API_KEY first. This run is paid.'); process.exit(1) }
-  let spent = 0; let calls = 0; const slow = []; const misses = []; const read = []
+  let spent = 0; let calls = 0; const slow = []; const misses = []; const read = []; const all = []
   const call = async body => {
     calls++; if (dry) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Okay.' }], usage: { input_tokens: 0, output_tokens: 0 } }
     for (let n = 0; ; n++) {
@@ -88,8 +89,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   }
   const only = arg('only')?.split(',').map(Number); const list = CASES.map((c, i) => [c, i + 1]).filter(([, n]) => !only || only.includes(n)); const jobs = Array.from({ length: Number(arg('runs', 1)) }, () => list).flat(); const total = jobs.length
-  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call); slow.push(Date.now() - t0); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
+  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call); slow.push(Date.now() - t0); all.push({ n, asked: c[0], ...r }); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
   await one(jobs.shift()); await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await one(jobs.shift()) }))
+  if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all.sort((a, b) => a.n - b.n), null, 1))   // every answer, for a person to read
   slow.sort((a, b) => a - b)
   console.log(`${dry ? 'DRY' : MODEL}: ${total - misses.length} of ${total} right. ${calls} AI calls, $${(spent / 1e6).toFixed(4)} ($${(spent / 1e6 / total).toFixed(5)} a message). Half answered in ${slow[slow.length >> 1]} ms, the slowest ${slow.at(-1)} ms`)
   if (!dry) { misses.forEach(x => console.log(`  MISS ${x}`)); read.forEach(x => console.log(`  READ ${x}`)) } else   // READ: nothing wrong was done; a person grades the words
