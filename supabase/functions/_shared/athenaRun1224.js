@@ -99,13 +99,15 @@ const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').trim().slice(0, 
 // Nobody told us anyone's pronouns, and she forgets: "he" and "she" become the name when only one person has come up in
 // the reply so far, else "they" (never a guess at which of two).
 const PLURAL = { is: 'are', was: 'were', has: 'have', does: 'do', isn: 'aren', wasn: 'weren', hasn: 'haven', doesn: 'don' }
-export function noGuess(text, people) {
+// say (P1235, every agent's Athena): keep(word) leaves the ones somebody did tell us; the rest are always "they", never the name.
+export function noGuess(text, people, say = null) {
   const all = people.filter(p => p.name); const who = before => new Set(all.filter(p => before.includes(p.name) || (!p.call && new RegExp(`\\b${firstOf(p.name)}\\b`).test(before))).map(p => p.call || firstOf(p.name)))
   return text.replace(/["“][^"”]*["”]|\b(he|she|him|his|hers|her)\b(['’](?:s|ll|d))?(\s+(?:still|also|now|just|then|already|only)\b)?(\s+[a-z]+)?/gi, (m, w, tail = '', adv = '', after = '', at, whole) => {
     if (!w) return m   // the leader's own words, quoted
-    const k = w.toLowerCase(); const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
+    const k = w.toLowerCase(); if (say?.keep(k)) return m
+    const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
     const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first)$/i.test(adv || after))
-    const one = [...who(whole.slice(0, at)), ...mentions(whole.slice(0, at), all).strangers.map(x => x.word)]   // somebody not on the team counts too
+    const one = say ? [] : [...who(whole.slice(0, at)), ...mentions(whole.slice(0, at), all).strangers.map(x => x.word)]   // somebody not on the team counts too
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
     const t = own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
     const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after

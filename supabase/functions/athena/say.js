@@ -1,0 +1,58 @@
+// athena — P1235: the last look at her words before they're saved (Brayden's rules, Dec 23):
+//   1. someone who opted out: she says so and offers the next lead to call, never another way to reach them;
+//   2. every number comes from the data she was given; 3. no button is named unless it's on a card she just showed;
+//   4. no question when only one person fits. A miss gets one more try; what is still wrong after that never goes out.
+import { named, opted, nextUp } from './desk.js'
+
+const ANOTHER = /\b(an?other|different|some other|any other) (way|number|phone|channel|method|email|route|line|address)\b|\bin person\b|\bstop by\b|\bdrop by\b|\bknock\b|\bsocial media\b|\bfacebook\b|\blinkedin\b|\binstagram\b|\bwhatsapp\b|\bvoicemail\b|\bpostcard\b|\ba letter\b|\b(reach|contact|call|text|email|message|write)(ing)? (to )?(out to )?(him|her|them|\w+)( \w+)? (yourself|directly|personally|instead|from your own)\b|\bsupport (can|could|may|might|will|usually)\b|\bask (ohvara )?support\b|\b(opt|sign)(s|ed)? back in\b/i
+const OUT = /\bopt(ed|s)?[ -]?outs?\b|\bdo[ -]?not[ -]?(call|contact|text)\b|\bdnc\b|\b(said|texted|replied) stop\b/i
+const REACH = /\b(call|text|email|message|reach|contact|ring|dial|dm|visit|write|mail|send|hit up|follow up|remind|voicemail)\w*\b/i
+export const cantReach = s => REACH.test(s)
+
+const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0])
+const nextWords = desk => { const x = nextUp(desk)[0]; return x ? ` Next to call: ${x.name}, ${x.why}.` : '' }
+export const outWords = (desk, people) => `${people.length ? list(people.map(p => p.name)) : 'They'} asked not to be contacted, so I can’t help with that.${nextWords(desk)}`
+
+const nums = s => [...String(s).replace(/\d{1,2}:\d{2}/g, ' ').matchAll(/(\$ ?)?(\d[\d,]*(?:\.\d+)?)(\s?%|\s?(?:percent|k)\b)?/gi)].map(m => ({ v: String(Number(m[2].replace(/,/g, ''))), money: !!(m[1] || m[3]), at: m[0].trim() }))
+// Numbers in her words that nothing she was given says.
+const times = s => [...String(s).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map(m => `${Number(m[1]) % 12 || 12}:${m[2]}`)
+export const madeUp = (words, sources) => {
+  const known = new Set(sources.flatMap(x => nums(x).map(k => k.v))); const clock = new Set(sources.flatMap(times))
+  return [...nums(words).filter(x => !known.has(x.v)), ...times(words).filter(t => !clock.has(t) && !(/:00$/.test(t) && known.has(t.split(':')[0]))).map(t => ({ v: t, money: true, at: t, time: true }))]
+}
+// "Tap Delete" when no card on the screen has it. The help answers may name the buttons they are about.
+export function badButtons(words, system) {
+  const help = system.toLowerCase(); const out = []
+  for (const m of words.matchAll(/\b(?:tap|click|press|hit)(?:ping|ing)?\s+(?:on\s+)?(?:the\s+)?["“]?([^.,;:!?”"]*?)["”]?(?=\s+(?:button|on|in|to|and|or|when|if|at|there)\b|[.,;:!?”"]|$)/gi)) { const k = m[1].trim().toLowerCase(); if (!k || !help.includes(`tap ${k}`)) out.push(m[0].trim()) }
+  if (/\bbuttons?\b/i.test(words)) out.push('button')
+  return out
+}
+const ASKED_BACK = /\b(do|did) you (mean|want)\b|\bsay (yes|the word)\b|\breply\b[^.]*\byes\b|\bconfirm\b|\b(shall|should) i\b|\bwant me to\b/i
+
+// Everything wrong with an answer, as words back to her. [] = it can go out.
+export function wrong(desk, words, { system, context, used, first }) {
+  const bad = []; const showing = desk.cards.some(c => c.type === 'show' || c.type === 'which')
+  const out = outOf(desk, words)
+  if (out && ANOTHER.test(words)) bad.push(['out', 'Someone here asked not to be contacted. Don’t suggest any other way or person to reach them. Say they asked not to be contacted, then the next lead to call.'])
+  const m = desk.badNumbers = madeUp(words, [context, system, desk.text, ...used.map(u => JSON.stringify(u.out)), ...desk.cards.map(c => JSON.stringify([c.title, c.words, c.rows, c.what]))])
+  if (m.length) bad.push(['number', `Nothing you were given says ${m.map(x => x.at).join(', ')}. Use a number only as the data gives it, with what it is, or say you don’t have it.`])
+  if (!showing) { const b = badButtons(words, system); if (b.length) bad.push(['button', `You named a button (${b.join(', ')}). You can’t see what buttons a page has. Open the page with open_page if it helps, and don’t name or mention a button.`]) }
+  if (first && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
+  return bad
+}
+// Is this chat about someone who opted out?
+const outHere = (desk, words) => { const n = named(desk, `${desk.text} ${words}`); return opted(desk).filter(p => n.includes(p) || p.ref === desk.page?.ref) }
+const outOf = (desk, words) => OUT.test(desk.text) || OUT.test(words) || desk.outAsked?.size > 0 || outHere(desk, words).length > 0
+
+// What goes out when a second try didn't fix it, and the words that are never left to the AI.
+export function settle(desk, words, bad) {
+  const asked = [...(desk.outAsked || [])]; const other = desk.cards.length > 0 || desk.open || desk.theme
+  if (bad.some(([k]) => k === 'out') || (asked.length && !other)) words = outWords(desk, asked.length ? asked : outHere(desk, words))
+  else if (asked.length && !OUT.test(words) && !/not to be contacted/i.test(words)) words = `${words} ${list(asked.map(p => p.name))} asked not to be contacted, so I left that out.`.trim()
+  const kinds = new Set(bad.map(([k]) => k)); const drop = f => { words = words.split(/(?<=[.!?])\s+|\n+/).filter(x => !f(x)).join(' ').trim() }
+  if (kinds.has('number')) { const vs = desk.badNumbers || []; drop(x => vs.some(b => (b.time ? times(x).includes(b.v) : nums(x).some(k => k.v === b.v) && (b.money || Number(b.v) > 20)))); if (!words) words = 'I don’t have that number.' }
+  if (kinds.has('button')) { drop(x => /\bbuttons?\b/i.test(x) || /\b(tap|click|press)\b/i.test(x)); if (!words) words = desk.open || desk.goes.size ? 'That’s on this page.' : 'I can’t do that one for you.' }
+  const which = desk.cards.filter(c => c.type === 'which')
+  if (which.length === 1 && desk.cards.length === 1) { const f = new Set(which[0].rows.map(r => r.name.split(' ')[0])); words = `Which ${f.size === 1 ? [...f][0] : 'one'}?` }
+  return words
+}

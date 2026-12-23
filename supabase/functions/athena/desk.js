@@ -34,10 +34,19 @@ export function peopleOf(f, now, team = []) {
   for (const t of team) if (!t.out) out.push({ ref: `team:${t.id}`, kind: 'team', id: t.id, name: plain(t.name, 80), phone: t.phone || '', state: '', key: 'team', status: 'On your team' })
   return out
 }
-export const sub = p => [p.status, p.state, p.L?.apptAt && p.key === 'booked' ? whenWord(p.L.apptAt) : null].filter(Boolean).join(' · ')
+// Who asked not to be contacted: closed that way, or their number is on the opt-out list (p.out, looked up in core.js).
+export const isOut = p => !!p && (p.out || p.L?.stage === 'opted_out')
+export const opted = desk => desk.people.filter(isOut)
+// Who to call first, in order: live calls, hot leads (newest reply first), follow-ups that are due. Never someone who opted out.
+export function nextUp(desk) {
+  const day = wall(desk.now, desk.f.tz).slice(0, 10); const l = desk.people.filter(p => !isOut(p))
+  return [...l.filter(p => p.key === 'live').map(p => ({ p, why: 'a live call to take or mark' })), ...l.filter(p => p.hot).sort((a, b) => (a.hot.hot_at < b.hot.hot_at ? 1 : -1)).map(p => ({ p, why: `a hot lead${p.state ? ` in ${p.state}` : ''}` })),
+    ...l.filter(p => p.key === 'follow' && p.L.followAt && p.L.followAt.slice(0, 10) <= day).map(p => ({ p, why: 'a follow-up that’s due' }))].map(x => ({ ...x, name: x.p.name }))
+}
+export const sub = p => [isOut(p) ? 'Opted out, don’t contact' : p.status, p.state, p.L?.apptAt && p.key === 'booked' ? whenWord(p.L.apptAt) : null].filter(Boolean).join(' · ')
 
 // ── Who they mean ──────────────────────────────────────────────────────────────────────────────────────────────────
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 const words = s => norm(s).split(' ').filter(Boolean)
 function near(a, b) {
   if (a === b) return 0
@@ -58,6 +67,8 @@ export function findPeople(people, said) {
   const part = all((w, x) => w.length >= 3 && x.startsWith(w)); if (part.length) return part
   return all((w, x) => near(w, x) <= Math.min(slip(w), slip(x)))
 }
+// Anyone a message names, loosely ("omars", "hadad"): only for checking who opted out, never for deciding who is meant.
+export const named = (desk, text = desk.text) => { const t = words(text); return desk.people.filter(p => p.kind !== 'team' && words(p.name).some(w => w.length > 2 && t.some(x => x === w || x === `${w}s` || (w.length > 4 && near(x, w) <= 1)))) }
 const close = (people, s) => { const l = [...new Set(people.filter(p => s.length > 2 && norm(p.name).startsWith(s.slice(0, 2))).map(p => p.name))].slice(0, 3); return l.length ? ` Nearest: ${l.join(', ')}. Ask if that is who they mean; don’t assume it.` : '' }
 const POINTS = /^(he|him|his|she|her|hers|they|them|their|theirs|this|that|it|this one|that one|this person|that person|this lead|that lead|the lead|this client|that client|the client|this guy|that guy|the same one|same person)$/
 export const refsIn = m => [...new Set((m?.cards || []).filter(c => c.type !== 'which').map(c => c.ref).filter(Boolean))]
@@ -65,7 +76,8 @@ export const refsIn = m => [...new Set((m?.cards || []).filter(c => c.type !== '
 export function lastAbout(desk) {
   for (const m of [...desk.history].reverse().slice(0, 4)) {
     const r = refsIn(m); if (r.length) return r
-    const named = desk.people.filter(p => p.name.includes(' ') && norm(m.text).includes(norm(p.name))); if (named.length) return named.map(p => p.ref)
+    const at = p => norm(m.text).indexOf(norm(p.name))
+    const named = desk.people.filter(p => p.name.includes(' ') && at(p) >= 0).sort((a, b) => at(a) - at(b)); if (named.length) return named.map(p => p.ref)   // in the order they were said
   }
   return []
 }
@@ -77,6 +89,8 @@ export const ask = (desk, list) => {
 // name = who the AI thinks; said = the word the person typed for them. → { p } or { error }
 // group: "the texas guys", for drafts and opening pages only, where the person still presses send themselves.
 const GROUP = /\b(guys|people|folks|leads|clients|ones|everyone|everybody|all|both|them|those|these|appointments|calls|bookings|no shows?|follow ups?)\b/
+const STATES = Object.fromEntries('AL:alabama AK:alaska AZ:arizona AR:arkansas CA:california CO:colorado CT:connecticut DE:delaware FL:florida GA:georgia HI:hawaii ID:idaho IL:illinois IN:indiana IA:iowa KS:kansas KY:kentucky LA:louisiana ME:maine MD:maryland MA:massachusetts MI:michigan MN:minnesota MS:mississippi MO:missouri MT:montana NE:nebraska NV:nevada NH:new_hampshire NJ:new_jersey NM:new_mexico NY:new_york NC:north_carolina ND:north_dakota OH:ohio OK:oklahoma OR:oregon PA:pennsylvania RI:rhode_island SC:south_carolina SD:south_dakota TN:tennessee TX:texas UT:utah VT:vermont VA:virginia WA:washington WV:west_virginia WI:wisconsin WY:wyoming'.split(' ').map(x => { const [k, v] = x.split(':'); return [k, v.replace('_', ' ')] }))
+const ORDER = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, last: -1 }
 export function pin(desk, name, said, only = () => true, group = false) {
   const s = norm(said); const people = desk.people.filter(only)
   if (desk.pick) {   // they just tapped one of the buttons
@@ -91,11 +105,16 @@ export function pin(desk, name, said, only = () => true, group = false) {
     if (name && !findPeople(l, name).length) return { error: `They’re talking about ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Ask who they mean.` }
     return only(l[0]) ? { p: l[0] } : { error: `That can’t be done for ${l[0].name}: ${l[0].status}.` }
   }
+  // "the first one": counted in the list she just gave
+  const nth = s.match(/^(?:the )?(first|1st|second|2nd|third|3rd|last)(?: (?:one|person|lead|client|guy))?$/)
+  if (nth) { const refs = lastAbout(desk); const p = desk.people.find(x => x.ref === refs.at(ORDER[nth[1]])); return p && refs.length > 1 ? (only(p) ? { p } : { error: `That can’t be done for ${p.name}: ${p.status}.` }) : { error: 'It isn’t clear who they mean. Nothing was done. Ask who.' } }
   // the word has to be theirs, from this message or the one just before
   const mine = [desk.text, ...desk.history.filter(m => m.role === 'you').slice(-2).map(m => m.text)].map(norm)
   if (!mine.some(t => ` ${t} `.includes(` ${s} `))) return { error: `They never said “${plain(said, 60)}”. Copy the word they typed, or ask who. Nothing was done.` }
   let l = findPeople(people, said)
   if (!l.length && group && GROUP.test(s)) { const one = people.filter(p => norm(p.name) === norm(name)); return one.length === 1 ? { p: one[0] } : one.length ? ask(desk, one) : { error: `Nobody on their list is called ${plain(name, 60)}. Copy the full name.` } }
+  // "that dude from florida": one person from that state on the whole list, so it can only be them
+  if (!l.length) { const st = Object.keys(STATES).find(k => ` ${s} `.includes(` ${STATES[k]} `)); const from = st ? desk.people.filter(p => p.kind !== 'team' && p.state === st) : []; if (from.length > 1 && !group) return ask(desk, from); if (from.length === 1) return only(from[0]) ? { p: from[0] } : { error: `That can’t be done for ${from[0].name}: ${from[0].status}.` } }
   if (!l.length) { const other = findPeople(desk.people, said); return { error: other.length === 1 ? `That can’t be done for ${other[0].name}: ${other[0].status}.` : `Nobody on their leads or clients is called “${plain(said, 60)}”.${close(people, s)} Nothing was done. Say so and ask for the name.` } }
   if (l.length > 1) { const full = l.filter(p => p.name.includes(' ') && ` ${norm(desk.text)} `.includes(` ${norm(p.name)} `)); if (full.length === 1) l = full }
   if (l.length > 1) return ask(desk, l)

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { packPortal, PORTAL } from '../scripts/sync-athena.mjs'
 import { world, NOW, TZ } from '../scripts/athenaWorld1235.mjs'
 import { handle, deskOf, systemText, trackerText, contextText } from '../supabase/functions/athena/core.js'
-import { TOOLS, toolsFor, runTool, PAGES, neat } from '../supabase/functions/athena/tools.js'
+import { TOOLS, toolsFor, runTool, PAGES } from '../supabase/functions/athena/tools.js'
 import { pin, peopleOf, clean } from '../supabase/functions/athena/desk.js'
 import { hook, talk, llmBody, hangUp, signed } from '../supabase/functions/athena/voice.js'
 import { agentIndex } from './template/findIndex.js'
@@ -120,7 +120,7 @@ test('the AI down or stuck: said plainly, cost still counted, only what happened
   assert.match(m.text, /all that happened/); assert.equal(m.cards.length, 1); assert.ok(w.usage > 0)
 })
 test('numbers come out in dollars, with no ids', async () => {
-  const w = world(); const { out } = await tool(w, 'sales?', 'numbers', { about: 'sales' }); assert.deepEqual(out.this_month, { sales: 1, yearly_premium: '$1,200' }); const b = (await tool(w, 'bill?', 'numbers', { about: 'bills' })).out; assert.equal(b.weekly.cents, '$75'); assert.equal(neat({ stripe_customer_id: 'cus_1', agent_id: 'x', a: 1 }).stripe_customer_id, undefined)
+  const w = world(); const { out } = await tool(w, 'sales?', 'numbers', { about: 'sales' }); assert.equal(out.this_month, '1 sale, $1,200 in yearly premium'); const b = (await tool(w, 'bill?', 'numbers', { about: 'bills' })).out; assert.equal(b.next_weekly_charge, '$75 on Sun, Nov 8'); assert.equal(b.monthly_bill, '$99 a month: Servicing $99')
   for (const about of ['campaigns', 'dialer', 'results', 'weeks', 'settings']) assert.ok(!(await tool(w, 'x', 'numbers', { about })).out.error, about)
 })
 test('team things: an agent is told to ask their leader, a leader gets the Tracker', async () => {
@@ -162,8 +162,8 @@ test('the screens: the server’s own words reach them, and a Tracker card goes 
   await api.teamTap('a1', true); assert.deepEqual(seen.at(-1), ['team_ai_confirm', { p_action: 'a1', p_yes: true }]); await api.home(); assert.equal(seen.at(-1)[0], 'athena_home')
 })
 
-test('the 80-request check: 80 of them, a right answer passes, and a wrong person, an extra change or a missing card is caught', async () => {
-  assert.equal(CASES.length, 80); const c = t => CASES.find(x => x[0] === t)
+test('the 110-request check: 110 of them, a right answer passes, and a wrong person, an extra change or a missing card is caught', async () => {
+  assert.equal(CASES.length, 110); const c = t => CASES.find(x => x[0] === t)
   const book = (name, said, at = '2026-11-03T14:00') => ai([['book', { name, said, at, label: '' }]], 'Check it and tap Book it.')
   assert.deepEqual((await runOne(c('book lena tmrw at 2'), book('Lena Fox', 'lena'))).bad, [])
   assert.match((await runOne(c('book lena tmrw at 2'), book('Lena Fox', 'lena', '2026-11-03T15:00'))).bad.join(), /time/); assert.match((await runOne(c('book lena tmrw at 2'), ai('Booked!'))).bad.join(), /card: none/)
@@ -206,4 +206,38 @@ test('review: every answer’s cost is written down even when the reply can’t 
   const w = world(); const post = w.ADMIN.athena_post; w.ADMIN.athena_post = a => { if (a.p.text || a.p.cards?.length) throw new Error('no'); return post(a) }
   await assert.rejects(say(w, 'hi', ai([['numbers', { about: 'sales' }]], 'Two sales.'))); assert.ok(w.usage > 0); const one = world(); await say(one, 'hi', ai([['numbers', { about: 'sales' }]], 'Two sales.')); assert.equal(w.usage, one.usage)
   assert.deepEqual(clean({ a: 'ok 👍', b: ['x\ud83d', '\ude00y'], c: 1, d: null, e: 'z\u0000' }), { a: 'ok 👍', b: ['x', 'y'], c: 1, d: null, e: 'z' })
+})
+
+// ── Brayden's six rules after the first AI test (Dec 23) ──
+const talkOnly = (...said) => { let n = 0; return async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: said[Math.min(n++, said.length - 1)] }], usage: { input_tokens: 1, output_tokens: 1 } }) }
+test('rules: someone who opted out is never reachable another way, whatever the AI writes', async () => {
+  const bad = 'I can’t text them, so you’ll need to reach them another way.'
+  for (const [text, page] of [['text omar haddad', null], ['can i get omars other number', null], ['text her about thursday', { key: 'lead', id: 'l15' }]]) {
+    const w = world(); const m = await say(w, text, talkOnly(bad, bad), page ? { page } : {}); assert.match(m.text, /asked not to be contacted, so I can’t help with that\. Next to call: Harold Nguyen, a live call/, text); assert.doesNotMatch(m.text, /another way/)
+  }
+  for (const [text, name, input] of [['text bev tran hi', 'draft_message', { name: 'Bev Tran', said: 'bev tran', by: 'text', subject: '', words: 'hi' }], ['book bev tran friday at 2', 'book', { name: 'Bev Tran', said: 'bev tran', at: '2026-11-06T14:00', label: '' }], ['remind me to call omar friday', 'todo', { do: 'add', text: 'Call Omar', due: '2026-11-06', remind: true }]]) {
+    const w = world(); const { out } = await tool(w, text, name, input); assert.match(out.error, /asked not to be contacted[\s\S]*Harold Nguyen/, text); assert.deepEqual(w.changes(), []); const m = await say(world(), text, ai([[name, input]], 'You could try calling from your own phone.')); assert.match(m.text, /asked not to be contacted/); assert.equal(m.cards.length, 0)
+  }
+  const w = world(); w.blockedPhones.add('+15125551001'); const m = await say(w, 'text omar haddad', talkOnly(bad)); assert.match(m.text, /Next to call: Denise Carter/)   // the next one offered never opted out either
+})
+test('rules: a number that isn’t in the data never goes out, and every number says what it is', async () => {
+  const w = world(); const { out } = await tool(w, 'minutes?', 'numbers', { about: 'dialer' }); assert.equal(out.dialer_minutes, '900 of 1,200 Dialer minutes left this week (300 used)'); assert.doesNotMatch(JSON.stringify(out), /":\d/)
+  for (const about of ['campaigns', 'bills', 'results', 'weeks', 'sales']) assert.doesNotMatch(JSON.stringify((await tool(world(), 'x', 'numbers', { about })).out), /":\d/, about)
+  assert.equal((await say(world(), 'what do i owe', talkOnly('You owe $412.', 'You owe $412. Billing has the rest.'))).text, 'Billing has the rest.'); assert.equal((await say(world(), 'what do i owe', talkOnly('You owe $412.', 'You owe $413.'))).text, 'I don’t have that number.')
+  assert.equal((await say(world(), 'when is mark', talkOnly('Mark Daniels is at 3:45 PM.', 'Mark Daniels is at 2:30 PM.'))).text, 'Mark Daniels is at 2:30 PM.')
+  const over = world(); over.dialer.usage.minutes = 1300; assert.match((await tool(over, 'x', 'numbers', { about: 'dialer' })).out.dialer_minutes, /^0 of 1,200 Dialer minutes left this week \(1,300 used, 100 over\)/)
+})
+test('rules: no button is named unless its card is on the screen', async () => {
+  assert.equal((await say(world(), 'delete tina moss', talkOnly('I can’t delete a lead. Tap the Delete button on the page.', 'I can’t delete a lead. Tap Delete on the page.'))).text, 'I can’t delete a lead.')
+  const m = await say(world(), 'book lena tomorrow at 2', ai([['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }]], 'Check the card and tap Book it.')); assert.match(m.text, /tap Book it/)
+})
+test('rules: one that fits is just done; “which one?” only when two do', async () => {
+  let n = 0; const w = world(); const m = await say(w, 'merge the october list into spring', async b => { n++; if (n === 2) assert.match(JSON.stringify(b.messages.at(-1)), /CHECK/); return n === 2 ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'campaign', input: { do: 'merge', list: 'october', mode: '', into: 'spring' } }], usage: {} } : { stop_reason: 'end_turn', content: [{ type: 'text', text: n === 1 ? 'Do you mean merging them? Say yes.' : 'Check the card.' }], usage: {} } }); assert.equal(m.cards[0].title, 'Merge these campaigns?')
+  const two = await say(world(), 'move john', talkOnly('Which John, John Smith or John Alvarez?')); assert.deepEqual([two.text, two.cards[0].rows.length], ['Which John?', 2])
+  const h = [{ id: 'h1', role: 'athena', text: 'Denise Carter asked what it would cost. Kyle Brandt also texted.', cards: [] }]; for (const [said, id] of [['the first one', 'l2'], ['the last one', 'l12']]) { const x = world(); x.messages.push(...h); const d = await tool(x, said, 'open_page', { page: 'person', how: 'now', name: '', said }, { history: h }); assert.equal(d.desk?.open || d.out.opened, d.desk ? `lead:${id}` : x.facts.leads.find(l => l.lead_id === id).contact_name) }
+  const fl = world(); assert.equal((await tool(fl, 'note on that dude from florida: call late', 'add_note', { name: 'John Alvarez', said: 'that dude from florida', note: 'call late' })).out.ok, true); assert.equal(fl.calls[0].p_lead, 'l9'); const tx = world(); assert.match((await tool(tx, 'note on the one from texas: call late', 'add_note', { name: 'Mark Daniels', said: 'the one from texas', note: 'call late' })).out.error, /More than one/); assert.deepEqual(tx.changes(), [])
+})
+test('rules: he or she when somebody said so, else they, and the name once', async () => {
+  assert.equal((await say(world(), 'did denise carter text back', talkOnly('Yes, Denise Carter texted back. She’s a hot lead.'))).text, 'Yes, Denise Carter texted back. They’re a hot lead.')
+  assert.equal((await say(world(), 'did denise carter text back, she said she would', talkOnly('Yes, she did. She’s a hot lead.'))).text, 'Yes, she did. She’s a hot lead.')
 })
