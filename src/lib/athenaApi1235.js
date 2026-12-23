@@ -1,4 +1,4 @@
-// P1235 — Athena's calls to the server (migration 369 and the athena function). The network only goes through the `db` handed in,
+// P1235 — Athena's calls to the server (migration 370 and the athena function). The network only goes through the `db` handed in,
 // so node --test can fake it. The app's own copy is hooks/athenaReal1235.js.
 async function invoke(db, body) {
   const { data, error } = await db.functions.invoke('athena', { body })

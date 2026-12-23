@@ -8,7 +8,8 @@ import { TOOLS, toolsFor, runTool, PAGES, neat } from '../supabase/functions/ath
 import { pin, peopleOf } from '../supabase/functions/athena/desk.js'
 import { hook, talk, llmBody } from '../supabase/functions/athena/voice.js'
 import { agentIndex } from './template/findIndex.js'
-import { pageNow, wayTo } from './template/athenaPage35.js'
+import { CASES, runOne } from '../scripts/athenaBench1235.mjs'
+import { pageNow, wayTo } from './lib/athenaPage1235.js'
 import { athenaApi } from './lib/athenaApi1235.js'
 
 
@@ -159,4 +160,13 @@ test('the screens: the server’s own words reach them, and a Tracker card goes 
   const seen = []; const db = { rpc: async (fn, a) => { seen.push([fn, a]); return { data: { ok: true } } }, functions: { invoke: async (fn, { body }) => { seen.push([fn, body]); return body.text === 'x' ? { error: { context: { json: async () => ({ error: 'One moment.' }) } } } : { data: { ok: true } } } } }
   const api = athenaApi(db); await api.say('hi', { key: 'p-leads' }, 'lead:1'); assert.equal(seen[0][1].pick, 'lead:1'); await assert.rejects(api.say('x', {}), /One moment/)
   await api.teamTap('a1', true); assert.deepEqual(seen.at(-1), ['team_ai_confirm', { p_action: 'a1', p_yes: true }]); await api.home(); assert.equal(seen.at(-1)[0], 'athena_home')
+})
+
+test('the 80-request check: 80 of them, a right answer passes, and a wrong person, an extra change or a missing card is caught', async () => {
+  assert.equal(CASES.length, 80); const c = t => CASES.find(x => x[0] === t)
+  const book = (name, said, at = '2026-11-03T14:00') => ai([['book', { name, said, at, label: '' }]], 'Check it and tap Book it.')
+  assert.deepEqual((await runOne(c('book lena tmrw at 2'), book('Lena Fox', 'lena'))).bad, [])
+  assert.match((await runOne(c('book lena tmrw at 2'), book('Lena Fox', 'lena', '2026-11-03T15:00'))).bad.join(), /time/); assert.match((await runOne(c('book lena tmrw at 2'), ai('Booked!'))).bad.join(), /card: none/)
+  const note = ai([['add_note', { name: 'Robert Chen', said: 'robert', note: 'x' }]], 'Done.'); assert.match((await runOne([ 'note on robert', { did: ['add_inbound_note'], on: 'l6' }], note)).bad.join(), /WRONG PERSON/)
+  assert.match((await runOne(['robert', { says: /./ }], ai([['add_note', { name: 'Robert Chen', said: 'robert', note: 'x' }]], 'Done.'))).bad.join(), /without being asked/)
 })

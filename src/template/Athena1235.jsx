@@ -10,13 +10,13 @@ import { usePhone } from './m/phone'
 import { useTheme } from '../hooks/useTheme'
 import { usePortalAgain } from '../hooks/athenaReal1235'
 import { closeAthena35, openAthena35, useAthena35, useAthena35Ui, useTalk35 } from './useAthena35'
-import { pageNow, wayTo } from './athenaPage35'
+import { pageNow, wayTo } from '../lib/athenaPage1235'
 import { whenWord } from '../lib/athena1224.js'
 import './athena1235.css'
 
 // P1235 (Brayden, Dec 23: layout B, no question card) — Athena for every agent. One owl on every page; it opens this panel
 // beside the page (over it on a phone). She answers from their own numbers, does small things at once with Undo, and shows a
-// card first for anything that reaches someone else. What she may do is decided on the server (supabase/functions/athena).
+// card first for anything that reaches someone else. What she may do is decided on the server.
 
 export function Owl35({ className = '', size = 22, wig = {} }) {
   const a = useAthena35(); const ui = useAthena35Ui()

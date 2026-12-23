@@ -1,6 +1,6 @@
 // P1235 — what page they're on, as the server knows it (supabase/functions/athena/tools.js PAGES), and the way to a page she
 // names. No React here, so node --test runs it.
-import { paths } from './paths.js'
+import { paths } from '../template/paths.js'
 export function pageNow(pathname, search = '') {
   const p = `/${String(pathname).replace(/^\/(template|preview)(?=\/|$)/, '').replace(/^\/agent(?=\/|$)/, '').replace(/^\/+|\/+$/g, '')}`; const q = new URLSearchParams(search)
   const [, seg, id] = p.split('/'); const page = seg === 'inbounds' ? 'leads' : seg

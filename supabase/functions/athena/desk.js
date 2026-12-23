@@ -1,4 +1,4 @@
-// athena — P1235: what she can see for one person, and who they mean. Built fresh from athena_facts() (migration 369), which
+// athena — P1235: what she can see for one person, and who they mean. Built fresh from athena_facts() (migration 370), which
 // only ever returns the signed-in person's own things. The one rule here: any doubt about WHO = ask, whatever the AI picked.
 import { toLead, toClient, wallOf, agentStatusOf, agentStatus, needsResult, zoneOf, zonedTimeToUtcIso } from './portal.js'
 

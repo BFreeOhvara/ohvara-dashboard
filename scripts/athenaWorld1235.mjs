@@ -1,5 +1,5 @@
 // P1235 — a made-up agent's portal in memory, for the tests (src/p1235.test.js) and the paid 80-request check
-// (scripts/athenaBench1235.mjs). Same answers as migration 369 and the buttons' own functions; every change is recorded.
+// (scripts/athenaBench1235.mjs). Same answers as migration 370 and the buttons' own functions; every change is recorded.
 import { zonedTimeToUtcIso } from '../src/lib/timezones.js'
 export const TZ = 'America/Chicago'
 export const NOW = new Date('2026-11-02T20:15:00Z')   // Monday, 2:15 PM in Chicago
