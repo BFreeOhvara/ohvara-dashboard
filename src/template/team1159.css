@@ -96,9 +96,7 @@
 .t65-listenbar span.tp-grow { color: var(--ov-hi); }
 .t65-pulse { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: t65-blink 1.4s ease-in-out infinite; }
 
-.t59.is-phone .t65-acts { width: 100%; }
-.t59.is-phone .t65-invite { flex: 1; justify-content: center; }
-.t59.is-phone .t65-tabs { align-self: stretch; overflow-x: auto; }
+.t59.is-phone .t65-tabs { align-self: flex-start; }
 
 /* P1187: an agent's drawer footer (Make Team Leader / Remove as leader / Remove from team) and the leader line. */
 .t87-acts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }

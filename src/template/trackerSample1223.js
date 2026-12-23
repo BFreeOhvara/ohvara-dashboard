@@ -1,6 +1,7 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
-import { DEFAULT_RULES, applyChange, withRules } from '../lib/tracker1223.js'
+import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
 import { mergeCarriers } from '../lib/trackerImport1223.js'
+import { crowd, crowdSize, onlyNew } from './crowd1230.js'
 
 const pad = n => String(n).padStart(2, '0')
 const day = (n, t = '') => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${t && `T${t}`}` }
@@ -56,7 +57,11 @@ const put = patch => { store = { ...get(), ...patch }; subs.forEach(f => f()) }
 const meName = () => LEADERS[0].name
 
 export const SAMPLE_TRACKER = {
-  async load() { return get() },
+  async load() {
+    const d = get()
+    if (crowdSize() == null) return d
+    return { ...d, people: crowd(onlyNew() ? d.people.filter(p => stepIndex(p.step) < stepIndex('contracting')) : d.people, crowdSize(), 'id') }
+  },
   async change(id, c) { await wait(); put({ people: get().people.map(p => (p.id === id ? applyChange(p, c, meName()) : p)) }) },
   async add({ name, phone, step }) {
     await wait()

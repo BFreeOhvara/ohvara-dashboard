@@ -17,6 +17,7 @@ import { zoneName, theirTime } from './zoneTime'
 import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
 import { RecruitCallDrawer } from '../RecruitCall1211'
 import { ownerLine, callLook } from '../../lib/recruitCall1211.js'
+import FitTabs from './FitTabs'
 import '../recruit1211.css'
 
 // P967 — the Calendar is a real month: arrows, Mon to Sun, a box per day with a coloured bar per call (booked sky,
@@ -110,11 +111,8 @@ export default function ACalendar() {
         <button type="button" className="ma-chip ma-press" onClick={goToday}>Today</button>
       </div>
 
-      <div className="ma-seg is-lanes ma-rise" style={rise(0)} role="tablist" aria-label="Calendar view" ref={seg}>
-        {[['this', 'This week', weekCount('this')], ['next', 'Next week', weekCount('next')], ['month', 'Month', null]].map(([k, w, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={view === k} className={`is-sky${view === k ? ' is-on' : ''}`} onClick={() => setView(k)}>{w}{n != null && <> <span>{n}</span></>}</button>
-        ))}
-      </div>
+      <FitTabs className="ma-seg ma-rise" style={rise(0)} label="Calendar view" innerRef={seg} value={view} onChange={setView}
+        items={[['this', 'This week', weekCount('this')], ['next', 'Next week', weekCount('next')], ['month', 'Month', null]].map(([key, label, count]) => ({ key, label, count, className: 'is-sky' }))} />
 
       {houseLeader && <button type="button" className="ma-chip ma-press rc11-layer ma-rise" style={rise(0)} aria-pressed={layer} data-rc-layer onClick={() => setLayer(!layer)}><i aria-hidden="true" />Recruiting calls {layer ? 'shown' : 'hidden'}</button>}
 

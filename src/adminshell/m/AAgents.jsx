@@ -14,6 +14,7 @@ import { splitAgents, ownerPays, SPLIT_TABS, MAIN_NAME, withIdle, IDLE_WORD } fr
 import Tracker from '../../template/Tracker1223'
 import { useAdminTracker } from '../useAdminTracker1223'
 import { lineText } from '../../lib/agency1131'
+import FitTabs from '../../template/m/FitTabs'
 
 // P986 — Agents: "7 agents · $X a day in lead spend", the list grouped Need you (orange cards) and Doing fine. An agent
 // opens from the right: who they are and what they buy, a flag banner if anything's wrong, their numbers, billing (view
@@ -71,12 +72,9 @@ export default function AAgents() {
   return (
     <div className="ma-tabpage">
       <div className="ma-top ma-rise"><span className="ma-grow"><h1>Agents</h1><small>{agents.length} agents · <span className="tp-money">{money(dailySpend(agents))}</span> a day in lead spend</small></span></div>
-      <div className={`ma-seg am-seg am-split1145${tr.on ? ' has-4' : ''} ma-rise`} role="tablist" aria-label="Agents" style={rise(0)}>
-        {SPLIT_TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`is-sky${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>{label} <span>{split.counts[k]}</span></button>
-        ))}
-        {tr.on && <button type="button" role="tab" aria-selected={tab === 'tracker'} className={`is-sky${tab === 'tracker' ? ' is-on' : ''}`} onClick={() => setTab('tracker')}>Tracker <span>{tr.counts.off || ''}</span></button>}
-      </div>
+      <FitTabs className="ma-seg am-seg ma-rise" label="Agents" style={rise(0)} value={tab} onChange={setTab}
+        items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: split.counts[key], className: 'is-sky' })),
+          ...(tr.on ? [{ key: 'tracker', label: 'Tracker', count: tr.counts.off || null, attn: tr.counts.off > 0, className: 'is-sky' }] : [])]} />
       {tab === 'tracker' ? <div className="tp"><Tracker tr={tr} real={tr.real} phone admin /></div> : <>
       <label className="va-find ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input ref={input} type="search" inputMode="search" enterKeyHint="search" placeholder="Find by name, email, phone or city" aria-label="Find an agent" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       <PillBar options={pills} value={filter} onChange={setFilter} label="Show agents" style={rise(0)} />

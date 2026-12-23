@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X, Check, ArrowLeft } from 'lucide-react'
 import { useStretchPill } from '../hooks/useStretchPill'
+import { useFitTabs, MoreTab } from './m/FitTabs'
+import { usePhone } from './m/phone'
 import { hueFor, avatarHue, isSupportPerson } from './avatarHue'
 import { SupportAvatar } from '../components/ui/SupportAvatar'
 import { useExit, still } from './motion'
@@ -115,9 +117,14 @@ export const Pending = ({ children = 'Consent wording pending' }) => <p classNam
 // same stretch (useStretchPill) and the same selected colour (flow.css P842 .fx-pt.is-on).
 //   items: [{ key, label, count?, to?, icon?, className?, extra?, title? }]
 //   as: 'nav' renders router links (aria-current); otherwise buttons with role tab (or radio when role="radiogroup").
-export function PillTabs({ items, value, onChange, label, className = '', itemClass = '', role = 'tablist', as, persistKey, innerRef }) {
+// P1230: on a phone the bar never scrolls or squeezes: what fully fits shows, the rest is behind More (m/FitTabs).
+//   fit: false = this row wraps instead (answer chips in a form); a radio group only fits when asked (its answers all show).
+//   an item's attn puts a dot on More while that item is hidden.
+export function PillTabs({ items, value, onChange, label, className = '', itemClass = '', role = 'tablist', as, persistKey, innerRef, fit: canFit = role === 'tablist' }) {
   const ownRef = useRef(null)
   const ref = innerRef || ownRef
+  const phone = usePhone()
+  const fit = useFitTabs(ref, items, value, phone && canFit && as !== 'nav')
   useStretchPill(ref, { activeKey: value, selector: '.is-on', persistKey })
   const cls = o => `fx-pt ${itemClass} ${o.className || ''}${value === o.key ? ' is-on on' : ''}`.replace(/\s+/g, ' ').trim()
   const inner = o => <>{o.icon && <o.icon size={15} aria-hidden="true" />}{o.label}{o.count != null && <b className="fx-pt-n">{o.count}</b>}{o.extra}</>
@@ -130,19 +137,20 @@ export function PillTabs({ items, value, onChange, label, className = '', itemCl
   }
   const radio = role === 'radiogroup'
   return (
-    <div className={className} ref={ref} role={role} aria-label={label}>
+    <div className={`${className}${fit.row}`} ref={ref} role={role} aria-label={label}>
       {/* P843: every item stays a <button>, selected or not. Swapping the selected one to a <span> (P842) made React
           replace the element on every click, so the hook lost the old pill's position and nothing flew. The selected
           one is disabled: there is nothing to do on it, as with the old span. */}
-      {items.map(o => {
+      {fit.shown.map(o => {
         const on = value === o.key
         return (
-          <button key={o.key} type="button" role={radio ? 'radio' : 'tab'} title={o.title}
+          <button key={o.key} type="button" data-ft-i={fit.row ? '' : undefined} role={radio ? 'radio' : 'tab'} title={o.title}
             {...(radio ? { 'aria-checked': on } : { 'aria-selected': on })} className={cls(o)} disabled={on} onClick={on ? undefined : () => onChange(o.key)}>
             {inner(o)}
           </button>
         )
       })}
+      <MoreTab fit={fit} value={value} onPick={onChange} label={label} role={radio ? 'radio' : 'tab'} className={cls(fit.active || {}).replace(' is-on on', '') + (fit.active ? ' on' : '')} />
     </div>
   )
 }

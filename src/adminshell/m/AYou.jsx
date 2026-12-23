@@ -32,6 +32,7 @@ import { useMessageTo } from './useAdm'
 import { AddVaSheet } from './AHelpAdm'
 import { PhoneNotifRows } from '../../template/m/ANotes'
 import { useNotifPrefs } from '../../hooks/useBell'
+import FitTabs from '../../template/m/FitTabs'
 
 // P986 — You: a dark card (you, Admin, your next payout and payday, how many agents), two tiles (Unassigned leads,
 // AI caller), then All leads, All clients, Reports, Bug reports, Setup (the tickets), Connect (every connection, view
@@ -380,9 +381,7 @@ export function AReports() {
   const periods = PERIODS.filter(([k]) => k !== 'last')
   return (
     <SubPage title="Reports" line="View only" big>
-      <div className="ma-seg am-seg ma-rise" role="tablist" aria-label="Period">
-        {periods.map(([k, wd]) => <button key={k} type="button" role="tab" aria-selected={period === k} className={`is-sky${period === k ? ' is-on' : ''}`} onClick={() => setPeriod(k)}>{wd}</button>)}
-      </div>
+      <FitTabs className="ma-seg am-seg ma-rise" label="Period" value={period} onChange={setPeriod} items={periods.map(([key, label]) => ({ key, label, className: 'is-sky' }))} />
       <div className="am-stats ma-rise" style={rise(1)}>
         <div><b className="tp-money">{money(p.inTotal)}</b><small>Revenue</small></div>
         <div><b className="tp-money">{money(p.profit)}</b><small>Profit</small></div>
@@ -451,9 +450,8 @@ export function ABug({ id }) {
   const foot = person ? <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={() => msg(person, b.role === 'Fulfillment' ? 'VA' : 'Agent')}><MessageCircle size={18} aria-hidden="true" />Reply to {firstName(b.who)}</button> : null
   return (
     <SubPage title="Bug report" line={`${b.who} · ${b.at}`} foot={foot} big>
-      <div className="ma-seg am-seg ma-rise" role="radiogroup" aria-label="Status">
-        {['new', 'seen', 'fixed'].map(s => <button key={s} type="button" role="radio" aria-checked={b.status === s} className={`is-${BUG_TONE[s]}${b.status === s ? ' is-on' : ''}`} onClick={() => setStatus(s)}>{b.status === s && <Check size={14} aria-hidden="true" />}{BUG_WORD[s]}</button>)}
-      </div>
+      <FitTabs className="ma-seg am-seg ma-rise" role="radiogroup" label="Status" value={b.status} onChange={setStatus}
+        items={['new', 'seen', 'fixed'].map(s => ({ key: s, label: BUG_WORD[s], icon: b.status === s ? Check : undefined, className: `is-${BUG_TONE[s]}` }))} />
       <div className="ma-glass ma-pad am-bugtext ma-rise" style={rise(1)}>
         <small>What happened</small><p>{b.text}</p>
         {b.expected && <><small>What they expected</small><p>{b.expected}</p></>}
@@ -593,9 +591,7 @@ function ASettingsSection({ k }) {
         {view?.canPreview && (
           <>
             <p className="ma-cap is-out">What you see</p>
-            <div className="ma-seg am-seg ma-rise" role="radiogroup" aria-label="View">
-              {['sample', 'real'].map(v => <button key={v} type="button" role="radio" aria-checked={view.mode === v} className={`is-sky${view.mode === v ? ' is-on' : ''}`} onClick={() => view.setView(v)}>{v === 'sample' ? 'Sample' : 'Real'}</button>)}
-            </div>
+            <FitTabs className="ma-seg am-seg ma-rise" role="radiogroup" label="View" value={view.mode} onChange={v => view.setView(v)} items={[['sample', 'Sample'], ['real', 'Real']].map(([key, label]) => ({ key, label, className: 'is-sky' }))} />
             <p className="ma-note">Only changes what you see. Agents and Fulfillment always see their own real info.</p>
           </>
         )}

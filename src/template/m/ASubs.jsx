@@ -11,6 +11,7 @@ import { useNoAutoKeyboard } from './useKeyboard'
 import { NeedCard, useNeedItems, useNow } from './AHome'
 import { stageOf, TONE, TAG, minutesOf } from './appModel'
 import PhoneFind from './PhoneFind'
+import FitTabs from './FitTabs'
 
 // P967 — the sub-screens that open over a tab: Search (All / Leads / Clients; P972: a normal page with a big title
 // that scrolls away, no bottom bar, and the keyboard only once the field is tapped), Needs you (every card), Today's calls,
@@ -41,9 +42,8 @@ export function ASearch() {
   return (
     <SubPage big title="Search" line={serve ? 'Pages, actions, leads and clients' : 'Pages, actions and leads'} className="is-search">
       <label className="ma-search"><Search size={19} aria-hidden="true" /><input ref={input} type="search" aria-label={serve ? 'Search pages, actions, leads and clients' : 'Search pages, actions and leads'} placeholder="A page, an action, a name or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
-      <div className="ma-chips" role="tablist" aria-label="Search in">
-        {[['all', 'All'], ['leads', 'Leads'], ...(serve ? [['clients', 'Clients']] : [])].map(([k, w]) => <button key={k} type="button" role="tab" aria-selected={f === k} className={`ma-fchip ma-press${f === k ? ' is-on' : ''}`} onClick={() => setF(k)}>{w}</button>)}
-      </div>
+      <FitTabs className="ma-chips is-fit" itemClass="ma-fchip ma-press" label="Search in" value={f} onChange={setF}
+        items={[['all', 'All'], ['leads', 'Leads'], ...(serve ? [['clients', 'Clients']] : [])].map(([key, label]) => ({ key, label }))} />
       {/* P1171: pages, tabs and actions (and a Team Leader's numbers) above the people; suggestions when empty */}
       {f === 'all' && <PhoneFind q={q} setQ={setQ} />}
       {ls.length > 0 && <p className="ma-cap is-out">Leads · {ls.length}</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings, useReactivation } from '../data'
@@ -28,7 +28,7 @@ import { TONE, TAG, stageOf } from './appModel'
 import { LANES, LANE_TONE, LANE_FROM, laneOfLead, leadMatches } from './p1002'
 import './p1002.css'
 import './p1015.css'
-import { useEdgeFade } from './useEdgeFade'
+import FitTabs from './FitTabs'
 import { SaleLine } from '../Sale1169'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
@@ -81,18 +81,9 @@ export default function ALeads() {
   const past = useMemo(() => transfers(leads).filter(l => !pinned.includes(l)).sort((a, b) => liveAt(b).localeCompare(liveAt(a))), [leads, pinned])
   const tabN = { all: badge(leads.length), outreach: badge(liveCampaigns(lists).length), hot: badge(hotCount(hotRows, pinned)) }
   const ltabs = useRef(null)
-  const lt = useEdgeFade(ltabs, [tab])
   useStretchPill(ltabs, { activeKey: tab, selector: 'button.is-on' })
   const seg = useRef(null)
-  const { fade, onScroll } = useEdgeFade(seg, [lane, tab]) // P1015: a soft fade on the side with more lanes
   useStretchPill(seg, { activeKey: `${tab}:${lane}`, selector: 'button.is-on' })
-  useEffect(() => {
-    // Scroll the strips only: scrollIntoView would also slide the whole page strip (.ma-viewport) sideways.
-    for (const box of [seg.current, ltabs.current]) {
-      const on = box?.querySelector('button.is-on')
-      if (box && on) box.scrollLeft = Math.max(0, on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2)
-    }
-  }, [lane, tab])
   const dl = deliveredOf({ booked: bill.booked, live: bill.live || 0 })
 
   return (
@@ -105,13 +96,8 @@ export default function ALeads() {
         </Pair>
       </div>
 
-      <div className={`ma-seg is-lanes ma-ltabs ma-rise${lt.fade}`} role="tablist" aria-label="Leads" ref={ltabs} onScroll={lt.onScroll}>
-        {leadsTabsFor(has('leads')).map(([key, name]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : undefined} onClick={() => tab !== key && pickTab(key)}>
-            {name}{tabN[key] != null && <span>{tabN[key]}</span>}
-          </button>
-        ))}
-      </div>
+      <FitTabs className="ma-seg ma-ltabs ma-rise" label="Leads" innerRef={ltabs} value={tab} onChange={pickTab}
+        items={leadsTabsFor(has('leads')).map(([key, label]) => ({ key, label, count: tabN[key], attn: key === 'hot' && !!tabN.hot }))} />
 
       {/* P1212: Outreach (Outreach1212.jsx): a sticky All · Calls · Texts control, the Dialer on Calls (Account's Dialer
           row opens it there), the Text campaign on Texts, the campaigns under every view */}
@@ -151,13 +137,8 @@ export default function ALeads() {
         <section className="ma-lpanel" role="tabpanel" aria-label="All leads">
           <label className="ma-search is-small ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Find a lead" placeholder="Find by name, city or phone" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
 
-          <div className={`ma-seg is-stages is-lanes ma-rise${fade}`} style={rise(1)} role="tablist" aria-label="Lead status" ref={seg} onScroll={onScroll}>
-            {LANES.map(s => (
-              <button key={s.key} type="button" role="tab" aria-selected={lane === s.key} className={`is-${LANE_TONE[s.key]}${lane === s.key ? ' is-on' : ''}`} onClick={() => pick(s.key)}>
-                {s.label} <span>{counts[s.key]}</span>
-              </button>
-            ))}
-          </div>
+          <FitTabs className="ma-seg is-stages ma-rise" style={rise(1)} label="Lead status" innerRef={seg} value={lane} onChange={pick}
+            items={LANES.map(s => ({ key: s.key, label: s.label, count: counts[s.key], className: `is-${LANE_TONE[s.key]}` }))} />
           <div className="ma-hintrow ma-rise" style={rise(1)}>
             <p>{info.explain}</p>
           </div>

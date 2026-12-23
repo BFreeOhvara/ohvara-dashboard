@@ -1,0 +1,62 @@
+/* P1230 — the Tracker's two views (Tracker1223.jsx): one card, a switch with each view's counts, plain rows. Tokens only.
+   Rows and find share the people list's look (team1230.css). */
+.t30t .fx-tile.t30t-card { display: flex; flex-direction: column; gap: 0; padding: 14px 12px; }
+.t30t-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 0 4px 12px; }
+.t30t-sw { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--ov-hi) 6%, transparent); }
+.t30t-sw button { padding: 8px 18px; border: 0; border-radius: 14px; background: none; font: inherit; text-align: left; color: var(--ov-mid); cursor: pointer; }
+.t30t-sw button[aria-selected="true"] { background: var(--sh-surface, var(--bg-surface)); color: var(--ov-hi); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.t30t-sw button:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 1px; }
+.t30t-sw b { display: block; font-size: 15px; font-weight: 600; }
+.t30t-sw span { display: block; font-size: 12.5px; color: var(--ov-mute); }
+.t30t-sw em, .t30t .is-bad { font-style: normal; font-weight: 600; color: var(--sh-coral); }
+.t30t .is-soon { font-weight: 600; color: var(--ov-warn); }
+.t30t-tools { display: flex; align-items: center; gap: 6px; }
+.t30t-tools .t23-ib { border-color: transparent; background: none; }
+.t30t-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 0 4px 10px; }
+.t30t-find .t23-search { flex: 1 1 200px; max-width: 320px; }
+.t30t-find .t23-search .tp-input { width: 100%; min-height: 42px; }
+.t30t-find .t23-f { width: 170px; }
+.t30t-counts { display: flex; align-items: center; gap: 2px; margin-right: auto; }
+.t30t-counts button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 13.5px; color: var(--ov-mid); white-space: nowrap; cursor: pointer; }
+.t30t-counts button > b { font-weight: 700; color: var(--ov-hi); }
+.t30t-counts button > i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.t30t-counts .is-off > i { background: var(--off); } .t30t-counts .is-watch > i { background: var(--wa); }
+.t30t-counts button[aria-pressed="true"], .t30t-counts .is-set { background: color-mix(in srgb, var(--ov-hi) 10%, transparent); color: var(--ov-hi); }
+.t30t-counts button:hover { background: color-mix(in srgb, var(--ov-hi) 7%, transparent); }
+.t30t-gh { display: flex; gap: 8px; margin: 10px 10px 4px; font-size: 13px; font-weight: 600; color: var(--ov-mute); }
+.t30t-r { width: 100%; display: grid; grid-template-columns: minmax(170px, 1.3fr) minmax(190px, 1.4fr) minmax(90px, .9fr) minmax(130px, 1.1fr) minmax(90px, .8fr) 18px; gap: 14px; align-items: center; min-height: 60px; padding: 7px 10px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 13.5px; text-align: left; color: var(--ov-mid); cursor: pointer; }
+.t30t-r.is-lic { grid-template-columns: minmax(170px, 1.3fr) minmax(170px, 1.2fr) minmax(120px, 1.1fr) minmax(70px, .7fr) minmax(110px, .9fr) minmax(70px, .6fr) 18px; }
+button.t30t-r:hover { background: color-mix(in srgb, var(--ov-hi) 5%, transparent); }
+button.t30t-r:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; }
+.t30t-r.is-h { min-height: 28px; padding-block: 0; font-size: 12.5px; color: var(--ov-mute); cursor: default; }
+.t30t-r small { font-size: 12.5px; color: var(--ov-mute); }
+.t30t-r > span > small { display: block; }
+.t30t-why > span { display: flex; align-items: baseline; gap: 8px; font-weight: 500; color: var(--ov-hi); }
+.t30t-why i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--ov-stub); }
+.t30t-why.is-off i { background: var(--off); } .t30t-why.is-watch i { background: var(--wa); } .t30t-why.is-on i { background: var(--ok); }
+.t30t-why > small { padding-left: 17px; }
+.t30t-bar { display: flex; align-items: center; gap: 8px; }
+.t30t-bar i { width: 52px; height: 5px; flex: none; border-radius: 5px; background: color-mix(in srgb, var(--ov-hi) 10%, transparent); }
+.t30t-bar s { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.t30-age { margin: 10px 10px 0; font-size: 12.5px; color: var(--ov-mute); }
+.t30-age.is-old { margin: 0 8px 10px; }
+.t30t .t23-clear { margin-top: 10px; }
+.t30t-menu { list-style: none; margin: 0; padding: 0; }
+.t30t-menu li + li { border-top: 1px solid var(--ov-line); }
+.t30t-menu button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--ov-hi); cursor: pointer; }
+
+.t30t.is-phone .fx-tile.t30t-card { padding: 10px; }
+.t30t.is-phone .t30t-sw { flex: 1; min-width: 0; } .t30t.is-phone .t30t-sw button { flex: 1 1 0; min-width: 0; padding: 8px 10px; } .t30t.is-phone .t30t-sw span { font-size: 12px; }
+.t30t.is-phone .t30t-top { padding: 0 0 10px; }
+.t30t.is-phone .t30t-find { padding: 0 0 6px; }
+.t30t.is-phone .t30t-find .t23-search { flex: 1 1 130px; min-width: 0; max-width: none; } .t30t.is-phone .t30t-find .tp-input { font-size: 16px; }
+.t30t.is-phone .t30t-find .t25-open { flex: none; width: auto; min-height: 42px; margin: 0; }
+.t30t.is-phone .t30t-counts { flex: 1 1 100%; flex-wrap: wrap; margin: 0; } .t30t.is-phone .t30t-counts button { min-height: 44px; padding: 0 8px; }
+.t30t.is-phone .t30t-ic { width: 42px; justify-content: center; padding: 0; } .t30t.is-phone .t30t-ic:first-of-type { margin-left: auto; }
+.t30t.is-phone .t30t-counts [aria-expanded] { margin-left: auto; }
+.t30t-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 8px; }
+.t30t.is-phone .t30t-r[class] { grid-template-columns: minmax(0, 1fr) 16px; gap: 3px 8px; padding: 11px 4px; }
+.t30t.is-phone .t30t-r > .t30-p { grid-column: 1; } .t30t.is-phone .t30t-r > svg { grid-column: 2; grid-row: 1; }
+.t30t.is-phone .t30t-r > :is(.t30t-why, .t30t-facts) { grid-column: 1; padding-left: 48px; }
+.t30t.is-phone .t30t-facts { line-height: 1.45; } .t30t-facts b { font-weight: 600; }
+@media (max-width: 1180px) { .t30t:not(.is-phone) .t30t-r { min-width: 860px; } .t30t:not(.is-phone) [data-view-list] { overflow-x: auto; } }

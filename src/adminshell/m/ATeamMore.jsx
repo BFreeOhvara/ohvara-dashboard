@@ -12,6 +12,7 @@ import { DAYS_OFF_DEFAULT, daysUsed, daysLeft } from '../../lib/dayOff'
 import { canTakeCalls, TRAIN_FIRST } from '../../lib/trainingGate.js'
 import { NUDGE_AFTER, HANDOFF_AFTER } from '../../lib/callEscalation.js'
 import PillBar from '../../template/m/PillBar'
+import FitTabs from '../../template/m/FitTabs'
 
 // P1002 — the Team page's other tabs on the admin phone, the desktop's words and data: Calendar (the week's calls, each
 // VA in their colour, a call opens with Give to someone), Time off (the days-a-month allowance, booked days) with Swaps
@@ -39,11 +40,7 @@ export function TeamCalendar() {
   const picked = sel ? calls.find(c => c.id === sel) : null
   return (
     <>
-      <div className="ma-seg am-seg ma-rise" role="tablist" aria-label="Week">
-        {[['This week', 0], ['Next week', 1]].map(([w, i]) => (
-          <button key={w} type="button" role="tab" aria-selected={week === i} className={`is-sky${week === i ? ' is-on' : ''}`} onClick={() => setWeek(i)}>{w} <span>{countIn(i)}</span></button>
-        ))}
-      </div>
+      <FitTabs className="ma-seg am-seg ma-rise" label="Week" value={week} onChange={setWeek} items={['This week', 'Next week'].map((label, key) => ({ key, label, count: countIn(key), className: 'is-sky' }))} />
       {/* P1015: one row, no "Every VA" pill: nothing chosen = every VA, tap the chosen VA again to clear it */}
       <PillBar options={vas.map(v => ({ key: v.id, label: first(v.name), hue: vaHue(vas, v.id) }))} value={who === 'all' ? null : who} onChange={k => setWho(k || 'all')} label="Show a VA" style={rise(1)} />
       <p className="ma-hint am-clock">Central time · client times beside theirs</p>

@@ -1,6 +1,7 @@
 // P1159 — the Team tab's data. Real account: my_team (who sees the tab), team_page (agents and their numbers),
 // team_invites, team_live_calls, team_live (P1165: live status, every few seconds). Sample (/template, ?agency=house|active|past_due|canceling): the
 // same shapes from the sample agency, with Invite, Cancel, Approve and Decline changing them in memory only.
+import { crowd, crowdSize } from './crowd1230.js'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
 import { useDataSource } from './data'
@@ -143,7 +144,7 @@ export const SAMPLE_TEAM_API = {
     set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], offered: true, stage: 'joined', log } } })
     return { ok: true }
   },
-  async waRoster() { return sampleRoster() },
+  async waRoster() { return crowdSize() == null ? sampleRoster() : crowdSize() ? sampleRoster().slice(0, 3) : [] },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
 
@@ -352,6 +353,7 @@ export function useTeamPage() {
   } : null
   // P1188: sample wins (portal, WhatsApp, both), one WhatsApp seller not on Ohvara, and the linked numbers.
   // (?team=N podium checks show agents only)
+  if (data) data.agents = crowd(data.agents)
   if (data) Object.assign(data, sampleLeaderWins(data.agents), only > 0 ? { senders: [] } : null)
   return { data, loading: false, error: null, refresh, api: SAMPLE_TEAM_API, agency, real }
 }

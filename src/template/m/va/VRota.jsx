@@ -9,6 +9,7 @@ import { BottomSheet, Ini, rise } from '../AppKit'
 import { useVaNow } from './useVaNow'
 import { ClockCard, TimeOffCard, OpenShifts, Holidays } from './VClock'
 import { weekCards, firstName } from './vaModel'
+import FitTabs from '../FitTabs'
 
 // P975 — Rota (P977: shown as "Schedule"): who is on shift, This week / Next week. A card per day (you first and highlighted, today ringed,
 // the weekend and your days off marked). Ask for a day off is the desk's own flow and rules (DayOffDrawer: the monthly
@@ -35,9 +36,7 @@ export default function VRota() {
 
       <ClockCard />
 
-      <div className="va-weeks ma-rise" role="tablist" aria-label="Week" style={rise(0)}>
-        {WEEK.map((w, i) => <button key={w} type="button" role="tab" aria-selected={week === i} className={`va-week ma-press${week === i ? ' is-on' : ''}`} onClick={() => setWeek(i)}>{w}</button>)}
-      </div>
+      <FitTabs className="va-weeks ma-rise" itemClass="va-week ma-press" label="Week" style={rise(0)} value={week} onChange={setWeek} items={WEEK.map((label, key) => ({ key, label }))} />
 
       {s.notSet
         ? <p className="ma-empty is-glass ma-rise" style={rise(1)}>Your schedule isn’t set up yet. Your shifts and who is on with you show here once the team builds it.</p>

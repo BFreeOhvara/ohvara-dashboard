@@ -1,5 +1,15 @@
 # Ohvara Design System — Tech Utility Direction
 
+## Phone tab bars (P1230, 2026-12-22): standing rule for every phone page, agent, VA and admin
+
+- A phone tab bar never scrolls sideways, and a tab is never squeezed, shrunk or cut off, with large text too.
+- Show the tabs that fully fit, then **More**, which slides up a list of the rest with their counts. All fit = no More.
+- If the open tab is inside More, the button shows that tab's name and looks selected. If a hidden tab needs attention (`attn: true` on the item), More has a dot.
+- Swiping between pages works from the bar too, so never put a sideways scroller there.
+- Don't build your own: use `FitTabs` (`src/template/m/FitTabs.jsx`), or `PillTabs` / `PillBar` / `FilterPills`, which use it on phones. Desktop bars stay as they are.
+- Check a new page with `node scripts/p1230-bars.mjs 360 390 430` and `360:130 430:130` (large text).
+- Athena's round button sits at the end of the tab bar's row. Nothing floats over a list.
+
 ## Philosophy
 Linear / Vercel / Raycast aesthetic. Dark, intentional, data-dense.
 Every pixel earns its place. No decoration for decoration's sake.

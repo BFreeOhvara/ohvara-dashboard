@@ -5,14 +5,12 @@ import { readFileSync } from 'node:fs'
 
 const src = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 
-test('the pill bar never wraps: nowrap, sideways scroll, a fade on the side with more, no All pill', () => {
+test('the pill bar never wraps: nowrap, never scrolls sideways, More for the rest (P1230), no All pill', () => {
   const css = src('./template/m/p1015.css')
   const bar = css.match(/\.pb-bar \{[^}]*\}/)[0]
   assert.match(bar, /flex-wrap: nowrap/)
-  assert.match(bar, /overflow-x: auto/)
+  assert.doesNotMatch(bar, /overflow-x: (auto|scroll)/)
   assert.doesNotMatch(bar, /flex-wrap: wrap/)
-  assert.match(css, /has-right[^}]*mask-image/)
-  assert.match(css, /has-left[^}]*mask-image/)
   const js = src('./template/m/PillBar.jsx')
   assert.match(js, /onChange\(on && clear \? null : o\.key\)/, 'tapping the chosen pill clears it')
 })

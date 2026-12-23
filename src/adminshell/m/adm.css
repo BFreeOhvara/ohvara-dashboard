@@ -35,7 +35,7 @@
 .ma:not(:is([data-theme="light"] *)) .am-ok { color: var(--sh-f-sage) !important; }
 
 /* Count tiles that filter a list (Agents, All clients) */
-.am-ctiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.am-ctiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .am-ctile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 76px; padding: 12px; border-radius: 20px; border: 1px solid var(--ma-glass-b); background: var(--ma-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--ma-ink); font: inherit; text-align: left; cursor: pointer; }
 .am-ctile b { font-size: 24px; font-weight: 800; line-height: 1.1; }
 .am-ctile small { font-size: 12px; font-weight: 700; color: var(--ma-ink2); line-height: 1.2; }
@@ -131,8 +131,9 @@
 
 /* P995 — All leads like the agent Leads page: four tiles in the agent page's status colours (a colour dot and count
    when off, filled with the status card colour when on), the Show closed row, and status-coloured lead cards. */
-.am-ltiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 14px 0 10px; touch-action: pan-y; }
-.am-ltile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-width: 0; min-height: 78px; padding: 10px 10px 11px; border-radius: 20px; border: 1px solid var(--ma-glass-b); background: var(--ma-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--ma-ink); font: inherit; text-align: left; cursor: pointer; }
+.am-ctiles > *, .am-ltiles > * { flex: 1 1 0; } /* P1230: large text moves a tile to the next row, never squeezes it */
+.am-ltiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; touch-action: pan-y; }
+.am-ltile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-width: min-content; min-height: 78px; padding: 10px 7px 11px; border-radius: 20px; border: 1px solid var(--ma-glass-b); background: var(--ma-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--ma-ink); font: inherit; text-align: left; cursor: pointer; }
 .am-ltile b { font-size: 24px; font-weight: 800; line-height: 1.1; }
 .am-ltile small { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--ma-ink2); }
 .am-ltile small i { flex: none; width: 8px; height: 8px; margin-top: 3px; border-radius: 50%; background: var(--tbar); }
@@ -159,8 +160,6 @@
 .am-idle.is-on { background: var(--ma-glass); color: var(--ma-ink); }
 
 /* P1145: Agents split into Our team · Agencies · Solo agents. Each team's line under its heading, the leader tagged. */
-.am-split1145 > button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
-.am-split1145.has-4 > button { flex: 1 1 auto; padding-inline: 5px; font-size: 12.5px; } /* P1223: Tracker is the fourth */
 .am-split-sub { margin: -4px 4px 8px; font-size: 12.5px; line-height: 1.35; color: var(--ov-mute); }
 .am-lead { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 600; vertical-align: 1px; color: var(--ov-data-a); background: var(--ov-data-a-tint); }
 /* P1156: an agent with nothing bought yet */

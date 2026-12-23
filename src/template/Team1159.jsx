@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Users, UserPlus, UserMinus, Settings, Send, RotateCcw, X, Mail, Smartphone, CalendarCheck2, BadgeCheck, DollarSign, Ear, Headphones, PhoneCall, Square, Crown, Radio, TrendingUp, ShieldCheck, ShieldOff } from 'lucide-react'
+import { UserPlus, UserMinus, Settings, Send, RotateCcw, X, Mail, Smartphone, Ear, Headphones, PhoneCall, Square, Crown, ShieldCheck, ShieldOff } from 'lucide-react'
 import { Chip, Drawer, Empty, useNote, Avatar, PillTabs } from './kit'
 import { useTeamPage, useTeamTab } from './useTeamPage'
 import { useMyTeam } from './useMyTeam'
 import { TeamBilling } from './Agency1131'
 import { LiveCalls, Invite } from './Team1120'
 import { connectVoice } from '../lib/voiceDevice'
-import { ago, ap, hrs, teamTotals, leaderboard, podium, PERIODS, periodWord, trendFor, sparkPoints, shownPhone, withLive, liveOf, onCallLine, teamTabsFor, teamTabFor, isOwnerView, isOwnerRow, leaderActions, leaderWord } from '../lib/team1120'
+import { ago, ap, hrs, teamTotals, leaderboard, podium, PERIODS, periodWord, trendFor, shownPhone, withLive, liveOf, onCallLine, teamTabsFor, teamTabFor, isOwnerView, isOwnerRow, leaderActions, leaderWord } from '../lib/team1120'
 import { rememberPerson } from './avatarHue'
 import { talkTime } from '../lib/dialer.js'
 import { STATUS, isOn } from '../lib/agency1131.js'
@@ -15,14 +15,15 @@ import './team1120.css'
 import './agency1131.css'
 import './team1159.css'
 import './team1169.css'
+import './team1230.css'
 import MemberTeam from './Team1183'
-import TeamJoinLink from './TeamJoinLink1184'
 import TeamWins from './TeamWins1188'
 import { withSellers } from '../lib/team1183.js'
 import Recruiting from './Recruiting1210'
 import { useRecruits } from './useRecruits1210'
 import { useRecruitCalls } from './recruitCalls1211'
-import WaTeam from './WaTeam1210'
+import TeamPeople, { useRoster, WaNumbers } from './TeamPeople1230'
+import TeamStats from './TeamStats1230'
 import Tracker from './Tracker1223'
 import { useTracker } from './useTracker1223'
 
@@ -168,6 +169,7 @@ function TeamBody({ page, phone }) {
   const tabs = teamTabsFor(owner, house).filter(([k]) => k !== 'tracker' || tr.on)
   // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
   const rec = useRecruits(api, house)
+  const roster = useRoster(api, house) // P1230: the WhatsApp people sit in the same list as the agents
   const rcalls = useRecruitCalls(house) // P1211: booked recruitment calls on the cards
   const tab = tabs.some(([k]) => k === tabPick) ? tabPick : 'agents'
   const agents = withLive(d.agents || [], live)
@@ -182,7 +184,6 @@ function TeamBody({ page, phone }) {
   const spark = trendFor(d.trend, period)
   const activeNow = agents.filter(a => ['call', 'dialing', 'available'].includes(a.status)).length
   const pw = periodWord(period)
-  const [tone, word] = house || !owner ? ['blue', 'Team Leader'] : ['blue', 'Owner']
   const status = !house && d.team.status !== 'active' ? STATUS[d.team.status] : null
   const open = openId ? agents.find(a => a.agent_id === openId) || null : null
   const onCall = agents.filter(a => a.status === 'call').length
@@ -208,50 +209,19 @@ function TeamBody({ page, phone }) {
 
   return (
     <div className={`tp-page fx-page tm-page t59 t65${phone ? ' is-phone' : ''}`}>
-      {/* P1169 header: the team + Team Leader tag, the time filter, big stats (AP with its trend, sales, appointments,
-          agents active now), this period's top agent. Invite agents + Team settings top right. */}
-      {/* P1223: on a phone the Tracker opens straight on its counts */}
-      {!(phone && tab === 'tracker') && <section className="fx-tile t59-head t69-head" aria-labelledby="t59-name" data-team-kind={d.team.kind}>
-        <div className="t59-id">
-          <span className="t59-ic" aria-hidden="true"><Users size={20} /></span>
-          <span className="tp-grow"><h2 id="t59-name">{d.team.name}</h2>
-            <small>{agents.length} {agents.length === 1 ? 'member' : 'members'}{house ? ' · our team, no team fee' : owner ? ' · your agency' : ' · agency'}</small></span>
-          <Chip tone={tone}>{word}</Chip>{status && <Chip tone={status[0]}>{status[1]}</Chip>}
-        </div>
+      {/* P1230: the team's name and what it is, Team settings and Invite; then the tabs; then the same numbers on every tab. */}
+      <header className="t30-top" data-team-kind={d.team.kind}>
+        <h2 id="t59-name">{d.team.name}</h2>
+        <p>{agents.length} {agents.length === 1 ? 'member' : 'members'}{house ? ' · our team, no team fee' : owner ? ' · your agency' : ' · agency'}{house || !owner ? ' · you’re a Team Leader' : ' · you’re the owner'}{status && <> · <Chip tone={status[0]}>{status[1]}</Chip></>}</p>
         <div className="t65-acts">
-          <button type="button" className="tp-primary fx-accent t65-invite" onClick={() => setDrawer('invite')} data-invite-open>
-            <UserPlus size={16} aria-hidden="true" />Invite agents{invites?.length ? <b className="t65-badge tm-mono" aria-label={`${invites.length} pending`}>{invites.length}</b> : null}
-          </button>
           <button type="button" className="t65-gear" onClick={() => setDrawer('settings')} aria-label="Team settings" title="Team settings" data-settings-open>
             <Settings size={18} aria-hidden="true" />
           </button>
+          <button type="button" className="tp-primary fx-accent t65-invite" onClick={() => setDrawer('invite')} data-invite-open aria-label={`Invite agents${invites?.length ? `, ${invites.length} pending` : ''}`}>
+            <UserPlus size={16} aria-hidden="true" />{phone ? 'Invite' : 'Invite agents'}{invites?.length ? <b className="t65-badge tm-mono" aria-hidden="true">{invites.length}</b> : null}
+          </button>
         </div>
-        {tab !== 'tracker' && <><PillTabs label="Time" className="fx-ptabs t69-when" itemClass="fx-ptab" value={period} onChange={setPeriod}
-          items={PERIODS.map(([key, label]) => ({ key, label: phone && key !== 'today' ? label.replace('This ', '') : label }))} />
-        <div className="t69-body">
-          <dl className="t69-kpis" aria-label={`Whole team, ${pw}`} data-period={period}>
-            <div className="t69-ap">
-              <dt><DollarSign size={14} aria-hidden="true" />AP</dt>
-              <dd className="tp-money" data-kpi="ap">{ap(tot.ap)}</dd>
-              <svg className="t69-spark" viewBox="0 0 120 36" preserveAspectRatio="none" role="img" aria-label={`AP trend, ${period === 'all' ? 'last 12 months' : period === 'month' ? 'last 30 days' : 'last 7 days'}`} data-spark={spark.length}>
-                <polyline points={sparkPoints(spark)} fill="none" />
-              </svg>
-              <small className="t69-trend"><TrendingUp size={12} aria-hidden="true" />{period === 'all' ? 'Last 12 months' : period === 'month' ? 'Last 30 days' : 'Last 7 days'}</small>
-            </div>
-            <div><dt><BadgeCheck size={14} aria-hidden="true" />Sales</dt><dd className="tm-mono" data-kpi="sales">{tot.sales}</dd></div>
-            <div><dt><CalendarCheck2 size={14} aria-hidden="true" />Appointments</dt><dd className="tm-mono" data-kpi="appointments">{tot.appointments}</dd></div>
-            <div><dt><Radio size={14} aria-hidden="true" />Active now</dt><dd className="tm-mono" data-kpi="active">{activeNow}<small> of {agents.length}</small></dd></div>
-          </dl>
-          <div className={`t69-top${top ? '' : ' is-empty'}`} data-top-agent={top?.agent_id || ''}>
-            {top ? <>
-              <span className="t69-top-av"><Avatar name={top.name} id={top.agent_id} /><Crown size={16} aria-hidden="true" className="t69-crown" /></span>
-              <span className="tp-grow"><small>Top agent {pw}</small><b>{top.name}</b>
-                <span className="t69-top-line"><b className="tp-money">{ap(top.ap)}</b> AP · <span className="tm-mono">{top.sales}</span> {top.sales === 1 ? 'sale' : 'sales'}</span></span>
-            </> : <span className="tp-grow"><small>Top agent {pw}</small><b>Nobody yet</b><span className="t69-top-line">The first sale {pw === 'all time' ? '' : pw + ' '}takes the crown.</span></span>}
-          </div>
-        </div>
-        {tot.noAp > 0 && <p className="t69-noap" data-no-ap={tot.noAp}><b className="tm-mono">{tot.noAp}</b> {tot.noAp === 1 ? 'sale has' : 'sales have'} no AP yet, so {tot.noAp === 1 ? 'it counts' : 'they count'} as $0. Agents add it from the lead.</p>}</>}
-      </section>}
+      </header>
 
       {listen.on && (
         <div className="t65-listenbar" role="status">
@@ -262,44 +232,11 @@ function TeamBody({ page, phone }) {
       )}
 
       <PillTabs label="Team" className="fx-ptabs t65-tabs" itemClass="fx-ptab" value={tab} onChange={setTab}
-        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null), ...(key === 'tracker' && tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new` } : null) }))} />
+        items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && onCall ? { count: onCall, title: `${onCall} on a call` } : null), ...(key === 'tracker' && tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track`, attn: true } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new`, attn: true } : null) }))} />
 
-      {tab === 'agents' && (
-        <section className="fx-tile t59-sec t59-agents" aria-labelledby="t59-agents-h" data-tab="agents">
-          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t59-agents-h">Agents</h2><p>Status is live. Appointments, sales and AP are {pw}; Dialer hours this week. Tap an agent for more.</p></span></header>
-          {agents.length === 0 ? <Empty title="No agents yet" sub="Tap Invite agents to bring your first one on." /> : phone ? (
-            <ul className="tp-list t59-cards">{agents.map(a => (
-              <li key={a.agent_id}>
-                <button type="button" className="fx-mrow t59-card" onClick={() => setOpenId(a.agent_id)} aria-label={`${a.name}, ${liveOf(a.status).word}. Open their numbers`} data-agent={a.agent_id}>
-                  <Avatar name={a.name} id={a.agent_id} />
-                  <span className="tp-grow"><b>{a.name}{a.you && <> <Chip tone="blue">You</Chip></>}{leaderWord(a, house) && <> <Chip tone="mute">{leaderWord(a, house)}</Chip></>}</b>
-                    <small><span className="tm-mono">{a.calls_today}</span> calls today · <span className="tm-mono">{a[period]?.appointments ?? 0}</span> appts · <span className="tm-mono">{a[period]?.sales ?? 0}</span> sales · <span className="tp-money">{ap(a[period]?.ap)}</span> AP</small></span>
-                  <LiveChip a={a} />
-                </button>
-              </li>
-            ))}</ul>
-          ) : (
-            <div className="tm-scroll">
-              <table className="tm-stats t59-table t65-table">
-                <thead><tr><th scope="col">Agent</th><th scope="col">Status</th><th scope="col">Calls today</th><th scope="col">Appointments</th><th scope="col">Sales</th><th scope="col">AP</th><th scope="col">Dialer hours</th></tr></thead>
-                <tbody>{agents.map(a => (
-                  <tr key={a.agent_id} data-agent={a.agent_id} data-status={a.status} className="t65-row" onClick={() => setOpenId(a.agent_id)}>
-                    <th scope="row"><button type="button" className="t59-who" onClick={e => { e.stopPropagation(); setOpenId(a.agent_id) }}><Avatar name={a.name} id={a.agent_id} /><span>{a.name}</span>{a.you && <Chip tone="blue">You</Chip>}{leaderWord(a, house) && <Chip tone="mute">{leaderWord(a, house)}</Chip>}</button></th>
-                    <td><LiveChip a={a} /></td>
-                    <td className="tm-mono">{a.calls_today}</td>
-                    <td className="tm-mono">{a[period]?.appointments ?? 0}</td><td className="tm-mono">{a[period]?.sales ?? 0}</td>
-                    <td className="tp-money">{ap(a[period]?.ap)}</td><td className="tm-mono">{hrs(a.dialer_minutes_week)}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-      {/* P1184: the team's permanent sign-up link (Copy, QR, On / Off, Make a new link). */}
-      {/* P1210: everyone in the team WhatsApp, account or not, with their AP and who still needs a name. */}
-      {tab === 'agents' && house && <WaTeam api={api} real={page.real} phone={phone} onChange={refresh} />}
-      {tab === 'agents' && <TeamJoinLink api={api} real={page.real} />}
+      <TeamStats s={{ tot, spark, activeNow, agents: agents.length, top, period }} onPeriod={setPeriod} phone={phone} />
+
+      {tab === 'agents' && <TeamPeople agents={agents} roster={roster} period={period} pw={pw} house={house} phone={phone} api={api} real={page.real} onAgent={setOpenId} onChange={refresh} />}
 
       {tab === 'board' && (
         <section className="fx-tile t59-sec t59-board" aria-labelledby="t59-board-h" data-tab="board">
@@ -342,7 +279,7 @@ function TeamBody({ page, phone }) {
         </section>
       )}
 
-      <AgentDrawer a={open} house={house} listen={listen} real={page.real} onClose={() => setOpenId(null)}
+      <AgentDrawer a={open} wa={open ? roster.rows?.find(r => r.agent_id === open.agent_id) : null} house={house} listen={listen} real={page.real} onClose={() => setOpenId(null)}
         onRemove={a => { setOpenId(null); setRemove(a) }} onLead={(a, on) => { setOpenId(null); setLead({ a, on }) }} />
 
       <Drawer open={drawer === 'invite'} onClose={() => setDrawer(null)} title="Invite agents" sub="By email or text">
@@ -380,7 +317,7 @@ function TeamBody({ page, phone }) {
 const LiveChip = ({ a }) => { const l = liveOf(a.status); return <span className={`t65-live is-${a.status}`} data-live={a.status}><Chip tone={l.tone}>{l.word}</Chip></span> }
 
 // The agent's drawer: live status (and Listen while they're on a call), then their numbers this week and month.
-function AgentDrawer({ a, house, listen, real, onClose, onRemove, onLead }) {
+function AgentDrawer({ a, wa, house, listen, real, onClose, onRemove, onLead }) {
   const now = useNow(!!a?.call)
   const n = (v, money = false) => (money ? <b className="tp-money">{ap(v)}</b> : <b className="tm-mono">{v ?? 0}</b>)
   const mine = a?.call && listen.on?.callId === a.call.id
@@ -429,6 +366,7 @@ function AgentDrawer({ a, house, listen, real, onClose, onRemove, onLead }) {
             <div><dt>Talk time</dt><dd className="tm-mono">{talkTime(a.dialer_month?.talk_secs)}</dd></div>
             <div><dt>Sold</dt><dd className="tm-mono">{a.dialer_month?.sold ?? 0}</dd></div>
           </dl>
+          {wa && <><h3 className="tm-h3">Team WhatsApp</h3><WaNumbers r={wa} /></>}
           <p className="tp-sub">Read only. Their leads, clients, billing and settings stay theirs.</p>
         </div>
       )}

@@ -1,0 +1,36 @@
+/* P1230 — the phone tab bar (FitTabs.jsx): never scrolls sideways, never squeezes a tab. Tokens only. */
+.ft-row.ft-row { display: flex; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: visible; scroll-snap-type: none; touch-action: pan-y; }
+.ft-row.ft-row > :is([data-ft-i], [data-ft-more]) { flex: 1 1 0; width: auto; min-width: max-content; max-width: none; white-space: nowrap; position: relative; touch-action: pan-y; }
+.ft-row.ft-row.is-fitting { overflow: hidden; }
+.ft-row.ft-row.is-fitting > :is([data-ft-i], [data-ft-more]) { flex: none; }
+/* the bars whose own look sized tabs for equal thirds: room around the words, so "fits" means fits comfortably */
+.ma-seg.ft-row > :is([data-ft-i], [data-ft-more]) { padding-inline: 12px; }
+.or-page.is-phone .or-seg.ft-row { width: 100%; }
+.ma-chips.ft-row > :is([data-ft-i], [data-ft-more]) { flex: none; }
+.va-seg.ft-row > button { padding-inline: 14px; }
+/* Bars of loose chips and bars that hug their words keep each tab at its own width. */
+.ft-row.ft-row:is(.mx-stabs, .fx-fpills, .fx-ptabs) > :is([data-ft-i], [data-ft-more]) { flex: none; }
+.ft-row [data-ft-more] { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.ft-arrow { flex: none; margin-right: -3px; opacity: .75; }
+.ft-row .ft-n { font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
+.ft-dot { position: absolute; top: 5px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--sh-coral); box-shadow: 0 0 0 2px var(--sh-base); }
+
+.ft-layer { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; justify-content: flex-end; }
+.ft-scrim { position: absolute; inset: 0; border: 0; padding: 0; background: var(--ft-dim, rgba(0, 0, 0, .34)); animation: ft-fade .25s ease backwards; }
+.ft-sheet { position: relative; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 16px); border-radius: 28px 28px 0 0; color: var(--ov-hi);
+  background: linear-gradient(var(--sh-glass-panel), var(--sh-glass-panel)), var(--sh-base); box-shadow: inset 0 1px 0 var(--sh-glass-hl), 0 -18px 40px -20px rgba(0, 0, 0, .6); animation: ft-up .34s cubic-bezier(.2, .8, .2, 1) backwards; }
+.ft-grab { display: block; width: 40px; height: 5px; margin: 0 auto 10px; border-radius: 3px; background: color-mix(in srgb, var(--ov-hi) 22%, transparent); }
+.ft-sheet h2 { margin: 0 8px 6px; font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.ft-sheet ul { list-style: none; margin: 0; padding: 0; }
+.ft-sheet li + li { border-top: 1px solid var(--ov-line); }
+.ft-sheet li button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; }
+.ft-sheet li button > span { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.ft-sheet li button > b { font-size: 14px; font-weight: 700; color: var(--ov-mid); font-variant-numeric: tabular-nums; }
+.ft-sheet li button.is-on { font-weight: 800; }
+.ft-need { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--sh-coral); }
+.ft-layer.is-leaving .ft-sheet { transform: translateY(100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+.ft-layer.is-leaving .ft-scrim { opacity: 0; transition: opacity .24s; }
+.ft-layer button:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; }
+@keyframes ft-up { from { transform: translateY(100%); } }
+@keyframes ft-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ft-sheet, .ft-scrim { animation: none; } .ft-layer.is-leaving .ft-sheet, .ft-layer.is-leaving .ft-scrim { transition: none; } }

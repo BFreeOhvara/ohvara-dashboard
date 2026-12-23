@@ -1,7 +1,7 @@
 /* P1169 — the Team page's header (filter, big stats, sparkline, top agent) and the podium leaderboard (Team1159.jsx).
    Tokens only (DESIGN.md). Money and counts in JetBrains Mono (--font-mono). */
 .t69-head { align-items: flex-start; }
-.t69-head .t69-when { flex-basis: 100%; width: max-content; max-width: 100%; }
+.t69-head .t69-when { flex: none; width: max-content; max-width: 100%; margin-left: auto; }
 .t69-body { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 14px; align-items: stretch; }
 .t69-kpis { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .t69-kpis > div { position: relative; min-width: 0; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--ov-line); background: color-mix(in srgb, var(--bg-surface) 55%, transparent); display: flex; flex-direction: column; gap: 4px; }
@@ -55,7 +55,7 @@
 }
 .t59.is-phone .t69-kpis dd { font-size: 20px; }
 .t59.is-phone .t69-ap dd { font-size: 26px; }
-.t59.is-phone .t69-head .t69-when { width: 100%; }
+.t59.is-phone .t69-head .t69-when { margin-left: 0; }
 .t59.is-phone .t69-podium { gap: 8px; }
 .t59.is-phone .t69-step-av .tp-av { width: 44px; height: 44px; font-size: 15px; }
 .t59.is-phone .t69-step.is-1 .t69-step-av .tp-av { width: 56px; height: 56px; font-size: 18px; }

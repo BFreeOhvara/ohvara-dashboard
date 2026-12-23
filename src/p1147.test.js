@@ -36,8 +36,8 @@ test('desktop and phone Leads both use the tabs; search and filters only on All 
   assert.ok(d.indexOf('aria-label="Find a lead"') > d.indexOf('function AllLeads('))
   // The phone build is ALeads (MobileFrame), not the old MLeads.
   const m = read('./template/m/ALeads.jsx')
-  assert.match(m, /role="tablist" aria-label="Leads"/)
-  assert.ok(m.indexOf('aria-label="Lead status"') > m.indexOf("tab === 'all' &&"))
+  assert.match(m, /<FitTabs[^>]*label="Leads"/) // P1230: the shared phone tab bar
+  assert.ok(m.indexOf(' label="Lead status"') > m.indexOf("tab === 'all' &&"))
   assert.ok(m.indexOf('aria-label="Find a lead"') > m.indexOf("tab === 'all' &&"))
 })
 

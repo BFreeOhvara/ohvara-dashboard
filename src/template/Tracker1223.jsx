@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Search, Settings, Upload, UserPlus, Users, ChevronRight, ChevronDown, Phone, MessageSquare, Check, ExternalLink, StickyNote, History, ArrowRight, CalendarClock, X, RotateCcw } from 'lucide-react'
+import { Search, Settings, Upload, UserPlus, Users, ChevronRight, ChevronDown, Phone, MessageSquare, Check, ExternalLink, StickyNote, History, ArrowRight, X, RotateCcw, MoreHorizontal, SlidersHorizontal } from 'lucide-react'
 import { Avatar, Chip, Drawer, Empty, Switch, useNote } from './kit'
 import { Select } from './Select'
 import { timeOptions } from './selectOptions'
 import { ago, ap } from '../lib/team1120'
-import { STEPS, STATUS, stepWord, stepIndex, nextStep, filterRows, checklist, pathOf, daysSince, dayDate, shortDate, carrierState, waitingCarriers, wantsResult, failedExam, closeRateLow, withRules, dailyLine, CARRIERS } from '../lib/tracker1223.js'
+import { STEPS, STATUS, stepWord, stepIndex, nextStep, filterRows, countRows, checklist, pathOf, daysSince, dayDate, shortDate, carrierState, waitingCarriers, wantsResult, failedExam, closeRateLow, withRules, dailyLine, CARRIERS } from '../lib/tracker1223.js'
 import TrackerImport from './TrackerImport1223'
 import AddPerson from './AddPerson1223'
 import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1225'
@@ -13,7 +13,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAthena } from './useAthena1224'
 import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
+import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
+import { BottomSheet } from './m/AppKit'
+import './team1230.css'
 import './tracker1223.css'
+import './tracker1230.css'
 
 // P1223 (Nate's idea, Dec 21) — the Agent Tracker: every agent on one page, On Track / Watch / Off Track, and the ONE
 // thing holding them up. Phone first: three counts, then the people who need help. Team Leaders of our house team and
@@ -28,11 +32,16 @@ const dayList = ahead => Array.from({ length: ahead ? 90 : 60 }, (_, i) => {
 })
 const CHECK_DAYS = dayList(true).slice(0, 30).map(x => ({ ...x, label: `Check ${/^To/.test(x.label) ? x.label.toLowerCase() : x.label}` }))
 const COUNTS = ['off', 'watch', 'on']
+const HEADS = { new: ['Course', 'Exam', 'Cutoff'], lic: ['Carriers', 'Training', 'Deals this month', 'Close rate'] }
+const FIRST = 40 // a long view opens on this many; Show all has the rest, and Find always looks at everyone
 const firstOf = n => String(n || '').split(' ')[0]
 
 export default function Tracker({ tr, real = false, phone = false, admin = false }) {
   const note = useNote()
+  // P1230: two views, each with its own counts. Opens on Getting licensed unless nobody is there. Find looks in both.
+  const [viewPick, setView] = useState(null)
   const [f, setF] = useState({ status: 'all', step: 'all', leader: 'all', q: '' })
+  const [full, setFull] = useState(false)
   // P1224: a name in Athena's chat opens the person here (?person=); closing drops it from the address
   const loc = useLocation(); const nav = useNavigate()
   const asked = new URLSearchParams(loc.search).get('person')
@@ -40,13 +49,22 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   const openId = picked || asked
   const setOpenId = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   const unconfirmed = useAthena().data?.unconfirmed || {}
+  const [filters, setFilters] = useState(false) // phone: step and leader
+  const [menu, setMenu] = useState(false) // phone: add, training, settings
   const [sheet, setSheet] = useState(null) // 'settings' | 'import' | 'training' | 'add' | 'link'
   const [busy, setBusy] = useState(false)
   const ll = useLeaderLink(tr.api) // P1225: my sign-up link (Team Leaders), and who came from one
   const d = tr.data
   if (!d) return <section className="fx-tile t59-sec" data-tab="tracker"><p className="tp-sub">{tr.error || 'Loading…'}</p></section>
   const rules = withRules(d.rules)
-  const rows = filterRows(tr.rows, f)
+  const split = splitRows(tr.rows)
+  const view = viewPick || (split.new.length || !split.lic.length ? 'new' : 'lic')
+  const finding = !!f.q.trim()
+  const counts = countRows(split[view])
+  const hits = splitRows(filterRows(tr.rows, f))
+  const groups = finding ? VIEWS.filter(([k]) => hits[k].length) : VIEWS.filter(([k]) => k === view)
+  const found = groups.reduce((n, [k]) => n + hits[k].length, 0)
+  const pickView = k => { setView(k); setFull(false); setF(x => ({ ...x, status: 'all', step: 'all' })) }
   const open = openId ? tr.rows.find(r => r.id === openId) || null : null
   const set = p => setF(x => ({ ...x, ...p }))
   const run = async (fn, done) => {
@@ -57,38 +75,70 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   const old = at ? daysSince(at) : null
   const filtered = f.status !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.q
 
+  const clear = () => setF({ status: 'all', step: 'all', leader: 'all', q: '' })
+  const picks = <>
+    <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />
+    <Select className="t23-f" label="Leader" value={f.leader} onChange={leader => set({ leader })} options={[{ value: 'all', label: 'All leaders' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name })), { value: 'none', label: 'Nobody yet' }]} />
+  </>
+  const tools = [['add', 'Add a person', UserPlus], ['training', 'Who came to training', Users], ...(admin ? [['import', 'Update from a file', Upload]] : []), ['settings', 'Tracker settings', Settings]]
+  const isOld = old > rules.stale_import
+  const age = <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
+
   return (
-    <section className={`t23${phone ? ' is-phone' : ''}`} aria-labelledby="t23-h" data-tab="tracker">
-      <header className="t23-h">
-        <span className="tp-grow"><h2 id="t23-h">Tracker</h2>
-          <p data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{old > rules.stale_import && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p></span>
-        {!phone && !admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} />}
-        <button type="button" className="t23-ib" onClick={() => setSheet('add')} aria-label="Add a person" title="Add a person"><UserPlus size={18} aria-hidden="true" /></button>
-        <button type="button" className="t23-ib" onClick={() => setSheet('training')} aria-label="Who came to training" title="Who came to training"><Users size={18} aria-hidden="true" /></button>
-        {admin && <button type="button" className="t23-ib" onClick={() => setSheet('import')} aria-label="Update from a file" title="Update from a file"><Upload size={18} aria-hidden="true" /></button>}
-        <button type="button" className="t23-ib" onClick={() => setSheet('settings')} aria-label="Tracker settings" title="Tracker settings"><Settings size={18} aria-hidden="true" /></button>
-      </header>
-      {phone && !admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} />}
+    <section className={`t23 t30t${phone ? ' is-phone' : ''}`} aria-label="Tracker" data-tab="tracker" data-view={view}>
       {!admin && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
+      <div className="fx-tile t30t-card">
+        <div className="t30t-top">
+          <div className="t30t-sw" role="tablist" aria-label="Tracker">{VIEWS.map(([k, label]) => {
+            const c = countRows(split[k]); const n = split[k].length
+            return <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => pickView(k)} data-view-tab={k}>
+              <b>{label}</b><span>{n} {n === 1 ? 'person' : 'people'}{c.off > 0 && <> · <em>{c.off} off track</em></>}</span></button>
+          })}</div>
+          {!phone && <div className="t30t-tools">
+            {!admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} />}
+            {tools.map(([k, label, Icon]) => <button key={k} type="button" className="t23-ib" onClick={() => setSheet(k)} aria-label={label} title={label}><Icon size={18} aria-hidden="true" /></button>)}
+          </div>}
+        </div>
+        {isOld && age}
+        <div className="t30t-find">
+          <label className="t23-search"><Search size={16} aria-hidden="true" /><input className="tp-input" type="search" placeholder="Find anyone" aria-label="Find anyone on the Tracker" value={f.q} onChange={e => set({ q: e.target.value })} /></label>
+          {phone ? !admin && <LeaderLinkButton ll={ll} onOpen={() => setSheet('link')} /> : null}
+          <div className="t30t-counts" role="group" aria-label="Show">
+            {COUNTS.map(k => (
+              <button key={k} type="button" className={`is-${k}`} aria-pressed={f.status === k} onClick={() => set({ status: f.status === k ? 'all' : k })} data-count={k} aria-label={`${counts[k]} ${STATUS[k].word}`}>
+                <i aria-hidden="true" /><b className="tm-mono">{counts[k]}</b> <span>{phone ? STATUS[k].word.replace(' Track', '') : STATUS[k].word}</span>
+              </button>
+            ))}
+            {phone && <>
+              <button type="button" className={`t30t-ic${f.step !== 'all' || f.leader !== 'all' ? ' is-set' : ''}`} aria-expanded={filters} aria-label="Filter by step or leader" onClick={() => setFilters(o => !o)}><SlidersHorizontal size={17} aria-hidden="true" /></button>
+              <button type="button" className="t30t-ic" aria-haspopup="dialog" aria-label="Add a person, training and settings" onClick={() => setMenu(true)} data-tracker-more><MoreHorizontal size={19} aria-hidden="true" /></button>
+            </>}
+          </div>
+          {!phone && picks}
+        </div>
+        {phone && filters && <div className="t30t-picks">{picks}</div>}
 
-      <div className="t23-counts" role="group" aria-label="Show">
-        {COUNTS.map(k => (
-          <button key={k} type="button" className={`t23-count is-${k}`} aria-pressed={f.status === k} onClick={() => set({ status: f.status === k ? 'all' : k })} data-count={k}>
-            <b className="tm-mono">{tr.counts[k]}</b><span>{STATUS[k].word}</span>
-          </button>
-        ))}
+        {tr.rows.length === 0 ? <Empty title="Nobody here yet" sub="People show up from Recruiting, or tap Add a person." />
+          : found === 0 ? (split[view].length === 0 && !finding ? <Empty title={view === 'new' ? 'Nobody is getting licensed' : 'Nobody is licensed yet'} sub={view === 'new' ? 'New people show here from Recruiting, or tap Add a person.' : 'People move here by themselves once their NPN and fingerprints are done.'} />
+            : <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />)
+            : groups.map(([k, label]) => {
+              const all = hits[k], rows = full || finding ? all : all.slice(0, FIRST)
+              return (
+                <div key={k} data-view-list={k}>
+                  {finding && <h3 className="t30t-gh">{label}<span className="tm-mono">{all.length}</span></h3>}
+                  {!phone && <div className={`t30t-r is-h is-${k}`} aria-hidden="true"><span>Person</span><span>Where it stands</span>{HEADS[k].map(h => <span key={h}>{h}</span>)}<i /></div>}
+                  <ul className="t30-rows t23-list30">{rows.map(r => <Row key={r.id} r={r} view={k} rules={rules} phone={phone} quiet={!!unconfirmed[r.id]} onOpen={() => setOpenId(r.id)} />)}</ul>
+                  {rows.length < all.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {all.length} people</button>}
+                </div>
+              )
+            })}
+        {filtered && found > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={clear}>Show everyone</button>}
+        {!isOld && age}
       </div>
 
-      <div className="t23-filters">
-        <label className="t23-search"><Search size={16} aria-hidden="true" /><input className="tp-input" type="search" placeholder="Find someone" aria-label="Find someone" value={f.q} onChange={e => set({ q: e.target.value })} /></label>
-        <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...STEPS.map(([value, label]) => ({ value, label }))]} />
-        <Select className="t23-f" label="Leader" value={f.leader} onChange={leader => set({ leader })} options={[{ value: 'all', label: 'All leaders' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name })), { value: 'none', label: 'Nobody yet' }]} />
-      </div>
-
-      {tr.rows.length === 0 ? <Empty title="Nobody here yet" sub="People show up from Recruiting, or tap Add a person." />
-        : rows.length === 0 ? <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />
-          : <ul className="t23-list">{rows.map(r => <Row key={r.id} r={r} quiet={!!unconfirmed[r.id]} onOpen={() => setOpenId(r.id)} />)}</ul>}
-      {filtered && rows.length > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => setF({ status: 'all', step: 'all', leader: 'all', q: '' })}>Show everyone</button>}
+      {phone && <BottomSheet open={menu} onClose={() => setMenu(false)} label="Tracker">
+        <ul className="t30t-menu">{tools.map(([k, label, Icon]) => <li key={k}><button type="button" onClick={() => { setMenu(false); setSheet(k) }}><Icon size={19} aria-hidden="true" />{label}</button></li>)}</ul>
+      </BottomSheet>}
 
       <Person p={open} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
       {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
@@ -100,17 +150,28 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   )
 }
 
-function Row({ r, quiet, onOpen }) {
-  const week = r.sales?.week?.ap || 0
+// P1230: a row says who, where it stands and why, then its view's own facts: course, exam and cutoff while getting
+// licensed; carriers, training left, deals and close rate once licensed.
+function Row({ r, view, rules, phone, quiet, onOpen }) {
   const showNext = r.next && !r.reason.includes(r.next.text)
+  const x = view === 'new' ? licensingOf(r, rules) : licensedOf(r, rules)
+  const step = view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
+  const deals = `${x.deals} ${x.deals === 1 ? 'deal' : 'deals'}`
+  const facts = view === 'new'
+    ? [x.course != null && `Course ${x.course}%`, x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`), !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{/left|over/.test(x.cutoff) ? `${x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}` : x.cutoff}</b>]
+    : [`Carriers: ${x.carriers.toLowerCase()}`, x.training !== 'Done' && `training ${x.training}`, (r.step === 'selling' || x.deals > 0) && `${deals} this month`, x.week > 0 && <span key="w" className="tp-money">{ap(x.week)} this week</span>, x.close !== '—' && `closes ${x.close}`]
   return (
     <li>
-      <button type="button" className={`t23-row is-${r.status}`} onClick={onOpen} data-person={r.id} data-status={r.status} aria-label={`${r.name}, ${STATUS[r.status].word}: ${r.reason}`}>
-        <Avatar name={r.name} id={r.agent_id || r.id} />
-        <span className="t23-who"><b>{r.name}</b><small>{stepWord(r.step)}{quiet && <em className="t23-quiet" title="Nobody answered Athena about them"> · Unconfirmed</em>}</small></span>
-        <span className="t23-why"><i aria-hidden="true" />{r.reason}</span>
-        <span className="t23-next">{showNext && <><CalendarClock size={12} aria-hidden="true" />{r.next.text}</>}</span>
-        <span className="t23-ap">{week > 0 ? <><b className="tp-money">{ap(week)}</b><small>this week</small></> : r.step === 'selling' ? <><b className="tp-money is-zero">$0</b><small>this week</small></> : null}</span>
+      <button type="button" className={`t30t-r is-${view}`} onClick={onOpen} data-person={r.id} data-status={r.status} aria-label={`${r.name}, ${step}. ${STATUS[r.status].word}: ${r.reason}`}>
+        <span className="t30-p"><Avatar name={r.name} id={r.agent_id || r.id} />
+          <span><b>{r.name}</b><small>{step}{quiet && <em className="t23-quiet" title="Nobody answered Athena about them"> · Unconfirmed</em>}</small></span></span>
+        <span className={`t30t-why is-${r.status}`}><span><i aria-hidden="true" />{r.reason}</span>{showNext && <small>{r.next.text}</small>}</span>
+        {phone ? <small className="t30t-facts">{facts.filter(Boolean).map((t, i) => <span key={i}>{i > 0 && ' · '}{t}</span>)}</small>
+          : view === 'new' ? <>
+            <span>{x.course == null ? '—' : <span className="t30t-bar"><i aria-hidden="true"><s style={{ width: `${x.course}%` }} /></i><span className="tm-mono">{x.course}%</span></span>}</span>
+            <span>{x.exam}</span><span className={x.over ? 'is-bad' : x.soon ? 'is-soon' : ''}>{x.cutoff}</span></>
+            : <><span>{x.carriers}</span><span>{x.training}</span>
+              <span><span className="tm-mono">{x.deals}</span>{(x.week > 0 || r.step === 'selling') && <small><span className="tp-money">{ap(x.week)}</span> this week</small>}</span><span className="tm-mono">{x.close}</span></>}
         <ChevronRight size={16} aria-hidden="true" className="t23-go" />
       </button>
     </li>

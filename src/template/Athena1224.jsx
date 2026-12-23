@@ -28,12 +28,12 @@ export function AthenaButton({ className = 'fx-ib tp-wig', wig = {}, size = 18 }
     </button>
   )
 }
-// The phone app: above the tab bar on every screen (lower on the screens where the bar hides).
-export function AthenaFab({ low = false }) {
+// The phone app: at the end of the tab bar's row (P1230), never over a list.
+export function AthenaFab() {
   const a = useAthena()
   if (!a.on) return null
   return (
-    <button type="button" className={`at-fab${low ? ' is-low' : ''}`} aria-label={`${a.name}${a.waiting ? `, ${a.waiting} waiting for you` : ''}`} onClick={() => openAthena()} data-athena-open>
+    <button type="button" className="at-fab" aria-label={`${a.name}${a.waiting ? `, ${a.waiting} waiting for you` : ''}`} onClick={() => openAthena()} data-athena-open>
       <AthenaMark size={28} />{a.waiting > 0 && <span className="ma-badge">{a.waiting}</span>}
     </button>
   )
@@ -74,13 +74,11 @@ function Sheet({ a, ui }) {
     <Drawer open={ui.open} onClose={close} title={title} sub={view === 'chat' ? `AI for ${d.team}’s leaders` : null} onBack={view === 'chat' ? null : () => setView('chat')}
       footer={view === 'chat' ? <Composer text={text} setText={setText} busy={busy === 'say'} send={send} name={a.name} fresh={!d.messages.some(m => m.role === 'you')} /> : null}>
       <div className="at" data-athena={view}>
-        {view === 'chat' && <>
-          <div className="at-tools">
-            <button type="button" className="fx-pillbtn" onClick={() => setView('todos')}><ListTodo size={15} aria-hidden="true" />To-dos{todos > 0 && <b className="tm-mono">{todos}</b>}</button>
-            <button type="button" className="fx-pillbtn" onClick={() => setView('settings')}><Settings size={15} aria-hidden="true" />Settings</button>
-          </div>
-          <Chat a={a} d={d} sent={sent} busy={busy} run={run} openPerson={openPerson} send={send} />
-        </>}
+        <div className="at-tools">
+          <button type="button" className={`fx-pillbtn${view === 'todos' ? ' is-on' : ''}`} aria-pressed={view === 'todos'} onClick={() => setView(view === 'todos' ? 'chat' : 'todos')}><ListTodo size={15} aria-hidden="true" />To-dos{todos > 0 && <b className="tm-mono">{todos}</b>}</button>
+          <button type="button" className={`fx-pillbtn${view === 'settings' ? ' is-on' : ''}`} aria-pressed={view === 'settings'} onClick={() => setView(view === 'settings' ? 'chat' : 'settings')}><Settings size={15} aria-hidden="true" />Settings</button>
+        </div>
+        {view === 'chat' && <Chat a={a} d={d} sent={sent} busy={busy} run={run} openPerson={openPerson} send={send} />}
         {view === 'todos' && <Todos d={d} busy={busy} run={run} api={a.api} openPerson={openPerson} />}
         {view === 'settings' && <Prefs a={a} d={d} busy={busy} run={run} />}
       </div>

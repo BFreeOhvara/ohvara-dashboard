@@ -13,6 +13,7 @@ import { DialerUsageBanner } from '../Dialer'
 import { useShowsOutreach } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
 import { AthenaFab, AthenaHost } from '../Athena1224' // P1224
+import { useAthena } from '../useAthena1224'
 import { useAccount } from '../kit'
 import { useNavKeys, useProducts } from '../useProducts'
 import { useClientStatusOf } from '../checkSettings'
@@ -209,8 +210,11 @@ function Frame() {
   const swipeR = useBackSwipe({ layerRef: topRef, underOf: underR, dir: 1, on: !!topId && !notif, onClose: doBack, key: topId })
   const swipeL = useBackSwipe({ layerRef: notifRef, underOf: underL, scrimRef, dir: -1, on: notif, onClose: doBack })
 
+  // P1230: her button sits at the end of the tab bar's row, so it never covers a person's info or arrow. It goes where the
+  // bar goes: screens with their own bottom button (a client, a conversation) have neither.
   const hideBar = OWN_BAR.includes(route.sub) || notif || (route.sub === 'clients' && !!route.id) // P972: a client has its own button at the bottom
   const { body, wait } = usePhoneBody(status)
+  const athena = useAthena().on && !body
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: tabs.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
 
@@ -264,7 +268,7 @@ function Frame() {
           </>
         )}
 
-        <nav className={`ma-tabbar${hideBar ? ' is-hidden' : ''}`} aria-label="Pages" ref={barRef} aria-hidden={hideBar} inert={hideBar || undefined} style={{ '--n': tabs.length, '--p': idx }}>
+        <nav className={`ma-tabbar${hideBar ? ' is-hidden' : ''}${athena ? ' has-athena' : ''}`} aria-label="Pages" ref={barRef} aria-hidden={hideBar} inert={hideBar || undefined} style={{ '--n': tabs.length, '--p': idx }}>
           <i className="ma-tab-hl" aria-hidden="true" />
           {tabs.map(k => {
             const Icon = TAB_ICON[k]
@@ -282,7 +286,7 @@ function Frame() {
           })}
         </nav>
 
-        {!body && !notif && <AthenaFab low={hideBar} />}
+        {athena && !hideBar && <AthenaFab />}
         <AthenaHost />
         <ResultSheet lead={marking} onClose={() => setMarking(null)} />
         <ResultSheet lead={sold} start="sold" onClose={() => setSold(null)} />

@@ -12,6 +12,7 @@ import { DNC, INCIDENTS, COMPLAINTS, LEGAL, DATA_REQUESTS, DR_KEPT, daysLeft } f
 import { SAMPLE_POOL, CALLER_NAME, DEFAULT_LIMIT, DEFAULT_ESTIMATE, isHot, isFull, poolWarning, shownPhone, barOf, BRANDING_STEPS } from '../../lib/deedstonePool'
 import { loadPool, saveNumber, savePoolSettings, loadPods, savePod, VOICE_URL } from '../../hooks/deedstoneAdmin'
 import { POD_MIN, POD_MAX } from '../../lib/clientLine'
+import FitTabs from '../../template/m/FitTabs'
 
 // P1002 — three desktop pages on the admin phone, the desktop's words and data: Kinward numbers (screens/Numbers916),
 // Compliance (screens/Compliance879) and the Setup tickets (screens/Setup.jsx). Same hooks and data helpers as the
@@ -192,9 +193,7 @@ export function ADeedstone() {
         <label className="va-field"><span>Twilio number</span><PhoneInput value={add.phone} onChange={d => setAdd({ ...add, phone: d })} /></label>
         <label className="va-field"><span>Label</span><input value={add.label} placeholder="Dallas 3" maxLength={60} onChange={e => setAdd({ ...add, label: e.target.value })} /></label>
         <p className="ma-cap is-out">Used for</p>
-        <div className="ma-seg am-seg" role="radiogroup" aria-label="Used for">
-          {[['main', 'Agents and new leads'], ['reactivation', 'Own leads texts']].map(([k, w]) => <button key={k} type="button" role="radio" aria-checked={add.pool === k} className={`is-sky${add.pool === k ? ' is-on' : ''}`} onClick={() => setAdd({ ...add, pool: k })}>{w}</button>)}
-        </div>
+        <FitTabs className="ma-seg am-seg" role="radiogroup" label="Used for" value={add.pool} onChange={v => setAdd({ ...add, pool: v })} items={[['main', 'Agents and new leads'], ['reactivation', 'Own leads texts']].map(([key, label]) => ({ key, label, className: 'is-sky' }))} />
         <label className="va-field"><span>AI caller number id (only if the AI caller runs on Vapi)</span><input value={add.provider} maxLength={120} onChange={e => setAdd({ ...add, provider: e.target.value })} /></label>
         <button type="button" className="ma-btn is-solid is-tall ma-press am-wide" disabled={add.phone.length !== 10 || busy} onClick={addNumber}><Plus size={18} aria-hidden="true" />Add number</button>
         {pool.agents_without_phone > 0 && <p className="ma-hint"><b className="tp-num">{pool.agents_without_phone}</b> {pool.agents_without_phone === 1 ? 'agent hasn’t' : 'agents haven’t'} connected a phone yet, so they can’t Call through Kinward.</p>}

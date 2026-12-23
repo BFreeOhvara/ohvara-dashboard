@@ -23,6 +23,7 @@ import { BookForAgentSheet } from './VBook'
 import { useVaNow } from './useVaNow'
 import { whenBoth } from '../zoneTime'
 import { OUTCOMES, outcomePlan, carrierLine, draftWords, firstName, callTimer, holdTitle, forLine } from './vaModel'
+import FitTabs from '../FitTabs'
 
 // P975 — the call, the heart of the VA app. One call at a time, on the SAME engine as the desktop VA phone
 // (ful/Phone.jsx): the call state is ful/callLine's reducer, the person is ful/callWho's, and once calling is on
@@ -383,10 +384,7 @@ function AddSheet({ open, onClose, onPick, suggested, agent, onBook }) {
   return (
     <BottomSheet open={open} onClose={onClose} label="Add to the call" tall className="va-over">
       <p className="ma-sheet-t">Add to the call</p>
-      <div className="va-seg" role="tablist" aria-label="Who to add">
-        <button type="button" role="tab" aria-selected={tab === 'carrier'} className={tab === 'carrier' ? 'is-on' : ''} onClick={() => setTab('carrier')}>Carrier</button>
-        <button type="button" role="tab" aria-selected={tab === 'number'} className={tab === 'number' ? 'is-on' : ''} onClick={() => setTab('number')}>Another number</button>
-      </div>
+      <FitTabs className="va-seg" label="Who to add" value={tab} onChange={setTab} items={[{ key: 'carrier', label: 'Carrier' }, { key: 'number', label: 'Another number' }]} />
       {tab === 'carrier' ? <>
         <label className="va-find"><Search size={18} aria-hidden="true" /><input type="search" placeholder="Search carriers" aria-label="Search carriers" value={q} onChange={e => setQ(e.target.value)} /></label>
         <div className="ma-glass ma-list va-carriers">

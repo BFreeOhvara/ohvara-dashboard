@@ -6,6 +6,7 @@ import { useNote } from '../../template/kit'
 import { ReportBug } from '../../template/ReportBug'
 import { SUPPORT_EMAIL } from '../../components/auth/authUtils'
 import { useApp, SubPage, BottomSheet, Row } from '../../template/m/AppKit'
+import FitTabs from '../../template/m/FitTabs'
 
 // P1002 — Help and support and Add a VA on the admin phone (the desktop's Help drawer and "Add a VA" drawer in
 // AdminFrame.jsx, same words and the same invite action). Help: Report a bug (the one pop-up all three portals share),
@@ -57,14 +58,10 @@ export function AddVaSheet({ open, onClose, role: fixed = null }) {
       <p className="ma-sheet-t">{fixed ? ROLE_TITLE[r] : 'Add someone'}</p>
       <p className="ma-sheet-s">They get a link to set a password and land on the {r === 'admin' ? 'admin' : r === 'agent' ? 'agent' : 'Fulfillment'} side.</p>
       {!fixed && <><p className="ma-cap is-out">Role</p>
-      <div className="ma-seg am-seg" role="radiogroup" aria-label="Role">
-        {roleOptions(owner).map(({ key: k, label: w }) => <button key={k} type="button" role="radio" aria-checked={r === k} className={`is-sky${r === k ? ' is-on' : ''}`} onClick={() => setRole(k)}>{w}</button>)}
-      </div></>}
+      <FitTabs className="ma-seg am-seg" role="radiogroup" label="Role" value={r} onChange={setRole} items={roleOptions(owner).map(({ key, label }) => ({ key, label, className: 'is-sky' }))} /></>}
       <label className="va-field"><span>Full name</span><input value={name} onChange={e => setName(e.target.value)} placeholder="First and last name" autoComplete="off" /></label>
       <p className="ma-cap is-out">Send it by</p>
-      <div className="ma-seg am-seg" role="radiogroup" aria-label="Send by">
-        {[['email', 'Email'], ['text', 'Text'], ['link', 'Copy a link']].map(([k, w]) => <button key={k} type="button" role="radio" aria-checked={via === k} className={`is-sky${via === k ? ' is-on' : ''}`} onClick={() => setVia(k)}>{w}</button>)}
-      </div>
+      <FitTabs className="ma-seg am-seg" role="radiogroup" label="Send by" value={via} onChange={setVia} items={[['email', 'Email'], ['text', 'Text'], ['link', 'Copy a link']].map(([key, label]) => ({ key, label, className: 'is-sky' }))} />
       {via === 'text' && textOff && <p className="ma-hint">Invite by text is off in Settings, so this would go as a link to copy.</p>}
       {via !== 'link' && (
         <label className="va-field"><span>{via === 'email' ? 'Email' : 'Mobile number'}</span>

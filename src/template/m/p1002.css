@@ -3,9 +3,6 @@
    44 px or more. Tones come from app.css (.is-sky, .is-apricot, ...: --tcard / --tink / --tbar / --ttint). */
 
 /* ── Leads: five lanes scroll sideways when they don't fit, no lane gets squeezed ── */
-.ma-seg.is-lanes { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; }
-.ma-seg.is-lanes::-webkit-scrollbar { display: none; }
-.ma-seg.is-lanes > button, .ma-page .ma-seg.is-lanes > button { flex: 0 0 auto; padding: 0 14px; scroll-snap-align: center; }
 .ma-pinned { margin-bottom: 0; }
 .ma-pinned:empty { display: none; }
 .ma-pinned .rx-cards { margin-bottom: 12px; }

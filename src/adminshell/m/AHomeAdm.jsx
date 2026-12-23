@@ -15,6 +15,7 @@ import { useNeeds, useOwnerMe } from './useAdm'
 import { LATER } from './admStore'
 import { AssignSheet } from './ASubsAdm'
 import { useMessageTo } from './useAdm'
+import FitTabs from '../../template/m/FitTabs'
 
 // P986 — Home: the bell (Notifications from the left), the wordmark, search. The date and greeting.
 // P1002 — the numbers are the desktop Overview's (adminshell/screens/Overview.jsx), nothing the desktop doesn't have:
@@ -203,9 +204,7 @@ export function AMoney() {
   const realSpan = useAdmSource() === 'real'
   return (
     <SubPage title="Money" line={`${label[1]} · ${periodSpan(label[0], realSpan)}`} big>
-      <div className="ma-seg am-seg ma-rise" role="tablist" aria-label="Period">
-        {PERIODS.map(([k, w]) => <button key={k} type="button" role="tab" aria-selected={period === k} className={`is-sky${period === k ? ' is-on' : ''}`} onClick={() => setPeriod(k)}>{w}</button>)}
-      </div>
+      <FitTabs className="ma-seg am-seg ma-rise" label="Period" value={period} onChange={setPeriod} items={PERIODS.map(([key, label]) => ({ key, label, className: 'is-sky' }))} />
       <p className="ma-cap is-out">Brought in</p>
       <div className="ma-glass ma-list ma-rise" style={rise(1)}>
         <Line k="Plans" sub="Monthly plan fees" v={money(p.servicing)} />

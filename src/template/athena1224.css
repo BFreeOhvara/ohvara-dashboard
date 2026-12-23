@@ -1,16 +1,18 @@
 /* P1224 — Athena (Athena1224.jsx). Tokens only (DESIGN.md). */
 .at-btn svg { display: block; }
-.at-fab { position: fixed; z-index: 49; right: 18px; bottom: calc(var(--ma-bar-at) + 74px); width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ma-bar-b);
+.at-fab { position: fixed; z-index: 49; right: 16px; bottom: var(--ma-bar-at); width: 62px; height: 62px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ma-bar-b);
   background: var(--ma-ink); color: var(--bg-surface); box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .5); transition: transform .18s ease, bottom .3s ease; }
 .at-fab:active { transform: scale(.94); }
-.at-fab.is-low { bottom: calc(var(--ma-bar-at) + 74px); }
+.ma-tabbar.has-athena { right: 86px; } /* P1230: she has the end of the bar's row */
 .at-fab .ma-badge { position: absolute; top: -2px; right: -2px; }
 
 .tp-sheet:has(.at) { height: 100%; }
 .tp-sheet:has([data-athena="chat"]) .tp-sheet-b { padding-bottom: 8px; }
-.at { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 100%; }
-.at-tools { display: flex; gap: 8px; }
+.at { flex: none; display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 100%; }
+/* P1230: To-dos and Settings stay at the top while the chat scrolls */
+.at-tools { position: sticky; top: -8px; z-index: 3; flex: none; display: flex; gap: 8px; margin: -8px -22px 0; padding: 8px 22px 10px; background: var(--bg-surface); }
 .at-tools .fx-pillbtn, .at-ans .fx-pillbtn, .at-chips .fx-pillbtn, .at-days .fx-pillbtn, .at-card .fx-pillbtn, .at-more .fx-pillbtn, .at-save { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.at-tools .fx-pillbtn.is-on { background: var(--ov-hi); color: var(--bg-surface); border-color: var(--ov-hi); }
 .at-log { flex: 1; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; }
 .at-m { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; align-items: start; }
 .at-m.is-you { grid-template-columns: minmax(0, 1fr); justify-items: end; }

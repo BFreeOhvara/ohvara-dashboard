@@ -49,7 +49,7 @@ export default function Outreach({ phone = false, onImport, onHot }) {
   return (
     <section className={`or-page${phone ? ' is-phone' : ''}`} data-show={show} aria-label="Outreach">
       <div className="or-bar">
-        <PillTabs role="radiogroup" label="Show" className="tp-seg or-seg" itemClass="or-opt" value={show} onChange={pick} items={items} />
+        <PillTabs fit role="radiogroup" label="Show" className="tp-seg or-seg" itemClass="or-opt" value={show} onChange={pick} items={items} />
       </div>
       {d && !d.unavailable && <DialerUsageBanner data={d} phone={false} />}
       {show !== 'calls' && d?.session && <LiveStrip d={d} onOpen={() => pick('calls')} />}
