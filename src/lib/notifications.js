@@ -21,7 +21,7 @@ export const TYPE_KIND = {
   paid: 'drafted', pay_problem: 'payment',
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
-  tracker_question: 'todo', tracker_exam: 'exam', tracker_stuck: 'risk', tracker_move: 'moved',
+  tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved',
 }
 export const kindOf = type => TYPE_KIND[type] || 'todo'
 

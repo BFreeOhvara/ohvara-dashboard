@@ -66,14 +66,16 @@ export function Needs({ t, close }) {
   )
 }
 
-// "Did Marcus pass? Roos answered: Passed" on one line, with Undo.
-export function Settled({ t, q }) {
+// "Marcus · Roos answered: Passed" on one line, with Undo. A tap opens the person; the question itself is the tooltip.
+export function Settled({ t, q, close }) {
   const note = useNote()
+  const openPerson = useOpenPerson(close)
+  const name = q.person_id ? q.call || (q.name || '').split(' ')[0] : 'Live training'
   const who = q.by_id === t.home.me ? 'You' : leadName(q.by, t.home.leaders, t.home.people)
   return (
     <div className="tn-done" data-settled={q.id}>
       <Check size={15} aria-hidden="true" />
-      <p><span>{askText(q)}</span> <b>{who} answered: {saidWords(q)}</b>{q.next ? <span> · asks again {dayDate(q.next)}</span> : null}{q.waiting ? <span> · waiting for their OK</span> : null}</p>
+      <p title={askText(q)}>{q.person_id ? <button type="button" className="at-name" onClick={() => openPerson(q.person_id)} aria-label={`${name}. ${askText(q)}`}>{name}</button> : name} · <b>{who} answered: {saidWords(q)}</b>{q.next ? <span className="tn-next"> · asks again {dayDate(q.next)}</span> : null}{q.waiting ? <span> · waiting for their OK</span> : null}</p>
       <button type="button" className="fx-pillbtn" disabled={!!t.busy} onClick={() => t.run('undo', () => t.api.undo(q.id), note, 'Put back. The question is open again')} aria-label={`Undo: ${askText(q)}`} data-undo><RotateCcw size={13} aria-hidden="true" />Undo</button>
       <small>{timeLabel(q.said_at)}</small>
     </div>

@@ -8,6 +8,6 @@ export function useBellAsks(close) {
   if (!t.on) return null
   return {
     count: t.needs.length, top: <Needs t={t} close={close} />,
-    rows: t.done.map(q => ({ id: `ask-${q.id}`, at: q.said_at, group: dayOf(q.said_at).toLowerCase(), node: <Settled t={t} q={q} /> })),
+    rows: t.done.map(q => ({ id: `ask-${q.id}`, at: q.said_at, group: dayOf(q.said_at).toLowerCase(), node: <Settled t={t} q={q} close={close} /> })),
   }
 }
