@@ -24,7 +24,7 @@ const MINE = [
   row(0, '09:12', 'transfer', 'Carla Jones', 'Missed live call. We’re booking her a time'),
   row(0, '08:02', 'paid', 'Dialer plan', 'Renewed for November'),
   row(1, '20:00', 'paid', 'Lead spend', 'Payment went through'),
-  row(1, '11:02', 'client', 'Luis Ortega', 'Policy is now protected'),
+  row(1, '11:02', 'servicing', 'Luis Ortega', 'Old policy confirmed cancelled'),
   row(1, '10:40', 'voicemail', '(214) 555-0136', 'Left a voicemail on your number'),
   row(2, '16:20', 'form', 'Gloria Santos', 'Signed the cancel form'),
   row(2, '15:10', 'campaign', 'Fall refinance list', 'Text campaign finished · 388 texted, 41 replied, 6 booked'),

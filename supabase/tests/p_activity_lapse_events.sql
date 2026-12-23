@@ -241,8 +241,8 @@ select is(public.p_al_sees('e_who'), 0::bigint, 'e5 an unrelated agent does not'
 select is(public.p_al_sees('e_who', 'in_progress'), 0::bigint, 'e6 same as an in_progress row');
 select is((select count(*) from public.policy_events e where e.policy_id = public.p_al_i('e_who')), 0::bigint, 'e7 nor reading the table directly');
 select public.p_al_as('U');
-select is(public.p_al_sees('e_who'), 1::bigint, 'e8 the upline sees it');
-select is(public.p_al_sees('e_who', 'in_progress'), 1::bigint, 'e9 same as an in_progress row');
+select is(public.p_al_sees('e_who'), 0::bigint, 'e8 the upline doesn''t see it (P1231: an agent sees only their own)');
+select is(public.p_al_sees('e_who', 'in_progress'), 0::bigint, 'e9 same as an in_progress row');
 select public.p_al_as('V');
 select is(public.p_al_sees('e_who'), 1::bigint, 'e10 the Fulfillment rep on the call sees it');
 select is(public.p_al_sees('e_who', 'in_progress'), 1::bigint, 'e11 same as an in_progress row');

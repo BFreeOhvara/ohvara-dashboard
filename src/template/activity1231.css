@@ -21,7 +21,7 @@ button.a31-r::after, a.a31-r::after { content: ''; position: absolute; inset: 0;
 .a31-undo:hover { border-color: color-mix(in srgb, var(--ov-hi) 26%, transparent); }
 .a31-more { margin: 0 0 6px 23px; padding-left: 12px; border-left: 2px solid var(--ov-line); }
 .a31-li.is-sub .a31-r { min-height: 34px; gap: 10px; } .a31-li.is-sub .a31-ic { width: 24px; height: 24px; }
-.a31-ic.is-athena { color: var(--ov-page, #fff); background: var(--ov-hi); }
+.a31-ic.is-athena { color: var(--ov-page, white); background: var(--ov-hi); }
 .a31-load { margin: 12px 0 4px; text-align: center; font-size: 12.5px; color: var(--ov-mid); }
 .fx-kinds .a31-who { width: 100%; }
 .a31-all { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 10px; border: 0; background: none; color: var(--ov-hi); font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 12px; }

@@ -479,7 +479,7 @@ select is((select count(*) from public.p_ae_feed(public.p_ae_id('A')) f where f.
 select public.p_ae_as('U');
 select is((select count(*) from public.p_ae_feed() f where f.kind in ('billing_spend_change', 'billing_spend_pause') and f.agent_id = public.p_ae_id('A')), 0::bigint, 'g14 the upline gets none of A''s');
 select is((select count(*) from public.p_ae_feed(public.p_ae_id('A')) f where f.kind in ('billing_spend_change', 'billing_spend_pause')), 0::bigint, 'g15 even passing p_agent');
-select ok((select count(*) from public.p_ae_feed(public.p_ae_id('A')) f) > 0, 'g16 though the upline does still see A''s other rows');
+select is((select count(*) from public.p_ae_feed(public.p_ae_id('A')) f), 0::bigint, 'g16 nor any of A''s other rows (P1231: an agent sees only their own)');
 select is((select count(*) from public.p_ae_feed() f where f.id = 'spend_log:' || (select s.id::text from spend_ids s where s.name = 'uplines_own')), 1::bigint, 'g17 and their own spend');
 select public.p_ae_as('B');
 select is((select count(*) from public.p_ae_feed() f where f.id like 'spend_log:%'), 0::bigint, 'g18 another agent gets none');
@@ -591,7 +591,7 @@ select is((select count(*) from public.p_ae_feed() f where f.id || f.title || f.
 select public.p_ae_as('A');
 select is((select count(*) from public.p_ae_feed() f where f.id || f.title || f.meta::text ~* '5125550299|555-0299|5125550298|SMp202|cus_p202|sub_p202'), 0::bigint,
           'j5 the agent: none of them either');
-select is((select f.meta ->> 'preview' from public.p_ae_feed() f where f.lead_id = public.p_ae_i('f_lead') and f.kind = 'text_reply'), 'Call me at [number removed] please', 'j6 a reply''s number is scrubbed');
+select is((select count(*) from public.p_ae_feed() f where f.meta ? 'preview'), 0::bigint, 'j6 no piece of a reply is sent (P1231)');
 select is((select count(*) from public.p_ae_feed() f where f.kind = 'text_auto' and (f.meta ? 'twilio_sid' or f.meta ? 'error' or f.meta ? 'to_phone')), 0::bigint, 'j7 no text row returns a sid, error or phone key');
 select is((select count(*) from public.p_ae_feed() f where f.title = 'x' or f.title like '%x +1%'), 0::bigint, 'j8 no title comes from a label');
 select public.p_ae_owner();

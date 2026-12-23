@@ -15,12 +15,12 @@ export const GROUPS = [
   { key: 'athena', label: 'Athena', tone: 'athena', soft: 'stone', who: 'has' },
 ]
 const G = Object.fromEntries(GROUPS.map(g => [g.key, g]))
-export const groupMeta = k => G[k] || G.leads
+export const groupInfo = k => G[k] || G.leads
 
 // kind: [group, icon]. `roll` = three or more in a day by the same person fold into one row, with these words.
 export const KINDS = {
   lead_in: ['leads', 'inbox', { roll: n => [`${n} new leads`, 'came in'] }],
-  booked: ['leads', 'booked'], moved: ['leads', 'moved'], no_show: ['leads', 'missed'],
+  booked: ['leads', 'booked'], moved: ['leads', 'moved', { roll: n => [`${n} appointments`, 'moved'] }], no_show: ['leads', 'missed'],
   outcome: ['leads', 'outcome'], sold: ['leads', 'sold'], callback: ['leads', 'phone'], dnc: ['leads', 'block'],
   day_off: ['leads', 'block'], note: ['leads', 'note', { roll: n => [`${n} notes`, 'added to leads and clients'] }],
   list_added: ['leads', 'upload'],
@@ -31,7 +31,7 @@ export const KINDS = {
   text_auto: ['texts', 'send', { roll: (n, rows) => [`${n} automatic texts`, `sent to ${new Set(rows.map(r => r.who)).size} people`] }],
   text_reply: ['texts', 'reply', { roll: n => [`${n} replies`, 'from your leads'] }],
   campaign: ['texts', 'campaign'], hot: ['texts', 'hot'], text_in: ['texts', 'reply'],
-  client: ['clients', 'client'], servicing: ['clients', 'servicing'], request: ['clients', 'servicing'],
+  servicing: ['clients', 'servicing', { roll: n => [`${n} servicing updates`, 'on your clients'] }], request: ['clients', 'servicing'],
   lapsed: ['clients', 'risk'], clients_added: ['clients', 'upload'], form: ['clients', 'form'],
   plan: ['billing', 'plan'], paid: ['billing', 'paid'], pay_failed: ['billing', 'risk'], spend: ['billing', 'spend'], refund: ['billing', 'paid'],
   joined: ['team', 'join'], left: ['team', 'leave'], leader: ['team', 'crown'], invite: ['team', 'send'],
@@ -42,8 +42,8 @@ export const KINDS = {
   athena: ['athena', 'athena'],
   admin: ['team', 'note'],
 }
-export const kindMeta = k => KINDS[k] || ['leads', 'moved']
-export const groupOf = r => r.group || kindMeta(r.kind)[0]
+export const kindInfo = k => KINDS[k] || ['leads', 'moved']
+export const groupOf = r => r.group || kindInfo(r.kind)[0]
 
 // Decided on Dec 22 (Activity Audit P1231): saved elsewhere, never a row here.
 export const NOT_SHOWN = {
@@ -61,7 +61,7 @@ const ROLL_AT = 3
 // Same kind, same person, same day, three or more = one row (at the newest one's time) that opens to the rest.
 export function rollUp(rows) {
   const n = new Map()
-  const key = r => (kindMeta(r.kind)[2]?.roll && !r.undo ? `${r.at.slice(0, 10)}|${r.kind}|${r.by || ''}` : null)
+  const key = r => (kindInfo(r.kind)[2]?.roll && !r.undo ? `${r.at.slice(0, 10)}|${r.kind}|${r.by || ''}` : null)
   for (const r of rows) { const k = key(r); if (k) n.set(k, [...(n.get(k) || []), r]) }
   const done = new Set()
   const out = []
@@ -71,21 +71,21 @@ export function rollUp(rows) {
     if (!set || set.length < ROLL_AT) { out.push(r); continue }
     if (done.has(k)) continue
     done.add(k)
-    const [who, what] = kindMeta(r.kind)[2].roll(set.length, set)
+    const [who, what] = kindInfo(r.kind)[2].roll(set.length, set)
     out.push({ id: `roll:${k}`, kind: r.kind, at: r.at, by: r.by, byName: r.byName, who, what, rows: set })
   }
   return out
 }
 
-// Newest first in, [{ day, rows, n }] out. n = things that happened, not rows.
-export function byDay(rows) {
+// Newest first in, [{ day, rows, n }] out. n = things that happened, not rows. folded: the server folded them already.
+export function byDay(rows, folded = false) {
   const days = []
   for (const r of rows) {
     const day = r.at.slice(0, 10)
     if (days.at(-1)?.day !== day) days.push({ day, all: [] })
     days.at(-1).all.push(r)
   }
-  return days.map(d => ({ day: d.day, n: d.all.length, rows: rollUp(d.all) }))
+  return days.map(d => ({ day: d.day, n: d.all.length, rows: folded ? d.all : rollUp(d.all) }))
 }
 
 export function countsOf(rows, day) {
@@ -102,4 +102,42 @@ export function lenWords(secs) {
 // "48 calls, 6 connected, 1 booked · 1 h 12 min"
 export function dialerWords({ calls = 0, connected = 0, booked = 0, sold = 0, secs = 0 }) {
   return `${[plural(calls, 'call'), `${connected} connected`, booked && `${booked} booked`, sold && `${sold} sold`].filter(Boolean).join(', ')} · ${lenWords(secs)}`
+}
+
+// A row from activity_feed (migration 367) as the page draws it. The server already left out what this person may not see.
+const longDay = (w, now) => {
+  const d = new Date(`${w.slice(0, 10)}T12:00:00Z`)
+  const o = { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC', ...(w.slice(0, 4) === now.slice(0, 4) ? {} : { year: 'numeric' }) }
+  const [h, m] = w.slice(11, 16).split(':').map(Number)
+  return `${d.toLocaleDateString('en-US', o)}, ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+export function linkOf(r, scope, me) {
+  if (scope !== 'admin') {
+    if (r.agent && r.agent !== me) return null // a teammate's work: no way into their leads
+    if (r.lead) return { lead: r.lead }
+    if (r.policy) return { client: r.policy }
+    const l = r.meta?.link
+    if (!l) return null
+    return l.startsWith('team:') ? { team: l.slice(5) } : { page: l }
+  }
+  if (r.lead) return { admLead: r.lead }
+  if (r.policy) return { admClient: r.policy }
+  return r.agent ? { admAgent: r.agent } : null
+}
+const saidBy = (r, mine) => (r.said_name && r.said_name !== r.by_name ? r.said_name.split(' ')[0] : mine ? 'You' : (r.by_name || 'They').split(' ')[0])
+export function fromServer(r, { tz, me, scope, wallOf }) {
+  const m = r.meta || {}
+  const at = wallOf(r.at, tz)
+  const mine = !!r.by && r.by === me
+  let { who, what } = r
+  if (r.kind === 'dialer') what = dialerWords(m)
+  else if (m.when) what = `${what} · ${longDay(wallOf(m.when, tz), at)}`
+  if (r.kind === 'athena' && m.said) what = `${what} · ${saidBy(r, mine)} said “${m.said}”`
+  const row = { id: r.id, at, kind: r.kind, who, what, by: mine ? 'me' : r.by || null, byName: mine ? 'You' : r.by_name || null, to: linkOf(r, scope, me), connected: m.connected === true, undo: r.undo || null, undone: m.undone === true }
+  if (!r.n) return row
+  const x = r.x || 0
+  const fake = r.kind === 'text_auto' ? Array.from({ length: x }, (_, i) => ({ who: i })) : Array.from({ length: x }, () => ({ connected: true }))
+  const roll = kindInfo(r.kind)[2]?.roll
+  const [a, b] = roll ? roll(r.n, fake) : [`${r.n} ${who}`, what]
+  return { ...row, who: a, what: b, to: null, count: r.n }
 }

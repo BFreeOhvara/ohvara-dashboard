@@ -5,15 +5,17 @@ import {
   Send, MessageSquareReply, Megaphone, Flame, Users, ShieldCheck, TriangleAlert, FileCheck, Layers, CreditCard, TrendingUp, UserPlus, UserMinus, Crown,
   Trophy, Link2, Footprints, ChevronDown, ChevronLeft, ChevronRight, Undo2, AudioLines,
 } from 'lucide-react'
-import { GROUPS, groupMeta, groupOf, kindMeta } from '../lib/activity1231.js'
-import { clockNow, dayLabel, timeLabel } from './leadLifecycle'
+import { GROUPS, groupInfo, groupOf, kindInfo } from '../lib/activity1231.js'
+import { dayLabel, timeLabel } from './leadLifecycle'
 import { Empty, useNote } from './kit'
 import { CountUp } from './motion'
 import { FilterPills } from './FilterPills'
 import { Select } from './Select'
 import AthenaMark from './AthenaMark'
-import { useActivity } from './useActivity1231'
+import { useActivity, useActivityClock } from './useActivity1231'
+import { LogoWait, SoftLine } from '../components/shared/Loader'
 import { paths } from './paths'
+import { ap } from '../adminshell/paths.js'
 import './p893.css'
 import './activity1231.css'
 
@@ -28,36 +30,47 @@ const ICON = {
 }
 const GROUP_ICON = { leads: Inbox, calls: Phone, texts: MessageSquareReply, clients: Users, billing: CreditCard, team: Trophy, recruiting: Footprints, athena: AthenaMark }
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
-const today = () => clockNow().slice(0, 10)
-const near = d => (d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : null)
+const nearTo = today => d => (d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : null)
 const short = n => { const [a, b] = String(n || '').split(' '); return b ? `${a} ${b[0]}.` : a || '' }
 
+const PAGES = { dialer: () => paths.dialer(), outreach: () => paths.outreach(), calendar: () => paths.calendar(), clients: () => paths.clients(), billing: () => paths.billing() }
 function hrefOf(to) {
   if (!to) return null
   if (to.lead) return paths.lead(to.lead)
   if (to.client) return paths.client(to.client)
   if (to.dialer) return paths.dialer()
   if (to.team) return `${paths.team()}?tab=${to.team}`
+  if (to.page) return PAGES[to.page]?.() || null
+  if (to.admLead) return ap('leads', to.admLead)
+  if (to.admClient) return ap('clients', to.admClient)
+  if (to.admAgent) return ap('agents', to.admAgent)
   return null
 }
 
 function Face({ r, size = 15 }) {
-  const g = groupMeta(groupOf(r))
-  const Icon = ICON[kindMeta(r.kind)[1]] || Inbox
+  const g = groupInfo(groupOf(r))
+  const Icon = ICON[kindInfo(r.kind)[1]] || Inbox
   return <span className={`a31-ic fx-feed-ic is-${g.tone}`} aria-hidden="true"><Icon size={size} /></span>
 }
 
 // Whose it is, for a leader or an admin (not when the row is about them anyway). Athena's rows say her name AND who she did it for.
-const whose = (r, team) => {
-  if (r.kind === 'athena') return `Athena for ${!team || r.by === 'me' && r.byName === 'You' ? 'you' : short(r.byName)}`
+const whose = (r, team, ai) => {
+  if (r.kind === 'athena') return `${ai || 'Athena'} for ${!team || r.by === 'me' && r.byName === 'You' ? 'you' : short(r.byName)}`
   return team && r.byName && r.byName !== r.who ? (r.byName === 'You' ? 'You' : short(r.byName)) : ''
 }
 
-function Item({ r, team, onUndo, phone = false, i = 0, sub = false }) {
+function Item({ r, team, ai, onUndo, onOpen, phone = false, i = 0, sub = false }) {
   const [open, setOpen] = useState(false)
+  const [got, setGot] = useState(null) // the rows inside a fold, asked for when it opens
+  const folds = !!(r.rows || r.count)
+  const rows = r.rows || got
+  const flip = async () => {
+    setOpen(o => !o)
+    if (!open && !rows) { try { setGot(await onOpen(r.id)) } catch { setOpen(false) } }
+  }
   const [busy, setBusy] = useState(false)
   const to = hrefOf(r.to)
-  const by = sub ? '' : whose(r, team)
+  const by = sub ? '' : whose(r, team, ai)
   const face = (
     <>
       <Face r={r} size={sub ? 13 : 15} />
@@ -69,20 +82,21 @@ function Item({ r, team, onUndo, phone = false, i = 0, sub = false }) {
   return (
     <li className={`a31-li${sub ? ' is-sub' : ''}`} style={{ '--i': Math.min(i, 12) }} data-kind={r.kind} data-group={groupOf(r)}>
       <div className="a31-row">
-        {r.rows ? <button type="button" className="a31-r" aria-expanded={open} onClick={() => setOpen(o => !o)} data-roll={r.rows.length}>{face}</button>
+        {folds ? <button type="button" className="a31-r" aria-expanded={open} onClick={flip} data-roll={r.count || r.rows.length}>{face}</button>
           : to ? <Link to={to} className="a31-r">{face}</Link> : <div className="a31-r">{face}</div>}
         {r.undone ? <small className="a31-undone">Undone</small>
           : r.undo ? <button type="button" className="a31-undo" disabled={busy} onClick={undo}><Undo2 size={13} aria-hidden="true" />Undo</button> : null}
         <time>{timeLabel(r.at)}</time>
-        <span className="a31-end" aria-hidden="true">{r.rows ? <ChevronDown size={16} className={open ? 'is-open' : ''} /> : to && !phone ? <ChevronRight size={16} /> : null}</span>
+        <span className="a31-end" aria-hidden="true">{folds ? <ChevronDown size={16} className={open ? 'is-open' : ''} /> : to && !phone ? <ChevronRight size={16} /> : null}</span>
       </div>
-      {r.rows && open && <ul className="a31-more">{r.rows.map(x => <Item key={x.id} r={x} team={false} phone={phone} sub />)}</ul>}
+      {open && !rows && <LogoWait h={60} />}
+      {rows && open && <ul className="a31-more">{rows.map(x => <Item key={x.id} r={x} team={false} phone={phone} sub />)}</ul>}
     </li>
   )
 }
 
 // Reaching the end of the list asks for the next page.
-function End({ on, more }) {
+function End({ on, more, failed, retry }) {
   const ref = useRef(null)
   useEffect(() => {
     if (!on || !ref.current) return undefined
@@ -90,28 +104,34 @@ function End({ on, more }) {
     io.observe(ref.current)
     return () => io.disconnect()
   }, [on, more])
-  return on ? <p ref={ref} className="a31-load" role="status">Loading more…</p> : <p className="a31-load">That’s everything.</p>
+  if (failed) return <p className="a31-load" role="alert">Couldn’t load more. <button type="button" className="fx-act-today" onClick={retry}>Try again</button></p>
+  return on ? <div ref={ref} className="a31-load"><SoftLine /></div> : <p className="a31-load">That’s everything.</p>
 }
 
-const groupsFor = (scope, counts, people) => GROUPS.filter(g => g.who === 'all' || (g.who === 'leader' && scope !== 'agent') || (g.who === 'has' && (people || counts[g.key])))
+const groupsFor = (scope, counts, athena) => GROUPS.filter(g => g.who === 'all' || (g.who === 'leader' && scope !== 'agent') || (g.who === 'has' && (athena || counts[g.key])))
 
 export function ActivityView({ scope = 'agent', phone = false }) {
   const note = useNote()
   const team = scope !== 'agent'
   const [group, setGroup] = useState(null)
   const [who, setWho] = useState('all')
-  const [from, setFrom] = useState(today)
-  const [at, setAt] = useState(from) // the day at the top of the box, as it scrolls
-  const a = useActivity({ scope, who: who === 'all' ? null : who, group, from })
-  const day = phone ? today() : at
+  const clock = useActivityClock(scope)
+  const { today } = clock
+  const near = nearTo(today)
+  const [picked, setFrom] = useState(null) // null = today, also after midnight
+  const from = picked || today
+  const [seen, setAt] = useState(null) // the day at the top of the box, as it scrolls
+  const at = seen || from
+  const day = phone ? today : at
+  const a = useActivity({ clock, scope, who: who === 'all' ? null : who, group, from, day })
   const counts = a.countsOn(day)
-  const groups = groupsFor(scope, counts, team)
+  const groups = groupsFor(scope, counts, a.athena)
   const total = Object.values(counts).reduce((t, n) => t + n, 0)
   const most = Math.max(1, ...groups.map(g => counts[g.key] || 0))
   const body = useRef(null)
   const top = () => { if (body.current) body.current.scrollTop = 0 }
-  const go = d => { setFrom(d); setAt(d); top() }
-  const pick = k => { setGroup(k); setAt(from); top() }
+  const go = d => { setFrom(d >= today ? null : d); setAt(null); top() }
+  const pick = k => { setGroup(k); setAt(null); top() }
   const undo = async r => { try { await a.undo(r.undo); note('Undone. It’s back how it was.') } catch (e) { note(e.message) } }
   const onScroll = e => {
     const y = e.currentTarget.scrollTop + 8
@@ -120,10 +140,10 @@ export function ActivityView({ scope = 'agent', phone = false }) {
     if (d && d !== at) setAt(d)
   }
   const Who = team && (
-    <Select className="a31-who" label="Whose activity" value={who} onChange={v => { setWho(v); setAt(from); top() }} search={a.people.length > 6}
+    <Select className="a31-who" label="Whose activity" value={who} onChange={v => { setWho(v); setAt(null); top() }} search={a.people.length > 6}
       options={[{ value: 'all', label: 'Everyone' }, ...(scope === 'leader' ? [{ value: 'me', label: 'Just me' }] : []), ...a.people.map(p => ({ value: p.id, label: p.name }))]} />
   )
-  const blank = <Empty title={group ? `No ${groupMeta(group).label.toLowerCase()} yet` : 'Nothing yet'} sub={group ? 'Tap All to see everything.' : 'What happens shows here as it happens.'} />
+  const blank = a.loading ? <LogoWait onRetry={a.retry} /> : a.error ? <Empty title="Activity didn’t load" sub={<button type="button" className="fx-act-today" onClick={a.retry}>Try again</button>} /> : <Empty title={group ? `No ${groupInfo(group).label.toLowerCase()} yet` : 'Nothing yet'} sub={group ? 'Tap All to see everything.' : 'What happens shows here as it happens.'} />
 
   if (phone) {
     return (
@@ -134,10 +154,10 @@ export function ActivityView({ scope = 'agent', phone = false }) {
         {a.days.map(d => (
           <section key={d.day} className="ma-notes">
             <p className="ma-cap is-out">{near(d.day) || dayLabel(`${d.day}T12:00`)}</p>
-            <ul className="ma-glass a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} phone onUndo={undo} i={i} />)}</ul>
+            <ul className="ma-glass a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} ai={a.ai} phone onUndo={undo} onOpen={a.open} i={i} />)}</ul>
           </section>
         ))}
-        {a.days.length ? <End on={a.hasMore} more={a.more} /> : blank}
+        {a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
       </div>
     )
   }
@@ -148,17 +168,17 @@ export function ActivityView({ scope = 'agent', phone = false }) {
           <header>
             <button type="button" className="fx-act-nav" aria-label="Day before" disabled={at <= a.first} onClick={() => go(addDays(at, -1))}><ChevronLeft size={16} /></button>
             <span className="tp-grow"><h2 aria-live="polite">{dayLabel(`${at}T12:00`)}</h2><small>{near(at) || 'Scroll for earlier days'}</small></span>
-            <button type="button" className="fx-act-today" disabled={at === today()} onClick={() => go(today())}>Today</button>
-            <button type="button" className="fx-act-nav" aria-label="Day after" disabled={at >= today()} onClick={() => go(addDays(at, 1))}><ChevronRight size={16} /></button>
+            <button type="button" className="fx-act-today" disabled={at === today} onClick={() => go(today)}>Today</button>
+            <button type="button" className="fx-act-nav" aria-label="Day after" disabled={at >= today} onClick={() => go(addDays(at, 1))}><ChevronRight size={16} /></button>
           </header>
           <div className="fx-act-body a31-body" ref={body} onScroll={onScroll} key={`${from}|${group}|${who}`}>
             {a.days.map((d, n) => (
               <section key={d.day} data-day={d.day}>
-                {n > 0 && <h3 className="a31-day">{near(d.day) || dayLabel(`${d.day}T12:00`)}</h3>}
-                <ul className="a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} onUndo={undo} i={n ? 0 : i + 1} />)}</ul>
+                {(n > 0 || d.day !== from) && <h3 className="a31-day">{near(d.day) || dayLabel(`${d.day}T12:00`)}</h3>}
+                <ul className="a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} ai={a.ai} onUndo={undo} onOpen={a.open} i={n ? 0 : i + 1} />)}</ul>
               </section>
             ))}
-            {a.days.length ? <End on={a.hasMore} more={a.more} /> : blank}
+            {a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
           </div>
         </section>
         <aside className="fx-tile fx-s4 fx-kinds" style={{ '--i': 1 }} aria-label="Filters">
