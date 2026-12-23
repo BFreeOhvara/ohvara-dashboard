@@ -109,7 +109,7 @@ begin
   select count(*)::int into n_people from agent_team_members m join profiles p on p.id = m.agent_id and coalesce(p.is_active, true)
    where m.team_id = tid and m.agent_id not in (select team_leaders(tid));
   return jsonb_build_object('on', true, 'leader', lead, 'now', now()) ||
-    case when lead then jsonb_build_object('alerts_left', team_news_alerts_left(tid),
+    case when lead then jsonb_build_object('team', tid, 'alerts_left', team_news_alerts_left(tid),
       'discord', s.discord_on and exists (select 1 from agent_teams where id = tid and not is_test)) else '{}'::jsonb end ||
     jsonb_build_object('rows', coalesce((select jsonb_agg(x.j order by x.at desc) from (
       select n.at, jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'picture', n.picture, 'goal', n.goal, 'prize', n.prize, 'by', n.by_name,
@@ -150,7 +150,8 @@ begin
     select * into n from team_news where id = p_id and team_id = tid and deleted_at is null for update;
     if n.id is null then raise exception 'That announcement is gone.' using errcode = 'P0001'; end if;
     if n.ended_at is not null or n.ends_at <= now() then raise exception 'It already ended. Post a new one.' using errcode = 'P0001'; end if;
-    update team_news set title = v_title, body = v_body, picture = v_pic, goal = v_goal, prize = v_prize, ends_at = v_end, edited_at = now() where id = p_id;
+    update team_news set title = v_title, body = v_body, picture = v_pic, goal = v_goal, prize = v_prize, ends_at = v_end, edited_at = now(),
+           count_from = case when goal is null and v_goal is not null then team_news_day() else count_from end where id = p_id;   -- one that becomes a contest counts from today
     return jsonb_build_object('id', p_id, 'alerted', false);
   end if;
 

@@ -5,6 +5,7 @@ import { Drawer, Field, Switch, Avatar, Chip, useNote } from './kit'
 import { Select } from './Select'
 import { useDataSource } from './data'
 import { useTeamTab } from './useTeamPage'
+import { useRealNews } from '../hooks/news1242'
 import { SAMPLE_NEWS_API, SAMPLE_NOW, sampleSub, sampleSnap, sampleBoard } from './announceSample1242.js'
 import { GOALS, TITLE_MAX, BODY_MAX, PRIZE_MAX, BELL_A_DAY, isContest, isOver, standings, scoreWord, awayLine, resultLine, whenWord, endsWord, readWord, endDays, problem, memberView } from '../lib/announce1242.js'
 import './announce1242.css'
@@ -12,14 +13,18 @@ import './announce1242.css'
 // P1242 (Quincy's doc, Dec 23) — announcements from a Team Leader. A teammate sees the newest unread one as one card at the
 // top of Overview until "Got it" or it ends; a contest they've read stays as one slim line until it ends. A leader sees one
 // slim line: what's up, how many read it, and New. Past ones sit behind "Past announcements". No tab of its own.
-// Sample only until its migration is live: a real account sees nothing here yet.
+// On a real account it shows only once the team is switched on (migration 371).
 
-function useNews() {
+function useNews(watch) {
   const real = useDataSource() === 'real'
   const tab = useTeamTab()
   const rows = useSyncExternalStore(sampleSub, sampleSnap, sampleSnap)
-  const on = !real && tab.visible
-  return { on, leader: tab.show, house: tab.kind === 'house', now: SAMPLE_NOW, api: SAMPLE_NEWS_API, rows: on ? rows.map(a => ({ ...a, board: sampleBoard(a, tab.show) })) : [] }
+  const live = useRealNews(real && tab.visible, watch)
+  if (real) return live ? { ...live, said: '' } : { on: false, rows: [], now: 0 }
+  const on = tab.visible
+  return { on, said: '. Sample only', leader: tab.show, discord: tab.kind === 'house', now: SAMPLE_NOW, api: SAMPLE_NEWS_API,
+    alertsLeft: Math.max(0, BELL_A_DAY - rows.filter(a => whenWord(a.at, SAMPLE_NOW).startsWith('Today')).length),
+    rows: on ? rows.map(a => ({ ...a, board: sampleBoard(a, tab.show) })) : [] }
 }
 
 const Icon = ({ a }) => <span className={`an42-ic${isContest(a) ? ' is-goal' : ''}`} aria-hidden="true">{isContest(a) ? <Trophy size={17} /> : <Megaphone size={17} />}</span>
@@ -38,12 +43,12 @@ function Top3({ a, over }) {
 const Prize = ({ a }) => (a.prize ? <p className="an42-prize"><b>Prize from {a.by === 'You' ? 'you' : a.by}:</b> {a.prize}</p> : null)
 
 // The whole announcement, in the drawer. Leaders get Edit, End now and Delete.
-function Item({ a, now, leader, onEdit, api }) {
+function Item({ a, now, leader, onEdit, api, said }) {
   const note = useNote()
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const over = isOver(a, now)
-  const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}. Sample only`) } catch (e) { note(e.message || 'That didn’t work. Try again.') } setBusy(false) }
+  const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}${said}`) } catch (e) { note(e.message || 'That didn’t work. Try again.') } setBusy(false) }
   return (
     <article className="an42-item" data-news={a.id} data-over={over ? '1' : '0'}>
       <header><Icon a={a} /><span className="tp-grow"><h3>{a.title}</h3><small>{a.by} · {whenWord(a.at, now)}{endsWord(a, now) ? ` · ${endsWord(a, now)}` : ''}</small></span>{leader && <Chip tone="mute">{readWord(a)}</Chip>}</header>
@@ -65,24 +70,24 @@ const END_WORDS = [['today', 'Tonight'], ['friday', 'Friday'], ['sunday', 'Sunda
 function NewsForm({ edit, onClose, news }) {
   const note = useNote()
   const days = endDays(news.now)
-  const [v, setV] = useState(() => ({ id: edit?.id, title: edit?.title || '', body: edit?.body || '', picture: edit?.picture || '', goal: edit?.goal || '', prize: edit?.prize || '', end: edit?.ends_at ? edit.ends_at && endDays(Date.parse(edit.ends_at)).today : '', discord: false }))
+  const [v, setV] = useState(() => ({ id: edit?.id, title: edit?.title || '', body: edit?.body || '', picture: edit?.picture || '', path: edit?.path || '', had: edit?.path || '', file: null, goal: edit?.goal || '', prize: edit?.prize || '', end: edit?.ends_at ? endDays(Date.parse(edit.ends_at)).today : '', discord: false }))
   const [pick, setPick] = useState(edit?.ends_at ? 'pick' : '')
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const set = patch => setV(x => ({ ...x, ...patch }))
   const bad = problem(v, news.now)
   const goal = !!v.goal
-  const alertsLeft = BELL_A_DAY - news.rows.filter(a => whenWord(a.at, news.now).startsWith('Today')).length
+  const { alertsLeft } = news
   const choose = k => { setPick(k); set({ end: k === 'pick' || !k ? '' : days[k] }) }
   const photo = f => {
     if (!f) return
     if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > 5e6) { note('Pick a JPG, PNG or WebP picture under 5 MB.'); return }
-    const r = new FileReader(); r.onload = () => set({ picture: String(r.result) }); r.readAsDataURL(f)
+    const r = new FileReader(); r.onload = () => set({ picture: String(r.result), file: f }); r.readAsDataURL(f)
   }
   const save = async () => {
     setTried(true); if (bad) return
     setBusy(true)
-    try { await news.api.save(v); note(`${edit ? 'Saved' : 'Posted to your team'}. Sample only`); onClose() } catch (e) { note(e.message || 'That didn’t save. Try again.') }
+    try { await news.api.save(v); note(`${edit ? 'Saved' : 'Posted to your team'}${news.said}`); onClose() } catch (e) { note(e.message || 'That didn’t save. Try again.') }
     setBusy(false)
   }
   return (
@@ -97,13 +102,13 @@ function NewsForm({ edit, onClose, news }) {
         </div>
         {pick === 'pick' && <Field label="End day"><input type="date" className="tp-input" min={days.today} value={v.end} onChange={e => set({ end: e.target.value })} /></Field>}
         {goal && <>
-          <p className="an42-hint">Counts sales from the start of today until midnight Central on the end day, the same sales as your leaderboard. It ends by itself.</p>
+          <p className="an42-hint">Counts sales from {edit?.goal ? 'the day you posted it' : 'the start of today'} until midnight Central on the end day, the same sales as your leaderboard. It ends by itself.</p>
           <Field label="Prize (optional)" hint="Your words, and yours to give. Ohvara doesn’t pay or send prizes."><input className="tp-input" value={v.prize} maxLength={PRIZE_MAX} onChange={e => set({ prize: e.target.value })} /></Field>
         </>}
         {v.picture
-          ? <div className="an42-picbox"><img src={v.picture} alt="Your picture" /><button type="button" className="fx-pillbtn" onClick={() => set({ picture: '' })}><X size={14} aria-hidden="true" />Remove picture</button></div>
+          ? <div className="an42-picbox"><img src={v.picture} alt="Your picture" /><button type="button" className="fx-pillbtn" onClick={() => set({ picture: '', path: '', file: null })}><X size={14} aria-hidden="true" />Remove picture</button></div>
           : <label className="fx-pillbtn an42-add"><ImagePlus size={15} aria-hidden="true" />Add a picture<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => photo(e.target.files?.[0])} /></label>}
-        {!edit && news.house && <div className="an42-disc"><span className="tp-grow"><b>Post it in Discord too</b><small>Goes to your team’s Discord once.</small></span><Switch on={v.discord} label="Post it in Discord too" onChange={on => set({ discord: on })} /></div>}
+        {!edit && news.discord && <div className="an42-disc"><span className="tp-grow"><b>Post it in Discord too</b><small>Goes to your team’s Discord once.</small></span><Switch on={v.discord} label="Post it in Discord too" onChange={on => set({ discord: on })} /></div>}
         {!edit && <p className="an42-hint" data-alerts={alertsLeft}>{alertsLeft > 0 ? 'Your team also gets one alert in the bell.' : `Your team already got ${BELL_A_DAY} alerts today, so this one shows on Overview only.`}</p>}
         {tried && bad && <p className="an42-bad" role="alert">{bad}</p>}
       </div>
@@ -114,7 +119,7 @@ function NewsForm({ edit, onClose, news }) {
 function NewsDrawer({ open, onClose, news, one, onNew, onEdit }) {
   const live = news.rows.filter(a => !isOver(a, news.now)); const past = news.rows.filter(a => isOver(a, news.now))
   const show = one ? news.rows.filter(a => a.id === one) : []
-  const item = a => <Item key={a.id} a={a} now={news.now} leader={news.leader} api={news.api} onEdit={onEdit} />
+  const item = a => <Item key={a.id} a={a} now={news.now} leader={news.leader} api={news.api} said={news.said} onEdit={onEdit} />
   return (
     <Drawer open={open} onClose={onClose} title={show.length ? 'Announcement' : 'Announcements'} sub="From your Team Leaders"
       footer={<>{news.leader && <button type="button" className="tp-primary fx-accent" onClick={onNew}><Plus size={15} aria-hidden="true" />New announcement</button>}<button type="button" className="tp-btn ov-ghost" onClick={onClose}>Close</button></>}>
@@ -185,7 +190,7 @@ export function TeamNews({ phone = false }) {
 
 // The quiet way back at the foot of Overview, once there's nothing to show at the top.
 export function PastNews({ phone = false }) {
-  const news = useNews()
+  const news = useNews(false)
   const [open, setOpen] = useState(false)
   const { card, line } = memberView(news.rows, news.now)
   if (!news.on || news.leader || card || line || !news.rows.length) return null

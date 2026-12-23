@@ -3,11 +3,12 @@ import { Check, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useNote } from './kit'
 import { interviewSub, interviewSnap, SAMPLE_INTERVIEW } from './interviewSample1242.js'
 import { questionProblem, answeredCount, oldAnswers, MAX_QUESTIONS, Q_MAX, A_MAX } from '../lib/interview1242.js'
+import { useRealInterview } from '../hooks/news1242'
 import './interview1242.css'
 
 // P1242 — "Questions to ask" on the recruiting call: a short answer under each, kept on the applicant, leaders only.
 // Answering is optional. It saves by itself a moment after typing stops. Another leader's call is read-only.
-// Sample only until its migration is live: a real account doesn't see the list yet.
+// On a real account it shows only once the team is switched on (migration 371).
 
 // A text box as tall as its words.
 function Grow({ value, ...rest }) {
@@ -65,11 +66,21 @@ function EditList({ list, onDone, onSave }) {
   )
 }
 
-export function InterviewQuestions({ app, readOnly = false, owner = '' }) {
+export function InterviewQuestions({ real = false, ...rest }) { return real ? <Real {...rest} /> : <Sample {...rest} /> }
+function Real(p) {
+  const s = useRealInterview(p.app.id, true)
+  return s ? <Questions {...p} s={s} said="" /> : null
+}
+function Sample(p) {
+  const all = useSyncExternalStore(interviewSub, interviewSnap, interviewSnap)
+  const s = { list: all.list, answers: all.answers[p.app.id] || {}, answer: (x, a) => SAMPLE_INTERVIEW.answer(p.app.id, x, a), save: SAMPLE_INTERVIEW.list }
+  return <Questions {...p} s={s} said=". Sample only" />
+}
+
+function Questions({ s, said, readOnly = false, owner = '' }) {
   const note = useNote()
-  const s = useSyncExternalStore(interviewSub, interviewSnap, interviewSnap)
   const [edit, setEdit] = useState(false)
-  const answers = s.answers[app.id] || {}
+  const { answers } = s
   const old = oldAnswers(s.list, answers)
   const n = answeredCount(s.list, answers)
   const shown = readOnly ? s.list.filter(x => answers[x.id]?.a) : s.list
@@ -81,9 +92,9 @@ export function InterviewQuestions({ app, readOnly = false, owner = '' }) {
         {!edit && !readOnly && <button type="button" className="fx-pillbtn" data-iv-open-edit onClick={() => setEdit(true)}><Pencil size={13} aria-hidden="true" />Edit list</button>}
       </header>
       {edit
-        ? <EditList list={s.list} onDone={() => setEdit(false)} onSave={async l => { await SAMPLE_INTERVIEW.list(l); setEdit(false); note('Questions saved for your team. Sample only') }} />
+        ? <EditList list={s.list} onDone={() => setEdit(false)} onSave={async l => { try { await s.save(l); setEdit(false); note(`Questions saved for your team${said}`) } catch (e) { note(e.message || 'That didn’t save. Try again.') } }} />
         : <ol className="iv42-list">{shown.map(x => (
-          <li key={x.id}><p>{x.q}</p><Answer x={x} value={answers[x.id]?.a || ''} readOnly={readOnly} onSave={a => SAMPLE_INTERVIEW.answer(app.id, x, a)} /></li>
+          <li key={x.id}><p>{x.q}</p><Answer x={x} value={answers[x.id]?.a || ''} readOnly={readOnly} onSave={a => s.answer(x, a)} /></li>
         ))}{old.map(x => <li key={x.id}><p>{x.q}</p><p className="iv42-read">{x.a}</p></li>)}</ol>}
       {readOnly && !shown.length && !old.length && <p className="iv42-hint">{owner ? `${owner}’s notes show here once they add them.` : 'No answers yet.'}</p>}
     </section>

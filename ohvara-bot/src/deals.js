@@ -5,7 +5,7 @@ import { money, dayOf, draftOf, draftWords } from './parse.js'
 import { cardBody } from './cards.js'
 import { readPost, aiOn } from './ai.js'
 import { findCarrier, aliasKey, aliasesNow, loadAliases, teach, unteach, whichFidelity, WHICH_FIDELITY, RENAMED } from './carriers.js'
-import { nameNoteText, recruitText, callText } from './pure.js'
+import { nameNoteText, recruitText, callText, newsText } from './pure.js'
 import { runReports, checkUnnamed, correctBoards } from './leaders.js'
 import { rpc, discord, TEAM } from './services.js'
 import { runTracker } from './trackerDaily.js'
@@ -466,6 +466,7 @@ export async function sweep() {
     await postNameNotes()
     await postRecruits()
     await postCalls()
+    await postNews()
     await runReports().catch(e => note(e, 'reports'))
     await runTracker().catch(e => note(e, 'tracker line'))
     await checkUnnamed().catch(e => note(e, 'unnamed check'))
@@ -503,6 +504,20 @@ export async function postCalls() {
     try { await discord.leaders(callText(list[i])) } catch (e) {
       note(e, 'call post')
       await rpc('team_bot_calls_back', { p_ids: list.slice(i).map(c => c.id) }).catch(() => {})
+      return
+    }
+  }
+}
+
+// P1242: announcements a Team Leader ticked for Discord, once each. Any that didn't post go back.
+export async function postNews() {
+  if (!discord.newsHook()) return
+  const rows = await rpc('team_bot_news_take', { p_team: TEAM() }).catch(e => { note(e, 'news'); return [] })
+  const list = Array.isArray(rows) ? rows : []
+  for (let i = 0; i < list.length; i++) {
+    try { await discord.news(newsText(list[i])) } catch (e) {
+      note(e, 'news post')
+      await rpc('team_bot_news_back', { p_ids: list.slice(i).map(a => a.id) }).catch(() => {})
       return
     }
   }

@@ -81,7 +81,7 @@ export function RecruitCallDrawer({ id, rc, tz, onClose }) {
         <p className="rc11-src"><Megaphone size={12} aria-hidden="true" />{sourceOf(a)}</p>
         {a.note ? <p className="rc11-note">“{String(a.note).split('\n').filter(l => !/^Team builder:/i.test(l)).join(' ').trim()}”</p> : null}
         {/* P1242: the team's interview questions (sample until its migration is live) */}
-        {leader && !rc.real && a.id && <InterviewQuestions key={a.id} app={a} readOnly={callState(c, me) === 'theirs'} owner={String(c.owner_name || '').split(' ')[0]} />}
+        {leader && a.id && <InterviewQuestions key={a.id} real={rc.real} app={a} readOnly={callState(c, me) === 'theirs'} owner={String(c.owner_name || '').split(' ')[0]} />}
         <Link className="rc11-more" to={`${paths.team()}?tab=recruiting`} onClick={onClose}>Notes and history on Recruiting</Link>
       </div>}
     </Drawer>

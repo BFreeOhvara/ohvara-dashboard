@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(59);
 -- P1242: announcements, contests, interview questions. Lee owns Saint Imperial (house), Ross co-leads, Ben and Cara are members.
 -- Oscar owns Rivera Agency (not switched on). Ada is an admin. The bot is the service role.
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -23,6 +23,7 @@ create function pg_temp.bells(k text) returns int language sql security definer 
   select count(*)::int from public.notifications where profile_id = ('a1242000-0000-4000-8000-0000000000' || lpad(k, 2, '0'))::uuid and type = 'team_news' $$;
 create temp table r (k text primary key, v jsonb); grant all on r to authenticated, anon, service_role;
 create function pg_temp.id(x text) returns uuid language sql as $$ select (v ->> 'id')::uuid from r where k = x $$;
+create function pg_temp.row(t text) returns jsonb language sql as $$ select x from jsonb_array_elements(public.team_news_mine() -> 'rows') x where x ->> 'title' = t $$;
 create function pg_temp.day(n int) returns text language sql as $$ select to_char((now() at time zone 'America/Chicago')::date + n, 'YYYY-MM-DD') $$;
 
 select pg_temp.as_owner();
@@ -99,7 +100,7 @@ select throws_ok($$ select public.team_news_save(pg_temp.id('two'), '{"title":"B
 
 -- end early
 select public.team_news_end(pg_temp.id('three'));
-select ok(public.team_news_mine() #>> '{rows,0,ended_at}' is not null, 'ended');
+select ok(pg_temp.row('Third one') ->> 'ended_at' is not null, 'ended');
 select throws_ok($$ select public.team_news_end(pg_temp.id('three')) $$, 'P0001', 'It already ended.', 'only once');
 select throws_ok($$ select public.team_news_save(pg_temp.id('three'), '{"title":"Third one","body":"c"}') $$, 'P0001', null, 'an ended one can''t be edited');
 select pg_temp.as_user('b');
@@ -109,17 +110,26 @@ select throws_ok($$ select public.team_news_delete(pg_temp.id('one')) $$, '42501
 -- a contest counts the leaderboard's own deals
 select pg_temp.as_owner();
 insert into public.team_wa_senders (team_id, sender_key, wa_name) select 'b1242000-0000-4000-8000-000000000001', 'k' || g, 'Seller ' || g from generate_series(1, 5) g;
---DEALS
+insert into public.team_wins (id, team_id, source_msg_id, sender_key, sender_name, carrier, product, ap, posted_at)
+select gen_random_uuid(), 'b1242000-0000-4000-8000-000000000001', 'p1242-' || g || '-' || n, 'k' || g, 'Seller ' || g, 'Americo', 'Term', 1000, now() from generate_series(1, 5) g, generate_series(1, 6 - g) n;
+insert into public.team_wins (id, team_id, source_msg_id, sender_key, sender_name, carrier, product, ap, posted_at)
+select gen_random_uuid(), 'b1242000-0000-4000-8000-000000000001', 'p1242-old-' || n, 'k5', 'Seller 5', 'Americo', 'Term', 9000, now() - interval '2 days' from generate_series(1, 9) n;   -- before it started: never counts
 select pg_temp.as_user('a');
 insert into r select 'c', public.team_news_save(null, jsonb_build_object('title', 'Most sales', 'goal', 'sales', 'prize', 'Dinner', 'end', pg_temp.day(3)));
-select is(jsonb_array_length(public.team_news_mine() #> '{rows,0,board}'), 3, 'the top 3 only');
-select is(public.team_news_mine() #>> '{rows,0,board,0,sales}', '5', 'most sales first');
-select ok((public.team_news_mine() #>> '{rows,0,board,0,id}') like 'wa:%', 'a seller without an account has a coded id, never a phone number');
+select is(jsonb_array_length(pg_temp.row('Most sales') -> 'board'), 3, 'the top 3 only');
+select is(pg_temp.row('Most sales') #>> '{board,0,sales}', '5', 'most sales first');
+select ok((pg_temp.row('Most sales') #>> '{board,0,id}') like 'wa:%', 'a seller without an account has a coded id, never a phone number');
 select pg_temp.as_owner();
 update public.team_news set ended_at = team_news_day() - interval '1 hour' where id = pg_temp.id('c');
 select pg_temp.as_user('b');
-select is(public.team_news_mine() #> '{rows,0,board}', '[]'::jsonb, 'nothing counts after it ends');
+select is(pg_temp.row('Most sales') -> 'board', '[]'::jsonb, 'nothing counts after it ends');
 
+-- an old post turned into a contest counts from that day, not from when it was first posted
+select pg_temp.as_owner();
+update public.team_news set count_from = now() - interval '9 days' where id = pg_temp.id('one');
+select pg_temp.as_user('a');
+select public.team_news_save(pg_temp.id('one'), jsonb_build_object('title', 'Now a contest', 'goal', 'ap', 'end', pg_temp.day(3)));
+select is((pg_temp.row('Now a contest') ->> 'count_from')::timestamptz, (pg_temp.row('Most sales') ->> 'count_from')::timestamptz, 'a post turned into a contest counts from today');
 -- Discord: only when connected and ticked, once
 select pg_temp.as_owner();
 update public.team_news_settings set discord_on = true where team_id = 'b1242000-0000-4000-8000-000000000001';

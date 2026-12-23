@@ -2,6 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { standings, awayLine, resultLine, endsWord, isOver, endDays, dayEnd, problem, memberView } from './lib/announce1242.js'
+import { newsApi, interviewApi } from './lib/news1242.js'
+import { readFileSync } from 'node:fs'
 import { START_QUESTIONS, questionProblem, answeredCount, oldAnswers } from './lib/interview1242.js'
 
 const B = [{ id: 'a', name: 'Dev P.', sales: 3, ap: 5400 }, { id: 'b', name: 'Ana R.', sales: 1, ap: 9000 }, { id: 'c', name: 'You', you: true, sales: 1, ap: 2100 }, { id: 'd', name: 'Gus W.', sales: 0, ap: 0 }]
@@ -58,4 +60,47 @@ test('answers survive a change to the list', () => {
   const ans = { own: { q: 'Old words', a: 'Yes' }, gone: { q: 'Gone question', a: 'Kept' } }
   assert.equal(answeredCount(START_QUESTIONS, ans), 1)
   assert.deepEqual(oldAnswers(START_QUESTIONS, ans), [{ id: 'gone', q: 'Gone question', a: 'Kept' }])
+})
+
+// The real side: what reaches the database, and what happens to a picture.
+function fakeDb(replies = {}, uploadError = null) {
+  const seen = []
+  return { seen, rpc: async (fn, args) => { seen.push([fn, args]); const r = replies[fn]; return r instanceof Error ? { data: null, error: r } : { data: r ?? null, error: null } },
+    storage: { from: b => ({
+      upload: async path => { seen.push(['upload', b, path]); return { error: uploadError } },
+      remove: async paths => { seen.push(['remove', paths]); return {} },
+      createSignedUrls: async paths => { seen.push(['sign', paths]); return { data: paths.map(path => ({ path, signedUrl: `https://x.test/${path}` })) } } }) } }
+}
+const png = { type: 'image/png', size: 10 }
+test('a new picture goes to the team’s folder first; the old one is removed only after saving', async () => {
+  const db = fakeDb({ team_news_save: { id: 'n1' } })
+  await newsApi(db).save({ id: 'n1', title: 'Hello', body: 'x', goal: '', prize: '', end: '', file: png, path: 't/old.png', had: 't/old.png' }, 't')
+  const path = db.seen[0][2]
+  assert.match(path, /^t\/[0-9a-f-]{36}\.png$/)
+  assert.deepEqual(db.seen.map(x => x[0]), ['upload', 'team_news_save', 'remove'])
+  assert.equal(db.seen[1][1].p.picture, path); assert.equal(db.seen[1][1].p.discord, false)
+  assert.deepEqual(db.seen[2][1], ['t/old.png'])
+})
+test('a save that fails says why, removes the new picture and keeps the old one', async () => {
+  const db = fakeDb({ team_news_save: new Error('Team Leaders only') })
+  await assert.rejects(newsApi(db).save({ title: 'Hello', body: 'x', file: png, had: 't/old.png' }, 't'), /Team Leaders only/)
+  assert.deepEqual(db.seen.at(-1)[1], [db.seen[0][2]])
+  const bad = fakeDb({}, new Error('nope'))
+  await assert.rejects(newsApi(bad).save({ title: 'Hello', body: 'x', file: png }, 't'), /picture didn’t upload/)
+  assert.deepEqual(bad.seen.map(x => x[0]), ['upload'], 'nothing is posted without its picture')
+})
+test('pictures come back as short links, asked for once', async () => {
+  const db = fakeDb({ team_news_mine: { on: true, rows: [{ id: 'a', picture: 't/p.png' }, { id: 'b', picture: null }] } })
+  const api = newsApi(db)
+  const d = await api.mine(); await api.mine()
+  assert.deepEqual(d.rows.map(r => [r.path, r.picture]), [['t/p.png', 'https://x.test/t/p.png'], [null, null]])
+  assert.equal(db.seen.filter(x => x[0] === 'sign').length, 1)
+  assert.equal((await newsApi(fakeDb({ team_news_mine: { on: false } })).mine()).on, false)
+  await interviewApi(db).list([{ id: 'own', q: 'Q?', extra: 1 }])
+  assert.deepEqual(db.seen.at(-1), ['interview_questions_save', { p_list: [{ id: 'own', q: 'Q?' }] }])
+})
+test('the server starts with the same six questions', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/371_p1242_team_news.sql', import.meta.url), 'utf8')
+  const list = JSON.parse(sql.match(/select '(\[\{"id":"own"[\s\S]*?\])'::jsonb/)[1].replace(/''/g, "'"))
+  assert.deepEqual(list, START_QUESTIONS.map(({ id, q }) => ({ id, q })))
 })

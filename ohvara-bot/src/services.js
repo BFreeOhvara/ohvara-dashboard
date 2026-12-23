@@ -55,6 +55,9 @@ export const discord = {
   postBoard: async embed => (await hook('DISCORD_LEADERBOARD_WEBHOOK', 'POST', '', { embeds: [embed], ...as() }))?.id,
   deleteBoard: id => hook('DISCORD_LEADERBOARD_WEBHOOK', 'DELETE', `/messages/${id}`),
   editBoard: (id, embed) => hook('DISCORD_LEADERBOARD_WEBHOOK', 'PATCH', `/messages/${id}`, { embeds: [embed], allowed_mentions: noPings }),
+  // P1242: a Team Leader's announcement, only when they ticked Discord. No webhook set = nothing is taken or posted.
+  newsHook: () => env('DISCORD_NEWS_WEBHOOK'),
+  news: content => hook('DISCORD_NEWS_WEBHOOK', 'POST', '', { content, ...as() }),
   leaders: content => hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { content, ...as() }),
   // P1205: a full body (embeds) to leaders-chat, and taking it down again (the test card)
   leadersPost: async body => (await hook('DISCORD_LEADERS_WEBHOOK', 'POST', '', { ...body, ...as() }))?.id,
