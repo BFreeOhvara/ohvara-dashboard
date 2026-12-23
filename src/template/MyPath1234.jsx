@@ -6,9 +6,8 @@ import { timeOptions } from './selectOptions'
 import { US_STATES } from '../lib/usStates'
 import { dayDate } from '../lib/tracker1223.js'
 import { CHAPTERS, FORM, NEVER, board, bringList, chapterBlocks, chaptersDone, completeMessage, countdown, currentChapter, dayTime, firstName, paceLine, pathView } from '../lib/path1234.js'
+import LOGO from '../assets/sig-logo.png'
 import './path1234.css'
-
-const LOGO = `${import.meta.env.BASE_URL}saint-imperial/logo.png`
 
 // P1234 (Brayden, Dec 22) — My Path: the recruit's own page. One next step, one button, the countdown, then the whole
 // path so nothing is a surprise. Opens from their private link or their limited login. `api` does the saving.
