@@ -5,7 +5,7 @@ import { bench, team, LEADERS } from '../scripts/athenaBench1224.mjs'
 import { hook, placeCall, dueCalls, callNow, setup } from '../supabase/functions/team-ai/calls.js'
 import { tick } from '../supabase/functions/team-ai/core.js'
 import { askId, localParts } from './lib/athena1224.js'
-import { heard, turnsOf, wordsFor, keep, kept, callAsks, openers, readBack, saidYes, outcomeOf, microsOf, perCall, callTools, callPrompt, askLine, doorLine, vcard, prettyPhone, timeWord, llmBody } from './lib/athenaCall1228.js'
+import { CALLS_SHOWN, heard, turnsOf, wordsFor, keep, kept, callAsks, openers, readBack, saidYes, outcomeOf, microsOf, perCall, callTools, callPrompt, askLine, doorLine, vcard, prettyPhone, timeWord, llmBody } from './lib/athenaCall1228.js'
 
 const NOW = new Date('2026-12-21T22:00:00Z')   // Monday 4 PM Central
 const TZ = 'America/Chicago'
@@ -194,6 +194,10 @@ test('the ten-minute run: written first, then the call; the last call’s lost e
   assert.equal((await dueCalls(p.x)).placed, 0); p.S.stale = ['c1']; assert.equal((await dueCalls(p.x)).swept, 1); assert.equal(p.S.calls.c1.status, 'done'); assert.ok(p.S.calls.c1.micros > 0)
   const bad = await tick({ admin: p.admin, now: NOW, log: () => {}, calls: async () => { throw new Error('x') } }); assert.equal(bad.failed, 1, 'trouble with calls never stops the written check-in')
   assert.deepEqual(await callNow(phone().x, { team_id: 'nope' }), { no: 'off' })
+})
+test('no phone calls for now: the setting is hidden for leaders and admins', () => {
+  assert.equal(CALLS_SHOWN, false)
+  assert.match(readFileSync('src/template/Athena1224.jsx', 'utf8'), /\{CALLS_SHOWN && <AthenaCalls/); assert.match(readFileSync('src/template/AthenaAdmin1224.jsx', 'utf8'), /\{CALLS_SHOWN && c && /)
 })
 test('money and small words', () => {
   assert.equal(microsOf({ duration_ms: 60000 }), 120000); assert.equal(microsOf({ call_cost: { combined_cost: 0 } }), 0); assert.equal(microsOf({}), null)

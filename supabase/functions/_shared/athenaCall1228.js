@@ -7,6 +7,9 @@ import { mentions } from './athenaWho1224.js'
 import { calendar } from './athenaRun1224.js'
 import { TOOLS } from './athenaTools1224.js'
 
+// Brayden, Dec 22: no phone calls from Athena. The setting is hidden for leaders and admins, and calls are off for every team
+// (team_ai.calls_on). Her voice, for talking inside the app later (P1229), is Kathrine: 11labs-Kathrine.
+export const CALLS_SHOWN = false
 export const VOICE_MODEL = 'claude-5.5-haiku'
 export const MAX_SECS = 300
 export const MAX_ASKS = 5

@@ -14,6 +14,7 @@ async function run(v, w, h, theme) {
   await p.addInitScript(t => { try { localStorage.setItem('ohvara-theme', t) } catch { /* */ } }, theme)
   await p.goto(`${base}/template/team?agency=house&tab=tracker`, { waitUntil: 'load' })
   await p.click('[data-athena-open]:visible', { timeout: 60000 }); await p.click('.at-tools button:has-text("Settings")')
+  if (!process.argv.includes('--shown')) { await p.waitForTimeout(1200); ok(`${n} no Phone calls in Settings`, !/phone call/i.test(await p.textContent('.at-prefs')) && !(await p.$('[data-athena-calls]'))); ok(`${n} no errors`, !errs.length, errs.join(' | ')); await p.close(); return }
   const S = '[data-athena-calls]'; await p.waitForSelector(S); await p.waitForTimeout(500)
   const fits = () => p.evaluate(s => { const b = document.querySelector('.tp-sheet-b'); return b.scrollWidth <= b.clientWidth && document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(`${s} button, ${s} a`)].every(e => e.scrollWidth <= e.clientWidth + 1) }, S)
   const see = () => p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'start' }), S).then(() => p.waitForTimeout(250))
