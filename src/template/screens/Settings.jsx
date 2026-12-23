@@ -26,6 +26,7 @@ import { PaymentIntakeCard } from '../PaymentIntake'
 import { DeedstonePhone } from '../DeedstonePhone'
 import { KinwardLineCard, TeamCard } from '../Team1120'
 import { StartTeamCard, TeamPaysCard } from '../Agency1131'
+import { TeamChoice } from '../TeamCards1232'
 import { useProducts } from '../useProducts'
 import { hoursLine } from '../liveTransfers1220'
 import { AppAbout } from '../../components/native/AppAbout'
@@ -256,6 +257,7 @@ export default function Settings() {
             {real && <TeamCard />}
             <TeamPaysCard />
             <StartTeamCard />
+            <TeamChoice />
             <div className="fx-billsum">
               <div><small>Lead spend a day</small><b className="tp-money">{money(dailyTotal(billing.spend))}</b></div>
               <div><small>Membership</small><b>{has('leads') ? planOf(billing).label : productsLabel(pickedOf(billing))}</b></div>

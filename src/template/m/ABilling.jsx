@@ -21,13 +21,13 @@ import { paths } from '../paths'
 import { useTeamPays, useAgency } from '../useAgency'
 import { useMyTeam } from '../useMyTeam'
 import { useTeamTab } from '../useTeamPage'
-import { useTeamJoin } from '../teamJoin1180'
+import { TeamCards } from '../TeamCards1232'
 import '../p1180.css'
 import { paysFor } from '../../lib/agency1131.js'
 import Billing from '../screens/Billing'
 import { GoLiveNote } from '../GoLive1135'
 import { aheadLine } from '../../lib/liveDay'
-import { CreditCard, Receipt, PhoneIncoming, PhoneOutgoing, ShieldCheck, Users, UserPlus, Upload } from 'lucide-react'
+import { CreditCard, Receipt, PhoneIncoming, PhoneOutgoing, ShieldCheck, Users, Upload } from 'lucide-react'
 import { useApp, SubPage, Row } from './AppKit'
 import '../bill1148.css'
 
@@ -110,7 +110,6 @@ function BillingSummary({ app, native }) {
   const dialHas = !!dsub || own
   const teamOn = teamTab.show || !!team || !!(real && myTeam?.team)
   const teamName = team || myTeam?.team?.name || (agency?.team && !agency.member ? agency.team.name : '') || ''
-  const join = useTeamJoin({ canPay: false })
   return (
     <SubPage big title="Billing" line={names} foot={foot}>
       <div className={`ma-paybar ma-rise${b.payment?.failed ? ' is-bad' : ''}`}>
@@ -202,16 +201,9 @@ function BillingSummary({ app, native }) {
             facts={[['Your team', teamName || '–'], ['You', teamTab.show ? (teamTab.kind === 'house' ? 'Team Leader' : 'Agency Owner') : 'On the team'], !(teamTab.show && teamTab.kind !== 'house') && ['Team fee', 'No team fee']]}
             actions={teamTab.show && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => app.openSub('team')}><Users size={16} aria-hidden="true" />Manage</button>} />
         ) : (
-          <PBan k="team" tone="butter" icon={Users} title="Team" on={false} line={join.line} chip={join.request && <span className="ma-tag">Request sent</span>}
-            actions={<Pair block>
-              {join.request
-                ? <button type="button" className="ma-pillbtn is-sm ma-press" disabled={join.busy} onClick={join.cancel} data-team-act="cancel">Cancel request</button>
-                : <button type="button" className="ma-pillbtn is-sm is-tone is-butter ma-press" disabled={join.busy} onClick={join.ask} data-team-act="join"><UserPlus size={16} aria-hidden="true" />Request to join our team</button>}
-              {!native && join.canStart && <button type="button" className="ma-pillbtn is-sm ma-press" onClick={() => full()} data-team-act="start">{join.startWord}</button>}
-            </Pair>}>
-            {join.savings}
-          </PBan>
+          <TeamCards phone canPay={false} onWeb={native ? null : () => full()} />
         )}
+        {teamTab.show && teamTab.kind !== 'house' && <TeamCards phone canPay={false} showBuild={false} />}
       </div>
 
       <p className="ma-cap is-out">Card</p>

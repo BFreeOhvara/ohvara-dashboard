@@ -4,7 +4,7 @@ import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, M
 import { TEAM, TEAM as api } from '../hooks/teamReal'
 import { connectVoice } from '../lib/voiceDevice'
 import { BOOK } from '../lib/priceBook'
-import { priceRows, ago, since, shownPhone, COACH, CALL_STATUS, ourTeam, applicantLine } from '../lib/team1120'
+import { priceRows, ago, since, shownPhone, COACH, CALL_STATUS, applicantLine } from '../lib/team1120'
 import { useMyTeam, useTeamLine as useLine } from './useMyTeam'
 import { Chip, Empty, Field, Seg, useNote, Avatar } from './kit'
 import { PhoneInput } from './PhoneInput'
@@ -30,17 +30,10 @@ function PriceTable({ prices }) {
   )
 }
 
-// Billing and Settings: "Join our team" for an agent on no team; "Team prices" for a team agent.
+// Billing and Settings: "Team prices" for a team agent, "You lead" for a leader. On no team: TeamCards1232.jsx.
 export function TeamCard() {
-  const { data: t, refresh } = useMyTeam()
-  const note = useNote()
-  const [busy, setBusy] = useState(false)
+  const { data: t } = useMyTeam()
   if (!t) return null
-  const run = async (fn, ok) => {
-    setBusy(true)
-    try { await fn(); await refresh(); note(ok) } catch (e) { note(e.message) }
-    setBusy(false)
-  }
   // P1131: agencies have their own cards (StartTeamCard for the owner, TeamPaysCard for his agents).
   if (t.team?.kind === 'agency') return null
   // P1156: our own team's Team Leader: he runs it (agency-owner tools on the Team page), pays our team prices, no team fee.
@@ -62,32 +55,7 @@ export function TeamCard() {
       </section>
     )
   }
-  if (t.leader || t.own_agency) return null
-  // P1155 (Brayden, Dec 11): an agent on no team can only ask to join our team. Agencies are joined from the owner's
-  // invite, never looked up here. Our team = Saint Imperial, else our oldest team (the server picks the same one).
-  const ours = ourTeam(t.teams)
-  const cancel = <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => run(api.cancelRequest, 'Request cancelled')}>Cancel request</button>
-  if (t.request && t.request.team_id !== ours?.id) {
-    return (
-      <section className="tm-card" aria-labelledby="tm-card-h" data-join="other">
-        <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Joining {t.request.team || 'a team'}</b><Chip tone="warn">Request sent</Chip></div>
-        <p className="tp-sub">Your request is with the team{'’'}s owner.</p>
-        <div className="tm-row">{cancel}</div>
-      </section>
-    )
-  }
-  if (!ours) return null
-  return (
-    <section className="tm-card" aria-labelledby="tm-card-h" data-join="ours">
-      <div className="tm-card-h"><Users size={18} aria-hidden="true" /><b id="tm-card-h" className="tp-grow">Join our team</b>{t.request && <Chip tone="warn">Request sent</Chip>}</div>
-      <p className="tp-sub">{t.request ? `Your request to join ${ours.name} is in. We’ll let you know once it’s approved.` : `Agents on ${ours.name} pay our team prices and get support from the team on their calls.`}</p>
-      <div className="tm-row">
-        {t.request
-          ? cancel
-          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => run(() => api.requestJoin(ours.id), 'Request sent')}><UserPlus size={16} aria-hidden="true" />Request to join</button>}
-      </div>
-    </section>
-  )
+  return null   // on no team: Join our team / Build your own team (TeamCards1232.jsx)
 }
 
 // Settings → Hours and calls (team agents): their own Kinward number, where missed calls go.

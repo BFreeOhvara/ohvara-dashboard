@@ -46,10 +46,7 @@ function ServicingDrop({ prices }) {
 
 export function StartTeamCard() {
   const { data: mine } = useMyTeam()
-  const { data: a, api, refresh, real } = useAgency()
-  const [open, setOpen] = useState(false)
-  const note = useNote()
-  const [busy, setBusy] = useState(false)
+  const { data: a } = useAgency()
   if (!a || a.member) return null
   if (isHouse(a.team)) return null                                     // P1156: our own Team Leader: no Start a team
   if (mine?.team && mine.team.kind !== 'agency') return null          // on our own team (TeamCard says so)
@@ -66,29 +63,7 @@ export function StartTeamCard() {
       </section>
     )
   }
-  const again = t && (t.status === 'ended' || t.status === 'pending')
-  const locked = t && (t.status === 'paused' || t.status === 'removed')
-  const retry = async () => {
-    setBusy(true)
-    try { await api.start({ name: t.name, npn: t.npn, size: t.size }); await refresh(); note(real ? 'Trying your card again' : 'Paid. You’re an Agency Owner. Sample only') } catch (e) { note(START_REFUSAL[e.code] || e.message) }
-    setBusy(false)
-  }
-  return (
-    <section className="tm-card ag-card" aria-labelledby="ag-start-h">
-      <div className="tm-card-h"><Building2 size={18} aria-hidden="true" /><b id="ag-start-h" className="tp-grow">{t ? t.name : 'Build your own team'}</b>
-        {t ? <Chip tone={STATUS[t.status][0]}>{STATUS[t.status][1]}</Chip> : <Chip tone="blue"><span className="tp-money">{money(a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents)}</span>/mo</Chip>}</div>
-      <p className="tp-sub">{t ? statusLine(t) : 'Run your own team on Ohvara. Invite your agents by email or text: everyone on your team, you included, gets agency prices, and you can pay for things for them, like the Dialer.'}</p>
-      {!t && <AgencyPrices prices={a.prices} />}
-      {!locked && (
-        <div className="tm-row">
-          {t?.status === 'pending'
-            ? <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={retry}><RotateCcw size={15} aria-hidden="true" />Try my card again</button>
-            : <button type="button" className="tp-primary fx-accent" onClick={() => setOpen(true)}><Building2 size={15} aria-hidden="true" />{again ? 'Start my team again' : 'Start a team'}</button>}
-        </div>
-      )}
-      <StartDrawer open={open} onClose={() => setOpen(false)} prev={t} card={a.card} price={a.prices?.plan_cents ?? AGENCY_PRICES.plan_cents} />
-    </section>
-  )
+  return null   // no team on: Join our team / Build your own team (TeamCards1232.jsx)
 }
 
 // P1180: also opened from Billing's Team banner ("Start your own team").

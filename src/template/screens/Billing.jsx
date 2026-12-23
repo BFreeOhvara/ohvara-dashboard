@@ -32,7 +32,7 @@ import { GoLiveNote } from '../GoLive1135'
 import { TeamCard } from '../Team1120'
 import { TeamPaysCard, TeamMoneyLines } from '../Agency1131'
 import { Banner, OnChip } from '../Products1180'
-import { useTeamJoin } from '../teamJoin1180'
+import { TeamCards } from '../TeamCards1232'
 import { useTeamTab } from '../useTeamPage'
 import '../team1159.css'
 import { useTeamPays, useAgency } from '../useAgency'
@@ -370,7 +370,6 @@ export default function Billing() {
   const owned = agency?.team && !agency.member ? agency.team : null
   const teamName = teamTab.show ? (myTeam?.team?.name || owned?.name || '') : team || myTeam?.team?.name || ''
   const teamRole = teamTab.show ? (teamTab.kind === 'house' ? 'Team Leader' : 'Agency Owner') : 'On the team'
-  const join = useTeamJoin()
   let i = 3
 
   return (
@@ -553,9 +552,10 @@ export default function Billing() {
               : <div className="b48-team-cards">{real && <TeamCard />}<TeamPaysCard /></div>}
           </Banner>
         ) : (
-          <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on={false} chip={join.chip} line={join.line} actions={join.actions}>{join.savings}</Banner>
+          <TeamCards />
         )}
-        {!teamOn && join.drawer}
+        {/* P1232: an Agency Owner still sees what joining ours takes (close their team first). Ours, or on a team = no card. */}
+        {teamTab.show && teamTab.kind !== 'house' && <TeamCards showBuild={false} />}
       </section>
       {leads && (
         <section className="fx-tile fx-s12 bl-results" id="results" style={{ '--i': i++ }} aria-label="Results">
