@@ -43,6 +43,11 @@ const athenaApi = db => ({
   prefs: p => rpc(db, 'team_ai_prefs_set', { p }),
   // admins: { on, cap (cents a month), cfg: { name, ... } }
   settings: p => rpc(db, 'team_ai_settings', { p }),
+  // P1228, her phone calls: the leader's own switch, days and time; admins: { on, cap (cents a month) }
+  calls: {
+    home: () => rpc(db, 'team_ai_calls_home'), set: p => rpc(db, 'team_ai_calls_set', { p }), admin: p => rpc(db, 'team_ai_calls_admin', { p }),
+    card: number => `${db.supabaseUrl || import.meta.env?.VITE_SUPABASE_URL}/functions/v1/team-ai?card=${encodeURIComponent(number)}`,
+  },
   // a check-in may arrive while the portal is open
   watch: f => {
     const w = globalThis.window

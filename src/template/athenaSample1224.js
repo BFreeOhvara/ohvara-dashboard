@@ -6,6 +6,7 @@ import { checkin, saidWords, applyAll, asksFor, askId, diffWords, hello, isDue, 
 import { named } from '../lib/athenaWho1224.js'
 import { runTool } from '../lib/athenaTools1224.js'
 import { answerPlan, second } from '../lib/athenaRun1224.js'
+import { vcard } from '../lib/athenaCall1228.js'
 
 const wait = (ms = 500) => new Promise(r => setTimeout(r, ms))
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -25,7 +26,8 @@ const person = pid => sampleTracker().people.find(p => p.id === pid)
 
 function start() {
   if (S) return
-  S = { cfg: withCfg(), prefs: withPrefs(), messages: [], asks: {}, actions: {}, todos: [], asked: {}, unconfirmed: { t18: true }, on: true, cap: 1000, spent: 214 }
+  S = { cfg: withCfg(), prefs: withPrefs(), messages: [], asks: {}, actions: {}, todos: [], asked: {}, unconfirmed: { t18: true }, on: true, cap: 1000, spent: 214,
+    calls: { team: true, cap: 2000, on: false, days: [1, 2, 3, 4, 5], at: 1020 } }
   const c = checkin(folk(), team(), { tz: tz() })
   const cards = c.asks.map(a => { const k = askId(a); S.asks[k] = { ...a, id: k, status: 'open' }; S.asked[k] = { status: 'open' }; return { type: 'ask', ask_id: k } })
   say('athena', `${hello(myName(), c.asks.length, new Date(), tz())}${c.more ? ` ${c.more} more can wait until tomorrow.` : ''}`, cards)
@@ -188,6 +190,17 @@ export const SAMPLE_ATHENA = {
   async todoDone(todo_id, on) { S.todos = S.todos.map(t => (t.id === todo_id ? { ...t, done: on } : t)); emit() },
   async prefs(patch) { await wait(150); S.prefs = withPrefs({ ...S.prefs, ...patch }); emit() },
   async settings(p) { start(); await wait(150); if (p.cfg?.name) S.cfg = withCfg({ ...S.cfg, name: p.cfg.name }); if ('on' in p) S.on = p.on; if (p.cap) S.cap = p.cap; emit() },
+  // her phone calls: the switch and the times work, nobody is ever called from the sample
+  calls: {
+    async home() {
+      start(); const c = S.calls; const admin = { on: c.team, cap: c.cap, spent: 312, leaders: c.on ? 2 : 1, number: '+15125550142' }
+      return c.team ? { admin, ready: true, on: c.on, new_cell: false, days: c.days, at: c.at, cell: '0118', number: admin.number, limit: false, last: c.on ? { at: new Date(Date.now() - 864e5).toISOString(), outcome: 'answered', direction: 'out' } : null,
+        words: `I agree that ${S.cfg.name}, an AI, may call my cell ending 0118 about my team's check-in, on the days and at the time I pick. I can stop it here or by telling ${S.cfg.name} to stop calling.` } : { admin, ready: false }
+    },
+    async set(p) { await wait(150); for (const k of ['on', 'days', 'at']) if (k in p) S.calls[k] = p[k]; return SAMPLE_ATHENA.calls.home() },
+    async admin(p) { await wait(150); if ('on' in p) S.calls.team = p.on; if (p.cap != null) S.calls.cap = p.cap; return { ok: true } },
+    card: (number, name) => `data:text/vcard;charset=utf-8,${encodeURIComponent(vcard(name, number))}`,
+  },
   // the Sunday evening message, on its own button in the sample
   async wrap() { start(); say('athena', `Here’s the week.\n${wrapUp(buildRows(folk(), sampleTracker().rules), sampleTracker().rules, new Date(), tz(), { this: 7897, last: 6240 }).join('\n')}`); emit() },
 }

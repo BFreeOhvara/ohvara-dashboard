@@ -10,6 +10,7 @@ import { addDays, firstOf, localParts, saidWords, whenWord, withPrefs } from '..
 import { leadName } from '../lib/athenaWho1224.js'
 import { paths } from './paths'
 import AthenaMark from './AthenaMark'
+import AthenaCalls from './AthenaCalls1228'
 import { useAthena, useAthenaUi, useRun, openAthena, closeAthena } from './useAthena1224'
 import './athena1224.css'
 
@@ -300,8 +301,9 @@ function Prefs({ a, d, busy, run }) {
         <Field label="until"><Select label="No pings until" value={p.quiet_to} onChange={quiet_to => set({ quiet_to })} search={false} options={HOURS} /></Field>
       </div>
       <p className="tp-sub">Exam results can ping on their own the same day. Everything else waits for the check-in.</p>
+      <AthenaCalls a={a} prefs={p} />
       <h3 className="at-h">What {a.name} can’t do</h3>
-      <p className="tp-sub">Text, call or post for you. See commissions, balances or client details. Remove someone or change a rule without your tap.</p>
+      <p className="tp-sub">Text, call or post for you, or call anyone but Team Leaders who asked for it. See commissions, balances or client details. Remove someone or change a rule without your tap.</p>
     </div>
   )
 }

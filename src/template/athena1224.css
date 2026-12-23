@@ -89,5 +89,8 @@
 .at-row b { display: block; font-size: 15px; font-weight: 600; color: var(--ov-hi); } .at-row small { font-size: 13px; color: var(--ov-mid); }
 .at-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .at-days .fx-pillbtn { padding: 0; justify-content: center; font-size: 13px; }
+.at-agree { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.at-card.at-line { flex-wrap: wrap; align-items: center; } .at-line b { display: block; font-size: 15px; color: var(--ov-hi); } .at-line small { font-size: 13px; color: var(--ov-mid); } .at-line .tp-grow { min-width: 180px; }
+.at-line-b { display: flex; flex-wrap: wrap; gap: 8px; } .at-line-b a { text-decoration: none; min-height: 38px; }
 .at-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 639px) { .tp-sheet:has(.at) { height: calc(100dvh - 24px - env(safe-area-inset-top, 0px)); max-height: none; } }

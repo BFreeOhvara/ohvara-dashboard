@@ -133,7 +133,7 @@ export function toChange(c, desk) {
 }
 
 // What was saved, told back to the AI: never empty, so she can't think it failed.
-const saved = (desk, r, p, changes = []) => {
+export const saved = (desk, r, p, changes = []) => {
   const words = [...diffWords(r.before, r.after, desk.leaders), ...changes.flatMap(c => (c.note ? [`Note: ${c.note}`] : c.confirm ? ['Still in'] : []))]
   if (words.length || !desk.cards.some(c => c.type === 'done' && c.person_id === p.id)) desk.cards.push({ type: 'done', action_id: r.id, person_id: p.id, name: fullOf(p), words: words.length ? words : ['Already on file'] })
   desk.people = desk.people.map(x => (x.id === p.id ? { ...r.after, ...(x.call ? { call: x.call } : {}), ...(x.leads ? { leads: x.leads } : {}) } : x))

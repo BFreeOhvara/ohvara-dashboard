@@ -14,7 +14,7 @@ export async function handle(body, { me, rpc, admin, call, log = () => {}, now =
   throw Object.assign(new Error('Unknown action'), { shown: true })
 }
 
-function deskFor({ t, s, me, rpc, now, msg = null }) {
+export function deskFor({ t, s, me, rpc, now, msg = null }) {
   const cfg = withCfg(s.cfg)
   return {
     people: named(t.people, t.leaders, cfg), rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, text: '', history: s.history || [], asks: s.asks || [], cards: [], touched: new Set(),
@@ -38,7 +38,7 @@ function deskFor({ t, s, me, rpc, now, msg = null }) {
 function keep(t, p) { t.people = t.people.some(x => x.id === p.id) ? t.people.map(x => (x.id === p.id ? p : x)) : [...t.people, p]; return p }
 
 // What comes next about someone goes to the other leaders too, quietly (no ping). Never in the way of the leader's own card.
-async function share({ admin, log }, { team_id, leaders, people, me, cards, next }) {
+export async function share({ admin, log }, { team_id, leaders, people, me, cards, next }) {
   if (!next.length) return
   const who = leadName((leaders || []).find(l => l.id === me)?.name, leaders, people)
   const text = cards.filter(c => c.type === 'done').map(c => `${who} on ${c.name}: ${c.words.join(', ')}.`).join('\n')
@@ -136,8 +136,8 @@ async function answer(body, { me, rpc, admin, log, now }) {
   return { ok: true }
 }
 
-// The ten-minute run. One team's trouble never stops the next one's.
-export async function tick({ admin, log = () => {}, now = new Date() }) {
+// The ten-minute run. One team's trouble never stops the next one's. calls: P1228, the phone calls that are due (calls.js).
+export async function tick({ admin, log = () => {}, now = new Date(), calls = null }) {
   const n = { posts: 0, closed: 0, unconfirmed: 0, reminders: 0, failed: 0 }
   for (const t of await admin('team_ai_tick_data')) {
     try {
@@ -148,5 +148,7 @@ export async function tick({ admin, log = () => {}, now = new Date() }) {
       for (const d of plan.todos) if (await admin('team_ai_todo_pinged', { p_id: d.id })) { await admin('team_ai_post', { p: { team_id: t.team_id, ...d.post } }); n.reminders++ }
     } catch (e) { n.failed++; log('[team-ai] tick', t.team_id, e?.raw || e?.message) }
   }
+  // the written check-in is out: now whoever asked for a call
+  if (calls) try { n.calls = await calls() } catch (e) { n.failed++; log('[team-ai] calls', e?.raw || e?.message) }
   return n
 }
