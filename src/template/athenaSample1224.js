@@ -31,7 +31,7 @@ function start() {
     calls: { team: true, cap: 2000, on: false, days: [1, 2, 3, 4, 5], at: 1020 } }
   const c = checkin(folk(), team(), { tz: tz() })
   // P1233: the questions are in the bell and on the person's page, not in her chat
-  const put = (a, status = 'open') => { const k = askId(a); S.asks[k] = { ...noteAsk(a), id: k, status }; S.asked[k] = { status } }
+  const put = (a, status = 'open') => { const k = askId(a); S.asks[k] = { ...noteAsk(a, S.cfg), id: k, status }; S.asked[k] = { status } }
   c.asks.filter(worthAsking).forEach(a => put(a))
   // one that nobody answered for two days: off the bell, marked on the person
   const quiet = person('t18') && asksFor(folk().find(p => p.id === 't18'), team().rules, S.cfg, new Date(), tz()).find(worthAsking)
@@ -79,7 +79,7 @@ function follow(pid) {
   const p = person(pid)
   if (!p) return []
   return asksFor(p, team().rules, S.cfg, new Date(), tz()).filter(a => /^(after|retake|eterna)/.test(a.key) && isDue(a, S.asked, localParts(new Date(), tz()).day))
-    .forEach(a => { const k = askId(a); S.asks[k] = { ...noteAsk(a), id: k, status: 'open' }; S.asked[k] = { status: 'open' } })
+    .forEach(a => { const k = askId(a); S.asks[k] = { ...noteAsk(a, S.cfg), id: k, status: 'open' }; S.asked[k] = { status: 'open' } })
 }
 
 // The sample's reading of a line. Returns her words; the cards come from the tools.

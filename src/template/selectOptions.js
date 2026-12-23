@@ -1,4 +1,6 @@
 import { US_STATES } from '../lib/usStates.js'
+import { dayDate } from '../lib/tracker1223.js'
+import { addDays, localParts } from '../lib/athena1224.js'
 
 // P847 — option lists for the DayTimeSelect (Select.jsx): the next days and the half hours in the team's day.
 const pad = x => String(x).padStart(2, '0')
@@ -38,3 +40,6 @@ export function typeAheadIndex(rows, text, from = -1) {
 
 // P868 — StateSelect's options: the 50 states plus DC, A–Z by name, the code underneath.
 export const STATE_OPTIONS = US_STATES.map(s => ({ value: s.code, label: s.name, sub: s.code })).sort((a, b) => a.label.localeCompare(b.label))
+
+// P1224/P1233: the day an answer needs, ahead (an exam that’s booked) or back (when it happened).
+export const pickDays = ahead => { const t = localParts().day; return Array.from({ length: ahead ? 90 : 45 }, (_, i) => { const v = addDays(t, ahead ? i : -i); return { value: v, label: i === 0 ? 'Today' : i === 1 ? (ahead ? 'Tomorrow' : 'Yesterday') : dayDate(v) } }) }

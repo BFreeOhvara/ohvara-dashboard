@@ -27,10 +27,44 @@ const short = s => { let h = 5381; for (const x of s) h = ((h * 33) ^ x.codePoin
 // Things the Tracker knows by itself, so nobody is asked: the day before an exam, the first day, days with no sale.
 const KNOWN = /^(luck|day1|quiet):/
 export const worthAsking = a => !KNOWN.test(a.key)
-// The question as the bell shows it: plain answers, and always a "Not sure" (asks again tomorrow, open for the others).
-export function noteAsk(a) {
-  const answers = (a.answers || []).map(x => (x.id === 'failed' ? { ...x, label: 'Didn’t pass' } : x))
-  return { ...a, answers: answers.some(x => x.unsure) ? answers : [...answers, { id: 'unsure', label: 'Not sure', again: 1, unsure: true }] }
+// The question as the bell shows it (Brayden, Dec 22: "too many buttons"): one thing per question, the two likely answers
+// first, and always a "Not sure" (asks again tomorrow, open for the others).
+export function noteAsk(a, cfg) {
+  const f = a.person_id ? nm(a) : ''; const kind = a.key.split(':')[0]
+  let text = a.text; let answers = (a.answers || []).map(x => (x.id === 'failed' ? { ...x, label: 'Didn’t pass' } : x.unsure ? { ...x, id: 'unsure', label: 'Not sure' } : x))
+  const has = id => answers.some(x => x.id === id)
+  if (kind === 'cutoff') text = text.replace('Remove, or a real blocker?', 'Is it booked, or is there a real blocker?')
+  if (kind === 'week') { text = `Is ${poss(f)} exam booked yet?`; answers = [{ ...answers[0], label: 'Booked' }, ...(has('not_yet') ? [] : [{ id: 'not_yet', label: 'Not yet', again: 2 }]), ...answers.slice(1).map(x => (/^pct\d+$/.test(x.id) ? { ...x, label: `${x.id.slice(3)}% through the course` } : x))] }
+  if (kind === 'noexamdate' && !has('not_yet')) answers = [answers[0], { id: 'not_yet', label: 'No day yet', again: 2 }, ...answers.slice(1)]
+  if (kind === 'blocker') answers = [...answers.filter(x => ['still', 'clear'].includes(x.id)), ...answers.filter(x => !['still', 'clear'].includes(x.id))]
+  if (kind === 'carriers' && !has('none')) answers = [{ id: 'none', label: 'Nothing new', again: withCfg(cfg).carrier_every }, ...answers]
+  return { ...a, text, answers: answers.some(x => x.unsure) ? answers : [...answers, { id: 'unsure', label: 'Not sure', again: 1, unsure: true }] }
+}
+// The two likely answers are buttons, the rest waits under "Something else": Remove last, and never a button unless it is
+// one of the only two answers. ticks = things to mark, one row each (carriers, "which are done?", who came to training).
+export function askParts(q) {
+  const all = q.answers || []; const tick = x => q.multi && !x.again && x.id !== 'nobody'
+  const ticks = q.rows || all.filter(tick); const free = all.filter(x => !x.unsure && !tick(x)); const rose = x => x.tone === 'rose'
+  const main = [...free.filter(x => !rose(x)), ...free.filter(rose)].slice(0, 2); const left = all.filter(x => !main.includes(x) && !tick(x))
+  return { main, ticks: q.multi ? ticks : [], rest: [...left.filter(x => !x.unsure && !rose(x)), ...left.filter(x => x.unsure), ...left.filter(rose)] }
+}
+// A question that isn't open is one line: who and what about.
+export function askLine(q) {
+  if (!q.person_id) return q.text
+  const f = nm(q); const kind = String(q.key || '').split('|').pop().split(':')[0]; const left = /^(\d+ days?) left/.exec(q.text)?.[1]
+  const say = {
+    retake: `${f} needs a retake day`, nostart: `${f} has no course start day`, blocker: `Is ${f} still stuck?`, cutoff: `${f} is past the cutoff`,
+    warn: left ? `${f} has ${left} until the cutoff` : `${f} is close to the cutoff`, week: `Is ${poss(f)} exam booked yet?`, start: `Did ${f} start the course?`, noexamdate: `${f} has no exam day yet`,
+    result: `Did ${f} pass?`, after: `${f} passed. What’s done since?`, prints: `Did ${f} get fingerprinted?`, npn: `Is ${poss(f)} NPN in?`, eterna: `Is ${f} onboarded in Eterna?`,
+    carriers: q.rows?.length === 1 ? `${f} is waiting on ${q.rows[0].label}` : `${f} is waiting on ${q.rows?.length || 'some'} carriers`, nocarriers: `${f} has no carriers on file`, file: `Two answers on a carrier for ${f}`,
+    orient: `Is ${f} registered for orientation?`, mocks: `Did ${f} pass the mock calls?`, still: `Is ${f} still in?`,
+  }
+  return say[kind] || q.text
+}
+// Which question is open: the one picked, or, when that one is answered, the one that took its place.
+export function openAt(list, was) {
+  const at = list.findIndex(q => q.id === was?.id); if (at >= 0) return { id: list[at].id, at }
+  const n = list[was?.at ?? 0] ? was?.at ?? 0 : 0; return list.length ? { id: list[n].id, at: n } : null
 }
 // The database hands an object back with its keys in another order: compare what's in it.
 const flat = v => (Array.isArray(v) ? `[${v.map(flat).join()}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => `${k}:${flat(v[k])}`).join()}}` : JSON.stringify(v ?? null))
@@ -108,7 +142,7 @@ export function notePlan(t0, live, now = new Date()) {
   const owner = t0.leaders.find(l => l.id === t0.owner) || t0.leaders[0]
   for (const a of live.filter(a => ['open', 'unconfirmed'].includes(a.status) && a.person_id && byId.get(a.person_id))) {
     const fresh = asksFor(byId.get(a.person_id), t0.rules, c, now, owner.tz).find(x => x.key === a.ask.key)
-    if (fresh && flat(noteAsk(fresh)) !== flat(a.ask)) out.retext.push({ key: a.key, ask: noteAsk(fresh) })
+    if (fresh && flat(noteAsk(fresh, c)) !== flat(a.ask)) out.retext.push({ key: a.key, ask: noteAsk(fresh, c) })
   }
   for (const l of t0.leaders) {
     const p = withPrefs(l.prefs); const L = localParts(now, l.tz); const told = l.told || {}; const mute = new Set(l.muted || [])
@@ -121,12 +155,12 @@ export function notePlan(t0, live, now = new Date()) {
     const mine = a => a.unsure?.[l.id] !== L.day   // "Not sure" is that leader's answer for today
     const due = a => {
       if (!worthAsking(a)) { const r = rows.get(askId(a)); return !!r && open(r) && mine(r) }   // asked before this went live: kept, not started
-      if (recruitFirst(a, c)) { if (!held.has(askId(a)) && !rows.has(askId(a))) { held.add(askId(a)); out.hold.push({ key: askId(a), ask: noteAsk(a) }) } return false }
+      if (recruitFirst(a, c)) { if (!held.has(askId(a)) && !rows.has(askId(a))) { held.add(askId(a)); out.hold.push({ key: askId(a), ask: noteAsk(a, c) }) } return false }
       const r = rows.get(askId(a)); if (!r) return true
       if (r.status === 'snoozed') return !r.next || r.next <= L.day
       return open(r) && mine(r)
     }
-    const ask = a => { post.asks.push({ key: askId(a), ask: noteAsk(a) }) }
+    const ask = a => { post.asks.push({ key: askId(a), ask: noteAsk(a, c) }) }
     const isNew = a => { const r = rows.get(askId(a)); return !r?.shown?.[l.id] || r.status === 'snoozed' }
     const push = (type, title, detail, link, key, x = {}) => post.notes.push({ type, title, detail, link, key, keys: [key], push: false, ...x })
 

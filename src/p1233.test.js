@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { tickPlan } from './lib/athenaRun1224.js'
-import { addDays, localParts } from './lib/athena1224.js'
-import { notePlan, noteAsk, bellAsks, asksOf, countdowns, newsText, NOTE } from './lib/trackerNotes1233.js'
+import { addDays, asksFor, localParts } from './lib/athena1224.js'
+import { askLine, askParts, openAt, notePlan, noteAsk, bellAsks, asksOf, countdowns, newsText, NOTE } from './lib/trackerNotes1233.js'
 import { handle } from '../supabase/functions/team-ai/core.js'
 import { bench } from '../scripts/athenaBench1224.mjs'
 import { ROLE_TYPES, sampleSettings, TYPE_INFO } from './lib/notifications.js'
@@ -14,6 +14,7 @@ const iso = (n, now = NOW) => new Date(now.getTime() - n * 864e5).toISOString()
 const P = (id, name, step, x = {}) => ({ id, name, step, step_at: iso(3), step_dates: {}, handler: null, carriers: [], done: {}, dates: {}, training: [], out: null, blocker: null, course_pct: null, sales: null, stats: null, confirmed_at: iso(1), ...x })
 const L = (id, name, x = {}) => ({ id, name, tz: CT, prefs: {}, checked_on: null, wrapped_on: '2026-12-22', told: {}, muted: [], ...x })
 const day = n => addDays('2026-12-22', n)
+const flatKeys = q => JSON.stringify([q.text, q.answers])
 
 // A small stand-in for the database: runs the tick, keeps the questions and what each leader was told.
 function world(people, leaders, x = {}) {
@@ -183,7 +184,29 @@ test('the bell and the person page', () => {
   const home = { on: true, asks: [{ id: '1', person_id: 'p', status: 'open', urgent: 3 }, { id: '2', person_id: 'p', status: 'open', urgent: 0 }, { id: '3', person_id: 'p', status: 'unconfirmed', urgent: 1 }, { id: '4', person_id: 'p', status: 'answered', said: 'Passed', by: 'Roos', said_at: iso(0) }] }
   assert.deepEqual(bellAsks(home).needs.map(a => a.id), ['2', '1']); assert.deepEqual(bellAsks(home).done.map(a => a.id), ['4'])
   assert.deepEqual(asksOf(home, 'p').map(a => a.id), ['2', '3', '1']); assert.deepEqual(bellAsks({ on: false }), { needs: [], done: [] })
-  assert.equal(noteAsk({ answers: [{ id: 'x', label: 'Not sure yet', unsure: true }] }).answers.length, 1)
+  assert.equal(noteAsk({ key: 'x', answers: [{ id: 'x', label: 'Not sure yet', unsure: true }] }).answers.length, 1)
+})
+
+test('two likely answers, the rest under "Something else"; carriers are rows with one "Nothing new"', () => {
+  const ask = p => noteAsk(asksFor(p, {}, {}, NOW, CT)[0], {}); const ids = a => a.map(x => x.id); const parts = p => { const x = askParts(ask(p)); return [ids(x.main), ids(x.rest)] }
+  assert.deepEqual(parts(P('a', 'Marcus R', 'exam', { dates: { exam_at: day(-1) } })), [['passed', 'failed'], ['no_show', 'moved', 'unsure']])
+  const cut = P('a', 'Tasha R', 'studying', { dates: { course_start: day(-16) } })
+  assert.deepEqual(parts(cut), [['booked', 'blocker'], ['not_yet', 'unsure', 'remove']]); assert.equal(askLine(ask(cut)), 'Tasha is past the cutoff')
+  assert.deepEqual(parts(P('a', 'Devon R', 'studying', { dates: { course_start: day(-8) } })), [['booked', 'not_yet'], ['pct25', 'pct50', 'pct75', 'pct100', 'unsure']])
+  assert.deepEqual(parts(P('a', 'Eve R', 'exam')), [['booked', 'not_yet'], ['unsure']])
+  const car = ask(P('a', 'Owen R', 'contracting', { carriers: [{ name: 'TransAmerica', status: 'Sent to Carrier', at: day(-16) }] })); const c = askParts(car)
+  assert.deepEqual([ids(c.main), ids(c.rest)], [['none'], ['unsure']]); assert.ok(c.ticks.length > 1); assert.equal(`${c.ticks[0].label}, ${c.ticks[0].note}`, 'TransAmerica, 16 days'); assert.equal(c.ticks[1].note, 'nothing on file')
+  assert.equal(askParts(noteAsk({ ...car, answers: [], rows: car.rows.slice(0, 1) }, {})).main[0].label, 'Nothing new')
+  // every kind of question: never more than two buttons, nothing lost, never a solo Remove, always a "Not sure"
+  const kinds = [cut, P('a', 'A B', 'passed'), P('a', 'A B', 'studying'), P('a', 'A B', 'academy', { step_at: iso(9), confirmed_at: iso(9) }), P('a', 'A B', 'studying', { blocker: { note: 'x', at: day(-9) }, dates: { course_start: day(-20) } })]
+  for (const p of kinds) { const q = ask(p); const x = askParts(q); assert.ok(x.main.length && x.main.length <= 2); assert.notEqual(x.main[0].id, 'remove'); assert.ok(x.rest.some(y => y.unsure)); assert.equal(new Set([...x.main, ...x.rest, ...x.ticks]).size, q.answers.length + (q.rows?.length || 0)); assert.equal(flatKeys(noteAsk(q, {})), flatKeys(q), 'saying it twice changes nothing') }
+})
+
+test('one question open: answering it opens the next, the last one goes back to the top', () => {
+  const L = ids => ids.map(id => ({ id }))
+  assert.deepEqual(openAt(L(['a', 'b', 'c']), null), { id: 'a', at: 0 }); assert.deepEqual(openAt(L(['b', 'c']), { id: 'a', at: 0 }), { id: 'b', at: 0 })
+  assert.deepEqual(openAt(L(['a', 'c']), { id: 'b', at: 1 }), { id: 'c', at: 1 }); assert.deepEqual(openAt(L(['a', 'b']), { id: 'c', at: 2 }), { id: 'a', at: 0 })
+  assert.deepEqual(openAt(L(['new', 'a', 'b']), { id: 'a', at: 0 }), { id: 'a', at: 1 }, 'a new one on top doesn’t close what you are answering'); assert.equal(openAt([], { id: 'a', at: 0 }), null)
 })
 
 test('settings: the questions can’t be muted, the news can', () => {

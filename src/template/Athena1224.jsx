@@ -3,10 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, Check, CalendarClock, ChevronRight, ListTodo, MessageSquare, RotateCcw, Settings, Copy } from 'lucide-react'
 import { Drawer, Field, Switch, useNote } from './kit'
 import { Select } from './Select'
-import { timeOptions } from './selectOptions'
+import { pickDays, timeOptions } from './selectOptions'
 
 import { dayDate } from '../lib/tracker1223.js'
-import { addDays, firstOf, localParts, saidWords, whenWord, withPrefs } from '../lib/athena1224.js'
+import { firstOf, localParts, saidWords, whenWord, withPrefs } from '../lib/athena1224.js'
 import { leadName } from '../lib/athenaWho1224.js'
 import { paths } from './paths'
 import AthenaMark from './AthenaMark'
@@ -206,10 +206,7 @@ export function DraftCard({ c, phone }) {
 }
 
 // One question. A tap answers it; an answer with a day opens the day picker; several ticks are saved together.
-const pickDays = ahead => { const t = localParts().day; return Array.from({ length: ahead ? 90 : 45 }, (_, i) => { const v = addDays(t, ahead ? i : -i); return { value: v, label: i === 0 ? 'Today' : i === 1 ? (ahead ? 'Tomorrow' : 'Yesterday') : dayDate(v) } }) }
-// few (P1233, the bell): the first two answers and "Something else" for the rest.
-export function Ask({ q, d, api, busy, run, openPerson, few = false }) {
-  const [more, setMore] = useState(false)
+function Ask({ q, d, api, busy, run, openPerson }) {
   const [edit, setEdit] = useState(null) // the answer being changed
   const [on, setOn] = useState({}) // multi: { id: date | true }
   const [ask, setAsk] = useState(null) // the answer waiting for a day or a line
@@ -246,7 +243,6 @@ export function Ask({ q, d, api, busy, run, openPerson, few = false }) {
     go([{ id: ask.id, ...(ask.date ? { date } : {}) }], ask.words ? { text: words } : {})
   }
   const picked = Object.keys(on)
-  const short = few && !more && !q.rows && !q.multi && edit == null && q.answers.length > 3
   const pick = (id, is) => setOn(o => { const n = { ...o }; if (n[id] === is) delete n[id]; else n[id] = is; return n })
   return (
     <div className="at-ask" data-ask={q.id} data-status="open">
@@ -255,9 +251,8 @@ export function Ask({ q, d, api, busy, run, openPerson, few = false }) {
         <li key={r.id} role="group" aria-label={r.label}><span><b>{r.label}</b>{r.note && <small>{r.note}</small>}</span>
           <div className="at-seg">{q.choices.map(c => <button key={c.id} type="button" className={`fx-pillbtn${on[r.id] === c.id ? ' is-on' : ''}`} aria-pressed={on[r.id] === c.id} disabled={wait} onClick={() => pick(r.id, c.id)} data-pick={`${r.id}:${c.id}`}>{c.label}</button>)}</div></li>))}</ul>}
       {(q.answers.length > 0 || edit != null) && <div className="at-ans">
-        {(short ? q.answers.slice(0, 2) : q.answers).filter(() => !q.rows || !picked.length).map(a => <button key={a.id} type="button" className={`${a.tone === 'rose' ? 'tp-btn tp-danger' : 'fx-pillbtn'}${on[a.id] || ask?.id === a.id ? ' is-on' : ''}`} aria-pressed={q.multi && !a.again && a.id !== 'nobody' ? !!on[a.id] : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>
+        {q.answers.filter(() => !q.rows || !picked.length).map(a => <button key={a.id} type="button" className={`${a.tone === 'rose' ? 'tp-btn tp-danger' : 'fx-pillbtn'}${on[a.id] || ask?.id === a.id ? ' is-on' : ''}`} aria-pressed={q.multi && !a.again && a.id !== 'nobody' ? !!on[a.id] : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>
           {on[a.id] && <Check size={14} aria-hidden="true" />}{a.label}{typeof on[a.id] === 'string' ? `, ${dayDate(on[a.id])}` : ''}</button>)}
-        {short && <button type="button" className="fx-pillbtn" disabled={wait} onClick={() => setMore(true)} data-more>Something else</button>}
         {edit != null && <button type="button" className="at-name at-change" disabled={wait} onClick={() => { setEdit(null); setOn({}); setAsk(null) }}>Never mind</button>}
       </div>}
       {ask && (

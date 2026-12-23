@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, CircleHelp, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, CircleHelp } from 'lucide-react'
 import { Field, useNote } from './kit'
 import { Select } from './Select'
-import { Ask, DraftCard } from './Athena1224'
+import { pickDays, timeOptions } from './selectOptions'
+import { DraftCard } from './Athena1224'
 import { dayDate } from '../lib/tracker1223.js'
-import { saidWords, withPrefs } from '../lib/athena1224.js'
+import { firstOf, saidWords, withPrefs } from '../lib/athena1224.js'
 import { leadName } from '../lib/athenaWho1224.js'
+import { askLine, askParts, openAt } from '../lib/trackerNotes1233.js'
 import { timeLabel } from '../lib/notifications'
 import { paths } from './paths'
 import { useTrackerAsks } from './useTrackerAsks1233'
@@ -14,13 +16,70 @@ import './trackerAsks1233.css'
 
 // P1233 (Brayden, Dec 22) — "did Marcus pass?" is a notification with its answers on it, for Team Leaders. The bell shows
 // what needs an answer on top; an answered one shrinks to a line with Undo; the person's Tracker page asks the same.
+// One question is open at a time, with its two likely answers; the rest are one line each ("too many buttons").
 // The questions and their wording: lib/athena1224.js. What gets asked and when: lib/trackerNotes1233.js.
 
 const SHOW = 5
 const askText = q => (q.waiting?.mine ? q.waiting.title : q.text)
+const Btn = ({ on, bad, ...x }) => <button type="button" className={`tn-btn${on ? ' is-on' : ''}${bad ? ' is-bad' : ''}`} {...x} />
+const dayWord = x => (typeof x === 'string' ? dayDate(x.slice(0, 10)) : 'Done')
 
-// One question. few = the bell: the first two answers and "Something else"; the person's page shows them all.
-function One({ t, q, few, openPerson }) {
+// The day, the time or the line an answer needs.
+function Detail({ a, wait, onSave }) {
+  const [day, setDay] = useState(''); const [time, setTime] = useState(''); const [words, setWords] = useState('')
+  return (
+    <form className="tn-detail" onSubmit={e => { e.preventDefault(); onSave(a.date ? { date: time ? `${day}T${time}` : day } : { text: words }) }}>
+      {a.date ? <>
+        <Select label={a.ahead ? 'What day?' : 'Which day?'} value={day} placeholder="Pick a day" onChange={setDay} search={false} options={pickDays(a.ahead)} />
+        {a.time && <Select label="What time?" value={time} placeholder="Time, if you know it" onChange={setTime} search={false} options={timeOptions(7, 20, 30)} />}
+      </> : <input className="tp-input" value={words} onChange={e => setWords(e.target.value)} placeholder={a.words} aria-label={a.words} maxLength={a.as === 'blocker' ? 120 : 300} />}
+      <button type="submit" className="tn-btn is-save" disabled={wait || (a.date ? !day : !words.trim())}>Save</button>
+    </form>
+  )
+}
+
+// One open question. Two answers are buttons; "Something else" opens the rest as plain rows. Several things to mark
+// (carriers, "which are done?", who came to training) are rows too: a tap shows the choices or ticks it, then Save.
+function Question({ q, d, api, wait, run, openPerson }) {
+  const [more, setMore] = useState(false)
+  const [ask, setAsk] = useState(null) // the answer waiting for a day or a line
+  const [row, setRow] = useState(null) // the carrier whose choices are showing
+  const [on, setOn] = useState({}) // { id: choice | day | true }
+  const { main, ticks, rest } = askParts(q); const picked = Object.keys(on)
+  const go = (picks, x) => run(`ask:${q.id}`, () => api.answer(q.id, picks, x || {})).then(ok => { if (ok) { setOn({}); setAsk(null); setRow(null); setMore(false) } })
+  const drop = id => setOn(o => { const n = { ...o }; delete n[id]; return n })
+  const tap = a => (a.date || a.words ? setAsk(ask?.id === a.id ? null : a) : go([{ id: a.id }]))
+  const tick = a => { if (on[a.id]) { drop(a.id); return } if (a.date) { setAsk(ask?.id === a.id ? null : a); return } setOn(o => ({ ...o, [a.id]: true })) }
+  const save = x => { if (ticks.some(t => t.id === ask.id)) { setOn(o => ({ ...o, [ask.id]: x.date })); setAsk(null) } else go([{ id: ask.id, ...(x.date ? { date: x.date } : {}) }], x.text ? { text: x.text } : {}) }
+  const saveAll = () => go(picked.map(id => ({ id, ...(q.rows ? { is: on[id] } : typeof on[id] === 'string' ? { date: on[id] } : {}) })))
+  const nm = q.call || firstOf(q.name || ''); const at = q.person_id && nm ? q.text.indexOf(nm) : -1
+  // who is on it, so everyone can see whose question it probably is
+  const p = q.person_id && d.people.find(x => x.id === q.person_id); const lead = p && d.leaders.find(l => l.id === p.handler)
+  const detail = ask && <Detail key={ask.id} a={ask} wait={wait} onSave={save} />
+  return (
+    <div className="tn-ask" data-ask={q.id} data-status="open">
+      <div>
+        <p className="at-q">{at < 0 || !openPerson ? q.text : <>{q.text.slice(0, at)}<button type="button" className="at-name" onClick={() => openPerson(q.person_id)}>{nm}</button>{q.text.slice(at + nm.length)}</>}</p>
+        {p && d.leaders.length > 1 && <small className="at-hand">{!lead ? `Nobody is handling ${nm} yet` : lead.id === d.me ? `You’re handling ${nm}` : `${leadName(lead.name, d.leaders, d.people)} is handling ${nm}`}</small>}
+      </div>
+      {ticks.length > 0 && <ul className="tn-rows">{ticks.map(r => (
+        <li key={r.id}>
+          {q.rows ? <button type="button" className="tn-row" aria-expanded={row === r.id} disabled={wait} onClick={() => setRow(row === r.id ? null : r.id)} data-row={r.id}><span><b>{r.label}</b>{r.note && `, ${r.note}`}</span>{on[r.id] && <em>{q.choices.find(c => c.id === on[r.id])?.label}</em>}<ChevronDown size={16} aria-hidden="true" /></button>
+            : <button type="button" className="tn-row" aria-pressed={!!on[r.id]} disabled={wait} onClick={() => tick(r)} data-answer={r.id}><span><b>{r.label}</b></span>{on[r.id] && <em>{dayWord(on[r.id])}</em>}<i className="tn-tick" aria-hidden="true">{on[r.id] && <Check size={13} />}</i></button>}
+          {q.rows && row === r.id && <div className="tn-choices" role="group" aria-label={r.label}>{q.choices.map(c => <Btn key={c.id} on={on[r.id] === c.id} aria-pressed={on[r.id] === c.id} disabled={wait} onClick={() => { if (on[r.id] === c.id) drop(r.id); else setOn(o => ({ ...o, [r.id]: c.id })); setRow(null) }} data-pick={`${r.id}:${c.id}`}>{c.label}</Btn>)}</div>}
+          {ask?.id === r.id && detail}
+        </li>))}</ul>}
+      {picked.length > 0 ? <button type="button" className="tn-btn is-save" disabled={wait} onClick={saveAll} data-save>Save {picked.length}</button> : <>
+        {main.length > 0 && <div className="tn-two">{main.map(a => <Btn key={a.id} on={ask?.id === a.id} bad={a.tone === 'rose'} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>{a.label}</Btn>)}</div>}
+        {ask && main.some(a => a.id === ask.id) && detail}
+        {rest.length > 0 && <button type="button" className="tn-else" aria-expanded={more} disabled={wait} onClick={() => { setMore(!more); setAsk(null) }} data-more>Something else<ChevronDown size={15} aria-hidden="true" /></button>}
+        {more && <ul className="tn-rows">{rest.map(a => <li key={a.id}><button type="button" className={`tn-row${a.tone === 'rose' ? ' is-bad' : ''}`} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}><span>{a.id === 'remove' ? 'Remove from the team…' : a.label}</span></button>{ask?.id === a.id && detail}</li>)}</ul>}
+      </>}
+    </div>
+  )
+}
+
+function One({ t, q, openPerson }) {
   const note = useNote()
   const run = useCallback((k, fn) => t.run(k, fn, note), [t, note])
   const clash = t.back[q.id]?.cards?.find(c => c.type === 'clash'); const draft = t.back[q.id]?.cards?.find(c => c.type === 'draft')
@@ -28,23 +87,33 @@ function One({ t, q, few, openPerson }) {
   if (clash && q.said === clash.was) {
     const go = x => run(`ask:${q.id}`, () => t.api.answer(q.id, clash.picks, x))
     return (
-      <div className="at-ask" data-ask={q.id} data-card="clash"><p className="at-q">{t.back[q.id].text}</p>
-        <div className="at-ans">
-          <button type="button" className="fx-pillbtn" disabled={wait} onClick={() => go({ keep: true })} data-keep>{clash.by === 'You' ? 'Before' : clash.by}: {clash.theirs}</button>
-          <button type="button" className="fx-pillbtn" disabled={wait} onClick={() => go({ instead: clash.was, text: clash.text })} data-mine>{clash.by === 'You' ? 'Now' : 'Me'}: {clash.mine}</button>
+      <div className="tn-ask" data-ask={q.id} data-card="clash"><p className="at-q">{t.back[q.id].text}</p>
+        <div className="tn-two">
+          <Btn disabled={wait} onClick={() => go({ keep: true })} data-keep>{clash.by === 'You' ? 'Before' : clash.by}: {clash.theirs}</Btn>
+          <Btn disabled={wait} onClick={() => go({ instead: clash.was, text: clash.text })} data-mine>{clash.by === 'You' ? 'Now' : 'Me'}: {clash.mine}</Btn>
         </div></div>
     )
   }
-  if (draft) return <div className="at-ask"><DraftCard c={draft} phone={t.home.people.find(p => p.id === draft.person_id)?.phone} /><button type="button" className="at-name at-change" onClick={() => t.drop(q.id)}>Done</button></div>
+  if (draft) return <div className="tn-ask"><DraftCard c={draft} phone={t.home.people.find(p => p.id === draft.person_id)?.phone} /><button type="button" className="at-name at-change" onClick={() => t.drop(q.id)}>Done</button></div>
   // taking somebody off is never one tap
   if (q.waiting?.mine) return (
-    <div className="at-ask" data-ask={q.id} data-card="confirm"><div><p className="at-q">{q.waiting.title}</p><small className="at-hand">They stay on file and can come back.</small></div>
-      <div className="at-ans">
-        <button type="button" className="tp-btn tp-danger" disabled={wait} onClick={() => t.run('confirm', () => t.api.confirm(q.waiting.id, true), note, 'Removed')} data-yes>Remove</button>
-        <button type="button" className="fx-pillbtn" disabled={wait} onClick={() => t.run('confirm', () => t.api.undo(q.id), note)} data-no>No, leave it</button>
+    <div className="tn-ask" data-ask={q.id} data-card="confirm"><div><p className="at-q">{q.waiting.title}</p><small className="at-hand">They stay on file and can come back.</small></div>
+      <div className="tn-two">
+        <Btn bad disabled={wait} onClick={() => t.run('confirm', () => t.api.confirm(q.waiting.id, true), note, 'Removed')} data-yes>Remove</Btn>
+        <Btn disabled={wait} onClick={() => t.run('confirm', () => t.api.undo(q.id), note)} data-no>No, leave it</Btn>
       </div></div>
   )
-  return <Ask q={q} d={t.home} api={t.api} busy={t.busy} run={run} openPerson={openPerson} few={few} />
+  return <Question q={q} d={t.home} api={t.api} wait={wait} run={run} openPerson={openPerson} />
+}
+
+// One question open, the others a line each. Answering the open one opens the next.
+function Stack({ t, list, openPerson }) {
+  const [was, setWas] = useState(null)
+  const now = openAt(list, was)
+  if (now && (now.id !== was?.id || now.at !== was.at)) setWas(now)
+  return <ul className="tn-stack">{list.map(q => (
+    <li key={q.id}>{q.id === now?.id ? <One t={t} q={q} openPerson={openPerson} />
+      : <button type="button" className="tn-one" aria-expanded="false" onClick={() => setWas({ id: q.id, at: 0 })} data-line={q.id}><span>{q.waiting?.mine ? q.waiting.title : askLine(q)}</span><ChevronDown size={16} aria-hidden="true" /></button>}</li>))}</ul>
 }
 
 const useOpenPerson = close => {
@@ -60,8 +129,8 @@ export function Needs({ t, close }) {
   return (
     <section className="tn-needs" aria-label="Needs you">
       <h3 className="nb-h">Needs you<span className="tm-mono">{t.needs.length}</span></h3>
-      <ul>{rows.map(q => <li key={q.id}><One t={t} q={q} few openPerson={openPerson} /></li>)}</ul>
-      {t.needs.length > rows.length && <button type="button" className="fx-pillbtn tn-more" onClick={() => setAll(true)}>Show {t.needs.length - rows.length} more</button>}
+      <Stack t={t} list={rows} openPerson={openPerson} />
+      {t.needs.length > rows.length && <button type="button" className="tn-else" onClick={() => setAll(true)}>Show {t.needs.length - rows.length} more</button>}
     </section>
   )
 }
@@ -76,20 +145,24 @@ export function Settled({ t, q, close }) {
     <div className="tn-done" data-settled={q.id}>
       <Check size={15} aria-hidden="true" />
       <p title={askText(q)}>{q.person_id ? <button type="button" className="at-name" onClick={() => openPerson(q.person_id)} aria-label={`${name}. ${askText(q)}`}>{name}</button> : name} · <b>{who} answered: {saidWords(q)}</b>{q.next ? <span className="tn-next"> · asks again {dayDate(q.next)}</span> : null}{q.waiting ? <span> · waiting for their OK</span> : null}</p>
-      <button type="button" className="fx-pillbtn" disabled={!!t.busy} onClick={() => t.run('undo', () => t.api.undo(q.id), note, 'Put back. The question is open again')} aria-label={`Undo: ${askText(q)}`} data-undo><RotateCcw size={13} aria-hidden="true" />Undo</button>
+      <button type="button" className="at-name tn-undo" disabled={!!t.busy} onClick={() => t.run('undo', () => t.api.undo(q.id), note, 'Put back. The question is open again')} aria-label={`Undo: ${askText(q)}`} data-undo>Undo</button>
       <small>{timeLabel(q.said_at)}</small>
     </div>
   )
 }
 
-// The person's Tracker page: everything open about them, first thing on the page.
+// The person's Tracker page: everything open about them, first thing on the page. The same look as the bell. One this
+// leader wasn't sure about is a line that can still be answered.
 export function PersonAsks({ t, id, name }) {
-  const asks = t.of(id); const waits = t.needs.filter(q => q.person_id === id && !asks.includes(q))
-  if (!asks.length && !waits.length) return null
+  const [sure, setSure] = useState(null) // the unsure one being answered after all
+  const asks = t.of(id); const waits = t.needs.filter(q => q.person_id === id && !asks.includes(q)); const all = [...waits, ...asks]
+  if (!all.length) return null
+  const shut = all.filter(q => q.unsure && q.id !== sure && !q.waiting?.mine && !t.back[q.id])
   return (
-    <section className="tn-person" aria-label={`Questions about ${name}`} data-person-asks={asks.length + waits.length}>
+    <section className="tn-person" aria-label={`Questions about ${name}`} data-person-asks={all.length}>
       <h3 className="nb-h"><CircleHelp size={14} aria-hidden="true" />Needs an answer</h3>
-      {[...waits, ...asks].map(q => <One key={q.id} t={t} q={q} openPerson={() => {}} />)}
+      <Stack t={t} list={all.filter(q => !shut.includes(q))} />
+      {shut.map(q => <div key={q.id} className="tn-shut" data-ask={q.id} data-status="unsure"><p><b>{askLine(q)}</b> You’re not sure. The other leaders can still answer.</p><button type="button" className="at-name at-change" onClick={() => setSure(q.id)} data-change>Answer</button></div>)}
     </section>
   )
 }
