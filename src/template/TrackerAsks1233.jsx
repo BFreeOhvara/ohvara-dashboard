@@ -1,16 +1,19 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, CircleHelp } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, CircleDashed, CircleHelp, Clock3, Minus, X } from 'lucide-react'
 import { Field, useNote } from './kit'
 import { Select } from './Select'
 import { pickDays, timeOptions } from './selectOptions'
 import { DraftCard } from './Athena1224'
-import { dayDate } from '../lib/tracker1223.js'
+import { TEAM } from '../hooks/teamReal'
+import { STATUS, dayDate } from '../lib/tracker1223.js'
 import { firstOf, saidWords, withPrefs } from '../lib/athena1224.js'
 import { leadName } from '../lib/athenaWho1224.js'
-import { askLine, askParts, openAt } from '../lib/trackerNotes1233.js'
+import { answerTone, askLine, askParts, openAt } from '../lib/trackerNotes1233.js'
 import { timeLabel } from '../lib/notifications'
 import { paths } from './paths'
+import { SAMPLE_TEAM_API } from './useTeamPage'
+import { useTracker } from './useTracker1223'
 import { useTrackerAsks } from './useTrackerAsks1233'
 import './trackerAsks1233.css'
 
@@ -21,7 +24,13 @@ import './trackerAsks1233.css'
 
 const SHOW = 5
 const askText = q => (q.waiting?.mine ? q.waiting.title : q.text)
-const Btn = ({ on, bad, ...x }) => <button type="button" className={`tn-btn${on ? ' is-on' : ''}${bad ? ' is-bad' : ''}`} {...x} />
+const ICON = { good: Check, bad: X, wait: Clock3, part: CircleDashed, none: Minus }
+// what an answer's colour says, said by its icon too
+function Mark({ a, tone = answerTone(a), size = 15 }) {
+  const I = a?.unsure ? CircleHelp : a?.date && /^Pick/.test(a.label) ? CalendarDays : ICON[tone]
+  return <I className="tn-mark" size={size} strokeWidth={2.4} aria-hidden="true" />
+}
+const Btn = ({ on, tone, a, children, ...x }) => { const t = tone || answerTone(a); return <button type="button" className={`tn-btn is-${t}${on ? ' is-on' : ''}`} data-tone={t} {...x}><Mark a={a} tone={t} />{children}</button> }
 const dayWord = x => (typeof x === 'string' ? dayDate(x.slice(0, 10)) : 'Done')
 
 // The day, the time or the line an answer needs.
@@ -52,6 +61,7 @@ function Question({ q, d, api, wait, run, openPerson }) {
   const tick = a => { if (on[a.id]) { drop(a.id); return } if (a.date) { setAsk(ask?.id === a.id ? null : a); return } setOn(o => ({ ...o, [a.id]: true })) }
   const save = x => { if (ticks.some(t => t.id === ask.id)) { setOn(o => ({ ...o, [ask.id]: x.date })); setAsk(null) } else go([{ id: ask.id, ...(x.date ? { date: x.date } : {}) }], x.text ? { text: x.text } : {}) }
   const saveAll = () => go(picked.map(id => ({ id, ...(q.rows ? { is: on[id] } : typeof on[id] === 'string' ? { date: on[id] } : {}) })))
+  const choice = id => q.choices.find(c => c.id === on[id])
   const nm = q.call || firstOf(q.name || ''); const at = q.person_id && nm ? q.text.indexOf(nm) : -1
   // who is on it, so everyone can see whose question it probably is
   const p = q.person_id && d.people.find(x => x.id === q.person_id); const lead = p && d.leaders.find(l => l.id === p.handler)
@@ -64,16 +74,16 @@ function Question({ q, d, api, wait, run, openPerson }) {
       </div>
       {ticks.length > 0 && <ul className="tn-rows">{ticks.map(r => (
         <li key={r.id}>
-          {q.rows ? <button type="button" className="tn-row" aria-expanded={row === r.id} disabled={wait} onClick={() => setRow(row === r.id ? null : r.id)} data-row={r.id}><span><b>{r.label}</b>{r.note && `, ${r.note}`}</span>{on[r.id] && <em>{q.choices.find(c => c.id === on[r.id])?.label}</em>}<ChevronDown size={16} aria-hidden="true" /></button>
+          {q.rows ? <button type="button" className="tn-row" aria-expanded={row === r.id} disabled={wait} onClick={() => setRow(row === r.id ? null : r.id)} data-row={r.id}><span><b>{r.label}</b>{r.note && `, ${r.note}`}</span>{on[r.id] && <em className={`tn-tone is-${answerTone(choice(r.id))}`}><Mark a={choice(r.id)} size={14} />{choice(r.id).label}</em>}<ChevronDown size={16} aria-hidden="true" /></button>
             : <button type="button" className="tn-row" aria-pressed={!!on[r.id]} disabled={wait} onClick={() => tick(r)} data-answer={r.id}><span><b>{r.label}</b></span>{on[r.id] && <em>{dayWord(on[r.id])}</em>}<i className="tn-tick" aria-hidden="true">{on[r.id] && <Check size={13} />}</i></button>}
-          {q.rows && row === r.id && <div className="tn-choices" role="group" aria-label={r.label}>{q.choices.map(c => <Btn key={c.id} on={on[r.id] === c.id} aria-pressed={on[r.id] === c.id} disabled={wait} onClick={() => { if (on[r.id] === c.id) drop(r.id); else setOn(o => ({ ...o, [r.id]: c.id })); setRow(null) }} data-pick={`${r.id}:${c.id}`}>{c.label}</Btn>)}</div>}
+          {q.rows && row === r.id && <div className="tn-choices" role="group" aria-label={r.label}>{q.choices.map(c => <Btn key={c.id} a={c} on={on[r.id] === c.id} aria-pressed={on[r.id] === c.id} disabled={wait} onClick={() => { if (on[r.id] === c.id) drop(r.id); else setOn(o => ({ ...o, [r.id]: c.id })); setRow(null) }} data-pick={`${r.id}:${c.id}`}>{c.label}</Btn>)}</div>}
           {ask?.id === r.id && detail}
         </li>))}</ul>}
       {picked.length > 0 ? <button type="button" className="tn-btn is-save" disabled={wait} onClick={saveAll} data-save>Save {picked.length}</button> : <>
-        {main.length > 0 && <div className="tn-two">{main.map(a => <Btn key={a.id} on={ask?.id === a.id} bad={a.tone === 'rose'} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>{a.label}</Btn>)}</div>}
+        {main.length > 0 && <div className="tn-two">{main.map(a => <Btn key={a.id} a={a} on={ask?.id === a.id} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}>{a.label}</Btn>)}</div>}
         {ask && main.some(a => a.id === ask.id) && detail}
         {rest.length > 0 && <button type="button" className="tn-else" aria-expanded={more} disabled={wait} onClick={() => { setMore(!more); setAsk(null) }} data-more>Something else<ChevronDown size={15} aria-hidden="true" /></button>}
-        {more && <ul className="tn-rows">{rest.map(a => <li key={a.id}><button type="button" className={`tn-row${a.tone === 'rose' ? ' is-bad' : ''}`} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}><span>{a.id === 'remove' ? 'Remove from the team…' : a.label}</span></button>{ask?.id === a.id && detail}</li>)}</ul>}
+        {more && <ul className="tn-rows">{rest.map(a => <li key={a.id}><button type="button" className={`tn-row tn-tone is-${answerTone(a)}`} aria-expanded={a.date || a.words ? ask?.id === a.id : undefined} disabled={wait} onClick={() => tap(a)} data-answer={a.id}><Mark a={a} /><span>{a.id === 'remove' ? 'Remove from the team…' : a.label}</span></button>{ask?.id === a.id && detail}</li>)}</ul>}
       </>}
     </div>
   )
@@ -85,12 +95,13 @@ function One({ t, q, openPerson }) {
   const clash = t.back[q.id]?.cards?.find(c => c.type === 'clash'); const draft = t.back[q.id]?.cards?.find(c => c.type === 'draft')
   const wait = !!t.busy
   if (clash && q.said === clash.was) {
+    const tone = said => { const a = (q.rows ? [] : q.answers).find(x => said === x.label || said.startsWith(`${x.label},`)); return a ? answerTone(a) : 'none' }
     const go = x => run(`ask:${q.id}`, () => t.api.answer(q.id, clash.picks, x))
     return (
       <div className="tn-ask" data-ask={q.id} data-card="clash"><p className="at-q">{t.back[q.id].text}</p>
         <div className="tn-two">
-          <Btn disabled={wait} onClick={() => go({ keep: true })} data-keep>{clash.by === 'You' ? 'Before' : clash.by}: {clash.theirs}</Btn>
-          <Btn disabled={wait} onClick={() => go({ instead: clash.was, text: clash.text })} data-mine>{clash.by === 'You' ? 'Now' : 'Me'}: {clash.mine}</Btn>
+          <Btn tone={tone(clash.theirs)} disabled={wait} onClick={() => go({ keep: true })} data-keep>{clash.by === 'You' ? 'Before' : clash.by}: {clash.theirs}</Btn>
+          <Btn tone={tone(clash.mine)} disabled={wait} onClick={() => go({ instead: clash.was, text: clash.text })} data-mine>{clash.by === 'You' ? 'Now' : 'Me'}: {clash.mine}</Btn>
         </div></div>
     )
   }
@@ -99,21 +110,26 @@ function One({ t, q, openPerson }) {
   if (q.waiting?.mine) return (
     <div className="tn-ask" data-ask={q.id} data-card="confirm"><div><p className="at-q">{q.waiting.title}</p><small className="at-hand">They stay on file and can come back.</small></div>
       <div className="tn-two">
-        <Btn bad disabled={wait} onClick={() => t.run('confirm', () => t.api.confirm(q.waiting.id, true), note, 'Removed')} data-yes>Remove</Btn>
-        <Btn disabled={wait} onClick={() => t.run('confirm', () => t.api.undo(q.id), note)} data-no>No, leave it</Btn>
+        <Btn tone="bad" disabled={wait} onClick={() => t.run('confirm', () => t.api.confirm(q.waiting.id, true), note, 'Removed')} data-yes>Remove</Btn>
+        <Btn tone="none" disabled={wait} onClick={() => t.run('confirm', () => t.api.undo(q.id), note)} data-no>No, leave it</Btn>
       </div></div>
   )
   return <Question q={q} d={t.home} api={t.api} wait={wait} run={run} openPerson={openPerson} />
 }
 
+// The dot in front of a closed question: that person's colour on the Tracker, from the Tracker's own rows.
+function Dot({ status = 'none' }) { return <><i className={`tn-dot is-${status}`} data-dot={status} aria-hidden="true" />{status !== 'none' && <span className="tn-sr">{STATUS[status].word}: </span>}</> }
+
 // One question open, the others a line each. Answering the open one opens the next.
 function Stack({ t, list, openPerson }) {
   const [was, setWas] = useState(null)
+  const { rows } = useTracker(t.real ? TEAM : SAMPLE_TEAM_API)
+  const status = useMemo(() => Object.fromEntries(rows.map(r => [r.id, r.status])), [rows])
   const now = openAt(list, was)
   if (now && (now.id !== was?.id || now.at !== was.at)) setWas(now)
   return <ul className="tn-stack">{list.map(q => (
     <li key={q.id}>{q.id === now?.id ? <One t={t} q={q} openPerson={openPerson} />
-      : <button type="button" className="tn-one" aria-expanded="false" onClick={() => setWas({ id: q.id, at: 0 })} data-line={q.id}><span>{q.waiting?.mine ? q.waiting.title : askLine(q)}</span><ChevronDown size={16} aria-hidden="true" /></button>}</li>))}</ul>
+      : <button type="button" className="tn-one" aria-expanded="false" onClick={() => setWas({ id: q.id, at: 0 })} data-line={q.id}><Dot status={status[q.person_id]} /><span>{q.waiting?.mine ? q.waiting.title : askLine(q)}</span><ChevronDown size={16} aria-hidden="true" /></button>}</li>))}</ul>
 }
 
 const useOpenPerson = close => {

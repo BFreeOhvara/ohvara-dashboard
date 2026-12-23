@@ -48,6 +48,19 @@ export function askParts(q) {
   const main = [...free.filter(x => !rose(x)), ...free.filter(rose)].slice(0, 2); const left = all.filter(x => !main.includes(x) && !tick(x))
   return { main, ticks: q.multi ? ticks : [], rest: [...left.filter(x => !x.unsure && !rose(x)), ...left.filter(x => x.unsure), ...left.filter(rose)] }
 }
+// What an answer means, for its colour and icon (Brayden, Dec 22): good = green, bad = red, wait = yellow, part = blue,
+// none = gray. The icon says the same, so it never depends on the colour alone.
+const TONE = { failed: 'bad', no_show: 'bad', rough: 'bad', waiting: 'wait', blocker: 'wait', still: 'wait', moved: 'wait', help: 'wait', partial: 'part', none: 'none', not_yet: 'none', unsure: 'none', nobody: 'none', off: 'none' }
+const WORD = { Done: 'good', Completed: 'good', Partial: 'part', Rejected: 'bad' }
+export function answerTone(x) {
+  if (x.unsure) return 'none'
+  if (x.tone === 'rose' || x.status === 'Rejected') return 'bad'
+  if (['leader', 'file'].includes(x.id)) return WORD[x.label] || 'wait'   // two answers on a carrier
+  if (/^pct/.test(x.id)) return 'part'
+  return TONE[x.id] || (x.again || x.id === 'no' ? 'none' : 'good')
+}
+// The Tracker items a question can settle, so the person's page doesn't show the same button twice.
+export const settles = q => [...new Set((q.answers || []).flatMap(a => [a.date, ...(a.changes || []).map(c => c.done)]).filter(Boolean))]
 // A question that isn't open is one line: who and what about.
 export function askLine(q) {
   if (!q.person_id) return q.text

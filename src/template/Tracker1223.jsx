@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAthena } from './useAthena1224'
 import { useTrackerAsks } from './useTrackerAsks1233'
 import { PersonAsks } from './TrackerAsks1233'
+import { settles } from '../lib/trackerNotes1233.js'
 import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
 import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
@@ -203,6 +204,7 @@ function Person({ p, asks, from, d, rules, busy, onClose, change }) {
   const waiting = waitingCarriers(p, rules)
   const done = (p.carriers || []).filter(c => carrierState(c, rules) === 'done')
   const turned = (p.carriers || []).filter(c => c.status === 'Rejected')
+  const asked = asks.on ? asks.of(p.id).filter(q => !q.unsure).flatMap(settles) : [] // its button is in the question on top, not here again
   const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
   const foot = result && asks.of(p.id).some(q => q.topic === 'exam') ? null : result ? <>
     <span className="t23-ask">Did {first} pass?</span>
@@ -227,7 +229,7 @@ function Person({ p, asks, from, d, rules, busy, onClose, change }) {
             <li key={i.key} data-need={i.key}>
               <span className="tp-grow"><b>{i.label}</b>{i.hint && <small>{i.hint}</small>}
                 {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">{i.linkWord}<ExternalLink size={11} aria-hidden="true" /></a>}</span>
-              {(!i.auto || i.tick) && asking?.key !== i.key && !(result && ['exam_passed', 'exam_booked'].includes(i.key)) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tick(i)} aria-label={`${i.label}: done`}><Check size={14} aria-hidden="true" />{{ exam_booked: 'Booked', exam_passed: 'Passed' }[i.key] || 'Done'}</button>}
+              {(!i.auto || i.tick) && asking?.key !== i.key && !asked.includes(i.key) && !(result && ['exam_passed', 'exam_booked'].includes(i.key)) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tick(i)} aria-label={`${i.label}: done`}><Check size={14} aria-hidden="true" />{{ exam_booked: 'Booked', exam_passed: 'Passed' }[i.key] || 'Done'}</button>}
               {asking?.key === i.key && <DateAsk item={i} busy={busy} onCancel={() => setAsking(null)} onSave={async date => { if (await change({ done: i.key, date }, 'Saved')) setAsking(null) }} />}
             </li>
           ))}</ul>}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { tickPlan } from './lib/athenaRun1224.js'
 import { addDays, asksFor, localParts } from './lib/athena1224.js'
-import { askLine, askParts, openAt, notePlan, noteAsk, bellAsks, asksOf, countdowns, newsText, NOTE } from './lib/trackerNotes1233.js'
+import { answerTone, settles, askLine, askParts, openAt, notePlan, noteAsk, bellAsks, asksOf, countdowns, newsText, NOTE } from './lib/trackerNotes1233.js'
 import { handle } from '../supabase/functions/team-ai/core.js'
 import { bench } from '../scripts/athenaBench1224.mjs'
 import { ROLE_TYPES, sampleSettings, TYPE_INFO } from './lib/notifications.js'
@@ -200,6 +200,20 @@ test('two likely answers, the rest under "Something else"; carriers are rows wit
   // every kind of question: never more than two buttons, nothing lost, never a solo Remove, always a "Not sure"
   const kinds = [cut, P('a', 'A B', 'passed'), P('a', 'A B', 'studying'), P('a', 'A B', 'academy', { step_at: iso(9), confirmed_at: iso(9) }), P('a', 'A B', 'studying', { blocker: { note: 'x', at: day(-9) }, dates: { course_start: day(-20) } })]
   for (const p of kinds) { const q = ask(p); const x = askParts(q); assert.ok(x.main.length && x.main.length <= 2); assert.notEqual(x.main[0].id, 'remove'); assert.ok(x.rest.some(y => y.unsure)); assert.equal(new Set([...x.main, ...x.rest, ...x.ticks]).size, q.answers.length + (q.rows?.length || 0)); assert.equal(flatKeys(noteAsk(q, {})), flatKeys(q), 'saying it twice changes nothing') }
+})
+
+test('colours: good green, no red, waiting yellow, partial blue, nothing new gray', () => {
+  const tones = p => Object.fromEntries((q => [...q.answers, ...(q.choices || [])])(noteAsk(asksFor(p, {}, {}, NOW, CT)[0], {})).map(a => [a.label, answerTone(a)]))
+  assert.deepEqual(tones(P('a', 'M R', 'exam', { dates: { exam_at: day(-1) } })), { Passed: 'good', 'Didn’t pass': 'bad', 'Didn’t show': 'bad', Moved: 'wait', 'Not sure': 'none' })
+  assert.deepEqual(tones(P('a', 'M R', 'studying', { dates: { course_start: day(-16) } })), { Booked: 'good', 'Real blocker': 'wait', Remove: 'bad', 'Give them a day': 'none', 'Not sure': 'none' })
+  assert.deepEqual(tones(P('a', 'M R', 'contracting', { carriers: [{ name: 'TransAmerica', status: 'Sent to Carrier', at: day(-16) }] })), { 'Nothing new': 'none', 'Not sure': 'none', Done: 'good', Partial: 'part', Waiting: 'wait', Rejected: 'bad' })
+  assert.equal(answerTone({ id: 'file', label: 'Rejected' }), 'bad'); assert.equal(answerTone({ id: 'leader', label: 'Done' }), 'good')
+})
+
+test('a question that can settle a Tracker item takes its button, so Booked shows once', () => {
+  const s = p => settles(noteAsk(asksFor(p, {}, {}, NOW, CT)[0], {}))
+  assert.deepEqual(s(P('a', 'M R', 'studying', { dates: { course_start: day(-16) } })), ['exam_booked']); assert.ok(s(P('a', 'M R', 'passed')).includes('license'))
+  assert.deepEqual(settles({ answers: [{ id: 'no', label: 'No' }] }), [])
 })
 
 test('one question open: answering it opens the next, the last one goes back to the top', () => {
