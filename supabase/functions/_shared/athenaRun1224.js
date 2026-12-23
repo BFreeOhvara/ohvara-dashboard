@@ -180,7 +180,7 @@ export function second(ask, picks, plan, instead) {
 export function tickPlan(t0, now = new Date()) {
   const c = withCfg(t0.cfg); const team = { ...t0, people: named(t0.people, t0.leaders, c) }; const T = { rules: team.rules, cfg: c }
   const byId = new Map(team.people.map(p => [p.id, p])); const day = l => localParts(now, l.tz).day
-  const out = { close: [], unconfirmed: [], posts: [], todos: [] }
+  const out = { close: [], unconfirmed: [], posts: [], todos: [], live: [] }
   if (!team.leaders.length) return out
   const first = team.leaders.find(l => l.id === team.owner) || team.leaders[0]
   // answered by the Tracker itself since: nobody needs to tap it
@@ -191,6 +191,7 @@ export function tickPlan(t0, now = new Date()) {
     if (shut || old) out.close.push(a.key)
     return !shut && !old
   })
+  out.live = live   // P1233: with the Tracker's own notifications on (team.notes), questions go out there (notePlan), not in her chat
   const rows = new Map(live.map(a => [a.key, a])); const lost = new Set()
   const askable = a => team.leaders.some(l => withPrefs(l.prefs).on && !a.unsure?.[l.id])
   for (const l of team.leaders) {
@@ -204,7 +205,7 @@ export function tickPlan(t0, now = new Date()) {
       return r.asked_on < L.day ? r.times < 2 : r.shown?.[l.id] !== L.day
     }
     let now5 = new Set()
-    if (p.on && p.days.includes(L.dow) && L.hour >= p.hour && l.checked_on !== L.day) {
+    if (!team.notes && p.on && p.days.includes(L.dow) && L.hour >= p.hour && l.checked_on !== L.day) {
       // asked on two days and nobody answered: Unconfirmed, and she stops
       live.filter(a => a.status === 'open' && a.asked_on < L.day && (a.times >= 2 || !askable(a))).forEach(a => lost.add(a.key))
       const q = checkin(team.people, T, { due, now, tz: l.tz })
@@ -213,7 +214,7 @@ export function tickPlan(t0, now = new Date()) {
         notify: { title: `${c.name}: ${q.asks.length === 1 ? '1 thing' : `${q.asks.length} things`} today`, detail: q.asks[0].text, key: `day:${l.id}:${L.day}` } } : { leader_id: l.id, checked: L.day, text: '', cards: [], asks: [] })
     }
     // the one thing that doesn't wait: today's exam result
-    if (p.on && L.hour >= p.hour) {
+    if (!team.notes && p.on && L.hour >= p.hour) {
       for (const x of team.people.filter(x => !x.out)) for (const a of asksFor(x, team.rules, c, now, l.tz)) {
         if (a.today && a.key.startsWith(`result:${L.day}`) && !now5.has(askId(a)) && due(a)) out.posts.push({ leader_id: l.id, text: '', cards: [askCard(a)], asks: [askRow(a)], notify: { title: a.text, detail: 'Tap to answer.', key: `exam:${l.id}:${askId(a)}` } })
       }

@@ -49,7 +49,7 @@ select set_eq($$ select type from notification_types where fires and not can_mut
   array['live_transfer','va_ring','client_payment_failed','billing_charge_failed','va_save_call','call_not_started','billing_payment_problem',
         'reactivation_hot_lead','dialer_usage','agency_notice'],
   'urgent ones cannot be muted');
-select is((select count(*)::int from notification_types where fires and not in_bell), 2, 'only the two ringing calls skip the bell');
+select is((select count(*)::int from notification_types where fires and not in_bell), 3, 'only the two ringing calls and the questions about your people (P1233, cards of their own) skip the bell');
 
 -- ── 2. old types and direct inserts stop ────────────────────────────────────
 select is(public.notify('a1023000-0000-4000-8000-00000000000a', 'policy_cancelled', 'x', 'y', '/'), null, 'an old type writes nothing');

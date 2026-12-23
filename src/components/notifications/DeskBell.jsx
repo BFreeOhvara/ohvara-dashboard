@@ -18,8 +18,10 @@ export function BellIcon({ kind, size = 36 }) {
   return <span className={`nb-ic is-${TONE[kind] || 'apricot'}`} style={{ '--s': `${size}px` }} aria-hidden="true"><Icon size={Math.round(size * 0.48)} strokeWidth={2.1} /></span>
 }
 
-export function DeskBell({ role, open, onClose, emptyLine, extra = null }) {
-  const { items, unread, markRead } = useBell(role)
+// asks (P1233, Team Leaders): { count, top: the questions, rows: answered ones among the days }.
+export function DeskBell({ role, open, onClose, emptyLine, extra = null, asks = null }) {
+  const { items: own, unread, markRead } = useBell(role, !!asks)
+  const items = asks?.rows.length ? [...own, ...asks.rows].sort((a, b) => new Date(b.at) - new Date(a.at)) : own
   const navigate = useNavigate()
   const pick = it => {
     if (it.unread) markRead([it.id])
@@ -27,8 +29,9 @@ export function DeskBell({ role, open, onClose, emptyLine, extra = null }) {
   }
   const footer = <button type="button" className="tp-btn ov-ghost" onClick={() => markRead(null)} disabled={!unread}><CheckCheck size={16} aria-hidden="true" />Mark all read</button>
   return (
-    <Drawer open={open} onClose={onClose} title="Notifications" sub={unread ? `${unread} new` : 'You’re all caught up'} footer={footer}>
+    <Drawer open={open} onClose={onClose} title="Notifications" sub={[asks?.count && `${asks.count} ${asks.count === 1 ? 'needs' : 'need'} an answer`, unread && `${unread} new`].filter(Boolean).join(' · ') || 'You’re all caught up'} footer={footer}>
       {extra}
+      {asks?.top}
       {GROUPS.map(([key, label]) => {
         const rows = items.filter(i => i.group === key)
         if (!rows.length) return null
@@ -36,7 +39,7 @@ export function DeskBell({ role, open, onClose, emptyLine, extra = null }) {
           <section key={key} className="nb-group" aria-label={label}>
             <h3 className="nb-h">{label}</h3>
             <ul className="nb-list">
-              {rows.map(it => (
+              {rows.map(it => (it.node ? <li key={it.id}>{it.node}</li> :
                 <li key={it.id}>
                   <button type="button" className={`nb-row${it.unread ? ' is-new' : ''}`} onClick={() => pick(it)}>
                     <BellIcon kind={it.kind} />
@@ -49,7 +52,7 @@ export function DeskBell({ role, open, onClose, emptyLine, extra = null }) {
           </section>
         )
       })}
-      {!items.length && (
+      {!items.length && !asks?.count && (
         <div className="nb-blank">
           <span className="nb-blank-ic" aria-hidden="true"><BellOff size={26} /></span>
           <b>No notifications</b>

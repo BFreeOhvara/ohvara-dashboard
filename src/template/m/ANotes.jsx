@@ -6,6 +6,9 @@ import { NOTE_KIND, kindOfActivity, dayOf, groupByDay } from './appModel'
 import { useWho, useGo, byTime } from './useNotes'
 import { useBell, useNotifPrefs } from '../../hooks/useBell'
 import { whereWords } from '../../lib/notifications'
+import { CheckInTime } from '../TrackerAsks1233'
+import { useBellAsks } from '../useBellAsks1233'
+import { useTrackerAsks } from '../useTrackerAsks1233'
 
 // P972 — Notifications and Activity, built out. Every row has a coloured icon for what happened (new booking, live
 // call, packet in, payment, client at risk, team message…), a bold title and one line, the time, and a tap that goes
@@ -30,24 +33,26 @@ export function NoteRow({ it, unread, onClick, i = 0 }) {
 
 // P1023 — the phone bell for every role: only the notifications on Brayden's list (from the notifications table, or
 // one of each for sample accounts), Today / Yesterday / Earlier; a tap opens the exact thing and marks it read.
-export function PhoneBell({ role, emptyLine, children = null }) {
+export function PhoneBell({ role, emptyLine, children = null, asks = null }) {
   const app = useApp()
-  const { items, unread, markRead } = useBell(role)
+  const { items: own, unread, markRead } = useBell(role, !!asks)
+  const items = asks?.rows.length ? [...own, ...asks.rows].sort((a, b) => new Date(b.at) - new Date(a.at)) : own
   const groups = groupByDay(items)
   const tap = it => { if (it.unread) markRead([it.id]); if (it.to) app.open(it.to) }
   const markAll = <button type="button" className="ma-textbtn ma-press" onClick={() => markRead(null)} disabled={!unread}><CheckCheck size={18} aria-hidden="true" />Mark all read</button>
   return (
-    <SubPage className="is-notif" arrowRight big title="Notifications" line={unread ? `${unread} new` : 'You’re all caught up'} close="Close notifications" left={markAll}>
+    <SubPage className="is-notif" arrowRight big title="Notifications" line={[asks?.count && `${asks.count} ${asks.count === 1 ? 'needs' : 'need'} an answer`, unread && `${unread} new`].filter(Boolean).join(' · ') || 'You’re all caught up'} close="Close notifications" left={markAll}>
       {children}
+      {asks?.top}
       {groups.map(g => (
         <section key={g.key} className="ma-notes">
           <p className="ma-cap is-out">{g.label}</p>
           <div className="ma-glass ma-note-list">
-            {g.items.map((it, i) => <NoteRow key={it.id} it={it} i={i} unread={it.unread} onClick={() => tap(it)} />)}
+            {g.items.map((it, i) => (it.node ? <div key={it.id} className="tn-line">{it.node}</div> : <NoteRow key={it.id} it={it} i={i} unread={it.unread} onClick={() => tap(it)} />))}
           </div>
         </section>
       ))}
-      {!items.length && (
+      {!items.length && !asks?.count && (
         <div className="ma-blank ma-rise">
           <span className="ma-blank-ic" aria-hidden="true"><BellOff size={30} /></span>
           <b>No notifications</b>
@@ -59,7 +64,8 @@ export function PhoneBell({ role, emptyLine, children = null }) {
 }
 
 export function ANotif() {
-  return <PhoneBell role="agent" emptyLine="New bookings, missed transfers and payment news show here." />
+  const asks = useBellAsks()
+  return <PhoneBell role="agent" asks={asks} emptyLine="New bookings, missed transfers and payment news show here." />
 }
 
 // Activity: everything that happened, grouped by day, with the same icons; each row opens its lead or client.
@@ -104,7 +110,8 @@ export function AActivity() {
 // P1023 — Settings › Notifications on the phone, every role: the role's list, where each arrives, a switch that mutes
 // the phone alert of any non-urgent one (it still lands in the bell), "Always on" for the urgent ones.
 export function PhoneNotifRows({ role }) {
-  const { rows, setMuted } = useNotifPrefs(role)
+  const lead = useTrackerAsks().on && role === 'agent'
+  const { rows, setMuted } = useNotifPrefs(role, lead)
   return (
     <>
       <p className="ma-hint">Everything shows in the bell. Switch one off to stop its phone alert; the urgent ones are always on.</p>
@@ -118,6 +125,7 @@ export function PhoneNotifRows({ role }) {
           </div>
         ))}
       </div>
+      {lead && <CheckInTime className="is-phone" />}
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { WarmAgent } from './WarmAgent'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
@@ -16,6 +16,8 @@ import {
 } from './data'
 import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
+import { useBellAsks } from './useBellAsks1233'
+import { useTrackerAsks } from './useTrackerAsks1233'
 import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
@@ -94,8 +96,10 @@ const TABS = [
 ]
 
 // P1023: the bell is notifications only (Brayden's list for agents); to-dos stay on Home.
+// P1233: a Team Leader's bell also holds the Tracker's questions, answered right there.
 function BellDrawer({ open, onClose }) {
-  return <DeskBell role="agent" open={open} onClose={onClose} emptyLine="New bookings, missed transfers and payment news show here." />
+  const asks = useBellAsks(onClose)
+  return <DeskBell role="agent" asks={asks} open={open} onClose={onClose} emptyLine="New bookings, missed transfers and payment news show here." />
 }
 
 // Book a call. P847: three kinds. An appointment or check-in goes on the agent's own calendar (as before). A
@@ -457,7 +461,18 @@ export default function TemplateFrame() {
   const { data: allLeads } = useSampleLeads()
   // P910: the Leads count = leads waiting on the agent (calls to mark, live calls pinned), in its grey circle.
   const needs = new Set([...needList.now.filter(n => n.kind === 'lead').map(n => n.ref), ...liveCalls(allLeads).map(l => l.id)]).size
-  const bell = useBell('agent').unread
+  const asks = useTrackerAsks()
+  const bell = useBell('agent', asks.on).unread + asks.needs.length
+  // P1233: the daily alert opens the bell (?bell=1)
+  const goTo = useNavigate()
+  const byLink = new URLSearchParams(loc.search).get('bell') ? loc.key : null
+  const [rung, setRung] = useState(null)
+  if (byLink && rung !== byLink) { setRung(byLink); setPanel('bell') }
+  useEffect(() => {
+    const q = new URLSearchParams(loc.search)
+    if (!q.get('bell')) return
+    q.delete('bell'); goTo(`${loc.pathname}?${q}`, { replace: true, state: loc.state })
+  }, [loc, goTo])
   const close = useCallback(() => setPanel(null), [])
   const open = which => e => { wig.onClick(e); setPanel(which) }
   // P893: the avatar toggles its menu (a second click closes it, with the menu's close animation)

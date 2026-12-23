@@ -13,6 +13,8 @@ import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1
 import { useLeaderLink } from './useLeaderLink1225'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAthena } from './useAthena1224'
+import { useTrackerAsks } from './useTrackerAsks1233'
+import { PersonAsks } from './TrackerAsks1233'
 import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
 import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
@@ -50,7 +52,9 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   const [picked, setPicked] = useState(null)
   const openId = picked || asked
   const setOpenId = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
-  const unconfirmed = useAthena().data?.unconfirmed || {}
+  const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
+  const athena = useAthena().data
+  const unconfirmed = asks.on ? asks.marks : athena?.unconfirmed || {}
   const [filters, setFilters] = useState(false) // phone: step and leader
   const [menu, setMenu] = useState(false) // phone: add, training, settings
   const [sheet, setSheet] = useState(null) // 'settings' | 'import' | 'training' | 'add' | 'link'
@@ -129,7 +133,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
                 <div key={k} data-view-list={k}>
                   {finding && <h3 className="t30t-gh">{label}<span className="tm-mono">{all.length}</span></h3>}
                   {!phone && <div className={`t30t-r is-h is-${k}`} aria-hidden="true"><span>Person</span><span>Where it stands</span>{HEADS[k].map(h => <span key={h}>{h}</span>)}<i /></div>}
-                  <ul className="t30-rows t23-list30">{rows.map(r => <Row key={r.id} r={r} view={k} rules={rules} phone={phone} quiet={!!unconfirmed[r.id]} onOpen={() => setOpenId(r.id)} />)}</ul>
+                  <ul className="t30-rows t23-list30">{rows.map(r => <Row key={r.id} r={r} view={k} rules={rules} phone={phone} quiet={unconfirmed[r.id]} onOpen={() => setOpenId(r.id)} />)}</ul>
                   {rows.length < all.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {all.length} people</button>}
                 </div>
               )
@@ -142,7 +146,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
         <ul className="t30t-menu">{tools.map(([k, label, Icon]) => <li key={k}><button type="button" onClick={() => { setMenu(false); setSheet(k) }}><Icon size={19} aria-hidden="true" />{label}</button></li>)}</ul>
       </BottomSheet>}
 
-      <Person p={open} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
+      <Person p={open} asks={asks} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
       {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <AddPerson open={sheet === 'add'} busy={busy} onClose={() => setSheet(null)} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the Tracker`)) setSheet(null) }} />
@@ -166,7 +170,7 @@ function Row({ r, view, rules, phone, quiet, onOpen }) {
     <li>
       <button type="button" className={`t30t-r is-${view}`} onClick={onOpen} data-person={r.id} data-status={r.status} aria-label={`${r.name}, ${step}. ${STATUS[r.status].word}: ${r.reason}`}>
         <span className="t30-p"><Avatar name={r.name} id={r.agent_id || r.id} />
-          <span><b>{r.name}</b><small>{step}{quiet && <em className="t23-quiet" title="Nobody answered Athena about them"> · Unconfirmed</em>}</small></span></span>
+          <span><b>{r.name}</b><small>{step}{quiet && <em className="t23-quiet" title={quiet === true ? 'Nobody answered Athena about them' : 'Open to answer'}> · {quiet === true ? 'Unconfirmed' : quiet}</em>}</small></span></span>
         <span className={`t30t-why is-${r.status}`}><span><i aria-hidden="true" />{r.reason}</span>{showNext && <small>{r.next.text}</small>}</span>
         {phone ? <small className="t30t-facts">{facts.filter(Boolean).map((t, i) => <span key={i}>{i > 0 && ' · '}{t}</span>)}</small>
           : view === 'new' ? <>
@@ -183,7 +187,7 @@ function Row({ r, view, rules, phone, quiet, onOpen }) {
 // P1224: who said it and when, or the Eterna file it came from
 const From = ({ c }) => (c.on ? <small className="t23-from">{c.src === 'leader' ? firstOf(c.by) : 'Eterna'}, {shortDate(c.on)}{c.file ? `. Eterna’s file says ${carWord(c.file.status)}` : ''}</small> : null)
 // ── One person ─────────────────────────────────────────────────────────────────────────────────────────────────────
-function Person({ p, from, d, rules, busy, onClose, change }) {
+function Person({ p, asks, from, d, rules, busy, onClose, change }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date, or 'retake'
   const [note, setNote] = useState('')
   const [more, setMore] = useState(null)
@@ -200,7 +204,7 @@ function Person({ p, from, d, rules, busy, onClose, change }) {
   const done = (p.carriers || []).filter(c => carrierState(c, rules) === 'done')
   const turned = (p.carriers || []).filter(c => c.status === 'Rejected')
   const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
-  const foot = result ? <>
+  const foot = result && asks.of(p.id).some(q => q.topic === 'exam') ? null : result ? <>
     <span className="t23-ask">Did {first} pass?</span>
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ result: 'passed' }, `${first} passed`)}>Passed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'failed' }, `${first} is back at Studying`)}>Failed</button>
@@ -210,6 +214,7 @@ function Person({ p, from, d, rules, busy, onClose, change }) {
   return (
     <Drawer open={!!p} onClose={onClose} title={p.name} sub={`${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}${from ? ` · ${from}` : ''}`} footer={foot}>
       <div className="t23-p" data-tracker-person={p.id}>
+        <PersonAsks t={asks} id={p.id} name={first} />
         <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>
         {tel ? <div className="t23-reach">
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>

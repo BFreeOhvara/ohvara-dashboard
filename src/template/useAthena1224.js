@@ -31,7 +31,7 @@ export function useAthena() {
   useEffect(() => { if (api && first.current !== key) { first.current = key; if (store.key !== key || !store.data) load() } }, [api, key, load])
   useEffect(() => (api?.watch ? api.watch(load) : undefined), [api, load])
   const data = s.key === key ? s.data : null
-  const waiting = useMemo(() => (data ? Object.values(data.asks || {}).filter(a => a.status === 'open' && !a.unsure).length + (data.todos || []).filter(t => !t.done && t.who === data.me && t.due && t.due.slice(0, 10) <= data.day).length : 0), [data])
+  const waiting = useMemo(() => (data ? (data.cfg?.tracker_notes ? 0 : Object.values(data.asks || {}).filter(a => a.status === 'open' && !a.unsure).length) + (data.todos || []).filter(t => !t.done && t.who === data.me && t.due && t.due.slice(0, 10) <= data.day).length : 0), [data])
   return { on: !!data?.on, api, data, error: s.key === key ? s.error : null, reload: load, waiting, name: data?.cfg?.name || 'Athena', real }
 }
 export function useRun(a, note) {

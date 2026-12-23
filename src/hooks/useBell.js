@@ -3,6 +3,7 @@ import { useOptionalAuth } from './authContext'
 import { resolveMode, canPreviewReal, readView, subscribeView } from '../lib/dataMode'
 import { useNotificationFeed, useMarkRead, useNotificationList, useSetNotificationMute } from './useNotifications'
 import { sampleRows, sampleSettings, toItem } from '../lib/notifications'
+import { isTrackerNote } from '../lib/trackerNotes1233.js'
 
 // P1023 — the bell for every role and every frame: real rows from the notifications table (written only by notify())
 // or, for sample accounts, one of each type on the role's list. Badge and panel share this, so opening one clears both.
@@ -28,7 +29,8 @@ function useRealMode() {
   return { profile, real }
 }
 
-export function useBell(role) {
+// lead (P1233): a Team Leader's bell. Only the sample needs telling; on a real account the server decides.
+export function useBell(role, lead = false) {
   const { profile, real } = useRealMode()
   const feed = useNotificationFeed(real ? profile?.id : null)
   const mark = useMarkRead(profile?.id)
@@ -36,8 +38,8 @@ export function useBell(role) {
 
   const rows = useMemo(() => {
     if (real) return feed.data || []
-    return sampleRows(role).map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
-  }, [real, feed.data, role, readIds])
+    return sampleRows(role).filter(r => lead || !isTrackerNote(r.type)).map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
+  }, [real, feed.data, role, readIds, lead])
 
   const items = useMemo(() => {
     const now = new Date()
@@ -60,12 +62,12 @@ let sampleMuted = new Set()
 const muteListeners = new Set()
 const muteSub = fn => { muteListeners.add(fn); return () => muteListeners.delete(fn) }
 const muteSnap = () => sampleMuted
-export function useNotifPrefs(role) {
+export function useNotifPrefs(role, lead = false) {
   const { profile, real } = useRealMode()
   const list = useNotificationList(real ? profile?.id : null)
   const set = useSetNotificationMute(profile?.id)
   const muted = useSyncExternalStore(muteSub, muteSnap, muteSnap)
-  const rows = useMemo(() => (real ? list.data || [] : sampleSettings(role).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, list.data, role, muted])
+  const rows = useMemo(() => (real ? list.data || [] : sampleSettings(role).filter(r => lead || !isTrackerNote(r.type)).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, list.data, role, muted, lead])
   const setMuted = useCallback((type, on) => {
     if (real) { set.mutate({ type, muted: on }); return }
     sampleMuted = new Set(sampleMuted)

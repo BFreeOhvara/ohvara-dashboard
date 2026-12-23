@@ -31,6 +31,8 @@ import { useProducts } from '../useProducts'
 import { hoursLine } from '../liveTransfers1220'
 import { AppAbout } from '../../components/native/AppAbout'
 import { NotifSettings } from '../../components/notifications/NotifSettings'
+import { CheckInTime } from '../TrackerAsks1233'
+import { useTrackerAsks } from '../useTrackerAsks1233'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P929: Settings back to the pre-P924 layout (profile card on the left, tabs on the right). Notifications is only the
@@ -232,7 +234,7 @@ export default function Settings() {
 
           {tab === 'alerts' && <>
             <Head title="Notifications" sub="Everything shows in the bell. Switch one off to stop its phone alert; the urgent ones are always on." />
-            <NotifSettings role="agent" />
+            <AgentAlerts />
           </>}
 
           {tab === 'email' && <>
@@ -288,4 +290,10 @@ export default function Settings() {
       {panel === 'delete' && DeleteDialog && <DeleteDialog onClose={() => setPanel(null)} />}
     </div>
   )
+}
+
+// P1233: a Team Leader also sets when the daily alert about their people comes.
+function AgentAlerts() {
+  const lead = useTrackerAsks().on
+  return <><NotifSettings role="agent" lead={lead} /><CheckInTime /></>
 }

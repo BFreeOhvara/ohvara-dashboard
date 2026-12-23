@@ -30,6 +30,14 @@ export function lastAsk(messages) {
   const first = c => { if (c.type !== 'ask') return true; if (seen.has(c.ask_id)) return false; seen.add(c.ask_id); return true }
   return [...messages].reverse().map(m => ({ ...m, cards: (m.cards || []).filter(first) })).filter(m => m.text || m.cards.length).reverse()
 }
+// P1233: the Tracker's questions, answered in the bell or on the person's page. answer gives back { said, text, cards }.
+const asksApi = db => ({
+  home: () => rpc(db, 'team_tracker_asks', { p_tz: zone() }),
+  answer: (id, picks, x = {}) => invoke(db, 'team-ai', { action: 'answer', from: 'notes', ask_id: id, picks, ...(x.text ? { text: x.text } : {}), ...(x.instead != null ? { instead: x.instead } : {}), ...(x.keep ? { keep: true } : {}) }).then(moved),
+  undo: id => invoke(db, 'team-ai', { action: 'undo', ask_id: id }).then(moved),
+  confirm: (id, yes) => rpc(db, 'team_ai_confirm', { p_action: id, p_yes: yes === true }).then(moved),
+  prefs: p => rpc(db, 'team_ai_prefs_set', { p }),
+})
 const athenaApi = db => ({
   home: async () => {
     const d = await rpc(db, 'team_ai_home', { p_tz: zone() })
@@ -60,7 +68,7 @@ const athenaApi = db => ({
 })
 
 export const teamApi = db => ({
-  athena: athenaApi(db),
+  athena: athenaApi(db), asks: asksApi(db),
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
   mine: () => rpc(db, 'my_team'),

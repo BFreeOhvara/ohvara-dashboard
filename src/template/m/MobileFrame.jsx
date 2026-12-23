@@ -34,6 +34,7 @@ import { ServicingGate } from '../Products955'
 import { AClient } from './AClient'
 import { AHelp } from './AHelp'
 import { ANotif, AActivity } from './ANotes'
+import { useTrackerAsks } from '../useTrackerAsks1233'
 import { useBell } from '../../hooks/useBell'
 import ABilling from './ABilling'
 import ASettings from './ASettings'
@@ -145,7 +146,10 @@ function Frame() {
   const statusOf = useClientStatusOf()
   const { serve } = useProducts()
   const needClients = serve && tabs.includes('clients') ? clients.filter(c => statusOf(c) === 'needs_attention').length : 0
-  const unseen = useBell('agent').unread
+  const asks = useTrackerAsks() // P1233: questions about a Team Leader's people count too
+  const unseen = useBell('agent', asks.on).unread + asks.needs.length
+  // the daily alert opens the bell (?bell=1)
+  useEffect(() => { if (new URLSearchParams(loc.search).get('bell')) navigate(`${loc.pathname}?s=notif`, { replace: true, state: loc.state }) }, [loc, navigate])
   const now = clockNow()
   const toMark = leads.filter(l => stageOf(l, now) === 'mark').length
   const unread = threads.reduce((n, t) => n + (t.unread || 0), 0)

@@ -3,6 +3,7 @@
 import { withRules } from '../_shared/tracker1223.js'
 import { withCfg, diffWords, luckText, stillOpen, saidWords, fullOf } from '../_shared/athena1224.js'
 import { named, leadName } from '../_shared/athenaWho1224.js'
+import { notePlan, noteAsk } from '../_shared/trackerNotes1233.js'
 import { systemFor, contextFor, converse, nextAsks, askCard, askRow, answerPlan, tickPlan, second, micros, MODEL, TROUBLE } from '../_shared/athenaRun1224.js'
 
 // What the next check of "already asked?" sees: everything open on this leader's side.
@@ -11,6 +12,7 @@ const askedMap = asks => Object.fromEntries((asks || []).map(a => [a.id, { statu
 export async function handle(body, { me, rpc, admin, call, log = () => {}, now = new Date() }) {
   if (body?.action === 'say') return say(body, { me, rpc, admin, call, log, now })
   if (body?.action === 'answer') return answer(body, { me, rpc, admin, log, now })
+  if (body?.action === 'undo') return unanswer(body, { rpc, admin, now })
   throw Object.assign(new Error('Unknown action'), { shown: true })
 }
 
@@ -45,6 +47,13 @@ export async function share({ admin, log }, { team_id, leaders, people, me, card
   for (const l of leaders || []) if (l.id !== me) try { await admin('team_ai_post', { p: { team_id, leader_id: l.id, text, cards: next.map(askCard), asks: next.map(askRow) } }) } catch (e) { log('[team-ai] share', e?.raw || e?.message) }
 }
 
+// P1233: the Tracker's own notifications are on. The follow-up questions land in every leader's bell, without an alert.
+const askAll = async ({ admin, log }, { team_id, leaders, me, next }) => {
+  if (!next.length) return
+  const asks = next.map(a => askRow(noteAsk(a)))
+  for (const l of [...(leaders || [])].sort((a, b) => (b.id === me) - (a.id === me))) try { await admin('team_tracker_post', { p: { team_id, leader_id: l.id, asks, notes: [] } }) } catch (e) { log('[team-ai] ask', e?.raw || e?.message) }
+}
+
 async function say(body, { me, rpc, admin, call, log, now }) {
   const text = String(body.text || '').trim()
   // on for this team, under the cap, not a runaway day: all checked here, before any paid call
@@ -65,29 +74,37 @@ async function say(body, { me, rpc, admin, call, log, now }) {
   } catch (e) { log('[team-ai] say setup', e?.raw || e?.message) }
   // named again from how things stand now: "Marcus (Studying)" may have just moved on
   const now_ = desk && named(desk.people.map(p => ({ ...p, call: undefined })), desk.leaders, desk.cfg)
-  const cards = []; const fresh = []; const asked = askedMap(s.asks)
+  const cards = []; const fresh = []; const asked = askedMap(s.asks); const notes = s.cfg?.tracker_notes === true
   for (const c of desk?.cards || []) {
     cards.push(c)
     if (c.type !== 'done' || !c.words.some(w => /^(Passed|Failed|Missed) the exam$/.test(w))) continue
     const next = nextAsks(now_.find(p => p.id === c.person_id), desk.rules, desk.cfg, asked, now, s.tz)
-    cards.push(...next.map(askCard)); fresh.push(...next)
+    if (!notes) cards.push(...next.map(askCard))
+    fresh.push(...next)
   }
-  await share({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, people: desk?.people, me, cards: cards.filter(c => fresh.some(a => a.person_id === c.person_id)), next: fresh })
-  await admin('team_ai_post', { p: { team_id: s.team_id, leader_id: me, text: r.text, cards, asks: fresh.map(askRow), ...(r.usage && micros(r.usage) > 0 ? { usage: { model: MODEL, tokens: r.usage, micros: micros(r.usage) } } : {}) } })
+  // P1233: what comes next is asked in the notifications, not in her chat
+  if (notes) await askAll({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, me, next: fresh })
+  else await share({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, people: desk?.people, me, cards: cards.filter(c => fresh.some(a => a.person_id === c.person_id)), next: fresh })
+  await admin('team_ai_post', { p: { team_id: s.team_id, leader_id: me, text: r.text, cards, asks: notes ? [] : fresh.map(askRow), ...(r.usage && micros(r.usage) > 0 ? { usage: { model: MODEL, tokens: r.usage, micros: micros(r.usage) } } : {}) } })
   return { ok: true }
 }
 
 async function answer(body, { me, rpc, admin, log, now }) {
-  let h = await rpc('team_ai_home', {})
+  // P1233: from the bell, a push or the person's page, the result comes back as an answer to this call. Her chat stays out of it.
+  const notes = body.from === 'notes'
+  const home = async () => { const x = await rpc(notes ? 'team_tracker_asks' : 'team_ai_home', {}); return notes ? { ...x, asks: Object.fromEntries((x.asks || []).map(a => [a.id, a])) } : x }
+  let h = await home()
   if (!h.on) throw Object.assign(new Error('This isn’t on for your team yet'), { shown: true })
   let ask = h.asks?.[body.ask_id]
   if (!ask || ask.status === 'closed') throw Object.assign(new Error('That one is already up to date'), { shown: true })
   const text = typeof body.text === 'string' ? body.text : ''
   const planFor = picks => { const x = answerPlan(ask, picks, text, now, h.tz); if (x.error) throw Object.assign(new Error(x.error), { shown: true }); return x }
   let plan = body.keep === true ? null : planFor(body.picks)
-  const cfg = withCfg(h.cfg); const post = x => admin('team_ai_post', { p: { team_id: h.team_id, leader_id: me, ...x } })
-  if (!plan) { await post({ text: `OK, “${saidWords(ask)}” stays.` }); return { ok: true } }
-  if (plan.unsure) { await rpc('team_ai_unsure', { p_ask: ask.id, p_next: plan.next }); return { ok: true } }
+  const cfg = withCfg(h.cfg); const back = {}
+  const post = async x => (notes ? Object.assign(back, x) : admin('team_ai_post', { p: { team_id: h.team_id, leader_id: me, ...x } }))
+  const ok = () => ({ ok: true, ...(notes ? { said: plan?.said || null, text: back.text || '', cards: back.cards || [] } : {}) })
+  if (!plan) { await post({ text: `OK, “${saidWords(ask)}” stays.` }); return ok() }
+  if (plan.unsure) { await rpc('team_ai_unsure', { p_ask: ask.id, p_next: plan.next }); return ok() }
   // The first answer saved wins. The same again is fine; a different one is shown next to it and asked, never written over.
   const save = x => rpc('team_ai_answer', { p_ask: ask.id, p_said: plan.said, p_next: plan.next, p_changes: plan.changes, ...x })
   const settle = async () => {
@@ -104,7 +121,7 @@ async function answer(body, { me, rpc, admin, log, now }) {
         return { did, clash: { text: `${by} already said “${say(s.theirs)}”. You${by === 'You' ? ' now' : ''} said “${say(s.clash)}”. Which is right?`, card: { type: 'clash', ask_id: ask.id, was: s.said, by, theirs: say(s.theirs), mine: say(s.clash), picks: s.fight, text } } }
       } catch (e) {
         if (e?.code !== 'taken' || n > 1) throw e
-        h = await rpc('team_ai_home', {}); ask = h.asks?.[body.ask_id]   // another leader was a moment earlier
+        h = await home(); ask = h.asks?.[body.ask_id]   // another leader was a moment earlier
         if (!ask || ask.status === 'closed') return null
       }
     }
@@ -112,17 +129,17 @@ async function answer(body, { me, rpc, admin, log, now }) {
   const read = async () => { const t = await rpc('team_tracker'); return { ...t, people: named(t.people, t.leaders, cfg) } }
   const before = await read()
   const done = await settle()
-  if (!done) return { ok: true }
+  if (!done) return ok()
   const person = before.people.find(p => p.id === ask.person_id)
   if (plan.remove && !done.clash) {
     const title = `Remove ${person ? fullOf(person) : ask.name} from the Tracker?`; const lines = ['They stay on file and can come back.']
     const id = await rpc('team_ai_propose', { p_msg: null, p_ask: ask.id, p_kind: 'change', p_person: ask.person_id, p_payload: { changes: [{ out: 'left' }] }, p_title: title })
     await post({ text: 'Your call. Tap Remove and I’ll take them off.', cards: [{ type: 'confirm', action_id: id, person_id: ask.person_id, title, lines, yes: 'Remove', tone: 'rose' }] })
-    return { ok: true }
+    return ok()
   }
   const { did, clash } = done
-  if (plan.draft && person && !done.clash) { await post({ text: 'Here’s one. It opens in your own Messages.', cards: [{ type: 'draft', person_id: person.id, name: fullOf(person), text: luckText(person) }] }); return { ok: true } }
-  if (!did.length) { if (clash) await post({ text: clash.text, cards: [clash.card] }); return { ok: true } }
+  if (plan.draft && person && !done.clash) { await post({ text: 'Here’s one. It opens in your own Messages.', cards: [{ type: 'draft', person_id: person.id, name: fullOf(person), text: luckText(person) }] }); return ok() }
+  if (!did.length) { if (clash) await post({ text: clash.text, cards: [clash.card] }); return ok() }
   const after = await read()
   const cards = did.map(x => {
     const a = after.people.find(p => p.id === x.person_id); const b = before.people.find(p => p.id === x.person_id)
@@ -131,8 +148,20 @@ async function answer(body, { me, rpc, admin, log, now }) {
     return { type: 'done', action_id: x.id, person_id: x.person_id, name: fullOf(b || a), words: words.length ? words : ['Confirmed today'] }
   })
   const next = ask.person_id ? nextAsks(after.people.find(p => p.id === ask.person_id), withRules(after.rules), cfg, { ...Object.fromEntries(Object.values(h.asks).map(a => [a.id, { status: a.status, next: a.next }])), [ask.id]: { status: 'answered' } }, now, h.tz) : []
+  if (notes) { await askAll({ admin, log }, { team_id: h.team_id, leaders: after.leaders, me, next }); await post({ text: clash?.text || '', cards: [...cards, ...(clash ? [clash.card] : [])] }); return ok() }
   await share({ admin, log }, { team_id: h.team_id, leaders: after.leaders, people: after.people, me, cards, next })
   await post({ text: clash?.text || '', cards: [...cards, ...next.map(askCard), ...(clash ? [clash.card] : [])], asks: next.map(askRow) })
+  return ok()
+}
+
+// Take an answer back. The follow-ups it led to ("which of these are done?") close with it.
+async function unanswer(body, { rpc, admin, now }) {
+  const u = await rpc('team_tracker_ask_undo', { p_ask: String(body.ask_id || '') })
+  if (!u.person_id) return { ok: true }
+  const h = await rpc('team_tracker_asks', {}); const t = await rpc('team_tracker'); const cfg = withCfg(h.cfg)
+  const p = named(t.people, t.leaders, cfg).find(x => x.id === u.person_id)
+  const shut = (h.asks || []).filter(a => a.person_id === u.person_id && a.id !== body.ask_id && a.status === 'open' && !stillOpen(a, p, withRules(t.rules), cfg, now, h.tz)).map(a => a.id)
+  if (shut.length) await admin('team_ai_ask_set', { p_team: u.team_id, p_keys: shut, p_status: 'closed' })
   return { ok: true }
 }
 
@@ -145,6 +174,12 @@ export async function tick({ admin, log = () => {}, now = new Date(), calls = nu
       if (plan.close.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: plan.close, p_status: 'closed' }); n.closed += plan.close.length }
       if (plan.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: plan.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += plan.unconfirmed.length }
       for (const p of plan.posts) if (await admin('team_ai_post', { p: { team_id: t.team_id, ...p } })) n.posts++
+      if (t.notes) {   // P1233: the questions and the news, in the bell
+        const say = notePlan(t, plan.live, now)
+        if (say.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: say.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += say.unconfirmed.length }
+        for (const x of say.retext) await admin('team_ai_ask_text', { p_team: t.team_id, p_key: x.key, p_ask: x.ask })
+        for (const p of say.posts) n.notes = (n.notes || 0) + (await admin('team_tracker_post', { p: { team_id: t.team_id, ...p } }) || 0)
+      }
       for (const d of plan.todos) if (await admin('team_ai_todo_pinged', { p_id: d.id })) { await admin('team_ai_post', { p: { team_id: t.team_id, ...d.post } }); n.reminders++ }
     } catch (e) { n.failed++; log('[team-ai] tick', t.team_id, e?.raw || e?.message) }
   }

@@ -5,7 +5,7 @@
 // ── The lists (migration 282). Settings and the sample bell follow these. ─────────────────────────────────────
 export const ROLE_TYPES = {
   agent: ['live_transfer', 'appointment_booked', 'appointment_soon', 'transfer_missed', 'appointment_rebooked',
-    'client_payment_failed', 'billing_charge_failed', 'message'],
+    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move'],
   fulfillment: ['va_ring', 'new_client', 'task_due', 'va_save_call', 'call_soon', 'call_handed_to_you', 'call_not_started',
     'message', 'client_request', 'shift_soon', 'missed_strike', 'paid', 'pay_problem'],
   admin: ['agent_ready', 'billing_payment_problem', 'message', 'rep_strikes', 'payout_problem', 'job_failed', 'bug_report',
@@ -21,6 +21,7 @@ export const TYPE_KIND = {
   paid: 'drafted', pay_problem: 'payment',
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
+  tracker_question: 'todo', tracker_exam: 'exam', tracker_stuck: 'risk', tracker_move: 'moved',
 }
 export const kindOf = type => TYPE_KIND[type] || 'todo'
 
@@ -34,6 +35,11 @@ export const TYPE_INFO = {
   client_payment_failed: ['Client’s payment failed', true, false, false],
   billing_charge_failed: ['Your payment failed', true, true, false],
   message: ['New message', true, false, true],
+  // P1233, Team Leaders only (the server leaves them out for everyone else)
+  tracker_question: ['Questions about your people', true, false, false],
+  tracker_exam: ['Exam days and results', true, false, true],
+  tracker_stuck: ['Someone is stuck or behind', false, false, true],
+  tracker_move: ['Someone moves forward', false, false, true],
   va_ring: ['Incoming call', true, false, false],
   new_client: ['New client to service', true, false, true],
   task_due: ['Task due soon', true, false, true],
@@ -62,6 +68,8 @@ export function sampleSettings(role) {
 }
 // What a settings row says about where it arrives.
 export function whereWords(r) {
+  if (r.type === 'tracker_question') return 'One alert a day at your check-in time. Exam results the same day'
+  if (r.type === 'tracker_stuck' || r.type === 'tracker_move') return 'Bell + your daily alert'
   const parts = []
   if (r.push && !r.muted) parts.push('Phone')
   if (r.bell) parts.push('Bell')
@@ -156,6 +164,9 @@ const SAMPLE_ROWS = {
     ['client_payment_failed', 'Linda M.’s policy payment didn’t go through', 'Our team is on it.', '/agent/clients', 3, false],
     ['message', 'New message from Vic (Ohvara)', 'Linda’s carrier confirmed the new draft date.', '/messages', 5, false],
     ['appointment_rebooked', 'We rebooked Carla J. on your calendar: Fri 9:00 AM', 'Tampa, FL', '/agent/calendar', 26, false],
+    ['tracker_exam', 'Peter tests in 3 days', '', '/agent/team?tab=tracker&person=t10', 1.2, false],
+    ['tracker_move', 'Terrence moved to NPN + fingerprints', '', '/agent/team?tab=tracker&person=t12', 2.4, false],
+    ['tracker_stuck', 'Bianca is stuck: no test dates nearby until January', '', '/agent/team?tab=tracker&person=t5', 27, false],
     ['billing_charge_failed', 'Your card was declined', 'Leads are paused until it’s fixed. Update your card and we try again straight away.', '/agent/billing', 50, false],
   ],
   fulfillment: [

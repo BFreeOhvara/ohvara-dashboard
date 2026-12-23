@@ -1,0 +1,16 @@
+/* P1233 — the Tracker's questions in the bell and on the person's page (TrackerAsks1233.jsx). Tokens only (DESIGN.md). */
+.tn-needs, .tn-person { display: flex; flex-direction: column; gap: 8px; }
+.tn-needs { margin-bottom: 18px; }
+.tn-needs .nb-h, .tn-person .nb-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--ov-hi); }
+.tn-needs .nb-h span { font-size: 12px; font-weight: 600; color: var(--ov-mute); }
+.tn-needs ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.tn-more { align-self: flex-start; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; }
+.tn-done { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.4; color: var(--ov-mid); }
+.tn-done > svg { color: var(--ov-up); }
+.tn-done p { margin: 0; overflow-wrap: anywhere; }
+.tn-done b { font-weight: 600; color: var(--ov-hi); }
+.tn-done small { min-width: 48px; text-align: right; font-size: 12px; white-space: nowrap; color: var(--ov-mute); }
+.tn-done .fx-pillbtn { min-height: 34px; padding: 0 11px; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
+.tn-time { margin-top: 14px; max-width: 320px; }
+.tn-time.is-phone { max-width: none; margin: 14px 4px 0; }
+@media (max-width: 639px) { .tn-done { padding: 10px 14px; } .tn-done .fx-pillbtn { min-height: 40px; } }
