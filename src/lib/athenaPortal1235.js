@@ -1,0 +1,10 @@
+// P1235 — the portal's own rules, for Athena's server function: how a lead or client reads, which results fit, what a time
+// means. Edge functions can't import from src, so `npm run sync:athena` packs this into supabase/functions/athena/portal.js
+// (never edit that file); src/p1235.test.js fails when it is out of date.
+export { toLead, toClient, wallOf } from './agentReal.js'
+export { agentStatusOf, agentStatus, resultsFor, lockedWhy, needsResult, followUpPick } from '../template/agentView.js'
+export { zoneOf } from './callSlots.js'
+export { zonedTimeToUtcIso } from './timezones.js'
+export { statusOf as listStatus, REMOVED_LABEL, REMOVED_ORDER, leadTypeLabel, peopleWords } from './reactivation.js'
+export { CARRIER_CATALOG } from './carriers/catalog.js'
+export { FAQ } from '../template/helpFaq.js'

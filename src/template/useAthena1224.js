@@ -5,6 +5,7 @@ import { TEAM } from '../hooks/teamReal'
 import { useDataSource } from './data'
 import { useTeamTab } from './useTeamPage'
 import { SAMPLE_ATHENA } from './athenaSample1224.js'
+import { useAthena35 } from './useAthena35'
 
 let ui = { open: false, draft: '' }
 const subs = new Set()
@@ -22,7 +23,8 @@ const useStore = () => useSyncExternalStore(f => { dataSubs.add(f); return () =>
 export function useAthena() {
   const real = useDataSource() === 'real'
   const tab = useTeamTab()
-  const leads = tab.show && tab.kind === 'house'
+  const next = useAthena35() // P1235: once the new one is on for this leader, she does the Tracker too and this one steps aside
+  const leads = tab.show && tab.kind === 'house' && next.ready && !next.on
   const api = leads ? (real ? TEAM.athena : SAMPLE_ATHENA) : null
   const s = useStore()
   const key = api ? (real ? 'real' : 'sample') : null

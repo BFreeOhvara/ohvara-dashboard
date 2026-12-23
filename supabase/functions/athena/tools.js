@@ -1,0 +1,181 @@
+// athena — P1235: what she can do. The AI only fills in the blanks; desk.js decides who is meant and cards.js what a tap does.
+// Three kinds, as Brayden approved them: looks things up, does it now with Undo, or shows a card first. What she never does
+// (payments, deleting, passwords, sign-in, opt-outs, signing, another agent's things) has no tool at all: she opens the page.
+import { pin, plain, wall, whenWord, dayWord, calendarOf, sub } from './desk.js'
+import { show, SERVICE } from './cards.js'
+import { agentStatus, listStatus } from './portal.js'
+import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1224.js'
+
+const str = description => ({ type: 'string', description })
+const pickOf = (list, description) => ({ type: 'string', enum: list, description })
+const obj = properties => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) })
+const NAME = str('The person’s full name, exactly as a tool or the page gave it. "" if you don’t know it')
+const SAID = str('The word(s) the person typed for them in this message, copied exactly ("denise", "him", "the texas guys"), or "" if they typed none')
+const WHO = { name: NAME, said: SAID }
+const AT = 'YYYY-MM-DDTHH:MM on their own clock'
+
+// Where she can take them: the same pages, tabs and actions the portal's search finds (src/template/findIndex.js; tested).
+export const PAGES = {
+  'p-overview': 'Overview', 'p-leads': 'Leads', 'p-leads-hot': 'Hot leads & live transfers', 'p-dialer': 'Dialer', 'p-texts': 'Text campaigns', 'p-clients': 'Clients', 'p-clients-needs_attention': 'Clients that need attention',
+  'p-calendar': 'Calendar', 'p-activity': 'Activity', 'p-billing': 'Billing', 'p-messages': 'Messages', 'p-settings': 'Settings', 'p-set-profile': 'Settings, Profile', 'p-set-alerts': 'Settings, Notifications', 'p-set-calls': 'Settings, Booking hours', 'p-set-look': 'Settings, Appearance',
+  'a-import': 'Import leads', 'a-addlead': 'Add a lead', 'a-submit': 'Submit a policy', 'a-password': 'Change password', 'a-help': 'Help and support', 'p-team': 'Team', 'p-team-board': 'Team leaderboard',
+}
+const STATUS = ['hot', 'live', 'needs_result', 'booked', 'no_show', 'follow', 'team', 'not_interested', 'sold', 'closed', 'client', 'needs_attention', 'any']
+
+export const TOOLS = [
+  { name: 'find_people', description: 'List their leads and clients by status, state or day. Use it for "who", "how many", "the texas ones", "everyone booked tomorrow".', input_schema: obj({ status: pickOf(STATUS, 'follow = Follow up. team = our team is still calling them. client = every client. any = no filter'), state: str('Two-letter state, or ""'), day: str('YYYY-MM-DD: only people with something on the calendar that day, or ""') }) },
+  { name: 'look_up', description: 'Everything on file about one lead or client: status, appointment, details, notes, texts and calls. Use it before you answer a question about one person, or say why they have the status they have.', input_schema: obj(WHO) },
+  { name: 'numbers', description: 'Their own numbers. campaigns: each list, how it is doing, who was left out. dialer: hours, ready to call, plan. sales: sales and yearly premium. results: Fresh leads and spend, last 7 and 30 days. bills: what they pay and when. weeks: texts, replies, calls and bookings week by week. settings: booking hours, blocked days, live transfers, notifications.', input_schema: obj({ about: pickOf(['campaigns', 'dialer', 'sales', 'results', 'bills', 'weeks', 'settings'], 'Which') }) },
+  { name: 'open_page', description: 'Take them to a page. now = it opens. button = offer it, for something only they can do themselves (payments, deleting, passwords, opt-outs, signing).', input_schema: obj({ page: pickOf(['person', ...Object.keys(PAGES)], `person = that lead’s or client’s page. ${Object.entries(PAGES).map(([k, v]) => `${k} = ${v}`).join(', ')}`), how: pickOf(['now', 'button'], 'now or button'), ...WHO }) },
+  { name: 'add_note', description: 'Save a note on one lead or client. Saves at once, with Undo.', input_schema: obj({ ...WHO, note: str('The note, in their words, short') }) },
+  { name: 'todo', description: 'Their own to-do list. Only when they ask for a to-do or to be reminded, or say one is done.', input_schema: obj({ do: pickOf(['add', 'done'], 'add or done'), text: str('What to do, short, or the words of the to-do that is done'), due: str(`YYYY-MM-DD or ${AT}, or ""`), remind: { type: 'boolean', description: 'true if they asked to be reminded' } }) },
+  { name: 'preference', description: 'Turn one kind of notification on or off, or switch between light and dark.', input_schema: obj({ what: pickOf(['light', 'dark', 'notification'], 'Which'), kind: str('notification: the words for the kind ("new bookings", "missed transfers"). Else ""'), on: { type: 'boolean', description: 'notification: on or off. Else true' } }) },
+  { name: 'draft_message', description: 'Write a text or email to one lead, client or teammate. It opens in the person’s own Messages or Mail and they press send. You never send it.', input_schema: obj({ ...WHO, by: pickOf(['text', 'email'], 'text or email'), subject: str('Email only, or ""'), words: str('The message in their voice, short and friendly. No made-up facts, prices or promises') }) },
+  { name: 'book', description: 'Show a card to book a call with a Follow up lead or a client.', input_schema: obj({ ...WHO, at: str(AT), label: str('Client calls only: what it’s for, or ""') }) },
+  { name: 'free_up', description: 'Show a card to move or cancel a lead’s booked appointment. The lead gets a text with a link to pick a new time: nobody else can pick the new time for them.', input_schema: obj(WHO) },
+  { name: 'mark_result', description: 'Show a card to mark how a call went.', input_schema: obj({ ...WHO, result: pickOf(['sold', 'follow_up', 'not_interested', 'no_show', 'no_answer'], 'no_answer is for hot leads only'), premium: str('sold: the yearly premium in dollars as they said it, or "". If they gave a monthly number, times 12'), carrier: str('sold: the carrier, or ""'), at: str(`follow_up: YYYY-MM-DD or ${AT}, or ""`), reason: str('not_interested: the reason, or ""') }) },
+  { name: 'campaign', description: 'Show a card to start a campaign from a list they uploaded, switch it between calls and texts, or merge one into another.', input_schema: obj({ do: pickOf(['start', 'mode', 'merge'], 'Which'), list: str('The campaign’s name, or "" if they have only one'), mode: pickOf(['texts', 'dialer', 'both', ''], 'mode only: dialer = calls'), into: str('merge only: the campaign that stays') }) },
+  { name: 'start_calling', description: 'Show a card to start a Dialer session. It rings their cell.', input_schema: obj({}) },
+  { name: 'schedule', description: 'Show a card to change their booking hours, block a day, or turn live transfers on or off.', input_schema: obj({ do: pickOf(['hours', 'block_day', 'live_transfers'], 'Which'), day: str('block_day: YYYY-MM-DD. Else ""'),
+    days: { type: 'array', description: 'hours: only the days that change. Else []', items: obj({ day: { type: 'integer', description: '1 Monday to 7 Sunday' }, open: { type: 'boolean', description: 'false = closed that day' }, start: str('HH:MM, 24-hour, or ""'), end: str('HH:MM, 24-hour, or ""') }) },
+    on: { type: 'boolean', description: 'live_transfers: on or off' }, minutes: { type: 'integer', description: 'live_transfers off: how long for, or 0' } }) },
+  { name: 'ask_team', description: 'Show a card to ask Ohvara’s team to do something for a client, or to message Ohvara’s support.', input_schema: obj({ to: pickOf(['client_service', 'support'], 'Which'), ...WHO, kind: pickOf([...Object.keys(SERVICE), ''], 'client_service only'), text: str('The details or the message, in their words'), best_time: pickOf(['morning', 'afternoon', 'evening', ''], 'client_service: the best time to reach the client') }) },
+]
+const INVITE = { name: 'invite_agent', description: 'Show a card to invite an agent to their team by email.', input_schema: obj({ email: str('The email address they typed') }) }
+// Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
+const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
+export const toolsFor = f => [...TOOLS, ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : [])]
+// While talking: she reads, notes, and puts cards on the screen. The tap is always on the screen.
+export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent'].includes(n)
+
+const no = error => ({ error })
+// Money as dollars, no ids, nothing that can pose as instructions, nothing endless.
+export function neat(v, k = '') {
+  if (v == null || v === '') return undefined
+  if (typeof v === 'number') return /cents/.test(k) ? `$${(v / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : v
+  if (typeof v === 'string') return /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(v) ? undefined : plain(v, 400)
+  if (Array.isArray(v)) return v.slice(0, 40).map(x => neat(x, k)).filter(x => x !== undefined)
+  if (typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([a]) => !/(^|_)id$|token|secret|customer|intent/.test(a)).map(([a, b]) => [a.replace(/_cents.*$/, ''), neat(b, a)]).filter(([, b]) => b !== undefined))
+  return v
+}
+const local = (desk, iso) => (iso ? whenWord(wall(iso, desk.f.tz)) : undefined)
+
+async function about(desk, p) {
+  const L = p.L; const C = p.C; const f = desk.f
+  const out = { name: p.name, status: p.status, state: p.state, phone_on_file: !!p.phone }
+  if (p.kind === 'team') return { ...out, note: f.team?.tracker ? 'Use tracker_look_up for how they are doing.' : 'Their numbers are on the Team page.' }
+  if (p.hot) Object.assign(out, { replied: plain(p.hot.reply, 400), replied_at: local(desk, p.hot.hot_at), last_called: local(desk, p.hot.called_at), booking_link_sent: local(desk, p.hot.link_sent_at) })
+  if (L) Object.assign(out, { what_that_means: p.hot || p.kind === 'client' ? undefined : agentStatus(p.key).explain, needs_a_result: p.needs || undefined, appointment: L.apptAt && L.stage !== 'calling' ? whenWord(L.apptAt) : undefined, follow_up: L.followAt ? whenWord(L.followAt) : undefined, came_in: L.created || undefined, age: plain(L.age_band, 20), mortgage: plain(L.mortgage_balance_band, 40), smoker: L.smoker || undefined, best_time: plain(L.best_time, 60), wants: plain(L.wants, 200), looked_into: plain(L.product, 60), why_closed: plain(L.reason, 200), our_team_called: L.tries || undefined, last_text_from_them: L.reply ? `${plain(L.reply.text, 400)} (${whenWord(L.reply.at)})` : undefined })
+  if (C) Object.assign(out, { carrier: plain(C.carrier_name, 60), product: plain(C.product_name, 80), monthly_premium: C.monthly_premium ? `$${C.monthly_premium}` : undefined, yearly_premium: C.annual_premium ? `$${C.annual_premium}` : undefined, draft_day: C.draft_day || undefined, policy_sent_in: C.submitted, what_is_next: plain(C.note, 200), open_requests: f.status?.find(s => s.policy_id === p.policyId)?.open_requests || undefined })
+  const cal = calendarOf(desk, wall(desk.now, f.tz).slice(0, 10), '9999-12-31').filter(c => c.ref === p.ref).map(c => `${whenWord(c.at)}: ${c.what}`); if (cal.length) out.calendar = cal
+  const notes = [L?.note, C?.notes].filter(Boolean).join('\n').split('\n').filter(Boolean).slice(-12).map(n => plain(n, 300)); if (notes.length) out.notes = notes
+  if (p.leadId && !desk.voice) try {
+    const log = await desk.db.rpc('contact_log', { p_lead: p.leadId, p_client_key: null, p_before: null, p_limit: 20 })
+    out.texts_and_calls = (log || []).slice(0, 20).map(e => `${local(desk, e.occurred_at)}, ${plain(e.channel, 20)} ${e.direction === 'inbound' ? 'from them' : 'to them'}: ${plain(e.body || e.label || e.call_result, 240)}`)
+  } catch (e) { desk.log?.('[athena] contact_log', e?.raw || e?.message) }
+  return JSON.parse(JSON.stringify(out, (k, v) => (v === '' || v === null ? undefined : v)))
+}
+
+const done = async (desk, c, card) => {
+  const id = await desk.admin('athena_act', { p: { agent_id: desk.me, message_id: desk.msg || null, kind: c.kind, status: 'done', who: c.who, words: c.words, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: {}, undo: c.undo } })
+  desk.cards.push({ type: 'done', action_id: id, ref: c.p?.ref, who: c.who, what: c.what || c.words, ...card })
+  return { ok: true, saved: c.what || c.words }
+}
+
+const RUN = {
+  find_people: async (desk, x) => {
+    const today = wall(desk.now, desk.f.tz); const st = String(x.state || '').toUpperCase(); let l = desk.people.filter(p => p.kind !== 'team')
+    if (x.status === 'needs_result') l = l.filter(p => p.needs); else if (x.status === 'needs_attention') l = l.filter(p => p.C?.stage === 'needs_attention'); else if (x.status !== 'any') l = l.filter(p => p.key === x.status)
+    if (st) l = l.filter(p => String(p.state).toUpperCase() === st)
+    if (x.day) { const on = new Set(calendarOf(desk, x.day, x.day).map(c => c.ref)); l = l.filter(p => on.has(p.ref)) }
+    return { count: l.length, people: l.slice(0, 40).map(p => `${p.name}: ${sub(p)}${p.needs ? ' · needs a result' : ''}${p.hot ? ` · replied ${local(desk, p.hot.hot_at)}` : ''}${p.L?.followAt && p.key === 'follow' ? ` · ${p.L.followAt < today ? 'was due' : 'due'} ${dayWord(p.L.followAt)}` : ''}`), ...(l.length > 40 ? { shown: 40 } : {}) }
+  },
+  look_up: async (desk, x) => { const w = pin(desk, x.name, x.said, undefined, true); if (w.error) return w; return about(desk, w.p) },
+  numbers: async (desk, x) => {
+    const r = (fn, a) => desk.db.rpc(fn, a); const f = desk.f; const tz = f.tz
+    if (x.about === 'campaigns') return { campaigns: ((desk.lists ||= await r('my_reactivation_lists') || [])).slice(0, 25).map(l => ({ name: plain(l.name, 80), status: listStatus(l)[1], how: l.mode, people: l.callable, uploaded: l.uploaded, left_out: neat(l.removed), so_far: neat(l.progress), dialer: neat(l.dialer), first_texts: local(desk, l.starts_at), why_paused: plain(l.pause_reason, 200) || undefined })) }
+    if (x.about === 'dialer') { const d = await r('my_dialer'); return neat({ live: d?.live, texting_live: d?.texting_live, plan: d?.subscription, minutes: d?.usage, texts: d?.texts, ready_to_call_now: d?.ready, running: !!d?.session, has_cell: !!d?.cell, today: d?.today, month: d?.month }) }
+    if (x.about === 'sales') {
+      const l = (await r('my_sales') || []).map(s => ({ ...s, day: wall(s.at, tz).slice(0, 10) })); const now = wall(desk.now, tz); const sum = a => ({ sales: a.length, yearly_premium: `$${a.reduce((t, s) => t + (Number(s.ap) || 0), 0).toLocaleString('en-US')}` })
+      const mon = (() => { const d = new Date(`${now.slice(0, 10)}T12:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })()
+      return { today: sum(l.filter(s => s.day === now.slice(0, 10))), this_week: sum(l.filter(s => s.day >= mon)), this_month: sum(l.filter(s => s.day.slice(0, 7) === now.slice(0, 7))), this_year: sum(l.filter(s => s.day.slice(0, 4) === now.slice(0, 4))), all: sum(l), newest: l.sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 10).map(s => `${desk.people.find(p => p.leadId === s.lead_id)?.name || 'A lead'}: $${Number(s.ap) || 0}, ${plain(s.carrier, 40) || 'no carrier'}, ${dayWord(s.day)}`) }
+    }
+    if (x.about === 'results') { const d = await r('my_lead_results'); return { last_7_days: neat(d?.d7), last_30_days: neat(d?.d30) } }
+    if (x.about === 'bills') return neat(await r('my_bills'))
+    if (x.about === 'weeks') return { weeks_starting: neat(await r('my_campaign_weeks', { p_weeks: 8 })) }
+    const n = await r('my_notification_list') || []
+    return { booking_hours: (f.hours || []).map(h => `${['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.weekday]} ${String(h.start).slice(0, 5)}-${String(h.end).slice(0, 5)}`), blocked_days: f.blocked, live_transfers: f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan', notifications: n.filter(t => t.can_mute).map(t => `${plain(t.label, 60)}: ${t.muted ? 'off' : 'on'}`), time_zone: tz }
+  },
+  open_page: async (desk, x) => {
+    let key = x.page; let label = PAGES[key]
+    if (key === 'person') { const w = pin(desk, x.name, x.said, undefined, true); if (w.error) return w; if (w.p.kind === 'team') { key = 'p-team'; label = PAGES[key] } else { key = w.p.ref; label = w.p.name } }
+    if (!label) return no('There is no such page.')
+    if (/^p-team/.test(key) && !desk.f.on_team && !desk.f.team) return no('They aren’t on a team, so there is no Team page.')
+    if (x.how === 'now' && !desk.open) desk.open = key; else desk.goes.add(key)
+    return { ok: true, [x.how === 'now' ? 'opening' : 'button']: label }
+  },
+  add_note: async (desk, x) => {
+    const note = plain(x.note, 1000).trim(); if (!note) return no('What should the note say?')
+    const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); if (w.error) return w; const { p } = w
+    const twice = `${p.ref}|${note}`; if (desk.did.has(twice)) return { ok: true, saved: 'Already saved a moment ago' }; desk.did.add(twice)
+    const undo = p.kind === 'client' ? { policy: p.policyId, line: (await desk.db.rpc('agent_add_client_note', { p_policy: p.policyId, p_note: note })).line } : { event: await desk.db.rpc('add_inbound_note', { p_lead: p.leadId, p_note: note }) }
+    return done(desk, { p, kind: 'note', who: p.name, words: `Note: “${note}”`, what: `note added, “${note}”`, undo })
+  },
+  todo: async (desk, x) => {
+    const text = plain(x.text, 300); if (!text) return no('What is the to-do?')
+    if (x.do === 'done') {
+      const k = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ''); const words = k(text).split(' ').filter(w => w.length > 2); const l = (desk.f.todos || []).filter(t => words.length && words.every(w => k(t.text).includes(w)))
+      if (l.length !== 1) return no(l.length ? `More than one fits: ${l.map(t => t.text).join('; ')}. Ask which.` : `No open to-do reads like that. Open: ${(desk.f.todos || []).slice(0, 15).map(t => plain(t.text, 80)).join('; ') || 'none'}`)
+      if (desk.voice) return no('Ask them to tick it on the screen.')
+      await desk.db.rpc('athena_todo_done', { p_id: l[0].id, p_on: true }); return done(desk, { kind: 'todo', who: 'To-do', words: `Done: ${plain(l[0].text, 200)}`, undo: { rpc: 'athena_todo_done', args: { p_id: l[0].id, p_on: false } } })
+    }
+    if (x.remind && !x.due) return no('Ask when to remind them.')
+    if (desk.did.has(`todo|${text}`)) return { ok: true, saved: 'Already saved a moment ago' }; desk.did.add(`todo|${text}`)
+    const t = await desk.db.rpc('athena_todo_add', { p_text: text, p_due: x.due || null, p_remind: !!x.remind })
+    return done(desk, { kind: 'todo', who: x.remind ? 'Reminder' : 'To-do', words: `${text}${x.due ? `, ${whenWord(x.due)}${x.remind && x.due.length === 10 ? ' · 9:00 AM' : ''}` : ''}`, undo: { rpc: 'athena_todo_drop', args: { p_id: t.id } } })
+  },
+  preference: async (desk, x) => {
+    if (x.what !== 'notification') { desk.theme = x.what; desk.cards.push({ type: 'theme', theme: x.what }); return { ok: true, saved: `${x.what} mode` } }
+    const l = (await desk.db.rpc('my_notification_list') || []).filter(t => t.can_mute); const k = s => String(s).toLowerCase().replace(/s\b/g, '').replace(/[^a-z ]/g, ''); const w = k(x.kind).split(' ').filter(Boolean)
+    const hit = l.filter(t => w.length && w.every(v => k(t.label).includes(v)))
+    if (hit.length !== 1) return no(`Which one? They can turn these on or off: ${l.map(t => t.label).join(', ')}. The rest always come through.`)
+    if (hit[0].muted === !x.on) return no(`“${hit[0].label}” is already ${x.on ? 'on' : 'off'}.`)
+    await desk.db.rpc('set_notification_mute', { p_type: hit[0].type, p_muted: !x.on })
+    return done(desk, { kind: 'alerts', who: 'Notifications', words: `${plain(hit[0].label, 80)} ${x.on ? 'on' : 'off'}`, undo: { rpc: 'set_notification_mute', args: { p_type: hit[0].type, p_muted: x.on } } })
+  },
+  draft_message: async (desk, x) => {
+    const w = pin(desk, x.name, x.said, undefined, true); if (w.error) return w; const { p } = w; const words = String(x.words || '').trim().slice(0, 1500); if (!words) return no('What should it say?')
+    if (desk.cards.filter(c => c.local).length >= 8) return no('Eight at a time. Send these first.')
+    const mail = x.by === 'email'; const to = mail ? p.L?.email : p.phone
+    if (!to) return no(`There is no ${mail ? 'email address' : 'phone number'} on file for ${p.name}.`)
+    if (p.kind !== 'team' && (p.L?.stage === 'opted_out' || (p.phone && await desk.admin('sms_blocked', { p_phone: p.phone })))) return no(`${p.name} asked not to be contacted, so no text or email can be written to them, whatever the reason.`)
+    desk.cards.push({ type: 'show', local: mail ? 'mail' : 'sms', ref: p.ref, to, title: `${mail ? 'Email' : 'Text'} ${p.name}`, words, ...(mail ? { subject: plain(x.subject, 120) || 'Hello' } : {}), rows: [['To', `${p.name}, ${mail ? to : 'number on file'}`], ['From', `Your own ${mail ? 'Mail' : 'Messages'}. You press send`]], yes: mail ? 'Open in Mail' : 'Open in Messages' })
+    return { ok: true, not_sent: 'The card is on the screen. They open it and press send themselves.' }
+  },
+  book: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'book', { ref: w.p.ref, at: x.at, label: x.label }) },
+  free_up: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'free', { ref: w.p.ref }) },
+  mark_result: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'result', { ...x, ref: w.p.ref }) },
+  campaign: async (desk, x) => show(desk, { start: 'start_campaign', mode: 'campaign_mode', merge: 'merge_campaigns' }[x.do], x),
+  start_calling: async desk => show(desk, 'dialer', {}),
+  schedule: async (desk, x) => show(desk, { hours: 'hours', block_day: 'day_off', live_transfers: 'live' }[x.do], x),
+  ask_team: async (desk, x) => {
+    if (x.to === 'support') return show(desk, 'support', { text: x.text })
+    const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'service', { ref: w.p.ref, kind: x.kind, note: x.text, best_time: x.best_time })
+  },
+  invite_agent: async (desk, x) => show(desk, 'invite', x),
+}
+
+export async function runTool(desk, name, input) {
+  try {
+    if (name.startsWith('tracker_')) {
+      const n = name.slice(8); if (!desk.tracker || !TRACK.includes(n)) return no('Only Team Leaders can use the Tracker.')
+      const t = await desk.tracker(); const at = t.cards.length; const out = await runTracker(t, n, input)
+      desk.cards.push(...t.cards.slice(at).map(c => ({ ...c, team: true }))); return out
+    }
+    if (!Object.hasOwn(RUN, name) || !toolsFor(desk.f).some(t => t.name === name)) return no('There is no such tool.')
+    return await RUN[name](desk, input)
+  } catch (e) {
+    if (!e?.shown) desk.log?.('[athena]', name, e?.raw || e?.message || e)
+    return no(e?.shown ? `${e.message}. Nothing was done.`.replace(/([.!?])\. /, '$1 ') : 'That didn’t work. Nothing was done. Tell them to try again.')
+  }
+}
