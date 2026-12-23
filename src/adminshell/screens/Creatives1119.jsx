@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Upload, Copy, Pencil } from 'lucide-react'
+import { isHiccup } from '../../lib/keep.js'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { ADS as api } from '../../hooks/metaAdsReal'
 import {
   usd, idx, ctrPct, when, imageProblem, creativeProblem, creativeBody, CREATIVE_RULES, TEXT_LIMITS as L, CREATIVE_STATUS, VERDICT_WORD,
@@ -130,7 +133,8 @@ export function CreativesAdmin({ data, adding = false, onAdding = () => {} }) {
     try { await fn(); await load(); note(ok); return true } catch (e) { note(e.message); return false } finally { setBusy(false) }
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Creatives show on the real admin side." />
-  if (!d) return <p className="tp-sub">Loading…</p>
+  if (!d) return <LogoWait h={260} onRetry={load} />
+  if (isHiccup(d.error)) return <PageError part onRetry={load} />
   if (d.error) return <Empty title="Not set up yet" sub="Creatives start once migration 301 is applied." />
 
   const add = (file, draft) => {

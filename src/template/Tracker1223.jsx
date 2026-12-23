@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Search, Settings, Upload, UserPlus, Users, ChevronRight, ChevronDown, Phone, MessageSquare, Check, ExternalLink, StickyNote, History, ArrowRight, X, RotateCcw, MoreHorizontal, SlidersHorizontal } from 'lucide-react'
+import { PageError } from '../components/shared/PageError'
+import { LogoWait } from '../components/shared/Loader'
 import { Avatar, Chip, Drawer, Empty, Switch, useNote } from './kit'
 import { Select } from './Select'
 import { timeOptions } from './selectOptions'
@@ -55,7 +57,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
   const [busy, setBusy] = useState(false)
   const ll = useLeaderLink(tr.api) // P1225: my sign-up link (Team Leaders), and who came from one
   const d = tr.data
-  if (!d) return <section className="fx-tile t59-sec" data-tab="tracker"><p className="tp-sub">{tr.error || 'Loading…'}</p></section>
+  if (!d) return <section className="fx-tile t59-sec" data-tab="tracker">{tr.error ? <PageError part onRetry={tr.reload} /> : <LogoWait h={260} onRetry={tr.reload} />}</section>
   const rules = withRules(d.rules)
   const split = splitRows(tr.rows)
   const view = viewPick || (split.new.length || !split.lic.length ? 'new' : 'lic')

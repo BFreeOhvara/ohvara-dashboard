@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { WarmFul } from '../../ful/WarmFul'
 import { Home, CalendarDays, Users, MessageCircle } from 'lucide-react'
 import { useTheme } from '../../../hooks/useTheme'
 import { useIsTestAccount } from '../../../hooks/useIsTestAccount'
@@ -155,7 +156,7 @@ function Frame() {
   const swipeL = useBackSwipe({ layerRef: notifRef, underOf: underL, scrimRef, dir: -1, on: notif, onClose: doBack })
 
   const hideBar = VA_NO_BAR.includes(route.sub) || notif
-  const { body, wait } = usePhoneBody(status)
+  const { body } = usePhoneBody(status, VA_LABEL[tab])
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: VA_TABS.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
 
@@ -163,8 +164,8 @@ function Frame() {
     <AppCtx.Provider value={app}>
       <div className={`tp fx ma va${still ? ' is-still' : ''}${route.sub ? ' has-sub' : ''}`} ref={frameRef}>
         <div className="tp-sky" aria-hidden="true" />
+        <WarmFul ready={zoneReal && !body} />
         {!body && <PhoneZone tz={zoneSet?.timeZone} save={tz => saveZone({ timeZone: tz })} real={zoneReal} />}
-        {wait}
         {body
           ? <main className="ma-solo">{body}</main>
           : (

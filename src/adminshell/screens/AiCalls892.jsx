@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Bot, Clock3, ShieldAlert, PhoneOff, MessageSquareText, ChevronRight, Power, Play, PhoneCall, Timer, Target, CheckCircle2, Wallet, MapPin, AudioLines } from 'lucide-react'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
+import { useKept } from '../../hooks/useKept'
 import { Chip, Switch, SampleTag, Empty, Drawer, useNote } from '../../template/kit'
 import { Dropdown, DField } from '../kit'
 import { useAdmSettings, useAdmAgents, useAdmSource } from '../data'
@@ -125,14 +128,11 @@ const fromView = r => ({
   note: [r.summary, r.booked_for ? `Booked ${when(r.booked_for)}` : null, r.callback_at ? `Callback ${when(r.callback_at)}` : null].filter(Boolean).join(' · '),
 })
 function useRealAiCalls(on) {
-  const [v, setV] = useState({ loading: on, error: '', data: null })
-  useEffect(() => {
-    if (!on) return undefined
-    let live = true
-    supabase.rpc('admin_ai_calls_view', {}).then(({ data, error }) => { if (live) setV({ loading: false, error: error?.message || '', data }) })
-    return () => { live = false }
-  }, [on])
-  return v
+  return useKept('adm-ai-calls', async () => {
+    const { data, error } = await supabase.rpc('admin_ai_calls_view', {})
+    if (error) throw new Error(error.message)
+    return data
+  }, on)
 }
 
 // P942 — Leads › AI calls, redesigned: five colour stat cards (calls today, average time to first call, reached %,
@@ -214,12 +214,12 @@ export function AiCallsView() {
   return (
     <section className="ai-view ai942" aria-label="AI calls">
       <div className="tp-row tp-wrap ai-view-h"><h2 className="fx-h3"><Bot size={17} aria-hidden="true" />AI calls · {real ? 'last 7 days' : 'today'}</h2><span className="tp-grow" />{real ? null : <><AiSlot /><SampleTag>Sample</SampleTag></>}</div>
-      {real && r.error ? <p className="adm-warn" role="alert">Couldn{'’'}t load AI calls: {r.error}</p> : null}
+      {real && r.error && r.data ? <p className="adm-warn" role="alert">Couldn{'’'}t load AI calls: {r.error}</p> : null}
       <ul className="ai942-stats" aria-label="AI call numbers">{tiles.map(([tone, Icon, k, v, sub], i) => (
         <li key={k} className={`is-${tone}`} style={{ '--i': i }}><span className="ai942-ic" aria-hidden="true"><Icon size={16} /></span><small>{k}</small><b className="tp-num">{v}</b><span>{sub}</span></li>
       ))}</ul>
       <VoiceSplit rows={real ? voiceStatsFromView(r.data?.by_voice || []) : voiceStats(calls, SAMPLE_CENTS_PER_MIN)} real={real} />
-      {real && r.loading ? <p className="tp-sub">Loading…</p> : calls.length === 0 ? <Empty title="No AI calls yet" sub="They show here once the AI caller is on." /> : (
+      {real && r.error && !r.data ? <PageError part onRetry={r.reload} /> : real && r.loading ? <LogoWait h={220} onRetry={r.reload} /> : calls.length === 0 ? <Empty title="No AI calls yet" sub="They show here once the AI caller is on." /> : (
         <ul className="ai942-calls">{calls.map((c, i) => {
           const g = GROUP[c.outcome] || 'no_answer'
           const cost = c.costCents != null ? money(c.costCents / 100) : real ? null : money(costOf(c, SAMPLE_CENTS_PER_MIN) / 100)

@@ -195,7 +195,7 @@ export function useCallTasksReal() {
 export function useFulStatusReal() {
   const qc = useQueryClient()
   const a = useFulCallsReal(); const b = useFulQueueReal(); const c = useFulTasksReal()
-  return { loading: a.isLoading || b.isLoading || c.isLoading, error: a.error || b.error || c.error || null, retry: () => qc.invalidateQueries() }
+  return { loading: a.isLoading || b.isLoading || c.isLoading, error: a.error || b.error || c.error || null, retry: () => qc.cancelQueries().then(() => qc.invalidateQueries()) }
 }
 
 // ── Writes ───────────────────────────────────────────────────────────────────────────────────────────────────────

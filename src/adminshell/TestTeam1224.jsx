@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RotateCcw, UserCheck } from 'lucide-react'
+import { LogoWait } from '../components/shared/Loader'
 import { useAdmSource } from './data'
 import { useNote } from '../template/kit'
 import { Pair } from '../template/Pair1181'
@@ -33,7 +34,7 @@ export function TestTeam({ phone = false }) {
     const r = real ? await TEAM.testTeam.answer() : { ...SAMPLE, open: 4, answered: { by: SAMPLE.second, ask: 'Did Marcus pass?', said: 'Passed' } }
     setD(r); setLast(r.answered)
   })
-  if (!d) return <p className={phone ? 'ma-note' : 'tp-sub'} role="status">Loading…</p>
+  if (!d) return <LogoWait onRetry={load} />
   if (d.error || !d.on) return <p className={phone ? 'ma-empty is-glass' : 'tp-sub'} role={d.error ? 'alert' : undefined}>{d.error || 'The test team isn’t on.'}</p>
   const second = String(d.second || 'The second leader').split(' ')[0]
   const rows = [

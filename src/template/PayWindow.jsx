@@ -10,6 +10,7 @@
 // Sample data: the same window with a sample card (?pay=declined shows a declined card). Nothing is charged.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { LogoWait } from '../components/shared/Loader'
 import { BadgeCheck, Check, CreditCard, Loader2, Lock, Plus, Trash2 } from 'lucide-react'
 import { Drawer, Chip, useNote } from './kit'
 import { useDataSource, useSampleActions } from './data'
@@ -19,7 +20,7 @@ import './payWindow1160.css'
 
 const PayForm = lazy(() => import('../components/agent/StripeForms').then(m => ({ default: m.PayForm })))
 const CardForm = lazy(() => import('../components/agent/StripeForms').then(m => ({ default: m.CardForm })))
-const Opening = ({ label = 'Opening the secure payment form…' }) => <p className="pw-wait" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{label}</p>
+const Opening = ({ label }) => <p className="pw-wait" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{label}</p>
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
 export function PayHost() {
@@ -118,14 +119,14 @@ function PayWindow({ s, sample }) {
         {st.phase === 'done' ? <Done status={st.status} card={st.card} /> : <>
           <div className="pw-l"><Summary s={s} amount={isCard ? null : amount} words={st.words} /></div>
           <div className="pw-r">
-          {st.phase === 'loading' && <Opening />}
+          {st.phase === 'loading' && <LogoWait h={220} />}
           {st.phase === 'fatal' && <p className="pw-err" role="alert">{st.error}</p>}
           {st.phase === 'checking' && <Opening label="Confirming with your bank…" />}
           {st.phase === 'form' && (sample
             ? <SampleFields payLabel={payLabel} declined={/[?&]pay=declined/.test(search)} onPaid={() => setSt({ phase: 'done', status: 'paid', card: 'Visa ending 4242' })} />
             : isCard
-              ? <Suspense fallback={<Opening />}><CardForm onCancel={close} onSaved={d => setSt({ phase: 'done', status: 'paid', card: d?.card?.label || null })} /></Suspense>
-              : <Suspense fallback={<Opening />}><PayForm clientSecret={st.secret} publishableKey={st.pk} payLabel={payLabel} onConfirmed={confirmed} /></Suspense>)}
+              ? <Suspense fallback={<LogoWait h={220} />}><CardForm onCancel={close} onSaved={d => setSt({ phase: 'done', status: 'paid', card: d?.card?.label || null })} /></Suspense>
+              : <Suspense fallback={<LogoWait h={220} />}><PayForm clientSecret={st.secret} publishableKey={st.pk} payLabel={payLabel} onConfirmed={confirmed} /></Suspense>)}
           </div>
         </>}
       </div>
@@ -194,7 +195,7 @@ function MethodsWindow({ s, sample }) {
   return (
     <Drawer open={open} center onClose={close} title="Payment method" sub="Renewals, extra hours and texts, and lead spend use your default card">
       <div className="pw" data-testid="methods-window">
-        {!list ? <Opening label="Loading your cards…" /> : (
+        {!list ? <LogoWait onRetry={load} /> : (
           <ul className="pw-methods">
             {list.map(m => (
               <li key={m.id} data-method={m.id} className={m.default ? 'is-default' : ''}>
@@ -212,7 +213,7 @@ function MethodsWindow({ s, sample }) {
         {adding
           ? (sample
             ? <SampleFields payLabel="Save card" onPaid={() => { setList(l => [...l.map(m => ({ ...m, default: false })), { id: `pm_s${l.length + 1}`, label: 'Amex ending 0005', exp_month: 1, exp_year: 2030, default: true }]); setAdding(false); note('Card saved. Renewals use it now') }} />
-            : <Suspense fallback={<Opening />}><CardForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); load(); note('Card saved. Renewals use it now') }} /></Suspense>)
+            : <Suspense fallback={<LogoWait h={220} />}><CardForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); load(); note('Card saved. Renewals use it now') }} /></Suspense>)
           : <button type="button" className="tp-btn ov-ghost" onClick={() => setAdding(true)} data-testid="methods-add"><Plus size={15} aria-hidden="true" />Add a card or wallet</button>}
       </div>
     </Drawer>

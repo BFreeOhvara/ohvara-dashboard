@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RotateCcw, Crown, UserMinus } from 'lucide-react'
+import { isHiccup } from '../../lib/keep.js'
+import { useKept } from '../../hooks/useKept'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { TEAM as api } from '../../hooks/teamReal'
 import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord } from '../../lib/team1120'
 import { useAdmSource } from '../data'
@@ -60,30 +64,27 @@ export function OurTeamTracking() {
 export function AgentTeams() {
   const src = useAdmSource()
   const note = useNote()
-  const [d, setD] = useState(null)
-  const [draft, setDraft] = useState(null)
+  // P1236: kept for this admin; what they're typing (typed) is never replaced by a quiet refresh.
+  const kept = useKept('adm-teams', api.admin, src === 'real')
+  const d = kept.data || (kept.error ? { error: kept.error } : null)
+  const [typed, setDraft] = useState(null)
   const [add, setAdd] = useState({ leader: '', member: '', team: '' })
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState(null) // P1156: the agent about to become our Team Leader (confirm first)
-  const took = useCallback(r => {
-    setD(r)
-    const s = r.settings
-    setDraft({ ...Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, String((s[k] ?? 0) / 100)])), cap: s.servicing_cap_clients == null ? '' : String(s.servicing_cap_clients) })
-  }, [])
-  const load = useCallback(() => api.admin().then(took, e => setD({ error: e.message })), [took])
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let alive = true
-    api.admin().then(r => { if (alive) took(r) }, e => { if (alive) setD({ error: e.message }) })
-    return () => { alive = false }
-  }, [src, took])
+  const base = useMemo(() => {
+    const s = kept.data?.settings || {}
+    return { ...Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, String((s[k] ?? 0) / 100)])), cap: s.servicing_cap_clients == null ? '' : String(s.servicing_cap_clients) }
+  }, [kept.data])
+  const draft = typed || base
+  const load = () => kept.reload().then(() => setDraft(null))
   const run = async (fn, ok) => {
     setBusy(true)
     try { await fn(); await load(); note(ok) } catch (e) { note(e.message) }
     setBusy(false)
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Agent teams show on the real admin side." />
-  if (!d) return <p className="tp-sub">Loading…</p>
+  if (!d) return <LogoWait h={260} onRetry={kept.reload} />
+  if (isHiccup(d.error)) return <PageError part onRetry={kept.reload} />
   if (d.error) return <Empty title="Not set up yet" sub="Agent teams start once migration 298 is applied." />
   const s = d.settings
   const nameOf = id => d.agents.find(a => a.id === id)?.name || 'Agent'

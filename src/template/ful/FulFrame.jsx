@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { WarmFul } from './WarmFul'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import {
   Home, PhoneCall, Users, Wallet, Settings, Search, Bell, Sun, Moon, MessageSquare,
@@ -448,6 +449,7 @@ export default function FulFrame() {
   return (
     <div className={`tp tp-app fx fs is-${layout}`} ref={appRef}>
       <div className="tp-sky" aria-hidden="true"><i /><i /><i /></div>
+      <WarmFul ready={source === 'real' && !status.loading && !status.error} />
 
       <header className={`tp-phone-top fx-ptop${menuOn ? ' is-menu' : ''}`}>
         <Link to={fp('overview')} className="fx-brand" aria-label="Ohvara home"><OhvaraMark height={28} back="var(--ov-mark-back)" front="var(--ov-mark-front)" className="fx-mark" /></Link>

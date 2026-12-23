@@ -1,5 +1,6 @@
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle } from 'react'
 import { createPortal } from 'react-dom'
+import { LogoWait, SoftLine } from '../shared/Loader'
 import { ChevronRight, MessageCircleMore, CalendarPlus, ArrowUpRight, ArrowRight, TrendingUp, TrendingDown, TriangleAlert, Check, Sun, Clock, User, MessageSquareText, Search, Building2, RefreshCw, Phone, PhoneMissed, X, MessageSquare, Inbox, CalendarX, ChevronLeft, CalendarDays, CreditCard, ShieldCheck, Headset, Send, MapPin, Moon, ChevronDown, PencilLine, CircleCheck, ClipboardList } from 'lucide-react'
 import { card, eyebrow, control, MONO, DISPLAY } from '../../lib/exportStyles'
 import { SLOTS, slotTo24h, slotToISO, localDateISO, callWhen, callAt, fmtSlotTime, clientSlotISO, slotState, dayIn, addDaysStr } from '../../lib/scheduling'
@@ -2360,7 +2361,7 @@ function NeedsGroupHead({ icon: Icon, title, count, line }) {
 export function StatusList({ tab, rows, now, showAgent, activeId, onOpen, onRebook, onConfirm, canMove, loading, emptyRange, onBook, fulfill, emptyText }) {
   const [limit, setLimit] = useState(PAGE)
 
-  if (loading) return <EmptyState tab={tab}>Loading clients…</EmptyState>
+  if (loading) return <LogoWait h={220} />
   if (!rows.length) {
     if (emptyRange) return <EmptyState icon={CalendarX} tab={tab}>Nobody booked {emptyRange === 'week' ? 'this week' : 'this month'} yet.</EmptyState>
     if (tab === 'needs' && fulfill) {
@@ -3073,7 +3074,7 @@ export function ActivityDrawer({ p, name, agentName, steps, highlight, currentIc
       )}
       {steps.length
         ? <Journey steps={steps} tab={tab || 'noAnswer'} highlight={highlight} currentIcon={currentIcon} />
-        : <p style={{ margin: 0, padding: '24px 0', textAlign: 'center', fontSize: 14, color: 'var(--ov-mute)' }}>{loading ? 'Loading…' : 'No history for this client yet.'}</p>}
+        : <p style={{ margin: 0, padding: '24px 0', textAlign: 'center', fontSize: 14, color: 'var(--ov-mute)' }}>{loading ? <SoftLine w={160} /> : 'No history for this client yet.'}</p>}
     </ClientDrawer>
   )
 }
@@ -3461,7 +3462,7 @@ export function InboxHero({ unread, lines, note, loading }) {
       )}
       <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ov-hero-soft)' }}>
         <span style={{ width: 7, height: 7, flexShrink: 0, borderRadius: '50%', background: 'var(--ov-hero-dot)' }} />
-        <span style={{ minWidth: 0, ...ELLIPSIS }}>{loading ? 'Loading…' : note}</span>
+        <span style={{ minWidth: 0, ...ELLIPSIS }}>{loading ? <SoftLine /> : note}</span>
       </div>
     </section>
   )

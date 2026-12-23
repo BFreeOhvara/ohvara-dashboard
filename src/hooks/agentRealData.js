@@ -801,7 +801,7 @@ export const useSignupReal = () => ({ data: { covers: ['Booked appointments and 
 export function useStatusReal() {
   const qc = useQueryClient()
   const a = useLeadsReal(); const b = useClientsReal(); const c = useSettingsReal()
-  return { loading: a.isLoading || b.isLoading || c.isLoading, error: a.error || b.error || c.error || null, retry: () => qc.invalidateQueries({ queryKey: ['p848'] }) }
+  return { loading: a.isLoading || b.isLoading || c.isLoading, error: a.error || b.error || c.error || null, retry: () => qc.cancelQueries({ queryKey: ['p848'] }).then(() => qc.invalidateQueries({ queryKey: ['p848'] })) }
 }
 
 export const REAL = {

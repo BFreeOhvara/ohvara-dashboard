@@ -64,8 +64,6 @@
       .ol.is-out{opacity:0;transition-duration:.22s;pointer-events:none;animation:none}
       .ol.ol-boot{animation:ol-in .2s ease .3s forwards}
       html.ol-hold #root{visibility:hidden}
-      .ol-top{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147482999;overflow:hidden;pointer-events:none;opacity:0;animation:ol-in .2s ease .3s forwards}
-      .ol-top i{position:absolute;top:0;bottom:0;left:-40%;width:40%;border-radius:2px;background:#00BFA6;animation:ol-bar 1.3s ease-in-out infinite}
       .ol svg{display:block;width:88px;height:107px;overflow:visible}
       .ol .olb{fill:var(--ol-body)}
       .ol .olw{fill:var(--ol-wing);transform-origin:150px 245px;animation:ol-wing 1.6s cubic-bezier(.45,0,.25,1) var(--ol-t,0s) infinite}
@@ -79,7 +77,36 @@
       @keyframes ol-wing{0%,100%{transform:rotate(0deg)}45%{transform:rotate(-9deg)}60%{transform:rotate(-7deg)}}
       @keyframes ol-bar{0%{left:-40%}100%{left:100%}}
       @keyframes ol-fade{0%,100%{opacity:.55}50%{opacity:1}}
-      @media (prefers-reduced-motion:reduce){.ol .olw,.ol-word{animation:none}.ol-top i{animation:none;left:0;width:100%;opacity:.7}}
+      /* P1236: the same mark inside an open portal (Loader.jsx LogoWait): no ground, no box, no word */
+      .lw{--ol-body:#00BFA6;--ol-wing:#FFFFFF;--ol-line:#00BFA6;--ol-track:rgba(255,255,255,.14);position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--lw-h,150px)}
+      :root[data-theme="light"] .lw{--ol-body:#0A1F44;--ol-wing:#00BFA6;--ol-track:rgba(10,31,68,.12)}
+      .lw-mark{display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;transition:opacity .2s ease;pointer-events:none}
+      .lw.is-on .lw-mark{opacity:1}
+      .lw.is-page .lw-mark{gap:20px}
+      .lw.is-page>.lw-mark{position:absolute;left:50%;top:var(--lw-c,50%);transform:translate(-50%,-50%)}
+      .lw svg{display:block;width:36px;height:44px;overflow:visible}
+      .lw .ol-track{display:block;width:76px;height:2px}
+      .lw.is-page svg{width:72px;height:87px}
+      .lw.is-page .ol-track{width:140px;height:3px}
+      .lw .olb{fill:var(--ol-body)}
+      .lw .olw{fill:var(--ol-wing);transform-origin:150px 245px}
+      .lw .ol-track i{animation:none}
+      /* :is(#lw,.lw) + !important: the portals turn every animation off once a page has settled (flow.css, admin.css, app.css)
+         and with Reduce Motion (glass.css); the mark keeps moving, and with Reduce Motion only its line does. */
+      :is(#lw,.lw):is(.is-on,.lw-ghost) .olw{animation:ol-wing 1.6s cubic-bezier(.45,0,.25,1) var(--ol-t,0s) infinite!important}
+      :is(#lw,.lw):is(.is-on,.lw-ghost) .ol-track i{animation:ol-bar 1.3s ease-in-out var(--ol-t,0s) infinite!important}
+      :is(#lw,.lw) .lw-mark{transition:opacity .2s ease!important}
+      .lw-soft{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;opacity:0;transition:opacity .2s ease}
+      .lw.is-quiet .lw-soft{opacity:1}
+      .lw-soft i{height:12px;border-radius:6px;background:var(--ol-track)}
+      .lw-soft i:nth-child(1){width:42%}.lw-soft i:nth-child(2){width:78%}.lw-soft i:nth-child(3){width:60%}
+      .lw.is-page .lw-soft{display:none}
+      .lw-line{position:relative;display:inline-block;max-width:100%;height:.8em;border-radius:6px;background:currentColor;opacity:.16;vertical-align:-.05em}
+      .lw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+      .lw-ghost{position:fixed;z-index:1;width:auto;min-height:0;pointer-events:none;animation:lw-out .22s ease forwards}
+      .lw.lw-ghost>.lw-mark{position:static;transform:none;opacity:1}
+      @keyframes lw-out{to{opacity:0}}
+      @media (prefers-reduced-motion:reduce){.ol .olw,.ol-word{animation:none}:is(#lw,.lw):is(.is-on,.lw-ghost) .olw{animation:none!important}}
     </style>
 
     <!-- Open Graph / link-unfurl preview (Prompt 294 Part A). Static: this is

@@ -4,6 +4,9 @@ import { Users, Crown, TrendingUp, DollarSign, Trophy, PhoneCall, PartyPopper } 
 import { Chip, Empty, Avatar, PillTabs } from './kit'
 import { useTeamMemberPage } from './useTeamPage'
 import { rememberPerson } from './avatarHue'
+import { isHiccup } from '../lib/keep.js'
+import { LogoWait } from '../components/shared/Loader'
+import { PageError } from '../components/shared/PageError'
 import { ap, podium, PERIODS, periodWord, trendFor, sparkPoints, leaderWord } from '../lib/team1120'
 import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, withSellers, memberRoster } from '../lib/team1183.js'
 import './team1159.css'
@@ -20,7 +23,8 @@ export default function MemberTeam({ phone = false }) {
   const raw = new URLSearchParams(loc.search).get('period')
   const [period, setPeriod] = useState(PERIODS.some(([k]) => k === raw) ? raw : 'week')
 
-  if (page.loading) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
+  if (page.loading) return <div className="tp-page fx-page"><LogoWait size="page" onRetry={page.refresh} /></div>
+  if (!page.data && isHiccup(page.error)) return <PageError onRetry={page.refresh} />
   if (!page.data) {
     const off = /off right now/i.test(page.error || '')
     return (

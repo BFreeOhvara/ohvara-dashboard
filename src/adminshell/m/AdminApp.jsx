@@ -156,7 +156,7 @@ export default function AdminApp() {
   const swipeL = useBackSwipe({ layerRef: notifRef, underOf: underL, scrimRef, dir: -1, on: notif, onClose: doBack })
 
   const hideBar = ADM_OWN_BAR.includes(route.sub) || notif
-  const { body, wait } = usePhoneBody({ loading: !!meta?.isLoading, error: meta?.error, retry: meta?.retry })
+  const { body } = usePhoneBody({ loading: !!meta?.isLoading, error: meta?.error, retry: meta?.retry }, ADM_LABEL[tab])
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: ADM_TABS.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
 
@@ -165,7 +165,6 @@ export default function AdminApp() {
       <div className={`tp fx ma va am${still ? ' is-still' : ''}${route.sub ? ' has-sub' : ''}`} ref={frameRef}>
         <div className="tp-sky" aria-hidden="true" />
         {!body && <PhoneZone tz={zoneSet?.tz} save={setTz} real={source === 'real'} />}
-        {wait}
         {body
           ? <main className="ma-solo">{body}</main>
           : (

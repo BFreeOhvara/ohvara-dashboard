@@ -1,5 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { KeyRound, Webhook, Radio, PackageCheck, BadgeDollarSign, AlertCircle, Loader2, RotateCw } from 'lucide-react'
+import { useKept } from '../../hooks/useKept'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { supabase } from '../../lib/supabase'
 import { invokeBilling } from '../../lib/billing'
 import { adminCharges, liveCheck } from '../../lib/leadSpend'
@@ -112,7 +115,7 @@ function DollarCheck({ mode }) {
       <h3 className="fx-h3">$1 live check</h3>
       <p className="tp-sub">Charges $1 to your own card in {mode === 'live' ? 'live' : 'this'} mode and refunds it straight away. It shows in Revenue › Charges.</p>
       {adding ? (
-        <Suspense fallback={<p className="tp-sub"><Loader2 size={14} className="animate-spin" /> Opening the card form…</p>}>
+        <Suspense fallback={<LogoWait h={180} />}>
           <CardForm setupAction="admin_setup_card" saveAction="admin_set_card" onCancel={() => setAdding(false)} onSaved={d => { setAdding(false); setCard(d?.card?.label || 'Card saved') }} />
         </Suspense>
       ) : (
@@ -162,21 +165,14 @@ export function StripeBilling() {
 const TONE = { paid: 'green', failed: 'warn', due: 'teal', processing: 'teal', canceled: 'mute', refunded: 'mute' }
 export function RecentCharges() {
   const src = useAdmSource()
-  const [rows, setRows] = useState(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let live = true
-    adminCharges(supabase, 40).then(r => { if (live) setRows(r || []) }).catch(e => { if (live) setError(e.message) })
-    return () => { live = false }
-  }, [src])
+  const { data: rows, error, reload } = useKept('adm-charges', () => adminCharges(supabase, 40).then(r => r || []), src === 'real')
   const desk = deskAdminLabel(PRICES.leadFee)
   const list = src === 'real' ? rows : SAMPLE
   return (
     <div className="b933-charges">
       <p className="tp-sub">Every charge, newest first. {desk} is Ohvara's; the ad money goes to the ads. {src !== 'real' && <SampleTag>Sample</SampleTag>}</p>
-      {error && <p className="b933-err" role="alert"><AlertCircle size={15} aria-hidden="true" />{error}</p>}
-      {!list ? <p className="tp-sub">Loading…</p> : list.length === 0 ? <p className="tp-sub">No charges yet.</p> : (
+      {error && list && <p className="b933-err" role="alert"><AlertCircle size={15} aria-hidden="true" />{error}</p>}
+      {!list ? (error ? <PageError part onRetry={reload} /> : <LogoWait h={220} onRetry={reload} />) : list.length === 0 ? <p className="tp-sub">No charges yet.</p> : (
         <table className="b933-tbl" data-testid="recent-charges">
           <thead><tr>{['When', 'Agent', 'What', 'Ads', desk, 'Setup + plan', 'Total', ''].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>{list.map(c => (

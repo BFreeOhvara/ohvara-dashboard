@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Search, RefreshCw, Pencil, ExternalLink, X } from 'lucide-react'
+import { LogoWait } from '../../components/shared/Loader'
 import { useCarriers, useLookupCarrier, useSaveCarrier } from '../../hooks/useCarriers'
 import { useAppSettings, useUpdateAppSettings } from '../../hooks/useAppSettings'
 import { Pill, LoadError } from '../../components/agent/AgentUI'
@@ -101,7 +102,7 @@ export default function Carriers() {
 
       <section className="ov-card" style={{ padding: 0, overflow: 'hidden' }}>
         {isLoading ? (
-          <p style={{ margin: 0, padding: 20, color: 'var(--ov-mute)', fontSize: 14 }}>Loading carriers…</p>
+          <LogoWait h={220} onRetry={() => refetch()} />
         ) : failed ? (
           <LoadError what="the carriers" onRetry={() => refetch()} style={{ margin: 12 }} />
         ) : rows.length === 0 ? (

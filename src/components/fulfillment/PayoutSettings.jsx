@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { Landmark, CalendarDays, UserRound, FileText, Mail, TriangleAlert, CircleCheck } from 'lucide-react'
+import { LogoWait } from '../shared/Loader'
 import { SettingsCard, SettingsChip } from '../agent/AgentUI'
 import { BackBar } from '../agent/ManageBilling'
 import { Switch } from '../ui/Switch'
@@ -35,7 +36,7 @@ function Box({ title, children }) {
   return (
     <div className="ov-mb-cardbox ps-box">
       {title && <b className="ps-box-title">{title}</b>}
-      <Suspense fallback={<div className="ps-wait">Loading…</div>}>{children}</Suspense>
+      <Suspense fallback={<LogoWait h={180} />}>{children}</Suspense>
     </div>
   )
 }

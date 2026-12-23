@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { WarmAdmin } from './WarmAdmin'
 import '../template/template.css'
 import { NoteProvider, AccountProvider, Empty } from '../template/kit'
 import { AdminBoundary } from './AdminBoundary'
@@ -37,7 +38,7 @@ function RealGate({ children }) {
   const meta = useAdmMeta()
   useBoot(!!meta?.isLoading)
   if (!meta) return children
-  if (meta.isLoading) return <DataLoading /> // P1026: the full-screen loader the first time, a slim line after; never a box
+  if (meta.isLoading) return <DataLoading onRetry={() => meta.retry?.()} /> // the full-screen loader the first time, the mark in the page after (P1236)
   if (meta.error) {
     return (
       <div className="tp-page fx-page" role="alert">
@@ -82,7 +83,7 @@ function RealData({ children }) {
   const state = useMemo(() => withProducts(raw, products), [raw, products])
   const actions = useAdmRealActions()
   const value = useMemo(() => ({ state, actions }), [state, actions])
-  return <AdmDataProvider value={value}>{children}</AdmDataProvider>
+  return <AdmDataProvider value={value}><WarmAdmin />{children}</AdmDataProvider>
 }
 const SampleData = ({ children }) => children
 

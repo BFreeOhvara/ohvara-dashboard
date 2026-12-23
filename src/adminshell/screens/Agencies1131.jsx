@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { PauseCircle, PlayCircle, Ban } from 'lucide-react'
+import { isHiccup } from '../../lib/keep.js'
+import { useKept } from '../../hooks/useKept'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { AGENCY as api } from '../../hooks/agencyReal'
 import { money, day, STATUS, lineText } from '../../lib/agency1131'
 import { useAdmSource } from '../data'
@@ -21,28 +25,23 @@ const SIZE = { '1-5': '1-5', '6-15': '6-15', '16-50': '16-50', '50+': '50+' }
 export function AdminAgencies() {
   const src = useAdmSource()
   const note = useNote()
-  const [d, setD] = useState(null)
-  const [draft, setDraft] = useState(null)
+  // P1236: kept for this admin; what they're typing (typed) is never replaced by a quiet refresh.
+  const kept = useKept('adm-agencies', api.admin, src === 'real')
+  const d = kept.data || (kept.error ? { error: kept.error } : null)
+  const [typed, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState(null)   // { team, action }
-  const took = useCallback(r => {
-    setD(r)
-    setDraft(Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, String((r.settings?.[k] ?? 0) / 100)])))
-  }, [])
-  const load = useCallback(() => api.admin().then(took, e => setD({ error: e.message })), [took])
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let alive = true
-    api.admin().then(r => { if (alive) took(r) }, e => { if (alive) setD({ error: e.message }) })
-    return () => { alive = false }
-  }, [src, took])
+  const base = useMemo(() => Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, String((kept.data?.settings?.[k] ?? 0) / 100)])), [kept.data])
+  const draft = typed || base
+  const load = () => kept.reload().then(() => setDraft(null))
   const run = async (fn, ok) => {
     setBusy(true)
     try { await fn(); await load(); note(ok) } catch (e) { note(e.message) }
     setBusy(false)
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Agencies show on the real admin side." />
-  if (!d) return <p className="tp-sub">Loading…</p>
+  if (!d) return <LogoWait h={260} onRetry={kept.reload} />
+  if (isHiccup(d.error)) return <PageError part onRetry={kept.reload} />
   if (d.error) return <Empty title="Not set up yet" sub="Agencies start once migrations 308 and 309 are applied." />
   const savePrices = () => {
     const p = {}

@@ -2,21 +2,16 @@
 // menus. Real data only: in sample mode both stay empty.
 import { useCallback, useEffect, useState } from 'react'
 import { TEAM } from '../hooks/teamReal'
+import { useKept } from '../hooks/useKept'
 import { useDataSource } from './data'
 
 const settle = (p, set, empty) => p.then(set, () => set(empty))
 
 export function useMyTeam() {
   const real = useDataSource() === 'real'
-  const [s, setS] = useState({ data: null, loading: real })
-  const refresh = useCallback(() => (real ? settle(TEAM.mine().then(d => ({ data: d, loading: false })), setS, { data: null, loading: false }) : Promise.resolve()), [real])
-  useEffect(() => {
-    if (!real) return undefined
-    let alive = true
-    TEAM.mine().then(d => { if (alive) setS({ data: d, loading: false }) }, () => { if (alive) setS({ data: null, loading: false }) })
-    return () => { alive = false }
-  }, [real])
-  return { ...s, refresh }
+  // P1236: one shared answer (a dozen places ask), kept for this user, so the Team tab never waits on it again.
+  const { data, loading, reload } = useKept('my-team', TEAM.mine, real)
+  return { data, loading, refresh: reload }
 }
 
 export function useTeamLine(on) {

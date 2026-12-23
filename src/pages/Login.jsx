@@ -402,7 +402,7 @@ export default function Login() {
       <Captcha api={captchaApi} />
       <button type="submit" className="sx-btn" disabled={submitting || (loading && !!session)}>
         {submitting ? <><Loader2 size={18} className="animate-spin" />{checking ? 'Checking…' : 'Signing in…'}</>
-          : loading && session ? 'Loading…'
+          : loading && session ? 'Signing in…'
           : phone ? 'Sign in' : <>Sign in<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
       <SocialButtons phone={phone} onError={setError} />

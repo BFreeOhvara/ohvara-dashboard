@@ -26,6 +26,10 @@ import TeamPeople, { useRoster, WaNumbers } from './TeamPeople1230'
 import TeamStats from './TeamStats1230'
 import Tracker from './Tracker1223'
 import { useTracker } from './useTracker1223'
+import { useKept } from '../hooks/useKept'
+import { apiKey, isHiccup } from '../lib/keep.js'
+import { LogoWait } from '../components/shared/Loader'
+import { PageError } from '../components/shared/PageError'
 
 // P1159 — the Team tab. P1165 (Dec 12): top nav Overview · Leads · Clients · Team · Calendar · Activity ·
 // Billing; the Team Leader of our own team or the owner of an agency that's on sees this page (lib/team1120 showsTeamTab);
@@ -41,17 +45,19 @@ const LIVE_EVERY = 4000
 // P1183: an agent on a team who doesn't run it gets the members' view (Team1183.jsx); leaders/owners keep this page.
 export default function TeamPage({ phone = false }) {
   const tab = useTeamTab()
-  if (tab.loading) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
+  const { refresh } = useMyTeam()
+  if (tab.loading) return <div className="tp-page fx-page"><LogoWait size="page" onRetry={refresh} /></div>
   if (!tab.show && tab.member) return <MemberTeam phone={phone} />
   return <LeaderTeam phone={phone} />
 }
 
 function LeaderTeam({ phone }) {
   const tab = useTeamTab()
-  const { data: mine, loading: mineLoading } = useMyTeam()
+  const { data: mine, loading: mineLoading, refresh: askMine } = useMyTeam()
   const page = useTeamPage()
 
-  if (page.loading || (page.real && mineLoading)) return <div className="tp-page fx-page"><p className="tp-sub">Loading…</p></div>
+  const again = () => { askMine(); page.refresh() }
+  if (page.loading || (page.real && mineLoading)) return <div className="tp-page fx-page"><LogoWait size="page" onRetry={again} /></div>
   // An agency owner whose team is off (not paid yet, declined past grace, ended): only his team billing, to start it again.
   if (!tab.show && page.real && mine?.own_agency && !isOn(mine.own_agency.status)) {
     return (
@@ -63,6 +69,7 @@ function LeaderTeam({ phone }) {
       </div>
     )
   }
+  if (tab.show && !page.data && isHiccup(page.error)) return <PageError onRetry={again} />
   if (!tab.show || !page.data) {
     return <div className="tp-page fx-page"><section className="fx-tile fx-panel"><Empty title="Team Leaders only" sub={page.error || 'This page is for the person who runs a team.'} /></section></div>
   }
@@ -153,9 +160,8 @@ function TeamBody({ page, phone }) {
   const [remove, setRemove] = useState(null)                  // the agent to take off the team
   const [lead, setLead] = useState(null)                      // P1187: { a, on } make / remove as Team Leader
   const [busy, setBusy] = useState(false)
-  const [invites, setInvites] = useState(null)
-  const loadInvites = useCallback(() => api.invites().then(setInvites, () => setInvites([])), [api])
-  useEffect(() => { loadInvites() }, [loadInvites])
+  const inv = useKept(apiKey(api, 'invites'), () => api.invites())
+  const invites = inv.data || (inv.error ? [] : null), loadInvites = inv.reload
   // A new ?tab= (a link from elsewhere while the page is open) lands on its tab / drawer.
   const [seen, setSeen] = useState(loc.search)
   if (seen !== loc.search) { setSeen(loc.search); setTab(jump.tab); if (jump.open) setDrawer(jump.open); if (askedPeriod) setPeriod(askedPeriod) }
@@ -378,7 +384,7 @@ function AgentDrawer({ a, wa, house, listen, real, onClose, onRemove, onLead }) 
 function Pending({ invites, api, reload }) {
   const note = useNote()
   const [busy, setBusy] = useState('')
-  if (invites == null) return <p className="tp-sub">Loading…</p>
+  if (invites == null) return <LogoWait onRetry={reload} />
   const go = async (id, fn, ok) => {
     setBusy(id)
     try { await fn(); await reload(); note(ok) } catch (e) { note(e.message) }

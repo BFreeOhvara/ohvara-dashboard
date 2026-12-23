@@ -6,6 +6,7 @@
 // phone app (phone: the filter is a sticky segmented control and Start dialing is full width).
 import { Layers, PhoneOutgoing, MessageSquareText, PhoneCall, Flame, Plus, Upload, MessagesSquare, ChevronRight, Radio, Clock3, Timer, BadgeCheck, MessageSquareReply, Send } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { LogoWait } from '../components/shared/Loader'
 import { PillTabs } from './kit'
 import { useDialerSide, useReactivation } from './data'
 import { useOptionalAuth } from '../hooks/authContext.js'
@@ -53,10 +54,10 @@ export default function Outreach({ phone = false, onImport, onHot }) {
       </div>
       {d && !d.unavailable && <DialerUsageBanner data={d} phone={false} />}
       {show !== 'calls' && d?.session && <LiveStrip d={d} onOpen={() => pick('calls')} />}
-      {show === 'all' && <AllView d={d} side={side} now={now} onCalls={() => pick('calls')} onHot={onHot} />}
+      {show === 'all' && <AllView d={d} again={dial.refresh} side={side} now={now} onCalls={() => pick('calls')} onHot={onHot} />}
       {/* The Dialer stays mounted on every filter (hidden off Calls), so a call's result pop-up still opens on All or Texts. */}
       <div className="or-calls" hidden={show !== 'calls'}><DialerBody phone={phone} dial={dial} embedded /></div>
-      {show === 'texts' && <TextsView d={d} now={now} onHot={onHot} />}
+      {show === 'texts' && <TextsView d={d} again={dial.refresh} now={now} onHot={onHot} />}
       <Campaigns show={show} phone={phone} onImport={onImport} onAll={() => pick('all')} />
     </section>
   )
@@ -106,8 +107,8 @@ function Usage({ d }) {
   )
 }
 
-function AllView({ d, side, now, onCalls, onHot }) {
-  if (!d) return <p className="dl-fine" aria-busy="true">Loading…</p>
+function AllView({ d, again, side, now, onCalls, onHot }) {
+  if (!d) return <LogoWait h={260} onRetry={again} />
   const has = !d.unavailable && d.subscription && d.subscription.status !== 'ended'
   return (
     <>
@@ -132,8 +133,8 @@ function AllView({ d, side, now, onCalls, onHot }) {
     </>
   )
 }
-function TextsView({ d, now, onHot }) {
-  if (!d) return <p className="dl-fine" aria-busy="true">Loading…</p>
+function TextsView({ d, again, now, onHot }) {
+  if (!d) return <LogoWait h={260} onRetry={again} />
   const rows = todayRow(d).filter(x => x.side === 'texts')
   const u = usageRow(d).find(x => x.k === 'texts')
   return (

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Clock, PhoneIncoming, UserCheck, Phone, Check, Loader2 } from 'lucide-react'
+import { LogoWait } from '../shared/Loader'
 import { useAgentSettings, useSaveAgentSettings } from '../../hooks/useAgentSettings'
 import {
   WEEKDAYS, setDay, validateWeek, weekChanged, hoursPayload, phonePayload, defaultPayload,
@@ -40,7 +41,7 @@ function SaveButton({ saving, disabled, onClick, cls = '' }) {
 function Waiting({ s }) {
   if (s.soon) return null // the card's Coming soon chip says it
   if (s.failed) return <p role="alert" style={errText}>Couldn’t load your settings. Refresh to try again.</p>
-  return <p style={{ ...note, fontSize: 14 }}>Loading…</p>
+  return <LogoWait h={110} />
 }
 
 function useSavedFlash() {

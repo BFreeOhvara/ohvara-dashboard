@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { isHiccup } from '../../lib/keep.js'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { RefreshCw, RotateCcw, ExternalLink, Check, X, Save, PlugZap } from 'lucide-react'
 import { ADS as api } from '../../hooks/metaAdsReal'
 import { usd, perLead, when, adsManagerUrl, campaignStatus, capHeadroom, SWAP_MODES, rulesDraft, rulesPatch, pendingSwaps, REASON_WORD, CONNECTION_FIELDS, connectionPatch, missingLine, liveRefusal, checkSummary } from '../../lib/metaAds'
@@ -36,7 +39,8 @@ export function AdsAdmin({ data }) {
     try { const r = await fn(); await load(); if (ok) note(typeof ok === 'function' ? ok(r) : ok); return r } catch (e) { note(e.message); return null } finally { setBusy(false) }
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Each agent's campaign shows on the real admin side." />
-  if (!d) return <p className="tp-sub">Loading…</p>
+  if (!d) return <LogoWait h={260} onRetry={load} />
+  if (isHiccup(d.error)) return <PageError part onRetry={load} />
   if (d.error) return <Empty title="Not set up yet" sub="Ads start once migration 301 is applied." />
   const s = d.settings || {}
   const names = Object.fromEntries((d.campaigns || []).map(c => [c.agent_id, c.name]))

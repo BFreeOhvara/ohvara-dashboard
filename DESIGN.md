@@ -1,5 +1,14 @@
 # Ohvara Design System — Tech Utility Direction
 
+## Waiting inside the portal (P1236, 2026-12-22): standing rule for every page, agent, VA and admin, desktop and phone
+
+- No page prints "Loading…" or any "Loading your …" words. `src/p1236.test.js` fails if one does.
+- First choice: nobody waits. Read a page's own data with `useKept(key, read, on)` (`src/hooks/useKept.js`): the last answer shows at once and refreshes in place, for this signed-in user only. A new main tab also joins the quiet background load (`WarmAgent`, `WarmFul`, `WarmAdmin`).
+- When it must wait: menus, side rail and page title stay. Use `<LogoWait size="page" onRetry={…} />` for a whole page, `<LogoWait h={…} onRetry={…} />` for one tab, card or drawer (`h` = the height it holds). One number or a short line: `<SoftLine />`. Never draw another loader, box, overlay or gray cover.
+- It shows after 300 ms, fades out as the content comes in, and only one moves on screen at a time. After about 10 seconds it becomes "We couldn't load this page" with Try again.
+- Reduce Motion: still bird, only the line moves. The full-screen loader is for the first open after sign-in only.
+- Words stay for something the person just did ("Paying…", "Saving…", "Checking…" on a button).
+
 ## Phone tab bars (P1230, 2026-12-22): standing rule for every phone page, agent, VA and admin
 
 - A phone tab bar never scrolls sideways, and a tab is never squeezed, shrunk or cut off, with large text too.

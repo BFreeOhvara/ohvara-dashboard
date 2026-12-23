@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ChevronRight, Link2, Pencil, Search, Check, X } from 'lucide-react'
+import { apiKey } from '../lib/keep.js'
+import { useKept } from '../hooks/useKept'
 import { Avatar, Drawer, Empty, useNote } from './kit'
 import { ap, leaderWord, liveOf } from '../lib/team1120'
 import { winWhen } from '../lib/team1183.js'
@@ -13,10 +15,7 @@ const FIRST = 40 // a long team opens on this many; "Show all" has the rest, and
 // The team WhatsApp's people (P1210), house team only.
 export function useRoster(api, on) {
   const has = on && typeof api?.waRoster === 'function'
-  const [rows, setRows] = useState(null)
-  const [err, setErr] = useState(null)
-  const load = useCallback(() => (has ? api.waRoster().then(r => { setRows(r || []); setErr(null) }, e => setErr(e.message)) : Promise.resolve()), [api, has])
-  useEffect(() => { load() }, [load])
+  const { data: rows, error: err, reload: load } = useKept(apiKey(api, 'wa-roster'), () => api.waRoster().then(r => r || []), has)
   return { rows, err, load, on: has }
 }
 

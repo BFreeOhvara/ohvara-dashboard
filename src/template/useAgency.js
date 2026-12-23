@@ -2,8 +2,9 @@
 // account; sample data otherwise, with the buttons changing it in memory only. Sample state from ?agency=
 // (none · pending · active · past_due · canceling · ended · member), default none (the Start a team card). member = an
 // agent on someone else's agency: the "Paid by" card, no Start a team.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AGENCY } from '../hooks/agencyReal'
+import { useKept } from '../hooks/useKept'
 import { useDataSource } from './data'
 import { sampleAgency, SAMPLE_SPONSORS, SAMPLE_TEAM_PAYS } from './agencySample'
 import { openCard, openPay, sampleCard } from '../lib/payHere.js'
@@ -70,14 +71,10 @@ export const SAMPLE_AGENCY_API = {
 export function useAgency() {
   const real = useDataSource() === 'real'
   const snap = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sample, () => sample)
-  const [s, setS] = useState({ data: null, loading: real })
-  const refresh = useCallback(() => (real
-    ? AGENCY.mine().then(d => setS({ data: d, loading: false }), () => setS({ data: null, loading: false }))
-    : Promise.resolve()), [real])
-  useEffect(() => { if (real) refresh() }, [real, refresh])
+  const { data, loading, error, reload: refresh } = useKept('my-agency', AGENCY.mine, real)
   const api = real ? AGENCY : SAMPLE_AGENCY_API
   if (!real) { void snap; return { data: sampleData(), loading: false, refresh, api, real } }
-  return { ...s, refresh, api, real }
+  return { data, loading, error, refresh, api, real }
 }
 
 export function useTeamPays() {

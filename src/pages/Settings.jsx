@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { LogoWait, SoftLine } from '../components/shared/Loader'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   User, ShieldCheck, SlidersHorizontal, PhoneForwarded, Wrench, Building2, Mail, KeyRound, Smartphone, LogOut, Moon, Sun,
@@ -510,7 +511,7 @@ function TwoStepCard() {
         : "After your password, enter a 6-digit code from an authenticator app on your phone. Someone with your password still can't get in."}
       right={factor !== undefined && <SettingsChip tone={on ? 'on' : 'off'}>{on ? 'On' : 'Off'}</SettingsChip>}>
       {factor === undefined ? (
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ov-mute)' }}>Checking…</p>
+        <SoftLine w={140} />
       ) : on ? (
         <div className="ov-box" style={{ ...box, flexDirection: 'column', alignItems: 'stretch', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -703,7 +704,7 @@ function NotificationsSection({ profile }) {
   return (
     <>
       <SettingsCard icon={Mail} title="Email" sub={`Sent to ${profile.email || 'your sign-in email'}. Emails that aren’t about money wait until 8 AM if they come in after 9 PM.`}>
-        {isLoading ? <p style={{ margin: 0, fontSize: 14, color: 'var(--ov-mute)' }}>Loading…</p>
+        {isLoading ? <LogoWait h={160} />
           : error ? <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--ov-live)' }}>Couldn’t load your settings. Refresh to try again.</p>
           : (
             <div style={{ display: 'flex', flexDirection: 'column' }}>

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { LogoWait } from '../shared/Loader'
 import { ArrowLeft, Crown, CreditCard, CalendarX, Receipt, Loader2, TriangleAlert, Info, Mail, X, CircleCheck, RotateCcw, Check } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { DISPLAY } from '../../lib/exportStyles'
@@ -388,7 +389,7 @@ function PaidManage({ tiers, onBack, onNoPlan, refreshProfile }) {
                 </div>
               </div>
             )}
-            <Suspense fallback={<div style={{ fontSize: 14, color: 'var(--ov-mute)' }}>Loading…</div>}>
+            <Suspense fallback={<LogoWait h={180} />}>
               <CardForm
                 onCancel={() => setCardOpen(false)}
                 onSaved={d => {
@@ -531,7 +532,7 @@ export function SubscribeView({ tier, onBack, onManage }) {
         </div>
       ) : (
         <div className="ov-card ov-mb-checkout">
-          <Suspense fallback={<div style={{ fontSize: 14, color: 'var(--ov-mute)' }}>Loading…</div>}>
+          <Suspense fallback={<LogoWait h={180} />}>
             <CheckoutEmbed tier={tier.key} onError={setError} />
           </Suspense>
         </div>

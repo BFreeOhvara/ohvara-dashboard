@@ -34,9 +34,10 @@ import { GettingPaidRedirect } from './pages/fulfillment/MyPay'
 const qc = new QueryClient({
   // refetchOnWindowFocus off: tabbing back must be silent — fresh data
   // arrives via explicit invalidations, not a focus-triggered refetch wave.
+  // gcTime (P1236): a page's last answer stays an hour, so coming back shows it at once and refreshes it in place.
   // P1173: every query's cache entry sits under the signed-in user's id (lib/accountScope.js), so one account's data
   // can never render under another; useAuth clears the whole cache when the user changes or signs out.
-  defaultOptions: { queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: false, queryKeyHashFn: scopedHash } },
+  defaultOptions: { queries: { staleTime: 30000, gcTime: 60 * 60000, retry: 1, refetchOnWindowFocus: false, queryKeyHashFn: scopedHash } },
 })
 
 // The old Inbounds list URL lands on Leads, keeping ?tab=live.

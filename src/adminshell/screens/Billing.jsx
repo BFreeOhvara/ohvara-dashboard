@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { LogoWait, SoftLine } from '../../components/shared/Loader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, CircleCheck, Landmark, CreditCard, MessageSquare, RotateCw, Wallet, Megaphone, Headset, Receipt, BadgeDollarSign, PiggyBank, Lock, Bot } from 'lucide-react'
 import { useAdmMoney, useAdmAgents, useAdmActions, useAdmPeriod, useAdmDraws, useAdmSettings, useAdmSource, useAdmAgentResults, useAdmRevTrend, ownerFor, PLANS, PERIODS, periodSpan, SETUP_FEE, CARD_FEE, AI_RATE } from '../data'
@@ -334,10 +335,10 @@ function RealBank() {
   const bank = bankText(mine)
   const close = () => { setOpen(false); invokeConnect('overview').catch(() => {}).finally(refresh) }
   return (
-    <li><Landmark size={14} aria-hidden="true" /><span className="tp-grow">Your bank<small>{accounts.isLoading ? 'Loading…' : accounts.error ? "Couldn't load" : bank || 'Not connected yet'}</small></span>
+    <li><Landmark size={14} aria-hidden="true" /><span className="tp-grow">Your bank<small>{accounts.isLoading ? <SoftLine /> : accounts.error ? "Couldn't load" : bank || 'Not connected yet'}</small></span>
       <button type="button" className="fx-pillbtn" onClick={() => setOpen(true)}>{bank ? 'Change' : 'Connect'}</button>
       <Drawer open={open} onClose={close} center title={bank ? 'Change your bank' : 'Connect your bank'} sub="Stripe's own secure form. Bank numbers go straight to Stripe, never through Ohvara.">
-        {open && <Suspense fallback={<p className="tp-sub">Loading…</p>}><ConnectEmbed kind={mine?.details_submitted ? 'bank' : 'onboarding'} onDone={close} /></Suspense>}
+        {open && <Suspense fallback={<LogoWait h={220} />}><ConnectEmbed kind={mine?.details_submitted ? 'bank' : 'onboarding'} onDone={close} /></Suspense>}
       </Drawer>
     </li>
   )

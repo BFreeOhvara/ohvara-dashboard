@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { LogoWait } from '../components/shared/Loader'
 import { PhoneIncoming, Users, RotateCcw, Receipt, Layers } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { adminRevenue } from '../lib/leadSpend'
@@ -28,7 +29,7 @@ function useRealSplit(period, on) {
     queryKey: ['p955', 'admin', 'revenue', period, range?.from, range?.to], enabled: !!range, refetchInterval: 60000,
     queryFn: () => adminRevenue(supabase, range.from, range.to),
   })
-  return { split: realSplit(q.data), isLoading: q.isLoading && !!range, error: q.error }
+  return { split: realSplit(q.data), isLoading: q.isLoading && !!range, error: q.error, refetch: q.refetch }
 }
 
 export default function ProductSplit({ period, i = 2 }) {
@@ -40,7 +41,7 @@ export default function ProductSplit({ period, i = 2 }) {
   const { rows, total } = splitRows(split)
   return (
     <Tile i={i} className="adm-split-prod" title="By product" sub="What each product brought in" aside={real ? null : <SampleTag>Sample</SampleTag>}>
-      {real && r.isLoading ? <p className="tp-sub">Loading…</p>
+      {real && r.isLoading ? <LogoWait onRetry={r.refetch} />
         : real && !split ? <p className="fx-calm">Not on the server yet: the split shows once billing by product is live.</p>
           : (
             <ul className="adm-sum" data-testid="adm-product-split">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Copy, Mail, RefreshCw, ShieldAlert, CircleCheck, Clock3, TriangleAlert, Inbox, Lock, X, Plus, ExternalLink } from 'lucide-react'
+import { LogoWait } from '../components/shared/Loader'
 import { Chip, Drawer, SampleTag, Seg, useNote } from './kit'
 import { useCarrierEmails } from './data'
 import './p885.css'
@@ -40,7 +41,7 @@ export function CarrierEmails({ compact = false, onTested }) {
   const tested = !!d?.test_ok
   useEffect(() => { if (tested && onTested) onTested() }, [tested, onTested])
 
-  if (ce.loading) return <section className="pi-card" aria-busy="true"><p className="tp-sub">Loading carrier emails…</p></section>
+  if (ce.loading) return <section className="pi-card"><LogoWait h={110} onRetry={ce.refresh} /></section>
   if (ce.unavailable || !d) {
     return <section className="pi-card"><header className="pi-h"><Mail size={18} aria-hidden="true" /><div className="tp-grow"><h3>Connect carrier emails</h3>
       <p className="tp-sub">Opens soon: forward your carriers{'’'} policy notices so our team catches missed payments for you.</p></div></header></section>

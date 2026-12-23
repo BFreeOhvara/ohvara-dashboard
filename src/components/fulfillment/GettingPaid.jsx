@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { eyebrow, MONO, DISPLAY } from '../../lib/exportStyles'
+import { LogoWait } from '../shared/Loader'
 import { Segmented } from '../ui/Segmented'
 import { Avatar } from '../ui/Avatar'
 import { Switch } from '../ui/Switch'
@@ -75,7 +76,7 @@ export function FulfillmentPayAdminPanel() {
         </div>
       )}
 
-      {repsLoading ? <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</p>
+      {repsLoading ? <LogoWait />
         : rows.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>No Fulfillment reps yet.</p>
           : (
             <div style={{ border: 'var(--border-w) solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>

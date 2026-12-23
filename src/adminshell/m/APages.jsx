@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Plus, Copy, Power, Lock, ExternalLink, PhoneOutgoing, Check, CircleCheck, CircleX, CircleDashed, ShieldAlert, PauseCircle } from 'lucide-react'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
+import { useKept } from '../../hooks/useKept'
 import { useAdmSetup, useAdmActions, useAdmSource, useAdmVas, PLANS } from '../data'
 import { useNote } from '../../template/kit'
 import { usd } from '../../template/motion'
@@ -32,34 +35,25 @@ export function ADeedstone() {
   const src = useAdmSource()
   const note = useNote()
   const { data: vas = [] } = useAdmVas()
-  const [pool, setPool] = useState(src === 'real' ? null : samplePool)
-  const [limit, setLimit] = useState(String(pool?.limit ?? DEFAULT_LIMIT))
-  const [estimate, setEstimate] = useState(String(pool?.estimate ?? DEFAULT_ESTIMATE))
+  // P1236: kept for this admin (lib/keep.js); a quiet refresh never replaces what they're typing (typed*).
+  const kept = useKept('adm-pool', loadPool, src === 'real')
+  const [mock, setMock] = useState(samplePool)
+  const pool = src === 'real' ? kept.data : mock
+  const [typedLimit, setLimit] = useState(null)
+  const [typedEstimate, setEstimate] = useState(null)
+  const limit = typedLimit ?? String(pool?.limit ?? DEFAULT_LIMIT)
+  const estimate = typedEstimate ?? String(pool?.estimate ?? DEFAULT_ESTIMATE)
   const [add, setAdd] = useState({ phone: '', label: '', provider: '', pool: 'main' })
   const [busy, setBusy] = useState(false)
-  const [pods, setPods] = useState({})
+  const keptPods = useKept('adm-pods', loadPods, src === 'real')
+  const pods = keptPods.data || {}
   const [editing, setEditing] = useState(null) // { id, pick: [va ids] }
   const [openId, setOpenId] = useState(null)
   const [panel, setPanel] = useState(null) // 'add' | 'limits'
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let alive = true
-    loadPods().then(p => { if (alive) setPods(p) })
-    return () => { alive = false }
-  }, [src])
   const podOf = n => (src === 'real' ? pods[n.id] : n.pod) || []
   const vaName = id => vas.find(v => v.id === id)?.name || 'A VA'
-  const took = useCallback(p => {
-    setPool(p)
-    if (!p?.missing) { setLimit(String(p.limit)); setEstimate(String(p.estimate)) }
-  }, [])
-  const refresh = useCallback(async () => took(src === 'real' ? await loadPool() : { ...samplePool }), [src, took])
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let alive = true
-    loadPool().then(p => { if (alive) took(p) })
-    return () => { alive = false }
-  }, [src, took])
+  const refresh = async () => { if (src === 'real') await kept.reload(); else setMock({ ...samplePool }); setLimit(null); setEstimate(null) }
+
   const run = async (fn, ok) => {
     setBusy(true)
     try { await fn(); await refresh(); note(ok) } catch (e) { note(e.message) }
@@ -84,7 +78,7 @@ export function ADeedstone() {
     const pick = editing.pick
     if (pick.length < POD_MIN || pick.length > POD_MAX) throw new Error('Pick 2 or 3 VAs.')
     if (src !== 'real') samplePool = { ...samplePool, numbers: samplePool.numbers.map(x => (x.id === n.id ? { ...x, pod: pick } : x)) }
-    else { await savePod(n.id, pick); setPods(await loadPods()) }
+    else { await savePod(n.id, pick); await keptPods.reload() }
     setEditing(null)
   }, src === 'real' ? 'VAs saved' : 'VAs saved (sample)')
   const saveLimits = () => run(async () => {
@@ -100,7 +94,7 @@ export function ADeedstone() {
       <p className="ma-hint">Every call a client gets shows Kinward Protection. Each agent keeps one of these numbers, and 2 or 3 VAs answer each one. Agents never see this page.</p>
     </>
   )
-  if (src === 'real' && !pool) return <SubPage title="Kinward numbers" line="Loading…" big>{head}</SubPage>
+  if (src === 'real' && !pool) return <SubPage title="Kinward numbers" big>{head}{kept.error ? <PageError part onRetry={kept.reload} /> : <LogoWait size="page" onRetry={kept.reload} />}</SubPage>
   if (pool?.missing) {
     return <SubPage title="Kinward numbers" big>{head}<p className="ma-empty is-glass">Not set up yet. The Kinward numbers start once migration 255 is applied. Until then calls go out from the old single number.</p></SubPage>
   }

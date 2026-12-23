@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Loader, PageWait } from '../components/shared/Loader'
 import { isBooted, markBooted } from '../lib/loader'
 import { DataError } from './DataState'
@@ -9,24 +9,19 @@ export function useBoot(loading) {
   useEffect(() => { if (!loading) markBooted() }, [loading])
 }
 
-// The page body of a desktop frame: the page, or its error, or the loader (see DataLoading). While a later load is
-// slow, the page that was on screen stays (last), not the half-loaded new one.
+// The page body of a desktop frame: the page, or its error, or the loader (see DataLoading).
 export function useDataBody(status, el) {
   useBoot(status.loading)
-  const last = useRef(null)
-  useEffect(() => { if (!status.loading && !status.error) last.current = el })
   if (status.error) return <DataError onRetry={status.retry} />
   if (!status.loading) return el
-  if (!isBooted()) return <Loader hold />
-  // eslint-disable-next-line react-hooks/refs
-  return <>{last.current}<PageWait /></>
+  return isBooted() ? <PageWait onRetry={status.retry} /> : <Loader hold />
 }
 
 // The phone frames swap the whole page layer for `body` (null = show the page). First load: the full-screen loader.
-// A later slow load keeps the page and adds `wait` (the line along the top).
-export function usePhoneBody({ loading, error, retry }) {
+// A later slow load (P1236): the page's title stays and the mark sits in the middle of the screen; the tab bar stays too.
+export function usePhoneBody({ loading, error, retry }, title) {
   useBoot(loading)
-  if (error) return { body: <DataError onRetry={retry} />, wait: null }
-  if (!loading) return { body: null, wait: null }
-  return isBooted() ? { body: null, wait: <PageWait /> } : { body: <Loader hold />, wait: null }
+  if (error) return { body: <DataError onRetry={retry} /> }
+  if (!loading) return { body: null }
+  return { body: isBooted() ? <div className="ma-wait">{title && <h1 className="ma-h1">{title}</h1>}<PageWait onRetry={retry} /></div> : <Loader hold /> }
 }

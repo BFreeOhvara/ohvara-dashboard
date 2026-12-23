@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useDataSource } from './data'
+import { apiKey } from '../lib/keep.js'
+import { useKept } from '../hooks/useKept'
 import { TEAM } from '../hooks/teamReal'
 import { useTeamTab } from './useTeamPage'
 import { LAYER_KEY, DEFAULT_RECRUIT_WEEK } from '../lib/recruitCall1211.js'
@@ -79,12 +81,10 @@ export function useRecruitCalls(on = true) {
 // The same with the API handed in (admin shell: its own data source switch).
 export function useRecruitCallsWith(api, real, on = true) {
   const snap = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sample, () => sample)
-  const [s, setS] = useState({ data: null, error: null, at: SAMPLE_CLOCK_MS })
   // "now" is read when the calls load (every minute on real data), so the pop-up's "How did it go?" turns on by itself.
-  const load = useCallback(() => (on
-    ? api.recruitCalls().then(d => setS({ data: d, error: null, at: real ? Date.now() : SAMPLE_CLOCK_MS }), e => setS(x => ({ ...x, error: e.message })))
-    : Promise.resolve()), [api, on, real])
-  useEffect(() => { load() }, [load, snap])
+  const { data: s, error, reload: load } = useKept(apiKey(api, 'recruit-calls'), () => api.recruitCalls().then(d => ({ d, at: real ? Date.now() : SAMPLE_CLOCK_MS })), on)
+  const seen = useRef(snap)
+  useEffect(() => { if (seen.current !== snap) { seen.current = snap; load() } }, [load, snap]) // a sample change
   useEffect(() => {
     if (!on || !real) return undefined
     const t = setInterval(load, 60000)
@@ -92,7 +92,7 @@ export function useRecruitCallsWith(api, real, on = true) {
     document.addEventListener('visibilitychange', back)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back) }
   }, [on, real, load])
-  return { data: s.data, error: s.error, reload: load, api, real, now: s.at }
+  return { data: s?.d ?? null, error, reload: load, api, real, now: s?.at ?? SAMPLE_CLOCK_MS }
 }
 
 // The Calendar's "Recruiting" layer: on unless the leader turned it off (kept on this device).

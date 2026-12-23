@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Search, ShoppingCart, Settings2, FileDown, Moon, Sun, Trash2, RefreshCw, X, AlertTriangle, MapPin, Info, MessageSquare } from 'lucide-react'
+import { useKept } from '../../hooks/useKept'
+import { PageError } from '../../components/shared/PageError'
+import { LogoWait } from '../../components/shared/Loader'
 import { Chip, Drawer, Switch, SampleTag, Empty, Field, Seg, useNote } from '../../template/kit'
 import { useAdmSource } from '../data'
 import { shownPhone } from '../../lib/deedstonePool'
@@ -27,23 +30,20 @@ export function NumberBank() {
   const src = useAdmSource()
   const real = src === 'real'
   const note = useNote()
-  const [d, setD] = useState(real ? null : sample)
+  const kept = useKept('adm-number-bank', loadBank, real)
+  const [mock, setMock] = useState(sample)
+  const d = real ? kept.data : mock
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState(null)        // 'buy' | 'starterset' | 'registry' | 'settings'
   const [openId, setOpenId] = useState(null)
   const [ask, setAsk] = useState(null)            // { title, sub, go, label }
   const [showRetired, setShowRetired] = useState(false)
 
+  const { reload } = kept
   const refresh = useCallback(async () => {
-    if (!real) { setD({ ...sample }); return }
-    try { setD(await loadBank()) } catch (e) { note(e.message) }
-  }, [real, note])
-  useEffect(() => {
-    if (!real) return undefined
-    let alive = true
-    loadBank().then(x => { if (alive) setD(x) }, e => note(e.message))
-    return () => { alive = false }
-  }, [real, note])
+    if (!real) { setMock({ ...sample }); return }
+    await reload()
+  }, [real, reload])
 
   const run = async (fn, ok) => {
     setBusy(true)
@@ -51,7 +51,7 @@ export function NumberBank() {
     setBusy(false)
   }
 
-  if (!d) return <><Head /><p className="tp-sub">Loading…</p></>
+  if (!d) return <><Head />{kept.error ? <PageError part onRetry={reload} /> : <LogoWait h={260} onRetry={reload} />}</>
   if (d.missing) return <><Head /><Empty title="Not set up yet" sub="The number bank starts once migration 322 is applied. Until then the Dialer calls from the Kinward line." /></>
 
   const s = d.settings

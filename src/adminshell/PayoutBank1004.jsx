@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { LogoWait } from '../components/shared/Loader'
 import { Landmark, Lock, PieChart } from 'lucide-react'
 import { Chip, Drawer, useNote } from '../template/kit'
 import './p1004.css'
@@ -45,7 +46,7 @@ export function PayoutBankSection() {
         <Chip tone={owners.on ? 'green' : 'mute'}>{owners.on ? 'On' : 'Owner payouts are off'}</Chip>
       </div>
       <Drawer open={open} center onClose={close} title={setUp ? 'Change your payout bank' : 'Add your payout bank'} sub="Stripe’s secure form. Ohvara only ever sees the bank name and last four.">
-        {open && <Suspense fallback={<p className="tp-sub">Loading…</p>}><Embed kind={setUp ? 'bank' : 'onboarding'} onDone={close} /></Suspense>}
+        {open && <Suspense fallback={<LogoWait h={220} />}><Embed kind={setUp ? 'bank' : 'onboarding'} onDone={close} /></Suspense>}
         <p className="tp-sub adm-bank-lock"><Lock size={13} aria-hidden="true" /> Owner payouts stay off until they’re switched on. Adding a bank pays nothing.</p>
       </Drawer>
     </div>

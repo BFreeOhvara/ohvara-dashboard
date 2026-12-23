@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megaphone, MapPin, CalendarClock, Settings2, IdCard } from 'lucide-react'
+import { PageError } from '../components/shared/PageError'
+import { LogoWait } from '../components/shared/Loader'
 import { Chip, Empty, Avatar, useNote, PillTabs } from './kit'
 import { Select } from './Select'
 import { ago } from '../lib/team1120'
@@ -33,7 +35,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   const ll = useLeaderLink(calls?.data?.leader ? api?.tracker : null) // P1225: my sign-up link (Team Leaders only)
   const [mine, setMine] = useState(null) // 'link' | 'add'
   const d = rec.data
-  if (!d) return <section className="fx-tile t59-sec" data-tab="recruit"><p className="tp-sub">{rec.error || 'Loading…'}</p></section>
+  if (!d) return <section className="fx-tile t59-sec" data-tab="recruit">{rec.error ? <PageError part onRetry={rec.reload} /> : <LogoWait h={260} onRetry={rec.reload} />}</section>
   const apps = d.apps || []
   const counts = stageCounts(apps)
   const shown = filterApps(apps, { stage, path, source, mine: who === 'me' ? d.me : null })

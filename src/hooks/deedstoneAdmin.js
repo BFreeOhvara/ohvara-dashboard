@@ -6,7 +6,8 @@ const fail = (error, fallback) => new Error(error?.message?.replace(/^.*?: /, ''
 
 export async function loadPool() {
   const { data, error } = await supabase.rpc('admin_deedstone_numbers')
-  if (error) return { missing: true }
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) return { missing: true }
+  if (error) throw fail(error, 'Couldn’t load the numbers.')
   return data
 }
 // P952: pool 'main' (agents' calls, texts and the AI caller for new leads) or 'reactivation' (old-lead lists only).

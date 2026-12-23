@@ -2,8 +2,9 @@
 // team_invites, team_live_calls, team_live (P1165: live status, every few seconds). Sample (/template, ?agency=house|active|past_due|canceling): the
 // same shapes from the sample agency, with Invite, Cancel, Approve and Decline changing them in memory only.
 import { crowd, crowdSize } from './crowd1230.js'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
+import { useKept } from '../hooks/useKept'
 import { useDataSource } from './data'
 import { useAccount } from './kit'
 import { useMyTeam } from './useMyTeam'
@@ -309,12 +310,8 @@ function sampleRoster() {
 export function useTeamMemberPage() {
   const real = useDataSource() === 'real'
   const account = useAccount()
-  const [s, setS] = useState({ data: null, loading: real, error: null })
-  const refresh = useCallback(() => (real
-    ? TEAM.memberPage().then(d => setS({ data: d, loading: false, error: null }), e => setS({ data: null, loading: false, error: e.message }))
-    : Promise.resolve()), [real])
-  useEffect(() => { if (real) refresh() }, [real, refresh])
-  if (real) return { ...s, refresh, real }
+  const { data, loading, error, reload: refresh } = useKept('team-member-page', TEAM.memberPage, real)
+  if (real) return { data, loading, error, refresh, real }
   return { data: sampleMemberPage(sampleMemberKind() || 'house', account?.name), loading: false, error: null, refresh, real }
 }
 
@@ -324,12 +321,9 @@ export function useTeamPage() {
   const account = useAccount()
   const agency = useAgency()
   const snap = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sample, () => sample)
-  const [s, setS] = useState({ data: null, loading: real, error: null })
-  const refresh = useCallback(() => (real
-    ? TEAM.page().then(d => setS({ data: d, loading: false, error: null }), e => setS({ data: null, loading: false, error: e.message }))
-    : Promise.resolve()), [real])
-  useEffect(() => { if (real) refresh() }, [real, refresh])
-  if (real) return { ...s, refresh, api: TEAM, agency, real }
+  const kept = useKept('team-page', TEAM.page, real)
+  const refresh = kept.reload
+  if (real) return { data: kept.data, loading: kept.loading, error: kept.error, refresh, api: TEAM, agency, real }
   void snap
   const a = agency.data
   const t = a?.team

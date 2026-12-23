@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LogoWait } from '../components/shared/Loader'
 import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, Mail, MessageSquare, Voicemail, Smartphone, Play } from 'lucide-react'
 import { TEAM, TEAM as api } from '../hooks/teamReal'
 import { connectVoice } from '../lib/voiceDevice'
@@ -139,6 +140,7 @@ export function LiveCalls({ api = TEAM }) {
   const [calls, setCalls] = useState(null)
   const [on, setOn] = useState(null)   // { id, mode, dev, sid }
   const [, tick] = useState(0)
+  const [ask, setAsk] = useState(0)
   useEffect(() => {
     let alive = true
     let t = null
@@ -149,7 +151,7 @@ export function LiveCalls({ api = TEAM }) {
     read()
     const clock = setInterval(() => tick(n => n + 1), 1000)
     return () => { alive = false; clearTimeout(t); clearInterval(clock) }
-  }, [api])
+  }, [api, ask])
   useEffect(() => () => { on?.dev?.destroy() }, [on])
 
   const leave = () => { on?.dev?.hangUp(); on?.dev?.destroy(); setOn(null) }
@@ -167,7 +169,7 @@ export function LiveCalls({ api = TEAM }) {
       setTimeout(() => clearInterval(wait), 15000)
     } catch (e) { note(e.message) }
   }
-  if (calls == null) return <p className="tp-sub">Loading…</p>
+  if (calls == null) return <LogoWait onRetry={() => setAsk(n => n + 1)} />
   return (
     <>
       <p className="tp-sub tm-hint"><Headphones size={14} aria-hidden="true" /> Listen: nobody hears you. Whisper: only your agent hears you. Join: both hear you. Calls show here while they ring and while they’re live.</p>
@@ -200,7 +202,7 @@ export function Requests({ api = TEAM, onDecided }) {
   const decide = async (r, ok) => {
     try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load(); onDecided?.() } catch (e) { note(e.message) }
   }
-  if (rows == null) return <p className="tp-sub">Loading…</p>
+  if (rows == null) return <LogoWait onRetry={load} />
   if (rows.length === 0) return <Empty title="No requests" sub="Nobody is waiting for your yes." />
   return (
     <ul className="tp-list tm-list">{rows.map(r => (

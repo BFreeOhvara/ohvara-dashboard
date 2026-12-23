@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { PageError } from '../components/shared/PageError'
+import { LogoWait } from '../components/shared/Loader'
 import { Building2, UserPlus, CreditCard, RotateCcw, LogOut, Check, CircleAlert, Users } from 'lucide-react'
 import { paths } from './paths'
 import { Chip, Drawer, Field, Seg, Switch, useNote, Empty } from './kit'
@@ -113,13 +115,13 @@ export function StartDrawer({ open, onClose, prev, card, price }) {
 
 // ── The owner's team billing (Team page, Billing tab) ──────────────────────────────────────────────────────────
 export function TeamBilling() {
-  const { data: a, api, refresh, real } = useAgency()
+  const { data: a, api, refresh, real, error: failed } = useAgency()
   const note = useNote()
   const [busy, setBusy] = useState('')
   const [confirm, setConfirm] = useState(null)   // { kind: 'cancel' } | { kind: 'remove', who }
   const [ask, setAsk] = useState(null)           // P1159: { product, agent } — the cost before paying for something
   const svcOpen = useServicingOpen()             // P1011: no paying for Servicing while it's Coming soon
-  if (!a) return <p className="tp-sub">Loading…</p>
+  if (!a) return failed ? <PageError part onRetry={refresh} /> : <LogoWait h={220} onRetry={refresh} />
   const t = a.team
   if (!t) return <Empty title="No team yet" sub="Tap Start your team on Build your own team in Billing to get agency prices and pay for things for your agents." />
   const run = async (key, fn, ok) => {

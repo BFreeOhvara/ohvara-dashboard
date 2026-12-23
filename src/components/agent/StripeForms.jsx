@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Elements, PaymentElement, useElements, useStripe, EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js'
+import { LogoWait } from '../shared/Loader'
 import { Loader2, Lock } from 'lucide-react'
 import { getStripe, invokeBilling, stripeAppearance } from '../../lib/billing'
 import { useTheme } from '../../hooks/useTheme'
@@ -12,18 +13,11 @@ import { useTheme } from '../../hooks/useTheme'
 //                      confirmed card becomes the default via set_default_card.
 //   CheckoutEmbed    — Subscribe: Stripe Embedded Checkout for one tier.
 
-function Waiting({ label }) {
-  return (
-    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 4px', fontSize: 14, color: 'var(--ov-mute)' }}>
-      <Loader2 size={17} className="animate-spin" /> {label}
-    </div>
-  )
-}
-
 // P933: setupAction/saveAction let the admin save their own card for the $1 live check (admin_setup_card / admin_set_card).
 export function CardForm({ onSaved, onCancel, setupAction = 'setup_card', saveAction = 'set_default_card' }) {
   const [theme] = useTheme()
   const [setup, setSetup] = useState(null) // { client_secret, publishable_key }
+  const [again, setAgain] = useState(0)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -32,10 +26,10 @@ export function CardForm({ onSaved, onCancel, setupAction = 'setup_card', saveAc
       .then(d => { if (live) setSetup(d) })
       .catch(e => { if (live) setError(e.message) })
     return () => { live = false }
-  }, [setupAction])
+  }, [setupAction, again])
 
   if (error) return <p role="alert" className="ov-mb-error">{error}</p>
-  if (!setup) return <Waiting label="Opening the secure card form…" />
+  if (!setup) return <LogoWait h={180} onRetry={() => setAgain(n => n + 1)} />
   return (
     <Elements stripe={getStripe(setup.publishable_key)} options={{ clientSecret: setup.client_secret, appearance: stripeAppearance(theme) }}>
       <CardFields onSaved={onSaved} onCancel={onCancel} saveAction={saveAction} />
@@ -71,7 +65,7 @@ function CardFields({ onSaved, onCancel, saveAction }) {
   return (
     <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} />
-      {!ready && <Waiting label="Loading the card form…" />}
+      {!ready && <LogoWait h={180} />}
       {error && <p role="alert" className="ov-mb-error">{error}</p>}
       <div className="ov-mb-actions">
         <span className="ov-mb-secure"><Lock size={13} strokeWidth={2} aria-hidden="true" /> Your card goes straight to Stripe</span>
@@ -105,7 +99,7 @@ export function CheckoutEmbed({ tier, onError, returnUrl, onSession, waiting }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tier])
 
-  if (!session) return waiting || <Waiting label="Opening secure checkout…" />
+  if (!session) return waiting || <LogoWait h={260} />
   return (
     <div className="ov-mb-embed">
       <EmbeddedCheckoutProvider stripe={getStripe(session.publishable_key)} options={{ clientSecret: session.client_secret }}>
@@ -148,7 +142,7 @@ function PayFields({ payLabel, onConfirmed }) {
   return (
     <form onSubmit={pay} className="pw-form" data-testid="pay-form">
       <PaymentElement onReady={() => setReady(true)} options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} />
-      {!ready && <Waiting label="Loading the secure payment form…" />}
+      {!ready && <LogoWait h={180} />}
       {error && <p role="alert" className="pw-err" data-testid="pay-error">{error}</p>}
       <button type="submit" className="tp-primary fx-accent pw-pay" disabled={!ready || busy} data-testid="pay-submit">
         {busy ? <><Loader2 size={16} className="animate-spin" /> Paying…</> : payLabel}

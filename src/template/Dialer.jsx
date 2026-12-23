@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, MessageSquare, ChevronDown, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
+import { LogoWait } from '../components/shared/Loader'
 import { Chip, useNote, Seg } from './kit'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone, useSampleBilling } from './data'
 import { CellVerify } from './DeedstonePhone'
@@ -385,7 +386,7 @@ export function DialerBody({ phone = false, dial, embedded = false }) {
     ringing.current = null
     if (!sid) stopping.current = false
   }, [sid, sst, svia])
-  if (loading || !d) return <section className="dl-page" aria-busy="true"><p className="dl-fine">Loading your Dialer…</p></section>
+  if (loading || !d) return <section className="dl-page"><LogoWait size={embedded ? 'part' : 'page'} h={260} onRetry={refresh} /></section>
   if (d.unavailable) return <section className="dl-page"><p className="rx-note">The Dialer opens soon.</p></section>
 
   const run = async (k, f, done) => {

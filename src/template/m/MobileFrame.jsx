@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeamTab } from '../useTeamPage'
+import { WarmAgent } from '../WarmAgent'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Home, Inbox, CalendarDays, MessageCircle, Users } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
@@ -213,7 +214,7 @@ function Frame() {
   // P1230: her button sits at the end of the tab bar's row, so it never covers a person's info or arrow. It goes where the
   // bar goes: screens with their own bottom button (a client, a conversation) have neither.
   const hideBar = OWN_BAR.includes(route.sub) || notif || (route.sub === 'clients' && !!route.id) // P972: a client has its own button at the bottom
-  const { body, wait } = usePhoneBody(status)
+  const { body } = usePhoneBody(status, TAB_LABEL[tab])
   const athena = useAthena().on && !body
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: tabs.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
@@ -226,9 +227,9 @@ function Frame() {
         {/* P1119: a declined lead-spend charge, on every page until it's paid */}
         {!body && <SpendFailedBanner phone />}
         <PayHost />
+        <WarmAgent ready={source === 'real' && !body} />
         {!body && <AgencyDueBanner phone />}
         {!body && !onOutreach && <DialerUsageBanner phone />}
-        {wait}
         {body
           ? <main className="ma-solo">{body}</main>
           : (

@@ -92,9 +92,8 @@ export function adoptBoot() {
 
 // P1026 — one loader until the page is ready. The first time a portal opens, the loading screen covers the whole window
 // and the shell stays hidden behind it (html.ol-hold, index.html) until the shell AND its first data are in, then the whole
-// page comes up at once. After that, a slow page keeps the current page on screen under a slim teal line at the top of
-// the window, and only past SLOW_MS falls back to the full-screen loader. Never a box inside the page.
-export const SLOW_MS = 2000
+// page comes up at once. P1236: after that the menus and the page title always stay; what still has to wait shows the same
+// mark in the middle of the open space (below), never the full-screen loader again.
 let booted = false
 export const isBooted = () => booted
 export const markBooted = () => { booted = true }
@@ -103,4 +102,74 @@ export const resetBooted = () => { booted = false }
 // Hides the app behind the loading screen (not the overlay itself, which sits outside #root) while a hold is up.
 export function hold(on) {
   try { document.documentElement.classList.toggle('ol-hold', on) } catch { /* no document */ }
+}
+
+// ── P1236: the mark inside an open portal (components/shared/Loader.jsx LogoWait; the look is .lw in index.html) ──────
+// Every place that is waiting registers here. After WAIT_MS exactly one of them shows the moving mark: the one in an open
+// drawer or pop-up first, then a whole page, then the first card or tab that is on screen. The rest hold their space with
+// a soft placeholder. Nothing shows while the full-screen loader is up.
+export const GIVE_UP_MS = 10000
+const waits = new Set()
+let beat = 0
+let left = null // the wait that just ended: its mark fades out, and one that starts right after carries on from it
+
+const rank = w => (w.el.closest('[role="dialog"]') ? 0 : w.big ? 1 : 2)
+function onScreen(el) {
+  if (el.closest('[inert]')) return false
+  const r = el.getBoundingClientRect()
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth
+}
+
+function pick() {
+  clearTimeout(beat)
+  if (!waits.size) return
+  const now = performance.now()
+  const due = [...waits].filter(w => now - w.since >= WAIT_MS)
+  const covered = !!document.querySelector('.ol.is-on')
+  const win = covered ? null : due.filter(w => onScreen(w.el)).sort((a, b) => rank(a) - rank(b) || a.n - b.n)[0] || null
+  for (const w of due) {
+    w.shown = w === win
+    w.el.classList.toggle('is-on', w.shown)
+    w.el.classList.toggle('is-quiet', !w.shown && !covered)
+  }
+  const next = Math.min(200, ...[...waits].filter(w => now - w.since < WAIT_MS).map(w => WAIT_MS - (now - w.since)))
+  beat = setTimeout(pick, Math.max(16, next))
+}
+
+let count = 0
+export function startWait(el, big) {
+  const now = performance.now()
+  const w = { el, big, n: ++count, since: now, shown: false }
+  if (left && now - left.at < GRACE_MS) { // the next step of the same load: no second 300 ms, no second mark
+    w.since = left.since
+    left.ghost?.remove()
+  }
+  left = null
+  clock(el)
+  waits.add(w)
+  pick()
+  return w
+}
+
+export function endWait(w) {
+  waits.delete(w)
+  left = { at: performance.now(), since: w.since, ghost: w.shown ? fade(w.el) : null }
+  pick()
+}
+
+// The content is already in; the mark fades out over it where it stood (nothing to click, gone in OUT_MS).
+function fade(el) {
+  const mark = el.querySelector('.lw-mark')
+  const r = mark?.getBoundingClientRect()
+  if (!r?.width) return null
+  const g = document.createElement('div')
+  g.className = `lw lw-ghost${el.classList.contains('is-page') ? ' is-page' : ''}`
+  g.setAttribute('aria-hidden', 'true')
+  if (el.closest('[role="dialog"]')) g.style.zIndex = '2147482000'
+  g.style.left = `${r.left}px`; g.style.top = `${r.top}px`
+  g.appendChild(mark.cloneNode(true))
+  clock(g)
+  document.body.appendChild(g)
+  setTimeout(() => g.remove(), OUT_MS)
+  return g
 }

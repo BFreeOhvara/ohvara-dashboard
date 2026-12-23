@@ -47,15 +47,12 @@ test('P1026: one full-screen loader until the page is ready, never a box inside 
   const state = src('../../template/DataState.jsx')
   const css = html.match(/<style id="ol-css">([\s\S]*?)<\/style>/)?.[1] || ''
   // no in-page (area) loader anywhere
-  for (const f of ['../Loader.jsx', '../../lib/loader.js', '../../template/DataState.jsx', '../../App.jsx']) assert.doesNotMatch(src(f.replace('../Loader.jsx', './Loader.jsx')), /Loader area|regionOf|ol-slot|ol-area/)
+  for (const f of ['./Loader.jsx', '../../lib/loader.js', '../../template/DataState.jsx', '../../App.jsx']) assert.doesNotMatch(src(f), /Loader area|regionOf|ol-slot|ol-area/)
   assert.doesNotMatch(css, /ol-area|ol-slot/)
-  // the first open holds the app behind the loader; later slow pages get a slim line, then the full screen after 2 s
+  // the first open holds the app behind the loader; P1236: after that the mark sits in the page, never full screen again
   assert.match(css, /html\.ol-hold #root\{visibility:hidden\}/)
-  assert.match(css, /\.ol-top\{position:fixed;top:0;left:0;right:0;height:3px/)
-  assert.match(css, /\.ol-top i\{[^}]*background:#00BFA6/)
-  assert.match(css, /\.ol-top\{[^}]*animation:ol-in \.2s ease \.3s forwards/)
-  assert.match(loader, /export const SLOW_MS = 2000/)
-  assert.match(state, /isBooted\(\) \? <PageWait \/> : <Loader hold \/>/)
+  assert.doesNotMatch(css + loader, /ol-top|SLOW_MS/)
+  assert.match(state, /isBooted\(\) \? <PageWait onRetry=\{onRetry\} \/> : <Loader hold \/>/)
   for (const f of ['../../template/TemplateFrame.jsx', '../../template/ful/FulFrame.jsx']) assert.match(src(f), /useDataBody\(status, page\.el\)/)
   for (const f of ['../../template/m/MobileFrame.jsx', '../../template/m/va/VaApp.jsx', '../../adminshell/m/AdminApp.jsx']) assert.match(src(f), /usePhoneBody\(/)
   const app = src('../../App.jsx')

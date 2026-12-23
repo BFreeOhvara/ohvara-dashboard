@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { loadConnectAndInitialize } from '@stripe/connect-js'
+import { LogoWait } from '../shared/Loader'
 import {
   ConnectComponentsProvider, ConnectAccountOnboarding, ConnectAccountManagement, ConnectNotificationBanner, ConnectDocuments,
 } from '@stripe/react-connect-js'
-import { Loader2, Lock, ExternalLink } from 'lucide-react'
+import { Lock, ExternalLink } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { isNativeApp, openExternal, webUrl } from '../../lib/native'
 import { invokeConnect } from '../../hooks/useFulfillmentPayouts'
@@ -90,12 +91,6 @@ function useConnect() {
   return state
 }
 
-function Waiting({ label }) {
-  return (
-    <div role="status" className="ps-wait"><Loader2 size={17} className="animate-spin" /> {label}</div>
-  )
-}
-
 const ONLY_BANK = { fields: 'eventually_due', futureRequirements: 'include', requirements: { only: ['external_account'] } }
 const NOT_BANK = { fields: 'eventually_due', futureRequirements: 'include', requirements: { exclude: ['external_account'] } }
 const ONLY_TAX = { fields: 'eventually_due', futureRequirements: 'include', requirements: { only: ['individual.ssn_last_4', 'individual.id_number'] } }
@@ -129,7 +124,7 @@ function StripeEmbed({ kind, onDone, onDocuments }) {
   useEffect(() => { if (instance) onDocuments?.(documents) }, [instance, documents, onDocuments])
 
   if (error) return <p role="alert" className="ov-mb-error">{error}</p>
-  if (!instance) return kind === 'banner' ? null : <Waiting label="Opening Stripe's secure form…" />
+  if (!instance) return kind === 'banner' ? null : <LogoWait h={220} />
   if (kind === 'documents' && !documents) return <p className="ps-note">Tax forms can't be shown here yet. Stripe emails your 1099 when it's ready.</p>
 
   const common = { onLoaderStart: () => setLoaded(true), onLoadError: () => setLoaded(true) }
@@ -143,7 +138,7 @@ function StripeEmbed({ kind, onDone, onDocuments }) {
 
   return (
     <ConnectComponentsProvider connectInstance={instance}>
-      {!loaded && kind !== 'banner' && <Waiting label="Loading Stripe's secure form…" />}
+      {!loaded && kind !== 'banner' && <LogoWait h={220} />}
       {body}
       {kind !== 'banner' && (
         <div className="ov-mb-actions" style={{ marginTop: 14 }}>

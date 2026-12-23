@@ -1,7 +1,8 @@
 // P1027 — Connect carrier emails, the real side (same shape as template/carrierEmails.js SAMPLE_CARRIER_EMAILS).
 // Functions from migration 284: my_carrier_emails, set_my_notice_carriers, start_my_carrier_email_test,
 // rotate_my_payment_intake_address. Before 284 is applied the card reads as "opens soon", never an error.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect } from 'react'
+import { useKept } from './useKept'
 import { supabase } from '../lib/supabase'
 
 const err = (e, fallback) => new Error(e?.message || fallback)
@@ -9,14 +10,12 @@ const err = (e, fallback) => new Error(e?.message || fallback)
 export const REAL_CARRIER_EMAILS = {
   source: 'real',
   useCarrierEmails() {
-    const [s, setS] = useState({ data: null, loading: true, unavailable: false })
-    const on = useRef(true)
-    const refresh = useCallback(async () => {
-      const { data, error } = await supabase.rpc('my_carrier_emails')
-      if (!on.current) return
-      setS(error ? { data: null, loading: false, unavailable: true } : { data, loading: false, unavailable: false })
-    }, [])
-    useEffect(() => { on.current = true; refresh(); return () => { on.current = false } }, [refresh])
+    const { data: kept, error, loading, reload: refresh } = useKept('carrier-emails', async () => {
+      const { data, error: e } = await supabase.rpc('my_carrier_emails')
+      if (e) throw err(e, 'Could not load')
+      return data
+    })
+    const s = { data: kept, loading, unavailable: !!error && !kept }
 
     // While a test is waiting (or Gmail's code is due), look again every 5 s for up to 3 minutes.
     const waiting = !!s.data?.test_started_at && !s.data?.test_ok
