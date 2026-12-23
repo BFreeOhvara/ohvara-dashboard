@@ -279,7 +279,7 @@ function TeamBody({ page, phone }) {
         </section>
       )}
 
-      <AgentDrawer a={open} wa={open ? roster.rows?.find(r => r.agent_id === open.agent_id) : null} house={house} listen={listen} real={page.real} onClose={() => setOpenId(null)}
+      <AgentDrawer a={open} wa={open ? (roster.rows || []).filter(r => r.agent_id === open.agent_id) : []} house={house} listen={listen} real={page.real} onClose={() => setOpenId(null)}
         onRemove={a => { setOpenId(null); setRemove(a) }} onLead={(a, on) => { setOpenId(null); setLead({ a, on }) }} />
 
       <Drawer open={drawer === 'invite'} onClose={() => setDrawer(null)} title="Invite agents" sub="By email or text">
@@ -366,7 +366,7 @@ function AgentDrawer({ a, wa, house, listen, real, onClose, onRemove, onLead }) 
             <div><dt>Talk time</dt><dd className="tm-mono">{talkTime(a.dialer_month?.talk_secs)}</dd></div>
             <div><dt>Sold</dt><dd className="tm-mono">{a.dialer_month?.sold ?? 0}</dd></div>
           </dl>
-          {wa && <><h3 className="tm-h3">Team WhatsApp</h3><WaNumbers r={wa} /></>}
+          {wa.length > 0 && <><h3 className="tm-h3">Team WhatsApp</h3>{wa.map(r => <WaNumbers key={r.sender_key} r={r} />)}</>}
           <p className="tp-sub">Read only. Their leads, clients, billing and settings stay theirs.</p>
         </div>
       )}

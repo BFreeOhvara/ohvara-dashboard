@@ -56,3 +56,7 @@ test('carriers, training, deals and close rate', () => {
   assert.deepEqual([x.carriers, x.training, x.deals, x.close], ['1 done, 1 waiting', 'Done', 4, '18%'])
   assert.equal(licensedOf(p('academy'), DEFAULT_RULES).carriers, 'No data yet'); assert.match(licensedOf(p('academy'), DEFAULT_RULES).training, /^\d+ left$/)
 })
+test('an agent with two WhatsApp numbers is one row that keeps both', () => {
+  const rows = peopleOf([agent('a', 'Ben', per(1, 1))], [wa('+15550001', 'B1', { ap: 1, deals: 1 }, { agent_id: 'a' }), wa('+15550002', 'B2', { ap: 2, deals: 1 }, { agent_id: 'a' })], 'month')
+  assert.equal(rows.length, 1); assert.equal(rows[0].numbers.length, 2); assert.equal(findPeople(rows, '0001').length, 1); assert.equal(findPeople(rows, 'b2').length, 1)
+})

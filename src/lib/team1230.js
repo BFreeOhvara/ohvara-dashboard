@@ -15,15 +15,15 @@ export function apShort(v) {
 
 // agents = team_page agents with live status (withLive); roster = team_wa_roster rows (null while loading / not house).
 export function peopleOf(agents = [], roster = null, period = 'month') {
-  const wa = new Map((roster || []).filter(r => r.agent_id).map(r => [r.agent_id, r]))
+  const wa = id => (roster || []).filter(r => r.agent_id === id) // someone can post from two numbers
   const rows = (agents || []).map(a => ({
-    id: a.agent_id, name: a.name, agent: a, wa: wa.get(a.agent_id) || null, account: true, needsName: false,
+    id: a.agent_id, name: a.name, agent: a, wa: wa(a.agent_id)[0] || null, numbers: wa(a.agent_id), account: true, needsName: false,
     ap: Number(a[period]?.ap) || 0, sales: Number(a[period]?.sales) || 0, appts: Number(a[period]?.appointments) || 0,
   }))
   const here = new Set(rows.map(r => r.id))
   for (const r of roster || []) {
     if (r.agent_id && here.has(r.agent_id)) continue
-    rows.push({ id: `wa:${r.sender_key}`, name: r.name, agent: null, wa: r, account: false, needsName: !r.named, ap: Number(r[period]?.ap) || 0, sales: Number(r[period]?.deals) || 0, appts: null })
+    rows.push({ id: `wa:${r.sender_key}`, name: r.name, agent: null, wa: r, numbers: [r], account: false, needsName: !r.named, ap: Number(r[period]?.ap) || 0, sales: Number(r[period]?.deals) || 0, appts: null })
   }
   // On a call first (that's when Listen is there), then the most AP, then sales, then by name.
   return rows.sort((a, b) => Number(b.agent?.status === 'call') - Number(a.agent?.status === 'call') || b.ap - a.ap || b.sales - a.sales || String(a.name).localeCompare(String(b.name)))
@@ -33,7 +33,7 @@ export function findPeople(rows, q) {
   const s = String(q || '').trim().toLowerCase()
   if (!s) return rows
   const digits = s.replace(/\D/g, '')
-  return rows.filter(r => [r.name, r.wa?.wa_name, r.wa?.real_name].some(n => String(n || '').toLowerCase().includes(s)) || (digits.length >= 3 && String(r.wa?.ends || '').includes(digits)))
+  return rows.filter(r => [r.name, ...r.numbers.flatMap(w => [w.wa_name, w.real_name])].some(n => String(n || '').toLowerCase().includes(s)) || (digits.length >= 3 && r.numbers.some(w => String(w.ends || '').includes(digits))))
 }
 
 // The words under a name: who they are to the team, and whether they have an account.
