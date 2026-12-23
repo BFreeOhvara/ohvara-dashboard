@@ -5,6 +5,7 @@ import { ChevronRight, ChevronLeft, Phone, LogOut } from 'lucide-react'
 import { useSampleActions, useSampleAppointments, useSampleSettings } from '../data'
 import { useNote, useAccount } from '../kit'
 import { avatarHue, isSupportPerson } from '../avatarHue'
+import { Owl35 } from '../Athena1235'
 import { SupportAvatar } from '../../components/ui/SupportAvatar'
 import { useExit, still } from '../motion'
 import { resultsFor, followUpPick } from '../agentView'
@@ -46,7 +47,7 @@ export function SubPage({ title, line, foot, children, className = '', right, cl
             <div className="ma-sub-h">
               {!arrowRight && <BackArrow label={close || 'Back'} />}
               {left}
-              {right && <span className="ma-sub-r">{right}</span>}
+              {(right || foot) && <span className="ma-sub-r">{right}{foot && <Owl35 className="a35-sub" size={24} />}</span>}
               {arrowRight && <span className="ma-sub-r"><BackArrow label={close || 'Back'} className="is-right" pointRight /></span>}
             </div>
           )}

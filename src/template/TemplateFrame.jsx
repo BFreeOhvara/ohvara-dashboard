@@ -24,6 +24,7 @@ import { useClientStatusOf } from './checkSettings'
 import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
 import { useTeamTab } from './useTeamPage'
 import { AthenaButton, AthenaHost } from './Athena1224' // P1224
+import Athena1235, { Owl35 } from './Athena1235'
 import { InviteAgentDrawer } from './InviteAgent1166'
 import { useCampaign } from './useCampaign1166'
 import { hoursOf } from './campaignWeek1166.js'
@@ -557,7 +558,7 @@ export default function TemplateFrame() {
         <PillTabs as="nav" label="Pages" className="tp-tabs fx-tabs" itemClass="tp-tab fx-tab" value={active} persistKey="tpl-tabs"
           items={TABS.filter(t => navKeys.has(t.key) || (t.key === 'team' && teamTab.visible)).map(t => ({ key: t.key, to: t.to(), label: t.label, extra: t.key === 'leads' && needs > 0 ? <span className="fx-tb is-circle" aria-label={`${needs} waiting on you`}>{needs}</span> : null }))} />
         <div className="fx-tr">
-          <AthenaButton wig={wig} />
+          <AthenaButton wig={wig} /><Owl35 className="fx-ib tp-wig at-btn" size={21} />
           {msgLink}
           <button type="button" className="fx-ib tp-wig is-bell" aria-label="Notifications" {...wig} onClick={open('bell')}><Bell size={18} />{bell > 0 && <span className="fx-badge">{bell}</span>}</button>
           <button type="button" className={`tp-me fx-me tp-wig av-${avatarHue(account.name)}`} aria-label={`Your account, ${account.name}`} aria-haspopup="dialog" aria-expanded={menuOn} {...wig} onClick={toggleMenu}>{initials(account.name).toUpperCase()}</button>
@@ -639,7 +640,7 @@ export default function TemplateFrame() {
       <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />
       <AccountMenu open={panel === 'menu'} onClose={close} theme={theme} setTheme={setTheme} onApp={() => setPanel('app')} />
-      <AthenaHost />
+      <AthenaHost /><Athena1235 />
       <MoreBelow page={layout} />
     </div>
   )

@@ -1,0 +1,43 @@
+/* P1235 pictures. Tokens only. */
+.a35-layer { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.a35.tp-sheet { pointer-events: auto; position: absolute; top: 12px; right: 12px; bottom: 12px; left: auto; width: 420px; height: auto; max-height: none; margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; background: var(--bg-surface); animation: none; }
+.a35 button { font: inherit; color: inherit; cursor: pointer; }
+.a35 > header { display: flex; align-items: center; gap: 4px; padding: 18px 16px 10px 22px; }
+.a35 > header h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ov-hi); } .a35 > header small { font-size: 13px; color: var(--ov-mid); }
+.a35 > header button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ov-hi); border-radius: 50%; }
+.a35 > header .is-x { border: 1px solid var(--ov-line); }
+.a35-log { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px 20px 16px; list-style: none; display: flex; flex-direction: column; gap: 18px; scrollbar-width: none; }
+.a35-log > li:first-child { margin-top: auto; }
+.a35-log > li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+.a35-log > li > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.a35-log p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ov-hi); white-space: pre-line; }
+.a35-log > li > div > p { padding-top: 3px; }
+.a35-log > li.is-you { display: flex; justify-content: flex-end; }
+.a35-log > li.is-you p { max-width: 82%; padding: 10px 15px; border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--ov-hi) 10%, transparent); }
+.a35-log > li.a35-end { height: 1px; margin-top: -18px; }
+.a35-face { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ov-hi); color: var(--bg-surface); }
+.a35-log .a35-done { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; } .a35-done svg { flex: none; margin-top: 3px; color: var(--ov-up); } .a35-done span { flex: 1; } .a35-done b { font-weight: 600; }
+.a35-done button { min-height: 44px; margin: -11px 0; border: 0; background: none; padding: 0 0 0 8px; text-decoration: underline; text-underline-offset: 3px; }
+.a35-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--ov-line); border-radius: 16px; overflow: hidden; }
+.a35-list li + li { border-top: 1px solid var(--ov-line); }
+.a35-list button { width: 100%; min-height: 48px; padding: 9px 12px 9px 15px; display: flex; align-items: center; gap: 10px; border: 0; background: none; text-align: left; }
+.a35-list button span { flex: 1; } .a35-list b { display: block; font-size: 15px; font-weight: 500; color: var(--ov-hi); } .a35-list small { font-size: 13px; color: var(--ov-mid); } .a35-list svg { color: var(--ov-mute); }
+.a35-show { border-radius: 18px; padding: 16px; background: color-mix(in srgb, var(--ov-hi) 6%, transparent); }
+.a35-show h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--ov-hi); }
+.a35-show blockquote { margin: 0 0 12px; padding: 0 0 0 12px; border-left: 2px solid var(--ov-line); font-size: 15px; line-height: 1.5; color: var(--ov-hi); }
+.a35-show dl { margin: 0 0 14px; display: grid; gap: 7px; } .a35-show dl div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.4; }
+.a35-show dt { color: var(--ov-mid); } .a35-show dd { margin: 0; color: var(--ov-hi); }
+.a35-go { display: flex; gap: 8px; } .a35-go button { flex: 1; text-align: center; justify-content: center; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--ov-line); background: none; font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.a35-go .is-yes { flex: 1.5; background: var(--ov-hi); color: var(--bg-surface); border-color: var(--ov-hi); }
+.a35 > footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ov-line); }
+.a35-box { flex: 1; height: 46px; display: flex; align-items: center; padding: 0 16px; border: 1px solid var(--ov-line); border-radius: 23px; font-size: 16px; color: var(--ov-mute); }
+.a35-mic, .a35-send { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ov-line); background: none; color: var(--ov-hi); }
+.a35 .a35-send { background: var(--ov-hi); border-color: var(--ov-hi); color: var(--bg-surface); }
+.a35-talk { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 32px; text-align: center; }
+.a35-talk b { font-size: 17px; font-weight: 600; color: var(--ov-hi); margin-bottom: 14px; } .a35-talk p { margin: 0; font-size: 19px; line-height: 1.45; color: var(--ov-hi); } .a35-talk .is-you { font-size: 16px; color: var(--ov-mid); }
+.a35-owl { position: relative; width: 124px; height: 124px; margin: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ov-hi); color: var(--bg-surface); }
+.a35-owl i { position: absolute; inset: -16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ov-hi) 32%, transparent); } .a35-owl i + i { inset: -34px; border-color: color-mix(in srgb, var(--ov-hi) 14%, transparent); }
+.a35 > footer.is-talk { justify-content: center; gap: 12px; } .a35-side, .a35-stop { min-height: 52px; padding: 0 22px; display: inline-flex; align-items: center; gap: 8px; border-radius: 26px; border: 1px solid var(--ov-line); background: none; font-weight: 600; }
+.a35 .a35-stop { background: var(--ov-hi); color: var(--bg-surface); border-color: var(--ov-hi); }
+.a35-sub { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 0; background: var(--ov-hi, var(--ma-ink)); color: var(--bg-surface); }
+@media (max-width: 767px) { .a35.tp-sheet { left: 0; right: 0; top: 44px; bottom: 0; width: auto; border-radius: 28px 28px 0 0; } .a35-layer { background: rgba(0, 0, 0, .35); } }
