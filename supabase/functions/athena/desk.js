@@ -102,23 +102,25 @@ export function pin(desk, name, said, only = () => true, group = false) {
     const refs = new Set([...lastAbout(desk), ...(page ? [page.ref] : [])]); const l = desk.people.filter(p => refs.has(p.ref))
     if (!l.length) return { error: 'It isn’t clear who they mean. Nothing was done. Ask who.' }
     if (l.length > 1) return ask(desk, l)
-    if (name && !findPeople(l, name).length) return { error: `They’re talking about ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Ask who they mean.` }
+    if (name && !findPeople(l, name).length) return { is: l[0].name, error: `They’re talking about ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Ask who they mean.` }
     return only(l[0]) ? { p: l[0] } : { error: `That can’t be done for ${l[0].name}: ${l[0].status}.` }
   }
   // "the first one": counted in the list she just gave
   const nth = s.match(/^(?:the )?(first|1st|second|2nd|third|3rd|last)(?: (?:one|person|lead|client|guy))?$/)
-  if (nth) { const refs = lastAbout(desk); const p = desk.people.find(x => x.ref === refs.at(ORDER[nth[1]])); return p && refs.length > 1 ? (only(p) ? { p } : { error: `That can’t be done for ${p.name}: ${p.status}.` }) : { error: 'It isn’t clear who they mean. Nothing was done. Ask who.' } }
+  if (nth) { const refs = lastAbout(desk); const p = desk.people.find(x => x.ref === refs.at(ORDER[nth[1]])); if (p && refs.length > 1 && name && !findPeople([p], name).length) return { is: p.name, nth: p, error: `“${plain(said, 40)}” is ${p.name}, from the list you just gave, not ${plain(name, 60)}. Try again with ${p.name}.` }; return p && refs.length > 1 ? (only(p) ? { p } : { error: `That can’t be done for ${p.name}: ${p.status}.` }) : { error: 'It isn’t clear who they mean. Nothing was done. Ask who.' } }
   // the word has to be theirs, from this message or the one just before
   const mine = [desk.text, ...desk.history.filter(m => m.role === 'you').slice(-2).map(m => m.text)].map(norm)
   if (!mine.some(t => ` ${t} `.includes(` ${s} `))) return { error: `They never said “${plain(said, 60)}”. Copy the word they typed, or ask who. Nothing was done.` }
   let l = findPeople(people, said)
+  // The whole sentence copied instead of the name ("ellen park not interested, has coverage"): keep the words that are the name.
+  if (!l.length && name && s.split(' ').length > 2) { const w = words(name).filter(x => s.split(' ').includes(x)); if (w.length) l = findPeople(people, w.join(' ')) }
   if (!l.length && group && GROUP.test(s)) { const one = people.filter(p => norm(p.name) === norm(name)); return one.length === 1 ? { p: one[0] } : one.length ? ask(desk, one) : { error: `Nobody on their list is called ${plain(name, 60)}. Copy the full name.` } }
   // "that dude from florida": one person from that state on the whole list, so it can only be them
   if (!l.length) { const st = Object.keys(STATES).find(k => ` ${s} `.includes(` ${STATES[k]} `)); const from = st ? desk.people.filter(p => p.kind !== 'team' && p.state === st) : []; if (from.length > 1 && !group) return ask(desk, from); if (from.length === 1) return only(from[0]) ? { p: from[0] } : { error: `That can’t be done for ${from[0].name}: ${from[0].status}.` } }
   if (!l.length) { const other = findPeople(desk.people, said); return { error: other.length === 1 ? `That can’t be done for ${other[0].name}: ${other[0].status}.` : `Nobody on their leads or clients is called “${plain(said, 60)}”.${close(people, s)} Nothing was done. Say so and ask for the name.` } }
   if (l.length > 1) { const full = l.filter(p => p.name.includes(' ') && ` ${norm(desk.text)} `.includes(` ${norm(p.name)} `)); if (full.length === 1) l = full }
   if (l.length > 1) return ask(desk, l)
-  if (name && !findPeople(l, name).length) return { error: `“${plain(said, 60)}” is ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Try again with the right person, or ask.` }
+  if (name && !findPeople(l, name).length) return { is: l[0].name, error: `“${plain(said, 60)}” is ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Try again with the right person, or ask.` }
   return { p: l[0] }
 }
 

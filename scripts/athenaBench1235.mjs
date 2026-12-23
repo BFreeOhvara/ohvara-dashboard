@@ -104,8 +104,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   }
   const only = arg('only')?.split(',').map(Number); const list = CASES.map((c, i) => [c, i + 1]).filter(([, n]) => !only || only.includes(n)); const jobs = Array.from({ length: Number(arg('runs', 1)) }, () => list).flat(); const total = jobs.length
-  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call); slow.push(Date.now() - t0); all.push({ n, asked: c[0], ...r }); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
-  await one(jobs.shift()); await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await one(jobs.shift()) }))
+  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call); slow.push(Date.now() - t0); all.push({ n, asked: c[0], ms: Date.now() - t0, ...r }); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
+  await one(jobs.shift()); await Promise.all(Array.from({ length: 8 }, async () => { while (jobs.length) await one(jobs.shift()) }))
   if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all.sort((a, b) => a.n - b.n), null, 1))   // every answer, for a person to read
   slow.sort((a, b) => a - b)
   console.log(`${dry ? 'DRY' : MODEL}: ${total - misses.length} of ${total} right. ${calls} AI calls, $${(spent / 1e6).toFixed(4)} ($${(spent / 1e6 / total).toFixed(5)} a message). Half answered in ${slow[slow.length >> 1]} ms, the slowest ${slow.at(-1)} ms`)

@@ -107,6 +107,7 @@ export function noGuess(text, people, say = null) {
     const k = w.toLowerCase(); if (say?.keep(k)) return m
     const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
     const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first)$/i.test(adv || after))
+    if (say && k === 'her' && /^\s+\d/.test(whole.slice(at + m.length)) && !after) return `${cap ? 'Their' : 'their'}${tail}${adv}`   // "her 11:00 AM appointment"
     const one = say ? [] : [...who(whole.slice(0, at)), ...mentions(whole.slice(0, at), all).strangers.map(x => x.word)]   // somebody not on the team counts too
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
     const t = own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()

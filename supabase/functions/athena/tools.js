@@ -12,7 +12,7 @@ const str = description => ({ type: 'string', description })
 const pickOf = (list, description) => ({ type: 'string', enum: list, description })
 const obj = properties => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) })
 const NAME = str('The person’s full name, exactly as a tool or the page gave it. "" if you don’t know it')
-const SAID = str('The word(s) the person typed for them in this message, copied exactly ("denise", "him", "the texas guys"), or "" if they typed none')
+const SAID = str('Only the word(s) for that person from this message, never the whole sentence, copied exactly ("denise", "him", "the texas guys"), or "" if they typed none')
 const WHO = { name: NAME, said: SAID }
 const AT = 'YYYY-MM-DDTHH:MM on their own clock'
 
@@ -92,6 +92,8 @@ const RUN = {
   // Reading is not doing: a full name she was given ("which client needs attention, and why") is enough, when only one has it.
   look_up: async (desk, x) => {
     const w = pin(desk, x.name, x.said, undefined, true); if (w.p) return about(desk, w.p)
+    if (w.nth) return { they_mean: `“${plain(x.said, 40)}” is ${w.nth.name}, from the list you just gave. Answer about ${w.nth.name}`, ...await about(desk, w.nth) }
+    if (w.is) return no(w.error)
     const same = desk.people.filter(p => x.name && norm(p.name) === norm(x.name)); if (same.length === 1 && !desk.cards.some(c => c.type === 'which')) return about(desk, same[0])
     return w
   },

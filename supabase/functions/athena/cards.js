@@ -16,8 +16,8 @@ const TIME = { soon: 'That’s less than 15 minutes away or in the past. Pick a 
 
 const lists = async desk => (desk.lists ||= await desk.db.rpc('my_reactivation_lists') || [])
 export async function findList(desk, name) {
-  const all = await lists(desk); const k = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); const n = k(name)
-  const l = !n ? all : all.filter(x => k(x.name) === n).length ? all.filter(x => k(x.name) === n) : all.filter(x => k(x.name).includes(n))
+  const all = await lists(desk); const k = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); const n = k(name); const core = n.split(' ').filter(w => !/^(the|my|a|list|lists|campaign|campaigns|one|leads)$/.test(w)); const has = x => core.length && core.every(w => k(x.name).split(' ').some(y => y.startsWith(w)))
+  const l = !n ? all : all.filter(x => k(x.name) === n).length ? all.filter(x => k(x.name) === n) : all.filter(x => k(x.name).includes(n)).length ? all.filter(x => k(x.name).includes(n)) : all.filter(has)   // “the october list” is “October vendor list”
   if (l.length === 1) return { l: l[0] }
   return no(!all.length ? 'They have no campaigns yet. A list has to be uploaded first: open Import leads for them.' : `${l.length ? 'More than one campaign fits' : 'No campaign has that name'}. Theirs: ${all.slice(0, 12).map(x => `“${plain(x.name, 60)}”`).join(', ')}. Ask which. Nothing was done.`)
 }

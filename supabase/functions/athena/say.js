@@ -29,6 +29,7 @@ export function badButtons(words, system) {
 }
 const ASKED_BACK = /\b(do|did) you (mean|want)\b|\bsay (yes|the word)\b|\breply\b[^.]*\byes\b|\bconfirm\b|\b(shall|should) i\b|\bwant me to\b/i
 
+const CLAIM = /\b(i(['’]ve| have)?|it['’]s|that['’]s) (just )?(opened|added|saved|booked|marked|sent|turned|moved|set (up|it)|noted|scheduled)\b|\bopening\b|^(done|saved|added|booked|noted)\b/i
 // Everything wrong with an answer, as words back to her. [] = it can go out.
 export function wrong(desk, words, { system, context, used, first }) {
   const bad = []; const showing = desk.cards.some(c => c.type === 'show' || c.type === 'which')
@@ -37,6 +38,8 @@ export function wrong(desk, words, { system, context, used, first }) {
   const m = desk.badNumbers = madeUp(words, [context, system, desk.text, ...used.map(u => JSON.stringify(u.out)), ...desk.cards.map(c => JSON.stringify([c.title, c.words, c.rows, c.what]))])
   if (m.length) bad.push(['number', `Nothing you were given says ${m.map(x => x.at).join(', ')}. Use a number only as the data gives it, with what it is, or say you don’t have it.`])
   if (!showing) { const b = badButtons(words, system); if (b.length) bad.push(['button', `You named a button (${b.join(', ')}). You can’t see what buttons a page has. Open the page with open_page if it helps, and don’t name or mention a button.`]) }
+  if (!desk.cards.length && !desk.open && !desk.goes.size && !desk.theme && CLAIM.test(words)) bad.push(['claim', 'You said you opened or did something, but you used no tool, so nothing happened. Use the tool now, or say it isn’t done.'])
+  if (desk.cards.some(c => c.type === 'show' && !c.local) && /\b(is|are) (now )?(set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b(?! (aside|up))|\bi(['’]ve| have) (set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b/i.test(words)) bad.push(['waiting', 'That card is still waiting for their tap, so nothing has happened yet. Don’t say it is booked, set, marked or done. Say to check the card and tap it.'])
   if (first && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
   return bad
 }
@@ -51,6 +54,8 @@ export function settle(desk, words, bad) {
   else if (asked.length && !OUT.test(words) && !/not to be contacted/i.test(words)) words = `${words} ${list(asked.map(p => p.name))} asked not to be contacted, so I left that out.`.trim()
   const kinds = new Set(bad.map(([k]) => k)); const drop = f => { words = words.split(/(?<=[.!?])\s+|\n+/).filter(x => !f(x)).join(' ').trim() }
   if (kinds.has('number')) { const vs = desk.badNumbers || []; drop(x => vs.some(b => (b.time ? times(x).includes(b.v) : nums(x).some(k => k.v === b.v) && (b.money || Number(b.v) > 20)))); if (!words) words = 'I don’t have that number.' }
+  if (kinds.has('waiting')) words = 'Check the card, then tap it if it’s right.'
+  if (kinds.has('claim')) { drop(x => CLAIM.test(x)); if (!words) words = 'That didn’t go through. Nothing was done.' }
   if (kinds.has('button')) { drop(x => /\bbuttons?\b/i.test(x) || /\b(tap|click|press)\b/i.test(x)); if (!words) words = desk.open || desk.goes.size ? 'That’s on this page.' : 'I can’t do that one for you.' }
   const which = desk.cards.filter(c => c.type === 'which')
   if (which.length === 1 && desk.cards.length === 1) { const f = new Set(which[0].rows.map(r => r.name.split(' ')[0])); words = `Which ${f.size === 1 ? [...f][0] : 'one'}?` }
