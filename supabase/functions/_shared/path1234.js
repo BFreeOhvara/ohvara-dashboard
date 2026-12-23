@@ -4,6 +4,7 @@
 // Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
 import { daysSince, dayDate, stepIndex, toDate } from './tracker1223.js'
 import { US_STATES } from './usStates.js'
+import { STATES } from './states1234.js'
 
 export const CHAPTERS = 12
 export const PATH_RULES = {
@@ -165,42 +166,89 @@ export const PATH = [
   { key: 'academy', tk: 'academy_exam', stage: 'train', label: 'Eterna Academy, 80% or better', does: 'Finish the lessons, then pass the exam.', button: 'I passed', up: 'Academy certificate', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'expectations', tk: 'expectations', stage: 'train', label: 'Sign the expectations', does: 'What we expect, and what you can expect from us.', button: 'I signed it', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'dialpad', tk: 'crm', stage: 'train', label: 'Get Dialpad', does: 'Your phone line. Ask for it in the Eterna portal.', button: 'I have it', link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
-  { key: 'states', stage: 'train', label: 'Get 10 or more states', does: 'More states means more people you can help.', button: 'I bought my states', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
+  { key: 'states', stage: 'train', label: 'Get your states', does: 'More states means more people you can help.', button: 'I bought my states', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
   { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'Your NIPR receipt.', button: 'I sent it', up: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'Eterna form' },
-  { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'Monday to Friday, with the agents taking calls now.', who: 'leader' },
+  { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'Monday to Friday, with the agents taking calls now.', who: 'leader', daily: true },
   { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: 'Live, with Eterna.', button: 'I’m signed up', date: true, link: 'https://signoff.eternaops.com/orientation', linkWord: 'Sign up' },
   { key: 'mocks', tk: 'mocks', stage: 'train', label: 'Pass 8 practice calls', does: 'Practice until it feels easy.', who: 'leader' },
+  { key: 'recordings', stage: 'train', label: '6 practice recordings', does: 'Record yourself doing each one. Audio is fine.', recs: true },
+  { key: 'sign_off', or: 'signoff', stage: 'train', label: 'New Agent Sign Off', does: 'Add your 6 recordings to Eterna’s form and pick one live session: Monday 9:30 AM or Friday 12 PM ET.', button: 'I’m signed up', date: true, session: true, book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' } },
   { key: 'upline', tk: 'upline', stage: 'calls', label: 'Your leader clears you for calls', does: 'The last form is theirs to send.', who: 'leader' },
 ]
+
+// Eterna's New Agent Sign Off, from its own form (signoff.eternaops.com/orientation, read Dec 23, 2026). The recordings go to
+// that form, never into Ohvara; here they only tick what's recorded.
+export const RECORDINGS = [
+  ['script', 'The full script, start to finish'], ['ssn', 'They don’t want to give their Social Security number'], ['bank', 'They don’t want to give their bank info'],
+  ['think', '“I need to think about it”'], ['family', '“I need to talk to my spouse or kids”'], ['paper', '“Send me paperwork first”'],
+]
+export const recsDone = p => RECORDINGS.filter(([k]) => p.done?.[`rec_${k}`]).length
+const SESSIONS = [[1, 9, 30], [5, 12, 0]] // weekday, hour, minute, New York time
+const wall = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]))
+// The next few, as the recruit's own clock ("2026-12-28T08:30") with New York's time in the words.
+export function signOffSessions(now = new Date(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone, n = 6) {
+  const out = []
+  for (let i = 0; out.length < n && i < 60; i++) {
+    const t = wall(new Date(+now + i * 86400000), 'America/New_York')
+    const hit = SESSIONS.find(([w]) => new Date(Date.UTC(+t.year, t.month - 1, +t.day)).getUTCDay() === w); if (!hit) continue
+    const guess = Date.UTC(+t.year, t.month - 1, +t.day, hit[1], hit[2]) // read as UTC, then moved by New York's distance from it that day
+    const g = wall(new Date(guess), 'America/New_York'), at = new Date(guess + (guess - Date.UTC(+g.year, g.month - 1, +g.day, +g.hour, +g.minute)))
+    if (+at <= +now) continue
+    const l = wall(at, tz), value = `${l.year}-${l.month}-${l.day}T${l.hour}:${l.minute}`, say = (z, o) => at.toLocaleString('en-US', { timeZone: z, ...o })
+    const et = say('America/New_York', { hour: 'numeric', minute: '2-digit' }), own = say(tz, { hour: 'numeric', minute: '2-digit' })
+    out.push({ value, label: `${say('America/New_York', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')}, ${et} ET${own === et ? '' : ` (${own} for you)`}` })
+  }
+  return out
+}
 
 // Steps from an earlier Tracker step count as done, like on the Tracker: nobody already contracting sees the course.
 const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
 const ASK_ANYWAY = ['info', 'new_email', 'eo', 'aml', 'profile', 'groups'] // the Tracker doesn't know these, so a later step proves nothing
 const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
-export function pathItems(p) {
-  const co = testCompany(p.st)
+const PRINTS = ['fingerprints_booked', 'fingerprints_done']
+// The state's own words on a step: who, where to book, the code. ask = what to ask the leader when it isn't confirmed.
+function stateStep(p, i) {
+  const x = STATES[p.st] || {}, name = US_STATES.find(s => s.code === p.st)?.name || 'your state', lead = p.leader || 'your leader'
+  if (i.key === 'exam_booked') return x.test?.who ? { does: `${name} uses ${x.test.who}. Book it by the end of week 2. That’s the team rule.${x.test.note ? ` ${x.test.note}` : ''}`, ...(x.test.book ? { book: { link: x.test.book, word: 'Book it' } } : { ask: `Ask ${lead} where to book it.` }) } : { ask: `Ask ${lead} who runs the test in ${name}.` }
+  if (i.key === 'license') return { ...(x.first ? { label: 'Apply for your state license', button: 'I applied' } : null), ...(x.apply ? { link: x.apply.link, linkWord: x.apply.who } : null), does: [x.first && `${name} wants this before your test.`, i.does, x.report?.text].filter(Boolean).join(' ') }
+  if (i.key !== 'fingerprints_booked') return i.key === 'fingerprints_done' && x.fp?.need && x.fp.link && !x.fp.how ? { link: x.fp.link, linkWord: x.fp.who || 'booking' } : null
+  if (x.fp?.need == null) return { label: 'Fingerprints, if you need them', does: 'Some states ask for them.', ask: `Ask ${lead} if ${name} needs them.`, skip: true }
+  return { does: [x.fp.who ? `${x.fp.who} takes them.` : '', x.fp.when || 'The same day as your test, if you can.'].filter(Boolean).join(' '), code: x.fp.code || null, codeNote: x.fp.codeNote || null, ...(x.fp.link ? { book: { link: x.fp.link, word: x.fp.how ? 'See how' : 'Book it' } } : { ask: `Ask ${lead} where to book them.` }) }
+}
+export function pathItems(p, rules) {
   const licensed = p.path === 'licensed'
   const done = p.done || {}
-  return PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
+  const list = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
     .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : true))
     .map(i => {
-      const own = i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : !!done[i.key] || !!(i.tk && done[i.tk])
-      const own2 = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
-      return { ...i, ...(own2 ? { does: `Something like ${own2}.vtr@gmail.com` } : null), ...(i.when === 'fingerprints' && p.fingerprints === undefined && i.key === 'fingerprints_booked' ? { does: 'If your state asks for them. Your leader can tell you.' } : null), ...(i.key === 'exam_booked' && co ? { does: `Your state uses ${co}. Book it by the end of week 2.` } : null), done: own || settled(p, i) }
+      const own = i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off : [i.key, i.tk, i.or].some(k => k && done[k])
+      const mail = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
+      return { ...i, ...(mail ? { does: `Something like ${mail}.vtr@gmail.com` } : null), ...(i.key === 'states' ? { label: `Get ${rules?.states || 10} or more states` } : null), ...stateStep(p, i), done: own || settled(p, i) }
     })
+  // The state's own order. first = apply for the license before the test. after = fingerprints wait for the test, or for the application.
+  const move = (key, after, before = false) => { const i = list.findIndex(x => x.key === key), t = list.find(x => x.key === after); if (i < 0 || !t) return; const [x] = list.splice(i, 1); list.splice(list.indexOf(t) + (before ? 0 : 1), 0, { ...x, stage: before || after === 'license' ? t.stage : 'license' }) }
+  const x = STATES[p.st]
+  if (x?.first) move('license', 'exam_booked', true)
+  if (x?.fp?.after) move(PRINTS[0], x.fp.after === 'test' ? 'exam_passed' : 'license')
+  return list
 }
-export function pathView(p) {
-  const items = pathItems(p)
+export function pathView(p, rules) {
+  const items = pathItems(p, rules)
   // A failed test: the retake is the next step, whatever else is open.
   const retake = p.step === 'studying' && ['failed', 'no_show'].includes(p.dates?.exam_result)
-  const at = retake ? items.findIndex(i => i.key === 'exam_booked') : items.findIndex(i => !i.done)
-  const next = at < 0 ? null : retake ? { ...items[at], done: false, label: p.dates.retake_at ? 'Your new test date is set' : 'Book your new test date', does: 'Pick the first date your state allows.', button: 'I booked my new date' } : items[at]
+  // Daily training goes on for weeks, so it never holds up the step after it.
+  const open = items.findIndex(i => !i.done && !i.daily)
+  const at = retake ? items.findIndex(i => i.key === 'exam_booked') : open < 0 ? items.findIndex(i => !i.done) : open
+  const name = US_STATES.find(s => s.code === p.st)?.name, wait = STATES[p.st]?.retake?.wait
+  const next = at < 0 ? null : retake ? { ...items[at], done: false, label: p.dates.retake_at ? 'Your new test date is set' : 'Book your new test date', does: wait ? `${name}: ${wait}` : '', ask: [wait ? '' : `Ask ${p.leader || 'your leader'} when you can test again.`, items[at].ask].filter(Boolean).join(' ') || undefined, button: 'I booked my new date' } : items[at]
   const list = items.map((i, n) => ({ ...i, ...(retake && n === at ? next : null), state: i.done && !(retake && n === at) ? 'done' : n === at ? 'now' : 'later' }))
   const stages = STAGES.map(([key, label]) => {
     const own = list.filter(i => i.stage === key)
     return { key, label, items: own, done: own.filter(i => i.state === 'done').length, state: own.every(i => i.state === 'done') ? 'done' : own.some(i => i.state === 'now') ? 'now' : 'later' }
   }).filter(s => s.items.length)
-  return { next: at < 0 ? null : { ...next, state: 'now' }, stages, done: list.filter(i => i.state === 'done').length, total: list.length }
+  // "Step 2 of 7": the stage they're in, never a count of every small thing.
+  const n = stages.findIndex(s => s.state === 'now')
+  return { next: at < 0 ? null : { ...next, state: 'now' }, stages, step: n < 0 ? null : { n: n + 1, of: stages.length, label: stages[n].label } }
 }
 
 // The question that goes to the recruit first: how did the test go? From 3 hours after it starts.
@@ -221,13 +269,16 @@ export function board(people, me) {
 
 // ── The one form ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Never asked, never stored: Social Security number, birth date, bank details, license photos, passwords.
+// Each one is its own field, so other forms can be filled from it later without cutting anything apart.
 export const FORM = [
-  ['name', 'Full name', 'As it’s on your ID'], ['email', 'Insurance email'], ['phone', 'Cell phone'], ['address', 'Home address'], ['state', 'State you live in'],
+  ['first', 'First name', 'As it’s on your ID'], ['last', 'Last name'], ['email', 'Insurance email'], ['phone', 'Cell phone'], ['street', 'Street address'], ['city', 'City'], ['state', 'State you live in'], ['zip', 'ZIP code'],
   ['npn', 'NPN', 'Add it when you have it'], ['past', 'Past carriers', 'Leave blank if none'], ['start', 'When you can start'],
 ]
+export const fullName = (i, or = '') => [i?.first, i?.last].filter(Boolean).join(' ') || or
+export const splitName = n => { const [first = '', ...rest] = String(n || '').trim().split(/\s+/); return { first, last: rest.join(' ') } }
 export const NEVER = ['Social Security number', 'birth date', 'bank details', 'license photos', 'passwords']
 // The leader's Eterna invite, in the order its form asks. from: 'recruit' | 'leader'
-export const ETERNA_ORDER = [['name', 'Full name'], ['email', 'Email'], ['phone', 'Phone'], ['npn', 'NPN'], ['state', 'State'], ['upline', 'Upline', 'leader'], ['program', 'Program', 'leader'], ['referral', 'Referral', 'leader'], ['debt', 'Carrier debt', 'leader'], ['concerns', 'Concerns', 'leader']]
+export const ETERNA_ORDER = [['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['npn', 'NPN'], ['state', 'State'], ['upline', 'Upline', 'leader'], ['program', 'Program', 'leader'], ['referral', 'Referral', 'leader'], ['debt', 'Carrier debt', 'leader'], ['concerns', 'Concerns', 'leader']]
 export const eternaRows = (info = {}, mine = {}) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)[k] || '' }))
 
 // Quincy's message for the VTR group, exactly as he wrote it.
@@ -236,32 +287,26 @@ export function completeMessage({ name, states = [], npn, surelc }) {
 }
 
 // ── The state test ─────────────────────────────────────────────────────────────────────────────────────────────────
-// Who runs the life test and whether fingerprints are needed, for our lead states (state, NIPR and test company pages,
-// read Dec 23, 2026). Not every state is Pearson VUE. fp null = the state page doesn't say, so we don't either.
+// Who runs the test, fingerprints and the wait after a fail, all states: states1234.js, each with its source and date.
 // bring: only from that state's own test handbook; a state without one gets "check your confirmation email".
-export const STATE_TEST = {
-  AL: ['University of Alabama', true], AZ: ['PSI', true], CO: ['Pearson VUE', null], FL: ['Pearson VUE', true], GA: ['Pearson VUE', true], MD: ['Prometric', null], MI: ['PSI', null],
-  MS: ['Pearson VUE', null], NV: ['Pearson VUE', true], NM: ['PSI', true], NC: ['Pearson VUE', true], OH: ['PSI', true], PA: ['PSI', true], SC: ['Pearson VUE', true], TN: ['Pearson VUE', true],
-  TX: ['Pearson VUE', true], VA: ['Prometric', true],
-}
 const TWO_IDS = ['A government photo ID with your signature', 'A second ID with your signature, like a debit card', 'Both names have to match your booking, and neither can be expired']
 const BRING = { TX: TWO_IDS, GA: TWO_IDS, FL: ['A government photo ID with your signature', 'The name has to match your booking, and it can’t be expired'] }
-// What the page and the emails need from the state: does it want fingerprints? Unknown = still a step, in careful words.
-export const forState = me => { const st = US_STATES.find(s => s.name === me.info?.state)?.code || me.st || null; return { ...me, st, fingerprints: STATE_TEST[st] ? STATE_TEST[st][1] ?? undefined : undefined } }
+// What the page and the emails need from the state. Not confirmed = undefined, and the page says "ask your leader".
+export const stateCode = p => US_STATES.find(s => s.name === p.info?.state)?.code || p.st || null
+export const forState = me => { const st = stateCode(me); return { ...me, st, fingerprints: me.done?.no_fingerprints ? false : STATES[st]?.fp?.need ?? undefined } }
 // The one form's own words for sharing, kept with their answer.
 export const agreeWords = team => `Who gets this: Your leaders at ${team}, to help you. Eterna, to set up your carrier contracts. VTR, our bigger team, to register you. Yes, share my info with them to get me set up.`
-// Amounts wait for Brayden. Nothing shows as a price until he has checked it.
-const ASK = 'Being confirmed'
+// A line shows only once it has an amount Brayden has checked; until then the whole card stays away.
 export const COSTS = [
-  { label: 'Course', sub: 'Price and deposit still being set', wait: ASK }, { label: 'State test', sub: 'You pay this one', wait: ASK },
-  { label: 'State license and fingerprints', sub: 'Depends on your state', wait: ASK }, { label: 'Your first 10 states', sub: 'After you’re licensed', wait: ASK },
+  { label: 'Course' }, { label: 'State test', sub: 'You pay this one' }, { label: 'State license and fingerprints', sub: 'Depends on your state' }, { label: 'Your first states', sub: 'After you’re licensed' },
 ]
-// Where to book, by state. We only know the page for one company; the others are named and the recruit's own page says how.
-const BOOK_AT = { 'Pearson VUE': 'https://www.pearsonvue.com' }
-export const examLink = st => { const co = testCompany(st); return { hint: co ? `${st} uses ${co}` : null, link: BOOK_AT[co] || null, linkWord: co } }
+export const shownCosts = costs => (costs || []).filter(c => c.amount)
+// The same facts on the leader's list. No confirmed link = no link.
+export const examLink = st => { const t = STATES[st]?.test; return t?.who ? { hint: `${st} uses ${t.who}`, link: t.book || null, linkWord: t.who } : { hint: null, link: null, linkWord: null } }
+export const printsLink = st => { const f = STATES[st]?.fp; return f?.need ? { hint: [f.who, f.code && `code ${f.code}`].filter(Boolean).join(', ') || null, link: f.link || null, linkWord: f.who } : f?.need === false ? { hint: `${st} doesn’t ask for them`, link: null, linkWord: null } : { hint: null, link: null, linkWord: null } }
 // The recruit's page, folded onto their Tracker row (team_tracker's paths). People without a page are left alone.
 export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => (d.paths[p.id] ? { ...p, ...d.paths[p.id] } : p)) } : d)
-export const testCompany = st => STATE_TEST[st]?.[0] || null
+export const testCompany = st => STATES[st]?.test?.who || null
 export const bringList = st => (BRING[st] ? [...BRING[st], 'Get there 30 minutes early'] : ['Check your test confirmation email for what ID to bring'])
 
 // ── What leaders see ───────────────────────────────────────────────────────────────────────────────────────────────

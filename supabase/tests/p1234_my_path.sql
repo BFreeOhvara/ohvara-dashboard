@@ -55,7 +55,7 @@ create function pg_temp.s(n_ text, c jsonb) returns jsonb language plpgsql secur
 create function pg_temp.e(n_ text, c jsonb) returns text language plpgsql security definer as $$ begin perform pg_temp.s(n_, c); return 'saved'; exception when others then return sqlerrm; end $$;
 create function pg_temp.try(q text) returns text language plpgsql as $$ begin execute q; return 'ok'; exception when others then return sqlerrm; end $$;
 create function pg_temp.day(n int, t text default null) returns text language sql as $$ select to_char((now() at time zone 'America/New_York')::date + n, 'YYYY-MM-DD') || coalesce('T' || t, '') $$;
-create function pg_temp.info(x jsonb default '{}') returns jsonb language sql as $$ select '{"name":"Marcus Reed","email":"marcus.vtr@example.com","phone":"(512) 555-0142","address":"","state":"Texas","npn":"","past":"","start":""}'::jsonb || x $$;
+create function pg_temp.info(x jsonb default '{}') returns jsonb language sql as $$ select '{"first":"Marcus","last":"Reed","email":"marcus.vtr@example.com","phone":"(512) 555-0142","street":"","city":"","zip":"","state":"Texas","npn":"","past":"","start":""}'::jsonb || x $$;
 
 -- a. on for the test team only; a leader makes the page, nobody else
 select is((select array_agg(team_id) from public.team_tracker_settings where paths_on), null, 'a the file turns on only a test team that exists');
@@ -85,7 +85,9 @@ select is(pg_temp.try($q$ select public.my_path_view(repeat('a', 64)) $q$), 'Thi
 -- c. passes first time
 select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info())), 'Tick the box to share your info', 'c no agreeing, no saving');
 select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"ssn":"1"}'), 'agree', true)), 'We don''t keep that here', 'c a key that isn''t on the form is refused');
-select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"address":"123-45-6789"}'), 'agree', true)), 'Don''t put your Social Security number here', 'c nor typed into another box');
+select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"street":"123-45-6789"}'), 'agree', true)), 'Don''t put your Social Security number here', 'c nor typed into another box');
+select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"last":""}'), 'agree', true)), 'Add your first and last name', 'c both names');
+select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"zip":"787"}'), 'agree', true)), 'A ZIP code is 5 digits', 'c a real ZIP');
 select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info(), 'agree', true, 'words', 'Yes, share my info')), 'saved', 'c saved once agreed');
 select is(pg_temp.v('Marcus Reed') -> 'me' -> 'done', '{"info":true,"new_email":true}', 'c info and email are done; no address yet = no profile');
 select is(pg_temp.e('Marcus Reed', '{"done":"course_start"}'), 'saved', 'c started');
@@ -107,6 +109,21 @@ select is(pg_temp.e('Marcus Reed', jsonb_build_object('done', 'exam_booked', 'da
 select is(pg_temp.e('Marcus Reed', jsonb_build_object('done', 'exam_booked', 'date', pg_temp.day(3, '10:30'))), 'saved', 'c booked');
 select is((select step from public.team_people where id = pg_temp.p('Marcus Reed')), 'exam', 'c the Tracker moved');
 select is(pg_temp.e('Marcus Reed', '{"result":"passed"}'), 'Your test hasn''t started yet', 'c can''t pass a test that hasn''t happened');
+select is(pg_temp.e('Marcus Reed', '{"done":"signoff"}'), 'Your leader marks that one', 'c the final sign-off stays the leader''s');
+select is(pg_temp.e('Marcus Reed', '{"done":"sign_off"}'), 'Pick a day and time', 'c the Eterna session needs its date');
+select is(pg_temp.e('Marcus Reed', jsonb_build_object('done', 'sign_off', 'date', pg_temp.day(9, '12:00'))), 'saved', 'c signed up for it');
+select is(pg_temp.v('Marcus Reed') -> 'me' -> 'dates' ->> 'signoff_session_at', pg_temp.day(9, '12:00'), 'c with its date');
+select ok((select not dates ? 'signoff_at' and done ->> 'signoff' is null from public.team_people where id = pg_temp.p('Marcus Reed')), 'c which isn''t the final sign-off');
+select is(pg_temp.e('Marcus Reed', '{"recording":"video","on":true}'), 'Pick a recording', 'c only the six');
+select is(pg_temp.e('Marcus Reed', '{"recording":"ssn"}'), 'Pick a recording', 'c on or off, nothing else');
+select is(string_agg(pg_temp.e('Marcus Reed', jsonb_build_object('recording', r, 'on', true)), ','), 'saved,saved,saved,saved,saved,saved', 'c all six') from unnest(array['script', 'ssn', 'bank', 'think', 'family', 'paper']) r;
+select is(pg_temp.e('Marcus Reed', '{"recording":"ssn","on":false}'), 'saved', 'c one taken back');
+select ok(not (pg_temp.v('Marcus Reed') -> 'me' -> 'done' ? 'rec_ssn') and pg_temp.v('Marcus Reed') -> 'me' -> 'done' ? 'rec_bank', 'c only that one');
+select is((select count(*)::int from public.team_people_log where person_id = pg_temp.p('Marcus Reed') and text = 'Made all 6 sign off recordings'), 1, 'c the leader hears once');
+select is(pg_temp.v('Marcus Reed') -> 'rules' ->> 'states', '10', 'c 10 states until the team changes it');
+update public.team_tracker_settings set rules = rules || '{"states_now":15}' where team_id = pg_temp.t();
+select is(pg_temp.v('Marcus Reed') -> 'rules' ->> 'states', '15', 'c and the page follows the setting');
+update public.team_tracker_settings set rules = rules - 'states_now' where team_id = pg_temp.t();
 select is(pg_temp.e('Marcus Reed', '{"done":"eterna"}'), 'Your leader marks that one', 'c the leader''s steps stay the leader''s');
 update public.team_people set dates = dates || jsonb_build_object('exam_at', pg_temp.day(-1, '10:30')) where id = pg_temp.p('Marcus Reed');
 select is(pg_temp.e('Marcus Reed', '{"result":"passed"}'), 'saved', 'c passed');
@@ -121,7 +138,7 @@ select pg_temp.tess();
 select is(public.team_tracker() -> 'paths' -> pg_temp.p('Marcus Reed')::text ->> 'said', null, 'c a leader confirmed: just passed');
 select pg_temp.as_owner();
 select is(pg_temp.e('Marcus Reed', '{"done":"license"}'), 'saved', 'c license bought');
-select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"npn":"20019999","address":"418 Pecan St","start":"Now"}'), 'agree', true)), 'saved', 'c NPN in');
+select is(pg_temp.e('Marcus Reed', jsonb_build_object('info', pg_temp.info('{"npn":"20019999","street":"418 Pecan St","city":"Austin","zip":"78702","start":"Now"}'), 'agree', true)), 'saved', 'c NPN in');
 select is((select npn from public.team_people where id = pg_temp.p('Marcus Reed')), '20019999', 'c on the Tracker too');
 select ok(pg_temp.v('Marcus Reed') -> 'me' -> 'done' ?& array['npn_issued', 'profile'], 'c both steps done');
 select ok((select count(*) from public.team_tracker_news where person_id = pg_temp.p('Marcus Reed') and kind = 'result' and note = 'passed' and by_id is null) = 1, 'c the leaders'' bell gets the result');

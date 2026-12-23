@@ -21,8 +21,7 @@ import AthenaAdmin from './AthenaAdmin1224'
 import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
 import { BottomSheet } from './m/AppKit'
 import { ChapterCell, CourseSection, GroupStuck, TheirPath, XcelSheet } from './Chapters1234'
-import { dayOfCourse, examLink, pathRules } from '../lib/path1234.js'
-import { US_STATES } from '../lib/usStates.js'
+import { dayOfCourse, examLink, pathRules, printsLink, stateCode } from '../lib/path1234.js'
 import './team1230.css'
 import './tracker1223.css'
 import './tracker1230.css'
@@ -194,7 +193,8 @@ function Row({ r, view, rules, phone, quiet, onOpen }) {
 // P1224: who said it and when, or the Eterna file it came from
 const From = ({ c }) => (c.on ? <small className="t23-from">{c.src === 'leader' ? firstOf(c.by) : 'Eterna'}, {shortDate(c.on)}{c.file ? `. Eterna’s file says ${carWord(c.file.status)}` : ''}</small> : null)
 // ── One person ─────────────────────────────────────────────────────────────────────────────────────────────────────
-const examFor = (p, j) => { const x = examLink(US_STATES.find(s => s.name === p.info?.state)?.code || p.st || null); return { ...x, hint: x.hint || j.hint } }
+const STATE_LINK = { exam_booked: examLink, fingerprints_booked: printsLink }
+const stateLink = (p, j) => { const x = STATE_LINK[j.key](stateCode(p)); return { ...x, hint: x.hint || j.hint } }
 function Person({ p, asks, from, d, rules, busy, api, run, onClose, change }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date, or 'retake'
   const [note, setNote] = useState('')
@@ -234,7 +234,7 @@ function Person({ p, asks, from, d, rules, busy, api, run, onClose, change }) {
         <section className="t23-sec" aria-labelledby="t23-needs">
           {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
           <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
-          {left > 0 && <ul className="t23-needs">{list.now.map(j => (j.key === 'exam_booked' && api && d.paths ? { ...j, ...examFor(p, j) } : j)).map(i => (
+          {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api && d.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
             <li key={i.key} data-need={i.key}>
               <span className="tp-grow"><b>{i.label}</b>{i.hint && <small>{i.hint}</small>}
                 {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">{i.linkWord}<ExternalLink size={11} aria-hidden="true" /></a>}</span>
@@ -403,7 +403,7 @@ function Rules({ open, rules, rows, admin, real, paths, busy, onClose, onSave })
         <section className="t23-sec"><h3>Tier 2 carriers</h3>{picks('tier2', CARRIERS, 'Tier 2 carriers')}</section>
         <section className="t23-sec"><h3>“Partial” counts as done</h3>{picks('partial_counts', CARRIERS, 'Partial counts as done')}</section>
         <section className="t23-sec"><h3>Lead states ({v.states.length})</h3>{picks('states', PICK_STATES, 'Lead states')}
-          <div className="t23-rule"><span className="tp-grow"><b>States to start</b></span>{n('states_now', 'States to start')}</div>
+          <div className="t23-rule"><span className="tp-grow"><b>States to start</b>{paths && <small>Shown on their page too</small>}</span>{n('states_now', 'States to start')}</div>
           <div className="t23-rule"><span className="tp-grow"><b>States within 30 days</b></span>{n('states_later', 'States within 30 days')}</div></section>
         {admin && <section className="t23-sec"><h3>Discord</h3>
           <div className="t23-rule"><span className="tp-grow"><b>One daily line in leaders-chat</b><small>{line ? `“${line}” with a link here` : 'Nothing to say today, so nothing would post'}. Agents never get a message.</small></span>

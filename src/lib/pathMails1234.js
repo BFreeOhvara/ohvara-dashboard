@@ -2,6 +2,7 @@
 // recruit's own clock, and none once they tap Stop reminders. Texts are off. Nothing is sent from here.
 import { daysSince, toDate } from './tracker1223.js'
 import { bringList, chaptersDone, courseDay, currentChapter, dayTime, firstName, paceLine, quietState, CHAPTERS } from './path1234.js'
+import { STATES } from './states1234.js'
 
 export const MAIL_FROM = 'Saint Imperial Group'
 export const FOOT = 'You’re getting this because you’re joining Saint Imperial Group. Stop reminders'
@@ -19,16 +20,17 @@ export const MAILS = {
   exam1: p => [`Tomorrow at ${time(testAt(p))}: your test`, [`What to bring: ${bringList(p.st).join('. ')}.`, 'Get some sleep. You’ve done the work.'], 'Open my page'],
   exam0: p => ['Good luck today', [`Your test is at ${time(testAt(p))}. Leave early.`, 'Tell us how it went when you’re done.'], 'Open my page'],
   result: p => ['How did the test go?', [`Tap one answer and we’ll tell ${p.leader} for you.`], 'Tell us how it went'],
-  passed: () => ['You passed! Here’s what’s next', ['Buy your state license today, and get your fingerprints done if your state needs them.', 'Your license usually comes back in up to 3 business days.'], 'See my next step'],
-  retake: () => ['Let’s get your new test date', ['It happens. Look back at the parts that felt hard, then book the first date your state allows.'], 'Book my new date'],
+  passed: p => ['You passed! Here’s what’s next', [STATES[p.st]?.first ? 'You already applied, so your state looks at your license next.' : p.fingerprints === false ? 'Buy your state license today.' : STATES[p.st]?.fp?.after === 'test' ? 'Book your fingerprints today. Your state license comes right after.' : p.fingerprints ? 'Buy your state license today, and get your fingerprints done.' : `Buy your state license today. Ask ${p.leader} if your state needs fingerprints.`, 'Your license usually comes back in up to 3 business days.'], 'See my next step'],
+  retake: p => ['Let’s get your new test date', ['It happens. Look back at the parts that felt hard, then book a new date.', STATES[p.st]?.retake?.wait || `Ask ${p.leader} when your state lets you test again.`], 'Book my new date'],
   prints: p => ['Fingerprints tomorrow', [`${dayTime(p.dates.fingerprints_at)}. Bring your photo ID.`], 'Open my page'],
-  license: () => ['Is your license back yet?', ['It’s been 3 days since you bought it. When it shows up, add your NPN so we can start your contracts.'], 'Add my NPN'],
+  license: p => ['Is your license back yet?', [`It’s been 3 days since you ${STATES[p.st]?.first ? 'passed your test' : 'bought it'}. When it shows up, add your NPN so we can start your contracts.`], 'Add my NPN'],
   contracts: () => ['Your contracts are ready to sign', ['Look for emails from Eterna and SureLC, and check your spam folder. Only you can sign them.', 'Try to finish within 48 hours so nothing slows you down.'], 'See my next step'],
+  signoff: p => ['Your sign off is tomorrow', [`${dayTime(p.dates.signoff_session_at)}, your time. Send Eterna your 6 recordings first.`, `Not sure how to join? Ask ${p.leader}.`], 'Open my page'],
   orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`], 'Open my page'],
 }
 
 // How an email is remembered, so each goes once. One about a day goes once per day it is about: a moved or second test gets its own.
-const ABOUT = { exam3: testAt, exam1: testAt, exam0: testAt, result: testAt, retake: p => p.dates?.exam_result_at, prints: p => p.dates?.fingerprints_at, orient: p => p.dates?.orientation_at }
+const ABOUT = { exam3: testAt, exam1: testAt, exam0: testAt, result: testAt, retake: p => p.dates?.exam_result_at, prints: p => p.dates?.fingerprints_at, orient: p => p.dates?.orientation_at, signoff: p => p.dates?.signoff_session_at }
 export const mailKey = (k, p) => (ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
 
 // Which one is due right now, or null. sent = { mailKey: when } plus anything else sent (one a day of any kind).
@@ -45,6 +47,7 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   if (exam) { const n = until(exam); if (n === 0 && +now < +toDate(exam)) due.push('exam0'); if (n === 1) due.push('exam1'); if (n > 1 && n <= 3) due.push('exam3'); if (+now >= +toDate(exam) + 3 * 3600000 && !d.said_result) due.push('result') }
   if (until(d.fingerprints_at) === 1 && !p.done?.fingerprints_done) due.push('prints')
   if (until(d.orientation_at) === 1) due.push('orient')
+  if (until(d.signoff_session_at) === 1 && !p.done?.signoff) due.push('signoff')
   if (failed && !d.retake_at) due.push('retake')
   if (p.step === 'studying' && !failed && day) {
     if (day.left === 1) due.push('cutoff1')
@@ -53,8 +56,9 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
     if (quietState(p, r, now)) due.push('quiet')
   }
   const back = p.npn || p.done?.npn_issued // the license is back: stop asking about it
-  if (p.step === 'passed' && !back) due.push(d.license_at ? (daysSince(d.license_at, now) >= 3 ? 'license' : null) : 'passed')
-  if (p.step === 'npn' && !back && daysSince(d.license_at, now) >= 3) due.push('license')
+  const first = STATES[p.st]?.first, since = first ? d.exam_result_at : d.license_at // where they apply before the test, the wait starts at passing
+  if (p.step === 'passed' && !back) due.push(since && daysSince(since, now) >= 3 ? 'license' : first || !since ? 'passed' : null)
+  if (p.step === 'npn' && !back && daysSince(since, now) >= 3) due.push('license')
   if (p.step === 'contracting' && p.done?.eterna && !p.done?.contracts) due.push('contracts')
   return due.filter(Boolean).find(k => !sent[mailKey(k, p)] || (k === 'quiet' && +toDate(sent.quiet) < +toDate(p.course?.at || 0))) || null
 }

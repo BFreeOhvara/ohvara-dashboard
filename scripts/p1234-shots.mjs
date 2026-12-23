@@ -7,7 +7,7 @@ const [OUT, B, only] = process.argv.slice(2); mkdirSync(OUT, { recursive: true }
 const P = (n, who, o = {}) => ({ n, url: `/template/path/${who}`, wait: '[data-my-path]', w: 390, h: 844, t: 'light', ...o })
 const VIEWS = [
   P('home', 'marcus'), P('home-dark', 'marcus', { t: 'dark' }), P('home-360', 'marcus', { w: 360, h: 740 }), P('home-full', 'marcus', { full: true }), P('home-desktop', 'marcus', { w: 1280, h: 860 }),
-  P('new', 'new'), P('booked', 'booked'), P('booked-full', 'booked', { full: true }), P('result', 'result'), P('failed', 'failed'), P('passed', 'passed'), P('licensed', 'licensed'), P('gone', 'gone'),
+  P('new', 'new'), P('booked', 'booked'), P('booked-full', 'booked', { full: true }), P('result', 'result'), P('failed', 'failed'), P('passed', 'passed'), P('licensed', 'licensed'), P('gone', 'gone'), P('test-book', 'studied'), P('recordings', 'recordings'), P('signoff', 'signoff'), P('sessions', 'signoff', { act: async p => { await p.click('[data-go]'); await p.waitForSelector('.p34-why [role="radio"]') } }), P('ct', 'ct'), P('mi', 'mi'), P('mi-failed', 'mi-failed'), P('ct-failed', 'ct-failed'), P('ct-prints', 'ct-prints'), P('ga-code', 'ga-licensed'), P('co-ask', 'co-prints'),
   P('stuck', 'marcus?open=stuck'), P('board', 'marcus?open=board'), P('pick', 'marcus?open=chapters'), P('info', 'marcus?open=info', { tall: 1650 }),
   P('win', 'marcus', { act: async p => { await p.click('[data-go]'); await p.waitForSelector('[data-win]') } }),
   ...['light', 'dark'].flatMap(t => [

@@ -62,16 +62,17 @@ declare k text; v text; r jsonb := '{}';
 begin
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'Fill in your info' using errcode = 'P0001'; end if;
   for k in select jsonb_object_keys(p) loop
-    if k not in ('name', 'email', 'phone', 'address', 'state', 'npn', 'past', 'start') then raise exception 'We don''t keep that here' using errcode = 'P0001'; end if;
+    if k not in ('first', 'last', 'email', 'phone', 'street', 'city', 'state', 'zip', 'npn', 'past', 'start') then raise exception 'We don''t keep that here' using errcode = 'P0001'; end if;
     v := btrim(regexp_replace(coalesce(p ->> k, ''), '\s+', ' ', 'g'));
     if char_length(v) > 160 then raise exception 'That''s too long' using errcode = 'P0001'; end if;
     if v ~ '(^|[^0-9])[0-9]{3}-[0-9]{2}-[0-9]{4}([^0-9]|$)' then raise exception 'Don''t put your Social Security number here' using errcode = 'P0001'; end if;
     r := r || jsonb_build_object(k, v);
   end loop;
-  if coalesce(r ->> 'name', '') = '' then raise exception 'Add your full name' using errcode = 'P0001'; end if;
+  if coalesce(r ->> 'first', '') = '' or coalesce(r ->> 'last', '') = '' then raise exception 'Add your first and last name' using errcode = 'P0001'; end if;
   if coalesce(r ->> 'email', '') not like '%_@_%.__%' then raise exception 'Check your email' using errcode = 'P0001'; end if;
   if sms_e164(r ->> 'phone') is null then raise exception 'That phone number needs 10 digits' using errcode = 'P0001'; end if;
   if coalesce(r ->> 'state', '') = '' then raise exception 'Pick your state' using errcode = 'P0001'; end if;
+  if coalesce(r ->> 'zip', '') <> '' and r ->> 'zip' !~ '^[0-9]{5}(-[0-9]{4})?$' then raise exception 'A ZIP code is 5 digits' using errcode = 'P0001'; end if;
   if coalesce(r ->> 'npn', '') <> '' and r ->> 'npn' !~ '^[0-9]{5,10}$' then raise exception 'An NPN is 5 to 10 digits' using errcode = 'P0001'; end if;
   return r;
 end; $$;
@@ -117,7 +118,7 @@ begin
     'path', coalesce(a.path, case when p.npn is not null and not p.dates ? 'course_start' then 'licensed' end),
     'past_carriers', coalesce(w.info ->> 'past', '') <> '', 'npn', p.npn, 'states', to_jsonb(p.states),
     'dates', (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(p.dates) d(k, v)
-               where k in ('course_start', 'exam_at', 'exam_result', 'exam_result_at', 'retake_at', 'said_result', 'license_at', 'fingerprints_at', 'orientation_at')),
+               where k in ('course_start', 'exam_at', 'exam_result', 'exam_result_at', 'retake_at', 'said_result', 'license_at', 'fingerprints_at', 'orientation_at', 'signoff_session_at')),
     'done', (select coalesce(jsonb_object_agg(k, true), '{}'::jsonb) from (select jsonb_object_keys(p.done) k union select jsonb_object_keys(w.done)) d),
     'course', w.course, 'info', w.info, 'agreed_at', w.agreed_at, 'reminders', w.reminders,
     'streak', my_path_streak(w.days, (now() at time zone w.tz)::date),
@@ -131,7 +132,7 @@ begin
   if me ? 'out' then return jsonb_build_object('me', me); end if;
   update team_path set opened_at = coalesce(opened_at, now()), expires_at = now() + interval '180 days', tz = coalesce(z, tz), tz_known = tz_known or z is not null where person_id = w.person_id;
   select * into s from team_tracker_settings where team_id = w.team_id;
-  return jsonb_build_object('me', me, 'rules', jsonb_build_object('path', coalesce(s.rules -> 'path', '{}'::jsonb)),
+  return jsonb_build_object('me', me, 'rules', jsonb_build_object('path', coalesce(s.rules -> 'path', '{}'::jsonb), 'states', coalesce(s.rules -> 'states_now', '10'::jsonb)),
     -- the board: first name, last initial, chapters. Nothing says who is slow or stuck.
     'group', coalesce((select jsonb_agg(jsonb_build_object('id', 'r' || n, 'name', nm, 'done', dn)) from (
         select row_number() over (order by p.id) n, split_part(btrim(p.name), ' ', 1) || case when btrim(p.name) like '% %' then ' ' || left(regexp_replace(btrim(p.name), '^.* ', ''), 1) || '.' else '' end nm,
@@ -141,16 +142,16 @@ begin
 end; $$;
 
 -- ── what they can save ──────────────────────────────────────────────────────────────────────────────────────────────
--- One change: { info, agree } | { chapters: 0-12 } | { done, date? } | { result } | { stuck } | { reminders }.
+-- One change: { info, agree } | { chapters: 0-12 } | { recording, on } | { done, date? } | { result } | { stuck } | { reminders }.
 create function public.my_path_save(p_token text, p_change jsonb, p_tz text default null) returns jsonb language plpgsql security definer set search_path = public as $$
 declare c jsonb := p_change; w team_path := my_path_row(p_token); p team_people; who text; page text; today text; k text; v text; n int; i int; go text; dk text; lbl text;
         stamp jsonb; retake boolean; app uuid; old jsonb; lst jsonb := '[]'; e jsonb; at_ timestamp;
         -- the Tracker's own items a recruit may tick, with their date: [words, date key]
         item jsonb := '{"course_start":["Start the course","course_start"],"exam_booked":["Book the exam","exam_at"],"fingerprints_booked":["Book fingerprints","fingerprints_at"],
           "license":["Buy the state license","license_at"],"fingerprints_done":["Get fingerprints done"],"academy_exam":["Pass the Academy exam, 80%+"],"expectations":["Sign Expectations"],
-          "crm":["Set up CRM + Dialpad"],"state_proof":["Upload state proof"],"orientation":["Register for orientation","orientation_at"]}';
+          "crm":["Set up CRM + Dialpad"],"state_proof":["Upload state proof"],"orientation":["Register for orientation","orientation_at"],"sign_off":["Signed up for the Eterna sign off","signoff_session_at"]}';
         own jsonb := '{"course_exam":"Passed the course exam","eo":"Has E&O insurance","aml":"Finished AML training","groups":"Joined Discord and WhatsApp","contracts":"Signed their carrier contracts",
-          "old_contracts":"Ended their old contracts","states":"Bought 10 or more states"}';
+          "old_contracts":"Ended their old contracts","states":"Bought their states","no_fingerprints":"Their state doesn''t need fingerprints"}';
 begin
   if jsonb_typeof(c) is distinct from 'object' then raise exception 'Nothing to change' using errcode = 'P0001'; end if;
   select * into p from team_people where id = w.person_id for update;
@@ -173,7 +174,7 @@ begin
     if c ->> 'agree' is distinct from 'true' then raise exception 'Tick the box to share your info' using errcode = 'P0001'; end if;
     w.info := my_path_info(c -> 'info'); w.agreed_at := now(); w.agreed_words := left(c ->> 'words', 600);
     w.done := w.done || jsonb_build_object('info', jsonb_build_object('at', now()), 'new_email', jsonb_build_object('at', now()));
-    if coalesce(w.info ->> 'address', '') <> '' and coalesce(w.info ->> 'start', '') <> '' then w.done := w.done || jsonb_build_object('profile', jsonb_build_object('at', now())); end if;
+    if '' not in (coalesce(w.info ->> 'street', ''), coalesce(w.info ->> 'city', ''), coalesce(w.info ->> 'zip', ''), coalesce(w.info ->> 'start', '')) then w.done := w.done || jsonb_build_object('profile', jsonb_build_object('at', now())); end if;
     p.phone := coalesce(p.phone, sms_e164(w.info ->> 'phone')); p.email := coalesce(p.email, lower(w.info ->> 'email'));
     if coalesce(w.info ->> 'npn', '') <> '' and p.npn is distinct from w.info ->> 'npn' then
       if p.npn is null then
@@ -197,6 +198,14 @@ begin
     p.course_pct := round(n * 100.0 / 12);
     perform team_people_say(p.id, null, page, 'note', case when n = 0 then 'On chapter 1' when n = 12 then 'Finished all 12 chapters' else 'Finished chapter ' || n end);
 
+  -- the six recordings for Eterna's sign off: only which ones are made. The recordings go to Eterna's form, never here.
+  elsif c ? 'recording' then
+    k := c ->> 'recording';
+    if k is null or k not in ('script', 'ssn', 'bank', 'think', 'family', 'paper') or jsonb_typeof(c -> 'on') is distinct from 'boolean' then raise exception 'Pick a recording' using errcode = 'P0001'; end if;
+    n := (select count(*) from jsonb_object_keys(w.done) x where x like 'rec\_%');
+    w.done := case when (c ->> 'on')::boolean then w.done || jsonb_build_object('rec_' || k, jsonb_build_object('at', now())) else w.done - ('rec_' || k) end;
+    if n < 6 and (select count(*) from jsonb_object_keys(w.done) x where x like 'rec\_%') = 6 then perform team_people_say(p.id, null, page, 'note', 'Made all 6 sign off recordings'); end if;
+
   elsif c ? 'done' then
     k := c ->> 'done';
     if own ? k then
@@ -205,7 +214,7 @@ begin
     elsif item ? k then
       retake := k = 'exam_booked' and p.step = 'studying' and coalesce(p.dates ->> 'exam_result', '') in ('failed', 'no_show');
       dk := case when retake then 'retake_at' else item -> k ->> 1 end;
-      if k in ('exam_booked', 'fingerprints_booked', 'orientation') and c ->> 'date' is null then raise exception 'Pick a day and time' using errcode = 'P0001'; end if;
+      if k in ('exam_booked', 'fingerprints_booked', 'orientation', 'sign_off') and c ->> 'date' is null then raise exception 'Pick a day and time' using errcode = 'P0001'; end if;
       if k = 'exam_booked' and team_step_no(p.step) > team_step_no('exam') then raise exception 'You already passed' using errcode = 'P0001'; end if;
       if dk is not null then
         v := team_tracker_day(coalesce(c ->> 'date', today), true);
