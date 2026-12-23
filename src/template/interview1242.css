@@ -1,0 +1,23 @@
+/* P1242 — the recruiting call's "Questions to ask". Tokens only. */
+.iv42 { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--ov-line); }
+.iv42 header { display: flex; align-items: flex-start; gap: 10px; color: var(--ov-hi); }
+.iv42 header > svg { flex: none; margin-top: 2px; color: var(--ov-mute); }
+.iv42 h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.iv42 header small, .iv42-hint { display: block; margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--ov-mute); }
+.iv42 header .fx-pillbtn { height: 34px; padding: 0 12px; flex: none; }
+.iv42-list, .iv42-edit ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.iv42-list p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--ov-hi); text-wrap: pretty; }
+.iv42 textarea.tp-input { display: block; width: 100%; min-height: 40px; padding: 9px 12px; line-height: 1.45; resize: none; overflow: hidden; height: auto; }
+.iv42-a { position: relative; }
+.iv42-st { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ov-mute); }
+.iv42-st:not(:empty) { margin-top: 4px; }
+.iv42-list p.iv42-read { margin: 0; color: var(--ov-mid); overflow-wrap: anywhere; }
+.iv42-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.iv42-edit ol { width: 100%; gap: 10px; }
+.iv42-edit li { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 4px 6px; align-items: center; }
+.iv42-edit li small { grid-column: 1; font-size: 12px; color: var(--danger); }
+.iv42-x { all: unset; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: var(--ov-mute); cursor: pointer; }
+.iv42-x:hover { color: var(--ov-hi); }
+.iv42-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.iv42-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 767px) { .iv42 textarea.tp-input { font-size: 16px; min-height: 44px; } .iv42 .fx-pillbtn, .iv42 header .fx-pillbtn { height: 44px; } .iv42-x { width: 44px; height: 44px; } .iv42-edit li { grid-template-columns: minmax(0, 1fr) 44px; } }

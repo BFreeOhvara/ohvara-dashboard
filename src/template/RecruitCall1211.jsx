@@ -8,6 +8,7 @@ import { HoursEditor } from './Hours'
 import { paths } from './paths'
 import { pathWord, yearsWord, sourceOf, phoneShown } from '../lib/recruit1210.js'
 import { callState, ownerLine, nextAction, asksToMe, OUTCOMES, outcomeWord, hasStarted, callWhen } from '../lib/recruitCall1211.js'
+import { InterviewQuestions } from './Interview1242'
 import './recruit1211.css'
 
 // P1211 (Brayden, Dec 18) — a recruitment call from saintimperialgroup.com, opened from the Calendar (desktop or
@@ -79,6 +80,8 @@ export function RecruitCallDrawer({ id, rc, tz, onClose }) {
         </div>
         <p className="rc11-src"><Megaphone size={12} aria-hidden="true" />{sourceOf(a)}</p>
         {a.note ? <p className="rc11-note">“{String(a.note).split('\n').filter(l => !/^Team builder:/i.test(l)).join(' ').trim()}”</p> : null}
+        {/* P1242: the team's interview questions (sample until its migration is live) */}
+        {leader && !rc.real && a.id && <InterviewQuestions key={a.id} app={a} readOnly={callState(c, me) === 'theirs'} owner={String(c.owner_name || '').split(' ')[0]} />}
         <Link className="rc11-more" to={`${paths.team()}?tab=recruiting`} onClick={onClose}>Notes and history on Recruiting</Link>
       </div>}
     </Drawer>

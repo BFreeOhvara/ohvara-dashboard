@@ -29,6 +29,10 @@ function useRealMode() {
   return { profile, real }
 }
 
+// P1242: the sample bell has the team's announcement only when the sample account is on a team.
+const onSampleTeam = () => /[?&](teammember|agency)=/.test(globalThis.location?.search || '')
+const forSample = lead => r => (r.type === 'team_news' ? onSampleTeam() : lead || !isTrackerNote(r.type))
+
 // lead (P1233): a Team Leader's bell. Only the sample needs telling; on a real account the server decides.
 export function useBell(role, lead = false) {
   const { profile, real } = useRealMode()
@@ -38,7 +42,7 @@ export function useBell(role, lead = false) {
 
   const rows = useMemo(() => {
     if (real) return feed.data || []
-    return sampleRows(role).filter(r => lead || !isTrackerNote(r.type)).map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
+    return sampleRows(role).filter(forSample(lead)).map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
   }, [real, feed.data, role, readIds, lead])
 
   const items = useMemo(() => {
@@ -67,7 +71,7 @@ export function useNotifPrefs(role, lead = false) {
   const list = useNotificationList(real ? profile?.id : null)
   const set = useSetNotificationMute(profile?.id)
   const muted = useSyncExternalStore(muteSub, muteSnap, muteSnap)
-  const rows = useMemo(() => (real ? list.data || [] : sampleSettings(role).filter(r => lead || !isTrackerNote(r.type)).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, list.data, role, muted, lead])
+  const rows = useMemo(() => (real ? list.data || [] : sampleSettings(role).filter(forSample(lead)).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, list.data, role, muted, lead])
   const setMuted = useCallback((type, on) => {
     if (real) { set.mutate({ type, muted: on }); return }
     sampleMuted = new Set(sampleMuted)
