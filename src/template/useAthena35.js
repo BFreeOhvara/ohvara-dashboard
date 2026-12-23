@@ -14,7 +14,7 @@ export const closeAthena35 = () => ui.put({ open: false })
 export const useAthena35Ui = () => useShared(ui)
 
 export function useAthena35() {
-  const real = useDataSource() === 'real'; const scene = sceneName()
+  const real = useDataSource() === 'real'; const scene = real ? null : sceneName()   // scripted chats only ever show on the sample portal
   const api = scene ? sceneApi(scene) : real ? ATHENA35 : null
   const key = api ? (scene ? 'scene' : 'real') : null
   const s = useShared(store)
