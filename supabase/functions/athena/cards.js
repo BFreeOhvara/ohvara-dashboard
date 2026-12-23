@@ -23,6 +23,8 @@ export async function findList(desk, name) {
 }
 const MODE = { texts: 'Texts only', dialer: 'Calls only', both: 'Calls and texts' }
 const week = f => Object.fromEntries((f.hours || []).map(h => [h.weekday, [String(h.start).slice(0, 5), String(h.end).slice(0, 5)]]))
+// Are their hours still what she set? Undo never writes over a newer change.
+export const sameWeek = (f, w) => { const n = week(f); return [1, 2, 3, 4, 5, 6, 7].every(d => String(n[d]) === String(w[d])) }
 const hoursLine = w => (w ? `${clock(w[0])} to ${w[1] === '24:00' ? 'midnight' : clock(w[1])}` : 'Off')
 
 const RESULT = { sold: 'Sold', follow_up: 'Follow up', not_interested: 'Not interested', no_show: 'No show', no_answer: 'No answer' }
@@ -173,7 +175,7 @@ export const CARDS = {
       const moved = [1, 2, 3, 4, 5, 6, 7].filter(d => String(now[d]) !== String(next[d])); if (!moved.length) return no('Those are already their hours.')
       return { title: 'Change your booking hours?', who: 'Booking hours', yes: 'Save hours', payload: { days: ch, was: now, next }, rows: [...moved.map(d => [WEEK[d], `${hoursLine(now[d])} → ${hoursLine(next[d])}`]), ['Already booked', 'Stays where it is']], log: 'Booking hours changed' }
     },
-    async run(desk, x) { await desk.db.rpc('save_my_agent_settings', { p: { working_hours: toWeek(x.next) } }); return { say: 'Your booking hours are saved.', undo: { rpc: 'save_my_agent_settings', args: { p: { working_hours: toWeek(x.was) } } } } },
+    async run(desk, x) { await desk.db.rpc('save_my_agent_settings', { p: { working_hours: toWeek(x.next) } }); return { say: 'Your booking hours are saved.', undo: { rpc: 'save_my_agent_settings', args: { p: { working_hours: toWeek(x.was) } }, week: x.next } } },
   },
   day_off: {
     async build(desk, x) {
@@ -215,13 +217,13 @@ export const CARDS = {
 const toWeek = w => Object.entries(w).map(([d, [start, end]]) => ({ weekday: Number(d), start, end }))
 export const say = m => Object.assign(new Error(m), { shown: true })
 // What the person saw. Counts that move by the minute (Dialer ready, hours left) don't make a new card.
-export const print = c => JSON.stringify([c.title, c.words || null, c.rows.filter((_, i) => !(c.loose || []).includes(i)), c.payload])
+export const print = (c, tz) => JSON.stringify([tz, c.title, c.words || null, c.rows.filter((_, i) => !(c.loose || []).includes(i)), c.payload])
 
 export async function show(desk, kind, input) {
   if (desk.voice?.count >= 3 || desk.cards.filter(c => c.type === 'show').length >= 3) return no('Three at a time. Let them settle those first.')
   const c = await CARDS[kind].build(desk, input)
   if (c.error) { if (c.go) desk.goes.add(c.go); return no(c.error) }
-  const id = await desk.admin('athena_act', { p: { agent_id: desk.me, message_id: desk.msg || null, kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c) } })
+  const id = await desk.admin('athena_act', { p: { agent_id: desk.me, message_id: desk.msg || null, kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c, desk.f.tz) } })
   desk.cards.push({ type: 'show', action_id: id, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), rows: c.rows, yes: c.yes })
   return { waiting: `Not done yet. The card shows exactly what happens; they tap “${c.yes}” to do it.`, card: [c.title, ...c.rows.map(r => r.join(': '))].join('. ') }
 }

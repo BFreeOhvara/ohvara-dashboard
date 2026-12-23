@@ -34,7 +34,7 @@ select throws_ok($$ select public.athena_claim('f1235000-0000-4000-8000-00000000
 select throws_ok($$ select public.athena_remind() $$, '42501', null, 'b6 can’t run reminders');
 
 -- c. each person their own
-insert into v select 'm', (public.athena_say('note on denise', 'America/Denver') ->> 'id')::uuid;
+insert into v select 'm', (public.athena_say('note on denise') ->> 'id')::uuid;
 select is(jsonb_array_length(public.athena_home() -> 'messages'), 1, 'c1 A sees the message');
 select pg_temp.as_user('f1235000-0000-4000-8000-00000000000b');
 select is(jsonb_array_length(public.athena_home() -> 'messages'), 0, 'c2 B sees nothing of A');
@@ -54,7 +54,7 @@ select public.athena_post('{"agent_id":"f1235000-0000-4000-8000-00000000000a","u
 select pg_temp.as_user('f1235000-0000-4000-8000-00000000000a');
 select throws_like($$ select public.athena_say('hi') $$, '%limit for this month%', 'd1 capped at $5');
 select is(public.athena_home() ->> 'capped', 'true', 'd2 the chat knows');
-insert into v select 't', (public.athena_todo_add('Call Denise', to_char(now() at time zone 'America/Denver' + interval '2 minutes', 'YYYY-MM-DD"T"HH24:MI'), true) ->> 'id')::uuid;
+insert into v select 't', (public.athena_todo_add('Call Denise', to_char(now() at time zone 'America/Chicago' + interval '2 minutes', 'YYYY-MM-DD"T"HH24:MI'), true) ->> 'id')::uuid;
 select is(jsonb_array_length(public.athena_home() -> 'todos'), 1, 'd3 to-dos still work');
 select throws_ok($$ select public.athena_todo_add('Late', '2020-01-01', true) $$, 'P0001', null, 'd4 no reminder in the past');
 select throws_ok($$ select public.athena_todo_add('Bad', '2027-02-31', true) $$, 'P0001', null, 'd5 no made-up date');
@@ -77,7 +77,7 @@ insert into public.policies (id, agent_id, client_first_name, client_last_name, 
 select pg_temp.as_user('f1235000-0000-4000-8000-00000000000a');
 insert into v select 'n1', public.add_inbound_note('f1235000-0000-4000-8000-0000000000a1', 'Mine by hand');
 insert into v select 'n2', public.add_inbound_note('f1235000-0000-4000-8000-0000000000a1', 'Wants the price');
-select public.agent_add_client_note('f1235000-0000-4000-8000-0000000000c1', 'Call after 5');
+create temp table line_ as select public.agent_add_client_note('f1235000-0000-4000-8000-0000000000c1', 'Call after 5') ->> 'line' as line; grant all on line_ to public;
 select pg_temp.as_owner();
 insert into v select 'an', public.athena_act(jsonb_build_object('agent_id', 'f1235000-0000-4000-8000-00000000000a', 'status', 'done', 'kind', 'note', 'who', 'Denise Carter', 'words', 'Note added', 'lead_id', 'f1235000-0000-4000-8000-0000000000a1', 'undo', jsonb_build_object('event', (select id from v where k = 'n2'))));
 select is((select string_agg(kind || '|' || what, ',') from public.activity_log where lead_id = 'f1235000-0000-4000-8000-0000000000a1' and kind in ('athena', 'note')), 'athena|Note added', 'f1 one line in Activity');
@@ -87,7 +87,7 @@ select public.athena_settle('f1235000-0000-4000-8000-00000000000a', (select id f
 select is((select count(*)::int from public.inbound_events where id in (select id from v where k in ('n1', 'n2'))), 1, 'f3 the other note stays');
 select is((select meta ->> 'undone' from public.activity_log where ref = 'athena:' || (select id from v where k = 'an')), 'true', 'f4 Activity says Undone');
 select throws_ok($$ select public.athena_unnote('f1235000-0000-4000-8000-00000000000b', jsonb_build_object('event', (select id from v where k = 'n1'))) $$, 'P0001', null, 'f5 not someone else’s note');
-select lives_ok($$ select public.athena_unnote('f1235000-0000-4000-8000-00000000000a', jsonb_build_object('policy', 'f1235000-0000-4000-8000-0000000000c1', 'line', (select split_part(notes, E'\n', 2) from public.policies where id = 'f1235000-0000-4000-8000-0000000000c1'))) $$, 'f6 a client note too');
+select lives_ok($$ select public.athena_unnote('f1235000-0000-4000-8000-00000000000a', jsonb_build_object('policy', 'f1235000-0000-4000-8000-0000000000c1', 'line', (select line from line_))) $$, 'f6 a client note too');
 select is((select notes from public.policies where id = 'f1235000-0000-4000-8000-0000000000c1'), 'Old note', 'f7 exactly back');
 
 -- g. what she reads is only theirs, and a live call is the same person with a short list
@@ -104,8 +104,31 @@ select is(public.athena_call_as((select id from v where k = 'call'), 'athena_fac
 select throws_ok($$ select public.athena_call_as((select id from v where k = 'call'), 'add_inbound_note', '{"p_lead":"f1235000-0000-4000-8000-0000000000a1","p_note":"x"}') $$, '42501', null, 'g6 B’s call can’t write on A’s lead');
 select throws_ok($$ select public.athena_call_as((select id from v where k = 'call'), 'lead_mark_sold') $$, '42501', null, 'g7 a result needs a tap');
 select throws_like($$ select public.athena_call_open('f1235000-0000-4000-8000-00000000000a', '{}') $$, '%limit for this month%', 'g8 capped people can’t talk either');
-select public.athena_call_done((select id from v where k = 'call'), '{"micros":100000,"secs":60}'), public.athena_call_done((select id from v where k = 'call'), '{"micros":100000}');
-select is(public.athena_spent('f1235000-0000-4000-8000-00000000000b'), 100000::bigint, 'g9 the price is counted once');
+-- B has $5. A call holds back the most it can cost ($2.40) until it is priced, however many are opened at once.
+select is(public.athena_held('f1235000-0000-4000-8000-00000000000b'), 2400000::bigint, 'h1 the first call holds back 20 minutes');
+insert into v select 'call2', (public.athena_call_open('f1235000-0000-4000-8000-00000000000b', '{}') ->> 'id')::uuid;
+select is((select status from public.athena_calls where id = (select id from v where k = 'call')), 'done', 'h2 one call at a time');
+select is((public.athena_call_open('f1235000-0000-4000-8000-00000000000b', '{}') ->> 'micros_left')::bigint, 200000::bigint, 'h3 the third gets only what is left');
+select throws_like($$ select public.athena_call_open('f1235000-0000-4000-8000-00000000000b', '{}') $$, '%still closing%', 'h4 a fourth is refused, so no call is free');
+select pg_temp.as_user('f1235000-0000-4000-8000-00000000000b');
+select throws_like($$ select public.athena_say('hi') $$, '%Finish the call%', 'h5 typing can’t spend the held money either');
+select pg_temp.as_owner();
+delete from public.athena_calls where agent_id = 'f1235000-0000-4000-8000-00000000000b' and id not in (select id from v where k = 'call');
+select public.athena_call_done((select id from v where k = 'call'), '{"micros":70000,"secs":60}'), public.athena_call_done((select id from v where k = 'call'), '{"micros":100000,"final":true}'), public.athena_call_done((select id from v where k = 'call'), '{"micros":5}');
+select is(public.athena_spent('f1235000-0000-4000-8000-00000000000b'), 100000::bigint, 'g9 counted once: the final price replaces the guess, and nothing replaces the final one');
+select is(public.athena_held('f1235000-0000-4000-8000-00000000000b'), 0::bigint, 'h6 a priced call holds nothing');
 select throws_ok($$ select public.athena_call_as((select id from v where k = 'call'), 'athena_facts') $$, 'P0001', null, 'g10 over is over');
+insert into v select 'call3', (public.athena_call_open('f1235000-0000-4000-8000-00000000000b', '{}') ->> 'id')::uuid;
+update public.athena_people set voice_on = false where agent_id = 'f1235000-0000-4000-8000-00000000000b';
+select throws_like($$ select public.athena_call_as((select id from v where k = 'call3'), 'athena_facts') $$, '%call is over%', 'h7 talking switched off stops the call’s tools');
+select is(public.athena_call_get((select id from v where k = 'call3')) ->> 'on', 'false', 'h8 and says so, so the call gets ended');
+update public.athena_people set voice_on = true where agent_id = 'f1235000-0000-4000-8000-00000000000b';
+select pg_temp.as_user('f1235000-0000-4000-8000-00000000000b'); select public.athena_voice_set(false); select pg_temp.as_owner();
+select is((select status from public.athena_calls where id = (select id from v where k = 'call3')), 'done', 'h9 their own switch ends it');
+-- said out loud, then corrected: only the newer card can be tapped
+insert into v select 'c1', public.athena_act('{"agent_id":"f1235000-0000-4000-8000-00000000000b","kind":"result","who":"X","payload":{},"print":"1"}'); insert into v select 'c2', public.athena_act('{"agent_id":"f1235000-0000-4000-8000-00000000000b","kind":"result","who":"X","payload":{},"print":"2"}');
+select is((select string_agg(status, ',' order by print) from public.athena_actions where id in (select id from v where k in ('c1', 'c2'))), 'stale,waiting', 'h10 the older spoken card is out of date');
+-- the clock is the one in Settings, and a wrong one never breaks her
+update public.profiles set timezone = 'America/New_York' where id = 'f1235000-0000-4000-8000-00000000000b'; select is(public.athena_zone('f1235000-0000-4000-8000-00000000000b'), 'America/New_York', 'h11 their own time zone');
 select * from finish();
 rollback;

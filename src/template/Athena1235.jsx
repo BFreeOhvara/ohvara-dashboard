@@ -50,6 +50,7 @@ function Panel({ a, acts, go }) {
   const talk = useTalk35(a, { page, note, onEnd: reload })
 
   const { start, stop } = talk
+  useEffect(() => { if (talk.on && !d.voice_on) stop() }, [talk.on, d.voice_on, stop])   // switched off while talking: the call ends
   const close = useCallback(() => { stop(); closeAthena35() }, [stop])
   const open = useCallback(key => {
     const w = wayTo(key, index, acts); if (phone) close()

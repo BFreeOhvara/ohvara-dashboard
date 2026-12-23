@@ -118,7 +118,7 @@ const RUN = {
     const note = plain(x.note, 1000).trim(); if (!note) return no('What should the note say?')
     const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); if (w.error) return w; const { p } = w
     const twice = `${p.ref}|${note}`; if (desk.did.has(twice)) return { ok: true, saved: 'Already saved a moment ago' }; desk.did.add(twice)
-    const undo = p.kind === 'client' ? { policy: p.policyId, line: (await desk.db.rpc('agent_add_client_note', { p_policy: p.policyId, p_note: note })).saved } : { event: await desk.db.rpc('add_inbound_note', { p_lead: p.leadId, p_note: note }) }
+    const undo = p.kind === 'client' ? { policy: p.policyId, line: (await desk.db.rpc('agent_add_client_note', { p_policy: p.policyId, p_note: note })).line } : { event: await desk.db.rpc('add_inbound_note', { p_lead: p.leadId, p_note: note }) }
     return done(desk, { p, kind: 'note', who: p.name, words: `Note: “${note}”`, what: `note added, “${note}”`, undo })
   },
   todo: async (desk, x) => {

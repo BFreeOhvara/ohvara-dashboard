@@ -3,11 +3,11 @@
 //   supabase functions deploy athena --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //   (verify_jwt is off because the voice company calls it too; every other call checks the person's own sign-in below)
 //
-//   POST { action: 'say', text, page, pick, tz } → { ok, open?, theme? }  the only typed call that uses paid AI
+//   POST { action: 'say', text, page, pick } → { ok, open?, theme? }  the only typed call that uses paid AI
 //   POST { action: 'tap', id, yes }              → { ok, open? }  a tap on a card she showed; no AI
 //   POST { action: 'undo', id }                  → { ok }
 //   POST { action: 'talk', page }                → { id, token }  start talking; { action: 'hang_up', id } stops it
-//   POST ?k=AI_WEBHOOK_SECRET                    → the voice company: a tool she uses while talking, or a call ending
+//   POST ?k=AI_WEBHOOK_SECRET + its signature    → the voice company: a tool she uses while talking, or a call ending
 //   POST { action: 'line' } + x-ohvara-cron      → set up her voice line
 //
 // She has no rights of her own: she reads and changes things AS THE PERSON (their own token), through the same functions the
@@ -15,12 +15,15 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
 import { handle } from './core.js'
-import { talk, hook, hangUp, setup } from './voice.js'
+import { talk, hook, hangUp, setup, signed } from './voice.js'
+import { clean } from './desk.js'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const service = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? ''
 const RETELL = Deno.env.get('RETELL_API_KEY') ?? ''
+// Only the key marked "webhook" in the voice company's dashboard signs. If that isn't the key we call with, set RETELL_WEBHOOK_KEY.
+const SIGN = Deno.env.get('RETELL_WEBHOOK_KEY') || RETELL
 const HOOK = Deno.env.get('AI_WEBHOOK_SECRET') ?? ''
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
@@ -31,11 +34,11 @@ const SHOWN = ['P0001', '42501', '22023', '55000']
 // deno-lint-ignore no-explicit-any
 const refuse = (e: any) => { const shown = SHOWN.includes(e.code) && !/permission denied|row-level|function |column |relation /i.test(e.message); return Object.assign(new Error(shown ? e.message : 'That didn’t save. Try again.'), { code: e.hint || e.code, shown, raw: e.message }) }
 // deno-lint-ignore no-explicit-any
-const rpcOf = (db: any) => async (fn: string, args: Record<string, unknown> = {}) => { const { data, error } = await db.rpc(fn, args); if (error) throw refuse(error); return data }
+const rpcOf = (db: any) => async (fn: string, args: Record<string, unknown> = {}) => { const { data, error } = await db.rpc(fn, clean(args)); if (error) throw refuse(error); return data }
 const voice = RETELL && HOOK ? async (method: string, path: string, body?: unknown) => {
   const r = await fetch(`https://api.retellai.com${path}`, { method, signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${RETELL}`, 'Content-Type': 'application/json' }, body: body == null ? undefined : JSON.stringify(body) })
   if (!r.ok) throw new Error(`voice ${method} ${path.split('?')[0]} ${r.status}: ${(await r.text()).slice(0, 300)}`)
-  return r.json()
+  return r.status === 204 ? null : r.json()
 } : null
 const call = async (body: unknown) => {
   if (!KEY) throw new Error('no ANTHROPIC_API_KEY')
@@ -53,13 +56,14 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   const q = new URL(req.url).searchParams
   // deno-lint-ignore no-explicit-any
-  let body: any
-  try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
+  let body: any; const raw = await req.text()
+  try { body = JSON.parse(raw) } catch { return json({ error: 'Invalid request body' }, 400) }
   const admin = rpcOf(service); const log = console.error
   try {
     if (q.has('k')) {
       if (!HOOK || !sameKey(q.get('k')!, HOOK)) return json({ error: 'Not allowed' }, 401)
-      return json(await hook(body, { admin, log }))
+      if (!await signed(raw, req.headers.get('x-retell-signature'), SIGN)) { console.error('[athena] voice signature did not match'); return json({ error: 'Not allowed' }, 401) }
+      return json(await hook(body, { admin, api: voice, log }))
     }
     if (body?.action === 'line') {
       if (!await isCron(req, service)) return json({ error: 'Not allowed' }, 401)

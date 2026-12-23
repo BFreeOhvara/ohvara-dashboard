@@ -3,7 +3,7 @@
 // record of what was done, and two checks (is this number opted out, what does the first text say). Nothing else.
 import { FAQ } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub } from './desk.js'
-import { CARDS, print, say as sayErr } from './cards.js'
+import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { toolsFor, runTool, PAGES } from './tools.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
@@ -89,8 +89,8 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 }
 
 // The desk she works at for one message or one thing said on a call.
-export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tz = null }) {
-  const f = await db.rpc('athena_facts'); if (tz) f.tz = tz   // the clock they're looking at
+export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null }) {
+  const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
   const T = f.team?.tracker ? await db.rpc('team_tracker') : null
   const desk = { f, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
@@ -114,7 +114,7 @@ export function pageOf(desk, p) {
 }
 
 const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
-export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7 } = {}) {
+export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
   const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: desk.text }] }]
   // 20 strict tools at most in one call; the simplest ones go without.
   const LOOSE = ['start_calling', 'invite_agent', 'numbers', 'preference']; const tools = toolsFor(desk.f).map(t => (LOOSE.includes(t.name) ? t : { ...t, strict: true }))
@@ -122,7 +122,7 @@ export async function converse(desk, system, call, { model = MODEL, effort = EFF
   for (let n = 0; n < rounds; n++) {
     let r
     try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? 'Something went wrong part way. What’s shown here is all that happened.' : TROUBLE; break }
-    usage = addUsage(usage, r.usage)
+    usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage))
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
     if (said) words = said
@@ -143,17 +143,19 @@ export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { t
 
 async function sayIt(body, c) {
   const { me, db, admin, call, log, now } = c; const text = String(body.text || '').trim()
-  const s = await db.rpc('athena_say', { p_text: text, p_tz: typeof body.tz === 'string' ? body.tz : null })   // on, under the cap, not a runaway day
-  let desk; let r = { text: TROUBLE, usage: null }
+  const s = await db.rpc('athena_say', { p_text: text })   // on, under the cap, not a runaway day
+  let desk; let r = { text: TROUBLE }
+  // Each answer's cost is written down as it comes, so nothing that goes wrong later can lose it.
+  const bill = u => (micros(u) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model: MODEL, tokens: u, micros: micros(u) } } }) : null)
   try {
-    desk = await deskOf({ me, db, admin, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick), tz: s.tz })
+    desk = await deskOf({ me, db, admin, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
     const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz) : ''
-    r = await converse(desk, systemText(desk.f, team), call)
+    r = await converse(desk, systemText(desk.f, team), call, { bill })
     if (r.failed) log('[athena] say', r.failed.raw || r.failed.message)
   } catch (e) { log('[athena] say setup', e?.raw || e?.message) }
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
-  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? cardsOf(desk) : [], ...(r.usage && micros(r.usage) > 0 ? { usage: { kind: 'chat', model: MODEL, tokens: r.usage, micros: micros(r.usage) } } : {}) } })
+  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? cardsOf(desk) : []} })
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
 }
 // Only a person she really offered as a button, in her last few messages, can be picked.
@@ -173,9 +175,9 @@ async function tap(body, { me, db, admin, log, now }) {
     c = await kind.build(desk, a.payload)
   } catch (e) { await settle('failed'); throw e }
   if (c.error) { await settle('stale'); await admin('athena_post', { p: { agent_id: me, text: `Nothing was done. ${userWords(c.error)}`, cards: c.go ? cardsOf({ ...desk, goes: new Set([c.go]) }) : [] } }); return { ok: false } }
-  if (print(c) !== a.print) {   // something on the card changed since: show the new one, do nothing
+  if (print(c, desk.f.tz) !== a.print) {   // something on the card changed since: show the new one, do nothing
     await settle('stale')
-    const nid = await admin('athena_act', { p: { agent_id: me, message_id: a.message_id, kind: a.kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c) } })
+    const nid = await admin('athena_act', { p: { agent_id: me, message_id: a.message_id, kind: a.kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c, desk.f.tz) } })
     await admin('athena_post', { p: { agent_id: me, text: 'Something changed since I made that card, so I did nothing. Here it is as it stands now.', cards: [{ type: 'show', action_id: nid, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), rows: c.rows, yes: c.yes }] } })
     return { ok: false }
   }
@@ -195,7 +197,7 @@ const userWords = s => { const t = s.split(/(?<=[.?!])\s+/).filter(x => !/^(Ask|
 
 async function undo(body, { me, db, admin }) {
   const id = String(body.id || ''); const a = await admin('athena_claim', { p_agent: me, p_action: id, p_undo: true }); const u = a.undo
-  try { if (u.rpc) await db.rpc(u.rpc, u.args); else await admin('athena_unnote', { p_agent: me, p_undo: u }) } catch (e) { await admin('athena_settle', { p_agent: me, p_action: id, p_status: 'done' }); throw e }
+  try { if (u.week && !sameWeek(await db.rpc('athena_facts'), u.week)) throw sayErr('Your hours were changed again since. Change them in Settings'); if (u.rpc) await db.rpc(u.rpc, u.args); else await admin('athena_unnote', { p_agent: me, p_undo: u }) } catch (e) { await admin('athena_settle', { p_agent: me, p_action: id, p_status: 'done' }); throw e }
   await admin('athena_settle', { p_agent: me, p_action: id, p_status: 'undone' })
   return { ok: true }
 }

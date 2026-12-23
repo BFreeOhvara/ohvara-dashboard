@@ -15,7 +15,6 @@ create table if not exists public.athena_people (
   voice_ok   boolean not null default false,           -- an admin lets this person talk to her
   voice_on   boolean not null default false,           -- the person's own switch, off until they turn it on
   cap_cents  int not null default 500 check (cap_cents between 0 and 100000),
-  tz         text not null default 'America/Chicago',
   updated_at timestamptz not null default now(), updated_by uuid references public.profiles(id) on delete set null
 );
 create table if not exists public.athena_messages (
@@ -58,6 +57,8 @@ create table if not exists public.athena_calls (
   agent_id    uuid not null references public.profiles(id) on delete cascade,
   status      text not null default 'live' check (status in ('live', 'done')),
   provider_id text unique, page jsonb, secs int, micros bigint check (micros >= 0),
+  held        bigint not null default 0,                 -- the most it can cost, until it is priced
+  final       boolean not null default false,            -- the voice company's own final price
   at          timestamptz not null default now(), ended_at timestamptz
 );
 create index if not exists athena_calls_mine on public.athena_calls (agent_id, at desc);
@@ -67,7 +68,8 @@ create table if not exists public.athena_usage (
   at       timestamptz not null default now(),
   kind     text not null default 'chat' check (kind in ('chat', 'voice')),
   model    text not null, tokens jsonb not null default '{}'::jsonb,
-  micros   bigint not null check (micros >= 0)          -- millionths of a dollar
+  micros   bigint not null check (micros >= 0),         -- millionths of a dollar
+  call_id  uuid unique references public.athena_calls(id) on delete set null
 );
 create index if not exists athena_usage_mine on public.athena_usage (agent_id, at);
 create table if not exists public.athena_line (            -- the voice company's ids, one row
@@ -103,26 +105,33 @@ language sql stable security definer set search_path = public as $$
   select coalesce(sum(micros), 0)::bigint from athena_usage
    where agent_id = p_agent and at >= (date_trunc('month', now() at time zone 'America/Chicago')) at time zone 'America/Chicago'
 $$;
-create or replace function public.athena_zone(p_tz text) returns text
-language plpgsql stable set search_path = public as $$
+-- One clock everywhere: the time zone in their Settings, the one their Calendar is shown in. Never the browser's.
+create or replace function public.athena_zone(p_agent uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare z text;
 begin
-  if p_tz is null or char_length(p_tz) > 60 then return null; end if;
-  perform now() at time zone p_tz; return p_tz;
-exception when others then return null;
+  select nullif(timezone, '') into z from profiles where id = p_agent;
+  perform now() at time zone z; return coalesce(z, 'America/Chicago');
+exception when others then return 'America/Chicago';
 end; $$;
 
+-- Talking: what a call that isn't priced yet could still cost, so two calls can never share the same money.
+create or replace function public.athena_held(p_agent uuid) returns bigint
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(held), 0)::bigint from athena_calls where agent_id = p_agent and micros is null and at > now() - interval '30 minutes'
+$$;
+
 -- 3. What the chat shows this person ----------------------------------------------------------------------------------------
-create or replace function public.athena_home(p_tz text default null) returns jsonb
+create or replace function public.athena_home() returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); a athena_people; z text := athena_zone(p_tz); msgs jsonb;
+declare me uuid := auth.uid(); a athena_people; msgs jsonb;
 begin
   if me is null then raise exception 'Sign in again' using errcode = '42501'; end if;
   select * into a from athena_people where agent_id = me;
   if not coalesce(a.is_on, false) then return jsonb_build_object('on', false); end if;
-  if z is not null and z <> a.tz then update athena_people set tz = z where agent_id = me; end if;
   select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'role', m.role, 'text', m.text, 'cards', m.cards, 'at', m.at) order by m.at), '[]'::jsonb) into msgs
     from (select * from athena_messages where agent_id = me and at > now() - interval '30 days' order by at desc limit 40) m;
-  return jsonb_build_object('on', true, 'me', me, 'tz', coalesce(z, a.tz), 'voice_ok', a.voice_ok, 'voice_on', a.voice_ok and a.voice_on, 'messages', msgs,
+  return jsonb_build_object('on', true, 'me', me, 'tz', athena_zone(me), 'voice_ok', a.voice_ok, 'voice_on', a.voice_ok and a.voice_on, 'messages', msgs,
     'actions', coalesce((select jsonb_object_agg(x.id, jsonb_build_object('status', x.status, 'undo', x.undo is not null and x.status = 'done')) from athena_actions x
                  where x.agent_id = me and x.id::text in (select c ->> 'action_id' from jsonb_array_elements(msgs) m, jsonb_array_elements(m -> 'cards') c where c ? 'action_id')), '{}'::jsonb)
       || coalesce((select jsonb_object_agg(x.id, jsonb_build_object('status', x.status, 'undo', x.status = 'done')) from team_ai_actions x   -- a leader's Tracker cards
@@ -133,20 +142,20 @@ begin
 end; $$;
 
 -- 4. They say something. Refused past the month's cap (or a runaway day), before any money is spent. -------------------------
-create or replace function public.athena_say(p_text text, p_tz text default null) returns jsonb
+create or replace function public.athena_say(p_text text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare a athena_people := athena_me(); me uuid := auth.uid(); t text := btrim(coalesce(p_text, '')); z text := athena_zone(p_tz); mid uuid; hist jsonb;
+declare a athena_people := athena_me(); me uuid := auth.uid(); t text := btrim(coalesce(p_text, '')); mid uuid; hist jsonb;
 begin
   if char_length(t) not between 1 and 2000 then raise exception 'Keep it under 2,000 characters' using errcode = 'P0001'; end if;
   perform pg_advisory_xact_lock(hashtext('athena:' || me));
   if athena_spent(me) >= a.cap_cents::bigint * 10000 then raise exception 'I''ve hit your limit for this month, so I''m back on the 1st. Everything in Ohvara still works as normal.' using errcode = 'P0001', hint = 'cap'; end if;
+  if athena_spent(me) + athena_held(me) >= a.cap_cents::bigint * 10000 then raise exception 'Finish the call we''re on first, then type. If you just hung up, give it a minute' using errcode = 'P0001'; end if;
   if (select count(*) from athena_messages where agent_id = me and role = 'you' and at > now() - interval '1 day') >= 200 then raise exception 'That''s 200 messages in a day. Try again tomorrow' using errcode = 'P0001'; end if;
-  if z is not null then update athena_people set tz = z where agent_id = me; end if;
   select coalesce(jsonb_agg(jsonb_build_object('role', m.role, 'text', m.text, 'cards', m.cards,
            'settled', (select jsonb_object_agg(x.id, x.status) from athena_actions x where x.id::text in (select c ->> 'action_id' from jsonb_array_elements(m.cards) c))) order by m.at), '[]'::jsonb) into hist
     from (select * from athena_messages where agent_id = me and at > now() - interval '12 hours' order by at desc limit 10) m;
   insert into athena_messages (agent_id, role, text) values (me, 'you', t) returning id into mid;
-  return jsonb_build_object('id', mid, 'history', hist, 'tz', coalesce(z, a.tz));
+  return jsonb_build_object('id', mid, 'history', hist);
 end; $$;
 
 -- 5. Written by the service role (supabase/functions/athena), for the person whose sign-in it just checked ------------------
@@ -172,7 +181,7 @@ begin
           coalesce(p -> 'payload', '{}'::jsonb), p ->> 'print', nullif(p -> 'undo', 'null'::jsonb), case when st = 'done' then now() end) returning * into a;
   -- a newer card about the same thing: the older one can't be tapped any more
   if st = 'waiting' then update athena_actions x set status = 'stale', settled_at = now() where x.agent_id = a.agent_id and x.status = 'waiting' and x.kind = a.kind and x.id <> a.id
-      and x.message_id is distinct from a.message_id and x.lead_id is not distinct from a.lead_id and x.policy_id is not distinct from a.policy_id; end if;
+      and (a.message_id is null or x.message_id is distinct from a.message_id) and x.lead_id is not distinct from a.lead_id and x.policy_id is not distinct from a.policy_id; end if;
   perform athena_log(a);
   return a.id;
 end; $$;
@@ -201,7 +210,7 @@ begin
   if a.status = 'undone' then update activity_log set meta = meta || '{"undone":true}' where ref = 'athena:' || a.id; return; end if;
   if a.status <> 'done' then return; end if;
   delete from activity_log l where l.agent_id = a.agent_id and l.kind <> 'athena' and l.at >= coalesce(a.claimed_at, a.at) - interval '15 seconds' and l.at <= now() + interval '5 seconds'
-     and (l.actor_id = a.agent_id or l.actor_id is null) and (l.lead_id = a.lead_id or l.policy_id = a.policy_id);
+     and l.actor_id = a.agent_id and (l.lead_id = a.lead_id or l.policy_id = a.policy_id);
   perform activity_add('athena', 'athena:' || a.id, now(), coalesce(a.who, 'Your account'), a.words, p_agent => a.agent_id, p_actor => a.agent_id, p_lead => a.lead_id, p_policy => a.policy_id, p_vis => 'agent');
 exception when others then raise warning 'athena_log: %', sqlerrm;   -- never in the way of what was done
 end; $$;
@@ -240,7 +249,7 @@ begin
   if (select count(*) from athena_todos where agent_id = a.agent_id and done_at is null) >= 200 then raise exception 'Finish a few to-dos first' using errcode = 'P0001'; end if;
   begin
     -- a day with no time reminds at 9 in the morning, their time
-    at_ := case when p_remind and p_due is not null then (case when char_length(p_due) = 10 then p_due || 'T09:00' else p_due end)::timestamp at time zone a.tz end;
+    at_ := case when p_remind and p_due is not null then (case when char_length(p_due) = 10 then p_due || 'T09:00' else p_due end)::timestamp at time zone athena_zone(a.agent_id) end;
   exception when others then raise exception 'That isn''t a real date' using errcode = 'P0001'; end;
   if at_ < now() - interval '1 minute' then raise exception 'That time has passed' using errcode = 'P0001'; end if;
   insert into athena_todos (agent_id, text, due, remind_at) values (a.agent_id, left(btrim(p_text), 300), p_due, at_) returning * into d;
@@ -283,6 +292,7 @@ declare a athena_people := athena_me();
 begin
   if p_on and not a.voice_ok then raise exception 'Talking isn''t on for you yet' using errcode = 'P0001'; end if;
   update athena_people set voice_on = coalesce(p_on, false) where agent_id = a.agent_id;
+  if p_on is not true then update athena_calls set status = 'done', ended_at = now() where agent_id = a.agent_id and status = 'live'; end if;
   return jsonb_build_object('ok', true);
 end; $$;
 
@@ -293,7 +303,7 @@ declare a athena_people := athena_me(); me uuid := auth.uid(); tid uuid; leads_ 
 begin
   select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb), array_agg(x.lead_id) into leads_, ids from agent_inbounds() x where exists (select 1 from leads l where l.id = x.lead_id and l.assigned_rep_id = me);
   tid := case when exists (select 1 from agent_teams t where t.id = team_recruit_team() and me in (select team_leaders(t.id))) then team_recruit_team() end;
-  return jsonb_build_object('name', (select full_name from profiles where id = me), 'tz', coalesce((select nullif(timezone, '') from profiles where id = me), a.tz),
+  return jsonb_build_object('name', (select full_name from profiles where id = me), 'tz', athena_zone(me),
     'products', (select jsonb_build_object('leads', x.has_leads, 'servicing', x.has_servicing) from agent_products(me) x),
     'leads', leads_,
     'events', coalesce((select jsonb_agg(to_jsonb(e)) from (select id, lead_id, kind, state, at, label, detail, actor_name, actor_role, created_at from inbound_events
@@ -330,7 +340,7 @@ begin
   if p_fn not in ('athena_facts', 'athena_time_ok', 'my_reactivation_lists', 'my_dialer', 'my_sales', 'my_lead_results', 'my_bills', 'my_campaign_weeks', 'my_notification_list', 'my_agent_settings', 'team_tracker',
                   'add_inbound_note', 'agent_add_client_note', 'athena_todo_add', 'set_notification_mute') then raise exception 'Not while talking' using errcode = '42501'; end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', c.agent_id, 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', c.agent_id::text, true);
-  perform athena_me();
+  if not ((select x.voice_ok and x.voice_on from athena_me() x)) then raise exception 'That call is over' using errcode = 'P0001'; end if;
   res := case p_fn
     when 'athena_facts' then athena_facts()
     when 'athena_time_ok' then to_jsonb(athena_time_ok((p_args ->> 'p_at')::timestamptz, (p_args ->> 'p_lead')::uuid))
@@ -358,30 +368,36 @@ begin
   select * into a from athena_people where agent_id = p_agent for update;
   if not coalesce(a.is_on and a.voice_ok and a.voice_on, false) then raise exception 'Turn on talking in her settings first' using errcode = 'P0001'; end if;
   left_ := a.cap_cents::bigint * 10000 - athena_spent(p_agent);
+  if left_ >= 200000 and left_ - athena_held(p_agent) < 200000 then raise exception 'Your last call is still closing. Try again in a minute, or type' using errcode = 'P0001'; end if;
+  left_ := least(left_ - athena_held(p_agent), 2400000);   -- 20 minutes at most
   if left_ < 200000 then raise exception 'I''ve hit your limit for this month, so I''m back on the 1st. Everything in Ohvara still works as normal.' using errcode = 'P0001', hint = 'cap'; end if;
   update athena_calls set status = 'done', ended_at = now() where agent_id = p_agent and status = 'live';   -- one at a time
-  insert into athena_calls (agent_id, page) values (p_agent, p_page) returning id into cid;
-  return jsonb_build_object('id', cid, 'tz', a.tz, 'micros_left', left_, 'line', (select to_jsonb(l) from athena_line l));
+  insert into athena_calls (agent_id, page, held) values (p_agent, p_page, left_) returning id into cid;
+  return jsonb_build_object('id', cid, 'micros_left', left_, 'line', (select to_jsonb(l) from athena_line l));
 end; $$;
 create or replace function public.athena_call_get(p_call uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select to_jsonb(c) || jsonb_build_object('tz', a.tz) from athena_calls c join athena_people a on a.agent_id = c.agent_id where c.id = p_call
+  select to_jsonb(c) || jsonb_build_object('on', a.is_on and a.voice_ok and a.voice_on,
+           'waiting', (select count(*) from athena_actions x where x.agent_id = c.agent_id and x.status = 'waiting' and x.message_id is null and x.at >= c.at))
+    from athena_calls c join athena_people a on a.agent_id = c.agent_id where c.id = p_call
 $$;
--- The end of a call, told once or twice by the voice company: the price is counted once.
+-- The end of a call, told more than once: one line of cost per call. A first price is a guess until the final one replaces it.
 create or replace function public.athena_call_done(p_call uuid, p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare c athena_calls;
+declare c athena_calls; m bigint := (p ->> 'micros')::bigint; f boolean := coalesce((p ->> 'final')::boolean, false);
 begin
   select * into c from athena_calls where id = p_call for update; if c.id is null then return; end if;
   if p ? 'live' then update athena_calls set provider_id = p ->> 'provider_id' where id = p_call; return; end if;
-  update athena_calls set status = 'done', ended_at = coalesce(ended_at, now()), provider_id = coalesce(p ->> 'provider_id', provider_id), secs = coalesce((p ->> 'secs')::int, secs), micros = coalesce(micros, (p ->> 'micros')::bigint) where id = p_call;
-  if c.micros is null and p ->> 'micros' is not null then insert into athena_usage (agent_id, kind, model, micros) values (c.agent_id, 'voice', 'voice', (p ->> 'micros')::bigint); end if;
+  if c.final then m := null; end if;
+  update athena_calls set status = 'done', ended_at = coalesce(ended_at, now()), provider_id = coalesce(provider_id, p ->> 'provider_id'), secs = coalesce((p ->> 'secs')::int, secs),
+         micros = coalesce(m, micros), final = final or (m is not null and f) where id = p_call;
+  if m is not null then insert into athena_usage (agent_id, kind, model, micros, call_id) values (c.agent_id, 'voice', 'voice', m, c.id) on conflict (call_id) do update set micros = excluded.micros; end if;
 end; $$;
--- Calls whose price never came: asked for again before the next one, so the cap always counts them.
+-- Calls without a final price, looked at again before the next one: one still going is ended, one that ended is priced.
 create or replace function public.athena_calls_unpaid(p_agent uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'provider_id', provider_id)), '[]'::jsonb) from athena_calls
-   where agent_id = p_agent and micros is null and provider_id is not null and at > now() - interval '30 days' and (status = 'done' or at < now() - interval '30 minutes')
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'provider_id', provider_id, 'old', coalesce(ended_at, at) < now() - interval '10 minutes')), '[]'::jsonb)
+    from (select * from athena_calls where agent_id = p_agent and not final and provider_id is not null and at > now() - interval '30 days' order by at desc limit 10) c
 $$;
 create or replace function public.athena_line_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -389,6 +405,21 @@ begin
   insert into athena_line (id) values (true) on conflict do nothing;
   update athena_line set llm_id = coalesce(p ->> 'llm_id', llm_id), agent_id = coalesce(p ->> 'agent_id', agent_id), voice_id = coalesce(p ->> 'voice_id', voice_id), updated_at = now();
   return (select to_jsonb(l) from athena_line l);
+end; $$;
+
+-- A client note now also says the exact line it wrote, so Undo can take that line and nothing else back off (as in 297).
+create or replace function public.agent_add_client_note(p_policy uuid, p_note text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); v text := nullif(btrim(coalesce(p_note, '')), ''); ln text;
+begin
+  if me is null or not exists (select 1 from policies where id = p_policy and agent_id = me) then
+    raise exception 'That isn''t your client' using errcode = '42501';
+  end if;
+  if v is null then raise exception 'Write the note first' using errcode = '22023'; end if;
+  if char_length(v) > 1000 then raise exception 'Keep the note under 1,000 characters' using errcode = '22023'; end if;
+  ln := to_char(now() at time zone 'America/Chicago', 'Mon FMDD') || ' · ' || v;
+  update policies set notes = concat_ws(E'\n', nullif(notes, ''), ln) where id = p_policy;
+  return jsonb_build_object('policy', p_policy, 'saved', true, 'line', ln);
 end; $$;
 
 -- The first text a campaign sends, as the person getting it reads it (agents can't read the templates themselves).
@@ -408,6 +439,7 @@ begin
   insert into athena_people (agent_id) values (p_agent) on conflict do nothing;
   update athena_people set is_on = coalesce((p ->> 'on')::boolean, is_on), voice_ok = coalesce((p ->> 'voice')::boolean, voice_ok), cap_cents = coalesce((p ->> 'cap')::int, cap_cents),
          updated_at = now(), updated_by = auth.uid() where agent_id = p_agent;
+  update athena_calls c set status = 'done', ended_at = now() from athena_people x where x.agent_id = p_agent and c.agent_id = p_agent and c.status = 'live' and not (x.is_on and x.voice_ok);
   return (select jsonb_build_object('on', is_on, 'voice', voice_ok, 'cap', cap_cents, 'spent', round(athena_spent(p_agent) / 10000.0, 1)) from athena_people where agent_id = p_agent);
 end; $$;
 

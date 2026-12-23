@@ -23,40 +23,55 @@ YOU ARE TALKING, OUT LOUD
 
 const asCall = (admin, id) => ({ rpc: (fn, args = {}) => admin('athena_call_as', { p_call: id, p_fn: fn, p_args: args }), fn: () => { throw sayErr('That needs a tap on the screen') }, insert: () => { throw sayErr('That needs a tap on the screen') } })
 
+const OVER = ['ended', 'error', 'not_connected']
+const look = (api, id) => api('GET', `/v2/get-call/${encodeURIComponent(id)}`)
+const end = (api, id, log) => (api && id ? api('POST', `/v2/stop-call/${encodeURIComponent(id)}`).catch(e => log?.('[athena] stop call', e?.message)) : null)
+// Right after a call the price may be missing or half counted: take the higher of theirs and ours until the final one comes.
+const guess = (k, old) => { const s = secsOf(k); return { secs: s, micros: old ? microsOf(k) ?? 0 : Math.max(microsOf(k) ?? 0, Math.ceil((s / 60) * CENTS_PER_MIN * 1e4)), final: !!old } }
+
 export async function talk(body, { me, db, admin, api, log, now }) {
   if (!api) throw sayErr('Talking isn’t set up yet')
-  for (const c of await admin('athena_calls_unpaid', { p_agent: me })) try { const k = await api('GET', `/v2/get-call/${encodeURIComponent(c.provider_id)}`); await admin('athena_call_done', { p_call: c.id, p: { secs: secsOf(k), micros: microsOf(k) } }) } catch (e) { log('[athena] price', e?.message) }
-  const o = await admin('athena_call_open', { p_agent: me, p_page: body.page || {} })
+  // One call at a time, for real: an earlier one still going is ended at the voice company, and one that ended is priced. Until
+  // it has a price, the most it could cost is held back from this month's money (athena_held).
+  for (const c of await admin('athena_calls_unpaid', { p_agent: me })) try {
+    let k = await look(api, c.provider_id)
+    if (!OVER.includes(k.call_status)) { await end(api, c.provider_id, log); k = await look(api, c.provider_id) }
+    if (OVER.includes(k.call_status)) await admin('athena_call_done', { p_call: c.id, p: guess(k, c.old) })
+  } catch (e) { log('[athena] price', e?.message) }
+  const o = await admin('athena_call_open', { p_agent: me, p_page: body.page || {} }); let made = null
   try {
     if (!o.line?.agent_id) throw sayErr('Talking isn’t set up yet')
-    const desk = await deskOf({ me, db, admin, log, now, page: body.page, voice: {}, tz: o.tz }); const first = plain(desk.f.name, 40).split(' ')[0]
+    const desk = await deskOf({ me, db, admin, log, now, page: body.page, voice: {} }); const first = plain(desk.f.name, 40).split(' ')[0]
     const secs = Math.floor(Math.min(MAX_MIN, o.micros_left / (CENTS_PER_MIN * 1e4)) * 60)
     const r = await api('POST', '/v2/create-web-call', { agent_id: o.line.agent_id, metadata: { athena_call: o.id }, agent_override: {
       retell_llm: { general_prompt: `${systemText(desk.f)}${TALK}\n\n${contextText(desk).replace(/\n\nTHEIR MESSAGE IS NEXT$/, '')}`, begin_message: `Hey ${first}.`, start_speaker: 'agent' },
       agent: { max_call_duration_ms: Math.max(60, secs) * 1000, boosted_keywords: [...new Set(desk.people.slice(0, 200).flatMap(p => p.name.split(' ')).filter(w => w.length > 2))].slice(0, 100) } } })
-    await admin('athena_call_done', { p_call: o.id, p: { live: true, provider_id: r.call_id } })
+    made = r.call_id; await admin('athena_call_done', { p_call: o.id, p: { live: true, provider_id: made } })
     return { ok: true, id: o.id, token: r.access_token }
-  } catch (e) { await admin('athena_call_done', { p_call: o.id, p: { secs: 0, micros: 0 } }); throw e }
+  } catch (e) { await end(api, made, log); await admin('athena_call_done', { p_call: o.id, p: made ? { provider_id: made } : { secs: 0, micros: 0, final: true } }); throw e }
 }
 
 // The voice company calling back: a tool she used, or the end of a call (the price comes with call_analyzed).
-export async function hook(body, { admin, log, now = new Date() }) {
+// index.ts has already checked the voice company's own signature on it.
+export async function hook(body, { admin, api, log, now = new Date() }) {
   const id = body?.call?.metadata?.athena_call; if (!id) return { ok: true }
-  if (body.event === 'call_ended') { await admin('athena_call_done', { p_call: id, p: { provider_id: body.call.call_id, secs: secsOf(body.call) } }); return { ok: true } }
-  if (body.event === 'call_analyzed') { await admin('athena_call_done', { p_call: id, p: { secs: secsOf(body.call), micros: microsOf(body.call) } }); return { ok: true } }
+  const c = await admin('athena_call_get', { p_call: id }); const theirs = body.call.call_id
+  if (!c || !theirs || (c.provider_id && c.provider_id !== theirs)) return { error: 'That call isn’t known.' }
+  if (body.event === 'call_ended') { await admin('athena_call_done', { p_call: id, p: { provider_id: theirs, secs: secsOf(body.call) } }); return { ok: true } }
+  if (body.event === 'call_analyzed') { await admin('athena_call_done', { p_call: id, p: { provider_id: theirs, secs: secsOf(body.call), micros: microsOf(body.call), final: true } }); return { ok: true } }
   if (!body.name) return { ok: true }
   try {
-    const c = await admin('athena_call_get', { p_call: id }); if (!c || c.status !== 'live') return { error: 'The call is over. Say bye and call end_call.' }
+    if (c.status !== 'live' || !c.on) { await end(api, theirs, log); return { error: 'The call is over. Say bye and call end_call.' } }
     const turns = turnsOf(body.call); const at = turns.findLastIndex(t => t.role === 'you'); const text = turns[at]?.text || ''
-    const desk = await deskOf({ me: c.agent_id, db: asCall(admin, id), admin, log, now, page: c.page, text, history: turns.slice(Math.max(0, at - 10), Math.max(0, at)), voice: {}, tz: c.tz })
+    const desk = await deskOf({ me: c.agent_id, db: asCall(admin, id), admin, log, now, page: c.page, text, history: turns.slice(Math.max(0, at - 10), Math.max(0, at)), voice: { count: c.waiting || 0 } })
     const out = await runTool(desk, body.name, body.args || {})
     const cards = [...cardsOf(desk), ...(desk.open ? [{ type: 'open', to: desk.open }] : [])]
     if (cards.length) await admin('athena_post', { p: { agent_id: c.agent_id, text: '', cards } })
     return out
   } catch (e) { log('[athena] call tool', body.name, e?.raw || e?.message); return { error: e?.shown ? e.message : 'That didn’t work. Say so in a few words.' } }
 }
-export async function hangUp(body, { me, admin }) {
-  const c = await admin('athena_call_get', { p_call: String(body.id || '') }); if (c?.agent_id === me) await admin('athena_call_done', { p_call: c.id, p: {} })
+export async function hangUp(body, { me, admin, api, log }) {
+  const c = await admin('athena_call_get', { p_call: String(body.id || '') }); if (c?.agent_id === me) { await end(api, c.provider_id, log); await admin('athena_call_done', { p_call: c.id, p: {} }) }
   return { ok: true }
 }
 
@@ -72,4 +87,11 @@ export async function setup(body, { admin, api, url }) {
   delete b.ring_duration_ms; delete b.ivr_option   // phone calls only
   const agent = was.agent_id ? await api('PATCH', `/update-agent/${was.agent_id}`, b) : await api('POST', '/create-agent', b)
   return { ok: true, line: await admin('athena_line_set', { p: { agent_id: agent.agent_id, voice_id: b.voice_id } }) }
+}
+
+// The voice company signs everything it sends: v=<time in ms>,d=<hmac of the exact body + time>, good for five minutes.
+export async function signed(raw, header, key, now = Date.now()) {
+  const m = /^v=(\d{10,16}),d=([0-9a-f]{64})$/i.exec(header || ''); if (!m || !key || Math.abs(now - Number(m[1])) > 3e5) return false
+  const enc = new TextEncoder(); const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+  return crypto.subtle.verify('HMAC', k, Uint8Array.from(m[2].match(/../g), h => parseInt(h, 16)), enc.encode(raw + m[1]))
 }

@@ -5,8 +5,8 @@ import { packPortal, PORTAL } from '../scripts/sync-athena.mjs'
 import { world, NOW, TZ } from '../scripts/athenaWorld1235.mjs'
 import { handle, deskOf, systemText, trackerText, contextText } from '../supabase/functions/athena/core.js'
 import { TOOLS, toolsFor, runTool, PAGES, neat } from '../supabase/functions/athena/tools.js'
-import { pin, peopleOf } from '../supabase/functions/athena/desk.js'
-import { hook, talk, llmBody } from '../supabase/functions/athena/voice.js'
+import { pin, peopleOf, clean } from '../supabase/functions/athena/desk.js'
+import { hook, talk, llmBody, hangUp, signed } from '../supabase/functions/athena/voice.js'
 import { agentIndex } from './template/findIndex.js'
 import { CASES, runOne } from '../scripts/athenaBench1235.mjs'
 import { pageNow, wayTo } from './lib/athenaPage1235.js'
@@ -133,7 +133,7 @@ test('what she’s told fits, and says who to call first in order', async () => 
 })
 
 const TALKING = { call_id: 'rc', metadata: { athena_call: 'k1' }, transcript_object: [{ role: 'agent', content: 'Hey Dana.' }, { role: 'user', content: 'add a note on Ellen Park, call after five' }] }
-const voiceWorld = () => { const w = world(); const as = []; w.status = 'live'; Object.assign(w.ADMIN, { athena_call_get: () => ({ id: 'k1', agent_id: w.me, status: w.status, page: { key: 'home' }, tz: TZ }), athena_call_as: ({ p_fn, p_args }) => { as.push(p_fn); return w.RPC[p_fn](p_args) }, athena_call_done: a => { (w.done ||= []).push(a) }, athena_calls_unpaid: () => [], athena_call_open: () => ({ id: 'k1', tz: TZ, micros_left: 600000, line: { agent_id: 'line' } }) }); w.as = as; return w }
+const voiceWorld = () => { const w = world(); const as = []; w.status = 'live'; w.talking = true; w.unpaid = []; Object.assign(w.ADMIN, { athena_call_get: () => ({ id: 'k1', agent_id: w.me, status: w.status, on: w.talking, provider_id: 'rc', waiting: Object.values(w.actions).filter(a => a.status === 'waiting').length, page: { key: 'home' } }), athena_call_as: ({ p_fn, p_args }) => { as.push(p_fn); return w.RPC[p_fn](p_args) }, athena_call_done: a => { (w.done ||= []).push(a) }, athena_calls_unpaid: () => w.unpaid, athena_call_open: () => { w.opened_ = w.done?.length || 0; return { id: 'k1', micros_left: 600000, line: { agent_id: 'line' } } } }); w.as = as; return w }
 test('talking: notes save, cards wait on the screen, and a spoken yes taps nothing', async () => {
   const w = voiceWorld(); const h = (name, args, call = TALKING) => hook({ name, args, call }, w.ctx)
   assert.ok((await h('add_note', { name: 'Ellen Park', said: 'Ellen Park', note: 'call after five' })).ok); assert.ok(w.as.includes('add_inbound_note')); assert.equal(w.last().cards[0].type, 'done')
@@ -169,4 +169,41 @@ test('the 80-request check: 80 of them, a right answer passes, and a wrong perso
   assert.match((await runOne(c('book lena tmrw at 2'), book('Lena Fox', 'lena', '2026-11-03T15:00'))).bad.join(), /time/); assert.match((await runOne(c('book lena tmrw at 2'), ai('Booked!'))).bad.join(), /card: none/)
   const note = ai([['add_note', { name: 'Robert Chen', said: 'robert', note: 'x' }]], 'Done.'); assert.match((await runOne([ 'note on robert', { did: ['add_inbound_note'], on: 'l6' }], note)).bad.join(), /WRONG PERSON/)
   assert.match((await runOne(['robert', { says: /./ }], ai([['add_note', { name: 'Robert Chen', said: 'robert', note: 'x' }]], 'Done.'))).bad.join(), /without being asked/)
+})
+
+// ── what the safety review found (Dec 23) ──
+test('review: an earlier call is really ended and priced before a new one starts, and hanging up ends it there too', async () => {
+  const w = voiceWorld(); w.unpaid = [{ id: 'k0', provider_id: 'r0', old: false }]; const api = []; let on = true
+  const f = async (m, p) => { api.push(`${m} ${p}`); if (p.includes('stop-call')) { on = false; return null } return p.includes('get-call') ? (on ? { call_status: 'ongoing', call_cost: { combined_cost: 0 } } : { call_status: 'ended', duration_ms: 120000, call_cost: { combined_cost: 1 } }) : { call_id: 'rc', access_token: 'tok' } }
+  await talk({ page: {} }, { ...w.ctx, api: f }); assert.deepEqual(api, ['GET /v2/get-call/r0', 'POST /v2/stop-call/r0', 'GET /v2/get-call/r0', 'POST /v2/create-web-call'])
+  assert.deepEqual(w.done[0], { p_call: 'k0', p: { secs: 120, micros: 240000, final: false } }); assert.equal(w.opened_, 1)   // our own price while theirs is still half counted, and before the new call opens
+  on = true; w.done = []; await talk({ page: {} }, { ...w.ctx, api: async (m, p, b) => (p.includes('stop-call') ? null : p.includes('get-call') ? { call_status: 'ongoing' } : f(m, p, b)) }); assert.equal(w.done.length, 1)   // it won't end: no made-up price, so its money stays held
+  api.length = 0; await hangUp({ id: 'k1' }, { ...w.ctx, api: f }); assert.deepEqual(api, ['POST /v2/stop-call/rc']); await hangUp({ id: 'k1' }, { ...w.ctx, me: 'someone-else', api: f }); assert.equal(api.length, 1)
+})
+test('review: the voice company’s signature, the right call, and talking switched off mid-call', async () => {
+  const raw = '{"a":1}'; const at = 1766500000000; const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('key'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); const d = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(raw + at)))].map(b => b.toString(16).padStart(2, '0')).join(''); const h = `v=${at},d=${d}`
+  assert.equal(await signed(raw, h, 'key', at + 1000), true)
+  for (const [r, x, key, t] of [['{"a":2}', h, 'key', at], [raw, h, 'other', at], [raw, h, 'key', at + 301000], [raw, null, 'key', at], [raw, `v=${at},d=zz`, 'key', at], [raw, h, '', at]]) assert.equal(await signed(r, x, key, t), false)
+  assert.match(readFileSync(new URL('../supabase/functions/athena/index.ts', import.meta.url), 'utf8'), /if \(!await signed\(raw, [\s\S]{0,160}401\)[\s\S]{0,40}hook\(/)
+  const w = voiceWorld(); const api = []; const ctx = { ...w.ctx, api: async (m, p) => { api.push(p); return null } }; const note = { name: 'add_note', args: { name: 'Ellen Park', said: 'Ellen Park', note: 'x' } }
+  assert.match((await hook({ ...note, call: { ...TALKING, call_id: 'forged' } }, ctx)).error, /isn’t known/); await hook({ event: 'call_analyzed', call: { ...TALKING, call_id: 'forged', duration_ms: 1, call_cost: { combined_cost: 0 } } }, ctx); assert.equal(w.done, undefined)
+  w.talking = false; assert.match((await hook({ ...note, call: TALKING }, ctx)).error, /over/); assert.deepEqual(api, ['/v2/stop-call/rc']); assert.deepEqual(w.changes(), [])
+})
+test('review: a card keeps the clock it was made on; if their time zone changes before the tap, nothing is saved', async () => {
+  const w = world(); const m = await say(w, 'book lena tomorrow at 2', ai([['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }]], 'Check it.'), { tz: 'America/New_York' }); const id = m.cards[0].action_id
+  w.facts.tz = 'America/Denver'; assert.equal((await tap(w, id)).ok, false); assert.ok(!w.changes().includes('agent_book_lead')); assert.match(w.last().text, /changed/)
+  w.facts.tz = TZ; const m2 = await say(w, 'book lena tomorrow at 2', ai([['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }]], 'Check it.'), { tz: 'America/New_York' }); await tap(w, m2.cards[0].action_id); assert.equal(new Date(w.calls.find(c => c.fn === 'agent_book_lead').p_at).toISOString(), '2026-11-03T20:00:00.000Z')   // 2 PM Chicago, whatever the browser says
+})
+test('review: Undo takes a client note back off, and never writes over hours changed since', async () => {
+  const w = world(); const m = await say(w, 'note on gloria santos: call after 5', ai([['add_note', { name: 'Gloria Santos', said: 'gloria santos', note: 'call after 5' }]], 'Done.')); assert.match(w.notes.c1, /call after 5/)
+  await handle({ action: 'undo', id: m.cards[0].action_id }, w.ctx); assert.equal(w.notes.c1, 'Oct 20 · Likes calls after 3')
+  const day = [{ day: 5, open: true, start: '10:00', end: '14:00' }]; const hrs = async () => { const c = (await say(w, 'fridays 10 to 2', ai([['schedule', { do: 'hours', days: day }]], 'Check it.'))).cards[0]; await tap(w, c.action_id); return c.action_id }
+  const id = await hrs(); assert.equal(w.facts.hours.find(h => h.weekday === 5).end, '14:00:00'); w.facts.hours = w.facts.hours.filter(h => h.weekday !== 1); const n = w.calls.length
+  await assert.rejects(handle({ action: 'undo', id }, w.ctx), /changed again since/); assert.equal(w.calls.length, n)
+  w.facts.hours.push({ weekday: 1, start: '09:00:00', end: '18:00:00' }); await handle({ action: 'undo', id }, w.ctx); assert.equal(w.facts.hours.find(h => h.weekday === 5).end.slice(0, 5), '18:00')
+})
+test('review: every answer’s cost is written down even when the reply can’t be saved, and half an emoji never reaches the database', async () => {
+  const w = world(); const post = w.ADMIN.athena_post; w.ADMIN.athena_post = a => { if (a.p.text || a.p.cards?.length) throw new Error('no'); return post(a) }
+  await assert.rejects(say(w, 'hi', ai([['numbers', { about: 'sales' }]], 'Two sales.'))); assert.ok(w.usage > 0); const one = world(); await say(one, 'hi', ai([['numbers', { about: 'sales' }]], 'Two sales.')); assert.equal(w.usage, one.usage)
+  assert.deepEqual(clean({ a: 'ok 👍', b: ['x\ud83d', '\ude00y'], c: 1, d: null, e: 'z\u0000' }), { a: 'ok 👍', b: ['x', 'y'], c: 1, d: null, e: 'z' })
 })

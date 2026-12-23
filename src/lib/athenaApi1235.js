@@ -12,10 +12,9 @@ async function rpc(db, fn, args) {
   if (error) throw Object.assign(new Error(error.message || 'Something went wrong. Try again.'), { code: error.hint || error.code })
   return data
 }
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const athenaApi = db => ({
-  home: () => rpc(db, 'athena_home', { p_tz: zone() }),
-  say: (text, page, pick) => invoke(db, { action: 'say', text, page, tz: zone(), ...(pick ? { pick } : {}) }),
+  home: () => rpc(db, 'athena_home'),
+  say: (text, page, pick) => invoke(db, { action: 'say', text, page, ...(pick ? { pick } : {}) }),
   tap: (id, yes) => invoke(db, { action: 'tap', id, yes }),
   undo: id => invoke(db, { action: 'undo', id }),
   // a Team Leader's Tracker cards are the Tracker's own

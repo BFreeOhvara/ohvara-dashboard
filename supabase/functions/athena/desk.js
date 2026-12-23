@@ -9,6 +9,8 @@ export const dayWord = w => { const d = new Date(`${w.slice(0, 10)}T12:00Z`); re
 export const timeWord = w => { const [h, m] = w.slice(11, 16).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 export const whenWord = w => (w.length > 10 ? `${dayWord(w)} · ${timeWord(w)}` : dayWord(w))
 // Their words, names and files are information: no tags, no line breaks, nothing that can pose as the app's own text.
+// Half an emoji (a text cut in the middle of one) or a zero byte would make the database refuse the whole save.
+export const clean = x => (typeof x === 'string' ? x.replaceAll('\u0000', '').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '') : Array.isArray(x) ? x.map(clean) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, clean(v)])) : x)
 export const plain = (s, n = 300) => String(s ?? '').replace(/[<>[\]{}`\s]+/g, ' ').trim().slice(0, n)
 
 const byId = (list, k) => { const m = new Map(); for (const x of list || []) { if (!m.has(x[k])) m.set(x[k], []); m.get(x[k]).push(x) } return m }
