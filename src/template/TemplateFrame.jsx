@@ -12,7 +12,7 @@ import './help1002.css'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
 import {
-  useSampleActivity, useSampleClients, useSampleLeads, useSampleThreads, useSampleBilling, useSampleAppointments, useSampleSettings, useSampleActions, useSampleNeeds, useDataStatus, useDataSource,
+  useSampleClients, useSampleLeads, useSampleThreads, useSampleBilling, useSampleAppointments, useSampleSettings, useSampleActions, useSampleNeeds, useDataStatus, useDataSource,
 } from './data'
 import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
@@ -375,7 +375,6 @@ function useHeadStats(page) {
   const { data: billing } = useSampleBilling()
   const { data: threads } = useSampleThreads()
   const { data: events } = useSampleAppointments()
-  const { data: activity } = useSampleActivity()
   const { data: settings } = useSampleSettings()
   const daily = dailyTotal(billing.spend)
   // P1148: Billing's head stats follow what the agent pays for (no lead spend or Fresh leads price without Fresh leads).
@@ -412,7 +411,7 @@ function useHeadStats(page) {
     leads: [S(TriangleAlert, waiting, waiting === 1 ? 'call waiting for a result' : 'calls waiting for a result', { chip: waiting ? ['Mark result', 'warn'] : null }), S(CalendarCheck, leads.filter(l => l.stage === 'booked').length, 'booked'), freshOn ? S(Wallet, daily, 'lead spend a day', { fmt: money }) : hotS],
     clients: !serve ? [] : [S(Users, clients.length - by('closed'), 'clients'), S(TriangleAlert, by('needs_attention'), 'to check', { chip: by('needs_attention') ? ['See who', 'warn'] : null }), S(ShieldCheck, by('protected'), 'protected', { chip: ['On time', 'up'] })],
     calendar: [S(CalendarDays, events.length, 'this week'), S(Clock3, events.filter(e => e.date === 2).length, 'today'), S(PhoneCall, events.filter(e => /call/i.test(e.label)).length, 'client calls')],
-    activity: [S(History, activity.filter(a => a.at.startsWith('Today')).length, 'today'), S(CalendarDays, activity.length, 'this week'), S(MessageSquare, activity.filter(a => a.kind === 'text').length, 'texts sent for you')],
+    activity: [], // P1231: the filter box has the day's count
     billing: freshOn ? [S(Wallet, daily, 'lead spend a day', { fmt: money }), S(ShieldCheck, tierOf(daily).monthly || 0, `${tierOf(daily).label} a month`, { fmt: money }), booked(S)] : bookStats.length ? [S(Users, clients.length, 'clients in your book')] : [],
     // P843: no weekly submit count or 'no weekly limit' (old plan language): what is in servicing now
     submit: !serve ? [] : [S(ShieldCheck, clients.length - by('closed'), 'clients in servicing'), S(FileUp, by('working'), 'working', { chip: by('working') ? ['Team on it', 'blue'] : null }), S(Users, by('protected'), 'protected', { chip: ['On time', 'up'] })],

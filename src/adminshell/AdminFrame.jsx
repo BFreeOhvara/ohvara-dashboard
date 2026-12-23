@@ -354,6 +354,7 @@ export default function AdminFrame() {
         {/* P1129 (Brayden: too many buttons): Ads holds Creatives (a tab), Agents holds Agent teams, Fulfillment holds the
             Kinward numbers (Phone lines); Bug reports opens from Help and the bell; Get the phone app is in the avatar menu. */}
         <NavLink to={ap('ads')} className="fx-ri tp-wig" aria-label="Ads" data-tip="Ads and creatives" {...wig}><Megaphone size={18} /></NavLink>
+        <NavLink to={ap('activity')} className="fx-ri tp-wig" aria-label="Activity" data-tip="Activity" {...wig}><History size={18} /></NavLink>
         <NavLink to={ap('compliance')} className="fx-ri tp-wig" aria-label="Compliance" data-tip="Compliance" {...wig}><Scale size={18} /></NavLink>
         <i className="fx-hair" />
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>

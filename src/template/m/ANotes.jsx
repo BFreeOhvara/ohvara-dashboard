@@ -1,9 +1,8 @@
-import { useMemo } from 'react'
 import { CalendarCheck, PhoneIncoming, FileCheck, CreditCard, ShieldAlert, MessageCircle, ShieldCheck, ArrowRightLeft, BadgeCheck, CircleAlert, BellOff, CheckCheck, FileX, Banknote, LifeBuoy, Lock } from 'lucide-react'
-import { useSampleActivity } from '../data'
+import { useTeamTab } from '../useTeamPage'
+import { ActivityView } from '../Activity1231'
 import { useApp, SubPage, Toggle, rise } from './AppKit'
-import { NOTE_KIND, kindOfActivity, dayOf, groupByDay } from './appModel'
-import { useWho, useGo, byTime } from './useNotes'
+import { NOTE_KIND, groupByDay } from './appModel'
 import { useBell, useNotifPrefs } from '../../hooks/useBell'
 import { whereWords } from '../../lib/notifications'
 import { CheckInTime } from '../TrackerAsks1233'
@@ -68,41 +67,12 @@ export function ANotif() {
   return <PhoneBell role="agent" asks={asks} emptyLine="New bookings, missed transfers and payment news show here." />
 }
 
-// Activity: everything that happened, grouped by day, with the same icons; each row opens its lead or client.
+// P1231: Activity on the phone is the same list as the desktop's (Activity1231.jsx).
 export function AActivity() {
-  const { data: act } = useSampleActivity()
-  const who = useWho()
-  const go = useGo()
-  const days = useMemo(() => {
-    const out = []
-    act.forEach(a => {
-      const d = dayOf(a.at)
-      let g = out.find(x => x.day === d.day)
-      if (!g) { g = { day: d.day, items: [] }; out.push(g) }
-      g.items.push({ id: a.id, kind: kindOfActivity(a), title: a.who, what: a.text, time: d.time, to: who(a.who) })
-    })
-    const rank = d => (d === 'Today' ? 0 : d === 'Yesterday' ? 1 : 2)
-    out.sort((x, y) => rank(x.day) - rank(y.day))
-    out.forEach(g => g.items.sort(byTime))
-    return out
-  }, [act, who])
+  const team = useTeamTab()
   return (
-    <SubPage big title="Activity" line="Everything our team did for you">
-      {days.map(g => (
-        <section key={g.day} className="ma-notes">
-          <p className="ma-cap is-out">{g.day}</p>
-          <div className="ma-glass ma-note-list">
-            {g.items.map((it, i) => <NoteRow key={it.id} it={it} i={i} onClick={it.to ? () => go(it.to) : null} />)}
-          </div>
-        </section>
-      ))}
-      {!days.length && (
-        <div className="ma-blank ma-rise">
-          <span className="ma-blank-ic" aria-hidden="true"><ArrowRightLeft size={30} /></span>
-          <b>Nothing yet</b>
-          <small>Everything our team does for you shows here.</small>
-        </div>
-      )}
+    <SubPage big title="Activity" line={team.show ? 'You and your team' : 'Everything that happened'}>
+      <ActivityView scope={team.show ? 'leader' : 'agent'} phone />
     </SubPage>
   )
 }

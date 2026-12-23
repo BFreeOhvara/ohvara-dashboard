@@ -2,7 +2,7 @@
 // squeezed, nothing pokes past the screen. node scripts/p1230-bars.mjs [width[:text%]] ...   VERBOSE=1 lists every bar.
 import { chromium } from 'playwright'
 setTimeout(() => { console.log('TOO LONG'); process.exit(1) }, 110000).unref()
-const base = 'http://localhost:5230'
+const base = process.env.BASE || 'http://localhost:5230'
 const q = (p, ks) => ks.map(k => `${p}${p.includes('?') ? '&' : '?'}${k}`)
 const T = '/template', H = 'agency=house', AD = '/preview/admin', V = '/template/fulfillment'
 const AG = [`${T}?${H}`, ...['leads', 'calendar', 'messages', 'clients', 'billing', 'settings', 'activity', 'submit', 'help'].map(x => `${T}/${x}?${H}`),

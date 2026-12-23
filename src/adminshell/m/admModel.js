@@ -6,7 +6,7 @@ import { admPageOf, isAdminPreviewPath, PREVIEW_BASE } from '../paths.js'
 export const ADM_TABS = ['home', 'agents', 'team', 'messages', 'you']
 export const ADM_LABEL = { home: 'Home', agents: 'Agents', team: 'Team', messages: 'Messages', you: 'You' }
 // Sub-screens opened with ?s= over the current tab (the agent and VA apps' way). t = the record's id.
-export const ADM_SUBS = ['notif', 'search', 'money', 'agent', 'va', 'thread', 'unassigned', 'ai', 'leads', 'lead', 'clients', 'client', 'reports', 'bugs', 'bug', 'payouts', 'plans', 'settings', 'profile', 'tickets', 'ticket', 'deedstone', 'compliance', 'help', 'audit']
+export const ADM_SUBS = ['notif', 'activity', 'search', 'money', 'agent', 'va', 'thread', 'unassigned', 'ai', 'leads', 'lead', 'clients', 'client', 'reports', 'bugs', 'bug', 'payouts', 'plans', 'settings', 'profile', 'tickets', 'ticket', 'deedstone', 'compliance', 'help', 'audit']
 // Screens with their own bottom (a chat box or Message + Call): the tab bar slides away under them.
 export const ADM_OWN_BAR = ['thread', 'search', 'agent', 'va', 'lead', 'client', 'bug', 'ticket']
 // P1002: the Setup TICKETS page is 'tickets' (one ticket: 'ticket'), Kinward numbers 'deedstone', Compliance
@@ -36,6 +36,7 @@ export function admRouteOf(pathname, search = '') {
     case 'messages': r.tab = 'messages'; break
     case 'numbers': Object.assign(r, { tab: 'you', sub: 'deedstone' }); break
     case 'compliance': Object.assign(r, { tab: 'you', sub: 'compliance' }); break
+    case 'activity': Object.assign(r, { tab: 'you', sub: 'activity' }); break
     case 'settings': r.tab = 'you'; break
     default: break
   }
