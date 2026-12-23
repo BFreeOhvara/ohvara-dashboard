@@ -56,6 +56,7 @@ export function findPeople(people, said) {
   const part = all((w, x) => w.length >= 3 && x.startsWith(w)); if (part.length) return part
   return all((w, x) => near(w, x) <= Math.min(slip(w), slip(x)))
 }
+const close = (people, s) => { const l = [...new Set(people.filter(p => s.length > 2 && norm(p.name).startsWith(s.slice(0, 2))).map(p => p.name))].slice(0, 3); return l.length ? ` Nearest: ${l.join(', ')}. Ask if that is who they mean; don’t assume it.` : '' }
 const POINTS = /^(he|him|his|she|her|hers|they|them|their|theirs|this|that|it|this one|that one|this person|that person|this lead|that lead|the lead|this client|that client|the client|this guy|that guy|the same one|same person)$/
 export const refsIn = m => [...new Set((m?.cards || []).filter(c => c.type !== 'which').map(c => c.ref).filter(Boolean))]
 // The people the chat was just about: the last message with anyone in it.
@@ -72,7 +73,9 @@ export const ask = (desk, list) => {
   return { error: `More than one person fits, so nothing was done. The app shows them as buttons. Ask which one, in a few words${list.length > 8 ? `, or for the last name (${list.length} fit)` : ''}.` }
 }
 // name = who the AI thinks; said = the word the person typed for them. → { p } or { error }
-export function pin(desk, name, said, only = () => true) {
+// group: "the texas guys", for drafts and opening pages only, where the person still presses send themselves.
+const GROUP = /\b(guys|people|folks|leads|clients|ones|everyone|everybody|all|both|them|those|these|appointments|calls|bookings|no shows?|follow ups?)\b/
+export function pin(desk, name, said, only = () => true, group = false) {
   const s = norm(said); const people = desk.people.filter(only)
   if (desk.pick) {   // they just tapped one of the buttons
     const p = desk.people.find(x => x.ref === desk.pick)
@@ -90,7 +93,8 @@ export function pin(desk, name, said, only = () => true) {
   const mine = [desk.text, ...desk.history.filter(m => m.role === 'you').slice(-2).map(m => m.text)].map(norm)
   if (!mine.some(t => ` ${t} `.includes(` ${s} `))) return { error: `They never said “${plain(said, 60)}”. Copy the word they typed, or ask who. Nothing was done.` }
   let l = findPeople(people, said)
-  if (!l.length) { const other = findPeople(desk.people, said); return { error: other.length === 1 ? `That can’t be done for ${other[0].name}: ${other[0].status}.` : `Nobody on their leads or clients is called “${plain(said, 60)}”. Nothing was done. Say so and ask for the name.` } }
+  if (!l.length && group && GROUP.test(s)) { const one = people.filter(p => norm(p.name) === norm(name)); return one.length === 1 ? { p: one[0] } : one.length ? ask(desk, one) : { error: `Nobody on their list is called ${plain(name, 60)}. Copy the full name.` } }
+  if (!l.length) { const other = findPeople(desk.people, said); return { error: other.length === 1 ? `That can’t be done for ${other[0].name}: ${other[0].status}.` : `Nobody on their leads or clients is called “${plain(said, 60)}”.${close(people, s)} Nothing was done. Say so and ask for the name.` } }
   if (l.length > 1) { const full = l.filter(p => p.name.includes(' ') && ` ${norm(desk.text)} `.includes(` ${norm(p.name)} `)); if (full.length === 1) l = full }
   if (l.length > 1) return ask(desk, l)
   if (name && !findPeople(l, name).length) return { error: `“${plain(said, 60)}” is ${l[0].name}, not ${plain(name, 60)}. Nothing was done. Try again with the right person, or ask.` }

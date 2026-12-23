@@ -170,6 +170,9 @@ begin
   insert into athena_actions (agent_id, message_id, kind, status, who, words, lead_id, policy_id, payload, print, undo, settled_at)
   values ((p ->> 'agent_id')::uuid, (p ->> 'message_id')::uuid, p ->> 'kind', st, left(p ->> 'who', 120), left(p ->> 'words', 300), (p ->> 'lead_id')::uuid, (p ->> 'policy_id')::uuid,
           coalesce(p -> 'payload', '{}'::jsonb), p ->> 'print', nullif(p -> 'undo', 'null'::jsonb), case when st = 'done' then now() end) returning * into a;
+  -- a newer card about the same thing: the older one can't be tapped any more
+  if st = 'waiting' then update athena_actions x set status = 'stale', settled_at = now() where x.agent_id = a.agent_id and x.status = 'waiting' and x.kind = a.kind and x.id <> a.id
+      and x.message_id is distinct from a.message_id and x.lead_id is not distinct from a.lead_id and x.policy_id is not distinct from a.policy_id; end if;
   perform athena_log(a);
   return a.id;
 end; $$;
@@ -306,7 +309,7 @@ begin
     'hours', coalesce((select jsonb_agg(jsonb_build_object('weekday', w.weekday, 'start', w.start_time, 'end', w.end_time) order by w.weekday) from agent_working_hours w where w.agent_id = me), '[]'::jsonb),
     'live', to_jsonb(my_live_transfers()),
     'todos', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'text', d.text, 'due', d.due) order by d.due nulls last) from athena_todos d where d.agent_id = me and d.done_at is null), '[]'::jsonb),
-    'team', case when tid is not null then jsonb_build_object('id', tid, 'name', (select name from agent_teams where id = tid), 'tracker', coalesce((select is_on from team_ai where team_id = tid), false)) end,
+    'team', case when tid is not null then jsonb_build_object('id', tid, 'name', (select name from agent_teams where id = tid), 'tracker', coalesce((select is_on from team_ai where team_id = tid), false), 'cfg', (select cfg from team_ai where team_id = tid)) end,
     'on_team', exists (select 1 from agent_team_members m where m.agent_id = me));
 end; $$;
 -- Is that time free on their calendar? The same two checks the booking buttons make.
@@ -370,9 +373,16 @@ language plpgsql security definer set search_path = public as $$
 declare c athena_calls;
 begin
   select * into c from athena_calls where id = p_call for update; if c.id is null then return; end if;
+  if p ? 'live' then update athena_calls set provider_id = p ->> 'provider_id' where id = p_call; return; end if;
   update athena_calls set status = 'done', ended_at = coalesce(ended_at, now()), provider_id = coalesce(p ->> 'provider_id', provider_id), secs = coalesce((p ->> 'secs')::int, secs), micros = coalesce(micros, (p ->> 'micros')::bigint) where id = p_call;
   if c.micros is null and p ->> 'micros' is not null then insert into athena_usage (agent_id, kind, model, micros) values (c.agent_id, 'voice', 'voice', (p ->> 'micros')::bigint); end if;
 end; $$;
+-- Calls whose price never came: asked for again before the next one, so the cap always counts them.
+create or replace function public.athena_calls_unpaid(p_agent uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'provider_id', provider_id)), '[]'::jsonb) from athena_calls
+   where agent_id = p_agent and micros is null and provider_id is not null and at > now() - interval '30 days' and (status = 'done' or at < now() - interval '30 minutes')
+$$;
 create or replace function public.athena_line_set(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
@@ -380,6 +390,13 @@ begin
   update athena_line set llm_id = coalesce(p ->> 'llm_id', llm_id), agent_id = coalesce(p ->> 'agent_id', agent_id), voice_id = coalesce(p ->> 'voice_id', voice_id), updated_at = now();
   return (select to_jsonb(l) from athena_line l);
 end; $$;
+
+-- The first text a campaign sends, as the person getting it reads it (agents can't read the templates themselves).
+create or replace function public.athena_first_text(p_agent uuid, p_type text) returns text
+language sql stable security definer set search_path = public as $$
+  select replace(replace(replace(t.body, '{first}', '[their first name]'), '{agent}', coalesce(nullif(split_part(btrim((select full_name from profiles where id = p_agent)), ' ', 1), ''), 'your agent')), '{link}', '[their booking link]')
+    from sms_templates t where t.step = 'd0' and t.lead_type in (p_type, 'any') order by (t.lead_type = p_type) desc limit 1
+$$;
 
 -- 10. Admins: on or off for a person, talking, the monthly cap ---------------------------------------------------------------
 create or replace function public.athena_set(p_agent uuid, p jsonb) returns jsonb

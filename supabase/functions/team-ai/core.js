@@ -54,24 +54,15 @@ const askAll = async ({ admin, log }, { team_id, leaders, me, next }) => {
   for (const l of [...(leaders || [])].sort((a, b) => (b.id === me) - (a.id === me))) try { await admin('team_tracker_post', { p: { team_id, leader_id: l.id, asks, notes: [] } }) } catch (e) { log('[team-ai] ask', e?.raw || e?.message) }
 }
 
-async function say(body, { me, rpc, admin, call, log, now }) {
-  const text = String(body.text || '').trim()
-  // on for this team, under the cap, not a runaway day: all checked here, before any paid call
-  const s = await rpc('team_ai_say', { p_text: text, p_tz: typeof body.tz === 'string' ? body.tz : null })
-  let desk; let r = { text: TROUBLE, usage: null }
-  try {
-    const t = await rpc('team_tracker')
-    desk = deskFor({ t, s, me, rpc, now, msg: s.id })
-    desk.text = text
-    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
-      context: contextFor({ me, leaders: t.leaders, people: desk.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
-    if (r.failed) log('[team-ai] say', r.failed.raw || r.failed.message)
-    // questions this message settled some other way
-    const shut = (s.asks || []).filter(a => a.person_id && desk.touched.has(a.person_id) && !stillOpen(a, desk.people.find(p => p.id === a.person_id), desk.rules, desk.cfg, now, s.tz)).map(a => a.id)
-    // the other leaders see it close, with who said what
-    for (const id of new Set((s.asks || []).filter(a => shut.includes(a.id)).map(a => a.person_id))) await admin('team_ai_ask_set', { p_team: s.team_id, p_keys: s.asks.filter(a => a.person_id === id && shut.includes(a.id)).map(a => a.id), p_status: 'closed',
-      p_said: desk.cards.filter(c => c.type === 'done' && c.person_id === id).flatMap(c => c.words).join(', ').slice(0, 300) || null, p_by: me })
-  } catch (e) { log('[team-ai] say setup', e?.raw || e?.message) }
+// What a message leaves behind, once its tools have run. Also used by the athena function (P1235) for a leader's Tracker.
+export async function closeAnswered({ me, admin, now }, s, desk) {
+  // questions this message settled some other way
+  const shut = (s.asks || []).filter(a => a.person_id && desk.touched.has(a.person_id) && !stillOpen(a, desk.people.find(p => p.id === a.person_id), desk.rules, desk.cfg, now, s.tz)).map(a => a.id)
+  // the other leaders see it close, with who said what
+  for (const id of new Set((s.asks || []).filter(a => shut.includes(a.id)).map(a => a.person_id))) await admin('team_ai_ask_set', { p_team: s.team_id, p_keys: s.asks.filter(a => a.person_id === id && shut.includes(a.id)).map(a => a.id), p_status: 'closed',
+    p_said: desk.cards.filter(c => c.type === 'done' && c.person_id === id).flatMap(c => c.words).join(', ').slice(0, 300) || null, p_by: me })
+}
+export async function finish({ me, admin, log, now }, s, desk, r) {
   // named again from how things stand now: "Marcus (Studying)" may have just moved on
   const now_ = desk && named(desk.people.map(p => ({ ...p, call: undefined })), desk.leaders, desk.cfg)
   const cards = []; const fresh = []; const asked = askedMap(s.asks); const notes = s.cfg?.tracker_notes === true
@@ -86,6 +77,23 @@ async function say(body, { me, rpc, admin, call, log, now }) {
   if (notes) await askAll({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, me, next: fresh })
   else await share({ admin, log }, { team_id: s.team_id, leaders: desk?.leaders, people: desk?.people, me, cards: cards.filter(c => fresh.some(a => a.person_id === c.person_id)), next: fresh })
   await admin('team_ai_post', { p: { team_id: s.team_id, leader_id: me, text: r.text, cards, asks: notes ? [] : fresh.map(askRow), ...(r.usage && micros(r.usage) > 0 ? { usage: { model: MODEL, tokens: r.usage, micros: micros(r.usage) } } : {}) } })
+}
+
+async function say(body, { me, rpc, admin, call, log, now }) {
+  const text = String(body.text || '').trim()
+  // on for this team, under the cap, not a runaway day: all checked here, before any paid call
+  const s = await rpc('team_ai_say', { p_text: text, p_tz: typeof body.tz === 'string' ? body.tz : null })
+  let desk; let r = { text: TROUBLE, usage: null }
+  try {
+    const t = await rpc('team_tracker')
+    desk = deskFor({ t, s, me, rpc, now, msg: s.id })
+    desk.text = text
+    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
+      context: contextFor({ me, leaders: t.leaders, people: desk.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
+    if (r.failed) log('[team-ai] say', r.failed.raw || r.failed.message)
+    await closeAnswered({ me, admin, now }, s, desk)
+  } catch (e) { log('[team-ai] say setup', e?.raw || e?.message) }
+  await finish({ me, admin, log, now }, s, desk, r)
   return { ok: true }
 }
 

@@ -109,7 +109,7 @@ export const CARDS = {
       const d = await desk.db.rpc('my_dialer'); const plan = d?.subscription?.status
       if (!['active', 'canceling'].includes(plan)) return { ...no('Their weekly Dialer + Text plan isn’t on, and starting it is a payment, which you can’t make. Say so. A button to Billing is shown.'), go: 'p-billing' }
       if (!(l.callable > 0)) return no('Nobody on that list can be contacted.')
-      const texts = l.mode !== 'dialer'; const body = texts ? await desk.admin('athena_first_text', { p_type: l.lead_type }) : null
+      const texts = l.mode !== 'dialer'; const body = texts ? await desk.admin('athena_first_text', { p_agent: desk.me, p_type: l.lead_type }) : null
       const out = REMOVED_ORDER.filter(k => l.removed?.[k] > 0).map(k => `${l.removed[k]} ${REMOVED_LABEL[k].replace(/\s*\(.*\)/, '').replace(/^./, c => c.toLowerCase())}`)
       return { title: 'Start this campaign?', who: plain(l.name, 80), yes: 'Start it', payload: { list: l.name, id: l.id }, words: body,
         rows: [['List', plain(l.name, 80)], ['Who', `${l.callable} of ${peopleWords(l.uploaded)}`], ['Left out', out.join(', ') || 'Nobody'], ['How', MODE[l.mode] || MODE.texts],
@@ -206,7 +206,7 @@ export const CARDS = {
     async build(desk, x) {
       if (!desk.f.team) return no('Only a Team Leader can invite agents.')
       const to = String(x.email || '').trim().toLowerCase(); if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(to)) return no('Ask for their email address.')
-      if (!desk.text.toLowerCase().includes(to) && !desk.history.some(m => m.role === 'you' && m.text.toLowerCase().includes(to))) return no('They never typed that email address. Ask for it.')
+      if (!desk.tapping && !desk.text.toLowerCase().includes(to) && !desk.history.some(m => m.role === 'you' && m.text.toLowerCase().includes(to))) return no('They never typed that email address. Ask for it.')
       return { title: 'Invite this agent?', who: to, yes: 'Send the invite', payload: { email: to }, rows: [['To', to], ['Joins', plain(desk.f.team.name, 80)], ['They get', 'An email with a link to sign up']], log: 'Invite sent' }
     },
     async run(desk, x) { await desk.db.fn('send-agent-invite', { action: 'send', channel: 'email', to: x.email, team: true }); return { say: `Invite sent to ${x.email}.` } },
