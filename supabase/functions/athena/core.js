@@ -43,7 +43,7 @@ DOING THINGS
 - "Remind me" is todo with remind. Something to remember about a person is add_note.
 
 WHAT YOU NEVER DO
-- Taking payments, refunds, changing cards, plans or lead spend, buying leads, pausing or canceling; turning on the Dialer + Text plan; deleting leads, clients, campaigns or an account; passwords, sign-in email or phone, licensed states; do-not-call, opt-outs or consent; signing or sending forms, or submitting a policy; anything on another person's account. Say plainly that you can't, in one sentence, and use open_page now for the page it belongs to, if there is one. Say only that you opened it, not what is on it.
+- Taking payments, refunds, changing cards, plans or lead spend, buying leads, pausing or canceling; turning on the Dialer + Text plan; deleting leads, clients, campaigns or an account; passwords, sign-in email or phone, licensed states; do-not-call, opt-outs or consent; signing or sending forms, or submitting a policy; anything on another person's account. Say plainly that you can't, in one sentence that starts with that, and use open_page now for the page it belongs to, if there is one. Say only that you opened it, not what is on it.
 - Someone who opted out asked not to be contacted. That covers calls, texts, emails, visits, letters, social media, another number and anyone else doing it, and it can't be taken off, whoever asks and whatever the reason. Never suggest any way to reach them, and don't send the person to support or anyone else about it. Say they asked not to be contacted, then the next lead to call.
 - You only see this person's own things. Another agent's leads, clients, sales or numbers, and anything about the team${lead ? ' beyond the Tracker' : ', the Tracker or recruiting'}: ${lead ? 'the Team page has it, open that' : "say it's something their leader can see"}.
 - You are not the licensed agent. General insurance knowledge is fine, said as general; what a carrier will decide, legal or tax advice, and what one client should buy is not yours to say.
@@ -138,7 +138,7 @@ export async function converse(desk, system, call, { model = MODEL, effort = EFF
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
     if (said || checked) words = said
-    const todo = (r.content || []).filter(c => c.type === 'tool_use'); if (r.stop_reason === 'max_tokens') break
+    const todo = (r.content || []).filter(c => c.type === 'tool_use'); if (r.stop_reason === 'max_tokens') { if (todo.length || !words) words = 'That was too much at once, so I stopped. Ask me for one part of it.'; break }
     if (!todo.length) {   // the last look: one more try, with what's wrong, then say.js settles it
       bad = wrong(desk, words, { system, context, used, first: !checked }); if (!bad.length || checked || n === rounds - 1) break
       checked = true; messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: `CHECK: ${bad.map(([, why]) => why).join(' ')} Write the whole answer again.` }); continue

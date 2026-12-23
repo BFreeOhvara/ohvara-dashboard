@@ -112,7 +112,7 @@ export function noGuess(text, people, say = null) {
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
     const t = own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
     const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after
-    return (cap ? t[0].toUpperCase() + t.slice(1) : t) + (/s$/i.test(tail) ? (/^\s+(got|been|passed|done|finished|booked|had)$/.test(after) ? '’ve' : '’re') : tail) + adv + verb
+    return (cap ? t[0].toUpperCase() + t.slice(1) : t) + (/s$/i.test(tail) ? (/^\s+(got|been|passed|done|finished|booked|had)$/.test(say ? after.replace('booked', '') : after) ? '’ve' : '’re') : tail) + adv + verb
   })
 }
 export async function converse({ desk, system, context, text, call, model = MODEL, effort = EFFORT, rounds = 6 }) {

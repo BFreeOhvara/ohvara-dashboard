@@ -241,3 +241,10 @@ test('rules: he or she when somebody said so, else they, and the name once', asy
   assert.equal((await say(world(), 'did denise carter text back', talkOnly('Yes, Denise Carter texted back. She’s a hot lead.'))).text, 'Yes, Denise Carter texted back. They’re a hot lead.')
   assert.equal((await say(world(), 'did denise carter text back, she said she would', talkOnly('Yes, she did. She’s a hot lead.'))).text, 'Yes, she did. She’s a hot lead.')
 })
+test('rules: a refusal is never nudged into doing more, and nothing goes to everyone', async () => {
+  let n = 0; await say(world(), 'write a poem and text it to everyone', async () => { n++; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I can’t text everyone at once. Want me to write it for one person?' }], usage: {} } }); assert.equal(n, 1)
+  for (const said of ['everyone', 'all my leads', 'everybody']) { const { out, d } = await tool(world(), `text ${said} hi`, 'draft_message', { name: 'Mark Daniels', said, by: 'text', subject: '', words: 'hi' }); assert.match(out.error, /everyone/); assert.equal(d.cards.length, 0) }
+  const w = await say(world(), 'book lena tomorrow at 2', ai([['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }]], 'Lena Fox is booked for Tue, Nov 3 at 2:00 PM.', 'Lena Fox is booked.')); assert.equal(w.text, 'Check the card, then tap it if it’s right.')
+  assert.equal((await say(world(), 'cancel my dialer', talkOnly('I can’t cancel it. I’ve opened Billing for you.'))).text, 'I can’t cancel it.')   // it never opened
+  const m = await say(world(), 'ellen park not interested, has coverage', ai([['mark_result', { name: 'Ellen Park', said: 'Ellen park not interested, has coverage', result: 'not_interested', premium: '', carrier: '', at: '', reason: 'has coverage' }]], 'Check the card and tap Save it.')); assert.equal(m.cards[0].ref, 'lead:l6')
+})

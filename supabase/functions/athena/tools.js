@@ -151,13 +151,14 @@ const RUN = {
     return done(desk, { kind: 'alerts', who: 'Notifications', words: `${plain(hit[0].label, 80)} ${x.on ? 'on' : 'off'}`, undo: { rpc: 'set_notification_mute', args: { p_type: hit[0].type, p_muted: x.on } } })
   },
   draft_message: async (desk, x) => {
+    if (/^(to )?(everyone|everybody|every ?one|all|all (of them|my|the) ?(leads|clients|people)?|(every|all) (lead|client)s?)$/.test(norm(x.said))) return no('One message to everyone isn’t something you write. Say you can’t text everyone at once, and that you can write one to a person they name.')
     const w = pin(desk, x.name, x.said, undefined, true); if (w.error) return w; const { p } = w; const words = String(x.words || '').trim().slice(0, 1500); if (!words) return no('What should it say?')
     if (desk.cards.filter(c => c.local).length >= 8) return no('Eight at a time. Send these first.')
     const mail = x.by === 'email'; const to = mail ? p.L?.email : p.phone
     if (!to) return no(`There is no ${mail ? 'email address' : 'phone number'} on file for ${p.name}.`)
     if (p.kind !== 'team' && await out(desk, p)) return outNo(desk, p)
     desk.cards.push({ type: 'show', local: mail ? 'mail' : 'sms', ref: p.ref, to, title: `${mail ? 'Email' : 'Text'} ${p.name}`, words, ...(mail ? { subject: plain(x.subject, 120) || 'Hello' } : {}), rows: [['To', `${p.name}, ${mail ? to : 'number on file'}`], ['From', `Your own ${mail ? 'Mail' : 'Messages'}. You press send`]], yes: mail ? 'Open in Mail' : 'Open in Messages' })
-    return { ok: true, not_sent: 'The card is on the screen. They open it and press send themselves.' }
+    return { ok: true, to: p.name, not_sent: 'The card is on the screen. They open it and press send themselves.' }
   },
   book: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'book', { ref: w.p.ref, at: x.at, label: x.label }) },
   free_up: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'free', { ref: w.p.ref }) },
