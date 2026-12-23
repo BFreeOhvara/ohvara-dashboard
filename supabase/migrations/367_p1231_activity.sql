@@ -309,7 +309,7 @@ begin
     if pol is null and lead is null then return; end if;
     nm := case when pol is not null then activity_policy_name(pol) else activity_lead_name(lead) end;
     k2 := case when k = 'lapse_save' then 'lapsed' when n ->> 'requested_by' in ('agent', 'client') then 'request' else 'servicing' end;
-    x := initcap(left(replace(k, '_', ' '), 1)) || substr(replace(k, '_', ' '), 2);
+    x := case k when 'chargeback_watch' then 'Payment watch' when 'other' then 'Request' else initcap(left(replace(k, '_', ' '), 1)) || substr(replace(k, '_', ' '), 2) end;
     if coalesce((n ->> 'watch_month')::int, 1) = 1 then
       perform activity_add(k2, 'task:' || id_ || ':add', (n ->> 'created_at')::timestamptz, nm, case k2 when 'lapsed' then 'Payment didn’t go through. Save call opened' when 'request' then x || ' requested' else x || ' planned' end,
         p_agent => ag, p_lead => lead, p_policy => pol, p_actor => (n ->> 'requested_by_id')::uuid);
