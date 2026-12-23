@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megaphone, MapPin, CalendarClock, Settings2 } from 'lucide-react'
+import { Phone, MessageSquare, Mail, UserPlus, Check, StickyNote, History, Megaphone, MapPin, CalendarClock, Settings2, IdCard } from 'lucide-react'
 import { Chip, Empty, Avatar, useNote, PillTabs } from './kit'
 import { Select } from './Select'
 import { ago } from '../lib/team1120'
-import { STAGES, PICK_STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, logWords } from '../lib/recruit1210.js'
+import { STAGES, PICK_STAGES, PATHS, stageWord, stageTone, pathWord, yearsWord, sourceOf, sourceOptions, phoneShown, filterApps, stageCounts, canInvite, canLetIn, accountFacts, logWords } from '../lib/recruit1210.js'
 import './team1210.css'
 import AddPerson from './AddPerson1223'
 import { LeaderLinkButton, LeaderLinkSheet, LeaderCallAsks } from './LeaderLink1225'
@@ -48,7 +48,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   return (
     <section className="fx-tile t59-sec t1210" aria-labelledby="t1210-h" data-tab="recruit">
       <header className="fx-tile-h"><span className="tp-grow"><h2 id="t1210-h">Recruiting</h2>
-        <p>Everyone who applied on saintimperialgroup.com. Every Team Leader sees the same list and gets a ping for each new one. People who use your own link ping only you.</p></span>
+        <p>Everyone who applied on saintimperialgroup.com or from their Ohvara account. Every Team Leader sees the same list and gets a ping for each new one. People who use your own link ping only you.</p></span>
         {calls?.data?.leader && <span className="rc11-head"><LeaderLinkButton ll={ll} onOpen={() => setMine('link')} /><button type="button" className="fx-pillbtn" data-rc-hours onClick={() => setHours(true)}><Settings2 size={14} aria-hidden="true" />Your call hours</button></span>}</header>
       <LeaderCallAsks ll={ll} real={real} onDone={() => Promise.all([rec.reload(), calls?.reload?.()])} />
 
@@ -63,7 +63,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
           options={[{ value: 'all', label: 'Anyone handling' }, { value: 'me', label: 'Mine' }]} />
       </div>
 
-      {apps.length === 0 ? <Empty title="No applications yet" sub="When someone applies on saintimperialgroup.com they show up here, and every Team Leader gets a ping." />
+      {apps.length === 0 ? <Empty title="No applications yet" sub="When someone applies on saintimperialgroup.com or from their Ohvara account, they show up here, and every Team Leader gets a ping." />
         : shown.length === 0 ? <Empty title="Nobody here" sub="No application matches these filters." />
           : <ul className="t1210-list">{shown.map(a => (
             <RecruitCard key={a.id} a={a} me={d.me} leaders={leaders} busy={busy} phone={phone} calls={calls} onCall={setRcOpen}
@@ -71,6 +71,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
               onAssign={id => run(`a:${a.id}`, () => api.recruitUpdate(a.id, id ? { assign: id } : { unassign: true }),
                 id ? `${(d.leaders || []).find(l => l.id === id)?.name || 'They'}${id === d.me ? ' (you)' : ''} handling ${a.first}` : `Nobody handling ${a.first}`)}
               onNote={t => run(`n:${a.id}`, () => api.recruitUpdate(a.id, { note: t }), 'Note saved')}
+              onLetIn={() => run(`i:${a.id}`, () => api.recruitOffer(a.id), `${a.first} can join now. They say yes in Billing`)}
               onInvite={() => run(`i:${a.id}`, () => api.recruitInvite(a.id), `Invite emailed to ${a.first}`)} />
           ))}</ul>}
       <LeaderLinkSheet ll={ll} real={real} open={mine === 'link'} onClose={() => setMine(null)} onAdd={() => setMine('add')} />
@@ -82,10 +83,10 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   )
 }
 
-function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite, calls, onCall }) {
+function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite, onLetIn, calls, onCall }) {
   const [text, setText] = useState('')
   const tel = String(a.phone || '').replace(/[^\d+]/g, '')
-  const src = sourceOf(a)
+  const src = sourceOf(a), facts = accountFacts(a)
   const years = yearsWord(a.years)
   const lines = String(a.note || '').split('\n').filter(l => !/^Team builder:/i.test(l)).join(' ').trim()
   const call = calls ? callForApp(calls.data?.calls, a.id) : null
@@ -119,6 +120,7 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
         </div>
       )}
       <p className="t1210-src" data-source={a.utm?.source || 'website'}><Megaphone size={12} aria-hidden="true" />{src}{a.utm?.content ? ` · ${a.utm.content}` : ''}{a.utm?.landing ? ` · landed on ${a.utm.landing}` : ''}</p>
+      {facts.length > 0 && <p className="t1210-src" data-account-facts><IdCard size={12} aria-hidden="true" />{facts.join(' · ')}</p>}
       {lines ? <p className="t1210-note">“{lines}”</p> : null}
 
       <div className="t1210-work">
@@ -131,6 +133,12 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
           <button type="button" className="tp-primary fx-accent t1210-invite" disabled={busy === `i:${a.id}`} onClick={onInvite} data-invite-app>
             <UserPlus size={15} aria-hidden="true" />Invite to the team</button>
         )}
+        {canLetIn(a) && (
+          <button type="button" className="tp-primary fx-accent t1210-invite" disabled={busy === `i:${a.id}`} onClick={onLetIn} data-let-in>
+            <UserPlus size={15} aria-hidden="true" />Let them in</button>
+        )}
+        {a.on_team && <Chip tone="green">On the team</Chip>}
+        {a.offered && <Chip tone="green"><Check size={11} aria-hidden="true" /> Let in · waiting for their yes</Chip>}
         {a.invited && <Chip tone="green"><Check size={11} aria-hidden="true" /> Invite sent</Chip>}
       </div>
       {a.assigned_to === me && <p className="t1210-mine">You’re handling this one.</p>}

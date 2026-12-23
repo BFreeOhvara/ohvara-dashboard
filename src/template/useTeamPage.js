@@ -135,6 +135,14 @@ export const SAMPLE_TEAM_API = {
     set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], status: 'invited', invited: true, stage: 'joined', log } } })
     return { ok: true }
   },
+  // P1232: they have an Ohvara account: an offer they accept in Billing.
+  async recruitOffer(id) {
+    await wait()
+    const cur = sampleRecruits().apps.find(a => a.id === id)
+    const log = [{ at: new Date().toISOString(), by: SAMPLE_ME.name, kind: 'invite', from: cur?.stage, to: 'joined', note: 'Let them in. Waiting for their yes in Ohvara' }, ...(cur?.log || [])]
+    set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], offered: true, stage: 'joined', log } } })
+    return { ok: true }
+  },
   async waRoster() { return sampleRoster() },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
@@ -251,19 +259,20 @@ const RECRUITS = [
   ['sr4', 'Tyler', 'Brooks', 'NC', true, 'licensed', 'interview', 50, {}, null, 's-marcus'],
   ['sr5', 'Priya', 'Nair', 'AZ', false, 'getting_licensed', 'contracting', 96, { source: 'tt', medium: 'paid', campaign: 'dec-recruit' }, null, 's-own'],
   ['sr6', 'Jordan', 'Ellis', 'OH', true, 'licensed', 'joined', 140, { source: 'fb', medium: 'paid', campaign: 'dec-recruit' }, null, 's-marcus'],
+  ['sr8', 'Nora', 'Fields', 'TX', true, 'licensed', 'interview', 30, {}, 'I want live training and a leader I can call.', 's-own', { source: 'Ohvara account', account: true, states: ['TX', 'FL', 'GA'], npn: '19283746', contracted: true, contracted_with: 'Lakeside Benefits' }],
   ['sr7', 'Chris', 'Dunn', 'CA', false, 'getting_licensed', 'not_fit', 200, {}, 'Only part-time on weekends.', null],
 ]
 function sampleRecruits() {
   const edits = state().recruitEdits || {}
-  const apps = RECRUITS.map(([id, first, last, st, licensed, path, stage, h, utm, note, who], i) => {
+  const apps = RECRUITS.map(([id, first, last, st, licensed, path, stage, h, utm, note, who, more], i) => {
     const base = {
       id, first, last, name: `${first} ${last}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.com`, phone: `+1512555${String(1010 + i).slice(-4)}`,
-      state: st, licensed, path, years: ['new', '1-2', '6-10', '3-5', 'new', '1-2', 'new'][i], note, utm,
+      state: st, licensed, path, years: ['new', '1-2', '6-10', '3-5', 'new', '1-2', '3-5', 'new'][i], note, utm,
       source: utm.landing || 'saintimperialgroup.com/apply', at: at(h), stage, stage_at: at(Math.max(0.2, h - 3)), status: stage === 'not_fit' ? 'declined' : 'pending', invited: false, team: 'Saint Imperial',
       assigned_to: who, assigned_name: SAMPLE_LEADERS.find(l => l.id === who)?.name || null,
       log: stage === 'new' ? [] : [{ at: at(Math.max(0.2, h - 3)), by: who === 's-marcus' ? 'Marcus Taylor' : 'Dana Whitfield', kind: 'stage', from: 'new', to: stage }],
     }
-    return { ...base, ...(edits[id] || {}) }
+    return { ...base, ...more, ...(edits[id] || {}) }
   })
   return { me: SAMPLE_ME.id, leaders: SAMPLE_LEADERS, apps }
 }

@@ -84,7 +84,7 @@ export const MSG = {
   failed: "Couldn't send that. Try again.",
   appGone: 'That application is gone.',
   appDecided: 'Someone already answered that application.',
-  appHasAccount: 'They already have an Ohvara account. They can tap Join our team in Billing.',
+  appHasAccount: 'They already have an Ohvara account. Use Let them in instead of an invite.',
   appNotYours: 'Only a Team Leader of that team or an Ohvara admin can answer this.',
 }
 

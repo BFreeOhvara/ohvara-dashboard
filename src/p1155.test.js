@@ -22,12 +22,10 @@ test('Leads: no start banner or big empty card, Import leads in the header on Al
   assert.match(desk, /<Empty title="Nothing here"/) // the five sections keep their own small empty line
 })
 
-test('Team card: Join our team only, no agency finder, no leader name', () => {
+test('Team card: the member card only (joining is TeamCards1232), no agency finder, no leader name', () => {
   const team = read('./template/Team1120.jsx')
   const card = team.slice(team.indexOf('export function TeamCard'), team.indexOf('export function KinwardLineCard'))
-  assert.match(card, /Join our team/)
-  assert.match(card, /Request to join/)
-  assert.doesNotMatch(card, /Join a team|JoinAgency|owner.s email|ours\.leader/)
+  assert.doesNotMatch(card, /Request to join|Join a team|JoinAgency|owner.s email|ours\.leader/)
   assert.doesNotMatch(read('./template/Agency1131.jsx'), /export function JoinAgency|agency_find|api\.find\(/)
   assert.doesNotMatch(read('./lib/agency1131.js'), /agency_find/)
 })

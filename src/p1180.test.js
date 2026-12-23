@@ -35,16 +35,13 @@ test('Billing: Products banners in order, the old Uploaded leads / Team / Add a 
   assert.doesNotMatch(m, /title="Your team"|'Add a product'/)
 })
 
-test('Team: on a team = in colour; no team = Request to join our team (once) + Start your own team', () => {
+test('Team: on a team = in colour; no team = the two cards (P1232)', () => {
   const b = src('./template/screens/Billing.jsx')
   assert.match(b, /const teamOn = teamTab\.show \|\| !!team \|\| !!\(real && myTeam\?\.team\)/)
+  assert.match(b, /<TeamCards \/>/)
   const j = src('./template/teamJoin1180.jsx')
-  assert.match(j, /Request sent, we’ll reach out to get you contracted/)
-  assert.match(j, /if \(request \|\| busy\) return/) // never twice while pending
-  assert.match(j, /TEAM\.requestJoin\(ours\?\.id\)/) // P1155's request: admins get it (P1165)
-  assert.match(j, />Request to join our team</)
-  assert.match(j, /'Start my team again' : 'Start your own team'/)
-  assert.match(j, /canPay && !locked/)
+  assert.doesNotMatch(j, /TEAM\.requestJoin|Request to join our team/) // no one-tap request
+  assert.match(j, /'Start my team again' : 'Start your team'/)
 })
 
 test('sample ?todos=N previews N to-dos', () => {

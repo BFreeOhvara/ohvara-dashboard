@@ -59,8 +59,11 @@ select is((reactivation_settings_for('f1120000-0000-4000-8000-00000000000c')).de
 -- ── 3. Join the team request ────────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000c","role":"authenticated"}', true), set_config('role', 'authenticated', true);
 select ok((my_team()->'team') = 'null'::jsonb and not (my_team()->>'leader')::boolean, 'Pat: not on a team, not a leader');
-select lives_ok($$ insert into ids select 'req', (team_request_join()->>'request_id')::uuid $$, 'Pat asks to join');
-select throws_ok($$ select team_request_join() $$, 'P0001', null, 'one open request at a time');
+-- P1232: the one-tap request is gone (Join our team is an application now); one from before is still answered the old way.
+select throws_ok($$ select team_request_join() $$, 'P0001', null, 'the old one-tap request says to apply');
+reset role;
+select lives_ok($$ with r as (insert into agent_team_requests (agent_id, team_id) values ('f1120000-0000-4000-8000-00000000000c', agent_team_ours()) returning id) insert into ids select 'req', id from r $$, 'an old request of Pat''s');
+select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000c","role":"authenticated"}', true), set_config('role', 'authenticated', true);
 select throws_ok($$ select team_stats() $$, '42501', null, 'a non-leader can''t see team stats');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"f1120000-0000-4000-8000-00000000000e","role":"authenticated"}', true), set_config('role', 'authenticated', true);

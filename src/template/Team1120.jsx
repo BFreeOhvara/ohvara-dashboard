@@ -201,7 +201,7 @@ export function Requests({ api = TEAM, onDecided }) {
     try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load(); onDecided?.() } catch (e) { note(e.message) }
   }
   if (rows == null) return <p className="tp-sub">Loading…</p>
-  if (rows.length === 0) return <Empty title="No requests" sub="Agents who tap Request to join show here for your yes." />
+  if (rows.length === 0) return <Empty title="No requests" sub="Nobody is waiting for your yes." />
   return (
     <ul className="tp-list tm-list">{rows.map(r => (
       <li key={r.id} className="fx-mrow"><Avatar name={r.name} />
@@ -225,21 +225,22 @@ export function Applications({ api = TEAM, onDecided, admin = false }) {
   if (!rows?.length) return null
   const answer = async (r, ok) => {
     setBusy(r.id)
-    try { await api.answerApplication(r.id, ok); note(ok ? `Invite emailed to ${r.name}` : `${r.name}'s application closed`); onDecided?.() } catch (e) { note(e.message) }
+    try { await (ok && r.account ? api.recruitOffer(r.id) : api.answerApplication(r.id, ok)); note(ok ? (r.account ? `${r.name} can join now. They say yes in Billing` : `Invite emailed to ${r.name}`) : `${r.name}'s application closed`); onDecided?.() } catch (e) { note(e.message) }
     await load()
     setBusy(null)
   }
   return (
     <div className="tm-apps" data-applications>
-      <h3 className="tm-apps-h">Applied on the Saint Imperial page <Chip tone="warn">{rows.length}</Chip></h3>
+      <h3 className="tm-apps-h">Applied to join us <Chip tone="warn">{rows.length}</Chip></h3>
       <ul className="tp-list tm-list">{rows.map(r => (
         <li key={r.id} className="fx-mrow"><Avatar name={r.name} />
           <span className="tp-grow"><b>{r.name}</b>
-            <small>{applicantLine(r)}{admin && r.team ? ` · ${r.team}` : ''} · {ago(r.at)}</small>
+            <small>{applicantLine(r)}{admin && r.team ? ` · ${r.team}` : ''}{r.account ? ' · Has an Ohvara account' : ''} · {ago(r.at)}</small>
             <small><a href={`mailto:${r.email}`}>{r.email}</a> · <a href={`tel:${r.phone}`}>{shownPhone(r.phone)}</a></small>
             {r.note ? <small className="tm-apps-note">“{r.note}”</small> : null}
           </span>
-          <button type="button" className="fx-pillbtn" disabled={busy === r.id} onClick={() => answer(r, true)}><Check size={13} aria-hidden="true" />Approve</button>
+          {r.on_team ? <Chip tone="green">On the team</Chip> : r.offered ? <Chip tone="green">Let in · waiting for their yes</Chip>
+            : <button type="button" className="fx-pillbtn" disabled={busy === r.id} onClick={() => answer(r, true)}><Check size={13} aria-hidden="true" />{r.account ? 'Let them in' : 'Approve'}</button>}
           <button type="button" className="fx-pillbtn" disabled={busy === r.id} onClick={() => answer(r, false)}><X size={13} aria-hidden="true" />Decline</button>
         </li>
       ))}</ul>

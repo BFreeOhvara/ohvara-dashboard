@@ -36,7 +36,6 @@ export const agencyApi = db => ({
   },
   remove: agentId => rpc(db, 'team_remove_member', { p_agent: agentId }),
   leave: () => rpc(db, 'team_leave'),
-  requestJoin: teamId => rpc(db, 'team_request_join', { p_team: teamId }),
   // admin
   admin: () => rpc(db, 'admin_agencies'),
   adminSet: (teamId, action) => rpc(db, 'admin_agency_set', { p_team: teamId, p_action: action }),

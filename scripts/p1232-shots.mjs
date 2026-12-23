@@ -16,6 +16,11 @@ const browser = await chromium.launch()
 const out = []
 const Q = 'products=reactivation'
 const CARDS = [['none', `${Q}`], ['pick', `${Q}&join=pick`], ['booked', `${Q}&join=booked`], ['review', `${Q}&join=review`], ['offer', `${Q}&join=offer`], ['no', `${Q}&join=no`], ['owner', `${Q}&agency=active`], ['ended', `${Q}&agency=ended`], ['house', `${Q}&agency=house`], ['member', `${Q}&agency=member`]]
+// the leader's side: Recruiting, the applicant with an Ohvara account
+const LEAD = {
+  'r-card': async p => { await p.locator('[data-app="sr8"]').scrollIntoViewIfNeeded() },
+  'r-letin': async p => { await p.click('[data-app="sr8"] [data-let-in]'); await p.waitForTimeout(700); await p.locator('.t1210-stages .fx-ptab', { hasText: 'Joined' }).click(); await p.locator('[data-app="sr8"]').scrollIntoViewIfNeeded(); if (!/Let in/.test(await p.locator('[data-app="sr8"]').innerText())) throw new Error('not let in') },
+}
 const act = (p, k) => p.click(`[data-team-act="${k}"]`)
 const FLOW = {
   form: async p => { await act(p, 'apply') },
@@ -27,7 +32,7 @@ const FLOW = {
   full: async p => { await act(p, 'pick') },
 }
 const FQ = { form: Q, bare: `${Q}&join=bare`, calendar: `${Q}&join=pick`, times: `${Q}&join=pick`, done: `${Q}&join=pick`, accept: `${Q}&join=offer`, full: `${Q}&join=full` }
-const JOBS = [...CARDS.map(([n, q]) => [n, q, null]), ...Object.keys(FLOW).map(n => [`f-${n}`, FQ[n], FLOW[n]])]
+const JOBS = [...CARDS.map(([n, q]) => [n, q, null]), ...Object.keys(FLOW).map(n => [`f-${n}`, FQ[n], FLOW[n]]), ...Object.keys(LEAD).map(n => [n, 'stage', LEAD[n]])]
 const ALL = []
 for (const theme of ['light', 'dark']) for (const [sz, w, h] of [['desk', 1440, 900], ['phone', 390, 844]]) for (const [name, q, fn] of JOBS) {
   const tag = `${name}-${sz}-${theme}`
@@ -39,14 +44,15 @@ async function shot({ theme, w, h, q, fn, tag }) {
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(t => { try { localStorage.setItem('ohvara-theme', t) } catch { /* */ } }, theme)
   await page.route('https://mock.supabase.co/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('/auth/') ? '{}' : '[]' }))
-  await page.goto(`${base}/template/billing?${q}`, { waitUntil: 'networkidle' })
+  await page.goto(q === 'stage' ? `${base}/template/team?agency=house&tab=recruiting` : `${base}/template/billing?${q}`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(1100)
   try {
+    page.setDefaultTimeout(8000)
     if (fn) { await fn(page); await page.waitForTimeout(700) }
     const m = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.j32-card')]
       const s = document.querySelector('.tp-sheet')
-      const over = [...document.querySelectorAll('.j32-card *, .tp-sheet *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth > 0 && !['INPUT', 'TEXTAREA'].includes(e.tagName)).map(e => e.className || e.tagName).slice(0, 4)
+      const over = [...document.querySelectorAll('.j32-card *, .tp-sheet *, [data-app] *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth > 0 && !['INPUT', 'TEXTAREA'].includes(e.tagName)).map(e => e.className || e.tagName).slice(0, 4)
       return { cards: cards.map(c => `${c.dataset.product}:${c.dataset.state || ''}[${[...c.querySelectorAll('[data-team-act]')].map(b => b.innerText.trim()).join('|')}] ${Math.round(c.getBoundingClientRect().width)}x${Math.round(c.getBoundingClientRect().height)}`), sheet: s && `${s.querySelector('h2')?.innerText} ${Math.round(s.getBoundingClientRect().width)}x${Math.round(s.getBoundingClientRect().height)} b${s.querySelector('.tp-sheet-b').scrollHeight}`, sideways: document.scrollingElement.scrollWidth - innerWidth, over }
     })
     if (!fn) { await page.evaluate(() => document.querySelector('.j32-pair')?.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300) }

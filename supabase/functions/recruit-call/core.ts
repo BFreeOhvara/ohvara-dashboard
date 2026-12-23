@@ -23,6 +23,19 @@ export type Deps = {
   log: (m: string) => void
 }
 
+// Who may call it from a browser: the sites team-apply allows, and (P1232) the portal and the phone app.
+const ALLOWED = [
+  /^https:\/\/(www\.)?saintimperialgroup\.com$/,
+  /^https:\/\/saint-imperial\.vercel\.app$/,
+  /^https:\/\/saint-imperial-[\w-]+-ohvara\.vercel\.app$/,
+  /^https:\/\/(www\.)?ohvara\.com$/,
+  /^https:\/\/portal\.ohvara\.com$/,
+  /^https:\/\/ohvara-dashboard\.vercel\.app$/,
+  /^(ohvara|capacitor|https):\/\/localhost$/i,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+]
+export const originOk = (o: string) => ALLOWED.some(r => r.test(o))
+
 export const TOKEN_RE = /^[0-9a-f]{64}$/
 export const DEFAULT_TZ = 'America/Chicago'
 
@@ -66,7 +79,7 @@ function page(title: string, lines: string[], link: string | null, button: strin
   return `<!doctype html><html><body style="margin:0;background:#f6f1e7"><div style="max-width:520px;margin:0 auto;padding:36px 28px">
 <p style="margin:0 0 22px;font:600 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#8a6d2f">Saint Imperial Group</p>
 <h1 style="margin:0 0 18px;font:400 28px/1.2 Georgia,serif;color:#1d1a16">${esc(title)}</h1>${body}${btn}
-<p style="margin:28px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#7a7166">You're getting this because you applied on saintimperialgroup.com.</p></div></body></html>`
+<p style="margin:28px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#7a7166">You're getting this because you applied to join Saint Imperial Group.</p></div></body></html>`
 }
 
 export function confirmMail(c: Call, site: string, moved = false): Mail {

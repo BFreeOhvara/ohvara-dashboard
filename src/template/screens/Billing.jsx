@@ -530,7 +530,8 @@ export default function Billing() {
         )}
 
         {/* Team: on a team or running one = in colour with the team facts (P1120 team prices, P1131 agencies, P1159 money
-            lines). No team (solo, or a team they owned that's off) = grayed: Request to join our team, Start your own. */}
+            lines). No team (solo, or a team they owned that's off) = the two
+            separate cards (P1232): Join our team, Build your own team. */}
         {teamOn ? (
           <Banner k="team" tone="teal" icon={Users} title="Team" i={i++} on chip={<OnChip />}
             line={teamTab.show ? 'What your team costs you. Agents, invites and what you pay for are in the Team tab.' : team ? `Who pays for what: ${team} or you` : `You’re on ${teamName}`}

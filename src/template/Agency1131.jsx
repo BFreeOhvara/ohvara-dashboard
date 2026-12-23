@@ -121,7 +121,7 @@ export function TeamBilling() {
   const svcOpen = useServicingOpen()             // P1011: no paying for Servicing while it's Coming soon
   if (!a) return <p className="tp-sub">Loading…</p>
   const t = a.team
-  if (!t) return <Empty title="No team yet" sub="Start a team from Billing to get agency prices and pay for things for your agents." />
+  if (!t) return <Empty title="No team yet" sub="Tap Start your team on Build your own team in Billing to get agency prices and pay for things for your agents." />
   const run = async (key, fn, ok) => {
     setBusy(key)
     try { await fn(); await refresh(); note(real ? ok : `${ok}. Sample only`) } catch (e) { note(e.message) }

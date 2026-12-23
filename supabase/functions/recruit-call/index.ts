@@ -1,4 +1,4 @@
-// recruit-call — P1211. The applicant's recruitment call on saintimperialgroup.com: see the open times, book, move,
+// recruit-call — P1211. The applicant's recruitment call on saintimperialgroup.com and (P1232) the portal's Billing page: see the open times, book, move,
 // cancel (with the private link team-apply hands back), plus pg_cron's email sweep. No login.
 //
 // Deployed with verify_jwt OFF (a public page; the link is the key):
@@ -13,21 +13,13 @@
 // Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL's address, sent as "Saint Imperial Group"). SITE_URL (optional):
 // the site the reschedule link points at (default https://saintimperialgroup.com).
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, type Deps } from './core.ts'
+import { handle, originOk, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 
-// The same sites team-apply allows (the booking step runs on the site right after the application).
-const ALLOWED = [
-  /^https:\/\/(www\.)?saintimperialgroup\.com$/,
-  /^https:\/\/saint-imperial\.vercel\.app$/,
-  /^https:\/\/saint-imperial-[\w-]+-ohvara\.vercel\.app$/,
-  /^https:\/\/(www\.)?ohvara\.com$/,
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
-]
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && ALLOWED.some(r => r.test(origin)) ? origin : 'https://saintimperialgroup.com',
-  'Access-Control-Allow-Headers': 'content-type',
+  'Access-Control-Allow-Origin': origin && originOk(origin) ? origin : 'https://saintimperialgroup.com',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', // P1232: the portal's client sends all four
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
 })

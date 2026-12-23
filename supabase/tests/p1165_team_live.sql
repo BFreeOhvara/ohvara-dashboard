@@ -49,11 +49,12 @@ create function pg_temp.dee_alerts(t text) returns bigint language sql as $$
 $$;
 
 -- ── a. join requests: admins only ─────────────────────────────────────────────────────────────────────────────────────
-select pg_temp.as_user('a1165000-0000-4000-8000-00000000000c');
-select public.team_request_join();
-select pg_temp.as_owner();
+-- P1232: nobody can send a one-tap request anymore; one from before is still the admins' to answer.
+insert into public.agent_team_requests (agent_id, team_id) values ('a1165000-0000-4000-8000-00000000000c', public.agent_team_ours());
 select is(pg_temp.lee_alerts('team_join_request'), 0::bigint, 'a1 the Team Leader gets no join-request alert');
-select is(pg_temp.dee_alerts('team_join_request_admin'), 1::bigint, 'a2 the admin gets it');
+select pg_temp.as_user('a1165000-0000-4000-8000-00000000000c');
+select throws_ok('select public.team_request_join()', 'P0001', null, 'a2 a one-tap request says to apply instead');
+select pg_temp.as_owner();
 select is((select fires from public.notification_types where type = 'team_join_request'), false, 'a3 the leader alert type no longer fires');
 select pg_temp.as_user('a1165000-0000-4000-8000-00000000000a');
 select is(public.team_requests(), '[]'::jsonb, 'a4 the Team Leader''s request list is empty');

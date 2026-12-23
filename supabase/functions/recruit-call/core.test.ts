@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert'
-import { handle, ics, confirmMail, nudgeMail, whenText, zoneOk, type Deps, type Mail } from './core.ts'
+import { handle, ics, confirmMail, nudgeMail, originOk, whenText, zoneOk, type Deps, type Mail } from './core.ts'
 
 const T = 'a'.repeat(64)
 const mk = (over: Partial<Deps> = {}, rows: Record<string, unknown> = {}) => {
@@ -113,4 +113,13 @@ Deno.test('sweep: canceled because they already met: one email, no link to pick 
   const down = mk({ isCron: async () => true, send: async () => false }, { recruit_call_mail_take: { data: [], error: null }, recruit_call_mail_cancels: met })
   await handle(down.deps, { action: 'sweep' }, null)
   assertEquals(down.calls.at(-1), ['recruit_call_mail_mark', { p_id: 'c9', p_kind: 'met', p_sent: false }])
+})
+
+Deno.test('P1232: the portal and the phone app may book; strangers may not', () => {
+  for (const o of ['https://portal.ohvara.com', 'https://ohvara-dashboard.vercel.app', 'https://localhost', 'capacitor://localhost', 'ohvara://localhost', 'https://saintimperialgroup.com', 'http://localhost:5173']) {
+    if (!originOk(o)) throw new Error(`refused ${o}`)
+  }
+  for (const o of ['https://evil.com', 'https://portal.ohvara.com.evil.com', 'http://portal.ohvara.com', 'https://xportal.ohvara.com', 'https://localhost.evil.com', 'null']) {
+    if (originOk(o)) throw new Error(`allowed ${o}`)
+  }
 })

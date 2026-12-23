@@ -5,7 +5,7 @@ import { teamApi } from '../lib/team1120'
 
 export const TEAM = teamApi(supabase)
 
-// P1232: Join our team (migration 364). Booking, moving and canceling go through recruit-call, the same as the site
+// P1232: Join our team (migration 365). Booking, moving and canceling go through recruit-call, the same as the site
 // (it emails the confirmation), with the private link of their own application.
 const rpc = async (fn, args) => {
   const { data, error } = await supabase.rpc(fn, args)

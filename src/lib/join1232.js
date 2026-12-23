@@ -1,7 +1,7 @@
 // P1232 (Brayden, Dec 22) — "Join our team" and "Build your own team" are two separate things. Joining = a short
 // application in the portal + the same 15-minute call as saintimperialgroup.com (P1211 / P1216). Pure helpers only:
 // template/Join1232.jsx, template/teamJoin1180.jsx and the unit tests share them.
-import { US_STATES } from './usStates'
+import { US_STATES } from './usStates.js'
 
 // ── The application ───────────────────────────────────────────────────────────────────────────────────────────
 export const YEARS = [

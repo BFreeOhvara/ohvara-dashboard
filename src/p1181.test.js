@@ -1,13 +1,10 @@
 // P1181 — Leads tabs build-out (wider Dialer, centred empties, Hot leads & live transfers rebuilt) and the Billing
-// touch-ups (equal button pairs, no bare usage bars, team savings from the price book, the card line).
+// touch-ups (equal button pairs, no bare usage bars, the card line).
 // Run: node --test src/p1181.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { hoursWords, transfersToday, soldThisWeek, weekStart, hotList } from './template/hotList1181.js'
-import { teamSavings } from './lib/team1120.js'
-import { TEAM_PRICES, BOOK } from './lib/priceBook.js'
-import { DIALER_DEFAULTS } from './lib/dialer.js'
 import { cardWords } from './template/billing917.js'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
@@ -63,19 +60,6 @@ test('one hot list: ringing first, then newest; replies and live transfers toget
   assert.deepEqual(hotList([], []), [])
 })
 
-test('team savings come from the price book', () => {
-  const team = { ...TEAM_PRICES, dialer_cents: DIALER_DEFAULTS.team_cents }
-  const pub = { dialer_cents: DIALER_DEFAULTS.public_cents, leads_monthly_cents: BOOK.tiers[0].monthly_cents, setup_fee_cents: BOOK.setup.fee_cents, servicing_cents: BOOK.servicing_only_cents }
-  const s = Object.fromEntries(teamSavings(team, pub).map(x => [x.key, x]))
-  assert.deepEqual([s.dialer.now, s.dialer.was, s.dialer.note], ['$109/week', '$149', 'save $40 a week'])
-  assert.deepEqual([s.fresh.now, s.fresh.was, s.fresh.note], ['$499/mo', '$699', 'no setup fee'])
-  assert.deepEqual([s.serv.now, s.serv.was], ['$399 flat', '$499'])
-  assert.equal(s.fee.label, 'No team fee')
-  // No price typed into the banner.
-  const src = read('./template/teamJoin1180.jsx')
-  assert.ok(!/\$109|\$149|\$499|\$699|\$399/.test(src))
-})
-
 test('the card line says what we know', () => {
   assert.deepEqual(cardWords({ onFile: true, brand: 'visa', last4: '4242' }), { known: true, label: 'Visa ••4242' })
   assert.deepEqual(cardWords({ onFile: true, label: 'Mastercard ending 1881' }), { known: true, label: 'Mastercard ••1881' })
@@ -91,10 +75,10 @@ test('wired: Leads tabs, Billing pairs, no bare usage bars', () => {
   assert.match(read('./template/Dialer.jsx'), /has-cell-card/)
   const css = read('./template/p1181.css')
   assert.match(css, /\.lc-dialer > \.dl-page \{ max-width: none/)
-  const bill = read('./template/screens/Billing.jsx'), abill = read('./template/m/ABilling.jsx'), join = read('./template/teamJoin1180.jsx')
+  const bill = read('./template/screens/Billing.jsx'), abill = read('./template/m/ABilling.jsx'), join = read('./template/TeamCards1232.jsx')
   assert.ok((bill.match(/<Pair>/g) || []).length >= 2)
   assert.match(abill, /<Pair block>/)
-  assert.match(join, /<Pair>/)
+  assert.match(join, /<Pair /)
   assert.ok(!/<Meter value=\{du\.pct\}/.test(bill), 'the Weekly card has no bare hours bar')
   assert.match(bill, /cw\.known \? 'Change' : 'Add card'/)
   assert.match(abill, /cw\.known \? 'Change' : 'Add card'/)

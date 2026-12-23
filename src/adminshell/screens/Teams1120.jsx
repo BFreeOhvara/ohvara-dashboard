@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Crown, UserMinus, Check, X } from 'lucide-react'
+import { RotateCcw, Crown, UserMinus } from 'lucide-react'
 import { TEAM as api } from '../../hooks/teamReal'
-import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord, ago } from '../../lib/team1120'
+import { money, perMin, shownPhone, rate, answerRate, REG_LAYERS, regTone, regWord } from '../../lib/team1120'
 import { useAdmSource } from '../data'
 import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from '../../template/kit'
 import { MAIN_NAME } from '../split1145'
@@ -23,46 +23,24 @@ const PRICE_FIELDS = [
   ['setup_fee_cents', 'Setup fee (0 = waived)'], ['servicing_cents', 'Servicing, a month'], ['servicing_step_cents', 'Servicing, each extra 100 clients (only with a cap)'],
 ]
 
-// P1155: agents asking to join our team. The Team Leader sees them on his Team page; any admin can approve or decline
-// them here too (approve = on the team, team prices from the next bill). Real data only; nothing shows with none open.
+// P1164 / P1232: everyone with an open application to join our team, from saintimperialgroup.com or their Ohvara account
+// (the one-tap request is gone). Every Team Leader sees them in Recruiting; an admin can answer here too. Real data only.
 export function JoinRequests() {
   const src = useAdmSource()
-  const note = useNote()
-  const [rows, setRows] = useState(null)
-  const [apps, setApps] = useState(0) // P1164: open Saint Imperial page applications
-  const [busy, setBusy] = useState(false)
-  const load = useCallback(() => api.adminRequests().then(setRows, () => setRows([])), [])
-  useEffect(() => {
-    if (src !== 'real') return undefined
-    let alive = true
-    api.adminRequests().then(r => { if (alive) setRows(r) }, () => { if (alive) setRows([]) })
-    api.applications().then(r => { if (alive) setApps(r?.length || 0) }, () => {})
-    return () => { alive = false }
-  }, [src])
-  if (src !== 'real' || (!rows?.length && !apps)) return null
-  const decide = async (r, ok) => {
-    setBusy(true)
-    try { await api.adminDecide(r.id, ok); note(ok ? `${r.name} is on ${r.team}` : `${r.name}'s request declined`) } catch (e) { note(e.message) }
-    await load()
-    setBusy(false)
-  }
+  const [apps, setApps] = useState(0)
+  const load = useCallback(() => api.applications().then(r => setApps(r?.length || 0), () => {}), [])
+  useEffect(() => { if (src === 'real') load() }, [src, load])
+  if (src !== 'real' || !apps) return null
   return (
     <section className="fx-tile adm-group adm-joinreq" aria-labelledby="adm-joinreq-h" data-join-requests>
-      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Join requests</h2><p>Agents and applicants asking to join our team</p></span><Chip tone="warn">{(rows?.length || 0) + apps}</Chip></header>
-      <ul className="tp-list">{(rows || []).map(r => (
-        <li key={r.id} className="fx-mrow">
-          <span className="tp-grow"><b>{r.name}</b><small>{r.email} · asked to join {r.team} · {ago(r.at)}</small></span>
-          <button type="button" className="tp-primary sm fx-accent" disabled={busy} onClick={() => decide(r, true)}><Check size={15} aria-hidden="true" />Approve</button>
-          <button type="button" className="tp-btn ov-ghost sm" disabled={busy} onClick={() => decide(r, false)}><X size={15} aria-hidden="true" />Decline</button>
-        </li>
-      ))}</ul>
-      <Applications api={api} admin onDecided={() => api.applications().then(r => setApps(r?.length || 0), () => {})} />
+      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Applications to join us</h2><p>From saintimperialgroup.com and Ohvara accounts. Our Team Leaders see them in Recruiting</p></span><Chip tone="warn">{apps}</Chip></header>
+      <Applications api={api} admin onDecided={load} />
     </section>
   )
 }
 
 // P1210: Brayden sees what our Team Leaders see: the WhatsApp team (everyone posting deals, account or not, and who
-// still needs a name) and Recruiting (applications from saintimperialgroup.com, stages, who's handling it).
+// still needs a name) and Recruiting (applications from saintimperialgroup.com and Ohvara accounts, stages, who's handling it).
 // P1211: the admin sees the calls (and which are unclaimed) but doesn't take them: leaders decide.
 const ADMIN_SAMPLE_CALLS = { ...SAMPLE_RECRUIT_API, async recruitCalls() { return { ...(await SAMPLE_RECRUIT_API.recruitCalls()), me: 'admin', admin: true, leader: false } } }
 export function OurTeamTracking() {

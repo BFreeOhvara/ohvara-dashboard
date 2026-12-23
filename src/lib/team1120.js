@@ -64,7 +64,6 @@ export const teamApi = db => ({
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
   mine: () => rpc(db, 'my_team'),
-  requestJoin: teamId => rpc(db, 'team_request_join', teamId ? { p_team: teamId } : {}),
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
   decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
@@ -91,6 +90,8 @@ export const teamApi = db => ({
   inviteCancel: id => rpc(db, 'team_invite_cancel', { p_invite: id }),
   // P1210: the Recruiting tab (applications from saintimperialgroup.com) and the WhatsApp team roster (migration 350).
   recruits: () => rpc(db, 'team_recruits'),
+  // P1232: they already have an Ohvara account → an offer they accept in Billing, not an emailed invite (migration 365).
+  recruitOffer: id => rpc(db, 'team_recruit_offer', { p_id: id }),
   // P1211: recruitment calls (migration 351): the leaders' calendar layer, Accept, Request to take it, Accept / Deny,
   // How did it go, and each leader's recruiting hours.
   recruitCalls: (from = null, to = null) => rpc(db, 'recruit_calls', { p_from: from, p_to: to }),
@@ -198,23 +199,6 @@ export function priceRows(team, pub) {
     { key: 'fresh', label: 'Fresh leads', team: `${money(team.leads_monthly_cents)} a month`, pub: `${money(pub.leads_monthly_cents)} a month` },
     { key: 'setup', label: 'Setup', team: team.setup_fee_cents ? money(team.setup_fee_cents) : 'Waived', pub: money(pub.setup_fee_cents) },
     { key: 'serv', label: 'Servicing', team: `${money(team.servicing_cents)} a month${cap ? ` up to ${cap} clients` : ', no client cap'}`, pub: `${money(pub.servicing_cents)} up to 100 clients` },
-  ]
-}
-
-// P1181 (Brayden, Dec 14) — why join our team, for the grayed Team banner on Billing: what each product costs on our
-// team next to the public price, from the price book (team = our team's prices, pub = the public ones; never typed in).
-// Each item: { key, label, now, was (struck, or null), note }. The last item is the team fee (none for our team).
-export function teamSavings(team, pub) {
-  if (!team || !pub) return []
-  const off = (t, p) => (p != null && t != null && t < p ? money(p) : null)
-  const dT = team.dialer_cents, dP = pub.dialer_cents
-  const cap = team.servicing_cap_clients
-  return [
-    { key: 'dialer', label: 'Dialer + Text', now: `${money(dT)}/week`, was: off(dT, dP), note: dP > dT ? `save ${money(dP - dT)} a week` : '' },
-    { key: 'fresh', label: 'Fresh leads', now: `${money(team.leads_monthly_cents)}/mo`, was: off(team.leads_monthly_cents, pub.leads_monthly_cents),
-      note: !team.setup_fee_cents && pub.setup_fee_cents ? 'no setup fee' : '' },
-    { key: 'serv', label: 'Servicing', now: `${money(team.servicing_cents)}${cap ? ` up to ${cap} clients` : ' flat'}`, was: off(team.servicing_cents, pub.servicing_cents), note: '' },
-    { key: 'fee', label: 'No team fee', now: '', was: null, note: '' },
   ]
 }
 

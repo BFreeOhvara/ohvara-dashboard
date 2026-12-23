@@ -88,7 +88,7 @@ export function useBuildTeam({ canPay = true } = {}) {
   }
   const pending = t?.status === 'pending'
   const card = {
-    k: 'build', tone: 'blue', phoneTone: 'sky', icon: Building2, title: 'Build your own team', price: money(price), per: '/month',
+    k: 'build', tone: 'blue', phoneTone: 'sky', icon: Building2, title: 'Build your own team', price: money(price), per: ' a month',
     chip: t ? [pending ? 'warn' : 'mute', `${t.name} · ${pending ? 'Payment pending' : 'Off'}`] : null,
     who: locked ? `${t.name} is turned off. Message Support about it.` : t ? 'Your team is off. Turn it back on any time.' : 'You run your own agents.',
     gets: ['Your own Team page: invite agents, see their numbers, listen in on calls', `Agency prices for you and your agents: Dialer + Text ${wk(a?.prices?.dialer_cents ?? AGENCY_PRICES.dialer_cents)} a week`, 'Pay for things for your agents if you want to'],
