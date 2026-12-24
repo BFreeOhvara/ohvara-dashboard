@@ -17,7 +17,7 @@ export const MAILS = {
   nudge: () => ['Checking in', ['I haven’t seen you in a couple of days. Is something in the way? Tell me and we’ll sort it out.', LINK]],
   day1: (p, r) => ['Here’s the plan', [`You have ${r.course_days} days to finish 12 chapters and book your state test. One chapter a day gets you there.`, `The team rule: your test is booked by the end of week 2, or you could lose your spot. If something is in the way, tell me early.`]],
   quiet: p => ['How did today go?', [`Did you get to chapter ${currentChapter(p.course)?.n || 1} today? One tap is all I need, even if the answer is not yet.`, LINK]],
-  cutoff4: (p, r) => ['4 days left to book your test', [`You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r)}`, 'Test dates fill up, so look at them now.']],
+  cutoff4: (p, r) => ['4 days left to book your test', [chaptersDone(p.course) >= CHAPTERS ? paceLine(p, r) : `You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r)}`, 'Test dates fill up, so look at them now.']],
   cutoff1: () => ['Book your test by tomorrow', ['Tomorrow is the end of week 2. If you can’t get a date, tell me today and say why.']],
   exam3: p => ['Your test is in 3 days', [`${dayTime(testAt(p))}. Take the practice exams until you pass them easily.`, 'Check that the name on your ID matches your booking.']],
   exam1: p => [`Tomorrow at ${time(testAt(p))}: your test`, [`What to bring: ${bringList(p.st).join('. ')}.`, 'Get some sleep. You’ve done the work.']],
