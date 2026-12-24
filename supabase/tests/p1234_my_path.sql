@@ -226,6 +226,22 @@ select public.team_people_merge(pg_temp.p('Sidney Silent'), pg_temp.p('Sid Silen
 select is(pg_temp.v('Sid Silent') -> 'me' ->> 'name', 'Sidney Silent', 'j two records joined: the link still works');
 update public.team_path set expires_at = now() - interval '1 minute' where person_id = pg_temp.p('Sidney Silent');
 select is(pg_temp.e('Sid Silent', '{"chapters":2}'), 'This link doesn''t work anymore. Ask your leader for a new one.', 'j too old');
+-- k: exactly what a leader's screen is sent at each stage. src/panel1234.test.js reads these same four answers from
+-- this file and opens the person's page with them, so a stage the screen can't show fails there.
+insert into public.team_people (team_id, name, step, email) select pg_temp.t(), n, 'studying', 'k@example.invalid' from unnest(array['Kay Sent', 'Kay Opened', 'Kay Agreed', 'Kay Expired']) n;
+select pg_temp.tess();
+select public.team_path_make(pg_temp.p(n), 'k@example.invalid') from unnest(array['Kay Sent', 'Kay Opened', 'Kay Agreed', 'Kay Expired']) n;
+select pg_temp.as_owner();
+select public.my_path_view(token) from public.team_path where person_id in (pg_temp.p('Kay Opened'), pg_temp.p('Kay Agreed'));
+select public.my_path_save(token, jsonb_build_object('info', pg_temp.info('{}'), 'agree', true)) from public.team_path where person_id = pg_temp.p('Kay Agreed');
+update public.team_path w set token = md5(p.name) || md5(p.name), made_at = '2026-12-23 21:00+00', sent_at = '2026-12-23 21:00+00', opened_at = case when opened_at is not null then '2026-12-23 22:00+00'::timestamptz end,
+       agreed_at = case when agreed_at is not null then '2026-12-23 22:10+00'::timestamptz end, expires_at = case when p.name = 'Kay Expired' then now() - interval '1 minute' else expires_at end
+  from public.team_people p where p.id = w.person_id and p.name like 'Kay %';
+create function pg_temp.shape(n text) returns jsonb language sql as $$ select public.team_paths_json(pg_temp.t()) -> pg_temp.p(n)::text $$;
+select is(pg_temp.shape('Kay Sent'), '{"course": null, "said": null, "agreed_at": null, "info": null, "path_link": {"sent_at": "2026-12-23T21:00:00+00:00", "opened_at": null, "email": "k@example.invalid", "token": "5bba2c384c728e448d3fa11fc6dd06e25bba2c384c728e448d3fa11fc6dd06e2", "reminders": true}, "files": []}'::jsonb, 'k just sent'); -- shape:sent
+select is(pg_temp.shape('Kay Opened'), '{"course": null, "said": null, "agreed_at": null, "info": null, "path_link": {"sent_at": "2026-12-23T21:00:00+00:00", "opened_at": "2026-12-23T22:00:00+00:00", "email": "k@example.invalid", "token": "4857d6fab58e9f22ae8d2590485c63494857d6fab58e9f22ae8d2590485c6349", "reminders": true}, "files": []}'::jsonb, 'k opened'); -- shape:opened
+select is(pg_temp.shape('Kay Agreed'), '{"course": null, "said": null, "agreed_at": "2026-12-23T22:10:00+00:00", "info": {"first":"Marcus","last":"Reed","email":"marcus.vtr@example.com","phone":"(512) 555-0142","street":"","city":"","zip":"","state":"Texas","npn":"","past":"","start":""}, "path_link": {"sent_at": "2026-12-23T21:00:00+00:00", "opened_at": "2026-12-23T22:00:00+00:00", "email": "k@example.invalid", "token": "e93eb4d1a09083e5599c32c89da09b70e93eb4d1a09083e5599c32c89da09b70", "reminders": true}, "files": []}'::jsonb, 'k agreed'); -- shape:agreed
+select is(pg_temp.shape('Kay Expired'), '{"course": null, "said": null, "agreed_at": null, "info": null, "path_link": {"sent_at": "2026-12-23T21:00:00+00:00", "opened_at": null, "email": "k@example.invalid", "token": null, "reminders": true}, "files": []}'::jsonb, 'k ran out'); -- shape:expired
 update public.team_tracker_settings set paths_on = false;
 select is(pg_temp.e('Fay Second', '{"done":"eo"}'), 'This link doesn''t work anymore. Ask your leader for a new one.', 'j switched off for the team');
 select * from finish();

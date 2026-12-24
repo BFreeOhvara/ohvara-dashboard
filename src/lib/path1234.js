@@ -279,7 +279,8 @@ export const splitName = n => { const [first = '', ...rest] = String(n || '').tr
 export const NEVER = ['Social Security number', 'birth date', 'bank details', 'license photos', 'passwords']
 // The leader's Eterna invite, in the order its form asks. from: 'recruit' | 'leader'
 export const ETERNA_ORDER = [['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['npn', 'NPN'], ['state', 'State'], ['upline', 'Upline', 'leader'], ['program', 'Program', 'leader'], ['referral', 'Referral', 'leader'], ['debt', 'Carrier debt', 'leader'], ['concerns', 'Concerns', 'leader']]
-export const eternaRows = (info = {}, mine = {}) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)[k] || '' }))
+// info is null from the server until they agree to share it.
+export const eternaRows = (info, mine) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)?.[k] || '' }))
 
 // Quincy's message for the VTR group, exactly as he wrote it.
 export function completeMessage({ name, states = [], npn, surelc }) {

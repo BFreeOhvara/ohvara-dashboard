@@ -20,6 +20,7 @@ import { carWord } from '../lib/athena1224.js'
 import AthenaAdmin from './AthenaAdmin1224'
 import { VIEWS, viewSteps, splitRows, licensingOf, licensedOf } from '../lib/team1230'
 import { BottomSheet } from './m/AppKit'
+import { Part } from './Part1234'
 import { ChapterCell, CourseSection, GroupStuck, TheirPath, XcelSheet } from './Chapters1234'
 import { dayOfCourse, examLink, pathRules, printsLink, stateCode } from '../lib/path1234.js'
 import './team1230.css'
@@ -150,7 +151,7 @@ export default function Tracker({ tr, real = false, phone = false, admin = false
         <ul className="t30t-menu">{tools.map(([k, label, Icon]) => <li key={k}><button type="button" onClick={() => { setMenu(false); setSheet(k) }}><Icon size={19} aria-hidden="true" />{label}</button></li>)}</ul>
       </BottomSheet>}
 
-      <Person p={open} asks={asks} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} api={tr.api?.path} run={run} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />
+      <Part name="person" of={open} failed={again => <Drawer open={!!open} onClose={() => setOpenId(null)} title={open?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person p={open} asks={asks} from={open ? ll.link?.sources?.[open.id] : null} d={d} rules={rules} busy={busy} api={tr.api?.path} run={run} onClose={() => setOpenId(null)} change={(c, done) => run(() => tr.api.change(open.id, c), done)} />}</Part>
       {!admin && <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={() => setSheet(null)} onAdd={() => setSheet('add')} />}
       <Training open={sheet === 'training'} rows={tr.rows} busy={busy} onClose={() => setSheet(null)} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={split.new} plan={tr.api.xcel} onClose={() => setSheet(null)} />}
@@ -220,18 +221,20 @@ function Person({ p, asks, from, d, rules, busy, api, run, onClose, change }) {
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'no_show' }, `${first} is back at Studying`)}>Didn’t show</button>
   </> : to ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
 
+  const part = (name, draw) => <Part name={name} of={p}>{draw}</Part> // one that fails says so in its own place
+
   return (
     <Drawer open={!!p} onClose={onClose} title={p.name} sub={`${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}${from ? ` · ${from}` : ''}`} footer={foot}>
       <div className="t23-p" data-tracker-person={p.id}>
-        <PersonAsks t={asks} id={p.id} name={first} />
+        {part('questions', () => <PersonAsks t={asks} id={p.id} name={first} />)}
         <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>
         {tel ? <div className="t23-reach">
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div> : null}
 
-        {p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />}
-        <section className="t23-sec" aria-labelledby="t23-needs">
+        {part('course', () => p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)}
+        {part('what they need next', () => <section className="t23-sec" aria-labelledby="t23-needs">
           {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
           <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
           {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api && d.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
@@ -251,15 +254,15 @@ function Person({ p, asks, from, d, rules, busy, api, run, onClose, change }) {
           {more === 'done' && <ul className="t23-small">{list.done.map(i => <li key={i.key}><Check size={13} aria-hidden="true" /><span className="tp-grow">{i.label}</span>
             <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
             {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
-        </section>
+        </section>)}
 
-        {api && d.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} api={api} run={run} busy={busy} />}
-        <section className="t23-sec" aria-label="Path">
+        {part('their own page', () => api && d.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} api={api} run={run} busy={busy} />)}
+        {part('steps', () => <section className="t23-sec" aria-label="Path">
           <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
           <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
-        </section>
+        </section>)}
 
-        {(p.sales || p.stats || p.step === 'selling') && <section className="t23-sec" aria-labelledby="t23-sales"><h3 id="t23-sales">Sales</h3>
+        {part('sales', () => (p.sales || p.stats || p.step === 'selling') && <section className="t23-sec" aria-labelledby="t23-sales"><h3 id="t23-sales">Sales</h3>
           <dl className="t23-kpis">
             <div><dt>This week</dt><dd className="tp-money">{ap(p.sales?.week?.ap)}</dd><small>{p.sales?.week?.deals || 0} deals</small></div>
             <div><dt>This month</dt><dd className="tp-money">{ap(p.sales?.month?.ap)}</dd><small>{p.sales?.month?.deals || 0} deals</small></div>
@@ -267,31 +270,31 @@ function Person({ p, asks, from, d, rules, busy, api, run, onClose, change }) {
             <div><dt>Still active at 3 months</dt><dd className="tm-mono">{p.stats?.m3 != null ? `${p.stats.m3}%` : '—'}</dd><small>{p.stats?.m3 != null ? 'Policies kept' : 'No data yet'}</small></div>
           </dl>
           {p.stats && d.imports?.agent360?.at && <p className="t23-src">Close rate and 3 months: Eterna, {shortDate(d.imports.agent360.at)}</p>}
-        </section>}
+        </section>)}
 
-        {(p.carriers || []).length > 0 && <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
+        {part('carriers', () => (p.carriers || []).length > 0 && <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
           <ul className="t23-cars">
             {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
             {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}
             {turned.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><Chip tone="rose">Rejected</Chip></li>)}
-          </ul></section>}
+          </ul></section>)}
 
-        <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
+        {part('who’s handling them', () => <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
             onChange={id => { if (id !== (p.handler || '')) { const l = d.leaders.find(x => x.id === id); change({ handler: id || null, handler_name: l?.name || null }, l ? `${firstOf(l.name)} is handling ${first}` : `Nobody handling ${first}`) } }}
             options={[{ value: '', label: 'Nobody yet' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name }))]} />
           <Select label={`Next check on ${p.name}`} value={p.check_at || ''} disabled={busy} search={false} onChange={v => v !== (p.check_at || '') && change({ check_at: v || null }, v ? `Check on ${first} ${dayDate(v)}` : 'No check date')}
             options={[{ value: '', label: 'No check date' }, ...(p.check_at && !CHECK_DAYS.some(x => x.value === p.check_at) ? [{ value: p.check_at, label: `Check ${dayDate(p.check_at)}` }] : []), ...CHECK_DAYS]} />
           <p className="t23-conf">{p.confirmed_at ? `Last confirmed by ${firstOf(p.confirmed_by)}, ${ago(p.confirmed_at).toLowerCase()}` : 'Nobody has confirmed this yet'}
-            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')}>Still true</button></p></section>
+            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')}>Still true</button></p></section>)}
 
-        <section className="t23-sec" aria-labelledby="t23-notes"><h3 id="t23-notes">Notes</h3>
+        {part('notes', () => <section className="t23-sec" aria-labelledby="t23-notes"><h3 id="t23-notes">Notes</h3>
           <form className="t23-note" onSubmit={async e => { e.preventDefault(); if (note.trim() && await change({ note: note.trim() }, 'Note saved')) setNote('') }}>
             <StickyNote size={14} aria-hidden="true" /><input className="tp-input" placeholder="Add a note" aria-label={`Add a note about ${p.name}`} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} />
             <button type="submit" className="fx-pillbtn" disabled={!note.trim() || busy}>Save</button></form>
           {p.log?.length > 0 && <details className="t23-log"><summary><History size={12} aria-hidden="true" />History ({p.log.length})</summary>
             <ol>{p.log.map((g, i) => <li key={i}><span className="tp-grow">{g.text}</span><small>{firstOf(g.by)}, {ago(g.at).toLowerCase()}</small></li>)}</ol></details>}
-        </section>
+        </section>)}
 
         <LeftTeam key={p.id} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the Tracker`)) onClose() }} />
       </div>

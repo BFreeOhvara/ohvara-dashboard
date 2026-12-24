@@ -60,6 +60,7 @@ export function TheirPath({ p, me, api, run, busy }) {
   const l = p.path_link
   const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); note(said) } catch { note('Couldn’t copy. Try again.') } }
   const known = l?.email || p.email || p.info?.email || ''
+  const dead = !!l && !l.token // the link ran out: the server sends no link, and sending again makes a new one
   const send = async (to, replace) => {
     let r
     const ok = await run(async () => { r = await api.send(p.id, { email: to || null, replace: !!replace }) })
@@ -72,18 +73,20 @@ export function TheirPath({ p, me, api, run, busy }) {
   const rows = eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
   return (
     <section className="t23-sec c34" aria-labelledby="c34-p" data-their-path={l ? 'sent' : 'new'}>
-      <h3 id="c34-p">{first}’s own page{l && <small>{l.opened_at ? `Opened ${dayDate(l.opened_at)}` : `Sent ${dayDate(l.sent_at)}, not opened yet`}</small>}</h3>
+      <h3 id="c34-p">{first}’s own page{l && <small>{dead ? 'The link ran out' : l.opened_at ? `Opened ${dayDate(l.opened_at)}` : `Sent ${dayDate(l.sent_at)}, not opened yet`}</small>}</h3>
       {!l && <p className="c34-line">It shows {first} the next step and the countdown, and emails reminders.</p>}
+      {dead && <p className="c34-line" data-path-dead>Email it again and {first} gets a new link.</p>}
       <div className="c34-acts">{l ? <>
         {l.token && <button type="button" className="fx-pillbtn" onClick={() => copy(pathUrl(l.token), 'Link copied')}><Link2 size={14} aria-hidden="true" />Copy link</button>}
         <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => (known ? send(known) : setEmail(''))} data-path-again><Mail size={14} aria-hidden="true" />Email it again</button>
-        <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => setSure(true)} data-path-replace><RotateCcw size={14} aria-hidden="true" />Replace link</button></>
-        : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => (known ? send(known) : setEmail(''))} data-path-send><Mail size={16} aria-hidden="true" />Send {first}’s page</button>}</div>
-      {email == null && !sure && <p className="c34-line">{known ? <>Goes to {known}. <button type="button" className="t23-undo c34-chg" onClick={() => setEmail(known)}>Change</button></> : `We’ll ask for ${first}’s email.`}{l && l.reminders === false && ` ${first} turned reminders off.`}</p>}
+        {!dead && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => setSure(true)} data-path-replace><RotateCcw size={14} aria-hidden="true" />Replace link</button>}</>
+        // the first send always stops at the email box: the saved address may be old or made up
+        : email == null && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => setEmail(known)} data-path-send><Mail size={16} aria-hidden="true" />Send {first}’s page</button>}</div>
+      {email == null && !sure && <p className="c34-line">{!l ? 'You’ll check their email first.' : known ? <>Goes to {known}. <button type="button" className="t23-undo c34-chg" onClick={() => setEmail(known)}>Change</button></> : `We’ll ask for ${first}’s email.`}{l && l.reminders === false && ` ${first} turned reminders off.`}</p>}
       {sure && <div className="c34-ask" role="group" aria-label="Replace the link"><p className="c34-line">The old link stops working and a new one is emailed to {known || first}.</p>
         <div className="c34-acts"><button type="button" className="fx-pillbtn" disabled={busy} onClick={() => (known ? send(known, true) : setEmail(''))} data-path-replace-yes>Replace it</button><button type="button" className="fx-pillbtn" onClick={() => setSure(false)}>Keep the link</button></div></div>}
       {email != null && <form className="c34-ask" onSubmit={e => { e.preventDefault(); if (good) send(email.trim(), sure) }}>
-        <Field label={`${first}’s email`}><input className="tp-input" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} data-path-email /></Field>
+        <Field label={l ? `${first}’s email` : `Is this ${first}’s email?`}><input className="tp-input" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} data-path-email /></Field>
         <div className="c34-acts"><button type="submit" className="fx-pillbtn" disabled={!good || busy}>Send</button><button type="button" className="fx-pillbtn" onClick={() => setEmail(null)}>Cancel</button></div></form>}
       {p.files?.length > 0 && <ul className="c34-copy" data-path-files>{p.files.map(f => <li key={f.id}><span><b>{f.kind}</b><small>Added {dayDate(f.at)}</small></span>
         <button type="button" disabled={busy} onClick={() => openFile(f)} aria-label={`Download ${first}’s ${f.kind}`}><Download size={16} aria-hidden="true" /></button></li>)}</ul>}
