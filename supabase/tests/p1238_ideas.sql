@@ -104,6 +104,21 @@ select throws_ok($$ select public.idea_add('f1238000-0000-4000-8000-00000000000e
 select public.idea_add('f1238000-0000-4000-8000-00000000000a', (select id from v where k = 'i'), 'Once, up to the night before');
 select is((select x -> 'added' -> 0 ->> 'asked' from jsonb_array_elements(public.raven_ideas() -> 'ideas') x where x ->> 'id' = (select id::text from v where k = 'i')), 'Can they move it once it is booked?', 'f6 Raven gets the question with its answer');
 
+-- the review's cases (Dec 24): nothing said late is lost, and Undo never reaches back past a read
+insert into v select 'late', (public.idea_add('f1238000-0000-4000-8000-00000000000b', (select id from v where k = 'i'), 'Only for Texas') ->> 'note')::uuid;
+select throws_ok($$ select public.raven_idea_set((select id from v where k = 'i'), 'queued', '1300') $$, '55000', null, 'f7 something was said since the read: read again first');
+select ok(public.raven_ideas()::text ~ 'Only for Texas', 'f8 and it is there');
+select pg_temp.as_user('f1238000-0000-4000-8000-00000000000b');
+select throws_ok($$ select public.idea_add_undo((select id from v where k = 'late')) $$, 'P0001', null, 'f9 no Undo once it was read');
+select pg_temp.as_owner();
+select public.raven_idea_set((select id from v where k = 'i'), 'question', null, null, 'And who can cancel it?');
+insert into v select 'q1', id from public.idea_notes where asked like 'Can they move%';
+select public.idea_add('f1238000-0000-4000-8000-00000000000a', (select id from v where k = 'i'), 'Any leader');
+select pg_temp.as_user('f1238000-0000-4000-8000-00000000000a');
+select throws_ok($$ select public.idea_add_undo((select id from v where k = 'q1')) $$, 'P0001', null, 'f10 an old answer can’t be taken back after the next question');
+select pg_temp.as_owner();
+select public.raven_ideas();
+
 -- g. built, live, not now
 select lives_ok($$ select public.raven_idea_set((select id from v where k = 'i'), 'queued', 'P1300') $$, 'g1 queued');
 select is(public.ideas_for('f1238000-0000-4000-8000-00000000000a') -> 0 ->> 'status', 'queued', 'g2 Being built');
@@ -121,6 +136,8 @@ select is((select short from public.ideas where id = (select id from v where k =
 insert into v select 'w', public.idea_save('f1238000-0000-4000-8000-00000000000a', '{"title":"Waits","short":"Waits."}');
 select is(public.ideas_waiting(), 0, 'h1 not yet');
 update public.ideas set created_at = now() - interval '4 days' where id = (select id from v where k = 'w');
+select is(public.ideas_waiting(), 0, 'h1b an old idea with a fresh answer isn’t late');
+update public.ideas set changed_at = now() - interval '4 days' where id = (select id from v where k = 'w');
 select is(public.ideas_waiting(), 1, 'h2 one note');
 select is(public.ideas_waiting(), 0, 'h3 and only one');
 insert into v select 'b', public.idea_bug('f1238000-0000-4000-8000-00000000000a', 'Book the exam opens the wrong site', '/agent/team');
@@ -135,5 +152,17 @@ select pg_temp.as_owner();
 update public.athena_people set is_on = false where agent_id = 'f1238000-0000-4000-8000-00000000000a';
 select is(public.ideas_for('f1238000-0000-4000-8000-00000000000a'), null, 'i1 Athena off: no ideas');
 select is(public.idea_asker((select id from v where k = 'i')), 'f1238000-0000-4000-8000-00000000000b'::uuid, 'i2 a question goes to the next leader on it');
+-- j. out loud: two ideas are two cards, the same one again replaces the first
+insert into v select 'c1', public.athena_act('{"agent_id":"f1238000-0000-4000-8000-00000000000b","kind":"idea","payload":{"title":"One"}}');
+insert into v select 'c2', public.athena_act('{"agent_id":"f1238000-0000-4000-8000-00000000000b","kind":"idea","payload":{"title":"Two"}}');
+insert into v select 'c3', public.athena_act('{"agent_id":"f1238000-0000-4000-8000-00000000000b","kind":"idea","payload":{"title":"Two"}}');
+select is((select string_agg(a.status, ',' order by v.k) from public.athena_actions a join v on v.id = a.id where v.k in ('c1', 'c2', 'c3')), 'waiting,stale,waiting', 'j1 two ideas out loud');
+select pg_temp.as_user('f1238000-0000-4000-8000-00000000000b');
+select throws_ok($$ select public.athena_act('{}') $$, '42501', null, 'j2 still nobody’s to call');
+-- k. a deleted account takes its exact words with it
+select pg_temp.as_owner();
+select public.account_delete('f1238000-0000-4000-8000-00000000000a');
+select is((select count(*)::int from public.idea_people where agent_id = 'f1238000-0000-4000-8000-00000000000a' and words <> '[]'::jsonb) + (select count(*)::int from public.idea_notes where agent_id = 'f1238000-0000-4000-8000-00000000000a'), 0, 'k1 their words are gone');
+select ok(exists (select 1 from public.ideas where id = (select id from v where k = 'i')), 'k2 the idea stays');
 select * from finish();
 rollback;

@@ -74,3 +74,19 @@ test('nothing a leader reads from the database names anyone, and Raven’s funct
   const sql = readFileSync('supabase/migrations/375_p1238_ideas.sql', 'utf8'); const ideasFor = sql.slice(sql.indexOf('function public.ideas_for'), sql.indexOf('function public.ideas_mine')); assert.doesNotMatch(ideasFor, /worry|touches|prompt|words/)
   for (const f of ['raven_ideas(', 'raven_idea_set(', 'raven_ideas_live(', 'ideas_team_set(']) { const at = sql.indexOf(`function public.${f}`); assert.match(sql.slice(at, at + 1100), /perform raven_only\(\);/, f) }
 })
+test('review: a bug that didn’t save is never called sent, and one that did isn’t sent twice', async () => {
+  const w = lead(); const d = await deskOf({ ...w.ctx, text: 'x' }); const real = w.ADMIN.idea_bug; w.ADMIN.idea_bug = () => { throw new Error('down') }; const b = { what: 'It broke', expected: '' }
+  assert.ok((await runTool(d, 'report_bug', b)).error); assert.ok((await runTool(d, 'report_bug', b)).error); w.ADMIN.idea_bug = real; assert.ok((await runTool(d, 'report_bug', b)).ok); await runTool(d, 'report_bug', b); assert.equal(w.bugs.length, 1)
+})
+test('review: “on the list” or “passed along” with nothing saved never goes out, even when the team has other ideas', async () => {
+  for (const x of ['I’ve passed it along to the team.', 'Got it. It’s on the list.']) assert.doesNotMatch((await say(lead(LIST), 'i want a map of my agents', ai(x, x))).text, /passed|on the list/i, x)
+  assert.match((await say(lead(LIST), 'what about my mock call idea', ai('Your mock call idea is on the list.'))).text, /on the list/)
+})
+test('review: the same card twice in one answer is one card; two different details on one idea both save', async () => {
+  const w = lead(LIST); const d = await deskOf({ ...w.ctx, text: 'x' }); const x = { ...MOCK, title: 'A map of agents' }; await runTool(d, 'idea_save', x); assert.ok((await runTool(d, 'idea_save', x)).error); assert.equal(d.cards.length, 1)
+  for (const text of ['Texas only', 'Weekends too', 'texas only']) await runTool(d, 'idea_add', { idea: LIST[0].title, text, first_words: 'x' }); assert.equal(w.changes().length, 2)
+})
+test('review: an idea asked for again after a “not now” can still be added to', async () => {
+  const w = lead([{ ...LIST[0], id: 'new' }, { ...LIST[0], id: 'old', status: 'not_now', say: 'Later.' }]); const d = await deskOf({ ...w.ctx, text: 'x' }); await runTool(d, 'idea_add', { idea: LIST[0].title, text: 'Yes', first_words: 'x' }); assert.equal(w.calls[0].p_idea, 'new')
+  const o = await deskOf({ ...lead([{ ...LIST[0], status: 'not_now' }]).ctx, text: 'x' }); assert.match((await runTool(o, 'idea_add', { idea: LIST[0].title, text: 'Yes', first_words: 'x' })).error, /settled/)
+})

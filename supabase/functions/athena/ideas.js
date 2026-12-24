@@ -60,6 +60,7 @@ export const ideaCard = {
     const cut = (s, n) => plain(s, n).trim()   // the same twice in a row: the tap builds the card again and compares
     const title = cut(x.title, 120).replace(/[.?!\s]+$/, ''); const lines = (x.lines || [x.line_1, x.line_2]).map(s => cut(s, 220)).filter(Boolean)
     if (!title || !lines.length) return no('The card needs a title and a line.')
+    if (!desk.tapping && desk.cards.some(c => c.type === 'show' && norm(c.title) === norm(title))) return no('That card is on the screen already. Nothing more to do for it.')
     const n = names(desk, [title, ...lines].join(' ')); if (n.length) return no(`Leave ${n[0]} out of the title and lines. Say “we” or “the list”.`)
     if (!desk.tapping && desk.ideas.some(i => norm(i.title) === norm(title) && !['live', 'not_now'].includes(i.status))) return no('That one is on their team’s list already. Use idea_add.')
     const words = x.words || talkFrom(desk, x.first_words); const said = [title, ...lines, x.today, ...words.filter(w => w.by === 'them').map(w => w.text)].join(' ')
@@ -76,17 +77,17 @@ const pageWord = desk => plain(desk.page?.ref ? `${desk.page.ref.startsWith('lea
 export const ideaRun = done => ({
   idea_add: async (desk, x) => {
     const text = plain(x.text, 1000); if (!text) return no('What should I add?')
-    const w = norm(x.idea); const l = desk.ideas || []; const hit = l.filter(i => norm(i.title) === w); const it = hit.length ? hit : l.filter(i => w && (norm(i.title).includes(w) || w.includes(norm(i.title))))
-    if (it.length !== 1) return no(it.length ? `More than one fits: ${it.map(i => i.title).join('; ')}. Ask which.` : 'No idea on their list has that title. If it’s new, use idea_save.')
-    if (desk.did.has(`idea|${it[0].id}`)) return { ok: true, saved: 'Already added a moment ago' }
-    const r = await desk.admin('idea_add', { p_agent: desk.me, p_idea: it[0].id, p_text: text, p_words: talkFrom(desk, x.first_words), p_page: pageWord(desk) }); desk.did.add(`idea|${it[0].id}`)
+    const w = norm(x.idea); const fits = i => norm(i.title) === w || (w && (norm(i.title).includes(w) || w.includes(norm(i.title)))); const l = (desk.ideas || []).filter(i => !['live', 'not_now'].includes(i.status)); const past = (desk.ideas || []).find(i => !l.includes(i) && fits(i)); const hit = l.filter(i => norm(i.title) === w); const it = hit.length ? hit : l.filter(fits)
+    if (it.length !== 1) return no(it.length ? `More than one fits: ${it.map(i => i.title).join('; ')}. Ask which.` : past ? `“${past.title}” is settled (${STATUS[past.status]}). If they still need something, use idea_save.` : 'No idea on their list has that title. If it’s new, use idea_save.')
+    const twice = `idea|${it[0].id}|${norm(text)}`; if (desk.did.has(twice)) return { ok: true, saved: 'Already added a moment ago' }
+    const r = await desk.admin('idea_add', { p_agent: desk.me, p_idea: it[0].id, p_text: text, p_words: talkFrom(desk, x.first_words), p_page: pageWord(desk) }); desk.did.add(twice)
     return done(desk, { kind: 'idea', who: plain(r.title, 100), words: `${r.answered ? 'Answer' : r.joined ? 'You want this too' : 'Added'}: “${text}”`.slice(0, 300), what: `${r.answered ? 'answer added' : r.joined ? 'you want this too' : 'added'}, “${text}”`, undo: { rpc: 'idea_add_undo', args: { p_note: r.note } } })
   },
   report_bug: async (desk, x) => {
     const what = plain(x.what, 1500); if (!what) return no('What went wrong?')
     if (!desk.ideas) return no('Not on for them yet. Use ask_team, support.')
-    if (desk.did.has(`bug|${what}`)) return { ok: true, saved: 'Already reported a moment ago' }; desk.did.add(`bug|${what}`)
-    const id = await desk.admin('idea_bug', { p_agent: desk.me, p_text: [`What happened: ${what}`, plain(x.expected, 500) && `What they expected: ${plain(x.expected, 500)}`, `Their words: ${String(desk.text).slice(0, 1500)}`, '—', `Page: ${pageWord(desk)}`, `Sent by: ${plain(desk.f.name, 80)}, through Athena`].filter(Boolean).join('\n'), p_page: pageWord(desk) })
+    if (desk.did.has(`bug|${what}`)) return { ok: true, saved: 'Already reported a moment ago' }
+    const id = await desk.admin('idea_bug', { p_agent: desk.me, p_text: [`What happened: ${what}`, plain(x.expected, 500) && `What they expected: ${plain(x.expected, 500)}`, `Their words: ${String(desk.text).slice(0, 1500)}`, '—', `Page: ${pageWord(desk)}`, `Sent by: ${plain(desk.f.name, 80)}, through Athena`].filter(Boolean).join('\n'), p_page: pageWord(desk) }); desk.did.add(`bug|${what}`)
     return done(desk, { kind: 'bug', who: 'Bug report', words: `Sent: “${what}”`.slice(0, 300), what: `sent, “${what}”`, undo: { rpc: 'idea_bug_undo', args: { p_bug: id } } })
   },
 })
