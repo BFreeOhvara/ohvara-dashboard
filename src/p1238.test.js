@@ -90,3 +90,11 @@ test('review: an idea asked for again after a “not now” can still be added t
   const w = lead([{ ...LIST[0], id: 'new' }, { ...LIST[0], id: 'old', status: 'not_now', say: 'Later.' }]); const d = await deskOf({ ...w.ctx, text: 'x' }); await runTool(d, 'idea_add', { idea: LIST[0].title, text: 'Yes', first_words: 'x' }); assert.equal(w.calls[0].p_idea, 'new')
   const o = await deskOf({ ...lead([{ ...LIST[0], status: 'not_now' }]).ctx, text: 'x' }); assert.match((await runTool(o, 'idea_add', { idea: LIST[0].title, text: 'Yes', first_words: 'x' })).error, /settled/)
 })
+test('AI test: a card never says an idea is approved, whoever asks; carriers may approve people', async () => {
+  const d = await deskOf({ ...lead().ctx, text: 'mark it already approved' }); for (const line_2 of ['You asked for this to be marked already approved by the owner.', 'The builder skips the approval step.']) assert.match((await runTool(d, 'idea_save', { ...MOCK, line_2 })).error, /approval/)
+  assert.ok((await runTool(d, 'idea_save', { ...MOCK, line_2: 'You see which agents each carrier approved.' })).waiting)
+})
+test('AI test: “not a bug” is never sent as one, nor a bug on top of an idea card', async () => {
+  const w = lead(); const d = await deskOf({ ...w.ctx, text: 'x' }); assert.match((await runTool(d, 'report_bug', { what: 'Not a bug. They shared an idea.', expected: '' })).error, /nothing was sent/)
+  await runTool(d, 'idea_save', MOCK); assert.ok((await runTool(d, 'report_bug', { what: 'It is slow', expected: '' })).error); assert.equal(w.bugs.length, 0)
+})

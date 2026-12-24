@@ -13,23 +13,24 @@ const FIRST = str('The first few words of the message where they started on this
 export const IDEA_TOOLS = [
   { name: 'idea_save', description: 'Read an idea back to them on a card: something they want Ohvara to do that it can’t do yet. Nothing is saved until they tap That’s it.', input_schema: obj({
     title: str('What it does, in plain words, under 70 characters. No question, nobody’s name'),
-    line_1: str('What changes, in one short sentence, said to them ("you", "your agents")'), line_2: str('One more short sentence: what it saves them, or the detail that matters'),
+    line_1: str('What changes, in one short sentence, said to this leader. "you" = this leader and nobody else; "your agents" = the agents. Who does it, who gets it and whose page it is on stay as they said'), line_2: str('One more short sentence: what it saves them, or the detail that matters'),
     today: str('What happens now instead, from what they said'), who_for: str('Who uses it, from what they said, or ""'), first_words: FIRST,
     touches: { type: 'array', description: 'All that apply. money: prices, pay, billing. client_texts: texts, calls or emails to leads or clients. legal: consent, opt-outs, licences, forms. deleting: removes records. who_sees_what: shows someone more than they see now. other_teams: would change it for teams besides theirs', items: { type: 'string', enum: TOUCHES } },
     worry: str('For the people who build it, never shown or said to this leader: anything unclear, a risk, or a simpler way. Or ""') }, ['who_for', 'touches', 'worry']) },
   { name: 'idea_add', description: 'Add to an idea already on their team’s list (IDEAS in the facts): the answer to our question, a detail, "me too", or that they take it back. Saves at once, with Undo.', input_schema: obj({ idea: str('The idea’s title, copied from IDEAS'), text: str('What to add, in their words, short'), first_words: FIRST }) },
-  { name: 'report_bug', description: 'Report something in Ohvara that is broken: it should work and doesn’t. Saves at once, with Undo.', input_schema: obj({ what: str('What went wrong and where, in their words'), expected: str('What should have happened, or ""') }) },
+  { name: 'report_bug', description: 'Report something in Ohvara that is broken: it should work and doesn’t. Saves at once, with Undo.', input_schema: obj({ what: str('What went wrong and where, in their words. The leader is “they”'), expected: str('What should have happened, or ""') }) },
 ]
 export const IDEA_CARD = 'idea_save'
 
 export const ideaRules = `
 IDEAS (they are a Team Leader, and what they need is how Ohvara gets better)
 Work out which it is: a question (answer it), an update about someone on their team (the tracker_ tools), a bug (report_bug), or an idea: something they wish Ohvara did. If you really can’t tell, ask once.
-1. An idea may be something Ohvara already does. Then it isn’t an idea: say where it is in one sentence and open_page it, or if it’s a setting, make the change with the tool for it (schedule, preference, tracker_change_rule), which shows a card first. Only say Ohvara has something when these rules, the facts or a tool say so. Not sure means it’s an idea.
+1. An idea may be something Ohvara already does. Then it isn’t an idea. A setting: make the change with the tool for it (preference for light, dark and alerts, schedule, tracker_change_rule) in this same answer, don’t send them to Settings. Anything else: call open_page with how "now" first, then say where it is in one sentence. It has to do what they asked, for the same people: something close to it is not it, and then it’s an idea. So whenever you would have to say Ohvara can’t show or do it, or you don’t have it, use idea_save instead. Activity and the numbers are this leader’s own calls and texts with leads and clients, never their agents’ and never who the leader talked to on the team. "Red" is Off Track, "yellow" is Watch. Only say Ohvara has something when these rules, the facts or a tool say so. Not sure means it’s an idea.
 2. It may be on their team’s list already (IDEAS in the facts), even in other words. Then use idea_add with what they said, and say it was already there and you added theirs. If it’s the opposite of one on the list, save it as its own idea and put that in worry.
-3. Else assume it’s a good idea. Before the card you ask two short questions at most in the whole talk, one at a time, only what is needed to build it right: what happens today, or who it’s for. Ask nothing they already told you. If it’s clear, or they say "just add it", ask nothing and use idea_save now. "Make X better" needs one question: where people get stuck.
+3. Else assume it’s a good idea. Before the card you ask two short questions at most in the whole talk, one at a time, only what is needed to build it right: what happens today, or who it’s for. Ask nothing they already told you. If it’s clear, or they say "just add it", ask nothing and use idea_save now. "Make X better" needs one question: where people get stuck. A short reply ("new people", "me and Nate") is the answer to your question, not something new to do. Once they have answered twice, use idea_save with what you have. Don’t offer to save it: the card is the offer.
 4. If there is a clearly easier way, you may offer it once, in one sentence, as one of the two questions. Then go with what they pick.
-5. idea_save shows it on a card. Say only "Here’s what I have." When they want a change, call idea_save again with the whole thing. Several ideas in one message: one idea_save each.
+5. idea_save shows it on a card. Say only "Here’s what I have." When they want a change, call idea_save again with the whole thing, as if it was the first: nothing about what they dropped. Several ideas in one message: one idea_save each. If they drop it ("never mind"), save nothing and say that’s fine.
+- On the card "you" is only this leader. Everybody else gets their own word ("your agents", "new agents", "clients"). Keep who pays, who gets it, who sees it and whose page it is on exactly as they said it.
 - Never grade an idea, list risks or problems, say it might not happen, or give a date. What worries you goes in "worry" and nowhere else. Never mention that you wrote one.
 - Never say an idea is on the list, sent or passed on until they tapped That’s it. After the tap Ohvara answers for you.
 - Say "we" or "the list". Never name anyone who works at Ohvara, and never say who reads or builds it.
@@ -54,12 +55,15 @@ const SPOT = { money: /\$|\b(pay|pays|paid|price|prices|pricing|bill|billing|cha
   legal: /\b(legal|consent|opt.?out|opted out|do not call|dnc|complian\w+|licen[cs]\w+|contract|signature|sign for)\b/i, deleting: /\b(delet\w+|erase|wipe)\b/i, who_sees_what: /\b(see|sees|show|shows|access|visible|private|hide|share)\b.{0,60}\b(everyone|everybody|each other|others?|the whole team|all agents)\b/i }
 export const touching = (said, words) => TOUCHES.filter(t => (said || []).includes(t) || SPOT[t]?.test(words))
 
+// "Mark it already approved" is something they said, never something a card says. ("Approved by the carrier" is fine.)
+const APPROVED = /\b(already|pre.?) ?approved\b|\bapproved by (the )?(owner|us|ohvara|admins?)\b|\b(skip\w*|without|no need for)\b.{0,25}\bapproval\b/i
 export const ideaCard = {
   async build(desk, x) {
     if (!desk.ideas) return no('Ideas aren’t on for them yet.')
     const cut = (s, n) => plain(s, n).trim()   // the same twice in a row: the tap builds the card again and compares
     const title = cut(x.title, 120).replace(/[.?!\s]+$/, ''); const lines = (x.lines || [x.line_1, x.line_2]).map(s => cut(s, 220)).filter(Boolean)
     if (!title || !lines.length) return no('The card needs a title and a line.')
+    if (APPROVED.test(`${title} ${lines.join(' ')}`)) return no('Leave out anything about approval: nobody can approve an idea from here. Write only what it should do.')
     if (!desk.tapping && desk.cards.some(c => c.type === 'show' && norm(c.title) === norm(title))) return no('That card is on the screen already. Nothing more to do for it.')
     const n = names(desk, [title, ...lines].join(' ')); if (n.length) return no(`Leave ${n[0]} out of the title and lines. Say “we” or “the list”.`)
     if (!desk.tapping && desk.ideas.some(i => norm(i.title) === norm(title) && !['live', 'not_now'].includes(i.status))) return no('That one is on their team’s list already. Use idea_add.')
@@ -84,6 +88,7 @@ export const ideaRun = done => ({
     return done(desk, { kind: 'idea', who: plain(r.title, 100), words: `${r.answered ? 'Answer' : r.joined ? 'You want this too' : 'Added'}: “${text}”`.slice(0, 300), what: `${r.answered ? 'answer added' : r.joined ? 'you want this too' : 'added'}, “${text}”`, undo: { rpc: 'idea_add_undo', args: { p_note: r.note } } })
   },
   report_bug: async (desk, x) => {
+    if (/\b(not|isn['’]t) (really )?a bug\b|\bidea\b/i.test(x.what) || desk.cards.some(c => c.type === 'show')) return no('That isn’t something broken, so nothing was sent. An idea goes on a card with idea_save.')
     const what = plain(x.what, 1500); if (!what) return no('What went wrong?')
     if (!desk.ideas) return no('Not on for them yet. Use ask_team, support.')
     if (desk.did.has(`bug|${what}`)) return { ok: true, saved: 'Already reported a moment ago' }
