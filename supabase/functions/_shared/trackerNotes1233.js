@@ -10,7 +10,7 @@ import { named } from './athenaWho1224.js'
 // One notification type each, so each has its own mute. Questions can't be muted: they are bundled, never lost.
 export const NOTE = { ask: 'tracker_question', exam: 'tracker_exam', move: 'tracker_move', stuck: 'tracker_stuck' }
 export const isTrackerNote = t => String(t || '').startsWith('tracker_')
-const PAGE = '/agent/team?tab=tracker'
+const PAGE = '/agent/team?tab=agents'
 export const personLink = id => `${PAGE}&person=${id}`
 export const BELL_LINK = `${PAGE}&bell=1`
 const MANY = 4   // more news of one type than this in one go = one row
@@ -92,7 +92,7 @@ export const isFollow = key => /^(after|retake|eterna)/.test(key)
 // and nothing is said twice.
 export function countdowns(p, rules, now = new Date(), tz = undefined) { return inZone(tz, () => countIn(p, rules, now, tz)) }
 function countIn(p, rules, now, tz) {
-  if (p.out) return []
+  if (p.out || p.leader) return []
   const r = withRules(rules); const L = localParts(now, tz); const d = p.dates || {}; const n = nm(p); const out = []
   const since = v => (v ? gap(String(v).slice(0, 10), L.day) : null)
   const add = (type, key, topic, text, x = {}) => out.push({ key: `${key.split(':')[0]}:${p.id}:${key.split(':').slice(1).join(':')}`, type, person_id: p.id, name: n, topic, text, ...x })
@@ -125,8 +125,8 @@ function countIn(p, rules, now, tz) {
 export function newsText(n, p) {
   if (!p) return null
   const who = nm(p); const d = p.dates || {}
-  if (n.kind === 'out') return p.out ? { type: NOTE.move, text: `${who} was taken off the Tracker` } : null
-  if (p.out) return null
+  if (n.kind === 'out') return p.out ? { type: NOTE.move, text: `${who} was taken off the Agents list` } : null
+  if (p.out || p.leader) return null
   if (n.kind === 'result') {
     if (d.exam_result !== n.note) return null
     return { type: NOTE.exam, text: n.note === 'passed' ? `${who} passed the exam` : n.note === 'failed' ? `${who} didn’t pass the exam` : `${who} missed the exam` }

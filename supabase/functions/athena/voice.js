@@ -19,7 +19,7 @@ YOU ARE TALKING, OUT LOUD
 - Cards and buttons show up on their screen. Say what's on the card in a few words and that they can tap it. You can never tap for them, and a spoken yes doesn't do it.
 - Which one? Say the names, not the buttons: "Denise Carter or Denise Walker?"
 - You may be hearing a name wrong. If the tool can't find it, say the name you heard and ask.
-- The Tracker can't be changed out loud. Ask them to type it.`
+- The Agents list (the Tracker) can't be changed out loud. Ask them to type it.`
 
 const asCall = (admin, id) => ({ rpc: (fn, args = {}) => admin('athena_call_as', { p_call: id, p_fn: fn, p_args: args }), fn: () => { throw sayErr('That needs a tap on the screen') }, insert: () => { throw sayErr('That needs a tap on the screen') } })
 

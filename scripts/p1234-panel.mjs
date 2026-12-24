@@ -11,21 +11,21 @@ process.env.VITE_SUPABASE_URL ||= 'https://db.invalid'; process.env.VITE_SUPABAS
 const s = await createServer({ server: { port: 5934, strictPort: true, hmr: false, fs: { strict: false } }, logLevel: 'error' }); await s.listen()
 const b = await chromium.launch(); let bad = 0, n = 0
 const ok = (what, p, i = '') => { n++; if (!p) { bad++; console.log(`BAD  ${what} ${i}`) } }
-const TAB = '/template/team?agency=house&tab=tracker'
+const TAB = '/template/team?agency=house&tab=agents'
 { const p = await b.newPage(); await p.goto(`http://localhost:5934${TAB}`); await p.waitForSelector('[data-person]'); await p.waitForTimeout(4000); await p.close() } // vite reloads once after it finds the packages
 for (const [w, h, t] of [[390, 844, 'light'], [1440, 900, 'dark']]) {
   const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 700, hasTouch: w < 700, colorScheme: t })
   await c.addInitScript(x => localStorage.setItem('ohvara-theme', x), t)
   const p = await c.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', e => errs.push(e.message))
-  await p.goto(`http://localhost:5934${TAB}`); await p.waitForSelector('[data-person="t6"]').catch(async e => { console.log(errs.join(), (await p.evaluate(() => document.body.innerText)).slice(0, 600)); throw e })
-  await p.waitForTimeout(3000); await p.waitForSelector('[data-person="t6"]') // the dev page loads itself a second time on a first visit
+  await p.goto(`http://localhost:5934${TAB}`); await p.waitForSelector('[data-view-tab="new"]')
+  await p.waitForTimeout(3000); await p.click('[data-view-tab="new"]'); await p.waitForSelector('[data-person="t6"]') // the dev page loads itself a second time on a first visit
   await p.addScriptTag({ type: 'module', content: "import * as m from '/src/template/trackerSample1223.js'; window.sampleT = m" }); await p.waitForFunction(() => window.sampleT)
   await p.evaluate(() => { window.stay = true })
   const put = x => p.evaluate(x => { const m = window.sampleT; m.putPerson('t6', { ...m.sampleTracker().people.find(q => q.id === 't6'), path_link: undefined, ...x }) }, x)
   const shut = async () => { await p.keyboard.press('Escape'); await p.waitForSelector('[data-tracker-person]', { state: 'detached' }) }
   const show = async () => { await p.click('[data-person="t6"]'); await p.waitForSelector('[data-tracker-person="t6"]') }
   const fine = async (k, failed = 0) => {
-    const m = await p.evaluate(() => ({ stay: window.stay, tab: !!document.querySelector('[data-tab="tracker"] [data-person="t6"]'), failed: [...document.querySelectorAll('[data-part-failed]')].map(e => e.dataset.partFailed), crash: !!document.querySelector('.ov-crash'), own: document.querySelector('[data-their-path]')?.innerText || '', side: document.documentElement.scrollWidth - innerWidth, small: innerWidth < 700 ? [...document.querySelectorAll('.c34 button, .c34 input, [data-part-failed] button')].filter(e => e.offsetHeight && e.offsetHeight < 43).map(e => `${e.innerText} ${e.offsetHeight}`) : [] }))
+    const m = await p.evaluate(() => ({ stay: window.stay, tab: !!document.querySelector('[data-tab="agents"] [data-person="t6"]'), failed: [...document.querySelectorAll('[data-part-failed]')].map(e => e.dataset.partFailed), crash: !!document.querySelector('.ov-crash'), own: document.querySelector('[data-their-path]')?.innerText || '', side: document.documentElement.scrollWidth - innerWidth, small: innerWidth < 700 ? [...document.querySelectorAll('.c34 button, .c34 input, [data-part-failed] button')].filter(e => e.offsetHeight && e.offsetHeight < 43).map(e => `${e.innerText} ${e.offsetHeight}`) : [] }))
     ok(`${k} ${w}: page never restarted`, m.stay && m.tab && !m.crash); ok(`${k} ${w}: failed parts`, m.failed.length === failed, m.failed.join()); ok(`${k} ${w}: fits`, m.side <= 0, m.side); ok(`${k} ${w}: tap sizes`, !m.small.length, m.small.join())
     return m
   }

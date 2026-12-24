@@ -54,7 +54,7 @@ test('the exam result comes on its own, to every leader, and opens the person', 
   w.tick(NOW)
   assert.deepEqual(w.to('a').map(p => p.title), ['Marcus tests today at 10 AM'])
   w.clear(); w.tick(new Date('2026-12-22T19:05:00Z'))   // 1:05 PM Central, three hours after
-  assert.deepEqual(w.to('a').map(p => [p.title, p.link]), [['Did Marcus pass?', '/agent/team?tab=tracker&person=p1']])
+  assert.deepEqual(w.to('a').map(p => [p.title, p.link]), [['Did Marcus pass?', '/agent/team?tab=agents&person=p1']])
   assert.equal(w.to('b').length, 1)
   w.clear(); w.tick(new Date('2026-12-22T19:15:00Z')); assert.equal(w.pushes.length, 0, 'never twice')
   const a = [...w.asks.values()][0].ask.answers.map(x => x.label)

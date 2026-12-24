@@ -134,7 +134,7 @@ function Stack({ t, list, openPerson }) {
 
 const useOpenPerson = close => {
   const nav = useNavigate()
-  return useCallback(id => { close?.(); nav(`${paths.team()}?tab=tracker&person=${id}`) }, [nav, close])
+  return useCallback(id => { close?.(); nav(`${paths.team()}?tab=agents&person=${id}`) }, [nav, close])
 }
 
 export function Needs({ t, close }) {

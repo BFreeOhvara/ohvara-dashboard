@@ -66,7 +66,7 @@ export function diffWords(before, after, leaders = []) {
   if ((a.blocker?.note || null) !== (b.blocker?.note || null)) out.push(a.blocker ? `Blocker: ${a.blocker.note}` : 'Blocker cleared')
   if ((a.handler || null) !== (b.handler || null)) out.push(a.handler ? `${leaders.find(l => l.id === a.handler)?.name || a.handler_name || 'A leader'} is handling them` : 'Nobody handling them')
   if ((a.check_at || null) !== (b.check_at || null)) out.push(a.check_at ? `Check on them ${dayDate(a.check_at)}` : 'No check date')
-  if ((a.out || null) !== (b.out || null)) out.push(a.out ? 'Removed from the Tracker' : 'Back on the Tracker')
+  if ((a.out || null) !== (b.out || null)) out.push(a.out ? 'Removed from the Agents list' : 'Back on the Agents list')
   for (const c of a.carriers || []) { const was = (b.carriers || []).find(x => x.name === c.name); if (was?.status !== c.status) out.push(`${c.name}: ${c.status}`); else if (c.on && was.on !== c.on) out.push(`${c.name}: still ${carrierState(c, DEFAULT_RULES) === 'waiting' ? 'waiting' : c.status.toLowerCase()}`) }
   const bt = b.training || []; for (const d of a.training || []) if (!bt.includes(d)) out.push(`At training ${shortDate(d)}`)
   for (const d of bt) if (!(a.training || []).includes(d)) out.push(`Not at training ${shortDate(d)}`)
@@ -137,7 +137,7 @@ const short = s => { let h = 5381; for (const x of s) h = ((h * 33) ^ x.codePoin
 
 export const asksFor = (p, rules, cfg, now = new Date(), tz = undefined) => inZone(tz, () => asksIn(p, rules, cfg, now, tz))
 function asksIn(p, rules, cfg, now, tz) {
-  if (p.out) return []
+  if (p.out || p.leader) return [] // P1244: a Team Leader is never asked about
   const r = withRules(rules); const c = withCfg(cfg); const L = localParts(now, tz)
   const d = p.dates || {}; const f = p.call || firstOf(p.name); const out = []
   const add = (urgent, key, topic, text, answers, x = {}) => out.push({ key, person_id: p.id, name: p.name, ...(p.call ? { call: p.call } : {}), topic, text, urgent, answers, ...x })
@@ -220,7 +220,7 @@ export function trainingAsk(people, cfg, now = new Date(), tz = undefined) {
   while (n < 8 && !c.training_days.includes((L.dow - n + 7) % 7)) n++
   const day = addDays(L.day, -n)
   if (n > 3) return null
-  const who = people.filter(p => !p.out && ['academy', 'signoff'].includes(p.step) && !(p.training || []).includes(day) && localParts(new Date(p.step_dates?.academy || p.step_at), tz).day <= day)
+  const who = people.filter(p => !p.out && !p.leader && ['academy', 'signoff'].includes(p.step) && !(p.training || []).includes(day) && localParts(new Date(p.step_dates?.academy || p.step_at), tz).day <= day)
   return who.length ? { key: `training:${day}`, person_id: null, topic: 'training', text: `Who made it to training ${n === 0 ? 'today' : n === 1 ? 'yesterday' : `on ${dayDate(day).split(' ')[0]}`}?`, urgent: 6, multi: true,
     answers: [...who.map(p => ({ id: p.id, label: fullOf(p), person_id: p.id, changes: [{ train: day }] })), { id: 'nobody', label: 'Nobody' }] } : null
 }
@@ -291,7 +291,7 @@ export const ruleShow = v => (Array.isArray(v) ? v.join(', ') || 'None' : v === 
 // { rule, op: 'set'|'add'|'remove', value } → { key, before, after } or { error }
 export function ruleChange(rules, { rule, op, value }) {
   const r = withRules(rules); const cur = r[rule]
-  if (!RULE_WORDS[rule]) return { error: 'That isn’t one of the Tracker’s rules' }
+  if (!RULE_WORDS[rule]) return { error: 'That isn’t one of the status rules' }
   let next
   if (Array.isArray(cur)) {
     const v = String(value).split(',').map(x => x.trim()).filter(Boolean)

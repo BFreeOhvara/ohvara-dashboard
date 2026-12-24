@@ -19,7 +19,7 @@ const LEADS_WORDS = {
   hot: 'replies reply live transfers transfer hot leads waiting',
 }
 const TEAM_WORDS = {
-  agents: 'members people roster who is on a call active now',
+  agents: 'members people roster who is on a call active now tracker getting licensed studying exam contracting steps off track',
   board: 'leaderboard ranking top agents podium best sales',
   pays: 'billing pays for team fee what the team pays sponsor',
 }

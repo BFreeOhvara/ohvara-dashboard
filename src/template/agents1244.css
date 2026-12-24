@@ -1,0 +1,43 @@
+/* P1244 — the one Agents page: Add, the plain list for agencies, small facts on the rows, and one person's page. Tokens
+   only; the switch, find and rows are tracker1230.css, the person's sections tracker1223.css. */
+.t44-add { position: relative; display: inline-flex; }
+.t44-menu.fx-menu { top: calc(100% + 8px); right: 0; left: auto; bottom: auto; width: 290px; max-width: calc(100vw - 32px); z-index: 30; }
+.t44-menu .fx-mrow { min-height: 54px; } .t44-menu .fx-mrow > svg, .t44-sheet .fx-mrow > svg { flex: none; color: var(--ov-mid); }
+.t44-menu .fx-mrow:focus-visible, .t44-sheet .fx-mrow:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; }
+.t44-sheet .fx-mrow { min-height: 60px; } .t44-sheet .fx-mrow b { font-size: 16px; } .t44-sheet .fx-mrow small { font-size: 13px; }
+.tm-page.t59 > .t30-top { position: relative; z-index: 6; }
+.t30t-top .t65-acts { margin-left: auto; }
+
+.t44-gear { list-style: none; margin: 18px 0 0; padding: 6px 0 0; border-top: 1px solid var(--ov-line); }
+.t44-gear li + li { border-top: 1px solid var(--ov-line); }
+.t44-gear button { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; background: none; font: inherit; text-align: left; color: var(--ov-hi); cursor: pointer; }
+.t44-gear button:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; border-radius: 12px; }
+.t44-gear b { display: block; font-size: 14.5px; font-weight: 600; } .t44-gear small { display: block; font-size: 12.5px; color: var(--ov-mute); }
+.t44-gear svg { flex: none; color: var(--ov-mid); }
+.t44-join { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ov-line); }
+
+.t44 .t30t-counts .is-call > i { background: var(--ov-up); }
+.t44 .t30-p b + .tp-chip { margin-left: 8px; }
+.t44 .t44-none { color: var(--ov-mute); }
+.t44 .t30t-r.is-lic { grid-template-columns: minmax(170px, 1.5fr) minmax(170px, 1.5fr) minmax(92px, .7fr) minmax(80px, .7fr) minmax(74px, .5fr) minmax(48px, .4fr) minmax(88px, .7fr) 18px; }
+.t44 .t30t-r.is-all { grid-template-columns: minmax(200px, 2fr) minmax(96px, 1fr) minmax(96px, 1fr) minmax(48px, .7fr) minmax(84px, 1fr) 18px; }
+.t44 .t30t-r .t30-ap { color: var(--ov-hi); }
+.t44.is-phone .t30t-r:is(.is-lic, .is-all)[class] { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.t44.is-phone .t30t-r:is(.is-lic, .is-all) > .t30-ap { grid-column: 2; grid-row: 1; align-self: center; }
+.t44.is-phone .t30t-r:is(.is-lic, .is-all) > svg { grid-column: 3; }
+.t44.is-phone .t30t-r:is(.is-lic, .is-all) > :is(.t30t-why, .t30t-facts) { grid-column: 1 / 3; }
+.t44.is-phone .t30t-facts .t30-now { gap: 5px; color: inherit; } .t44.is-phone .t30t-facts .t30-now i { width: 7px; height: 7px; }
+
+/* one person's page */
+.t44-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--ov-line); background: color-mix(in srgb, var(--ov-warn, var(--sh-f-butter)) 12%, transparent); }
+.t44-card p { margin: 0; } .t44-card b { display: block; font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.t44-card small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--ov-mid); } .t44-card a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.t44-two { display: flex; flex-wrap: wrap; gap: 8px; } .t44-two button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; }
+.t44-nums :is(th, td):not(:first-child) { text-align: right; }
+.t44-calls { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
+.t44-wa + .t44-wa { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ov-line); } .t44-wa .t30-acts { margin-top: 6px; }
+
+.t44-fil { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ov-hi) 7%, transparent); color: var(--ov-hi); cursor: pointer; }
+.t44-fil.is-set { background: color-mix(in srgb, var(--ov-hi) 16%, transparent); } .t44-fil:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 1px; }
+.t44.is-phone .t30-need { flex-wrap: nowrap; } .t44.is-phone .t30-need > span { flex: 1 1 auto; } .t44.is-phone .t30-need button { flex: none; min-height: 44px; margin-block: -6px; }
+@media (max-width: 767.98px) { .t44-nums :is(th, td) { padding-inline: 5px; } .t44-nums tr > :first-child { padding-left: 0; } .t44-nums tr > :last-child { padding-right: 0; } .t44-nums td b { font-size: 13px; } }

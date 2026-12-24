@@ -122,6 +122,8 @@ export const teamApi = db => ({
     },
     change: (id, c) => rpc(db, 'team_tracker_change', { p_id: id, p_change: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'handler_name')) }),
     add: ({ name, phone, step }) => rpc(db, 'team_tracker_add', { p_name: name, p_phone: phone || null, p_step: step }),
+    // P1244: "Same person?" on two rows. Yes joins them (migration 372), no is remembered.
+    same: (id, other, yes) => rpc(db, 'team_people_same', { p_id: id, p_other: other, p_same: yes === true }),
     // P1225: a Team Leader's own sign-up link on the Saint Imperial site, and "cancel their call?" (migration 357)
     link: () => rpc(db, 'leader_link'),
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
@@ -291,21 +293,6 @@ export function podium(board = []) {
   const [first, second, third, ...rest] = board || []
   return { stand: [second, first, third].filter(Boolean), rest }
 }
-// The AP trend for the header's sparkline: the last 7 days (today, this week), the last 30 days (this month), the
-// last 12 months (all time).
-export function trendFor(trend, period = 'month') {
-  const k = periodOf(period)
-  const days = (trend?.days || []).map(num)
-  if (k === 'all') return (trend?.months || []).map(num)
-  return k === 'month' ? days : days.slice(-7)
-}
-// Points for an SVG polyline (w x h box, 2 px inset). A flat line when there's nothing yet.
-export function sparkPoints(vals = [], w = 120, h = 36) {
-  const v = vals.length > 1 ? vals : [0, ...(vals.length ? vals : [0])]
-  const max = Math.max(...v), min = Math.min(...v), span = max - min || 1
-  return v.map((x, i) => `${(2 + (i * (w - 4)) / (v.length - 1)).toFixed(1)},${(h - 2 - ((x - min) / span) * (h - 4)).toFixed(1)}`).join(' ')
-}
-
 // What turning on "pay for X" costs before the owner confirms: the unit price times the agents it covers now (agents
 // on the team, not the owner; Fresh leads monthly and Servicing only for agents who have them). Mirrors bill_lines (320).
 export function sponsorCost(product, prices, roster = [], agentId = null) {
@@ -343,11 +330,11 @@ export const clock = secs => { const s = Math.max(0, Math.floor(Number(secs) || 
 export const onCallLine = (call, now = Date.now()) =>
   (call ? `On a call with ${call.client || 'a lead'} · ${clock((now - Date.parse(call.since)) / 1000)}` : '')
 // The Team page's tabs and where old links land: ?tab=board|billing|pays → that tab; invite → the Invite drawer;
-// live → Team settings; requests (retired, admins answer now) and anything else → Agents.
-export const TEAM_TABS = [['agents', 'Agents'], ['tracker', 'Tracker'], ['board', 'Leaderboard'], ['recruit', 'Recruiting'], ['pays', 'What the team pays for']]
+// live → Team settings; tracker (one list since P1244), requests (retired) and anything else → Agents.
+export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['recruit', 'Recruiting'], ['pays', 'What the team pays for']]
 // P1187: what the team pays for is the owner's (his card); co-leaders get Agents and Leaderboard only.
 // P1210: Recruiting (applications from saintimperialgroup.com) is for every leader of our house team, not agencies.
-export const teamTabsFor = (owner, house = false) => TEAM_TABS.filter(([k]) => (k !== 'pays' || owner) && (!['recruit', 'tracker'].includes(k) || house))
+export const teamTabsFor = (owner, house = false) => TEAM_TABS.filter(([k]) => (k !== 'pays' || owner) && (k !== 'recruit' || house))
 // P1187: a team can have several Team Leaders. The owner (who owns / pays for the team) is always one; a server from
 // before migration 342 sends no owner flags, so the page's leader is the owner there.
 export const isOwnerView = d => d?.owner !== false
@@ -363,7 +350,6 @@ export const leaderWord = (a, house) => (!a?.leader ? null : isOwnerRow(a) && !h
 export function teamTabFor(q) {
   if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
   if (q === 'billing' || q === 'pays') return { tab: 'pays' }
-  if (q === 'tracker') return { tab: 'tracker' }
   if (q === 'recruiting' || q === 'recruit' || q === 'applications') return { tab: 'recruit' }
   if (q === 'invite') return { tab: 'agents', open: 'invite' }
   if (q === 'live' || q === 'settings') return { tab: 'agents', open: 'settings' }

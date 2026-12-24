@@ -11,7 +11,7 @@ import { useMessageTo } from './useAdm'
 import PillBar from '../../template/m/PillBar'
 import { useAdmTeams } from '../teams1145'
 import { splitAgents, ownerPays, SPLIT_TABS, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
-import Tracker from '../../template/Tracker1223'
+import { AdminAgents } from '../../template/Agents1244'
 import { useAdminTracker } from '../useAdminTracker1223'
 import { lineText } from '../../lib/agency1131'
 import FitTabs from '../../template/m/FitTabs'
@@ -34,7 +34,7 @@ export default function AAgents() {
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   // P1145: Our team · Agencies · Solo agents, as on the desktop. The pills and search work inside the tab.
   const [tab, setTab] = useState('ours')
-  const tr = useAdminTracker() // P1223: a fourth tab, the Agent Tracker
+  const tr = useAdminTracker() // P1223: a fourth tab, our team's steps (P1244: the Agents list)
   const [picked, setFilter] = useState(null) // P1015: null = nothing chosen = every agent (no All pill)
   const [q, setQ] = useState('')
   const input = useRef(null)
@@ -74,8 +74,8 @@ export default function AAgents() {
       <div className="ma-top ma-rise"><span className="ma-grow"><h1>Agents</h1><small>{agents.length} agents · <span className="tp-money">{money(dailySpend(agents))}</span> a day in lead spend</small></span></div>
       <FitTabs className="ma-seg am-seg ma-rise" label="Agents" style={rise(0)} value={tab} onChange={setTab}
         items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: split.counts[key], className: 'is-sky' })),
-          ...(tr.on ? [{ key: 'tracker', label: 'Tracker', count: tr.counts.off || null, attn: tr.counts.off > 0, className: 'is-sky' }] : [])]} />
-      {tab === 'tracker' ? <div className="tp"><Tracker tr={tr} real={tr.real} phone admin /></div> : <>
+          ...(tr.on ? [{ key: 'tracker', label: 'Steps', count: tr.counts.off || null, attn: tr.counts.off > 0, className: 'is-sky' }] : [])]} />
+      {tab === 'tracker' ? <div className="tp"><AdminAgents tr={tr} phone /></div> : <>
       <label className="va-find ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input ref={input} type="search" inputMode="search" enterKeyHint="search" placeholder="Find by name, email, phone or city" aria-label="Find an agent" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       <PillBar options={pills} value={filter} onChange={setFilter} label="Show agents" style={rise(0)} />
       {groups.map((g, gi) => (

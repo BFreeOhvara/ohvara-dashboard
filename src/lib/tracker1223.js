@@ -75,8 +75,8 @@ export function waitingCarriers(p, rules = DEFAULT_RULES, now = new Date()) {
 }
 
 // ── Status: one color, one reason ──────────────────────────────────────────────────────────────────────────────────
-export const STATUS = { off: { word: 'Off Track', tone: 'rose' }, watch: { word: 'Watch', tone: 'warn' }, on: { word: 'On Track', tone: 'green' }, none: { word: 'No data yet', tone: 'mute' } }
-const ORDER = { off: 0, watch: 1, none: 2, on: 3 }
+export const STATUS = { off: { word: 'Off Track', tone: 'rose' }, watch: { word: 'Watch', tone: 'warn' }, on: { word: 'On Track', tone: 'green' }, none: { word: 'No data yet', tone: 'mute' }, lead: { word: 'Team Leader', tone: 'blue' } }
+const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
 const S = (status, reason, weight = 0) => ({ status, reason, weight })
 
 export function closeRateLow(p, rules = DEFAULT_RULES) {
@@ -123,7 +123,9 @@ function stepStatus(p, r, now) {
   return slow()
 }
 
+// P1244: a Team Leader who sells is on the list but is never judged, counted or asked about.
 export function statusOf(p, rules, now = new Date()) {
+  if (p.leader) return { status: 'lead', reason: 'Team Leader', weight: 0 }
   const r = withRules(rules)
   const all = [stepStatus(p, r, now)]
   if (!r.carriers_needed_only || !carriersMet(p, r)) {
@@ -151,7 +153,7 @@ export function buildRows(people = [], rules, now = new Date()) {
   return people.filter(p => !p.out).map(p => ({ ...p, ...statusOf(p, rules, now), next: nextDate(p, now) }))
     .sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.weight - a.weight || a.name.localeCompare(b.name))
 }
-export const countRows = rows => rows.reduce((c, r) => { c[r.status]++; return c }, { off: 0, watch: 0, on: 0, none: 0 })
+export const countRows = rows => rows.reduce((c, r) => { if (r.status in c) c[r.status]++; return c }, { off: 0, watch: 0, on: 0, none: 0 })
 export function filterRows(rows, { status = 'all', step = 'all', leader = 'all', q = '' } = {}) {
   const n = q.trim().toLowerCase()
   return rows.filter(r => (status === 'all' || r.status === status) && (step === 'all' || r.step === step)

@@ -1,0 +1,322 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowRight, Check, ChevronDown, Ear, ExternalLink, History, Link2, MessageSquare, Pencil, Phone, PhoneCall, RotateCcw, ShieldCheck, ShieldOff, Square, StickyNote, UserMinus, Users, X } from 'lucide-react'
+import { Chip, Drawer } from './kit'
+import { Select } from './Select'
+import { timeOptions } from './selectOptions'
+import { ago, ap, hrs, isOwnerRow, leaderActions, leaderWord, liveOf, onCallLine } from '../lib/team1120'
+import { talkTime } from '../lib/dialer.js'
+import { winWhen } from '../lib/team1183.js'
+import { waNumber } from '../lib/team1230'
+import { STEPS, STATUS, stepWord, stepIndex, nextStep, checklist, pathOf, daysSince, dayDate, shortDate, carrierState, waitingCarriers, wantsResult, failedExam, closeRateLow } from '../lib/tracker1223.js'
+import { carWord } from '../lib/athena1224.js'
+import { examLink, printsLink, stateCode } from '../lib/path1234.js'
+import { settles } from '../lib/trackerNotes1233.js'
+import { PersonAsks } from './TrackerAsks1233'
+import { CourseSection, TheirPath } from './Chapters1234'
+import { Part } from './Part1234'
+import { dayList } from './days1244.js'
+
+// P1244 — one person, one page. It was three drawers: the agent's (live status, Listen, numbers, leader and remove), the
+// Tracker's (their step, what they need next, course, carriers, notes) and the WhatsApp person's (name, link, deals).
+// Everything from all three is here once; a part only shows when there is something to say.
+const CHECK_DAYS = dayList(true).slice(0, 30).map(x => ({ ...x, label: `Check ${/^To/.test(x.label) ? x.label.toLowerCase() : x.label}` }))
+const firstOf = n => String(n || '').split(' ')[0]
+// P1224: who said it and when, or the Eterna file it came from
+const From = ({ c }) => (c.on ? <small className="t23-from">{c.src === 'leader' ? firstOf(c.by) : 'Eterna'}, {shortDate(c.on)}{c.file ? `. Eterna’s file says ${carWord(c.file.status)}` : ''}</small> : null)
+const STATE_LINK = { exam_booked: examLink, fingerprints_booked: printsLink }
+const stateLink = (p, j) => { const x = STATE_LINK[j.key](stateCode(p)); return { ...x, hint: x.hint || j.hint } }
+
+// who = one of teamPeople()'s. d = the steps' data (rules, leaders, imports) or null. act = { change, same, waLink, waName,
+// remove, lead }, each saves and reads again. listen = the page's Listen, null where there are no live calls (Admin).
+export default function Person({ who, d, rules, asks, from, busy, api, run, act, listen, house = true, real, onClose }) {
+  const [asking, setAsking] = useState(null) // the item waiting for its date
+  const [more, setMore] = useState(null)
+  const [last, setLast] = useState(null)
+  if (who && last !== who.id) { setLast(who.id); setAsking(null); setMore(null) }
+  if (!who) return <Drawer open={false} onClose={onClose} title="" />
+  const { agent: a, row, numbers, leader } = who
+  const p = leader ? null : row // Team Leaders have no steps to follow
+  const first = firstOf(who.name)
+  const change = (c, done) => act.change(row.id, c, done)
+  const list = p ? checklist(p, rules) : null
+  const result = !!p && wantsResult(p)
+  const to = p ? nextStep(p.step) : null
+  const left = list?.now.length || 0
+  const asked = p && asks?.on ? asks.of(p.id).filter(q => !q.unsure).flatMap(settles) : [] // its button is in the question on top, not here again
+  const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
+  const tel = String(row?.phone || '').replace(/[^\d+]/g, '')
+  const foot = !p || who.guess || (result && asks?.of(p.id).some(q => q.topic === 'exam')) ? null : result ? <>
+    <span className="t23-ask">Did {first} pass?</span>
+    <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ result: 'passed' }, `${first} passed`)}>Passed</button>
+    <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'failed' }, `${first} is back at Studying`)}>Failed</button>
+    <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'no_show' }, `${first} is back at Studying`)}>Didn’t show</button>
+  </> : to ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
+  const sub = [leader ? leaderWord(a || { leader: true }, house) : p ? `${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}` : null, from,
+    a ? `last active ${a.last_active ? ago(a.last_active).toLowerCase() : 'not yet'}` : numbers.length ? 'WhatsApp, no portal account' : null].filter(Boolean).join(' · ')
+  const lic = who.view === 'lic'
+  const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
+  const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
+  const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
+  const needs = part('what they need next', () => p && <section className="t23-sec" aria-labelledby="t23-needs">
+    {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
+    <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
+    {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api?.path && d?.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
+      <li key={i.key} data-need={i.key}>
+        <span className="tp-grow"><b>{i.label}</b>{i.hint && <small>{i.hint}</small>}
+          {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">{i.linkWord}<ExternalLink size={11} aria-hidden="true" /></a>}</span>
+        {(!i.auto || i.tick) && asking?.key !== i.key && !asked.includes(i.key) && !(result && ['exam_passed', 'exam_booked'].includes(i.key)) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tick(i)} aria-label={`${i.label}: done`}><Check size={14} aria-hidden="true" />{{ exam_booked: 'Booked', exam_passed: 'Passed' }[i.key] || 'Done'}</button>}
+        {asking?.key === i.key && <DateAsk item={i} busy={busy} onCancel={() => setAsking(null)} onSave={async date => { if (await change({ done: i.key, date }, 'Saved')) setAsking(null) }} />}
+      </li>
+    ))}</ul>}
+    {p.step === 'studying' && !failedExam(p) && <Studying p={p} busy={busy} change={change} />}
+    {(list.later.length > 0 || list.done.length > 0) && <div className="t23-folds">
+      {list.later.length > 0 && <Fold label={`Later (${list.later.length})`} open={more === 'later'} onToggle={() => setMore(more === 'later' ? null : 'later')} />}
+      {list.done.length > 0 && <Fold label={`Done (${list.done.length})`} open={more === 'done'} onToggle={() => setMore(more === 'done' ? null : 'done')} />}
+    </div>}
+    {more === 'later' && <ul className="t23-small">{list.later.map(i => <li key={i.key}><span className="tp-grow">{i.label}</span><small>{stepWord(i.step)}</small></li>)}</ul>}
+    {more === 'done' && <ul className="t23-small">{list.done.map(i => <li key={i.key}><Check size={13} aria-hidden="true" /><span className="tp-grow">{i.label}</span>
+      <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
+      {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
+  </section>)
+  const their = part('their own page', () => p && api?.path && d?.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.path} run={run} busy={busy} />)
+  const path = part('steps', () => p && <section className="t23-sec" aria-label="Steps">
+    <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
+    <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
+  </section>)
+  const cars = part('carriers', () => row?.carriers?.length > 0 && <Carriers p={row} rules={rules} />)
+
+  return (
+    <Drawer open={!!who} onClose={onClose} title={who.name} sub={sub} footer={foot}>
+      <div className="t23-p t44-p" data-tracker-person={row?.id || ''} data-agent-drawer={a?.agent_id || ''} data-who={who.id}>
+        {part('questions', () => p && asks && !who.guess && <PersonAsks t={asks} id={p.id} name={first} />)}
+        {who.same.map(q => <SamePerson key={q.id} first={first} q={q} busy={busy} onAnswer={same => act.same(who, q, same)} />)}
+        {p && who.guess && <CheckStep p={p} first={first} busy={busy} change={change} />}
+        {who.needsName && <WaName r={numbers[0]} act={act} busy={busy} need />}
+        {p && !who.guess && <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>}
+        {leader && <p className="t87-role" data-role={isOwnerRow(a) ? 'owner' : 'leader'}><Chip tone="blue">{leaderWord(a || { leader: true }, house)}</Chip> {isOwnerRow(a) ? (house ? 'Runs the team.' : 'Owns the agency.') : 'Can invite, see stats, remove people and make Team Leaders.'}</p>}
+        {part('right now', () => a && <Live a={a} listen={listen} real={real} />)}
+        {tel && <div className="t23-reach">
+          <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
+          <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
+        </div>}
+        {lic ? [money, needs, cars, their, path] : [course, needs, their, path, cars, money]}
+
+        {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
+          <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
+            onChange={id => { if (id !== (p.handler || '')) { const l = d.leaders.find(x => x.id === id); change({ handler: id || null, handler_name: l?.name || null }, l ? `${firstOf(l.name)} is handling ${first}` : `Nobody handling ${first}`) } }}
+            options={[{ value: '', label: 'Nobody yet' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name }))]} />
+          <Select label={`Next check on ${p.name}`} value={p.check_at || ''} disabled={busy} search={false} onChange={v => v !== (p.check_at || '') && change({ check_at: v || null }, v ? `Check on ${first} ${dayDate(v)}` : 'No check date')}
+            options={[{ value: '', label: 'No check date' }, ...(p.check_at && !CHECK_DAYS.some(x => x.value === p.check_at) ? [{ value: p.check_at, label: `Check ${dayDate(p.check_at)}` }] : []), ...CHECK_DAYS]} />
+          {!who.guess && <p className="t23-conf">{p.confirmed_at ? `Last confirmed by ${firstOf(p.confirmed_by)}, ${ago(p.confirmed_at).toLowerCase()}` : 'Nobody has confirmed this yet'}
+            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')}>Still true</button></p>}</section>)}
+
+        {part('notes', () => row && <Notes key={`n${row.id}`} p={row} busy={busy} change={change} />)}
+        {part('Team WhatsApp', () => numbers.length > 0 && !who.needsName && <WaPart who={who} act={act} busy={busy} />)}
+        <Role a={a} first={first} busy={busy} act={act} />
+        {p && !a && <LeftTeam key={p.id} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the list`)) onClose() }} />}
+      </div>
+    </Drawer>
+  )
+}
+
+// ── A step nobody has confirmed, and somebody who looks like two people ────────────────────────────────────────────
+function CheckStep({ p, first, busy, change }) {
+  const [pick, setPick] = useState(false)
+  return (
+    <div className="t44-card" data-check-step>
+      <p><b>Is {first} at {stepWord(p.step)}?</b><small>{p.npn ? 'Their license is on file, so we started them here.' : p.step === 'contracting' ? 'We guessed this when they joined.' : 'Nothing says they’re licensed yet, so we started them here.'}</small></p>
+      {pick ? <Select label={`Where is ${p.name} now?`} value={p.step} search={false} disabled={busy} onChange={step => (step === p.step ? change({ confirm: true }, 'Confirmed') : change({ step }, `${first} moved to ${stepWord(step)}`))} options={STEPS.map(([value, label]) => ({ value, label }))} />
+        : <div className="t44-two"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')} data-step-right>That’s right</button>
+          <button type="button" className="tp-btn ov-ghost" onClick={() => setPick(true)} data-step-pick>Pick their step</button></div>}
+    </div>
+  )
+}
+function SamePerson({ first, q, busy, onAnswer }) {
+  const [sure, setSure] = useState(false)
+  return (
+    <div className="t44-card" data-same={q.id}>
+      <p><b>{sure ? `Join them into one?` : `Same person as ${q.name}?`}</b><small>{sure ? `${first}’s deals and history move to ${q.name}. This can’t be split again.` : `${q.why}.`}</small></p>
+      <div className="t44-two">{sure
+        ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer(true)} data-same-join>Join them</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Back</button></>
+        : <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => setSure(true)} data-same-yes><Users size={15} aria-hidden="true" />Same person</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></>}</div>
+    </div>
+  )
+}
+
+// ── Right now, and Listen while they're on a call ──────────────────────────────────────────────────────────────────
+function useNow(on) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { if (!on) return undefined; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [on])
+  return now
+}
+function Live({ a, listen, real }) {
+  const now = useNow(!!a.call)
+  const mine = a.call && listen?.on?.callId === a.call.id
+  const l = liveOf(a.status)
+  if (!a.call) return <p className={`t65-state is-${a.status}`}><span className={`t65-live is-${a.status}`} data-live={a.status}><Chip tone={l.tone}>{l.word}</Chip></span> {a.status === 'dialing' ? 'The Dialer is calling their leads. Listen shows here once someone picks up.' : a.status === 'available' ? 'In the portal, not on a call.' : 'Not in the portal right now.'}</p>
+  return <>
+    <div className={`t65-call${mine ? ' is-on' : ''}`} data-call={a.call.id}>
+      <PhoneCall size={18} aria-hidden="true" />
+      <span className="tp-grow"><b data-testid="t65-oncall">{onCallLine(a.call, now)}</b>
+        <small>{mine ? 'You’re listening, muted. Only you hear it.' : a.call.kind === 'dialer' ? 'Dialer call' : 'Call on their team line'}</small></span>
+      {a.call.can_listen && listen && (mine
+        ? <button type="button" className="tp-btn ov-ghost" onClick={() => listen.stop()} data-listen-stop><Square size={14} aria-hidden="true" />Stop listening</button>
+        : <button type="button" className="tp-primary fx-accent" disabled={listen.busy} onClick={() => listen.start(a)} data-listen><Ear size={16} aria-hidden="true" />Listen</button>)}
+    </div>
+    {a.call.can_listen && !mine && <p className="tp-sub t65-hint">Listen joins muted: the lead never hears you, and {firstOf(a.name)} sees that you’re listening.{real ? '' : ' Sample only: no call is placed.'}</p>}
+  </>
+}
+
+// ── Sales and calls: one table, then the Dialer and Eterna's numbers ───────────────────────────────────────────────
+function Numbers({ who, d, rules }) {
+  const { agent: a, row: p, numbers } = who
+  const n = v => <b className="tm-mono">{v ?? 0}</b>, m = v => <b className="tp-money">{ap(v)}</b>
+  const loose = numbers.filter(w => !a || w.agent_id !== a.agent_id)
+  const all = !!a || loose.length > 0 // the four windows; someone known only from their steps has week and month
+  const of = (k, f) => (all ? (Number(a?.[k]?.[f === 'deals' ? 'sales' : f]) || 0) + loose.reduce((t, w) => t + (Number(w[k]?.[f]) || 0), 0) : p?.sales?.[k]?.[f] || 0)
+  const cols = all ? [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['all', 'All time']] : [['week', 'Week'], ['month', 'Month']]
+  const x = a?.dialer_month
+  const stats = p && (p.stats || p.step === 'selling')
+  return (
+    <section className="t23-sec" aria-labelledby="t23-sales"><h3 id="t23-sales">Sales{a ? ' and calls' : ''}</h3>
+      <table className="tm-stats t59-dtable t44-nums" data-numbers>
+        <thead><tr><th scope="col"><span className="ag-vh">Number</span></th>{cols.map(([k, w]) => <th key={k} scope="col">{w}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row">AP</th>{cols.map(([k]) => <td key={k}>{m(of(k, 'ap'))}</td>)}</tr>
+          <tr><th scope="row">Sales</th>{cols.map(([k]) => <td key={k}>{n(of(k, 'deals'))}</td>)}</tr>
+          {a && <tr><th scope="row">Appointments</th>{cols.map(([k]) => <td key={k}>{n(a[k]?.appointments)}</td>)}</tr>}
+        </tbody>
+      </table>
+      {stats && <dl className="t23-kpis">
+        <div className={closeRateLow(p, rules) ? 'is-low' : ''}><dt>Close rate</dt><dd className="tm-mono">{p.stats?.close != null ? `${p.stats.close}%` : '—'}</dd><small>{p.stats?.close == null ? 'No data yet' : p.stats.calls < rules.close_min_calls ? `Only ${p.stats.calls} calls so far` : `Goal ${rules.close_goal}%, ${p.stats.calls} calls`}</small></div>
+        <div><dt>Still active at 3 months</dt><dd className="tm-mono">{p.stats?.m3 != null ? `${p.stats.m3}%` : '—'}</dd><small>{p.stats?.m3 != null ? 'Policies kept' : 'No data yet'}</small></div>
+      </dl>}
+      {stats && p.stats && d?.imports?.agent360?.at && <p className="t23-src">Close rate and 3 months: Eterna, {shortDate(d.imports.agent360.at)}</p>}
+      {a && <dl className="t59-dl t44-calls" aria-label="Calls and Dialer">
+        <div><dt>Calls today</dt><dd className="tm-mono">{a.calls_today ?? 0}</dd></div>
+        <div><dt>Dialer this week</dt><dd className="tm-mono">{hrs(a.dialer_minutes_week)}</dd></div>
+        <div><dt>Dials this month</dt><dd className="tm-mono">{x?.dials ?? 0}</dd></div>
+        <div><dt>Connects</dt><dd className="tm-mono">{x?.connects ?? 0}</dd></div>
+        <div><dt>Talk time</dt><dd className="tm-mono">{talkTime(x?.talk_secs)}</dd></div>
+        <div><dt>Sold on the Dialer</dt><dd className="tm-mono">{x?.sold ?? 0}</dd></div>
+      </dl>}
+    </section>
+  )
+}
+
+function Carriers({ p, rules }) {
+  const waiting = waitingCarriers(p, rules)
+  const done = p.carriers.filter(c => carrierState(c, rules) === 'done')
+  const turned = p.carriers.filter(c => c.status === 'Rejected')
+  return (
+    <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
+      <ul className="t23-cars">
+        {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
+        {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}
+        {turned.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><Chip tone="rose">Rejected</Chip></li>)}
+      </ul></section>
+  )
+}
+
+function Notes({ p, busy, change }) {
+  const [note, setNote] = useState('')
+  return (
+    <section className="t23-sec" aria-labelledby="t23-notes"><h3 id="t23-notes">Notes</h3>
+      <form className="t23-note" onSubmit={async e => { e.preventDefault(); if (note.trim() && await change({ note: note.trim() }, 'Note saved')) setNote('') }}>
+        <StickyNote size={14} aria-hidden="true" /><input className="tp-input" placeholder="Add a note" aria-label={`Add a note about ${p.name}`} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} />
+        <button type="submit" className="fx-pillbtn" disabled={!note.trim() || busy}>Save</button></form>
+      {p.log?.length > 0 && <details className="t23-log"><summary><History size={12} aria-hidden="true" />History ({p.log.length})</summary>
+        <ol>{p.log.map((g, i) => <li key={i}><span className="tp-grow">{g.text}</span><small>{firstOf(g.by)}, {ago(g.at).toLowerCase()}</small></li>)}</ol></details>}
+    </section>
+  )
+}
+
+// ── Team WhatsApp: the name their deals show under, linking a number to an account, the last deal ──────────────────
+const NAME_LINK = 'https://saintimperialgroup.com/name'
+function WaName({ r, act, busy, need = false }) {
+  const [edit, setEdit] = useState(need ? '' : null)
+  if (edit == null) return <button type="button" className="t23-fold" onClick={() => setEdit(r.real_name || '')} data-wa-name><Pencil size={14} aria-hidden="true" />{r.real_name ? 'Edit name' : 'Add name'}</button>
+  const form = (
+    <form className="t30-name" onSubmit={async e => { e.preventDefault(); if (await act.waName(r.sender_key, edit) && !need) setEdit(null) }}>
+      <input className="tp-input t88-name-in" aria-label={`Real name for ${r.wa_name || 'this number'}`} placeholder="First and last name" value={edit} maxLength={60} onChange={e => setEdit(e.target.value)} />
+      <button type="submit" className="tp-primary fx-accent" disabled={busy || edit.trim().length < 2}><Check size={15} aria-hidden="true" />Save</button>
+      {!need && <button type="button" className="tp-btn ov-ghost" onClick={() => setEdit(null)}>Cancel</button>}
+    </form>
+  )
+  return need ? <div className="t44-card" data-need-name><p><b>Who is this?</b><small>Add their name, or send them <a href={NAME_LINK} target="_blank" rel="noopener noreferrer">saintimperialgroup.com/name</a>. It re-labels their past deals, here and on Discord.</small></p>{form}</div> : form
+}
+function WaPart({ who, act, busy }) {
+  return (
+    <section className="t23-sec" aria-labelledby="t44-wa"><h3 id="t44-wa">Team WhatsApp</h3>
+      {who.numbers.map(r => (
+        <div key={r.sender_key} className="t44-wa" data-wa-numbers={r.sender_key}>
+          <p className="tp-sub">{r.last_deal ? `Last deal ${winWhen(r.last_deal)}. ` : 'No deals posted yet. '}{r.wa_name && r.wa_name !== who.name ? `WhatsApp name: ${r.wa_name}. ` : ''}<span className="tm-mono">{waNumber(r)}</span></p>
+          <p className="tp-sub">From WhatsApp: <span className="tp-money">{ap(r.month?.ap)}</span> on {r.month?.deals || 0} this month, <span className="tp-money">{ap(r.all?.ap)}</span> on {r.all?.deals || 0} all time.</p>
+          <div className="t30-acts">
+            {!r.agent_id && <WaName r={r} act={act} busy={busy} />}
+            {!r.agent_id && r.match && <button type="button" className="t23-fold" disabled={busy} onClick={() => act.waLink(r.sender_key, r.match.agent_id, `${r.name}’s WhatsApp deals now count for ${r.match.name}`)} data-wa-link><Link2 size={14} aria-hidden="true" />Link to {r.match.name}’s account</button>}
+          </div>
+        </div>
+      ))}
+      <p className="tp-sub">Their deals count by themselves from each post. AP is approved deals, Central time, same as Discord.</p>
+    </section>
+  )
+}
+
+function Role({ a, first, busy, act }) {
+  const can = leaderActions(a)
+  if (!a || !(can.make || can.unmake || can.remove) || !act.lead) return a ? <p className="tp-sub">Their leads, clients, billing and settings stay theirs.</p> : null
+  return <>
+    <div className="t87-acts" data-leader-acts>
+      {can.make && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act.lead(a, true)} data-make-leader><ShieldCheck size={15} aria-hidden="true" />Make Team Leader</button>}
+      {can.unmake && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act.lead(a, false)} data-unmake-leader><ShieldOff size={15} aria-hidden="true" />Remove as leader</button>}
+      {can.remove && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act.remove(a)} data-remove><UserMinus size={15} aria-hidden="true" />Remove from team</button>}
+    </div>
+    <p className="tp-sub">{first}’s leads, clients, billing and settings stay theirs.</p>
+  </>
+}
+
+const Fold = ({ label, open, onToggle }) => <button type="button" className="t23-fold" aria-expanded={open} onClick={onToggle}>{label}<ChevronDown size={14} aria-hidden="true" /></button>
+
+function DateAsk({ item, busy, onSave, onCancel }) {
+  const ahead = !!item.ahead
+  const days = useMemo(() => dayList(ahead), [ahead])
+  const [day, setDay] = useState(ahead ? '' : days[0].value)
+  const [time, setTime] = useState('')
+  return (
+    <div className="t23-date">
+      <Select label={`${item.label}, day`} placeholder="Pick a day" value={day} options={days} search={false} onChange={setDay} />
+      {item.time && <Select label={`${item.label}, time`} placeholder="Time" value={time} options={timeOptions(7, 20)} search={false} onChange={setTime} />}
+      <button type="button" className="tp-primary fx-accent" disabled={!day || (item.time && !time) || busy} onClick={() => onSave(item.time ? `${day}T${time}` : day)}>Save</button>
+      <button type="button" className="fx-x" aria-label="Cancel" onClick={onCancel}><X size={16} aria-hidden="true" /></button>
+    </div>
+  )
+}
+
+// What leaders check daily while someone studies: course % and exam booked. One documented blocker holds them at Watch.
+function Studying({ p, busy, change }) {
+  const [pct, setPct] = useState('')
+  const [why, setWhy] = useState(null)
+  return (
+    <div className="t23-study">
+      {!p.course && <form onSubmit={async e => { e.preventDefault(); const n = Number(pct); if (pct !== '' && n >= 0 && n <= 100 && await change({ course_pct: Math.round(n) }, 'Course saved')) setPct('') }}>
+        <span className="tp-grow">Course <b className="tm-mono">{p.course_pct != null ? `${p.course_pct}%` : 'not set'}</b></span>
+        <input className="tp-input" inputMode="numeric" placeholder="%" aria-label="Course percent" value={pct} onChange={e => setPct(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+        <button type="submit" className="fx-pillbtn" disabled={pct === '' || Number(pct) > 100 || busy}>Save</button>
+      </form>}
+      {p.blocker ? <p><span className="tp-grow">Blocker: {p.blocker.note}</span><button type="button" className="fx-pillbtn" disabled={busy} onClick={() => change({ blocker: null }, 'Blocker cleared')}>Clear</button></p>
+        : why == null ? <button type="button" className="t23-fold" onClick={() => setWhy('')}>Log a real blocker</button>
+          : <form onSubmit={async e => { e.preventDefault(); if (why.trim() && await change({ blocker: why.trim() }, 'Blocker saved')) setWhy(null) }}>
+            <input className="tp-input tp-grow" autoFocus placeholder="No test dates, ID issue…" aria-label="What’s blocking the exam" maxLength={120} value={why} onChange={e => setWhy(e.target.value)} />
+            <button type="submit" className="fx-pillbtn" disabled={!why.trim() || busy}>Save</button></form>}
+    </div>
+  )
+}
+
+function LeftTeam({ first, busy, onLeft }) {
+  const [sure, setSure] = useState(false)
+  return sure ? <div className="t23-left"><span className="tp-grow">Take {first} off the list? Their history stays.</span>
+    <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={onLeft} data-left>Yes, they left</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Keep</button></div>
+    : <button type="button" className="t23-fold t23-leftbtn" onClick={() => setSure(true)}>{first} left the team</button>
+}
+

@@ -33,8 +33,23 @@ const PEOPLE = [
   ['t15', 'Vanessa Park', 'selling', 90, 's-marcus', { npn: '20010015', program: 'Spark', states: LEAD_STATES, carriers: FULL, dates: { live_at: day(-88) }, stats: { close: 18, calls: 140, m3: 84 }, sales: { week: { ap: 5567, deals: 3 }, month: { ap: 14820, deals: 11 }, last: back(0.2) } }],
   ['t16', 'Caleb Turner', 'selling', 33, 's-own', { npn: '20010016', program: 'Spark', states: LEAD_STATES.slice(0, 10), carriers: FULL, dates: { live_at: day(-30) }, stats: { close: 21, calls: 22, m3: null }, sales: { week: { ap: 1190, deals: 1 }, month: { ap: 3380, deals: 3 }, last: back(2) } }],
   ['t17', 'Nadia Voss', 'call', 1, null, { dates: {} }],
-  ['t18', 'Hector Ruiz', 'contracting', 2, null, { npn: '20010018', dates: {} }],
+  ['t18', 'Hector Ruiz', 'contracting', 2, null, { npn: '20010018', dates: {}, guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
+  // P1244: the same people as the sample team and its WhatsApp, so everyone is on the one list, once. Ana, a Team Leader
+  // who sells, has no steps; Eli and Hana joined with nothing known yet; "Renee 🌸" posts from a number nobody named.
+  ['a2', 'Ben Cole', 'selling', 80, 's-own', { agent_id: 's-ben', phone: '+15125550111', sender_keys: ['+15125550111'], npn: '20010102', program: 'Spark', states: LEAD_STATES, carriers: FULL, stats: { close: 17, calls: 96, m3: 82 }, sales: { week: { ap: 2940, deals: 2 }, month: { ap: 8800, deals: 4 }, last: back(0.3) } }],
+  ['a3', 'Cara Lin', 'selling', 52, 's-own', { agent_id: 's-cara', npn: '20010103', program: 'Spark', states: LEAD_STATES.slice(0, 14), carriers: FULL, stats: { close: 19, calls: 61, m3: null }, sales: { week: { ap: 2100, deals: 1 }, month: { ap: 6300, deals: 3 }, last: back(2) } }],
+  ['a4', 'Dev Shah', 'selling', 120, 's-marcus', { agent_id: 's-dev', npn: '20010104', program: 'Spark', states: LEAD_STATES, carriers: FULL, stats: { close: 24, calls: 188, m3: 88 }, sales: { week: { ap: 5400, deals: 3 }, month: { ap: 14100, deals: 7 }, last: back(0.4) } }],
+  ['a5', 'Eli Park', 'studying', 5, null, { agent_id: 's-eli', guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
+  ['a6', 'Fay Moss', 'contracting', 6, 's-marcus', { agent_id: 's-fay', npn: '20010106', program: 'Limitless', states: LEAD_STATES.slice(0, 12), dates: { eterna_at: day(-6), npn_at: day(-9) }, carriers: car(['Americo', 'Completed', 4], ['Corebridge', 'Sent to Carrier', 3], ['Foresters', 'Sent to Producer', 5]) }],
+  ['a7', 'Gus Hale', 'exam', 2, 's-own', { agent_id: 's-gus', course_pct: 100, course: courseOf([10, 9, 8, 7, 7, 6, 5, 5, 4, 3, 3, 2]), dates: { course_start: day(-11), exam_at: day(4, '13:00') } }],
+  ['a8', 'Hana Ito', 'studying', 2, null, { agent_id: 's-hana', guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
+  ['w1', 'Patrick Page', 'selling', 44, 's-marcus', { sender_keys: ['+15125550902'], phone: '+15125550902', npn: '20010111', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL, sales: { week: { ap: 2400, deals: 1 }, month: { ap: 4414, deals: 2 }, last: back(0.1) } }],
+  ['w2', 'Selena Le', 'selling', 30, null, { sender_keys: ['+15125550903'], phone: '+15125550903', npn: '20010112', carriers: FULL, sales: { week: { ap: 4883, deals: 2 }, month: { ap: 4883, deals: 2 }, last: back(0.2) } }],
+  ['w3', 'Renee 🌸', 'selling', 18, null, { sender_keys: ['+15125550906'], phone: '+15125550906', confirmed_at: null, confirmed_by: null, log: [], sales: { week: { ap: 0, deals: 0 }, month: { ap: 1440, deals: 1 }, last: back(8) } }],
 ]
+// P1244: in a crowd the first half has portal accounts, so N on the page is N people.
+const AGENT_IDS = ['s-own', 's-ana', 's-ben', 's-cara', 's-dev', 's-eli', 's-fay', 's-gus', 's-hana']
+const crowdIds = (list, n) => list.map((p, i) => ({ ...p, sender_keys: [], agent_id: i < Math.ceil(n / 2) ? AGENT_IDS[i] || `crowd${i}` : null }))
 let store = null
 const subs = new Set()
 export const subscribe = f => { subs.add(f); return () => subs.delete(f) }
@@ -63,9 +78,18 @@ export const SAMPLE_TRACKER = {
   async load() {
     const d = get()
     if (crowdSize() == null) return d
-    return { ...d, people: crowd(onlyNew() ? d.people.filter(p => stepIndex(p.step) < stepIndex('contracting')) : d.people, crowdSize(), 'id') }
+    return { ...d, people: crowdIds(crowd(onlyNew() ? d.people.filter(p => stepIndex(p.step) < stepIndex('contracting')) : d.people, crowdSize(), 'id'), crowdSize()) }
   },
-  async change(id, c) { await wait(); put({ people: get().people.map(p => (p.id === id ? applyChange(p, c, meName()) : p)) }) },
+  async change(id, c) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...applyChange(p, c, meName()), guess: false } : p)) }) },
+  // P1244: "Same person?" yes = one row (the one with the account, or the older one, keeps everything); no = never asked again.
+  async same(id, other, yes) {
+    await wait()
+    const { people } = get(), a = people.find(p => p.id === id), b = people.find(p => p.id === other || p.agent_id === other)
+    if (!a) throw new Error('That person is already joined')
+    if (!yes) return put({ people: people.map(p => (p.id === id ? { ...p, not_same: [...(p.not_same || []), b?.id || other] } : p)) })
+    const add = { sender_keys: [...new Set([...(b?.sender_keys || []), ...(a.sender_keys || [])])], aliases: [...new Set([...(b?.aliases || []), a.name])] }
+    put({ people: b ? people.filter(p => p.id !== id).map(p => (p.id === b.id ? { ...p, ...add } : p)) : people.map(p => (p.id === id ? { ...p, ...add, agent_id: other } : p)) })
+  },
   async add({ name, phone, step }) {
     await wait()
     const at = new Date().toISOString()

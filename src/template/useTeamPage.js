@@ -15,12 +15,6 @@ import { isOn } from '../lib/agency1131.js'
 import { SAMPLE_TRACKER } from './trackerSample1223.js'
 
 const at = n => new Date(Date.now() - n * 3600000).toISOString()
-// P1169: the sample team's AP by day (last 30) and by month (last 12), for the header's sparkline.
-const SAMPLE_TREND = {
-  days: Array.from({ length: 30 }, (_, i) => Math.max(0, Math.round(1800 + 1400 * Math.sin(i / 3.2) + i * 90 - (i % 6 === 0 ? 1600 : 0)))),
-  months: Array.from({ length: 12 }, (_, i) => Math.round(26000 + i * 4200 + 6000 * Math.sin(i / 1.7))),
-}
-
 // Sample numbers per agent: [week appts, week sales, week AP, month appts, month sales, month AP, dialer min this week, hours since active, on]
 const NUMBERS = {
   's-own': [6, 2, 3600, 21, 6, 11400, 310, 1, true],
@@ -145,7 +139,7 @@ export const SAMPLE_TEAM_API = {
     set({ recruitEdits: { ...(state().recruitEdits || {}), [id]: { ...(state().recruitEdits || {})[id], offered: true, stage: 'joined', log } } })
     return { ok: true }
   },
-  async waRoster() { return crowdSize() == null ? sampleRoster() : crowdSize() ? sampleRoster().slice(0, 3) : [] },
+  async waRoster() { return crowdSize() == null ? sampleRoster() : [] },
   async listenStop() { await wait(); set({ listening: null }); return { ok: true, ended: 1 } },
 }
 
@@ -210,7 +204,6 @@ export function sampleMemberPage(kind = 'house', youName = 'You') {
     senders,
     // P1188: some wins came from the team WhatsApp (one also marked Sold: counted once)
     wins: WINS.map(([id, carrier, product, ap, h], i) => ({ agent_id: id, name: byId[id].name, avatar_color: byId[id].avatar_color, carrier, product, ap, at: at(h), sources: [['portal', 'whatsapp'], ['whatsapp'], ['portal']][i % 3] })),
-    trend: SAMPLE_TREND,
   }
 }
 
@@ -284,8 +277,9 @@ const ROSTER = [
   ['+15125550905', 'Mike', null, null, [], null],
   ['+15125550902', 'Patrick Page', 'Patrick Page', 'self', [[2400, 2], [2014, 75]], null],
   ['+15125550903', 'Selena L', 'Selena Le', 'self', [[3000, 5], [1883, 26]], null],
-  ['+15125550904', 'Roosens', 'Marcus Taylor', 'self', [[2001, 7]], 'match'],
-  ['+15125550111', 'Benny', 'Ben Carter', 'leader', [[1440, 0.3]], 'linked'],
+  ['+15125550904', 'Fay 💫', 'Fay Moss', 'self', [[2001, 7]], 'match'],
+  ['+15125550111', 'Benny', 'Ben Cole', 'leader', [[1440, 0.3]], 'linked'],
+  ['+15125550906', 'Renee 🌸', null, null, [[1440, 190]], null], // P1244: looks like Renee Castillo
 ]
 function sampleRoster() {
   const s = state(); const names = s.namedWa || {}; const links = s.linkedWa || {}
@@ -294,12 +288,12 @@ function sampleRoster() {
   const mo = new Date(day.getFullYear(), day.getMonth(), 1)
   return ROSTER.map(([key, wa, realRaw, via, deals, kind]) => {
     const real = key in names ? names[key] : realRaw
-    const linkedTo = links[key] ? { agent_id: links[key], name: links[key] === 's-marcus' ? 'Marcus Taylor' : 'Ben Carter' } : kind === 'linked' ? { agent_id: 's-ben', name: 'Ben Carter' } : null
+    const linkedTo = links[key] ? { agent_id: links[key], name: links[key] === 's-fay' ? 'Fay Moss' : 'Ben Cole' } : kind === 'linked' ? { agent_id: 's-ben', name: 'Ben Cole' } : null
     const per = cut => { const x = deals.filter(([, h]) => Date.now() - h * 3600000 >= cut); return { ap: x.reduce((t, [a]) => t + a, 0), deals: x.length } }
     return {
       sender_key: key, wa_name: wa, real_name: real, named: !!real || !!linkedTo, name: linkedTo?.name || real || wa,
       named_via: real ? (key in names ? 'leader' : via) : null, ends: key.slice(-4), agent_id: linkedTo?.agent_id || null, agent: linkedTo?.name || null,
-      by_hand: !!links[key], match: !linkedTo && kind === 'match' ? { agent_id: 's-marcus', name: 'Marcus Taylor' } : null,
+      by_hand: !!links[key], match: !linkedTo && kind === 'match' ? { agent_id: 's-fay', name: 'Fay Moss' } : null,
       today: per(+day), week: per(+wk), month: per(+mo), all: per(0),
       last_deal: deals.length ? at(Math.min(...deals.map(([, h]) => h))) : null, first_at: at(deals.length ? Math.max(...deals.map(([, h]) => h)) : 3),
     }
@@ -343,11 +337,10 @@ export function useTeamPage() {
           { leader: !!lead[r.agent_id] || (coLead && r.agent_id === 's-dev'), owner: false, you: coLead && r.agent_id === 's-dev', joined_at: r.joined_at })),
       ...state().joined.map(j => ({ ...j, leader: !!lead[j.agent_id] })),
     ].slice(0, only > 0 ? only : undefined),
-    trend: SAMPLE_TREND,
-  } : null
+    } : null
   // P1188: sample wins (portal, WhatsApp, both), one WhatsApp seller not on Ohvara, and the linked numbers.
   // (?team=N podium checks show agents only)
-  if (data) data.agents = crowd(data.agents)
+  if (data) data.agents = crowd(data.agents, crowdSize() == null ? null : Math.ceil(crowdSize() / 2)) // P1244: the other half has no account
   if (data) Object.assign(data, sampleLeaderWins(data.agents), only > 0 ? { senders: [] } : null)
   return { data, loading: false, error: null, refresh, api: SAMPLE_TEAM_API, agency, real }
 }

@@ -31,7 +31,7 @@ test('"On a call with Mary · 2:14"', () => {
 })
 
 test('tabs and old links: board/billing land on their tab, invite and live open their drawer, requests → Agents', () => {
-  assert.deepEqual(TEAM_TABS.map(t => t[1]), ['Agents', 'Tracker', 'Leaderboard', 'Recruiting', 'What the team pays for']) // P1223: Tracker, P1210: Recruiting (house team only, teamTabsFor)
+  assert.deepEqual(TEAM_TABS.map(t => t[1]), ['Agents', 'Leaderboard', 'Recruiting', 'What the team pays for']) // P1244: the Tracker is the Agents tab; P1210: Recruiting (house team only, teamTabsFor)
   assert.deepEqual(teamTabFor(null), { tab: 'agents' })
   assert.deepEqual(teamTabFor('board'), { tab: 'board' })
   assert.deepEqual(teamTabFor('billing'), { tab: 'pays' })
@@ -70,8 +70,8 @@ test('wiring: tab order, Team page tabs and drawers, Listen, presence, Dialer in
   assert.deepEqual(order, ['overview', 'leads', 'clients', 'team', 'calendar', 'activity', 'billing'])
   assert.match(frame, /usePresence\(source === 'real'\)/)
   assert.match(read('./template/m/MobileFrame.jsx'), /usePresence\(source === 'real'\)/)
-  const page = read('./template/Team1159.jsx')
-  assert.match(page, /data-invite-open/)
+  const page = read('./template/Team1159.jsx') + read('./template/Agents1244.jsx') + read('./template/Person1244.jsx')
+  assert.match(page, /data-add-open/)
   assert.match(page, /aria-label="Team settings"/)
   assert.match(page, /<LiveCalls api=\{api\} \/>/) // Team calling: behind the gear
   assert.match(page, /teamCallId: callId, mode: 'listen'/) // Listen joins muted

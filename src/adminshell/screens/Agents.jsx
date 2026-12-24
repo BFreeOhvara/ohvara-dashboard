@@ -4,7 +4,7 @@ import { ChevronDown, Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Ra
 import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
 import { AgentTeams, JoinRequests, OurTeamTracking } from './Teams1120'
-import Tracker from '../../template/Tracker1223'
+import { AdminAgents } from '../../template/Agents1244'
 import { useAdminTracker } from '../useAdminTracker1223'
 import { AdminAgencies } from './Agencies1131'
 import { useAdmTeams } from '../teams1145'
@@ -391,7 +391,7 @@ export default function Agents() {
   const { data: teams } = useAdmTeams()
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
-  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] })), ...(tr.on ? [{ key: 'tracker', label: 'Tracker', ...(tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null) }] : [])]} />
-  if (tab === 'tracker') return <div className="tp-page fx-page adm-agents-page">{tabs}<Tracker tr={tr} real={tr.real} admin /></div>
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] })), ...(tr.on ? [{ key: 'tracker', label: 'Steps', ...(tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null) }] : [])]} />
+  if (tab === 'tracker') return <div className="tp-page fx-page adm-agents-page">{tabs}<AdminAgents tr={tr} /></div>
   return <AgentsList tab={tab} tabs={tabs} split={split} />
 }

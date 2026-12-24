@@ -34,7 +34,7 @@ test('sample: off, a new address, and the call question goes away once answered'
   assert.equal((await SAMPLE_TRACKER.linkCall('lc1', true)).asks.length, 0)
 })
 test('admins have no link of their own, and the bot’s rules match the page’s', () => {
-  const t = readFileSync(new URL('./template/Tracker1223.jsx', import.meta.url), 'utf8')
-  assert.ok(!/\n\s*<LeaderLink/.test(t), 'every LeaderLink piece is behind a condition')
+  const t = readFileSync(new URL('./template/Agents1244.jsx', import.meta.url), 'utf8')
+  assert.match(t, /ll\?\.link\?\.leader\s*\?\s*<LeaderLinkSheet/) // only a leader gets the sheet; Admin passes none
   assert.equal(readFileSync(new URL('./lib/tracker1223.js', import.meta.url), 'utf8'), readFileSync(new URL('../ohvara-bot/src/tracker1223.js', import.meta.url), 'utf8'))
 })

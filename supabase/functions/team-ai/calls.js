@@ -123,7 +123,7 @@ export async function tool({ admin, log, now }, body) {
     else {
       pending = pending.filter(p => !l.includes(p)); const did = []
       for (const k of l) try {
-        const p = desk.people.find(z => z.id === k.person_id); if (!p) throw new Error(`${k.name} is off the Tracker now`)
+        const p = desk.people.find(z => z.id === k.person_id); if (!p) throw new Error(`${k.name} is off the Agents list now`)
         const ask = k.ask_id && desk.asks.find(a => a?.id === k.ask_id)
         const r = ask ? await answer(ask, k.answer, k.x) : await act(k.person_id, k.changes)
         if (ask) settled.add(ask.id); desk.touched.add(p.id); did.push(r ? saved(desk, r, p, k.changes) : { ok: true })

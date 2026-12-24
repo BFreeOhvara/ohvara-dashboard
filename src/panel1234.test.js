@@ -10,10 +10,10 @@ const sql = readFileSync(new URL('../supabase/tests/p1234_my_path.sql', import.m
 const shape = k => JSON.parse(new RegExp(`'(\\{.*\\})'::jsonb, .*-- shape:${k}\\b`).exec(sql)[1].replaceAll("''", "'"))
 const SHAPES = ['sent', 'opened', 'agreed', 'expired']
 
-let vite, React, root, act, Tracker, Router, withPaths, dom, sent, loads
+let vite, React, root, act, Agents, Router, withPaths, dom, sent, loads
 const keep = {}
 before(async () => {
-  dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://portal.test/agent/team?tab=tracker', pretendToBeVisual: true })
+  dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://portal.test/agent/team?tab=agents', pretendToBeVisual: true })
   const w = dom.window
   w.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
   w.HTMLElement.prototype.scrollIntoView = () => {}
@@ -25,24 +25,24 @@ before(async () => {
   const { createServer } = await import('vite')
   const react = (await import('@vitejs/plugin-react')).default
   vite = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true }, define: { __APP_BUILD__: '"test"', 'import.meta.env.VITE_SUPABASE_URL': '"https://db.test"', 'import.meta.env.VITE_SUPABASE_ANON_KEY': '"test"' } })
-  Tracker = (await vite.ssrLoadModule('/src/template/Tracker1223.jsx')).default
+  Agents = (await vite.ssrLoadModule('/src/template/Agents1244.jsx')).default
   withPaths = (await vite.ssrLoadModule('/src/lib/path1234.js')).withPaths
   Router = (await import('react-router-dom')).MemoryRouter
 })
 after(async () => { if (root) await act(async () => root.unmount()); await vite?.close(); dom?.window.close(); for (const [k, d] of Object.entries(keep)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k] } })
 
 const DB = () => ({ me: 'l1', leaders: [{ id: 'l1', name: 'Tess Leader' }], rules: {}, imports: {}, people: [{ id: 'p1', name: 'Kay Test', step: 'studying', step_at: '2026-12-20T15:00:00Z', email: 'saved@example.invalid', phone: null, dates: {}, done: {}, carriers: null, training: [], log: null, sales: null, stats: null, npn: null, out: null, blocker: null }] })
-// Opens the Tracker the way the Agents page does, then taps the person.
+// Opens the list the way the Agents page does, then taps the person.
 async function open(paths, people) {
   const { buildRows, countRows } = await vite.ssrLoadModule('/src/lib/tracker1223.js')
   const { createRoot } = await import('react-dom/client')
   const data = withPaths({ ...DB(), ...(people && { people }), paths })
   const rows = buildRows(data.people, data.rules)
   sent = []; loads = 0
-  const tr = { data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, path: { send: async (id, o) => { sent.push([id, o]); return { sent: true, email: o.email } } } } }
+  const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, path: { send: async (id, o) => { sent.push([id, o]); return { sent: true, email: o.email } } } } }
   const el = document.getElementById('root'); if (root) await act(async () => root.unmount())
   root = createRoot(el, { onCaughtError: () => {} })
-  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=tracker'] }, React.createElement(Tracker, { tr, real: true }))))
+  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(Agents, { tr, real: true, house: true }))))
   await act(async () => document.querySelector('[data-person="p1"]').click())
   return document.querySelector('[data-tracker-person="p1"]')
 }
@@ -91,11 +91,11 @@ test('one part that fails says so in its own place; the rest of the page and the
     assert.deepEqual([...document.querySelectorAll('[data-part-failed]')].map(e => e.dataset.partFailed), ['their own page'])
     assert.match(panel.querySelector('[data-part-failed]').textContent, /We couldn’t load this part/)
     for (const s of ['#t23-needs', '#t23-hand', '#t23-notes', '.t23-path']) assert.ok(panel.querySelector(s), s)
-    assert.ok(document.querySelector('[data-tab="tracker"] [data-person="p1"]'), 'the Tracker is still there')
+    assert.ok(document.querySelector('[data-tab="agents"] [data-person="p1"]'), 'the Agents list is still there')
     // and when the whole person can’t be read: only their drawer says so
     await open({}, [{ ...DB().people[0], phone: { toString: null } }])
     assert.deepEqual(document.querySelectorAll('[data-tracker-person]').length, 0)
     assert.match(document.querySelector('.tp-layer').textContent, /Kay Test.*We couldn’t load this part/s)
-    assert.ok(document.querySelector('[data-tab="tracker"] [data-person="p1"]'))
+    assert.ok(document.querySelector('[data-tab="agents"] [data-person="p1"]'))
   } finally { console.error = say }
 })

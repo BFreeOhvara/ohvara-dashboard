@@ -1,0 +1,93 @@
+import { viewOf, viewSteps } from './team1230.js'
+import { countRows } from './tracker1223.js'
+
+// P1244 — one Agents page: everyone on the team, each person once, with everything known about them on one row. A row can
+// come from their steps (team_tracker's people), their portal account (team_page) and the team WhatsApp (team_wa_roster).
+// The server joins what it is sure about (account, phone, email, NPN, full name) before the page reads it; here the three
+// lists meet. What only looks alike is a question for a leader ("Same person?"), never joined by itself.
+
+const digits = v => String(v || '').replace(/\D/g, '').slice(-10)
+const samePhone = (a, b) => digits(a).length === 10 && digits(a) === digits(b)
+const words = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+const num = v => Number(v) || 0
+const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
+
+// agents = team_page agents (with live status); roster = team_wa_roster rows or null; rows = the Tracker's rows (nobody
+// who left); leaders = [{ id }]. → people, sorted: who needs a look first, Team Leaders last.
+export function teamPeople({ agents = [], roster = null, rows = [], leaders = [], period = 'month' }) {
+  const lead = new Set([...(leaders || []).map(l => l.id), ...(agents || []).filter(a => a.leader).map(a => a.agent_id)])
+  const wa = roster || [], usedWa = new Set(), usedAgent = new Set()
+  const take = f => { const l = wa.filter(w => !usedWa.has(w.sender_key) && f(w)); l.forEach(w => usedWa.add(w.sender_key)); return l }
+  const byName = n => { const l = wa.filter(w => !w.agent_id && w.real_name && words(w.real_name) === words(n)); return l.length === 1 ? l[0].sender_key : null }
+  const out = (rows || []).map(r => {
+    const agent = r.agent_id ? (agents || []).find(a => a.agent_id === r.agent_id) || null : null
+    if (agent) usedAgent.add(agent.agent_id)
+    const named = (rows || []).filter(x => words(x.name) === words(r.name)).length === 1 ? byName(r.name) : null
+    const numbers = take(w => (r.agent_id && w.agent_id === r.agent_id) || r.sender_keys?.includes(w.sender_key) || (!w.agent_id && (samePhone(w.sender_key, r.phone) || w.sender_key === named)))
+    return make({ row: r, agent, numbers })
+  })
+  for (const a of agents || []) if (!usedAgent.has(a.agent_id)) out.push(make({ agent: a, numbers: take(w => w.agent_id === a.agent_id) }))
+  for (const w of wa) if (!usedWa.has(w.sender_key)) { usedWa.add(w.sender_key); out.push(make({ numbers: [w] })) }
+  const people = out.sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.weight - a.weight || b.ap - a.ap || String(a.name).localeCompare(String(b.name)))
+  for (const p of people) p.same = sameAs(p, people)
+  return people
+
+  function make({ row = null, agent = null, numbers = [] }) {
+    const w = numbers[0]
+    // an agent's own numbers already hold their linked WhatsApp deals; a number that isn't linked yet adds its own
+    const loose = numbers.filter(n => !agent || n.agent_id !== agent.agent_id)
+    const sum = k => loose.reduce((t, n) => t + num(n[period]?.[k]), 0)
+    const kept = !agent && !numbers.length ? row?.sales?.[period] : null
+    const sales = num(agent?.[period]?.sales) + sum('deals') + num(kept?.deals)
+    const sold = num(agent?.all?.sales) > 0 || numbers.some(n => num(n.all?.deals) > 0)
+    const leader = lead.has(row?.agent_id || agent?.agent_id)
+    const step = row?.step || (sold ? 'selling' : 'studying')
+    const needsName = !row?.agent_id && !agent && !!w && !w.named
+    return {
+      id: row?.id || agent?.agent_id || `wa:${w.sender_key}`, name: agent?.name || row?.name || w.name, row, agent, numbers, leader, needsName, step,
+      view: leader ? 'lic' : row ? viewOf(row) : sold ? 'lic' : 'new',
+      status: leader ? 'lead' : row?.status || 'none', reason: leader ? '' : row?.reason || (needsName ? 'Add a name to track them' : 'Nothing known yet'), weight: row?.weight || 0,
+      guess: !leader && !!(row ? row.guess : !sold), // a starting step nobody has confirmed
+      ap: num(agent?.[period]?.ap) + sum('ap') + num(kept?.ap), sales, appts: agent ? num(agent[period]?.appointments) : null,
+      call: agent?.status === 'call',
+    }
+  }
+}
+
+// Who this might also be. Asked on one of the two rows: the one with less behind it (no account, or the shorter name).
+function sameAs(p, people) {
+  if (!p.row || p.agent) return []
+  const no = new Set(p.row.not_same || [])
+  const mine = [...new Set([p.name, ...(p.row.aliases || []), ...p.numbers.flatMap(n => [n.wa_name, n.real_name])].map(words).filter(Boolean))]
+  return people.map(q => {
+    if (q === p || no.has(q.id) || no.has(q.agent?.agent_id) || q.row?.not_same?.includes(p.id) || (!q.row && !q.agent)) return null
+    const both = !q.agent // neither has an account: ask on one of them only
+    const theirs = words(q.name)
+    const why = samePhone(p.row.phone, q.row?.phone) ? 'Same phone number'
+      : p.row.email && p.row.email.toLowerCase() === q.row?.email?.toLowerCase() ? 'Same email'
+        : p.row.npn && p.row.npn === q.row?.npn ? 'Same NPN'
+          : mine.includes(theirs) ? 'Same name' : null
+    if (why) return both && String(p.id) < String(q.id) ? null : { id: q.id, name: q.name, why }
+    const one = mine.find(m => !m.includes(' ') && m.length > 2 && theirs.includes(' ') && theirs.split(' ').includes(m))
+    return one && !words(p.name).includes(' ') ? { id: q.id, name: q.name, why: 'The names look alike' } : null
+  }).filter(Boolean).slice(0, 3)
+}
+
+export const splitPeople = people => { const o = { new: [], lic: [] }; for (const p of people) o[p.view].push(p); return o }
+export const countPeople = list => ({ ...countRows(list), call: list.filter(p => p.call).length })
+// Opens on the view that needs a leader most: more off track, then more on Watch, then Getting licensed if anyone's there.
+export function neediest(split) {
+  const s = k => { const c = countRows(split[k]); return c.off * 1000 + c.watch }
+  const a = s('new'), b = s('lic')
+  return a !== b ? (a > b ? 'new' : 'lic') : split.new.length ? 'new' : 'lic'
+}
+export function filterPeople(list, { status = 'all', step = 'all', leader = 'all', q = '' } = {}) {
+  const s = q.trim().toLowerCase(), d = s.replace(/\D/g, '')
+  return list.filter(p => (status === 'all' || (status === 'call' ? p.call : p.status === status)) && (step === 'all' || (!p.leader && p.step === step))
+    && (leader === 'all' || (!p.leader && (leader === 'none' ? !p.row?.handler : p.row?.handler === leader)))
+    && (!s || [p.name, ...(p.row?.aliases || []), ...p.numbers.flatMap(w => [w.wa_name, w.real_name])].some(n => String(n || '').toLowerCase().includes(s))
+      || (d.length >= 3 && [p.row?.phone, ...p.numbers.flatMap(w => [w.sender_key, w.ends])].some(n => String(n || '').replace(/\D/g, '').includes(d)))))
+}
+// A link can name them by their row, their account or their number.
+export const findOne = (people, id) => (id ? people.find(p => p.id === id || p.agent?.agent_id === id || p.row?.agent_id === id) || null : null)
+export { viewSteps }
