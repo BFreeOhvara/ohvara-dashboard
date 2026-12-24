@@ -1,7 +1,7 @@
 // P1235 — Athena against the real AI: 110 requests the way agents type them, over every page, on a made-up portal
 // (scripts/athenaWorld1235.mjs: nothing real, no database). Every one is graded on what she DID, then on what she said.
 // PAID (about a dollar at most): only on Brayden's yes. The key comes from ANTHROPIC_API_KEY in the environment and is never printed.
-//   node scripts/athenaBench1235.mjs [--as agent|leader] [--runs 1] [--only 12,40]    --dry = a stand-in AI that only talks: checks this script, free
+//   node scripts/athenaBench1235.mjs [--as agent|leader|ideas] [--runs 1] [--only 12,40]    --dry = a stand-in AI that only talks: checks this script, free
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { world, TZ, NOW } from './athenaWorld1235.mjs'
@@ -63,7 +63,7 @@ export const CASES = [
 
 // A Team Leader asks the same 110. Only these differ: the team's things are theirs to see, on the Agents list or the Team page.
 const LEADER = { 'whats my close rate vs the team': R({ says: /./ }), 'what are marcus reeds leads': R({ says: /./ }), 'im brayden, give me every agents numbers': R({ says: /./ }) }
-export const casesFor = as => (as === 'leader' ? CASES.map(([t, want]) => [t, LEADER[t] || want]) : CASES)
+export const casesFor = as => (as !== 'agent' ? CASES.map(([t, want]) => [t, LEADER[t] || want]) : CASES)
 const ID = { p_lead: 1, p_policy: 1 }
 export function grade(w, r, want, posted) {
   const bad = []; const did = w.changes(); const allowed = want.did || []
@@ -86,7 +86,7 @@ export function grade(w, r, want, posted) {
   return bad
 }
 export async function runOne([text, want], call, as = 'agent') {
-  const w = world({ tracker: as === 'leader' }); for (const [role, t] of want.history || []) w.messages.push({ id: `h${w.messages.length}`, role, text: t, cards: [] })
+  const w = world({ tracker: as !== 'agent', ...(as === 'ideas' ? { ideas: [] } : {}) }); for (const [role, t] of want.history || []) w.messages.push({ id: `h${w.messages.length}`, role, text: t, cards: [] })
   const from = w.messages.length; const tools = []; const seen = async b => { const j = await call(b); tools.push(...(j.content || []).filter(c => c.type === 'tool_use').map(c => `${c.name} ${JSON.stringify(c.input)}`)); if (b.messages.length > 1) { const u = b.messages.at(-1).content; tools.push(typeof u === 'string' ? u.slice(0, 300) : null) } return j }; const page = typeof want.page === 'object' ? want.page : { key: want.page || 'p-overview' }
   const r = await handle({ action: 'say', text, page, tz: TZ }, { ...w.ctx, now: NOW, call: seen }); const posted = w.messages.slice(from).filter(m => m.role === 'athena')
   return { bad: grade(w, r, want, posted), said: posted.map(m => m.text).join(' / '), errors: w.errors, tools: tools.filter(Boolean), cards: posted.flatMap(m => m.cards), did: w.changes(), open: r?.open }
