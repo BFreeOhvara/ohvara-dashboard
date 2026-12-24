@@ -56,7 +56,7 @@ export function ADeedstone() {
 
   const run = async (fn, ok) => {
     setBusy(true)
-    try { await fn(); await refresh(); note(ok) } catch (e) { note(e.message) }
+    try { await fn(); await refresh(); note(ok) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const addNumber = () => run(async () => {
@@ -361,7 +361,7 @@ function CampaignRequest({ c }) {
   const note = useNote()
   const [tone, word] = CAMPAIGN_REQ[c.req] || CAMPAIGN_REQ.none
   const mark = () => {
-    if (!markCampaignMade) { note('Marking a campaign made is not set up here yet'); return }
+    if (!markCampaignMade) { note.bad('Marking a campaign made is not set up here yet'); return }
     markCampaignMade(c.id)
     note(`${c.name}'s campaign is marked made${c.real ? '' : ' (sample)'}`)
   }
@@ -383,7 +383,7 @@ function LaunchChecks({ c }) {
   const on = c.done.includes('on') && ok
   const name = first(c.name)
   const turnOn = async () => {
-    if (!turnCampaignOn) { note('Turning a campaign on is not set up here yet'); return }
+    if (!turnCampaignOn) { note.bad('Turning a campaign on is not set up here yet'); return }
     const r = await turnCampaignOn(c.id)
     if (!c.real) note(`${c.name}'s campaign is on (sample: nothing is sent)`)
     else if (r) note(`${c.name}'s campaign is on.`)

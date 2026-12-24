@@ -47,7 +47,7 @@ async function open(paths, people) {
   return document.querySelector('[data-tracker-person="p1"]')
 }
 const click = async q => { const b = typeof q === 'string' ? document.querySelector(q) : q; assert.ok(b, `no ${q}`); await act(async () => b.click()) }
-const words = { sent: /Emailed to k@example\.invalid Wed Dec 23\. Not opened yet/, opened: /k@example\.invalid · first opened Wed Dec 23/, agreed: /Fill out the Eterna invite/, expired: /Not opened yet/, unsent: /No email has gone out/ }
+const words = { sent: /Kay hasn’t opened their portal yetEmailed to k@example\.invalid Wed Dec 23/, opened: /k@example\.invalid · first opened Wed Dec 23/, agreed: /Fill out the Eterna invite/, expired: /hasn’t opened their portal yet/, unsent: /No email has gone out/ }
 
 for (const k of SHAPES) test(`the page opens: ${k}`, async () => {
   const panel = await open({ p1: shape(k) })

@@ -188,7 +188,7 @@ export function useCallTasksReal() {
   const me = useMe(); const tz = useTz(); const now = useTick(); const qc = useQueryClient(); const note = useNote()
   const q = useQuery({ queryKey: [K, 'replies'], enabled: !!me?.id, ...LIVE, queryFn: () => soft(supabase.rpc('va_lead_replies')) })
   const rows = useMemo(() => (q.data || []).map(r => ({ id: r.id, lead: r.lead_id, who: r.lead_name || 'Lead', kind: 'Text reply', text: r.body || '', at: whenText(r.received_at, now, tz), reply: null })), [q.data, now, tz])
-  const done = id => supabase.rpc('va_mark_reply_handled', { p_id: id }).then(({ error }) => { if (error) note(error.message); qc.invalidateQueries({ queryKey: [K, 'replies'] }) })
+  const done = id => supabase.rpc('va_mark_reply_handled', { p_id: id }).then(({ error }) => { if (error) note.bad(error.message); qc.invalidateQueries({ queryKey: [K, 'replies'] }) })
   return { rows, done }
 }
 
@@ -230,7 +230,7 @@ export function useFulActionsReal() {
     // Every write: run it, refresh what it touched, and say so plainly if the server refused (its own words).
     const run = (fn, keys) => Promise.resolve().then(fn).then(() => refresh(...keys)).catch(e => {
       refresh(...keys)
-      note(isMissing(e) ? 'That part isn’t connected yet. Nothing was saved.' : (e?.message || 'That didn’t save. Try again.'))
+      note.bad(isMissing(e) ? 'That part isn’t connected yet. Nothing was saved.' : (e?.message || 'That didn’t save. Try again.'))
     })
     const rpc = async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw error; return data }
     const Q = [K, 'queue']; const S = [K, 'servicing']; const P = ['policies']; const T = [K, 'threads']; const PAY = [K, 'pay']
@@ -243,12 +243,12 @@ export function useFulActionsReal() {
       releaseLead: id => run(() => rpc('va_release', { p_lead: id }), [Q]),
       setChecklist: (id, checklist) => { drafts.set(id, checklist); ui.bump() },
       notReached: id => outcome(id, 'not_reached'),
-      callback: (id, _when, iso) => (iso ? outcome(id, 'callback', { at: iso }) : note('Pick a time first')),
+      callback: (id, _when, iso) => (iso ? outcome(id, 'callback', { at: iso }) : note.bad('Pick a time first')),
       closeLead: id => outcome(id, 'not_interested'),
       // Booked on the agent's calendar after the agent's hours check (useVaDesk.book), then recorded on the lead.
       bookLead: (id, agentId, _when, iso, ctz) => {
         const l = leadRow(id)
-        if (!l || !iso) return note('Pick a time first')
+        if (!l || !iso) return note.bad('Pick a time first')
         return run(() => desk.book.mutateAsync({ lead: { lead_id: id, contact_name: l.name, phone: l.phone, city: l.city, state: l.checklist.state || l.state }, agentId, scheduledAt: iso, timezone: ctz || tz, carrier: null, checklist: drafts.get(id) || l.checklist }), [Q])
       },
       // Calls (cancellation calls on policies assigned to this VA)
@@ -267,7 +267,7 @@ export function useFulActionsReal() {
       finishTask: (id, o, reason) => run(() => rpc('va_servicing_outcome', reason ? { p_task: id, p_outcome: o, p_reason: reason } : { p_task: id, p_outcome: o }), [S]),
       scheduleTask: (id, when) => {
         const at = instantFromWords(when, clock, tz)
-        return at ? run(() => rpc('va_servicing_schedule', { p_task: id, p_at: at }), [S]) : note('Pick a time first')
+        return at ? run(() => rpc('va_servicing_schedule', { p_task: id, p_at: at }), [S]) : note.bad('Pick a time first')
       },
       sendToAgent: (id, reason) => run(() => rpc('va_servicing_send_to_agent', { p_task: id, p_reason: SEND[reason] || 'other', p_question: SEND[reason] ? null : reason }), [S]),
       textConsent: () => notYet('Saving the text-updates answer'),

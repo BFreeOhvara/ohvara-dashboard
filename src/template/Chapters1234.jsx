@@ -53,7 +53,7 @@ export function CourseSection({ p, rules }) {
 // What came from their portal that a leader uses: the files, and Eterna's invite form ready to copy.
 export function TheirFiles({ p, me, api, run, busy }) {
   const note = useNote(), [open, setOpen] = useState(false), first = firstName(p.name)
-  const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); note(said) } catch { note('Couldn’t copy. Try again.') } }
+  const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); note(said) } catch { note.bad('Couldn’t copy. Try again.') } }
   const openFile = f => run(async () => { window.location.assign(await api.file(f.id)) })
   const rows = eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
   if (!p.files?.length && !p.agreed_at) return null

@@ -50,11 +50,11 @@ export function useTalk35(a, { page, note, onEnd }) {
       client.on('call_started', () => put({ state: 'hear' })); client.on('agent_start_talking', () => put({ state: 'say' })); client.on('agent_stop_talking', () => put({ state: 'hear' }))
       client.on('update', u => put({ lines: (u.transcript || []).slice(-2).map(x => ({ you: x.role === 'user', text: x.content })) }))
       client.on('call_ended', () => { if (now.current === c) stop() })
-      client.on('error', () => { if (now.current === c) { stop(); note('Talking stopped. Tap the microphone to try again, or type.') } })
+      client.on('error', () => { if (now.current === c) { stop(); note.bad('Talking stopped. Tap the microphone to try again, or type.') } })
       await client.startCall({ accessToken: r.token })
     } catch (e) {
       if (now.current !== c) return
-      stop(); note(/permission|denied|NotAllowed|NotFound/i.test(`${e?.name} ${e?.message}`) ? 'I can’t hear you: the microphone is off for this app. Turn it on in your browser or phone settings.' : e.message || 'Talking didn’t start. Try again.')
+      stop(); note.bad(/permission|denied|NotAllowed|NotFound/i.test(`${e?.name} ${e?.message}`) ? 'I can’t hear you: the microphone is off for this app. Turn it on in your browser or phone settings.' : e.message || 'Talking didn’t start. Try again.')
     }
   }, [api, page, note, stop])
   useEffect(() => { if (!t.on || !a.real) return undefined; const i = setInterval(reload, 2500); return () => clearInterval(i) }, [t.on, a.real, reload])

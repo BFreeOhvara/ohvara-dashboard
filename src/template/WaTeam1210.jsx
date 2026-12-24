@@ -28,7 +28,7 @@ export default function WaTeam({ api, real, phone = false, onChange }) {
 
   const run = async (tag, fn, done) => {
     setBusy(tag)
-    try { await fn(); note(`${done}${real ? '' : '. Sample only'}`); await Promise.all([load(), onChange?.()]) } catch (e) { note(e.message || 'That didn’t work. Try again.') }
+    try { await fn(); note(`${done}${real ? '' : '. Sample only'}`); await Promise.all([load(), onChange?.()]) } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') }
     setBusy('')
   }
   const save = r => run(`n:${r.sender_key}`, () => api.waName(r.sender_key, edit.name), `Saved. Discord shows ${edit.name.trim().split(' ')[0]} within a minute`).then(() => setEdit(null))

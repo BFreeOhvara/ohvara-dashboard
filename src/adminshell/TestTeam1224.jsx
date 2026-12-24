@@ -23,7 +23,7 @@ export function TestTeam({ phone = false }) {
   useEffect(() => { load(); return () => clearTimeout(later.current) }, [load])
   const run = async (what, f) => {
     setBusy(what)
-    try { return await f() } catch (e) { note(e.message); return null } finally { setBusy(null) }
+    try { return await f() } catch (e) { note.bad(e.message); return null } finally { setBusy(null) }
   }
   const reset = () => run('reset', async () => {
     if (real) setD(await TEAM.testTeam.reset())

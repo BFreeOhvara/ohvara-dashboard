@@ -8,7 +8,7 @@ export function useRun(reload, real) {
   const [busy, setBusy] = useState(false)
   const run = async (fn, done) => {
     setBusy(true)
-    try { await fn(); await reload(); if (done) note(`${done}${real ? '' : '. Sample only'}`); return true } catch (e) { note(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(false) }
+    try { await fn(); await reload(); if (done) note(`${done}${real ? '' : '. Sample only'}`); return true } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(false) }
   }
   return { busy, run }
 }

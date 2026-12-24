@@ -6,7 +6,7 @@
 // What each action does: core.js. Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL's address, sent as "Saint Imperial Group").
 // SITE_URL (optional): the site the link points at (default https://saintimperialgroup.com, which hands /path to the portal).
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, originOk } from './core.js'
+import { handle, makeAccount, originOk } from './core.js'
 import { overLimit } from '../_shared/rateHit.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 
@@ -54,10 +54,7 @@ Deno.serve(async req => {
         return x.ok
       } : null,
       account: {
-        create: async (email: string) => {
-          const { data, error } = await service.auth.admin.createUser({ email, email_confirm: true, role: 'recruit', app_metadata: { role: 'recruit' } })
-          if (error) throw error; return data.user.id
-        },
+        create: (email: string) => makeAccount(service, email),
         email: async (id: string) => { const { data, error } = await service.auth.admin.getUserById(id); if (error) throw error; return (data.user.email ?? '').toLowerCase() },
         setEmail: async (id: string, email: string) => { const { error } = await service.auth.admin.updateUserById(id, { email, email_confirm: true }); if (error) throw error },
         // a one-time code for this email only; the browser trades it for the sign-in (auth.verifyOtp). No email goes out.

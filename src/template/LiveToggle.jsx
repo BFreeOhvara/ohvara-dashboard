@@ -16,7 +16,7 @@ export function LiveSwitchPanel({ onDone }) {
   const tz = settings?.timeZone
   const set = async (on, minutes = null, words) => {
     const err = await sw.set(on, minutes)
-    note(err || words)
+    if (err) note.bad(err); else note(words)
     if (!err) onDone?.()
   }
   return (

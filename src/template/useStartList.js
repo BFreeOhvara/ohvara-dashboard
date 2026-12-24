@@ -26,10 +26,10 @@ export function useStartList() {
       const r = await addProduct({ product: 'reactivation' })
       const w = addResultWords(r, 'Your own leads')
       setBusy(false)
-      if (!w.ok) return note(w.text)
+      if (!w.ok) return note.bad(w.text)
       note('Your own leads added. Free to upload. Campaigns run on your weekly Dialer + Text campaign')
       go()
-    } catch (e) { setBusy(false); note(failWords(e)) }
+    } catch (e) { setBusy(false); note.bad(failWords(e)) }
   }
   return [busy, start]
 }

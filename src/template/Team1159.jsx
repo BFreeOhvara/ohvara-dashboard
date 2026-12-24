@@ -133,7 +133,7 @@ function useListen(page, reread) {
         note(`Listening to ${a.name.split(' ')[0]}. Nobody hears you`)
       }
       reread()
-    } catch (e) { note(e.message || 'Couldn’t join the call. Try again.') }
+    } catch (e) { note.bad(e.message || 'Couldn’t join the call. Try again.') }
     setBusy(false)
   }, [page, stop, reread, note, put])
   return { on, busy, start, stop }
@@ -192,7 +192,7 @@ function TeamBody({ page, phone }) {
   const doRemove = async () => {
     const who = remove
     setRemove(null); setBusy(true)
-    try { await agency.api.remove(who.agent_id); await Promise.all([refresh(), agency.refresh()]); note(page.real ? `${who.name} is off your team` : `${who.name} is off your team. Sample only`) } catch (e) { note(e.message) }
+    try { await agency.api.remove(who.agent_id); await Promise.all([refresh(), agency.refresh()]); note(page.real ? `${who.name} is off your team` : `${who.name} is off your team. Sample only`) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const doLead = async () => {
@@ -203,7 +203,7 @@ function TeamBody({ page, phone }) {
       await api.leaderSet(a.agent_id, on)
       await refresh()
       note(`${on ? `${first} is a Team Leader now` : `${first} isn’t a Team Leader anymore`}${page.real ? '' : '. Sample only'}`)
-    } catch (e) { note(e.message) }
+    } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const leadFirst = lead?.a.name.split(' ')[0] || ''
@@ -318,7 +318,7 @@ function Pending({ invites, api, reload }) {
   if (invites == null) return <LogoWait onRetry={reload} />
   const go = async (id, fn, ok) => {
     setBusy(id)
-    try { await fn(); await reload(); note(ok) } catch (e) { note(e.message) }
+    try { await fn(); await reload(); note(ok) } catch (e) { note.bad(e.message) }
     setBusy('')
   }
   return (

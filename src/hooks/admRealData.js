@@ -24,7 +24,7 @@ const newToken = () => {
 }
 async function copyLink(token, note) {
   const link = webUrl(`/join?t=${token}`)
-  try { await navigator.clipboard.writeText(link); note('Invite link copied. It works once and lasts 7 days') } catch { note(`Invite link: ${link}`) }
+  try { await navigator.clipboard.writeText(link); note('Invite link copied. It works once and lasts 7 days') } catch { note.bad(`Couldn’t copy. Invite link: ${link}`) }
 }
 // send-agent-invite, with the function's own words on a refusal (e.g. "Only the owner can invite an admin.").
 async function sendInvite({ channel, to, role }) {
@@ -127,10 +127,10 @@ export function useAdmRealActions() {
       reload()
       return r
     }).catch(e => {
-      note(isMissing(e) ? 'This needs a database update first (on the door list). Nothing changed' : `${failWord}${e?.message ? `: ${e.message}` : ''}`)
+      note.bad(isMissing(e) ? 'This needs a database update first (on the door list). Nothing changed' : `${failWord}${e?.message ? `: ${e.message}` : ''}`)
       reload()
     })
-    const notYet = what => () => note(`${what} isn't on real data yet (on the door list). Nothing changed`)
+    const notYet = what => () => note.bad(`${what} isn't on real data yet (on the door list). Nothing changed`)
     const rpc = (fn, args) => run(supabase.rpc(fn, args))
     return {
       assignLead: (id, agentId) => rpc('admin_assign_lead', { p_lead: id, p_agent: agentId }),

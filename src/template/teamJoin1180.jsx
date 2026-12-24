@@ -35,7 +35,7 @@ export function useJoinTeam() {
     setBusy(true)
     try { const r = await fn(); if (real) await live.refresh(); if (ok) note(real ? ok : `${ok}. Sample only`); return r } finally { setBusy(false) }
   }
-  const quiet = (fn, ok) => run(fn, ok).catch(e => note(e.message))
+  const quiet = (fn, ok) => run(fn, ok).catch(e => note.bad(e.message))
   return {
     view: v, state, team: v?.team || 'our team', sheet, busy, loading: real && live.loading,
     openApply: () => setSheet('apply'), openPick: () => setSheet('pick'), openConfirm: () => setSheet('confirm'), close: () => setSheet(null),
@@ -83,7 +83,7 @@ export function useBuildTeam({ canPay = true } = {}) {
   const price = a?.prices?.plan_cents ?? AGENCY_PRICES.plan_cents
   const retry = async () => {
     setBusy(true)
-    try { await api.start({ name: t.name, npn: t.npn, size: t.size }); await refresh(); note(real ? 'Trying your card again' : 'Paid. You’re an Agency Owner. Sample only') } catch (e) { note(START_REFUSAL[e.code] || e.message) }
+    try { await api.start({ name: t.name, npn: t.npn, size: t.size }); await refresh(); note(real ? 'Trying your card again' : 'Paid. You’re an Agency Owner. Sample only') } catch (e) { note.bad(START_REFUSAL[e.code] || e.message) }
     setBusy(false)
   }
   const pending = t?.status === 'pending'

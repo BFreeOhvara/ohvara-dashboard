@@ -26,7 +26,7 @@ export default function TeamWins({ wins = [], senders = [], linked = [], agents 
 
   const run = async (tag, fn, done) => {
     setBusy(tag)
-    try { const r = await fn(); note(done(r)); await onChange?.() } catch (e) { note(e.message || 'That didn’t work. Try again.') }
+    try { const r = await fn(); note(done(r)); await onChange?.() } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') }
     setBusy('')
   }
   const saveName = s => run(`n:${s.sender_key}`, () => api.waName(s.sender_key, edit.name), () => { setEdit(null); return 'Name saved. Discord shows it within a minute.' })

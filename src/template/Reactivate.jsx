@@ -417,9 +417,9 @@ function ListCard({ l, rx, live = true }) {
     try {
       await rx.start(l.id)
       note('Card checked. Texts start tomorrow at 9 AM')
-    } catch (e) { note(why(e)) } finally { setBusy(false) }
+    } catch (e) { note.bad(why(e)) } finally { setBusy(false) }
   }
-  const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note(e.message) } finally { setBusy(false) } }
+  const drop = async () => { setBusy(true); try { await rx.discard(l.id) } catch (e) { note.bad(e.message) } finally { setBusy(false) } }
   // P1161: opt-outs (replied STOP) show too.
   const N = [['Texted', p.texted ?? p.worked], ['Replied', p.replied ?? p.reached], ['Hot leads', p.hot], ['Booked', p.booked], ['Opted out', p.stop], ['Remaining', p.remaining]]
   return (
@@ -471,7 +471,7 @@ function MergeDrawer({ rx, lists, onClose }) {
     try {
       const r = await rx.merge(keepId, chosen.filter(l => l.id !== keepId).map(l => l.id))
       setDone(r); note(r.duplicates ? `Merged. ${r.duplicates} duplicates skipped` : 'Merged')
-    } catch (e) { note(e.message) } finally { setBusy(false) }
+    } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   const footer = done
     ? <button type="button" className="tp-primary fx-accent" onClick={onClose}>Done</button>

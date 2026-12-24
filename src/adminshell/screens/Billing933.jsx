@@ -75,7 +75,7 @@ function Catalog({ mode }) {
   const [busy, setBusy] = useState(false)
   const go = async apply => {
     setBusy(true)
-    try { const r = await invokeBilling('stripe_catalog', { apply }); setRun(r); if (apply) note(`Stripe catalog ready in ${r.mode} mode`) } catch (e) { note(e.message) }
+    try { const r = await invokeBilling('stripe_catalog', { apply }); setRun(r); if (apply) note(`Stripe catalog ready in ${r.mode} mode`) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   return (

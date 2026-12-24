@@ -57,8 +57,8 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
     if (left === 1) due.push('cutoff1')
     if (left > 1 && left <= 4) due.push('cutoff4')
     if (day.day <= 1) due.push('day1')
-    // no check-in by 7 PM their time: one email that evening
-    const last = Math.min(...(p.checkins || []).map(c => daysSince(c.on, now)), day.day)
+    // no check-in by 7 PM their time: one email that evening. Counted from the day they first got in, and never before that.
+    const last = p.opened_at ? Math.min(...(p.checkins || []).map(c => daysSince(c.on, now)), daysSince(p.opened_at, now), day.day) : 0
     if (hour >= (r?.plan?.nudge_hour || 19) && last > 0 && last <= 3) due.push('quiet')
   }
   const back = p.npn || p.done?.npn_issued // the license is back: stop asking about it

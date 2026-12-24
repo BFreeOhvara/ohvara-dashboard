@@ -193,7 +193,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
   const timeline = clientTimeline(c, act, stagesOf(c))
   const from = leadOfClient(c, leads)
   const link = `${window.location.origin}/template/d/client?c=${c.id}`
-  const copyLink = async () => { setAppLink(false); try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note('Couldn’t copy the link') } }
+  const copyLink = async () => { setAppLink(false); try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note.bad('Couldn’t copy the link') } }
   return (
     <RecordDrawer label={name} kicker={`Client · since ${c.submitted}`} tone={tone} onClose={onClose}
       hero={<>

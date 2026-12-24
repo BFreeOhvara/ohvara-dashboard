@@ -44,9 +44,16 @@ select ok(not exists (select 1 from public.recruit_links where hash = (select v 
 select pg_temp.bot();
 select public.team_path_sent(pg_temp.p('1')); select public.recruit_mail_failed(pg_temp.p('2'));
 select pg_temp.owner();
+-- the real sign-in server: no role on the row when the check runs, so only pending_signups can let them in (380)
+select throws_ok($$ insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'recruit', 'p1246_x@example.com', '{}', '{}', now(), now()) $$, '42501', 'Accounts are made from an invite only', 'a7b asking for the recruit role isn''t enough');
+select pg_temp.bot();
+insert into public.pending_signups (email, role) values ('p1246_m@example.com', 'recruit'), ('p1246_q@example.com', 'recruit');
+select pg_temp.owner();
+select throws_ok($$ insert into public.pending_signups (email, role) values ('p1246_z@example.com', 'owner') $$, '23514', null, 'a7c no other role is let in');
+update public.team_path set opened_at = now() - interval '19 days' where person_id = pg_temp.p('1');   -- a look at the old page, before the portal
 select is((select string_agg(text, '|') from public.team_people_log where person_id in (pg_temp.p('1'), pg_temp.p('2')) and text ~ 'Sent|Email'), 'Sent their page|Email didn''t go out', 'a7 sent and didn''t go out each say so');
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', null, 'p1246_' || k2 || '@example.com', '{"provider":"email","role":"recruit"}', '{}', now(), now() from (values ('d', 'm'), ('e', 'q')) x(k, k2);
+select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'recruit', 'p1246_' || k2 || '@example.com', '{}', '{}', now(), now() from (values ('d', 'm'), ('e', 'q')) x(k, k2);
 update auth.users set role = 'authenticated' where id in (pg_temp.u('d'), pg_temp.u('e'));   -- what the auth server does right after
 select is((select string_agg(distinct role, ',') from auth.users where id in (pg_temp.u('d'), pg_temp.u('e'))), 'recruit', 'a8 their sign-in says recruit whatever the auth server asks');
 select is((select string_agg(distinct role::text, ',') from public.profiles where id in (pg_temp.u('d'), pg_temp.u('e'))), 'recruit', 'a9 and so does the profile');
@@ -67,6 +74,20 @@ select is(public.recruit_link_again((select v ->> 'link' from r where k = 'm')),
 select public.recruit_account(pg_temp.p('1'), pg_temp.u('d')); select public.recruit_account(pg_temp.p('2'), pg_temp.u('e'));
 select throws_ok($$ select public.recruit_account(pg_temp.p('1'), pg_temp.u('b')) $$, '42501', null, 'b9 never tied to an agent''s account');
 select pg_temp.owner();
+select is((select opened_at from public.team_path where person_id = pg_temp.p('1')), null, 'b9b the portal starts unopened, whatever they looked at before');
+select is((select count(*)::int from public.pending_signups where email like 'p1246_%'), 0, 'b9c nothing left waiting');
+update public.team_people set dates = dates || jsonb_build_object('course_start', to_char(now() - interval '19 days', 'YYYY-MM-DD')) where id = pg_temp.p('1');
+update public.team_path set course = jsonb_build_object('at', now() - interval '10 days', 'list', '[]'::jsonb) where person_id = pg_temp.p('1');
+create function pg_temp.noon() returns timestamptz language sql as $$ select ((now() at time zone 'America/Chicago')::date + 12.5 * interval '1 hour') at time zone 'America/Chicago' $$;
+select is(public.my_path_quiet(pg_temp.noon()), 0, 'b9d no bell about someone who has never been in');
+insert into public.team_ai (team_id, is_on, cfg) values (pg_temp.t(1), true, '{"tracker_notes":true}') on conflict (team_id) do update set is_on = true, cfg = team_ai.cfg || excluded.cfg;
+update public.team_path set opened_at = pg_temp.noon() - interval '60 hours' where person_id = pg_temp.p('1');
+select is(public.my_path_quiet(pg_temp.noon()), 1, 'b9e in, then quiet for two days: the leader is told');
+select ok((select count(*) = 1 and bool_and(detail ~ 'No check-in for 2 days') from public.notifications where dedupe_key like 'path_quiet:' || pg_temp.p('1') || '%'), 'b9f counted from the day they got in');
+update public.team_path set mail_at = null where person_id = pg_temp.p('1');
+select ok((select bool_and(x -> 'me' ? 'opened_at') from jsonb_array_elements(public.my_path_mail_list(pg_temp.noon())) x), 'b9g the evening email knows it too');
+update public.team_path set opened_at = null, course = null where person_id = pg_temp.p('1');
+update public.team_people set dates = dates - 'course_start' where id = pg_temp.p('1');
 update public.recruit_links set expires_at = now() - interval '1 second' where person_id = pg_temp.p('2');
 select pg_temp.bot();
 select is(public.recruit_link_use((select v ->> 'link' from r where k = 'q')), null::jsonb, 'b10 too old: no');

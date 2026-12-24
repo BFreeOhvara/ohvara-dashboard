@@ -126,7 +126,7 @@ export function TeamBilling() {
   if (!t) return <Empty title="No team yet" sub="Tap Start your team on Build your own team in Billing to get agency prices and pay for things for your agents." />
   const run = async (key, fn, ok) => {
     setBusy(key)
-    try { await fn(); await refresh(); note(real ? ok : `${ok}. Sample only`) } catch (e) { note(e.message) }
+    try { await fn(); await refresh(); note(real ? ok : `${ok}. Sample only`) } catch (e) { note.bad(e.message) }
     setBusy('')
   }
   const [tone, word] = STATUS[t.status] || STATUS.ended
@@ -343,7 +343,7 @@ export function TeamPaysCard() {
       <Drawer open={leaving} onClose={() => setLeaving(false)} center title={`Leave ${pays.team}?`} sub="Public prices from your next bill"
         footer={<><button type="button" className="tp-primary fx-accent" onClick={async () => {
           setLeaving(false)
-          try { await api.leave(); await refresh(); note(real ? 'You left the team' : 'You left the team. Sample only') } catch (e) { note(e.message) }
+          try { await api.leave(); await refresh(); note(real ? 'You left the team' : 'You left the team. Sample only') } catch (e) { note.bad(e.message) }
         }}>Leave the team</button><button type="button" className="tp-btn ov-ghost" onClick={() => setLeaving(false)}>Stay</button></>}>
         <p className="tp-sub">Anything your team pays for you stops (a team-paid Dialer runs to the end of your month, then you can keep it on your own card). Your leads and clients stay yours.</p>
       </Drawer>

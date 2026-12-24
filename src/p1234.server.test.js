@@ -1,7 +1,7 @@
 // P1234 — the recruit-path function's rules, with a pretend database: the link, the limits, the emails and their clock.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ensureAccount, handle, mailFor, onWall, originOk, pageLink, sweep, whichMail } from '../supabase/functions/recruit-path/core.js'
+import { ensureAccount, handle, mailFor, makeAccount, onWall, originOk, pageLink, sweep, whichMail } from '../supabase/functions/recruit-path/core.js'
 import { GONE, linkApi, myPortal, readLink, theirPortal } from './lib/recruitApi1246.js'
 
 const T = 'a'.repeat(64), ID = '00000000-0000-4000-8000-000000000001'
@@ -114,7 +114,24 @@ test('the browser side: sign in with the code, big files refused, a lost sign-in
   seen.length = 0; await theirPortal(db(), 'p').save({ info: { first: 'A' } }); assert.deepEqual(seen.map(x => x[0]), ['recruit_fill']); assert.equal(theirPortal(db(), 'p').addFile, null)
 })
 test('the evening email: 7 PM with no check-in, three evenings at most, never after a check-in', () => {
-  const p = { step: 'studying', dates: { course_start: '2026-12-20' }, course: { list: [] } }, at = (d, h, checkins = [], sent) => whichMail(row({ me: { ...row().me, ...p, checkins }, tz: 'America/New_York', mails: sent || { day1: '2026-12-20T15:00:00Z' } }), new Date(`2026-12-${d}T${h}:30:00-05:00`))?.kind || null
+  const p = { step: 'studying', dates: { course_start: '2026-12-20' }, course: { list: [] } }, at = (d, h, checkins = [], sent, opened_at = '2026-12-20T15:00:00Z') => whichMail(row({ me: { ...row().me, ...p, checkins, opened_at }, tz: 'America/New_York', mails: sent || { day1: '2026-12-20T15:00:00Z' } }), new Date(`2026-12-${d}T${h}:30:00-05:00`))?.kind || null
   assert.equal(at(21, 18), null); assert.equal(at(21, 19), 'quiet'); assert.equal(at(21, 19, [{ on: '2026-12-21' }]), null)
   assert.equal(at(24, 19, [{ on: '2026-12-21' }], { quiet: '2026-12-23T00:30:00Z' }), 'quiet'); assert.equal(at(25, 19, [{ on: '2026-12-21' }]), null)
+  // never been in: no "how did today go". First in on day 5, late at night their time: that day is day 0, so the next evening asks
+  const sent = { day1: '2026-12-20T15:00:00Z', cutoff4: '2026-12-23T15:00:00Z' }
+  assert.equal(at(21, 19, [], undefined, null), null); assert.equal(at(28, 19, [], sent, null), null)
+  assert.equal(at(25, 19, [], sent, '2026-12-26T02:00:00Z'), null); assert.equal(at(26, 19, [], sent, '2026-12-26T02:00:00Z'), 'quiet')
+})
+test('an account: the sign-up check is told first, and nothing is left behind when it fails', async () => {
+  const run = async made => { const log = []; const db = { from: t => ({ upsert: async r => { log.push([t, r.email, r.role]); return { error: null } }, delete: () => ({ eq: async (_, e) => { log.push([t, 'clear', e]) } }) }), auth: { admin: { createUser: async u => { log.push(['make', u.email, u.role]); return made } } } }
+    return { id: await makeAccount(db, ' M@Example.com ').catch(e => e.message), log } }
+  assert.deepEqual(await run({ data: { user: { id: 'u' } }, error: null }), { id: 'u', log: [['pending_signups', 'm@example.com', 'recruit'], ['make', 'm@example.com', 'recruit']] })
+  assert.deepEqual(await run({ data: { user: null }, error: new Error('no') }), { id: 'no', log: [['pending_signups', 'm@example.com', 'recruit'], ['make', 'm@example.com', 'recruit'], ['pending_signups', 'clear', 'm@example.com']] })
+})
+test('a failure never gets the check mark', async () => {
+  const { readFileSync } = await import('node:fs'), { execSync } = await import('node:child_process')
+  const files = execSync('git ls-files src', { encoding: 'utf8' }).split('\n').filter(f => /\.jsx?$/.test(f) && !/\.test\.|lib\/ota\.js/.test(f)), bad = []
+  for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/(?<![\w.])note\((?:(?:e|err|error|x)\??\.message\b|failWords\(e\)|err \|\||error\)|['"`](?:Couldn’t|Could not|That did(?:n’t| not)))/g)) bad.push(`${f}: ${m[0]}`)
+  assert.deepEqual(bad, [])
+  assert.match(readFileSync('src/template/kit.jsx', 'utf8'), /note\.bad \? <AlertCircle/)
 })

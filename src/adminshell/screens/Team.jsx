@@ -276,7 +276,7 @@ function Rota() {
   const [week, setWeek] = useState('this')
   const [menu, setMenu] = useState(null) // `${va}|${day}` of the open cell menu
   const days = data.weeks[week === 'this' ? 0 : 1]
-  const run = (p, done) => p.then(() => note(done), e => note(e?.message || 'That did not save. Try again.'))
+  const run = (p, done) => p.then(() => note(done), e => note.bad(e?.message || 'That did not save. Try again.'))
   const first = v => v.name.split(' ')[0]
   const hoursOf = v => v.hours || data.shiftText || '8:00 AM to 6:00 PM'
   useEffect(() => {
@@ -289,7 +289,7 @@ function Rota() {
   }, [menu])
   const put = (v, d) => {
     const on = data.rota[d] || []
-    if (on.length >= SHIFT_MAX) { note(`Three is the most on one day. Take someone off ${dn(d)} first.`); return }
+    if (on.length >= SHIFT_MAX) { note.bad(`Three is the most on one day. Take someone off ${dn(d)} first.`); return }
     run(addShift(d, v.id), `${first(v)} on shift ${dt(d)}`)
   }
   const tap = (v, d, cell) => {
@@ -374,7 +374,7 @@ function TimeOff() {
   const team = data.team || []
   const save = () => {
     const v = Number(n)
-    if (!Number.isInteger(v) || v < 0 || v > 15) { note('Pick 0 to 15 days a month'); return }
+    if (!Number.isInteger(v) || v < 0 || v > 15) { note.bad('Pick 0 to 15 days a month'); return }
     saveSettings?.({ daysOffPerMonth: v })
     note(`Each VA gets ${v} ${v === 1 ? 'day' : 'days'} off a month`)
   }

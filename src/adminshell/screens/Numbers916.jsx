@@ -46,7 +46,7 @@ export function DeedstoneNumbers() {
 
   const run = async (fn, ok) => {
     setBusy(true)
-    try { await fn(); await refresh(); note(ok) } catch (e) { note(e.message) }
+    try { await fn(); await refresh(); note(ok) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const addNumber = () => run(async () => {

@@ -13,7 +13,7 @@ export function NoticeDrawer({ n, onClose, match, dismiss }) {
   useEffect(() => { setPick(''); setDue(n?.parsed?.due_date || '') }, [n?.id, n?.parsed?.due_date])
   const run = async (f, done) => {
     setBusy(true)
-    try { await f(); note(done); onClose() } catch (e) { note(e.message) } finally { setBusy(false) }
+    try { await f(); note(done); onClose() } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   return (
     <Drawer open={!!n} center onClose={onClose} title="Carrier notice needs a look" sub={n ? `${n.agent} · ${noticeWhy(n.why)}` : ''}

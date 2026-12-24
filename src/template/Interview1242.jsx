@@ -92,7 +92,7 @@ function Questions({ s, said, readOnly = false, owner = '' }) {
         {!edit && !readOnly && <button type="button" className="fx-pillbtn" data-iv-open-edit onClick={() => setEdit(true)}><Pencil size={13} aria-hidden="true" />Edit list</button>}
       </header>
       {edit
-        ? <EditList list={s.list} onDone={() => setEdit(false)} onSave={async l => { try { await s.save(l); setEdit(false); note(`Questions saved for your team${said}`) } catch (e) { note(e.message || 'That didn’t save. Try again.') } }} />
+        ? <EditList list={s.list} onDone={() => setEdit(false)} onSave={async l => { try { await s.save(l); setEdit(false); note(`Questions saved for your team${said}`) } catch (e) { note.bad(e.message || 'That didn’t save. Try again.') } }} />
         : <ol className="iv42-list">{shown.map(x => (
           <li key={x.id}><p>{x.q}</p><Answer x={x} value={answers[x.id]?.a || ''} readOnly={readOnly} onSave={a => s.answer(x, a)} /></li>
         ))}{old.map(x => <li key={x.id}><p>{x.q}</p><p className="iv42-read">{x.a}</p></li>)}</ol>}

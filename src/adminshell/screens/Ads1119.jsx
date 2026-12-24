@@ -36,7 +36,7 @@ export function AdsAdmin({ data }) {
   const [chk, setChk] = useState(null)
   const run = async (fn, ok) => {
     setBusy(true)
-    try { const r = await fn(); await load(); if (ok) note(typeof ok === 'function' ? ok(r) : ok); return r } catch (e) { note(e.message); return null } finally { setBusy(false) }
+    try { const r = await fn(); await load(); if (ok) note(typeof ok === 'function' ? ok(r) : ok); return r } catch (e) { note.bad(e.message); return null } finally { setBusy(false) }
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Each agent's campaign shows on the real admin side." />
   if (!d) return <LogoWait h={260} onRetry={load} />
@@ -48,25 +48,25 @@ export function AdsAdmin({ data }) {
   const flip = async on => {
     setRefusal('')
     setBusy(true)
-    try { await api.setLive(on); await load(); note(on ? 'Ads are on' : 'Ads are off') } catch (e) { const m = liveRefusal(e.message, s); setRefusal(m); note(m) }
+    try { await api.setLive(on); await load(); note(on ? 'Ads are on' : 'Ads are off') } catch (e) { const m = liveRefusal(e.message, s); setRefusal(m); note.bad(m) }
     setBusy(false)
   }
   // Only the swap mode changes here; the other rules go back as they're saved.
   const setSwapMode = mode => {
     const { patch, error } = rulesPatch({ ...rulesDraft(s), swap_mode: mode })
-    if (error) { note(error); return }
+    if (error) { note.bad(error); return }
     run(() => api.saveSettings(patch), mode === 'auto' ? 'Swaps happen on their own now' : 'Each swap waits for your OK now')
   }
   // The boxes start from what's saved; once edited, the draft wins.
   const conn = connDraft || Object.fromEntries(CONNECTION_FIELDS.map(([k]) => [k, s[k] || '']))
   const saveConn = async () => {
     const { patch, error } = connectionPatch(conn)
-    if (error) { note(error); return }
+    if (error) { note.bad(error); return }
     if (await run(async () => { await api.saveSettings(patch); return true }, 'Connection saved')) { setConn(null); setRefusal('') }
   }
   const check = async () => {
     setBusy(true)
-    try { const r = await api.check(); setChk(r); await load(); note(r?.error ? 'Check connection failed' : 'Connection checked') } catch (e) { setChk({ error: e.message }); note(e.message) }
+    try { const r = await api.check(); setChk(r); await load(); if (r?.error) note.bad('Check connection failed'); else note('Connection checked') } catch (e) { setChk({ error: e.message }); note.bad(e.message) }
     setBusy(false)
   }
   const sum = checkSummary(chk)
@@ -178,7 +178,7 @@ function FreshSwitch({ src }) {
   const flip = async v => {
     if (busy) return
     setBusy(true)
-    try { const now = await side.set(v); setMine(now); note(now ? 'Fresh leads are open to agents' : 'Fresh leads show Coming soon') } catch (e) { note(e.message) } finally { setBusy(false) }
+    try { const now = await side.set(v); setMine(now); note(now ? 'Fresh leads are open to agents' : 'Fresh leads show Coming soon') } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   return (
     <div className="tm-row" data-fresh-switch={on ? 'open' : 'soon'}>
@@ -200,7 +200,7 @@ function ServicingSwitch({ src }) {
   const flip = async v => {
     if (busy) return
     setBusy(true)
-    try { const now = await side.set(v); setMine(now); note(now ? 'Servicing is open to agents' : 'Servicing shows Coming soon') } catch (e) { note(e.message) } finally { setBusy(false) }
+    try { const now = await side.set(v); setMine(now); note(now ? 'Servicing is open to agents' : 'Servicing shows Coming soon') } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   return (
     <div className="tm-row" data-servicing-switch={on ? 'open' : 'soon'}>

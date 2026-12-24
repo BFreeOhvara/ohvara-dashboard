@@ -34,7 +34,7 @@ export function HoldLineSettings() {
   const upload = e => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
-    if (!/^audio\//.test(f.type)) { note('Pick an audio file (MP3 or WAV)'); return }
+    if (!/^audio\//.test(f.type)) { note.bad('Pick an audio file (MP3 or WAV)'); return }
     if (f.size > 15 * 1024 * 1024) { note('Too big: 15 MB at most'); return }
     set({ track: 'custom', custom_name: f.name, custom_url: URL.createObjectURL(f) }, `Uploaded ${f.name} (sample)`)
   }

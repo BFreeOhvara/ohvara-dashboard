@@ -67,7 +67,7 @@ function Panel({ a, acts: given, go }) {
   const run = async (k, fn, changed = true) => {
     if (busy) return false
     setBusy(k)
-    try { const r = await fn(); await reload(); if (changed) again(); if (r?.theme) setTheme(r.theme); if (r?.open) open(r.open); return true } catch (e) { await reload(); note(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(null); setSent(null) }
+    try { const r = await fn(); await reload(); if (changed) again(); if (r?.theme) setTheme(r.theme); if (r?.open) open(r.open); return true } catch (e) { await reload(); note.bad(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(null); setSent(null) }
   }
   const say = async (t, pick) => {
     const v = (t ?? text).trim(); if (!v || busy) return
@@ -195,7 +195,7 @@ function Card({ c, x, last }) {
 function Local({ c, note, phone }) {
   const mail = c.local === 'mail'; const to = mail ? c.to : String(c.to || '').replace(/[^\d+]/g, '')
   const href = mail ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(c.subject || '')}&body=${encodeURIComponent(c.words)}` : `sms:${to}?&body=${encodeURIComponent(c.words)}`
-  const copy = () => navigator.clipboard?.writeText(c.words).then(() => note('Copied'), () => note('Copy didn’t work. Select the text instead.'))
+  const copy = () => navigator.clipboard?.writeText(c.words).then(() => note('Copied'), () => note.bad('Copy didn’t work. Select the text instead.'))
   return (
     <section className="a35-show" aria-label={c.title} data-card="local">
       <h3>{c.title}</h3><blockquote>{c.words}</blockquote>

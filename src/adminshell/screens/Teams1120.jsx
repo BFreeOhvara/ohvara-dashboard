@@ -79,7 +79,7 @@ export function AgentTeams() {
   const load = () => kept.reload().then(() => setDraft(null))
   const run = async (fn, ok) => {
     setBusy(true)
-    try { await fn(); await load(); note(ok) } catch (e) { note(e.message) }
+    try { await fn(); await load(); note(ok) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Agent teams show on the real admin side." />

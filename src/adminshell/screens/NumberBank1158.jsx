@@ -47,7 +47,7 @@ export function NumberBank() {
 
   const run = async (fn, ok) => {
     setBusy(true)
-    try { const r = await fn(); await refresh(); if (ok) note(typeof ok === 'function' ? ok(r) : ok) } catch (e) { note(e.message) }
+    try { const r = await fn(); await refresh(); if (ok) note(typeof ok === 'function' ? ok(r) : ok) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
 
@@ -351,7 +351,7 @@ function StarterDrawer({ open, onClose, s, numbers, real, busy, setBusy, setAsk,
       }
       note(`${bought} numbers bought${real ? '' : ' (sample, nothing saved)'}`)
     } catch (e) {
-      note(e.code === 'confirm_cost' ? `Twilio’s price changed to ${usd(e.monthly_cents)} a number. ${bought} bought; check the new total and confirm again.` : `${bought} bought, then: ${e.message}`)
+      note.bad(e.code === 'confirm_cost' ? `Twilio’s price changed to ${usd(e.monthly_cents)} a number. ${bought} bought; check the new total and confirm again.` : `${bought} bought, then: ${e.message}`)
     }
     setProgress(null); setBusy(false); await refresh()
   }

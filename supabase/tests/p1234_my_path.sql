@@ -158,7 +158,7 @@ select pg_temp.v('Sid Silent') is not null;
 select pg_temp.e('Sid Silent', '{"done":"course_start"}');
 update public.team_path set course = jsonb_set(course, '{at}', to_jsonb(now() - interval '50 hours')) where person_id = pg_temp.p('Sid Silent');
 create function pg_temp.at(h int) returns timestamptz language sql as $$ select ((now() at time zone 'America/Chicago')::date + make_interval(hours => h)) at time zone 'America/Chicago' $$;
-update public.team_path set course = jsonb_set(course, '{at}', to_jsonb(pg_temp.at(12) - interval '50 hours')) where person_id = pg_temp.p('Sid Silent');
+update public.team_path set course = jsonb_set(course, '{at}', to_jsonb(pg_temp.at(12) - interval '50 hours')), opened_at = pg_temp.at(12) - interval '60 hours' where person_id = pg_temp.p('Sid Silent');
 select is(public.my_path_quiet(pg_temp.at(3)), 0, 'e nobody is told at 3 AM');
 select is(public.my_path_quiet(pg_temp.at(12)), 2, 'e both leaders are told');
 select is(public.my_path_quiet(pg_temp.at(12)), 0, 'e once');

@@ -58,7 +58,7 @@ export function AiCallerSettings() {
     setBusy(true)
     const { error } = await supabase.rpc('admin_ai_caller_save', { p: { all_agents: d.agents === 'all', agent_ids: d.agents === 'all' ? [] : d.agents, max_call_secs: d.maxCallSecs, provider: d.provider } })
     setBusy(false)
-    if (error) { note(`AI caller settings not saved: ${error.message}`); return }
+    if (error) { note.bad(`AI caller settings not saved: ${error.message}`); return }
     setBase({ ...d }); note('AI caller settings saved')
   }
   const live = !!s.switches.ai_caller_live

@@ -2,7 +2,7 @@
 // for the sign-in server, and the real recruit-path rules. Nothing touches live and no email leaves: they land in `mails`.
 import { randomUUID } from 'node:crypto'
 import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mjs'
-import { handle, sweep } from '../supabase/functions/recruit-path/core.js'
+import { handle, sweep, makeAccount } from '../supabase/functions/recruit-path/core.js'
 
 export const TEAM = 'c1246000-0000-4000-8000-000000000001', CASEY = 'a1246000-0000-4000-8000-00000000000a', AGENT = 'a1246000-0000-4000-8000-00000000000b'
 const b64 = x => Buffer.from(JSON.stringify(x)).toString('base64url')
@@ -46,7 +46,20 @@ export async function stage({ site }) {
   }
   const verify = async code => { const email = codes.get(code); codes.delete(code); if (!email) return null; const [u] = await sql('select id from auth.users where email = $1', [email]); return session(u.id) }
   const account = {
-    create: async email => { const id = randomUUID(); await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', null, $2, '{"provider":"email","role":"recruit"}', '{}', now(), now())`, [id, email]); await sql("update auth.users set role = 'authenticated' where id = $1", [id]); return id },
+    // Like the real sign-in server: the role in app_metadata is NOT on the row while the sign-up check runs (it lands right after), so
+    // only the pending_signups row recruit-path writes can let them in. The first stage put it on the row and hid a real failure.
+    create: email => makeAccount({
+      from: table => ({
+        upsert: async r => sql(`insert into public.${table} (email, role, created_at) values ($1, $2, $3) on conflict (email) do update set role = excluded.role, created_at = excluded.created_at`, [r.email, r.role, r.created_at]).then(() => ({ error: null }), error => ({ error })),
+        delete: () => ({ eq: async (_, v) => sql(`delete from public.${table} where email = $1`, [v]) }),
+      }),
+      auth: { admin: { createUser: async u => {
+        const id = randomUUID()
+        try { await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', $2, $3, '{}', '{}', now(), now())`, [id, u.role, u.email]) } catch { return { data: null, error: new Error('Database error creating new user') } }
+        await sql(`update auth.users set raw_app_meta_data = $2, role = 'authenticated' where id = $1`, [id, JSON.stringify({ provider: 'email', ...u.app_metadata })])
+        return { data: { user: { id } }, error: null }
+      } } },
+    }, email),
     email: async id => (await sql('select email from auth.users where id = $1', [id]))[0].email,
     setEmail: async (id, email) => { await sql('update auth.users set email = $2 where id = $1', [id, email]); await sql('update public.profiles set email = $2 where id = $1', [id, email]) },
     code: async email => { const c = randomUUID().replaceAll('-', ''); codes.set(c, email); return c },

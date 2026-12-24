@@ -38,16 +38,16 @@ export default function TeamJoinLink({ api, real }) {
   const sample = real ? '' : ' Sample only'
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { note('Couldn’t copy. Press and hold the link to copy it.') }
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { note.bad('Couldn’t copy. Press and hold the link to copy it.') }
   }
   const toggle = async on => {
     setBusy(true)
-    try { setLink(await api.joinLinkSet(on)); note((on ? 'Sign-up link is on' : 'Sign-up link is off') + (sample ? '.' + sample : '')) } catch (e) { note(e.message) }
+    try { setLink(await api.joinLinkSet(on)); note((on ? 'Sign-up link is on' : 'Sign-up link is off') + (sample ? '.' + sample : '')) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const fresh = async () => {
     setAsk(false); setBusy(true)
-    try { setLink(await api.joinLinkNew()); note('New link made. The old one no longer works.' + sample) } catch (e) { note(e.message) }
+    try { setLink(await api.joinLinkNew()); note('New link made. The old one no longer works.' + sample) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
 

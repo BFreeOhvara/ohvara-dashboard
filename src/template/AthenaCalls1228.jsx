@@ -25,7 +25,7 @@ export default function AthenaCalls({ a, prefs }) {
   const set = async (p, done) => {
     if (busy) return
     setBusy(true)
-    try { setC(await a.api.calls.set(p)); if (done) note(done) } catch (e) { note(e.message || 'That didn’t work. Try again.'); load() } finally { setBusy(false) }
+    try { setC(await a.api.calls.set(p)); if (done) note(done) } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); load() } finally { setBusy(false) }
   }
   if (!c || (!c.error && !c.ready)) return null
   if (c.error) return <p className="tp-sub" role="alert">Phone calls didn’t load. {c.error}</p>

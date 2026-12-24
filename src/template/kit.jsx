@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { X, Check, ArrowLeft } from 'lucide-react'
+import { X, Check, ArrowLeft, AlertCircle } from 'lucide-react'
 import { useStretchPill } from '../hooks/useStretchPill'
 import { useFitTabs, MoreTab } from './m/FitTabs'
 import { usePhone } from './m/phone'
@@ -13,7 +13,8 @@ import { useIsTestAccount } from '../hooks/useIsTestAccount'
 // Small pieces every template screen shares. Drawers, modals and the note are portaled to document.body: the
 // page ease-in wrapper keeps a transform, which would pin position: fixed to the wrapper instead of the window.
 
-const ToastCtx = createContext(() => {})
+// note(words) = it worked, with a check mark. note.bad(words) = it didn't, with a warning sign: never a check mark on a failure.
+const ToastCtx = createContext(Object.assign(() => {}, { bad: () => {} }))
 export const useNote = () => useContext(ToastCtx)
 
 // Who is signed in. At /template it's the sample agent and nothing leaves the browser; at the real agent URLs
@@ -27,16 +28,17 @@ export function AccountProvider({ value, children }) {
 
 export function NoteProvider({ children }) {
   const [note, setNote] = useState(null)
-  const show = useCallback(text => setNote({ text, k: Date.now() }), [])
+  const say = useCallback((text, bad = false) => setNote({ text, bad, k: Date.now() }), [])
+  const show = useMemo(() => Object.assign(text => say(text), { bad: text => say(text, true) }), [say])
   useEffect(() => {
     if (!note) return undefined
-    const t = setTimeout(() => setNote(null), 3200)
+    const t = setTimeout(() => setNote(null), note.bad ? 6000 : 3200) // longer when there's something to do about it
     return () => clearTimeout(t)
   }, [note])
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {note && createPortal(<div className="tp tp-note-toast" role="status" key={note.k}><Check size={16} aria-hidden="true" />{note.text}</div>, document.body)}
+      {note && createPortal(<div className={`tp tp-note-toast${note.bad ? ' is-bad' : ''}`} role={note.bad ? 'alert' : 'status'} key={note.k}>{note.bad ? <AlertCircle size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}{note.text}</div>, document.body)}
     </ToastCtx.Provider>
   )
 }
