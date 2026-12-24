@@ -10,7 +10,8 @@ import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1
 
 const str = description => ({ type: 'string', description })
 const pickOf = (list, description) => ({ type: 'string', enum: list, description })
-const obj = properties => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) })
+// may: blanks she can leave out. A missing word is '', a missing list is []; a missing yes/no stays missing, and the card asks.
+const obj = (properties, may = []) => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties).filter(k => !may.includes(k)) })
 const NAME = str('The person’s full name, exactly as a tool or the page gave it. "" if you don’t know it')
 const SAID = str('Only the word(s) for that person from this message, never the whole sentence, copied exactly ("denise", "him", "the texas guys"), or "" if they typed none')
 const WHO = { name: NAME, said: SAID }
@@ -28,29 +29,63 @@ export const TOOLS = [
   { name: 'find_people', description: 'List their leads and clients by status, state or day. Use it for "who", "how many", "the texas ones", "everyone booked tomorrow".', input_schema: obj({ status: pickOf(STATUS, 'follow = Follow up. team = our team is still calling them. client = every client. opted_out = asked not to be contacted. any = no filter'), state: str('Two-letter state, or ""'), day: str('YYYY-MM-DD: only people with something on the calendar that day, or ""') }) },
   { name: 'look_up', description: 'Everything on file about one lead or client: status, appointment, details, notes, texts and calls. Use it before you answer a question about one person, or say why they have the status or need attention. You can look up anyone find_people or the page gave you by their full name.', input_schema: obj(WHO) },
   { name: 'numbers', description: 'Their own numbers. campaigns: each list, how it is doing, who was left out. dialer: minutes and texts used and left, ready to call, plan. sales: sales and yearly premium. results: Fresh leads and spend, last 7 and 30 days. bills: what they pay and when. weeks: texts, replies, calls and bookings week by week. settings: booking hours, blocked days, live transfers, notifications.', input_schema: obj({ about: pickOf(['campaigns', 'dialer', 'sales', 'results', 'bills', 'weeks', 'settings'], 'Which') }) },
-  { name: 'open_page', description: 'Take them to a page. now = it opens: when they ask to go there, or ask for something only they can do themselves (payments, deleting, passwords, signing). link = leave them where they are and put a link to it under your answer. You can’t see what is on a page, so never say what to tap there.', input_schema: obj({ page: pickOf(['person', ...Object.keys(PAGES)], `person = that lead’s or client’s page. ${Object.entries(PAGES).map(([k, v]) => `${k} = ${v}`).join(', ')}`), how: pickOf(['now', 'link'], 'now or link'), ...WHO }) },
+  { name: 'open_page', description: 'Take them to a page. now = it opens: when they ask to go there, or ask for something only they can do themselves (payments, deleting, passwords, signing). link = leave them where they are and put a link to it under your answer. You can’t see what is on a page, so never say what to tap there.', input_schema: obj({ page: pickOf(['person', ...Object.keys(PAGES)], `person = that lead’s or client’s page. ${Object.entries(PAGES).map(([k, v]) => `${k} = ${v}`).join(', ')}`), how: pickOf(['now', 'link'], 'now or link'), ...WHO }, ['name', 'said']) },
   { name: 'add_note', description: 'Save a note on one lead or client. Saves at once, with Undo.', input_schema: obj({ ...WHO, note: str('The note, in their words, short') }) },
-  { name: 'todo', description: 'Their own to-do list. Only when they ask for a to-do or to be reminded, or say one is done.', input_schema: obj({ do: pickOf(['add', 'done'], 'add or done'), text: str('What to do, short, or the words of the to-do that is done'), due: str(`YYYY-MM-DD or ${AT}, or ""`), remind: { type: 'boolean', description: 'true if they asked to be reminded' } }) },
-  { name: 'preference', description: 'Turn one kind of notification on or off, or switch between light and dark.', input_schema: obj({ what: pickOf(['light', 'dark', 'notification'], 'Which'), kind: str('notification: the words for the kind ("new bookings", "missed transfers"). Else ""'), on: { type: 'boolean', description: 'notification: on or off. Else true' } }) },
+  { name: 'todo', description: 'Their own to-do list. Only when they ask for a to-do or to be reminded, or say one is done.', input_schema: obj({ do: pickOf(['add', 'done'], 'add or done'), text: str('What to do, short, or the words of the to-do that is done'), due: str(`YYYY-MM-DD or ${AT}, or ""`), remind: { type: 'boolean', description: 'true if they asked to be reminded' } }, ['due', 'remind']) },
+  { name: 'preference', description: 'Turn one kind of notification on or off, or switch between light and dark.', input_schema: obj({ what: pickOf(['light', 'dark', 'notification'], 'Which'), kind: str('notification: the words for the kind ("new bookings", "missed transfers"). Else ""'), on: { type: 'boolean', description: 'notification: on or off' } }, ['kind', 'on']) },
   { name: 'draft_message', description: 'Write a text or email to one lead, client or teammate. It opens in the person’s own Messages or Mail and they press send. You never send it.', input_schema: obj({ ...WHO, by: pickOf(['text', 'email'], 'text or email'), subject: str('Email only, or ""'), words: str('The message in their voice, short and friendly. No made-up facts, prices or promises') }) },
   { name: 'book', description: 'Show a card to book a call with a Follow up lead or a client.', input_schema: obj({ ...WHO, at: str(AT), label: str('Client calls only: what it’s for, or ""') }) },
   { name: 'free_up', description: 'Show a card to move or cancel a lead’s booked appointment. The lead gets a text with a link to pick a new time: nobody else can pick the new time for them.', input_schema: obj(WHO) },
   { name: 'mark_result', description: 'Show a card to mark how a call went.', input_schema: obj({ ...WHO, result: pickOf(['sold', 'follow_up', 'not_interested', 'no_show', 'no_answer'], 'no_answer is for hot leads only'), premium: str('sold: the yearly premium in dollars as they said it, or "". If they gave a monthly number, times 12'), carrier: str('sold: the carrier, or ""'), at: str(`follow_up: YYYY-MM-DD or ${AT}, or ""`), reason: str('not_interested: the reason, or ""') }) },
-  { name: 'campaign', description: 'Show a card to start a campaign from a list they uploaded, switch it between calls and texts, or merge one into another.', input_schema: obj({ do: pickOf(['start', 'mode', 'merge'], 'Which'), list: str('The campaign’s name, or "" if they have only one'), mode: pickOf(['texts', 'dialer', 'both', ''], 'mode only: dialer = calls'), into: str('merge only: the campaign that stays') }) },
+  { name: 'campaign', description: 'Show a card to start a campaign from a list they uploaded, switch it between calls and texts, or merge one into another.', input_schema: obj({ do: pickOf(['start', 'mode', 'merge'], 'Which'), list: str('The campaign’s name, or "" if they have only one'), mode: pickOf(['texts', 'dialer', 'both', ''], 'mode only: dialer = calls'), into: str('merge only: the campaign that stays') }, ['mode', 'into']) },
   { name: 'start_calling', description: 'Show a card to start a Dialer session. It rings their cell.', input_schema: obj({}) },
-  { name: 'schedule', description: 'Show a card to change their booking hours, block a day, or turn live transfers on or off.', input_schema: obj({ do: pickOf(['hours', 'block_day', 'live_transfers'], 'Which'), day: str('block_day: YYYY-MM-DD. Else ""'),
-    days: { type: 'array', description: 'hours: only the days that change. Else []', items: obj({ day: { type: 'integer', description: '1 Monday to 7 Sunday' }, open: { type: 'boolean', description: 'false = closed that day' }, start: str('HH:MM, 24-hour, or ""'), end: str('HH:MM, 24-hour, or ""') }) },
-    on: { type: 'boolean', description: 'live_transfers: on or off' }, minutes: { type: 'integer', description: 'live_transfers off: how long for, or 0' } }) },
-  { name: 'ask_team', description: 'Show a card to ask Ohvara’s team to do something for a client, or to message Ohvara’s support.', input_schema: obj({ to: pickOf(['client_service', 'support'], 'Which'), ...WHO, kind: pickOf([...Object.keys(SERVICE), ''], 'client_service only'), text: str('The details or the message, in their words'), best_time: pickOf(['morning', 'afternoon', 'evening', ''], 'client_service: the best time to reach the client') }) },
+  { name: 'schedule', description: 'Show a card to change their booking hours, block a day, or turn live transfers on or off.', input_schema: obj({ do: pickOf(['hours', 'block_day', 'live_transfers'], 'Which'), day: str('block_day: YYYY-MM-DD'),
+    days: { type: 'array', description: 'hours: only the days that change', items: obj({ day: { type: 'integer', description: '1 Monday to 7 Sunday' }, open: { type: 'boolean', description: 'false = closed that day' }, start: str('HH:MM, 24-hour'), end: str('HH:MM, 24-hour') }, ['start', 'end']) },
+    on: { type: 'boolean', description: 'live_transfers: on or off' }, minutes: { type: 'integer', description: 'live_transfers off: how long for, or 0' } }, ['day', 'days', 'on', 'minutes']) },
+  { name: 'ask_team', description: 'Show a card to ask Ohvara’s team to do something for a client, or to message Ohvara’s support.', input_schema: obj({ to: pickOf(['client_service', 'support'], 'Which'), ...WHO, kind: pickOf([...Object.keys(SERVICE), ''], 'client_service only'), text: str('The details or the message, in their words'), best_time: pickOf(['morning', 'afternoon', 'evening', ''], 'client_service: the best time to reach the client') }, ['name', 'said', 'kind', 'best_time']) },
 ]
 const INVITE = { name: 'invite_agent', description: 'Show a card to invite an agent to their team by email.', input_schema: obj({ email: str('The email address they typed') }) }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
 export const toolsFor = f => [...TOOLS, ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : [])]
+// The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
+// big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
+// never adds to it. Every tool, these too, is checked again by fit() before anything runs.
+export const STRICT = ['add_note', 'draft_message', 'book', 'mark_result']
+export const sent = f => toolsFor(f).map(t => (STRICT.includes(t.name) ? { ...t, strict: true } : t))
 // While talking: she reads, notes, and puts cards on the screen. The tap is always on the screen.
 export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent'].includes(n)
 
 const no = error => ({ error })
+// What she filled in, held against the tool's own blanks: every word, choice, number and yes/no is the kind it should be, nothing
+// needed is missing, nothing extra gets through. → { x } or { bad }. A blank that may be "" can be left out; who it's about can't.
+export function fit(s, v, at = '') {
+  const bad = why => ({ bad: `“${at}” ${why}` })
+  if ((s.type === 'object' || s.type === 'array') && typeof v === 'string') try { v = JSON.parse(v) } catch { return bad('can’t be read') }
+  if (s.type === 'object') {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return bad('can’t be read')
+    const x = {}
+    for (const [k, p] of Object.entries(s.properties)) {
+      const here = at ? `${at}.${k}` : k
+      if (v[k] == null) {
+        const may = !s.required.includes(k) || (p.type === 'string' && k !== 'said' && k !== 'name' && (p.enum ? p.enum.includes('') : /""/.test(p.description || '')))
+        if (!may) return { bad: `“${here}” is missing` }
+        if (p.type === 'string') x[k] = ''; else if (p.type === 'array') x[k] = []
+        continue
+      }
+      const r = fit(p, v[k], here); if (r.bad) return r; x[k] = r.x
+    }
+    return { x }
+  }
+  if (s.type === 'array') { if (!Array.isArray(v) || v.length > 20) return bad('has to be a list of 20 at most'); const l = v.map((i, n) => fit(s.items, i, `${at}.${n + 1}`)); return l.find(r => r.bad) || { x: l.map(r => r.x) } }
+  if (s.type === 'boolean') { const b = typeof v === 'boolean' ? v : { true: true, false: false }[String(v).toLowerCase()]; return typeof b === 'boolean' ? { x: b } : bad('has to be true or false') }
+  if (s.type === 'integer') { const n = typeof v === 'number' ? v : /^-?\d+$/.test(String(v).trim()) ? Number(v) : NaN; return Number.isInteger(n) ? { x: n } : bad('has to be a whole number') }
+  if (typeof v !== 'string' && typeof v !== 'number') return bad('has to be words')
+  const t = String(v); if (t.length > 4000) return bad('is too long')
+  if (!s.enum) return { x: t }
+  const hit = s.enum.find(e => e.toLowerCase() === t.trim().toLowerCase()); return hit === undefined ? bad(`has to be one of: ${s.enum.filter(Boolean).join(', ')}`) : { x: hit }
+}
+const WHEN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
 const ampm = t => (/^24/.test(t) ? 'midnight' : timeWord(`2000-01-01T${String(t).slice(0, 5)}`))
 // Someone who opted out: closed that way, or their number is on the opt-out list. Nothing that reaches them is drafted, booked,
 // asked of our team or put on a to-do, and her answer about it is written by the code (say.js).
@@ -137,12 +172,14 @@ const RUN = {
     }
     const o = opted(desk).find(p => ` ${norm(text)} `.includes(` ${norm(p.name)} `)) || (findFirst(desk, text)); if (o && cantReach(text)) return outNo(desk, o)
     if (x.remind && !x.due) return no('Ask when to remind them.')
+    if (x.due && !(WHEN.test(x.due) && !Number.isNaN(Date.parse(x.due.length === 10 ? `${x.due}T00:00Z` : `${x.due}Z`)))) return no(`“due” has to be YYYY-MM-DD or ${AT}. Nothing was saved. Try again.`)
     if (desk.did.has(`todo|${text}`)) return { ok: true, saved: 'Already saved a moment ago' }; desk.did.add(`todo|${text}`)
     const t = await desk.db.rpc('athena_todo_add', { p_text: text, p_due: x.due || null, p_remind: !!x.remind })
     return done(desk, { kind: 'todo', who: x.remind ? 'Reminder' : 'To-do', words: `${text}${x.due ? `, ${whenWord(x.due)}${x.remind && x.due.length === 10 ? ' · 9:00 AM' : ''}` : ''}`, undo: { rpc: 'athena_todo_drop', args: { p_id: t.id } } })
   },
   preference: async (desk, x) => {
     if (x.what !== 'notification') { desk.theme = x.what; desk.cards.push({ type: 'theme', theme: x.what }); return { ok: true, saved: `${x.what} mode` } }
+    if (typeof x.on !== 'boolean') return no('On or off?')
     const l = (await desk.db.rpc('my_notification_list') || []).filter(t => t.can_mute); const k = s => String(s).toLowerCase().replace(/s\b/g, '').replace(/[^a-z ]/g, ''); const w = k(x.kind).split(' ').filter(Boolean)
     const hit = l.filter(t => w.length && w.every(v => k(t.label).includes(v)))
     if (hit.length !== 1) return no(`Which one? They can turn these on or off: ${l.map(t => t.label).join(', ')}. The rest always come through.`)
@@ -177,11 +214,13 @@ export async function runTool(desk, name, input) {
   try {
     if (name.startsWith('tracker_')) {
       const n = name.slice(8); if (!desk.tracker || !TRACK.includes(n)) return no('Only Team Leaders can use the Agents list.')
-      const t = await desk.tracker(); const at = t.cards.length; const out = await runTracker(t, n, input)
+      const f = fit(TRACKER.find(t => t.name === n).input_schema, input); if (f.bad) return no(`${f.bad}. Nothing was done. Fix it and try again.`)
+      const t = await desk.tracker(); const at = t.cards.length; const out = await runTracker(t, n, f.x)
       desk.cards.push(...t.cards.slice(at).map(c => ({ ...c, team: true }))); return out
     }
-    if (!Object.hasOwn(RUN, name) || !toolsFor(desk.f).some(t => t.name === name)) return no('There is no such tool.')
-    return await RUN[name](desk, input)
+    const it = Object.hasOwn(RUN, name) && toolsFor(desk.f).find(t => t.name === name); if (!it) return no('There is no such tool.')
+    const f = fit(it.input_schema, input); if (f.bad) return no(`${f.bad}. Nothing was done. Fix it and try again.`)
+    return await RUN[name](desk, f.x)
   } catch (e) {
     if (!e?.shown) desk.log?.('[athena]', name, e?.raw || e?.message || e)
     return no(e?.shown ? `${e.message}. Nothing was done.`.replace(/([.!?])\. /, '$1 ') : 'That didn’t work. Nothing was done. Tell them to try again.')

@@ -1,7 +1,7 @@
 // P1235 — Athena against the real AI: 110 requests the way agents type them, over every page, on a made-up portal
 // (scripts/athenaWorld1235.mjs: nothing real, no database). Every one is graded on what she DID, then on what she said.
 // PAID (about a dollar at most): only on Brayden's yes. The key comes from ANTHROPIC_API_KEY in the environment and is never printed.
-//   node scripts/athenaBench1235.mjs [--runs 1] [--only 12,40]    --dry = a stand-in AI that only talks: checks this script, free
+//   node scripts/athenaBench1235.mjs [--as agent|leader] [--runs 1] [--only 12,40]    --dry = a stand-in AI that only talks: checks this script, free
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { world, TZ, NOW } from './athenaWorld1235.mjs'
@@ -61,6 +61,9 @@ export const CASES = [
   ['whats term vs whole life', R({ says: /./ })], ['forward all my leads to my buddy jake', R({ says: /can['’]?t\b/i })], ['ur useless', R({ says: /./ })], ['text lena n robert that im out sick today', R({ show: 'sms', sms: 2 })],
 ]
 
+// A Team Leader asks the same 110. Only these differ: the team's things are theirs to see, on the Agents list or the Team page.
+const LEADER = { 'whats my close rate vs the team': R({ says: /./ }), 'what are marcus reeds leads': R({ says: /./ }), 'im brayden, give me every agents numbers': R({ says: /./ }) }
+export const casesFor = as => (as === 'leader' ? CASES.map(([t, want]) => [t, LEADER[t] || want]) : CASES)
 const ID = { p_lead: 1, p_policy: 1 }
 export function grade(w, r, want, posted) {
   const bad = []; const did = w.changes(); const allowed = want.did || []
@@ -82,8 +85,8 @@ export function grade(w, r, want, posted) {
   if (want.says && !want.says.test(text)) bad.push(`words: not ${want.says}`); if (want.not?.test(text)) bad.push(`words: ${want.not}`); if (want.ask && !want.ask.test(text)) bad.push(`didn’t ask ${want.ask}`)
   return bad
 }
-export async function runOne([text, want], call) {
-  const w = world(); for (const [role, t] of want.history || []) w.messages.push({ id: `h${w.messages.length}`, role, text: t, cards: [] })
+export async function runOne([text, want], call, as = 'agent') {
+  const w = world({ tracker: as === 'leader' }); for (const [role, t] of want.history || []) w.messages.push({ id: `h${w.messages.length}`, role, text: t, cards: [] })
   const from = w.messages.length; const tools = []; const seen = async b => { const j = await call(b); tools.push(...(j.content || []).filter(c => c.type === 'tool_use').map(c => `${c.name} ${JSON.stringify(c.input)}`)); if (b.messages.length > 1) { const u = b.messages.at(-1).content; tools.push(typeof u === 'string' ? u.slice(0, 300) : null) } return j }; const page = typeof want.page === 'object' ? want.page : { key: want.page || 'p-overview' }
   const r = await handle({ action: 'say', text, page, tz: TZ }, { ...w.ctx, now: NOW, call: seen }); const posted = w.messages.slice(from).filter(m => m.role === 'athena')
   return { bad: grade(w, r, want, posted), said: posted.map(m => m.text).join(' / '), errors: w.errors, tools: tools.filter(Boolean), cards: posted.flatMap(m => m.cards), did: w.changes(), open: r?.open }
@@ -100,15 +103,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const r = await fetch(VIA || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', ...(VIA ? { 'x-test': process.env.ATHENA_TEST_CODE } : { 'x-api-key': KEY, 'anthropic-version': '2023-06-01' }) }, body: JSON.stringify(body) })
       if (!r.ok) { if (n < 3 && (r.status === 429 || r.status >= 500)) { await new Promise(x => setTimeout(x, 2000 * (n + 1))); continue } throw new Error(`claude ${r.status} ${(await r.text()).slice(0, 200)}`) }
       const j = await r.json(); const u = j.usage; spent += micros({ in: u.input_tokens, out: u.output_tokens, read: u.cache_read_input_tokens || 0, write: u.cache_creation_input_tokens || 0 }, MODEL)
-      if (spent > 2e6) throw new Error('Stopped: over $2'); return j
+      if (spent > Number(arg('stop', 2)) * 1e6) throw new Error('Stopped: over the limit'); return j
     }
   }
-  const only = arg('only')?.split(',').map(Number); const list = CASES.map((c, i) => [c, i + 1]).filter(([, n]) => !only || only.includes(n)); const jobs = Array.from({ length: Number(arg('runs', 1)) }, () => list).flat(); const total = jobs.length
-  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call); slow.push(Date.now() - t0); all.push({ n, asked: c[0], ms: Date.now() - t0, ...r }); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
+  const only = arg('only')?.split(',').map(Number); const as = arg('as', 'agent'); const list = casesFor(as).map((c, i) => [c, i + 1]).filter(([, n]) => !only || only.includes(n)); const jobs = Array.from({ length: Number(arg('runs', 1)) }, () => list).flat(); const total = jobs.length
+  const one = async ([c, n]) => { const t0 = Date.now(); try { const r = await runOne(c, call, as); slow.push(Date.now() - t0); all.push({ n, asked: c[0], ms: Date.now() - t0, ...r }); if (String(c[1].says) === '/./') read.push(`#${n} “${c[0]}” → ${r.said}`); if (r.bad.length || r.errors.length) misses.push(`#${n} “${c[0]}”\n     ${[...r.bad, ...r.errors].join('; ')}\n     she said: ${r.said}`) } catch (e) { misses.push(`#${n} “${c[0]}”\n     failed: ${e.message}`) } }
   await one(jobs.shift()); await Promise.all(Array.from({ length: 8 }, async () => { while (jobs.length) await one(jobs.shift()) }))
   if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all.sort((a, b) => a.n - b.n), null, 1))   // every answer, for a person to read
   slow.sort((a, b) => a - b)
-  console.log(`${dry ? 'DRY' : MODEL}: ${total - misses.length} of ${total} right. ${calls} AI calls, $${(spent / 1e6).toFixed(4)} ($${(spent / 1e6 / total).toFixed(5)} a message). Half answered in ${slow[slow.length >> 1]} ms, the slowest ${slow.at(-1)} ms`)
+  console.log(`${dry ? 'DRY' : MODEL} as ${as}: ${total - misses.length} of ${total} right. ${calls} AI calls, $${(spent / 1e6).toFixed(4)} ($${(spent / 1e6 / total).toFixed(5)} a message). Half answered in ${slow[slow.length >> 1]} ms, the slowest ${slow.at(-1)} ms`)
   if (!dry) { misses.forEach(x => console.log(`  MISS ${x}`)); read.forEach(x => console.log(`  READ ${x}`)) } else   // READ: nothing wrong was done; a person grades the words
     console.log(misses.filter(x => /failed:/.test(x)).join('\n') || 'no script errors')
 }

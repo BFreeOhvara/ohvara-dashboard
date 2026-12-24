@@ -249,3 +249,33 @@ test('rules: a refusal is never nudged into doing more, and nothing goes to ever
   assert.equal((await say(world(), 'cancel my dialer', talkOnly('I can’t cancel it. I’ve opened Billing for you.'))).text, 'I can’t cancel it.')   // it never opened
   const m = await say(world(), 'ellen park not interested, has coverage', ai([['mark_result', { name: 'Ellen Park', said: 'Ellen park not interested, has coverage', result: 'not_interested', premium: '', carrier: '', at: '', reason: 'has coverage' }]], 'Check the card and tap Save it.')); assert.equal(m.cards[0].ref, 'lead:l6')
 })
+
+// ── Dec 23: a Team Leader's list of tools was too big and every message failed ──
+const { fit, sent, STRICT } = await import('../supabase/functions/athena/tools.js'); const { BROKE } = await import('../supabase/functions/_shared/athenaRun1224.js')
+test('what the AI company must hold her to is small and the same for everyone, however many tools a person has', () => {
+  const kinds = [{}, { on_team: true }, { team: { name: 'T' } }, { team: { name: 'T', tracker: true } }].map(sent); const strict = l => l.filter(t => t.strict).map(t => t.name)
+  for (const l of kinds) { assert.deepEqual(strict(l), STRICT); assert.equal(new Set(l.map(t => t.name)).size, l.length) }
+  assert.equal(kinds[3].length, 21); assert.ok(STRICT.length <= 4)
+  for (const t of kinds[3].filter(t => t.strict)) { assert.deepEqual(t.input_schema.required, Object.keys(t.input_schema.properties), t.name); assert.ok(!Object.values(t.input_schema.properties).some(p => ['object', 'array'].includes(p.type)), t.name) }
+})
+test('every blank she fills in is checked here before anything runs', async () => {
+  const S = n => toolsFor({ team: { name: 'T', tracker: true } }).find(t => t.name === n).input_schema
+  assert.match(fit(S('add_note'), { name: 'Ellen Park', note: 'x' }).bad, /said.*missing/); assert.match(fit(S('free_up'), {}).bad, /missing/); assert.match(fit(S('mark_result'), { name: '', said: 'ellen', result: 'won' }).bad, /one of: sold/)
+  assert.deepEqual(fit(S('mark_result'), { name: '', said: 'ellen', result: 'Sold', premium: 1140, junk: 1 }).x, { name: '', said: 'ellen', result: 'sold', premium: '1140', carrier: '', at: '', reason: '' })
+  assert.match(fit(S('schedule'), { do: 'hours', days: [{ day: 5 }] }).bad, /days\.1\.open.*missing/); assert.match(fit(S('schedule'), { do: 'hours', days: [{ day: 'x', open: true }] }).bad, /whole number/); assert.deepEqual(fit(S('schedule'), { do: 'hours', days: '[{"day":"5","open":"true","start":"10:00","end":"14:00"}]' }).x.days, [{ day: 5, open: true, start: '10:00', end: '14:00' }])
+  assert.match(fit(S('tracker_update_person'), { name: 'A', said: 'a', changes: [{ kind: 'fire', words: 'x' }] }).bad, /one of: done/); assert.deepEqual(fit(S('tracker_update_person'), { name: 'A', said: 'a', changes: [{ kind: 'note', text: 'hi', words: 'x' }] }).x.changes, [{ kind: 'note', item: '', date: '', text: 'hi', words: 'x' }])
+  for (const x of [null, 'nope', [], 5]) assert.ok(fit(S('add_note'), x).bad)
+  const w = world(); assert.match((await tool(w, 'turn off live transfers', 'schedule', { do: 'live_transfers' })).out.error, /On or off/); assert.match((await tool(w, 'turn new bookings', 'preference', { what: 'notification', kind: 'new bookings' })).out.error, /On or off/)
+  assert.match((await tool(w, 'remind me', 'todo', { do: 'add', text: 'call', due: 'friday' })).out.error, /YYYY-MM-DD/); assert.match((await tool(w, 'x', 'add_note', { said: 'ellen park' })).out.error, /Nothing was done/); assert.deepEqual(w.changes(), [])
+  const l = world({ tracker: true }); assert.match((await tool(l, 'curtis passed', 'tracker_update_person', { name: 'Curtis Yates', said: 'curtis' })).out.error, /changes.*missing/); assert.deepEqual(l.changes(), [])
+  assert.ok((await tool(l, 'curtis passed', 'tracker_update_person', { name: 'Curtis Yates', said: 'curtis', changes: [{ kind: 'exam_result', text: 'passed', words: 'curtis passed' }] })).out.ok); assert.deepEqual(l.changes(), ['team_ai_do'])
+})
+test('a failed AI call: she says it’s broken, and two in a row tell the admins, once an hour', async () => {
+  const down = () => { throw new Error('claude 400 {"error":{"message":"The compiled grammar is too large"}}') }; const w = world({ tracker: true })
+  const a = await say(w, 'hello?', down); assert.equal(a.text, 'Something’s broken on my end, try again in a minute.'); assert.equal(w.told.length, 0)
+  await say(w, 'hello?', down); assert.equal(w.told.length, 1); assert.equal(w.told[0].p_type, 'job_failed'); assert.match(w.told[0].p_detail, /in a row.*Dana Whitfield.*stays broken.*400/); assert.equal(w.told[0].p_dedupe, 'athena:2026-11-02T20'); assert.doesNotMatch(w.told[0].p_detail, /hello|grammar/)
+  const b = world(); await say(b, 'hi', down); await say(b, 'hi', ai('Hey.')); await say(b, 'hi', down); assert.equal(b.told.length, 0)   // not in a row
+  const c = world(); c.elsewhere = { text: `${BROKE}, try again in a minute.` }; await say(c, 'hi', down); assert.equal(c.told.length, 1)   // two people, one after the other
+  const d = world(); d.ctx.recent = async () => { throw new Error('no') }; assert.match((await say(d, 'hi', down)).text, /broken on my end/)   // the alert never gets in the way
+})
+test('a Team Leader’s 110 run on the made-up portal, with their longest list', async () => { const { casesFor } = await import('../scripts/athenaBench1235.mjs'); assert.equal(casesFor('leader').length, 110); const r = await runOne(casesFor('leader')[0], ai('Harold Nguyen is on a live call.'), 'leader'); assert.deepEqual(r.bad, []); assert.deepEqual(r.errors, []) })

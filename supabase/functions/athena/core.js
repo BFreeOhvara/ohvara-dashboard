@@ -4,9 +4,9 @@
 import { FAQ } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
-import { toolsFor, runTool, out, PAGES } from './tools.js'
+import { sent, runTool, out, PAGES } from './tools.js'
 import { wrong, settle } from './say.js'
-import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE } from '../_shared/athenaRun1224.js'
+import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
 
 export async function handle(body, ctx) {
@@ -131,12 +131,11 @@ export function heShe(desk, words, used = []) {
 const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
 export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
   const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: desk.text }] }]
-  // 20 strict tools at most in one call; the simplest ones go without.
-  const LOOSE = ['start_calling', 'invite_agent', 'numbers', 'preference']; const tools = toolsFor(desk.f).map(t => (LOOSE.includes(t.name) ? t : { ...t, strict: true }))
+  const tools = sent(desk.f)
   let usage = NO_USAGE; let words = ''; let failed = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
   for (let n = 0; n < rounds; n++) {
     let r
-    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? 'Something went wrong part way. What’s shown here is all that happened.' : TROUBLE; break }
+    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? `${BROKE}, so I stopped part way. What’s shown here is all that happened.` : TROUBLE; break }
     usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage))
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
@@ -166,19 +165,29 @@ export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { t
 async function sayIt(body, c) {
   const { me, db, admin, call, log, now } = c; const text = String(body.text || '').trim()
   const s = await db.rpc('athena_say', { p_text: text })   // on, under the cap, not a runaway day
-  let desk; let r = { text: TROUBLE }
+  let desk; let r = { text: TROUBLE, failed: true }; let why = null
   // Each answer's cost is written down as it comes, so nothing that goes wrong later can lose it.
   const bill = u => (micros(u) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model: MODEL, tokens: u, micros: micros(u) } } }) : null)
   try {
     desk = await deskOf({ me, db, admin, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
     const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz) : ''
     r = await converse(desk, systemText(desk.f, team), call, { bill })
-    if (r.failed) log('[athena] say', r.failed.raw || r.failed.message)
-  } catch (e) { log('[athena] say setup', e?.raw || e?.message) }
+    if (r.failed) { why = r.failed; log('[athena] say', why.raw || why.message) }
+  } catch (e) { why = e; log('[athena] say setup', e?.raw || e?.message) }
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
   await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? cardsOf(desk) : []} })
+  if (r.failed) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
+}
+// Two failed answers in a row, this person's last two or anybody's, and the admins hear about it: one alert an hour at most.
+export const broke = m => String(m?.text || '').startsWith(BROKE)
+async function alarm({ admin, recent, now }, name, e) {
+  const l = await recent()
+  if (![l.all, l.mine].some(x => x.length > 1 && x.slice(0, 2).every(broke))) return
+  const raw = String(e?.raw || e?.message || ''); const code = raw.match(/^claude (\d{3})/)?.[1]
+  const what = code === '400' ? 'The AI refused how we asked, so she stays broken until it’s fixed.' : code === '401' || code === '403' ? 'The AI account’s key was refused.' : code === '429' || code >= '500' ? 'The AI company is busy or down. It may clear up by itself.' : code ? 'The AI call failed.' : 'It broke before or during the AI call.'
+  await admin('route_notify_admins', { p_type: 'job_failed', p_title: 'Something broke: Athena isn’t answering', p_detail: `Two messages in a row failed, the last one from ${plain(name, 80) || 'an agent'}. ${what}${code ? ` (error ${code})` : ''}`, p_link: '/admin', p_dedupe: `athena:${now.toISOString().slice(0, 13)}` })
 }
 // Only a person she really offered as a button, in her last few messages, can be picked.
 const pickFor = (history, ref) => ((history || []).slice(-6).some(m => (m.cards || []).some(c => c.type === 'which' && c.rows.some(r => r.ref === ref))) ? ref : null)

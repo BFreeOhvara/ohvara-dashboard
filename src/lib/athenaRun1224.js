@@ -94,7 +94,8 @@ export function contextFor({ me, leaders, people = [], history = [], asks = [], 
 }
 
 // ── One message in, her words and cards out ────────────────────────────────────────────────────────────────────────
-export const TROUBLE = 'I lost my train of thought there. Say it again?'
+export const BROKE = 'Something’s broken on my end'   // P1235: the athena function counts answers that start like this
+export const TROUBLE = `${BROKE}, try again in a minute.`
 const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').trim().slice(0, 1500)
 // Nobody told us anyone's pronouns, and she forgets: "he" and "she" become the name when only one person has come up in
 // the reply so far, else "they" (never a guess at which of two).
