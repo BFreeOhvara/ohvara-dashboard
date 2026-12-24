@@ -22,7 +22,7 @@ const SCENES = {
   states: [you('no show for ellen'), her('Check it and tap Save it.', { ...show('Mark Ellen Park No show', [['Missed', 'Mon, Nov 2 · 11:00 AM'], ['Undo', 'For 15 minutes']], 'Save it'), was: 'done' }), her('', { ...show('Book Lena Fox', [['When', 'Tue, Nov 3 · 2:00 PM, your time']], 'Book it'), was: 'stale' }), her('', { ...done('Mark Daniels', 'note added, “Call after 5”'), was: 'undone' })],
   talk: [], todos: [], settings: [], capped: [you('who’s next'), her('Denise Carter, hot since this morning.')],
 }
-Object.assign(SCENES, scenes38({ you, her, show, done }))   // P1238: ideas
+Object.assign(SCENES, scenes38({ you, her, show, done, go }))   // P1238: ideas
 const TODOS = [{ id: 't1', text: 'Send Walter the claim form', due: '2026-11-03' }, { id: 't2', text: 'Ask Robert for the policy number', due: '2026-11-04T15:00', remind: true }, { id: 't3', text: 'Call Americo about Gloria', done: true }]
 let kept = null // stays while they move between pages, until a reload
 export const sceneName = () => { try { const k = new URLSearchParams(window.location.search).get('a1235'); if (Object.hasOwn(SCENES, k)) kept = k } catch { /* no window */ } return kept }
@@ -32,10 +32,10 @@ export const sceneApi = k => (made[k] ||= (() => {
   const actions = Object.fromEntries(messages.flatMap(m => m.cards).filter(c => c.action_id).map(c => [c.action_id, { status: c.was || (c.type === 'done' ? 'done' : 'waiting'), undo: c.type === 'done' || c.was === 'done' }]))
   const add = m => messages.push({ ...m, id: `m${messages.length}`, at: new Date().toISOString() }); const ok = async () => ({ ok: true })
   return {
-    scene: { view: { todos: 'todos', settings: 'settings', 'i-list': 'ideas' }[k] || 'chat', talk: k === 'talk', open: k !== 'closed', lines: [{ you: true, text: 'What’s my day look like?' }, { you: false, text: 'Two calls left. Gloria Santos at three thirty, then Robert Chen at four thirty.' }] },
+    scene: { view: { todos: 'todos', settings: 'settings', 'i-list': 'ideas' }[k] || 'chat', talk: k === 'talk', open: k !== 'closed' && k !== 'i-bell', lines: [{ you: true, text: 'What’s my day look like?' }, { you: false, text: 'Two calls left. Gloria Santos at three thirty, then Robert Chen at four thirty.' }] },
     home: async () => ({ on: true, tz: 'America/Chicago', voice_ok: true, voice_on: true, capped: k === 'capped', messages: [...messages], actions: { ...actions }, todos: [...todos], ideas: k.startsWith('i-') ? ideas.map(i => ({ ...i })) : undefined }),
     say: async text => { await new Promise(r => setTimeout(r, 900)); add(you(text)); add(her('This is the sample portal, so I can’t look anything up here.')); return { ok: true } },
-    tap: async (id, yes) => { actions[id] = { status: yes ? 'done' : 'no', undo: false }; return { ok: true } }, undo: async id => { actions[id] = { status: 'undone' }; return { ok: true } },
+    tap: async (id, yes) => { actions[id] = { status: yes ? 'done' : 'no', undo: false }; const c = messages.flatMap(m => m.cards).find(x => x.action_id === id); if (yes && c?.then) add(her(c.then)); return { ok: true } }, undo: async id => { actions[id] = { status: 'undone' }; return { ok: true } },
     todoAdd: async text => { todos.unshift({ id: `t${todos.length + 1}`, text }) }, todoDone: async (id, on) => { todos.find(t => t.id === id).done = on }, todoDrop: async id => { todos.splice(todos.findIndex(t => t.id === id), 1) },
     ideaWant: async (id, on) => { const i = ideas.find(x => x.id === id); i.me = on; i.wants += on ? 1 : -1 },
     voiceSet: ok, talk: ok, hangUp: ok, teamTap: ok, teamUndo: ok,

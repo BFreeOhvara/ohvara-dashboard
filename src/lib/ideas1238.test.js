@@ -1,22 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STATUS, TABS, careWords, dailyNote, inTab, sortIdeas, takeOf, wantWords } from './ideas1238.js'
+import { LEADER, STEPS, stepOf, wantWords, ON_THE_LIST, IDEA_NOTES } from './ideas1238.js'
+import { scenes38, TEAM_IDEAS } from '../template/athenaScenes1238.js'
 
-const i = (id, take, p = {}) => ({ id, take, status: 'new', sent: '2026-11-01', also: [], ...p })
-test('strongest first, then most wanted, then longest waiting', () => {
-  const l = [i('a', 'weak'), i('b', 'strong', { sent: '2026-11-02' }), i('c', 'strong'), i('d', 'worth'), i('e', 'strong', { sent: '2026-11-03', also: [{}] })]
-  assert.deepEqual(sortIdeas(l).map(x => x.id), ['e', 'c', 'b', 'd', 'a'])
+const S = scenes38({ you: text => ({ role: 'you', text, cards: [] }), her: (text, ...cards) => ({ role: 'athena', text, cards }), show: (title, rows, yes, x) => ({ title, rows, yes, ...x }), done: (who, what) => ({ who, what }), go: (...l) => ({ l }) })
+const all = JSON.stringify([S, TEAM_IDEAS, IDEA_NOTES, LEADER, STEPS, ON_THE_LIST])
+test('nobody at Ohvara is named to a leader, and nothing is graded', () => {
+  assert.doesNotMatch(all, /brayden|jordan|raven|my take|strong|worth it|not sure|weak|\brisk|worry|send it anyway/i)
 })
-test('every status has a tab and words for both sides', () => {
-  for (const s of Object.values(STATUS)) { assert.ok(TABS.some(t => t.key === s.tab)); assert.ok(s.admin && s.leader) }
-  assert.deepEqual(inTab([i('a', 'weak', { status: 'live' }), i('b', 'weak')], 'decide').map(x => x.id), ['b'])
+test('a read-back is a title and two lines, with That’s it, and at most two questions before it', () => {
+  const read = Object.entries(S).filter(([, l]) => l.at(-1)?.cards?.[0]?.then); assert.equal(read.length, 3)
+  for (const [k, l] of read) {
+    const c = l.at(-1).cards[0]; assert.equal(c.yes, 'That’s it', k); assert.equal(c.rows.length, 0, k); assert.equal(c.lines.length, 2, k); assert.equal(c.then, ON_THE_LIST, k)
+    assert.ok(l.slice(0, -1).filter(m => m.role === 'athena').length <= 2, k)
+  }
 })
-test('the daily note counts only undecided ideas, and says nothing when there are none', () => {
-  assert.equal(dailyNote([i('a', 'strong'), i('b', 'weak'), i('c', 'worth')]), '3 new ideas, 1 strong')
-  assert.equal(dailyNote([i('a', 'weak')]), '1 new idea')
-  assert.equal(dailyNote([i('a', 'strong', { status: 'approved' })]), null)
-})
-test('careful areas always say he will be asked again', () => {
-  assert.equal(careWords([]), ''); assert.match(careWords(['money', 'texts']), /^It touches money and texts or emails to people, so you’ll be asked again/)
-  assert.equal(wantWords(i('a', 'weak')), ''); assert.equal(takeOf('nonsense').key, 'unsure')
+test('every status reads as a step or in plain words; not now always has a reason', () => {
+  assert.deepEqual(['new', 'queued', 'live'].map(stepOf), [0, 1, 2]); assert.equal(stepOf('not_now'), -1); assert.equal(stepOf('question'), -1)
+  for (const i of TEAM_IDEAS) { assert.ok(LEADER[i.status], i.id); if (i.status === 'not_now') assert.ok(i.say) }
+  assert.equal(wantWords(1), ''); assert.equal(wantWords(2), '2 of you want this')
 })

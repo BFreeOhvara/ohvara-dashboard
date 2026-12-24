@@ -11,7 +11,7 @@ const ADM_SUB = {
   settings: [['profile', 'Profile', 'my profile'], ['people', 'People', 'users logins people'], ['audit', 'Audit log', 'audit log history'], ['prefs', 'Preferences', 'preferences days off settings']],
   ads: [['campaigns', 'Campaigns', 'ads campaigns'], ['creatives', 'Creatives', 'creatives images ad library']],
 }
-const ADM_WORDS = { ideas: 'ideas requests leaders want athena', activity: 'activity history log what happened who did', overview: 'home dashboard today', agents: 'agents people', team: 'fulfillment vas va team shifts', leads: 'leads unmatched route', clients: 'pipeline clients policies servicing', setup: 'setup onboarding launch new agents', billing: 'revenue money billing payments profit', messages: 'chat inbox', settings: 'preferences', bugs: 'bug reports problems', teams: 'agent teams agencies', ads: 'ads campaigns paid', creatives: 'creatives images', compliance: 'compliance legal consent' }
+const ADM_WORDS = { activity: 'activity history log what happened who did', overview: 'home dashboard today', agents: 'agents people', team: 'fulfillment vas va team shifts', leads: 'leads unmatched route', clients: 'pipeline clients policies servicing', setup: 'setup onboarding launch new agents', billing: 'revenue money billing payments profit', messages: 'chat inbox', settings: 'preferences', bugs: 'bug reports problems', teams: 'agent teams agencies', ads: 'ads campaigns paid', creatives: 'creatives images', compliance: 'compliance legal consent' }
 export function adminIndex(ctx = {}) {
   const out = []
   const add = e => out.push(e)
@@ -26,7 +26,7 @@ export function adminIndex(ctx = {}) {
   add({ id: 'a-bug', kind: 'action', title: 'Report a problem', words: 'bug problem broken', act: 'bug' })
   add({ id: 'a-bell', kind: 'action', title: 'Notifications', words: 'notifications alerts bell', act: 'bell' })
   add({ id: 'a-signout', kind: 'action', title: 'Sign out', words: 'sign out log out logout', act: 'signout' })
-  const pages = [...ADM_TABS.map(([k]) => k), 'messages', 'settings', 'bugs', 'teams', 'ads', 'compliance', 'activity', 'ideas']
+  const pages = [...ADM_TABS.map(([k]) => k), 'messages', 'settings', 'bugs', 'teams', 'ads', 'compliance', 'activity']
   for (const k of pages) {
     const label = ADM_LABELS[k] || k
     add({ id: `p-${k}`, kind: 'page', title: label, words: ADM_WORDS[k], to: ap(k), suggest: k === 'leads' ? 3 : k === 'bugs' ? 5 : 0 })

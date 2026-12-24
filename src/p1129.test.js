@@ -16,11 +16,11 @@ test('Settings keeps only Profile, People, Audit log, Preferences and Test team 
   for (const w of ['Hourly rate', 'Live Room link', 'StripeBilling', 'AiCallerSettings', 'AppReviewLogins', 'BookingGap']) assert.ok(!s.includes(w), w)
 })
 
-test('the rail: Search, +, Calendar, Messages, Ads, Activity, Ideas (P1238), Compliance, Help, Settings, theme', () => {
+test('the rail: Search, +, Calendar, Messages, Ads, Activity, Compliance, Help, Settings, theme', () => {
   const f = read('./adminshell/AdminFrame.jsx')
   const rail = f.slice(f.indexOf('<aside className="tp-rail'), f.indexOf('</aside>'))
   const labels = [...rail.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).slice(1) // the rail's own label first
-  assert.deepEqual(labels, ['Search (Ctrl K)', 'Add', 'Calendar', 'Messages', 'Ads', 'Activity', 'Ideas', 'Compliance', 'Help and support', 'Settings', 'Switch theme'])
+  assert.deepEqual(labels, ['Search (Ctrl K)', 'Add', 'Calendar', 'Messages', 'Ads', 'Activity', 'Compliance', 'Help and support', 'Settings', 'Switch theme'])
   assert.ok(!f.includes('Add a VA'))
 })
 

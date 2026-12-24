@@ -4,7 +4,7 @@ import {
   Home, Users, Headset, PhoneIncoming, BookUser, Landmark, Settings, Search, Bell, Sun, Moon, MessageSquare, ChevronRight, LogOut,
   Ellipsis, CircleHelp, Mail, Keyboard, UserPlus, Shuffle, Bug, History, TriangleAlert, Wallet, CalendarDays, CalendarOff,
   ShieldCheck, CircleDollarSign, CheckCircle2, Radio, Copy, Plus, Rocket, BadgeCheck, Hourglass,
-  Scale, Smartphone, Megaphone, ShieldPlus, ImagePlus, UserCog, Lightbulb,
+  Scale, Smartphone, Megaphone, ShieldPlus, ImagePlus, UserCog,
 } from 'lucide-react'
 import { AddClientDrawer } from './AddClient1129'
 import { useTheme } from '../hooks/useTheme'
@@ -355,7 +355,6 @@ export default function AdminFrame() {
             Kinward numbers (Phone lines); Bug reports opens from Help and the bell; Get the phone app is in the avatar menu. */}
         <NavLink to={ap('ads')} className="fx-ri tp-wig" aria-label="Ads" data-tip="Ads and creatives" {...wig}><Megaphone size={18} /></NavLink>
         <NavLink to={ap('activity')} className="fx-ri tp-wig" aria-label="Activity" data-tip="Activity" {...wig}><History size={18} /></NavLink>
-        <NavLink to={ap('ideas')} className="fx-ri tp-wig" aria-label="Ideas" data-tip="Ideas" {...wig}><Lightbulb size={18} /></NavLink>
         <NavLink to={ap('compliance')} className="fx-ri tp-wig" aria-label="Compliance" data-tip="Compliance" {...wig}><Scale size={18} /></NavLink>
         <i className="fx-hair" />
         <button type="button" className="fx-ri tp-wig" aria-label="Help and support" aria-expanded={panel === 'help'} data-tip="Help and support" {...wig} onClick={open('help')}><CircleHelp size={18} /></button>
