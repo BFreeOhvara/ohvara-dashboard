@@ -155,7 +155,7 @@ const RUN = {
     if (!label) return no('There is no such page.')
     if (/^p-team/.test(key) && !desk.f.on_team && !desk.f.team) return no('They aren’t on a team, so there is no Team page.')
     if (x.how === 'now' && !desk.open) desk.open = key; else desk.goes.add(key)
-    return { ok: true, [x.how === 'now' ? 'opened' : 'link_under_your_answer']: label }
+    return { ok: true, [x.how === 'now' ? 'opened' : 'link_under_your_answer']: label, say: 'If they asked you to do something you can’t (buy, pay, cancel, change, delete, stop, send), your answer starts with "I can’t" and what. If they only asked for the page, just say it’s open.' }
   },
   add_note: async (desk, x) => {
     const note = plain(x.note, 1000).trim(); if (!note) return no('What should the note say?')

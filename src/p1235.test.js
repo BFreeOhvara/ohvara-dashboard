@@ -1,3 +1,4 @@
+import { wrong, settle } from '../supabase/functions/athena/say.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -290,5 +291,11 @@ test('says she opened a page but didn’t: the link is there instead', async () 
 test('“the first one” with the word left out still means the first in her list', async () => {
   const history = [{ role: 'you', text: 'who has texted me', cards: [] }, { role: 'athena', text: 'Denise Carter asked what it would cost. Kyle Brandt also texted.', cards: [] }]
   const { out, d } = await tool(world(), 'the first one', 'look_up', { name: 'Denise Carter', said: '' }, { history }); assert.equal(out.name, 'Denise Carter'); assert.equal(d.cards.length, 0)
+})
+test('she can’t say someone isn’t there when they are', async () => {
+  const d = await desk(world(), 'text lena n robert that im out sick today'); const look = t => wrong(d, t, { system: '', context: 'Lena Robert', used: [] }).map(([k]) => k)
+  for (const t of ['I can’t find anyone named Lena on your lists.', "I don't have a Lena on your leads."]) assert.ok(look(t).includes('there'), t)
+  for (const t of ['I don’t have Lena’s number.', 'I don’t see a confirmation from Robert.', 'I can’t find anyone named Bobby.']) assert.ok(!look(t).includes('there'), t)
+  assert.equal(settle(d, 'Robert’s text is ready. I can’t find anyone named Lena.', [['there', '']]), 'Robert’s text is ready.')
 })
 test('a Team Leader’s 110 run on the made-up portal, with their longest list', async () => { const { casesFor } = await import('../scripts/athenaBench1235.mjs'); assert.equal(casesFor('leader').length, 110); const r = await runOne(casesFor('leader')[0], ai('Harold Nguyen is on a live call.'), 'leader'); assert.deepEqual(r.bad, []); assert.deepEqual(r.errors, []) })
