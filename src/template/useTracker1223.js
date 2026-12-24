@@ -5,6 +5,7 @@ import { useKept } from '../hooks/useKept'
 import { apiKey } from '../lib/keep.js'
 import { buildRows, countRows } from '../lib/tracker1223.js'
 import { withCourse } from '../lib/path1234.js'
+import { withQuiet } from '../lib/plan1246.js'
 import { TRACKER_MOVED } from '../lib/team1120.js'
 import { subscribe, snapshot } from './trackerSample1223.js'
 
@@ -19,7 +20,7 @@ export function useTracker(api, on = true) {
   const rows = useMemo(() => {
     const lead = new Set((data?.leaders || []).map(l => l.id)) // P1244: a leader is on the list, never judged
     const people = data?.people?.map(p => (p.agent_id && lead.has(p.agent_id) ? { ...p, leader: true } : p))
-    return withCourse(buildRows(people, data?.rules), people, data?.rules)
+    return withQuiet(withCourse(buildRows(people, data?.rules), people, data?.rules), data?.rules)
   }, [data])
   const counts = useMemo(() => countRows(rows), [rows])
   return { on: !!t, api: t, data, error, rows, counts, reload: load }

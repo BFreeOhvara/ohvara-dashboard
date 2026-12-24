@@ -1,0 +1,72 @@
+// P1246 — Marcus Dunn on different days, for the recruit portal's preview (/template/recruit/<who>). Made up, 555 numbers,
+// in memory only.
+import { dayOf, courseOf } from './pathSample1234.js'
+
+const at = n => new Date(Date.now() - n * 86400000).toISOString()
+const did = (...k) => Object.fromEntries(k.map(x => [x, { at: at(1) }]))
+const says = (...ago) => ago.map(n => ({ on: dayOf(-n), said: 'finished' }))
+const run = (from, to) => Array.from({ length: from - to + 1 }, (_, i) => from - i)
+const START = ['info', 'new_email', 'course_start']
+const COURSE = [...START, 'course_exam', 'exam_booked']
+const PASSED = [...COURSE, 'fingerprints_booked', 'exam_passed', 'license', 'fingerprints_done']
+const JOINED = [...PASSED, 'npn_issued', 'eo', 'aml', 'profile', 'groups', 'eterna', 'contracts', 'academy_exam', 'expectations', 'crm', 'states', 'state_proof', 'roleplay', 'orientation']
+const RECS = ['script', 'ssn', 'bank', 'think', 'family', 'paper'].map(k => `rec_${k}`)
+const FILES = { Certificate: { id: 'f1', kind: 'Certificate', at: at(3) }, Test: { id: 'f2', kind: 'Test confirmation', at: at(3) }, Receipt: { id: 'f3', kind: 'License receipt', at: at(1) } }
+const INFO = { first: 'Marcus', last: 'Dunn', email: 'marcus.dunn.vtr@example.com', phone: '(512) 555-0142', street: '418 Pecan St', city: 'Austin', state: 'Texas', zip: '78702', npn: '', past: '', start: '' }
+const base = {
+  id: 'me', name: 'Marcus Dunn', leader: 'Casey Rivers', leader_phone: '(512) 555-0170', team: 'Saint Imperial Group', st: 'TX', info: INFO,
+  fingerprints: true, files: [], checkins: [], agreed_at: at(4), path_link: { sent_at: at(6), opened_at: at(6), mailed: true, email: 'marcus.dunn@example.com' },
+}
+const DONE12 = run(12, 1)
+
+export const RECRUITS46 = {
+  first: { ...base, hello: true, step: 'studying', dates: {}, done: {}, course: null, agreed_at: null, info: { ...INFO, email: '', street: '', city: '', zip: '' } },
+  day1: { ...base, step: 'studying', dates: { course_start: dayOf(0) }, done: did(...START), course: courseOf([]) },
+  day5: { ...base, step: 'studying', dates: { course_start: dayOf(-4) }, done: did(...START), course: courseOf([4, 3, 2, 1], { at: 1 }), checkins: says(4, 3, 2, 1) },
+  behind: { ...base, step: 'studying', dates: { course_start: dayOf(-6) }, done: did(...START), course: courseOf([6, 5, 4, 3], { at: 3 }), checkins: says(6, 5, 4, 3) },
+  chapters: { ...base, step: 'studying', dates: { course_start: dayOf(-12) }, done: did(...START), course: courseOf(DONE12, { at: 1 }), checkins: says(...DONE12) },
+  practice: { ...base, step: 'exam', dates: { course_start: dayOf(-13), exam_at: dayOf(4, '10:30') }, done: did(...COURSE, 'fingerprints_booked'), course: courseOf(run(13, 2), { at: 1 }), checkins: says(...run(13, 1)), files: [FILES.Test, FILES.Certificate] },
+  failed: { ...base, step: 'studying', dates: { course_start: dayOf(-16), exam_at: dayOf(-1, '10:30'), exam_result: 'failed', said_result: true }, done: did(...START, 'course_exam', 'fingerprints_booked'), course: courseOf(run(16, 5)), checkins: says(...run(16, 1)), files: [FILES.Certificate] },
+  license: { ...base, step: 'npn', dates: { course_start: dayOf(-19), exam_at: dayOf(-2, '10:30'), exam_result: 'passed', said_result: true, license_at: dayOf(-1) }, done: did(...PASSED), course: courseOf(run(19, 8)), checkins: says(...run(19, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
+  almost: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-41), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS.slice(0, 4)), course: courseOf(run(41, 30)), checkins: says(...run(41, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
+  ready: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-44), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS, 'mocks', 'sign_off', 'upline'), course: courseOf(run(44, 33)), checkins: says(...run(44, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
+}
+// Already cut down to a first name and one letter, like the server sends it.
+export const CLASS46 = [['c1', 'Alana P.', 9], ['c2', 'Joel V.', 7], ['c3', 'Priya N.', 5], ['c4', 'Sam W.', 3], ['c5', 'Keisha B.', 1]].map(([id, name, done]) => ({ id, name, done }))
+export const NEWS46 = [
+  { id: 'n1', title: 'Study room tonight, 7 PM Central', body: 'Casey is in Discord for an hour. Bring the chapter you’re on.', by: 'Casey Rivers', at: at(0.2) },
+  { id: 'n2', title: 'Joel passed his state test', body: 'First try. Say congrats when you see him.', by: 'Casey Rivers', at: at(2) },
+]
+export const COURSE_LINK = 'https://www.xcelsolutions.com/customer/account/login/'
+
+// What one tap changes, on this sample only.
+export function sampleChange(p, c) {
+  const now = new Date().toISOString(), today = dayOf(0)
+  const n = { ...p, done: { ...p.done }, dates: { ...p.dates } }
+  if (c.hello) n.hello = false
+  if (c.said) n.checkins = [...(p.checkins || []).filter(x => x.on !== today), { on: today, said: c.said, by: c.by || null }]
+  if (c.chapters != null) {
+    const have = new Map((p.course?.list || []).map(x => [x.n, x])), list = []
+    for (let i = 1; i <= Math.min(12, c.chapters + 1); i++) { const h = have.get(i); list.push(i <= c.chapters ? { ...h, n: i, start: h?.start || today, end: h?.end || today } : { n: i, start: today, end: null }) }
+    n.course = { src: 'self', at: now, list }
+  }
+  if (c.info) n.info = { ...p.info, ...c.info }
+  if (c.agree) n.agreed_at = now
+  // their info counts as done once we can reach them and they agreed to share it
+  if ((c.info || c.agree) && n.agreed_at && ['first', 'last', 'phone', 'email', 'state'].every(k => n.info[k])) { n.done.info ||= { at: now, by: c.by || null }; n.done.new_email ||= { at: now } }
+  if (c.info && ['street', 'city', 'zip'].every(k => n.info[k])) n.done.profile ||= { at: now, by: c.by || null }
+  if (c.reminders != null) n.reminders = c.reminders
+  if (c.recording) { if (c.on) n.done[`rec_${c.recording}`] = { at: now }; else delete n.done[`rec_${c.recording}`] }
+  if (c.done) {
+    n.done[c.done] = { at: now, by: c.by || null }
+    if (c.done === 'course_start') { n.dates.course_start = today; n.course = courseOf([]) }
+    if (c.done === 'exam_booked') { delete n.dates.said_result; if (p.step === 'studying' && n.dates.exam_result) n.dates.retake_at = c.date; else { n.dates.exam_at = c.date; n.step = 'exam' } }
+    if (c.done === 'fingerprints_booked') n.dates.fingerprints_at = c.date
+    if (c.done === 'npn_issued') n.step = 'contracting'
+  }
+  if (c.result) {
+    n.dates.said_result = true; n.dates.exam_result = c.result
+    if (c.result === 'passed') { n.done.exam_passed = { at: now }; n.step = 'passed' } else { delete n.done.exam_booked; delete n.dates.retake_at; n.step = 'studying' }
+  }
+  return n
+}

@@ -1,0 +1,103 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, LogOut, Moon, Sun } from 'lucide-react'
+import { OhvaraMark } from '../components/ui/OhvaraMark'
+import { useTheme } from '../hooks/useTheme'
+import { avatarHue } from './avatarHue'
+import { PillTabs, initials, useNote } from './kit'
+import { CountUp, RollTitle, useExit, wig } from './motion'
+import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
+import { planDay, planRules, streakOf } from '../lib/plan1246.js'
+import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
+import { GROUPS, TABS, groupDone, groupWord, useRecruit } from './recruitCtx1246.js'
+
+// P1246 — the recruit portal on a computer: the real portal's header, background and tiles, four tabs, no rail.
+export default function Recruit() {
+  const c = useRecruit(), { me, tab, by } = c
+  const root = useRef(null), [menu, setMenu] = useState(false)
+  useLayoutEffect(() => { const f = requestAnimationFrame(() => root.current?.classList.add('is-anim')); return () => cancelAnimationFrame(f) }, [])
+  return (
+    <div className={`tp tp-app fx r46${by ? ' is-lead' : ''}`} ref={root} data-recruit={tab}>
+      <div className="tp-sky" aria-hidden="true"><i /><i /><i /></div>
+      {by && <LeadBar />}
+      <span className="fx-brand fx-brand-page"><OhvaraMark height={30} back="var(--ov-mark-back)" front="var(--ov-mark-front)" className="fx-mark" /><b>ohvara</b></span>
+      <header className="tp-top fx-top">
+        <span className="fx-top-gap" aria-hidden="true" />
+        <PillTabs as="nav" label="Pages" className="tp-tabs fx-tabs" itemClass="tp-tab fx-tab" value={tab} items={TABS.map(([key, label]) => ({ key, label, to: c.to(key) }))} />
+        <div className="fx-tr"><button type="button" className={`tp-me fx-me tp-wig av-${avatarHue(me.name)}`} aria-label={`Your account, ${me.name}`} aria-haspopup="dialog" aria-expanded={menu} {...wig} onClick={e => { wig.onClick(e); setMenu(!menu) }}>{initials(me.name)}</button></div>
+      </header>
+      <Menu open={menu} onClose={() => setMenu(false)} />
+      <div className="tp-col fx-col">
+        <div className="tp-head fx-head"><RollTitle key={tab} lines={TABS.find(([k]) => k === tab)[1]} />{tab === 'today' && <Kpis />}</div>
+        <main className="tp-main fx-main" key={tab}>{tab === 'today' ? <Today /> : tab === 'steps' ? <Steps /> : tab === 'info' ? <Info /> : <Team />}
+          <p className="tp-foot">Sample info. Changes reset when you reload.</p></main>
+      </div>
+      <HelpSheet open={c.helping} onClose={() => c.setHelping(false)} />
+    </div>
+  )
+}
+export function LeadBar() {
+  const c = useRecruit(), f = firstName(c.me.name)
+  return <div className="r46-bar" role="status" data-lead-bar><Eye size={17} aria-hidden="true" /><p><b>You’re in {f}’s portal.</b> <span>This is exactly what {f} sees. Anything you fill in says it was you.</span></p><button type="button" onClick={c.leave}>Close</button></div>
+}
+function Menu({ open, onClose }) {
+  const { me } = useRecruit(), note = useNote(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
+  if (!shown) return null
+  return <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation"><button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
+    <section className="fx-menu" role="dialog" aria-label="Your account"><header className="fx-menu-h"><span className={`fx-av av-${avatarHue(me.name)}`}>{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header>
+      <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button><i className="fx-mline" />
+      <button type="button" className="fx-mrow is-danger" onClick={() => note('Sign out works once you sign in for real')}><LogOut size={17} /><b className="tp-grow">Sign out</b></button></section></div>
+}
+function Kpis() {
+  const { me, rules, t } = useRecruit(), day = planDay(me), r = planRules(rules, me), run = streakOf(me)
+  const list = [t.view.step && [ListChecks, t.view.step.n, t.view.step.of, 'Step'], day && day <= r.days && [CalendarCheck, day, r.days, 'Day'], me.course && [GraduationCap, chaptersDone(me.course), CHAPTERS, 'Chapters done'], run > 1 && [Flame, run, null, 'Days in a row']].filter(Boolean)
+  return <ul className="fx-kpis" aria-label="Where you are">{list.map(([I, n, tail, l]) => <li key={l}><span className="fx-kpi-ic"><I size={17} aria-hidden="true" /></span><span className="fx-kpi-t"><b className="tp-num"><CountUp value={n} />{tail && <em>/{tail}</em>}</b><span>{l}</span></span></li>)}</ul>
+}
+const Tile = ({ title, sub, i = 1, className = '', children }) => <section className={`fx-tile ${className}`} style={{ '--i': i }}>{title && <header className="fx-tile-h"><div className="tp-grow"><h2>{title}</h2>{sub && <p>{sub}</p>}</div></header>}{children}</section>
+
+function Today() {
+  const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me)
+  const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
+  return <div className="r46-today"><Now />
+    <div className="r46-side"><Tile i={1}><LeaderCard /></Tile>
+      {studying ? <Tile title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`} i={2}><Days /></Tile> : <Tile title="Done so far" i={2}><Lately /></Tile>}</div>
+    <Tile title="Your seven steps" sub={t.view.step ? `You’re on step ${t.view.step.n}. Tap any step to look.` : 'All done'} i={3} className="r46-wide"><Line onPick={k => c.go('steps', k)} /></Tile></div>
+}
+export function Lately() {
+  const { t } = useRecruit(), done = t.view.stages.flatMap(s => s.items).filter(i => i.state === 'done').slice(-5).reverse()
+  return done.length ? <ul className="r46-lately">{done.map(i => <li key={i.key}><i aria-hidden="true"><Check size={13} /></i>{i.label}</li>)}</ul> : <p className="r46-q">Your first few show up here as you finish them.</p>
+}
+function Steps() {
+  const { t, at, go, me } = useRecruit(), list = t.view.stages
+  const s = list.find(x => x.key === at) || list.find(x => x.state === 'now') || list.at(-1)
+  return <div className="r46-split"><Tile className="r46-menu"><ol>{list.map((x, n) => <li key={x.key}><button type="button" className={`is-${x.state}${x === s ? ' is-on' : ''}`} aria-current={x === s ? 'true' : undefined} onClick={() => go('steps', x.key)}><i>{x.state === 'done' ? <Check size={15} aria-hidden="true" /> : n + 1}</i><span><b>{x.label}</b><small>{x.state === 'done' ? 'Done' : x.state === 'now' ? 'You’re here' : `${x.items.length} ${x.items.length === 1 ? 'thing' : 'things'}`}</small></span></button></li>)}</ol></Tile>
+    <Tile key={s.key} className="r46-pane" title={s.label} sub={s.state === 'later' ? 'Have a look. It opens when you get here.' : s.key === 'course' && s.state === 'now' ? `${chaptersDone(me.course)} of ${CHAPTERS} chapters done` : `${s.done} of ${s.items.length} done`} i={0}><ul className="r46-steps">{s.items.map(i => <Step key={i.key} i={i} />)}</ul></Tile></div>
+}
+function Info() {
+  const { me, at, go } = useRecruit(), n = Math.max(0, GROUPS.findIndex(g => g.key === at)), g = GROUPS[at ? n : Math.max(0, GROUPS.findIndex(x => !x.later && !groupDone(x, me)))]
+  const next = GROUPS[GROUPS.indexOf(g) + 1]
+  return <div className="r46-split"><Tile className="r46-menu"><ol>{GROUPS.map(x => <li key={x.key}><button type="button" className={`${groupDone(x, me) ? 'is-done' : ''}${x === g ? ' is-on' : ''}`} aria-current={x === g ? 'true' : undefined} onClick={() => go('info', x.key)}><i>{groupDone(x, me) && <Check size={15} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span></button></li>)}</ol></Tile>
+    <Tile key={g.key} className="r46-pane" i={0}><Group g={g} next={g.f || g.key === 'share' ? next : null} onNext={() => go('info', next.key)} /></Tile></div>
+}
+function Team() {
+  const { me } = useRecruit()
+  return <div className="r46-team"><div className="r46-side"><Tile i={0}><LeaderCard><p className="r46-q">Call or tap I need help. No question is too small.</p></LeaderCard></Tile><Tile title="From the team" i={1}><News /></Tile></div>
+    <Tile title="Who’s furthest" sub={`Everyone in the course at ${me.team}`} i={2}><Board /></Tile></div>
+}
+
+// The first time: one hello, one button.
+export function Hello() {
+  const { me, save } = useRecruit()
+  return <div className="tp fx r46-gate" data-hello><div className="tp-sky" aria-hidden="true"><i /><i /><i /></div><section className="fx-tile">
+    <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" />
+    <h1>Welcome, {firstName(me.name)}</h1><p>{me.leader} set this up for you. It takes you from today to your first call at {me.team}.</p>
+    <ul><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span><b>Two weeks to your test</b>About a chapter a day, at your own time.</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(me.leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
+    <button type="button" className="tp-primary fx-accent" onClick={() => save({ hello: true })}>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></section></div>
+}
+// An old, used or replaced link. It never says whose it was.
+export function OldLink() {
+  const [sent, setSent] = useState(false)
+  return <div className="tp fx r46-gate" data-old-link><div className="tp-sky" aria-hidden="true"><i /><i /><i /></div><section className="fx-tile">
+    <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" />
+    <h1>{sent ? 'Check your email' : 'This link has run out'}</h1><p>{sent ? 'If that link was yours, a new one is on its way. Nothing you did is lost.' : 'We can email a new one to the address we have for you.'}</p>
+    {!sent && <button type="button" className="tp-primary fx-accent" onClick={() => setSent(true)}>Send me a new link</button>}</section></div>
+}

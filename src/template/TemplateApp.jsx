@@ -20,6 +20,8 @@ import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
 import PathPreview from './PathPreview1234'
+import RecruitPreview from './RecruitPreview1246'
+import { PreviewWho } from './RecruitLead1246'
 import Deedstone from './client/Deedstone'
 import { VaShellFrame } from './m/va/VaFrame'
 import { fulRoutes } from './ful/routes'
@@ -58,12 +60,14 @@ export default function TemplateApp() {
           <Route path="welcome" element={<Welcome />} />
           {/* P1234: the recruit's own page, on made-up recruits */}
           <Route path="path/:who" element={<PathPreview />} />
+          {/* P1246: the recruit portal, on made-up days */}
+          <Route path="recruit/:who/:tab?/:at?" element={<RecruitPreview />} />
           <Route path="d/:page" element={<Deedstone />} />
           {/* P908: below 768 px the phone build (src/template/m) at the same addresses; desktop unchanged */}
           {/* P1178: the Dialer is a tab in Leads */}
           <Route path="dialer" element={<ToDialer leads="/leads" />} />
           {/* P1110: Watch the intro works in the preview too (never opens by itself here, nothing saved) */}
-          <Route element={<IntroProvider><ShellFrame /></IntroProvider>}>
+          <Route element={<PreviewWho><IntroProvider><ShellFrame /></IntroProvider></PreviewWho>}>
             <Route index element={<Pick d={Overview} m={MOverview} />} />
             <Route path="leads" element={<Pick d={Leads} m={MLeads} />} />
             <Route path="leads/:id" element={<Pick d={Leads} m={MLeads} />} />

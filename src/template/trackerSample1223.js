@@ -1,4 +1,5 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
+import { RECRUITS46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
 import { mergeCarriers } from '../lib/trackerImport1223.js'
 import { courseOf } from './pathSample1234.js'
@@ -50,6 +51,11 @@ const PEOPLE = [
 // P1244: in a crowd the first half has portal accounts, so N on the page is N people.
 const AGENT_IDS = ['s-own', 's-ana', 's-ben', 's-cara', 's-dev', 's-eli', 's-fay', 's-gus', 's-hana']
 const crowdIds = (list, n) => list.map((p, i) => ({ ...p, sender_keys: [], agent_id: i < Math.ceil(n / 2) ? AGENT_IDS[i] || `crowd${i}` : null }))
+// P1246: ?marcus=<day1|day5|behind|license|almost|ready|new> puts Marcus Dunn on the list, with his portal
+const marcusRow = () => {
+  const k = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('marcus'), m = RECRUITS46[k === 'new' ? 'day1' : k]
+  return m ? { carriers: [], training: [], step_dates: {}, handler: 's-own', handler_name: 'Casey Rivers', step_at: back(1), confirmed_at: back(0), confirmed_by: 'Casey Rivers', log: [], out: null, blocker: null, ...m, leader: undefined, id: 'm1', phone: '+15125550142', portal: true, sample: k === 'new' ? 'day1' : k, npn: m.info.npn || null, ...(m.info.npn ? { carriers: FULL } : null), states: m.done.states ? LEAD_STATES.slice(0, 10) : null, ...(k === 'new' ? { path_link: null } : null) } : null
+}
 let store = null
 const subs = new Set()
 export const subscribe = f => { subs.add(f); return () => subs.delete(f) }
@@ -57,6 +63,7 @@ export const snapshot = () => store
 const wait = () => new Promise(r => setTimeout(r, 200))
 const get = () => {
   if (!store) {
+    const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
       paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(3), by: 'Brayden' }, agent360: { at: back(3), by: 'Brayden' } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
@@ -64,7 +71,7 @@ const get = () => {
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
         sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
         imported_at: x.carriers ? back(3) : null,
-      })),
+      })).concat(marcus || []),
     }
   }
   return store
@@ -104,6 +111,12 @@ export const SAMPLE_TRACKER = {
     return SAMPLE_TRACKER.link()
   },
   async linkCall(id) { await wait(); const l = await SAMPLE_TRACKER.link(); put({ link: { ...l, asks: l.asks.filter(a => a.id !== id) } }); return SAMPLE_TRACKER.link() },
+  // P1246: the recruit portal, in memory only
+  portal: {
+    async send(id, email) { await wait(); const at = new Date().toISOString(); put({ people: get().people.map(p => (p.id === id ? { ...p, path_link: { sent_at: at, mailed: true, email } } : p)) }) },
+    async pace(id, pace) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, pace } : p)) }) },
+    async agent(id, on) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, agent_now: on } : p)) }) },
+  },
   // P1234: nothing is emailed from the sample
   path: {
     async send(id, { email = null, replace = false } = {}) {

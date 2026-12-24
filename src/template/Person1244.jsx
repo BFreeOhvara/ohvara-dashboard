@@ -10,9 +10,11 @@ import { waNumber } from '../lib/team1230'
 import { STEPS, STATUS, stepWord, stepIndex, nextStep, checklist, pathOf, daysSince, dayDate, shortDate, carrierState, waitingCarriers, wantsResult, failedExam, closeRateLow } from '../lib/tracker1223.js'
 import { carWord } from '../lib/athena1224.js'
 import { examLink, printsLink, stateCode } from '../lib/path1234.js'
+import { missingFor } from '../lib/plan1246.js'
 import { settles } from '../lib/trackerNotes1233.js'
 import { PersonAsks } from './TrackerAsks1233'
 import { CourseSection, TheirPath } from './Chapters1234'
+import { TheirPortal } from './RecruitLead1246'
 import { Part } from './Part1234'
 import { dayList } from './days1244.js'
 
@@ -39,6 +41,9 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
   const first = firstOf(who.name)
   const change = (c, done) => act.change(row.id, c, done)
   const list = p ? checklist(p, rules) : null
+  // P1246: a recruit with a portal has one list, the seven steps in it. The Tracker's own list and its Move button step aside.
+  const portal = !!p?.portal && !!api?.portal && !p.out
+  const ready = portal && missingFor(p, rules).length === 0
   const result = !!p && wantsResult(p)
   const to = p ? nextStep(p.step) : null
   const left = list?.now.length || 0
@@ -50,14 +55,14 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ result: 'passed' }, `${first} passed`)}>Passed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'failed' }, `${first} is back at Studying`)}>Failed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'no_show' }, `${first} is back at Studying`)}>Didn’t show</button>
-  </> : to ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
-  const sub = [leader ? leaderWord(a || { leader: true }, house) : p ? `${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}` : null, from,
+  </> : to && !portal ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
+  const sub = [leader ? leaderWord(a || { leader: true }, house) : portal ? 'Getting licensed' : p ? `${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}` : null, from,
     a ? `last active ${a.last_active ? ago(a.last_active).toLowerCase() : 'not yet'}` : numbers.length ? 'WhatsApp, no portal account' : null].filter(Boolean).join(' · ')
   const lic = who.view === 'lic'
   const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
   const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
   const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
-  const needs = part('what they need next', () => p && <section className="t23-sec" aria-labelledby="t23-needs">
+  const needs = part('what they need next', () => p && !portal && <section className="t23-sec" aria-labelledby="t23-needs">
     {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
     <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
     {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api?.path && d?.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
@@ -78,8 +83,8 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
-  const their = part('their own page', () => p && api?.path && d?.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.path} run={run} busy={busy} />)
-  const path = part('steps', () => p && <section className="t23-sec" aria-label="Steps">
+  const their = part('their own page', () => portal ? <TheirPortal key={`p${p.id}`} p={p} rules={rules} api={api.portal} busy={busy} /> : p && api?.path && d?.paths && !p.out && <TheirPath key={`p${p.id}`} p={p} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.path} run={run} busy={busy} />)
+  const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
   </section>)
@@ -99,7 +104,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {lic ? [money, needs, cars, their, path] : [course, needs, their, path, cars, money]}
+        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money] : lic ? [money, needs, cars, their, path] : [course, needs, their, path, cars, money]}
 
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
@@ -113,7 +118,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
         {part('notes', () => row && <Notes key={`n${row.id}`} p={row} busy={busy} change={change} />)}
         {part('Team WhatsApp', () => numbers.length > 0 && !who.needsName && <WaPart who={who} act={act} busy={busy} />)}
         <Role a={a} first={first} busy={busy} act={act} />
-        {p && !a && <LeftTeam key={p.id} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the list`)) onClose() }} />}
+        {p && (!a || portal) && <LeftTeam key={p.id} portal={portal} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the list`)) onClose() }} />}
       </div>
     </Drawer>
   )
@@ -313,10 +318,10 @@ function Studying({ p, busy, change }) {
   )
 }
 
-function LeftTeam({ first, busy, onLeft }) {
+function LeftTeam({ first, busy, onLeft, portal }) {
   const [sure, setSure] = useState(false)
   return sure ? <div className="t23-left"><span className="tp-grow">Take {first} off the list? Their history stays.</span>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={onLeft} data-left>Yes, they left</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Keep</button></div>
-    : <button type="button" className="t23-fold t23-leftbtn" onClick={() => setSure(true)}>{first} left the team</button>
+    : <button type="button" className="t23-fold t23-leftbtn" onClick={() => setSure(true)}>{portal ? 'Not in anymore' : `${first} left the team`}</button>
 }
 

@@ -33,6 +33,9 @@ export const paths = {
   // P1212: the tab is Outreach; the Dialer is its Calls filter, the Text campaign its Texts filter.
   dialer: both('/leads?tab=outreach&show=calls', '/agent/leads?tab=outreach&show=calls'),
   outreach: (show = 'all') => `${both('/leads', '/agent/leads')()}?tab=outreach&show=${show}`,
+  // P1246: the recruit portal. Template only until the real role exists; leader = their leader has it open.
+  recruit: (who, { tab = 'today', at = null, leader = false } = {}) => `/recruit/${who}/${tab}${at ? `/${at}` : ''}${leader ? '?as=leader' : ''}`,
+  recruitRow: who => `/team?agency=house&tab=agents&person=m1&marcus=${who}`,
   signup: () => '/signup',
   welcome: () => '/welcome',
   // P878: the pages a lead sees (Kinward). Template only: the real ones live on Kinward's own address.

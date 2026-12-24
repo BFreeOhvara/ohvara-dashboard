@@ -4,6 +4,7 @@ import { Drawer, Chip, Field, useNote } from './kit'
 import { Select } from './Select'
 import { dayDate, shortDate } from '../lib/tracker1223.js'
 import { CHAPTERS, chapterBlocks, chapterRows, chaptersDone, courseFrom, dayOfCourse, eternaRows, firstName, groupStuck, minutesWord, onChapter } from '../lib/path1234.js'
+import { planDay, planRules } from '../lib/plan1246.js'
 import { pathUrl } from '../lib/pathApi1234.js'
 import './path1234.css'
 
@@ -12,6 +13,7 @@ import './path1234.css'
 const Blocks = ({ course, stuck }) => (
   <span className="c34-blocks" aria-hidden="true">{chapterBlocks(course).map(c => <s key={c.n} className={`is-${c.state}${c.state === 'now' && stuck ? ` is-${stuck}` : ''}`} />)}</span>
 )
+const portalDay = (p, rules) => `Day ${planDay(p)} of ${planRules(rules, p).days}` // P1246: the same day the recruit sees
 const bad = p => (p.chapter && ['off', 'watch'].includes(p.status) ? p.status : null)
 const spent = o => (o.days < 1 ? 'started today' : `${o.days} ${o.days === 1 ? 'day' : 'days'} on it`)
 
@@ -40,7 +42,7 @@ export function CourseSection({ p, rules }) {
     <section className="t23-sec c34" aria-labelledby="c34-h" data-course={p.course.src}>
       <h3 id="c34-h">{on ? `Chapter ${on.n} of ${CHAPTERS}` : 'All 12 chapters done'}<small>{courseFrom(p.name, p.course)}</small></h3>
       <div className="c34-big" aria-hidden="true">{chapterBlocks(p.course).map(c => <span key={c.n} className={`is-${c.state}${c.state === 'now' && bad(p) ? ` is-${bad(p)}` : ''}`}>{c.state === 'done' ? <Check size={13} /> : c.n}</span>)}</div>
-      <p className="c34-line">{[dayOfCourse(p, rules), on && spent(on)].filter(Boolean).join(' · ')}</p>
+      <p className="c34-line">{[p.portal ? portalDay(p, rules) : dayOfCourse(p, rules), on && spent(on)].filter(Boolean).join(' · ')}</p>
       <button type="button" className="t23-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-chapters>Each chapter<ChevronDown size={14} aria-hidden="true" /></button>
       {open && <table className="c34-t"><thead><tr><th scope="col">Chapter</th><th scope="col">Started</th><th scope="col">Finished</th>{xcel && <><th scope="col">Time</th><th scope="col">Quiz</th></>}</tr></thead>
         <tbody>{chapterRows(p.course).filter(c => c.state !== 'next').map(c => <tr key={c.n} className={c.days >= 2 ? 'is-slow' : ''}><th scope="row">{c.n}</th><td>{c.start ? shortDate(c.start) : ''}</td><td>{c.end ? shortDate(c.end) : 'On it now'}</td>{xcel && <><td>{minutesWord(c.mins)}</td><td className={c.quiz != null && c.quiz < 70 ? 'is-low' : ''}>{c.quiz != null ? `${c.quiz}%` : ''}</td></>}</tr>)}</tbody></table>}
