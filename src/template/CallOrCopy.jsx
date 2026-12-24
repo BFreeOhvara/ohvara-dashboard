@@ -10,7 +10,7 @@ import { DeedstoneCallButton } from './DeedstoneCall'
 export function CallOrCopy({ phone, target, closed, onCall, label = 'Call', lead = null, onSaved = null }) {
   const note = useNote()
   const copy = async () => {
-    try { await navigator.clipboard.writeText(phone); note(`${phone} copied`) } catch { note(`Couldn’t copy. The number is ${phone}`) }
+    try { await navigator.clipboard.writeText(phone); note(`${phone} copied`) } catch { note.bad(`Couldn’t copy. The number is ${phone}`) }
   }
   if (!phone) return null
   return (

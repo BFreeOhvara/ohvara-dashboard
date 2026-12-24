@@ -138,7 +138,7 @@ export default function Settings() {
   const { data: myTeam } = useMyTeam()
   const [pw, setPw] = useState({ current: '', next: '', busy: false })
   const changePassword = async () => {
-    if (!real) { note('Password changes are not open yet'); setPanel(null); return }
+    if (!real) { note.bad('Password changes are not open yet'); setPanel(null); return }
     setPw(x => ({ ...x, busy: true }))
     const r = await pwChange(pw.current, pw.next)
     setPw(x => (r.ok ? { current: '', next: '', busy: false } : { ...x, busy: false }))

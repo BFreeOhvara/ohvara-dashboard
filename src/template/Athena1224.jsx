@@ -192,7 +192,7 @@ export function DraftCard({ c, phone }) {
   const note = useNote()
   const [t, setT] = useState(c.text)
   const tel = String(phone || '').replace(/[^\d+]/g, '')
-  const copy = () => navigator.clipboard?.writeText(t).then(() => note('Copied'), () => note('Copy didn’t work. Select the text instead.'))
+  const copy = () => navigator.clipboard?.writeText(t).then(() => note('Copied'), () => note.bad('Copy didn’t work. Select the text instead.'))
   return (
     <div className="at-card is-draft" data-card="draft">
       <small>To {c.name}. Goes from your own phone when you press send there.</small>

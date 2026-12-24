@@ -28,7 +28,7 @@ export function TextingPanel() {
     try {
       await v.save({ daily_cap: n('cap'), hot_wait_mins: n('wait'), intro_on: false, intro_cents: r.intro_cents ?? 0, intro_count: r.intro_count ?? 1 })   // P1157: no per-appointment price, so no intro price
       setEdit(null); note('Texting settings saved' + (src === 'real' ? '' : ' (sample)'))
-    } catch (e) { note(e.message) } finally { setBusy(false) }
+    } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   const N = [['Sent today', t.sent], ['Daily cap', t.cap], ['Held to tomorrow', t.held], ['Waiting', t.queued], ['Replies today', t.replies], ['Opt-outs today', t.opt_outs]]
   return (
@@ -84,7 +84,7 @@ function TypeSwitches({ types, onSet, sample }) {
   const go = async () => {
     setBusy(true)
     try { await onSet(ask.key, !ask.live); note(`${ask.label} texts ${ask.live ? 'off' : 'on'}${sample ? ' (sample)' : ''}`); setAsk(null) }
-    catch (e) { note(e.message) } finally { setBusy(false) }
+    catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   return (
     <div className="rx-types" role="region" aria-label="Texts by lead type">

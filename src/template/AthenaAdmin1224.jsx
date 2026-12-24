@@ -21,7 +21,7 @@ export default function AthenaAdmin({ real }) {
   const is = d.name || d.cfg?.name || 'Athena'
   const save = async (p, to = api.settings) => {
     setBusy(true)
-    try { await to(p); await load(); note('Saved') } catch (e) { note(e.message) } finally { setBusy(false); setName(null) }
+    try { await to(p); await load(); note('Saved') } catch (e) { note.bad(e.message) } finally { setBusy(false); setName(null) }
   }
   return (
     <section className="t23-sec" data-athena-admin><h3>{is}, the team AI</h3>

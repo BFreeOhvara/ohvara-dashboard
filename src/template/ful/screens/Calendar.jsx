@@ -52,11 +52,16 @@ const SAMPLE_NOW = '1:32 PM' // sample clock: the next call is 28 minutes after 
 const WEEK_LABEL = ['This week', 'Next week']
 
 // A cancellation call (what the Calls page's drawer was, with every part kept). Start call opens the live-call overlay.
-export function CallDrawer({ id, onClose, inline = false, center = false }) {
+// P1247: a call that isn't on the list (an old link, no calls at all) says so; it never opens another client's call.
+export function CallDrawer({ id, onClose, ...rest }) {
   const { data: calls } = useFulCalls()
+  const k = calls.find(x => x.id === id)
+  if (!k) return <RecordDrawer label="Not found" kicker="Calendar" onClose={onClose} hero={<h2>Not one of your calls</h2>}><p className="fx-calm">This call isn't on your list.</p></RecordDrawer>
+  return <CallCard k={k} onClose={onClose} {...rest} />
+}
+function CallCard({ k, onClose, inline = false, center = false }) {
   const { markCall, moveCall, showLive } = useFulActions()
   const note = useNote()
-  const k = calls.find(x => x.id === id) || calls[0]
   const [panel, setPanel] = useState(null)
   const notes = k.notes
   const [endNote, setEndNote] = useState('')

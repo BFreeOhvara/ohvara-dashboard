@@ -1,4 +1,4 @@
--- p1246_make_agent — pgTAP checks for 379_p1246_make_agent.sql: a recruit becomes an agent and back, $0 unless the leader pays for the
+-- p1246_make_agent — pgTAP checks for 381_p1246_make_agent.sql: a recruit becomes an agent and back, $0 unless the leader pays for the
 -- team's Dialer and says yes to that exact price. Saint Imperial's kind of team (house) and an outside agency.
 -- RUN: `npm run test:sql -- supabase/tests/p1246_make_agent.sql` (PGlite, in memory). Never against live.
 begin;

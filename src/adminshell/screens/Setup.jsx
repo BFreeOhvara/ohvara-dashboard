@@ -68,7 +68,7 @@ function LaunchChecks({ c }) {
   const first = c.name.split(' ')[0]
   // P915: on real data the server checks every launch check again before it turns anything on (and says which fails).
   const turnOn = async () => {
-    if (!turnCampaignOn) { note('Turning a campaign on is not set up here yet'); return }
+    if (!turnCampaignOn) { note.bad('Turning a campaign on is not set up here yet'); return }
     const r = await turnCampaignOn(c.id)
     if (!c.real) note(`${c.name}'s campaign is on (sample: nothing is sent)`)
     else if (r) note(`${c.name}'s campaign is on.`)
@@ -174,7 +174,7 @@ function CampaignButton({ c, primary = false }) {
   const { markCampaignMade } = useAdmActions()
   const note = useNote()
   const mark = () => {
-    if (!markCampaignMade) { note('Marking a campaign made is not set up here yet'); return }
+    if (!markCampaignMade) { note.bad('Marking a campaign made is not set up here yet'); return }
     markCampaignMade(c.id)
     note(`${c.name}'s campaign is marked made${c.real ? '' : ' (sample)'}`)
   }

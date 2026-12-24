@@ -29,7 +29,7 @@ function SignDrawer({ who, client, carrier, task, kinds, onClose }) {
     const d = docActions.startSigning(who, { template: t?.id, doc_type: t?.doc_type || kinds?.[0] || 'other', title: t?.name || `${carrier} form`, carrier, task, signers: roles.map(r => ({ role: r, name: names[r].trim() })) })
     setMade(d); note(`Links made for ${roles.length === 1 ? names[roles[0]] : `${roles.length} signers`}`)
   }
-  const copy = async l => { try { await navigator.clipboard.writeText(l); note('Link copied') } catch { note(l) } }
+  const copy = async l => { try { await navigator.clipboard.writeText(l); note('Link copied') } catch { note.bad(`Couldn’t copy: ${l}`) } }
   if (made) {
     return (
       <Drawer open center onClose={onClose} title="Links ready" sub={made.title}

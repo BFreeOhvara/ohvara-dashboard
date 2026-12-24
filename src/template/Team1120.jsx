@@ -73,7 +73,7 @@ export function KinwardLineCard() {
   }, [line, refresh])
   if (!t?.team || !line) return null
   const setMissed = async to => {
-    try { await api.missedTo(to); await refresh(); note(to === 'servicing' ? 'Missed calls go to the servicing team' : 'Missed calls go to voicemail') } catch (e) { note(e.message) }
+    try { await api.missedTo(to); await refresh(); note(to === 'servicing' ? 'Missed calls go to the servicing team' : 'Missed calls go to voicemail') } catch (e) { note.bad(e.message) }
   }
   return (
     <section className="ds-phone" aria-labelledby="tm-line-h">
@@ -110,7 +110,7 @@ export function KinwardInbox() {
   const items = [...(line.texts || []).map(x => ({ ...x, kind: 'text' })), ...(line.voicemails || []).map(v => ({ ...v, id: v.call_id, kind: 'vm' }))]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const play = async id => {
-    try { const r = await api.voicemail(id); setAudio(a => ({ ...a, [id]: r.audio })) } catch (e) { note(e.message) }
+    try { const r = await api.voicemail(id); setAudio(a => ({ ...a, [id]: r.audio })) } catch (e) { note.bad(e.message) }
   }
   return (
     <section className="ov-card tm-inbox" aria-labelledby="tm-inbox-h">
@@ -157,7 +157,7 @@ export function LiveCalls({ api = TEAM }) {
   const leave = () => { on?.dev?.hangUp(); on?.dev?.destroy(); setOn(null) }
   const drop = async (c, mode) => {
     if (on?.id === c.id && on.sid) {
-      try { await api.coach(c.id, mode, on.sid); setOn({ ...on, mode }) } catch (e) { note(e.message) }
+      try { await api.coach(c.id, mode, on.sid); setOn({ ...on, mode }) } catch (e) { note.bad(e.message) }
       return
     }
     if (on) leave()
@@ -167,7 +167,7 @@ export function LiveCalls({ api = TEAM }) {
       // The leg's CallSid arrives once Twilio has the call; Whisper and Join switch through it.
       const wait = setInterval(() => { const sid = dev.sid?.(); if (sid) { clearInterval(wait); setOn(o => (o?.id === c.id ? { ...o, sid } : o)) } }, 300)
       setTimeout(() => clearInterval(wait), 15000)
-    } catch (e) { note(e.message) }
+    } catch (e) { note.bad(e.message) }
   }
   if (calls == null) return <LogoWait onRetry={() => setAsk(n => n + 1)} />
   return (
@@ -200,7 +200,7 @@ export function Requests({ api = TEAM, onDecided }) {
   const load = useCallback(() => api.requests().then(setRows).catch(() => setRows([])), [api])
   useEffect(() => { load() }, [load])
   const decide = async (r, ok) => {
-    try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load(); onDecided?.() } catch (e) { note(e.message) }
+    try { await api.decide(r.id, ok); note(ok ? `${r.name} is on your team` : 'Request declined'); load(); onDecided?.() } catch (e) { note.bad(e.message) }
   }
   if (rows == null) return <LogoWait onRetry={load} />
   if (rows.length === 0) return <Empty title="No requests" sub="Nobody is waiting for your yes." />
@@ -227,7 +227,7 @@ export function Applications({ api = TEAM, onDecided, admin = false }) {
   if (!rows?.length) return null
   const answer = async (r, ok) => {
     setBusy(r.id)
-    try { await (ok && r.account ? api.recruitOffer(r.id) : api.answerApplication(r.id, ok)); note(ok ? (r.account ? `${r.name} can join now. They say yes in Billing` : `Invite emailed to ${r.name}`) : `${r.name}'s application closed`); onDecided?.() } catch (e) { note(e.message) }
+    try { await (ok && r.account ? api.recruitOffer(r.id) : api.answerApplication(r.id, ok)); note(ok ? (r.account ? `${r.name} can join now. They say yes in Billing` : `Invite emailed to ${r.name}`) : `${r.name}'s application closed`); onDecided?.() } catch (e) { note.bad(e.message) }
     await load()
     setBusy(null)
   }
@@ -259,7 +259,7 @@ export function Invite({ api = TEAM, agency = false, onSent }) {
   const send = async () => {
     const dest = channel === 'sms' ? `+1${to.replace(/\D/g, '').slice(-10)}` : to.trim()
     setBusy(true)
-    try { await api.invite(channel, dest); setTo(''); note(channel === 'sms' ? 'Invite texted' : 'Invite emailed'); onSent?.() } catch (e) { note(e.message) }
+    try { await api.invite(channel, dest); setTo(''); note(channel === 'sms' ? 'Invite texted' : 'Invite emailed'); onSent?.() } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const ok = channel === 'sms' ? to.replace(/\D/g, '').length === 10 : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())

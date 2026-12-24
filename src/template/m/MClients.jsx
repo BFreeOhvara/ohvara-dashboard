@@ -68,9 +68,9 @@ export function AppLinkSheet({ c, open, onClose }) {
   const share = async () => {
     onClose()
     try { if (navigator.share) { await navigator.share({ title: 'Your Kinward page', text: `Hi ${c.client_first_name}, here’s your policy page:`, url: link }); return } } catch { return }
-    try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note('Couldn’t copy the link') }
+    try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note.bad('Couldn’t copy the link') }
   }
-  const copy = async () => { onClose(); try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note('Couldn’t copy the link') } }
+  const copy = async () => { onClose(); try { await navigator.clipboard.writeText(link); note('Link copied') } catch { note.bad('Couldn’t copy the link') } }
   return (
     <ActionSheet open={open} onClose={onClose} title="Send app link" sub={`${c.client_first_name}’s own page: their policy, and changes that go straight to our team`}>
       <ActRow icon={Send} label={`Text it to ${c.client_first_name}`} sub="Starts when texting is live" disabled />

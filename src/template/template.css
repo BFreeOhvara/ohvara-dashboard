@@ -236,7 +236,8 @@
 /* P1134: centred on the screen (all roles, never offset by the rail). left/right + fit-content + auto margins, not
    left:50% + translateX(-50%): the fadeSlideUp animation sets transform and wiped the centring. */
 .tp-note-toast { position: fixed; z-index: 100; left: 16px; right: 16px; width: fit-content; margin: 0 auto; bottom: var(--toast-bottom, 28px); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 999px; background: var(--bg-surface); border: 1px solid var(--ov-line); box-shadow: 0 18px 40px -16px var(--ov-scrim); color: var(--ov-hi); font-weight: 600; font-size: 14px; animation: fadeSlideUp .25s ease both; }
-.tp-note-toast svg { color: var(--ov-up); }
+.tp-note-toast svg { flex: none; color: var(--ov-up); }
+.tp-note-toast.is-bad svg { color: var(--ov-warn); }
 
 /* Standalone pages (sign-up, welcome) */
 .tp-solo { min-height: 100vh; display: flex; justify-content: center; padding: 40px 20px; background-color: var(--ov-page); background-image: radial-gradient(ellipse 70% 50% at 85% -10%, color-mix(in srgb, var(--ov-data-a) 26%, transparent) 0%, transparent 70%); }

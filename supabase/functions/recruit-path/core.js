@@ -49,7 +49,7 @@ export function onWall(iso, tz) {
 const replyTo = (d, p_person, p_by = null) => d.admin('recruit_reply', { p_person, p_by }).catch(() => null)
 export function whichMail(row, now) {
   const at = v => (v ? onWall(v, row.tz) : v)
-  const me = forState({ ...row.me, course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
+  const me = forState({ ...row.me, opened_at: at(row.me.opened_at), course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
   const sent = Object.fromEntries(Object.entries({ ...row.mails, last: row.mail_at }).filter(([, v]) => v).map(([k, v]) => [k, at(v)]))
   const wall = new Date(at(now))
   const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent })
@@ -75,6 +75,17 @@ export async function sweep(d, now = new Date()) {
 const no = (error, code, status = 400) => ({ status, body: { error, ...(code ? { code } : {}) } })
 const yes = body => ({ status: 200, body })
 
+// The role comes from pending_signups, like every other account maker (claim-invite, app-review-logins): what's passed in app_metadata
+// isn't on the row yet when handle_new_user runs, and it refuses anyone without a role. service = the server's own Supabase client.
+export async function makeAccount(service, email) {
+  const clean = email.trim().toLowerCase()
+  const { error: pending } = await service.from('pending_signups').upsert({ email: clean, role: 'recruit', created_at: new Date().toISOString() })
+  if (pending) throw new Error(`pending_signups: ${pending.message}`)
+  const { data, error } = await service.auth.admin.createUser({ email: clean, email_confirm: true, role: 'recruit', app_metadata: { role: 'recruit' } })
+  if (!error && data?.user) return data.user.id
+  await service.from('pending_signups').delete().eq('email', clean)
+  throw error ?? new Error('createUser failed')
+}
 // The sign-in behind a person: made once, theirs only. The email on file is the one that signs in.
 export async function ensureAccount(d, { person_id, user_id, email }) {
   if (user_id) { if ((await d.account.email(user_id)) !== email) await d.account.setEmail(user_id, email); return user_id }

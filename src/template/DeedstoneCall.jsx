@@ -63,7 +63,7 @@ export function DeedstoneCallProvider({ children }) {
   const hangup = async () => {
     if (!cur?.id) { close(); return }
     setCur(c => ({ ...c, hanging: true }))
-    try { await ds.hangup(cur.id) } catch { note('Couldn’t hang up from here. Hang up on your phone.') }
+    try { await ds.hangup(cur.id) } catch { note.bad('Couldn’t hang up from here. Hang up on your phone.') }
   }
 
   // The call ended: a talked call asks how it went; an automatic No answer stays on the sheet with Undo.
@@ -99,10 +99,10 @@ export function DeedstoneCallProvider({ children }) {
       const r = await ds.outcome?.(a.callId, 'no_answer')
       note(noAnswerWords(r, a.lead.first_name))
       a.onSaved?.('no_answer')
-    } catch { note('No answer not saved. Try again from the lead.') }
+    } catch { note.bad('No answer not saved. Try again from the lead.') }
   }
   const undo = async () => {
-    try { await ds.undo?.(cur.id); note('Undone. Back as it was'); setCur(c => ({ ...c, undone: true })) } catch (e) { note(e.message || 'Not undone') }
+    try { await ds.undo?.(cur.id); note('Undone. Back as it was'); setCur(c => ({ ...c, undone: true })) } catch (e) { note.bad(e.message || 'Not undone') }
   }
 
   const t = cur?.target

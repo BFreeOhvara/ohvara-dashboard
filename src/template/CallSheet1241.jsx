@@ -240,7 +240,7 @@ function SoldDone({ cs, s }) {
     if (phone && navigator.share) { try { await navigator.share({ text }) } catch { /* closed it */ } return }
     window.open(shareLink(text), '_blank', 'noopener')
   }
-  const copy = async () => { try { await navigator.clipboard.writeText(text); note('Copied') } catch { note('Press and hold the message to copy it') } }
+  const copy = async () => { try { await navigator.clipboard.writeText(text); note('Copied') } catch { note.bad('Press and hold the message to copy it') } }
   const serve = cs.servicing && !s.policy_id
   const toSubmit = () => {
     const [first, ...rest] = nameOfSheet(s).split(/\s+/)

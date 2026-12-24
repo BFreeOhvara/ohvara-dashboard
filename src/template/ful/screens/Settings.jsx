@@ -179,7 +179,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <Drawer open={panel === 'password'} onClose={() => setPanel(null)} title="Change password" footer={<button type="button" className="tp-primary fx-accent" onClick={() => { note('Password changes are not open yet'); setPanel(null) }}>Continue</button>}>
+      <Drawer open={panel === 'password'} onClose={() => setPanel(null)} title="Change password" footer={<button type="button" className="tp-primary fx-accent" onClick={() => { note.bad('Password changes are not open yet'); setPanel(null) }}>Continue</button>}>
         <Field label="Current password"><input type="password" /></Field>
         <Field label="New password"><input type="password" /></Field>
       </Drawer>

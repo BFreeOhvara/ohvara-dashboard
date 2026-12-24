@@ -21,7 +21,7 @@ export function LeaderCallAsks({ ll, real, onDone }) {
       ll.setLink(await ll.api.linkCall(a.id, cancel))
       note(`${cancel ? `Call canceled. ${a.name.split(' ')[0]} gets an email` : 'Call kept'}${real ? '' : '. Sample only'}`)
       await onDone?.()
-    } catch (e) { note(e.message || 'That didn’t work. Try again.'); ll.load() }
+    } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); ll.load() }
     setBusy(false)
   }
   return (
@@ -56,12 +56,12 @@ export function LeaderLinkSheet({ ll, real, open, onClose, onAdd }) {
   const sample = real ? '' : '. Sample only'
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   const copy = async () => {
-    try { await navigator.clipboard.writeText(leaderUrl(slug)); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { note('Couldn’t copy. Press and hold the link to copy it.') }
+    try { await navigator.clipboard.writeText(leaderUrl(slug)); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { note.bad('Couldn’t copy. Press and hold the link to copy it.') }
   }
   const share = async () => { try { await navigator.share(shareWords(slug)) } catch (e) { if (e?.name !== 'AbortError') copy() } }
   const save = async (fn, done) => {
     setBusy(true)
-    try { ll.setLink(await fn()); note(done + sample); setAsk(false) } catch (e) { note(e.message || 'That didn’t work. Try again.') }
+    try { ll.setLink(await fn()); note(done + sample); setAsk(false) } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') }
     setBusy(false)
   }
   return (

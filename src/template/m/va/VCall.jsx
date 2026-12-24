@@ -69,16 +69,16 @@ export function VaCallProvider({ schedule = [], children }) {
   const { nowMs } = useVaNow()
   const gateOf = useCallback(i => callGate({ iso: i?.iso, done: i?.done, nowMs, lead: openMin }), [nowMs, openMin])
   const lineId = call?.lineId || null
-  const srv = useCallback((action, extra) => { if (rl && lineId) rl.send(lineId, action, extra).catch(e => note(e.message)) }, [rl, lineId, note])
+  const srv = useCallback((action, extra) => { if (rl && lineId) rl.send(lineId, action, extra).catch(e => note.bad(e.message)) }, [rl, lineId, note])
 
   const begin = useCallback((who, it) => {
-    if (call) { note(call.end ? 'Save how the last call went first' : 'Finish this call first'); return false }
+    if (call) { note.bad(call.end ? 'Save how the last call went first' : 'Finish this call first'); return false }
     setItem(it); setBrief(null); setMini(false); setPhone(false)
     act({ type: 'start', who })
     if (rl && !who.offer) {
       rl.openLine({ leadId: who.kind === 'lead' ? who.id : null, policyId: who.kind !== 'lead' ? who.policyId || who.id : null }, { onEnd: () => act({ type: 'end' }) })
         .then(lineId => act({ type: 'line', lineId }))
-        .catch(e => note(e.message))
+        .catch(e => note.bad(e.message))
     }
     return true
   }, [call, rl, note])
@@ -97,7 +97,7 @@ export function VaCallProvider({ schedule = [], children }) {
     if (offer) {
       const who = { key: `o-${offer.id}`, kind: offer.leadId ? 'lead' : 'call', id: offer.leadId || offer.policyId, role: offer.leadId ? 'lead' : 'client', name: offer.name, number: offer.last4 ? `…${offer.last4}` : '', state: offer.state, reason: 'Called in', offer: true }
       if (!begin(who, null)) return
-      rl.accept(offer, { onEnd: () => act({ type: 'end' }) }).then(info => act({ type: 'line', lineId: info.lineId, callSid: info.callSid })).catch(e => { note(e.message); act({ type: 'end' }) })
+      rl.accept(offer, { onEnd: () => act({ type: 'end' }) }).then(info => act({ type: 'line', lineId: info.lineId, callSid: info.callSid })).catch(e => { note.bad(e.message); act({ type: 'end' }) })
       return
     }
     if (held <= 0) return

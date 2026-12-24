@@ -557,7 +557,7 @@ export function useActionsReal() {
   const nowWall = useWallNow()
   return useMemo(() => {
     // The screen shows its own confirmation first; ours lands just after, so "starts soon" or a failure is what stays.
-    const later = text => setTimeout(() => note(text), 60)
+    const later = (text, ok = false) => setTimeout(() => (ok ? note(text) : note.bad(text)), 60)
     const soon = what => () => later(`${what} starts soon. Nothing changed yet`)
     const again = () => qc.invalidateQueries({ queryKey: ['p848'] })
     // P1114: after a Start (paid or not), the profile and the portal's access are read again too, so what was paid
@@ -697,7 +697,7 @@ export function useActionsReal() {
           const r = await payNowCall(supabase)
           again()
           const res = (r?.charged?.results || []).map(x => x?.result?.status)
-          later(res.includes('failed') ? 'Your card was declined again. Update your card, then press Pay now' : res.includes('paid') ? 'Paid. Your leads keep running' : 'Payment sent. It shows here once it goes through')
+          later(res.includes('failed') ? 'Your card was declined again. Update your card, then press Pay now' : res.includes('paid') ? 'Paid. Your leads keep running' : 'Payment sent. It shows here once it goes through', !res.includes('failed'))
           return r
         } catch (e) { later(e?.message && !/fetch|network/i.test(e.message) ? `Not paid: ${e.message}` : 'Not paid. Try again in a minute') }
       },

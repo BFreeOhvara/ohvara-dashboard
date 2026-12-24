@@ -114,7 +114,7 @@ export function TimeOffCard({ onAsk }) {
   const room = check({ date: todayIso })
   const left = Math.max(0, room.allowance - room.used)
   const mine = (s.dayOffs || []).filter(o => o.date >= todayIso).sort((a, b) => String(a.date).localeCompare(String(b.date)))
-  const takeBack = o => cancel(o).then(() => note(`Took back your day off on ${dateLabel(o.date)}`), e => note(e?.message || 'That did not save. Try again.'))
+  const takeBack = o => cancel(o).then(() => note(`Took back your day off on ${dateLabel(o.date)}`), e => note.bad(e?.message || 'That did not save. Try again.'))
   return (
     <section className="ma-glass ma-pad va-timeoff ma-rise" aria-label="Time off">
       <p className="ma-cap">Time off</p>

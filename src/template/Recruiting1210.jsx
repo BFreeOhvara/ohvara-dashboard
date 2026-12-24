@@ -39,7 +39,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
 
   const run = async (tag, fn, done) => {
     setBusy(tag)
-    try { await fn(); note(`${done}${real ? '' : '. Sample only'}`); await rec.reload() } catch (e) { note(e.message || 'That didn’t work. Try again.') }
+    try { await fn(); note(`${done}${real ? '' : '. Sample only'}`); await rec.reload() } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') }
     setBusy('')
   }
 

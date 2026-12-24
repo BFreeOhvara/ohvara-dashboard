@@ -130,7 +130,7 @@ export function CreativesAdmin({ data, adding = false, onAdding = () => {} }) {
   }, [pathsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn, ok) => {
     setBusy(true)
-    try { await fn(); await load(); note(ok); return true } catch (e) { note(e.message); return false } finally { setBusy(false) }
+    try { await fn(); await load(); note(ok); return true } catch (e) { note.bad(e.message); return false } finally { setBusy(false) }
   }
   if (src !== 'real') return <Empty title="Real data only" sub="Creatives show on the real admin side." />
   if (!d) return <LogoWait h={260} onRetry={load} />
@@ -139,12 +139,12 @@ export function CreativesAdmin({ data, adding = false, onAdding = () => {} }) {
 
   const add = (file, draft) => {
     const bad = imageProblem(file) || creativeProblem(draft)
-    if (bad) { note(bad); return Promise.resolve(false) }
+    if (bad) { note.bad(bad); return Promise.resolve(false) }
     return run(async () => { const path = await api.upload(file); await api.saveCreative({ ...creativeBody(draft), image_path: path }) }, 'Creative added')
   }
   const editText = (id, draft) => {
     const bad = creativeProblem(draft)
-    if (bad) { note(bad); return Promise.resolve(false) }
+    if (bad) { note.bad(bad); return Promise.resolve(false) }
     return run(() => api.saveCreative({ id, ...creativeBody(draft) }), 'Saved. It applies to the next ad made from it')
   }
   const setStatus = (c, k) => run(() => api.setStatus(c.id, k), `${c.name}: ${CREATIVE_STATUS[k][0]}`)
@@ -152,7 +152,7 @@ export function CreativesAdmin({ data, adding = false, onAdding = () => {} }) {
   const winners = winnersOf(creatives)
   const angles = anglesOf(winners)
   const copyPrompts = async () => {
-    try { await navigator.clipboard.writeText(promptsText(winners)); note('10 prompts copied') } catch { note('Couldn’t copy. Try again.') }
+    try { await navigator.clipboard.writeText(promptsText(winners)); note('10 prompts copied') } catch { note.bad('Couldn’t copy. Try again.') }
   }
 
   return (

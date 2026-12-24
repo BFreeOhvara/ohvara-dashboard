@@ -132,7 +132,7 @@ export function ActivityView({ scope = 'agent', phone = false }) {
   const top = () => { if (body.current) body.current.scrollTop = 0 }
   const go = d => { setFrom(d >= today ? null : d); setAt(null); top() }
   const pick = k => { setGroup(k); setAt(null); top() }
-  const undo = async r => { try { await a.undo(r.undo); note('Undone. It’s back how it was.') } catch (e) { note(e.message) } }
+  const undo = async r => { try { await a.undo(r.undo); note('Undone. It’s back how it was.') } catch (e) { note.bad(e.message) } }
   const onScroll = e => {
     const y = e.currentTarget.scrollTop + 8
     let d = null

@@ -112,10 +112,12 @@ export function streakOf(p, now = new Date()) {
 }
 // Days with no check-in, today not counted until it's over.
 // Today counts once the evening email is due (7 PM), so the second quiet evening already says 2 days.
+// Counted from the day they first got into their portal, never before: until then they "haven't opened it yet".
+export const notInYet = p => !!p.path_link && !p.path_link.opened_at && p.step === 'studying' && !p.out
 export function quietDays(p, now = new Date()) {
-  if (p.out || !p.dates?.course_start) return 0
+  if (p.out || !p.dates?.course_start || !p.path_link?.opened_at) return 0
   const seen = (p.checkins || []).map(c => daysSince(c.on, now)).filter(n => n != null && n >= 0)
-  const since = seen.length ? Math.min(...seen) : daysSince(p.dates.course_start, now) + 1
+  const since = seen.length ? Math.min(...seen) : Math.min(daysSince(p.dates.course_start, now), daysSince(p.path_link.opened_at, now)) + 1
   return Math.max(0, since - (now.getHours() >= PLAN.nudge_hour ? 0 : 1))
 }
 
@@ -194,5 +196,8 @@ export function stageLine(p, rules) {
 export function withQuiet(rows, rules) {
   if (!rows.some(p => p.portal)) return rows
   const limit = planRules(rules).quiet_days
-  return rows.map(p => { const n = p.portal && p.step === 'studying' ? quietDays(p) : 0; return n >= limit ? { ...p, status: p.status === 'off' ? 'off' : 'watch', reason: `Hasn’t checked in for ${plural(n, 'day')}` } : p })
+  return rows.map(p => {
+    if (p.portal && notInYet(p)) return { ...p, status: p.status !== 'off' && daysSince(p.path_link.sent_at, new Date()) >= limit ? 'watch' : p.status, reason: 'Hasn’t opened their portal yet' }
+    const n = p.portal && p.step === 'studying' ? quietDays(p) : 0; return n >= limit ? { ...p, status: p.status === 'off' ? 'off' : 'watch', reason: `Hasn’t checked in for ${plural(n, 'day')}` } : p
+  })
 }

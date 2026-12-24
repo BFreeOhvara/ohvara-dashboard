@@ -34,7 +34,7 @@ export function DialerAdmin() {
         agency_cents: Math.round(n('agency') * 100), included_minutes: Math.round(n('hours') * 60), overage_cents_per_hour: Math.round(n('extra') * 100),
         texts_included: Math.round(n('texts')), text_block_cents: Math.round(n('block') * 100) })
       note('Dialer settings saved' + (src === 'real' ? '' : ' (sample)')); setEdit(null)
-    } catch (e) { note(e.message) } finally { setBusy(false) }
+    } catch (e) { note.bad(e.message) } finally { setBusy(false) }
   }
   return (
     <section className="rx-adm dl-adm" aria-label="Dialer">

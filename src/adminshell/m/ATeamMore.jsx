@@ -137,7 +137,7 @@ export function TimeOffTab() {
   const team = data.team || []
   const save = () => {
     const v = Number(n)
-    if (!Number.isInteger(v) || v < 0 || v > 15) { note('Pick 0 to 15 days a month'); return }
+    if (!Number.isInteger(v) || v < 0 || v > 15) { note.bad('Pick 0 to 15 days a month'); return }
     saveSettings?.({ daysOffPerMonth: v })
     note(`Each VA gets ${v} ${v === 1 ? 'day' : 'days'} off a month`)
   }

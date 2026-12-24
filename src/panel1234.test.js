@@ -33,21 +33,22 @@ after(async () => { if (root) await act(async () => root.unmount()); await vite?
 
 const DB = () => ({ me: 'l1', leaders: [{ id: 'l1', name: 'Tess Leader' }], rules: {}, imports: {}, people: [{ id: 'p1', name: 'Kay Test', step: 'studying', step_at: '2026-12-20T15:00:00Z', email: 'saved@example.invalid', phone: null, dates: {}, done: {}, carriers: null, training: [], log: null, sales: null, stats: null, npn: null, out: null, blocker: null }] })
 // Opens the list the way the Agents page does, then taps the person.
-async function open(paths, people) {
+async function open(paths, people, send) {
   const { buildRows, countRows } = await vite.ssrLoadModule('/src/lib/tracker1223.js')
   const { createRoot } = await import('react-dom/client')
+  const { NoteProvider } = await vite.ssrLoadModule('/src/template/kit.jsx')
   const data = withPaths({ ...DB(), ...(people && { people }), paths })
   const rows = buildRows(data.people, data.rules)
   sent = []; loads = 0
-  const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, portal: { send: async (id, email, o) => { sent.push([id, email, o.replace]); return { sent: true, email } }, copy: async id => { sent.push([id, 'copy']); return 'https://x.invalid/path#1' } } } }
+  const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, portal: { send: send || (async (id, email, o) => { sent.push([id, email, o.replace]); return { sent: true, email } }), copy: async id => { sent.push([id, 'copy']); return 'https://x.invalid/path#1' } } } }
   const el = document.getElementById('root'); if (root) await act(async () => root.unmount())
   root = createRoot(el, { onCaughtError: () => {} })
-  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(Agents, { tr, real: true, house: true }))))
+  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(NoteProvider, null, React.createElement(Agents, { tr, real: true, house: true })))))
   await act(async () => document.querySelector('[data-person="p1"]').click())
   return document.querySelector('[data-tracker-person="p1"]')
 }
 const click = async q => { const b = typeof q === 'string' ? document.querySelector(q) : q; assert.ok(b, `no ${q}`); await act(async () => b.click()) }
-const words = { sent: /Emailed to k@example\.invalid Wed Dec 23\. Not opened yet/, opened: /k@example\.invalid · first opened Wed Dec 23/, agreed: /Fill out the Eterna invite/, expired: /Not opened yet/, unsent: /No email has gone out/ }
+const words = { sent: /Kay hasn’t opened their portal yetEmailed to k@example\.invalid Wed Dec 23/, opened: /k@example\.invalid · first opened Wed Dec 23/, agreed: /Fill out the Eterna invite/, expired: /hasn’t opened their portal yet/, unsent: /No email has gone out/ }
 
 for (const k of SHAPES) test(`the page opens: ${k}`, async () => {
   const panel = await open({ p1: shape(k) })
@@ -101,4 +102,11 @@ test('one part that fails says so in its own place; the rest of the page and the
     assert.match(document.querySelector('.tp-layer').textContent, /Kay Test.*We couldn’t load this part/s)
     assert.ok(document.querySelector('[data-tab="agents"] [data-person="p1"]'))
   } finally { console.error = say }
+})
+
+test('sending: a failure shows a warning, never a check mark; a send that worked shows the check mark', async () => {
+  const toast = async send => { await open({ p1: shape('sent') }, null, send); await click('[data-again]'); await click('[data-portal-go]'); const t = document.querySelector('.tp-note-toast'); return [t.textContent, t.getAttribute('role'), t.classList.contains('is-bad'), !!t.querySelector('.lucide-check')] }
+  assert.deepEqual(await toast(async () => { throw new Error('That didn’t work. Try again in a minute.') }), ['That didn’t work. Try again in a minute.', 'alert', true, false])
+  assert.deepEqual((await toast(async () => ({ sent: false }))).slice(1), ['alert', true, false])
+  assert.deepEqual((await toast(async () => ({ sent: true }))).slice(1), ['status', false, true])
 })

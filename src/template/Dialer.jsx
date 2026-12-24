@@ -405,7 +405,7 @@ export function DialerBody({ phone = false, dial, embedded = false }) {
 
   const run = async (k, f, done) => {
     setBusy(k)
-    try { const r = await f(); if (done) note(typeof done === 'function' ? done(r) : done); return r } catch (e) { note(e.message) } finally { setBusy(null) }
+    try { const r = await f(); if (done) note(typeof done === 'function' ? done(r) : done); return r } catch (e) { note.bad(e.message) } finally { setBusy(null) }
   }
   const sub = d.subscription
   const has = sub && sub.status !== 'ended'
@@ -541,7 +541,7 @@ function ManageDialer({ d, rx }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const sub = d.subscription
-  const go = async f => { setBusy(true); try { await f() } catch (e) { note(e.message) } finally { setBusy(false) } }
+  const go = async f => { setBusy(true); try { await f() } catch (e) { note.bad(e.message) } finally { setBusy(false) } }
   return (
     <section className="dl-manage" aria-label="Your Dialer">
       <small>{PLAN_NAME} · <span className="tp-money">{money0(sub.price_cents)}</span>/week · renews {sub.weekday || ''} {shortDay(sub.period_end)}</small>
@@ -562,7 +562,7 @@ export function ModeSwitch({ list, rx }) {
     if (mode === (list.mode || 'texts')) return
     setBusy(true)
     try { await rx.setMode(list.id, mode); note(mode === 'texts' ? 'Texts only now' : mode === 'dialer' ? 'Calls on. Start dialing in Outreach › Calls' : 'Calls and texts on') }
-    catch (e) { note(e.code === 'no_dialer' ? `Add the ${PLAN_NAME} first, in Outreach › Calls` : e.message) } finally { setBusy(false) }
+    catch (e) { note.bad(e.code === 'no_dialer' ? `Add the ${PLAN_NAME} first, in Outreach › Calls` : e.message) } finally { setBusy(false) }
   }
   if (!rx.setMode) return null
   return (

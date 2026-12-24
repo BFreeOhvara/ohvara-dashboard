@@ -56,14 +56,14 @@ function Inside() {
       if (!await api.enter(link.t)) { setGot({ state: 'old' }); setBusy(false); return }
       if (got.hello) await myPortal(supabase).save({ hello: true }).catch(() => {}) // they just saw it
       nav('/recruit', { replace: true })
-    } catch (e) { if (e.code === 'used') setGot({ state: 'old' }); note(e.message); setBusy(false) }
+    } catch (e) { if (e.code === 'used') setGot({ state: 'old' }); note.bad(e.message); setBusy(false) }
   }
   const go = <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={enter} data-open-mine>Open my portal</button>
   if (link?.stop) return <Stop onStop={() => api.stop(link.stop)} />
   if (!link) return <Gate kind="bad" title="This link doesn’t work" text="Open the newest email from your leader, or ask them for a new link." />
   if (got?.err) return <Gate kind="err" title="We couldn’t open your portal" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); look() }}>Try again</button></Gate>
   if (loading || !got) return <LogoWait size="page" onRetry={look} />
-  if (got.state !== 'good') return <OldLink onAgain={async () => { try { await api.again(link.t) } catch (e) { note(e.message); throw e } }} />
+  if (got.state !== 'good') return <OldLink onAgain={async () => { try { await api.again(link.t) } catch (e) { note.bad(e.message); throw e } }} />
   // A leader trying the link they copied: opening it would sign them out of their own portal.
   if (profile && !mine) return <Gate kind="not-yours" title={`This is ${got.first}’s link`} text={`You’re signed in as ${profile.full_name}. Opening it here uses it up and signs you out, so send it to ${got.first} instead.`}>
     <button type="button" className="tp-primary fx-accent" onClick={() => nav('/', { replace: true })}>Back to my portal</button><button type="button" className="r46-text" disabled={busy} onClick={async () => { setBusy(true); await signOut(); await enter() }}>Sign me out and open it</button></Gate>
@@ -73,5 +73,5 @@ function Inside() {
 function Stop({ onStop }) {
   const [done, setDone] = useState(false), note = useNote(), [busy, setBusy] = useState(false)
   return <Gate kind="stop" title={done ? 'Reminders are off' : 'Stop reminder emails?'} text={done ? 'You can turn them back on in your portal, under My info.' : 'Your portal keeps working. We just won’t email you about it.'}>
-    {!done && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={async () => { setBusy(true); try { await onStop(); setDone(true) } catch (e) { note(e.message) } setBusy(false) }} data-stop-yes>Stop reminders</button>}</Gate>
+    {!done && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={async () => { setBusy(true); try { await onStop(); setDone(true) } catch (e) { note.bad(e.message) } setBusy(false) }} data-stop-yes>Stop reminders</button>}</Gate>
 }

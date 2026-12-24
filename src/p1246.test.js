@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { HOURS } from './lib/hours1246.js'
 import { STATES } from './lib/states1234.js'
 import { CHAPTERS, forState } from './lib/path1234.js'
-import { PLAN, accessOf, canStart, chapterWords, coursePlan, dueBy, hoursLine, missingFor, planDay, planLine, quietDays, stageLine, streakOf, todayOf, todayWords, twoWeeks } from './lib/plan1246.js'
+import { PLAN, accessOf, canStart, chapterWords, coursePlan, dueBy, hoursLine, missingFor, planDay, planLine, quietDays, stageLine, streakOf, todayOf, todayWords, twoWeeks, withQuiet } from './lib/plan1246.js'
 import { RECRUITS46 as R, sampleChange } from './template/recruitSample1246.js'
 
 const me = k => forState(R[k])
@@ -47,6 +47,12 @@ test('P1246: finishing one doesn’t ask for tomorrow’s, and two asked means t
 test('P1246: check-ins: days in a row, quiet days', () => {
   assert.equal(streakOf(me('day5')), 4); assert.equal(streakOf(me('behind')), 0)
   const at = h => new Date(new Date().setHours(h, 0, 0, 0)); assert.equal(quietDays(me('behind'), at(12)), 2); assert.equal(quietDays(me('day5'), at(12)), 0); assert.equal(quietDays(me('day1'), at(12)), 0); assert.equal(quietDays(me('behind'), at(19)), 3)
+  // counted from the day they first got in; before that, "hasn't opened it yet", never a number
+  const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString() }, late = (link, more) => ({ id: 'x', portal: true, step: 'studying', status: 'on', reason: '', dates: { course_start: d(-19).slice(0, 10) }, checkins: [], path_link: link, ...more })
+  assert.equal(quietDays(late({ opened_at: null }), at(12)), 0); assert.equal(quietDays(late({ opened_at: d(-1) }), at(12)), 1); assert.equal(quietDays(late(null), at(12)), 0)
+  const row = p => { const r = withQuiet([p])[0]; return [r.status, r.reason] }
+  assert.deepEqual(row(late({ sent_at: d(0), opened_at: null })), ['on', 'Hasn’t opened their portal yet']); assert.deepEqual(row(late({ sent_at: d(-5), opened_at: null })), ['watch', 'Hasn’t opened their portal yet'])
+  assert.equal(row(late({ sent_at: d(-5), opened_at: null }, { status: 'off' }))[0], 'off'); assert.deepEqual(row(late(null)), ['on', '']); assert.deepEqual(row(late({ sent_at: d(-19), opened_at: d(-4) }))[1].slice(0, 22), 'Hasn’t checked in for ')
 })
 test('P1246: hours: the state’s number when it sets one, never less than XCEL says it takes', () => {
   assert.equal(Object.keys(HOURS).length, 51); assert.deepEqual(Object.keys(HOURS).sort(), Object.keys(STATES).sort())

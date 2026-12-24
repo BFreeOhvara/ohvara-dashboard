@@ -25,7 +25,7 @@ export function BookingGap() {
   return (
     <ul className="tp-list">
       <Row icon={CalendarClock} title="Booking gap" sub="Kept free around every booked call, for agents and VAs. The server refuses a booking inside it.">
-        <Dropdown className="adm-dd-sm" label="Booking gap" value={s.bookingGap ?? 30} options={GAPS} onChange={v => { if (!setBookingGap) { note('Saved once the booking backend reads it'); return } setBookingGap(v); note(`Booking gap ${v} minutes (sample)`) }} />
+        <Dropdown className="adm-dd-sm" label="Booking gap" value={s.bookingGap ?? 30} options={GAPS} onChange={v => { if (!setBookingGap) { note.bad('Saved once the booking backend reads it'); return } setBookingGap(v); note(`Booking gap ${v} minutes (sample)`) }} />
       </Row>
     </ul>
   )

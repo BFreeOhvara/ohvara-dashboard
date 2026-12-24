@@ -290,12 +290,12 @@ export function ManageDrawer({ product, open, onClose }) {
       if (key === 'reactivation') note(`Your own leads removed. Lists already started keep texting.${sampleWords(src)}`)
       else note(`${p.label} ends on ${dayWords(r?.ends)}. You keep it until then.${src === 'sample' ? ' Sample only' : ''}`)
       onClose()
-    } catch (e) { note(failWords(e).replace(' Nothing was charged.', '')) }
+    } catch (e) { note.bad(failWords(e).replace(' Nothing was charged.', '')) }
     setBusy(false)
   }
   const keep = async () => {
     setBusy(true)
-    try { await keepProduct(key); note(`You keep ${p.label}. Nothing changes.`); onClose() } catch (e) { note(failWords(e).replace(' Nothing was charged.', '')) }
+    try { await keepProduct(key); note(`You keep ${p.label}. Nothing changes.`); onClose() } catch (e) { note.bad(failWords(e).replace(' Nothing was charged.', '')) }
     setBusy(false)
   }
   return (

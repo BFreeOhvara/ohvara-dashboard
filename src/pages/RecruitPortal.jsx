@@ -49,7 +49,7 @@ function OldPath({ name }) {
   if (!got.d || got.d.me?.out) return <SignedOut agent />
   const p = portalOf(got.d)
   return <YoureIn name={name} team={p.me.team} p={p} steps={tab === 'steps'} onHome={() => nav('/')} onSteps={() => nav('/recruit/steps')}
-    onFile={async id => { try { window.location.assign(await api.openFile(id)) } catch (e) { note(e.message) } }} />
+    onFile={async id => { try { window.location.assign(await api.openFile(id)) } catch (e) { note.bad(e.message) } }} />
 }
 
 function Portal({ api: api0, id = null, by = null }) {
@@ -80,13 +80,13 @@ function Portal({ api: api0, id = null, by = null }) {
   const d = got?.d
   const c = useMemo(() => {
     if (!d || d.me.out) return null
-    const todo = (f, said) => { const p = line.current.then(f).then(x => { setGot({ d: x }); if (said) note(said); return true }, async e => { if (!await lost(e)) note(e.message); return false }); line.current = p; return p }
+    const todo = (f, said) => { const p = line.current.then(f).then(x => { setGot({ d: x }); if (said) note(said); return true }, async e => { if (!await lost(e)) note.bad(e.message); return false }); line.current = p; return p }
     const save = (x, said) => todo(() => api.save(x), said), to = (tab, at) => `${base}/${tab}${at ? `/${at}` : ''}`
     return { ...portalOf(d, by), note, save, to, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
       leave: () => nav(`/agent/team?tab=agents&person=${id}`),
       say: async (said, n) => { if (await save({ said, ...(said === 'finished' && n ? { chapters: n } : null) }) && said === 'stuck') setHelping(true) },
       addFile: api.addFile && ((kind, f) => todo(() => api.addFile(kind, f), 'File added')),
-      openFile: async f => { try { window.location.assign(await api.openFile(f.id)) } catch (e) { note(e.message) } },
+      openFile: async f => { try { window.location.assign(await api.openFile(f.id)) } catch (e) { note.bad(e.message) } },
       signOut: async () => { await signOut(); nav('/recruit') }, addPassword: api.password && (() => setPass(true)) }
   }, [d, by, id, base, api, nav, note, lost, signOut])
 
@@ -98,7 +98,7 @@ function Portal({ api: api0, id = null, by = null }) {
 }
 function Password({ open, onClose, save }) {
   const note = useNote(), [v, setV] = useState(''), [busy, setBusy] = useState(false)
-  const go = async () => { setBusy(true); try { await save(v); setV(''); note('Password added. Your email link still works too.'); onClose() } catch (e) { note(e.message) } setBusy(false) }
+  const go = async () => { setBusy(true); try { await save(v); setV(''); note('Password added. Your email link still works too.'); onClose() } catch (e) { note.bad(e.message) } setBusy(false) }
   return <Sheet open={open} onClose={onClose} title="Add a password" sub="So you can sign in with your email any time." footer={<button type="button" className="tp-primary fx-accent" disabled={v.length < 8 || busy} onClick={go} data-password-save>Save</button>}>
     <Field label="Password" hint="8 characters or more"><input className="tp-input" type="password" autoComplete="new-password" value={v} onChange={e => setV(e.target.value)} data-password /></Field></Sheet>
 }

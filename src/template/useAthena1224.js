@@ -40,7 +40,7 @@ export function useRun(a, note) {
   const [busy, setBusy] = useState(null)
   const run = useCallback(async (k, fn, done) => {
     setBusy(k)
-    try { await fn(); await a.reload(); if (done) note(done); return true } catch (e) { note(e.message || 'That didn’t work. Try again.'); a.reload(); return false } finally { setBusy(null) }
+    try { await fn(); await a.reload(); if (done) note(done); return true } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); a.reload(); return false } finally { setBusy(null) }
   }, [a, note])
   return [busy, run]
 }

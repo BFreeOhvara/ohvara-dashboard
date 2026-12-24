@@ -28,7 +28,7 @@ export function AppReviewLogins() {
     setLogins([['Agent', data.agent], ['VA (Fulfillment)', data.fulfillment]])
   })
   const copy = async (text, what) => {
-    try { await navigator.clipboard.writeText(text); note(`${what} copied`) } catch { note('Couldn’t copy. Select it and copy by hand.') }
+    try { await navigator.clipboard.writeText(text); note(`${what} copied`) } catch { note.bad('Couldn’t copy. Select it and copy by hand.') }
   }
 
   return (

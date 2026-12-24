@@ -27,7 +27,7 @@ export function RecruitCallDrawer({ id, rc, tz, onClose }) {
   const tel = String(a.phone || '').replace(/[^\d+]/g, '')
   const run = async (tag, fn, done, close = false) => {
     setBusy(tag)
-    try { await fn(); note(`${done}${rc.real ? '' : '. Sample only'}`); await rc.reload(); if (close) onClose() } catch (e) { note(e.message || 'That didn’t work. Try again.'); await rc.reload() }
+    try { await fn(); note(`${done}${rc.real ? '' : '. Sample only'}`); await rc.reload(); if (close) onClose() } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); await rc.reload() }
     setBusy('')
   }
   const leader = d?.leader !== false
@@ -103,7 +103,7 @@ export function RecruitHoursDrawer({ open, onClose, rc, tz: viewerTz }) {
   const tz = h?.tz || viewerTz || 'America/Chicago'
   const save = async () => {
     setBusy(true)
-    try { await rc.api.recruitHoursSave(h.week, tz); note(`Recruiting hours saved${rc.real ? '' : '. Sample only'}`); onClose() } catch (e) { note(e.message || 'That didn’t save. Try again.') }
+    try { await rc.api.recruitHoursSave(h.week, tz); note(`Recruiting hours saved${rc.real ? '' : '. Sample only'}`); onClose() } catch (e) { note.bad(e.message || 'That didn’t save. Try again.') }
     setBusy(false)
   }
   return (

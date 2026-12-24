@@ -46,7 +46,7 @@ export function CarrierEmails({ compact = false, onTested }) {
     return <section className="pi-card"><header className="pi-h"><Mail size={18} aria-hidden="true" /><div className="tp-grow"><h3>Connect carrier emails</h3>
       <p className="tp-sub">Opens soon: forward your carriers{'’'} policy notices so our team catches missed payments for you.</p></div></header></section>
   }
-  const copy = async (t, what) => { try { await navigator.clipboard.writeText(t); note(`${what} copied`) } catch { note(t) } }
+  const copy = async (t, what) => { try { await navigator.clipboard.writeText(t); note(`${what} copied`) } catch { note.bad(`Couldn’t copy: ${t}`) } }
   return (
     <section className="pi-card" aria-labelledby="pi-h">
       {!compact && (
@@ -65,7 +65,7 @@ export function CarrierEmails({ compact = false, onTested }) {
       <CarrierList ce={ce} />
       <ForwardSetup value={{ mail, tested }} address={d.address} carriers={d.carriers} gmail={d.gmail}
         waiting={!!d.test_started_at && !tested} onChange={v => setMail(v.mail)}
-        onTest={async () => { try { await ce.startTest(); note('Now forward any email to your Ohvara address') } catch (e) { note(e.message) } }} />
+        onTest={async () => { try { await ce.startTest(); note('Now forward any email to your Ohvara address') } catch (e) { note.bad(e.message) } }} />
       {!compact && d.recent?.length > 0 && (
         <div className="pi-recent">
           <b className="pi-sub"><Inbox size={14} aria-hidden="true" />Recent carrier notices</b>
@@ -82,7 +82,7 @@ export function CarrierEmails({ compact = false, onTested }) {
         </div>
       )}
       <Drawer open={ask} center onClose={() => setAsk(false)} title="Make a new address?" sub="The old one stops working right away."
-        footer={<button type="button" className="tp-primary fx-accent" onClick={async () => { setAsk(false); try { await ce.rotate(); note('New address made. Update your mail filter') } catch (e) { note(e.message) } }}><RefreshCw size={16} />Make a new address</button>}>
+        footer={<button type="button" className="tp-primary fx-accent" onClick={async () => { setAsk(false); try { await ce.rotate(); note('New address made. Update your mail filter') } catch (e) { note.bad(e.message) } }}><RefreshCw size={16} />Make a new address</button>}>
         <p className="tp-mid">Emails sent to <b>{d.address}</b> will be ignored. Update your Gmail or Outlook filter to the new address.</p>
       </Drawer>
     </section>
@@ -117,7 +117,7 @@ function CarrierList({ ce }) {
   const [busy, setBusy] = useState(false)
   const save = async list => {
     setBusy(true)
-    try { await ce.saveCarriers(list); return true } catch (e) { note(e.message); return false } finally { setBusy(false) }
+    try { await ce.saveCarriers(list); return true } catch (e) { note.bad(e.message); return false } finally { setBusy(false) }
   }
   const add = async () => {
     const name = pick.trim()
@@ -177,7 +177,7 @@ export function ForwardSetup({ value, address, carriers = [], gmail = null, wait
   const domains = carriers.map(c => c.domain).filter(Boolean)
   const filter = domains.join(' OR ')
   const missing = carriers.filter(c => !c.domain).map(c => c.name)
-  const copy = async t => { try { await navigator.clipboard.writeText(t); note('Copied') } catch { note(t) } }
+  const copy = async t => { try { await navigator.clipboard.writeText(t); note('Copied') } catch { note.bad(`Couldn’t copy: ${t}`) } }
   return (
     <div className="pi-fwd" aria-label="Forward carrier emails">
       <b className="pi-sub"><Clock3 size={14} aria-hidden="true" />2. Turn on forwarding (about two minutes)</b>

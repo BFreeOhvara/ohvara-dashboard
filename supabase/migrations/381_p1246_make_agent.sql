@@ -1,4 +1,4 @@
--- 379_p1246_make_agent.sql — P1246: Make them an agent, and back. NOT LIVE until Brayden says yes to this one.
+-- 381_p1246_make_agent.sql — P1246: Make them an agent, and back. NOT LIVE until Brayden says yes to this one.
 -- Same account, same sign-in: the role changes and their name, NPN, states, files and history stay with them.
 -- $0 that day (Brayden, Dec 23). The one thing that can cost: a leader who pays for the whole team's Dialer. They see that price first, and
 -- only their own yes, to that exact price, goes through. The server checks the steps (recruit-path), then calls recruit_to_agent.

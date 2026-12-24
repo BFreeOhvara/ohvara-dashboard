@@ -22,7 +22,7 @@ export function ReactivationView() {
   const s = v.settings
   if (v.missing) return <Empty title="Importing leads isn’t set up yet" sub="It needs migration 267. Nothing is texted until then." />
   if (!s) return null
-  const run = async (fn, ok) => { setBusy(true); try { await fn(); note(ok + (src === 'real' ? '' : ' (sample)')) } catch (e) { note(e.message) } finally { setBusy(false) } }
+  const run = async (fn, ok) => { setBusy(true); try { await fn(); note(ok + (src === 'real' ? '' : ' (sample)')) } catch (e) { note.bad(e.message) } finally { setBusy(false) } }
   const open = () => setEdit({ secs: String(s.transfer_min_secs), untilPaid: String(s.new_until_paid),
     newMax: String(s.new_max_callable), newDaily: String(s.new_daily_calls), max: String(s.max_callable), daily: String(s.daily_calls), watch: String(s.watch_calls),
     tries: String(s.max_attempts), rate: String(Math.round(Number(s.pause_stop_rate) * 100)), reached: String(s.pause_min_reached) })

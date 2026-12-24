@@ -73,7 +73,7 @@ test('the phone checks every To call row and every Call before ringing', () => {
   const phone = src('../template/ful/Phone.jsx')
   assert.match(phone, /block=\{c\.ok \? timeBlock\(w\) : predialLine\(/) // P918: a booked call also waits for its time
   assert.match(phone, /disabled=\{!!block\}/)
-  assert.match(phone, /if \(!c\.ok\) \{ note\(predialLine\(/)
+  assert.match(phone, /if \(!c\.ok\) \{ note\.bad\(predialLine\(/)
 })
 
 // ── routing: the ring ─────────────────────────────────────────────────────

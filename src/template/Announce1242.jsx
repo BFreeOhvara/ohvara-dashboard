@@ -48,7 +48,7 @@ function Item({ a, now, leader, onEdit, api, said }) {
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const over = isOver(a, now)
-  const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}${said}`) } catch (e) { note(e.message || 'That didn’t work. Try again.') } setBusy(false) }
+  const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}${said}`) } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') } setBusy(false) }
   return (
     <article className="an42-item" data-news={a.id} data-over={over ? '1' : '0'}>
       <header><Icon a={a} /><span className="tp-grow"><h3>{a.title}</h3><small>{a.by} · {whenWord(a.at, now)}{endsWord(a, now) ? ` · ${endsWord(a, now)}` : ''}</small></span>{leader && <Chip tone="mute">{readWord(a)}</Chip>}</header>
@@ -81,13 +81,13 @@ function NewsForm({ edit, onClose, news }) {
   const choose = k => { setPick(k); set({ end: k === 'pick' || !k ? '' : days[k] }) }
   const photo = f => {
     if (!f) return
-    if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > 5e6) { note('Pick a JPG, PNG or WebP picture under 5 MB.'); return }
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > 5e6) { note.bad('Pick a JPG, PNG or WebP picture under 5 MB.'); return }
     const r = new FileReader(); r.onload = () => set({ picture: String(r.result), file: f }); r.readAsDataURL(f)
   }
   const save = async () => {
     setTried(true); if (bad) return
     setBusy(true)
-    try { await news.api.save(v); note(`${edit ? 'Saved' : 'Posted to your team'}${news.said}`); onClose() } catch (e) { note(e.message || 'That didn’t save. Try again.') }
+    try { await news.api.save(v); note(`${edit ? 'Saved' : 'Posted to your team'}${news.said}`); onClose() } catch (e) { note.bad(e.message || 'That didn’t save. Try again.') }
     setBusy(false)
   }
   return (

@@ -176,15 +176,15 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
   const begin = who => { act({ type: 'start', who }); setSheet(null); presDo({ type: 'answer' }) }
   const start = who => {
     if (!who) return
-    if (call && !call.end) { note('Finish this call first'); return }
-    if (call && call.end) { note('Save how the last call went first'); return }
+    if (call && !call.end) { note.bad('Finish this call first'); return }
+    if (call && call.end) { note.bad('Save how the last call went first'); return }
     const c = check(who)
-    if (!c.ok) { note(predialLine(c, who.state, clockNow)); return }
+    if (!c.ok) { note.bad(predialLine(c, who.state, clockNow)); return }
     begin(who)
     if (rl) {
       rl.openLine({ leadId: who.kind === 'lead' ? who.id : null, policyId: who.kind !== 'lead' ? who.policyId || who.id : null }, { onEnd: () => act({ type: 'end' }) })
         .then(lineId => act({ type: 'line', lineId }))
-        .catch(e => note(e.code === 'predial' ? predialLine({ ok: false, reason: e.reason || 'outside_hours', nextAt: e.next_at || null }, who.state) : e.message))
+        .catch(e => note.bad(e.code === 'predial' ? predialLine({ ok: false, reason: e.reason || 'outside_hours', nextAt: e.next_at || null }, who.state) : e.message))
     }
   }
   const answer = () => {
@@ -194,7 +194,7 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
       begin(who)
       rl.accept(offer, { onEnd: () => act({ type: 'end' }) })
         .then(info => act({ type: 'line', lineId: info.lineId, callSid: info.callSid }))
-        .catch(e => { note(e.message); act({ type: 'end' }) })
+        .catch(e => { note.bad(e.message); act({ type: 'end' }) })
       return
     }
     const w = ringWho; onAnswer(); begin(w)
@@ -293,7 +293,7 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
   }, [open, view])
 
   // P882: every button also steers the real line once there is one (the sample keeps its own state either way).
-  const srv = (action, extra) => { if (rl && call?.lineId) rl.send(call.lineId, action, extra).catch(e => note(e.message)) }
+  const srv = (action, extra) => { if (rl && call?.lineId) rl.send(call.lineId, action, extra).catch(e => note.bad(e.message)) }
   const partyOf = p => (p.role === 'lead' ? 'lead' : p.role === 'client' ? 'client' : p.role)
   const took = call ? clock(((call.end || now) - call.start) / 1000) : ''
   const finish = () => { act({ type: 'clear' }); setSheet(null); setTab('todo') }
@@ -344,12 +344,12 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
     const doDnc = () => {
       act({ type: 'dnc' }); setSheet(null)
       setOpted(s => new Set(s).add(p.number))
-      if (rl) rl.doNotCall({ phone: p.number, leadId: isLead ? p.id : null, policyId: p.policyId || null, reason: 'asked_on_call' }).catch(e => note(e.message))
+      if (rl) rl.doNotCall({ phone: p.number, leadId: isLead ? p.id : null, policyId: p.policyId || null, reason: 'asked_on_call' }).catch(e => note.bad(e.message))
       note('Opted out everywhere: calls, texts and the text system')
     }
     const doHelp = () => {
       act({ type: 'help' })
-      if (rl && call.lineId) rl.needHelp(call.lineId).catch(e => note(e.message))
+      if (rl && call.lineId) rl.needHelp(call.lineId).catch(e => note.bad(e.message))
       note('Both admins were pinged. They can listen, whisper or join.')
     }
     const doVoicemail = () => {
@@ -372,14 +372,14 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
         {call.help && <p className="fs-cs-band is-help" role="status"><LifeBuoy size={15} aria-hidden="true" /><span><b>Help is on the way</b><small>An admin can listen, whisper to you, or join the call.</small></span></p>}
         {(people > 2 || waiting || pending) && <LineList call={call} onDrop={id => { const x = call.parties.find(q => q.id === id); if (x) srv('end', { party: partyOf(x) }); act({ type: 'drop', id }) }} onMerge={() => { srv('merge'); act({ type: 'merge' }) }} />}
         {call.xfer && <XferCard x={call.xfer} agent={xAgent} now={now}
-          onTransfer={() => (real ? real.transfer().catch(e => note(e.message)) : act({ type: 'transfer' }))}
+          onTransfer={() => (real ? real.transfer().catch(e => note.bad(e.message)) : act({ type: 'transfer' }))}
           onBook={() => { onBook?.(p); if (real) { real.book().catch(() => {}); real.clear() } act({ type: 'xferClear' }) }}
           onClear={() => { real?.clear(); act({ type: 'xferClear' }) }} />}
         {call.pad && <div className="fs-ph-tones tp-num" aria-label="Keys pressed">{call.tones || ' '}</div>}
         {call.pad && <div className="fs-pad is-small" aria-label="Keypad for tones">{PAD.map(d => <button key={d} type="button" className="fs-key" onClick={() => { act({ type: 'tone', key: d }); srv('dtmf', { digits: d }) }}>{d}</button>)}</div>}
         {sheet === 'notes' && <Field label="Notes" hint="Saved with the call"><textarea className="tp-input fx-ta" rows={3} placeholder="What happened on the call" value={call.notes} onChange={e => act({ type: 'notes', text: e.target.value })} /></Field>}
         {sheet === 'add' && <AddCaller who={p} on={call.parties} onPick={party => { srv(party.role === 'agent' ? 'ring_agent' : 'ring_carrier', party.role === 'carrier' ? { carrier_id: party.id } : {}); act({ type: 'add', party }); setSheet(null) }} onClose={() => setSheet(null)} />}
-        {sheet === 'xfer' && <PickAgent who={p} real={!!real} onCheck={agent => { if (real) real.check().catch(e => note(e.message)); else act({ type: 'check', agent }); setSheet(null) }} onClose={() => setSheet(null)} />}
+        {sheet === 'xfer' && <PickAgent who={p} real={!!real} onCheck={agent => { if (real) real.check().catch(e => note.bad(e.message)); else act({ type: 'check', agent }); setSheet(null) }} onClose={() => setSheet(null)} />}
         {sheet === 'dnc' && (
           <section className="fs-cs-sheet" aria-label="Do not call">
             <header className="fs-cs-sh"><b>Do not call {p.name.split(' ')[0]}?</b><button type="button" className="fx-x" aria-label="Close" onClick={() => setSheet(null)}><X size={15} /></button></header>
@@ -523,7 +523,7 @@ function HandOff({ call, rl, note, onDone, onClose }) {
       try {
         const r = await rl.handoff(call.lineId, { carrier: carrier?.name, menu_path: path, notes })
         if (r?.no_one) { setNoOne(true); return }
-      } catch (e) { note(e.message); return }
+      } catch (e) { note.bad(e.message); return }
     }
     note('Handed off to the next free VA')
     onDone({ path, notes })
@@ -538,7 +538,7 @@ function HandOff({ call, rl, note, onDone, onClose }) {
         <>
           <p className="fs-cs-why" role="note">No VA is free to take it.</p>
           <div className="fs-ph-acts">
-            <button type="button" className="tp-primary fx-accent" onClick={() => { rl?.overtime(call.lineId, 30).catch(e => note(e.message)); note('Overtime asked for. You stay on the hold until an admin answers'); onClose() }}><Timer size={16} />Ask for overtime</button>
+            <button type="button" className="tp-primary fx-accent" onClick={() => { rl?.overtime(call.lineId, 30).catch(e => note.bad(e.message)); note('Overtime asked for. You stay on the hold until an admin answers'); onClose() }}><Timer size={16} />Ask for overtime</button>
             <button type="button" className="tp-btn ov-ghost" onClick={() => { rl?.send(call.lineId, 'end_all').catch(() => {}); note('Booked as a callback on the Calendar. The client gets an automatic text'); onDone({ path, notes }) }}>Book a callback</button>
           </div>
         </>

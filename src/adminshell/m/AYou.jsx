@@ -641,7 +641,7 @@ export function AProfileAdm() {
   const save = async () => {
     if (real && auth.profile?.id) {
       const { error } = await supabase.from('profiles').update({ full_name: me.name, phone: me.phone }).eq('id', auth.profile.id)
-      if (error) return note('Could not save your details')
+      if (error) return note.bad('Could not save your details')
       auth.refreshProfile?.()
     }
     saveSettings({ profile: { ...(s.profile || {}), ...me } })

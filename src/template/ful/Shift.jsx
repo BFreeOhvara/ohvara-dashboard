@@ -35,7 +35,7 @@ export function DayOffDrawer({ open, onClose }) {
       setDay(null)
       setWhy('')
       onClose()
-    }, e => note(e?.message || 'That did not send. Try again.')).finally(() => setBusy(false))
+    }, e => note.bad(e?.message || 'That did not send. Try again.')).finally(() => setBusy(false))
   }
   return (
     <Drawer open={open} center onClose={onClose} title="Request a day off" sub="Booked at once while you have days left. The team sees it and covers your shift."

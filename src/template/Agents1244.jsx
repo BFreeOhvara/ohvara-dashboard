@@ -251,7 +251,8 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
       <AddPerson open={sheet === 'add'} busy={busy} onClose={close} portal={!!(d.paths && tr.api?.portal)} onAdd={async (v, mail) => {
         let sent = null
         if (!await run(async () => { const r = await tr.api.add(v); if (mail) sent = (await tr.api.portal.send(r.id, mail)).sent !== false }, mail ? null : `${firstOf(v.name)} is on the list`)) return
-        if (mail) note(sent ? 'Added and sent. If they don’t see it, have them check Promotions or spam.' : `${firstOf(v.name)} is on the list, but the email didn’t go out. Open their page to try again.`)
+        if (mail && sent) note('Added and sent. If they don’t see it, have them check Promotions or spam.')
+        else if (mail) note.bad(`${firstOf(v.name)} is on the list, but the email didn’t go out. Open their page to try again.`)
         close()
       }} />
       <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />

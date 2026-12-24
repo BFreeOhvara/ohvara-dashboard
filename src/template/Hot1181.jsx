@@ -62,7 +62,7 @@ export function LiveBanner({ today, phone = false }) {
   const { data: settings } = useSampleSettings()
   const tz = settings?.timeZone
   const hours = hoursWords(settings?.week)
-  const set = async (on, minutes = null, words) => { const err = await sw.set(on, minutes); note(err || words) }
+  const set = async (on, minutes = null, words) => { const err = await sw.set(on, minutes); if (err) note.bad(err); else note(words) }
   const state = sw.on ? 'On' : sw.offUntil ? `Off · ${backOnWords(sw.offUntil, tz)}` : 'Off'
   return (
     <section className={`fx-tile h81-live${sw.on ? ' is-on' : ''}${phone ? ' is-phone' : ''}`} aria-label="Live transfers" data-live={sw.on ? 'on' : 'off'}>
