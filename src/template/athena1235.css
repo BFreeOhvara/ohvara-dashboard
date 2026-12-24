@@ -61,4 +61,4 @@
 .tp .a35.tp-sheet.ov-card { background: var(--bg-surface); backdrop-filter: none; -webkit-backdrop-filter: none; } /* the page never shows through her words */
 .a35-add input::placeholder { color: var(--ov-mid); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .a35.tp-sheet, .a35-dots i, .a35-owl i { animation: none !important; } }
-@media (max-width: 767px) { .a35.tp-sheet { left: 0; right: 0; top: 44px; bottom: 0; width: auto; border-radius: 28px 28px 0 0; } .a35-layer { background: rgba(0, 0, 0, .35); pointer-events: auto; } }
+@media (max-width: 767px) { .a35.tp-sheet { left: 0; right: 0; top: 44px; bottom: 0; width: auto; border-radius: 28px 28px 0 0; align-self: stretch; /* the shared sheet's flex-end let a long chat push the typing box off the screen */ } .a35-layer { background: rgba(0, 0, 0, .35); pointer-events: auto; } }
