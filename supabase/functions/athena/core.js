@@ -64,7 +64,7 @@ export function trackerText(t, cfg, now, tz) {
   const part = (a, b) => { const i = s.indexOf(a); const j = b ? s.indexOf(b, i) : s.length; if (i < 0 || j < 0) throw new Error(`the Tracker rules moved: ${a}`); return s.slice(i, j) }
   return `
 THE TRACKER (they lead ${plain(cfg.team, 80)})
-What follows is about recruits and agents on their team, never about leads or clients. Use the tracker_ tools for it, by these names with "tracker_" in front. It is the Agents list on the Team page (they may call it the Tracker; you say "the Agents list"), and it saves small changes at once. If a word could be a teammate or a lead, ask which.
+What follows is about recruits and agents on their team, never about leads or clients. Use the tracker_ tools for it, by these names with "tracker_" in front. It is the Agents list on the Team page (they may call it the Tracker; you say "the Agents list"), and it saves small changes at once. If a name could be a teammate or a lead, ask which. On a lead's or client's page, "they", "him" or "her" is that lead or client: answer about them.
 ${part('SAVING WHAT LEADERS TELL YOU', 'ANSWERING').replace(/^- If the leader is answering one of the open questions.*\n/m, '')}${part('THE TEAM\n')}`
 }
 
@@ -80,7 +80,7 @@ export function contextText(desk) {
   const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`)
   return [
     `${calendar(now, f.tz)}\nYou're talking to ${plain(f.name, 80)}${f.team ? `, a Team Leader of ${plain(f.team.name, 80)}` : f.on_team ? ', an agent on a team' : ''}. They have: ${[f.products?.leads && 'Fresh leads', f.products?.servicing && 'Servicing'].filter(Boolean).join(', ') || 'no Fresh leads or Servicing'}.`,
-    `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)})` : plain(desk.page?.label, 80) || 'unknown'}`,
+    `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)}). "They", "them", "he", "she" or no name in the message means ${page.name}, unless the chat was just about somebody else` : plain(desk.page?.label, 80) || 'unknown'}`,
     `THEIR DAY\nWho to call first, in this order: ${[...live.map(p => `${p.name} (live call, take it or mark it)`), ...hot.slice(0, 8).map(p => `${p.name} (hot lead${p.state ? `, ${p.state}` : ''}, ${p.hot.reply ? `texted ${q(p.hot.reply)} ` : ''}${age(p.hot.hot_at, now)}${p.hot.called_at ? ', called since' : ''})`), ...follow.slice(0, 5).map(p => `${p.name} (follow-up due ${dayWord(p.L.followAt)})`)].join('; ') || 'nobody is waiting'}
 Today and tomorrow: ${cal.slice(0, 20).map(c => `${whenWord(c.at)} ${c.name}${people.find(p => p.ref === c.ref)?.state ? ` (${people.find(p => p.ref === c.ref).state})` : ''}, ${c.what}`).join('; ') || 'nothing booked'}
 Need a result from them: ${due.slice(0, 10).map(p => `${p.name}${p.L.apptAt ? ` (${whenWord(p.L.apptAt)})` : ''}`).join('; ') || 'none'}
@@ -89,7 +89,6 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
     ...(about.length ? [`OPTED OUT: ${about.map(p => p.name).join(', ')} asked not to be contacted. If this message is about reaching them, say that and offer the next lead to call.`] : []),
     ...(hist.length ? [`EARLIER IN THIS CHAT\n${hist.join('\n')}`] : []),
     desk.pick ? 'They just tapped one of your "which one" buttons. Carry on with what they asked before, for that person.' : '',
-    'THEIR MESSAGE IS NEXT',
   ].filter(Boolean).join('\n\n')
 }
 
@@ -126,11 +125,12 @@ export function heShe(desk, words, used = []) {
   const t = noGuess(words, [], { keep: k => (/^h(e|im|is)$/.test(k) ? he : she) })
   if (t === words) return t   // nothing changed, so nothing to agree with "they"
   return t.replace(/\b(they (?:actually|really|probably|usually|always|never|currently|recently|first|only) )([a-z]+)\b/gi, (m, a, v) => a + ({ is: 'are', was: 'were', has: 'have', does: 'do' }[v] || (/[^s]s$/.test(v) ? v.slice(0, -1) : v)))
-    .replace(/\b(they(?:[’']re| are| were)\b[^.!?,;]{0,40}? and )(is|was|has)\b/gi, (m, a, v) => a + { is: 'are', was: 'were', has: 'have' }[v])
+    .replace(/\b(they(?:[’']re| are| were)\b[^.!?,;]{0,40}?(?: and |, ))(is|was|has|wants|needs)\b/gi, (m, a, v) => a + { is: 'are', was: 'were', has: 'have', wants: 'want', needs: 'need' }[v.toLowerCase()])
+    .replace(/\b(is|was) they\b/g, (m, v) => `${v === 'is' ? 'are' : 'were'} they`)
 }
 const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
 export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
-  const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: desk.text }] }]
+  const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: `${plain(desk.f.name, 80) || 'They'} just typed this to you. Answer it:\n${desk.text}` }] }]
   const tools = sent(desk.f)
   let usage = NO_USAGE; let words = ''; let failed = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
   for (let n = 0; n < rounds; n++) {

@@ -107,11 +107,12 @@ export function noGuess(text, people, say = null) {
     if (!w) return m   // the leader's own words, quoted
     const k = w.toLowerCase(); if (say?.keep(k)) return m
     const subject = k === 'he' || k === 'she'; const cap = /^[A-Z]/.test(w)
-    const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first)$/i.test(adv || after))
+    const own = k === 'his' || k === 'hers' || (k === 'her' && (after || adv) && !/^\s+(is|was|has|to|and|or|but|on|in|at|for|from|with|about|now|today|tomorrow|yet|when|if|that|so|a|an|the|as|by|again|back|off|up|directly|first|soon|later|once|before|after|this|asap|right|instead|tonight|until|while|because)$/i.test(adv || after) && !(/^\s+next$/i.test(adv || after) && /^\s*([.,;:!?)]|$)/.test(whole.slice(at + m.length))))
     if (say && k === 'her' && /^\s+\d/.test(whole.slice(at + m.length)) && !after) return `${cap ? 'Their' : 'their'}${tail}${adv}`   // "her 11:00 AM appointment"
     const one = say ? [] : [...who(whole.slice(0, at)), ...mentions(whole.slice(0, at), all).strangers.map(x => x.word)]   // somebody not on the team counts too
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
-    const t = own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
+    const alone = say && own && (k === 'hers' || (k === 'his' && !after && !adv && /^\s*([.,;:!?)]|$)/.test(whole.slice(at + m.length))))   // "send his."
+    const t = alone ? 'theirs' : own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
     const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after
     return (cap ? t[0].toUpperCase() + t.slice(1) : t) + (/s$/i.test(tail) ? (/^\s+(got|been|passed|done|finished|booked|had)$/.test(say ? after.replace('booked', '') : after) ? '’ve' : '’re') : tail) + adv + verb
   })

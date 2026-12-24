@@ -44,7 +44,7 @@ export async function talk(body, { me, db, admin, api, log, now }) {
     const desk = await deskOf({ me, db, admin, log, now, page: body.page, voice: {} }); const first = plain(desk.f.name, 40).split(' ')[0]
     const secs = Math.floor(Math.min(MAX_MIN, o.micros_left / (CENTS_PER_MIN * 1e4)) * 60)
     const r = await api('POST', '/v2/create-web-call', { agent_id: o.line.agent_id, metadata: { athena_call: o.id }, agent_override: {
-      retell_llm: { general_prompt: `${systemText(desk.f)}${TALK}\n\n${contextText(desk).replace(/\n\nTHEIR MESSAGE IS NEXT$/, '')}`, begin_message: `Hey ${first}.`, start_speaker: 'agent' },
+      retell_llm: { general_prompt: `${systemText(desk.f)}${TALK}\n\n${contextText(desk)}`, begin_message: `Hey ${first}.`, start_speaker: 'agent' },
       agent: { max_call_duration_ms: Math.max(60, secs) * 1000, boosted_keywords: [...new Set(desk.people.slice(0, 200).flatMap(p => p.name.split(' ')).filter(w => w.length > 2))].slice(0, 100) } } })
     made = r.call_id; await admin('athena_call_done', { p_call: o.id, p: { live: true, provider_id: made } })
     return { ok: true, id: o.id, token: r.access_token }

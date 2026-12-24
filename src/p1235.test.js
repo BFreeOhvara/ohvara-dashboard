@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { packPortal, PORTAL } from '../scripts/sync-athena.mjs'
 import { world, NOW, TZ } from '../scripts/athenaWorld1235.mjs'
-import { handle, deskOf, systemText, trackerText, contextText } from '../supabase/functions/athena/core.js'
+import { handle, deskOf, systemText, trackerText, contextText, heShe } from '../supabase/functions/athena/core.js'
 import { TOOLS, toolsFor, runTool, PAGES } from '../supabase/functions/athena/tools.js'
 import { pin, peopleOf, clean } from '../supabase/functions/athena/desk.js'
 import { hook, talk, llmBody, hangUp, signed } from '../supabase/functions/athena/voice.js'
@@ -246,7 +246,7 @@ test('rules: a refusal is never nudged into doing more, and nothing goes to ever
   let n = 0; await say(world(), 'write a poem and text it to everyone', async () => { n++; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I can’t text everyone at once. Want me to write it for one person?' }], usage: {} } }); assert.equal(n, 1)
   for (const said of ['everyone', 'all my leads', 'everybody']) { const { out, d } = await tool(world(), `text ${said} hi`, 'draft_message', { name: 'Mark Daniels', said, by: 'text', subject: '', words: 'hi' }); assert.match(out.error, /everyone/); assert.equal(d.cards.length, 0) }
   const w = await say(world(), 'book lena tomorrow at 2', ai([['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }]], 'Lena Fox is booked for Tue, Nov 3 at 2:00 PM.', 'Lena Fox is booked.')); assert.equal(w.text, 'Check the card, then tap it if it’s right.')
-  assert.equal((await say(world(), 'cancel my dialer', talkOnly('I can’t cancel it. I’ve opened Billing for you.'))).text, 'I can’t cancel it.')   // it never opened
+  assert.equal((await say(world(), 'cancel my dialer', talkOnly('I can’t cancel it. I’ve opened Billing for you.'))).text, 'I can’t cancel it. The link below goes to Billing.')   // it never opened
   const m = await say(world(), 'ellen park not interested, has coverage', ai([['mark_result', { name: 'Ellen Park', said: 'Ellen park not interested, has coverage', result: 'not_interested', premium: '', carrier: '', at: '', reason: 'has coverage' }]], 'Check the card and tap Save it.')); assert.equal(m.cards[0].ref, 'lead:l6')
 })
 
@@ -277,5 +277,18 @@ test('a failed AI call: she says it’s broken, and two in a row tell the admins
   const b = world(); await say(b, 'hi', down); await say(b, 'hi', ai('Hey.')); await say(b, 'hi', down); assert.equal(b.told.length, 0)   // not in a row
   const c = world(); c.elsewhere = { text: `${BROKE}, try again in a minute.` }; await say(c, 'hi', down); assert.equal(c.told.length, 1)   // two people, one after the other
   const d = world(); d.ctx.recent = async () => { throw new Error('no') }; assert.match((await say(d, 'hi', down)).text, /broken on my end/)   // the alert never gets in the way
+})
+test('a booking is never made at a time she thought of, and “hers” becomes “theirs”', async () => {
+  const w = world(); const at = '2026-11-04T10:00'; assert.match((await tool(w, 'book lena', 'book', { name: 'Lena Fox', said: 'lena', at, label: '' })).out.error, /Ask when/)
+  for (const t of ['book lena wed at 10', 'book lena tmrw morning', 'put lena down for wednesday']) assert.ok((await tool(world(), t, 'book', { name: 'Lena Fox', said: 'lena', at, label: '' })).out.waiting, t)
+  assert.ok((await tool(world(), 'yes book lena', 'book', { name: 'Lena Fox', said: 'lena', at, label: '' }, { history: [{ role: 'athena', text: 'Wed at 10:00 AM is open.', cards: [] }] })).out.waiting)
+  const d = await desk(w, 'x'); assert.equal(heShe(d, 'Send hers. Then send his.'), 'Send theirs. Then send theirs.'); assert.equal(heShe(d, 'His call is at 3.'), 'Their call is at 3.'); assert.equal(heShe(d, 'Call her soon. Call her this week about her policy.'), 'Call them soon. Call them this week about their policy.'); assert.equal(heShe(d, 'She’s 54, is in TX, and was asking.'), 'They’re 54, are in TX, and was asking.'); assert.equal(heShe(d, 'She’s a hot lead and wants a call, so call her next. Her next call is Friday. Who is she?'), 'They’re a hot lead and want a call, so call them next. Their next call is Friday. Who are they?')
+})
+test('says she opened a page but didn’t: the link is there instead', async () => {
+  const w = world(); const m = await say(w, 'submit glorias policy for me', ai('I can’t submit a policy for you, but I’ve opened the Submit a policy page.', 'I can’t submit a policy for you, but I’ve opened the Submit a policy page.')); assert.doesNotMatch(m.text, /opened/); assert.match(m.text, /link below/); assert.deepEqual(m.cards, [{ type: 'go', links: [{ to: 'a-submit', label: 'Submit a policy' }] }])
+})
+test('“the first one” with the word left out still means the first in her list', async () => {
+  const history = [{ role: 'you', text: 'who has texted me', cards: [] }, { role: 'athena', text: 'Denise Carter asked what it would cost. Kyle Brandt also texted.', cards: [] }]
+  const { out, d } = await tool(world(), 'the first one', 'look_up', { name: 'Denise Carter', said: '' }, { history }); assert.equal(out.name, 'Denise Carter'); assert.equal(d.cards.length, 0)
 })
 test('a Team Leader’s 110 run on the made-up portal, with their longest list', async () => { const { casesFor } = await import('../scripts/athenaBench1235.mjs'); assert.equal(casesFor('leader').length, 110); const r = await runOne(casesFor('leader')[0], ai('Harold Nguyen is on a live call.'), 'leader'); assert.deepEqual(r.bad, []); assert.deepEqual(r.errors, []) })

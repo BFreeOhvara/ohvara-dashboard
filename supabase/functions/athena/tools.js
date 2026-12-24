@@ -85,6 +85,8 @@ export function fit(s, v, at = '') {
   if (!s.enum) return { x: t }
   const hit = s.enum.find(e => e.toLowerCase() === t.trim().toLowerCase()); return hit === undefined ? bad(`has to be one of: ${s.enum.filter(Boolean).join(', ')}`) : { x: hit }
 }
+// Did anyone in this chat say a day or a time? A booking is never made at a time she thought of herself.
+const saidWhen = desk => [desk.text, ...desk.history.slice(-4).map(m => m.text)].some(t => /\d|\b(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun)(day|sday|nesday|rsday|urday)?s?\b|\b(today|tonight|tom+or+ow|tomm?or?r?o?w?|tmrw?|tmw|2moro|noon|midnight|morning|afternoon|evening|week|month|hour|half|quarter|now|same time|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i.test(t || ''))
 const WHEN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
 const ampm = t => (/^24/.test(t) ? 'midnight' : timeWord(`2000-01-01T${String(t).slice(0, 5)}`))
 // Someone who opted out: closed that way, or their number is on the opt-out list. Nothing that reaches them is drafted, booked,
@@ -197,7 +199,7 @@ const RUN = {
     desk.cards.push({ type: 'show', local: mail ? 'mail' : 'sms', ref: p.ref, to, title: `${mail ? 'Email' : 'Text'} ${p.name}`, words, ...(mail ? { subject: plain(x.subject, 120) || 'Hello' } : {}), rows: [['To', `${p.name}, ${mail ? to : 'number on file'}`], ['From', `Your own ${mail ? 'Mail' : 'Messages'}. You press send`]], yes: mail ? 'Open in Mail' : 'Open in Messages' })
     return { ok: true, to: p.name, not_sent: 'The card is on the screen. They open it and press send themselves.' }
   },
-  book: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'book', { ref: w.p.ref, at: x.at, label: x.label }) },
+  book: async (desk, x) => { if (!saidWhen(desk)) return no('They gave no day or time, and it isn’t yours to pick. Nothing was done. Ask when.'); const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'book', { ref: w.p.ref, at: x.at, label: x.label }) },
   free_up: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'free', { ref: w.p.ref }) },
   mark_result: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'result', { ...x, ref: w.p.ref }) },
   campaign: async (desk, x) => show(desk, { start: 'start_campaign', mode: 'campaign_mode', merge: 'merge_campaigns' }[x.do], x),

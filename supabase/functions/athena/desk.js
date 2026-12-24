@@ -90,8 +90,10 @@ export const ask = (desk, list) => {
 // group: "the texas guys", for drafts and opening pages only, where the person still presses send themselves.
 const GROUP = /\b(guys|people|folks|leads|clients|ones|everyone|everybody|all|both|them|those|these|appointments|calls|bookings|no shows?|follow ups?)\b/
 const STATES = Object.fromEntries('AL:alabama AK:alaska AZ:arizona AR:arkansas CA:california CO:colorado CT:connecticut DE:delaware FL:florida GA:georgia HI:hawaii ID:idaho IL:illinois IN:indiana IA:iowa KS:kansas KY:kentucky LA:louisiana ME:maine MD:maryland MA:massachusetts MI:michigan MN:minnesota MS:mississippi MO:missouri MT:montana NE:nebraska NV:nevada NH:new_hampshire NJ:new_jersey NM:new_mexico NY:new_york NC:north_carolina ND:north_dakota OH:ohio OK:oklahoma OR:oregon PA:pennsylvania RI:rhode_island SC:south_carolina SD:south_dakota TN:tennessee TX:texas UT:utah VT:vermont VA:virginia WA:washington WV:west_virginia WI:wisconsin WY:wyoming'.split(' ').map(x => { const [k, v] = x.split(':'); return [k, v.replace('_', ' ')] }))
+const NTH = /^(?:the )?(first|1st|second|2nd|third|3rd|last)(?: (?:one|person|lead|client|guy))?$/
 const ORDER = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, last: -1 }
 export function pin(desk, name, said, only = () => true, group = false) {
+  if (!norm(said) && NTH.test(norm(desk.text))) said = desk.text   // "the first one" was the whole message
   const s = norm(said); const people = desk.people.filter(only)
   if (desk.pick) {   // they just tapped one of the buttons
     const p = desk.people.find(x => x.ref === desk.pick)
@@ -106,7 +108,7 @@ export function pin(desk, name, said, only = () => true, group = false) {
     return only(l[0]) ? { p: l[0] } : { error: `That can’t be done for ${l[0].name}: ${l[0].status}.` }
   }
   // "the first one": counted in the list she just gave
-  const nth = s.match(/^(?:the )?(first|1st|second|2nd|third|3rd|last)(?: (?:one|person|lead|client|guy))?$/)
+  const nth = s.match(NTH)
   if (nth) { const refs = lastAbout(desk); const p = desk.people.find(x => x.ref === refs.at(ORDER[nth[1]])); if (p && refs.length > 1 && name && !findPeople([p], name).length) return { is: p.name, nth: p, error: `“${plain(said, 40)}” is ${p.name}, from the list you just gave, not ${plain(name, 60)}. Try again with ${p.name}.` }; return p && refs.length > 1 ? (only(p) ? { p } : { error: `That can’t be done for ${p.name}: ${p.status}.` }) : { error: 'It isn’t clear who they mean. Nothing was done. Ask who.' } }
   // the word has to be theirs, from this message or the one just before
   const mine = [desk.text, ...desk.history.filter(m => m.role === 'you').slice(-2).map(m => m.text)].map(norm)

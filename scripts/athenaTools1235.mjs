@@ -31,12 +31,12 @@ if (process.argv[1]?.endsWith('athenaTools1235.mjs')) {
     if (!r.ok) throw new Error(`claude ${r.status} ${(await r.text()).slice(0, 260)}`)
     const j = await r.json(); const u = j.usage; spent += micros({ in: u.input_tokens, out: u.output_tokens, read: u.cache_read_input_tokens || 0, write: u.cache_creation_input_tokens || 0 }, MODEL); return j
   }
-  for (const [who, x] of KINDS) for (const [how, change] of WAYS) {
+  await Promise.all(KINDS.map(async ([who, x]) => { for (const [how, change] of WAYS) {
     const w = world(x); let n = 0; const t0 = Date.now()
     const call = b => { const c = { ...b, tools: change(b.tools) }; n = c.tools.length; return send(c) }
     await handle({ action: 'say', text: 'how many clients do i have?', page: { key: 'p-overview' }, tz: TZ }, { ...w.ctx, now: NOW, call })
-    if (w.errors.length && !how.startsWith('the old')) bad++
+    if (w.errors.length && !/strict/.test(how)) bad++   // the two "strict" lines only show how much room is left
     console.log(`${w.errors.length ? 'FAILS' : 'works'}  ${who}, ${how}: ${n} tools, ${Date.now() - t0} ms. ${w.errors[0] || w.last().text}`)
-  }
+  } }))
   console.log(`$${(spent / 1e6).toFixed(4)}`); process.exitCode = bad ? 1 : 0
 }
