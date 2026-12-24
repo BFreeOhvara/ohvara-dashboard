@@ -84,4 +84,5 @@ export const portalApi = db => ({
   // What's missing, and what the Dialer costs when this leader pays for the team's. cents = the price they said yes to.
   agentLook: id => call(db, { action: 'agent_look', id }),
   agent: (id, on, cents = null) => call(db, { action: 'agent', id, on, ...(cents ? { cents } : null) }),
+  agentMail: id => call(db, { action: 'agent_mail', id }),
 })

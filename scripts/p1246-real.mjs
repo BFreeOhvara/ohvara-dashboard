@@ -29,7 +29,7 @@ createServer(async (q, s) => {
   if (u.pathname === '/auth/v1/verify') { const x = await w.verify(body().token_hash); return x ? json(200, x) : json(403, { msg: 'expired', error_code: 'otp_expired' }) }
   if (u.pathname === '/auth/v1/token') { const x = await w.refresh(body().refresh_token); return x ? json(200, x) : json(400, { msg: 'gone', error_code: 'refresh_token_not_found' }) }
   if (u.pathname === '/rest/v1/profiles' && claims?.role === 'authenticated' && u.searchParams.get('id') === `eq.${claims.sub}`) { const x = (await w.sql('select * from public.profiles where id = $1', [claims.sub]))[0]; return json(200, /object/.test(q.headers.accept) ? x : [x]) }
-  if (u.pathname === '/auth/v1/user') { if (q.method === 'PUT') asked.push([claims?.role, 'password', 200]); return json(200, { id: claims?.sub, email: claims?.email, role: claims?.role, aud: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [] }) }
+  if (u.pathname === '/auth/v1/user') { if (q.method === 'PUT') { if (/^weak/.test(body().password)) return json(422, { msg: 'Password is known to be weak and easy to guess, please choose a different one.', error_code: 'weak_password' }); asked.push([claims?.role, 'password', 200]); await w.password(claims.sub, body().password) } return json(200, { id: claims?.sub, email: claims?.email, role: claims?.role, aud: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [] }) }
   if (u.pathname === '/auth/v1/logout') { if (claims) await w.sql('delete from auth.sessions where id = $1', [claims.session_id]); return json(204) }
   const f1 = /^\/rest\/v1\/rpc\/(\w+)$/.exec(u.pathname)
   if (f1) {
@@ -107,7 +107,7 @@ const walkPriya = async () => { // sent to the wrong address, and a stranger got
   await lead.send(priya, 'wrong@example.invalid'); const old = url(to('wrong')), stranger = await device(390)
   await stranger.goto(old); await gate(stranger, 'hello'); await stranger.click('[data-lets-start]'); await stranger.waitForSelector('[data-one]')
   await lead.send(priya, 'priya@example.invalid'); await stranger.reload(); await gate(stranger, 'out'); ok('the stranger is signed out', true); await stranger.goto(old); await stranger.reload(); await gate(stranger, 'old')
-  const m = w.mails.length; await stranger.click('[data-old-link]'); await stranger.waitForFunction(() => /Check your email/.test(document.body.innerText)); ok('and can’t ask for another', w.mails.length === m, w.mails.at(-1).to)
+  const seenBy = () => w.mails.filter(x => /^(wrong|priya)@/.test(x.to)).length, m = seenBy(); await stranger.click('[data-old-link]'); await stranger.waitForFunction(() => /Check your email/.test(document.body.innerText)); ok('and can’t ask for another', seenBy() === m, w.mails.at(-1).to)
   const p = await device(360); await p.goto(url(to('priya'))); await p.waitForSelector('[data-gate="hello"], [data-gate="back"]'); await p.click('[data-gate] .tp-primary'); await p.waitForSelector('[data-one]'); ok('Priya is in, on the same account', (await w.sql("select count(*)::int n from public.profiles where role::text = 'recruit' and email like '%priya%'"))[0].n === 1)
   await lead.send(priya, 'priya@example.invalid', { replace: true }); await p.reload(); await gate(p, 'out'); ok('Replace link signs every device out', true)
 }
@@ -131,19 +131,30 @@ const walkJo = async () => { // every step done: an agent, a recruit again, then
   await casey.click('[data-make-yes]'); await casey.waitForSelector('[data-portal="agent"]').then(() => ok('her list says he is an agent', true), async () => ok('her list says he is an agent', false, (await text(casey)).slice(0, 400)))
   const m = w.mails.filter(x => x.to === 'jo@example.invalid').at(-1); ok('one email, to him, answered to Casey', w.mails.length > sent && m.reply === 'casey@example.invalid' && m.subject === 'You’re in', JSON.stringify(m)); ok('nothing was charged', await money() === none)
   // his page was open the whole time: the same sign-in turns into an agent's
-  const was = await key(p); await p.reload(); await gate(p, 'youin'); await fits(p, 'you’re in'); await shot(p, 'youin-390'); ok('the same sign-in, never asked again', was === await key(p))
+  const was = await key(p); await p.reload(); await gate(p, 'youin'); await fits(p, 'you’re in'); await shot(p, 'youin-390'); ok('the same sign-in, never asked again', was === await key(p)); ok('and he is asked for a password there too', await p.locator('[data-password]').count() === 1)
   await p.click('[data-youin-steps]'); await gate(p, 'back'); ok('his seven steps, nothing to change', await p.locator('.r46-back li').count() === 7 && await p.locator('[data-gate] input, [data-gate] select').count() === 0); await fits(p, 'the look back')
   await p.goto(HOME); await p.waitForFunction(() => location.pathname.startsWith('/agent')); ok('home is the agent portal', true)
+  // the email's link, on a phone that never signed in: signed in, password picked there, straight into the portal. No Forgot password anywhere.
+  ok('the email has no sign-in page or Forgot password in it', !/login|forgot/i.test(m.text + m.html) && /\/path#[0-9a-f]{64}/.test(m.text), m.text)
+  await casey.waitForSelector('[data-no-pass]'); await casey.click('[data-agent-mail]'); await casey.waitForFunction(() => /Sent to jo@/.test(document.body.innerText)); const m2 = to('jo'); ok('she can email it again', m2 !== m && m2.subject === 'You’re in')
+  const nu = await device(390), old = await device(390); await nu.goto(url(m)); await gate(nu, 'youin'); await fits(nu, 'the new agent’s link'); await shot(nu, 'youin-pass-390')
+  await nu.fill('[data-password]', 'short'); ok('a short one can’t be saved', await nu.locator('[data-youin-go]').isDisabled())
+  await nu.fill('[data-password]', 'weak-pass-1'); await nu.click('[data-youin-go]'); await nu.waitForSelector('[role="alert"]'); ok('a refused password says why and stays put', /weak/.test(await nu.locator('[role="alert"]').innerText()) && await nu.locator('[data-password]').count() === 1)
+  await nu.fill('[data-password]', 'long-enough-1'); await nu.click('[data-youin-go]'); await nu.waitForFunction(() => location.pathname.startsWith('/agent'), null, { timeout: 9000 }).then(() => ok('one tap: signed in, password saved, in the agent portal', true), async () => ok('one tap: signed in, password saved, in the agent portal', false, `${await at(nu)} ${(await text(nu)).slice(0, 200)}`))
+  ok('the password is really his', (await w.sql('select u.encrypted_password x from auth.users u where email = $1', ['jo@example.invalid']))[0].x === 'picked long-enough-1')
+  await old.goto(url(m2)); await gate(old, 'signin'); ok('any other link just says sign in', true)
+  await nu.goto(url(m2)); await gate(nu, 'youin'); ok('and he is never asked twice', await nu.locator('[data-password]').count() === 0)
+  await casey.reload(); await casey.waitForSelector('[data-portal="agent"]'); ok('she sees he is set', await casey.locator('[data-no-pass]').count() === 0)
   // a mistake
-  await casey.locator('[data-portal="agent"] button').click(); await casey.waitForSelector('[data-portal="on"]'); ok('a recruit again', (await w.sql('select u.role::text r from public.profiles u join public.team_path t on t.user_id = u.id where t.person_id = $1', [jo]))[0].r === 'recruit')
-  await p.goto(`${HOME}/agent`); await p.waitForTimeout(2500); ok('and nothing of the agent portal answers him', !(await at(p)).startsWith('/agent') || (await p.locator('[data-gate]').count()) > 0, `${await at(p)} ${(await text(p)).slice(0, 200)}`)
+  await casey.click('[data-unmake]'); await casey.waitForSelector('[data-portal="on"]'); ok('a recruit again', (await w.sql('select u.role::text r from public.profiles u join public.team_path t on t.user_id = u.id where t.person_id = $1', [jo]))[0].r === 'recruit')
+  await nu.goto(`${HOME}/agent`); await nu.waitForTimeout(2500); ok('and nothing of the agent portal answers him', !(await at(nu)).startsWith('/agent') || (await nu.locator('[data-gate]').count()) > 0, `${await at(nu)} ${(await text(nu)).slice(0, 200)}`)
   // now Casey pays for the whole team's Dialer
   await w.sql("insert into public.agency_sponsorships (team_id, product, agent_id, created_by) values ($1, 'dialer', null, $2)", [TEAM, CASEY]); const [{ c }] = await w.sql('select team_cents c from public.dialer_settings where id'), usd = `$${c / 100}`
   e = await lead.agent(jo, true).catch(x => x); ok('no yes to the price: nothing happens', e.code === 'price' && await money() === none, e.message)
   const ph = await device(390, await w.session(CASEY)); await ph.goto(`${HOME}/agent/team?tab=agents&person=${jo}`); await ph.waitForSelector('[data-make]'); await ph.click('[data-make]'); await ph.waitForSelector('[data-make-in="price"]')
   ok('the price is on the page and on the button', (await ph.locator('[data-make-price]').innerText()).includes(`${usd} a week`) && (await ph.locator('[data-make-yes]').innerText()).includes(usd)); await fits(ph, 'the price'); await shot(ph, 'make-price-390')
   await ph.click('[data-make-yes]'); await ph.waitForSelector('[data-portal="agent"]'); const ch = await w.sql('select amount_cents a from public.lead_spend_charges'); ok('one charge, that exact price', ch.length === 1 && ch[0].a === c, JSON.stringify(ch))
-  for (const x of [p, casey, ph]) ok('no page crashed (agent)', x.errs.length === 0, x.errs[0])
+  for (const x of [p, casey, ph, nu, old]) ok('no page crashed (agent)', x.errs.length === 0, x.errs[0])
 }
 const safe = f => f().catch(e => ok(f.name, false, String(e.message || e).split('\n').slice(0, 3).join(' ')))
 await Promise.all([safe(walkMarcus), safe(walkPriya), safe(walkKim), safe(walkJo)])

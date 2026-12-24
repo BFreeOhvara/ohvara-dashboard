@@ -40,14 +40,22 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
     if (!await run(async () => { r = await api.nudge(p.id) })) return
     if (r?.sent === false) note.bad('The email didn’t go out. Call or text instead.'); else note(`Nudge sent to ${f}`)
   }
-  if (p.agent_now) return <section className="t23-sec l46" data-portal="agent"><div className="l46-card is-ready"><b>{f} is an agent now</b><p>Same sign-in. {f}’s name, NPN, states, files and history came along, and {f} can still look back at the seven steps.</p><p>Was that a mistake? Going back signs {f} out. Send a new link after.</p>
-    <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => run(() => api.agent(p.id, false))}><RotateCcw size={15} aria-hidden="true" />Make {f} a recruit again</button></div></div></section>
+  const agentMail = async () => {
+    let r
+    if (!await run(async () => { r = await api.agentMail(p.id) })) return
+    if (r?.sent === false) note.bad('The email didn’t go out. Try again in a minute.'); else note(`Sent to ${l?.email || f}`)
+  }
+  if (p.agent_now) return <section className="t23-sec l46" data-portal="agent"><div className="l46-card is-ready"><b>{f} is an agent now</b><p>{f}’s name, NPN, states, files and history came along, and {f} can still look back at the seven steps.</p></div>
+    {p.agent_pass === false && <div className="l46-card" data-no-pass><b>{f} hasn’t picked a password yet</b><p>We emailed {l?.email || f} a link that signs them in and asks for one. It works once, for 7 days.</p><div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={agentMail} data-agent-mail><Mail size={15} aria-hidden="true" />Email it again</button></div></div>}
+    <p>Was that a mistake? Going back signs {f} out. Send a new link after.</p>
+    <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => run(() => api.agent(p.id, false))} data-unmake><RotateCcw size={15} aria-hidden="true" />Make {f} a recruit again</button></div></section>
+  const unsent = l?.copied ? `You copied ${f}’s link. Reminders go to ${l.email}.` : 'No email has gone out. Check the address, or copy the link.'
   return (
     <section className="t23-sec l46" aria-labelledby="l46-h" data-portal={l ? 'on' : 'new'}>
       <h3 id="l46-h">{f}’s portal</h3>
       <div><ol className="l46-line" aria-hidden="true">{view.stages.map(s => <li key={s.key} className={`is-${s.state}`} />)}</ol>
         <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.label}` : ''}</small></p></div>
-      {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t opened their portal yet</b><p>{l.mailed === false ? 'No email has gone out. Check the address, or copy the link.' : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Email it again, or ask them to look in Promotions and spam.`}</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
+      {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t opened their portal yet</b><p>{l.mailed === false ? unsent : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Email it again, or ask them to look in Promotions and spam.`}</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
       {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>{l?.reminders === false ? `${f} turned emails off, so call or text.` : `We email ${f} at 7 PM on a day with no check-in.`}</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={nudge} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
       {!l ? (email == null && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
         : open && missing.length > 0 && <Link className={`${isQuiet ? 'r46-soft' : 'tp-primary fx-accent'} is-wide`} to={open} data-open-portal><Eye size={17} aria-hidden="true" />Open {f}’s portal</Link>}
@@ -58,10 +66,10 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
         <button type="button" className="r46-soft" disabled={busy} onClick={() => (l ? copy(null) : ask('copy'))} data-copy><Link2 size={15} aria-hidden="true" />Copy link</button>{l && email == null && <button type="button" className="r46-soft" disabled={busy} onClick={() => ask('email')} data-again><Mail size={15} aria-hidden="true" />Email it again</button>}{l && email == null && !sure && <button type="button" className="r46-soft" disabled={busy} onClick={() => setSure(true)} data-replace><RotateCcw size={15} aria-hidden="true" />Replace link</button>}</div>
       {sure && <div className="l46-card" role="group" aria-label="Replace the link"><p>Every link {f} has stops working, {f} is signed out everywhere, and a new link goes to {l.email}.</p><div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => send(l.email, true)} data-replace-yes>Replace it</button><button type="button" className="r46-soft" onClick={() => setSure(false)}>Keep it</button></div></div>}
       {made && <Field label={`${f}’s link. It works once.`}><input className="tp-input" readOnly value={made} onFocus={e => e.target.select()} data-made-link /></Field>}
-      {l && !unopened && <p>{l.mailed === false && !l.opened_at ? 'No email has gone out. Check the address, or copy the link.' : l.opened_at ? `${l.email} · first opened ${dayDate(l.opened_at)}.` : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Not opened yet.`}{l.reminders === false && ` ${f} turned reminders off.`}</p>}
+      {l && !unopened && <p>{l.mailed === false && !l.opened_at ? unsent : l.opened_at ? `${l.email} · first opened ${dayDate(l.opened_at)}.` : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Not opened yet.`}{l.reminders === false && ` ${f} turned reminders off.`}</p>}
       {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
       <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
-        onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tell them to sign in.`); return true }} />
+        onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tap Email it again.`); return true }} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
     </section>
   )

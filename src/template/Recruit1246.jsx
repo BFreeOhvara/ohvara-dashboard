@@ -3,7 +3,7 @@ import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { useTheme } from '../hooks/useTheme'
 import { avatarHue } from './avatarHue'
-import { PillTabs, initials } from './kit'
+import { Field, PillTabs, initials } from './kit'
 import { CountUp, RollTitle, useExit, wig } from './motion'
 import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
 import { planDay, planRules, streakOf } from '../lib/plan1246.js'
@@ -98,11 +98,16 @@ export function Welcome({ first, leader, team, busy, onGo }) {
 }
 export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} onGo={() => save({ hello: true })} /> }
 // The first minute as an agent, and the look back: nothing here can be changed.
-export function YoureIn({ name, team, p, steps, onHome, onSteps, onFile }) {
-  if (!steps) return <Gate kind="youin" title={`You’re in, ${name}`} text={`You’re an agent at ${team}. This is your portal from now on, and your sign-in is the same.`}>
+// ask = they have no password of their own yet: they pick it here, once, and that's their sign-in from now on.
+export function YoureIn({ name, team, p, steps, ask, busy, onHome, onSteps, onFile }) {
+  const [v, setV] = useState('')
+  if (!steps) return <Gate kind="youin" title={`You’re in, ${name}`} text={`You’re an agent at ${team}. This is your portal from now on.`}>
     <ul data-youin-real><li><CalendarCheck size={20} aria-hidden="true" /><span><b>Everything came with you</b>Your name, NPN, states and files are already in.</span></li></ul>
-    <button type="button" className="tp-primary fx-accent" onClick={onHome} data-youin-go>Open my portal<ArrowRight size={18} aria-hidden="true" /></button>
-    <button type="button" className="r46-soft" onClick={onSteps} data-youin-steps>See my seven steps</button></Gate>
+    {ask ? <form className="r46-pick-pass" onSubmit={e => { e.preventDefault(); if (v.length >= 8 && !busy) onHome(v) }}>
+      <Field label="Pick a password" hint="8 characters or more. You’ll sign in with your email and this."><input className="tp-input" type="password" autoComplete="new-password" value={v} onChange={e => setV(e.target.value)} data-password /></Field>
+      <button type="submit" className="tp-primary fx-accent" disabled={v.length < 8 || busy} data-youin-go>Save and open my portal<ArrowRight size={18} aria-hidden="true" /></button></form>
+      : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onHome()} data-youin-go>Open my portal<ArrowRight size={18} aria-hidden="true" /></button>}
+    {onSteps && <button type="button" className="r46-soft" onClick={onSteps} data-youin-steps>See my seven steps</button>}</Gate>
   return <Gate kind="back" title="Your seven steps" text="How you got here. Nothing on this page can be changed.">
     <ol className="r46-back">{p.t.view.stages.map(s => <li key={s.key}><b>{s.label}</b>{s.items.map(i => <small key={i.key} className={i.state === 'done' ? 'is-done' : ''}>{i.state === 'done' && <Check size={14} aria-hidden="true" />}{i.label}</small>)}</li>)}</ol>
     {p.me.files.length > 0 && <div className="r46-backfiles"><b>Your files</b>{p.me.files.map(f => <button key={f.id} type="button" className="r46-soft" onClick={() => onFile(f.id)}>{f.name}</button>)}</div>}

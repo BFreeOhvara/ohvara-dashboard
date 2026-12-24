@@ -36,6 +36,10 @@ insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, ra
 select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', null, 'p1379_' || k || '@example.com', '{"provider":"email","role":"recruit"}', '{}', now(), now() from (values ('d'), ('e'), ('f')) x(k);
 insert into public.team_path (person_id, team_id, email, made_by, user_id, sent_at, info, token)
 select pg_temp.p(n), pg_temp.t(t), 'p1379_' || k || '@example.com', pg_temp.u(l), pg_temp.u(k), now(), i::jsonb, repeat(k, 64) from (values ('1', 1, 'd', 'a', '{"npn":"20010046","state":"TX"}'), ('2', 1, 'e', 'a', '{"npn":"20010047"}'), ('3', 2, 'f', 'c', '{"npn":"20010048"}')) x(n, t, k, l, i);
+-- the sign-in server gives every new account a random password nobody knows
+update auth.users set encrypted_password = 'random-' || email where id in (pg_temp.u('d'), pg_temp.u('e'), pg_temp.u('f'));
+update public.team_path w set first_pass = md5(u.encrypted_password) from auth.users u where u.id = w.user_id;
+create function pg_temp.look(raw text) returns text language sql as $$ select public.recruit_link_look(raw) ->> 'state' $$;
 insert into auth.sessions (id, user_id) select pg_temp.s(k), pg_temp.u(k) from (values ('a'), ('b'), ('c'), ('d'), ('e'), ('f')) x(k);
 insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('b', 64)), pg_temp.p('1'), 'mail');
 insert into public.team_path_files (id, person_id, kind, name, path, ready) values (pg_temp.u('9'), pg_temp.p('1'), 'Certificate', 'Certificate.pdf', 'x/y/z.pdf', true);
@@ -73,7 +77,26 @@ select is((select string_agg(state, ',' order by state) from public.agent_licens
 select is((select team_id || '/' || role || '/' || how from public.agent_team_members where agent_id = pg_temp.u('d')), pg_temp.t(1) || '/member/leader', 'b7 on the team');
 select is((select agent_id from public.team_people where id = pg_temp.p('1')), pg_temp.u('d'), 'b8 the same person on the leader''s list');
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t(1) and name = 'Marcus Dunn'), 1, 'b9 once');
-select is((select count(*)::int from public.recruit_links where person_id = pg_temp.p('1')), 0, 'b10 every emailed link is dead');
+select is((select count(*) || '/' || max(how) || '/' || (max(expires_at) <= now() + interval '7 days') from public.recruit_links where person_id = pg_temp.p('1') and used_at is null), '1/agent/true', 'b10 every emailed link is spent; one new one, his, for 7 days');
+select is(pg_temp.look(repeat('b', 64)), 'old', 'b10a an old email opens nothing');
+select is(public.recruit_link_use(repeat('b', 64)), null, 'b10b not even straight at the server');
+select is((select v ->> 'email' from r where k = 'on') || '/' || (select v ->> 'pass' from r where k = 'on') || '/' || (select v ->> 'leader' from r where k = 'on'), 'p1379_d@example.com/false/Casey', 'b10c the email goes to his own address and asks for a password');
+select is((select public.recruit_link_look(v ->> 'link') from r where k = 'on'), '{"state":"good","agent":true,"ask":true,"first":"Marcus","team":"Saint Test"}'::jsonb, 'b10d his link looks right and is not spent by looking');
+select ok(not has_function_privilege('authenticated', 'public.recruit_agent_link(uuid,uuid)', 'execute') and not has_function_privilege('authenticated', 'public.recruit_agent_mail(uuid,uuid)', 'execute') and not has_function_privilege('recruit', 'public.recruit_agent_mail(uuid,uuid)', 'execute') and not has_function_privilege('anon', 'public.recruit_has_pass(uuid)', 'execute'), 'b10e no leader or stranger can make or see one');
+insert into r select 'again', public.recruit_link_again(repeat('b', 64));
+select is((select v ->> 'agent' from r where k = 'again') || pg_temp.look((select v ->> 'link' from r where k = 'again')), 'truegood', 'b10f an old email can ask for the right link');
+insert into r select 'more', public.recruit_agent_mail(pg_temp.p('1'), pg_temp.u('b'));
+select throws_ok($$ select public.recruit_agent_mail(pg_temp.p('1'), pg_temp.u('c')) $$, '42501', 'Team Leaders only', 'b10g Email it again: his own leaders only');
+insert into r select 'use', public.recruit_link_use((select v ->> 'link' from r where k = 'on'));
+select is((select v from r where k = 'use'), jsonb_build_object('person_id', pg_temp.p('1'), 'user_id', pg_temp.u('d'), 'agent', true, 'email', 'p1379_d@example.com'), 'b10h it signs in him and nobody else');
+select is(public.recruit_link_use((select v ->> 'link' from r where k = 'on')), null, 'b10i once');
+select is(pg_temp.look((select v ->> 'link' from r where k = 'more')) || pg_temp.look((select v ->> 'link' from r where k = 'again')), 'oldold', 'b10j and any other copy of it stops there');
+select is(public.team_paths_json(pg_temp.t(1)) -> pg_temp.p('1')::text ->> 'agent_pass', 'false', 'b10k the leader sees he has no password yet');
+update auth.users set encrypted_password = 'his own' where id = pg_temp.u('d');
+select is(pg_temp.look((select v ->> 'link' from r where k = 'on')), 'signin', 'b10l with a password, a spent link says sign in');
+select is(public.recruit_link_again((select v ->> 'link' from r where k = 'on')), null, 'b10m and makes no more links');
+select throws_ok($$ select public.recruit_agent_mail(pg_temp.p('1'), pg_temp.u('a')) $$, 'P0001', 'They picked a password already, so they can sign in', 'b10n nor can a leader');
+select is(public.team_paths_json(pg_temp.t(1)) -> pg_temp.p('1')::text ->> 'agent_pass', 'true', 'b10o the leader sees it');
 select ok(exists (select 1 from public.team_people_log where person_id = pg_temp.p('1') and text = 'Made an agent' and by_name = 'Casey Rivers'), 'b11 History says who did it');
 select is((select count(*)::int from jsonb_array_elements(public.my_path_mail_list(date_trunc('day', now()) + interval '18 hours')) x where x ->> 'person_id' = pg_temp.p('1')::text), 0, 'b12 no recruit emails');
 select pg_temp.bot();
@@ -90,6 +113,7 @@ select pg_temp.be('d');
 select lives_ok('select public.session_guard()', 'c1 the sign-in check lets the agent in');
 select is(public.recruit_back() -> 'me' ->> 'name', 'Marcus Dunn', 'c2 his seven steps, to look at');
 select is(public.recruit_back_file(pg_temp.u('9')), 'x/y/z.pdf', 'c3 and his files');
+select is(public.recruit_back() ->> 'ask', 'false', 'c3a he has a password, so nothing asks for one');
 select throws_ok($$ select public.recruit_save('{"said":"still"}') $$, '42501', null, 'c4 nothing there saves anymore');
 select pg_temp.be('b');
 select is(public.recruit_back(), null, 'c5 an agent who never was a recruit gets nothing');
@@ -99,9 +123,11 @@ select throws_ok('select public.recruit_home()', '42501', 'Sign in again', 'c7 h
 
 -- ── d. back ──
 select pg_temp.owner();
+insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('9', 64)), pg_temp.p('1'), 'agent');
 select pg_temp.bot();
 select throws_ok($$ select public.recruit_from_agent(pg_temp.p('1'), pg_temp.u('c')) $$, '42501', 'Team Leaders only', 'd1 not another team');
 select is(public.recruit_from_agent(pg_temp.p('1'), pg_temp.u('b')) ->> 'ok', 'true', 'd2 a mistake, undone');
+select is(pg_temp.look(repeat('9', 64)), 'old', 'd2a his agent link opens nothing now');
 select is(public.recruit_from_agent(pg_temp.p('1'), pg_temp.u('b')) ->> 'already', 'true', 'd3 twice is fine');
 select pg_temp.owner();
 select is((select p.role::text || '/' || u.role from public.profiles p join auth.users u using (id) where p.id = pg_temp.u('d')), 'recruit/recruit', 'd4 a recruit again, both places');
@@ -148,6 +174,19 @@ select throws_ok($$ select public.recruit_to_agent(pg_temp.p('3'), pg_temp.u('c'
 select pg_temp.owner(); delete from public.agency_sponsorships where team_id = pg_temp.t(2); create temp table m2 as select pg_temp.money() v;
 select pg_temp.bot(); select public.recruit_to_agent(pg_temp.p('3'), pg_temp.u('c')); select pg_temp.owner();
 select is(pg_temp.money(), (select v from m2), 'e16 an outside agency that doesn''t pay for Dialers: $0');
+
+-- ── g. someone who only got a copied link gets the reminders ──
+update public.team_path set sent_at = null, mail_at = null, tz = 'America/Chicago', tz_known = true, reminders = true where person_id = pg_temp.p('2');
+create function pg_temp.due() returns int language sql as $$ select count(*)::int from jsonb_array_elements(public.my_path_mail_list(((now() at time zone 'America/Chicago')::date + interval '1 day 19 hours 5 minutes') at time zone 'America/Chicago')) x where x ->> 'person_id' = pg_temp.p('2')::text $$;
+delete from public.recruit_links where person_id = pg_temp.p('2');
+select is(pg_temp.due(), 0, 'g1 no email went out and no link was copied: nothing');
+insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('7', 64)), pg_temp.p('2'), 'copy');
+select is(pg_temp.due(), 1, 'g2 copied: on the list the next day');
+select is(public.team_paths_json(pg_temp.t(1)) -> pg_temp.p('2')::text #>> '{path_link,copied}', 'true', 'g3 and the leader''s card knows it was copied');
+update public.recruit_links set made_at = now() + interval '1 day' where person_id = pg_temp.p('2');
+select is(pg_temp.due(), 0, 'g4 not on the day it was copied');
+update public.recruit_links set made_at = now() where person_id = pg_temp.p('2'); update public.team_path set reminders = false where person_id = pg_temp.p('2');
+select is(pg_temp.due(), 0, 'g5 reminders off stays off');
 
 -- ── f. once they've worked, they stay an agent ──
 insert into public.agent_billing_plans (agent_id, picked, setup_paid_at) values (pg_temp.u('d'), '{leads}', now()) on conflict (agent_id) do update set setup_paid_at = now();

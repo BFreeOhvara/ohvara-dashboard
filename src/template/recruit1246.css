@@ -157,3 +157,4 @@
 @media (max-width: 767px) { .r46-gate .fx-tile { padding: 28px 24px; } }
 @media (max-width: 1080px) { .r46-today, .r46-team { grid-template-columns: minmax(0, 1fr); } .r46-split { grid-template-columns: 230px minmax(0, 1fr); } }
 .r46-acct { display: flex; justify-content: center; gap: 24px; margin: 18px 0 8px; }
+.r46-gate .r46-pick-pass { width: 100%; margin-top: 22px; display: grid; gap: 16px; text-align: left; } .r46-gate .r46-pick-pass .tp-primary { margin-top: 0; }

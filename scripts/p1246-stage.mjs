@@ -57,6 +57,7 @@ export async function stage({ site }) {
       auth: { admin: { createUser: async u => {
         const id = randomUUID()
         try { await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', $2, $3, '{}', '{}', now(), now())`, [id, u.role, u.email]) } catch { return { data: null, error: new Error('Database error creating new user') } }
+        await sql(`update auth.users set encrypted_password = 'random-' || gen_random_uuid() where id = $1`, [id])   // the real one makes up a password nobody knows
         await sql(`update auth.users set raw_app_meta_data = $2, role = 'authenticated' where id = $1`, [id, JSON.stringify({ provider: 'email', ...u.app_metadata })])
         return { data: { user: { id } }, error: null }
       } } },
@@ -65,6 +66,7 @@ export async function stage({ site }) {
     setEmail: async (id, email) => { await sql('update auth.users set email = $2 where id = $1', [id, email]); await sql('update public.profiles set email = $2 where id = $1', [id, email]) },
     code: async email => { const c = randomUUID().replaceAll('-', ''); codes.set(c, email); return c },
   }
+  const password = (uid, p) => sql('update auth.users set encrypted_password = $2 where id = $1', [uid, `picked ${p}`])
   const deps = claims => ({
     admin, account, user: async () => (claims?.sub ? { id: claims.sub, rpc: (fn, a) => rpc(claims, fn, a) } : null),
     send: async m => { if (S.mailDown) return false; mails.push({ ...m, at: new Date() }); return true },
@@ -80,5 +82,5 @@ export async function stage({ site }) {
     functions: { invoke: async (_, { body }) => { const r = await fn(s && readJwt(s.access_token), body); return r.status === 200 ? { data: r.body, error: null } : { data: null, error: { message: 'non-2xx', context: { json: async () => r.body } } } } },
     auth: { verifyOtp: async ({ token_hash }) => { s = await verify(token_hash); return { error: s ? null : { message: 'expired' } } }, updateUser: async () => ({ error: null }) },
   })
-  return { db, sql, rpc, admin, fn, client, session, refresh, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
+  return { db, sql, password, rpc, admin, fn, client, session, refresh, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
 }

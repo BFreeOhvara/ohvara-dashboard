@@ -5,6 +5,7 @@
 // A signed-in recruit: file_new { kind, name, type } · file_done { id } · file { id }. Everything else they do is recruit_save, direct.
 // A Team Leader, with their sign-in: send { id, email?, replace? } · copy { id, email? } · nudge { id } · leader_file { id }
 //   agent_look { id } → what's missing, and the Dialer's price if the leader pays for it · agent { id, on, cents? } → makes them an agent, or a recruit again
+//   agent_mail { id } → emails a new agent their sign-in link again, until they've picked a password. A leader never sees that link.
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
 // No texts. Nothing here removes anyone. Making someone an agent is $0, unless the leader pays for their team's Dialer and says yes to that price.
 import { LINK, MAILS, dueMail, mailFrom, mailKey } from '../_shared/pathMails1234.js'
@@ -28,7 +29,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null }) {
   const [subject, words] = MAILS[kind](me, rules)
   const lines = words.includes(LINK) ? words : [...words, LINK]
-  const mail = kind !== 'agent', link = mail ? pageLink(site, token) : `${site.replace(/\/+$/, '')}/login`, off = stopLink(site, stop), by = firstName(leader) || 'Your team'
+  const mail = kind !== 'agent', link = pageLink(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
   const p = l => `<p style="margin:0 0 14px">${l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
     to, subject, from: mailFrom(by), reply, // a reply goes to that leader's own email
@@ -97,7 +98,7 @@ async function enter(d, t) {
   const x = await d.admin('recruit_link_use', { p_raw: t })
   if (!x) return { state: 'old' }
   try {
-    await ensureAccount(d, x)
+    if (!x.agent) await ensureAccount(d, x)   // an agent's account is theirs: its email is never moved from here
     return { state: 'in', code: await d.account.code(x.email) }
   } catch (e) { await d.admin('recruit_link_back', { p_raw: t }); throw e }   // our trouble, not theirs: the link still works
 }
@@ -111,6 +112,8 @@ export async function agentLook(leader, id) {
   if (!x.account) missing.unshift({ key: 'portal', label: 'Their portal, sent', who: 'leader' })
   return { missing, dialer: x.dialer || null }
 }
+// The agent's link goes to their own email and nowhere else.
+const mailAgent = async (d, r, by = null) => (d.send ? await d.send(mailFor('agent', { name: r.name, team: r.team, pass: r.pass }, {}, { to: r.email, token: r.link, stop: r.stop, site: d.site, fn: d.fn, leader: r.leader, reply: await replyTo(d, r.person_id, by) })).catch(() => false) : false)
 async function makeAgent(d, leader, b) {
   if (typeof b.on !== 'boolean') return no('Unknown action')
   if (!b.on) { const x = await leader.rpc('recruit_agent_look', { p_id: b.id }); return yes(await d.admin('recruit_from_agent', { p_person: x.person_id, p_by: leader.id })) }
@@ -118,8 +121,7 @@ async function makeAgent(d, leader, b) {
   if (missing.length) return no(`Not yet. Still to do: ${missing.slice(0, 3).map(m => m.label).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}`, 'missing')
   const r = await d.admin('recruit_to_agent', { p_person: b.id, p_by: leader.id, p_cents: Number.isInteger(b.cents) ? b.cents : null })
   if (r.already) return yes({ ok: true, sent: null })
-  const sent = d.send ? await d.send(mailFor('agent', { name: r.name, team: r.team }, {}, { to: r.email, stop: r.stop, site: d.site, fn: d.fn, leader: r.leader, reply: await replyTo(d, r.person_id, leader.id) })).catch(() => false) : false
-  return yes({ ok: true, sent })
+  return yes({ ok: true, sent: await mailAgent(d, r, leader.id) })
 }
 
 export async function handle(d, b, ip) {
@@ -135,13 +137,14 @@ export async function handle(d, b, ip) {
     const t = String(b.t || '').trim().toLowerCase()
     if (action === 'again') {
       const m = TOKEN_RE.test(t) ? await d.admin('recruit_link_again', { p_raw: t }) : null
-      if (m && d.send) await d.send(mailFor('again', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, reply: await replyTo(d, m.person_id) })).catch(() => false)
+      if (m?.agent) await mailAgent(d, m)
+      else if (m && d.send) await d.send(mailFor('again', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, reply: await replyTo(d, m.person_id) })).catch(() => false)
       return yes({ ok: true })   // never says whether the link was anyone's
     }
     if (!TOKEN_RE.test(t)) return yes({ state: 'bad' })
     return yes(action === 'look' ? await d.admin('recruit_link_look', { p_raw: t }) : await enter(d, t))
   }
-  if (['send', 'copy', 'nudge', 'leader_file', 'agent_look', 'agent'].includes(action)) {
+  if (['send', 'copy', 'nudge', 'leader_file', 'agent_look', 'agent', 'agent_mail'].includes(action)) {
     const leader = await d.user()
     if (!leader) return no('Sign in again', null, 401)
     if (!UUID_RE.test(b.id || '')) return no('That person is gone')
@@ -149,6 +152,7 @@ export async function handle(d, b, ip) {
     if (action === 'agent_look') return yes(await agentLook(leader, b.id))
     if (action === 'agent') return await makeAgent(d, leader, b)
     if (await d.over('recruit-path-send', leader.id, 60, 3600)) return no('That’s a lot of emails. Wait a few minutes.', 'limit')
+    if (action === 'agent_mail') return yes({ ok: true, sent: await mailAgent(d, await d.admin('recruit_agent_mail', { p_person: b.id, p_by: leader.id }), leader.id) })
     if (action === 'nudge') {
       const m = await leader.rpc('recruit_nudge', { p_id: b.id })
       const token = await d.admin('recruit_link_new', { p_person: m.person_id, p_how: 'mail', p_by: leader.id })

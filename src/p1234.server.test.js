@@ -145,7 +145,7 @@ const allDone = () => { // every step this person has, done
   return { ...p, done }
 }
 const ask = (over = {}) => ({ person_id: ID, me: allDone(), rules: {}, account: true, npn: true, dialer: null, ...over })
-const switcher = (look, made = { ok: true, person_id: ID, name: 'Marcus Reed', email: 'm@example.com', stop: ID, leader: 'Nate', team: 'Saint Imperial Group' }) => {
+const switcher = (look, made = { ok: true, person_id: ID, name: 'Marcus Reed', email: 'm@example.com', stop: ID, leader: 'Nate', team: 'Saint Imperial Group', link: T, pass: false, agent: true }) => {
   const asked = [], d = deps({ answer: fn => (fn === 'recruit_reply' ? 'nate@example.com' : made), user: { id: 'l', rpc: async (fn, a) => { asked.push([fn, a]); return look } } })
   return Object.assign(d, { asked })
 }
@@ -160,7 +160,7 @@ test('ready: the exact price they said yes to goes to the database, and the new 
   assert.deepEqual((await handle(d, { action: 'agent_look', id: ID }, 'ip')).body, { missing: [], dialer: { cents: 10900, mine: true } })
   assert.deepEqual((await handle(d, { action: 'agent', id: ID, on: true, cents: 10900 }, 'ip')).body, { ok: true, sent: true })
   assert.deepEqual(d.calls.find(c => c[0] === 'recruit_to_agent')[1], { p_person: ID, p_by: 'l', p_cents: 10900 })
-  const m = d.mails[0]; assert.equal(m.to, 'm@example.com'); assert.equal(m.reply, 'nate@example.com'); assert.match(m.text, /\/login/); assert.doesNotMatch(m.text + m.html, /path#|Stop reminders/); assert.deepEqual(m.headers, {})
+  const m = d.mails[0]; assert.equal(m.to, 'm@example.com'); assert.equal(m.reply, 'nate@example.com'); assert.ok(m.text.includes(`/path#${T}`)); assert.match(m.text, /signs you in and asks you to pick a password/); assert.doesNotMatch(m.text + m.html, /\/login|Forgot|Stop reminders/); assert.deepEqual(m.headers, {})
   for (const cents of ['10900', 1.5, null, undefined]) { const x = switcher(ask()); await handle(x, { action: 'agent', id: ID, on: true, cents }, 'ip'); assert.equal(x.calls.find(c => c[0] === 'recruit_to_agent')[1].p_cents, null) }
 })
 test('tapped twice sends nothing twice; back emails nobody; only a clear yes or no does anything', async () => {
@@ -168,4 +168,14 @@ test('tapped twice sends nothing twice; back emails nobody; only a clear yes or 
   const b = switcher(ask(), { ok: true }); await handle(b, { action: 'agent', id: ID, on: false }, 'ip'); assert.deepEqual(names(b), ['recruit_from_agent']); assert.equal(b.mails.length, 0)
   const w = switcher(ask()); await handle(w, { action: 'agent', id: ID, on: 'yes' }, 'ip'); assert.deepEqual(names(w), [])
   for (const action of ['agent', 'agent_look']) assert.equal((await handle(deps(), { action, id: ID, on: true }, 'ip')).status, 401)
+})
+test('the new agent’s link: signs them in on their own account, a spent one emails the right kind, and only a leader can resend it', async () => {
+  const D = (answer, user) => deps({ answer, user })
+  const a = D(fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id: 'u1', agent: true, email: 'm@example.com' } : null)); a.account = { code: async e => `code for ${e}`, email: async () => { throw new Error('looked up') }, setEmail: async () => { throw new Error('moved') }, create: async () => { throw new Error('made one') } }
+  assert.deepEqual((await handle(a, { action: 'enter', t: T }, 'ip')).body, { state: 'in', code: 'code for m@example.com' })
+  const r = { agent: true, person_id: ID, name: 'Marcus Reed', email: 'm@example.com', stop: ID, leader: 'Nate', team: 'Saint Imperial Group', link: T, pass: true }
+  const b = D(fn => (fn === 'recruit_link_again' ? r : null)); assert.deepEqual((await handle(b, { action: 'again', t: T }, 'ip')).body, { ok: true }); assert.equal(b.mails[0].subject, 'You’re in'); assert.match(b.mails[0].text, /After that, use your password/)
+  const c = D(fn => (fn === 'recruit_agent_mail' ? { ...r, pass: false } : null), { id: 'l', rpc: async () => null }), x = await handle(c, { action: 'agent_mail', id: ID }, 'ip')
+  assert.deepEqual(x.body, { ok: true, sent: true }); assert.ok(!JSON.stringify(x.body).includes(T), 'the leader never sees the link'); assert.equal(c.mails.length, 1)
+  assert.equal((await handle(D(() => null), { action: 'agent_mail', id: ID }, 'ip')).status, 401)
 })

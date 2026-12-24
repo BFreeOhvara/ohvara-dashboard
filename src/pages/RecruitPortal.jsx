@@ -43,12 +43,16 @@ const SignedOut = ({ agent }) => { const nav = useNavigate(); return agent
 
 // They became an agent: hello once, then a read-only copy of the seven steps. Anyone else who is an agent is sent to their own portal.
 function OldPath({ name }) {
-  const [got, setGot] = useState(null), [api] = useState(() => myOldPath(supabase)), nav = useNavigate(), note = useNote(), { tab } = useParams()
+  const [busy, setBusy] = useState(false), [got, setGot] = useState(null), [api] = useState(() => myOldPath(supabase)), nav = useNavigate(), note = useNote(), { tab } = useParams()
   useEffect(() => { let on = true; api.home().then(d => on && setGot({ d }), () => on && setGot({})); return () => { on = false } }, [api])
   if (!got) return <LogoWait size="page" />
   if (!got.d || got.d.me?.out) return <SignedOut agent />
   const p = portalOf(got.d)
-  return <YoureIn name={name} team={p.me.team} p={p} steps={tab === 'steps'} onHome={() => nav('/')} onSteps={() => nav('/recruit/steps')}
+  const home = async pass => {
+    if (pass) { setBusy(true); try { await myPortal(supabase).password(pass) } catch (e) { note.bad(e.message); setBusy(false); return } }
+    nav('/')
+  }
+  return <YoureIn name={name} team={p.me.team} p={p} steps={tab === 'steps'} ask={got.d.ask} busy={busy} onHome={home} onSteps={() => nav('/recruit/steps')}
     onFile={async id => { try { window.location.assign(await api.openFile(id)) } catch (e) { note.bad(e.message) } }} />
 }
 
