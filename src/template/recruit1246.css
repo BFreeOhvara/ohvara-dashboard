@@ -125,7 +125,7 @@
 .r46-gate ul { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 18px; } .r46-gate li { display: flex; gap: 14px; font-size: 15px; line-height: 1.4; color: var(--ov-mid); } .r46-gate li b { display: block; font-size: 16px; color: var(--ov-hi); } .r46-gate li svg { flex: none; margin-top: 2px; color: var(--ov-hi); }
 .r46-gate .tp-primary { width: 100%; min-height: 56px; margin-top: 32px; justify-content: center; font-size: 17px; }
 
-.r46-gate .tp-primary + .r46-soft { width: 100%; min-height: 50px; margin-top: 10px; justify-content: center; }
+.r46-gate :is(.tp-primary, .r46-pick-pass) + .r46-soft { width: 100%; min-height: 50px; margin-top: 10px; justify-content: center; }
 .r46-gate .r46-back { width: 100%; margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; } .r46-back li { display: grid; gap: 6px; } .r46-back b, .r46-backfiles b { font-size: 16px; color: var(--ov-hi); } .r46-back small { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ov-mid); } .r46-back small svg { flex: none; color: var(--ov-hi); }
 .r46-backfiles { width: 100%; margin-top: 22px; display: grid; justify-items: start; gap: 8px; } .r46-backfiles button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 
