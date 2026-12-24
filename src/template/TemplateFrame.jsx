@@ -22,7 +22,7 @@ import { useTrackerAsks } from './useTrackerAsks1233'
 import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
-import { Drawer, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
+import { Drawer, Empty, Field, PillTabs, Seg, useAccount, useNote, initials } from './kit'
 import { useTeamTab } from './useTeamPage'
 import { AthenaButton, AthenaHost } from './Athena1224' // P1224
 import Athena1235, { Owl35 } from './Athena1235'
@@ -122,6 +122,7 @@ export function BookCall({ open, onClose }) {
   const { bookCall, bookFulfillmentCall } = useSampleActions()
   const real = useDataSource() === 'real'
   const { serve } = useProducts()
+  const status = useDataStatus()
   const note = useNote()
   // P1107: only people a call makes sense for: clients, and leads on Follow up (a booked lead already has its time, a
   // no-show is Ohvara's to rebook, a lead our team is calling isn't the agent's yet, Sold / Not interested are final).
@@ -141,6 +142,7 @@ export function BookCall({ open, onClose }) {
   const forFul = kind !== 'appt'
   const list = forFul ? people.filter(p => p.kind === 'client' || p.ref === ref) : people
   // A name typed in (not on the list) has no city or state yet: the booker picks the zone.
+  // P1247: a new agent has no clients and no Follow up leads, so `who` can be nobody: read it with who?. here.
   const who = list.find(p => p.ref === ref) || (forFul && ref ? { ref, kind: 'client', who: ref, state: '', city: '' } : list[0])
   const myTz = settings.timeZone || AGENT_TZ
   const zone = useClientZone(who?.state, who?.city)
@@ -149,7 +151,7 @@ export function BookCall({ open, onClose }) {
   const pick = slots.find(s => s.clock === time && s.open)
   const keep = useKeep(open)
   if (!keep) return null
-  const ready = forFul ? callTimeReady(ct) && (kind !== 'cancellation' || oldCarrier.trim()) : !!pick
+  const ready = !!who && (forFul ? callTimeReady(ct) && (kind !== 'cancellation' || oldCarrier.trim()) : !!pick)
   const save = async () => {
     if (!forFul) {
       const day = DAYS.find(d => d[1] === date)[0]
@@ -184,15 +186,16 @@ export function BookCall({ open, onClose }) {
       <div className="tp-field"><span>What call</span>
         <Seg label="What call" role="radiogroup" className="fx-callkinds" value={kind} onChange={k => { setKind(k); setRef('') }} options={kinds} />
       </div>
-      <Field label="Who"><Select label="Who" value={who.ref} onChange={setRef} search={forFul || undefined} allowCustom={forFul}
-        options={list.map(p => ({ value: p.ref, label: p.who, sub: p.kind === 'lead' ? 'Lead' : 'Client' }))} /></Field>
-      {!forFul && (
+      {!forFul && !who && !status.loading && !status.error && <Empty title="Nobody to book yet" sub="Your clients and the leads you're following up with show here." />}
+      {(forFul || who) && <Field label="Who"><Select label="Who" value={who?.ref} onChange={setRef} search={forFul || undefined} allowCustom={forFul}
+        placeholder={list.length ? undefined : 'Type their name'} options={list.map(p => ({ value: p.ref, label: p.who, sub: p.kind === 'lead' ? 'Lead' : 'Client' }))} /></Field>}
+      {!forFul && who && (
         <SlotPick days={DAYS} day={date} onDay={setDate} slots={slots} value={time} onPick={setTime} zone={zone} place={place} viewerTz={myTz}
           hint="Inside your hours, 9:00 AM to 6:00 PM. Greyed-out times are within 30 minutes of another appointment." />
       )}
       {kind === 'cancellation' && <Field label="Carrier they're leaving" hint="Its open hours set the times. Pick one or type it."><CarrierSelect label="Carrier they're leaving" value={oldCarrier} onChange={setOldCarrier} by="agent" /></Field>}
       {kind === 'service' && <Field label="What it's about"><Select label="What it's about" value={what} onChange={setWhat} options={SERVICE_WHAT} /></Field>}
-      {forFul && <CallTime kind={kind} value={ct} onChange={setCt} state={who.state} city={who.city} oldCarrier={oldCarrier} viewerTz={myTz} />}
+      {forFul && <CallTime kind={kind} value={ct} onChange={setCt} state={who?.state || ''} city={who?.city || ''} oldCarrier={oldCarrier} viewerTz={myTz} />}
     </Drawer>
   )
 }
@@ -212,9 +215,12 @@ export function AddNote({ open, onClose }) {
   const save = () => { clientAction(c.id, `Note: ${text.trim()}`); note(`Note added to ${c.client_first_name} ${c.client_last_name}`); setText(''); onClose() }
   return (
     <Drawer open={open} center onClose={onClose} title="Add a note to a client" sub="Only you and the team see it."
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={!text.trim()} onClick={save}><StickyNote size={16} />Save note</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
-      <Field label="Client"><Select label="Client" value={c?.id} onChange={setRef} options={clients.map(x => ({ value: x.id, label: `${x.client_first_name} ${x.client_last_name}` }))} /></Field>
-      <Field label="Note"><textarea className="tp-input fx-ta" rows={4} placeholder="What should the team know?" value={text} onChange={e => setText(e.target.value)} /></Field>
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={!c || !text.trim()} onClick={save}><StickyNote size={16} />Save note</button><button type="button" className="tp-btn ov-ghost" onClick={onClose}>Cancel</button></>}>
+      {/* P1247: no clients yet = nobody to write about (Save crashed on it). */}
+      {!c ? <Empty title="No clients yet" sub="Once you have a client, you can add notes about them here." /> : <>
+        <Field label="Client"><Select label="Client" value={c.id} onChange={setRef} options={clients.map(x => ({ value: x.id, label: `${x.client_first_name} ${x.client_last_name}` }))} /></Field>
+        <Field label="Note"><textarea className="tp-input fx-ta" rows={4} placeholder="What should the team know?" value={text} onChange={e => setText(e.target.value)} /></Field>
+      </>}
     </Drawer>
   )
 }
