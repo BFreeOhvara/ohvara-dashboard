@@ -217,6 +217,7 @@ export default function Login() {
     const invite = pendingInviteToken()
     if (invite) { navigate(`/join?t=${encodeURIComponent(invite)}`, { replace: true }); return }
     if (needsTerms(profile)) return
+    if (profile.role === 'recruit') { navigate('/recruit', { replace: true }); return }
     if (profile.role === 'admin')            navigate('/admin',               { replace: true })
     else if (profile.role === 'agent') {
       try { sessionStorage.removeItem(LIMIT_KEYS.back) } catch { /* storage blocked */ }

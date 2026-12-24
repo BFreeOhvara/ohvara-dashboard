@@ -8,7 +8,7 @@ import { STATE_OPTIONS, timeOptions } from './selectOptions'
 import { dayList } from './days1244.js'
 import { ago } from '../lib/team1120'
 import { dayDate } from '../lib/tracker1223.js'
-import { CHAPTERS, RECORDINGS, bringList, chaptersDone, dayTime, firstName, signOffSessions } from '../lib/path1234.js'
+import { CHAPTERS, RECORDINGS, agreeWords, bringList, chaptersDone, dayTime, firstName, signOffSessions } from '../lib/path1234.js'
 import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, todayWords, twoWeeks } from '../lib/plan1246.js'
 import { filledBy, useRecruit } from './recruitCtx1246.js'
 import './recruit1246.css'
@@ -109,8 +109,8 @@ function Ask({ item, onClose }) {
   const isNpn = item?.key === 'npn_issued', sessions = item?.session ? signOffSessions() : null
   const ok = isNpn ? /^\d{5,10}$/.test(npn) : item?.date ? !!day && !!time : true
   const send = async () => {
-    if (file) c.addFile(item.up, file)
-    await c.save(isNpn ? { done: item.key, info: { npn } } : { done: item.key, ...(item.date ? { date: `${day}T${time}` } : null) }, 'Saved'); onClose()
+    if (file && await c.addFile(item.up, file) === false) return
+    if (await c.save(isNpn ? { done: item.key, info: { npn } } : { done: item.key, ...(item.date ? { date: `${day}T${time}` } : null) }, 'Saved') !== false) onClose()
   }
   return <Sheet open={!!item} onClose={onClose} title={isNpn ? 'What’s your NPN?' : sessions ? 'Which session?' : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
     footer={<button type="button" className="tp-primary fx-accent" disabled={!ok} onClick={send}>Save</button>}>
@@ -118,7 +118,7 @@ function Ask({ item, onClose }) {
       {isNpn && <Field label="NPN"><input className="tp-input" inputMode="numeric" maxLength={10} value={npn} onChange={e => setNpn(e.target.value.replace(/\D/g, ''))} /></Field>}
       {item?.date && (sessions ? <Select label="Session" placeholder="Pick one" value={day && `${day}T${time}`} search={false} options={sessions} onChange={v => { const [d, h] = v.split('T'); setDay(d); setTime(h) }} />
         : <div className="r46-two"><Select label="Day" placeholder="Day" value={day} options={dayList(true)} search={false} onChange={setDay} /><Select label="Time" placeholder="Time" value={time} options={timeOptions(7, 20)} search={false} onChange={setTime} /></div>)}
-      {item?.up && <AddFile kind={item.up} name={file?.name} onPick={setFile} />}
+      {item?.up && c.addFile && <AddFile kind={item.up} name={file?.name} onPick={setFile} />}
     </div>
   </Sheet>
 }
@@ -148,7 +148,7 @@ export function Group({ g, onNext, next }) {
     <h2>{g.ask}</h2>{g.sub && <p className="r46-q">{g.sub}</p>}
     {g.f && <div className="r46-fields">{g.f.map(([k, label, auto]) => <Saved key={k} k={k} label={label} auto={auto} />)}</div>}
     {g.key === 'share' && <Share />}
-    {g.key === 'files' && <><ul className="r46-files">{me.files.map(f => <li key={f.id}><FileText size={18} aria-hidden="true" /><span><b>{f.kind}</b><small>Added {dayDate(f.at)}</small></span></li>)}</ul><AddFile kind="file" onPick={f => c.addFile('Other', f)} /><p className="r46-q">Never a photo of your license or your ID.</p></>}
+    {g.key === 'files' && <><ul className="r46-files">{me.files.map(f => <li key={f.id}><FileText size={18} aria-hidden="true" /><span><b>{f.kind}</b><small>Added {dayDate(f.at)}</small></span>{c.openFile && <button type="button" className="r46-mini" onClick={() => c.openFile(f)}>Open</button>}</li>)}</ul>{c.addFile ? <AddFile kind="file" onPick={f => c.addFile('Other', f)} /> : <Theirs what="add files" />}<p className="r46-q">Never a photo of your license or your ID.</p></>}
     {g.key === 'remind' && <div className="r46-remind"><p>One email at 7 PM, only on days you haven’t checked in.</p><button type="button" className="tp-btn ov-ghost" onClick={() => c.save({ reminders: me.reminders === false }, me.reminders === false ? 'Reminders are on' : 'Reminders are off')}>{me.reminders === false ? 'Turn them on' : 'Turn them off'}</button></div>}
     {next && <button type="button" className="tp-primary fx-accent r46-next" onClick={onNext}>Next: {next.label.toLowerCase()}</button>}
     {g.f && <p className="r46-q">{by ? `Saves as you type. ${firstName(me.name)} sees that you filled it in.` : 'Saves as you go.'}</p>}
@@ -158,25 +158,27 @@ function Saved({ k, label, auto }) {
   const c = useRecruit(), have = c.me.info[k] || ''
   const [v, setV] = useState(have), [ok, setOk] = useState(false), t = useRef(0)
   useEffect(() => () => clearTimeout(t.current), [])
-  const keep = x => { if (x === have) return; c.save({ info: { [k]: x } }); setOk(true); clearTimeout(t.current); t.current = setTimeout(() => setOk(false), 1800) }
+  const covered = (c.me.covered || []).includes(k) // a leader is looking, and it isn't shared yet
+  const keep = async x => { if (x === have || await c.save({ info: { [k]: x } }) === false) return; setOk(true); clearTimeout(t.current); t.current = setTimeout(() => setOk(false), 1800) }
   const who = c.me.info_by?.[k]
   const hint = ok ? <span className="r46-ok"><Check size={13} aria-hidden="true" />Saved</span> : who ? filledBy(who) : null
+  if (covered) return <div className="tp-field" data-covered={k}><span>{label}</span><p className="r46-theirs"><Lock size={15} aria-hidden="true" />Filled in. You see it once {firstName(c.me.name)} shares it.</p></div>
   if (k === 'state') return <div className="tp-field"><span>{label}</span><Select label={label} placeholder="Pick your state" value={STATE_OPTIONS.find(s => s.label === have)?.value || ''} options={STATE_OPTIONS} onChange={x => keep(STATE_OPTIONS.find(s => s.value === x).label)} />{hint && <small>{hint}</small>}</div>
   return <Field label={label} hint={hint}><input className="tp-input" value={v} maxLength={160} autoComplete={c.by ? 'off' : auto} inputMode={k === 'phone' ? 'tel' : ['zip', 'npn'].includes(k) ? 'numeric' : undefined} type={k === 'email' ? 'email' : 'text'} onChange={e => setV(e.target.value)} onBlur={() => keep(v.trim())} data-f={k} /></Field>
 }
 function Share() {
   const { me, by, save } = useRecruit()
   return <div className="r46-share"><ul><li><b>Your leaders</b> at {me.team}, to help you</li><li><b>Eterna</b>, to set up your carrier contracts</li><li><b>VTR</b>, our bigger team, to register you</li></ul>
-    {me.agreed_at ? <p className="r46-ok"><Check size={15} aria-hidden="true" />{by ? `${firstName(me.name)} said yes` : 'You said yes'} {dayDate(me.agreed_at)}</p> : by ? <Theirs what="say yes to this" /> : <button type="button" className="tp-primary fx-accent" onClick={() => save({ agree: true }, 'Thanks. You’re set.')} data-agree>Yes, share my info with them</button>}
+    {me.agreed_at ? <p className="r46-ok"><Check size={15} aria-hidden="true" />{by ? `${firstName(me.name)} said yes` : 'You said yes'} {dayDate(me.agreed_at)}</p> : by ? <Theirs what="say yes to this" /> : <button type="button" className="tp-primary fx-accent" onClick={() => save({ agree: true, words: agreeWords(me.team) }, 'Thanks. You’re set.')} data-agree>Yes, share my info with them</button>}
     <p className="r46-never"><Lock size={16} aria-hidden="true" /><span>We never ask for your Social Security number, birth date, bank details or passwords. If someone does, tell {me.leader}.</span></p></div>
 }
 
 // ── Pieces both builds place where they want ───────────────────────────────────────────────────────────────────────
 export function HelpSheet({ open, onClose }) {
-  const { me, by, note } = useRecruit(), [why, setWhy] = useState(''), [more, setMore] = useState('')
+  const { me, by, save } = useRecruit(), [why, setWhy] = useState(''), [more, setMore] = useState('')
   const done = () => { onClose(); setWhy(''); setMore('') }
   return <Sheet open={open} onClose={done} title="What’s in the way?" sub={by ? 'This is what your recruit taps when they’re stuck.' : `${me.leader} gets this right away.`}
-    footer={<button type="button" className="tp-primary fx-accent" disabled={!!by || !why || (why === 'Something else' && !more.trim())} onClick={() => { note(`Sent to ${me.leader}`); done() }}>Send it</button>}>
+    footer={<button type="button" className="tp-primary fx-accent" disabled={!!by || !why || (why === 'Something else' && !more.trim())} onClick={async () => { if (await save({ stuck: [why === 'Something else' ? '' : why, more.trim()].filter(Boolean).join(': ') }, `Sent to ${me.leader}`) !== false) done() }} data-help-send>Send it</button>}>
     <div className="r46-why" role="radiogroup" aria-label="What’s in the way">{HELP.map(h => <button key={h} type="button" role="radio" aria-checked={why === h} onClick={() => setWhy(h)}>{h}</button>)}</div>
     <Field label={why === 'Something else' ? 'Tell us in your words' : 'Anything to add? (optional)'}><textarea className="tp-input" rows={2} maxLength={400} value={more} onChange={e => setMore(e.target.value)} /></Field>
   </Sheet>
@@ -184,7 +186,7 @@ export function HelpSheet({ open, onClose }) {
 export function LeaderCard({ children }) {
   const { me, help } = useRecruit()
   return <><div className="r46-leader"><Avatar name={me.leader} /><span><b>{me.leader}</b><small>Your leader</small></span>
-    <a className="r46-ic" href={`tel:${me.leader_phone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${me.leader}`}><Phone size={17} /></a></div>{children}
+    {me.leader_phone && <a className="r46-ic" href={`tel:${me.leader_phone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${me.leader}`}><Phone size={17} /></a>}</div>{children}
     <button type="button" className="r46-help" onClick={help} data-help>I need help</button></>
 }
 export function Days() {
@@ -196,5 +198,6 @@ export function Line({ onPick, on }) {
   const { t } = useRecruit()
   return <ol className="r46-stages">{t.view.stages.map((s, n) => <li key={s.key} className={`is-${s.state}${on === s.key ? ' is-on' : ''}`}><button type="button" onClick={() => onPick(s.key)} aria-label={`${s.label}, ${s.state === 'now' ? 'you’re here' : s.state}`} data-stage={s.key}><i>{s.state === 'done' ? <Check size={16} aria-hidden="true" /> : n + 1}</i><span>{s.label}</span></button></li>)}</ol>
 }
-export const News = () => <ul className="r46-news">{useRecruit().news.map(n => <li key={n.id}><b>{n.title}</b><p>{n.body}</p><small>{firstName(n.by)}, {ago(n.at).toLowerCase()}</small></li>)}</ul>
+export const News = () => useRecruit().news.length === 0 ? <p className="r46-q">Nothing new. Posts from your leaders show up here.</p> : <NewsList />
+const NewsList = () => <ul className="r46-news">{useRecruit().news.map(n => <li key={n.id}><b>{n.title}</b><p>{n.body}</p><small>{firstName(n.by)}, {ago(n.at).toLowerCase()}</small></li>)}</ul>
 export const Board = () => <ol className="r46-board">{useRecruit().board.map(r => <li key={r.id} className={r.me ? 'is-me' : ''}><em>{r.place}</em><b>{r.me ? 'You' : r.name}</b><span aria-hidden="true">{Array.from({ length: CHAPTERS }, (_, i) => <i key={i} className={i < r.done ? 'is-done' : ''} />)}</span><small>{r.done === CHAPTERS ? 'All 12 done' : `${r.done} done`}</small></li>)}</ol>

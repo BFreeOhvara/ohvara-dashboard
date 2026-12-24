@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, LogOut, Moon, Sun } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, Lock, LogOut, Moon, Sun } from 'lucide-react'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { useTheme } from '../hooks/useTheme'
 import { avatarHue } from './avatarHue'
-import { PillTabs, initials, useNote } from './kit'
+import { PillTabs, initials } from './kit'
 import { CountUp, RollTitle, useExit, wig } from './motion'
 import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
 import { planDay, planRules, streakOf } from '../lib/plan1246.js'
@@ -29,7 +29,7 @@ export default function Recruit() {
       <div className="tp-col fx-col">
         <div className="tp-head fx-head"><RollTitle key={tab} lines={TABS.find(([k]) => k === tab)[1]} />{tab === 'today' && <Kpis />}</div>
         <main className="tp-main fx-main" key={tab}>{tab === 'today' ? <Today /> : tab === 'steps' ? <Steps /> : tab === 'info' ? <Info /> : <Team />}
-          <p className="tp-foot">Sample info. Changes reset when you reload.</p></main>
+          {c.sample && <p className="tp-foot">Sample info. Changes reset when you reload.</p>}</main>
       </div>
       <HelpSheet open={c.helping} onClose={() => c.setHelping(false)} />
     </div>
@@ -40,12 +40,13 @@ export function LeadBar() {
   return <div className="r46-bar" role="status" data-lead-bar><Eye size={17} aria-hidden="true" /><p><b>You’re in {f}’s portal.</b> <span>This is exactly what {f} sees. Anything you fill in says it was you.</span></p><button type="button" onClick={c.leave}>Close</button></div>
 }
 function Menu({ open, onClose }) {
-  const { me } = useRecruit(), note = useNote(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
+  const { me, by, signOut, addPassword } = useRecruit(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
   if (!shown) return null
   return <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation"><button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
     <section className="fx-menu" role="dialog" aria-label="Your account"><header className="fx-menu-h"><span className={`fx-av av-${avatarHue(me.name)}`}>{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header>
       <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button><i className="fx-mline" />
-      <button type="button" className="fx-mrow is-danger" onClick={() => note('Sign out works once you sign in for real')}><LogOut size={17} /><b className="tp-grow">Sign out</b></button></section></div>
+      {!by && addPassword && <button type="button" className="fx-mrow" onClick={() => { onClose(); addPassword() }} data-add-password><Lock size={17} /><b className="tp-grow">Add a password</b></button>}
+      {!by && <button type="button" className="fx-mrow is-danger" onClick={signOut} data-sign-out><LogOut size={17} /><b className="tp-grow">Sign out</b></button>}</section></div>
 }
 function Kpis() {
   const { me, rules, t } = useRecruit(), day = planDay(me), r = planRules(rules, me), run = streakOf(me)
@@ -84,20 +85,22 @@ function Team() {
     <Tile title="Who’s furthest" sub={`Everyone in the course at ${me.team}`} i={2}><Board /></Tile></div>
 }
 
-// The first time: one hello, one button.
-export function Hello() {
-  const { me, save } = useRecruit()
-  return <div className="tp fx r46-gate" data-hello><div className="tp-sky" aria-hidden="true"><i /><i /><i /></div><section className="fx-tile">
-    <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" />
-    <h1>Welcome, {firstName(me.name)}</h1><p>{me.leader} set this up for you. It takes you from today to your first call at {me.team}.</p>
-    <ul><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span><b>Two weeks to your test</b>About a chapter a day, at your own time.</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(me.leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
-    <button type="button" className="tp-primary fx-accent" onClick={() => save({ hello: true })}>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></section></div>
+// ── Before the portal: every screen a link can open to ─────────────────────────────────────────────────────────────
+export function Gate({ kind, title, text, children }) {
+  return <div className="tp fx r46-gate" data-gate={kind}><div className="tp-sky" aria-hidden="true"><i /><i /><i /></div><section className="fx-tile">
+    <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" /><h1>{title}</h1>{text && <p>{text}</p>}{children}</section></div>
 }
+// The first time: one hello, one button.
+export function Welcome({ first, leader, team, busy, onGo }) {
+  return <Gate kind="hello" title={`Welcome, ${first}`} text={`${leader} set this up for you. It takes you from today to your first call at ${team}.`}>
+    <ul data-hello><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span><b>Two weeks to your test</b>About a chapter a day, at your own time.</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
+    <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onGo} data-lets-start>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></Gate>
+}
+export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} onGo={() => save({ hello: true })} /> }
 // An old, used or replaced link. It never says whose it was.
-export function OldLink() {
-  const [sent, setSent] = useState(false)
-  return <div className="tp fx r46-gate" data-old-link><div className="tp-sky" aria-hidden="true"><i /><i /><i /></div><section className="fx-tile">
-    <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" />
-    <h1>{sent ? 'Check your email' : 'This link has run out'}</h1><p>{sent ? 'If that link was yours, a new one is on its way. Nothing you did is lost.' : 'We can email a new one to the address we have for you.'}</p>
-    {!sent && <button type="button" className="tp-primary fx-accent" onClick={() => setSent(true)}>Send me a new link</button>}</section></div>
+export function OldLink({ onAgain }) {
+  const [sent, setSent] = useState(false), [busy, setBusy] = useState(false)
+  const again = async () => { setBusy(true); try { await onAgain?.(); setSent(true) } catch { /* the page said why */ } setBusy(false) }
+  return <Gate kind="old" title={sent ? 'Check your email' : 'This link has run out'} text={sent ? 'If that link was yours, a new one is on its way. Nothing you did is lost.' : 'We can email a new one to the address we have for you.'}>
+    {!sent && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={again} data-old-link>Send me a new link</button>}</Gate>
 }

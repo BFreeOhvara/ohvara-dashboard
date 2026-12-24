@@ -1225,6 +1225,7 @@ export async function handle(req: Request, admin: SupabaseClient): Promise<Respo
 
   const { data: me } = await admin.from('profiles').select(PROFILE_COLS).eq('id', user.id).single()
   if (!me) return json({ error: 'No profile' }, 403)
+  if (me.role === 'recruit') return json({ error: 'Not yours to open' }, 403) // P1246: a recruit never touches billing
 
   try {
     if (action === 'status') {

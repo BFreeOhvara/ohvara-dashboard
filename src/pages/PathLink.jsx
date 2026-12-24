@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 // The same styles, in the same order, as the portal's own frame (template/TemplateFrame.jsx).
 import '../template/template.css'
 import '../template/glass.css'
@@ -11,57 +12,66 @@ import '../template/p969.css'
 import '@fontsource/urbanist/500.css'
 import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
-import MyPath from '../template/MyPath1234'
-import { NoteProvider } from '../template/kit'
+import '../template/recruit1246.css'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../hooks/useAuth'
+import { linkApi, myPortal, readLink } from '../lib/recruitApi1246'
+import { firstName } from '../lib/path1234'
 import { LogoWait } from '../components/shared/Loader'
-import { COSTS, forState } from '../lib/path1234'
-import { pathApi, readLink } from '../lib/pathApi1234'
+import { NoteProvider, useNote } from '../template/kit'
+import { Gate, OldLink, Welcome } from '../template/Recruit1246'
 
-// P1234 — /path#<private link>: a recruit's own page. No login. saintimperialgroup.com/path hands over to here.
-// It shows only what my_path_view returns for that link (migration 369).
-const FN = `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/recruit-path`
-
-const Closed = ({ title, text, onRetry }) => (
-  <div className="p34 is-bye" data-path-closed><h1>{title}</h1><p>{text}</p>
-    {onRetry && <button type="button" className="p34-go" onClick={onRetry}>Try again</button>}</div>
-)
-export default function PathLink() {
-  const [hash, setHash] = useState(() => window.location.hash)
-  const link = useMemo(() => readLink(hash), [hash])
-  const api = useMemo(() => link && pathApi(link.t, { url: FN }), [link])
-  const [got, setGot] = useState(null) // { d } | { bad } | { err }
-  const load = useCallback(quiet => api?.view().then(d => setGot({ d }), e => setGot(g => (e.code === 'bad_link' ? { bad: e.message } : quiet && g?.d ? g : { err: e.message }))), [api])
-
+// P1246 — /path#<private link>: where the emails land (saintimperialgroup.com/path hands over to here). Opening it only looks;
+// the link is used up when they tap, so a mail scanner that opens every link can't spend it.
+export default function PathLink() { return <NoteProvider><Inside /></NoteProvider> }
+function Inside() {
+  const { profile, loading, signOut } = useAuth(), nav = useNavigate(), note = useNote()
+  const [hash, setHash] = useState(() => window.location.hash), [got, setGot] = useState(null), [busy, setBusy] = useState(false)
+  const link = useMemo(() => readLink(hash), [hash]), api = useMemo(() => linkApi(supabase), []), mine = profile?.role === 'recruit'
   useEffect(() => {
     const on = () => { setGot(null); setHash(window.location.hash) }
     window.addEventListener('hashchange', on)
     // a private page: not for search engines, and links out never say where they came from
     const tags = [['robots', 'noindex, nofollow'], ['referrer', 'no-referrer']].map(([name, content]) => Object.assign(document.head.appendChild(document.createElement('meta')), { name, content }))
-    const was = document.title; document.title = 'My path'
+    const was = document.title; document.title = 'My portal'
     return () => { window.removeEventListener('hashchange', on); tags.forEach(t => t.remove()); document.title = was }
   }, [])
-  // Another phone, or their leader, may have changed something: fresh whenever they come back to it.
-  useEffect(() => {
-    if (!api) return undefined
-    load()
-    const on = () => { if (document.visibilityState === 'visible') load(true) }
-    document.addEventListener('visibilitychange', on)
-    return () => document.removeEventListener('visibilitychange', on)
-  }, [api, load])
+  const look = useCallback(async () => {
+    if (!link?.t) return
+    try {
+      const r = await api.look(link.t)
+      if (mine) { // already signed in here: straight in, unless the link is somebody else's
+        const me = await myPortal(supabase).home().then(d => d.me, () => null)
+        if (me && (r.state !== 'good' || firstName(me.name) === r.first)) { nav('/recruit', { replace: true }); return }
+      }
+      setGot(r)
+    } catch (e) { setGot({ err: e.message }) }
+  }, [link, api, mine, nav])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the answer arrives later, from the server
+  useEffect(() => { if (!loading && !busy) look() }, [loading, look]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const keep = async p => { const d = await p; setGot({ d }) }
-  const d = got?.d
-  return (
-    <NoteProvider>
-      <main className="tp p34-page">
-        {!link || got?.bad ? <Closed title="This link doesn’t work" text="Open the newest email from us, or ask your leader for a new link." />
-          : got?.err ? <Closed title="We couldn’t open your page" text={got.err} onRetry={() => { setGot(null); load() }} />
-            : !d ? <LogoWait size="page" onRetry={() => load()} />
-              : <MyPath me={forState(d.me)} rules={d.rules} group={d.group} costs={COSTS} sheet={link.open === 'stop' ? 'stop' : null} api={{
-                save: c => keep(api.save(c)), addFile: (kind, f) => keep(api.addFile(kind, f)),
-                openFile: async f => { const { url } = await api.file(f.id); window.location.assign(url) },
-              }} />}
-      </main>
-    </NoteProvider>
-  )
+  const enter = async () => {
+    setBusy(true)
+    try {
+      if (!await api.enter(link.t)) { setGot({ state: 'old' }); setBusy(false); return }
+      if (got.hello) await myPortal(supabase).save({ hello: true }).catch(() => {}) // they just saw it
+      nav('/recruit', { replace: true })
+    } catch (e) { if (e.code === 'used') setGot({ state: 'old' }); note(e.message); setBusy(false) }
+  }
+  const go = <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={enter} data-open-mine>Open my portal</button>
+  if (link?.stop) return <Stop onStop={() => api.stop(link.stop)} />
+  if (!link) return <Gate kind="bad" title="This link doesn’t work" text="Open the newest email from your leader, or ask them for a new link." />
+  if (got?.err) return <Gate kind="err" title="We couldn’t open your portal" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); look() }}>Try again</button></Gate>
+  if (loading || !got) return <LogoWait size="page" onRetry={look} />
+  if (got.state !== 'good') return <OldLink onAgain={async () => { try { await api.again(link.t) } catch (e) { note(e.message); throw e } }} />
+  // A leader trying the link they copied: opening it would sign them out of their own portal.
+  if (profile && !mine) return <Gate kind="not-yours" title={`This is ${got.first}’s link`} text={`You’re signed in as ${profile.full_name}. Opening it here uses it up and signs you out, so send it to ${got.first} instead.`}>
+    <button type="button" className="tp-primary fx-accent" onClick={() => nav('/', { replace: true })}>Back to my portal</button><button type="button" className="r46-text" disabled={busy} onClick={async () => { setBusy(true); await signOut(); await enter() }}>Sign me out and open it</button></Gate>
+  if (got.hello) return <Welcome first={got.first} leader={got.leader} team={got.team} busy={busy} onGo={enter} />
+  return <Gate kind="back" title={`Hi ${got.first}`} text="Everything you did is where you left it.">{go}</Gate>
+}
+function Stop({ onStop }) {
+  const [done, setDone] = useState(false), note = useNote(), [busy, setBusy] = useState(false)
+  return <Gate kind="stop" title={done ? 'Reminders are off' : 'Stop reminder emails?'} text={done ? 'You can turn them back on in your portal, under My info.' : 'Your portal keeps working. We just won’t email you about it.'}>
+    {!done && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={async () => { setBusy(true); try { await onStop(); setDone(true) } catch (e) { note(e.message) } setBusy(false) }} data-stop-yes>Stop reminders</button>}</Gate>
 }

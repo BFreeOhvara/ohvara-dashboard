@@ -19,7 +19,7 @@ const walks = [false, true].flatMap(ph => [
   async () => { const p = await open('/team?agency=house&tab=agents&person=m1&marcus=ready', ph), w = ph ? 'phone' : 'desk'; await p.locator('[data-make]').click(); await p.locator('[data-make-yes]').click(); ok(`${w}: is an agent`, await has(p, /Marcus is an agent now/)); await p.getByRole('button', { name: /a recruit again/ }).click(); ok(`${w}: and back`, await has(p, /Marcus is ready/)) },
   async () => { const p = await open('/team?agency=house&tab=agents&person=m1&marcus=new', ph), w = ph ? 'phone' : 'desk'; await p.locator('[data-send]').click(); await p.getByRole('button', { name: 'Send', exact: true }).click(); ok(`${w}: sent words`, await has(p, /check Promotions or spam/))
     const q = await open('/team?agency=house&tab=agents&person=m1&marcus=almost', ph); ok(`${w}: missing 4 things, no button`, await has(q, /4 things left/) && await q.locator('[data-make]').count() === 0)
-    const r = await open('/team?agency=house&tab=agents&person=t2', ph); ok(`${w}: everyone else unchanged`, await has(r, /What Malik needs next/) && await r.locator('.l46').count() === 0) },
+    const r = await open('/team?agency=house&tab=agents&person=a6', ph); ok(`${w}: everyone else unchanged`, await has(r, /What Fay needs next/) && await r.locator('.l46').count() === 0) },
 ])
 await Promise.all(walks.map(f => f().catch(e => { bad++; console.log('BAD', e.message.split('\n').slice(0, 2).join(' ')) })))
 await b.close(); console.log(bad ? `${bad} BAD` : 'all good'); process.exitCode = bad ? 1 : 0

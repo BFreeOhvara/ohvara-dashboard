@@ -7,7 +7,6 @@
 // SITE_URL (optional): the site the link points at (default https://saintimperialgroup.com, which hands /path to the portal).
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, originOk } from './core.js'
-import { MAIL_FROM } from '../_shared/pathMails1234.js'
 import { overLimit } from '../_shared/rateHit.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 
@@ -41,7 +40,7 @@ Deno.serve(async req => {
   try {
     const r = await handle({
       admin: rpcOf(service),
-      leader: async () => {
+      user: async () => {
         const auth = req.headers.get('Authorization') ?? ''
         const db = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
         const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
@@ -50,10 +49,20 @@ Deno.serve(async req => {
       // deno-lint-ignore no-explicit-any
       send: RESEND && ADDR ? async (m: any) => {
         const x = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: `${MAIL_FROM} <${ADDR}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers }) })
+          body: JSON.stringify({ from: `${m.from} <${ADDR}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers }) })
         if (!x.ok) console.error('[recruit-path] resend', x.status)
         return x.ok
       } : null,
+      account: {
+        create: async (email: string) => {
+          const { data, error } = await service.auth.admin.createUser({ email, email_confirm: true, role: 'recruit', app_metadata: { role: 'recruit' } })
+          if (error) throw error; return data.user.id
+        },
+        email: async (id: string) => { const { data, error } = await service.auth.admin.getUserById(id); if (error) throw error; return (data.user.email ?? '').toLowerCase() },
+        setEmail: async (id: string, email: string) => { const { error } = await service.auth.admin.updateUserById(id, { email, email_confirm: true }); if (error) throw error },
+        // a one-time code for this email only; the browser trades it for the sign-in (auth.verifyOtp). No email goes out.
+        code: async (email: string) => { const { data, error } = await service.auth.admin.generateLink({ type: 'magiclink', email }); if (error) throw error; return data.properties.hashed_token },
+      },
       upload: async (path: string) => { const { data, error } = await FILES.createSignedUploadUrl(path); if (error) throw error; return { path, token: data.token, url: data.signedUrl } },
       sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
       over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),

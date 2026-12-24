@@ -44,6 +44,8 @@ export const newsApi = db => ({
       out = await rpc(db, 'team_news_save', { p_id: v.id || null, p: { title: v.title, body: v.body, goal: v.goal || '', prize: v.prize, end: v.end || '', picture: path || '', discord: v.discord === true } })
     } catch (e) { if (v.file) drop(db, path); throw e }
     if (v.had && v.had !== path) drop(db, v.had)
+    // P1246: recruits see a post only when the leader ticks it
+    if (v.recruits != null && (v.recruits || v.id) && (out?.id || v.id)) await rpc(db, 'recruit_news', { p_id: out?.id || v.id, p_on: v.recruits === true })
     return out
   },
   end: id => rpc(db, 'team_news_end', { p_id: id }),

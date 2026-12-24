@@ -1,12 +1,22 @@
 // P1246 — what every piece of the recruit portal reads: who it is, today's plan, and how to save.
 import { createContext, useContext } from 'react'
 import { dayDate } from '../lib/tracker1223.js'
-import { firstName } from '../lib/path1234.js'
+import { board, firstName, forState, pathView } from '../lib/path1234.js'
+import { todayOf } from '../lib/plan1246.js'
 
 export const Ctx = createContext(null)
 export const useRecruit = () => useContext(Ctx)
 export const TABS = [['today', 'Today'], ['steps', 'My steps'], ['info', 'My info'], ['team', 'My team']]
+export const COURSE_LINK = 'https://www.xcelsolutions.com/customer/account/login/' // until a leader sets their own in the Tracker's settings
 export const filledBy = who => (who ? `${firstName(who)} filled this in` : '')
+
+// What both the preview and the real portal hand to every piece, worked out from one person's row.
+export function portalOf({ me: raw, rules, group = [], news = [] }, by = null) {
+  const me = forState({ covered: [], ...raw, info: raw.info || {}, files: raw.files || [], dates: raw.dates || {}, done: raw.done || {} }), v = pathView(me, rules)
+  return { me, by, rules, course: rules?.path?.course_link || COURSE_LINK, t: todayOf(me, rules), where: v.step ? `Step ${v.step.n} of ${v.step.of} · ${v.step.label}` : 'All 7 steps', board: board([...group, me], me.id), news }
+}
+// Filled in: they can see it, or it's covered until its owner shares it.
+const has = (me, k) => !!me.info[k] || (me.covered || []).includes(k)
 
 // My info: a few questions at a time
 export const GROUPS = [
@@ -22,7 +32,7 @@ export const groupWord = (g, me) => {
   if (g.key === 'share') return me.agreed_at ? `Shared ${dayDate(me.agreed_at)}` : 'Not shared yet'
   if (g.key === 'files') return me.files.length ? `${me.files.length} ${me.files.length === 1 ? 'file' : 'files'}` : 'Nothing added yet'
   if (g.key === 'remind') return me.reminders === false ? 'Off' : 'On'
-  const have = g.f.filter(([k]) => me.info[k]).length
-  return have === g.f.length ? g.f.slice(0, 2).map(([k]) => me.info[k]).join(g.key === 'name' ? ' ' : ', ') : g.later && !have ? 'When you have it' : have ? `${g.f.length - have} to go` : 'Not filled in yet'
+  const have = g.f.filter(([k]) => has(me, k)).length
+  return have === g.f.length ? (me.covered || []).some(k => g.f.some(([x]) => x === k)) ? 'Filled in, not shared yet' : g.f.slice(0, 2).map(([k]) => me.info[k]).join(g.key === 'name' ? ' ' : ', ') : g.later && !have ? 'When you have it' : have ? `${g.f.length - have} to go` : 'Not filled in yet'
 }
-export const groupDone = (g, me) => (g.f ? g.f.every(([k]) => me.info[k]) : g.key === 'share' ? !!me.agreed_at : g.key === 'files' ? me.files.length > 0 : true)
+export const groupDone = (g, me) => (g.f ? g.f.every(([k]) => has(me, k)) : g.key === 'share' ? !!me.agreed_at : g.key === 'files' ? me.files.length > 0 : true)

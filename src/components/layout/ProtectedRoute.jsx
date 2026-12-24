@@ -14,6 +14,8 @@ export function ProtectedRoute({ children, allowedRoles }) {
   if (!session) return <Navigate to="/login" replace />
   // Prompt 720 — password done, two-step code not yet: Login shows the code step.
   if (mfaRequired) return <Navigate to="/login" replace />
+  // P1246: a recruit has one place, their own portal.
+  if (profile?.role === 'recruit') return <Navigate to="/recruit" replace />
   // P999: a first Google / Apple sign-in agrees to the terms on /login before anything opens.
   if (needsTerms(profile)) return <Navigate to="/login" replace />
   // P1024: an account with no name saved is asked for it once, before anything else opens.

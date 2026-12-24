@@ -25,7 +25,7 @@ export function SecretsProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   async function fetchCapabilities() {
-    if (!profile) { setLoading(false); return }
+    if (!profile || profile.role === 'recruit') { setLoading(false); return }
     try {
       // invoke() defaults to POST — capabilities live on the GET branch
       // (POST is the admin-only secret-write path and 403s for reps)

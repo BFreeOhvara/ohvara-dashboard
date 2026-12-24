@@ -327,7 +327,8 @@ begin
     raise exception 'They already sign in to Ohvara as an agent' using errcode = 'P0001', hint = 'agent'; end if;
   m := team_path_make(p_id, p_email, coalesce(p_replace, false));
   select * into w from team_path where person_id = p_id;
-  select id into taken from profiles where lower(email) = w.email and id is distinct from w.user_id and deleted_at is null limit 1;
+  select u.id into taken from profiles u where lower(u.email) = w.email and u.id is distinct from w.user_id and u.deleted_at is null
+     and not (u.role::text = 'recruit' and not exists (select 1 from team_path x where x.user_id = u.id)) limit 1;   -- a half-made one of theirs is picked up again
   if taken is not null then raise exception 'Someone already has an account with that email' using errcode = 'P0001', hint = 'email'; end if;
   moved := was.person_id is not null and was.email <> w.email;
   if moved or p_replace then
@@ -392,6 +393,65 @@ begin
   update profiles set full_name = (select name from team_people where id = p_person), is_test = (w.team_id is not distinct from test_team_id()) where id = p_user;
 end; $$;
 
+-- An account made for them a moment ago that never got tied to them (the server stopped halfway).
+create function public.recruit_unclaimed(p_person uuid) returns uuid language sql stable security definer set search_path = public as $$
+  select u.id from team_path w join profiles u on lower(u.email) = w.email and u.role::text = 'recruit' and u.deleted_at is null
+   where w.person_id = p_person and not exists (select 1 from team_path x where x.user_id = u.id) limit 1 $$;
+-- A leader taps Nudge: one email a day at most.
+create function public.recruit_nudge(p_id uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare w team_path := recruit_lead_row(p_id); who text := (select full_name from profiles where id = auth.uid());
+begin
+  if not w.reminders then raise exception 'They turned emails off. Call or text instead.' using errcode = 'P0001'; end if;
+  if (w.mails ->> 'nudge')::timestamptz > now() - interval '20 hours' then raise exception 'You already nudged them today' using errcode = 'P0001'; end if;
+  update team_path set mails = mails || jsonb_build_object('nudge', now()) where person_id = w.person_id;
+  perform team_people_say(w.person_id, auth.uid(), who, 'note', 'Sent a nudge');
+  return jsonb_build_object('person_id', w.person_id, 'email', w.email, 'stop', w.stop_code, 'leader', split_part(btrim(who), ' ', 1), 'me', my_path_me(w.person_id));
+end; $$;
+
+-- The reminders know about check-ins: who checked in today, their plan, and no key in the list (each email gets its own link).
+do $do$
+declare d text := pg_get_functiondef('public.my_path_mail_list(timestamptz)'::regprocedure);
+        a text := '''token'', w.token, '; b text := '''me'', my_path_me(w.person_id)';
+begin
+  if position('checkins' in d) > 0 then return; end if;
+  if position(a in d) = 0 or position(b in d) = 0 then raise exception 'P1246: my_path_mail_list changed since this was written'; end if;
+  execute replace(replace(d, a, ''), b, '''me'', my_path_me(w.person_id) || jsonb_build_object(''pace'', w.pace, ''checkins'', coalesce((select jsonb_agg(jsonb_build_object(''on'', c.on_day, ''said'', c.said) order by c.on_day) from recruit_checkins c where c.person_id = w.person_id), ''[]''::jsonb))');
+  d := pg_get_functiondef('public.my_path_quiet(timestamptz)'::regprocedure); a := 'coalesce((w.course ->> ''at'')::timestamptz, w.opened_at) last_';
+  if position(a in d) = 0 then raise exception 'P1246: my_path_quiet changed since this was written'; end if;
+  execute replace(d, a, 'greatest(coalesce((w.course ->> ''at'')::timestamptz, w.opened_at), (select max(c.at) from recruit_checkins c where c.person_id = w.person_id)) last_');
+end $do$;
+
+-- The leader's list: the same pieces the portal draws from, so both count the same steps. No key in it any more.
+create or replace function public.team_paths_json(p_team uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(p.id, jsonb_build_object(
+      'st', a.state, 'path', coalesce(a.path, case when p.npn is not null and not p.dates ? 'course_start' then 'licensed' end), 'past_carriers', coalesce(w.info ->> 'past', '') <> '',
+      'course', w.course, 'said', team_path_said(w.said, p), 'agreed_at', w.agreed_at, 'info', case when w.agreed_at is not null then w.info end,
+      'path_link', case when w.person_id is not null then jsonb_build_object('sent_at', coalesce(w.sent_at, w.made_at), 'mailed', w.sent_at is not null, 'opened_at', w.opened_at, 'email', w.email, 'reminders', w.reminders) end,
+      'pace', w.pace, 'own_done', w.done, 'checkins', coalesce((select jsonb_agg(jsonb_build_object('on', c.on_day, 'said', c.said, 'by', c.by_name) order by c.on_day) from recruit_checkins c where c.person_id = w.person_id), '[]'::jsonb),
+      'files', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'at', f.at) order by f.at desc) from team_path_files f where f.person_id = w.person_id and f.ready), '[]'::jsonb))), '{}'::jsonb)
+    from team_people p left join team_path w on w.person_id = p.id left join team_applications a on a.id = p.application_id where p.team_id = p_team and (w.person_id is not null or p.agent_id is null)
+$$;
+-- A hired applicant on the Recruiting tab: the person behind the application, moved to Studying if they're not that far yet.
+create function public.recruit_of_app(p_app uuid) returns uuid language plpgsql security definer set search_path = public as $$
+declare tid uuid := team_tracker_scope(); a team_applications; p team_people;
+begin
+  select * into a from team_applications where id = p_app and team_id = tid;
+  if a.id is null or a.stage = 'not_fit' then raise exception 'That application is gone' using errcode = 'P0001'; end if;
+  if team_step_no(a.stage) is null or team_step_no(a.stage) < team_step_no('studying') then perform team_recruit_update(p_app, 'studying', null, null, false); end if;
+  perform team_people_sync(tid);
+  select * into p from team_people where application_id = p_app and team_id = tid;
+  if p.id is null then raise exception 'That person is gone' using errcode = 'P0001'; end if;
+  return p.id;
+end; $$;
+-- Team news: a leader sees which posts recruits get too.
+do $do$
+declare d text := pg_get_functiondef('public.team_news_mine()'::regprocedure); a text := '''discord'', n.discord, ''reads'''; b text := '''alerts_left'', team_news_alerts_left(tid),';
+begin
+  if position('recruits_on' in d) > 0 then return; end if;
+  if position(a in d) = 0 or position(b in d) = 0 then raise exception 'P1246: team_news_mine changed since this was written'; end if;
+  execute replace(replace(d, a, '''discord'', n.discord, ''recruits'', n.recruits, ''reads'''), b, b || ' ''recruits_on'', coalesce((select paths_on from team_tracker_settings where team_id = tid), false),');
+end $do$;
+
 -- ── 9. who may call what ────────────────────────────────────────────────────────────────────────────────────────────
 do $do$
 declare f regprocedure;
@@ -399,12 +459,12 @@ begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'recruit\_%' or p.proname in ('team_path_sent'))
              and p.proname not like 'recruit\_call\_%' and p.proname in ('recruit_guard_role', 'recruit_auth_role', 'recruit_profile_role', 'recruit_row', 'recruit_info', 'recruit_view', 'recruit_change', 'recruit_home', 'recruit_save',
                'recruit_file_new', 'recruit_file_done', 'recruit_file', 'recruit_lead_row', 'recruit_open', 'recruit_fill', 'recruit_pace', 'recruit_news', 'recruit_hash', 'recruit_link_new', 'recruit_mail_failed', 'recruit_link',
-               'recruit_link_look', 'recruit_link_use', 'recruit_link_back', 'recruit_link_again', 'recruit_account', 'team_path_sent') loop
+               'recruit_link_look', 'recruit_link_use', 'recruit_link_back', 'recruit_link_again', 'recruit_account', 'recruit_unclaimed', 'recruit_nudge', 'recruit_of_app', 'team_path_sent') loop
     execute format('revoke all on function %s from public, anon, authenticated, recruit', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;
 end $do$;
-grant execute on function public.recruit_open(uuid), public.recruit_fill(uuid, jsonb), public.recruit_pace(uuid, boolean), public.recruit_news(uuid, boolean), public.recruit_link(uuid, text, text, boolean) to authenticated;
+grant execute on function public.recruit_open(uuid), public.recruit_fill(uuid, jsonb), public.recruit_pace(uuid, boolean), public.recruit_news(uuid, boolean), public.recruit_link(uuid, text, text, boolean), public.recruit_nudge(uuid), public.recruit_of_app(uuid) to authenticated;
 -- Two old helpers are open to everyone (live, Dec 23). Same people as before, minus recruits.
 do $do$
 declare f regprocedure;

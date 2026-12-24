@@ -12,7 +12,7 @@ import {
   noteActivity, clearStamps, safeReturnPath,
 } from '../lib/sessionLimits'
 import {
-  OUT_KEYS, HEARTBEAT_MS, deviceKind, deviceLabel, devicePlace, sessionIdOf, onSignedOutElsewhere,
+  OUT_KEYS, HEARTBEAT_MS, deviceKind, deviceLabel, devicePlace, isRecruitToken, sessionIdOf, onSignedOutElsewhere,
 } from '../lib/deviceGuard'
 
 // P970 — the stamps live in localStorage (shared by every tab); blocked storage means no limits, never a lockout.
@@ -52,7 +52,7 @@ export function AuthProvider({ children }) {
       scopeTo(session)
       setSession(session)
       readAal(session)
-      if (session) fetchProfile(session.user.id, false)
+      if (session) fetchProfile(session.user.id, false, session.access_token)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -87,7 +87,7 @@ export function AuthProvider({ children }) {
       if (profileUserId.current === session.user.id) return
       // P1173: the previous account's profile (name, role) goes at once; the loader holds until this one's is read.
       if (profileUserId.current) { profileUserId.current = null; setProfile(null) }
-      fetchProfile(session.user.id, event === 'SIGNED_IN')
+      fetchProfile(session.user.id, event === 'SIGNED_IN', session.access_token)
     })
 
     // Page visibility: supabase-js pauses token auto-refresh while the
@@ -214,7 +214,7 @@ export function AuthProvider({ children }) {
   // P1172 — register this device for its session, then a heartbeat while it's in view. A newer sign-in elsewhere
   // revokes it; the guard then refuses the next request and showSignedOut() runs. Admins are recorded, never limited.
   const sessionKey = session?.access_token ? sessionIdOf(session.access_token) : null
-  const registered = !!uid && !!profile && limitsUid === uid && !!sessionKey
+  const registered = !!uid && !!profile && role !== 'recruit' && limitsUid === uid && !!sessionKey
   useEffect(() => {
     if (!registered) return undefined
     const native = isNativeApp()
@@ -248,7 +248,9 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function fetchProfile(userId, recordLogin = false) {
+  async function fetchProfile(userId, recordLogin = false, token = null) {
+    // P1246: a recruit has no profile to read here; their portal brings its own info.
+    if (isRecruitToken(token)) { profileAsk.current += 1; profileUserId.current = userId; setProfile({ id: userId, role: 'recruit', full_name: '', is_active: true }); setProfileLoading(false); return }
     // Only show the blocking loader on a genuine user change — silent
     // refetches must not flip `loading` (it swaps the app for a spinner).
     const isNewUser = profileUserId.current !== userId
@@ -368,7 +370,7 @@ export function AuthProvider({ children }) {
   // use for the Stripe onboarding flag).
   async function refreshProfile() {
     if (!session?.user?.id) return
-    await fetchProfile(session.user.id, false)
+    await fetchProfile(session.user.id, false, session.access_token)
   }
 
   // Supabase's own session refresh after enrolling / removing a factor, so

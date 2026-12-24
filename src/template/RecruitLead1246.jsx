@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, BellRing, Check, Eye, Link2, Mail, Phone, RotateCcw } from 'lucide-react'
+import { TheirFiles } from './Chapters1234'
 import { AccountProvider, Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { dayDate } from '../lib/tracker1223.js'
@@ -12,32 +13,48 @@ import './recruit1246.css'
 // P1246 — the leader's side: one part on a recruit's page (Person1244.jsx). Open their portal, send it, see how far they are in
 // the same seven steps they see, nudge when they go quiet, and make them an agent.
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
-export function TheirPortal({ p: row, rules, api, busy }) {
+export function TheirPortal({ p: row, rules, me, api, run, busy }) {
   const p = { ...row, leader: row.handler_name } // on the leader's list `leader` means "is a Team Leader"
-  const note = useNote(), [email, setEmail] = useState(null), [make, setMake] = useState(false)
+  const note = useNote(), [email, setEmail] = useState(null), [how, setHow] = useState('email'), [made, setMade] = useState(''), [sure, setSure] = useState(false), [make, setMake] = useState(false)
   const f = firstName(p.name), l = p.path_link, view = pathView(p, rules), missing = missingFor(p, rules)
   const r = planRules(rules, p), quiet = quietDays(p), isQuiet = p.step === 'studying' && quiet >= r.quiet_days
   const good = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((email || '').trim()), tel = String(p.phone || '').replace(/[^\d+]/g, '')
-  const send = async () => { await api.send(p.id, email.trim()); setEmail(null); note('Sent. If they don’t see it, have them check Promotions or spam.') }
-  const copy = async () => { try { await navigator.clipboard.writeText('https://ohvara.com/r/sample-link'); note('Link copied. It only works for ' + f + '.') } catch { note('Couldn’t copy. Try again.') } }
+  const known = l?.email || p.email || p.info?.email || '', open = paths.recruitOf(p)
+  const ask = to => { setHow(to); setEmail(known); setSure(false) }
+  const send = async (to, replace = false) => {
+    let r
+    if (!await run(async () => { r = await api.send(p.id, to, { replace }) })) return
+    setEmail(null); setSure(false)
+    note(r?.sent === false ? 'The email didn’t go out. Check the address, or copy the link for them.' : 'Sent. If they don’t see it, have them check Promotions or spam.')
+  }
+  const copy = async to => {
+    let link
+    if (!await run(async () => { link = await api.copy(p.id, to) })) return
+    setEmail(null)
+    try { await navigator.clipboard.writeText(link); note(`Link copied. It works once, and only for ${f}.`) } catch { setMade(link) } // some phones only copy on a tap: show it instead
+  }
+  const nudge = async () => { let r; if (await run(async () => { r = await api.nudge(p.id) })) note(r?.sent === false ? 'The email didn’t go out. Call or text instead.' : `Nudge sent to ${f}`) }
   if (p.agent_now) return <section className="t23-sec l46" data-portal="agent"><div className="l46-card is-ready"><b>{f} is an agent now</b><p>Same sign-in. {f}’s name, NPN, states, files and history came along, and {f} can still look back at the seven steps.</p>
-    <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => api.agent(p.id, false)}><RotateCcw size={15} aria-hidden="true" />Make {f} a recruit again</button></div></div></section>
+    <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => run(() => api.agent(p.id, false))}><RotateCcw size={15} aria-hidden="true" />Make {f} a recruit again</button></div></div></section>
   return (
     <section className="t23-sec l46" aria-labelledby="l46-h" data-portal={l ? 'on' : 'new'}>
       <h3 id="l46-h">{f}’s portal</h3>
       <div><ol className="l46-line" aria-hidden="true">{view.stages.map(s => <li key={s.key} className={`is-${s.state}`} />)}</ol>
         <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.label}` : ''}</small></p></div>
-      {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>We emailed {f} at 7 PM both days.</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" onClick={() => note(`Nudge sent to ${f}`)} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
-      {!l ? (email == null && <button type="button" className="tp-primary fx-accent is-wide" onClick={() => setEmail(p.info?.email || '')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
-        : missing.length > 0 && <Link className={`${isQuiet ? 'r46-soft' : 'tp-primary fx-accent'} is-wide`} to={paths.recruit(p.sample, { leader: true })} data-open-portal><Eye size={17} aria-hidden="true" />Open {f}’s portal</Link>}
-      {missing.length === 0 ? <div className="l46-card is-ready" data-ready><b>{f} is ready</b><p>All 7 steps are done and you cleared {f} for calls.</p><button type="button" className="tp-primary fx-accent is-wide" onClick={() => setMake(true)} data-make>Make {f} an agent<ArrowRight size={17} aria-hidden="true" /></button></div>
+      {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>{l?.reminders === false ? `${f} turned emails off, so call or text.` : `We email ${f} at 7 PM on a day with no check-in.`}</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={nudge} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
+      {!l ? (email == null && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
+        : open && missing.length > 0 && <Link className={`${isQuiet ? 'r46-soft' : 'tp-primary fx-accent'} is-wide`} to={open} data-open-portal><Eye size={17} aria-hidden="true" />Open {f}’s portal</Link>}
+      {missing.length === 0 ? <div className="l46-card is-ready" data-ready><b>{f} is ready</b><p>All 7 steps are done and you cleared {f} for calls.</p>{api.agent && <button type="button" className="tp-primary fx-accent is-wide" onClick={() => setMake(true)} data-make>Make {f} an agent<ArrowRight size={17} aria-hidden="true" /></button>}</div>
         : missing.length <= 6 && <div className="l46-card" data-missing={missing.length}><b>{many(missing.length, 'thing')} left before {f} is an agent</b><ul>{missing.map(m => <li key={m.key}><span>{m.key === 'upline' ? `Clear ${f} for calls` : m.label}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul></div>}
-      {email != null && <form className="l46-card" onSubmit={e => { e.preventDefault(); if (good) send() }}><Field label={`Is this ${f}’s email?`}><input className="tp-input" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} /></Field><div className="l46-acts"><button type="submit" className="tp-primary fx-accent" disabled={!good || busy}>Send</button><button type="button" className="r46-soft" onClick={() => setEmail(null)}>Cancel</button></div></form>}
-      <div className="l46-acts">{l && missing.length === 0 && <Link className="r46-soft" to={paths.recruit(p.sample, { leader: true })} data-open-portal><Eye size={15} aria-hidden="true" />Open {f}’s portal</Link>}
-        <button type="button" className="r46-soft" onClick={copy} data-copy><Link2 size={15} aria-hidden="true" />Copy link</button>{l && email == null && <button type="button" className="r46-soft" onClick={() => setEmail(l.email || '')}><Mail size={15} aria-hidden="true" />Email it again</button>}</div>
-      {l && <p>{l.mailed === false ? 'The email didn’t go out. Check the address, or copy the link.' : l.opened_at ? `Emailed to ${l.email}. First opened ${dayDate(l.opened_at)}.` : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Not opened yet.`}</p>}
-      {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => api.pace(p.id, v)} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
-      <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} onYes={async () => { await api.agent(p.id, true); setMake(false); note(`${f} is an agent now`) }} />
+      {email != null && <form className="l46-card" onSubmit={e => { e.preventDefault(); if (good) (how === 'copy' ? copy : send)(email.trim()) }}><Field label={`Is this ${f}’s email?`}><input className="tp-input" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} data-portal-email /></Field><div className="l46-acts"><button type="submit" className="tp-primary fx-accent" disabled={!good || busy} data-portal-go>{how === 'copy' ? 'Copy link' : 'Send'}</button><button type="button" className="r46-soft" onClick={() => setEmail(null)}>Cancel</button></div></form>}
+      <div className="l46-acts">{l && open && missing.length === 0 && <Link className="r46-soft" to={open} data-open-portal><Eye size={15} aria-hidden="true" />Open {f}’s portal</Link>}
+        <button type="button" className="r46-soft" disabled={busy} onClick={() => (l ? copy(null) : ask('copy'))} data-copy><Link2 size={15} aria-hidden="true" />Copy link</button>{l && email == null && <button type="button" className="r46-soft" disabled={busy} onClick={() => ask('email')} data-again><Mail size={15} aria-hidden="true" />Email it again</button>}{l && email == null && !sure && <button type="button" className="r46-soft" disabled={busy} onClick={() => setSure(true)} data-replace><RotateCcw size={15} aria-hidden="true" />Replace link</button>}</div>
+      {sure && <div className="l46-card" role="group" aria-label="Replace the link"><p>Every link {f} has stops working, {f} is signed out everywhere, and a new link goes to {l.email}.</p><div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => send(l.email, true)} data-replace-yes>Replace it</button><button type="button" className="r46-soft" onClick={() => setSure(false)}>Keep it</button></div></div>}
+      {made && <Field label={`${f}’s link. It works once.`}><input className="tp-input" readOnly value={made} onFocus={e => e.target.select()} data-made-link /></Field>}
+      {l && <p>{l.mailed === false && !l.opened_at ? 'No email has gone out. Check the address, or copy the link.' : l.opened_at ? `${l.email} · first opened ${dayDate(l.opened_at)}.` : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Not opened yet.`}{l.reminders === false && ` ${f} turned reminders off.`}</p>}
+      {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
+      <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} onYes={async () => { if (await run(() => api.agent(p.id, true), `${f} is an agent now`)) setMake(false) }} />
+      <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
     </section>
   )
 }

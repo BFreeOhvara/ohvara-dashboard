@@ -95,9 +95,9 @@ test('reminders: one a day, never at night, none after Stop, and the right one',
   assert.equal(dueMail({ ...p, dates: { exam_at: dayOf(0, '10:30') } }, R, { now: at(14) }), 'result')
   assert.equal(dueMail(RECRUITS.failed, R, { now: noon }), 'retake'); assert.equal(dueMail(RECRUITS.passed, R, { now: noon }), 'passed')
 })
-test('every email writes a subject, words and a button, with nothing missing', () => {
+test('every email writes a subject and words, with nothing missing', () => {
   const p = { ...RECRUITS.booked, dates: { ...RECRUITS.booked.dates, fingerprints_at: dayOf(1, '09:00'), orientation_at: dayOf(1, '14:00'), signoff_session_at: dayOf(1, '09:30') } }
-  for (const [k, f] of Object.entries(MAILS)) { const [s, l, b] = f(p, R); assert.ok(s && l.length && b, k); assert.doesNotMatch([s, ...l].join(' '), /undefined|null|NaN|—/, k) }
+  for (const [k, f] of Object.entries(MAILS)) { const [s, l] = f(p, R); assert.ok(s && l.length, k); assert.doesNotMatch([s, ...l].join(' '), /undefined|null|NaN|—/, k) }
 })
 test('what to bring comes from the state, or sends them to their own confirmation', () => {
   assert.ok(bringList('TX').length > 3); assert.deepEqual(bringList('OH'), ['Check your test confirmation email for what ID to bring'])
@@ -167,5 +167,5 @@ test('their info is separate fields, ready for other forms', () => {
 })
 test('every step belongs to a stage, and the page never says Loading', () => {
   assert.ok(PATH.every(i => STAGES.some(([k]) => k === i.stage)))
-  assert.doesNotMatch(readFileSync(new URL('./template/MyPath1234.jsx', import.meta.url), 'utf8'), /Loading…/)
+  assert.doesNotMatch(readFileSync(new URL('./pages/RecruitPortal.jsx', import.meta.url), 'utf8'), /Loading…/)
 })

@@ -33,6 +33,8 @@ export async function isLockedSelfSignup(admin: Db, userId: string): Promise<boo
     console.error('[portal-access] profile read failed:', error.code ?? 'error')
     return true
   }
+  // P1246: a recruit isn't an agent yet: no calling, no payouts, no invites, nothing that costs money.
+  if (profile?.role === 'recruit') return true
   if (profile?.role !== 'agent' || profile.signup_source !== 'self') return false
 
   const { data: access, error: accessError } = await admin.rpc('agent_portal_access', { p_agent: userId })

@@ -44,7 +44,8 @@ const DECISIONS = [
   ['tracker_file', 'team_tracker_import'],
   ['tracker_rules', 'team_tracker_rules team_path_rules'],
   // P1234: every step the recruit finishes on their own page, and a leader sending it (team_people_log). A file or "I'm stuck" stays on the person's page.
-  ['tracker_step', 'edge recruit-path'],
+  // P1246: the same, now through the recruit's own sign-in, their leader filling in for them, and a hired applicant getting their portal.
+  ['tracker_step', 'edge recruit-path recruit_save recruit_fill recruit_of_app'],
   ['athena', 'team_ai_answer team_ai_confirm team_ai_undo team_tracker_ask_undo edge team-ai'],
   // ── admin ──
   ['admin', 'admin_set_user_access admin_swap_decide admin_set_user_role admin_billing_settings_save admin_meta_settings_save edge delete-account table profiles.update'],
@@ -54,10 +55,11 @@ const DECISIONS = [
   ['no: it only takes, hands back or closes a task on our side; the result shows', 'admin_give_call va_claim va_release va_servicing_claim va_servicing_release va_mark_reply_handled va_payment_intake_dismiss va_beat va_wrap_done va_wrap_more route_pass route_accept agent_books_check agent_servicing_clear_sent'],
   ['no: our team’s own schedule', 'va_request_day_off va_cancel_day_off va_decide_day_off va_overtime_request va_need_help table va_shifts.delete table va_shifts.upsert table fulfillment_pay.upsert'],
   ['no: settings changes stay off for now (Brayden, Dec 22)', 'agent_confirm_recovery_number agent_set_booking_carrier agent_set_sms_consent coverage_type_set deedstone_phone_disconnect lead_product_set recruit_hours_save rotate_my_payment_intake_address my_payment_intake_address my_carrier_emails start_my_carrier_email_test save_my_profile save_signup_details accept_signup_terms set_live_transfers set_my_data_view set_my_notice_carriers set_notification_email set_notification_mute set_push_enabled team_ai_prefs_set team_ai_calls_set team_line_missed_set team_join_link team_join_link_new team_join_link_set leader_link leader_link_set licence_review_request va_welcome_text_consent edge account-email edge cell-verify edge username-sign-in edge team-name table agent_lead_settings.update table agent_lead_settings.upsert'],
+  ['no: how fast one recruit’s course plan goes; it shows on their page and History (P1246)', 'recruit_pace'],
   ['no: two records of one person become one row; History on their page says who joined them (P1244)', 'team_people_same'],
-  ['no: opening, reading or closing something on screen', 'device_sign_in dismiss_upgrade_nudge doc_new_link doc_start_signing join_team_view leader_link_call mark_agent_intro mark_app_arrival notifications_mark_read notify_live_room presence_ping push_register push_report push_unregister team_ai_home team_texts_read team_tracker team_tracker_asks table direct_message_reads.upsert table policy_message_reads.upsert'],
+  ['no: opening, reading or closing something on screen', 'recruit_home device_sign_in dismiss_upgrade_nudge doc_new_link doc_start_signing join_team_view leader_link_call mark_agent_intro mark_app_arrival notifications_mark_read notify_live_room presence_ping push_register push_report push_unregister team_ai_home team_texts_read team_tracker team_tracker_asks table direct_message_reads.upsert table policy_message_reads.upsert'],
   ['no: Messages has its own page (P694)', 'table direct_messages.insert table policy_messages.insert'],
-  ['no: an announcement is its own record: the list behind Overview says who posted it and when (P1242)', 'team_news_save team_news_end team_news_delete team_news_read'],
+  ['no: an announcement is its own record: the list behind Overview says who posted it and when (P1242)', 'recruit_news team_news_save team_news_end team_news_delete team_news_read'],
   ['no: a leader’s notes on an applicant, private to the team’s leaders and kept on the applicant (P1242)', 'interview_answer interview_questions_save'],
   ['no: a question or a chat; nothing changed (Brayden, Dec 22)', 'team_ai_unsure team_ai_todo_done recruit_call_request recruit_call_answer team_request_cancel request_rep_leads'],
   ['no: the hot lead’s own row already says it', 'reactivation_hot_called'],

@@ -7,8 +7,9 @@ import { hoursFresh, FALLBACK_HOURS } from '../lib/carriers'
 // carrier by name + aliases, with each one's policyholder service hours,
 // filled in lazily by the carrier-hours edge function.
 
-export function useCarriers() {
+export function useCarriers({ enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: ['carriers'],
     staleTime: 5 * 60e3,
     queryFn: async () => {

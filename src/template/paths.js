@@ -35,6 +35,8 @@ export const paths = {
   outreach: (show = 'all') => `${both('/leads', '/agent/leads')()}?tab=outreach&show=${show}`,
   // P1246: the recruit portal. Template only until the real role exists; leader = their leader has it open.
   recruit: (who, { tab = 'today', at = null, leader = false } = {}) => `/recruit/${who}/${tab}${at ? `/${at}` : ''}${leader ? '?as=leader' : ''}`,
+  // theirs = a leader opens a recruit's portal; mine = the recruit's own. Null in the preview for people who have no made-up days.
+  recruitOf: p => (isTemplateAddress() ? p.sample && `/recruit/${p.sample}/today?as=leader` : `/recruits/${p.id}/today`),
   recruitRow: who => `/team?agency=house&tab=agents&person=m1&marcus=${who}`,
   signup: () => '/signup',
   welcome: () => '/welcome',

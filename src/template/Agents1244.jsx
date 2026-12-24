@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
-import { Avatar, Chip, Drawer, Empty } from './kit'
+import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
 import { Select } from './Select'
 import { useExit } from './motion'
 import { BottomSheet } from './m/AppKit'
@@ -239,7 +239,7 @@ export function AddButton({ items, onPick, phone, waiting = 0 }) {
 // What Add and the gear open. sheet = 'link' | 'add' | 'file' | 'xcel' | 'training' | 'rules' | null (invite and the gear's own
 // drawer are the Team page's).
 export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false }) {
-  const { busy, run } = useRun(tr.on ? tr.reload : async () => {}, real)
+  const { busy, run } = useRun(tr.on ? tr.reload : async () => {}, real), note = useNote()
   const d = tr.data
   const close = () => setSheet(null)
   const rules = withRules(d?.rules)
@@ -248,7 +248,12 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
     {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join && <div className="t44-join">{join}</div>}</LeaderLinkSheet>
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
     {d && <>
-      <AddPerson open={sheet === 'add'} busy={busy} onClose={close} onAdd={async v => { if (await run(() => tr.api.add(v), `${firstOf(v.name)} is on the list`)) close() }} />
+      <AddPerson open={sheet === 'add'} busy={busy} onClose={close} portal={!!(d.paths && tr.api?.portal)} onAdd={async (v, mail) => {
+        let sent = null
+        if (!await run(async () => { const r = await tr.api.add(v); if (mail) sent = (await tr.api.portal.send(r.id, mail)).sent !== false }, mail ? null : `${firstOf(v.name)} is on the list`)) return
+        if (mail) note(sent ? 'Added and sent. If they don’t see it, have them check Promotions or spam.' : `${firstOf(v.name)} is on the list, but the email didn’t go out. Open their page to try again.`)
+        close()
+      }} />
       <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} onSave={async (p, w) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w) }, 'Rules saved')) close() }} />
       {admin && <TrackerImport open={sheet === 'file'} people={d.people} leaders={d.leaders} busy={busy} onClose={close} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}

@@ -1,12 +1,13 @@
-// recruit-path rules (P1234). Pure: the database, storage, email and the rate limit come in through deps.
+// recruit-path rules (P1234, P1246). Pure: the database, sign-in, storage, email and the rate limit come in through deps.
 //
-// The recruit, with their private link (t). No login; every database call checks the link again:
-//   view · save { change } · file_new { kind, name, type } · file_done { id } · file { id }
-// The email's own "stop reminders": stop { code }. A Team Leader, with their sign-in: send { id, email?, replace? } · leader_file { id }
+// With a link (t), before any sign-in: look (never uses it up) · enter (once: makes the account if it's new, answers a one-time code the
+// browser trades for a sign-in) · again (emails a new link to the address on file; always the same answer). From an email: stop { code }.
+// A signed-in recruit: file_new { kind, name, type } · file_done { id } · file { id }. Everything else they do is recruit_save, direct.
+// A Team Leader, with their sign-in: send { id, email?, replace? } · copy { id, email? } · nudge { id } · leader_file { id }
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
-// No texts. Nothing here removes anyone, charges anyone, or signs in anywhere else.
-import { FOOT, MAILS, dueMail, mailKey } from '../_shared/pathMails1234.js'
-import { forState } from '../_shared/path1234.js'
+// No texts. Nothing here removes anyone, charges anyone, or makes anyone an agent.
+import { LINK, MAILS, dueMail, mailFrom, mailKey } from '../_shared/pathMails1234.js'
+import { firstName, forState } from '../_shared/path1234.js'
 
 const ALLOWED = [
   /^https:\/\/(www\.)?saintimperialgroup\.com$/, /^https:\/\/portal\.ohvara\.com$/, /^https:\/\/ohvara-dashboard\.vercel\.app$/,
@@ -18,23 +19,22 @@ const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/webp': 'webp' }
 
 // The secret sits after the #: browsers never send that part to a server, so it isn't in anyone's logs.
-export const pageLink = (site, token, open) => `${site.replace(/\/+$/, '')}/path#${token}${open ? `.${open}` : ''}`
+export const pageLink = (site, token) => `${site.replace(/\/+$/, '')}/path#${token}`
+export const stopLink = (site, code) => `${site.replace(/\/+$/, '')}/path#stop-${code}`
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
-export function mailFor(kind, me, rules, { to, token, stop, site, fn }) {
-  const [subject, lines, button] = MAILS[kind](me, rules)
-  const link = pageLink(site, token), off = pageLink(site, token, 'stop')
-  const [why] = FOOT.split(' Stop reminders')
-  const p = l => `<p style="margin:0 0 14px;font:16px/1.55 Helvetica,Arial,sans-serif;color:#2b2620">${esc(l)}</p>`
+// Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
+export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader }) {
+  const [subject, words] = MAILS[kind](me, rules)
+  const lines = words.includes(LINK) ? words : [...words, LINK]
+  const link = pageLink(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
+  const p = l => `<p style="margin:0 0 14px">${l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
-    to, subject,
-    text: [...lines, `${button}: ${link}`, `${why} Stop reminders: ${off}`].join('\n\n'),
-    html: `<!doctype html><html><body style="margin:0;background:#f6f1e7"><div style="max-width:520px;margin:0 auto;padding:36px 28px">
-<p style="margin:0 0 22px;font:600 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#8a6d2f">Saint Imperial Group</p>
-<h1 style="margin:0 0 18px;font:600 26px/1.25 Helvetica,Arial,sans-serif;color:#1d1a16">${esc(subject)}</h1>${lines.map(p).join('')}
-<p style="margin:22px 0 8px"><a href="${esc(link)}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#1d1a16;color:#f6f1e7;font:600 16px/1 Helvetica,Arial,sans-serif;text-decoration:none">${esc(button)}</a></p>
-<p style="margin:28px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#7a7166">${esc(why)} <a href="${esc(off)}" style="color:#7a7166">Stop reminders</a></p></div></body></html>`,
-    headers: { 'List-Unsubscribe': `<${fn}?stop=${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    to, subject, from: mailFrom(by),
+    text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l === LINK ? link : l)), by, `Stop reminders: ${off}`].join('\n\n'),
+    html: `<!doctype html><html><body style="font:15px/1.5 Arial,Helvetica,sans-serif;color:#222222">${p(`Hi ${firstName(me.name)},`)}${lines.map(p).join('')}${p(by)}<p style="margin:24px 0 0;font-size:12px;color:#777777"><a href="${esc(off)}" style="color:#777777">Stop reminders</a></p></body></html>`,
+    // not on the first one: that header is how mailing lists look, and it's from one person to one person
+    headers: kind === 'page' ? {} : { 'List-Unsubscribe': `<${fn}?stop=${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   }
 }
 
@@ -61,7 +61,8 @@ export async function sweep(d, now = new Date()) {
       const m = whichMail(row, now); if (!m) continue
       if (!await d.admin('my_path_mail_take', { p_person: row.person_id, p_mail: m.key })) continue
       n.due++
-      const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token: row.token, stop: row.stop, site: d.site, fn: d.fn })).catch(() => false)
+      const token = await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
+      const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn })).catch(() => false)
       if (ok) n.sent++; else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
     } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
   }
@@ -70,7 +71,22 @@ export async function sweep(d, now = new Date()) {
 
 const no = (error, code, status = 400) => ({ status, body: { error, ...(code ? { code } : {}) } })
 const yes = body => ({ status: 200, body })
-const BAD = 'This link doesn’t work anymore. Ask your leader for a new one.'
+
+// The sign-in behind a person: made once, theirs only. The email on file is the one that signs in.
+export async function ensureAccount(d, { person_id, user_id, email }) {
+  if (user_id) { if ((await d.account.email(user_id)) !== email) await d.account.setEmail(user_id, email); return user_id }
+  const id = (await d.admin('recruit_unclaimed', { p_person: person_id })) || await d.account.create(email)
+  await d.admin('recruit_account', { p_person: person_id, p_user: id })
+  return id
+}
+async function enter(d, t) {
+  const x = await d.admin('recruit_link_use', { p_raw: t })
+  if (!x) return { state: 'old' }
+  try {
+    await ensureAccount(d, x)
+    return { state: 'in', code: await d.account.code(x.email) }
+  } catch (e) { await d.admin('recruit_link_back', { p_raw: t }); throw e }   // our trouble, not theirs: the link still works
+}
 
 export async function handle(d, b, ip) {
   const action = String(b?.action || '')
@@ -80,31 +96,48 @@ export async function handle(d, b, ip) {
     if (UUID_RE.test(b.code || '')) await d.admin('my_path_stop', { p_code: b.code })
     return yes({ ok: true })   // the same answer whatever the code was
   }
-  if (action === 'send' || action === 'leader_file') {
-    const leader = await d.leader()
+  if (['look', 'enter', 'again'].includes(action)) {
+    if (await d.over(`recruit-path-${action}`, ip, action === 'look' ? 60 : 20, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
+    const t = String(b.t || '').trim().toLowerCase()
+    if (action === 'again') {
+      const m = TOKEN_RE.test(t) ? await d.admin('recruit_link_again', { p_raw: t }) : null
+      if (m && d.send) await d.send(mailFor('again', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn })).catch(() => false)
+      return yes({ ok: true })   // never says whether the link was anyone's
+    }
+    if (!TOKEN_RE.test(t)) return yes({ state: 'bad' })
+    return yes(action === 'look' ? await d.admin('recruit_link_look', { p_raw: t }) : await enter(d, t))
+  }
+  if (['send', 'copy', 'nudge', 'leader_file'].includes(action)) {
+    const leader = await d.user()
     if (!leader) return no('Sign in again', null, 401)
     if (!UUID_RE.test(b.id || '')) return no('That person is gone')
     if (action === 'leader_file') return yes({ url: await d.sign(await leader.rpc('team_path_file', { p_id: b.id })) })
     if (await d.over('recruit-path-send', leader.id, 60, 3600)) return no('That’s a lot of emails. Wait a few minutes.', 'limit')
-    const m = await leader.rpc('team_path_make', { p_id: b.id, p_email: typeof b.email === 'string' ? b.email : null, p_replace: b.replace === true })
-    const sent = d.send ? await d.send(mailFor('page', m.me, {}, { to: m.email, token: m.token, stop: m.stop, site: d.site, fn: d.fn })).catch(() => false) : false
-    if (sent) await d.admin('team_path_sent', { p_person: m.person_id })
+    if (action === 'nudge') {
+      const m = await leader.rpc('recruit_nudge', { p_id: b.id })
+      const token = await d.admin('recruit_link_new', { p_person: m.person_id, p_how: 'mail', p_by: leader.id })
+      const sent = d.send ? await d.send(mailFor('nudge', m.me, {}, { to: m.email, token, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader })).catch(() => false) : false
+      if (!sent) { await d.admin('my_path_mail_back', { p_person: m.person_id, p_mail: 'nudge' }); await d.admin('recruit_mail_failed', { p_person: m.person_id }) }
+      return yes({ ok: true, sent })
+    }
+    const m = await leader.rpc('recruit_link', { p_id: b.id, p_email: typeof b.email === 'string' ? b.email : null, p_how: action === 'copy' ? 'copy' : 'email', p_replace: b.replace === true })
+    await ensureAccount(d, m)
+    if (action === 'copy') return yes({ ok: true, link: pageLink(d.site, m.link) })
+    const sent = d.send ? await d.send(mailFor('page', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader })).catch(() => false) : false
+    await d.admin(sent ? 'team_path_sent' : 'recruit_mail_failed', { p_person: m.person_id })
     return yes({ ok: true, sent, email: m.email })
   }
-  if (!['view', 'save', 'file_new', 'file_done', 'file'].includes(action)) return no('Unknown action')
-  const t = String(b.t || '').trim().toLowerCase()
-  if (await d.over(action === 'view' ? 'recruit-path-view' : 'recruit-path-save', ip, action === 'view' ? 240 : 120, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
-  if (!TOKEN_RE.test(t)) return no(BAD, 'bad_link')
-  const tz = typeof b.tz === 'string' ? b.tz : null
-  if (action === 'view') return yes(await d.admin('my_path_view', { p_token: t, p_tz: tz }))
-  if (action === 'save') return yes(await d.admin('my_path_save', { p_token: t, p_change: b.change && typeof b.change === 'object' ? b.change : null, p_tz: tz }))
+  if (!['file_new', 'file_done', 'file'].includes(action)) return no('Unknown action')
+  const me = await d.user()
+  if (!me) return no('Sign in again', 'sign_in_again', 401)
+  if (await d.over('recruit-path-file', me.id, 120, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
   if (action === 'file_new') {
     const ext = TYPES[b.type]
     if (!ext) return no('Use a photo or a PDF')
-    const f = await d.admin('my_path_file_new', { p_token: t, p_kind: String(b.kind || ''), p_name: String(b.name || ''), p_ext: ext })
+    const f = await me.rpc('recruit_file_new', { p_kind: String(b.kind || ''), p_name: String(b.name || ''), p_ext: ext })
     return yes({ id: f.id, ...(await d.upload(f.path)) })
   }
   if (!UUID_RE.test(b.id || '')) return no('That file isn’t here')
-  if (action === 'file_done') return yes(await d.admin('my_path_file_done', { p_token: t, p_id: b.id }))
-  return yes({ url: await d.sign(await d.admin('my_path_file', { p_token: t, p_id: b.id })) })
+  if (action === 'file_done') return yes(await me.rpc('recruit_file_done', { p_id: b.id }))
+  return yes({ url: await d.sign(await me.rpc('recruit_file', { p_id: b.id })) })
 }

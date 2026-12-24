@@ -49,10 +49,11 @@ function StepsPage() {
     {x === on && <ul className="r46-steps">{x.items.map(i => <Step key={i.key} i={i} />)}</ul>}</li>)}</ol></>
 }
 function InfoPage() {
-  const { me, at, tab, go } = useRecruit(), [pick, setPick] = useState(null)
+  const { me, at, tab, go, by, sample, signOut, addPassword } = useRecruit(), [pick, setPick] = useState(null)
   const g = GROUPS.find(x => x.key === (pick ?? (tab === 'info' ? at : null)))
   const close = () => { setPick(''); if (at) go('info') }, next = GROUPS[GROUPS.indexOf(g) + 1]
   return <><Top title="My info" sub="A few questions at a time" /><Card className="is-list">{GROUPS.map(x => <button key={x.key} type="button" className="r46-row" onClick={() => setPick(x.key)} data-row={x.key}><i className={groupDone(x, me) ? 'is-done' : ''}>{groupDone(x, me) && <Check size={14} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span><ChevronRight size={18} aria-hidden="true" /></button>)}</Card>
+    {!by && !sample && <div className="r46-acct">{addPassword && <button type="button" className="r46-text" onClick={addPassword} data-add-password>Add a password</button>}<button type="button" className="r46-text" onClick={signOut} data-sign-out>Sign out</button></div>}
     <BottomSheet open={!!g} onClose={close} label={g?.label || ''}><div className="r46-sheet">{g && <Group key={g.key} g={g} next={g.f || g.key === 'share' ? next : null} onNext={() => setPick(next.key)} />}</div></BottomSheet></>
 }
 function TeamPage() {

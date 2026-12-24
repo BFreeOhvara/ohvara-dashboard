@@ -39,7 +39,7 @@ export function PortalPhoneProvider({ children, voice = connectVoice }) {
   const tz = profile?.timezone || DEFAULT_TIMEZONE
   const [note, setNote] = useState(null)    // { id, text } — the toast
   const toast = useCallback(text => setNote({ id: Date.now(), text }), [])
-  const { data: carriers } = useCarriers()
+  const { data: carriers } = useCarriers({ enabled: !!profile && profile.role !== 'recruit' })
   const startCall = useStartCall()
   const qc = useQueryClient()
 

@@ -31,6 +31,7 @@ import Messages from './pages/Messages'
 const TemplateApp = lazy(() => import('./template/TemplateApp'))
 // P1234 — a recruit's own page. Lazy: nobody else loads it.
 const PathLink = lazy(() => import('./pages/PathLink'))
+const RecruitPortal = lazy(() => import('./pages/RecruitPortal'))
 import { GettingPaidRedirect } from './pages/fulfillment/MyPay'
 
 const qc = new QueryClient({
@@ -89,6 +90,7 @@ function RoleRedirect() {
   if (profile.role === 'agent') return <Navigate to="/agent" replace />
   if (profile.role === 'admin') return <Navigate to="/admin" replace />
   if (profile.role === 'fulfillment') return <Navigate to="/fulfillment" replace />
+  if (profile.role === 'recruit') return <Navigate to="/recruit" replace />
   return <Navigate to="/login" replace />
 }
 
@@ -131,8 +133,10 @@ export default function App() {
             <Route path="/b/:token" element={<BookLink />} />
             {/* P886 — private e-sign / upload link (doc-sign function); /sign/sample plays it on sample data. */}
             <Route path="/sign/:token" element={<SignLink />} />
-            {/* P1234 — My Path: a recruit's private page (recruit-path function). The link is after the #. */}
+            {/* P1246 — a recruit's link from an email (what's after the # opens it once), their portal, and a leader looking at it. */}
             <Route path="/path" element={<Suspense fallback={<Loader />}><PathLink /></Suspense>} />
+            <Route path="/recruit/:tab?/:at?" element={<Suspense fallback={<Loader />}><RecruitPortal /></Suspense>} />
+            <Route path="/recruits/:id/:tab?/:at?" element={<ProtectedRoute allowedRoles={['agent', 'admin']}><Suspense fallback={<Loader />}><RecruitPortal leader /></Suspense></ProtectedRoute>} />
             <Route path="/" element={<RoleRedirect />} />
 
             {/* Settings — shared across every role (Prompt 226) */}

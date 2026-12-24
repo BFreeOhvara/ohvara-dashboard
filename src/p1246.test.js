@@ -46,7 +46,7 @@ test('P1246: finishing one doesn’t ask for tomorrow’s, and two asked means t
 })
 test('P1246: check-ins: days in a row, quiet days', () => {
   assert.equal(streakOf(me('day5')), 4); assert.equal(streakOf(me('behind')), 0)
-  assert.equal(quietDays(me('behind')), 2); assert.equal(quietDays(me('day5')), 0); assert.equal(quietDays(me('day1')), 0)
+  const at = h => new Date(new Date().setHours(h, 0, 0, 0)); assert.equal(quietDays(me('behind'), at(12)), 2); assert.equal(quietDays(me('day5'), at(12)), 0); assert.equal(quietDays(me('day1'), at(12)), 0); assert.equal(quietDays(me('behind'), at(19)), 3)
 })
 test('P1246: hours: the state’s number when it sets one, never less than XCEL says it takes', () => {
   assert.equal(Object.keys(HOURS).length, 51); assert.deepEqual(Object.keys(HOURS).sort(), Object.keys(STATES).sort())
@@ -81,4 +81,14 @@ test('the two-week strip asks for exactly what Today asks for, and ends with the
     if (!c.behind) assert.equal(week.at(-1).what, 'Test booked')
     if (!c.behind) assert.ok(week.some(d => d.what === 'Course exam'), `no exam day: day ${day} done ${done}`)
   }
+})
+
+test('a recruit’s sign-in is known by its token; an agent’s is not', async () => {
+  const { isRecruitToken } = await import('./lib/deviceGuard.js'), t = role => `x.${btoa(JSON.stringify({ role })).replace(/=+$/, '')}.x`
+  assert.equal(isRecruitToken(t('recruit')), true); assert.equal(isRecruitToken(t('authenticated')), false); assert.equal(isRecruitToken(null), false); assert.equal(isRecruitToken('junk'), false)
+})
+test('the real page loads everything the phone build needs, and billing refuses a recruit', async () => {
+  const { readFileSync } = await import('node:fs'), read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
+  const page = read('./pages/RecruitPortal.jsx'); for (const f of ['m/m.css', 'm/app.css', 'glass.css', 'recruit1246.css']) assert.ok(page.includes(`template/${f}'`), f)
+  assert.match(read('../supabase/functions/agent-billing/core.ts'), /me\.role === 'recruit'\) return json\(\{ error: 'Not yours to open' \}, 403\)/)
 })

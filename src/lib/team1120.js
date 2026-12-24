@@ -1,6 +1,7 @@
 import { logWords } from './recruit1210.js'
 import { withCfg, withPrefs } from './athena1224.js'
 import { withPaths } from './path1234.js'
+import { portalApi } from './recruitApi1246.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
 // client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
 // Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
@@ -129,10 +130,9 @@ export const teamApi = db => ({
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
     linkCall: (id, cancel) => rpc(db, 'leader_link_call', { p_call: id, p_cancel: cancel === true }),
     rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
-    // P1234: the recruit's own page (migration 369, recruit-path). send emails it; replace = the old link stops working.
+    // P1246: the recruit portal (migration 378, recruit-path). Shown only where the team has it on.
+    portal: portalApi(db),
     path: {
-      send: (id, { email = null, replace = false } = {}) => invoke(db, 'recruit-path', { action: 'send', id, email, replace }),
-      file: id => invoke(db, 'recruit-path', { action: 'leader_file', id }).then(d => d.url),
       rules: r => rpc(db, 'team_path_rules', { p: r }),
     },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),

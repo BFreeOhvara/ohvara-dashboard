@@ -268,7 +268,7 @@ function TeamBody({ page, phone }) {
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
       {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
 
-      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} ll={ll} />}
+      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} ll={ll} portal={tr.data?.paths ? tr.api?.portal : null} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">

@@ -21,7 +21,7 @@ const FILTER_STAGES = [['open', 'Open'], ...STAGES.filter(([k]) => k !== 'not_fi
 
 // P1211: `calls` (useRecruitCalls) adds each applicant's booked call (open it to Accept / Request), "Needs a time" for
 // those who didn't book, and the leader's recruiting hours.
-export default function Recruiting({ api, rec, real, phone = false, calls = null, ll = null }) {
+export default function Recruiting({ api, rec, real, phone = false, calls = null, ll = null, portal = null }) {
   const note = useNote()
   const [stage, setStage] = useState('open')
   const [path, setPath] = useState('all')
@@ -69,6 +69,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
               onAssign={id => run(`a:${a.id}`, () => api.recruitUpdate(a.id, id ? { assign: id } : { unassign: true }),
                 id ? `${(d.leaders || []).find(l => l.id === id)?.name || 'They'}${id === d.me ? ' (you)' : ''} handling ${a.first}` : `Nobody handling ${a.first}`)}
               onNote={t => run(`n:${a.id}`, () => api.recruitUpdate(a.id, { note: t }), 'Note saved')}
+              onPortal={portal && a.path === 'getting_licensed' ? () => run(`i:${a.id}`, async () => { const r = await portal.send(await portal.ofApp(a.id), a.email); if (r.sent === false) throw new Error('The email didn’t go out. Open their page on Agents to try again.') }, `${a.first}’s portal is sent. If they don’t see it, have them check Promotions or spam`) : null}
               onLetIn={() => run(`i:${a.id}`, () => api.recruitOffer(a.id), `${a.first} can join now. They say yes in Billing`)}
               onInvite={() => run(`i:${a.id}`, () => api.recruitInvite(a.id), `Invite emailed to ${a.first}`)} />
           ))}</ul>}
@@ -78,7 +79,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   )
 }
 
-function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite, onLetIn, calls, onCall }) {
+function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite, onLetIn, onPortal, calls, onCall }) {
   const [text, setText] = useState('')
   const tel = String(a.phone || '').replace(/[^\d+]/g, '')
   const src = sourceOf(a), facts = accountFacts(a)
@@ -124,7 +125,11 @@ function RecruitCard({ a, me, leaders, busy, onStage, onAssign, onNote, onInvite
         <Select className="t1210-assign" label={`Who's handling ${a.name}`} value={a.assigned_to || ''} placeholder="Nobody handling" disabled={busy === `a:${a.id}`}
           onChange={id => id !== (a.assigned_to || '') && onAssign(id || null)}
           options={[{ value: '', label: 'Nobody handling' }, ...leaders]} />
-        {canInvite(a) && (
+        {canInvite(a) && onPortal && (
+          <button type="button" className="tp-primary fx-accent t1210-invite" disabled={busy === `i:${a.id}`} onClick={onPortal} data-send-portal>
+            <Mail size={15} aria-hidden="true" />Send their portal</button>
+        )}
+        {canInvite(a) && !onPortal && (
           <button type="button" className="tp-primary fx-accent t1210-invite" disabled={busy === `i:${a.id}`} onClick={onInvite} data-invite-app>
             <UserPlus size={15} aria-hidden="true" />Invite to the team</button>
         )}

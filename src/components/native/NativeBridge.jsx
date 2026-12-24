@@ -33,7 +33,7 @@ function NativeBridgeInner() {
   const navigate = useNavigate()
   const { profile } = useAuth()
   const online = useOnline()
-  const { data: push } = usePushSettings(profile?.id)
+  const { data: push } = usePushSettings(profile?.role === 'recruit' ? null : profile?.id)
 
   useEffect(() => {
     if (!profile?.id || !push?.push_on) return

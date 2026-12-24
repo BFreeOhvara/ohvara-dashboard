@@ -111,11 +111,12 @@ export function streakOf(p, now = new Date()) {
   return n
 }
 // Days with no check-in, today not counted until it's over.
+// Today counts once the evening email is due (7 PM), so the second quiet evening already says 2 days.
 export function quietDays(p, now = new Date()) {
   if (p.out || !p.dates?.course_start) return 0
   const seen = (p.checkins || []).map(c => daysSince(c.on, now)).filter(n => n != null && n >= 0)
   const since = seen.length ? Math.min(...seen) : daysSince(p.dates.course_start, now) + 1
-  return Math.max(0, since - 1)
+  return Math.max(0, since - (now.getHours() >= PLAN.nudge_hour ? 0 : 1))
 }
 
 // ── The two weeks, day by day ──────────────────────────────────────────────────────────────────────────────────────
@@ -187,7 +188,7 @@ export function todayWords(p, t, rules) {
 export function missingFor(p, rules) {
   const items = pathView(p, rules).stages.flatMap(s => s.items)
   const out = items.filter(i => i.state !== 'done' && !i.daily).map(i => ({ key: i.key, label: i.recs ? `6 practice recordings (${recsDone(p)} so far)` : i.label, who: i.who || 'you' }))
-  if (!p.info?.npn) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
+  if (!p.info?.npn && !p.npn) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
   return out
 }
 // The same seven stages for the recruit and the leader.

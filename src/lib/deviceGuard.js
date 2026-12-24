@@ -29,15 +29,18 @@ export function devicePlace(intl = globalThis.Intl) {
 }
 
 // The session id inside a Supabase access token (its JWT). null when it can't be read.
-export function sessionIdOf(token) {
+const claim = (token, k) => {
   try {
     const part = String(token || '').split('.')[1]
     if (!part) return null
     const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
     const json = JSON.parse(globalThis.atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))
-    return typeof json.session_id === 'string' ? json.session_id : null
+    return typeof json[k] === 'string' ? json[k] : null
   } catch { return null }
 }
+export const sessionIdOf = token => claim(token, 'session_id')
+// P1246: a recruit's sign-in says so itself. Their account can make five calls and no others, so nothing else is tried for them.
+export const isRecruitToken = token => claim(token, 'role') === 'recruit'
 
 // A PostgREST answer from the guard: HTTP 401 whose body carries the mark.
 export const isGuardAnswer = (status, text) => status === 401 && String(text || '').includes(GUARD_MARK)

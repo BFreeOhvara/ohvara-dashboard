@@ -19,7 +19,6 @@ import TeamPage from './Team1159'
 import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
-import PathPreview from './PathPreview1234'
 import RecruitPreview from './RecruitPreview1246'
 import { PreviewWho } from './RecruitLead1246'
 import Deedstone from './client/Deedstone'
@@ -59,8 +58,6 @@ export default function TemplateApp() {
         <Routes>
           <Route path="signup" element={<Signup />} />
           <Route path="welcome" element={<Welcome />} />
-          {/* P1234: the recruit's own page, on made-up recruits */}
-          <Route path="path/:who" element={<PathPreview />} />
           {/* P1246: the recruit portal, on made-up days */}
           <Route path="recruit/:who/:tab?/:at?" element={<RecruitPreview />} />
           <Route path="d/:page" element={<Deedstone />} />

@@ -152,3 +152,4 @@
 .r46.is-phone .r46-bar { position: absolute; top: calc(var(--ma-top) + 8px); left: 12px; right: 12px; margin: 0; padding: 7px 7px 7px 14px; } .r46.is-phone .r46-bar span { display: none; } .is-phone.is-lead .ma-page { padding-top: calc(var(--ma-top) + 70px); }
 @media (max-width: 767px) { .r46-gate .fx-tile { padding: 28px 24px; } }
 @media (max-width: 1080px) { .r46-today, .r46-team { grid-template-columns: minmax(0, 1fr); } .r46-split { grid-template-columns: 230px minmax(0, 1fr); } }
+.r46-acct { display: flex; justify-content: center; gap: 24px; margin: 18px 0 8px; }

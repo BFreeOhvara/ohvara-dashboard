@@ -22,6 +22,8 @@
         var saved = null
         try { saved = localStorage.getItem('ohvara-theme') } catch (e) {}
         var sysLight = !!(window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches)
+        // P1246: someone getting licensed never sees the word, only the mark
+        if (/^\/(path|recruits?)(\/|$)/.test(location.pathname)) document.documentElement.classList.add('ol-quiet')
         var pub = /^\/(login|signup|join|j|reset-password|confirm-email)(\/|$)/.test(location.pathname)
         var light
         if (saved === 'light') light = true
@@ -72,7 +74,7 @@
       .ol-word{font:500 15px Inter,Manrope,system-ui,sans-serif;color:var(--ol-word);letter-spacing:.2px;animation:ol-fade 1.6s ease-in-out var(--ol-t,0s) infinite}
       .ol.ol-phone svg{width:72px;height:87px}
       .ol.ol-phone .ol-track{width:120px}
-      .ol.ol-phone .ol-word{display:none}
+      .ol.ol-phone .ol-word,.ol-quiet .ol-word{display:none}
       @keyframes ol-in{to{opacity:1;pointer-events:auto}}
       @keyframes ol-wing{0%,100%{transform:rotate(0deg)}45%{transform:rotate(-9deg)}60%{transform:rotate(-7deg)}}
       @keyframes ol-bar{0%{left:-40%}100%{left:100%}}

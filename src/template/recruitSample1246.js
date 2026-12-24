@@ -37,7 +37,6 @@ export const NEWS46 = [
   { id: 'n1', title: 'Study room tonight, 7 PM Central', body: 'Casey is in Discord for an hour. Bring the chapter you’re on.', by: 'Casey Rivers', at: at(0.2) },
   { id: 'n2', title: 'Joel passed his state test', body: 'First try. Say congrats when you see him.', by: 'Casey Rivers', at: at(2) },
 ]
-export const COURSE_LINK = 'https://www.xcelsolutions.com/customer/account/login/'
 
 // What one tap changes, on this sample only.
 export function sampleChange(p, c) {

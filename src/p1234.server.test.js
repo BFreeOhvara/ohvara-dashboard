@@ -1,42 +1,65 @@
 // P1234 — the recruit-path function's rules, with a pretend database: the link, the limits, the emails and their clock.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handle, mailFor, onWall, originOk, pageLink, sweep, whichMail } from '../supabase/functions/recruit-path/core.js'
-import { pathApi, readLink } from './lib/pathApi1234.js'
+import { ensureAccount, handle, mailFor, onWall, originOk, pageLink, sweep, whichMail } from '../supabase/functions/recruit-path/core.js'
+import { GONE, linkApi, myPortal, readLink, theirPortal } from './lib/recruitApi1246.js'
 
 const T = 'a'.repeat(64), ID = '00000000-0000-4000-8000-000000000001'
 const deps = (x = {}) => {
   const calls = [], mails = []
-  return { calls, mails, admin: async (fn, a) => { calls.push([fn, a]); return x.answer?.(fn, a) ?? { ok: true } }, leader: async () => x.leader || null, send: 'send' in x ? x.send : async m => { mails.push(m); return true },
+  return { calls, mails, admin: async (fn, a) => { calls.push([fn, a]); return x.answer ? x.answer(fn, a) : { ok: true } }, user: async () => x.user || null, account: { create: async e => { calls.push(['create', e]); return 'new' }, email: async () => x.was || 'm@example.com', setEmail: async (id, e) => { calls.push(['setEmail', id, e]) }, code: async e => { if (x.broken) throw new Error('down'); return `code for ${e}` } }, send: 'send' in x ? x.send : async m => { mails.push(m); return true },
     upload: async path => ({ path, url: 'https://up' }), sign: async p => `https://down/${p}`, over: async () => x.over || false, isCron: async () => !!x.cron, site: 'https://saintimperialgroup.com', fn: 'https://fn', log: () => {} }
 }
-test('a bad link never reaches the database, and says the same thing every time', async () => {
-  for (const t of ['', 'abc', `${T}0`, 'g'.repeat(64), null]) { const d = deps(); const r = await handle(d, { action: 'view', t }, 'ip'); assert.equal(r.body.code, 'bad_link'); assert.equal(d.calls.length, 0) }
+const me = { name: 'Marcus Reed', leader: 'Nate Cole', team: 'Saint Imperial Group', dates: {}, done: {} }
+const link = { person_id: ID, user_id: null, link: T, stop: ID, email: 'm@example.com', me, leader: 'Nate' }
+const names = d => d.calls.map(c => c[0])
+test('a bad link never reaches the database', async () => {
+  for (const t of ['', 'abc', `${T}0`, 'g'.repeat(64), null]) for (const action of ['look', 'enter']) { const d = deps(); assert.deepEqual((await handle(d, { action, t }, 'ip')).body, { state: 'bad' }); assert.equal(d.calls.length, 0) }
 })
 test('too many tries stop before the database', async () => {
-  for (const b of [{ action: 'view', t: T }, { action: 'save', t: T, change: {} }, { action: 'stop', code: ID }]) { const d = deps({ over: true }); assert.equal((await handle(d, b, 'ip')).body.code, 'limit'); assert.equal(d.calls.length, 0) }
+  for (const b of [{ action: 'look', t: T }, { action: 'enter', t: T }, { action: 'again', t: T }, { action: 'stop', code: ID }]) { const d = deps({ over: true }); assert.equal((await handle(d, b, 'ip')).body.code, 'limit'); assert.equal(d.calls.length, 0) }
 })
-test('leaders only: sending and opening files need a sign-in; the sweep needs the timer', async () => {
-  assert.equal((await handle(deps(), { action: 'send', id: ID }, 'ip')).status, 401)
-  assert.equal((await handle(deps(), { action: 'leader_file', id: ID }, 'ip')).status, 401)
+test('looking never uses the link; one tap does, and makes the account only the first time', async () => {
+  const l = deps({ answer: () => ({ state: 'good', first: 'Marcus' }) }); await handle(l, { action: 'look', t: T }, 'ip'); assert.deepEqual(names(l), ['recruit_link_look'])
+  const use = user_id => fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id, email: 'm@example.com' } : null)
+  const a = deps({ answer: use(null) }); assert.deepEqual((await handle(a, { action: 'enter', t: T }, 'ip')).body, { state: 'in', code: 'code for m@example.com' })
+  assert.deepEqual(names(a), ['recruit_link_use', 'recruit_unclaimed', 'create', 'recruit_account'])
+  const b = deps({ answer: use('u1') }); await handle(b, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(b), ['recruit_link_use'])
+  const old = deps({ answer: () => null }); assert.deepEqual((await handle(old, { action: 'enter', t: T }, 'ip')).body, { state: 'old' })
+  const c = deps({ answer: use('u1'), broken: true }); await assert.rejects(handle(c, { action: 'enter', t: T }, 'ip')); assert.equal(names(c).at(-1), 'recruit_link_back', 'our trouble gives the link back')
+})
+test('another email: their sign-in moves to it', async () => { const d = deps({ was: 'wrong@example.com' }); await ensureAccount(d, { person_id: ID, user_id: 'u1', email: 'm@example.com' }); assert.deepEqual(d.calls, [['setEmail', 'u1', 'm@example.com']]) })
+test('Send me a new link says the same thing whoever asks', async () => {
+  const good = deps({ answer: () => link }), none = deps({ answer: () => null }), bad = deps()
+  for (const [d, t] of [[good, T], [none, T], [bad, 'x']]) assert.deepEqual((await handle(d, { action: 'again', t }, 'ip')).body, { ok: true })
+  assert.equal(good.mails.length, 1); assert.equal(good.mails[0].to, 'm@example.com'); assert.equal(none.mails.length + bad.mails.length, 0)
+})
+test('everything else needs a sign-in; the sweep needs the timer', async () => {
+  for (const action of ['send', 'copy', 'nudge', 'leader_file', 'file_new', 'file_done', 'file']) assert.equal((await handle(deps(), { action, id: ID }, 'ip')).status, 401, action)
   assert.equal((await handle(deps(), { action: 'sweep' }, 'ip')).status, 401)
-  assert.equal((await handle(deps(), { action: 'drop' }, 'ip')).status, 400)
+  for (const action of ['drop', 'view', 'save']) assert.equal((await handle(deps(), { action, t: T }, 'ip')).status, 400, action)
 })
-test('send: the page email goes out, then it is marked sent; a failed email says so and is not marked', async () => {
-  const me = { name: 'Marcus Reed', leader: 'Nate', team: 'Saint Imperial Group', dates: {}, done: {} }
-  const leader = { id: 'l', rpc: async () => ({ person_id: ID, token: T, stop: ID, email: 'm@example.com', me }) }
-  const d = deps({ leader }); const r = await handle(d, { action: 'send', id: ID }, 'ip')
-  assert.deepEqual(r.body, { ok: true, sent: true, email: 'm@example.com' }); assert.equal(d.calls[0][0], 'team_path_sent')
-  assert.ok(d.mails[0].text.includes(`https://saintimperialgroup.com/path#${T}`)); assert.equal(d.mails[0].headers['List-Unsubscribe'], `<https://fn?stop=${ID}>`)
+const leader = { id: 'l', rpc: async () => link }
+test('send: from the leader, plain, one link; marked sent only when it went', async () => {
+  const d = deps({ user: leader }), r = await handle(d, { action: 'send', id: ID }, 'ip'), m = d.mails[0]
+  assert.deepEqual(r.body, { ok: true, sent: true, email: 'm@example.com' }); assert.equal(names(d).at(-1), 'team_path_sent')
+  assert.equal(m.from, 'Nate at Saint Imperial'); assert.match(m.text, /^Hi Marcus,/); assert.ok(m.text.split('\n\n').includes(`https://saintimperialgroup.com/path#${T}`), 'alone on its line')
+  assert.deepEqual(m.headers, {}, 'no list header on the first one'); assert.ok(m.text.includes(`#stop-${ID}`)); assert.doesNotMatch(m.html, /<img|<table|<button|background/)
   assert.ok(!JSON.stringify(r.body).includes(T), 'the answer never carries the link')
-  const f = deps({ leader, send: async () => false }); assert.equal((await handle(f, { action: 'send', id: ID }, 'ip')).body.sent, false); assert.equal(f.calls.length, 0)
+  const f = deps({ user: leader, send: async () => false }); assert.equal((await handle(f, { action: 'send', id: ID }, 'ip')).body.sent, false); assert.equal(names(f).at(-1), 'recruit_mail_failed')
+})
+test('copy gives the leader the link and sends nothing; a nudge that fails can be tried again', async () => {
+  const d = deps({ user: leader }); assert.equal((await handle(d, { action: 'copy', id: ID }, 'ip')).body.link, pageLink('https://saintimperialgroup.com', T)); assert.equal(d.mails.length, 0)
+  const n = deps({ user: leader, answer: () => T }); assert.equal((await handle(n, { action: 'nudge', id: ID }, 'ip')).body.sent, true); assert.ok(n.mails[0].headers['List-Unsubscribe'])
+  const f = deps({ user: leader, answer: () => T, send: async () => false }); await handle(f, { action: 'nudge', id: ID }, 'ip'); assert.deepEqual(names(f).slice(-2), ['my_path_mail_back', 'recruit_mail_failed'])
 })
 test('files: photos and PDFs only', async () => {
-  assert.equal((await handle(deps(), { action: 'file_new', t: T, type: 'text/html', name: 'x.html', kind: 'Certificate' }, 'ip')).status, 400)
-  const d = deps({ answer: () => ({ id: ID, path: 'p/x.pdf' }) }); assert.equal((await handle(d, { action: 'file_new', t: T, type: 'application/pdf', name: 'x.pdf', kind: 'Certificate' }, 'ip')).body.url, 'https://up')
+  const user = { id: 'u', rpc: async () => ({ id: ID, path: 'p/x.pdf' }) }
+  assert.equal((await handle(deps({ user }), { action: 'file_new', type: 'text/html', name: 'x.html', kind: 'Certificate' }, 'ip')).status, 400)
+  assert.equal((await handle(deps({ user }), { action: 'file_new', type: 'application/pdf', name: 'x.pdf', kind: 'Certificate' }, 'ip')).body.url, 'https://up')
 })
 test('an email can’t carry someone’s typed code', () => {
-  const m = mailFor('page', { name: '<img src=x>', leader: '"><b>', team: 'T', dates: {}, done: {} }, {}, { to: 'a', token: T, stop: ID, site: 'https://s', fn: 'https://f' })
+  const m = mailFor('again', { name: '<img src=x>', leader: '"><b>', team: 'T', dates: {}, done: {} }, {}, { to: 'a', token: T, stop: ID, site: 'https://s', fn: 'https://f' })
   assert.doesNotMatch(m.html, /<img|"><b>/)
 })
 test('only our own sites may call it', () => {
@@ -44,7 +67,7 @@ test('only our own sites may call it', () => {
   for (const o of ['https://saintimperialgroup.com.evil.io', 'https://evil.io', 'http://portal.ohvara.com']) assert.ok(!originOk(o), o)
 })
 
-const row = (x = {}) => ({ person_id: ID, token: T, stop: ID, email: 'm@example.com', tz: 'America/Los_Angeles', mails: {}, mail_at: null, rules: {},
+const row = (x = {}) => ({ person_id: ID, stop: ID, email: 'm@example.com', tz: 'America/Los_Angeles', mails: {}, mail_at: null, rules: {},
   me: { id: 'me', name: 'Marcus Reed', team: 'SIG', leader: 'Nate', st: 'TX', step: 'exam', dates: { exam_at: '2026-12-26T10:30' }, done: {}, info: null, course: null }, ...x })
 test('the clock is the recruit’s: Los Angeles, Hawaii and New York, and the hour the clocks change', () => {
   assert.equal(onWall('2026-12-26T07:30:00Z', 'America/Los_Angeles'), '2026-12-25T23:30:00')
@@ -65,16 +88,27 @@ test('one a day on their clock, whatever it was', () => {
 test('the sweep: claims before sending, gives it back if it fails, and one bad row stops nobody', async () => {
   const now = new Date('2026-12-26T17:00:00Z')
   const d = deps({ answer: fn => (fn === 'my_path_mail_list' ? [{ ...row(), tz: 'Mars/Base' }, row()] : true) })
-  assert.deepEqual(await sweep(d, now), { due: 1, sent: 1 }); assert.deepEqual(d.calls.map(c => c[0]), ['my_path_mail_list', 'my_path_mail_take'])
+  assert.deepEqual(await sweep(d, now), { due: 1, sent: 1 }); assert.deepEqual(d.calls.map(c => c[0]), ['my_path_mail_list', 'my_path_mail_take', 'recruit_link_new'])
   assert.equal(d.calls[1][1].p_mail, 'exam0:2026-12-26')
   const f = deps({ send: async () => { throw new Error('down') }, answer: fn => (fn === 'my_path_mail_list' ? [row()] : true) })
   assert.deepEqual(await sweep(f, now), { due: 1, sent: 0 }); assert.equal(f.calls.at(-1)[0], 'my_path_mail_back')
   const taken = deps({ answer: fn => (fn === 'my_path_mail_list' ? [row()] : false) }); await sweep(taken, now); assert.equal(taken.mails.length, 0)
 })
-test('the link: read from after the #, with an optional .stop', async () => {
-  assert.deepEqual(readLink(`#${T}`), { t: T, open: null }); assert.deepEqual(readLink(`#${T}.stop`), { t: T, open: 'stop' })
-  assert.equal(readLink('#abc'), null); assert.equal(readLink(''), null)
-  assert.equal(pageLink('https://s/', T), `https://s/path#${T}`)
-  const down = pathApi(T, { url: 'x', fetch: async () => { throw new TypeError('offline') } }); await assert.rejects(down.view(), /Check your signal/)
-  await assert.rejects(pathApi(T, { url: 'x' }).addFile('Certificate', { size: 11 * 1024 * 1024 }), /10 MB/)
+test('the link: read from after the #; the stop link is its own', async () => {
+  assert.deepEqual(readLink(`#${T}`), { t: T }); assert.deepEqual(readLink(`#${T}.stop`), { t: T }, 'an old email still opens'); assert.deepEqual(readLink(`#stop-${ID}`), { stop: ID })
+  assert.equal(readLink('#abc'), null); assert.equal(readLink(''), null); assert.equal(pageLink('https://s/', T), `https://s/path#${T}`)
+})
+test('the browser side: sign in with the code, big files refused, a lost sign-in is known, a leader’s step goes to the Tracker', async () => {
+  const seen = [], db = (x = {}) => ({ rpc: async (fn, a) => { seen.push([fn, a]); return x.rpc || { data: { me: {} } } }, functions: { invoke: async (_, { body }) => ({ data: x.fn?.(body) }) }, auth: { verifyOtp: async a => { seen.push(['otp', a]); return { error: x.otp || null } } } })
+  assert.equal(await linkApi(db({ fn: () => ({ state: 'in', code: 'c' }) })).enter(T), true); assert.deepEqual(seen.pop(), ['otp', { token_hash: 'c', type: 'email' }])
+  assert.equal(await linkApi(db({ fn: () => ({ state: 'old' }) })).enter(T), false)
+  await assert.rejects(myPortal(db()).addFile('Certificate', { size: 11 * 1024 * 1024 }), /10 MB/)
+  await assert.rejects(myPortal(db({ rpc: { error: { message: 'Sign in again', hint: GONE } } })).home(), e => e.code === GONE)
+  seen.length = 0; await theirPortal(db(), 'p').save({ done: 'eterna' }); assert.deepEqual(seen.map(x => x[0]), ['team_tracker_change', 'recruit_open'])
+  seen.length = 0; await theirPortal(db(), 'p').save({ info: { first: 'A' } }); assert.deepEqual(seen.map(x => x[0]), ['recruit_fill']); assert.equal(theirPortal(db(), 'p').addFile, null)
+})
+test('the evening email: 7 PM with no check-in, three evenings at most, never after a check-in', () => {
+  const p = { step: 'studying', dates: { course_start: '2026-12-20' }, course: { list: [] } }, at = (d, h, checkins = [], sent) => whichMail(row({ me: { ...row().me, ...p, checkins }, tz: 'America/New_York', mails: sent || { day1: '2026-12-20T15:00:00Z' } }), new Date(`2026-12-${d}T${h}:30:00-05:00`))?.kind || null
+  assert.equal(at(21, 18), null); assert.equal(at(21, 19), 'quiet'); assert.equal(at(21, 19, [{ on: '2026-12-21' }]), null)
+  assert.equal(at(24, 19, [{ on: '2026-12-21' }], { quiet: '2026-12-23T00:30:00Z' }), 'quiet'); assert.equal(at(25, 19, [{ on: '2026-12-21' }]), null)
 })

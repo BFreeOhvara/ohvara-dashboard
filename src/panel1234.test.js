@@ -39,7 +39,7 @@ async function open(paths, people) {
   const data = withPaths({ ...DB(), ...(people && { people }), paths })
   const rows = buildRows(data.people, data.rules)
   sent = []; loads = 0
-  const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, path: { send: async (id, o) => { sent.push([id, o]); return { sent: true, email: o.email } } } } }
+  const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, portal: { send: async (id, email, o) => { sent.push([id, email, o.replace]); return { sent: true, email } }, copy: async id => { sent.push([id, 'copy']); return 'https://x.invalid/path#1' } } } }
   const el = document.getElementById('root'); if (root) await act(async () => root.unmount())
   root = createRoot(el, { onCaughtError: () => {} })
   await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(Agents, { tr, real: true, house: true }))))
@@ -47,52 +47,53 @@ async function open(paths, people) {
   return document.querySelector('[data-tracker-person="p1"]')
 }
 const click = async q => { const b = typeof q === 'string' ? document.querySelector(q) : q; assert.ok(b, `no ${q}`); await act(async () => b.click()) }
-const words = { sent: /not opened yet/, opened: /Opened/, agreed: /Fill out the Eterna invite/, expired: /The link ran out/, unsent: /The email didn’t go out.*We tried k@example\.invalid/ }
+const words = { sent: /Emailed to k@example\.invalid Wed Dec 23\. Not opened yet/, opened: /k@example\.invalid · first opened Wed Dec 23/, agreed: /Fill out the Eterna invite/, expired: /Not opened yet/, unsent: /No email has gone out/ }
 
 for (const k of SHAPES) test(`the page opens: ${k}`, async () => {
   const panel = await open({ p1: shape(k) })
   assert.ok(panel, 'the person’s page is open')
   assert.equal(document.querySelectorAll('[data-part-failed], [role="alert"]').length, 0)
-  const own = panel.querySelector('[data-their-path="sent"]')
+  const own = panel.querySelector('[data-portal="on"]')
   assert.match(own.textContent, words[k])
-  assert.equal(/hasn’t agreed/.test(own.textContent), false)
+  assert.match(own.querySelector('[data-same-step]').textContent, /^Step \d of 7/)
+  assert.ok(own.querySelector('[data-open-portal]').getAttribute('href').endsWith('/recruits/p1/today'))
+  assert.equal(own.querySelector('[data-make]'), null, 'nobody becomes an agent from here yet')
   assert.equal(!!own.querySelector('[data-copy-info]'), k === 'agreed')
-  assert.equal(/Copy link/.test(own.textContent), k !== 'expired')
-  assert.equal(/Sent /.test(own.textContent), k === 'sent')
-  if (k === 'unsent') { await click('[data-path-again]'); assert.deepEqual(sent, []); assert.equal(document.querySelector('[data-path-email]').value, 'k@example.invalid') }
   if (k === 'agreed') { await click('[data-copy-info]'); assert.match(own.textContent, /Kay hasn’t added it/) }
-  if (k === 'expired') { await click('[data-path-again]'); assert.deepEqual(sent, [['p1', { email: 'k@example.invalid', replace: false }]]) }
+  await click('[data-again]'); assert.deepEqual(sent, []); assert.equal(document.querySelector('[data-portal-email]').value, 'k@example.invalid')
+  await click('[data-portal-go]'); assert.deepEqual(sent, [['p1', 'k@example.invalid', false]])
+  await click('[data-replace]'); assert.equal(sent.length, 1, 'replace asks first'); await click('[data-replace-yes]'); assert.deepEqual(sent[1], ['p1', 'k@example.invalid', true])
 })
 
 test('every field the server can leave empty, one at a time and all at once', async () => {
   const full = { ...shape('agreed'), said: 'passed', course: { src: 'self', at: '2026-12-23T22:00:00Z', list: [{ n: 1, start: '2026-12-22', end: null }] }, files: [{ id: 'f1', kind: 'License receipt', at: '2026-12-23T22:00:00Z' }] }
-  const none = [...Object.keys(full).filter(k => k !== 'path_link').map(k => ({ ...full, [k]: null })), ...['opened_at', 'mailed', 'token', 'email', 'reminders', 'sent_at'].map(k => ({ ...full, path_link: { ...full.path_link, [k]: null } }))]
+  const none = [...Object.keys(full).filter(k => k !== 'path_link').map(k => ({ ...full, [k]: null })), ...['opened_at', 'mailed', 'email', 'reminders', 'sent_at'].map(k => ({ ...full, path_link: { ...full.path_link, [k]: null } }))]
   for (const x of [full, ...none, Object.fromEntries(Object.keys(full).map(k => [k, null]))]) {
     const panel = await open({ p1: x })
-    assert.ok(panel?.querySelector('[data-their-path]'), JSON.stringify(x))
+    assert.ok(panel?.querySelector('[data-portal]'), JSON.stringify(x))
     assert.equal(document.querySelector('[data-part-failed]'), null, JSON.stringify(x))
   }
 })
 
 test('the first send stops at the email box and sends what the leader left in it', async () => {
   await open({})
-  await click('[data-path-send]')
+  await click('[data-send]')
   assert.deepEqual(sent, [], 'nothing sent on the first tap')
-  const box = document.querySelector('[data-path-email]')
+  const box = document.querySelector('[data-portal-email]')
   assert.equal(box.value, 'saved@example.invalid')
   await act(async () => { Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(box, 'right@example.invalid'); box.dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
-  await click('.c34-ask button[type="submit"]')
-  assert.deepEqual(sent, [['p1', { email: 'right@example.invalid', replace: false }]])
+  await click('[data-portal-go]')
+  assert.deepEqual(sent, [['p1', 'right@example.invalid', false]])
   assert.equal(loads, 1)
 })
 
 test('one part that fails says so in its own place; the rest of the page and the list stay', async () => {
   const say = console.error; console.error = () => {}
   try {
-    const panel = await open({ p1: { ...shape('sent'), files: [null] } })
+    const panel = await open({ p1: { ...shape('sent'), files: [null], agreed_at: '2026-12-23T22:00:00Z' } })
     assert.deepEqual([...document.querySelectorAll('[data-part-failed]')].map(e => e.dataset.partFailed), ['their own page'])
     assert.match(panel.querySelector('[data-part-failed]').textContent, /We couldn’t load this part/)
-    for (const s of ['#t23-needs', '#t23-hand', '#t23-notes', '.t23-path']) assert.ok(panel.querySelector(s), s)
+    for (const s of ['#t23-hand', '#t23-notes']) assert.ok(panel.querySelector(s), s)
     assert.ok(document.querySelector('[data-tab="agents"] [data-person="p1"]'), 'the Agents list is still there')
     // and when the whole person can’t be read: only their drawer says so
     await open({}, [{ ...DB().people[0], phone: { toString: null } }])

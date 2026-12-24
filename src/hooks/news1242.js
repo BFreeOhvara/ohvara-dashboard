@@ -27,7 +27,7 @@ export function useRealNews(on, watch = true) {
       save: then(v => NEWS.save(v, data?.team)), end: then(NEWS.end), remove: then(NEWS.remove),
     }
   }, [data, put, reload])
-  return on && data?.on ? { on: true, leader: data.leader === true, discord: data.discord === true, alertsLeft: data.alerts_left ?? 0, now: data.seen, api, rows: data.rows } : null
+  return on && data?.on ? { on: true, leader: data.leader === true, discord: data.discord === true, recruits: data.recruits_on === true, alertsLeft: data.alerts_left ?? 0, now: data.seen, api, rows: data.rows } : null
 }
 
 export function useRealInterview(app, on) {

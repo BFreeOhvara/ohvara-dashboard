@@ -306,7 +306,8 @@ export const shownCosts = costs => (costs || []).filter(c => c.amount)
 export const examLink = st => { const t = STATES[st]?.test; return t?.who ? { hint: `${st} uses ${t.who}`, link: t.book || null, linkWord: t.who } : { hint: null, link: null, linkWord: null } }
 export const printsLink = st => { const f = STATES[st]?.fp; return f?.need ? { hint: [f.who, f.code && `code ${f.code}`].filter(Boolean).join(', ') || null, link: f.link || null, linkWord: f.who } : f?.need === false ? { hint: `${st} doesn’t ask for them`, link: null, linkWord: null } : { hint: null, link: null, linkWord: null } }
 // The recruit's page, folded onto their Tracker row (team_tracker's paths). People without a page are left alone.
-export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => (d.paths[p.id] ? { ...p, ...d.paths[p.id] } : p)) } : d)
+// P1246: a team with the portal on: everyone who isn't an agent yet has one, sent or not. own_done = the steps only the portal keeps.
+export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => { const { own_done = null, ...x } = d.paths[p.id] || {}; const all = { ...p, ...x, ...(own_done ? { done: { ...own_done, ...p.done } } : null), portal: !p.agent_id }; return all.portal ? forState(all) : all }) } : d)
 export const testCompany = st => STATES[st]?.test?.who || null
 export const bringList = st => (BRING[st] ? [...BRING[st], 'Get there 30 minutes early'] : ['Check your test confirmation email for what ID to bring'])
 

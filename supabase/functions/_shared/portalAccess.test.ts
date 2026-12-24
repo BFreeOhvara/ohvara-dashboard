@@ -60,3 +60,8 @@ test('a failed profile read fails closed, except when the migration is not appli
   assert.equal(await isLockedSelfSignup(db(null, null, { profile: { code: 'PGRST301' } }), 'u'), true)
   assert.equal(await isLockedSelfSignup(db(null, null, { profile: { code: '42703' } }), 'u'), false)
 })
+
+// P1246: a recruit never gets a calling token, payouts or invites, whatever their sign-up says.
+test('a recruit is always locked', async () => {
+  for (const x of [{}, { signup_source: 'self' }, { signup_source: 'invite' }]) assert.equal(await isLockedSelfSignup(db({ role: 'recruit', ...x }, { unlocked: true }), 'u'), true)
+})

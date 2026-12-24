@@ -22,7 +22,7 @@ test('light (desktop and phone) is navy + teal on the soft blue-to-beige; dark i
   const css = html.match(/<style id="ol-css">([\s\S]*?)<\/style>/)?.[1] || ''
   assert.match(css, /:root\[data-theme="light"\] \.ol\{--ol-bg:linear-gradient\(135deg,#C9D7E8 0%,#E6E9E6 45%,#EFE3D3 100%\);--ol-body:#0A1F44;--ol-wing:#00BFA6/)
   assert.match(css, /\.ol\{--ol-bg:linear-gradient\(160deg,#2B3238[^;]*;--ol-body:#00BFA6;--ol-wing:#FFFFFF;--ol-line:#00BFA6/)
-  assert.match(css, /\.ol\.ol-phone \.ol-word\{display:none\}/)
+  assert.match(css, /\.ol\.ol-phone \.ol-word,\.ol-quiet \.ol-word\{display:none\}/)
   assert.match(css, /animation:ol-wing 1\.6s/)
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.ol \.olw,\.ol-word\{animation:none\}/)
 })

@@ -70,7 +70,7 @@ const END_WORDS = [['today', 'Tonight'], ['friday', 'Friday'], ['sunday', 'Sunda
 function NewsForm({ edit, onClose, news }) {
   const note = useNote()
   const days = endDays(news.now)
-  const [v, setV] = useState(() => ({ id: edit?.id, title: edit?.title || '', body: edit?.body || '', picture: edit?.picture || '', path: edit?.path || '', had: edit?.path || '', file: null, goal: edit?.goal || '', prize: edit?.prize || '', end: edit?.ends_at ? endDays(Date.parse(edit.ends_at)).today : '', discord: false }))
+  const [v, setV] = useState(() => ({ id: edit?.id, title: edit?.title || '', body: edit?.body || '', picture: edit?.picture || '', path: edit?.path || '', had: edit?.path || '', file: null, goal: edit?.goal || '', prize: edit?.prize || '', end: edit?.ends_at ? endDays(Date.parse(edit.ends_at)).today : '', discord: false, ...(news.recruits ? { recruits: edit?.recruits === true } : null) }))
   const [pick, setPick] = useState(edit?.ends_at ? 'pick' : '')
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -108,6 +108,7 @@ function NewsForm({ edit, onClose, news }) {
         {v.picture
           ? <div className="an42-picbox"><img src={v.picture} alt="Your picture" /><button type="button" className="fx-pillbtn" onClick={() => set({ picture: '', path: '', file: null })}><X size={14} aria-hidden="true" />Remove picture</button></div>
           : <label className="fx-pillbtn an42-add"><ImagePlus size={15} aria-hidden="true" />Add a picture<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => photo(e.target.files?.[0])} /></label>}
+        {news.recruits && <div className="an42-disc"><span className="tp-grow"><b>Recruits see it too</b><small>People getting licensed get it in their portal.</small></span><Switch on={v.recruits} label="Recruits see it too" onChange={on => set({ recruits: on })} /></div>}
         {!edit && news.discord && <div className="an42-disc"><span className="tp-grow"><b>Post it in Discord too</b><small>Goes to your team’s Discord once.</small></span><Switch on={v.discord} label="Post it in Discord too" onChange={on => set({ discord: on })} /></div>}
         {!edit && <p className="an42-hint" data-alerts={alertsLeft}>{alertsLeft > 0 ? 'Your team also gets one alert in the bell.' : `Your team already got ${BELL_A_DAY} alerts today, so this one shows on Overview only.`}</p>}
         {tried && bad && <p className="an42-bad" role="alert">{bad}</p>}
