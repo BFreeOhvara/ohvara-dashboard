@@ -352,13 +352,13 @@ do $undo$ declare f regprocedure; begin
   for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname in ('recruit_account', 'recruit_auth_role', 'recruit_change', 'recruit_file', 'recruit_file_done', 'recruit_file_new', 'recruit_fill', 'recruit_guard_role', 'recruit_hash', 'recruit_home', 'recruit_info', 'recruit_lead_row', 'recruit_link', 'recruit_link_again', 'recruit_link_back', 'recruit_link_look', 'recruit_link_new', 'recruit_link_use', 'recruit_mail_failed', 'recruit_news', 'recruit_nudge', 'recruit_of_app', 'recruit_open', 'recruit_pace', 'recruit_profile_role', 'recruit_reply', 'recruit_row', 'recruit_save', 'recruit_unclaimed', 'recruit_view') loop execute format('drop function %s', f); end loop;
 end $undo$;
 
-grant execute on function public.agency_is_on(text) to public;
+grant execute on function public.agency_is_on(text) to public; revoke execute on function public.agency_is_on(text) from anon;
 
-grant execute on function public.agency_product_words(text) to public;
+grant execute on function public.agency_product_words(text) to public; revoke execute on function public.agency_product_words(text) from anon;
 
-grant execute on function public.lead_spend_charge_zz_team_pays() to public;
+grant execute on function public.lead_spend_charge_zz_team_pays() to public; revoke execute on function public.lead_spend_charge_zz_team_pays() from anon;
 
-grant execute on function public.agency_member_changed() to public;
+grant execute on function public.agency_member_changed() to public; revoke execute on function public.agency_member_changed() from anon;
 
 do $undo$ begin
   if exists (select 1 from pg_roles where rolname = 'recruit') then
