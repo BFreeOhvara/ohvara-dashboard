@@ -109,7 +109,7 @@ export const SAMPLE_TRACKER = {
     async send(id, { email = null, replace = false } = {}) {
       await wait()
       const at = new Date().toISOString(), to = email || get().people.find(p => p.id === id)?.path_link?.email || get().people.find(p => p.id === id)?.info?.email
-      put({ people: get().people.map(p => (p.id === id ? { course: null, said: null, agreed_at: null, info: null, files: [], ...p, path_link: { ...(replace ? null : p.path_link), sent_at: at, opened_at: replace ? null : p.path_link?.opened_at || null, reminders: true, email: to, token: replace || !p.path_link ? 'b'.repeat(64) : p.path_link.token || 'a'.repeat(64) } } : p)) })
+      put({ people: get().people.map(p => (p.id === id ? { course: null, said: null, agreed_at: null, info: null, files: [], ...p, path_link: { ...(replace ? null : p.path_link), sent_at: at, mailed: true, opened_at: replace ? null : p.path_link?.opened_at || null, reminders: true, email: to, token: replace || !p.path_link ? 'b'.repeat(64) : p.path_link.token || 'a'.repeat(64) } } : p)) })
       return { ok: true, sent: true, email: `${to}. Sample only` }
     },
     async file() { throw new Error('Sample only') },

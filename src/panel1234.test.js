@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 // database test (supabase/tests/p1234_my_path.sql, "shape:"), which fails if the server ever answers differently.
 const sql = readFileSync(new URL('../supabase/tests/p1234_my_path.sql', import.meta.url), 'utf8')
 const shape = k => JSON.parse(new RegExp(`'(\\{.*\\})'::jsonb, .*-- shape:${k}\\b`).exec(sql)[1].replaceAll("''", "'"))
-const SHAPES = ['sent', 'opened', 'agreed', 'expired']
+const SHAPES = ['sent', 'opened', 'agreed', 'expired', 'unsent']
 
 let vite, React, root, act, Agents, Router, withPaths, dom, sent, loads
 const keep = {}
@@ -47,7 +47,7 @@ async function open(paths, people) {
   return document.querySelector('[data-tracker-person="p1"]')
 }
 const click = async q => { const b = typeof q === 'string' ? document.querySelector(q) : q; assert.ok(b, `no ${q}`); await act(async () => b.click()) }
-const words = { sent: /not opened yet/, opened: /Opened/, agreed: /Fill out the Eterna invite/, expired: /The link ran out/ }
+const words = { sent: /not opened yet/, opened: /Opened/, agreed: /Fill out the Eterna invite/, expired: /The link ran out/, unsent: /The email didn’t go out.*We tried k@example\.invalid/ }
 
 for (const k of SHAPES) test(`the page opens: ${k}`, async () => {
   const panel = await open({ p1: shape(k) })
@@ -58,13 +58,15 @@ for (const k of SHAPES) test(`the page opens: ${k}`, async () => {
   assert.equal(/hasn’t agreed/.test(own.textContent), false)
   assert.equal(!!own.querySelector('[data-copy-info]'), k === 'agreed')
   assert.equal(/Copy link/.test(own.textContent), k !== 'expired')
+  assert.equal(/Sent /.test(own.textContent), k === 'sent')
+  if (k === 'unsent') { await click('[data-path-again]'); assert.deepEqual(sent, []); assert.equal(document.querySelector('[data-path-email]').value, 'k@example.invalid') }
   if (k === 'agreed') { await click('[data-copy-info]'); assert.match(own.textContent, /Kay hasn’t added it/) }
   if (k === 'expired') { await click('[data-path-again]'); assert.deepEqual(sent, [['p1', { email: 'k@example.invalid', replace: false }]]) }
 })
 
 test('every field the server can leave empty, one at a time and all at once', async () => {
   const full = { ...shape('agreed'), said: 'passed', course: { src: 'self', at: '2026-12-23T22:00:00Z', list: [{ n: 1, start: '2026-12-22', end: null }] }, files: [{ id: 'f1', kind: 'License receipt', at: '2026-12-23T22:00:00Z' }] }
-  const none = [...Object.keys(full).filter(k => k !== 'path_link').map(k => ({ ...full, [k]: null })), ...['opened_at', 'token', 'email', 'reminders', 'sent_at'].map(k => ({ ...full, path_link: { ...full.path_link, [k]: null } }))]
+  const none = [...Object.keys(full).filter(k => k !== 'path_link').map(k => ({ ...full, [k]: null })), ...['opened_at', 'mailed', 'token', 'email', 'reminders', 'sent_at'].map(k => ({ ...full, path_link: { ...full.path_link, [k]: null } }))]
   for (const x of [full, ...none, Object.fromEntries(Object.keys(full).map(k => [k, null]))]) {
     const panel = await open({ p1: x })
     assert.ok(panel?.querySelector('[data-their-path]'), JSON.stringify(x))
