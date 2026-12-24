@@ -6,6 +6,7 @@ import { dialer, bills, results, weeks, campaign } from './figures.js'
 import { cantReach } from './say.js'
 import { show, SERVICE } from './cards.js'
 import { agentStatus } from './portal.js'
+import { IDEA_TOOLS, ideaRun } from './ideas.js'
 import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1224.js'
 
 const str = description => ({ type: 'string', description })
@@ -47,14 +48,14 @@ export const TOOLS = [
 const INVITE = { name: 'invite_agent', description: 'Show a card to invite an agent to their team by email.', input_schema: obj({ email: str('The email address they typed') }) }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
-export const toolsFor = f => [...TOOLS, ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : [])]
+export const toolsFor = f => [...TOOLS, ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
 export const STRICT = ['add_note', 'draft_message', 'book', 'mark_result']
 export const sent = f => toolsFor(f).map(t => (STRICT.includes(t.name) ? { ...t, strict: true } : t))
 // While talking: she reads, notes, and puts cards on the screen. The tap is always on the screen.
-export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent'].includes(n)
+export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent', 'idea_save'].includes(n)
 
 const no = error => ({ error })
 // What she filled in, held against the tool's own blanks: every word, choice, number and yes/no is the kind it should be, nothing
@@ -210,6 +211,7 @@ const RUN = {
     const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'service', { ref: w.p.ref, kind: x.kind, note: x.text, best_time: x.best_time })
   },
   invite_agent: async (desk, x) => show(desk, 'invite', x),
+  idea_save: async (desk, x) => show(desk, 'idea', x), ...ideaRun(done),
 }
 
 export async function runTool(desk, name, input) {

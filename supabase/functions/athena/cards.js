@@ -3,6 +3,7 @@
 // person. The tap builds the card again: if anything on it reads differently, nothing runs and the new card is shown.
 import { resultsFor, lockedWhy, followUpPick, listStatus, REMOVED_LABEL, REMOVED_ORDER, peopleWords, CARRIER_CATALOG } from './portal.js'
 import { wall, instant, whenWord, dayWord, timeWord, theirZone, calendarOf, plain } from './desk.js'
+import { ideaCard } from './ideas.js'
 
 const no = error => ({ error })
 const usd = n => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
@@ -213,6 +214,7 @@ export const CARDS = {
     },
     async run(desk, x) { await desk.db.fn('send-agent-invite', { action: 'send', channel: 'email', to: x.email, team: true }); return { say: `Invite sent to ${x.email}.` } },
   },
+  idea: ideaCard,
 }
 const toWeek = w => Object.entries(w).map(([d, [start, end]]) => ({ weekday: Number(d), start, end }))
 export const say = m => Object.assign(new Error(m), { shown: true })
@@ -224,6 +226,6 @@ export async function show(desk, kind, input) {
   const c = await CARDS[kind].build(desk, input)
   if (c.error) { if (c.go) desk.goes.add(c.go); return no(c.error) }
   const id = await desk.admin('athena_act', { p: { agent_id: desk.me, message_id: desk.msg || null, kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c, desk.f.tz) } })
-  desk.cards.push({ type: 'show', action_id: id, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), rows: c.rows, yes: c.yes })
-  return { waiting: `Not done yet. The card shows exactly what happens; they tap “${c.yes}” to do it.`, card: [c.title, ...c.rows.map(r => r.join(': '))].join('. ') }
+  desk.cards.push({ type: 'show', action_id: id, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), ...(c.lines ? { lines: c.lines } : {}), rows: c.rows, yes: c.yes })
+  return { waiting: `Not done yet. The card shows exactly what happens; they tap “${c.yes}” to do it.`, card: [c.title, ...(c.lines || []), ...c.rows.map(r => r.join(': '))].join('. ') }
 }

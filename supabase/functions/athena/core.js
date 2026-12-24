@@ -1,11 +1,13 @@
 // athena — P1235: what each call does. Everything it needs is handed in, so node --test runs it with a fake database and a
 // fake AI. db = the database and functions AS THE SIGNED-IN PERSON; admin = the service role: her words, the cost, the
-// record of what was done, and two checks (is this number opted out, what does the first text say). Nothing else.
+// record of what was done, a leader's ideas and bug reports (P1238), and two checks (is this number opted out, what does the
+// first text say). Nothing else.
 import { FAQ } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES } from './tools.js'
 import { wrong, settle } from './say.js'
+import { ideaRules, ideasText } from './ideas.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
 
@@ -56,7 +58,7 @@ HOW OHVARA WORKS
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
 ${FAQ.map(([q, a]) => `- ${q} ${a}`).join('\n')}
-${team}`
+${f.ideas ? ideaRules : ''}${team}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.
 export function trackerText(t, cfg, now, tz) {
@@ -77,7 +79,7 @@ export function contextText(desk) {
   const due = people.filter(p => p.needs); const follow = people.filter(p => p.key === 'follow' && !isOut(p) && p.L.followAt && p.L.followAt.slice(0, 10) <= day)
   const about = opted(desk).filter(p => named(desk).includes(p) || desk.page?.ref === p.ref)
   const cal = calendarOf(desk, day, next); const page = desk.page?.ref && people.find(p => p.ref === desk.page.ref)
-  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`)
+  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}${c.lines ? ` ${q(c.lines.join(' '))}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`)
   return [
     `${calendar(now, f.tz)}\nYou're talking to ${plain(f.name, 80)}${f.team ? `, a Team Leader of ${plain(f.team.name, 80)}` : f.on_team ? ', an agent on a team' : ''}. They have: ${[f.products?.leads && 'Fresh leads', f.products?.servicing && 'Servicing'].filter(Boolean).join(', ') || 'no Fresh leads or Servicing'}.`,
     `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)}). "They", "them", "he", "she" or no name in the message means ${page.name}, unless the chat was just about somebody else` : plain(desk.page?.label, 80) || 'unknown'}`,
@@ -87,6 +89,7 @@ Need a result from them: ${due.slice(0, 10).map(p => `${p.name}${p.L.apptAt ? ` 
 To-dos: ${(f.todos || []).slice(0, 12).map(t => `${plain(t.text, 100)}${t.due ? ` (${whenWord(t.due)})` : ''}`).join('; ') || 'none'}
 Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')} follow up, ${n('no_show')} no show, ${n('team')} our team is calling, ${n('sold')} sold not yet a client, ${n('client')} clients (${people.filter(p => p.C?.stage === 'needs_attention').length} need attention). Live transfers: ${f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan'}.`,
     ...(about.length ? [`OPTED OUT: ${about.map(p => p.name).join(', ')} asked not to be contacted. If this message is about reaching them, say that and offer the next lead to call.`] : []),
+    ...(desk.ideas ? [ideasText(desk.ideas)] : []),
     ...(hist.length ? [`EARLIER IN THIS CHAT\n${hist.join('\n')}`] : []),
     desk.pick ? 'They just tapped one of your "which one" buttons. Carry on with what they asked before, for that person.' : '',
   ].filter(Boolean).join('\n\n')
@@ -95,8 +98,10 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 // The desk she works at for one message or one thing said on a call.
 export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
   const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
-  const T = f.team?.tracker ? await db.rpc('team_tracker') : null
-  const desk = { f, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
+  // A leader's own team's ideas, or null: not on for them. Never in the way of everything else she does.
+  const [T, ideas] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker') : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null])
+  f.ideas = !!ideas
+  const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
   desk.trackerFacts = T
   // Whose number is on the opt-out list: anyone this message is about, and anyone she might offer to call next.
@@ -209,7 +214,7 @@ async function tap(body, { me, db, admin, log, now }) {
   if (print(c, desk.f.tz) !== a.print) {   // something on the card changed since: show the new one, do nothing
     await settle('stale')
     const nid = await admin('athena_act', { p: { agent_id: me, message_id: a.message_id, kind: a.kind, status: 'waiting', who: c.p?.name || c.who, words: c.log, lead_id: c.p?.leadId || null, policy_id: c.p?.policyId || null, payload: c.payload, print: print(c, desk.f.tz) } })
-    await admin('athena_post', { p: { agent_id: me, text: 'Something changed since I made that card, so I did nothing. Here it is as it stands now.', cards: [{ type: 'show', action_id: nid, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), rows: c.rows, yes: c.yes }] } })
+    await admin('athena_post', { p: { agent_id: me, text: 'Something changed since I made that card, so I did nothing. Here it is as it stands now.', cards: [{ type: 'show', action_id: nid, ref: c.p?.ref, title: c.title, ...(c.words ? { words: c.words } : {}), ...(c.lines ? { lines: c.lines } : {}), rows: c.rows, yes: c.yes }] } })
     return { ok: false }
   }
   let r

@@ -13,7 +13,9 @@ async function rpc(db, fn, args) {
   return data
 }
 export const athenaApi = db => ({
-  home: () => rpc(db, 'athena_home'),
+  // P1238: a Team Leader's ideas come beside the chat; none (not on for them, or it didn't load) = no light bulb
+  home: async () => { const [ideas, h] = await Promise.all([rpc(db, 'ideas_mine').catch(() => null), rpc(db, 'athena_home')]); return ideas ? { ...h, ideas } : h },
+  ideaWant: (id, on) => rpc(db, 'idea_want', { p_idea: id, p_on: on }),
   say: (text, page, pick) => invoke(db, { action: 'say', text, page, ...(pick ? { pick } : {}) }),
   tap: (id, yes) => invoke(db, { action: 'tap', id, yes }),
   undo: id => invoke(db, { action: 'undo', id }),

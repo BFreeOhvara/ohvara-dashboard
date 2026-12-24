@@ -33,6 +33,8 @@ const ASKED_BACK = /\b(do|did) you (mean|want)\b|\bsay (yes|the word)\b|\breply\
 const CLAIM = /\b(i(['’]ve| have)?|it['’]s|that['’]s) (just )?(opened|added|saved|booked|marked|sent|turned|moved|set (up|it)|noted|scheduled)\b|\bopening\b|^(done|saved|added|booked|noted)\b/i
 // "I can't find anyone named Lena" when Lena Fox is on their list.
 const denied = (desk, words) => named(desk).filter(p => p.name.split(' ').some(w => w.length > 2 && new RegExp(`\\b(?:(?:can|could)(?:['’]t|not) find|(?:don|didn)['’]t (?:have|see|find)|no one|nobody|there(?:['’]s| is) no)(?: (?:a|an|any|anyone|anybody|someone|one|lead|client|person|named|called|is|by the name of))* ["“]?${w.replace(/[^\p{L}\p{N}-]/gu, '')}\\b(?!['’]s)`, 'iu').test(words)))
+// P1238: nothing is on the list before the tap, and nobody is told when it will be built.
+const LISTED = /\b(it|that|this|idea|them)(['’]s| is| are)? (now )?(on|added to) (the|our) list\b|\b(passed|sent) (it|that|this|them) (on|along|over)\b|\bwhen it['’]s live\b/i
 // Everything wrong with an answer, as words back to her. [] = it can go out.
 export function wrong(desk, words, { system, context, used, first }) {
   const bad = []; const showing = desk.cards.some(c => c.type === 'show' || c.type === 'which')
@@ -43,6 +45,7 @@ export function wrong(desk, words, { system, context, used, first }) {
   if (!showing) { const b = badButtons(words, system); if (b.length) bad.push(['button', `You named a button (${b.join(', ')}). You can’t see what buttons a page has. Open the page with open_page if it helps, and don’t name or mention a button.`]) }
   if (!desk.cards.length && !desk.open && !desk.goes.size && !desk.theme && CLAIM.test(words)) bad.push(['claim', 'You said you opened or did something, but you used no tool, so nothing happened. Use the tool now, or say it isn’t done.'])
   if (desk.cards.some(c => c.type === 'show' && !c.local) && /\b(is|are) (now )?(set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b(?! (aside|up))|\bi(['’]ve| have) (set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b/i.test(words)) bad.push(['waiting', 'That card is still waiting for their tap, so nothing has happened yet. Don’t say it is booked, set, marked or done. Say to check the card and tap it.'])
+  if (desk.ideas && LISTED.test(words) && (desk.cards.some(c => c.type === 'show') || (!desk.cards.length && !desk.ideas.length))) bad.push(['listed', 'Nothing is on the list until they tap That’s it on a card. Use idea_save if you haven’t, and say only “Here’s what I have.”'])
   const not = denied(desk, words); if (not.length) bad.push(['there', `${not.map(p => p.name).join(', ')} is on their list. Do what they asked for that person too, with the tool.`])
   if (first && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words) && !/\b(can|won)['’]?t\b|\bcannot\b/i.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now, for exactly what they asked and nobody else: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
   return bad
@@ -60,6 +63,7 @@ export function settle(desk, words, bad) {
   if (kinds.has('number')) { const vs = desk.badNumbers || []; drop(x => vs.some(b => (b.time ? times(x).includes(b.v) : nums(x).some(k => k.v === b.v) && (b.money || Number(b.v) > 20)))); if (!words) words = 'I don’t have that number.' }
   if (kinds.has('there')) { drop(x => denied(desk, x).length); if (!words) words = 'I didn’t get that one. Try it once more with their full name.' }
   if (kinds.has('waiting')) words = 'Check the card, then tap it if it’s right.'
+  if (kinds.has('listed')) { drop(x => LISTED.test(x)); if (!words) words = desk.cards.length ? 'Here’s what I have.' : 'Tell me a little more about it?' }
   if (kinds.has('claim')) {
     // "I've opened Billing" with nothing opened: the link to that page goes under her answer instead
     const l = words.toLowerCase(); const page = /\bopen(ed|ing)\b/.test(l) && Object.keys(PAGES).filter(k => l.includes(PAGES[k].toLowerCase()) && !/^p-team/.test(k)).sort((a, b) => PAGES[b].length - PAGES[a].length)[0]

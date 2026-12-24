@@ -18,6 +18,7 @@ export function wayTo(key, index, acts = {}) {
   const [kind, id] = String(key).split(/:(.*)/)
   if (kind === 'lead') return { to: paths.lead(id) }
   if (kind === 'client') return { to: paths.client(id) }
+  if (kind === 'path') return { to: /^\/agent(?=[/?]|$)/.test(id) ? id : paths.home() }   // P1238: "Your idea is live" opens it
   const e = index.find(x => x.id === key)
   const act = e && (acts[e.phoneAct] || acts[e.act])
   return act ? { act } : { to: e?.to || NEAR[key]?.() || paths.home() }

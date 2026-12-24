@@ -8,6 +8,6 @@ export const wantWords = n => (n > 1 ? `${n} of you want this` : '')
 export const ON_THE_LIST = 'Got it. It’s on the list, and I’ll tell you when it’s live.'
 // The bell in the pictures (real ones come from the server, with their own types).
 export const IDEA_NOTES = [
-  ['tracker_move', 'Your idea is live', 'Sort the Agents page by exam date', '/agent/team', 0.02],
-  ['message', 'One thing before we build it', 'Once a mock call is booked, can they move it?', '/agent?athena=1', 1.3],
+  ['idea_news', 'Your idea is live', 'Sort the Agents page by exam date', '/agent/team', 0.02],
+  ['idea_question', 'One thing before we build it', 'Once a mock call is booked, can they move it?', '/agent?athena=1', 1.3],
 ]
