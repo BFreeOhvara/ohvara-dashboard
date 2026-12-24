@@ -408,6 +408,12 @@ begin
   return jsonb_build_object('person_id', w.person_id, 'email', w.email, 'stop', w.stop_code, 'leader', split_part(btrim(who), ' ', 1), 'me', my_path_me(w.person_id));
 end; $$;
 
+-- Where a reply goes (Brayden, Dec 23): the own email of the leader the message is from. Server only; a recruit's page never gets it.
+create function public.recruit_reply(p_person uuid, p_by uuid default null) returns text language sql stable security definer set search_path = public as $$
+  select nullif(btrim(u.email), '') from team_people p join agent_teams t on t.id = p.team_id left join team_path w on w.person_id = p.id
+    join profiles u on u.id = coalesce(p_by, p.handler, w.made_by, t.leader_id) and u.deleted_at is null and u.is_active
+   where p.id = p_person $$;
+
 -- The reminders know about check-ins: who checked in today, their plan, and no key in the list (each email gets its own link).
 do $do$
 declare d text := pg_get_functiondef('public.my_path_mail_list(timestamptz)'::regprocedure);
@@ -459,7 +465,7 @@ begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'recruit\_%' or p.proname in ('team_path_sent'))
              and p.proname not like 'recruit\_call\_%' and p.proname in ('recruit_guard_role', 'recruit_auth_role', 'recruit_profile_role', 'recruit_row', 'recruit_info', 'recruit_view', 'recruit_change', 'recruit_home', 'recruit_save',
                'recruit_file_new', 'recruit_file_done', 'recruit_file', 'recruit_lead_row', 'recruit_open', 'recruit_fill', 'recruit_pace', 'recruit_news', 'recruit_hash', 'recruit_link_new', 'recruit_mail_failed', 'recruit_link',
-               'recruit_link_look', 'recruit_link_use', 'recruit_link_back', 'recruit_link_again', 'recruit_account', 'recruit_unclaimed', 'recruit_nudge', 'recruit_of_app', 'team_path_sent') loop
+               'recruit_link_look', 'recruit_link_use', 'recruit_link_back', 'recruit_link_again', 'recruit_account', 'recruit_unclaimed', 'recruit_nudge', 'recruit_reply', 'recruit_of_app', 'team_path_sent') loop
     execute format('revoke all on function %s from public, anon, authenticated, recruit', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

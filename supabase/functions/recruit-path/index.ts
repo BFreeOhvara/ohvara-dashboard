@@ -49,7 +49,7 @@ Deno.serve(async req => {
       // deno-lint-ignore no-explicit-any
       send: RESEND && ADDR ? async (m: any) => {
         const x = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: `${m.from} <${ADDR}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers }) })
+          body: JSON.stringify({ from: `${m.from} <${ADDR}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers, ...(m.reply ? { reply_to: m.reply } : null) }) })
         if (!x.ok) console.error('[recruit-path] resend', x.status)
         return x.ok
       } : null,

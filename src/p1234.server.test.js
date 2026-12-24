@@ -48,6 +48,12 @@ test('send: from the leader, plain, one link; marked sent only when it went', as
   assert.ok(!JSON.stringify(r.body).includes(T), 'the answer never carries the link')
   const f = deps({ user: leader, send: async () => false }); assert.equal((await handle(f, { action: 'send', id: ID }, 'ip')).body.sent, false); assert.equal(names(f).at(-1), 'recruit_mail_failed')
 })
+test('a reply goes to the leader the email is from; no address on file still sends it', async () => {
+  const at = (fn, a) => (fn === 'recruit_reply' ? `${a.p_by || 'owner'}@example.com` : link)
+  const d = deps({ user: leader, answer: at }); await handle(d, { action: 'send', id: ID }, 'ip'); assert.equal(d.mails[0].reply, 'l@example.com', 'whoever sent it')
+  const a = deps({ answer: at }); await handle(a, { action: 'again', t: T }, 'ip'); assert.equal(a.mails[0].reply, 'owner@example.com', 'their own leader')
+  const n = deps({ user: leader, answer: fn => (fn === 'recruit_reply' ? null : link) }); await handle(n, { action: 'send', id: ID }, 'ip'); assert.equal(n.mails.length, 1); assert.equal(n.mails[0].reply, null)
+})
 test('copy gives the leader the link and sends nothing; a nudge that fails can be tried again', async () => {
   const d = deps({ user: leader }); assert.equal((await handle(d, { action: 'copy', id: ID }, 'ip')).body.link, pageLink('https://saintimperialgroup.com', T)); assert.equal(d.mails.length, 0)
   const n = deps({ user: leader, answer: () => T }); assert.equal((await handle(n, { action: 'nudge', id: ID }, 'ip')).body.sent, true); assert.ok(n.mails[0].headers['List-Unsubscribe'])
@@ -88,7 +94,7 @@ test('one a day on their clock, whatever it was', () => {
 test('the sweep: claims before sending, gives it back if it fails, and one bad row stops nobody', async () => {
   const now = new Date('2026-12-26T17:00:00Z')
   const d = deps({ answer: fn => (fn === 'my_path_mail_list' ? [{ ...row(), tz: 'Mars/Base' }, row()] : true) })
-  assert.deepEqual(await sweep(d, now), { due: 1, sent: 1 }); assert.deepEqual(d.calls.map(c => c[0]), ['my_path_mail_list', 'my_path_mail_take', 'recruit_link_new'])
+  assert.deepEqual(await sweep(d, now), { due: 1, sent: 1 }); assert.deepEqual(d.calls.map(c => c[0]), ['my_path_mail_list', 'my_path_mail_take', 'recruit_link_new', 'recruit_reply'])
   assert.equal(d.calls[1][1].p_mail, 'exam0:2026-12-26')
   const f = deps({ send: async () => { throw new Error('down') }, answer: fn => (fn === 'my_path_mail_list' ? [row()] : true) })
   assert.deepEqual(await sweep(f, now), { due: 1, sent: 0 }); assert.equal(f.calls.at(-1)[0], 'my_path_mail_back')

@@ -24,13 +24,13 @@ export const stopLink = (site, code) => `${site.replace(/\/+$/, '')}/path#stop-$
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
 // Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
-export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader }) {
+export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null }) {
   const [subject, words] = MAILS[kind](me, rules)
   const lines = words.includes(LINK) ? words : [...words, LINK]
   const link = pageLink(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
   const p = l => `<p style="margin:0 0 14px">${l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
-    to, subject, from: mailFrom(by),
+    to, subject, from: mailFrom(by), reply, // a reply goes to that leader's own email
     text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l === LINK ? link : l)), by, `Stop reminders: ${off}`].join('\n\n'),
     html: `<!doctype html><html><body style="font:15px/1.5 Arial,Helvetica,sans-serif;color:#222222">${p(`Hi ${firstName(me.name)},`)}${lines.map(p).join('')}${p(by)}<p style="margin:24px 0 0;font-size:12px;color:#777777"><a href="${esc(off)}" style="color:#777777">Stop reminders</a></p></body></html>`,
     // not on the first one: that header is how mailing lists look, and it's from one person to one person
@@ -44,6 +44,8 @@ export function onWall(iso, tz) {
   const f = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(iso)).map(x => [x.type, x.value]))
   return `${f.year}-${f.month}-${f.day}T${f.hour}:${f.minute}:${f.second}`
 }
+// No address found: the email still goes, without one.
+const replyTo = (d, p_person, p_by = null) => d.admin('recruit_reply', { p_person, p_by }).catch(() => null)
 export function whichMail(row, now) {
   const at = v => (v ? onWall(v, row.tz) : v)
   const me = forState({ ...row.me, course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
@@ -62,7 +64,7 @@ export async function sweep(d, now = new Date()) {
       if (!await d.admin('my_path_mail_take', { p_person: row.person_id, p_mail: m.key })) continue
       n.due++
       const token = await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
-      const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn })).catch(() => false)
+      const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) })).catch(() => false)
       if (ok) n.sent++; else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
     } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
   }
@@ -101,7 +103,7 @@ export async function handle(d, b, ip) {
     const t = String(b.t || '').trim().toLowerCase()
     if (action === 'again') {
       const m = TOKEN_RE.test(t) ? await d.admin('recruit_link_again', { p_raw: t }) : null
-      if (m && d.send) await d.send(mailFor('again', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn })).catch(() => false)
+      if (m && d.send) await d.send(mailFor('again', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, reply: await replyTo(d, m.person_id) })).catch(() => false)
       return yes({ ok: true })   // never says whether the link was anyone's
     }
     if (!TOKEN_RE.test(t)) return yes({ state: 'bad' })
@@ -116,14 +118,14 @@ export async function handle(d, b, ip) {
     if (action === 'nudge') {
       const m = await leader.rpc('recruit_nudge', { p_id: b.id })
       const token = await d.admin('recruit_link_new', { p_person: m.person_id, p_how: 'mail', p_by: leader.id })
-      const sent = d.send ? await d.send(mailFor('nudge', m.me, {}, { to: m.email, token, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader })).catch(() => false) : false
+      const sent = d.send ? await d.send(mailFor('nudge', m.me, {}, { to: m.email, token, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader, reply: await replyTo(d, m.person_id, leader.id) })).catch(() => false) : false
       if (!sent) { await d.admin('my_path_mail_back', { p_person: m.person_id, p_mail: 'nudge' }); await d.admin('recruit_mail_failed', { p_person: m.person_id }) }
       return yes({ ok: true, sent })
     }
     const m = await leader.rpc('recruit_link', { p_id: b.id, p_email: typeof b.email === 'string' ? b.email : null, p_how: action === 'copy' ? 'copy' : 'email', p_replace: b.replace === true })
     await ensureAccount(d, m)
     if (action === 'copy') return yes({ ok: true, link: pageLink(d.site, m.link) })
-    const sent = d.send ? await d.send(mailFor('page', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader })).catch(() => false) : false
+    const sent = d.send ? await d.send(mailFor('page', m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, leader: m.leader, reply: await replyTo(d, m.person_id, leader.id) })).catch(() => false) : false
     await d.admin(sent ? 'team_path_sent' : 'recruit_mail_failed', { p_person: m.person_id })
     return yes({ ok: true, sent, email: m.email })
   }

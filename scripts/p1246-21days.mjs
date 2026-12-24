@@ -91,6 +91,7 @@ ok('quinn got three evenings, then none', evening('quinn').length === 3 && eveni
 ok('quinn is still on the list', !d.people.find(p => p.id === P.quinn.id).out && rows.some(r => r.id === P.quinn.id)); ok('and still gets in', !(await see(P.quinn)).me.out)
 ok('nobody was emailed twice in a day', new Set(diary.map(x => `${x[0]}${x[2]}`)).size === diary.length); ok('never before 9 AM or after 8 PM', diary.every(x => x[1] >= 9 && x[1] < 20))
 ok('every email is from the leader with one link and a stop link', w.mails.every(m => m.from === 'Casey at Saint Imperial' && (m.text.match(/#[0-9a-f]{64}/g) || []).length === 1 && /#stop-/.test(m.text)))
+ok('a reply to any of them goes to Casey', w.mails.every(m => m.reply === 'casey@example.invalid'), JSON.stringify(w.mails.find(m => m.reply !== 'casey@example.invalid')?.reply))
 ok('nobody became an agent', (await w.sql("select count(*)::int n from public.profiles where role::text = 'recruit'"))[0].n === 5)
 ok('no charge, no agent seat', (await w.sql('select count(*)::int n from public.agent_team_members where team_id = $1', [TEAM]))[0].n === 2)
 // ── Not in anymore ──
