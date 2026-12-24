@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, BellRing, Check, Eye, Link2, Mail, Phone, RotateCcw } from 'lucide-react'
 import { TheirFiles } from './Chapters1234'
@@ -12,6 +12,7 @@ import './recruit1246.css'
 
 // P1246 — the leader's side: one part on a recruit's page (Person1244.jsx). Open their portal, send it, see how far they are in
 // the same seven steps they see, nudge when they go quiet, and make them an agent.
+const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n)
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 export function TheirPortal({ p: row, rules, me, api, run, busy }) {
   const p = { ...row, leader: row.handler_name } // on the leader's list `leader` means "is a Team Leader"
@@ -34,7 +35,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
     try { await navigator.clipboard.writeText(link); note(`Link copied. It works once, and only for ${f}.`) } catch { setMade(link) } // some phones only copy on a tap: show it instead
   }
   const nudge = async () => { let r; if (await run(async () => { r = await api.nudge(p.id) })) note(r?.sent === false ? 'The email didn’t go out. Call or text instead.' : `Nudge sent to ${f}`) }
-  if (p.agent_now) return <section className="t23-sec l46" data-portal="agent"><div className="l46-card is-ready"><b>{f} is an agent now</b><p>Same sign-in. {f}’s name, NPN, states, files and history came along, and {f} can still look back at the seven steps.</p>
+  if (p.agent_now) return <section className="t23-sec l46" data-portal="agent"><div className="l46-card is-ready"><b>{f} is an agent now</b><p>Same sign-in. {f}’s name, NPN, states, files and history came along, and {f} can still look back at the seven steps.</p><p>Was that a mistake? Going back signs {f} out. Send a new link after.</p>
     <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={() => run(() => api.agent(p.id, false))}><RotateCcw size={15} aria-hidden="true" />Make {f} a recruit again</button></div></div></section>
   return (
     <section className="t23-sec l46" aria-labelledby="l46-h" data-portal={l ? 'on' : 'new'}>
@@ -53,15 +54,30 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
       {made && <Field label={`${f}’s link. It works once.`}><input className="tp-input" readOnly value={made} onFocus={e => e.target.select()} data-made-link /></Field>}
       {l && <p>{l.mailed === false && !l.opened_at ? 'No email has gone out. Check the address, or copy the link.' : l.opened_at ? `${l.email} · first opened ${dayDate(l.opened_at)}.` : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Not opened yet.`}{l.reminders === false && ` ${f} turned reminders off.`}</p>}
       {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
-      <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} onYes={async () => { if (await run(() => api.agent(p.id, true), `${f} is an agent now`)) setMake(false) }} />
+      <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
+        onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note(`${f} is an agent now, but the email didn’t go out. Tell them to sign in.`); return true }} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
     </section>
   )
 }
-function MakeAgent({ open, p, f, busy, onClose, onYes }) {
-  const rows = [['Name', p.name], ['NPN', p.info?.npn], ['States', (p.states || []).join(', ') || p.st], ['Files', many(p.files?.length || 0, 'file')], ['Sign-in', 'Stays the same']]
-  return <Drawer center open={open} onClose={onClose} title={`Make ${f} an agent?`} sub="The full portal opens for them right away. You can undo this." footer={<><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onYes} data-make-yes>Make {f} an agent</button><button type="button" className="r46-soft" onClick={onClose}>Not yet</button></>}>
-    <div className="l46-in"><ul>{rows.map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul></div></Drawer>
+// Before the yes: is every step really done, and does it cost this leader anything? The server answers both.
+function MakeAgent({ open, p, f, busy, look, onClose, onYes }) {
+  const [got, setGot] = useState(null), [ask, setAsk] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    let on = true
+    look(p.id).then(x => on && setGot(x), e => on && setGot({ err: e.message }))
+    return () => { on = false; setGot(null) }
+  }, [open, look, p.id, ask])
+  const d = got?.dialer, price = d && money(d.cents / 100), blocked = !got || got.err || got.missing.length > 0 || (d && !d.mine)
+  const rows = [['Name', p.name], ['NPN', p.info?.npn || p.npn || 'Not added'], ['States', (p.states || []).join(', ') || p.st], ['Files', many(p.files?.length || 0, 'file')], ['Sign-in', 'Stays the same']]
+  return <Drawer center open={open} onClose={onClose} title={`Make ${f} an agent?`} sub="The full portal opens for them right away. You can undo this." footer={<><button type="button" className="tp-primary fx-accent" disabled={busy || blocked} onClick={async () => { if (!await onYes(d ? d.cents : null)) setAsk(n => n + 1) }} data-make-yes>{d?.mine ? `Yes, pay ${price} a week` : `Make ${f} an agent`}</button><button type="button" className="r46-soft" onClick={onClose}>Not yet</button></>}>
+    <div className="l46-in" data-make-in={got ? (d ? 'price' : got.err ? 'err' : 'free') : 'wait'}><ul>{rows.map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}
+      {got && !got.err && <li data-make-cost><span>Cost today</span><b>{!d || d.paid_to ? '$0' : price}</b></li>}</ul>
+      {d && (d.mine ? <p data-make-price>You pay for your team’s Dialer, so {f} gets it too. That adds <b>{price} a week</b> to your bill, {d.paid_to ? `from ${dayDate(d.paid_to)}` : 'starting today'}. Nothing else is charged.</p>
+        : <p data-make-payer>{d.payer_name} pays for the team’s Dialer, so {d.payer_name} has to do this one.</p>)}
+      {got?.missing?.length > 0 && <p>Still to do: {got.missing.map(m => m.label).join(', ')}.</p>}
+      {got?.err && <p role="alert">{got.err}</p>}</div></Drawer>
 }
 
 // The preview's own people: ?marcus=<day> = Casey looking at the Agents page, ?youin=1 = Marcus's first minute as an agent.

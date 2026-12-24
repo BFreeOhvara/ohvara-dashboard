@@ -329,3 +329,12 @@ export const onChapter = (course, now = new Date()) => { const c = currentChapte
 export const dayOfCourse = (p, rules) => { const d = courseDay(p, rules); return !d ? null : d.day > d.of ? `Day ${d.day}, goal was ${d.of}` : `Day ${d.day} of ${d.of}` }
 export const minutesWord = m => (m == null ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`)
 export const chapterRows = (course, now = new Date()) => chapterBlocks(course).map(c => ({ ...c, days: daysOn(c, now) }))
+
+// ── Turning into an agent ──────────────────────────────────────────────────────────────────────────────────────────
+// Empty = ready. Daily training goes on, so it never holds anyone back.
+export function missingFor(p, rules) {
+  const items = pathView(p, rules).stages.flatMap(s => s.items)
+  const out = items.filter(i => i.state !== 'done' && !i.daily).map(i => ({ key: i.key, label: i.recs ? `6 practice recordings (${recsDone(p)} so far)` : i.label, who: i.who || 'you' }))
+  if (!p.info?.npn && !p.npn) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
+  return out
+}

@@ -15,6 +15,8 @@ export const MAILS = {
   page: () => ['Your portal is ready', ['I set up your portal. It shows you what to do each day until you’re licensed, and it takes about a minute to look around.', LINK, 'It’s just for you, so please don’t forward it. If you get stuck, tap I need help and I’ll reach out.']],
   again: () => ['Your new link', ['Here’s a new link to your portal. Everything you did is still there.', LINK]],
   nudge: () => ['Checking in', ['I haven’t seen you in a couple of days. Is something in the way? Tell me and we’ll sort it out.', LINK]],
+  // P1246: the day they become an agent. This one opens the sign-in page, not a private link.
+  agent: p => ['You’re in', [`You’re an agent at ${p.team} now. Your steps, your files and your sign-in all came with you.`, LINK, 'Sign in with this email. If you never made a password, tap Forgot password first and make one.']],
   day1: (p, r) => ['Here’s the plan', [`You have ${r.course_days} days to finish 12 chapters and book your state test. One chapter a day gets you there.`, `The team rule: your test is booked by the end of week 2, or you could lose your spot. If something is in the way, tell me early.`]],
   quiet: p => ['How did today go?', [`Did you get to chapter ${currentChapter(p.course)?.n || 1} today? One tap is all I need, even if the answer is not yet.`, LINK]],
   cutoff4: (p, r) => ['4 days left to book your test', [chaptersDone(p.course) >= CHAPTERS ? paceLine(p, r) : `You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r)}`, 'Test dates fill up, so look at them now.']],

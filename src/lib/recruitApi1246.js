@@ -59,6 +59,9 @@ export const myPortal = (db, { put = (...a) => fetch(...a) } = {}) => ({
   password: async next => { const { error } = await db.auth.updateUser({ password: next }); if (error) throw fail(error.message) },
 })
 
+// Someone who started as a recruit and is an agent now: their seven steps and their files, to look at.
+export const myOldPath = db => ({ home: () => rpc(db, 'recruit_back'), openFile: id => call(db, { action: 'back_file', id }).then(d => d.url) })
+
 const LEADERS = new Set(PATH.filter(i => i.who === 'leader').flatMap(i => [i.key, i.tk]).filter(Boolean))
 export const theirPortal = (db, id) => ({
   home: () => rpc(db, 'recruit_open', { p_id: id }),
@@ -78,5 +81,7 @@ export const portalApi = db => ({
   pace: (id, pace) => rpc(db, 'recruit_pace', { p_id: id, p_fast: pace === 'fast' }),
   file: id => call(db, { action: 'leader_file', id }).then(d => d.url),
   ofApp: app => rpc(db, 'recruit_of_app', { p_app: app }),
-  // agent: (id, on) — Make them an agent waits on Brayden's billing answer (P1246). Without it the button isn't drawn.
+  // What's missing, and what the Dialer costs when this leader pays for the team's. cents = the price they said yes to.
+  agentLook: id => call(db, { action: 'agent_look', id }),
+  agent: (id, on, cents = null) => call(db, { action: 'agent', id, on, ...(cents ? { cents } : null) }),
 })

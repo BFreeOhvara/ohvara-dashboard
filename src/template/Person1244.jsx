@@ -83,7 +83,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
-  const their = part('their own page', () => portal && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} />)
+  const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} />)
   const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
@@ -104,7 +104,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money] : lic ? [money, needs, cars, their, path] : [course, needs, their, path, cars, money]}
+        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money] : lic ? [money, needs, cars, path] : [course, needs, path, cars, money]}
 
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
@@ -117,6 +117,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
 
         {part('notes', () => row && <Notes key={`n${row.id}`} p={row} busy={busy} change={change} />)}
         {part('Team WhatsApp', () => numbers.length > 0 && !who.needsName && <WaPart who={who} act={act} busy={busy} />)}
+        {!portal && p?.agent_now && !!api?.portal && their}
         <Role a={a} first={first} busy={busy} act={act} />
         {p && (!a || portal) && <LeftTeam key={p.id} portal={portal} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the list`)) onClose() }} />}
       </div>

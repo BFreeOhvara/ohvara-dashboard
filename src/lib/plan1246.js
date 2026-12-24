@@ -3,7 +3,7 @@
 // XCEL: 20 to 40 hours; 30 days of course access, then 30 days of review; "85% or better" on its practice exams
 // (xcelsolutions.com, read Dec 23, 2026). Every number below is a setting.
 import { daysSince, dayDate, toDate } from './tracker1223.js'
-import { CHAPTERS, chaptersDone, currentChapter, dayTime, pathView, recsDone, testQuestion } from './path1234.js'
+import { CHAPTERS, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
 import { STATES } from './states1234.js'
 import { HOURS } from './hours1246.js'
 
@@ -183,14 +183,7 @@ export function todayWords(p, t, rules) {
   return { title: n?.label, line: n?.does }
 }
 
-// ── Turning into an agent ──────────────────────────────────────────────────────────────────────────────────────────
-// Empty = ready. Daily training goes on, so it never holds anyone back.
-export function missingFor(p, rules) {
-  const items = pathView(p, rules).stages.flatMap(s => s.items)
-  const out = items.filter(i => i.state !== 'done' && !i.daily).map(i => ({ key: i.key, label: i.recs ? `6 practice recordings (${recsDone(p)} so far)` : i.label, who: i.who || 'you' }))
-  if (!p.info?.npn && !p.npn) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
-  return out
-}
+export { missingFor } from './path1234.js'
 // The same seven stages for the recruit and the leader.
 export function stageLine(p, rules) {
   const v = pathView(p, rules)

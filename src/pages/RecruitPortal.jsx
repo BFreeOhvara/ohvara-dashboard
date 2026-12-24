@@ -17,14 +17,15 @@ import '../template/m/app.css'
 import '../template/recruit1246.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { GONE, myPortal, theirPortal } from '../lib/recruitApi1246'
+import { GONE, myOldPath, myPortal, theirPortal } from '../lib/recruitApi1246'
 import { firstName } from '../lib/path1234'
+import { isRecruitToken } from '../lib/deviceGuard'
 import { LogoWait } from '../components/shared/Loader'
 import { Field, NoteProvider, useNote } from '../template/kit'
 import { usePhone } from '../template/m/phone'
 import { Ctx, TABS, portalOf } from '../template/recruitCtx1246'
 import { Sheet } from '../template/RecruitParts1246'
-import Recruit, { Gate, Hello } from '../template/Recruit1246'
+import Recruit, { Gate, Hello, YoureIn } from '../template/Recruit1246'
 import MRecruit from '../template/m/MRecruit1246'
 
 // P1246 — /recruit = a signed-in recruit's portal. /recruits/<id> = the same page with their leader looking (leader).
@@ -34,11 +35,22 @@ export default function RecruitPortal({ leader = false }) {
   return <NoteProvider>{loading ? <LogoWait size="page" />
     : leader ? <Portal key={id} api={theirPortal(supabase, id)} id={id} by={firstName(profile?.full_name) || 'Their leader'} />
       : profile?.role === 'recruit' ? <Portal key={session.user.id} api={myPortal(supabase)} />
-        : <SignedOut agent={!!profile} />}</NoteProvider>
+        : profile?.role === 'agent' ? <OldPath key={session.user.id} name={firstName(profile.full_name)} /> : <SignedOut agent={!!profile} />}</NoteProvider>
 }
 const SignedOut = ({ agent }) => { const nav = useNavigate(); return agent
   ? <Gate kind="agent" title="This page is for people getting licensed" text="You’re already an agent, so your own portal is what you want."><button type="button" className="tp-primary fx-accent" onClick={() => nav('/')}>Open my portal</button></Gate>
   : <Gate kind="out" title="You’re signed out" text="Open the newest email from your leader and tap the link. If you added a password, sign in with it."><button type="button" className="tp-primary fx-accent" onClick={() => nav('/login')}>Sign in with a password</button></Gate> }
+
+// They became an agent: hello once, then a read-only copy of the seven steps. Anyone else who is an agent is sent to their own portal.
+function OldPath({ name }) {
+  const [got, setGot] = useState(null), [api] = useState(() => myOldPath(supabase)), nav = useNavigate(), note = useNote(), { tab } = useParams()
+  useEffect(() => { let on = true; api.home().then(d => on && setGot({ d }), () => on && setGot({})); return () => { on = false } }, [api])
+  if (!got) return <LogoWait size="page" />
+  if (!got.d || got.d.me?.out) return <SignedOut agent />
+  const p = portalOf(got.d)
+  return <YoureIn name={name} team={p.me.team} p={p} steps={tab === 'steps'} onHome={() => nav('/')} onSteps={() => nav('/recruit/steps')}
+    onFile={async id => { try { window.location.assign(await api.openFile(id)) } catch (e) { note(e.message) } }} />
+}
 
 function Portal({ api: api0, id = null, by = null }) {
   const { tab: t0, at = null } = useParams(), nav = useNavigate(), note = useNote(), phone = usePhone(), { signOut } = useAuth()
@@ -46,7 +58,11 @@ function Portal({ api: api0, id = null, by = null }) {
   const tab = TABS.some(([k]) => k === t0) ? t0 : 'today'
   const line = useRef(Promise.resolve()) // one save at a time, in the order they were tapped
   const base = id ? `/recruits/${id}` : '/recruit'
-  const lost = useCallback(async e => { if (e.code !== GONE || id) return false; await signOut(); return true }, [id, signOut])
+  const lost = useCallback(async e => { if (e.code !== GONE || id) return false
+    // Made an agent a moment ago: the same sign-in, now an agent's. Anything else signs them out.
+    const { data } = await supabase.auth.refreshSession().catch(() => ({ data: null }))
+    if (data?.session && !isRecruitToken(data.session.access_token)) { window.location.replace('/recruit'); return true }
+    await signOut(); return true }, [id, signOut])
   const load = useCallback(quiet => api.home().then(d => setGot({ d }), async e => { if (!await lost(e)) setGot(g => (quiet && g?.d ? g : { err: e.message })) }), [api, lost])
   // Fresh whenever they come back to it: the other phone, or their leader, may have changed something.
   useEffect(() => {

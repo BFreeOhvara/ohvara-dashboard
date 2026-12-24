@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright'
 import { AGENT, CASEY, TEAM, readJwt, stage } from './p1246-stage.mjs'
+import { PATH } from '../src/lib/path1234.js'
 import { portalApi } from '../src/lib/recruitApi1246.js'
 
 const [DIST, SHOTS] = process.argv.slice(2), PORT = 5298, HOME = `http://127.0.0.1:${PORT}`
@@ -26,6 +27,8 @@ createServer(async (q, s) => {
   if (u.pathname.startsWith('/down/')) { s.writeHead(w.files.has(decodeURIComponent(u.pathname.slice(6))) ? 200 : 404); return s.end('file') }
   if (u.pathname === '/functions/v1/recruit-path') { const r = await w.fn(claims, body()); if (/HIDDEN/.test(r.body?.error)) ok('no hidden error', false, r.body.error); return json(r.status, r.body) }
   if (u.pathname === '/auth/v1/verify') { const x = await w.verify(body().token_hash); return x ? json(200, x) : json(403, { msg: 'expired', error_code: 'otp_expired' }) }
+  if (u.pathname === '/auth/v1/token') { const x = await w.refresh(body().refresh_token); return x ? json(200, x) : json(400, { msg: 'gone', error_code: 'refresh_token_not_found' }) }
+  if (u.pathname === '/rest/v1/profiles' && claims?.role === 'authenticated' && u.searchParams.get('id') === `eq.${claims.sub}`) { const x = (await w.sql('select * from public.profiles where id = $1', [claims.sub]))[0]; return json(200, /object/.test(q.headers.accept) ? x : [x]) }
   if (u.pathname === '/auth/v1/user') { if (q.method === 'PUT') asked.push([claims?.role, 'password', 200]); return json(200, { id: claims?.sub, email: claims?.email, role: claims?.role, aud: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [] }) }
   if (u.pathname === '/auth/v1/logout') { if (claims) await w.sql('delete from auth.sessions where id = $1', [claims.session_id]); return json(204) }
   const f1 = /^\/rest\/v1\/rpc\/(\w+)$/.exec(u.pathname)
@@ -40,7 +43,7 @@ createServer(async (q, s) => {
 
 const lead = portalApi(w.client(await w.session(CASEY)))
 const person = async (name, x = {}) => (await w.sql(`insert into public.team_people (team_id, name, step, handler) values ($1, $2, $3, $4) returning id`, [TEAM, name, x.step || 'studying', CASEY]))[0].id
-const marcus = await person('Marcus Dunn'), priya = await person('Priya Nolan'), kim = await person('Kim Extra')
+const marcus = await person('Marcus Dunn'), priya = await person('Priya Nolan'), kim = await person('Kim Extra'), jo = await person('Jo Ready', { step: 'contracting' })
 const to = who => w.mails.filter(m => m.to === `${who}@example.invalid`).at(-1), url = m => `${HOME}/path#${w.linkIn(m)}`
 
 const b = await chromium.launch()
@@ -113,8 +116,37 @@ const walkKim = async () => { // an agent, and someone who left
   await lead.send(kim, 'kim@example.invalid'); const p = await device(390); await p.goto(url(to('kim'))); await gate(p, 'hello'); await p.click('[data-lets-start]'); await p.waitForSelector('[data-one]')
   await w.sql("update public.team_people set out = 'left', out_at = now() where id = $1", [kim]); await p.reload(); await p.waitForSelector('[data-gate="closed"], [data-gate="out"]'); ok('Not in anymore closes it kindly', true)
 }
+const walkJo = async () => { // every step done: an agent, a recruit again, then an agent whose Dialer the leader pays for
+  await lead.send(jo, 'jo@example.invalid'); const p = await device(390); await p.goto(url(to('jo'))); await gate(p, 'hello'); await p.click('[data-lets-start]'); await p.waitForSelector('[data-one]')
+  const money = async () => (await w.sql('select (select count(*) from public.lead_spend_charges)::int + (select count(*) from public.dialer_subscriptions)::int n'))[0].n, none = await money()
+  let e = await lead.agent(jo, true).catch(x => x); ok('not ready: refused, and says why', e.code === 'missing' && e.message.startsWith('Not yet'), e.message)
+  const all = Object.fromEntries(PATH.flatMap(i => [i.key, i.tk]).filter(Boolean).map(k => [k, { at: new Date().toISOString(), by: 'Casey Rivers' }]))
+  await w.sql(`update public.team_people set done = $2, npn = '20010046', states = '{OK,TX}', training = array['a','b','c','d','e','f'], dates = '{"exam_result":"passed","course_start":"2026-12-01"}' where id = $1`, [jo, JSON.stringify(all)])
+  await w.sql(`update public.team_path set course = $2 where person_id = $1`, [jo, JSON.stringify({ at: new Date().toISOString(), final: 'passed', list: Array.from({ length: 12 }, (_, i) => ({ n: i + 1, end: '2026-12-10' })) })])
+  const left = (await lead.agentLook(jo)).missing; ok('every step counts as done', left.length === 0, JSON.stringify(left))
+  const at = q => q.evaluate(() => location.pathname), key = q => q.evaluate(() => JSON.parse(localStorage.getItem('sb-127-auth-token')).refresh_token)
+  // the leader, on a computer
+  const casey = await device(1440, await w.session(CASEY)); await casey.goto(`${HOME}/agent/team?tab=agents&person=${jo}`); await casey.waitForSelector('[data-make]'); await casey.click('[data-make]'); await casey.waitForSelector('[data-make-in="free"]')
+  ok('his NPN is on it', (await casey.locator('[data-make-in]').innerText()).includes('20010046')); ok('$0 today', (await casey.locator('[data-make-cost]').innerText()).includes('$0')); await shot(casey, 'make-free'); const sent = w.mails.length
+  await casey.click('[data-make-yes]'); await casey.waitForSelector('[data-portal="agent"]').then(() => ok('her list says he is an agent', true), async () => ok('her list says he is an agent', false, (await text(casey)).slice(0, 400)))
+  const m = w.mails.filter(x => x.to === 'jo@example.invalid').at(-1); ok('one email, to him, answered to Casey', w.mails.length > sent && m.reply === 'casey@example.invalid' && m.subject === 'You’re in', JSON.stringify(m)); ok('nothing was charged', await money() === none)
+  // his page was open the whole time: the same sign-in turns into an agent's
+  const was = await key(p); await p.reload(); await gate(p, 'youin'); await fits(p, 'you’re in'); await shot(p, 'youin-390'); ok('the same sign-in, never asked again', was === await key(p))
+  await p.click('[data-youin-steps]'); await gate(p, 'back'); ok('his seven steps, nothing to change', await p.locator('.r46-back li').count() === 7 && await p.locator('[data-gate] input, [data-gate] select').count() === 0); await fits(p, 'the look back')
+  await p.goto(HOME); await p.waitForFunction(() => location.pathname.startsWith('/agent')); ok('home is the agent portal', true)
+  // a mistake
+  await casey.locator('[data-portal="agent"] button').click(); await casey.waitForSelector('[data-portal="on"]'); ok('a recruit again', (await w.sql('select u.role::text r from public.profiles u join public.team_path t on t.user_id = u.id where t.person_id = $1', [jo]))[0].r === 'recruit')
+  await p.goto(`${HOME}/agent`); await p.waitForTimeout(2500); ok('and nothing of the agent portal answers him', !(await at(p)).startsWith('/agent') || (await p.locator('[data-gate]').count()) > 0, `${await at(p)} ${(await text(p)).slice(0, 200)}`)
+  // now Casey pays for the whole team's Dialer
+  await w.sql("insert into public.agency_sponsorships (team_id, product, agent_id, created_by) values ($1, 'dialer', null, $2)", [TEAM, CASEY]); const [{ c }] = await w.sql('select team_cents c from public.dialer_settings where id'), usd = `$${c / 100}`
+  e = await lead.agent(jo, true).catch(x => x); ok('no yes to the price: nothing happens', e.code === 'price' && await money() === none, e.message)
+  const ph = await device(390, await w.session(CASEY)); await ph.goto(`${HOME}/agent/team?tab=agents&person=${jo}`); await ph.waitForSelector('[data-make]'); await ph.click('[data-make]'); await ph.waitForSelector('[data-make-in="price"]')
+  ok('the price is on the page and on the button', (await ph.locator('[data-make-price]').innerText()).includes(`${usd} a week`) && (await ph.locator('[data-make-yes]').innerText()).includes(usd)); await fits(ph, 'the price'); await shot(ph, 'make-price-390')
+  await ph.click('[data-make-yes]'); await ph.waitForSelector('[data-portal="agent"]'); const ch = await w.sql('select amount_cents a from public.lead_spend_charges'); ok('one charge, that exact price', ch.length === 1 && ch[0].a === c, JSON.stringify(ch))
+  for (const x of [p, casey, ph]) ok('no page crashed (agent)', x.errs.length === 0, x.errs[0])
+}
 const safe = f => f().catch(e => ok(f.name, false, String(e.message || e).split('\n').slice(0, 3).join(' ')))
-await Promise.all([safe(walkMarcus), safe(walkPriya), safe(walkKim)])
+await Promise.all([safe(walkMarcus), safe(walkPriya), safe(walkKim), safe(walkJo)])
 const five = new Set(['recruit_home', 'recruit_save', 'recruit_file_new', 'recruit_file_done', 'recruit_file', 'password']), rec = asked.filter(x => x[0] === 'recruit')
 ok('a recruit’s browser only ever asks for its own calls', rec.every(x => five.has(x[1])), [...new Set(rec.filter(x => !five.has(x[1])).map(x => x[1]))].join())
 if (SHOTS) writeFileSync(join(SHOTS, 'classes.txt'), [...seen].join('\n'))

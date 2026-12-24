@@ -97,6 +97,17 @@ export function Welcome({ first, leader, team, busy, onGo }) {
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onGo} data-lets-start>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></Gate>
 }
 export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} onGo={() => save({ hello: true })} /> }
+// The first minute as an agent, and the look back: nothing here can be changed.
+export function YoureIn({ name, team, p, steps, onHome, onSteps, onFile }) {
+  if (!steps) return <Gate kind="youin" title={`You’re in, ${name}`} text={`You’re an agent at ${team}. This is your portal from now on, and your sign-in is the same.`}>
+    <ul data-youin-real><li><CalendarCheck size={20} aria-hidden="true" /><span><b>Everything came with you</b>Your name, NPN, states and files are already in.</span></li></ul>
+    <button type="button" className="tp-primary fx-accent" onClick={onHome} data-youin-go>Open my portal<ArrowRight size={18} aria-hidden="true" /></button>
+    <button type="button" className="r46-soft" onClick={onSteps} data-youin-steps>See my seven steps</button></Gate>
+  return <Gate kind="back" title="Your seven steps" text="How you got here. Nothing on this page can be changed.">
+    <ol className="r46-back">{p.t.view.stages.map(s => <li key={s.key}><b>{s.label}</b>{s.items.map(i => <small key={i.key} className={i.state === 'done' ? 'is-done' : ''}>{i.state === 'done' && <Check size={14} aria-hidden="true" />}{i.label}</small>)}</li>)}</ol>
+    {p.me.files.length > 0 && <div className="r46-backfiles"><b>Your files</b>{p.me.files.map(f => <button key={f.id} type="button" className="r46-soft" onClick={() => onFile(f.id)}>{f.name}</button>)}</div>}
+    <button type="button" className="tp-primary fx-accent" onClick={onHome}>Back to my portal</button></Gate>
+}
 // An old, used or replaced link. It never says whose it was.
 export function OldLink({ onAgain }) {
   const [sent, setSent] = useState(false), [busy, setBusy] = useState(false)

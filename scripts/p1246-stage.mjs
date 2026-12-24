@@ -38,13 +38,14 @@ export async function stage({ site }) {
 
   // The sign-in server.
   const codes = new Map(), mails = [], files = new Map(), S = { mailDown: false }
-  const session = async uid => {
-    const [u] = await sql('select id, email, role from auth.users where id = $1', [uid]), sid = randomUUID(), now = Math.floor(Date.now() / 1000)
-    await sql('insert into auth.sessions (id, user_id, created_at) values ($1, $2, now())', [sid, uid])
+  const session = async (uid, again = null) => { // again = the same sign-in, refreshed: it says the role as it is now
+    const [u] = await sql('select id, email, role from auth.users where id = $1', [uid]), sid = again || randomUUID(), now = Math.floor(Date.now() / 1000)
+    if (!again) await sql('insert into auth.sessions (id, user_id, created_at) values ($1, $2, now())', [sid, uid])
     const claims = { sub: uid, role: u.role, email: u.email, session_id: sid, aud: 'authenticated', aal: 'aal1', iat: now, exp: now + 3600 * 24 * 60 }
     return { access_token: `${b64({ alg: 'none' })}.${b64(claims)}.x`, refresh_token: sid, token_type: 'bearer', expires_in: 3600 * 24 * 60, expires_at: claims.exp, user: { id: uid, email: u.email, role: u.role, aud: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [] } }
   }
   const verify = async code => { const email = codes.get(code); codes.delete(code); if (!email) return null; const [u] = await sql('select id from auth.users where email = $1', [email]); return session(u.id) }
+  const refresh = async sid => { const [x] = await sql('select user_id from auth.sessions where id::text = $1', [sid]); return x ? session(x.user_id, sid) : null }
   const account = {
     create: async email => { const id = randomUUID(); await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', null, $2, '{"provider":"email","role":"recruit"}', '{}', now(), now())`, [id, email]); await sql("update auth.users set role = 'authenticated' where id = $1", [id]); return id },
     email: async id => (await sql('select email from auth.users where id = $1', [id]))[0].email,
@@ -66,5 +67,5 @@ export async function stage({ site }) {
     functions: { invoke: async (_, { body }) => { const r = await fn(s && readJwt(s.access_token), body); return r.status === 200 ? { data: r.body, error: null } : { data: null, error: { message: 'non-2xx', context: { json: async () => r.body } } } } },
     auth: { verifyOtp: async ({ token_hash }) => { s = await verify(token_hash); return { error: s ? null : { message: 'expired' } } }, updateUser: async () => ({ error: null }) },
   })
-  return { db, sql, rpc, admin, fn, client, session, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
+  return { db, sql, rpc, admin, fn, client, session, refresh, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
 }

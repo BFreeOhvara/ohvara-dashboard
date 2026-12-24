@@ -120,6 +120,8 @@ export const SAMPLE_TRACKER = {
     async file() { throw new Error('Sample only') },
     async ofApp() { return 't9' },
     async pace(id, pace) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, pace } : p)) }) },
+    // ?pays=1 previews a leader who pays for the team's Dialer; ?pays=other, one who doesn't
+    async agentLook() { await wait(); const w = new URLSearchParams(globalThis.location?.search).get('pays'); return { missing: [], dialer: w ? { cents: 10900, payer_name: 'Nate', mine: w === '1', paid_to: null } : null } },
     async agent(id, on) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, agent_now: on } : p)) }) },
   },
   // P1234: nothing is emailed from the sample

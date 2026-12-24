@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ensureAccount, handle, mailFor, onWall, originOk, pageLink, sweep, whichMail } from '../supabase/functions/recruit-path/core.js'
+import { forState, missingFor } from './lib/path1234.js'
 import { GONE, linkApi, myPortal, readLink, theirPortal } from './lib/recruitApi1246.js'
 
 const T = 'a'.repeat(64), ID = '00000000-0000-4000-8000-000000000001'
@@ -117,4 +118,37 @@ test('the evening email: 7 PM with no check-in, three evenings at most, never af
   const p = { step: 'studying', dates: { course_start: '2026-12-20' }, course: { list: [] } }, at = (d, h, checkins = [], sent) => whichMail(row({ me: { ...row().me, ...p, checkins }, tz: 'America/New_York', mails: sent || { day1: '2026-12-20T15:00:00Z' } }), new Date(`2026-12-${d}T${h}:30:00-05:00`))?.kind || null
   assert.equal(at(21, 18), null); assert.equal(at(21, 19), 'quiet'); assert.equal(at(21, 19, [{ on: '2026-12-21' }]), null)
   assert.equal(at(24, 19, [{ on: '2026-12-21' }], { quiet: '2026-12-23T00:30:00Z' }), 'quiet'); assert.equal(at(25, 19, [{ on: '2026-12-21' }]), null)
+})
+
+// ── P1246: make them an agent, and back ──
+const ready = { ...me, st: 'TX', path: 'licensed', npn: '20010046' }
+const allDone = () => { // every step this person has, done
+  const done = {}; let p = { ...ready, step: 'contracting', info: { npn: 'yes' }, files: [], training: [], checkins: [] }
+  for (let n = 0; n < 60; n++) { const m = missingFor(forState({ ...p, done }), {}); if (!m.length) break; for (const x of m) done[x.key] = { at: '2026-12-23T10:00:00Z' }; p = { ...p, course: { ended: true, list: Array.from({ length: 12 }, (_, i) => ({ n: i + 1, end: '2026-12-20' })) }, training: Array(6).fill('rec') } }
+  return { ...p, done }
+}
+const ask = (over = {}) => ({ person_id: ID, me: allDone(), rules: {}, account: true, npn: true, dialer: null, ...over })
+const switcher = (look, made = { ok: true, person_id: ID, name: 'Marcus Reed', email: 'm@example.com', stop: ID, leader: 'Nate', team: 'Saint Imperial Group' }) => {
+  const asked = [], d = deps({ answer: fn => (fn === 'recruit_reply' ? 'nate@example.com' : made), user: { id: 'l', rpc: async (fn, a) => { asked.push([fn, a]); return look } } })
+  return Object.assign(d, { asked })
+}
+test('a missing step stops it on the server, and the answer says which', async () => {
+  const x = allDone(); delete x.done.upline
+  const d = switcher(ask({ me: x })), r = await handle(d, { action: 'agent', id: ID, on: true }, 'ip')
+  assert.equal(r.status, 400); assert.equal(r.body.code, 'missing'); assert.match(r.body.error, /clears you for calls/); assert.ok(!names(d).includes('recruit_to_agent')); assert.equal(d.mails.length, 0)
+  const n = switcher(ask({ npn: false, me: { ...allDone(), npn: null } })); assert.match((await handle(n, { action: 'agent', id: ID, on: true }, 'ip')).body.error, /NPN/); assert.ok(!names(n).includes('recruit_to_agent'))
+})
+test('ready: the exact price they said yes to goes to the database, and the new agent gets one email', async () => {
+  const d = switcher(ask({ dialer: { cents: 10900, mine: true } }))
+  assert.deepEqual((await handle(d, { action: 'agent_look', id: ID }, 'ip')).body, { missing: [], dialer: { cents: 10900, mine: true } })
+  assert.deepEqual((await handle(d, { action: 'agent', id: ID, on: true, cents: 10900 }, 'ip')).body, { ok: true, sent: true })
+  assert.deepEqual(d.calls.find(c => c[0] === 'recruit_to_agent')[1], { p_person: ID, p_by: 'l', p_cents: 10900 })
+  const m = d.mails[0]; assert.equal(m.to, 'm@example.com'); assert.equal(m.reply, 'nate@example.com'); assert.match(m.text, /\/login/); assert.doesNotMatch(m.text + m.html, /path#|Stop reminders/); assert.deepEqual(m.headers, {})
+  for (const cents of ['10900', 1.5, null, undefined]) { const x = switcher(ask()); await handle(x, { action: 'agent', id: ID, on: true, cents }, 'ip'); assert.equal(x.calls.find(c => c[0] === 'recruit_to_agent')[1].p_cents, null) }
+})
+test('tapped twice sends nothing twice; back emails nobody; only a clear yes or no does anything', async () => {
+  const d = switcher(ask(), { ok: true, already: true }); await handle(d, { action: 'agent', id: ID, on: true }, 'ip'); assert.equal(d.mails.length, 0)
+  const b = switcher(ask(), { ok: true }); await handle(b, { action: 'agent', id: ID, on: false }, 'ip'); assert.deepEqual(names(b), ['recruit_from_agent']); assert.equal(b.mails.length, 0)
+  const w = switcher(ask()); await handle(w, { action: 'agent', id: ID, on: 'yes' }, 'ip'); assert.deepEqual(names(w), [])
+  for (const action of ['agent', 'agent_look']) assert.equal((await handle(deps(), { action, id: ID, on: true }, 'ip')).status, 401)
 })
