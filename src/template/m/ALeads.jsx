@@ -24,6 +24,7 @@ import { AddLeadsCard, AddServicingCard } from '../Products955'
 import { useProducts } from '../useProducts'
 import { useStretchPill } from '../../hooks/useStretchPill'
 import { useApp, SubPage, Ini, CallButton, BottomSheet, rise } from './AppKit'
+import { SheetButton, SheetTools } from '../CallSheet1241'
 import { TONE, TAG, stageOf } from './appModel'
 import { LANES, LANE_TONE, LANE_FROM, laneOfLead, leadMatches } from './p1002'
 import './p1002.css'
@@ -95,6 +96,7 @@ export default function ALeads() {
         {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
         </Pair>
       </div>
+      <SheetTools phone />
 
       <FitTabs className="ma-seg ma-ltabs ma-rise" label="Leads" innerRef={ltabs} value={tab} onChange={pickTab}
         items={leadsTabsFor(has('leads')).map(([key, label]) => ({ key, label, count: tabN[key], attn: key === 'hot' && !!tabN.hot }))} />
@@ -235,6 +237,7 @@ function LeadScreen({ id }) {
   const tag = st === 'mark' ? 'Needs your result' : TAG[st]
   const appt = appts.find(a => a.kind !== 'client' && a.ref === lead.id)
   const foot = closed ? null : <>
+    <SheetButton lead={lead} className="ma-btn is-white is-tall ma-press" />
     <CallButton className="ma-btn is-solid is-grow is-tall" phone={lead.rawPhone || lead.phone} to={targetOf('lead', lead)} label={`Call ${first}`} />
     {canPick && <button type="button" className="ma-btn is-white is-grow is-tall ma-press" onClick={() => app.markLead(lead)}>How did it go?</button>}
   </>

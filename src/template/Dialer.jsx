@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { PhoneCall, PhoneOutgoing, Phone, Pause, Play, Square, PhoneOff, BadgeCheck, MessageSquare, ChevronDown, Gauge, TriangleAlert, ExternalLink, Smartphone, Clock3, Timer, MapPin, Check, Ear } from 'lucide-react'
 import { LogoWait } from '../components/shared/Loader'
 import { Chip, useNote, Seg } from './kit'
+import { SheetButton } from './CallSheet1241'
+import { sheetResult, useCallSheets } from './useCallSheet1241'
 import { useDialerSide, useDataSource, useSampleSettings, useDeedstone, useSampleBilling } from './data'
 import { CellVerify } from './DeedstonePhone'
 import { sampleOnFile } from './deedstone.js'
@@ -246,6 +248,17 @@ function useListening(on) {
   return names
 }
 
+// P1241: the call sheet already says how it went (Sold, a follow-up, not interested): saved here too, never asked twice.
+// The next call waits until they close the sheet.
+function UnlessSheet({ call, save, children }) {
+  const { sheets, open } = useCallSheets()
+  const how = sheetResult(sheets, call)
+  const typing = !!how && !!open && sheets[open]?.lead_id === call.lead_id
+  const saved = useRef(false); const run = useRef(save); useEffect(() => { run.current = save })
+  useEffect(() => { if (how && !typing && !saved.current) { saved.current = true; run.current(how, call) } }, [how, typing, call])
+  return how ? null : children
+}
+
 function LeadCard({ c, max }) {
   const talking = c.status === 'connected'
   const listening = useListening(talking)
@@ -267,6 +280,7 @@ function LeadCard({ c, max }) {
         </span>
         {talking ? <Chip tone="green">On the line</Chip> : <Chip tone="apricot">Call ended</Chip>}
       </header>
+      {(talking || c.connected_at) && <SheetButton lead={asLead(c)} came="dialer" onCall className="tp-btn ov-ghost dl-sheet" />}
       {talking && listening.length > 0 && (
         <p className="dl-listen" role="status" data-testid="dialer-listening"><Ear size={14} aria-hidden="true" />{listeningWords(listening)}</p>
       )}
@@ -514,8 +528,10 @@ export function DialerBody({ phone = false, dial, embedded = false }) {
       {/* P1011 (Dec 19): the result pop-up, after an answered call ends. One locked sheet: the ribbon (Sold, Follow up,
           Not interested), the lead's name and call length on top, Sold's AP and Follow up's day right in it. */}
       {gateCall && (
+        <UnlessSheet key={`sheet-${gateCall.call_id}`} call={gateCall} save={save}>
         <OutcomePrompt key={gateCall.call_id} lead={asLead(gateCall)} dialer={{ locked: true, sub: gateSub(gateCall.secs ?? callSecs(gateCall), gate?.then === 'stop') }}
           onClose={() => {}} onSaved={k => save(k, gateCall)} />
+        </UnlessSheet>
       )}
     </section>
   )

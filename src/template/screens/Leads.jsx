@@ -4,6 +4,7 @@ import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock,
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
+import { SheetButton, SheetTools } from '../CallSheet1241'
 import { stageChip, OutcomeDrawer, OutcomePrompt, NoShowUndo } from '../LeadOutcome'
 import { ResultRibbon } from '../ResultRibbon'
 import { RecordDrawer, Block } from '../Record'
@@ -172,6 +173,7 @@ export function LeadDrawer({ id, onClose, extra = null }) {
       </>}
       actions={<>
         <CallOrCopy lead={lead} closed={closed} />
+        <SheetButton lead={lead} />
         {extra}
         {canCant && <button type="button" className="tp-btn ov-ghost" onClick={() => setCant(true)}><CalendarX2 size={14} />Can{'’'}t make it</button>}
         {(why || allowed.length > 0) && <div className="lc-res">
@@ -268,6 +270,7 @@ export default function Leads() {
         <PillTabs label="Leads" className="fx-ptabs lc-tabs" itemClass="fx-ptab" value={tab} onChange={pickTab}
           items={tabs.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
         <span className="tp-grow" />
+        <SheetTools />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
         <Pair>

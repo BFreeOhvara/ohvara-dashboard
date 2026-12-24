@@ -10,6 +10,7 @@ import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
+import { notForAthena } from '../_shared/callSheetGuard1241.js'
 
 export async function handle(body, ctx) {
   const c = { log: () => {}, now: new Date(), ...ctx }
@@ -83,6 +84,7 @@ export function contextText(desk) {
   return [
     `${calendar(now, f.tz)}\nYou're talking to ${plain(f.name, 80)}${f.team ? `, a Team Leader of ${plain(f.team.name, 80)}` : f.on_team ? ', an agent on a team' : ''}. They have: ${[f.products?.leads && 'Fresh leads', f.products?.servicing && 'Servicing'].filter(Boolean).join(', ') || 'no Fresh leads or Servicing'}.`,
     `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)}). "They", "them", "he", "she" or no name in the message means ${page.name}, unless the chat was just about somebody else` : plain(desk.page?.label, 80) || 'unknown'}`,
+    ...(desk.sheet ? ['A CALL SHEET IS OPEN on their screen: they are on the phone with somebody. What they tell you about "him", "her" or the caller goes on it, with call_sheet. Health answers they type on it themselves.'] : []),
     `THEIR DAY\nWho to call first, in this order: ${[...live.map(p => `${p.name} (live call, take it or mark it)`), ...hot.slice(0, 8).map(p => `${p.name} (hot lead${p.state ? `, ${p.state}` : ''}, ${p.hot.reply ? `texted ${q(p.hot.reply)} ` : ''}${age(p.hot.hot_at, now)}${p.hot.called_at ? ', called since' : ''})`), ...follow.slice(0, 5).map(p => `${p.name} (follow-up due ${dayWord(p.L.followAt)})`)].join('; ') || 'nobody is waiting'}
 Today and tomorrow: ${cal.slice(0, 20).map(c => `${whenWord(c.at)} ${c.name}${people.find(p => p.ref === c.ref)?.state ? ` (${people.find(p => p.ref === c.ref).state})` : ''}, ${c.what}`).join('; ') || 'nothing booked'}
 Need a result from them: ${due.slice(0, 10).map(p => `${p.name}${p.L.apptAt ? ` (${whenWord(p.L.apptAt)})` : ''}`).join('; ') || 'none'}
@@ -103,6 +105,8 @@ export async function deskOf({ me, db, admin, log, now, page = null, text = '', 
   f.ideas = !!ideas
   const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
+  // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
+  f.sheets = page?.sheets === true; desk.sheet = f.sheets && /^[0-9a-f-]{36}$/.test(page?.sheet || '') ? page.sheet : null
   desk.trackerFacts = T
   // Whose number is on the opt-out list: anyone this message is about, and anyone she might offer to call next.
   if (!tapping) await Promise.all([...new Set([...named(desk), ...desk.people.filter(p => p.ref === desk.page?.ref), ...nextUp(desk).slice(0, 4).map(x => x.p)])].slice(0, 10).map(p => out(desk, p).catch(e => log?.('[athena] opted out?', e?.raw || e?.message))))
@@ -169,6 +173,7 @@ export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { t
 
 async function sayIt(body, c) {
   const { me, db, admin, call, log, now } = c; const text = String(body.text || '').trim()
+  const keep = notForAthena(text, body.page); if (keep) throw sayErr(keep)   // before anything is stored or sent to the AI
   const s = await db.rpc('athena_say', { p_text: text })   // on, under the cap, not a runaway day
   let desk; let r = { text: TROUBLE, failed: true }; let why = null
   // Each answer's cost is written down as it comes, so nothing that goes wrong later can lose it.

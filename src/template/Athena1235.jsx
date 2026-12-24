@@ -13,6 +13,8 @@ import { closeAthena35, openAthena35, useAthena35, useAthena35Ui, useTalk35 } fr
 import { pageNow, wayTo } from '../lib/athenaPage1235'
 import { whenWord } from '../lib/athena1224.js'
 import Ideas from './TeamIdeas1238'
+import { notForAthena } from '../lib/callSheetGuard1241.js'
+import { useCallSheets } from './useCallSheet1241'
 import './athena1235.css'
 
 // P1235 (Brayden, Dec 23: layout B, no question card) — Athena for every agent. One owl on every page; it opens this panel
@@ -37,15 +39,17 @@ export default function Athena1235({ acts, go }) {
 }
 
 const FOCUS = 'button:not([disabled]), textarea, input, a[href]'
-function Panel({ a, acts, go }) {
-  const note = useNote(); const nav = useNavigate(); const loc = useLocation(); const phone = usePhone(); const again = usePortalAgain()
+function Panel({ a, acts: given, go }) {
+  const note = useNote(); const nav = useNavigate(); const loc = useLocation(); const phone = usePhone(); const portalAgain = usePortalAgain()
   const [theme, setTheme] = useTheme(); const index = useAgentIndex({ theme, phone })
   const { data: leads } = useSampleLeads(); const { data: clients } = useSampleClients()
   const { api, data: d, reload } = a; const scene = api.scene
   const [view, setView] = useState(scene?.view || 'chat')
   const [text, setText] = useState(''); const [sent, setSent] = useState(null); const [busy, setBusy] = useState(null); const [hint, setHint] = useState(null)
   const root = useRef(null); const box = useRef(null); const log = useRef(null)
-  const page = useMemo(() => pageNow(loc.pathname, loc.search), [loc.pathname, loc.search])
+  const sheets = useCallSheets(); const { on: sheetsOn, open: sheetOpen, store: sheetStore } = sheets
+  const acts = useMemo(() => ({ ...given, ...(sheetsOn ? { openSheet: id => sheetStore.open({ id }) } : null) }), [given, sheetsOn, sheetStore])
+  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, sheetsOn, sheetOpen])
   const sees = page.key === 'lead' ? leads?.find(l => l.id === page.id) : page.key === 'client' ? clients?.find(c => c.id === page.id) : null
   const seesName = sees ? [sees.first_name || sees.client_first_name, sees.last_name || sees.client_last_name].filter(Boolean).join(' ') : ''
   const talk = useTalk35(a, { page, note, onEnd: reload })
@@ -58,6 +62,7 @@ function Panel({ a, acts, go }) {
     if (w.act) w.act(); else (go || nav)(w.to)
   }, [index, acts, phone, close, go, nav])
 
+  const again = useCallback(() => { portalAgain(); if (sheetsOn) sheetStore.reread() }, [portalAgain, sheetsOn, sheetStore])
   // One thing at a time: the answer comes back as a message, so the chat is simply read again.
   const run = async (k, fn, changed = true) => {
     if (busy) return false
@@ -66,6 +71,7 @@ function Panel({ a, acts, go }) {
   }
   const say = async (t, pick) => {
     const v = (t ?? text).trim(); if (!v || busy) return
+    const stop = notForAthena(v, page); if (stop) { note(stop); return }   // P1241: never sent, never kept; their words stay in the box
     if (t == null) setText(''); setHint(null); setSent(v)
     if (!await run('say', () => api.say(v, page, pick)) && t == null) setText(v)
   }
