@@ -3,6 +3,8 @@ import { useOptionalAuth } from './authContext'
 import { resolveMode, canPreviewReal, readView, subscribeView } from '../lib/dataMode'
 import { useNotificationFeed, useMarkRead, useNotificationList, useSetNotificationMute } from './useNotifications'
 import { sampleRows, sampleSettings, toItem } from '../lib/notifications'
+import { IDEA_NOTES } from '../lib/ideas1238'
+import { sceneName } from '../template/athenaScenes1235'
 import { isTrackerNote } from '../lib/trackerNotes1233.js'
 
 // P1023 — the bell for every role and every frame: real rows from the notifications table (written only by notify())
@@ -33,6 +35,9 @@ function useRealMode() {
 const onSampleTeam = () => /[?&](teammember|agency)=/.test(globalThis.location?.search || '')
 const forSample = lead => r => (r.type === 'team_news' ? onSampleTeam() : lead || !isTrackerNote(r.type))
 
+// P1238: the pictures' bell (?a1235=i-bell on the sample portal): a leader's idea went live, and a question about one.
+const ideaRows = () => (sceneName() === 'i-bell' ? IDEA_NOTES.map(([type, title, detail, link, h], i) => ({ id: `idea-${i}`, type, title, detail, link, needs_action: false, read: false, created_at: new Date(Date.now() - h * 3600e3).toISOString() })) : [])
+
 // lead (P1233): a Team Leader's bell. Only the sample needs telling; on a real account the server decides.
 export function useBell(role, lead = false) {
   const { profile, real } = useRealMode()
@@ -42,7 +47,7 @@ export function useBell(role, lead = false) {
 
   const rows = useMemo(() => {
     if (real) return feed.data || []
-    return sampleRows(role).filter(forSample(lead)).map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
+    return [...ideaRows(), ...sampleRows(role).filter(forSample(lead))].map(r => (readIds.has(r.id) ? { ...r, read: true } : r))
   }, [real, feed.data, role, readIds, lead])
 
   const items = useMemo(() => {

@@ -3,6 +3,7 @@
 // team_page the Team page reads, only while search is open).
 import { useMemo } from 'react'
 import { agentIndex, teamAnswers } from './findIndex.js'
+import { useCallSheets } from './useCallSheet1241'
 import { useNavKeys, useProducts } from './useProducts'
 import { useTeamTab, useTeamPage } from './useTeamPage'
 import { canInvite } from './roleLabel1166'
@@ -17,7 +18,8 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const freshOpen = useFreshOpen()
   const servicingSoon = !useServicingOpen() // P1011: Add servicing shows Coming soon while it's closed
   const invite = canInvite(teamTab)
-  return useMemo(() => agentIndex({ nav, has, serve, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone }), [nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone])
+  const { on: sheets } = useCallSheets()
+  return useMemo(() => agentIndex({ nav, has, serve, sheets, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone }), [sheets, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

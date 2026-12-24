@@ -16,8 +16,10 @@ export function pageNow(pathname, search = '') {
 const NEAR = { 'p-leads-hot': () => `${paths.leads()}?tab=hot`, 'p-texts': () => paths.outreach('texts'), 'p-dialer': () => paths.dialer(), 'p-clients-needs_attention': () => paths.clients('needs_attention'), 'p-leads': () => paths.leads(), 'p-clients': () => paths.clients() }
 export function wayTo(key, index, acts = {}) {
   const [kind, id] = String(key).split(/:(.*)/)
+  if (kind === 'sheet') return { act: () => acts.openSheet?.(id) }   // P1241: the call sheet she filled in
   if (kind === 'lead') return { to: paths.lead(id) }
   if (kind === 'client') return { to: paths.client(id) }
+  if (kind === 'path') return { to: /^\/agent(?=[/?]|$)/.test(id) ? id : paths.home() }   // P1238: "Your idea is live" opens it
   const e = index.find(x => x.id === key)
   const act = e && (acts[e.phoneAct] || acts[e.act])
   return act ? { act } : { to: e?.to || NEAR[key]?.() || paths.home() }

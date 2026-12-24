@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PhoneIncoming, GripVertical } from 'lucide-react'
 import { paths } from './paths'
+import { SheetButton } from './CallSheet1241'
 import { liveAt, liveFacts } from './agentView'
 import { dayLabel, timeLabel, clockNow } from './leadLifecycle'
 import { OutcomePrompt } from './LeadOutcome'
@@ -45,6 +46,7 @@ export function LiveCallCard({ l, i = 0, compact = false, onGrab = null }) {
       <dl className="lv-facts">{facts.map(([k, v]) => <div key={k} className={k === 'Notes' || k === 'Wants' ? 'is-wide' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <div className="lv-acts">
         <ResultRibbon items={RESULTS} value={pick} label={`How did it go with ${l.first_name}?`} onPick={setPick} />
+        <SheetButton lead={l} came="live" onCall className="tp-btn ov-ghost" />
       </div>
       {pick && <OutcomePrompt lead={l} start={pick} onClose={() => setPick(null)} />}
     </article>

@@ -49,6 +49,8 @@ export function agentIndex(ctx = {}) {
   add({ id: 'a-addlead', kind: 'action', title: 'Add a lead', sub: 'One person, by hand', words: 'new lead create person manually', act: 'addlead', phoneAct: 'import' })
   if (ctx.serve) add({ id: 'a-client', kind: 'action', title: 'Add a client', sub: 'A policy you already have, for servicing', words: 'new client add clients policy existing book', act: 'client', to: `${paths.clients()}?add=1` })
   if (ctx.invite) add({ id: 'a-invite', kind: 'action', title: 'Invite an agent', sub: 'Email or text an invite to join your team', words: 'invite recruit add agent team member downline', act: 'invite', to: `${paths.team()}?tab=invite`, suggest: 4 })
+  if (ctx.sheets) add({ id: 'a-sheet', kind: 'action', title: 'New call sheet', sub: 'Fill it in while you’re on the phone', words: 'call sheet new call fill in info intake application notes fact finder', act: 'sheet' })
+  if (ctx.sheets) add({ id: 'a-sheets', kind: 'action', title: 'Call sheets', sub: 'Everyone you’ve talked to, and what’s working', words: 'call sheets list talked to unfinished working lead source stats', act: 'sheets' })
   add({ id: 'a-book', kind: 'action', title: 'Book a call', sub: 'An appointment, check-in or service call', words: 'book schedule appointment call meeting calendar', act: 'book', suggest: 5 })
   add({ id: 'a-dialer', kind: 'action', title: 'Start the Dialer + Text campaign', sub: 'Dialer', words: 'start dialer text campaign weekly plan calls texts', to: paths.dialer() })
   add({ id: 'a-submit', kind: 'action', title: 'Submit a policy', sub: 'A sale you closed', words: 'submit sale sold policy app application', to: paths.submit() })

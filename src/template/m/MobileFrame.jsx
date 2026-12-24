@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeamTab } from '../useTeamPage'
+import { useCallSheets } from '../useCallSheet1241'
 import { WarmAgent } from '../WarmAgent'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Home, Inbox, CalendarDays, MessageCircle, Users } from 'lucide-react'
@@ -222,7 +223,8 @@ function Frame() {
   const hideBar = OWN_BAR.includes(route.sub) || notif || (route.sub === 'clients' && !!route.id) // P972: a client has its own button at the bottom
   const { body } = usePhoneBody(status, TAB_LABEL[tab])
   const athena = useAthena().on && !body; const her = useAthena35().on; const owl = athena || (her && !body) // P1235: one owl; the Tracker's own steps aside (useAthena1224)
-  const owlActs = useMemo(() => ({ import: () => openSub('import'), help: () => openSub('help') }), [openSub])
+  const sheets = useCallSheets(); const sheetStore = sheets.on ? sheets.store : null
+  const owlActs = useMemo(() => ({ import: () => openSub('import'), help: () => openSub('help'), ...(sheetStore ? { sheet: () => sheetStore.open({ came: 'new' }), sheets: () => sheetStore.list() } : null) }), [openSub, sheetStore])
   const { onClickCapture } = useTabSwipe({ viewRef, trackRef, barRef, idx, count: tabs.length, onSwitch, on: !body })
   const trackStyle = { transform: `translate3d(calc(${-idx * 100}% + 0px), 0, 0)`, transition: still ? 'none' : undefined }
 

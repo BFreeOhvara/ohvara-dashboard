@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, ListTodo, Mic, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Lightbulb, ListTodo, Mic, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react'
 import AthenaMark from './AthenaMark'
 import { Switch, useNote } from './kit'
 import { useSampleClients, useSampleLeads } from './data'
@@ -12,6 +12,9 @@ import { usePortalAgain } from '../hooks/athenaReal1235'
 import { closeAthena35, openAthena35, useAthena35, useAthena35Ui, useTalk35 } from './useAthena35'
 import { pageNow, wayTo } from '../lib/athenaPage1235'
 import { whenWord } from '../lib/athena1224.js'
+import Ideas from './TeamIdeas1238'
+import { notForAthena } from '../lib/callSheetGuard1241.js'
+import { useCallSheets } from './useCallSheet1241'
 import './athena1235.css'
 
 // P1235 (Brayden, Dec 23: layout B, no question card) — Athena for every agent. One owl on every page; it opens this panel
@@ -36,15 +39,17 @@ export default function Athena1235({ acts, go }) {
 }
 
 const FOCUS = 'button:not([disabled]), textarea, input, a[href]'
-function Panel({ a, acts, go }) {
-  const note = useNote(); const nav = useNavigate(); const loc = useLocation(); const phone = usePhone(); const again = usePortalAgain()
+function Panel({ a, acts: given, go }) {
+  const note = useNote(); const nav = useNavigate(); const loc = useLocation(); const phone = usePhone(); const portalAgain = usePortalAgain()
   const [theme, setTheme] = useTheme(); const index = useAgentIndex({ theme, phone })
   const { data: leads } = useSampleLeads(); const { data: clients } = useSampleClients()
   const { api, data: d, reload } = a; const scene = api.scene
   const [view, setView] = useState(scene?.view || 'chat')
   const [text, setText] = useState(''); const [sent, setSent] = useState(null); const [busy, setBusy] = useState(null); const [hint, setHint] = useState(null)
   const root = useRef(null); const box = useRef(null); const log = useRef(null)
-  const page = useMemo(() => pageNow(loc.pathname, loc.search), [loc.pathname, loc.search])
+  const sheets = useCallSheets(); const { on: sheetsOn, open: sheetOpen, store: sheetStore } = sheets
+  const acts = useMemo(() => ({ ...given, ...(sheetsOn ? { openSheet: id => sheetStore.open({ id }) } : null) }), [given, sheetsOn, sheetStore])
+  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, sheetsOn, sheetOpen])
   const sees = page.key === 'lead' ? leads?.find(l => l.id === page.id) : page.key === 'client' ? clients?.find(c => c.id === page.id) : null
   const seesName = sees ? [sees.first_name || sees.client_first_name, sees.last_name || sees.client_last_name].filter(Boolean).join(' ') : ''
   const talk = useTalk35(a, { page, note, onEnd: reload })
@@ -57,6 +62,7 @@ function Panel({ a, acts, go }) {
     if (w.act) w.act(); else (go || nav)(w.to)
   }, [index, acts, phone, close, go, nav])
 
+  const again = useCallback(() => { portalAgain(); if (sheetsOn) sheetStore.reread() }, [portalAgain, sheetsOn, sheetStore])
   // One thing at a time: the answer comes back as a message, so the chat is simply read again.
   const run = async (k, fn, changed = true) => {
     if (busy) return false
@@ -65,6 +71,7 @@ function Panel({ a, acts, go }) {
   }
   const say = async (t, pick) => {
     const v = (t ?? text).trim(); if (!v || busy) return
+    const stop = notForAthena(v, page); if (stop) { note(stop); return }   // P1241: never sent, never kept; their words stay in the box
     if (t == null) setText(''); setHint(null); setSent(v)
     if (!await run('say', () => api.say(v, page, pick)) && t == null) setText(v)
   }
@@ -108,7 +115,7 @@ function Panel({ a, acts, go }) {
   useLayoutEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px` } }, [text, view, talk.on])
   useEffect(() => { if (scene?.talk) start() }, [scene, start])
 
-  const title = { todos: 'To-dos', settings: 'Settings' }[view] || 'Athena'
+  const title = { todos: 'To-dos', settings: 'Settings', ideas: 'Your team’s ideas' }[view] || 'Athena'
   const card = { d, busy, phone, open, note, say, run, api, change: c => { run(c.action_id, () => (c.team ? api.teamTap : api.tap)(c.action_id, false), false); setHint('What should change?'); box.current?.focus() } }
   const since = talk.on ? d.messages.filter(m => m.at > talk.since && m.cards.length) : []
   return (
@@ -117,10 +124,11 @@ function Panel({ a, acts, go }) {
         <header>
           {view !== 'chat' && <button type="button" aria-label="Back to the chat" onClick={() => setView('chat')}><ChevronLeft size={22} /></button>}
           <div className="tp-grow"><h2>{title}</h2>{view === 'chat' && <small>{seesName ? `Looking at ${seesName}` : 'Your assistant'}</small>}</div>
-          {view === 'chat' && !talk.on && <><button type="button" aria-label="To-dos" onClick={() => setView('todos')}><ListTodo size={20} /></button><button type="button" aria-label="Settings" onClick={() => setView('settings')}><Settings size={20} /></button></>}
+          {view === 'chat' && !talk.on && <>{d.ideas && <button type="button" aria-label="Your team’s ideas" onClick={() => setView('ideas')}><Lightbulb size={20} /></button>}<button type="button" aria-label="To-dos" onClick={() => setView('todos')}><ListTodo size={20} /></button><button type="button" aria-label="Settings" onClick={() => setView('settings')}><Settings size={20} /></button></>}
           <button type="button" className="is-x" aria-label="Close" onClick={close}><X size={18} /></button>
         </header>
         {view === 'todos' && <Todos d={d} api={api} run={run} busy={busy} />}
+        {view === 'ideas' && d.ideas && <Ideas d={d} api={api} run={run} busy={busy} />}
         {view === 'settings' && <Prefs d={d} api={api} run={run} />}
         {view === 'chat' && talk.on && <>
           <div className="a35-talk"><span className="a35-owl" data-state={talk.state}><i /><i /><AthenaMark size={64} /></span><b aria-live="polite">{{ wait: 'Connecting', hear: 'Listening', say: 'Talking' }[talk.state]}</b>

@@ -23,6 +23,7 @@ export const TYPE_KIND = {
   bug_report: 'todo', time_to_hire: 'moved',
   tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved',
   team_news: 'message',
+  idea_question: 'message', idea_news: 'moved', ideas_waiting: 'todo',   // P1238
 }
 export const kindOf = type => TYPE_KIND[type] || 'todo'
 

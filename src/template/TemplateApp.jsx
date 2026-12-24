@@ -27,6 +27,7 @@ import { VaShellFrame } from './m/va/VaFrame'
 import { fulRoutes } from './ful/routes'
 import { ME } from './ful/data'
 import { DeedstoneCallProvider } from './DeedstoneCall'
+import { CallSheets } from './CallSheet1241'
 // P908: the phone screens load last so the desktop CSS order stays as it was.
 import MOverview from './m/MOverview'
 import MLeads from './m/MLeads'
@@ -88,6 +89,7 @@ export default function TemplateApp() {
           <Route element={<AccountProvider value={VA}><VaShellFrame /></AccountProvider>}>{fulRoutes({ preview: true })}</Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <CallSheets />
         </DeedstoneCallProvider>
       </NoteProvider>
     </BrowserRouter>
