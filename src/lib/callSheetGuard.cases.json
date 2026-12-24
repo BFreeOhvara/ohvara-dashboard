@@ -1,0 +1,15 @@
+{
+  "refused": [
+    ["123-45-6789", "ssn"], ["her social is 123 45 6789", "ssn"], ["123.45.6789", "ssn"], ["ssn 6789", "ssn"], ["SSN: 123456789", "ssn"],
+    ["social security number 1234", "ssn"], ["social security 123456789", "ssn"], ["123 456 789", "ssn"], ["call back 123456789", "ssn"],
+    ["routing 071000013", "bank"], ["routing number is 071000013", "bank"], ["acct 123456", "bank"], ["account # 0012 3456 78", "bank"], ["checking 000123456789", "bank"],
+    ["bank acct 5551234567", "bank"], ["4111 1111 1111 1111", "bank"], ["4111-1111-1111-1111", "bank"], ["card 4111111111111111", "bank"], ["00012345678", "bank"],
+    ["driver's license 12345678", "license"], ["DL S12345678", "license"], ["license no. 1234-5678", "license"], ["S530-460-59-123-0", "license"], ["D1234567", "license"]
+  ],
+  "fine": [
+    "Diabetes, no insulin. A1C 6.5", "Social security is $1,450 a month", "gets social security, 1,450 a month", "on social security since 2019", "social security 1450 a month",
+    "Call (312) 555-0142 after 5", "312-555-0142", "3125550142", "+1 312 555 0142", "Bank of America, call 312-555-0142", "ZIP 60601-1234", "60601",
+    "1204 Maple St Apt 12", "BP 130/85, metformin 500 mg twice a day", "savings of 250,000", "mortgage 248500 left", "heart attack in 03/2019", "born 03/04/1961",
+    "wants 25000 for burial", "has a license to drive trucks for 20 years", "Dr. Patel, 5 years", "lisinopril 10mg, atorvastatin 40mg", ""
+  ]
+}

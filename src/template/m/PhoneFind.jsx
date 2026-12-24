@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { Zap, LayoutGrid, TrendingUp, Sparkles, History, ChevronRight } from 'lucide-react'
 import { rank, addRecent } from '../../lib/finder.js'
+import { useCallSheets } from '../useCallSheet1241'
 import { suggestions } from '../findIndex.js'
 import { useAgentIndex } from '../useAgentFind'
 import { TeamNumbers } from '../AgentFind'
@@ -24,7 +25,9 @@ function List({ q, setQ, answers }) {
   const key = `ov-find-recent:agent:${account?.id || 'sample'}`
   const [recent, setRecent] = useState(() => readRecent(key))
   // What a row does on the phone: the phone's own screens for Import and Help, the theme, sign out; else its address.
+  const sheets = useCallSheets()
   const acts = {
+    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), sheets: () => sheets.store.list() } : null),
     import: () => app.openSub('import'),
     help: () => app.openSub('help'),
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),

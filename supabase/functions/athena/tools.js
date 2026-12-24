@@ -6,6 +6,7 @@ import { dialer, bills, results, weeks, campaign } from './figures.js'
 import { cantReach } from './say.js'
 import { show, SERVICE } from './cards.js'
 import { agentStatus } from './portal.js'
+import { privateNumber, soundsLikeHealth } from '../_shared/callSheetGuard1241.js'
 import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1224.js'
 
 const str = description => ({ type: 'string', description })
@@ -45,9 +46,16 @@ export const TOOLS = [
   { name: 'ask_team', description: 'Show a card to ask Ohvara’s team to do something for a client, or to message Ohvara’s support.', input_schema: obj({ to: pickOf(['client_service', 'support'], 'Which'), ...WHO, kind: pickOf([...Object.keys(SERVICE), ''], 'client_service only'), text: str('The details or the message, in their words'), best_time: pickOf(['morning', 'afternoon', 'evening', ''], 'client_service: the best time to reach the client') }, ['name', 'said', 'kind', 'best_time']) },
 ]
 const INVITE = { name: 'invite_agent', description: 'Show a card to invite an agent to their team by email.', input_schema: obj({ email: str('The email address they typed') }) }
+// P1241: the call sheet. It has no blank for health, height, weight, tobacco, medicines or the doctor: those are typed on the
+// sheet, which only the agent can open, and never pass through her.
+export const SHEET = { name: 'call_sheet', description: 'Fill in the call sheet, the form they fill in while they are on the phone with somebody: the one on their screen, or a new one if none is. Use it when a sheet is open and they tell you about the caller, or when they ask for a call sheet. Give only what they said, leave the rest out. Saves at once, with Undo. There is no blank for health, height, weight, tobacco, medicines or doctor: tell them to type those on the sheet. Never take a Social Security, driver’s license or bank number: say to ask for it inside the carrier’s app.',
+  input_schema: obj({ name: str('The caller’s name, or ""'), phone: str('10 digits, or ""'), email: str('or ""'), address: str('Street address, or ""'), city: str('or ""'), state: str('Two letters, or ""'), zip: str('or ""'), dob: str('Birth date, YYYY-MM-DD, or ""'), birth_place: str('or ""'), job: str('or ""'), income: str('In their words, or ""'), budget: str('A month, or ""'), draft_day: str('Day of the month, 1 to 31, or ""'),
+    ben_name: str('Beneficiary’s name, or ""'), ben_rel: str('How the beneficiary is related, or ""'), ben_dob: str('Beneficiary’s birth date, YYYY-MM-DD, or ""'), lead_type: pickOf(['mortgage_protection', 'final_expense', 'iul', 'truckers', 'veterans', 'term_life', 'general_life', ''], 'or ""'), source: pickOf(['facebook', 'google', 'bought', 'mail', 'tv', 'referral', 'own', 'other', ''], 'Where the lead came from. own = their own list. Or ""') },
+    ['name', 'phone', 'email', 'address', 'city', 'state', 'zip', 'dob', 'birth_place', 'job', 'income', 'budget', 'draft_day', 'ben_name', 'ben_rel', 'ben_dob', 'lead_type', 'source']) }
+const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'address', city: 'city', state: 'state', zip: 'ZIP', dob: 'birth date', birth_place: 'birth place', job: 'job', income: 'income', budget: 'budget', draft_day: 'draft day', ben_name: 'beneficiary', ben_rel: 'beneficiary relationship', ben_dob: 'beneficiary birth date', lead_type: 'lead type', source: 'lead source' }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
-export const toolsFor = f => [...TOOLS, ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : [])]
+export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -210,6 +218,22 @@ const RUN = {
     const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'service', { ref: w.p.ref, kind: x.kind, note: x.text, best_time: x.best_time })
   },
   invite_agent: async (desk, x) => show(desk, 'invite', x),
+  call_sheet: async (desk, x) => {
+    const info = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, 200)]).filter(([, v]) => v))
+    if (Object.entries(info).some(([k, v]) => k !== 'phone' && privateNumber(v))) return no('That has a Social Security, license or bank number in it. Nothing was saved. Those are asked for inside the carrier’s app.')
+    if (Object.values(info).some(soundsLikeHealth)) return no('That has a health answer in it. Nothing was saved. Tell them to type health on the sheet, where only they can open it.')
+    const mine = await desk.db.rpc('my_call_sheets'); if (!mine?.on) return no('Call sheets aren’t on for them.')
+    const lead = desk.page?.ref ? desk.people.find(p => p.ref === desk.page.ref)?.leadId : null
+    const was = mine.sheets.find(s => s.id === desk.sheet) || (lead && mine.sheets.find(s => s.lead_id === lead && !s.with_sheet)) || null
+    const id = was?.id || desk.sheet || crypto.randomUUID(); const keys = Object.keys(info)
+    const same = keys.filter(k => was?.info?.[k] === info[k]); if (keys.length && same.length === keys.length) return { ok: true, saved: 'Already on the sheet' }
+    const s = await desk.db.rpc('call_sheet_save', { p_id: id, p_patch: { info, ...(was || desk.sheet ? {} : { came: 'new', call: desk.now.toISOString(), ...(lead ? { lead_id: lead } : {}) }) } })
+    const bad = Object.keys(s.refused || {}); const ok = keys.filter(k => !bad.includes(k)); if (s.id !== desk.sheet && !desk.open) desk.open = `sheet:${s.id}`
+    const wrong = bad.length ? { not_saved: `${bad.map(k => ON_SHEET[k]).join(', ')}: couldn’t be read. Ask again` } : {}
+    if (!ok.length) return bad.length ? no(`${wrong.not_saved}.`) : { ok: true, opened: 'the call sheet' }
+    const what = ok.map(k => ON_SHEET[k]).join(', ')   // what was filled in, never the answers: this line is kept in Activity
+    return { ...await done(desk, { kind: 'sheet', who: 'Call sheet', words: `Filled in: ${what}`, what: `filled in ${what}`, undo: { rpc: 'call_sheet_save', args: { p_id: s.id, p_patch: { info: Object.fromEntries(ok.map(k => [k, was?.info?.[k] || ''])) } } } }), ...wrong }
+  },
 }
 
 export async function runTool(desk, name, input) {

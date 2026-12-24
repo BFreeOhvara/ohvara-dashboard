@@ -30,6 +30,7 @@ import { DeedstoneCallProvider } from './DeedstoneCall'
 import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
+import { CallSheets } from './CallSheet1241'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 import { ServicingGate } from './Products955'
@@ -88,6 +89,8 @@ export default function AgentShell({ account }) {
           <ArrivalGetApp account={account} />
           {/* P1023: the live-transfer Yes / No (realtime, the push's link, or the lock-screen answer), desktop and phone. */}
           <TransferAlert />
+          {/* P1241: the call sheet, open beside any page while they're on the phone */}
+          <CallSheets />
           </DeedstoneCallProvider>
         </NoteProvider>
       </DataProvider>

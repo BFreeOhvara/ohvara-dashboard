@@ -123,13 +123,14 @@ export default function Submit() {
   const [params, setParams] = useSearchParams()
   // P1126: a hot lead (Your own leads) may not be on the board yet, so its Sold passes who it is in the route state.
   const given = useLocation().state?.lead || null
+  const sheet = useLocation().state?.sheet || null // P1241: sold on a call sheet: everything it knows is filled in
   // Opened from a sold lead (paths.submit(leadId)): the form starts filled in from that lead. P910: everything Ohvara
   // already has (name, phone, city, state, and the AI's notes: what they want and what they said), for live calls and
   // booked calls alike. The agent only adds the carrier, premium, draft date and when the client is easiest to reach.
   const [f, setF] = useState(() => {
     const l = leads.find(x => x.id === params.get('lead')) || (given && given.id === params.get('lead') ? given : null)
     const notes = l ? [l.wants && `Wants: ${l.wants}`, l.note].filter(Boolean).join('\n') : ''
-    return l ? { ...EMPTY, ...fillFromMatch({ kind: 'lead', id: l.id, name: `${l.first_name} ${l.last_name}`.trim(), phone: l.phone, city: l.city, state: l.state, stage: l.hot ? 'Hot' : chipWords(l) }), email: l.email || '', notes } : EMPTY
+    return l ? { ...EMPTY, ...fillFromMatch({ kind: 'lead', id: l.id, name: `${l.first_name} ${l.last_name}`.trim(), phone: l.phone, city: l.city, state: l.state, stage: l.hot ? 'Hot' : chipWords(l) }), email: l.email || '', notes, ...sheet } : sheet ? { ...EMPTY, ...sheet } : EMPTY
   })
   useEffect(() => { if (params.get('lead')) setParams({}, { replace: true }) }, [params, setParams])
   const [tried, setTried] = useState(false)

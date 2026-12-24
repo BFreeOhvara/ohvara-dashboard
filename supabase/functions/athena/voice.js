@@ -2,7 +2,7 @@
 // each tool she uses comes back here. A live call acts as the person it is with, through athena_call_as (migration 370): it can
 // read, note, add a to-do and put a card on the screen. Every tap still happens on the screen, with their own sign-in.
 import { deskOf, systemText, contextText, cardsOf } from './core.js'
-import { TOOLS, runTool, toolsFor } from './tools.js'
+import { SHEET, TOOLS, runTool, toolsFor } from './tools.js'
 import { say as sayErr } from './cards.js'
 import { plain } from './desk.js'
 import { turnsOf, microsOf, secsOf, agentBody, CENTS_PER_MIN, VOICE_MODEL } from '../_shared/athenaCall1228.js'
@@ -10,7 +10,7 @@ import { turnsOf, microsOf, secsOf, agentBody, CENTS_PER_MIN, VOICE_MODEL } from
 export const VOICE = '11labs-Kathrine'
 const MAX_MIN = 20
 const strip = s => (Array.isArray(s) ? s.map(strip) : s && typeof s === 'object' ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'additionalProperties').map(([k, v]) => [k, strip(v)])) : s)
-const ALL = [...TOOLS, ...toolsFor({ team: {} }).filter(t => t.name === 'invite_agent')]
+const ALL = [...TOOLS, SHEET, ...toolsFor({ team: {} }).filter(t => t.name === 'invite_agent')]
 const TALK = `
 
 YOU ARE TALKING, OUT LOUD
@@ -19,7 +19,8 @@ YOU ARE TALKING, OUT LOUD
 - Cards and buttons show up on their screen. Say what's on the card in a few words and that they can tap it. You can never tap for them, and a spoken yes doesn't do it.
 - Which one? Say the names, not the buttons: "Denise Carter or Denise Walker?"
 - You may be hearing a name wrong. If the tool can't find it, say the name you heard and ask.
-- The Agents list (the Tracker) can't be changed out loud. Ask them to type it.`
+- The Agents list (the Tracker) can't be changed out loud. Ask them to type it.
+- A caller's health, height, weight, tobacco, medicines and doctor, and any Social Security, license or bank number: never ask for them, never repeat them. Say to type health on the call sheet.`
 
 const asCall = (admin, id) => ({ rpc: (fn, args = {}) => admin('athena_call_as', { p_call: id, p_fn: fn, p_args: args }), fn: () => { throw sayErr('That needs a tap on the screen') }, insert: () => { throw sayErr('That needs a tap on the screen') } })
 

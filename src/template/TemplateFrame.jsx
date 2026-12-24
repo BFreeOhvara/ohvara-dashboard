@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { WarmAgent } from './WarmAgent'
+import { useCallSheets } from './useCallSheet1241'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
@@ -515,12 +516,14 @@ export default function TemplateFrame() {
 
   // P1171: what search's action rows run here (the same drawers the rail and the + open). Search calls one once it has
   // closed itself. Anything not listed goes to its address (findIndex.js).
+  const sheets = useCallSheets()
   const findActs = {
     import: () => setPanel('import'),
     addlead: () => setPanel('addlead'),
     ...(serve ? { client: () => setPanel('client') } : null),
     ...(canInvite(teamTab) ? { invite: () => setPanel('invite') } : null),
     book: () => setPanel('book'),
+    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), sheets: () => sheets.store.list() } : null),
     live: () => { setLiveAt(null); setPanel('live') },
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     app: () => setPanel('app'),
