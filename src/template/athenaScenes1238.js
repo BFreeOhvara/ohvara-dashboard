@@ -1,0 +1,18 @@
+// P1238 — scripted chats for the pictures: a Team Leader giving Athena an idea (?a1235=i-<scene>). Nothing is sent or saved.
+export const scenes38 = ({ you, her, show, done }) => ({
+  'i-good': [you('can they just book the mock call themselves, im going back and forth with every single person on a time'), her('Not today, so that’s a new idea. How do you set the time up now?'), you('i text them they text back usually 4 or 5 texts'), her('How many people a week?'), you('like 6'),
+    her('That’s about 30 texts a week. Here’s how I’d put it to Brayden. Did I get it right?', show('New agents book their own mock call', [['Why', '4 or 5 texts per person, about 6 people a week'], ['Helps', 'New agents who passed, and you'], ['Today', 'You text each one, then mark it on the Agents page'], ['Simplest', 'One button on their page that uses your booking hours'], ['Touches', 'Their page, your calendar, the Agents page'], ['Risk', 'No times show if your hours aren’t set'], ['My take', 'Strong. One less thing to wait for, and nothing for you to do']], 'Send to Brayden', { words: 'can they just book the mock call themselves, im going back and forth with every single person on a time' }))],
+  'i-exists': [you('we need a way to change how many days before someone turns red'), her('You can do that now. It’s 7 days today. What should it be?'), you('5'), her('Check it and tap Make it 5 days. Three people would turn red today.', show('Off Track after this many quiet days', [['Now', '7 days'], ['New', '5 days'], ['Who it’s for', 'Your whole team']], 'Make it 5 days')), you('also make onboarding better'), her('Happy to pass that on. Where do people get stuck the most?')],
+  'i-weak': [you('make them fill out a form after every call so i know what happened'), her('What would you do with the answers?'), you('just add it'),
+    her('I can send it. My worry: it’s more typing after every call, and new agents may make fewer calls. They already mark a result on each one. I could show you those for the whole team instead.'), you('send it anyway'),
+    her('OK. My worry goes with it, and so do your words.', show('A form to fill in after every call', [['Why', 'You can’t tell what happened on calls'], ['Simplest', 'Show you the results they already mark'], ['Risk', 'Fewer calls, or answers typed just to get past it'], ['My take', 'Weak. More typing for every agent']], 'Send to Brayden', { words: 'make them fill out a form after every call so i know what happened' }))],
+  'i-news': [you('what happened to my mock call idea'), her('Brayden has a question before he decides: “Should they be able to move the call once it’s booked?”'), you('yeah once, up to the night before'), her('Sent him that.', done('Your idea', 'answer added, “Yes, once, up to the night before”')), you('the book exam button opens the wrong site for georgia'), her('That sounds broken, so I’ve reported it as a bug. It goes to the top of Brayden’s list.', done('Bug report', 'sent, “Book the exam opens the wrong site for Georgia”'))],
+  'i-list': [],
+})
+export const TEAM_IDEAS = [
+  { id: 't1', title: 'New agents book their own mock call', from: 'You', mine: true, wants: 2, status: 'new' },
+  { id: 't2', title: 'A daily call goal on every agent’s Overview', from: 'Marcus Taylor', wants: 1, status: 'new' },
+  { id: 't3', title: 'Sort the Agents page by exam date', from: 'Marcus Taylor', wants: 1, status: 'queued' },
+  { id: 't4', title: 'See who still needs fingerprints', from: 'You', mine: true, wants: 1, status: 'live' },
+  { id: 't5', title: 'A group chat inside Ohvara', from: 'Marcus Taylor', wants: 1, status: 'not_now', say: 'your WhatsApp group already does this well, so we’re putting time into licensing first.' },
+]

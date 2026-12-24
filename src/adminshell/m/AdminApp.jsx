@@ -20,6 +20,7 @@ import AMsgs, { AThreadAdm } from './AMsgs'
 import AYou, { AUnassigned, AAi, ALeadsAll, ALeadAdm, AClientsAll, AClientAdm, AReports, ABugs, ABug, APayouts, APlans, ASettingsAdm, AProfileAdm } from './AYou'
 import { ANotif, ASearch } from './ASubsAdm'
 import { AActivityAdm } from '../Activity1231'
+import { AIdeasAdm } from '../Ideas1238'
 import { ADeedstone, ACompliance, ATickets, ATicket } from './APages'
 import { AHelpAdm } from './AHelpAdm'
 import { AAudit } from './AAudit'
@@ -71,6 +72,7 @@ function SubScreen({ route }) {
     case 'ticket': return <ATicket id={route.id} />
     case 'deedstone': return <ADeedstone />
     case 'compliance': return <ACompliance />
+    case 'ideas': return <AIdeasAdm />
     case 'activity': return <AActivityAdm />
     case 'help': return <AHelpAdm />
     case 'audit': return <AAudit />

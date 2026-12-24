@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { ChevronRight, FlaskConical, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp, History } from 'lucide-react'
+import { ChevronRight, FlaskConical, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp, History, Lightbulb,
+} from 'lucide-react'
 import { useThemePref } from '../../hooks/useTheme'
 import { useOptionalAuth } from '../../hooks/authContext'
 import { supabase } from '../../lib/supabase'
@@ -93,6 +94,7 @@ export default function AYou() {
         <Row onClick={() => app.openSub('clients')} lead={<Sym tone="sage" Icon={Users} />} title="All clients" sub="Every policy we look after" />
         <Row onClick={() => app.openSub('reports')} lead={<Sym tone="butter" Icon={BarChart3} />} title="Reports" sub="This week and this month" />
         <Row onClick={() => app.openSub('activity')} lead={<Sym tone="sky" Icon={History} />} title="Activity" sub="What everyone did" />
+        <Row onClick={() => app.openSub('ideas')} lead={<Sym tone="butter" Icon={Lightbulb} />} title="Ideas" sub="What Team Leaders asked for" />
         <Row onClick={() => app.openSub('bugs')} lead={<Sym tone="coral" Icon={Bug} />} title="Bug reports" sub={openBugs ? `${openBugs} open` : 'Nothing open'} />
         <Row onClick={() => app.openSub('tickets')} lead={<Sym tone="apricot" Icon={Rocket} />} title="Setup" sub={`${tickets.filter(c => c.stage !== 'live').length} open tickets · paid agents to live`} />
         <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Kinward numbers" sub="Lines and the VAs on each" />

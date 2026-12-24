@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, ListTodo, Mic, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Lightbulb, ListTodo, Mic, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react'
 import AthenaMark from './AthenaMark'
 import { Switch, useNote } from './kit'
 import { useSampleClients, useSampleLeads } from './data'
@@ -12,6 +12,7 @@ import { usePortalAgain } from '../hooks/athenaReal1235'
 import { closeAthena35, openAthena35, useAthena35, useAthena35Ui, useTalk35 } from './useAthena35'
 import { pageNow, wayTo } from '../lib/athenaPage1235'
 import { whenWord } from '../lib/athena1224.js'
+import Ideas from './TeamIdeas1238'
 import './athena1235.css'
 
 // P1235 (Brayden, Dec 23: layout B, no question card) — Athena for every agent. One owl on every page; it opens this panel
@@ -108,7 +109,7 @@ function Panel({ a, acts, go }) {
   useLayoutEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 132)}px` } }, [text, view, talk.on])
   useEffect(() => { if (scene?.talk) start() }, [scene, start])
 
-  const title = { todos: 'To-dos', settings: 'Settings' }[view] || 'Athena'
+  const title = { todos: 'To-dos', settings: 'Settings', ideas: 'Your team’s ideas' }[view] || 'Athena'
   const card = { d, busy, phone, open, note, say, run, api, change: c => { run(c.action_id, () => (c.team ? api.teamTap : api.tap)(c.action_id, false), false); setHint('What should change?'); box.current?.focus() } }
   const since = talk.on ? d.messages.filter(m => m.at > talk.since && m.cards.length) : []
   return (
@@ -117,10 +118,11 @@ function Panel({ a, acts, go }) {
         <header>
           {view !== 'chat' && <button type="button" aria-label="Back to the chat" onClick={() => setView('chat')}><ChevronLeft size={22} /></button>}
           <div className="tp-grow"><h2>{title}</h2>{view === 'chat' && <small>{seesName ? `Looking at ${seesName}` : 'Your assistant'}</small>}</div>
-          {view === 'chat' && !talk.on && <><button type="button" aria-label="To-dos" onClick={() => setView('todos')}><ListTodo size={20} /></button><button type="button" aria-label="Settings" onClick={() => setView('settings')}><Settings size={20} /></button></>}
+          {view === 'chat' && !talk.on && <>{d.ideas && <button type="button" aria-label="Your team’s ideas" onClick={() => setView('ideas')}><Lightbulb size={20} /></button>}<button type="button" aria-label="To-dos" onClick={() => setView('todos')}><ListTodo size={20} /></button><button type="button" aria-label="Settings" onClick={() => setView('settings')}><Settings size={20} /></button></>}
           <button type="button" className="is-x" aria-label="Close" onClick={close}><X size={18} /></button>
         </header>
         {view === 'todos' && <Todos d={d} api={api} run={run} busy={busy} />}
+        {view === 'ideas' && d.ideas && <Ideas d={d} api={api} run={run} busy={busy} />}
         {view === 'settings' && <Prefs d={d} api={api} run={run} />}
         {view === 'chat' && talk.on && <>
           <div className="a35-talk"><span className="a35-owl" data-state={talk.state}><i /><i /><AthenaMark size={64} /></span><b aria-live="polite">{{ wait: 'Connecting', hear: 'Listening', say: 'Talking' }[talk.state]}</b>

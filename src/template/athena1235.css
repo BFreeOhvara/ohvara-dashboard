@@ -62,3 +62,8 @@
 .a35-add input::placeholder { color: var(--ov-mid); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .a35.tp-sheet, .a35-dots i, .a35-owl i { animation: none !important; } }
 @media (max-width: 767px) { .a35.tp-sheet { left: 0; right: 0; top: 44px; bottom: 0; width: auto; border-radius: 28px 28px 0 0; align-self: stretch; /* the shared sheet's flex-end let a long chat push the typing box off the screen */ } .a35-layer { background: rgba(0, 0, 0, .35); pointer-events: auto; } }
+/* P1238: a Team Leader's ideas */
+.a38-list { margin: 0; padding: 0; list-style: none; } .a38-list > li { padding: 16px 0; border-bottom: 1px solid var(--ov-line); } .a38-list > li:last-child { border: 0; }
+.a38-list > li > b { display: block; font-size: 15.5px; font-weight: 600; color: var(--ov-hi); } .a38-list > li > small { font-size: 13px; color: var(--ov-mid); } .a38-list > li > p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--ov-hi); }
+.a38-steps { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .a38-steps li { padding-top: 7px; border-top: 3px solid var(--ov-line); font-size: 13px; color: var(--ov-mid); } .a38-steps .is-past { border-color: var(--ov-mid); } .a38-steps .is-now { border-color: var(--ov-up); font-weight: 600; color: var(--ov-hi); }
+.a35 .a38-list > li > button { margin-top: 12px; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ov-line); border-radius: 22px; background: none; font-size: 14.5px; font-weight: 600; } .a38-list [aria-pressed="true"] svg { color: var(--ov-up); }
