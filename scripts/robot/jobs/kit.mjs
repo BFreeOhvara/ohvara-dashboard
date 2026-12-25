@@ -1,0 +1,118 @@
+// P1248: what every job is made of. A job is one thing a person does in Ohvara, start to finish: a robot does it on the page like they would,
+// then the database is asked whether it really happened. Jobs live in this folder, one file per area; index.mjs lists them.
+//
+//   export const jobs = { sold: { area: 'leads', does: 'marks a call sheet Sold', async run(ctx, wide) { ... } } }
+//
+// Every job runs twice, on a computer (1280) and a phone (390), so it makes its own lead, client or recruit each time instead of counting on
+// one another job may have used. Name everything "Robot ..." and never write a real phone number: phone() gives one nobody has.
+// A failure is said in a person's words: what they did (step), and what they saw.
+import { HOME, plain, scrub, settle, sleep } from '../lib.mjs'
+
+export { HOME, addClient, addLead, phone, plain, scrub, settle, sleep } from '../lib.mjs'
+export const PHONE = 390, COMPUTER = 1280
+export const small = wide => wide < 768
+export const Size = wide => small(wide) ? 'Phone' : 'Desk'          // for names: "Robot Sol Phone"
+export const inDays = (d, hour = 17) => { const t = new Date(Date.now() + d * 864e5); t.setUTCHours(hour, 0, 0, 0); return t.toISOString() }
+export const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })   // 2026-12-26, in Central
+export const near = (iso, days) => Math.abs(Date.parse(iso) - Date.now() - days * 864e5) < 1.5 * 864e5
+
+// Reads or changes the copy's database and says what for when it fails.
+export const read = async (q, what) => { const { data, error } = await q; if (error) throw new Error(`${what}: ${scrub(error.message)}`); return data }
+// Ends the job: what the person saw instead.
+export const no = saw => { throw Object.assign(new Error(saw), { saw }) }
+export const must = (ok, saw) => { if (!ok) no(saw) }
+
+// ── using a page ──
+// What the portal itself says is wrong, if anything.
+export const trouble = page => page.evaluate(() => [...document.querySelectorAll('.ov-crash, .tp-note-toast.is-bad, .cs-bad, .sl-err, [data-save="error"], [data-part-failed], .dz-err')]
+  .filter(e => e.getClientRects().length).map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)[0] || '').catch(() => '')
+// Waits for something to be true. A message saying it went wrong ends the wait at once, in the portal's own words.
+export async function until(page, missing, test, ms = 25e3) {
+  for (const end = Date.now() + ms; ; await sleep(150)) {
+    if (await test().catch(() => false)) return
+    const bad = await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`)
+    if (Date.now() > end) no(missing)
+  }
+}
+export const shows = (page, css, missing, ms) => until(page, missing, () => page.locator(css).first().isVisible(), ms)
+export const gone = (page, css, missing, ms) => until(page, missing, async () => !await page.locator(css).first().isVisible(), ms)
+export const text = page => page.evaluate(() => document.body.innerText)
+export const words = (page, re, missing, ms) => until(page, missing, async () => re.test(await text(page)), ms)
+// One thing a person does. If it fails, this is the "did" in the report.
+export async function step(page, did, fn) { page.at = did; return fn() }
+export async function go(page, path) { await page.goto(HOME + path, { waitUntil: 'domcontentloaded' }); await settle(page) }
+// The one drop-down the whole portal uses. option: words on it, or nothing for the first one. type: what to look for first.
+export async function pick(page, button, option, type) {
+  await button.click()
+  const layer = page.locator('.fx-sel-layer:not(.is-leaving)')
+  if (type) await layer.locator('input').fill(type)
+  await layer.locator('[role="option"]:not([aria-disabled="true"])', option ? { hasText: option } : undefined).first().click()
+  await layer.waitFor({ state: 'detached' })
+}
+// Asks the database until it agrees: some saves finish a moment after the screen does.
+export async function kept(what, ask, good, page) {
+  for (const end = Date.now() + 10e3; Date.now() < end; await sleep(400)) { const row = await ask(); if (row && good(row)) return row; const bad = page && await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`) }
+  no(`the page said it was done, but the database doesn't have it: ${what}`)
+}
+
+// Opens a page as someone, does the job on it, and reports what went wrong with a picture of that very page. It also reports a crash or a failed
+// request on the way, even when the job got done. Gives back true when the job got done, so a second page can carry on from it.
+//   person: from ctx.fresh / ctx.person / worker / boss, or null for signed out.   allow: only what this job saves, see allowed() in lib.mjs
+export async function use(ctx, job, person, { wide, allow = [], path, who }, fn) {
+  let page, done = false
+  try {
+    page = await ctx.open(person, { wide, allow, path, theme: small(wide) ? 'dark' : 'light' }); page.setDefaultTimeout(12e3); if (who) page.who = who
+    page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
+    page.at = `opened ${path.split(/[?#]/)[0].replace(/[0-9a-f-]{36}/, 'one')}`
+    if (!await settle(page) || await trouble(page)) {   // once more, like a person would; said out loud, and a second time is a failure
+      if (page.problems.some(p => p.kind === 'crash')) no(page.problems.find(p => p.kind === 'crash').saw)
+      ctx.log(`     SLOW: ${page.at} and it didn't load the first time (${page.problems.map(p => p.saw).join(', ') || 'no answer'}). Tried once more`)
+      page.problems.length = 0; await page.reload({ waitUntil: 'domcontentloaded' })
+      must(await settle(page), 'the page never finished loading, twice')
+    }
+    await fn(page); done = true
+  } catch (e) {
+    const saw = e.saw || await (page && trouble(page)) || tidy(e.message)
+    await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw, key: `job ${job} ${plain(page?.at || 'open')}` })
+    if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
+    return false
+  } finally {
+    // a request the database gave up on after 8 seconds is slowness: said, not filed. A refusal that already failed the job isn't filed twice.
+    for (const n of page?.slow || []) ctx.log(`     SLOW: ${n} took over 8 seconds and was given up`)
+    for (const p of (page?.problems || []).filter(p => p.kind !== 'request' || (done && ![...page.slow].some(n => p.saw.includes(`/${n} answered 500`))))) await ctx.fail(page, { kind: p.kind, did: `did the "${job}" job (last: ${page.at})`, saw: p.saw })
+    await page?.leave()
+  }
+  return done
+}
+const tidy = m => { const s = scrub(m).split(/ ?Call log/)[0], l = /waiting for locator\('(.+?)'\)/.exec(scrub(m)); return (l ? `it never got to "${l[1]}"` : s).slice(0, 200) }
+
+// ── the robots the jobs share ── made once a run. worker: an agent with leads, clients and working hours. boss: a Team Leader.
+const crews = new WeakMap()
+const crew = (ctx, kind, as) => {
+  if (!crews.has(ctx.run)) crews.set(ctx.run, {})
+  const c = crews.get(ctx.run)
+  return c[as] ??= ctx.fresh(kind, { as }).catch(e => { delete c[as]; throw e })
+}
+export const worker = ctx => crew(ctx, 'full', 'worker')
+export const boss = ctx => crew(ctx, 'leader', 'boss')
+
+// ── the call sheet ── several jobs start from one
+export const SHEET = { rpc: ['call_sheet_save', 'call_sheet_sold', 'call_sheet_not_sold'] }
+const ten = p => p.slice(2)   // +15125550101 -> 5125550101, the way someone types it
+// Opens New call and fills in the start of a sheet: name, phone, reason, birth date, state. fill: more, before it checks it was saved.
+export async function sheet(ctx, page, who, { name, num, fill }) {
+  const cs = page.locator('.cs'), box = k => cs.locator(`[data-f="${k}"]`)
+  await step(page, 'opened a new call sheet', async () => { await page.locator('[data-new-call]:visible').first().click(); await cs.waitFor() })
+  const row = await step(page, 'filled in a call sheet', async () => {
+    for (const [k, v] of [['name', name], ['phone', ten(num)], ['why', 'Wants the funeral covered'], ['dob', '03/04/1961']]) {
+      const el = box(k).locator('input, textarea').first(); await el.click(); await el.pressSequentially(v, { delay: 3 }); await el.blur()
+    }
+    await pick(page, box('state').locator('button').first(), 'Texas')
+    await fill?.(cs, box)
+    await shows(page, '.cs [data-save="saved"]', 'the call sheet never said Saved')
+    return kept('the call sheet', () => read(ctx.db.from('call_sheets').select('id, info, phone').eq('agent_id', who.id).eq('info->>name', name).maybeSingle(), 'call sheet'), r => r.info.state === 'TX' && r.info.dob === '1961-03-04' && r.phone === num)
+  })
+  return { cs, id: row.id }
+}
+export const sheetNow = (ctx, id) => read(ctx.db.from('call_sheets').select('status, reason, next_at, lead_id, policy_id, win_id, sale').eq('id', id).single(), 'call sheet')
+export const leadNow = (ctx, id) => read(ctx.db.from('leads').select('outcome, outcome_reason, inbound_stage, follow_up_at, sale_ap, sale_carrier, assigned_rep_id').eq('id', id).single(), 'lead')

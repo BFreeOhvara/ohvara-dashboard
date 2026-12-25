@@ -296,4 +296,5 @@ export async function walk(ctx, { kinds = [...HEAVY, ...LIGHT], sizes = ['comput
   ctx.log(`Walk: ${nPages} pages, ${nPop} buttons, ${Math.round((Date.now() - began) / 1000)} s. ${notes.left.size} kinds of button left alone (.robot/not-pressed.txt).${ctx.quick ? ' Quick: the second theme was not opened.' : ' Pop-ups were pressed in one theme per size.'}`)
   if (broke) throw broke.reason
   if (!seenAny) throw new Error(`No page called ${pages?.join(', ')} for ${kinds.join(', ')}`)
+  return { pages: nPages, popups: nPop }
 }
