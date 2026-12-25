@@ -34,3 +34,6 @@ supabase/.temp/
 
 # P877: training videos are built in ohvara-reels/training-video and hosted outside the repo
 public/training-video/
+
+# P1248: the robot tester run lists (ids only) and its own pictures
+.robot/
