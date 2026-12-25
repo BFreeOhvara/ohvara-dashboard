@@ -185,7 +185,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
   const close = p.row?.stats?.close
   const tag = p.same.length ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : null
-  const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says ${r.says[0].word}` : null
+  const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says “${r.says[0].word}”` : null
   const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
   const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')

@@ -52,8 +52,8 @@ function Body({ m, small = false }) {
   return <>
     {said && <Saved said={said.said} busy={m.busy} onUndo={undo} />}
     {c && <div className="ow-q" data-own-card={c.key} data-own-kind={c.kind}>
-      <h2>{c.text}</h2>
-      {!small && c.does && <p>{c.does}</p>}
+      <div className="ow-words"><h2>{c.text}</h2>
+      {!small && c.does && <p>{c.does}</p>}</div>
       <Answers key={c.key} answers={c.answers} busy={m.busy} onPick={answer} />
       {!small && s && (s.link || s.file) && <div className="ow-links">
         {s.link && <a href={s.link} target="_blank" rel="noopener noreferrer">Open {s.linkWord}<ArrowUpRight size={15} aria-hidden="true" /></a>}
@@ -80,13 +80,13 @@ export function BellStep({ m }) {
 // ── A Team Leader's side ───────────────────────────────────────────────────────────────────────────────────────────
 const telOf = p => String(p.phone || '').replace(/[^\d+]/g, '')
 // Nudge, Call, Not in anymore. News, never a question: nothing here has to be answered.
-export function QuietActs({ p, api, busy, run }) {
+export function QuietActs({ p, api, busy, run, page = false }) { // page: Call and Text are already there
   const [sure, setSure] = useState(false), note = useNote(), f = firstOf(p.name), tel = telOf(p)
   const nudge = () => run(async () => { const r = await api.own.nudge(p.id); if (r.how === 'mail') { const m = await api.portal.nudge(p.id); if (m?.sent === false) throw new Error('The email didn’t go out. Call or text instead.') } }, `Nudge sent to ${f}`)
   if (sure) return <div className="ow-sure"><span>Take {f} off the list? {f}’s history stays, and you can bring {f} back.</span><div className="ow-two"><button type="button" className="ow-btn is-bad" disabled={busy} onClick={() => run(() => api.change(p.id, { out: 'left' }), `${f} is off the list`)} data-quiet-out>Yes, take {f} off</button><button type="button" className="ow-btn is-none" onClick={() => setSure(false)}>Keep</button></div></div>
   return <div className="ow-acts">
     <button type="button" className="ow-btn is-none" disabled={busy} onClick={nudge} data-quiet-nudge><BellRing size={15} aria-hidden="true" />Nudge</button>
-    {tel ? <a className="ow-btn is-none" href={`tel:${tel}`} data-quiet-call><Phone size={15} aria-hidden="true" />Call</a> : <button type="button" className="ow-btn is-none" onClick={() => note(`There’s no phone number for ${f} yet`)}><Phone size={15} aria-hidden="true" />Call</button>}
+    {page ? null : tel ? <a className="ow-btn is-none" href={`tel:${tel}`} data-quiet-call><Phone size={15} aria-hidden="true" />Call</a> : <button type="button" className="ow-btn is-none" onClick={() => note(`There’s no phone number for ${f} yet`)}><Phone size={15} aria-hidden="true" />Call</button>}
     <button type="button" className="ow-btn is-none" disabled={busy} onClick={() => setSure(true)} data-quiet-not><UserMinus size={15} aria-hidden="true" />Not in anymore</button></div>
 }
 const askedWord = p => (p.quiet.why === 'asked' && p.own?.ask?.text ? `We asked: “${p.own.ask.text}”` : `Last check-in ${whenAgo(`${p.quiet.since}T12:00:00`)}`)
@@ -110,9 +110,9 @@ export function PersonOwn({ p, api, busy, run }) {
   const none = p.know?.tone === 'none' && p.own.how !== 'off', good = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((email || '').trim())
   const send = async e => { e.preventDefault(); if (!good) return; let r; if (await run(async () => { r = await api.portal.send(p.id, email.trim()) })) { setEmail(null); if (r?.sent === false) note.bad('The email didn’t go out. Check the address and try again.'); else note(`Sent. ${f} can update things from there.`) } }
   return <section className={`ow-person is-${p.know?.tone || 'ok'}`} data-own-person={p.know?.tone || 'says'}>
-    {p.know && <p className="ow-know" data-own-know>{p.know.text}{p.know.tone === 'wait' && p.own.ask?.text && <small>We asked: “{p.own.ask.text}” If you already know, tap it in below.</small>}{p.quiet && <small>{askedWord(p)}</small>}</p>}
-    {p.quiet && <QuietActs p={p} api={api} busy={busy} run={run} />}
-    {(p.says || []).map(s => <p key={s.key} className="ow-says" data-own-says={s.key}><span><b>{f} says:</b> {s.word}<small>{f} told us {whenAgo(s.at)}. A receipt, the NPN or Eterna proves it by itself.</small></span><button type="button" className="ow-btn is-good" disabled={busy} onClick={() => run(() => api.own.confirm(p.id, s.key), 'Confirmed')} data-own-confirm><Check size={15} aria-hidden="true" />It’s true</button></p>)}
+    {p.know && <p className="ow-know" data-own-know>{p.quiet ? askedWord(p) : p.know.text}{p.know.tone === 'wait' && p.own.ask?.text && <small>We asked: “{p.own.ask.text}” If you already know, tap it in below.</small>}</p>}
+    {p.quiet && <QuietActs p={p} api={api} busy={busy} run={run} page />}
+    {(p.says || []).map(s => <p key={s.key} className="ow-says" data-own-says={s.key}><span><b>{f} says</b> “{s.word}”<small>{f} told us {whenAgo(s.at)}. A receipt, the NPN or Eterna proves it by itself.</small></span><button type="button" className="ow-btn is-good" disabled={busy} onClick={() => run(() => api.own.confirm(p.id, s.key), 'Confirmed')} data-own-confirm><Check size={15} aria-hidden="true" />It’s true</button></p>)}
     {none && api.portal && (email == null ? <button type="button" className="ow-btn is-none ow-wide" onClick={() => setEmail(p.email || '')} data-own-email><Mail size={15} aria-hidden="true" />{p.own.how === 'none' ? 'Add email' : `Send ${f}’s portal`}</button>
       : <form className="ow-form" onSubmit={send}><input className="tp-input" type="email" autoFocus autoComplete="off" aria-label={`${f}’s email`} placeholder={`${f}’s email`} value={email} onChange={e => setEmail(e.target.value)} /><button type="submit" className="ow-btn is-save" disabled={!good || busy} data-own-send>Send {f}’s portal</button></form>)}
   </section>

@@ -259,7 +259,7 @@ export function knowOf(p, o, rules, now = new Date()) {
 }
 
 // Big steps they told us themselves and nothing proves yet: "Marcus says passed". Proof = a receipt, the NPN, Eterna, or a leader.
-const BIG = [['exam_passed', 'passed the test'], ['license', 'bought the license'], ['npn_issued', 'has the NPN'], ['contracts', 'signed the contracts']]
+const BIG = [['exam_passed', 'I passed the test'], ['license', 'I bought the license'], ['npn_issued', 'I have the NPN'], ['contracts', 'I signed the contracts']]
 export function saysOf(p, rules) {
   if (p.leader || p.out) return []
   const has = k => (p.files || []).some(f => f.kind === k); const eterna = !!p.eterna || (p.carriers || []).some(c => c.src !== 'self')

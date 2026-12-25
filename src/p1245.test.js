@@ -79,7 +79,7 @@ test('how we know, and when', () => {
 })
 test('big steps they told us say so until something proves it', () => {
   const by = 'Marcus (their page)', p = P({ step: 'passed', done: { exam_passed: { at: at(0), by } } })
-  assert.equal(saysOf(p, {})[0].word, 'passed the test'); assert.equal(saysOf({ ...p, files: [{ kind: 'License receipt' }] }, {}).length, 0); assert.equal(saysOf({ ...p, npn: '1' }, {}).length, 0)
+  assert.equal(saysOf(p, {})[0].word, 'I passed the test'); assert.equal(saysOf({ ...p, files: [{ kind: 'License receipt' }] }, {}).length, 0); assert.equal(saysOf({ ...p, npn: '1' }, {}).length, 0)
   assert.equal(saysOf({ ...p, done: { exam_passed: { at: at(0), by: 'Nate Hester' } } }, {}).length, 0)
 })
 test('Athena can say who has gone quiet, and is told never to ask a leader', () => {
