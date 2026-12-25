@@ -4,6 +4,13 @@ begin;
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') or to_regnamespace('cron') is not null then perform cron.unschedule('handbook-week'); end if;
 end $$;
+do $do$
+declare d text := pg_get_functiondef('public.athena_call_as(uuid, text, jsonb)'::regprocedure);
+begin
+  execute replace(replace(d, ' ''handbook_mine'', ''handbook_read'',', ''), '
+    when ''handbook_mine'' then handbook_mine()
+    when ''handbook_read'' then handbook_read(array(select jsonb_array_elements_text(coalesce(p_args -> ''p_titles'', ''[]''::jsonb))), p_args ->> ''p_words'')', '');
+end $do$;
 drop trigger if exists handbook_account_gone on public.profiles;
 do $$
 declare f regprocedure;

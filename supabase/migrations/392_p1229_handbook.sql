@@ -116,7 +116,7 @@ create or replace function public.handbook_key(p text) returns text language sql
 -- The list of titles. Null = nothing, for whatever reason: she is told the same either way.
 create or replace function public.handbook_mine() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('agency', h.agency, 'ask_who', h.ask_who, 'leads', l.yes,
+  select jsonb_build_object('team', (select name from agent_teams where id = h.team_id), 'agency', h.agency, 'ask_who', h.ask_who, 'leads', l.yes,
       'topics', coalesce((select jsonb_agg(jsonb_build_object('topic', x.topic, 'titles', x.titles) order by x.topic) from
         (select s.topic, jsonb_agg(s.title order by s.title) titles from handbook_sections s where s.team_id = h.team_id and (l.yes or not s.leaders) group by s.topic) x), '[]'::jsonb))
     from handbook_teams h cross join lateral (select handbook_leads(auth.uid(), h.team_id) yes) l where h.team_id = handbook_team(auth.uid())
@@ -365,6 +365,17 @@ end; $$;
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') or to_regnamespace('cron') is not null then perform cron.schedule('handbook-week', '15 15 * * 1', 'select public.handbook_week()'); end if;
 end $$;
+
+-- Out loud (P1235, off for everyone today): the same two reads, still as the person the call is with. The rest is as it was.
+do $do$
+declare d text := pg_get_functiondef('public.athena_call_as(uuid, text, jsonb)'::regprocedure); a text := 'if p_fn not in (''athena_facts'','; b text := 'when ''team_tracker'' then team_tracker()';
+begin
+  if position('handbook_mine' in d) > 0 then return; end if;
+  if position(a in d) = 0 or position(b in d) = 0 then raise exception 'P1229: athena_call_as changed since this was written'; end if;
+  execute replace(replace(d, a, a || ' ''handbook_mine'', ''handbook_read'','), b, b || '
+    when ''handbook_mine'' then handbook_mine()
+    when ''handbook_read'' then handbook_read(array(select jsonb_array_elements_text(coalesce(p_args -> ''p_titles'', ''[]''::jsonb))), p_args ->> ''p_words'')');
+end $do$;
 
 -- 8. Who may call what -------------------------------------------------------------------------------------------------------
 do $$
