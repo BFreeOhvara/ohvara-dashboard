@@ -7948,6 +7948,14 @@ const HELP = [
 		a: (c) => say("The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.", "It leaves the list once Eterna shows it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.", c.serve ? "Our team makes some of these calls for you." : "")
 	},
 	{
+		id: "oldpolicy",
+		group: "clients",
+		when: (c) => c.old,
+		q: "When can my client cancel their old policy?",
+		words: "old policy replace replacing replacement cancel dont cancel yet ok to cancel existing coverage",
+		a: (c) => say("When the card on Clients says OK to cancel now. Until the new policy is issued and its first payment clears, it says don’t cancel, so they’re never left without cover.", c.serve ? "Then our team makes the call for you." : "Then call the old carrier with your client on the line and tap It’s cancelled.")
+	},
+	{
 		id: "team",
 		group: "team",
 		her: true,

@@ -12,8 +12,8 @@ const ids = c => helpFor(c).map(h => h.id)
 const text = c => helpFor(c).map(h => `${h.q} ${h.a}`).join('\n')
 const NONE = { known: true }, FULL = { known: true, leads: true, serve: true }
 const MEMBER = { known: true, member: true }, LEAD = { known: true, leader: true, member: true, house: true }
-const TEST_LEAD = { ...LEAD, news: true, sheets: true, athena: 'all', ideas: true, saving: true, own: true, portal: true }
-const TEST_AGENT = { ...MEMBER, news: true, sheets: true, athena: 'all', saving: true, own: true }
+const TEST_LEAD = { ...LEAD, news: true, sheets: true, athena: 'all', ideas: true, saving: true, old: true, own: true, portal: true }
+const TEST_AGENT = { ...MEMBER, news: true, sheets: true, athena: 'all', saving: true, old: true, own: true }
 const ALL = [NONE, FULL, MEMBER, LEAD, TEST_LEAD, TEST_AGENT, { known: true, leader: true, member: true }].flatMap(c => [c, { ...c, phone: true }, { ...c, phone: true, native: true }])
 
 test('every answer is in a group, has words to find it by, and reads as a sentence for everyone who sees it', () => {
@@ -28,7 +28,7 @@ test('every answer is in a group, has words to find it by, and reads as a senten
 })
 
 test('nobody reads about something they don’t have', () => {
-  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'quiet', 'portal', 'makeagent', 'athena', 'athenaundo', 'athenateam', 'ideas']
+  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'oldpolicy', 'quiet', 'portal', 'makeagent', 'athena', 'athenaundo', 'athenateam', 'ideas']
   for (const c of [NONE, FULL, MEMBER, LEAD]) for (const id of [...news, ...pilot]) assert.ok(!ids(c).includes(id), id)
   assert.doesNotMatch(text(NONE), /live transfer|Fresh leads|Carrier emails|Off Track|contest|call sheet|Athena|Gone quiet/i)
   assert.doesNotMatch(text(MEMBER), /Join our team|Build your own team|Off Track|recruit/i)
@@ -60,6 +60,7 @@ test('the words Help sends people to are on those screens', () => {
     'template/m/ASettings.jsx': ['Calls and calendar', 'Booking hours', 'Carrier emails', 'Privacy and security', 'Password', 'Notifications'],
     'template/CallSheet1241.jsx': ['New call', 'Quick log', 'Call sheets', 'Use the full sheet', 'Delete health answers'],
     'template/Saving1240.jsx': ['Needs saving', 'Fixed', 'Working on it', 'Can’t reach'],
+    'lib/oldPolicy1250.js': ['OK to cancel now'], 'template/OldPolicy1250.jsx': ['It’s cancelled'],
     'template/teamJoin1180.jsx': ['Join our team', 'Apply', 'Join the team'], 'template/TeamCards1232.jsx': ['Build your own team', 'Start your team'],
     'template/Announce1242.jsx': ['Got it', 'Past announcements', 'Team announcements'], 'template/Interview1242.jsx': ['Questions to ask', 'Edit list'],
     'template/addMenu1244.js': ['Invite by email or text', 'My sign-up link', 'Sign-up link', 'Add by hand'],
@@ -78,7 +79,7 @@ test('search finds each one by what people type', () => {
     [TEST_LEAD, 'interview questions', 'questions'], [TEST_LEAD, 'what to ask', 'questions'], [TEST_LEAD, 'tracker', 'agents'], [TEST_LEAD, 'off track', 'agents'], [TEST_LEAD, 'agents page', 'agents'],
     [TEST_LEAD, 'athena', 'athena'], [TEST_AGENT, 'ai', 'athena'], [TEST_AGENT, 'undo', 'athenaundo'], [TEST_LEAD, 'suggestion', 'ideas'], [TEST_LEAD, 'idea', 'ideas'],
     [FULL, 'carrier emails', 'emails'], [FULL, 'gmail', 'emails'], [FULL, 'forward', 'emails'], [NONE, 'book a call', 'book'], [NONE, 'how do i book an appointment', 'book'],
-    [TEST_LEAD, 'recruit portal', 'portal'], [TEST_LEAD, 'make agent', 'makeagent'], [TEST_LEAD, 'gone quiet', 'quiet'], [TEST_LEAD, 'nudge', 'quiet'], [TEST_LEAD, 'lapsed', 'savingteam'], [TEST_AGENT, 'needs saving', 'saving'],
+    [TEST_LEAD, 'recruit portal', 'portal'], [TEST_LEAD, 'make agent', 'makeagent'], [TEST_LEAD, 'gone quiet', 'quiet'], [TEST_LEAD, 'nudge', 'quiet'], [TEST_LEAD, 'lapsed', 'savingteam'], [TEST_AGENT, 'needs saving', 'saving'], [TEST_AGENT, 'old policy', 'oldpolicy'], [TEST_AGENT, 'replacement', 'oldpolicy'],
     [TEST_AGENT, 'call sheet', 'sheet'], [TEST_AGENT, 'quick log', 'quick'], [TEST_AGENT, 'health', 'health'], [TEST_AGENT, 'exam', 'step'], [LEAD, 'exam', 'steps'], [LEAD, 'recruiting call', 'recruitcalls'],
     [NONE, 'cancel', 'cancel'], [NONE, 'when do i get charged', 'charged'], [NONE, 'join team', 'team'], [LEAD, 'whisper', 'listen'], [LEAD, 'qr code', 'add'], [NONE, 'talk to a person', 'person'], [NONE, 'forgot password', 'password'],
   ]

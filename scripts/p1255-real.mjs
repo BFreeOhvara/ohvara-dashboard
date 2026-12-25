@@ -18,11 +18,11 @@ const rpcs = (who, on) => ({
   my_team: () => (who === 'none' ? null : { leader: who === 'leader', team: { id: T, name: 'Test team', kind: 'house' }, member: who !== 'leader', teams: [] }),
   team_news_mine: () => (on ? { on: true, leader: who === 'leader', recruits_on: true, team: T, alerts_left: 1, discord: false, rows: [] } : { on: false }),
   athena_home: () => (on ? { on: true, voice_ok: false, voice_on: false, messages: [], actions: {}, todos: [], capped: false } : { on: false }), ideas_mine: () => (on && who === 'leader' ? [] : null),
-  my_call_sheets: () => ({ on, servicing: false, sheets: [] }), save_mine: () => (on && who !== 'none' ? SAVE : null),
+  my_call_sheets: () => ({ on, servicing: false, sheets: [] }), my_old_policies: () => (on && who !== 'none' ? { on: true, items: [] } : null), save_mine: () => (on && who !== 'none' ? SAVE : null),
   my_next_step: () => ({ on: on && who === 'member' }), team_ai_home: () => ({ on: false }), team_ai_asks: () => null, team_asks_home: () => null,
   team_tracker_home: () => null,
 })
-const NEW = { none: ['sheet', 'quick', 'health', 'athena', 'athenaundo'], member: ['news', 'sheet', 'quick', 'health', 'athena', 'athenaundo', 'saving', 'step'], leader: ['post', 'questions', 'portal', 'makeagent', 'sheet', 'quick', 'health', 'athena', 'athenaundo', 'ideas', 'savingteam', 'quiet'] }
+const NEW = { none: ['sheet', 'quick', 'health', 'athena', 'athenaundo'], member: ['news', 'sheet', 'quick', 'health', 'athena', 'athenaundo', 'saving', 'oldpolicy', 'step'], leader: ['post', 'questions', 'portal', 'makeagent', 'sheet', 'quick', 'health', 'athena', 'athenaundo', 'ideas', 'savingteam', 'oldpolicy', 'quiet'] }
 const EVERY = [...new Set(Object.values(NEW).flat())]
 const b = await chromium.launch(); let bad = 0, n = 0; const asked = new Set()
 const ok = (what, pass, more = '') => { n++; if (!pass) { bad++; console.log('BAD ', what, more) } }

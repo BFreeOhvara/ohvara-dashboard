@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   ideas, saving, own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
+//   ideas, saving, old (old-policy cards), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -59,6 +59,8 @@ export const HELP = [
     a: c => `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? 'on Account' : 'on Clients'}.` },
   { id: 'saving', group: 'clients', when: c => c.saving && !c.leader, q: 'What does Needs saving mean?', words: 'needs saving policy pending declined missed payment lapsed lapse save retention eterna',
     a: c => say('The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.', 'It leaves the list once Eterna shows it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.', c.serve ? 'Our team makes some of these calls for you.' : '') },
+  { id: 'oldpolicy', group: 'clients', when: c => c.old, q: 'When can my client cancel their old policy?', words: 'old policy replace replacing replacement cancel dont cancel yet ok to cancel existing coverage',
+    a: c => say('When the card on Clients says OK to cancel now. Until the new policy is issued and its first payment clears, it says don’t cancel, so they’re never left without cover.', c.serve ? 'Then our team makes the call for you.' : 'Then call the old carrier with your client on the line and tap It’s cancelled.') },
 
   // ── Your team ──
   { id: 'team', group: 'team', her: true, when: c => c.known && !c.member && !c.leader, q: 'What is the team?', words: 'join team join our team coaching training contracted apply saint imperial',
