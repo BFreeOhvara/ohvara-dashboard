@@ -57,10 +57,13 @@ Deno.serve(async req => {
         create: (email: string) => makeAccount(service, email),
         email: async (id: string) => { const { data, error } = await service.auth.admin.getUserById(id); if (error) throw error; return (data.user.email ?? '').toLowerCase() },
         setEmail: async (id: string, email: string) => { const { error } = await service.auth.admin.updateUserById(id, { email, email_confirm: true }); if (error) throw error },
+        // Soft, like delete-account: nobody can sign in with it again and the email is free for a new one.
+        remove: async (id: string) => { const { error } = await service.auth.admin.deleteUser(id, true); if (error) throw error },
         // a one-time code for this email only; the browser trades it for the sign-in (auth.verifyOtp). No email goes out.
         code: async (email: string) => { const { data, error } = await service.auth.admin.generateLink({ type: 'magiclink', email }); if (error) throw error; return data.properties.hashed_token },
       },
       upload: async (path: string) => { const { data, error } = await FILES.createSignedUploadUrl(path); if (error) throw error; return { path, token: data.token, url: data.signedUrl } },
+      removeFiles: async (paths: string[]) => { const { error } = await FILES.remove(paths); if (error) throw error },
       sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
       over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),
       isCron: () => isCron(req, service),

@@ -3,7 +3,7 @@ import { Check, ChevronRight, ListChecks, Sun as Today_, UserRound, Users } from
 import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
 import { planRules, streakOf } from '../../lib/plan1246.js'
 import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
-import { GROUPS, TABS, groupDone, groupWord, useRecruit } from '../recruitCtx1246.js'
+import { TABS, groupDone, groupWord, groupsOf, useRecruit } from '../recruitCtx1246.js'
 import { Lately, LeadBar } from '../Recruit1246'
 import { useTheme } from '../../hooks/useTheme'
 import { BottomSheet, useStill } from './AppKit'
@@ -49,12 +49,12 @@ function StepsPage() {
     {x === on && <ul className="r46-steps">{x.items.map(i => <Step key={i.key} i={i} />)}</ul>}</li>)}</ol></>
 }
 function InfoPage() {
-  const { me, at, tab, go, by, sample, signOut, addPassword } = useRecruit(), [pick, setPick] = useState(null)
+  const { me, at, tab, go, by, sample, signOut, addPassword, deleteMe } = useRecruit(), GROUPS = groupsOf(me), [pick, setPick] = useState(null)
   const g = GROUPS.find(x => x.key === (pick ?? (tab === 'info' ? at : null)))
   const close = () => { setPick(''); if (at) go('info') }, next = GROUPS[GROUPS.indexOf(g) + 1]
   return <><Top title="My info" sub="A few questions at a time" /><Card className="is-list">{GROUPS.map(x => <button key={x.key} type="button" className="r46-row" onClick={() => setPick(x.key)} data-row={x.key}><i className={groupDone(x, me) ? 'is-done' : ''}>{groupDone(x, me) && <Check size={14} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span><ChevronRight size={18} aria-hidden="true" /></button>)}</Card>
-    {!by && !sample && <div className="r46-acct">{addPassword && <button type="button" className="r46-text" onClick={addPassword} data-add-password>Add a password</button>}<button type="button" className="r46-text" onClick={signOut} data-sign-out>Sign out</button></div>}
-    <BottomSheet open={!!g} onClose={close} label={g?.label || ''}><div className="r46-sheet">{g && <Group key={g.key} g={g} next={g.f || g.key === 'share' ? next : null} onNext={() => setPick(next.key)} />}</div></BottomSheet></>
+    {!by && !sample && <div className="r46-acct">{addPassword && <button type="button" className="r46-text" onClick={addPassword} data-add-password>Add a password</button>}<button type="button" className="r46-text" onClick={signOut} data-sign-out>Sign out</button>{deleteMe && <button type="button" className="r46-text" onClick={deleteMe} data-delete-account>Delete my account</button>}</div>}
+    <BottomSheet open={!!g} onClose={close} label={g?.label || ''}><div className="r46-sheet">{g && <Group key={g.key} g={g} next={g.f || g.key === 'share' || (g.key === 'before' && me.before) ? next : null} onNext={() => setPick(next.key)} />}</div></BottomSheet></>
 }
 function TeamPage() {
   return <><Top title="My team" sub={useRecruit().me.team} /><Card><LeaderCard /></Card><H>From the team</H><Card><News /></Card><H>Who’s furthest</H><Card><Board /></Card></>

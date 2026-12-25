@@ -159,6 +159,7 @@ export const PATH = [
   { key: 'eo', stage: 'license', label: 'E&O insurance', does: 'Covers you if a client says you made a mistake.', button: 'I have it', up: 'E&O certificate', link: 'https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health', linkWord: 'NAPA' },
   { key: 'aml', stage: 'license', label: 'AML training', does: 'A short online class every agent takes.', button: 'I finished it', up: 'AML certificate', link: 'https://aml.surancebay.com/', linkWord: 'SuranceBay' },
   { key: 'profile', stage: 'join', label: 'Finish your profile', does: 'Address, past carriers and when you can start.', button: 'Finish my profile' },
+  { key: 'before', stage: 'join', label: 'Your last agency', does: 'So we know which carriers you already have.', button: 'Answer it', when: 'licensed' },
   { key: 'groups', stage: 'join', label: 'Join Discord and WhatsApp', does: 'Where the team talks every day.', button: 'I joined both' },
   { key: 'eterna', tk: 'eterna', stage: 'join', label: 'Your leader sends your Eterna invite', does: 'Eterna holds the carrier contracts.', who: 'leader' },
   { key: 'contracts', stage: 'join', label: 'Sign your carrier contracts', does: 'They come by email. Only you can sign them.', button: 'I signed them all' },
@@ -219,7 +220,7 @@ export function pathItems(p, rules) {
   const licensed = p.path === 'licensed'
   const done = p.done || {}
   const list = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
-    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : true))
+    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true))
     .map(i => {
       const own = i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off : [i.key, i.tk, i.or].some(k => k && done[k])
       const mail = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
@@ -282,7 +283,23 @@ export const ETERNA_ORDER = [['first', 'First name'], ['last', 'Last name'], ['e
 // info is null from the server until they agree to share it.
 export const eternaRows = (info, mine) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)?.[k] || '' }))
 
+// ── Their last agency, for someone who already has a license ──
+export const FILE_KINDS = ['Certificate', 'Test confirmation', 'License receipt', 'NIPR receipt', 'E&O certificate', 'AML certificate', 'Academy certificate', 'Other']
+export const TERMINATION = 'https://signoff.eternaops.com/termination'
+export const RELEASE = [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']]
+export const releaseWord = b => ({ yes: 'Can get a release', no: 'Can’t get a release', unsure: 'Not sure about a release' }[b?.release] || '')
+const MONTH = { month: 'long', year: 'numeric' }
+// When they last sent a carrier business: a real month, so it doesn't go stale like "3 months ago" would.
+export const lastMonths = (now = new Date()) => [...Array.from({ length: 24 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); return { value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-US', MONTH) } }),
+  { value: 'older', label: 'Over 2 years ago' }, { value: 'never', label: 'Never sent any' }, { value: 'unsure', label: 'I don’t remember' }]
+export const lastWord = v => ({ older: 'over 2 years ago', never: 'never sent any', unsure: 'not sure when' }[v] || (/^\d{4}-\d{2}$/.test(v || '') ? new Date(+v.slice(0, 4), +v.slice(5) - 1, 1).toLocaleDateString('en-US', MONTH) : ''))
+export const oldContracts = b => !!b?.had && b.release !== 'yes' && (b.carriers || []).length > 0
+
 // Quincy's message for the VTR group, exactly as he wrote it.
+// Filled in from what we know; they read it over before it's pasted.
+export const groupMessage = p => completeMessage({ name: [p.info?.first, p.info?.last].filter(Boolean).join(' ') || p.name, states: p.states?.length ? p.states : [p.st].filter(Boolean), npn: p.npn || p.info?.npn || '', surelc: !!p.done?.contracts })
+// It shows from the moment only the leader's own clearing is left.
+export const messageReady = (p, rules) => missingFor(p, rules).every(m => m.key === 'upline')
 export function completeMessage({ name, states = [], npn, surelc }) {
   return ['Onboarding complete:', `Full Name: ${name}`, `State(s): ${states.join(', ')}`, `NPN: ${npn}`, 'All 4 forms submitted + NIPR uploaded', `SureLC email: ${surelc ? 'Received' : 'Not received'}`].join('\n')
 }

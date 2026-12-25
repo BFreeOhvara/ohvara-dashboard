@@ -2,8 +2,9 @@
 //
 // With a link (t), before any sign-in: look (never uses it up) · enter (once: makes the account if it's new, answers a one-time code the
 // browser trades for a sign-in) · again (emails a new link to the address on file; always the same answer). From an email: stop { code }.
-// A signed-in recruit: file_new { kind, name, type } · file_done { id } · file { id }. Everything else they do is recruit_save, direct.
+// A signed-in recruit: file_new { kind, name, type } · file_done { id } · file { id } · delete { confirm: 'DELETE' } (their account, for good). Everything else they do is recruit_save, direct.
 // A Team Leader, with their sign-in: send { id, email?, replace? } · copy { id, email? } · nudge { id } · leader_file { id }
+//   lead_file_new { id, kind, name, type } · lead_file_done { id } → a file they add for someone, marked with their name
 //   agent_look { id } → what's missing, and the Dialer's price if the leader pays for it · agent { id, on, cents? } → makes them an agent, or a recruit again
 //   agent_mail { id } → emails a new agent their sign-in link again, until they've picked a password. A leader never sees that link.
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
@@ -167,10 +168,27 @@ export async function handle(d, b, ip) {
     await d.admin(sent ? 'team_path_sent' : 'recruit_mail_failed', { p_person: m.person_id })
     return yes({ ok: true, sent, email: m.email })
   }
-  if (!['file_new', 'file_done', 'file', 'back_file'].includes(action)) return no('Unknown action')
+  if (!['file_new', 'file_done', 'file', 'back_file', 'lead_file_new', 'lead_file_done', 'delete'].includes(action)) return no('Unknown action')
   const me = await d.user()
   if (!me) return no('Sign in again', 'sign_in_again', 401)
   if (await d.over('recruit-path-file', me.id, 120, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
+  if (action === 'delete') {
+    if (b.confirm !== 'DELETE') return no('Type DELETE to confirm.')
+    // Files first: once the rows are gone nobody would know what to remove. Trouble there stops it, and they can try again.
+    const files = (await d.admin('recruit_delete_files', { p_uid: me.id })) || []
+    if (files.length) await d.removeFiles(files)
+    await d.admin('recruit_delete', { p_uid: me.id })
+    // The sign-in itself. Their data is gone and they're signed out either way, so trouble here is logged, not shown; twice, because it frees their email.
+    try { await d.account.remove(me.id) } catch { try { await d.account.remove(me.id) } catch (e) { d.log(`delete login: ${e?.message}`) } }
+    return yes({ ok: true })
+  }
+  if (action === 'lead_file_new') {
+    const ext = TYPES[b.type]
+    if (!ext) return no('Use a photo or a PDF')
+    if (!UUID_RE.test(b.id || '')) return no('That person is gone')
+    const f = await me.rpc('recruit_lead_file_new', { p_id: b.id, p_kind: String(b.kind || ''), p_name: String(b.name || ''), p_ext: ext })
+    return yes({ id: f.id, ...(await d.upload(f.path)) })
+  }
   if (action === 'file_new') {
     const ext = TYPES[b.type]
     if (!ext) return no('Use a photo or a PDF')
@@ -179,6 +197,7 @@ export async function handle(d, b, ip) {
   }
   if (!UUID_RE.test(b.id || '')) return no('That file isn’t here')
   if (action === 'back_file') return yes({ url: await d.sign(await me.rpc('recruit_back_file', { p_id: b.id })) })   // an agent's own old files
+  if (action === 'lead_file_done') { await me.rpc('recruit_lead_file_done', { p_id: b.id }); return yes({ ok: true }) }
   if (action === 'file_done') return yes(await me.rpc('recruit_file_done', { p_id: b.id }))
   return yes({ url: await d.sign(await me.rpc('recruit_file', { p_id: b.id })) })
 }

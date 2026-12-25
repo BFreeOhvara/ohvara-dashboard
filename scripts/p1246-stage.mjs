@@ -64,13 +64,15 @@ export async function stage({ site }) {
     }, email),
     email: async id => (await sql('select email from auth.users where id = $1', [id]))[0].email,
     setEmail: async (id, email) => { await sql('update auth.users set email = $2 where id = $1', [id, email]); await sql('update public.profiles set email = $2 where id = $1', [id, email]) },
+    // soft, like the real one: the row stays, scrambled, and the email is free
+    remove: async id => { await sql(`update auth.users set email = 'gone-' || id, encrypted_password = '', deleted_at = now() where id = $1`, [id]) },
     code: async email => { const c = randomUUID().replaceAll('-', ''); codes.set(c, email); return c },
   }
   const password = (uid, p) => sql('update auth.users set encrypted_password = $2 where id = $1', [uid, `picked ${p}`])
   const deps = claims => ({
     admin, account, user: async () => (claims?.sub ? { id: claims.sub, rpc: (fn, a) => rpc(claims, fn, a) } : null),
     send: async m => { if (S.mailDown) return false; mails.push({ ...m, at: new Date() }); return true },
-    upload: async path => ({ path, url: `${site}/up/${encodeURIComponent(path)}` }), sign: async p => `${site}/down/${encodeURIComponent(p)}`,
+    upload: async path => ({ path, url: `${site}/up/${encodeURIComponent(path)}` }), removeFiles: async paths => { for (const p of paths) files.delete(p); await sql(`delete from storage.objects where bucket_id = 'recruit-files' and name = any($1)`, [paths]) }, sign: async p => `${site}/down/${encodeURIComponent(p)}`,
     over: async () => false, isCron: async () => true, site, fn: `${site}/functions/v1/recruit-path`, log: m => { throw new Error(`log: ${m}`) },
   })
   const fn = async (claims, body) => {

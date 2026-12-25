@@ -1,6 +1,7 @@
 // P1246 — Marcus Dunn on different days, for the recruit portal's preview (/template/recruit/<who>). Made up, 555 numbers,
 // in memory only.
 import { dayOf, courseOf } from './pathSample1234.js'
+import { oldContracts } from '../lib/path1234.js'
 
 const at = n => new Date(Date.now() - n * 86400000).toISOString()
 const did = (...k) => Object.fromEntries(k.map(x => [x, { at: at(1) }]))
@@ -31,6 +32,11 @@ export const RECRUITS46 = {
   almost: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-41), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS.slice(0, 4)), course: courseOf(run(41, 30)), checkins: says(...run(41, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
   ready: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-44), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS, 'mocks', 'sign_off', 'upline'), course: courseOf(run(44, 33)), checkins: says(...run(44, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
 }
+// P1254: Dana already had a license. licensed = not asked yet; moved = four carriers, no release; free = never with another agency.
+const DANA = { ...base, name: 'Dana Ortiz', path: 'licensed', step: 'contracting', st: 'TX', info: { ...INFO, first: 'Dana', last: 'Ortiz', email: 'dana.ortiz.vtr@example.com', npn: '20010044' }, dates: {}, done: did('info', 'new_email', 'eo', 'aml', 'profile'), course: null }
+export const BEFORE46 = { had: true, agency: 'Bright Path Life', release: 'no', at: at(1), carriers: [['Americo', 'AM4418', dayOf(-40).slice(0, 7)], ['Mutual of Omaha', '', dayOf(-100).slice(0, 7)], ['Transamerica', 'TA-90122', 'older'], ['American-Amicable', '', 'never']].map(([name, number, last]) => ({ name, number, last })) }
+const asked = before => ({ ...DANA, before, past_carriers: oldContracts(before), done: { ...DANA.done, ...did('before') } })
+Object.assign(RECRUITS46, { licensed: DANA, moved: asked(BEFORE46), free: asked({ had: false, at: at(1) }) })
 // Already cut down to a first name and one letter, like the server sends it.
 export const CLASS46 = [['c1', 'Alana P.', 9], ['c2', 'Joel V.', 7], ['c3', 'Priya N.', 5], ['c4', 'Sam W.', 3], ['c5', 'Keisha B.', 1]].map(([id, name, done]) => ({ id, name, done }))
 export const NEWS46 = [
@@ -51,6 +57,7 @@ export function sampleChange(p, c) {
   }
   if (c.info) n.info = { ...p.info, ...c.info }
   if (c.agree) n.agreed_at = now
+  if (c.before) { n.before = { ...c.before, at: now, ...(c.by ? { by: c.by } : null) }; n.past_carriers = oldContracts(c.before); n.done.before = { at: now, by: c.by || null } }
   // their info counts as done once we can reach them and they agreed to share it
   if ((c.info || c.agree) && n.agreed_at && ['first', 'last', 'phone', 'email', 'state'].every(k => n.info[k])) { n.done.info ||= { at: now, by: c.by || null }; n.done.new_email ||= { at: now } }
   if (c.info && ['street', 'city', 'zip'].every(k => n.info[k])) n.done.profile ||= { at: now, by: c.by || null }
