@@ -1,4 +1,4 @@
-// P1260 — 391 and its undo leave the database exactly as it was: every function, grant, column, trigger, check and index. In memory only.
+// P1260 — 392 and its undo leave the database exactly as it was: every function, grant, column, trigger, check and index. In memory only.
 //   node scripts/p1260-undo.mjs
 import { readFileSync } from 'node:fs'
 import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mjs'
@@ -12,7 +12,7 @@ const look = async () => (await db.query(`select md5(string_agg(x, '|' order by 
   union all select 'k ' || conrelid::regclass || conname || pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace
   union all select 'g ' || tgrelid::regclass || pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
   union all select 'i ' || indexdef from pg_indexes where schemaname = 'public' union all select 't ' || relname || coalesce(relacl::text, '') || relrowsecurity from pg_class where relnamespace = 'public'::regnamespace) q`)).rows[0]
-const a = await look(); await db.exec(file('migrations/391_p1260_delete_clears_all.sql')); const b = await look(); await db.exec(file('undo/391_undo.sql')); const c = await look()
-await db.exec(file('migrations/391_p1260_delete_clears_all.sql'))   // and it goes back on
-console.log(`391: ${a.h === c.h && b.h !== a.h ? 'undo is exact' : 'DIFFERENT'} (${a.n} → ${b.n} → ${c.n})`)
+const a = await look(); await db.exec(file('migrations/392_p1260_delete_clears_all.sql')); const b = await look(); await db.exec(file('undo/392_undo.sql')); const c = await look()
+await db.exec(file('migrations/392_p1260_delete_clears_all.sql'))   // and it goes back on
+console.log(`392: ${a.h === c.h && b.h !== a.h ? 'undo is exact' : 'DIFFERENT'} (${a.n} → ${b.n} → ${c.n})`)
 process.exit(a.h === c.h && b.h !== a.h ? 0 : 1)

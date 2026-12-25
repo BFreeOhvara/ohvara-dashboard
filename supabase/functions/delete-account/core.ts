@@ -7,7 +7,7 @@
 //      photos, bug screenshots, their photo). First, because the rows that say
 //      where they are go in the next step. If they can't be removed, nothing
 //      else is;
-//   3. account_delete() (migration 279) and its clean-up (391) remove their
+//   3. account_delete() (migration 279) and its clean-up (392) remove their
 //      personal data and messages, anonymise the profile, keep pay / call
 //      records, and tell the admins (bell + email);
 //   4. their profile photo is removed from storage (for anyone step 2 is

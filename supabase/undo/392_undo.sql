@@ -1,7 +1,11 @@
--- Undo for 391 (P1260). Put delete-account and recruit-path back first (they ask for account_files). Run whole.
--- Loses nothing but which deleted account a cleared invite had been sent to. What a delete already cleared stays cleared.
+-- Undo for 392 (P1260). Put delete-account and recruit-path back first (they ask for account_files). Run whole.
+-- Loses nothing. What a delete already cleared stays cleared.
 begin;
 drop trigger if exists account_gone_clear on public.profiles;
+drop trigger if exists account_quotes_gone on public.direct_messages;
+drop trigger if exists account_quotes_gone on public.policy_messages;
+drop trigger if exists account_quotes_gone on public.bug_reports;
+drop trigger if exists account_quotes_gone on public.team_messages;
 CREATE OR REPLACE FUNCTION public.recruit_delete(p_uid uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -353,10 +357,21 @@ begin
 end;
 $function$
 ;
-drop function if exists public.account_gone_clear(), public.account_forget(public.profiles), public.account_clear(public.profiles), public.account_clear_logs(uuid), public.log_unnamed(text, jsonb), public.account_clear_application(uuid, uuid),
-  public.account_clear_person(uuid, uuid, boolean), public.account_sweep(uuid[], text), public.account_near(uuid[]), public.account_drop_bells(uuid[]), public.account_files(uuid), public.account_name_alone(text, uuid, uuid[], uuid[]),
-  public.account_unby(jsonb, text), public.account_unname(jsonb, text), public.account_unname(text, text), public.account_words(text[]), public.account_people(uuid), public.account_applications(uuid), public.account_email(uuid),
+CREATE OR REPLACE FUNCTION public.team_short_name(p_name text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when w[2] is null then coalesce(w[1], 'Agent')
+              else w[1] || ' ' || upper(left(w[array_length(w, 1)], 1)) || '.' end
+    from (select regexp_split_to_array(nullif(btrim(coalesce(p_name, '')), ''), '\s+') w) s
+$function$
+;
+drop function if exists public.account_gone_clear(), public.account_quotes_gone(), public.account_forget(public.profiles), public.account_clear(public.profiles), public.account_clear_logs(uuid), public.log_unnamed(text, jsonb), public.account_number_back(uuid), public.account_hide_numbers(uuid, text[], text[]),
+  public.account_clear_application(uuid, uuid), public.account_clear_person(uuid, public.profiles, boolean), public.account_sweep(uuid[], text), public.account_near(uuid[]), public.account_drop_bells(uuid[]), public.account_files(uuid),
+  public.account_name_alone(text, uuid, uuid[], uuid[]), public.account_unby(jsonb, text, text[]), public.account_unname(jsonb, text), public.account_unname(text, text), public.account_words(text[]), public.account_teams(public.profiles),
+  public.account_people(public.profiles), public.account_applications(public.profiles), public.account_same(text, text[]), public.account_same(text, text), public.account_names(public.profiles), public.account_cells(uuid), public.account_emails(uuid),
   public.account_gone(text), public.account_gone(uuid), public.account_clear_on(uuid);
-alter table public.rep_invites drop column if exists blanked_for;
 alter table public.app_settings drop column if exists delete_clears_all;
 commit;

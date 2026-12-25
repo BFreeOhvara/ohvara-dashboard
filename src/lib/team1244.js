@@ -1,5 +1,6 @@
 import { viewOf, viewSteps } from './team1230.js'
 import { countRows } from './tracker1223.js'
+import { isGone } from './personName.js'
 
 // P1244 — one Agents page: everyone on the team, each person once, with everything known about them on one row. A row can
 // come from their steps (team_tracker's people), their portal account (team_page) and the team WhatsApp (team_wa_roster).
@@ -13,10 +14,10 @@ const num = v => Number(v) || 0
 const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
 
 // agents = team_page agents (with live status); roster = team_wa_roster rows or null; rows = the Tracker's rows (nobody
-// who left); leaders = [{ id }]. → people, sorted: who needs a look first, Team Leaders last.
+// who left); leaders = [{ id }]. → people, sorted: who needs a look first, Team Leaders last. Nobody who deleted their account (P1260).
 export function teamPeople({ agents = [], roster = null, rows = [], leaders = [], period = 'month' }) {
   const lead = new Set([...(leaders || []).map(l => l.id), ...(agents || []).filter(a => a.leader).map(a => a.agent_id)])
-  const wa = roster || [], usedWa = new Set(), usedAgent = new Set()
+  const wa = (roster || []).filter(w => !isGone(w)), usedWa = new Set(), usedAgent = new Set()
   const take = f => { const l = wa.filter(w => !usedWa.has(w.sender_key) && f(w)); l.forEach(w => usedWa.add(w.sender_key)); return l }
   const byName = n => { const l = wa.filter(w => !w.agent_id && w.real_name && words(w.real_name) === words(n)); return l.length === 1 ? l[0].sender_key : null }
   const out = (rows || []).map(r => {
@@ -26,7 +27,7 @@ export function teamPeople({ agents = [], roster = null, rows = [], leaders = []
     const numbers = take(w => (r.agent_id && w.agent_id === r.agent_id) || r.sender_keys?.includes(w.sender_key) || (!w.agent_id && (samePhone(w.sender_key, r.phone) || w.sender_key === named)))
     return make({ row: r, agent, numbers })
   })
-  for (const a of agents || []) if (!usedAgent.has(a.agent_id)) out.push(make({ agent: a, numbers: take(w => w.agent_id === a.agent_id) }))
+  for (const a of agents || []) if (!usedAgent.has(a.agent_id) && !isGone(a)) out.push(make({ agent: a, numbers: take(w => w.agent_id === a.agent_id) }))
   for (const w of wa) if (!usedWa.has(w.sender_key)) { usedWa.add(w.sender_key); out.push(make({ numbers: [w] })) }
   const people = out.sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.weight - a.weight || b.ap - a.ap || String(a.name).localeCompare(String(b.name)))
   for (const p of people) p.same = sameAs(p, people)

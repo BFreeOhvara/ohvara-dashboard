@@ -8,6 +8,7 @@ import { isHiccup } from '../lib/keep.js'
 import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
 import { ap, podium, PERIODS, periodWord, leaderWord } from '../lib/team1120'
+import { isGone } from '../lib/personName.js'
 import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, withSellers, memberRoster } from '../lib/team1183.js'
 import { MyEternaCalls } from './Eterna1237'
 import './tracker1223.css'
@@ -37,15 +38,16 @@ export default function MemberTeam({ phone = false }) {
   }
   const d = page.data
   const agents = d.agents || []
+  const here = agents.filter(a => !isGone(a)) // P1260: someone who deleted their account counts in the totals, and is listed only for sales they made
   agents.forEach(a => rememberPerson(a.agent_id, a.name, a.avatar_color))
   // P1188: WhatsApp sellers who aren't on Ohvara yet rank on the same board (and count in the team's AP)
   const everyone = withSellers(agents, d.senders)
-  const board = memberBoard(everyone, period)
+  const board = memberBoard(everyone.filter(a => !isGone(a) || a[period]?.ap > 0), period)
   const stand = podium(board)
   const me = board.find(a => a.you)
   const total = memberTotal(everyone, period)
   const pw = periodWord(period)
-  const roster = memberRoster(agents)
+  const roster = memberRoster(here)
   const onCall = agents.filter(a => a.on_call).length
   const wins = d.wins || []
   const house = d.team.kind === 'house'
@@ -56,7 +58,7 @@ export default function MemberTeam({ phone = false }) {
         <div className="t59-id">
           <span className="t59-ic" aria-hidden="true"><Users size={20} /></span>
           <span className="tp-grow"><h2 id="t83-name">{d.team.name}</h2>
-            <small>{agents.length} {agents.length === 1 ? 'member' : 'members'}{house ? ' · our team' : ' · your agency'}</small></span>
+            <small>{here.length} {here.length === 1 ? 'member' : 'members'}{house ? ' · our team' : ' · your agency'}</small></span>
           <Chip tone="mute">Agent</Chip>
         </div>
         <PillTabs label="Time" className="fx-ptabs t69-when" itemClass="fx-ptab" value={period} onChange={setPeriod}
@@ -72,7 +74,7 @@ export default function MemberTeam({ phone = false }) {
             <span className="t83-you-line" data-testid="t83-you">{youLine(board, period)}{me ? <> · <b className="tp-money">{ap(me.ap)}</b> AP</> : null}</span>
             {me && <small className="t83-next">{nextUp(board)}</small>}
           </div>
-          <div data-kpi="oncall"><dt><PhoneCall size={14} aria-hidden="true" />On a call now</dt><dd className="tm-mono">{onCall}<small> of {agents.length}</small></dd></div>
+          <div data-kpi="oncall"><dt><PhoneCall size={14} aria-hidden="true" />On a call now</dt><dd className="tm-mono">{onCall}<small> of {here.length}</small></dd></div>
         </dl>
       </section>
 

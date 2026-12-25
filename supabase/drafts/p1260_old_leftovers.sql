@@ -2,7 +2,7 @@
 -- Clears what people who deleted their account BEFORE P1260 left behind, with the same clean-up everyone gets now. Deletes real rows: can't be undone.
 -- Dec 25: 10 deleted accounts, 8 left something (6 an invite with their email or phone, 1 the computer and city they signed in from, 1 their name
 -- in a bell or email). Nobody left recruit answers or files. Count again first: p1260_old_leftovers_count.sql, read only.
--- Run after 391. Only what's tied to the old account goes. Someone who came back with the same email keeps their new account, application and invites:
+-- Run after 392. Only what's tied to the old account goes. Someone who came back with the same email keeps their new account, application and invites:
 -- the old sign-in's email was scrambled when they deleted, so nothing is matched by it.
 -- Their old name comes from the admin log's line for the day the account was made, or from the team's list.
 begin;
