@@ -1,4 +1,5 @@
 import { MySaving } from '../Saving1240'
+import { MyOld } from '../OldPolicy1250'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Search, CalendarCheck, Check, MapPin, Wrench, Send, Share2, Copy, MessageSquareText, ShieldCheck, ShieldAlert, X } from 'lucide-react'
@@ -171,7 +172,7 @@ export default function MClients() {
         })}
       </div>
 
-      {!n && stage === 'all' && <MySaving />}
+      {!n && stage === 'all' && <><MySaving /><MyOld /></>}
       {showLists && <CheckCard key={merged.drafts.join()} m={merged} />}
 
       <Sec title={stage === 'all' ? 'Your book' : CLIENT_STATUS[stage].label}>
