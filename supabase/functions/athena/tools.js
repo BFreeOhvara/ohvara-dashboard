@@ -236,7 +236,7 @@ const RUN = {
     const wrong = bad.length ? { not_saved: `${bad.map(k => ON_SHEET[k]).join(', ')}: couldn’t be read. Ask again` } : {}
     if (!ok.length) return bad.length ? no(`${wrong.not_saved}.`) : { ok: true, opened: 'the call sheet' }
     const what = ok.map(k => ON_SHEET[k]).join(', ')   // what was filled in, never the answers: this line is kept in Activity
-    return { ...await done(desk, { kind: 'sheet', who: 'Call sheet', words: `Filled in: ${what}`, what: `filled in ${what}`, undo: { rpc: 'call_sheet_save', args: { p_id: s.id, p_patch: { info: Object.fromEntries(ok.map(k => [k, was?.info?.[k] || ''])) } } } }), ...wrong, ...(ok.includes('ended') ? { next: 'The ending isn’t saved yet: tell them to tap Check and save on the sheet' } : {}) }
+    return { ...await done(desk, { kind: 'sheet', who: 'Call sheet', words: `Filled in: ${what}`, what: `filled in ${what}`, undo: { rpc: 'call_sheet_save', args: { p_id: s.id, p_patch: { info: Object.fromEntries(ok.map(k => [k, was?.info?.[k] || ''])) } } } }), ...wrong, ...(ok.includes('ended') ? { next: 'The ending isn’t saved yet: tell them to tap Check and save on the sheet. A day is said in words, like Monday, December 28' } : {}) }
   },
 }
 

@@ -147,6 +147,8 @@ test('the pick lists are the server’s', () => {
 test('the old policy is only asked about when one is being replaced', () => {
   const at = r => missing({ info: r ? { replacing: r } : {}, health: {} }).map(m => m.k)
   assert.ok(at().includes('replacing') && !at().includes('old_carrier')); assert.ok(at('yes').includes('old_carrier')); assert.ok(!at('no').includes('old_carrier') && !at('no').includes('replacing'))
+  const heard = i => { const l = missing({ info: i, health: {} }).map(m => m.k); return l.includes('old_number') }
+  assert.ok(heard({ old_carrier: 'Americo' }), 'Athena heard an old carrier first: shown while the yes or no is open'); assert.ok(!heard({ old_carrier: 'Americo', replacing: 'no' }))
 })
 test('a policy number may be nine digits, a Social Security number may not', () => {
   for (const v of ['123456789', 'TA-44821', 'U1234567', '00012345678']) assert.equal(oldNumberWhy(v), null, v)

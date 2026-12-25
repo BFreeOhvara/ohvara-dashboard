@@ -8,7 +8,8 @@ export { HEALTH_TO_SHEET, privateNumber, refusedWords, soundsLikeHealth } from '
 
 // ── The sheet ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // g: 'info' or 'health' (kept apart, private). need: the app asks for it. kind: how it's typed. when: only shown then.
-const replaces = s => s?.info?.replacing === 'yes'
+// Not answered yet but something about an old policy is there (Athena heard it): shown, never hidden. No hides them.
+const replaces = s => { const i = s?.info || {}; return i.replacing === 'yes' || (!i.replacing && !!(i.old_carrier || i.old_number || i.old_plan)) }
 export const SECTIONS = [
   { key: 'who', title: 'Who’s calling', fields: [
     { k: 'name', g: 'info', label: 'Full name', need: true, wide: true, auto: 'words' },
