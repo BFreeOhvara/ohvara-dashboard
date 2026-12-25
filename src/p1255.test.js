@@ -67,6 +67,7 @@ test('the words Help sends people to are on those screens', () => {
     'template/screens/Settings.jsx': ['Booking hours', 'Carrier emails', 'Notifications', 'Change password'],
     'template/m/ASettings.jsx': ['Calls and calendar', 'Booking hours', 'Carrier emails', 'Privacy and security', 'Password', 'Notifications'],
     'template/CallSheet1241.jsx': ['New call', 'Quick log', 'Call sheets', 'Use the full sheet', 'Delete health answers'],
+    'template/Pay1243.jsx': ['How this works'],
     'template/Saving1240.jsx': ['Needs saving', 'Fixed', 'Working on it', 'Can’t reach'],
     'lib/oldPolicy1250.js': ['OK to cancel now'], 'template/OldPolicy1250.jsx': ['It’s cancelled'],
     'template/teamJoin1180.jsx': ['Join our team', 'Apply', 'Join the team'], 'template/TeamCards1232.jsx': ['Build your own team', 'Start your team'],

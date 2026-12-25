@@ -169,7 +169,7 @@ const DOW = [
 	"Fri",
 	"Sat"
 ];
-const MON = [
+const MON$1 = [
 	"Jan",
 	"Feb",
 	"Mar",
@@ -192,7 +192,7 @@ const toD = (s) => {
 const minutesFrom = (a, b) => Math.round((toD(b) - toD(a)) / 6e4);
 const dayLabel = (s) => {
 	const D = toD(s);
-	return `${DOW[D.getUTCDay()]}, ${MON[D.getUTCMonth()]} ${D.getUTCDate()}`;
+	return `${DOW[D.getUTCDay()]}, ${MON$1[D.getUTCMonth()]} ${D.getUTCDate()}`;
 };
 const timeLabel = (s) => {
 	const D = toD(s);
@@ -8118,6 +8118,30 @@ const HELP = [
 		a: "Tell Athena what you wish Ohvara did. She says it back to you, and it’s sent when you tap That’s it. Tap the light bulb in her window to see your team’s ideas and which ones are being built."
 	},
 	{
+		id: "pay",
+		group: "money",
+		when: (c) => c.pay,
+		q: "When do my deals pay, and how much?",
+		words: "pay commission commissions get paid payday when how much estimate estimated money calendar slip advance reserve comp level",
+		a: (c) => `Open Pay${c.phone ? " on Account" : " at the top"}. Each day has one number: what you submitted, first drafts, estimated pay, or what was paid. Tap a day for its policies. It needs your comp level and each deal’s product. Anything not paid yet is an estimate. Eterna and the carriers pay you, not Ohvara.`
+	},
+	{
+		id: "payno",
+		group: "money",
+		when: (c) => c.pay,
+		q: "Why is there no number on one of my deals?",
+		words: "cant estimate no number question mark carrier pay commission missing wrong",
+		a: "We only put a number on a carrier when our math comes within 95% of real Eterna payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier."
+	},
+	{
+		id: "paywho",
+		group: "money",
+		when: (c) => c.pay,
+		q: "Who can see my pay?",
+		words: "who can see pay private privacy comp level leader team commission",
+		a: "Only you. Not your Team Leader and not your team. If somebody at Ohvara opens it to help you, they have to say why, and you see that on Pay, under How this works."
+	},
+	{
 		id: "charged",
 		group: "money",
 		her: true,
@@ -8183,4 +8207,63 @@ const faqFor = (f) => {
 };
 
 //#endregion
-export { CARRIER_CATALOG, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };
+//#region src/lib/pay1243.js
+const LEVELS = Array.from({ length: 20 }, (_, i) => 50 + i * 5);
+const MON = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December"
+];
+const at = (iso) => {
+	const [y, m, d] = iso.split("-").map(Number);
+	return {
+		y,
+		m,
+		d
+	};
+};
+const dayWord = (iso, today) => {
+	const { y, m, d } = at(iso);
+	return iso === today ? "today" : `${MON[m - 1].slice(0, 3)} ${d}${today && y !== at(today).y ? `, ${y}` : ""}`;
+};
+const pctWord = (n) => `${Number(Number(n).toFixed(1))}%`;
+const nameOf = (i) => i.kind === "override" ? i.who ? `Your override on ${i.who}` : "Override" : i.first ? `${i.first}${i.last1 ? ` ${i.last1}.` : ""}` : i.carrier || "A deal";
+function whyOf(i) {
+	const e = i.est;
+	if (!e) return null;
+	const held = Number(e.hold_pct) ? `, ${pctWord(e.hold_pct)} held in reserve` : "";
+	if (e.of === "ap") return `${pctWord(e.pct)} of their AP${held}`;
+	const months = Number(e.adv) * .12, up = e.how === "monthly" ? "one month at a time" : Math.abs(months - Math.round(months)) < .02 ? `${Math.round(months)} months up front` : `${pctWord(e.adv)} of the year up front`;
+	return `${pctWord(e.pct)} comp, ${up}${held}`;
+}
+const posted = (i) => /^o?w:/.test(i.key || "");
+const NO = {
+	nocar: (i) => posted(i) ? ["Which carrier is it?", "The WhatsApp post didn’t say."] : ["Which carrier is it?", "Add it on the lead, then it’s worked out here."],
+	ap: (i) => ["No AP on this one", posted(i) ? "The WhatsApp post didn’t say." : i.eterna ? "Eterna doesn’t show it yet." : "Add the AP on the lead, then it’s worked out here."],
+	level: () => ["Add your comp level", "Then this one is worked out."],
+	product: (i) => ["Which product is it?", i.said ? `You called it “${i.said}”. Pick it from the list and it’s worked out.` : "Pick it once and it’s worked out."],
+	carrier: (i, fit) => ["We can’t estimate this one yet", fit?.note || `We haven’t checked enough real ${i.carrier || ""} payments.`.replace("  ", " ")],
+	big: () => ["We can’t estimate this one yet", "It’s bigger than any we’ve checked, and Eterna stops paying up front at a limit."],
+	rate: () => ["We can’t estimate this one yet", "That product isn’t in Eterna’s grid at your comp level."],
+	override: () => ["We can’t estimate this one", "This override is the gap between two comp levels, and we don’t show anybody’s level."]
+};
+const noOf = (i, fits = []) => i.no && i.how !== "paid" ? (NO[i.no] || NO.carrier)(i, fits.find((f) => f.carrier === i.carrier)) : null;
+const BAD = {
+	declined: "Declined",
+	canceled: "Canceled",
+	lapsed: "Lapsed",
+	back: "Charged back"
+};
+const outWord = (i, today) => `${BAD[i.state] || "Fell through"}${i.on ? ` ${dayWord(i.on, today)}` : ""}`;
+
+//#endregion
+export { CARRIER_CATALOG, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, nameOf as payName, noOf as payNo, outWord as payOut, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };

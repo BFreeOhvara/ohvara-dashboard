@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   ideas, saving, old (old-policy cards), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
+//   ideas, saving, old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -113,6 +113,12 @@ export const HELP = [
     a: 'Tell Athena what you wish Ohvara did. She says it back to you, and it’s sent when you tap That’s it. Tap the light bulb in her window to see your team’s ideas and which ones are being built.' },
 
   // ── Billing ──
+  { id: 'pay', group: 'money', when: c => c.pay, q: 'When do my deals pay, and how much?', words: 'pay commission commissions get paid payday when how much estimate estimated money calendar slip advance reserve comp level',
+    a: c => `Open Pay${c.phone ? ' on Account' : ' at the top'}. Each day has one number: what you submitted, first drafts, estimated pay, or what was paid. Tap a day for its policies. It needs your comp level and each deal’s product. Anything not paid yet is an estimate. Eterna and the carriers pay you, not Ohvara.` },
+  { id: 'payno', group: 'money', when: c => c.pay, q: 'Why is there no number on one of my deals?', words: 'cant estimate no number question mark carrier pay commission missing wrong',
+    a: 'We only put a number on a carrier when our math comes within 95% of real Eterna payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier.' },
+  { id: 'paywho', group: 'money', when: c => c.pay, q: 'Who can see my pay?', words: 'who can see pay private privacy comp level leader team commission',
+    a: 'Only you. Not your Team Leader and not your team. If somebody at Ohvara opens it to help you, they have to say why, and you see that on Pay, under How this works.' },
   { id: 'charged', group: 'money', her: true, q: 'When am I charged?', words: 'charged charge bill billing payment when pay cost price card weekly monthly failed',
     a: c => say('The Dialer + Text campaign is charged the day you start it, then every week on that day.',
       c.leads ? 'For Fresh leads, your first payment covers your first 4 days of leads. Your leads start once that payment reaches us, usually 2 to 3 business days later, and Billing shows the day. Then each night we charge one more day, so you’re always paid 4 days ahead and your leads never stop. If a payment fails, your leads keep running through the days already paid while you fix it.' : '',

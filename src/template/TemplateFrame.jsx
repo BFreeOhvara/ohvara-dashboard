@@ -5,7 +5,7 @@ import { useCallSheets } from './useCallSheet1241'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
+  Smartphone, CircleHelp, CircleDollarSign, StickyNote, Keyboard, Bug, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
 } from 'lucide-react'
 import { AnswersBefore, HelpAnswers } from './HelpAnswers1255'
 import { useHelpOn } from './useHelp1255'
@@ -20,6 +20,7 @@ import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
 import { useBellAsks } from './useBellAsks1233'
 import { useMyStep } from './useMyStep1245'
+import { usePayOn } from './usePay1243'
 import { useTrackerAsks } from './useTrackerAsks1233'
 import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
@@ -95,6 +96,7 @@ const TABS = [
   // P1159: Team Leaders of our team and agency owners only (useTeamTab). P1165: between Clients and Calendar.
   { to: paths.team, key: 'team', label: 'Team', icon: UsersRound },
   { to: paths.calendar, key: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { to: paths.pay, key: 'pay', label: 'Pay', icon: CircleDollarSign }, // P1243: only where their team has it
   { to: paths.activity, key: 'activity', label: 'Activity', icon: History },
   { to: paths.billing, key: 'billing', label: 'Billing', icon: CreditCard },
 ]
@@ -449,6 +451,7 @@ export default function TemplateFrame() {
   // P955: tabs for what they bought (lib/products.js navFor); Overview, Calendar, Activity and Billing always.
   const navKeys = useNavKeys()
   const teamTab = useTeamTab() // P1159: the Team tab
+  const payOn = usePayOn()
   // P1107: the + offers only what this agent's plan includes; none, no +.
   const { serve, has } = useProducts()
   // P1166: Team Leaders and agency owners also get Invite an agent.
@@ -566,8 +569,8 @@ export default function TemplateFrame() {
       <Link to={paths.home()} className="fx-brand fx-brand-page" aria-label="Ohvara home"><OhvaraMark height={30} back="var(--ov-mark-back)" front="var(--ov-mark-front)" className="fx-mark" /><b>ohvara</b></Link>
       <header className={`tp-top fx-top${menuOn ? ' is-menu' : ''}`}>
         <span className="fx-top-gap" aria-hidden="true" />
-        <PillTabs as="nav" label="Pages" className="tp-tabs fx-tabs" itemClass="tp-tab fx-tab" value={active} persistKey="tpl-tabs"
-          items={TABS.filter(t => navKeys.has(t.key) || (t.key === 'team' && teamTab.visible)).map(t => ({ key: t.key, to: t.to(), label: t.label, extra: t.key === 'leads' && needs > 0 ? <span className="fx-tb is-circle" aria-label={`${needs} waiting on you`}>{needs}</span> : null }))} />
+        <PillTabs as="nav" label="Pages" className={`tp-tabs fx-tabs${payOn ? ' has-pay' : ''}`} itemClass="tp-tab fx-tab" value={active} persistKey="tpl-tabs"
+          items={TABS.filter(t => navKeys.has(t.key) || (t.key === 'team' && teamTab.visible) || (t.key === 'pay' && payOn)).map(t => ({ key: t.key, to: t.to(), label: t.label, extra: t.key === 'leads' && needs > 0 ? <span className="fx-tb is-circle" aria-label={`${needs} waiting on you`}>{needs}</span> : null }))} />
         <div className="fx-tr">
           <AthenaButton wig={wig} /><Owl35 className="fx-ib tp-wig at-btn" size={21} wig={wig} />
           {msgLink}
