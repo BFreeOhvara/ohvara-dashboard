@@ -24,6 +24,7 @@ import Person from './Person1244'
 import { Part } from './Part1234'
 import { EternaAsk, EternaDrawer } from './Eterna1237'
 import { isStale, whenWord } from '../lib/door1237.js'
+import { TeamSaving } from './Saving1240'
 import { addItems, useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -114,6 +115,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
+      {steps && !admin && <TeamSaving />}
       <div className="fx-tile t30t-card">
         {(steps || admin) && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
@@ -179,12 +181,14 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const r = p.leader ? null : p.row
   const lead = p.leader ? leaderWord(p.agent || { leader: true }, house) : null
   const step = !r ? (p.needsName ? 'WhatsApp number' : p.agent ? '' : 'WhatsApp only') : view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
-  const next = r?.next && !r.reason.includes(r.next.text) ? r.next.text : null
+  const know = r?.know && !p.guess && r.know.tone !== 'quiet' ? r.know.text : null // P1245: how we know, and when
+  const next = know || (r?.next && !r.reason.includes(r.next.text) ? r.next.text : null)
   const x = view === 'new' && r ? licensingOf(r, rules) : null
   const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
   const close = p.row?.stats?.close
   const tag = p.same.length ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : null
-  const reason = p.guess && r ? 'Nobody has confirmed their step' : p.reason
+  const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says “${r.says[0].word}”` : null
+  const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
   const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
@@ -259,7 +263,7 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
         close()
       }} />
       <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
-      <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} onSave={async (p, w) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w) }, 'Rules saved')) close() }} />
+      <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} own={!!d.own && !!tr.api?.own} onSave={async (p, w, o) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w); if (o) await tr.api.own.rules(o) }, 'Rules saved')) close() }} />
       {admin && <TrackerImport open={sheet === 'file'} people={d.people} leaders={d.leaders} busy={busy} onClose={close} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
       {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={tr.rows.filter(r => !r.leader && viewOf(r) === 'new')} plan={tr.api.xcel} onClose={close} />}
     </>}

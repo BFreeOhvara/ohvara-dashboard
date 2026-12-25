@@ -14,6 +14,8 @@ export const LINK = '(link)' // where the link goes, on its own line; after the 
 export const MAILS = {
   page: () => ['Your portal is ready', ['I set up your portal. It shows you what to do each day until you’re licensed, and it takes about a minute to look around.', LINK, 'It’s just for you, so please don’t forward it. If you get stuck, tap I need help and I’ll reach out.']],
   again: () => ['Your new link', ['Here’s a new link to your portal. Everything you did is still there.', LINK]],
+  // P1245: one question, each answer its own link. Then two friendly nudges. p.ask = the question, p.n = how many times it went out.
+  ask: p => [p.ask.text, [[`Tap the answer that fits. It opens your portal and saves it there.`, 'Just checking in on this one. One tap is all it takes.', 'Last time I’ll ask about this one. Tap the answer that fits, or tell me what’s in the way.'][Math.min(p.n || 0, 2)], ...p.ask.answers.map(a => ({ id: a.id, label: a.label }))]],
   nudge: () => ['Checking in', ['I haven’t seen you in a couple of days. Is something in the way? Tell me and we’ll sort it out.', LINK]],
   // P1246: the day they become an agent. The link signs them in and asks for a password there, so nobody needs Forgot password.
   agent: p => ['You’re in', [`You’re an agent at ${p.team} now. Your steps and your files came with you.`, LINK, p.pass ? 'That link signs you in. It works once, for 7 days. After that, use your password.' : 'That link signs you in and asks you to pick a password. It works once, for 7 days.']],
@@ -36,11 +38,13 @@ export const MAILS = {
 
 // How an email is remembered, so each goes once. One about a day goes once per day it is about: a moved or second test gets its own.
 const ABOUT = { exam3: testAt, exam1: testAt, exam0: testAt, result: testAt, retake: p => p.dates?.exam_result_at, prints: p => p.dates?.fingerprints_at, orient: p => p.dates?.orientation_at, signoff: p => p.dates?.signoff_session_at }
-export const mailKey = (k, p) => (ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
+export const mailKey = (k, p) => (k === 'ask' ? `ask:${p.ask.key}:${p.n || 0}` : ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
 
 // Which one is due right now, or null. sent = { mailKey: when } plus anything else sent (one a day of any kind).
 // now and hour = the recruit's own clock. "How did today go" can come 3 evenings in a row; after that it's the leader's call.
-export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = {} } = {}) {
+// own (P1245, a team whose agents update themselves) = { ask, n } or {}: that question goes instead of the emails that ask the same thing.
+const TIMED = ['exam0', 'exam1', 'exam3', 'prints', 'orient', 'signoff', 'day1'], ASKS = ['result', 'retake', 'license', 'contracts']
+export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = {}, own = null } = {}) {
   if (p.out || p.reminders === false || hour < 9 || hour >= 20) return null
   if (Object.values(sent).some(at => daysSince(at, now) === 0)) return null
   const d = p.dates || {}
@@ -68,5 +72,7 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   if (p.step === 'passed' && !back) due.push(since && daysSince(since, now) >= 3 ? 'license' : first || !since ? 'passed' : null)
   if (p.step === 'npn' && !back && daysSince(since, now) >= 3) due.push('license')
   if (p.step === 'contracting' && p.done?.eterna && !p.done?.contracts) due.push('contracts')
-  return due.filter(Boolean).find(k => k === 'quiet' || !sent[mailKey(k, p)]) || null
+  const pick = l => l.filter(Boolean).find(k => k === 'quiet' || !sent[mailKey(k, p)]) || null
+  if (!own) return pick(due)
+  return pick(due.filter(k => TIMED.includes(k))) || (own.ask ? 'ask' : pick(due.filter(k => !ASKS.includes(k))))
 }

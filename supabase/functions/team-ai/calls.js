@@ -11,6 +11,7 @@ import { TOOLS, runTool, saved } from '../_shared/athenaTools1224.js'
 import { systemFor, nextAsks, askRow } from '../_shared/athenaRun1224.js'
 import { callAsks, wordsFor, keep, callPrompt, askLine, doorLine, perCall, turnsOf, heard, readBack, changesOf, saidYes, outcomeOf, microsOf, secsOf, summary, passUntil, llmBody, agentBody, CENTS_PER_MIN, MAX_ASKS } from '../_shared/athenaCall1228.js'
 import { deskFor, share } from './core.js'
+import { trackerOwn } from '../_shared/own1245.js'
 
 const OVER = { error: 'This call is over. Say goodbye and call end_call.' }
 const asLeader = (admin, id) => (fn, args = {}) => admin('team_ai_call_as', { p_call: id, p_fn: fn, p_args: args })
@@ -18,7 +19,7 @@ const byKeys = (keys, asks) => keys.map(k => asks.find(a => a.id === k && a.stat
 
 // The prompt for one call: the chat's own rules and team list, then how to say it out loud.
 async function script({ admin, id, facts, keys, opener, closer, inbound, now }) {
-  const t = await asLeader(admin, id)('team_tracker')
+  const t = trackerOwn(await asLeader(admin, id)('team_tracker'), now)
   const people = named(t.people, t.leaders, withCfg(facts.cfg)); const asks = byKeys(keys, facts.asks).filter(Boolean)
   const system = systemFor({ team: facts.team, people, rules: t.rules, cfg: facts.cfg, leaders: t.leaders, imports: t.imports }, now, facts.tz)
   return { people, prompt: callPrompt({ system, facts, asks, opener, closer, inbound, now }) }

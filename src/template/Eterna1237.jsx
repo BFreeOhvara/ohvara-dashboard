@@ -12,7 +12,7 @@ import './eterna1237.css'
 // P1237 — Eterna updates itself. Admins: the switch, the bot's key, what each run would change (Save / Skip / Undo) and who isn't
 // on the Tracker. Leaders: "Is this one of yours?" and each person's calls. An agent: their own calls, on the Team page.
 const ST = { waiting: ['warn', 'Waiting for you'], odd: ['rose', 'Looks wrong'], saved: ['green', 'Saved'], undone: ['mute', 'Undone'], skipped: ['mute', 'Skipped'] }
-const people = n => `${n} ${n === 1 ? 'person' : 'people'}`
+const people = (n, kind) => `${n} ${kind === 'policies' ? (n === 1 ? 'policy' : 'policies') : n === 1 ? 'person' : 'people'}`
 
 export function EternaDrawer({ open, api, onClose, onMoved }) {
   const note = useNote()
@@ -39,6 +39,8 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
         {d.stopped && <p className="e37-stop" role="alert">{d.stopped}</p>}
         <div className="t23-rule"><span className="tp-grow"><b>Let Eterna update the Agents page</b><small>The bot only reads Eterna. The first {OKS} updates of each kind wait for you, then it saves by itself.</small></span>
           <Switch on={d.on} onChange={v => !busy && go(() => api.set(d.team, v), v ? 'On' : 'Off')} label="Let Eterna update the Agents page" /></div>
+        {d.on && <div className="t23-rule" data-eterna-saving={d.saving ? 'on' : 'off'}><span className="tp-grow"><b>Policies that need saving</b><small>Agents see their pending, missed and lapsed policies, then their leader does. Clients come in as a first name and one letter. After you change this, copy the bot’s instructions again.</small></span>
+          <Switch on={!!d.saving} onChange={v => !busy && go(() => api.saving(d.team, v), v ? 'On' : 'Off')} label="Policies that need saving" /></div>}
 
         {ask.map(r => <Run key={r.id} r={r} busy={busy} more={more === r.id} onMore={() => fold(r.id)} sure={sure === r.id} left={OKS - (d.oks[r.kind] || 0)}
           onSave={() => (r.status === 'odd' && sure !== r.id ? setSure(r.id) : go(() => api.answer(r.id, true), `${KINDS[r.kind]} saved`, true))} onSkip={() => go(() => api.answer(r.id, false), 'Skipped. Nothing changed')} />)}
@@ -54,15 +56,15 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           <div className="e37-acts">
             {sure === 'key' ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={newKey}>Yes, new key</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(null)}>Keep this one</button></>
               : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => (d.key ? setSure('key') : newKey())} data-eterna-newkey><KeyRound size={15} aria-hidden="true" />{d.key ? 'Make a new key' : 'Make a key'}</button>}
-            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
+            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(undefined, { policies: !!d.saving }), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
           </div>
           {sure === 'key' && <p className="t23-src">The old key stops working right away.</p>}
         </section>
 
         {past.length > 0 && <Fold label={`Earlier updates (${past.length})`} open={more === 'past'} onToggle={() => fold('past')}>
-          <ul className="t23-imp">{past.map(r => <li key={r.id} data-run={r.status}><span className="tp-grow"><b>{KINDS[r.kind]}, {whenWord(r.at)}</b><small>{r.n ? `${people(r.n)} changed` : r.status === 'saved' ? 'Nothing new' : `${r.got} rows`}{r.notes.map(n => ` · ${n}`).join('')}</small></span>
+          <ul className="t23-imp">{past.map(r => <li key={r.id} data-run={r.status}><span className="tp-grow"><b>{KINDS[r.kind]}, {whenWord(r.at)}</b><small>{r.n ? `${people(r.n, r.kind)} changed` : r.status === 'saved' ? 'Nothing new' : `${r.got} rows`}{r.notes.map(n => ` · ${n}`).join('')}</small></span>
             <Chip tone={ST[r.status][0]}>{ST[r.status][1]}</Chip>
-            {r.undo && (sure === r.id ? <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go(async () => { const x = await api.undo(r.id); setAll(x.teams); return x }, x => (x.kept ? `Undone. ${people(x.kept)} changed since, so that stayed` : 'Undone'), true)}>Yes, undo</button>
+            {r.undo && (sure === r.id ? <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go(async () => { const x = await api.undo(r.id); setAll(x.teams); return x }, x => (x.kept ? `Undone. ${people(x.kept, r.kind)} changed since, so that stayed` : 'Undone'), true)}>Yes, undo</button>
               : <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => setSure(r.id)} data-eterna-undo><RotateCcw size={13} aria-hidden="true" />Undo</button>)}</li>)}</ul></Fold>}
         {d.others.length > 0 && <Fold label={`Not on the Agents page (${d.others.length})`} open={more === 'others'} onToggle={() => fold('others')}>
           <p className="t23-src">Your Eterna sign-in sees people outside this team. Only admins see this list.</p>
@@ -82,7 +84,7 @@ function Run({ r, busy, more, onMore, sure, left, onSave, onSkip }) {
   const rows = r.items || [], shown = more ? rows : rows.slice(0, 5)
   return (
     <section className={`t44-card e37-run is-${r.status}`} data-eterna-run={r.status}>
-      <p><b>{r.status === 'odd' ? 'This one looks wrong' : `${KINDS[r.kind]}: ${people(r.n)} would change`}</b><small>{r.odd || `From Eterna ${whenWord(r.at)}.${left > 0 ? ` ${left === 1 ? 'This is the last one you check' : `${left} more to check`}, then it saves by itself.` : ''}`}</small></p>
+      <p><b>{r.status === 'odd' ? 'This one looks wrong' : `${KINDS[r.kind]}: ${people(r.n, r.kind)} would change`}</b><small>{r.odd || `From Eterna ${whenWord(r.at)}.${left > 0 ? ` ${left === 1 ? 'This is the last one you check' : `${left} more to check`}, then it saves by itself.` : ''}`}</small></p>
       {r.notes.length > 0 && <small className="t23-src">{r.notes.join('. ')}.</small>}
       {shown.length > 0 && <ul className="t23-imp">{shown.map((x, i) => <li key={i}><span className="tp-grow"><b>{x.name}</b><small>{x.words.join(' · ')}</small></span></li>)}</ul>}
       {rows.length > 5 && <button type="button" className="t23-fold" aria-expanded={more} onClick={onMore}>{more ? 'Show fewer' : `Show all ${rows.length}`}</button>}

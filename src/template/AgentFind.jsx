@@ -1,6 +1,6 @@
 // P1171 — the agent side's search (desktop): the role's index plus, for Team Leaders and agency owners, the team's
 // numbers as answer rows (useAgentFind.js).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Palette from './Palette'
 import { useAccount } from './kit'
 import { useTeamTab } from './useTeamPage'
@@ -13,7 +13,10 @@ import { useAgentIndex, useTeamAnswers } from './useAgentFind'
 // (it opened twice and lost the letters already typed).
 export function TeamNumbers({ onRows }) {
   const answers = useTeamAnswers()
-  useEffect(() => { onRows(answers) }, [answers, onRows])
+  // P1255: the sample team page is a new object on every render, so handing the same numbers up again drew search forever and
+  // the next screen never opened (Team Leaders on sample info, test accounts too). Same numbers = nothing to hand up.
+  const sent = useRef(null)
+  useEffect(() => { const now = JSON.stringify(answers); if (sent.current !== now) { sent.current = now; onRows(answers) } }, [answers, onRows])
   return null
 }
 

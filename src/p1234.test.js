@@ -96,8 +96,8 @@ test('reminders: one a day, never at night, none after Stop, and the right one',
   assert.equal(dueMail(RECRUITS.failed, R, { now: noon }), 'retake'); assert.equal(dueMail(RECRUITS.passed, R, { now: noon }), 'passed')
 })
 test('every email writes a subject and words, with nothing missing', () => {
-  const p = { ...RECRUITS.booked, dates: { ...RECRUITS.booked.dates, fingerprints_at: dayOf(1, '09:00'), orientation_at: dayOf(1, '14:00'), signoff_session_at: dayOf(1, '09:30') } }
-  for (const [k, f] of Object.entries(MAILS)) { const [s, l] = f(p, R); assert.ok(s && l.length, k); assert.doesNotMatch([s, ...l].join(' '), /undefined|null|NaN|—/, k) }
+  const p = { ...RECRUITS.booked, dates: { ...RECRUITS.booked.dates, fingerprints_at: dayOf(1, '09:00'), orientation_at: dayOf(1, '14:00'), signoff_session_at: dayOf(1, '09:30') }, ask: { key: 'result:x', text: 'How did your test go?', answers: [{ id: 'passed', label: 'Passed' }] }, n: 1 }
+  for (const [k, f] of Object.entries(MAILS)) { const [s, l] = f(p, R); assert.ok(s && l.length, k); assert.doesNotMatch([s, ...l.map(x => x.label || x)].join(' '), /undefined|null|NaN|—/, k) }
 })
 test('what to bring comes from the state, or sends them to their own confirmation', () => {
   assert.ok(bringList('TX').length > 3); assert.deepEqual(bringList('OH'), ['Check your test confirmation email for what ID to bring'])

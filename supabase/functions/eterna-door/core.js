@@ -1,6 +1,6 @@
 // P1237 — the Eterna door's one job: check the key, read the drop, save or hold it. No database client and no Deno in here, so the
 // tests run the very same code. What may come in is in door.js (packed from src/lib/door1237.js).
-import { KINDS, MAX_BYTES, planDrop, readDrop, readIdeas } from './door.js'
+import { KINDS, MAX_BYTES, planDrop, planPolicies, readDrop, readIdeas } from './door.js'
 
 export const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('')
 const say = (status, body) => ({ status, body })
@@ -38,7 +38,13 @@ export async function handle(deps, { auth, raw, ip }) {
   }
   const drop = readDrop(body, t.day)
   if (drop.error) return say(drop.status, { error: drop.error })
+  // P1240: policies have their own switch, per team
+  const pol = drop.type === 'policies' ? await deps.rpc('save_ctx', { p_team: t.team }) : null
+  if (pol && !pol.on) return say(409, { error: 'Policies are off in Ohvara for this team. Nothing was kept. Skip that page.' })
   const ctx = await deps.rpc('door_ctx', { p_team: t.team, p_kind: drop.type, p_run: drop.run })
   if (ctx.again) return say(200, { ok: true, result: `already had this ${KINDS[drop.type].toLowerCase()} run, nothing changed` })
-  return say(200, await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...planDrop(drop, ctx), got: drop.got, notes: drop.notes } }))
+  const plan = pol ? planPolicies(drop, { ...ctx, known: pol.known }) : planDrop(drop, ctx)
+  // P1240: a policy whose agent isn't on the Agents page (a leader's own can be one) is said, never quietly dropped
+  const notes = plan.strangers ? [...drop.notes, `${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the agent isn’t on the Agents page`] : drop.notes
+  return say(200, await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...plan, got: drop.got, notes } }))
 }

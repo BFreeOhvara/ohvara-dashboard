@@ -32,3 +32,15 @@
 .pi-add input { flex: 1 1 160px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--ov-line); background: var(--ov-page); color: var(--ov-hi); font: inherit; font-size: 14px; }
 .pi-gcode { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--ov-data-a-tint); color: var(--ov-hi); font-size: 14px; }
 .pi-gcode code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 16px; letter-spacing: .04em; }
+
+/* P1255: Carrier emails ran off the side of a phone: one long line (a carrier, its email domain and its status) set the
+   width of the whole card. The card's columns may shrink now, and on a phone each carrier is its own row that wraps. */
+.pi-card, .pi-fwd { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 767px) {
+  .pi-carriers li { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 4px 8px 12px; border-radius: 12px; }
+  .pi-carriers li > b, .pi-carriers li > code, .pi-carriers li > .tp-chip { grid-column: 1; justify-self: start; min-width: 0; }
+  .pi-carriers li > .pi-x { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 44px; height: 44px; }
+  .pi-add input { flex-basis: 100%; }
+}
+.pi-how { grid-template-columns: minmax(0, 1fr); }
+.pi-how li, .pi-gcode, .pi-recent b { overflow-wrap: anywhere; }

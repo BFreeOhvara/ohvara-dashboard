@@ -4,7 +4,7 @@
 //
 // An entry: { id, kind: 'action' | 'page' | 'section', title, sub (where it is), words (plain words people use),
 //   to (an address), act (an action the shell runs: opens its drawer), find (a CSS selector the page scrolls to and
-//   lights up), soon (shows "Coming soon"), suggest (shown on an empty search), phone (false: desktop only) }.
+//   lights up), ask (P1255: the Help answer to open, helpFaq.js helpEntries), soon (shows "Coming soon"), suggest (shown on an empty search), phone (false: desktop only) }.
 // No React here: it runs under node --test.
 import { paths } from './paths.js'
 import { leadsTabsFor } from './liveTransfers1220.js'
@@ -23,6 +23,8 @@ const TEAM_WORDS = {
   board: 'leaderboard ranking top agents podium best sales',
   pays: 'billing pays for team fee what the team pays sponsor',
 }
+// P1255: the phone's Settings has its own screens (?set=, m/ASettings.jsx), so a phone row opens that screen, not the list.
+const PHONE_SET = { profile: ['profile', 'Account'], setup: ['setup', 'Settings › Calls and calendar'], licence: ['licence', 'Edit profile'], alerts: ['notify', 'Settings'], calls: ['calls', 'Settings › Calls and calendar'], email: ['email', 'Settings › Calls and calendar'], billing: ['billing', 'Settings'], look: ['appearance', 'Settings › Account'] }
 const SETTINGS = [
   ['profile', 'Profile', 'name email carriers time zone cell phone number'],
   ['setup', 'Your setup', 'setup steps launch onboarding ticket progress', 'leads'],
@@ -52,13 +54,13 @@ export function agentIndex(ctx = {}) {
   if (ctx.sheets) add({ id: 'a-sheet', kind: 'action', title: 'New call sheet', sub: 'Fill it in while you’re on the phone', words: 'call sheet new call fill in info intake application notes fact finder', act: 'sheet' })
   if (ctx.sheets) add({ id: 'a-quick', kind: 'action', title: 'Quick log', sub: 'A call that went nowhere, in 10 seconds', words: 'quick log a call note short wrong number not interested call dropped reason', act: 'quick' })
   if (ctx.sheets) add({ id: 'a-sheets', kind: 'action', title: 'Call sheets', sub: 'Everyone you’ve talked to, and what’s working', words: 'call sheets list talked to unfinished working lead source stats', act: 'sheets' })
-  add({ id: 'a-book', kind: 'action', title: 'Book a call', sub: 'An appointment, check-in or service call', words: 'book schedule appointment call meeting calendar', act: 'book', suggest: 5 })
+  add({ id: 'a-book', kind: 'action', title: 'Book a call', sub: ctx.serve ? 'An appointment, or a service call our team makes' : 'An appointment on your calendar', words: 'book schedule appointment call meeting calendar', act: 'book', suggest: 5 })
   add({ id: 'a-dialer', kind: 'action', title: 'Start the Dialer + Text campaign', sub: 'Dialer', words: 'start dialer text campaign weekly plan calls texts', to: paths.dialer() })
   add({ id: 'a-submit', kind: 'action', title: 'Submit a policy', sub: 'A sale you closed', words: 'submit sale sold policy app application', to: paths.submit() })
   if (!ctx.serve) add({ id: 'a-servicing', kind: 'action', title: 'Add servicing', sub: 'Billing › Add a product', words: 'servicing service clients cancellations add product', to: `${paths.billing()}?add=servicing`, soon: !!ctx.servicingSoon, find: ctx.servicingSoon ? '.b48-add' : null })
   if (!has('leads')) add({ id: 'a-fresh', kind: 'action', title: 'Fresh leads', sub: 'Billing › Add a product', words: 'fresh leads buy leads new leads get leads', to: paths.billing(), find: '.b48-add', soon: !ctx.freshOpen })
   if (has('leads')) add({ id: 'a-live', kind: 'action', title: 'Taking live transfers', sub: 'Turn live transfers on or off', words: 'live transfers on off duty available switch', act: 'live', phone: false })
-  add({ id: 'a-password', kind: 'action', title: 'Change password', sub: 'Settings › Profile', words: 'password reset change login security', to: `${paths.settings()}?tab=profile&open=password` })
+  add({ id: 'a-password', kind: 'action', title: 'Change password', sub: phone ? 'Settings › Privacy and security' : 'Settings › Profile', words: 'password reset change login security', to: `${paths.settings()}?${phone ? 'set=password' : 'tab=profile&open=password'}` })
   add({ id: 'a-theme', kind: 'action', title: ctx.theme === 'dark' ? 'Light mode' : 'Dark mode', sub: 'Switch the theme', words: 'dark mode light mode theme night appearance', act: 'theme' })
   add({ id: 'a-app', kind: 'action', title: 'Get the phone app', sub: 'iPhone and Android', words: 'phone app mobile iphone android download install', act: 'app', phone: false })
   add({ id: 'a-help', kind: 'action', title: 'Help and support', sub: 'Questions, guides, message our team', words: 'help support question contact faq stuck', act: 'help' })
@@ -99,7 +101,7 @@ export function agentIndex(ctx = {}) {
   for (const [k, label, words, need] of SETTINGS) {
     if (need === 'leads' && !has('leads')) continue
     if (need === 'serve' && !ctx.serve) continue
-    add({ id: `p-set-${k}`, kind: 'page', title: label, sub: `Settings › ${label}`, words, to: `${paths.settings()}?tab=${k}` })
+    add({ id: `p-set-${k}`, kind: 'page', title: label, sub: phone ? PHONE_SET[k][1] : `Settings › ${label}`, words, to: `${paths.settings()}?${phone ? `set=${PHONE_SET[k][0]}` : `tab=${k}`}` })
   }
 
   // Cards on a page (desktop): the page opens, scrolls to it and lights it up.

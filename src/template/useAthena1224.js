@@ -36,6 +36,11 @@ export function useAthena() {
   const waiting = useMemo(() => (data ? (data.cfg?.tracker_notes ? 0 : Object.values(data.asks || {}).filter(a => a.status === 'open' && !a.unsure).length) + (data.todos || []).filter(t => !t.done && t.who === data.me && t.due && t.due.slice(0, 10) <= data.day).length : 0), [data])
   return { on: !!data?.on, api, data, error: s.key === key ? s.error : null, reload: load, waiting, name: data?.cfg?.name || 'Athena', real }
 }
+// P1255: is she on for this leader? Reads what her button (on every page) already loaded; asks for nothing itself.
+export function useTeamAthenaOn() {
+  const real = useDataSource() === 'real', tab = useTeamTab(), next = useAthena35(), s = useStore()
+  return tab.show && tab.kind === 'house' && next.ready && !next.on && s.key === (real ? 'real' : 'sample') && !!s.data?.on
+}
 export function useRun(a, note) {
   const [busy, setBusy] = useState(null)
   const run = useCallback(async (k, fn, done) => {

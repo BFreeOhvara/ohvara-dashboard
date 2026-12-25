@@ -5,8 +5,10 @@
 import { CARRIERS } from './tracker1223.js'
 import { cleanName, matchRow, readCells, statesIn } from './trackerImport1223.js'
 import { isoDate } from './bookImport.js'
+import { readPolicies } from './doorPolicies1240.js'
+export { planPolicies } from './doorPolicies1240.js'
 
-export const KINDS = { contracting: 'Contracting', onboarding: 'Onboarding', calls: 'Calls' }
+export const KINDS = { contracting: 'Contracting', onboarding: 'Onboarding', calls: 'Calls', policies: 'Policies' }
 export const MAX_BYTES = 400000, MAX_ROWS = 500, OKS = 3
 export const CARRIER_WORDS = ['Not Started', 'Sent to Producer', 'Sent to Carrier', 'Partial', 'Completed', 'Rejected', 'Discarded', 'N/A']
 export const ONBOARD_WORDS = ['Deferred Agents', 'Pending Agent Action', 'Awaiting Common Questions', 'Awaiting Appointments', 'Awaiting Carrier Questions', 'Awaiting Financial Info', 'DocuSign Generating',
@@ -18,12 +20,12 @@ export const nameKey = v => cleanName(v).toLowerCase().normalize('NFD').replace(
 const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim() : '')
 
 // ── Refused outright: the whole drop, nothing kept. Named by its heading, never its value. ─────────────────────────
-const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/
+export const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/
 // ── Left out: the column is never read. Pay, clients and policies aren't ours to keep. ──────────────────────────────
 const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb/
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/
 const LONG = /(?:\d[ -]?){13,}/   // a card or bank number
-const leaks = v => SSN.test(v) || LONG.test(v)
+export const leaks = v => SSN.test(v) || LONG.test(v)
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 export function dayOf(v, today) {
@@ -34,14 +36,14 @@ export function dayOf(v, today) {
 }
 const wordIn = (v, words) => { const s = text(v).toLowerCase(); return words.filter(w => s.startsWith(w.toLowerCase())).sort((a, b) => b.length - a.length)[0] || null }
 const number = (v, min, max) => { const m = /-?\d+(\.\d+)?/.exec(text(v).replace(/,/g, '')); const n = m ? Number(m[0]) : null; return n != null && n >= min && n <= max ? Math.round(n * 100) / 100 : null }
-const nameOf = v => {
+export const nameOf = v => {
   let s = cleanName(text(v).normalize('NFC')).replace(/\bNPN\b.*$/i, '').replace(/[\s#:]*\d{4,}\s*$/, '').trim()
   const m = /^([^,]+), ([^,]+)$/.exec(s)
   if (m && !/^(jr|sr|ii|iii|iv)\.?$/i.test(m[2])) s = `${m[2]} ${m[1]}`
   return /^[\p{L}\p{M}'’. ,-]{2,80}$/u.test(s) && /\p{L}/u.test(s) ? s : null
 }
 // 9 digits is a Social Security number, not an NPN
-const npnOf = v => { const d = digits(v); return /^\d{4,8}$|^\d{10}$/.test(d) ? d : null }
+export const npnOf = v => { const d = digits(v); return /^\d{4,8}$|^\d{10}$/.test(d) ? d : null }
 
 const first = (r, ks) => { for (const k of ks) if (text(r[k])) return text(r[k]); return '' }
 const NAME = ['agentname', 'agent', 'agentnamewithnpn', 'name']
@@ -79,16 +81,17 @@ const NEEDS = {
   onboarding: h => [!NAME.some(k => h.has(k)) && 'Agent Name', !h.has('status') && 'Status'],
   calls: h => [!NAME.some(k => h.has(k)) && 'Agent', ![...CALL.calls, ...CALL.close, ...CALL.subs].some(k => h.has(k)) && 'Inbound calls, Closing % or Subs'],
 }
-const no = (error, status = 400) => ({ error, status })
+export const no = (error, status = 400) => ({ error, status })
 
 // One drop, read. day = today in Central time. { error, status } or { type, run, day, rows, total, notes }.
 export function readDrop(b, day) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) return no('Send one JSON object with type, run and rows.')
   const type = text(b.type).toLowerCase()
-  if (type === 'xcel') return no('xcel isn’t open yet. Send contracting, onboarding, calls, ideas or stopped.')
-  if (!KINDS[type]) return no('type is contracting, onboarding, calls, ideas or stopped.')
+  if (type === 'xcel') return no('xcel isn’t open yet. Send contracting, onboarding, calls, policies, ideas or stopped.')
+  if (!KINDS[type]) return no('type is contracting, onboarding, calls, policies, ideas or stopped.')
   const run = text(b.run)
   if (!/^[\w:.-]{4,60}$/.test(run)) return no('run is a name for this run, 4 to 60 letters, numbers or dashes, like 2026-12-24-0805. Use a new one each time.')
+  if (type === 'policies') return readPolicies(b, day, run) // P1240
   let raw = b.rows
   if (raw == null && typeof b.csv === 'string') { const [head = [], ...body] = readCells(b.csv); raw = body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))) }
   if (!Array.isArray(raw) || raw.some(r => !r || typeof r !== 'object' || Array.isArray(r))) return no('rows is a list, one object per person, with Eterna’s own column names.')

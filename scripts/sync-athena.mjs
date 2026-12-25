@@ -3,7 +3,7 @@
 // P1235 — and packs the portal's own lead rules (src/lib/athenaPortal1235.js) into supabase/functions/athena/portal.js.
 import { copyFileSync, writeFileSync } from 'node:fs'
 import { rolldown } from 'rolldown'
-export const SHARED = ['tracker1223.js', 'athena1224.js', 'athenaWho1224.js', 'athenaTools1224.js', 'athenaRun1224.js', 'athenaCall1228.js', 'trackerNotes1233.js', 'path1234.js', 'pathMails1234.js', 'usStates.js', 'states1234.js', 'callSheetGuard1241.js']
+export const SHARED = ['tracker1223.js', 'athena1224.js', 'athenaWho1224.js', 'athenaTools1224.js', 'athenaRun1224.js', 'athenaCall1228.js', 'trackerNotes1233.js', 'own1245.js', 'path1234.js', 'pathMails1234.js', 'usStates.js', 'states1234.js', 'callSheetGuard1241.js']
 export const PORTAL = 'supabase/functions/athena/portal.js'
 export const DOOR = 'supabase/functions/eterna-door/door.js' // P1237: what the Eterna door reads and refuses
 export const packPortal = () => pack('src/lib/athenaPortal1235.js')

@@ -19,6 +19,7 @@ import { formatPhone } from './phoneMask'
 import { paths } from './paths'
 import { usePhone } from './m/phone'
 import { useCallSheets } from './useCallSheet1241'
+import { OldForSheet } from './OldPolicy1250'
 import './callSheet1241.css'
 
 const ORDINAL = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`
@@ -115,7 +116,7 @@ function Sheet({ cs, s, phone }) {
         : step === 'not_sold' ? <NotSold cs={cs} s={s} onBack={() => setStep(null)} jump={k => { setStep(null); setTimeout(() => jump(k), 60) }} />
         : <>
           <div className="cs-body" ref={body}>
-            {s.status === 'sold' && <SoldDone cs={cs} s={s} />}
+            {s.status === 'sold' && <><SoldDone cs={cs} s={s} /><OldForSheet id={s.id} fresh={`${s.updated_at}${s.policy_id || ''}`} /></>}
             {s.status === 'not_sold' && <p className="cs-line" data-not-sold><CalendarClock size={16} aria-hidden="true" /><span>{s.reason}.{s.next_at ? ` Follow up ${whenWords(s.next_at)}.` : ' No follow up.'}</span></p>}
             {s.from && <p className="cs-line"><UserPlus size={16} aria-hidden="true" /><span>{s.from} already asked these. Everything is filled in for you.</span></p>}
             {twin && (
@@ -147,6 +148,7 @@ function Sheet({ cs, s, phone }) {
                 <div className="cs-grid">
                   {sec.fields.filter(f => !f.when || f.when(s)).map(f => <Answer key={f.k} f={f} value={s[f.g]?.[f.k] || ''} bad={refused[f.k]} onChange={set} />)}
                 </div>
+                {sec.key === 'old' && s.status !== 'sold' && s.info.replacing === 'yes' && s.info.old_plan === 'cancel' && <p className="cs-line" data-old-wait><ShieldAlert size={16} aria-hidden="true" /><span>Tell them not to cancel yet. Once the new one is paid, you{'’'}ll see it{'’'}s OK here.</span></p>}
               </section>
             ))}
             <p className="cs-never" data-never><ShieldAlert size={18} aria-hidden="true" /><span>{PRIVATE_LINE}</span></p>
