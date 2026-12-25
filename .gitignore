@@ -19,6 +19,7 @@ dist-copy
 .env.*
 !.env.example
 supabase/.temp/
+scripts/copy/supabase/.temp/
 
 # Editor directories and files
 .vscode/*
