@@ -23,7 +23,8 @@ export const madeUp = (words, sources) => {
 // "Tap Delete" when no card on the screen has it. The help answers may name the buttons they are about.
 export function badButtons(words, system) {
   const help = system.toLowerCase(); const out = []
-  for (const m of words.matchAll(/\b(?:tap|click|press|hit)(?:ping|ing)?\s+(?:on\s+)?(?:the\s+)?["“]?([^.,;:!?”"]*?)["”]?(?=\s+(?:button|on|in|to|and|or|when|if|at|there)\b|[.,;:!?”"]|$)/gi)) { const k = m[1].trim().toLowerCase(); if (!k || !help.includes(`tap ${k}`)) out.push(m[0].trim()) }
+  for (const m of words.matchAll(/\b(?:tap|click|press|hit)(?:ping|ing)?\s+(?:on\s+)?(?:the\s+)?["“]?([^.,;:!?”"]*?)["”]?(?=\s+(?:button|on|in|to|and|or|when|if|at|there)\b|[.,;:!?”"]|$)/gi)) { const k = m[1].trim().toLowerCase(); if (/^hit/i.test(m[0]) && /^(its|their|your|that|this|a|an)?\s*(\$?\d|number|numbers|target|targets|goal|goals|limit|cap|standard|minimum|level|month|it|them|they|you)\b/.test(k)) continue   // “hit the target” is no button
+    if (!k || !help.includes(`tap ${k}`)) out.push(m[0].trim()) }
   if (/\bbuttons?\b/i.test(words)) out.push('button')
   return out
 }

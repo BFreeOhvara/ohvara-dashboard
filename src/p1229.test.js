@@ -103,3 +103,4 @@ test('talks about the agency use the better model; everything else, and the bill
   const b = ai('8.'); await say(w, 'how many again', b); assert.equal(b.seen[0].model, 'claude-sonnet-5-6'); assert.doesNotMatch(JSON.stringify(b.seen[0].messages), /\[book\]/)
   const c = ai('Two.'); await say(w, 'how many clients', c); assert.equal(c.seen[0].model, 'claude-haiku-5-5')
 })
+test('“hit the target” is no button', async () => { const { badButtons } = await import('../supabase/functions/athena/say.js'); for (const s of ['Only for months the office hit the target.', 'Once you hit $50,000 it moves.', 'If you hit your daily limit.']) assert.deepEqual(badButtons(s, ''), [], s); assert.equal(badButtons('Hit Save to finish.', '').length, 1) })
