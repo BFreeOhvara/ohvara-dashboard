@@ -119,10 +119,15 @@ begin
 end; $$;
 
 -- ── 4. two rows become one: keep p_keep, fill its blanks from p_drop, move everything over ──────────────────────────
+-- Whose deals pay a leader an override is kept under the person's id (pay_people.over, 394). It only moves that id and gives nothing back: pay stays private.
+create or replace function public.pay_person_joined(p_keep uuid, p_drop uuid) returns void language sql security definer set search_path = public as $$
+  update pay_people set over = (over - p_drop::text) || case when over ? p_keep::text then '{}'::jsonb else jsonb_build_object(p_keep::text, over -> p_drop::text) end where over ? p_drop::text
+$$;
+revoke all on function public.pay_person_joined(uuid, uuid) from public, anon, authenticated, service_role;
 -- p_said = a leader said it's one person. Without that, two portals (or anything else match() calls "no") are left alone.
 drop function if exists public.team_people_merge(uuid, uuid);
 create or replace function public.team_people_merge(p_keep uuid, p_drop uuid, p_said boolean default false) returns void language plpgsql security definer set search_path = public as $$
-declare k team_people; d team_people; w team_path; l team_path; z team_path; ahead boolean; app uuid; ki text; di text; had text; there text;
+declare k team_people; d team_people; w team_path; l team_path; z team_path; ahead boolean; shut boolean; app uuid; ki text; di text; had text; there text;
 begin
   if p_keep = p_drop then return; end if;
   select * into k from team_people where id = p_keep for update;
@@ -149,8 +154,12 @@ begin
     delete from team_path where person_id in (k.id, d.id);
     w := team_path_join(w, l); w.person_id := k.id;
     insert into team_path select w.*;
+    -- Never opened, and under another email: that one may be a stranger's, so what was emailed there stops, as when a leader changes the email. The link
+    -- says it has run out and offers a new one, which goes to the email that stays. A link a leader copied and sent by hand still opens it.
+    shut := l.opened_at is null and l.email <> w.email;
+    if shut then update recruit_links set used_at = coalesce(used_at, now()) where person_id = l.person_id and how <> 'copy'; end if;
     -- the page link in their first emails was the portal's own: it opens the one that stays
-    insert into recruit_links (hash, person_id, how, made_by, made_at, used_at, expires_at) values (recruit_hash(l.token), k.id, 'mail', l.made_by, l.made_at, case when l.user_id is not null then now() end, l.expires_at) on conflict do nothing;
+    insert into recruit_links (hash, person_id, how, made_by, made_at, used_at, expires_at) values (recruit_hash(l.token), k.id, 'mail', l.made_by, l.made_at, case when shut or l.user_id is not null then now() end, l.expires_at) on conflict do nothing;
     there := ' The other portal was under ' || l.email || coalesce(' and had ' || (select string_agg(case e.k when 'zip' then 'ZIP' when 'npn' then 'NPN' when 'first' then 'first name' when 'last' then 'last name' when 'start' then 'start date' when 'past' then 'past carriers' else e.k end || ' ' || e.v, ', ' order by e.k)
       from jsonb_each_text(l.info) e(k, v) where btrim(e.v) <> '' and (l.agreed_at is not null or l.info_by ? e.k) and w.info ->> e.k is distinct from e.v), '') || '.';      -- only what a leader could see already
   elsif l.person_id is not null then update team_path set person_id = k.id where person_id = d.id;
@@ -175,6 +184,11 @@ begin
   update team_ai_asks q set ask = case when position(ki in q.ask::text) = 0 then replace(q.ask::text, di, ki)::jsonb
      else jsonb_set(q.ask, '{answers}', (select coalesce(jsonb_agg(v order by i), '[]'::jsonb) from jsonb_array_elements(q.ask -> 'answers') with ordinality o(v, i) where v ->> 'id' is distinct from di)) end
    where q.team_id = k.team_id and q.person_id is null and position(di in q.ask::text) > 0 and jsonb_typeof(q.ask -> 'answers') = 'array';
+  -- her cards in a leader's chat go by that name too (an open question's card would turn blank), and so does a call that's going on
+  update team_ai_messages m set cards = replace(m.cards::text, di, ki)::jsonb where m.team_id = k.team_id and position(di in m.cards::text) > 0;
+  update athena_messages m set cards = replace(m.cards::text, di, ki)::jsonb where m.agent_id in (select team_leaders(k.team_id)) and position(di in m.cards::text) > 0;
+  update team_ai_calls c set asks = array(select replace(v, di, ki) from unnest(c.asks) with ordinality o(v, i) order by i), mem = replace(c.mem::text, di, ki)::jsonb, pending = replace(c.pending::text, di, ki)::jsonb, cards = replace(c.cards::text, di, ki)::jsonb
+   where c.team_id = k.team_id and c.status = 'live' and position(di in concat_ws(' ', c.asks, c.mem, c.pending, c.cards)) > 0;
 
   update team_people_log set person_id = k.id where person_id = d.id;
   update activity_log set person_id = k.id where person_id = d.id;
@@ -192,6 +206,7 @@ begin
   update door_runs r set items = replace(r.items::text, di, ki)::jsonb, before = replace(r.before::text, di, ki)::jsonb, found = array_replace(r.found, d.id, k.id)
    where r.team_id = k.team_id and (r.status in ('waiting', 'odd') or r.id in (select distinct on (y.kind) y.id from door_runs y where y.team_id = k.team_id and y.status = 'saved' order by y.kind, y.at desc))
      and (d.id = any (r.found) or position(di in concat_ws(' ', r.items, r.before)) > 0);
+  if to_regprocedure('public.pay_person_joined(uuid, uuid)') is not null then perform pay_person_joined(k.id, d.id); end if;      -- 394's undo takes every pay_ function with it
 
   had := concat_ws(', ', case when coalesce(sms_e164(d.phone), d.phone) <> coalesce(sms_e164(k.phone), k.phone) then 'phone ' || d.phone end, case when lower(btrim(d.email)) <> lower(btrim(k.email)) then 'email ' || d.email end, case when d.npn <> k.npn then 'NPN ' || d.npn end);
   delete from team_people where id = d.id;

@@ -89,9 +89,20 @@ async function world(id) {
       if (chance(0.12)) { const a = people.find(x => x.kind === 'agent'), w = people.find(x => x.kind === 'whatsapp'); if (a && w) { await q('update team_wa_senders set agent_id = $3, linked_by = $4 where team_id = $1 and sender_key = $2', [T, [...w.phones][0], U(a.k), LEAD]); (w.said ||= new Set()).add(a.i); w.linked = true; say(`   ${w.i}'s number is ${a.i}'s account`) } }
       if (chance(0.12) && people.length > 1) { const [a, b] = [pick(people), pick(people)], [x, y] = [await rowOf(a), await rowOf(b)]; if (x && y && x !== y) { await as(LEAD, 'authenticated'); await q('select team_people_same($1, $2, false)', [x, y]).catch(() => {}); await as(); (a.not ||= new Set()).add(b.i); say(`   leader: ${a.i} and ${b.i} are two people`) } }
     }
+    // what only names a row: her question's card in a leader's chat, and whose deals pay the leader an override
+    const paid = new Map(); for (const p of people) { const r = await rowOf(p); if (r) paid.set(p, r) }
+    await q('insert into pay_people (agent_id, over) values ($1, $2)', [LEAD, JSON.stringify(Object.fromEntries([...paid.values()].map((r, i) => [r, 1 + i % 7])))])
+    await q(`insert into team_ai_messages (team_id, leader_id, role, cards) select $1, $2, 'athena', coalesce(jsonb_agg(jsonb_build_object('type', 'ask', 'ask_id', ask_key)), '[]') from team_ai_asks where team_id = $1`, [T, LEAD])
+    const named = async when => {
+      const over = await one('select over from pay_people where agent_id = $1', [LEAD]), rows = new Set((await q('select id from team_people where team_id = $1', [T])).map(r => r.id))
+      for (const p of paid.keys()) { const r = await rowOf(p); if (r && !(r in over)) { oops('a leader’s override was lost', `${id} ${when} ${p.name}`); say(`   no override on ${p.i} (${r}): ${JSON.stringify(over)}`) } }
+      if (Object.keys(over).some(r => !rows.has(r))) oops('an override names a row that’s gone', `${id} ${when}`)
+      if (await one(`select count(*)::int from team_ai_messages m, jsonb_array_elements(m.cards) c where m.team_id = $1 and not exists (select 1 from team_ai_asks a where a.team_id = $1 and a.ask_key = c ->> 'ask_id')`, [T])) oops('a question in the chat turned blank', `${id} ${when}`)
+    }
     const deals = () => one('select coalesce(sum(ap), 0)::text from team_deal_amounts($1)', [T]), d0 = await deals()
     await sync(); await sync(); const a = await list(); await sync(); if (a !== await list()) { oops('a second look changed the list', String(id)); say(`   WAS ${a}\n   NOW ${await list()}`) }
     if (d0 !== await deals()) oops('the team’s deals moved', String(id))
+    await named('after a sync')
     // who ended up together, and is there a reason for it?
     const rows = new Map(); for (const p of people) { p.row = await rowOf(p); if (!p.row) { if (!(p.kind === 'whatsapp')) { oops(`${p.kind} is not on the list`, `${id} ${p.name}`) } continue } rows.set(p.row, [...(rows.get(p.row) || []), p]) }
     for (const l of rows.values()) if (l.length > 1) {
@@ -111,7 +122,7 @@ async function world(id) {
       const c = await q(`select (select count(*)::int from team_path where team_id = $1) portals, (select count(*)::int from team_path_files) files, (select count(*)::int from recruit_checkins) checkins, (select count(*)::int from recruit_links where how = 'mail' and hash in (select recruit_hash(x) from unnest($2::text[]) x)) links`, [T, people.map(p => p.tag)])
       if (JSON.stringify(c[0]) !== JSON.stringify({ portals: has.portals, files: has.files, checkins: has.files, links: has.files })) { oops('something was lost when a leader joined two', String(id)); say(`   ${JSON.stringify(c[0])} ${JSON.stringify(has)}`) }
       for (const p of people.filter(p => p.portal)) { const s = (await one('select recruit_link_look($1)', [p.tag]))?.state; if (s === 'bad') oops('an old link is a dead end', `${id} ${p.name}`) }
-      await q('select team_people_sync($1)', [T])
+      await q('select team_people_sync($1)', [T]); await named('after a leader joined two')
     }
     worlds++
   } catch (e) { oops('the script itself: ' + e.message.slice(0, 140), String(id)) }

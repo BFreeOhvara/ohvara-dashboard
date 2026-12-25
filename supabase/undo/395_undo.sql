@@ -351,6 +351,7 @@ end; $function$;
 revoke all on function public.team_people_merge(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.team_people_merge(uuid, uuid) to service_role;
 drop function if exists public.recruit_no_portal();
+drop function if exists public.pay_person_joined(uuid, uuid);
 drop function if exists public.team_path_join(team_path, team_path);
 drop function if exists public.team_people_match(team_people, team_people);
 drop function if exists public.team_rows_say(team_people, team_people);

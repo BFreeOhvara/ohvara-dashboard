@@ -78,6 +78,14 @@ insert into public.notifications (profile_id, type, title, message, link, data) 
 insert into public.door_runs (id, team_id, kind, run, day, status, items, before, found) values (pg_temp.u('d1'), pg_temp.t(), 'contracting', 'run1', current_date, 'saved', jsonb_build_array(jsonb_build_object('p', pg_temp.p('02'))), jsonb_build_array(jsonb_build_object('p', pg_temp.p('02'), 'a', '{}'::jsonb, 'b', '{}'::jsonb)), array[pg_temp.p('02')]);
 insert into public.team_ai_asks (team_id, ask_key, ask, asked_on) values (pg_temp.t(), 'team|training:1', jsonb_build_object('answers', jsonb_build_array(jsonb_build_object('id', pg_temp.p('01')), jsonb_build_object('id', pg_temp.p('02')), jsonb_build_object('id', 'nobody'))), current_date);
 insert into public.team_people (id, team_id, name, not_same) values (pg_temp.p('03'), pg_temp.t(), 'Zoe Other', array[pg_temp.p('02')]);
+-- places that keep a person's id without pointing at the table: her cards in the chats, a call that's going on, whose deals pay a leader an override
+insert into public.team_ai_messages (team_id, leader_id, role, text, cards) values (pg_temp.t(), pg_temp.u('a1'), 'athena', 'One question', jsonb_build_array(jsonb_build_object('type', 'ask', 'ask_id', pg_temp.p('02') || '|exam:1'), jsonb_build_object('type', 'done', 'person_id', pg_temp.p('02'), 'name', 'Chris Bell')));
+insert into public.athena_messages (agent_id, role, text, cards) values (pg_temp.u('a1'), 'athena', 'Done', jsonb_build_array(jsonb_build_object('type', 'done', 'person_id', pg_temp.p('02'))));
+insert into public.team_ai_calls (team_id, leader_id, direction, kind, day, asks, mem, pending, cards) values (pg_temp.t(), pg_temp.u('a1'), 'out', 'daily', current_date, array[pg_temp.p('03') || '|exam:9', pg_temp.p('02') || '|exam:1'], jsonb_build_object('skipped', jsonb_build_array(pg_temp.p('02') || '|exam:1')), jsonb_build_array(jsonb_build_object('person_id', pg_temp.p('02'))), jsonb_build_array(jsonb_build_object('person_id', pg_temp.p('02'))));
+insert into public.pay_people (agent_id, over) values (pg_temp.u('a1'), jsonb_build_object(pg_temp.p('02'), 2, pg_temp.p('03'), 1));
+create function pg_temp.names(id uuid) returns text language plpgsql as $$ declare t text; n bigint; o text; begin
+  for t in select c.oid::regclass::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 1 loop execute format('select count(*) from %s x where position(%L in x::text) > 0', t, id) into n; if n > 0 then o := concat_ws(' ', o, t); end if; end loop; return o; end $$;
+select is((select string_agg(x, ' ' order by x) from unnest(string_to_array(pg_temp.names(pg_temp.p('02')), ' ')) x where x <> 'team_people' and x not in (select t from points)), 'athena_messages door_runs notifications pay_people team_ai_calls team_ai_messages', 'a and six more only name them');
 select pg_temp.sync();
 select is(pg_temp.list(), 'Chris Bell[*] Zoe Other[]', 'a the same person added twice is one row, by itself');
 select is(pg_temp.rows() - 'team_people', (select v from before), 'a not one row lost, in any of the 14 tables');
@@ -90,6 +98,10 @@ select is((select items::text || before::text || found::text from public.door_ru
 select is((select options from public.door_asks where key = 'chris bell'), array[pg_temp.p('01')], 'a "is that one of yours?" shows them once');
 select is((select also from public.save_policies where key = 'k1'), '{}'::uuid[], 'a a policy to save isn''t also theirs');
 select is((select not_same from public.team_people where id = pg_temp.p('03')), array[pg_temp.p('01')], 'a a leader''s "two people" still holds');
+select is((select cards -> 0 ->> 'ask_id' from public.team_ai_messages where team_id = pg_temp.t()), (select ask_key from public.team_ai_asks where person_id = pg_temp.p('01') and ask_key like '%|exam:1'), 'a her question in the leader''s chat still shows');
+select is((select asks[1] || ' ' || asks[2] from public.team_ai_calls where team_id = pg_temp.t()), pg_temp.p('03') || '|exam:9 ' || pg_temp.p('01') || '|exam:1', 'a a call that''s going on still knows what it asks, in order');
+select is((select over from public.pay_people where agent_id = pg_temp.u('a1')), jsonb_build_object(pg_temp.p('01'), 2, pg_temp.p('03'), 1), 'a their deals still pay the leader the same override');
+select is(pg_temp.names(pg_temp.p('02')), null, 'a nothing in any table names the row that''s gone');
 
 -- ── b. both have the same one: the newer stays ──
 select pg_temp.clear();
@@ -101,6 +113,7 @@ insert into public.team_own_asks (person_id, ask_key, team_id, ask, status, said
   (pg_temp.p('01'), 'q2', pg_temp.t(), '{}', 'open', null, null, array[now()], now() - interval '9 days'), (pg_temp.p('02'), 'q2', pg_temp.t(), '{}', 'answered', 'Old', now() - interval '2 days', '{}', now() - interval '3 days');
 insert into public.team_ai_asks (team_id, ask_key, person_id, ask, asked_on, status, said, said_at) values (pg_temp.t(), pg_temp.p('01') || '|q1', pg_temp.p('01'), '{}', current_date - 9, 'open', null, null), (pg_temp.t(), pg_temp.p('02') || '|q1', pg_temp.p('02'), '{}', current_date - 3, 'answered', 'Yes', now() - interval '1 day'),
   (pg_temp.t(), pg_temp.p('01') || '|q2', pg_temp.p('01'), '{}', current_date, 'open', null, null), (pg_temp.t(), pg_temp.p('02') || '|q2', pg_temp.p('02'), '{}', current_date - 3, 'answered', 'Old', now() - interval '2 days');
+update public.pay_people set over = jsonb_build_object(pg_temp.p('01'), 3, pg_temp.p('02'), 1) where agent_id = pg_temp.u('a1');
 insert into public.door_runs (id, team_id, kind, run, day, status, at) values (pg_temp.u('e1'), pg_temp.t(), 'calls', 'early', current_date, 'undone', now() - interval '3 hours'), (pg_temp.u('e2'), pg_temp.t(), 'calls', 'later', current_date, 'undone', now());
 insert into public.team_call_days (person_id, day, mtd_calls, run_id) values (pg_temp.p('01'), '2026-12-20', 50, pg_temp.u('e1')), (pg_temp.p('02'), '2026-12-20', 40, pg_temp.u('e2')), (pg_temp.p('01'), '2026-12-21', 50, null), (pg_temp.p('02'), '2026-12-21', 60, null), (pg_temp.p('02'), '2026-12-22', 70, null);
 select pg_temp.sync();
@@ -108,6 +121,7 @@ select is((select string_agg(on_day || said, ' ' order by on_day) from public.re
 select is((select string_agg(ask_key || coalesce(said, '-'), ' ' order by ask_key) from public.team_own_asks where person_id = pg_temp.p('01')), 'q1I passed q2-', 'b their own questions: what happened last');
 select is((select string_agg(right(ask_key, 2) || coalesce(said, '-'), ' ' order by ask_key) from public.team_ai_asks where person_id = pg_temp.p('01')), 'q1Yes q2-', 'b Athena''s questions: the same');
 select is((select string_agg(to_char(day, 'DD:') || mtd_calls, ' ' order by day) from public.team_call_days where person_id = pg_temp.p('01')), '20:40 21:60 22:70', 'b calls: the later update, else the fuller one, and the day only one had');
+select is((select over from public.pay_people where agent_id = pg_temp.u('a1')), jsonb_build_object(pg_temp.p('01'), 3), 'b both paid the leader an override: the one on the row that stays');
 select is((select course_pct || array_to_string(states, ',') || (select string_agg(c ->> 'name' || ' ' || (c ->> 'status'), ', ' order by c ->> 'name') from jsonb_array_elements(carriers) c) from public.team_people where id = pg_temp.p('01')), '60GA,TXAetna Completed, Americo Completed, Corebridge Completed', 'b the further chapter, every state and carrier, and what each carrier said last');
 update public.team_people set npn = '100', email = 'c1@example.com' where id = pg_temp.p('01');
 select pg_temp.add('04', 'Chris Bell', '+12145550199', 'c1@example.com'); update public.team_people set npn = '100', created_at = now() where id = pg_temp.p('04');
@@ -272,6 +286,16 @@ select is((select v from gone), jsonb_build_object('ok', true, 'also', jsonb_bui
 select is((select count(*)::int from public.profiles where id in (pg_temp.u('f1'), pg_temp.u('f2')) and deleted_at is not null and full_name = 'Deleted user') + (select count(*)::int from auth.sessions where user_id in (pg_temp.u('f1'), pg_temp.u('f2'))), 2, 'i both accounts are gone, and signed out everywhere');
 select is((select count(*)::int from public.team_people_log where person_id = pg_temp.p('01') and text like 'Two rows%') + (select count(*)::int from public.team_path where team_id = pg_temp.t()), 0, 'i and so is what the join wrote down');
 
+-- nobody ever opened the other one: its email may be a stranger's, so what went there stops, and says so. A link the leader sent by hand still works
+create function pg_temp.unopened(em text) returns text language plpgsql as $$ begin
+  perform pg_temp.clear(); perform pg_temp.add('01', 'Kai Moss', '+12145550100'), pg_temp.add('02', 'Kai M', '+12145550100'); perform pg_temp.portal('01', 'kai@example.com'), pg_temp.portal('02', em); update public.team_path set opened_at = now(), token = repeat('6', 64) where person_id = pg_temp.p('01'); update public.team_path set token = repeat('7', 64) where person_id = pg_temp.p('02');
+  insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('5', 64)), pg_temp.p('01'), 'email'), (public.recruit_hash(repeat('8', 64)), pg_temp.p('02'), 'email'), (public.recruit_hash(repeat('9', 64)), pg_temp.p('02'), 'copy');
+  perform pg_temp.be('a1'); perform pg_temp.same('02', '01'); perform pg_temp.owner();
+  return (select string_agg(public.recruit_link_look(repeat(n, 64)) ->> 'state', ' ' order by o) from unnest(array['5', '6', '8', '7', '9']) with ordinality x(n, o)); end $$;
+select is(pg_temp.unopened('kia@example.com'), 'good good old old good', 'i never opened: its emailed links have run out, a copied one works, and so do those of the portal that stays');
+select is(public.recruit_link_again(repeat('8', 64)) ->> 'email', 'kai@example.com', 'i and a new one only ever goes to the email that stays');
+select is(pg_temp.unopened('kai@example.com'), 'good good good good good', 'i the same email on both: every link works');
+
 -- both unused: the one made last. An agent's own portal goes with the account
 select pg_temp.clear(); select pg_temp.add('01', 'Kai Moss', '+12145550100'), pg_temp.add('02', 'Kai Moss', '+12145550100'); select pg_temp.portal('01', 'k1@example.com'), pg_temp.portal('02', 'k2@example.com'); update public.team_path set made_at = now() - interval '9 days' where person_id = pg_temp.p('02');
 select pg_temp.be('a1'); select pg_temp.same('02', '01'); select pg_temp.owner(); select is((select email from w), 'k1@example.com', 'i neither was opened: the one made last');
@@ -300,7 +324,7 @@ select pg_temp.clear(); select pg_temp.add('01', 'Chris Bell', '+12145550100'), 
 select pg_temp.be('a1'); select is(pg_temp.same('01', '02', false), 'ok', 'i two people'); select pg_temp.owner(); select pg_temp.sync(); select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 2, 'i a leader''s no is never joined, even with one name and one phone');
 
 -- ── j. who may ──
-select is((select array_agg(p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('team_name_parts', 'team_last_same', 'team_names_say', 'team_rows_say', 'team_name_same', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_people_match', 'team_path_join', 'team_people_merge', 'recruit_no_portal')
+select is((select array_agg(p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('team_name_parts', 'team_last_same', 'team_names_say', 'team_rows_say', 'team_name_same', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_people_match', 'team_path_join', 'team_people_merge', 'recruit_no_portal', 'pay_person_joined')
    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('recruit', p.oid, 'execute'))), null, 'j nobody calls the new ones directly');
 select is((select count(*)::int from pg_proc where proname = 'team_people_merge'), 1, 'j and the old join is gone');
 
