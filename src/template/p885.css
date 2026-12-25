@@ -42,3 +42,5 @@
   .pi-carriers li > .pi-x { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 44px; height: 44px; }
   .pi-add input { flex-basis: 100%; }
 }
+.pi-how { grid-template-columns: minmax(0, 1fr); }
+.pi-how li, .pi-gcode, .pi-recent b { overflow-wrap: anywhere; }
