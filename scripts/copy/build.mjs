@@ -19,7 +19,9 @@ insert into copy.about default values on conflict do nothing;
 create table if not exists copy.caught (id bigint generated always as identity primary key, at timestamptz not null default now(), kind text not null, sent_by text, to_whom text, said text, method text, url text, body jsonb, answered jsonb);
 -- database changes tried here, so "live and the copy differ" can say why
 create table if not exists copy.tried (id bigint generated always as identity primary key, file text not null, hash text not null, who text, at timestamptz not null default now(), result text not null, kept boolean not null default false);
-create table if not exists copy.turn (one boolean primary key default true check (one), who text, what text, at timestamptz);
+create table if not exists copy.turn (one boolean primary key default true check (one), who text, what text, at timestamptz);   -- whose turn it is (turn.mjs)
+insert into copy.turn default values on conflict do nothing;
+alter table copy.turn enable row level security;
 create table if not exists copy.todo (id int primary key, phase int not null, sql text not null, err text);
 alter role authenticator set pgrst.db_schemas = 'public, graphql_public, copy';   -- only the functions' own key gets in; strangers and signed-in people are refused
 grant select, insert, delete on copy.caught to service_role; grant select on copy.about to service_role;
@@ -37,7 +39,7 @@ begin
 end $$;
 revoke all on function copy.hold_email(jsonb), copy.hold_text(jsonb) from public, anon, authenticated;
 grant usage on schema copy to supabase_auth_admin; grant execute on function copy.hold_email(jsonb), copy.hold_text(jsonb) to supabase_auth_admin;
-alter table copy.caught enable row level security; alter table copy.about enable row level security; alter table copy.tried enable row level security; alter table copy.turn enable row level security; alter table copy.todo enable row level security;
+alter table copy.caught enable row level security; alter table copy.about enable row level security; alter table copy.tried enable row level security; alter table copy.todo enable row level security;
 `
 
 // Two long jobs, each one call. They save as they go: doing it all at once runs out of room for locks.

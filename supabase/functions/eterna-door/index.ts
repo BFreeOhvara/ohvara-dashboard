@@ -6,6 +6,7 @@
 //   POST, Authorization: Bearer edoor_...
 //     { type: 'contracting' | 'onboarding' | 'calls' | 'policies', run, total?, rows: [{ Eterna's own column names }] }  (or csv: the export's text)
 //     { type: 'stopped', why: 'signed_out' | 'page_changed' | 'other' }
+//     { type: 'documents', rows: [{ title, updated, text? }] }   the list first, then the words of the ones it asks for, one at a time (P1229)
 //     { type: 'ideas', rows: [{ title, saw, where?, why?, fix? }] }
 //   POST from the portal, signed in as an admin: { action: 'refresh', team }  wakes the bot through its routine's webhook.
 import { createClient } from 'npm:@supabase/supabase-js'
@@ -23,6 +24,11 @@ const deps = {
     if (!user) return false
     const { data } = await db.from('profiles').select('role, is_active').eq('id', user.id).maybeSingle()
     return data?.role === 'admin' && data?.is_active !== false
+  },
+  ask: async (body: unknown) => {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(110000), headers: { 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY') ?? '', 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) })
+    if (!r.ok) throw Object.assign(new Error('ai'), { code: `ai ${r.status}` })
+    const j = await r.json(); return j.stop_reason === 'end_turn' ? (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('') : ''
   },
   wake: async (url: string, key: string) => {
     try {

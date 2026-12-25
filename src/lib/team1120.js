@@ -170,6 +170,15 @@ export const teamApi = db => ({
       undo: id => rpc(db, 'door_run_undo', { p_run: id }),
       refresh: team => invoke(db, 'eterna-door', { action: 'refresh', team }),
     },
+    // P1229: what Athena knows about the team's agency (migration 393). Admins, except mine and answer: a leader's own team.
+    book: {
+      home: () => rpc(db, 'handbook_admin'),
+      set: (team, on) => rpc(db, 'handbook_set', { p_team: team, p_on: on === true }),
+      save: (team, p) => rpc(db, 'handbook_section_save', { p_team: team, p }),
+      drop: id => rpc(db, 'handbook_question_drop', { p_question: id }),
+      answer: (id, save) => rpc(db, 'handbook_change_answer', { p_change: id, p_save: save === true }),
+      mine: () => rpc(db, 'handbook_for_leader'),
+    },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),
   },
   // P1184: the team's permanent sign-up link (Team Leaders only; migration 340).

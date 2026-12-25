@@ -7,6 +7,7 @@ import { cantReach } from './say.js'
 import { show, SERVICE } from './cards.js'
 import { agentStatus } from './portal.js'
 import { IDEA_TOOLS, ideaRun } from './ideas.js'
+import { handbookTools, handbookRun } from './handbook.js'
 import { privateNumber, soundsLikeHealth } from '../_shared/callSheetGuard1241.js'
 import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1224.js'
 
@@ -58,14 +59,14 @@ export const SHEET = { name: 'call_sheet', description: 'Fill in the call sheet,
 const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'address', city: 'city', state: 'state', zip: 'ZIP', dob: 'birth date', birth_place: 'birth place', job: 'job', income: 'income', budget: 'budget', draft_day: 'draft day', ben_name: 'beneficiary', ben_rel: 'beneficiary relationship', ben_dob: 'beneficiary birth date', lead_type: 'lead type', source: 'lead source', call_for: 'reason for the call', replacing: 'replacing an old policy', old_carrier: 'old carrier', old_number: 'old policy number', old_plan: 'what happens to the old policy', effective: 'effective date', ended: 'how it ended', back: 'call back day' }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
-export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : [])]
+export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f)]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
 export const STRICT = ['add_note', 'draft_message', 'book', 'mark_result']
 export const sent = f => toolsFor(f).map(t => (STRICT.includes(t.name) ? { ...t, strict: true } : t))
 // While talking: she reads, notes, and puts cards on the screen. The tap is always on the screen.
-export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent', 'idea_save'].includes(n)
+export const isShow = n => ['book', 'free_up', 'mark_result', 'campaign', 'start_calling', 'schedule', 'ask_team', 'invite_agent', 'idea_save', 'handbook_change'].includes(n)
 
 const no = error => ({ error })
 // What she filled in, held against the tool's own blanks: every word, choice, number and yes/no is the kind it should be, nothing
@@ -222,6 +223,7 @@ const RUN = {
   },
   invite_agent: async (desk, x) => show(desk, 'invite', x),
   idea_save: async (desk, x) => show(desk, 'idea', x), ...ideaRun(done),
+  handbook_change: async (desk, x) => show(desk, 'handbook', x), ...handbookRun,
   call_sheet: async (desk, x) => {
     const info = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, 200)]).filter(([, v]) => v))
     if (Object.entries(info).some(([k, v]) => k !== 'phone' && privateNumber(v))) return no('That has a Social Security, license or bank number in it. Nothing was saved. Those are asked for inside the carrier’s app.')

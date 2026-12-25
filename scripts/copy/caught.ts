@@ -3,6 +3,9 @@
 // the function gets the kind of answer it would have got. So a text, call, charge, email or phone alert can't leave, even if someone
 // put a real key on the copy by mistake. scripts/copy/functions.mjs puts this file in place; live never has it.
 // deno-lint-ignore-file no-explicit-any
+import http from 'node:http'
+import http2 from 'node:http2'
+
 const FN = '__FN__'
 const BASE = Deno.env.get('SUPABASE_URL')!, KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, OWN = new URL(BASE).host
 const out = globalThis.fetch.bind(globalThis), Socket = globalThis.WebSocket
@@ -10,12 +13,12 @@ const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n / 
 const AI = !!Deno.env.get('ANTHROPIC_API_KEY')   // only if Brayden puts one here
 
 // Made-up values where live has keys, so a function goes down its real path instead of stopping at "not set up".
-const sid = (p: string) => p + '0'.repeat(32), no = 'not-a-real-key', from = '+15125550100'
+const sid = (p: string) => p + '0'.repeat(32), fake = 'not-a-real-key', from = '+15125550100'
 const STAND_IN: Record<string, string> = {
-  RESEND_API_KEY: no, INVITE_FROM_EMAIL: 'Ohvara copy <copy@example.com>', STRIPE_SECRET_KEY: `sk_test_${no}`, STRIPE_PUBLISHABLE_KEY: `pk_test_${no}`, STRIPE_WEBHOOK_SECRET: `whsec_${no}`,
-  TWILIO_ACCOUNT_SID: sid('AC'), TWILIO_AUTH_TOKEN: no, TWILIO_API_KEY_SID: sid('SK'), TWILIO_API_KEY_SECRET: no, TWILIO_PHONE_NUMBER: from, TWILIO_TWIML_APP_SID: sid('AP'), TWILIO_MESSAGING_SERVICE_SID: sid('MG'), TWILIO_VERIFY_SERVICE_SID: sid('VA'),
-  CALLER_ID_TWILIO_ACCOUNT_SID: sid('AC'), CALLER_ID_TWILIO_AUTH_TOKEN: no, CALLER_ID_TWILIO_API_KEY_SID: sid('SK'), CALLER_ID_TWILIO_API_KEY_SECRET: no, CALLER_ID_TWILIO_FROM_NUMBER: from,
-  RETELL_API_KEY: no, AI_WEBHOOK_SECRET: no, AI_FROM_NUMBER: from, GOOGLE_MAPS_API_KEY: no, TURNSTILE_SECRET: no, META_SYSTEM_TOKEN: no, FORM_IP_SALT: 'copy', SECRETS_ENCRYPTION_KEY: '0'.repeat(64),
+  RESEND_API_KEY: fake, INVITE_FROM_EMAIL: 'Ohvara copy <copy@example.com>', STRIPE_SECRET_KEY: `sk_test_${fake}`, STRIPE_PUBLISHABLE_KEY: `pk_test_${fake}`, STRIPE_WEBHOOK_SECRET: `whsec_${fake}`,
+  TWILIO_ACCOUNT_SID: sid('AC'), TWILIO_AUTH_TOKEN: fake, TWILIO_API_KEY_SID: sid('SK'), TWILIO_API_KEY_SECRET: fake, TWILIO_PHONE_NUMBER: from, TWILIO_TWIML_APP_SID: sid('AP'), TWILIO_MESSAGING_SERVICE_SID: sid('MG'), TWILIO_VERIFY_SERVICE_SID: sid('VA'),
+  CALLER_ID_TWILIO_ACCOUNT_SID: sid('AC'), CALLER_ID_TWILIO_AUTH_TOKEN: fake, CALLER_ID_TWILIO_API_KEY_SID: sid('SK'), CALLER_ID_TWILIO_API_KEY_SECRET: fake, CALLER_ID_TWILIO_FROM_NUMBER: from,
+  RETELL_API_KEY: fake, AI_WEBHOOK_SECRET: fake, AI_FROM_NUMBER: from, GOOGLE_MAPS_API_KEY: fake, TURNSTILE_SECRET: fake, META_SYSTEM_TOKEN: fake, FORM_IP_SALT: 'copy', SECRETS_ENCRYPTION_KEY: '0'.repeat(64),
 }
 const get = Deno.env.get.bind(Deno.env)
 Object.defineProperty(Deno.env, 'get', { configurable: true, value: (k: string) => get(k) ?? STAND_IN[k] })
@@ -53,5 +56,11 @@ globalThis.fetch = async (input: any, init?: any) => {
   if (!saved.ok) throw new Error(`The copy caught this (it didn't leave) but couldn't write it down: ${saved.status} ${await saved.text()}`)   // loud, so a test never passes on it
   return new Response(JSON.stringify(c.answer), { status: c.status ?? 200, headers: { 'Content-Type': 'application/json' } })
 }
-globalThis.WebSocket = new Proxy(Socket, { construct: (T, [u, ...rest]) => { if (new URL(u).host !== OWN) throw new Error('The test copy never opens a line to the outside'); return new T(u, ...rest) } }) as any
-for (const k of ['connect', 'connectTls', 'connectQuic', 'startTls']) try { (Deno as any)[k] = () => { throw new Error('The test copy never opens a line to the outside') } } catch { /* already closed by Supabase */ }
+// Everything that doesn't use fetch is stopped, not answered: other sockets, and Node's http, https, http2, net and tls, which is what older
+// packages use. Tried from inside a real function on the copy, each of these ways, on Dec 25.
+const no = () => new Error('The test copy never opens a line to the outside. Use fetch, so it can be caught')
+const stop = (o: any, k: string, f: any) => { try { o[k] = f } catch { try { Object.defineProperty(o, k, { configurable: true, writable: true, value: f }) } catch { /* Supabase doesn't let this one be changed */ } } }
+stop(globalThis, 'WebSocket', new Proxy(Socket, { construct: (T, [u, ...rest]) => { if (new URL(u).host !== OWN) throw no(); return new T(u, ...rest) } }))
+for (const k of ['connect', 'connectTls', 'connectQuic', 'startTls']) stop(Deno, k, async () => { throw no() })
+for (const k of ['end', 'write', 'flushHeaders']) stop(http.ClientRequest?.prototype ?? {}, k, function (this: any) { queueMicrotask(() => this.emit('error', no())); return this })
+stop(http2, 'connect', () => { throw no() })

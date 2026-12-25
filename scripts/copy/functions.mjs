@@ -24,7 +24,7 @@ export async function putFunctions({ names = [], from = 'here', open = false, re
     const walk = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : join(d, f))
     for (const f of walk(dir)) if (/\.(ts|js|json)$/.test(f)) { const s = readFileSync(f, 'utf8'); if (s.includes(LIVE)) writeFileSync(f, s.replaceAll(LIVE, COPY)) }   // live's address becomes the copy's
     for (const f of here) {
-      if (!want.includes(f)) { rmSync(join(dir, f), { recursive: true }); continue }
+      if (!want.includes(f)) continue   // left in the folder: some functions borrow a file from another one's
       renameSync(join(dir, f, 'index.ts'), join(dir, f, 'index.live.ts'))
       writeFileSync(join(dir, f, 'caught.ts'), CAUGHT.replace('__FN__', f))
       writeFileSync(join(dir, f, 'index.ts'), "import './caught.ts'\nimport './index.live.ts'\n")

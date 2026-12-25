@@ -137,3 +137,5 @@ export function calendarOf(desk, from, to) {
   return rows.filter(r => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to).sort((a, b) => (a.at < b.at ? -1 : 1))
 }
 export const theirZone = p => { const z = p.state ? zoneOf(p.state, p.L?.city) : null; return z || null }
+// Every number in some words: { v: '1200', money, at: '$1,200' }. Clock times aren't numbers.
+export const nums = s => [...String(s).replace(/\d{1,2}:\d{2}/g, ' ').matchAll(/(\$ ?)?(\d[\d,]*(?:\.\d+)?)(\s?%|\s?(?:percent|k|thousand|million)\b)?/gi)].map(m => ({ v: String(Number(m[2].replace(/,/g, '')) * (/k|thousand/i.test(m[3] || '') ? 1e3 : /million/i.test(m[3] || '') ? 1e6 : 1)), money: !!(m[1] || m[3]), at: m[0].trim() }))
