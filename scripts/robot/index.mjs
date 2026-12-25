@@ -11,7 +11,8 @@
 // Exit code: 0 all good, 1 something failed, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
 import { TEAM, breather, checkPortal, cleanup, db, giveBack, make, newRun, open, problem, scrub, settle, sql, takeTurn, track } from './lib.mjs'
-import { closeRun, crashLines, merge, report } from './report.mjs'
+import { closeNight } from './list.mjs'
+import { crashLines, merge, report } from './report.mjs'
 import { walk } from './walk.mjs'
 import { jobs } from './jobs/index.mjs'
 
@@ -114,7 +115,7 @@ try {
       if (n) failed = true
       const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ')}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : 'Nothing broke'}. ${minutes} minutes.`
       log(said)
-      if (opt.night && !opt.dry) closeRun(broke ? `${said} The robot itself broke part way, so this wasn't everything.` : said, { bad: full && !broke ? new Set(merge(problems).map(p => p.key)) : null })
+      if (opt.night && !opt.dry) closeNight(broke ? `${said} The robot itself broke part way, so this wasn't everything.` : said, full && !broke ? new Set(problems.map(p => p.key)) : null)
     }
   }
 } catch (e) { if (!stopping) itself(e) }

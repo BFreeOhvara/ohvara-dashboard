@@ -74,7 +74,7 @@ export async function make(run, kind, { as = kind, account = true } = {}) {
   const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true, app_metadata: { role: ROLE[kind], robot: run.id }, user_metadata: { full_name: name }, ...(kind === 'recruit' && { role: 'recruit' }) })
   if (error) throw new Error(`account ${kind}: ${scrub(error.message)}`)
   who.id = data.user.id
-  run.people.push({ id: who.id, as })
+  run.people.push({ id: who.id, as, kind })
   // An account marked is_test sees sample pages, so agents and leaders are is_demo only: they see the real ones.
   const now = new Date().toISOString(), test = kind === 'va' || kind === 'recruit'
   await must(db.from('profiles').update({ full_name: name, is_demo: true, is_test: test, timezone: 'America/Chicago', timezone_confirmed_at: now, terms_accepted_at: now }).eq('id', who.id), 'flags')
