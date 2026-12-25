@@ -7,6 +7,7 @@ import { Select } from './Select'
 import { dayDate } from '../lib/tracker1223.js'
 import { firstName, pathView } from '../lib/path1234.js'
 import { missingFor, notInYet, planRules, quietDays } from '../lib/plan1246.js'
+import { BeforeCard, GroupMessage, NewFile } from './RecruitParts1246'
 import { paths } from './paths'
 import './recruit1246.css'
 
@@ -70,7 +71,10 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
       {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
       <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
         onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tap Email it again.`); return true }} />
+      {missing.every(m => m.key === 'upline') && <GroupMessage key={p.states?.join()} p={p} />}
+      <BeforeCard b={p.before} first={f} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
+      {api.addFile && <NewFile busy={busy} onAdd={(kind, file) => run(() => api.addFile(p.id, kind, file), `Added to ${f}’s files`)} />}
     </section>
   )
 }

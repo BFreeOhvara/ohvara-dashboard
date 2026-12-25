@@ -58,7 +58,7 @@ export function TheirFiles({ p, me, api, run, busy }) {
   const rows = eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
   if (!p.files?.length && !p.agreed_at) return null
   return <div className="c34" data-their-files>
-    {p.files?.length > 0 && <ul className="c34-copy" data-path-files>{p.files.map(f => <li key={f.id}><span><b>{f.kind}</b><small>Added {dayDate(f.at)}</small></span>
+    {p.files?.length > 0 && <ul className="c34-copy" data-path-files>{p.files.map(f => <li key={f.id}><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>
       <button type="button" disabled={busy} onClick={() => openFile(f)} aria-label={`Download ${first}’s ${f.kind}`}><Download size={16} aria-hidden="true" /></button></li>)}</ul>}
     {p.info && p.agreed_at && <>
       <button type="button" className="t23-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-copy-info>Fill out the Eterna invite<ChevronDown size={14} aria-hidden="true" /></button>

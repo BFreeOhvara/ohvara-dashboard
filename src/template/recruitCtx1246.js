@@ -24,15 +24,20 @@ export const GROUPS = [
   { key: 'live', label: 'Where you live', ask: 'Where do you live?', sub: 'Your state decides your test and your license', f: [['street', 'Street address', 'street-address'], ['city', 'City', 'address-level2'], ['state', 'State'], ['zip', 'ZIP code', 'postal-code']] },
   { key: 'reach', label: 'How to reach you', ask: 'How do we reach you?', sub: 'Use a new email just for insurance', f: [['phone', 'Cell phone', 'tel'], ['email', 'Insurance email', 'email']] },
   { key: 'work', label: 'Your license', ask: 'About your license', sub: 'Leave these blank until you have them', f: [['npn', 'NPN'], ['past', 'Past carriers'], ['start', 'When you can start']], later: true },
+  { key: 'before', label: 'Your last agency', ask: 'Were you with another agency?', licensed: true },
   { key: 'share', label: 'Who can see this', ask: 'Who can see this?' },
   { key: 'files', label: 'Your files', ask: 'Your files', sub: 'Certificates and receipts, in one place' },
   { key: 'remind', label: 'Reminders', ask: 'Reminders' },
 ]
+// Their last agency is only asked of someone who already has a license, and then it replaces the "Past carriers" line.
+const LICENSED = GROUPS.map(g => (g.key === 'work' ? { ...g, f: g.f.filter(([k]) => k !== 'past') } : g)), LEARNING = GROUPS.filter(g => !g.licensed)
+export const groupsOf = me => (me.path === 'licensed' ? LICENSED : LEARNING)
 export const groupWord = (g, me) => {
+  if (g.key === 'before') return !me.before ? 'Not answered yet' : me.before.covered ? 'Answered, not shared yet' : me.before.had ? me.before.agency : 'No other agency'
   if (g.key === 'share') return me.agreed_at ? `Shared ${dayDate(me.agreed_at)}` : 'Not shared yet'
   if (g.key === 'files') return me.files.length ? `${me.files.length} ${me.files.length === 1 ? 'file' : 'files'}` : 'Nothing added yet'
   if (g.key === 'remind') return me.reminders === false ? 'Off' : 'On'
   const have = g.f.filter(([k]) => has(me, k)).length
   return have === g.f.length ? (me.covered || []).some(k => g.f.some(([x]) => x === k)) ? 'Filled in, not shared yet' : g.f.slice(0, 2).map(([k]) => me.info[k]).join(g.key === 'name' ? ' ' : ', ') : g.later && !have ? 'When you have it' : have ? `${g.f.length - have} to go` : 'Not filled in yet'
 }
-export const groupDone = (g, me) => (g.f ? g.f.every(([k]) => has(me, k)) : g.key === 'share' ? !!me.agreed_at : g.key === 'files' ? me.files.length > 0 : true)
+export const groupDone = (g, me) => (g.f ? g.f.every(([k]) => has(me, k)) : g.key === 'before' ? !!me.before : g.key === 'share' ? !!me.agreed_at : g.key === 'files' ? me.files.length > 0 : true)

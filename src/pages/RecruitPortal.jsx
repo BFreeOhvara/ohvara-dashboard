@@ -24,7 +24,7 @@ import { LogoWait } from '../components/shared/Loader'
 import { Field, NoteProvider, useNote } from '../template/kit'
 import { usePhone } from '../template/m/phone'
 import { Ctx, TABS, portalOf } from '../template/recruitCtx1246'
-import { Sheet } from '../template/RecruitParts1246'
+import { DeleteMe, Sheet } from '../template/RecruitParts1246'
 import Recruit, { Gate, Hello, YoureIn } from '../template/Recruit1246'
 import MRecruit from '../template/m/MRecruit1246'
 
@@ -58,7 +58,7 @@ function OldPath({ name }) {
 
 function Portal({ api: api0, id = null, by = null }) {
   const { tab: t0, at = null } = useParams(), nav = useNavigate(), note = useNote(), phone = usePhone(), { signOut } = useAuth()
-  const [api] = useState(api0), [got, setGot] = useState(null), [helping, setHelping] = useState(false), [pass, setPass] = useState(false)
+  const [api] = useState(api0), [got, setGot] = useState(null), [helping, setHelping] = useState(false), [pass, setPass] = useState(false), [del, setDel] = useState(false)
   const tab = TABS.some(([k]) => k === t0) ? t0 : 'today'
   const line = useRef(Promise.resolve()) // one save at a time, in the order they were tapped
   const base = id ? `/recruits/${id}` : '/recruit'
@@ -91,14 +91,17 @@ function Portal({ api: api0, id = null, by = null }) {
       say: async (said, n) => { if (await save({ said, ...(said === 'finished' && n ? { chapters: n } : null) }) && said === 'stuck') setHelping(true) },
       addFile: api.addFile && ((kind, f) => todo(() => api.addFile(kind, f), 'File added')),
       openFile: async f => { try { window.location.assign(await api.openFile(f.id)) } catch (e) { note.bad(e.message) } },
-      signOut: async () => { await signOut(); nav('/recruit') }, addPassword: api.password && (() => setPass(true)) }
+      signOut: async () => { await signOut(); nav('/recruit') }, addPassword: api.password && (() => setPass(true)), deleteMe: api.deleteMe && (() => setDel(true)) }
   }, [d, by, id, base, api, nav, note, lost, signOut])
 
+  // Gone: the sign-in page says "Your account was deleted" once, like for every other account.
+  const goodbye = async word => { await api.deleteMe(word); try { sessionStorage.setItem('ohvara-deleted', '1') } catch { /* private mode */ } await signOut().catch(() => {}); nav('/login', { replace: true }) }
+  const bye = api.deleteMe && <DeleteMe open={del} onClose={() => setDel(false)} team={d?.me.team} leader={d?.me.leader} onDelete={goodbye} />
   if (got?.err) return <Gate kind="err" title="We couldn’t open this page" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); load() }}>Try again</button></Gate>
   if (!d) return <LogoWait size="page" onRetry={() => load()} />
-  if (d.me.out) return <Gate kind="closed" title="This portal is closed" text="If you want to come back, message your leader." />
+  if (d.me.out) return <Gate kind="closed" title="This portal is closed" text="If you want to come back, message your leader.">{bye && <><button type="button" className="r46-soft" onClick={() => setDel(true)} data-delete-account>Delete my account</button>{bye}</>}</Gate>
   return <Ctx.Provider value={{ ...c, tab, at, helping, setHelping }}>{d.me.hello && !by ? <Hello /> : phone ? <MRecruit /> : <Recruit />}
-    {api.password && <Password open={pass} onClose={() => setPass(false)} save={api.password} />}</Ctx.Provider>
+    {api.password && <Password open={pass} onClose={() => setPass(false)} save={api.password} />}{bye}</Ctx.Provider>
 }
 function Password({ open, onClose, save }) {
   const note = useNote(), [v, setV] = useState(''), [busy, setBusy] = useState(false)
