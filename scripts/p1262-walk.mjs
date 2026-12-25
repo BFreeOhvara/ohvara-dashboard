@@ -1,6 +1,6 @@
 // P1262 — on the test copy, signed in as made-up people: a leader, an agency owner and an agent open Add, on a computer and a phone,
 // light and dark; and every Eterna word goes through the real door and is read on the agent's and the leader's screens.
-// npm run copy -- functions eterna-door athena team-ai ; npm run copy -- portal ; node scripts/p1262-walk.mjs <pictures folder>
+// npm run copy -- functions eterna-door athena team-ai ; npm run copy -- portal ; node scripts/p1262-walk.mjs <pictures folder> [leader-390-light,... only these]
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
@@ -8,7 +8,7 @@ import { chromium } from 'playwright'
 import { createClient } from '@supabase/supabase-js'
 import { change, keys, onlyOnCopy, q } from './copy/db.mjs'
 import { signIn } from './copy/load.mjs'
-const OUT = process.argv[2] || 'qa/p1262', PORT = 5262, base = `http://localhost:${PORT}`, MAPLE = 'c0c0c0c0-0000-4000-8000-0000000000a1', OAK = 'c0c0c0c0-1262-4000-8000-0000000000a1'
+const OUT = process.argv[2] || 'qa/p1262', ONLY = process.argv[3]?.split(','), PORT = 5262, base = `http://localhost:${PORT}`, MAPLE = 'c0c0c0c0-0000-4000-8000-0000000000a1', OAK = 'c0c0c0c0-1262-4000-8000-0000000000a1'
 mkdirSync(OUT, { recursive: true })
 const k = await keys(); onlyOnCopy('This walk', k.url, k.service)
 let n = 0, bad = 0
@@ -40,7 +40,10 @@ ok('EFF PAID clears a lapse', (await change(`select cls, closed_on is not null a
 const DIST = 'dist-copy', TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 createServer((a, s) => { let f = join(DIST, new URL(a.url, base).pathname); if (!extname(f) || !existsSync(f)) f = join(DIST, 'index.html'); s.writeHead(200, { 'Content-Type': TYPE[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(PORT)
 const b = await chromium.launch(), ref = new URL(k.url).hostname.split('.')[0]
+const quick = async () => { for (let i = 0; i < 12; i++) { const t = Date.now(); await rpc(S.leader, 'my_team').catch(() => {}); if (Date.now() - t < 1200) return; await new Promise(r => setTimeout(r, 3000)) } }
 async function walk(who, W, theme) {
+  if (ONLY && !ONLY.includes(`${who}-${W}-${theme}`)) return
+  await quick()
   const phone = W < 768, at = `${who}-${W}-${theme}`, c = await b.newContext({ viewport: { width: W, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, colorScheme: theme, permissions: ['clipboard-read', 'clipboard-write'] })
   await c.addInitScript(([r, s, t]) => { localStorage.setItem(`sb-${r}-auth-token`, s); localStorage.setItem('theme', t); localStorage.setItem('ohvara-theme', t) }, [ref, JSON.stringify(S[who]), theme])
   const p = await c.newPage(), errs = []; p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(e.message))
@@ -75,5 +78,6 @@ async function walk(who, W, theme) {
   } catch (e) { ok(`${at} got to the end`, false, e.message); await p.screenshot({ path: `${OUT}/stuck-${at}.png` }) }
   ok(`${at} no errors`, !errs.length, errs); await c.close()
 }
-try { for (const W of [1440, 390]) for (const theme of ['light', 'dark']) await Promise.all(['leader', 'owner', 'agent'].map(w => walk(w, W, theme))) } finally { await b.close(); await clean() }
+// one at a time: others use the copy too
+try { for (const W of [1440, 390]) for (const theme of ['light', 'dark']) for (const w of ['leader', 'owner', 'agent']) await walk(w, W, theme) } finally { await b.close(); await clean() }
 console.log(`${n - bad}/${n}`); process.exit(bad ? 1 : 0)
