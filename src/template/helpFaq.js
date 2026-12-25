@@ -82,7 +82,7 @@ export const HELP = [
     a: 'They do. We ask each person one thing a day, and you get one message a day, only when there’s something new. Anyone who stops answering turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore.' },
   { id: 'add', group: 'team', when: c => c.leader, q: 'How do I add someone to my team?', words: 'add invite agent person recruit sign up link qr code join email text by hand',
     a: c => say('On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.',
-      c.house ? 'My sign-up link is for people you’ve met: they fill in one short form and show under Getting licensed. Add by hand is for typing them in yourself.' : 'Anyone who signs up from your Sign-up link is on your team right away.') },
+      c.house ? 'My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for agents ready for their own account. Add by hand is for typing them in yourself.' : 'Anyone who signs up from your Sign-up link is on your team right away.') },
   { id: 'listen', group: 'team', when: c => c.leader, q: 'How do I listen in on a call?', words: 'listen whisper join coach coaching live call barge monitor',
     a: 'On the Team page, tap the gear. Calls happening now show there with Listen, Whisper and Join. Listen joins you muted, and your agent sees that you’re listening.' },
   { id: 'post', group: 'team', when: c => c.leader && c.news, q: 'How do I post an announcement or start a contest?', words: 'announcement announcements contest contests post news prize competition most sales most ap picture everyone tell the team',

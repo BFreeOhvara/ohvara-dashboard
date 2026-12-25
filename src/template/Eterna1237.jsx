@@ -56,7 +56,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           <div className="e37-acts">
             {sure === 'key' ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={newKey}>Yes, new key</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(null)}>Keep this one</button></>
               : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => (d.key ? setSure('key') : newKey())} data-eterna-newkey><KeyRound size={15} aria-hidden="true" />{d.key ? 'Make a new key' : 'Make a key'}</button>}
-            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(undefined, { policies: !!d.saving }), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
+            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(undefined, { policies: !!d.saving, documents: !!d.documents }), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
           </div>
           {sure === 'key' && <p className="t23-src">The old key stops working right away.</p>}
         </section>

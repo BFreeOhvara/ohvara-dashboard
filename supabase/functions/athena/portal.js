@@ -8019,7 +8019,7 @@ const HELP = [
 		when: (c) => c.leader,
 		q: "How do I add someone to my team?",
 		words: "add invite agent person recruit sign up link qr code join email text by hand",
-		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.", c.house ? "My sign-up link is for people you’ve met: they fill in one short form and show under Getting licensed. Add by hand is for typing them in yourself." : "Anyone who signs up from your Sign-up link is on your team right away.")
+		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.", c.house ? "My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for agents ready for their own account. Add by hand is for typing them in yourself." : "Anyone who signs up from your Sign-up link is on your team right away.")
 	},
 	{
 		id: "listen",

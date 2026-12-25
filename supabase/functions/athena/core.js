@@ -8,6 +8,7 @@ import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES } from './tools.js'
 import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
+import { handbookRules, noHandbook, saidMissing, onBook, BOOK, HANDBOOK_MODEL } from './handbook.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
 import { trackerOwn } from '../_shared/own1245.js'
@@ -60,7 +61,7 @@ HOW OHVARA WORKS
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
 ${faqFor(f).map(([q, a]) => `- ${q} ${a}`).join('\n')}
-${f.ideas ? ideaRules : ''}${team}`
+${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team) : ''}${team}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.
 export function trackerText(t, cfg, now, tz) {
@@ -81,7 +82,7 @@ export function contextText(desk) {
   const due = people.filter(p => p.needs); const follow = people.filter(p => p.key === 'follow' && !isOut(p) && p.L.followAt && p.L.followAt.slice(0, 10) <= day)
   const about = opted(desk).filter(p => named(desk).includes(p) || desk.page?.ref === p.ref)
   const cal = calendarOf(desk, day, next); const page = desk.page?.ref && people.find(p => p.ref === desk.page.ref)
-  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}${c.lines ? ` ${q(c.lines.join(' '))}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`)
+  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, desk.f.handbook ? 1200 : 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}${c.lines ? ` ${q(c.lines.join(' '))}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`.replace(' [book]', ''))
   return [
     `${calendar(now, f.tz)}\nYou're talking to ${plain(f.name, 80)}${f.team ? `, a Team Leader of ${plain(f.team.name, 80)}` : f.on_team ? ', an agent on a team' : ''}. They have: ${[f.products?.leads && 'Fresh leads', f.products?.servicing && 'Servicing'].filter(Boolean).join(', ') || 'no Fresh leads or Servicing'}.`,
     `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)}). "They", "them", "he", "she" or no name in the message means ${page.name}, unless the chat was just about somebody else` : plain(desk.page?.label, 80) || 'unknown'}`,
@@ -102,7 +103,10 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
   const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
   // A leader's own team's ideas, or null: not on for them. Never in the way of everything else she does.
-  const [T, ideas] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker').then(t => trackerOwn(t, now)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null])
+  const [T, ideas, handbook, talk] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker').then(t => trackerOwn(t, now)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null,
+    // P1229: their team's handbook and a longer memory of this chat, or null. The database decides who has one.
+    f.on_team || f.team ? db.rpc('handbook_mine').catch(e => { log?.('[athena] handbook', e?.raw || e?.message); return null }) : null, (f.on_team || f.team) && msg && !tapping ? db.rpc('handbook_talk', { p_msg: msg }).catch(() => null) : null])
+  f.handbook = handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
   const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
@@ -138,16 +142,17 @@ export function heShe(desk, words, used = []) {
     .replace(/\b(they(?:[’']re| are| were)\b[^.!?,;]{0,40}?(?: and |, ))(is|was|has|wants|needs)\b/gi, (m, a, v) => a + { is: 'are', was: 'were', has: 'have', wants: 'want', needs: 'need' }[v.toLowerCase()])
     .replace(/\b(is|was) they\b/g, (m, v) => `${v === 'is' ? 'are' : 'were'} they`)
 }
-const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
-export async function converse(desk, system, call, { model = MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
+// An agency's own form or program can have "inbound" in its name (P1229); everywhere else it's a lead.
+const tidy = (s, keep = false) => { const t = String(s || '').replace(/\*\*|__|^#+ /gm, ''); return (keep ? t : t.replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead'))).trim().slice(0, 1500) }
+export async function converse(desk, system, call, { model = MODEL, better = HANDBOOK_MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
   const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: `${plain(desk.f.name, 80) || 'They'} just typed this to you. Answer it:\n${desk.text}` }] }]
   const tools = sent(desk.f)
   let usage = NO_USAGE; let words = ''; let failed = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
   for (let n = 0; n < rounds; n++) {
-    let r
+    let r; if (better && onBook(desk)) model = better   // P1229: a talk about the agency
     try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? `${BROKE}, so I stopped part way. What’s shown here is all that happened.` : TROUBLE; break }
-    usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage))
-    const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
+    usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage), model)
+    const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'), !!desk.looked)
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
     if (said || checked) words = said
     const todo = (r.content || []).filter(c => c.type === 'tool_use'); if (r.stop_reason === 'max_tokens') { if (todo.length || !words) words = 'That was too much at once, so I stopped. Ask me for one part of it.'; break }
@@ -178,16 +183,17 @@ async function sayIt(body, c) {
   const s = await db.rpc('athena_say', { p_text: text })   // on, under the cap, not a runaway day
   let desk; let r = { text: TROUBLE, failed: true }; let why = null
   // Each answer's cost is written down as it comes, so nothing that goes wrong later can lose it.
-  const bill = u => (micros(u) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model: MODEL, tokens: u, micros: micros(u) } } }) : null)
+  const bill = (u, model = MODEL) => (micros(u, model) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model, tokens: u, micros: micros(u, model) } } }) : null)
   try {
     desk = await deskOf({ me, db, admin, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
     const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz) : ''
     r = await converse(desk, systemText(desk.f, team), call, { bill })
+    if (!r.failed) await saidMissing(desk, r.text)
     if (r.failed) { why = r.failed; log('[athena] say', why.raw || why.message) }
   } catch (e) { why = e; log('[athena] say setup', e?.raw || e?.message) }
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
-  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? cardsOf(desk) : []} })
+  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? [...cardsOf(desk), ...(desk.looked && !r.failed ? [BOOK] : [])] : []} })
   if (r.failed) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
 }

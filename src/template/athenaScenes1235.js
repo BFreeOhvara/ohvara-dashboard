@@ -23,17 +23,20 @@ const SCENES = {
   talk: [], todos: [], settings: [], capped: [you('who’s next'), her('Denise Carter, hot since this morning.')],
 }
 Object.assign(SCENES, scenes38({ you, her, show, done, go }))   // P1238: ideas
+// P1229: her team's agency (made up), a leader's correction, and the thumb under each answer
+SCENES['h-talk'] = [you('what do i need to get an office'), her('You mean an office Harborline helps pay for. You need 8 agents and a signed lease, and they pay half the rent. You have 5 agents selling right now, so it’s people first. Who’s closest to being ready?'), you('that changed, its 6 agents now'), her('Check it and tap Save it.', show('Change: Opening a paid office', [['Now', 'You need 8 agents and a signed lease.'], ['New', 'You need 6 agents and a signed lease.']], 'Save it', { then: 'Saved. That’s what I’ll say from now on.' }))]
 const TODOS = [{ id: 't1', text: 'Send Walter the claim form', due: '2026-11-03' }, { id: 't2', text: 'Ask Robert for the policy number', due: '2026-11-04T15:00', remind: true }, { id: 't3', text: 'Call Americo about Gloria', done: true }]
 let kept = null // stays while they move between pages, until a reload
 export const sceneName = () => { try { const k = new URLSearchParams(window.location.search).get('a1235'); if (Object.hasOwn(SCENES, k)) kept = k } catch { /* no window */ } return kept }
 const made = {}
 export const sceneApi = k => (made[k] ||= (() => {
-  const messages = SCENES[k].map((m, i) => ({ ...m, id: `m${i}`, at: `2026-11-02T20:0${i}:00Z` })); const todos = TODOS.map(t => ({ ...t })); const ideas = TEAM_IDEAS.map(i => ({ ...i }))
+  const messages = SCENES[k].map((m, i) => ({ ...m, id: `m${i}`, at: `2026-11-02T20:0${i}:00Z` })); const todos = TODOS.map(t => ({ ...t })); const ideas = TEAM_IDEAS.map(i => ({ ...i })); const thumbs = new Set()
   const actions = Object.fromEntries(messages.flatMap(m => m.cards).filter(c => c.action_id).map(c => [c.action_id, { status: c.was || (c.type === 'done' ? 'done' : 'waiting'), undo: c.type === 'done' || c.was === 'done' }]))
   const add = m => messages.push({ ...m, id: `m${messages.length}`, at: new Date().toISOString() }); const ok = async () => ({ ok: true })
   return {
     scene: { view: { todos: 'todos', settings: 'settings', 'i-list': 'ideas' }[k] || 'chat', talk: k === 'talk', open: k !== 'closed' && k !== 'i-bell', lines: [{ you: true, text: 'What’s my day look like?' }, { you: false, text: 'Two calls left. Gloria Santos at three thirty, then Robert Chen at four thirty.' }] },
-    home: async () => ({ on: true, tz: 'America/Chicago', voice_ok: true, voice_on: true, capped: k === 'capped', messages: [...messages], actions: { ...actions }, todos: [...todos], ideas: k.startsWith('i-') ? ideas.map(i => ({ ...i })) : undefined }),
+    home: async () => ({ on: true, tz: 'America/Chicago', voice_ok: true, voice_on: true, capped: k === 'capped', messages: [...messages], actions: { ...actions }, todos: [...todos], ideas: k.startsWith('i-') ? ideas.map(i => ({ ...i })) : undefined, thumbs: k.startsWith('h-') ? [...thumbs] : undefined }),
+    thumb: async (id, on) => { if (on) thumbs.add(id); else thumbs.delete(id) },
     say: async text => { await new Promise(r => setTimeout(r, 900)); add(you(text)); add(her('This is the sample portal, so I can’t look anything up here.')); return { ok: true } },
     tap: async (id, yes) => { actions[id] = { status: yes ? 'done' : 'no', undo: false }; const c = messages.flatMap(m => m.cards).find(x => x.action_id === id); if (yes && c?.then) add(her(c.then)); return { ok: true } }, undo: async id => { actions[id] = { status: 'undone' }; return { ok: true } },
     todoAdd: async text => { todos.unshift({ id: `t${todos.length + 1}`, text }) }, todoDone: async (id, on) => { todos.find(t => t.id === id).done = on }, todoDrop: async id => { todos.splice(todos.findIndex(t => t.id === id), 1) },

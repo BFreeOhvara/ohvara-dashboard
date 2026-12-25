@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, CloudDownload, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { BookOpen, ChevronRight, CloudDownload, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
 import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
@@ -23,6 +23,7 @@ import { Rules, Training } from './Tracker1223'
 import Person from './Person1244'
 import { Part } from './Part1234'
 import { EternaAsk, EternaDrawer } from './Eterna1237'
+import { HandbookAsk, HandbookDrawer } from './Handbook1229'
 import { isStale, whenWord } from '../lib/door1237.js'
 import { TeamSaving } from './Saving1240'
 import { addItems, useRun } from './addMenu1244'
@@ -115,6 +116,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
+      {steps && !admin && <HandbookAsk api={tr.api?.book} />}
       {steps && !admin && <TeamSaving />}
       <div className="fx-tile t30t-card">
         {(steps || admin) && <div className="t30t-top">
@@ -250,9 +252,9 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
   const d = tr.data
   const close = () => setSheet(null)
   const rules = withRules(d?.rules)
-  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} /> : null
+  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For agents ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
   return <>
-    {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join && <div className="t44-join">{join}</div>}</LeaderLinkSheet>
+    {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join}</LeaderLinkSheet>
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
     {d && <>
       <AddPerson open={sheet === 'add'} busy={busy} onClose={close} portal={!!(d.paths && tr.api?.portal)} onAdd={async (v, mail) => {
@@ -271,9 +273,10 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
 }
 
 // The gear's rows for a team whose people have steps.
-export const GearRows = ({ onPick, eterna = false }) => (
+export const GearRows = ({ onPick, eterna = false, book = false }) => (
   <ul className="t44-gear">
     {eterna && <li><button type="button" onClick={() => onPick('eterna')} data-gear="eterna"><CloudDownload size={19} aria-hidden="true" /><span className="tp-grow"><b>Eterna updates</b><small>The bot that keeps this list current</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
+    {book && <li><button type="button" onClick={() => onPick('book')} data-gear="book"><BookOpen size={19} aria-hidden="true" /><span className="tp-grow"><b>What Athena knows</b><small>Her answers about the team’s agency</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
     <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
   </ul>
@@ -281,12 +284,13 @@ export const GearRows = ({ onPick, eterna = false }) => (
 
 // Admin › Agents › Steps: the same list for our own team, and the only place a file is brought in.
 export function AdminAgents({ tr, phone = false }) {
-  const loc = useLocation(), nav = useNavigate(), asked = new URLSearchParams(loc.search).get('eterna') === '1' // the bell opens it
-  const [pick, setSheet] = useState(null), sheet = pick || (asked && tr.api?.door ? 'eterna' : null)
-  const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete('eterna'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
+  const loc = useLocation(), nav = useNavigate(), q0 = new URLSearchParams(loc.search), asked = ['eterna', 'handbook'].find(k => q0.get(k) === '1') // the bell opens it
+  const [pick, setSheet] = useState(null), sheet = pick || (asked === 'eterna' && tr.api?.door ? 'eterna' : asked === 'handbook' && tr.api?.book ? 'book' : null)
+  const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete(asked); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   return <>
     <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
-    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} /></Drawer>
+    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} book={!!tr.api?.book} /></Drawer>
+    {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} />}
     {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
     <AgentSheets sheet={sheet} setSheet={setSheet} tr={tr} real={tr.real} admin />
   </>

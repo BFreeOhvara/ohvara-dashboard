@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-copy
 *.local
 .env
 .env.local
@@ -18,6 +19,7 @@ dist-ssr
 .env.*
 !.env.example
 supabase/.temp/
+scripts/copy/supabase/.temp/
 
 # Editor directories and files
 .vscode/*

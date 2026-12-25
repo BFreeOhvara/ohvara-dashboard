@@ -1,0 +1,38 @@
+# P1259: the test copy's own settings. Same as live's (supabase config pull), except where it could reach someone:
+# sign-in emails and codes go to copy.caught, Google and Apple are off (they need live's keys), and so is the "are you a person" box.
+# Sent to the copy only, by scripts/copy. Live never reads this file.
+project_id = "ohvara-test-copy"
+
+[api]
+schemas = ["public", "graphql_public", "copy"]
+
+[auth]
+site_url = "https://portal.ohvara.com"
+additional_redirect_urls = ["https://portal.ohvara.com/**", "ohvara://auth", "https://portal.ohvara.com/login", "https://ohvara-dashboard.vercel.app/login"]
+minimum_password_length = 8
+
+[auth.captcha]
+enabled = false
+
+[auth.email]
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[auth.sms]
+enable_confirmations = true
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.hook.send_email]
+enabled = true
+uri = "pg-functions://postgres/copy/hold_email"
+
+[auth.hook.send_sms]
+enabled = true
+uri = "pg-functions://postgres/copy/hold_text"
+
+[storage.vector]
+enabled = false

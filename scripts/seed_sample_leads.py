@@ -42,7 +42,12 @@ def _load_env_local():
 
 
 _load_env_local()
-URL = os.environ.get("SUPABASE_URL", "https://jjextitmbptoaolacocs.supabase.co")
+URL = os.environ.get("SUPABASE_URL", "https://vypxkgwhhhsfdyehubnm.supabase.co")
+# P1259: made-up rows go on the test copy, never on live. This looks at the address itself, so there is no setting to forget.
+import sys
+import urllib.parse
+if urllib.parse.urlparse(URL).hostname != "vypxkgwhhhsfdyehubnm.supabase.co":
+    sys.exit("Making sample leads only runs on the test copy. This one points somewhere else, so nothing ran.")
 SENTINEL = "[sample-pool]"  # tag in notes so the pool is identifiable/removable
 
 SERVICE = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")

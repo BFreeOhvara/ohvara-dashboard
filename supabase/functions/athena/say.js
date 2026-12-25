@@ -2,7 +2,7 @@
 //   1. someone who opted out: she says so and offers the next lead to call, never another way to reach them;
 //   2. every number comes from the data she was given; 3. no button is named unless it's on a card she just showed;
 //   4. no question when only one person fits. A miss gets one more try; what is still wrong after that never goes out.
-import { named, opted, nextUp, norm } from './desk.js'
+import { named, opted, nextUp, norm, nums } from './desk.js'
 import { PAGES } from './tools.js'
 
 const ANOTHER = /\b(an?other|different|some other|any other) (way|number|phone|channel|method|email|route|line|address)\b|\bin person\b|\bstop by\b|\bdrop by\b|\bknock\b|\bsocial media\b|\bfacebook\b|\blinkedin\b|\binstagram\b|\bwhatsapp\b|\bvoicemail\b|\bpostcard\b|\ba letter\b|\b(reach|contact|call|text|email|message|write)(ing)? (to )?(out to )?(him|her|them|\w+)( \w+)? (yourself|directly|personally|instead|from your own)\b|\bsupport (can|could|may|might|will|usually)\b|\bask (ohvara )?support\b|\b(opt|sign)(s|ed)? back in\b/i
@@ -14,7 +14,6 @@ const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`
 const nextWords = desk => { const x = nextUp(desk)[0]; return x ? ` Next to call: ${x.name}, ${x.why}.` : '' }
 export const outWords = (desk, people) => `${people.length ? list(people.map(p => p.name)) : 'They'} asked not to be contacted, so I can’t help with that.${nextWords(desk)}`
 
-const nums = s => [...String(s).replace(/\d{1,2}:\d{2}/g, ' ').matchAll(/(\$ ?)?(\d[\d,]*(?:\.\d+)?)(\s?%|\s?(?:percent|k)\b)?/gi)].map(m => ({ v: String(Number(m[2].replace(/,/g, ''))), money: !!(m[1] || m[3]), at: m[0].trim() }))
 // Numbers in her words that nothing she was given says.
 const times = s => [...String(s).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map(m => `${Number(m[1]) % 12 || 12}:${m[2]}`)
 export const madeUp = (words, sources) => {
@@ -24,7 +23,8 @@ export const madeUp = (words, sources) => {
 // "Tap Delete" when no card on the screen has it. The help answers may name the buttons they are about.
 export function badButtons(words, system) {
   const help = system.toLowerCase(); const out = []
-  for (const m of words.matchAll(/\b(?:tap|click|press|hit)(?:ping|ing)?\s+(?:on\s+)?(?:the\s+)?["“]?([^.,;:!?”"]*?)["”]?(?=\s+(?:button|on|in|to|and|or|when|if|at|there)\b|[.,;:!?”"]|$)/gi)) { const k = m[1].trim().toLowerCase(); if (!k || !help.includes(`tap ${k}`)) out.push(m[0].trim()) }
+  for (const m of words.matchAll(/\b(?:tap|click|press|hit)(?:ping|ing)?\s+(?:on\s+)?(?:the\s+)?["“]?([^.,;:!?”"]*?)["”]?(?=\s+(?:button|on|in|to|and|or|when|if|at|there)\b|[.,;:!?”"]|$)/gi)) { const k = m[1].trim().toLowerCase(); if (/^hit/i.test(m[0]) && /\d|\b(numbers?|targets?|goals?|limits?|cap|standards?|minimum|levels?|month|it|them|they|you)\b/.test(k)) continue   // “hit the target” is no button
+    if (!k || !help.includes(`tap ${k}`)) out.push(m[0].trim()) }
   if (/\bbuttons?\b/i.test(words)) out.push('button')
   return out
 }
@@ -38,20 +38,20 @@ const LISTED = /\b(it|that|this|idea|them)(['’]s| is| are)? (now )?(on|added t
 const PASSED = /\b(passed|sent|forwarded|submitted) (it|that|this|them|your idea) (on|along|over|in|to)\b/i
 // "Your mock call idea is on the list" is fine when there is one: two of its own words are in the chat.
 const onIt = (desk, words) => { const t = new Set(norm(`${desk.text} ${words}`).split(' ')); return desk.ideas.some(i => { const k = [...new Set(norm(i.title).split(' '))].filter(w => w.length > 3); return k.length && k.filter(w => t.has(w)).length >= Math.min(2, k.length) }) }
-const unlisted = (desk, words) => !!desk.ideas && !desk.cards.some(c => c.type === 'done') && (PASSED.test(words) || (LISTED.test(words) && (desk.cards.some(c => c.type === 'show') || !onIt(desk, words))))
+const unlisted = (desk, words) => !!desk.ideas && !desk.missed && !desk.cards.some(c => c.type === 'done') && (PASSED.test(words) || (LISTED.test(words) && (desk.cards.some(c => c.type === 'show') || !onIt(desk, words))))
 // Everything wrong with an answer, as words back to her. [] = it can go out.
 export function wrong(desk, words, { system, context, used, first }) {
   const bad = []; const showing = desk.cards.some(c => c.type === 'show' || c.type === 'which')
   const out = outOf(desk, words)
   if (out && ANOTHER.test(words)) bad.push(['out', 'Someone here asked not to be contacted. Don’t suggest any other way or person to reach them. Say they asked not to be contacted, then the next lead to call.'])
-  const m = desk.badNumbers = madeUp(words, [context, system, desk.text, ...used.map(u => JSON.stringify(u.out)), ...desk.cards.map(c => JSON.stringify([c.title, c.words, c.rows, c.what]))])
+  const m = desk.badNumbers = madeUp(words, [context, system, desk.text, ...used.map(u => JSON.stringify(u.out)), ...(desk.facts || []), ...desk.cards.map(c => JSON.stringify([c.title, c.words, c.rows, c.what]))])
   if (m.length) bad.push(['number', `Nothing you were given says ${m.map(x => x.at).join(', ')}. Use a number only as the data gives it, with what it is, or say you don’t have it.`])
   if (!showing) { const b = badButtons(words, system); if (b.length) bad.push(['button', `You named a button (${b.join(', ')}). You can’t see what buttons a page has. Open the page with open_page if it helps, and don’t name or mention a button.`]) }
   if (!desk.cards.length && !desk.open && !desk.goes.size && !desk.theme && CLAIM.test(words)) bad.push(['claim', 'You said you opened or did something, but you used no tool, so nothing happened. Use the tool now, or say it isn’t done.'])
   if (desk.cards.some(c => c.type === 'show' && !c.local) && /\b(is|are) (now )?(set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b(?! (aside|up))|\bi(['’]ve| have) (set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b/i.test(words)) bad.push(['waiting', 'That card is still waiting for their tap, so nothing has happened yet. Don’t say it is booked, set, marked or done. Say to check the card and tap it.'])
   if (unlisted(desk, words)) bad.push(['listed', 'Nothing is on the list until they tap That’s it on a card. Use idea_save if you haven’t, and say only “Here’s what I have.”'])
   const not = denied(desk, words); if (not.length) bad.push(['there', `${not.map(p => p.name).join(', ')} is on their list. Do what they asked for that person too, with the tool.`])
-  if (first && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words) && !/\b(can|won)['’]?t\b|\bcannot\b/i.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now, for exactly what they asked and nobody else: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
+  if (first && !desk.looked && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words) && !/\b(can|won)['’]?t\b|\bcannot\b/i.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now, for exactly what they asked and nobody else: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
   return bad
 }
 // Is this chat about someone who opted out?
