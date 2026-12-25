@@ -14,7 +14,8 @@ async function rpc(db, fn, args) {
 }
 export const athenaApi = db => ({
   // P1238: a Team Leader's ideas come beside the chat; none (not on for them, or it didn't load) = no light bulb
-  home: async () => { const [ideas, h] = await Promise.all([rpc(db, 'ideas_mine').catch(() => null), rpc(db, 'athena_home')]); return ideas ? { ...h, ideas } : h },
+  home: async () => { const [ideas, thumbs, h] = await Promise.all([rpc(db, 'ideas_mine').catch(() => null), rpc(db, 'handbook_thumbs').catch(() => null), rpc(db, 'athena_home')]); return { ...h, ...(ideas ? { ideas } : {}), ...(thumbs ? { thumbs } : {}) } },
+  thumb: (id, on) => rpc(db, 'handbook_thumb', { p_message: id, p_on: on }), // P1229: only where the team has a handbook
   ideaWant: (id, on) => rpc(db, 'idea_want', { p_idea: id, p_on: on }),
   say: (text, page, pick) => invoke(db, { action: 'say', text, page, ...(pick ? { pick } : {}) }),
   tap: (id, yes) => invoke(db, { action: 'tap', id, yes }),
