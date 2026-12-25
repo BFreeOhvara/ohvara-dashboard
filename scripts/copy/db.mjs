@@ -34,17 +34,24 @@ export function onlyOnCopy(what, ...targets) {
 
 // The Supabase tool this computer is signed in to. No key is read, printed or stored.
 export const cli = (args, { ms = 280e3 } = {}) => new Promise((ok, no) => {
-  const p = spawn('npx', ['supabase', ...args], { shell: true, windowsHide: true }), said = { stdout: '', stderr: '' }, late = setTimeout(() => { said.stderr += `no answer after ${ms / 1000} seconds`; p.kill() }, ms)
+  const p = spawn('npx', ['supabase', ...args, '--agent', 'yes'], { shell: true, windowsHide: true }), said = { stdout: '', stderr: '' }, late = setTimeout(() => { said.stderr += `no answer after ${ms / 1000} seconds`; p.kill() }, ms)
   for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', d => said[k] += d)
   p.on('error', no); p.on('close', code => { clearTimeout(late); if (code === 0) ok(said.stdout); else no(new Error(`${said.stderr}${said.stdout}`.trim().slice(-900) || 'no answer')) })
 })
 export const json = s => JSON.parse(s.slice(s.search(/[[{]/), Math.max(s.lastIndexOf('}'), s.lastIndexOf(']')) + 1))
 
+// The rows in an answer, or null when it isn't one we know. Never "no rows" by mistake.
+export const rowsIn = out => { try { const j = json(out); return Array.isArray(j) ? j : Array.isArray(j.rows) ? j.rows : null } catch { return null } }
 // Gives back the last rows that came out, so when several statements go in at once, end with one that always answers with a row.
 export async function sql(ref, text, { write = false, ms = 170e3 } = {}) {
   if (write) onlyOnCopy('Changing a database from here', ref)
   const dir = mkdtempSync(join(tmpdir(), 'copy-')), file = join(dir, 'q.sql')
-  try { writeFileSync(file, text); return json(await cli(['db', 'query', `--remote=${ref}`, write ? '--yes' : '--read-only', '-f', `"${file}"`, '-o', 'json'], { ms })).rows ?? [] } catch (x) {
+  try {
+    writeFileSync(file, text)
+    const out = await cli(['db', 'query', `--remote=${ref}`, write ? '--yes' : '--read-only', '-f', `"${file}"`, '-o', 'json'], { ms }), rows = rowsIn(out)
+    if (!rows) throw new Error(`The Supabase tool answered in a way this script can't read: ${out.slice(0, 200)}`)
+    return rows
+  } catch (x) {
     const e = new Error(/"message":"(?:Failed to run sql query: )?((?:[^"\\]|\\.)*)"/.exec(x.message)?.[1].replaceAll('\\n', '\n').replaceAll('\\"', '"') || x.message)
     e.asleep = /paused|inactive|not.*(active|running)|connection (refused|terminated)/i.test(x.message)
     throw e

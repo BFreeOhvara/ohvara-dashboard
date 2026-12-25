@@ -6,9 +6,9 @@ import { jobsOf } from './build.mjs'
 import { switchesOf } from './switches.mjs'
 
 const SHAPE = readFileSync(new URL('./shape.sql', import.meta.url), 'utf8')
-// Functions come back as a fingerprint of their words without comments and spacing; everything else in full, because the same rule can be
-// written with other brackets.
-const ask = ref => read(ref, `${SHAPE} select kind, name, case kind when 'function' then md5(regexp_replace(regexp_replace(replace(replace(def, '${LIVE}', '<ref>'), '${COPY}', '<ref>'), '--[^\\n]*', '', 'g'), '\\s+', '', 'g')) else def end as def from shape`)
+// Functions come back as a fingerprint of their exact text: a space inside quotes can be the whole difference. Everything else comes in full,
+// because the same rule can be written with other brackets.
+const ask = ref => read(ref, `${SHAPE} select kind, name, case kind when 'function' then md5(replace(replace(replace(def, '${LIVE}', '<ref>'), '${COPY}', '<ref>'), chr(13), '')) else def end as def from shape`)
 
 // ((a AND b) AND c) and (a AND b AND c) are the same rule: Postgres writes it either way depending on how it was typed. Brackets that change
 // the meaning are kept.
@@ -37,17 +37,31 @@ export function compare(live, copy) {
 // Sign-in settings that differ on purpose: the copy can't use live's Google, Apple or "are you a person" keys, and its emails go to the caught list.
 const MEANT = /^(api\.schemas|auth\.(captcha|external|hook)\.|db\.pooler\.)/
 
+const settings = (ref, file = 'scripts/copy') => cli(['config', 'diff', `--remote=${ref}`, '--workdir', file, '--output-format', 'json']).then(json)
+
 export async function same() {
-  const [live, copy, jl, jc, fl, fc, conf, kept] = await Promise.all([ask(LIVE), ask(COPY), jobsOf(LIVE), jobsOf(COPY), deployed(LIVE), deployed(COPY), cli(['config', 'diff', `--remote=${LIVE}`, '--workdir', 'scripts/copy', '--output-format', 'json']),
-    change(`select file, who, to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI AM') t from copy.tried where kept order by id`)])
-  const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` }), fn = f => ({ kind: 'server function', name: f.name, def: String(f.open) })
+  const [live, copy, jl, jc, fl, fc, forLive, forCopy, [own]] = await Promise.all([ask(LIVE), ask(COPY), jobsOf(LIVE), jobsOf(COPY), deployed(LIVE), deployed(COPY), settings(LIVE), settings(COPY),
+    change(`select (select coalesce(jsonb_agg(jsonb_build_object('file', file, 'who', who, 't', to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI AM')) order by id), '[]') from copy.tried where kept) as kept,
+      exists (select 1 from pg_trigger where tgname = 'hold_request' and tgenabled in ('O', 'A')) as web_calls_held, to_regprocedure('copy.hold_email(jsonb)') is not null and to_regprocedure('copy.hold_text(jsonb)') is not null as emails_held`)])
+  if (live.length < 1000 || copy.length < 1000 || !jl.length || !fl.length) throw new Error("Couldn't read all of live or the copy, so this can't say whether they match")
   const [sl, sc] = await Promise.all([switchesOf(LIVE, live), switchesOf(COPY, copy)])
+  const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` }), fn = f => ({ kind: 'server function', name: f.name, def: String(f.open) })
   let out = [...compare(live, copy), ...compare(sl, sc), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.map(fn))]
+  // nobody can see from outside whose code a function runs, so putting one up from a branch leaves a note, and the note counts as a difference
+  for (const k of own.kept) if (k.file.startsWith('server function ')) out.push(`a builder's own version: ${k.file} (${k.who}, ${k.t})`)
   for (const f of fl) { const c = fc.find(x => x.name === f.name); if (c && f.at > c.at) out.push(`live has a newer one: server function ${f.name}`) }
-  for (const c of json(conf).changes) if (!MEANT.test(c.path.join('.'))) out.push(`different: sign-in setting ${c.path.join('.')} (live ${JSON.stringify(c.remote)}, copy ${JSON.stringify(c.local)})`)
+  for (const c of forLive.changes) if (!MEANT.test(c.path.join('.'))) out.push(`different: sign-in setting ${c.path.join('.')} (live ${JSON.stringify(c.remote)}, should be ${JSON.stringify(c.local)})`)
   out = shorter(out)
-  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer, switch and sign-in setting.` }
-  return { count: out.length, text: `The copy and live differ in ${out.length} places:\n${out.slice(0, 40).map(x => `   ${x}`).join('\n')}${out.length > 40 ? `\n   and ${out.length - 40} more` : ''}${kept.length ? `\nPut on the copy and left there: ${kept.map(k => `${k.file} (${k.who}, ${k.t})`).join(', ')}` : ''}\nIf nobody is testing those on the copy right now, \`npm run copy -- reset\` makes it match again.` }
+  // these keep the copy from reaching anyone, so they come first
+  const unsafe = []
+  if (!own.web_calls_held) unsafe.push("UNSAFE: the database's own web calls aren't caught. Fix: npm run copy -- corners")
+  if (!own.emails_held) unsafe.push("UNSAFE: sign-in emails and codes aren't caught. Fix: npm run copy -- corners")
+  for (const d of [forLive, forCopy]) if (d.scope?.missing?.length) unsafe.push(`Couldn't read these settings: ${d.scope.missing.join(', ')}`)
+  for (const c of forCopy.changes) if (c.declared !== false) unsafe.push(`UNSAFE: the copy's own setting ${c.path.join('.')} is ${JSON.stringify(c.remote)}, not ${JSON.stringify(c.local)}. Fix: npm run copy -- settings`)
+  out = [...unsafe, ...out]
+  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer, switch and sign-in setting. Nothing it sends can leave.` }
+  const files = own.kept.filter(k => !k.file.startsWith('server function '))
+  return { count: out.length, text: `The copy and live differ in ${out.length} places:\n${out.slice(0, 40).map(x => `   ${x}`).join('\n')}${out.length > 40 ? `\n   and ${out.length - 40} more` : ''}${files.length ? `\nPut on the copy and left there: ${files.map(k => `${k.file} (${k.who}, ${k.t})`).join(', ')}` : ''}\nIf nobody is testing those on the copy right now, \`npm run copy -- reset\` makes it match again.` }
 }
 
 // A whole new table says so once, not again for each of its columns; a new function not again for who may run it.

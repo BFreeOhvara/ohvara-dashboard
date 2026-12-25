@@ -9,7 +9,7 @@ export const shapeOf = ref => read(ref, `${SHAPE} select kind, name, def from sh
 export const jobsOf = ref => read(ref, `select jobname, schedule, command from cron.job order by jobname`)
 
 // ── our own corner of the copy ── kept out of "public", so the copy's public side stays exactly like live's
-const CORNER = String.raw`
+export const CORNER = String.raw`
 create schema if not exists copy;
 revoke all on schema copy from public, anon, authenticated;
 grant usage on schema copy to service_role;

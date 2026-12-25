@@ -9,7 +9,7 @@ import { telOf } from './phoneMask'
 import { targetOf } from '../lib/deedstoneCall'
 import { US_STATES } from '../lib/usStates.js'
 import { shortDate } from '../lib/tracker1223.js'
-import { apOf, clientWord, dollars, lastWord, many, policies, savedWord, splitMine, splitTeam, whereWord, wordsFor } from '../lib/saving1240.js'
+import { apOf, clientWord, dollars, lastWord, lostOf, many, policies, savedWord, splitMine, splitTeam, whereWord, wordsFor } from '../lib/saving1240.js'
 import { useMySaving, useTeamSaving } from './useSaving1240'
 import './saving1240.css'
 
@@ -68,13 +68,14 @@ export function MySaving() {
               : x.phone && x.client ? <DeedstoneCallButton target={targetOf('client', { id: x.client, client_first_name: x.first, client_last_name: x.last1, client_phone: x.phone })} className="tp-primary fx-accent" onCall={() => act(x, 'called')}><Phone size={16} aria-hidden="true" />Call</DeedstoneCallButton>
                 : x.phone ? <a className="tp-primary fx-accent" href={telOf(x.phone)} onClick={() => act(x, 'called')}><Phone size={16} aria-hidden="true" />Call</a>
                   : <a className="tp-primary fx-accent" href={ETERNA} target="_blank" rel="noreferrer" title="Their number isn’t in Ohvara">Number’s in Eterna<ExternalLink size={14} aria-hidden="true" /></a>}
+            {lostOf(x) ? <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(x, 'gone', `${clientWord(x)} is off your list`)}>Take it off my list</button> : <>
             <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(x, 'fixed', 'Nice. It counts once Eterna shows it')}>Fixed</button>
             <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(x, 'working', 'Got it. Your days start again')}>Working on it</button>
-            <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(x, 'no_reach', 'Got it. Try again tomorrow')}>Can’t reach</button>
+            <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(x, 'no_reach', 'Got it. Try again tomorrow')}>Can’t reach</button></>}
             <button type="button" className="s40-more" aria-expanded={more === x.id} onClick={() => setMore(m => (m === x.id ? null : x.id))}>More</button>
           </div>
           {more === x.id && <div className="s40-acts is-more">
-            <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => act(x, 'gone', `${clientWord(x)} is off your list`)}>Gone for good</button>
+            {!lostOf(x) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => act(x, 'gone', `${clientWord(x)} is off your list`)}>Gone for good</button>}
             <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => act(x, 'stop', 'Off your list. Nobody here will be offered them')}>Asked not to be called</button>
             {x.client && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => act(x, 'client_off', 'Taken off. The policy stays on your list')}>Not this client</button>}</div>}
         </li>
@@ -138,7 +139,7 @@ function TeamRow({ x, open, onOpen, busy, go, api }) {
   const note = useNote(), [who, setWho] = useState(null), [finding, setFinding] = useState(false)
   const find = async st => { setFinding(true); try { setWho(await api.takers(x.id, st)) } catch (e) { note.bad(e.message) } finally { setFinding(false) } }
   const choose = async (what, said, to) => { if (await go(() => api.choose(x.id, what, to), said)) setWho(null) }
-  const name = x.holder || x.agent
+  const name = x.holder || x.agent, lost = lostOf(x)
   return (
     <li data-saving-item={x.id} data-level={x.level}>
       <button type="button" className="s40-open" aria-expanded={open} onClick={onOpen}><Line x={x} sub={whereWord(x)} /></button>
@@ -151,11 +152,11 @@ function TeamRow({ x, open, onOpen, busy, go, api }) {
                   : <p className="t23-src">Nobody else on your team is licensed in {who.st}{x.last?.act === 'passed' ? ', or they passed' : ''}.</p>}
               <button type="button" className="s40-more" onClick={() => setWho(null)}>Back</button></div>
               : <div className="s40-acts">
-                {x.seen && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => choose('keep', `${name} keeps trying. They’ll hear about it`)}>{String(name).split(' ')[0]} keeps trying</button>}
-                <button type="button" className={x.seen ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy || finding || !!x.offer} onClick={() => find(null)}>Offer to a teammate</button>
-                {x.can_vas && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => choose('vas', 'Our team will call them')}>Give to our team</button>}
+                {x.seen && !lost && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => choose('keep', `${name} keeps trying. They’ll hear about it`)}>{String(name).split(' ')[0]} keeps trying</button>}
+                {!lost && <button type="button" className={x.seen ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy || finding || !!x.offer} onClick={() => find(null)}>Offer to a teammate</button>}
+                {x.can_vas && !lost && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => choose('vas', 'Our team will call them')}>Give to our team</button>}
                 {(x.holder || x.offer) && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => choose('back', `Back with ${x.agent}`)}>{x.offer ? 'Take the offer back' : `Give back to ${String(x.agent).split(' ')[0]}`}</button>}
-                <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => choose('gone', `${clientWord(x)} is off the list`)}>Gone for good</button></div>}
+                <button type="button" className={lost ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={busy} onClick={() => choose('gone', `${clientWord(x)} is off the list`)}>{lost ? 'Take it off the list' : 'Gone for good'}</button></div>}
       </div>}
     </li>
   )

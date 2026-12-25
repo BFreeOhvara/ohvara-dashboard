@@ -60,7 +60,7 @@ shape(kind, name, def) as (
   select case c.relkind when 'v' then 'view' else 'saved view' end, c.nm, coalesce('with (' || array_to_string(c.reloptions, ', ') || ') ', '') || 'owner ' || pg_get_userbyid(c.relowner) || ' as' || chr(10) || pg_get_viewdef(c.oid)
     from rel c where c.relkind in ('v', 'm')
   union all
-  select 'function', f.nm, case when f.prokind in ('f', 'p') then pg_get_functiondef(f.oid) else 'aggregate' end || chr(10) || '-- owner ' || pg_get_userbyid(f.proowner) from fn f
+  select 'function', f.nm, case when f.prokind in ('f', 'p') then pg_get_functiondef(f.oid) else 'aggregate' end || chr(10) || '/* owner ' || pg_get_userbyid(f.proowner) || ' */' from fn f
   union all
   select 'trigger', c.relnamespace::regnamespace::text || '.' || c.relname || '.' || t.tgname, pg_get_triggerdef(t.oid) || case t.tgenabled when 'O' then '' else ' | state ' || t.tgenabled::text end
     from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid

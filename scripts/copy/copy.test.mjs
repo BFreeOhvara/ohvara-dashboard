@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { COPY, LIVE, onlyOnCopy, refOf, sql } from './db.mjs'
+import { CORNER } from './build.mjs'
+import { COPY, LIVE, onlyOnCopy, refOf, rowsIn, sql } from './db.mjs'
 import { column, statements } from './ddl.mjs'
 import { compare, flat, shorter } from './same.mjs'
 import { madeUp } from './people.mjs'
@@ -60,8 +61,8 @@ test('reads a column back into its parts', () => {
   assert.deepEqual(column('004 timestamp with time zone'), { type: 'timestamp with time zone', made: '', fallback: '', must: '' })
 })
 test('live\'s own address never gets onto the copy', () => {
-  const s = statements([{ kind: 'function', name: 'post()', def: `create function post() returns text language sql as $$ select '${url(LIVE)}/functions/v1/x' $$\n-- owner postgres` }]).map(x => x[1]).join()
-  assert.ok(s.includes(url(COPY)) && !s.includes(LIVE) && !s.includes('-- owner'))
+  const s = statements([{ kind: 'function', name: 'post()', def: `create function post() returns text language sql as $$ select '${url(LIVE)}/functions/v1/x' $$\n/* owner postgres */` }]).map(x => x[1]).join()
+  assert.ok(s.includes(url(COPY)) && !s.includes(LIVE) && !s.includes('owner postgres'))
 })
 test('phone numbers and emails in settings become made-up ones that look the same', () => {
   const s = madeUp('{"a":"(800) 432-9876","b":"+18004329876","c":"800-432-9876","mail":"claims@realcarrier.com","id":"2026122512"}')
@@ -71,4 +72,36 @@ test('only true/false and numbers are taken from live\'s settings, never words o
   const c = (name, def) => ({ kind: 'column', name, def: `001 ${def}` })
   const w = wanted([c('app_settings.id', 'integer not null'), c('app_settings.open', 'boolean default false not null'), c('app_settings.cap', 'numeric(12,2)'), c('app_settings.link', 'text'), c('app_settings.more', 'jsonb'), c('agent_lead_settings.agent_id', 'uuid not null'), c('agent_lead_settings.active', 'boolean'), c('save_teams.team_id', 'uuid not null'), c('save_teams.is_on', 'boolean'), { kind: 'constraint', name: 'save_teams.save_teams_pkey', def: 'PRIMARY KEY (team_id)' }, c('leads.is_sample', 'boolean')])
   assert.deepEqual(w, [{ t: 'app_settings', cols: ['open', 'cap'], who: null }, { t: 'save_teams', cols: ['is_on'], who: 'team_id' }])
+})
+test('an answer it cannot read is an error, never "nothing found"', () => {
+  assert.deepEqual(rowsIn('{ "boundary": "x", "rows": [{"a":1}], "warning": "w" }'), [{ a: 1 }]); assert.deepEqual(rowsIn('[{"a":1}]'), [{ a: 1 }]); assert.deepEqual(rowsIn('{"rows":[]}'), [])
+  for (const s of ['', 'OK', '{"message":"done"}', '{broken']) assert.equal(rowsIn(s), null, s)
+})
+
+// A real practice run on a small database in memory, with the same SQL the copy runs.
+test('a practice run tells the truth', async () => {
+  const { PGlite, EXTENSIONS, SUPABASE_STANDIN } = await import('../run-sql-tests.mjs'), here = f => readFileSync(new URL(f, import.meta.url), 'utf8')
+  const db = await PGlite.create({ extensions: EXTENSIONS }), run = async (a, b = null) => (await db.query('select copy.practice($1, $2) as r', [a, b])).rows[0].r
+  await db.exec(SUPABASE_STANDIN + 'create role supabase_auth_admin; create role recruit;' + CORNER + `create view copy.shape as ${here('./shape.sql')} select kind, name, def from shape;` + here('./lab.sql') + `
+    create table profiles (id uuid primary key, email text, role text); insert into profiles values (gen_random_uuid(), 'full@ohvara.internal', 'agent'), (gen_random_uuid(), 'empty@ohvara.internal', 'agent');
+    create table clients (id int primary key, owner uuid, name text, sold date); alter table clients enable row level security; create policy own on clients for select to authenticated using (owner = auth.uid());
+    insert into clients select 1, id, 'Ann', '2026-01-01' from profiles where email like 'full%';
+    create function private(p text) returns boolean language sql immutable as $f$ select p ~ '\\d{3}[-. ]\\d{2}' /* kept */ -- a note
+    $f$;
+    create function ring() returns trigger language plpgsql as $f$ begin perform net.http_post('https://${COPY}.supabase.co/functions/v1/lead-workflow-sms?x=1', '{}'::jsonb); return new; end $f$; create trigger ring after update on clients for each row execute function ring();`)
+  const before = (await db.query('select copy.shape_now() || copy.rows_now() as x')).rows[0].x
+
+  let r = await run(`create or replace function private(p text) returns boolean language sql immutable as $f$ select p ~ '\\d{3}[-.]\\d{2}' /* kept */ -- a note\n$f$`)
+  assert.deepEqual(r.shape, ['function private(p text)'], 'a space taken out inside quotes is a change'); assert.deepEqual(r.untried, ['private'], 'and it says nobody tried it')
+  r = await run(`create or replace function private(p text) returns boolean language sql immutable as $f$   select p ~ '\\d{3}[-. ]\\d{2}'  /* kept */ $f$`)
+  assert.deepEqual(r.shape, [], 'a comment or spacing between words is not')
+  r = await run('create policy all_of_it on clients for select to authenticated using (true)', 'drop policy all_of_it on clients')
+  assert.deepEqual(r.answers, ['empty > table clients'], 'it says who sees more'); assert.deepEqual(r.undone, { shape: [], rows: [], answers: [] })
+  r = await run(`update clients set sold = '2026-02-02'`)
+  assert.deepEqual(r.calls, [`https://${COPY}.supabase.co/functions/v1/lead-workflow-sms x1`], 'it says what would be sent'); assert.deepEqual(r.rows, ['clients'])
+  r = await run(`select cron.schedule('nightly', '* * * * *', 'select 1'); select vault.create_secret('x', 'word')`, 'select 1')
+  assert.deepEqual(r.undone.shape, ['stored secret word (new)', 'timer nightly (new)'], 'an undo that forgets a timer or a secret is caught')
+  r = await run('create table broken (id nope)'); assert.equal(r.failed, 'putting it in'); assert.match(r.why, /nope/)
+  assert.deepEqual((await db.query('select copy.shape_now() || copy.rows_now() as x')).rows[0].x, before, 'and nothing is ever left behind')
+  await db.close()
 })

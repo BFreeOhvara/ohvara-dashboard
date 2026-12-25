@@ -252,9 +252,9 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
   const d = tr.data
   const close = () => setSheet(null)
   const rules = withRules(d?.rules)
-  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} /> : null
+  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For agents ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
   return <>
-    {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join && <div className="t44-join">{join}</div>}</LeaderLinkSheet>
+    {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join}</LeaderLinkSheet>
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
     {d && <>
       <AddPerson open={sheet === 'add'} busy={busy} onClose={close} portal={!!(d.paths && tr.api?.portal)} onAdd={async (v, mail) => {

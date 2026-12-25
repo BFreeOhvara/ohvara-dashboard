@@ -5,7 +5,7 @@
 //   npm run copy -- keep <file>              put a database change on the copy and leave it, for clicking through
 //   npm run copy -- undo <file> [undo]       take a kept one off again with its undo file
 //   npm run copy -- busy <what>              take the copy for a while before clicking through it; -- free when done. It's one small database
-//   npm run copy -- functions [names]        put this folder's server functions on the copy (no names = all that live has; --open for a new one that needs no sign-in)
+//   npm run copy -- functions [names]        put this folder's server functions on the copy (no names = all that live has; --open for a new one that needs no sign-in; --live puts live's back)
 //   npm run copy -- portal                   build this folder's portal so it talks to the copy, in dist-copy
 //   npm run copy -- caught [how many|clear]  the texts, calls, charges, emails and alerts it tried to send. None of them left
 //   npm run copy -- madeup                   check every row of every table for a real phone number or email
@@ -15,7 +15,7 @@
 // It lives on Supabase's free plan next to live. The plan allows two awake projects, and one that nobody uses for a week falls asleep.
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { build, corner, shapeOf } from './build.mjs'
 import { COPY, LIVE, change, cli, json, keys, onlyOnCopy, q } from './db.mjs'
@@ -44,10 +44,12 @@ async function practice(file, undo = undoFor(file || '')) {
   if (r.failed) bad.push(`It broke while ${r.failed}: ${r.why}\n${some([r.where?.split('\n')[0] || ''])}`)
   else {
     console.log(`  In: ${r.ms} ms${r.undo_ms == null ? '' : `, out: ${r.undo_ms} ms`}. Live is held up for about that long.`)
-    console.log(`  Tables, rules and functions changed: ${r.shape.length}${r.shape.length ? `\n${some(r.shape)}` : ''}`)
+    if (r.calls.length) console.log(`  WEB CALLS IT WOULD SEND ON LIVE, the moment it goes in: ${r.calls.length}\n${some(r.calls)}\n     Texts, calls and emails start this way. If you didn't mean to, stop here.`)
+    console.log(`  Tables, rules, functions, timers and secrets changed: ${r.shape.length}${r.shape.length ? `\n${some(r.shape)}` : ''}`)
     console.log(`  Tables whose rows changed: ${r.rows.length}${r.rows.length ? `\n${some(r.rows)}` : ''}`)
     console.log(`  What people can see: ${r.asked} answers, ${r.answers.length} changed${r.answers.length ? `\n${some(r.answers, 40)}` : ''}`)
-    if (r.undone) for (const [k, w] of [['shape', 'tables, rules or functions'], ['rows', 'tables of rows'], ['answers', 'answers']]) if (r.undone[k].length) bad.push(`The undo doesn't put everything back: ${r.undone[k].length} ${w}\n${some(r.undone[k])}`)
+    if (r.untried.length) console.log(`  Changed, but not tried because they need something filled in. Read who each one lets in:\n${some(r.untried)}`)
+    if (r.undone) for (const [k, w] of [['shape', 'tables, rules, functions, timers or secrets'], ['rows', 'tables of rows'], ['answers', 'answers']]) if (r.undone[k].length) bad.push(`The undo doesn't put everything back: ${r.undone[k].length} ${w}\n${some(r.undone[k])}`)
   }
   await change(`insert into copy.tried (file, hash, who, result) values (${q(a.file)}, ${q(a.hash)}, ${q(me())}, ${q(bad.length ? `failed: ${bad[0].split('\n')[0]}` : b ? 'passed' : 'passed, no undo')})`)
   if (bad.length) throw new Error(bad.join('\n'))
@@ -75,8 +77,9 @@ async function awake() {
   process.exitCode = 1
   return false
 }
+const pushSettings = () => cli(['config', 'push', `--remote=${COPY}`, '--yes', '--workdir', 'scripts/copy'])
 const corners = async () => { await corner(); await change(`create or replace view copy.shape as ${here('./shape.sql')} select kind, name, def from shape; ${here('./lab.sql')} ${here('./proof.sql')}`) }
-const madeup = async () => { const bad = await change('select * from copy.not_made_up() order by 1, 2 limit 60'); if (bad.length) throw new Error(`Not made up:\n${some(bad.map(b => `${b.place}: ${b.what} (${b.times})`), 60)}`); console.log('Every phone number and email in every table is made up.') }
+const madeup = async () => { const [{ bad }] = await change(`select coalesce(jsonb_agg(x), '[]') as bad from (select * from copy.not_made_up() order by 1, 2 limit 60) x`); if (bad.length) throw new Error(`Not made up:\n${some(bad.map(b => `${b.place}: ${b.what} (${b.times})`), 60)}`); console.log('Every phone number and email in every table is made up.') }
 
 const RUN = {
   async status() { if (!await awake()) return; const t = await whose(); if (t.who) console.log(`${t.who} is using it since ${t.since}: ${t.what}.`); const [a] = await change(`select (select filled_at from copy.about) as filled, (select count(*)::int from copy.caught) as caught, (select count(*)::int from profiles) as people, pg_size_pretty(pg_database_size(current_database())) as size`); console.log(`The copy is awake: ${a.people} made-up accounts, ${a.size} of 500 MB, ${a.caught} messages caught. Last filled ${new Date(a.filled).toLocaleString('en-US', { timeZone: 'America/Chicago' })} CT.`); await RUN.same() },
@@ -84,11 +87,19 @@ const RUN = {
   practice: () => holding(`practising ${basename(args[0] || '')}`, () => practice(args[0], args[1])), keep: () => holding('putting a change on it', () => keep(args[0])), undo: () => holding('taking a change off', () => undo(args[0], args[1])),
   async busy() { await turn(args.join(' ') || 'clicking through'); console.log('The copy is yours for 10 minutes. Say it again to keep it longer, and `npm run copy -- free` when you are done.') },
   async free() { await free(); console.log('Given back.') },
-  async functions() { console.log(`On the copy: ${(await putFunctions({ names: args.filter(a => a !== '--open'), open: args.includes('--open') })).join(', ')}`) },
-  async portal() { const k = await keys(); const r = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-copy', '--logLevel', 'warn'], { shell: true, stdio: 'inherit', env: { ...process.env, VITE_SUPABASE_URL: k.url, VITE_SUPABASE_ANON_KEY: k.anon } }); if (r.status) throw new Error('The build failed'); console.log('Built in dist-copy. To look at it: npx vite preview --outDir dist-copy --port 4199') },
+  functions: () => holding('putting functions on it', async () => {
+    const back = args.includes('--live'), up = await putFunctions({ names: args.filter(a => !a.startsWith('--')), open: args.includes('--open'), from: back ? 'live' : 'here' })
+    await change(`update copy.tried set kept = false where kept and file in (${up.map(f => q(`server function ${f}`)).join(', ')}); ${back ? '' : `insert into copy.tried (file, hash, who, result, kept) select 'server function ' || f, '', ${q(me())}, 'on the copy', true from unnest(array[${up.map(q).join(', ')}]) f;`} select 1 as ok`)
+    console.log(back ? `Live's own are back: ${up.join(', ')}` : `On the copy: ${up.join(', ')}. The match with live now says these are yours. \`npm run copy -- functions --live\` puts live's back.`)
+  }),
+  async portal() { const k = await keys(); const r = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-copy', '--logLevel', 'warn'], { shell: true, stdio: 'inherit', env: { ...process.env, VITE_SUPABASE_URL: k.url, VITE_SUPABASE_ANON_KEY: k.anon } }); if (r.status) throw new Error('The build failed')
+    // training videos and intro audio are fixed links to live's files: they'd use up live's allowance, so on the copy they lead nowhere
+    for (const f of readdirSync('dist-copy', { recursive: true }).map(f => join('dist-copy', f))) if (/\.(js|html|json|css)$/.test(f)) { const s = readFileSync(f, 'utf8'); if (s.includes(LIVE)) writeFileSync(f, s.replaceAll(`https://${LIVE}.supabase.co`, '').replaceAll(LIVE, COPY)) }
+    console.log('Built in dist-copy, with nothing in it that points at live. To look at it: npx vite preview --outDir dist-copy --port 4199') },
   async caught() { if (args[0] === 'clear') { await change('delete from copy.caught'); return console.log('Cleared.') } const l = await change(`select to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI:SS AM') t, kind, sent_by, to_whom, left(said, 200) said from copy.caught order by id desc limit ${Number(args[0]) || 20}`); console.log(l.length ? l.map(r => `${r.t}  ${r.kind} from ${r.sent_by}${r.to_whom ? ` to ${r.to_whom}` : ''}: ${(r.said || '').replace(/\s+/g, ' ')}`).join('\n') : 'Nothing caught.') },
-  madeup, corners,   // corners: put our own helpers on the copy again after changing them
-  async switches() { await takeSwitches(await shapeOf(COPY)) },   // take live's switches again without a full reset
+  madeup, corners: () => holding('updating its helpers', corners),   // corners: put our own helpers on the copy again after changing them
+  switches: () => holding("taking live's switches", async () => takeSwitches(await shapeOf(COPY))),   // take live's switches again without a full reset
+  settings: () => holding('setting up its sign-in', pushSettings),
   async look() { const { look } = await import('./look.mjs'); if (await look(args[0], args.slice(1).filter(a => a !== '--phone'), { phone: args.includes('--phone') })) process.exitCode = 1 },
   async load() { const k = await keys(); onlyOnCopy('Load test', k.url, k.service); await holding('load test', async () => (await import('./load.mjs')).load()) },
   reset: () => holding('starting it fresh', async () => {
@@ -100,7 +111,7 @@ const RUN = {
     }
     const { fill, settings } = await import('./people.mjs'), rows = settings()
     const up = build({ say: lap }), up2 = up.then(stuck => { if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`) }).then(corners)
-    await Promise.all([up2.then(() => fill({ rows, say: lap })).then(async () => takeSwitches(await shapeOf(COPY), { say: lap })).then(madeup), up2.then(() => cli(['config', 'push', `--remote=${COPY}`, '--yes', '--workdir', 'scripts/copy'])), putFunctions({ from: 'live', ready: up2, say: lap })])
+    await Promise.all([up2.then(() => fill({ rows, say: lap })).then(async () => takeSwitches(await shapeOf(COPY), { say: lap })).then(madeup), up2.then(pushSettings), putFunctions({ from: 'live', ready: up2, say: lap })])
     console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same()
   }),
 }
