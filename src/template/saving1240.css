@@ -34,3 +34,10 @@
   .s40-acts > :is(.tp-primary, .s40-stop):first-child { grid-column: 1 / -1; } .s40-offer .s40-acts > .tp-primary:first-child { grid-column: auto; }
   .s40-maybe { margin-left: 0; } .s40-maybe .fx-pillbtn { min-height: 44px; min-width: 64px; } .s40-pick .t23-src, .s40-who { margin-left: 0; } .s40-more { min-height: 44px; }
 }
+/* Overview's grid names every area, so the line needs its own row on top (and one more when there's team news, announce1242.css) */
+@media (min-width: 1000px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .s40-bar) { grid-template-areas: "save save" "hero needs" "pair mix" "week week"; grid-template-rows: auto max(480px, calc(100vh - 400px)) auto auto; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .s40-bar):has(> .an42) { grid-template-areas: "save save" "news news" "hero needs" "pair mix" "week week"; grid-template-rows: auto auto max(480px, calc(100vh - 400px)) auto auto; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .s40-bar { grid-area: save; margin: 0; }
+}
+@media (max-width: 999px) { .fx-ovl > .s40-bar { grid-column: 1 / -1; margin: 0; } }
