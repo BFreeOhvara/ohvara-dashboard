@@ -40,6 +40,7 @@ test('two rows with one phone are always asked about, also when only one number 
   const agent = { agent_id: 'a1', name: 'Bob Smith', month: { sales: 0, ap: 0 }, all: { sales: 0, ap: 0 }, status: 'offline' }
   const l = m => page({ agents: [agent], people: [person('p1', 'Ann Smith', { phone: '(214) 555-0100', ...m }), person('p2', 'Bob Smith', { agent_id: 'a1', phone: '+12145550199' })], roster: [wa('+12145550100', 'B', { agent_id: 'a1' })] })
   assert.deepEqual(asked(l()), [['Ann Smith', 'Bob Smith', 'Same phone number', false]]); assert.deepEqual(asked(l({ not_same: ['p2'] })), [])
+  assert.deepEqual(l({ sender_keys: ['+12145550100'] }).map(p => [p.name, p.numbers.length]).sort(), [['Ann Smith', 0], ['Bob Smith', 1]])   // the deals show once, where they count
   assert.deepEqual(asked(page({ people: [person('p1', 'Jordan Lopez', { phone: '2145550100' }), person('p2', 'Jordan Quill', { phone: '+12145550100' })] })), [['Jordan Quill', 'Jordan Lopez', 'Same phone number', false]])
 })
 test('when each has a portal, the leader is told what happens to them before saying yes', () => {

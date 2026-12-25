@@ -18,14 +18,14 @@ const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
 export function teamPeople({ agents = [], roster = null, rows = [], leaders = [], period = 'month' }) {
   const lead = new Set([...(leaders || []).map(l => l.id), ...(agents || []).filter(a => a.leader).map(a => a.agent_id)])
   const wa = roster || [], usedWa = new Set(), usedAgent = new Set()
-  const taken = new Set((rows || []).flatMap(r => r.sender_keys || [])) // P1264: a number is its own row's, not everyone's who shares that phone
   const take = f => { const l = wa.filter(w => !usedWa.has(w.sender_key) && f(w)); l.forEach(w => usedWa.add(w.sender_key)); return l }
   const byName = n => { const l = wa.filter(w => !w.agent_id && w.real_name && words(w.real_name) === words(n)); return l.length === 1 ? l[0].sender_key : null }
+  const taken = new Set((rows || []).flatMap(r => r.sender_keys || [])) // P1264: a number is its account's, else its own row's, never everyone's who shares that phone
   const out = (rows || []).map(r => {
     const agent = r.agent_id ? (agents || []).find(a => a.agent_id === r.agent_id) || null : null
     if (agent) usedAgent.add(agent.agent_id)
     const named = (rows || []).filter(x => words(x.name) === words(r.name)).length === 1 ? byName(r.name) : null
-    const numbers = take(w => (r.agent_id && w.agent_id === r.agent_id) || r.sender_keys?.includes(w.sender_key) || (!w.agent_id && !taken.has(w.sender_key) && (samePhone(w.sender_key, r.phone) || w.sender_key === named)))
+    const numbers = take(w => (w.agent_id ? w.agent_id === r.agent_id : r.sender_keys?.includes(w.sender_key) || (!taken.has(w.sender_key) && (samePhone(w.sender_key, r.phone) || w.sender_key === named))))
     return make({ row: r, agent, numbers })
   })
   for (const a of agents || []) if (!usedAgent.has(a.agent_id)) out.push(make({ agent: a, numbers: take(w => w.agent_id === a.agent_id) }))

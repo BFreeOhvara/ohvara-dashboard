@@ -196,6 +196,9 @@ select pg_temp.clear(); select pg_temp.add('02', 'Bob Smith'); select pg_temp.wa
 select is(pg_temp.list(), 'Bob Smith(+King B)[w]', 'g a row that was only that number is him');
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'); select pg_temp.wa('+12145550100', 'B', 'Bob Smith'); select pg_temp.sync(); select pg_temp.sync();
 select is(pg_temp.list(), 'Ann Smith[] Bob Smith[w]', 'g a number somebody named Bob, on Ann''s phone: two people');
+select pg_temp.clear(); select pg_temp.wa('+12145550100', 'x', 'Isaiah Stone'); select pg_temp.sync(); select pg_temp.agent('c1', 'Ben Ortiz', '+12145550100'); select pg_temp.sync(); select pg_temp.sync();
+select is(pg_temp.list(), 'Ben Ortiz[a] Isaiah Stone[w]', 'g a number a leader named Isaiah, on Ben''s phone: two people, until somebody says so');
+update public.team_wa_senders set real_name = 'Benny Ortiz' where team_id = pg_temp.t(); select pg_temp.sync(); select is(pg_temp.list(), 'Ben Ortiz(+Isaiah Stone)[aw]', 'g and once it has his name, it''s him');
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'); select pg_temp.wa('+12145550100', 'x'); select pg_temp.sync(); select pg_temp.agent('c1', 'Quinn Leader', '+12145550100'); update public.agent_team_members set role = 'leader' where agent_id = pg_temp.u('c1'); select pg_temp.sync();
 select is(pg_temp.list(), 'Ann Smith[]', 'g a leader with her phone doesn''t take over her row');
 select pg_temp.clear(); select pg_temp.wa('+12145550166', 'Bobby'); select pg_temp.sync(); select pg_temp.agent('c1', 'Zed Smith', '+12145550155'); select pg_temp.sync(); update public.team_wa_senders set agent_id = pg_temp.u('c1'), linked_by = pg_temp.u('a1') where team_id = pg_temp.t(); select pg_temp.sync();
@@ -203,21 +206,14 @@ select is(pg_temp.list(), 'Zed Smith(+Bobby)[aw]', 'g a leader says a number is 
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'), pg_temp.add('02', 'Bob Smith', '+12145550100'); update public.team_people set not_same = array[pg_temp.p('02')] where id = pg_temp.p('01'); select pg_temp.wa('+12145550100', 'x'); select pg_temp.sync();
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 3, 'g a number two people share is asked about, not given to one of them');
 
--- ── h. a leader's own sign-up link, and Add by hand ──
-select pg_temp.clear(); select pg_temp.be('a1'); create temp table slug as select public.leader_link() ->> 'slug' s; select pg_temp.owner(); grant select on slug to public;
-select pg_temp.add('01', 'Marcus Dunn', '+12145550100', null, 'exam');
-create function pg_temp.join_(f text, l text, em text, ph text) returns text language sql as $$ select public.leader_link_apply((select s from slug), f, l, em, ph, 'TX', false, 'new', null, null, null) ->> 'ok' $$;
-select pg_temp.bot();
-select is(pg_temp.join_('Andre', 'Dunn', 'andre@example.com', '+12145550100'), 'true', 'h his brother signs up with the family phone');
-select pg_temp.owner(); select is(pg_temp.list(), 'Andre Dunn[p] Marcus Dunn[]', 'h two people');
-select pg_temp.bot(); select pg_temp.join_('Marcus', 'Dunn', 'marcus@example.com', '+12145550100'); select pg_temp.owner();
-select is(pg_temp.list(), 'Andre Dunn[p] Marcus Dunn[p]', 'h Marcus signs up himself: still his row');
-select pg_temp.bot(); select pg_temp.join_('marcus', 'dunn', 'marcus.new@example.com', '+12145550100'); select pg_temp.owner();
-select is(pg_temp.list(), 'Andre Dunn[p] Marcus Dunn[p]', 'h and again with another email: him, not a third person');
-select pg_temp.be('a1');
+-- ── h. Add by hand ──
+select pg_temp.clear(); select pg_temp.add('01', 'Marcus Dunn', '+12145550100'); select pg_temp.be('a1');
 select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Tasha Dunn', '+12145550100', 'studying')), 'ok', 'h a leader adds a sister with the same phone');
-select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Marcus D', '+12145550100', 'studying')), 'Marcus Dunn is already on the Agents list', 'h but not Marcus twice');
-select pg_temp.owner(); select pg_temp.sync(); select is(pg_temp.list(), 'Andre Dunn[p] Marcus Dunn[p] Tasha Dunn[]', 'h three people, one phone');
+select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Marcus D', '(214) 555-0100', 'studying')), 'Marcus Dunn is already on the Agents list', 'h but not Marcus twice');
+select pg_temp.owner(); select pg_temp.sync(); select is(pg_temp.list(), 'Marcus Dunn[] Tasha Dunn[]', 'h two people, one phone');
+update public.team_people set out = 'left', out_at = now() where name = 'Marcus Dunn'; select pg_temp.be('a1');
+select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Andre Dunn', '+12145550100', 'studying')), 'ok', 'h a brother of somebody who left'); select pg_temp.owner();
+select is((select string_agg(name || coalesce(' ' || out, ''), ', ' order by name) from public.team_people where team_id = pg_temp.t()), 'Andre Dunn, Marcus Dunn left, Tasha Dunn', 'h is added himself: the one who left doesn''t come back in his place');
 
 -- ── i. "Same person": a leader joins two portals ────────────────────────────────────────────────────────────────────
 select pg_temp.clear(); select pg_temp.add('01', 'Jordan Lopez', '+12145550100', 'old@example.com'), pg_temp.add('02', 'Jordan L', '+12145550133', 'new@example.com');

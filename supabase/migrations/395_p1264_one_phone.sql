@@ -4,8 +4,8 @@
 --   * BY ITSELF only when it's sure (team_people_match): the same license number or email and first names that agree, or the same phone when neither the
 --     last names nor the emails say it's two people. Never when each has their own way in (a portal or an account), or when a leader said no. Anything
 --     less stays two rows, and the page asks "Same person?" as it always did.
---   * THE SAME RULE everywhere the list goes by a phone: applicants, accounts, WhatsApp numbers, a leader's sign-up link and Add by hand. Those took
---     whoever had the phone, without looking at the name.
+--   * THE SAME RULE everywhere the list goes by a phone: applicants, accounts, WhatsApp numbers and Add by hand. Those took whoever had the phone,
+--     without looking at the name.
 --   * A JOIN KEEPS EVERYTHING. Every table that points at a person moves; where both have the same one, the newer stays. supabase/tests/p1264_one_phone.sql
 --     and src/p1264.test.js fail when a new table points at a person and team_people_merge doesn't handle it.
 --   * TWO PORTALS become one only when a leader says it's one person. The one used last stays, with the answers and files of both. The other's old links
@@ -296,7 +296,7 @@ begin
     select * into cur from team_people p where p.team_id = p_team and r.sender_key = any (p.sender_keys) limit 1;   -- who has this number
     if r.agent is not null then
       -- it's someone with an account: their sales already count under it. A row that is only this number, or surely them, goes with it.
-      -- Anyone else just shares the phone: they stay, and the number comes off them.
+      -- Anyone else just shares the phone: they stay, and the number comes off them. (A number a leader gave another name keeps its row, and the page asks.)
       if cur.id is not null and cur.agent_id is distinct from r.agent then
         select * into oth from team_people p where p.team_id = p_team and p.agent_id = r.agent;
         if oth.id is null then select y.* into oth from profiles f, team_people_as(p_team, f.full_name, f.phone, f.email, nullif(btrim(f.npn), ''), f.id) y where f.id = r.agent; end if;
@@ -305,7 +305,7 @@ begin
         if say = 'sure' or (say <> 'no' and team_people_number(cur) is not null and (r.linked is not null or r.real_name is null or team_names_say(oth.name, r.real_name) in ('first', 'full'))) then
           if oth.id is not null then perform team_people_merge(oth.id, cur.id);
           else update team_people set agent_id = r.agent, updated_at = now() where id = cur.id; end if;
-        else update team_people set sender_keys = array_remove(sender_keys, r.sender_key), updated_at = now() where id = cur.id; end if;
+        elsif team_people_number(cur) is null then update team_people set sender_keys = array_remove(sender_keys, r.sender_key), updated_at = now() where id = cur.id; end if;
       end if;
       continue;
     end if;
@@ -370,25 +370,15 @@ begin
   end loop;
 end; $$;
 
--- ── 6. the other places that took whoever had the phone ─────────────────────────────────────────────────────────────
--- A leader's sign-up link: a brother or a wife who signs up with the family phone is a new person. The same full name, or the same email, is them again.
--- Add by hand: the same.
+-- ── 6. Add by hand ──────────────────────────────────────────────────────────────────────────────────────────────────
+-- A leader adds a brother who has the same phone: that's a new person, not "already on the list". (A leader's sign-up link stays as P1225 made it: the
+-- same phone is the same person, the name they typed is written down, and the leader is told.)
 do $do$
-declare d text; a text;
+declare d text := replace(pg_get_functiondef('public.team_tracker_add(text, text, text)'::regprocedure), E'\r', ''); a text := 'or sms_e164(x.phone) = sms_e164(p_phone))';
 begin
-  d := replace(pg_get_functiondef('public.leader_link_apply(text, text, text, text, text, text, boolean, text, text, text, date)'::regprocedure), E'\r', '');
-  if position('team_people_match' in d) = 0 then
-    a := '(lower(x.email) = em or lower(f.email) = em or sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys))';
-    if position(a in d) = 0 then raise exception 'P1264: leader_link_apply changed since this was written'; end if;
-    execute replace(d, a, '(lower(x.email) = em or lower(f.email) = em
-          or ((sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys)) and (team_name_same(x.name, nm) or team_people_match(x, team_people_as(l.team_id, nm, ph, em, p_keys => array[ph])) = ''sure'')))');
-  end if;
-  d := replace(pg_get_functiondef('public.team_tracker_add(text, text, text)'::regprocedure), E'\r', '');
-  if position('team_people_match' in d) = 0 then
-    a := 'or sms_e164(x.phone) = sms_e164(p_phone))';
-    if position(a in d) = 0 then raise exception 'P1264: team_tracker_add changed since this was written'; end if;
-    execute replace(d, a, 'or (sms_e164(x.phone) = sms_e164(p_phone) and team_people_match(x, team_people_as(tid, nm, p_phone)) = ''sure''))');
-  end if;
+  if position('team_people_match' in d) > 0 then return; end if;
+  if position(a in d) = 0 then raise exception 'P1264: team_tracker_add changed since this was written'; end if;
+  execute replace(d, a, 'or (sms_e164(x.phone) = sms_e164(p_phone) and team_people_match(x, team_people_as(tid, nm, p_phone)) = ''sure''))');
 end $do$;
 
 -- ── 7. the recruit whose portal isn't there anymore ─────────────────────────────────────────────────────────────────
