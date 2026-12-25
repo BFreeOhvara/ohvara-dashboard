@@ -105,3 +105,12 @@ test('a practice run tells the truth', async () => {
   assert.deepEqual((await db.query('select copy.shape_now() || copy.rows_now() as x')).rows[0].x, before, 'and nothing is ever left behind')
   await db.close()
 })
+test('finds a real phone number or email however it is written, and nothing in ids', async () => {
+  const { PGlite, EXTENSIONS, SUPABASE_STANDIN } = await import('../run-sql-tests.mjs'), db = await PGlite.create({ extensions: EXTENSIONS })
+  await db.exec(SUPABASE_STANDIN + 'create role supabase_auth_admin; create role recruit;' + CORNER + readFileSync(new URL('./proof.sql', import.meta.url), 'utf8') + 'create table people (id text, about jsonb)')
+  const found = async () => (await db.query(`select coalesce(sum(times), 0)::int n from copy.not_made_up() where place = 'public.people'`)).rows[0].n
+  for (const ok of ['+15125550123', '(512) 555-0101', '512.555.0199', 'ann@example.com', 'full@ohvara.internal', '11182822-4512-4444-8778-128224512444', 'f0a5124447788b1c2d3e4f5a6b7c8d9e', '99900038']) await db.query('insert into people values ($1, $2)', [ok, JSON.stringify({ x: ok })])
+  assert.equal(await found(), 0)
+  for (const bad of ['+15124447788', '5124447788', '15124447788', '(512) 444-7788', '512-444-7788', '512.444.7788', '512 444 7788', '+1 512 444 7788', 'someone@gmail.com', 'brayden@ohvara.internal']) { await db.query('delete from people'); await db.query('insert into people values ($1, null)', [bad]); assert.equal(await found(), 1, bad) }
+  await db.close()
+})
