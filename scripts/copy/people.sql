@@ -22,7 +22,7 @@ create or replace function copy.last(i int) returns text language sql immutable 
 
 -- the same made-up test team live has, with every feature that's on for it there
 create or replace function copy.test_team(p_team uuid) returns void language plpgsql security definer set search_path = public as $$
-declare own uuid := '3f2b2df7-40b1-4921-80e2-09981c819642';
+declare own uuid := '3f2b2df7-40b1-4921-80e2-09981c819642'; him uuid; acct uuid := 'c0c0c0c0-0000-4000-8000-000000000020';
 begin
   insert into agent_teams (id, name, leader_id, is_test, kind, call_sheets_on, size_hint) values (p_team, 'CC Test Agency', own, true, 'house', true, '1-5');
   perform test_team_fill();
@@ -32,11 +32,16 @@ begin
   insert into idea_teams (team_id, is_on) values (p_team, true) on conflict (team_id) do update set is_on = true;
   insert into save_teams (team_id, is_on) values (p_team, true) on conflict (team_id) do update set is_on = true;
   insert into team_news_settings (team_id, is_on) values (p_team, true) on conflict (team_id) do update set is_on = true;
+  -- one of the made-up people on the Tracker has the recruit portal and an account
+  select id into him from team_people where team_id = p_team and name = 'Marcus Dunn';
+  insert into team_path (person_id, team_id, email, token, made_by, reminders) values (him, p_team, 'recruit@ohvara.internal', encode(extensions.gen_random_bytes(32), 'hex'), own, false);
+  perform copy.person(acct, 'recruit@ohvara.internal', 'Marcus Dunn', 'recruit', true, true);
+  perform recruit_account(him, acct);
 end $$;
 
 -- an everyday team with real-looking amounts of work: agents, each with leads at every stage and clients
 create or replace function copy.agency(p_team uuid, p_agents int, p_leads int, p_clients int) returns void language plpgsql security definer set search_path = public as $$
-declare boss uuid := 'c0c0c0c0-0000-4000-8000-000000000010'; busy uuid := 'c0c0c0c0-0000-4000-8000-000000000011'; none uuid := 'c0c0c0c0-0000-4000-8000-000000000012'; a uuid; i int; k int := 0; j int; st text; lid uuid; out_ text;
+declare boss uuid := 'c0c0c0c0-0000-4000-8000-000000000010'; busy uuid := 'c0c0c0c0-0000-4000-8000-000000000011'; none uuid := 'c0c0c0c0-0000-4000-8000-000000000012'; a uuid; i int; k int := 0; j int; b int; st text; lid uuid; out_ text;
   states text[] := array['TX','FL','GA','OH','NC','AZ','TN','SC'];
 begin
   insert into agent_teams (id, name, leader_id, kind, call_sheets_on) values (p_team, 'Maple Street Agency', boss, 'house', true);
@@ -44,14 +49,14 @@ begin
   perform agent_team_put(none, p_team, 'admin', boss);
   for i in 0 .. p_agents loop
     a := case i when 0 then busy else copy.person(gen_random_uuid(), format('agent%s@example.com', i), copy.first(i * 7) || ' ' || copy.last(i * 31), 'agent') end;
-    perform agent_team_put(a, p_team, 'admin', boss);
+    perform agent_team_put(a, p_team, 'admin', boss); b := 0;
     for j in 1 .. p_leads loop
       k := k + 1; st := (array['new','contacting','booked','met','follow_up','lost'])[1 + j % 6]; out_ := case st when 'follow_up' then 'follow_up' when 'lost' then 'not_interested' end;
       insert into leads (source, business_name, contact_name, phone, city, state, status, lead_type, inbound_stage, outcome, outcome_at, outcome_reason, follow_up_at, assigned_rep_id, delivered_at, from_sheet, created_at)
       values ('google_maps', copy.first(k) || ' ' || copy.last(k), copy.first(k) || ' ' || copy.last(k), copy.phone(k), 'Austin', states[1 + k % 8], 'New', 'general_life', st, out_, case when out_ is not null then now() - make_interval(days => j % 20) end,
         case st when 'lost' then 'Not interested' end, case st when 'follow_up' then now() + make_interval(days => 1 + j % 5) end, a, now() - make_interval(days => j % 45), true, now() - make_interval(days => j % 45))
       returning id into lid;
-      if st = 'booked' then insert into inbound_events (lead_id, agent_id, kind, state, at, label, detail, actor_name, actor_role) values (lid, a, 'booked', 'done', now(), 'Appointment booked', jsonb_build_object('appointment_at', now() + make_interval(days => 1 + j % 4)), 'Copy', 'system'); end if;
+      if st = 'booked' then insert into inbound_events (lead_id, agent_id, kind, state, at, label, detail, actor_name, actor_role) values (lid, a, 'booked', 'done', now(), 'Appointment booked', jsonb_build_object('appointment_at', date_trunc('hour', now()) + make_interval(days => 1 + b / 4, hours => 2 * (b % 4))), 'Copy', 'system'); b := b + 1; end if;   -- nobody is booked twice at once: the portal refuses that
     end loop;
     insert into policies (agent_id, client_first_name, client_last_name, client_phone, client_city, state, client_timezone, policy_sold_date, effective_date, monthly_premium, status, product_name, carrier_name, source, draft_day, fulfillment_assigned)
     select a, copy.first(k + c), copy.last((k + c) * 3), copy.phone(1500 + k + c), 'Austin', states[1 + c % 8], 'America/Chicago', current_date - (c * 11), current_date - (c * 11), 40 + (c * 13) % 160, 'In Effect', 'Whole Life', (array['Americo','Corebridge','Foresters','Mutual of Omaha'])[1 + c % 4], 'agent_added', 1 + c % 28, false from generate_series(1, p_clients) c;

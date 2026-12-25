@@ -7,7 +7,7 @@ begin
     return query execute format($q$
       select %L, left(m[1], 6) || '...', count(*) from %I.%I x
         cross join lateral regexp_matches(to_jsonb(x)::text, '((?:\+1\d{10}|\(\d{3}\) ?\d{3}-\d{4}|\m\d{3}-\d{3}-\d{4}\M|\m1?-?8\d{2}-\d{3}-\d{4}\M|[\w.+-]+@[\w-]+(?:\.[\w-]+)+))', 'g') m
-       where m[1] !~ '555-?01\d\d$' and m[1] !~* '@(example\.com|ohvara\.internal|notices\.ohvara\.com)$' group by 1, 2$q$, r.s || '.' || r.t, r.s, r.t);
+       where m[1] !~ '555-?01\d\d$' and m[1] !~* '(@example\.com|^robot\.[a-z]+\.[a-z]+@notices\.ohvara\.com|^(test\.agent|test-leader-2|admin|va2?|leader|full|empty|recruit)@ohvara\.internal)$' group by 1, 2$q$, r.s || '.' || r.t, r.s, r.t);
   end loop;
 end $$;
 revoke all on function copy.not_made_up() from public, anon, authenticated;

@@ -15,10 +15,11 @@ export const COPY_URL = `https://${COPY}.supabase.co`
 export function refOf(target) {
   const s = String(target ?? '').trim()
   if (/^[a-z]{20}$/.test(s)) return s
-  const key = /^eyJ[\w-]+\.([\w-]+)\./.exec(s)
-  if (key) { try { return JSON.parse(Buffer.from(key[1], 'base64url')).ref || '' } catch { return '' } }
-  return /(?:^|\/\/|[.@])(?:db\.)?([a-z]{20})\.supabase\.(?:co|com|in|net)(?=[:/?#]|$)/.exec(s)?.[1]
-    ?? /\/\/postgres\.([a-z]{20}):/.exec(s)?.[1] ?? ''   // the shared pooler carries the project in its user name
+  if (s.startsWith('eyJ')) { try { return JSON.parse(Buffer.from(s.split('.')[1], 'base64url')).ref || '' } catch { return '' } }
+  let host = s, user = ''
+  if (s.includes('://')) { try { const u = new URL(s); host = u.hostname; user = decodeURIComponent(u.username) } catch { return '' } }
+  if (host.endsWith('.pooler.supabase.com')) return /^[\w-]+\.([a-z]{20})$/.exec(user)?.[1] ?? ''   // the shared line carries the project in its user name
+  return /^(?:db\.)?([a-z]{20})\.(?:functions\.|storage\.)?supabase\.(?:co|in|net)$/.exec(host)?.[1] ?? ''
 }
 
 // Put this first in anything heavy: practice runs, the check of every account, the robot, load tests, big cleanups.
@@ -31,15 +32,15 @@ export function onlyOnCopy(what, ...targets) {
   }
 }
 
-// Runs SQL through the Supabase tool this computer is signed in to, so no key is ever read, printed or stored. Gives back the last answer's rows.
+// Runs SQL through the Supabase tool this computer is signed in to, so no key is ever read, printed or stored. Gives back the last rows that came out,
+// so when several statements go in at once, end with one that always answers with a row.
 export function sql(ref, text, { write = false, ms = 170e3 } = {}) {
   if (write) onlyOnCopy('Changing a database from here', ref)
   const dir = mkdtempSync(join(tmpdir(), 'copy-')), file = join(dir, 'q.sql')
   try {
     writeFileSync(file, text)
     const r = spawnSync('npx', ['supabase', 'db', 'query', `--remote=${ref}`, write ? '--yes' : '--read-only', '-f', `"${file}"`, '-o', 'json'], { shell: true, encoding: 'utf8', timeout: ms, maxBuffer: 256e6, windowsHide: true })
-    const at = r.stdout?.indexOf('{') ?? -1
-    if (r.status === 0) return at < 0 ? [] : JSON.parse(r.stdout.slice(at)).rows ?? []
+    if (r.status === 0) { const m = /\{\s*"boundary"[\s\S]*\}/.exec(r.stdout); if (!m) return []; try { return JSON.parse(m[0]).rows ?? [] } catch { throw new Error(`The answer couldn't be read: ${m[0].slice(0, 300)}`) } }
     const said = `${r.stderr || ''}${r.stdout || ''}`
     const e = new Error(/"message":"(?:Failed to run sql query: )?((?:[^"\\]|\\.)*)"/.exec(said)?.[1].replaceAll('\\n', '\n').replaceAll('\\"', '"') || said.trim().slice(-600) || `no answer after ${ms / 1000} seconds`)
     e.asleep = /paused|inactive|not.*(active|running)|connection (refused|terminated)/i.test(said)

@@ -15,6 +15,7 @@ export const CAST = [
   ['c0c0c0c0-0000-4000-8000-000000000011', 'full@ohvara.internal', 'Felix Ward', 'agent', {}],                                 // lots of leads and clients
   ['c0c0c0c0-0000-4000-8000-000000000012', 'empty@ohvara.internal', 'Emery Stone', 'agent', {}],                               // nothing yet
 ]
+export const RECRUIT = 'recruit@ohvara.internal'   // Marcus Dunn on CC Test Agency, made together with that team because his account hangs on it
 
 const PHONE = /(?<![\d-])(?:\+?1[-. ]?)?\(?[2-9]\d{2}\)?[-. ]?\d{3}[-. ]?\d{4}(?!\d)/g, MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 let n = 0

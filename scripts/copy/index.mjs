@@ -8,6 +8,7 @@
 //   npm run copy -- caught [how many|clear]  the texts, calls, charges, emails and alerts it tried to send. None of them left
 //   npm run copy -- madeup                   check every row of every table for a real phone number or email
 //   npm run copy -- load                     ask more and more until it slows down, with one light eye on live
+//   npm run copy -- look <kind> <page> ...    the one light look at live after a change went there (see look.mjs)
 //   npm run copy -- reset                    make it match live again from scratch, with fresh made-up people (about 3 minutes)
 // It lives on Supabase's free plan next to live. The plan allows two awake projects, and one that nobody uses for a week falls asleep.
 import { createHash } from 'node:crypto'
@@ -77,11 +78,12 @@ const RUN = {
   portal() { const k = keys(); const r = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-copy', '--logLevel', 'warn'], { shell: true, stdio: 'inherit', env: { ...process.env, VITE_SUPABASE_URL: k.url, VITE_SUPABASE_ANON_KEY: k.anon } }); if (r.status) throw new Error('The build failed'); console.log('Built in dist-copy. To look at it: npx vite preview --outDir dist-copy --port 4199') },
   caught() { if (args[0] === 'clear') { change('delete from copy.caught'); return console.log('Cleared.') } const l = change(`select to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI:SS AM') t, kind, sent_by, to_whom, left(said, 200) said from copy.caught order by id desc limit ${Number(args[0]) || 20}`); console.log(l.length ? l.map(r => `${r.t}  ${r.kind} from ${r.sent_by}${r.to_whom ? ` to ${r.to_whom}` : ''}: ${(r.said || '').replace(/\s+/g, ' ')}`).join('\n') : 'Nothing caught.') },
   madeup, corners,   // corners: put our own helpers on the copy again after changing them
+  async look() { const { look } = await import('./look.mjs'); if (await look(args[0], args.slice(1).filter(a => a !== '--phone'), { phone: args.includes('--phone') })) process.exitCode = 1 },
   async load() { onlyOnCopy('Load test', keys().url, keys().service); await (await import('./load.mjs')).load() },
   async reset() {
-    const t = Date.now(), jobs = [import('./people.mjs')], shape = shapeOf(LIVE)
-    const stuck = await build({ shape, jobs: jobsOf(LIVE) }); if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`)
-    corners(); await (await jobs[0]).fill(); madeup()
+    const t = Date.now()
+    const stuck = build(); if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`)
+    corners(); await (await import('./people.mjs')).fill(); madeup()
     cli(['config', 'push', `--remote=${COPY}`, '--yes', '--workdir', 'scripts/copy']); putFunctions({ from: 'live' })
     console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); RUN.same()
   },
