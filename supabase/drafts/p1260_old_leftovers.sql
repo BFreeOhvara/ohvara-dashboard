@@ -1,7 +1,7 @@
 -- p1260_old_leftovers.sql — NOT RUN. Its own yes from Brayden (Test Board card 1260-old-leftovers).
 -- Clears what people who deleted their account BEFORE P1260 left behind, with the same clean-up everyone gets now. Deletes real rows: can't be undone.
 -- Dec 25: 10 deleted accounts, 8 left something (6 an invite with their email or phone, 1 the computer and city they signed in from, 1 their name
--- in a bell or email). Nobody left recruit answers or files. Count again first: the read-only query is in brain/Account Deletion.md (vault).
+-- in a bell or email). Nobody left recruit answers or files. Count again first: p1260_old_leftovers_count.sql, read only.
 -- Run after 385. If p1260_everyone.sql is in too, their name also comes off the two permanent records.
 -- Their old name and email are gone from the profile, so they come from the admin log's line for the day the account was made,
 -- or from the team's list.
