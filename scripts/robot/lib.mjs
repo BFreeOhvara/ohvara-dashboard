@@ -1,11 +1,12 @@
-// P1248: the robot tester's core. It makes real test accounts on CC Test Agency, signs them in with one-time links, opens the
-// live portal behind a guard that refuses every save not on a list, and removes everything it made.
+// P1248: the robot tester's core. It runs on the test copy only (P1259), never on live. It makes test accounts on the copy's CC Test Agency,
+// signs them in with one-time links, opens the portal behind a guard that refuses every save not on a list, and removes everything it made.
 // Hard rules: only CC Test Agency; only robot.<run>.<as>@notices.ohvara.com; a delete always goes by id, after checking the owner.
 // Never print, save or photograph a key, a link or a session.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
+import { COPY, keys, onlyOnCopy } from '../copy/db.mjs'
 
 export const HOME = 'https://portal.ohvara.com'
 export const TEAM = 'bd8e5c95-dbef-46df-bc48-4bafbb1ce654'          // CC Test Agency, and never another
@@ -18,12 +19,10 @@ const STUCK = new Set(['mksbvk'])
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const RUNS = join(ROOT, '.robot')
 
-// ── settings ──
-const file = process.env.ROBOT_ENV || 'C:/Users/freem/ohvara-dashboard/.env.local'
-const env = {}
-for (const l of readFileSync(file, 'utf8').split(/\r?\n/)) { const m = /^([A-Z_]+)=(.*)$/.exec(l); if (m) env[m[1]] = m[2].trim().replace(/^(["'])(.*)\1$/, '$2') }
-const URL_ = env.VITE_SUPABASE_URL || env.SUPABASE_URL, ANON = env.VITE_SUPABASE_ANON_KEY, KEY = env.SUPABASE_SERVICE_ROLE
-if (!URL_ || !ANON || !KEY) throw new Error('The robot needs VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE in its env file')
+// ── settings ── P1259: the test copy, always. The keys are asked for when it starts and never written down. Pointed anywhere else, it stops here.
+const { url: URL_, anon: ANON, service: KEY } = keys()
+onlyOnCopy('The robot tester', process.env.ROBOT_URL || URL_, ANON, KEY)
+const COPY_PORTAL = join(ROOT, 'dist-copy')   // the portal built to talk to the copy: npm run copy -- portal
 const DB_HOST = new URL(URL_).host
 export const SESSION_KEY = `sb-${DB_HOST.split('.')[0]}-auth-token`
 const still = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
@@ -246,7 +245,9 @@ const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWe
 // wide: 1280, or under 768 for the phone portal. allow: names from ALLOW, or lists. dist: a built copy to show instead of the live files.
 // run: only needed when person is null and the page will use a recruit's link.
 // The page gets: problems [{ kind, saw }] (crash, request, log, toast), blocked [names], who, size, theme, and leave() to close it.
-export async function open(browser, person, { run = person?.run, wide = 1280, theme = 'light', allow = [], dist = null, path = '/agent', appSheet = false } = {}) {
+export async function open(browser, person, { run = person?.run, wide = 1280, theme = 'light', allow = [], dist = COPY_PORTAL, path = '/agent', appSheet = false } = {}) {
+  dist ||= COPY_PORTAL
+  if (!existsSync(join(dist, 'index.html')) || !readdirSync(join(dist, 'assets')).some(f => f.endsWith('.js') && readFileSync(join(dist, 'assets', f), 'utf8').includes(`${COPY}.supabase`))) throw new Error(`${dist} isn't a portal that talks to the copy. Build it: npm run copy -- portal`)
   await seat()
   let ctx, left = false
   const out = async () => { if (left) return; left = true; try { await ctx?.close() } finally { leave() } }
