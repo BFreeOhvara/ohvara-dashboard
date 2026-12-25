@@ -5,9 +5,9 @@ import { useKept } from '../hooks/useKept'
 import { useDataSource } from './data'
 import { SAMPLE_SAVING, savingOn } from './savingSample1240.js'
 
-export function useMySaving() {
+export function useMySaving(on = true) {
   const real = useDataSource() === 'real', api = real ? TEAM.saving : SAMPLE_SAVING
-  return { ...useKept(real ? 'save-mine' : `save-mine-sample-${savingOn()}`, api.mine, true), api, real }
+  return { ...useKept(real ? 'save-mine' : `save-mine-sample-${savingOn()}`, api.mine, on), api, real }
 }
 export function useTeamSaving(on = true) {
   const real = useDataSource() === 'real', api = real ? TEAM.saving : SAMPLE_SAVING

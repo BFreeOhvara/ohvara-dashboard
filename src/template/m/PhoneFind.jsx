@@ -7,6 +7,7 @@ import { rank, addRecent } from '../../lib/finder.js'
 import { useCallSheets } from '../useCallSheet1241'
 import { suggestions } from '../findIndex.js'
 import { useAgentIndex } from '../useAgentFind'
+import { useHelpOn } from '../useHelp1255'
 import { TeamNumbers } from '../AgentFind'
 import { useTeamTab } from '../useTeamPage'
 import { useTheme } from '../../hooks/useTheme'
@@ -31,7 +32,7 @@ function List({ q, setQ, answers }) {
     ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     import: () => app.openSub('import'),
     help: e => app.openSub('help', e?.ask ? { ask: e.ask } : {}),
-    book: () => app.open(`${paths.calendar()}?book=1`), // P1255: it was missing from the phone's search
+    ...(useHelpOn() ? { book: () => app.open(`${paths.calendar()}?book=1`) } : null), // P1255: it was missing from the phone's search
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     ...(account?.signOut ? { signout: () => account.signOut() } : null),
   }

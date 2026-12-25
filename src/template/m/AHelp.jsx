@@ -22,7 +22,7 @@ export function AHelp() {
   const { threads } = useThreadList()
   const support = threads.find(isSupport)
   const [panel, setPanel] = useState(null)
-  const { list } = useHelp(true)
+  const { on, list } = useHelp(true)
   const ask = useSearchParams()[0].get('ask')
   const [open, setOpen] = useState(ask), [q, setQ] = useState('')
   const box = useRef(null), ready = list.some(h => h.id === ask)
@@ -44,7 +44,7 @@ export function AHelp() {
         {!native && <Row onClick={() => setPanel('app')} lead={<span className="ma-sym is-sky"><Download size={16} aria-hidden="true" /></span>} title="Get the phone app" sub="Alerts the moment a lead comes in" />}
       </div>
       <div ref={box} className="ma-rise ma-help-list" style={rise(2)}>
-        <label className="ma-search is-small"><Search size={18} aria-hidden="true" /><input type="search" placeholder="What do you need help with?" aria-label="Search help" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
+        {on && <label className="ma-search is-small"><Search size={18} aria-hidden="true" /><input type="search" placeholder="What do you need help with?" aria-label="Search help" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>}
         {groups.map(([title, rows]) => (
           <section key={title || 'found'} aria-label={title || 'Answers'}>
             {title && <p className="ma-cap is-out">{title}</p>}

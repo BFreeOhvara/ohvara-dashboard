@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { HELP, HELP_GROUPS, helpFor, helpEntries, faqFor } from './template/helpFaq.js'
 import { agentIndex } from './template/findIndex.js'
+import { HELP_FOR_ALL, HELP_TEAMS, newHelp, OLD_HELP } from './template/helpOld1255.js'
 import { rank } from './lib/finder.js'
 import { systemText } from '../supabase/functions/athena/core.js'
 
@@ -49,6 +50,13 @@ test('the phone and the computer each get their own directions', () => {
   assert.match(a('post', TEST_LEAD), /On Overview/); assert.match(a('post', { ...TEST_LEAD, phone: true }), /On Home/)
   assert.ok(!ids({ ...NONE, phone: true }).includes('app')) // Get the phone app is a row right above
   assert.match(a('build', { ...NONE, phone: true, native: true }), /website/) // the phone app can't start one
+})
+
+test('the test team has the new Help; everyone else keeps the seven answers from before', () => {
+  assert.equal(HELP_FOR_ALL, false); assert.equal(OLD_HELP.length, 7)
+  assert.ok(newHelp({ team: HELP_TEAMS[0] }) && newHelp({ test: true }) && newHelp({ sample: true }))
+  assert.ok(!newHelp() && !newHelp({ team: null }) && !newHelp({ team: '22222222-2222-4222-8222-222222222222' }))
+  assert.match(OLD_HELP[1].a, /^Our team does/); assert.match(OLD_HELP[6].a, /usually the same day/)
 })
 
 // A button renamed on its screen fails here, so Help is fixed with it.

@@ -15,11 +15,11 @@ import './announce1242.css'
 // slim line: what's up, how many read it, and New. Past ones sit behind "Past announcements". No tab of its own.
 // On a real account it shows only once the team is switched on (migration 371).
 
-export function useNews(watch) {
+export function useNews(watch, want = true) {
   const real = useDataSource() === 'real'
   const tab = useTeamTab()
   const rows = useSyncExternalStore(sampleSub, sampleSnap, sampleSnap)
-  const live = useRealNews(real && tab.visible, watch)
+  const live = useRealNews(real && want && tab.visible, watch)
   if (real) return live ? { ...live, said: '' } : { on: false, rows: [], now: 0 }
   const on = tab.visible
   return { on, said: '. Sample only', leader: tab.show, discord: tab.kind === 'house', now: SAMPLE_NOW, api: SAMPLE_NEWS_API,

@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { chromium } from 'playwright'
-const DIST = process.argv[2], PORT = 5256, SB = 'https://mock.supabase.co', ME = '11111111-1111-4111-8111-111111111111', T = '22222222-2222-4222-8222-222222222222'
+const DIST = process.argv[2], PORT = 5256, SB = 'https://mock.supabase.co', ME = '11111111-1111-4111-8111-111111111111', T = 'bd8e5c95-dbef-46df-bc48-4bafbb1ce654', OTHER = '22222222-2222-4222-8222-222222222222'
 const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 const site = createServer((q, s) => { let f = join(DIST, new URL(q.url, SB).pathname); if (!extname(f) || !existsSync(f)) f = join(DIST, 'index.html'); s.writeHead(200, { 'Content-Type': TYPE[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(PORT)
 const nowS = Math.floor(Date.now() / 1000), b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -13,9 +13,9 @@ const SESSION = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ su
 const PROFILE = { id: ME, role: 'agent', full_name: 'Help Tester', email: 'help@example.com', timezone: 'America/Chicago', is_active: true, billing_exempt: true, billing_status: 'active', terms_accepted_at: '2026-01-01T00:00:00Z' }
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
 const SAVE = { on: true, leader_days: 3, saved: { n: 0, ap: 0 }, items: [], offers: [], away: [], ours: [] }
-const rpcs = (who, on) => ({
+const rpcs = (who, on, other) => ({
   get_my_profile: () => PROFILE, my_push_settings: () => ({ push_on: false }), my_money_banner: () => null, my_agency: () => null, my_eterna_calls: () => null, save_team: () => null, team_tracker: () => null, team_page: () => null,
-  my_team: () => (who === 'none' ? null : { leader: who === 'leader', team: { id: T, name: 'Test team', kind: 'house' }, member: who !== 'leader', teams: [] }),
+  my_team: () => (who === 'none' ? null : { leader: who === 'leader', team: { id: other ? OTHER : T, name: 'Test team', kind: 'house' }, member: who !== 'leader', teams: [] }),
   team_news_mine: () => (on ? { on: true, leader: who === 'leader', recruits_on: true, team: T, alerts_left: 1, discord: false, rows: [] } : { on: false }),
   athena_home: () => (on ? { on: true, voice_ok: false, voice_on: false, messages: [], actions: {}, todos: [], capped: false } : { on: false }), ideas_mine: () => (on && who === 'leader' ? [] : null),
   my_call_sheets: () => ({ on, servicing: false, sheets: [] }), my_old_policies: () => (on && who !== 'none' ? { on: true, items: [] } : null), save_mine: () => (on && who !== 'none' ? SAVE : null),
@@ -27,8 +27,9 @@ const EVERY = [...new Set(Object.values(NEW).flat())]
 const b = await chromium.launch(); let bad = 0, n = 0; const asked = new Set()
 const ok = (what, pass, more = '') => { n++; if (!pass) { bad++; console.log('BAD ', what, more) } }
 const jobs = []
-for (const who of ['none', 'member', 'leader']) for (const on of [false, true]) for (const w of [1440, 390]) jobs.push(async () => {
-  const at = `${who} ${on ? 'all on' : 'all off'} ${w}`, RPC = rpcs(who, on)
+// other = any team but the test team, everything else on: Help is exactly what it was, and search has nothing from it
+for (const other of [true, false]) for (const who of other ? ['member', 'leader'] : ['member', 'leader', 'none']) for (const on of [false, true]) for (const w of [1440, 390]) jobs.push(async () => {
+  const at = `${who} ${on ? 'all on' : 'all off'} ${w}${other ? ' other team' : ''}`, RPC = rpcs(who, on, other), was = other || who === 'none'
   const c = await b.newContext({ viewport: { width: w, height: 860 }, isMobile: w < 800, hasTouch: w < 800 }); await c.addInitScript(v => localStorage.setItem('sb-mock-auth-token', JSON.stringify(v)), SESSION)
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(12000)
   await p.route(`${SB}/**`, async r => {
@@ -42,8 +43,15 @@ for (const who of ['none', 'member', 'leader']) for (const on of [false, true]) 
   await p.goto(`http://127.0.0.1:${PORT}/agent${w < 800 ? '?s=help' : ''}`); if (w > 800) await p.click('.fx-rail [aria-label="Help and support"]')
   await p.waitForSelector('[data-help]'); await p.waitForTimeout(1800)
   const ids = await p.$$eval('[data-help]', l => l.map(e => e.dataset.help)), want = on ? NEW[who] : []
+  if (was) {
+    ok(`${at}: the seven from before`, ids.join() === [0, 1, 2, 3, 4, 5, 6].map(i => `before-${i}`).join(), ids.join()); ok(`${at}: no box`, await p.locator('[aria-label="Search help"]').count() === 0); ok(`${at}: no page errors`, !errs.length, errs.join(' | ').slice(0, 300))
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `was-${who}-${w}.png`) })
+    await p.goto(`http://127.0.0.1:${PORT}/agent${w < 800 ? '?s=search' : ''}`); if (w > 800) await p.click('.fx-rail [aria-label^="Search"]'); await p.fill(w > 800 ? '.fx-pal-in input' : 'input[aria-label^="Search pages"]', 'help'); await p.waitForTimeout(700)
+    ok(`${at}: search has no answers`, await p.locator('[data-entry^="h-"]').count() === 0 && await p.locator('[data-entry="a-help"]').count() === 1)
+    return c.close()
+  }
   ok(at, JSON.stringify(ids.filter(x => EVERY.includes(x)).sort()) === JSON.stringify([...want].sort()), `got ${ids.filter(x => EVERY.includes(x))}`)
-  ok(`${at}: team answers`, who === 'none' ? ids.includes('team') : !ids.includes('team'), ids.join()); ok(`${at}: no page errors`, !errs.length, errs.join(' | ').slice(0, 300))
+  ok(`${at}: no page errors`, !errs.length, errs.join(' | ').slice(0, 300))
   await c.close()
 })
 await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) { try { await jobs.shift()() } catch (e) { ok('step ran', false, e.message.slice(0, 300)) } } }))

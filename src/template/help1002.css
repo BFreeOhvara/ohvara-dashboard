@@ -1,6 +1,7 @@
 /* P1002, P1255: the questions in the desktop Help window. Tokens only. */
 .fx-faq { margin-top: 14px; }
 .fx-faq h3 { margin: 16px 0 4px; font-size: 13px; color: var(--ov-mid); }
+.fx-faq > h3, .fx-faq > section:first-child > h3 { margin-top: 0; }
 .fx-faq-find { position: relative; display: block; }
 .fx-faq-find svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ov-mid); pointer-events: none; }
 .fx-faq-find .tp-input { width: 100%; box-sizing: border-box; padding-left: 38px; }

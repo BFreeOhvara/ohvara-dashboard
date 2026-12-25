@@ -7,7 +7,8 @@ import {
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
   Smartphone, CircleHelp, StickyNote, Keyboard, Bug, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
 } from 'lucide-react'
-import { HelpAnswers } from './HelpAnswers1255'
+import { AnswersBefore, HelpAnswers } from './HelpAnswers1255'
+import { useHelpOn } from './useHelp1255'
 import { useIntro } from '../components/agent/intro/IntroPlayer'
 import './help1002.css'
 import { useTheme } from '../hooks/useTheme'
@@ -300,7 +301,7 @@ export function Help({ open, onClose, onBug, answers = false, ask = null }) {
         {intro?.available && <li><button type="button" className="fx-mrow" onClick={() => { onClose(); intro.open() }}><PlayCircle size={17} aria-hidden="true" /><span className="tp-grow"><b>Watch the intro</b><small>How Ohvara works, in about a minute</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>}
         <li className="fx-mrow"><Keyboard size={17} aria-hidden="true" /><span className="tp-grow"><b>Search anything</b><small>Press Ctrl K (Cmd K on a Mac)</small></span></li>
       </ul>
-      {answers && <HelpAnswers key={ask || ''} ask={ask} />}
+      {answers ? <HelpAnswers key={ask || ''} ask={ask} /> : <AnswersBefore />}
     </Drawer>
   )
 }
@@ -339,7 +340,7 @@ function CreateMenu({ open, onClose, at, pick, items }) {
 function AccountMenu({ open, onClose, theme, setTheme, onApp, onHelp }) {
   const account = useAccount()
   const note = useNote()
-  const role = roleLabel(useTeamTab())
+  const role = roleLabel(useTeamTab()), helpOn = useHelpOn()
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -366,7 +367,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp, onHelp }) {
         {!isNativeApp() && <button type="button" className="fx-mrow" data-row="app" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b><ChevronRight size={15} aria-hidden="true" /></button>}
         {previews.map(go)}
         {/* P1255: opens Help, not Messages (Help's first row is Message Ohvara support) */}
-        <button type="button" className="fx-mrow" data-row="Help" onClick={() => { onClose(); onHelp() }}><CircleHelp size={17} aria-hidden="true" /><b className="tp-grow">Help</b><ChevronRight size={15} aria-hidden="true" /></button>
+        {!helpOn ? go([paths.messages, 'Help', CircleHelp]) : <button type="button" className="fx-mrow" data-row="Help" onClick={() => { onClose(); onHelp() }}><CircleHelp size={17} aria-hidden="true" /><b className="tp-grow">Help</b><ChevronRight size={15} aria-hidden="true" /></button>}
         {go([paths.settings, 'Settings', Settings])}
         <i className="fx-mline" />
         <button type="button" className="fx-mrow is-danger" data-row="signout" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>

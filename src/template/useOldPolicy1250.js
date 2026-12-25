@@ -4,7 +4,7 @@ import { useKept } from '../hooks/useKept'
 import { useDataSource } from './data'
 import { oldOn, SAMPLE_OLD } from './oldPolicySample1250'
 
-export function useOldPolicies() {
+export function useOldPolicies(on = true) {
   const real = useDataSource() === 'real', api = real ? OLD : SAMPLE_OLD
-  return { ...useKept(real ? 'old-policies' : `old-policies-sample-${oldOn()}`, api.mine, true), api, real }
+  return { ...useKept(real ? 'old-policies' : `old-policies-sample-${oldOn()}`, api.mine, on), api, real }
 }

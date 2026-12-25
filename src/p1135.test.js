@@ -49,7 +49,7 @@ test('the screens: go-live line on Overview and Billing; Billing explains 4 days
   const bill = src('./template/screens/Billing.jsx')
   assert.match(bill, /<GoLiveNote \/>/)
   assert.match(bill, /aheadLine\(SETTINGS\.daysAhead\)/)
-  for (const f of ['./components/agent/SignupCheckout.jsx', './template/productsView.js', './template/helpFaq.js', './template/PlanBuilder.jsx', './template/Products955.jsx', './template/screens/Welcome.jsx']) {
+  for (const f of ['./components/agent/SignupCheckout.jsx', './template/productsView.js', './template/helpFaq.js', './template/helpOld1255.js', './template/PlanBuilder.jsx', './template/Products955.jsx', './template/screens/Welcome.jsx']) {
     assert.doesNotMatch(src(f), /tomorrow and the day after|one day ahead|a day ahead\b/, f)
   }
   assert.match(src('./hooks/agentRealData.js'), /out\.liveOn = v\.leads_live_on/)
