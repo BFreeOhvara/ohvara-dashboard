@@ -1,4 +1,4 @@
--- Undo for 387 (P1245). Run whole. Put team-ai, recruit-path, athena and the site back first.
+-- Undo for 390 (P1245). Run whole. Put team-ai, recruit-path, athena and the site back first.
 -- What people answered stays on their own record. Lost: which questions were open or answered. Questions to leaders start again by themselves.
 begin;
 drop trigger if exists team_own_settle on public.team_people;

@@ -70,7 +70,7 @@ const athenaApi = db => ({
   },
 })
 
-// P1245: an agent's own next step (migration 387). A file goes up the way a recruit's does.
+// P1245: an agent's own next step (migration 390). A file goes up the way a recruit's does.
 const stepApi = db => ({
   home: () => rpc(db, 'my_next_step'),
   answer: (key, pick) => rpc(db, 'my_next_answer', { p_key: key, p_pick: pick }),
@@ -84,6 +84,16 @@ export const teamApi = db => ({
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
   mine: () => rpc(db, 'my_team'),
+  // P1240: policies that need saving (migration 388). An agent's own list; a leader's team, and who tries next.
+  saving: {
+    mine: () => rpc(db, 'save_mine'),
+    act: (id, act) => rpc(db, 'save_act', { p_id: id, p_act: act }),
+    answer: (id, take) => rpc(db, 'save_offer_answer', { p_id: id, p_take: take === true }),
+    team: () => rpc(db, 'save_team'),
+    takers: (id, st = null) => rpc(db, 'save_takers', { p_id: id, p_state: st }),
+    choose: (id, what, to = null) => rpc(db, 'save_choose', { p_id: id, p_what: what, p_to: to }),
+    days: (pending, leader, decide) => rpc(db, 'save_days_set', { p_pending: pending, p_leader: leader, p_decide: decide }),
+  },
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
   decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
@@ -141,7 +151,7 @@ export const teamApi = db => ({
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
     linkCall: (id, cancel) => rpc(db, 'leader_link_call', { p_call: id, p_cancel: cancel === true }),
     rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
-    // P1245: agents update themselves (migration 387). Only where it's on: d.own.
+    // P1245: agents update themselves (migration 390). Only where it's on: d.own.
     own: { nudge: id => rpc(db, 'team_own_nudge', { p_id: id }), confirm: (id, key) => rpc(db, 'team_own_confirm', { p_id: id, p_key: key }), rules: r => rpc(db, 'team_own_rules', { p: r }) },
     // P1246: the recruit portal (migration 378, recruit-path). Shown only where the team has it on.
     portal: portalApi(db),
@@ -153,6 +163,7 @@ export const teamApi = db => ({
     door: {
       home: () => rpc(db, 'door_admin'),
       set: (team, on) => rpc(db, 'door_set', { p_team: team, p_on: on === true }),
+      saving: (team, on) => rpc(db, 'save_set', { p_team: team, p_on: on === true }), // P1240
       keyNew: team => rpc(db, 'door_key_new', { p_team: team }),
       hook: (team, url, key) => rpc(db, 'door_hook_set', { p_team: team, p_url: url, p_key: key }),
       answer: (id, save) => rpc(db, 'door_run_answer', { p_run: id, p_save: save === true }),

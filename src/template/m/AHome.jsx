@@ -1,3 +1,4 @@
+import { SavingLine } from '../Saving1240'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, Search, ChevronRight, ShieldCheck, Wallet, FileUp, Radio } from 'lucide-react'
@@ -182,6 +183,7 @@ export default function AHome() {
       </div>
 
       <NextStep phone />{/* P1245: one question or one next step */}
+      <SavingLine phone />{/* P1240 */}
       <TeamNews phone />{/* P1242: the team's announcement until it's read or ends */}
 
       {next

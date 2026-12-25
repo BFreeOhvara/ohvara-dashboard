@@ -5,7 +5,7 @@
 --   * On per team: team_tracker_settings.own_updates (team_own_switch). Only the test team is on after this file. Every other team works
 --     exactly as before.
 --   * While it's on, no question for a leader can be made at all (team_ai_ask_put), whoever tries: the run, Athena or a phone call.
---   * Nobody is emailed by this file. Undo: supabase/undo/387_undo.sql.
+--   * Nobody is emailed by this file. Undo: supabase/undo/390_undo.sql.
 alter table public.team_tracker_settings add column if not exists own_updates boolean not null default false;
 
 create table public.team_own_asks (

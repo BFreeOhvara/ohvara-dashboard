@@ -19,6 +19,7 @@ import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamNews, PastNews } from '../Announce1242'
 import { NextStep } from '../Own1245'
+import { SavingLine } from '../Saving1240'
 import { useProducts } from '../useProducts'
 import { NeedCard, NeedRows } from '../NeedsNow'
 import { Drawer } from '../kit'
@@ -212,6 +213,7 @@ export default function Overview() {
       {/* P1245: one question or one next step, on top; gone when there's nothing to do */}
       <NextStep />
       {/* P1242: the team's announcement, one card on top until it's read or ends */}
+      <SavingLine />{/* P1240 */}
       <TeamNews />
       <div className="fx-ovl-main">
         {/* P867 → P1173: the hero no longer fills the window; the top row is one fixed size (p1173.css) */}

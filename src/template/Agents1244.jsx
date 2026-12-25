@@ -24,6 +24,7 @@ import Person from './Person1244'
 import { Part } from './Part1234'
 import { EternaAsk, EternaDrawer } from './Eterna1237'
 import { isStale, whenWord } from '../lib/door1237.js'
+import { TeamSaving } from './Saving1240'
 import { addItems, useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -114,6 +115,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
+      {steps && !admin && <TeamSaving />}
       <div className="fx-tile t30t-card">
         {(steps || admin) && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {

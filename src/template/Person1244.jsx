@@ -18,6 +18,7 @@ import { TheirPortal } from './RecruitLead1246'
 import { PersonOwn } from './Own1245'
 import { Part } from './Part1234'
 import { EternaCalls } from './Eterna1237'
+import { PersonSaving } from './Saving1240'
 import { dayList } from './days1244.js'
 
 // P1244 — one person, one page. It was three drawers: the agent's (live status, Listen, numbers, leader and remove), the
@@ -63,6 +64,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
   const lic = who.view === 'lic'
   const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
   const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
+  const saving = part('policies that need saving', () => row && <PersonSaving person={row.id} />)
   const calls = part('calls', () => row?.calls && <EternaCalls c={row.calls} goal={rules.close_goal} at={d?.imports?.agent360?.door ? d.imports.agent360.at : null} />)
   const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
   const needs = part('what they need next', () => p && !portal && <section className="t23-sec" aria-labelledby="t23-needs">
@@ -108,7 +110,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls] : lic ? [money, calls, needs, cars, path] : [course, needs, path, cars, money, calls]}
+        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, saving] : lic ? [saving, money, calls, needs, cars, path] : [course, needs, path, cars, money, calls, saving]}
 
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}

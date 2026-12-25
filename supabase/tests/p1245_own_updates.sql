@@ -1,4 +1,4 @@
--- p1245_own_updates — pgTAP checks for 387: agents update themselves, leaders just look.
+-- p1245_own_updates — pgTAP checks for 390: agents update themselves, leaders just look.
 -- RUN: `npm run test:sql -- supabase/tests/p1245_own_updates.sql` (PGlite, in memory). Never against live.
 begin;
 create extension if not exists pgtap with schema extensions;
