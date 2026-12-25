@@ -1,7 +1,9 @@
-// P1245 — an agent's own next step: the card on Overview, the bell and its badge read one copy. Only real data, and only for
+// P1245 — an agent's own next step: the card on Overview, the bell and its badge read one copy. Somebody signed in (a test account
+// too: the rest of its page is sample info, but this is its own real record on the test team), and only for
 // somebody on a team whose agents update themselves; for everyone else the server says { on: false } and nothing shows.
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
+import { useIsTestAccount } from '../hooks/useIsTestAccount'
 import { cardOf } from '../lib/own1245.js'
 import { useDataSource } from './data'
 
@@ -15,7 +17,7 @@ function start() {
   return () => { document.removeEventListener('visibilitychange', see); window.clearInterval(t) }
 }
 export function useMyStep() {
-  const real = useDataSource() === 'real'
+  const source = useDataSource(), test = useIsTestAccount(), real = source === 'real' || test
   const s = useSyncExternalStore(sub, () => store, () => store)
   useEffect(() => {
     if (!real) return undefined
