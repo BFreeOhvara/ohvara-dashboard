@@ -13,6 +13,7 @@ import { showsTeamTab } from '../lib/team1120'
 import { isTeamMember } from '../lib/team1183.js'
 import { isOn } from '../lib/agency1131.js'
 import { SAMPLE_TRACKER } from './trackerSample1223.js'
+import { sampleMyCalls } from './doorSample1237.js'
 
 const at = n => new Date(Date.now() - n * 3600000).toISOString()
 // Sample numbers per agent: [week appts, week sales, week AP, month appts, month sales, month AP, dialer min this week, hours since active, on]
@@ -305,8 +306,8 @@ export function useTeamMemberPage() {
   const real = useDataSource() === 'real'
   const account = useAccount()
   const { data, loading, error, reload: refresh } = useKept('team-member-page', TEAM.memberPage, real)
-  if (real) return { data, loading, error, refresh, real }
-  return { data: sampleMemberPage(sampleMemberKind() || 'house', account?.name), loading: false, error: null, refresh, real }
+  if (real) return { data, loading, error, refresh, real, myCalls: TEAM.myCalls }
+  return { myCalls: sampleMyCalls, data: sampleMemberPage(sampleMemberKind() || 'house', account?.name), loading: false, error: null, refresh, real }
 }
 
 // The page's data: { team, role, agents, roster } plus the api for its buttons.
