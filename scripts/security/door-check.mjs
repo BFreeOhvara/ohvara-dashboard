@@ -22,12 +22,13 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { keys, onlyOnCopy } from '../copy/db.mjs'
-import { turn } from '../copy/turn.mjs'
+import { free, turn } from '../copy/turn.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 if (process.env.VITE_SUPABASE_URL) onlyOnCopy('The door check', process.env.VITE_SUPABASE_URL)
 const { url: URL_, anon: KEY } = await keys()
 await turn('knocking on every door')
+setInterval(() => turn('knocking on every door', { wait: 0 }).catch(() => {}), 4 * 60e3).unref()
 if (!URL_ || !KEY) { console.error('Need VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY'); process.exit(2) }
 if (!KEY.startsWith('sb_publishable_') && !/"role":"anon"/.test(Buffer.from(KEY.split('.')[1] ?? '', 'base64url').toString())) {
   console.error('Refusing: VITE_SUPABASE_ANON_KEY is not a publishable/anon key'); process.exit(2)
@@ -116,4 +117,5 @@ for (const s of slugs) {
 }
 
 console.log(`\n${open.length ? `${open.length} OPEN door(s):\n  ${open.join('\n  ')}` : 'Every door locked.'}`)
+await free()
 process.exit(open.length ? 1 : 0)

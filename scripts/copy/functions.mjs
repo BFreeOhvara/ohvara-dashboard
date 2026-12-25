@@ -20,6 +20,7 @@ export async function putFunctions({ names = [], from = 'here', open = false, re
     if (from !== 'live') cpSync(REPO, dir, { recursive: true, filter: f => !/\.test\.ts$/.test(f) })
     const here = readdirSync(dir).filter(f => f !== '_shared' && existsSync(join(dir, f, 'index.ts')))
     const want = names.length ? names : here.filter(f => live.some(l => l.name === f)), missing = want.filter(n => !here.includes(n))
+    if (!want.length) throw new Error('No functions to put up. Without names the tool would send everything in the folder as it is, uncaught')
     if (missing.length) throw new Error(`No such function here: ${missing.join(', ')}`)
     const walk = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : join(d, f))
     for (const f of walk(dir)) if (/\.(ts|js|json)$/.test(f)) { const s = readFileSync(f, 'utf8'); if (s.includes(LIVE)) writeFileSync(f, s.replaceAll(LIVE, COPY)) }   // live's address becomes the copy's

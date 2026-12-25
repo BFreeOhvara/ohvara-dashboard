@@ -35,7 +35,7 @@ export function statements(rows) {
     if (!r.def.includes('NO RLS')) add(9, `alter table public.${id(r.name)} enable row level security${/rls forced/.test(r.def) ? `; alter table public.${id(r.name)} force row level security` : ''}`)
     const rep = / replica (\w)/.exec(r.def)?.[1]; if (rep === 'f') add(9, `alter table public.${id(r.name)} replica identity full`)
   }
-  for (const r of of('function')) add(4, r.def.replace(/\n-- owner \w+$/, ''))
+  for (const r of of('function')) add(4, r.def.replace(/\n\/\* owner \w+ \*\/$/, ''))
   for (const r of of('constraint')) { const [t, ...c] = r.name.split('.'); add(r.def.startsWith('FOREIGN') ? 7 : 6, `alter table public.${id(t)} add constraint ${id(c.join('.'))} ${r.def}`) }
   for (const r of of('index')) add(7, r.def)
   for (const r of of('view')) { const m = /^(with \(.*?\) )?owner \w+ as\n([\s\S]*)$/.exec(r.def); add(8, `create view public.${id(r.name)} ${m[1] || ''}as ${m[2]}`) }

@@ -22,13 +22,21 @@ begin
   return j;
 end $$;
 
--- a fingerprint of every table, column, rule and function; for a function, of its words without comments and spacing
+-- A fingerprint of every table, column, rule, function, timer and the name of every stored secret. For a function, comments and spacing between
+-- words don't count (an undo file often has the comments live lost), but everything inside quotes does.
 create or replace function copy.shape_now() returns jsonb language sql stable set search_path = public, extensions as $$
-  select jsonb_object_agg(kind || ' ' || name, md5(case kind when 'function' then regexp_replace(regexp_replace(def, '--[^\n]*', '', 'g'), '\s+', '', 'g') else def end)) from copy.shape
+  select (select jsonb_object_agg(kind || ' ' || name, md5(case kind when 'function' then regexp_replace(def, '(''(?:[^'']|'''')*'')|--[^\n]*|\s+', '\1', 'g') else def end)) from copy.shape)
+      || (select coalesce(jsonb_object_agg('timer ' || coalesce(jobname, jobid::text), md5(schedule || command)), '{}') from cron.job)
+      || (select coalesce(jsonb_object_agg('stored secret ' || name, ''), '{}') from vault.secrets where name is not null)
+$$;
+-- web calls made since a moment, by address. In a practice run they're only waiting in line, and the rollback throws them away.
+create or replace function copy.calls_since(p_queue bigint, p_caught bigint) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(u || ' x' || n order by n desc, u), '[]') from (select split_part(url, '?', 1) u, count(*) n from net.http_request_queue where id > p_queue group by 1 union all select url, count(*) from copy.caught where id > p_caught group by 1) z
 $$;
 
 -- Every kind of person opens everything they can open without being asked for anything more: each table, and each read-only call. What they
--- got is kept as a fingerprint, or as the refusal. This replaces "check every account before and after" on live.
+-- got is kept as a fingerprint, or as the refusal. This replaces "check every account before and after" on live. A call that needs something
+-- filled in isn't asked; practice names the changed ones so somebody looks.
 -- p_only: ask just these again.
 drop function if exists copy.answers();
 create or replace function copy.answers(p_only text[] default null) returns jsonb language plpgsql set search_path = public, extensions as $$
@@ -78,14 +86,18 @@ end $$;
 -- One practice run: look, put the change in, look, take it out again with its undo file, look. Then everything is rolled back, so the copy
 -- is left as it was whatever happened.
 create or replace function copy.practice(p_sql text, p_undo text) returns jsonb language plpgsql set search_path = public, extensions as $$
-declare s0 jsonb; s1 jsonb; w0 jsonb; w1 jsonb; a0 jsonb; a1 jsonb; r jsonb := '{}'; t timestamptz; at text := 'looking before'; m text; c text;
+declare s0 jsonb; s1 jsonb; w0 jsonb; w1 jsonb; a0 jsonb; a1 jsonb; r jsonb := '{}'; k text[]; q0 bigint; c0 bigint; t timestamptz; at text := 'looking before'; m text; c text;
 begin
   begin
     s0 := copy.shape_now(); w0 := copy.rows_now(); a0 := copy.answers();
+    q0 := (select coalesce(max(id), 0) from net.http_request_queue); c0 := (select coalesce(max(id), 0) from copy.caught);
     at := 'putting it in'; t := clock_timestamp(); execute p_sql; set constraints all immediate;
     r := jsonb_build_object('ms', round(extract(epoch from clock_timestamp() - t) * 1000), 'asked', (select count(*) from jsonb_object_keys(a0)));
     at := 'looking after'; s1 := copy.shape_now(); w1 := copy.rows_now(); a1 := copy.answers();
-    r := r || jsonb_build_object('shape', copy.words(copy.differ(s0, s1), s0, s1), 'rows', copy.words(copy.differ(w0, w1), w0, w1), 'answers', copy.words(copy.answers_differ(a0, a1), a0, a1));
+    k := copy.differ(s0, s1);
+    r := r || jsonb_build_object('calls', copy.calls_since(q0, c0), 'untried', (select coalesce(jsonb_agg(p.proname order by p.proname), '[]') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.pronargs > p.pronargdefaults
+      and 'function ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = any (k) and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
+    r := r || jsonb_build_object('shape', copy.words(k, s0, s1), 'rows', copy.words(copy.differ(w0, w1), w0, w1), 'answers', copy.words(copy.answers_differ(a0, a1), a0, a1));
     if p_undo is not null then
       at := 'taking it out'; t := clock_timestamp(); execute p_undo; set constraints all immediate; r := r || jsonb_build_object('undo_ms', round(extract(epoch from clock_timestamp() - t) * 1000));
       at := 'looking after the undo'; s1 := copy.shape_now(); w1 := copy.rows_now(); a1 := copy.answers();

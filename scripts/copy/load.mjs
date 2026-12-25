@@ -25,6 +25,7 @@ function eyeOnLive() {   // the public key every browser has, and one row of the
   return { seen, stop() { on = false } }
 }
 
+const MOST_MB = 100   // one test may move this much. The free plan gives 5 GB a month to live and the copy together, and going over it stops both
 export async function load({ rounds = [1, 2, 4, 8, 16, 32, 64, 128], secs = 6, slow = 3000, say = console.log } = {}) {
   const k = await keys(), eye = eyeOnLive(); onlyOnCopy('The load test', k.url, k.anon)
   const mails = (await change(`select email from profiles where role::text = 'agent' and email like 'agent%@example.com' order by email limit 10`)).map(r => r.email), tabs = []
@@ -33,7 +34,7 @@ export async function load({ rounds = [1, 2, 4, 8, 16, 32, 64, 128], secs = 6, s
   let worst = null, moved = 0
   for (const n of rounds) {
     const took = [], wrong = {}; let i = 0; const end = Date.now() + secs * 1000
-    await Promise.all(Array.from({ length: n }, async (_, w) => { while (Date.now() < end) {
+    await Promise.all(Array.from({ length: n }, async (_, w) => { while (Date.now() < end && moved < MOST_MB * 1e6) {
       const a = ASKS[i++ % ASKS.length], t = Date.now(), rpc = a.startsWith('rpc/')
       try { const r = await fetch(`${k.url}/rest/v1/${a}`, { method: rpc ? 'POST' : 'GET', body: rpc ? '{}' : undefined, headers: { apikey: k.anon, Authorization: `Bearer ${tabs[w % tabs.length]}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15e3) }); moved += (await r.arrayBuffer()).byteLength; if (!r.ok) wrong[r.status] = (wrong[r.status] || 0) + 1 } catch { wrong['no answer'] = (wrong['no answer'] || 0) + 1 }
       took.push(Date.now() - t)
@@ -41,6 +42,7 @@ export async function load({ rounds = [1, 2, 4, 8, 16, 32, 64, 128], secs = 6, s
     const bad = Object.values(wrong).reduce((a, b) => a + b, 0), p = at(took, 0.95)
     say(`  ${String(n).padStart(3)} at once: ${String(Math.round(took.length / secs)).padStart(4)} answers a second, usual ${at(took, 0.5)} ms, slowest 1 in 20 over ${p} ms${bad ? `, ${bad} failed (${Object.entries(wrong).map(([s, c]) => `${s} x${c}`).join(', ')})` : ''}`)
     if (p > slow || bad > took.length * 0.05) { worst = n; break }
+    if (moved >= MOST_MB * 1e6) { say(`  Stopped at ${MOST_MB} MB, the most one test may move.`); break }
   }
   const back = Date.now(); let ok = false
   while (!ok && Date.now() - back < 60e3) { const t = Date.now(); const r = await fetch(`${k.url}/rest/v1/carriers?select=id&limit=1`, { headers: { apikey: k.anon }, signal: AbortSignal.timeout(10e3) }).catch(() => null); ok = !!r?.ok && Date.now() - t < 600; if (!ok) await sleep(1000) }
