@@ -3,6 +3,7 @@
 //   npm run copy -- same                     every difference between the two (stops with an error if there are any)
 //   npm run copy -- practice <file> [undo]   try a database change: in, look, out, look. Nothing stays. Do this before any change goes live
 //   npm run copy -- keep <file>              put a database change on the copy and leave it, for clicking through
+//   npm run copy -- undo <file> [undo]       take a kept one off again with its undo file
 //   npm run copy -- functions [names]        put this folder's server functions on the copy (no names = all that live has; --open for a new one that needs no sign-in)
 //   npm run copy -- portal                   build this folder's portal so it talks to the copy, in dist-copy
 //   npm run copy -- caught [how many|clear]  the texts, calls, charges, emails and alerts it tried to send. None of them left
@@ -60,6 +61,12 @@ async function keep(file) {
   console.log(`${a.file} is on the copy and stays there. Anyone clicking through the copy sees it too.`)
 }
 
+async function undo(file, with_ = undoFor(file || '')) {
+  const a = asked(file), b = asked(with_)
+  const [{ n }] = await change(`${b.sql}\n;update copy.tried set kept = false where kept and hash = ${q(a.hash)}; notify pgrst, 'reload schema'; select count(*)::int as n from copy.tried where kept`)
+  console.log(`${a.file} is off the copy. Still on it: ${n || 'nothing'}.`)
+}
+
 async function awake() {
   const s = json(await cli(['projects', 'list', '--output-format', 'json'])).projects.find(p => p.ref === COPY)?.status
   if (s === 'ACTIVE_HEALTHY') return true
@@ -73,7 +80,7 @@ const madeup = async () => { const bad = await change('select * from copy.not_ma
 const RUN = {
   async status() { if (!await awake()) return; const [a] = await change(`select (select filled_at from copy.about) as filled, (select count(*)::int from copy.caught) as caught, (select count(*)::int from profiles) as people, pg_size_pretty(pg_database_size(current_database())) as size`); console.log(`The copy is awake: ${a.people} made-up accounts, ${a.size} of 500 MB, ${a.caught} messages caught. Last filled ${new Date(a.filled).toLocaleString('en-US', { timeZone: 'America/Chicago' })} CT.`); await RUN.same() },
   async same() { const d = await same(); console.log(d.text); if (d.count) process.exitCode = 1 },
-  practice: () => practice(args[0], args[1]), keep: () => keep(args[0]),
+  practice: () => practice(args[0], args[1]), keep: () => keep(args[0]), undo: () => undo(args[0], args[1]),
   async functions() { console.log(`On the copy: ${(await putFunctions({ names: args.filter(a => a !== '--open'), open: args.includes('--open') })).join(', ')}`) },
   async portal() { const k = await keys(); const r = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-copy', '--logLevel', 'warn'], { shell: true, stdio: 'inherit', env: { ...process.env, VITE_SUPABASE_URL: k.url, VITE_SUPABASE_ANON_KEY: k.anon } }); if (r.status) throw new Error('The build failed'); console.log('Built in dist-copy. To look at it: npx vite preview --outDir dist-copy --port 4199') },
   async caught() { if (args[0] === 'clear') { await change('delete from copy.caught'); return console.log('Cleared.') } const l = await change(`select to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI:SS AM') t, kind, sent_by, to_whom, left(said, 200) said from copy.caught order by id desc limit ${Number(args[0]) || 20}`); console.log(l.length ? l.map(r => `${r.t}  ${r.kind} from ${r.sent_by}${r.to_whom ? ` to ${r.to_whom}` : ''}: ${(r.said || '').replace(/\s+/g, ' ')}`).join('\n') : 'Nothing caught.') },
@@ -94,5 +101,5 @@ const RUN = {
     console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same()
   },
 }
-try { if (!RUN[cmd]) throw new Error(`No such command: ${cmd}. The list is at the top of scripts/copy/index.mjs`); await RUN[cmd]() } catch (e) { console.error(`\n${e.message}`); if (e.asleep) await awake(); process.exitCode = 1 }
+try { if (!RUN[cmd]) throw new Error(`No such command: ${cmd}. The list is at the top of scripts/copy/index.mjs`); await RUN[cmd]() } catch (e) { console.error(`\n${e.message}`); if (e.asleep) await awake(); else if (/statement timeout|canceling statement|no answer after/i.test(e.message)) console.error('The copy is busy: someone else is testing on it. Nothing was left behind. Try again in a few minutes.'); process.exitCode = 1 }
 process.exit()

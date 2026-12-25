@@ -29,11 +29,13 @@ $$;
 
 -- Every kind of person opens everything they can open without being asked for anything more: each table, and each read-only call. What they
 -- got is kept as a fingerprint, or as the refusal. This replaces "check every account before and after" on live.
-create or replace function copy.answers() returns jsonb language plpgsql set search_path = public, extensions as $$
+-- p_only: ask just these again.
+drop function if exists copy.answers();
+create or replace function copy.answers(p_only text[] default null) returns jsonb language plpgsql set search_path = public, extensions as $$
 declare p record; f record; v text; j jsonb := '{}'; part jsonb;
 begin
   for p in select null::uuid id, 'a stranger' who, 'anon' as_role union all
-           select x.id, split_part(x.email, '@', 1), case when x.role::text = 'recruit' then 'recruit' else 'authenticated' end from profiles x where x.email like '%@ohvara.internal' order by 2 loop
+           select x.id, split_part(x.email, '@', 1), case when x.role::text = 'recruit' then 'recruit' else 'authenticated' end from profiles x where x.email like '%@ohvara.internal' and x.email !~ '^(va2|test\.agent)@' order by 2 loop   -- one of each kind
     part := '{}';
     for f in select 'call ' || q.proname what, format('select md5(coalesce(string_agg(x::text, ''|''), '''')) from public.%I() x', q.proname) s from pg_proc q
               where q.pronamespace = 'public'::regnamespace and q.prokind = 'f' and q.pronargs = q.pronargdefaults and q.provolatile in ('s', 'i') and q.prorettype <> 'trigger'::regtype and has_function_privilege(p.as_role, q.oid, 'execute')
@@ -42,6 +44,7 @@ begin
              select 'table ' || c.relname, format('select count(*) || '' rows '' || coalesce(md5(string_agg(x::text, ''|'' order by x::text)), '''') from (select %s from public.%I) x', g.cols, c.relname) from pg_class c
               cross join lateral (select string_agg(quote_ident(a.attname), ', ' order by a.attnum) as cols from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and has_column_privilege(p.as_role, c.oid, a.attnum, 'select')) g
               where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and g.cols is not null loop
+      if p_only is not null and not (p.who || ' > ' || f.what) = any (p_only) then continue; end if;
       begin
         perform set_config('request.jwt.claims', case when p.id is null then '{"role":"anon"}' else json_build_object('sub', p.id, 'role', p.as_role)::text end, true), set_config('role', p.as_role, true);
         execute f.s into v;
@@ -55,30 +58,43 @@ begin
   return j;
 end $$;
 
-create or replace function copy.differ(a jsonb, b jsonb) returns jsonb language sql immutable set search_path = '' as $$
-  select coalesce(jsonb_agg(coalesce(x.key, y.key) || case when x.key is null then ' (new)' when y.key is null then ' (gone)' else '' end order by coalesce(x.key, y.key)), '[]')
-    from jsonb_each_text(a) x full join jsonb_each_text(b) y on y.key = x.key where x.value is distinct from y.value
+drop function if exists copy.differ(jsonb, jsonb);
+create or replace function copy.differ(a jsonb, b jsonb) returns text[] language sql immutable set search_path = '' as $$
+  select coalesce(array_agg(coalesce(x.key, y.key) order by coalesce(x.key, y.key)), '{}') from jsonb_each_text(a) x full join jsonb_each_text(b) y on y.key = x.key where x.value is distinct from y.value
 $$;
+create or replace function copy.words(p_keys text[], a jsonb, b jsonb) returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(k || case when not jsonb_exists(a, k) then ' (new)' when not jsonb_exists(b, k) then ' (gone)' else '' end order by k), '[]') from unnest(p_keys) k
+$$;
+-- What changed in the answers. The ones that did are asked once more: an answer that changes by itself, because it holds a clock or a random
+-- word, proves nothing and is left out.
+create or replace function copy.answers_differ(a jsonb, b jsonb) returns text[] language plpgsql set search_path = public, extensions as $$
+declare k text[] := copy.differ(a, b); again jsonb;
+begin
+  if cardinality(k) = 0 then return k; end if;
+  again := copy.answers(k);
+  return array(select x from unnest(k) x where (again -> x) is not distinct from (b -> x) order by x);
+end $$;
 
 -- One practice run: look, put the change in, look, take it out again with its undo file, look. Then everything is rolled back, so the copy
 -- is left as it was whatever happened.
 create or replace function copy.practice(p_sql text, p_undo text) returns jsonb language plpgsql set search_path = public, extensions as $$
-declare s0 jsonb; s1 jsonb; s2 jsonb; w0 jsonb; w1 jsonb; w2 jsonb; a0 jsonb; a1 jsonb; a2 jsonb; shaky jsonb; t timestamptz; ms int; undo_ms int; at text := 'looking before'; m text; c text;
+declare s0 jsonb; s1 jsonb; w0 jsonb; w1 jsonb; a0 jsonb; a1 jsonb; r jsonb := '{}'; t timestamptz; at text := 'looking before'; m text; c text;
 begin
   begin
     s0 := copy.shape_now(); w0 := copy.rows_now(); a0 := copy.answers();
-    shaky := copy.differ(a0, copy.answers());   -- answers that change by themselves (they hold a clock or a random word) prove nothing
-    at := 'putting it in'; t := clock_timestamp(); execute p_sql; set constraints all immediate; ms := extract(milliseconds from clock_timestamp() - t)::int + 60000 * extract(minute from clock_timestamp() - t)::int;
+    at := 'putting it in'; t := clock_timestamp(); execute p_sql; set constraints all immediate;
+    r := jsonb_build_object('ms', round(extract(epoch from clock_timestamp() - t) * 1000), 'asked', (select count(*) from jsonb_object_keys(a0)));
     at := 'looking after'; s1 := copy.shape_now(); w1 := copy.rows_now(); a1 := copy.answers();
+    r := r || jsonb_build_object('shape', copy.words(copy.differ(s0, s1), s0, s1), 'rows', copy.words(copy.differ(w0, w1), w0, w1), 'answers', copy.words(copy.answers_differ(a0, a1), a0, a1));
     if p_undo is not null then
-      at := 'taking it out'; t := clock_timestamp(); execute p_undo; set constraints all immediate; undo_ms := extract(milliseconds from clock_timestamp() - t)::int;
-      at := 'looking after the undo'; s2 := copy.shape_now(); w2 := copy.rows_now(); a2 := copy.answers();
+      at := 'taking it out'; t := clock_timestamp(); execute p_undo; set constraints all immediate; r := r || jsonb_build_object('undo_ms', round(extract(epoch from clock_timestamp() - t) * 1000));
+      at := 'looking after the undo'; s1 := copy.shape_now(); w1 := copy.rows_now(); a1 := copy.answers();
+      r := r || jsonb_build_object('undone', jsonb_build_object('shape', copy.words(copy.differ(s0, s1), s0, s1), 'rows', copy.words(copy.differ(w0, w1), w0, w1), 'answers', copy.words(copy.answers_differ(a0, a1), a0, a1)));
     end if;
     raise exception using errcode = 'CP001', message = 'back to how it was';
-  exception when sqlstate 'CP001' then null;
+  exception when sqlstate 'CP001' then return r;
+    when query_canceled then raise;
     when others then get stacked diagnostics m = message_text, c = pg_exception_context; return jsonb_build_object('failed', at, 'why', m, 'where', left(c, 600));
   end;
-  return jsonb_build_object('ms', ms, 'undo_ms', undo_ms, 'shape', copy.differ(s0, s1), 'rows', copy.differ(w0, w1), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a1)) x where not shaky @> jsonb_build_array(x)), 'asked', (select count(*) from jsonb_object_keys(a0)), 'shaky', jsonb_array_length(shaky),
-    'undone', case when p_undo is null then null else jsonb_build_object('shape', copy.differ(s0, s2), 'rows', copy.differ(w0, w2), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a2)) x where not shaky @> jsonb_build_array(x))) end);
 end $$;
-revoke all on function copy.hold_request(), copy.rows_now(), copy.shape_now(), copy.answers(), copy.practice(text, text), copy.differ(jsonb, jsonb) from public, anon, authenticated;
+revoke all on all functions in schema copy from public, anon, authenticated;
