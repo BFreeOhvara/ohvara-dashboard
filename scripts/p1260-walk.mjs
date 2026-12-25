@@ -103,6 +103,10 @@ async function casey(wide, theme) { // the leader looks, computer and phone
     await p.context().close()
   }
 }
+async function ben() { // an ordinary teammate's own team page
+  const p = await device(390, await w.session(AGENT), 'dark'); await p.goto(`${HOME}/agent/team`); await p.waitForSelector('[data-team-view=member]', { timeout: 15000 }); await p.waitForTimeout(900); const t = await text(p)
+  ok('ben: two members, not three', /\b2 members/.test(t), /\d+ members?/.exec(t)?.[0]); ok('ben: no Zoe', !/Zoe|Zephyrine/.test(t)); await fine(p, 'ben'); await shot(p, 'ben-team')
+}
 async function owner() { // the leader deletes too; the recruit who stays still has a portal that makes sense
   const p = await device(1440, await w.session(CASEY), 'light'); await p.goto(`${HOME}/settings`); await p.waitForTimeout(1500); if (!await p.locator('button', { hasText: /Delete my account|Delete account/ }).count()) { await p.goto(`${HOME}/agent/settings`); await p.waitForTimeout(1500) }
   const tab = p.getByText(/Sign-in|Security|Account/).first(); if (!await p.locator('button:visible', { hasText: /Delete my account|Delete account/ }).count() && await tab.count()) { await tab.click(); await p.waitForTimeout(500) }
@@ -112,5 +116,5 @@ async function owner() { // the leader deletes too; the recruit who stays still 
   const t = await text(r); ok('rory: his portal still opens', /Step \d of 7/.test(t) && /Your leader/.test(t), t.slice(0, 200).replace(/\n/g, ' ')); ok('rory: nobody called Deleted', !/Deleted/.test(t)); await fine(r, 'rory'); await shot(r, 'rory-after')
 }
 const run = (what, f) => f().catch(e => ok(what, false, e.message.split('\n').slice(0, 3).join(' ')))
-await Promise.all([run('zoe', zoe), run('tess', tess)]); await run('casey 1440', () => casey(1440, 'dark')); await run('casey 390', () => casey(390, 'light')); await run('owner', owner)
+await Promise.all([run('zoe', zoe), run('tess', tess)]); await run('casey 1440', () => casey(1440, 'dark')); await run('casey 390', () => casey(390, 'light')); await run('ben', ben); await run('owner', owner)
 console.log(`${n} checks, ${bad} bad`); await b.close(); process.exit(bad ? 1 : 0)

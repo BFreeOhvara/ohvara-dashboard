@@ -368,10 +368,11 @@ AS $function$
     from (select regexp_split_to_array(nullif(btrim(coalesce(p_name, '')), ''), '\s+') w) s
 $function$
 ;
-drop function if exists public.account_gone_clear(), public.account_quotes_gone(), public.account_forget(public.profiles), public.account_clear(public.profiles), public.account_clear_logs(uuid), public.log_unnamed(text, jsonb), public.account_number_back(uuid), public.account_hide_numbers(uuid, text[], text[]),
-  public.account_clear_application(uuid, uuid), public.account_clear_person(uuid, public.profiles, boolean), public.account_sweep(uuid[], text), public.account_near(uuid[]), public.account_drop_bells(uuid[]), public.account_files(uuid),
-  public.account_name_alone(text, uuid, uuid[], uuid[]), public.account_unby(jsonb, text, text[]), public.account_unname(jsonb, text), public.account_unname(text, text), public.account_words(text[]), public.account_teams(public.profiles),
-  public.account_people(public.profiles), public.account_applications(public.profiles), public.account_same(text, text[]), public.account_same(text, text), public.account_names(public.profiles), public.account_cells(uuid), public.account_emails(uuid),
-  public.account_gone(text), public.account_gone(uuid), public.account_clear_on(uuid);
+drop function if exists public.account_gone_clear(), public.account_quotes_gone(), public.account_forget(public.profiles), public.account_clear(public.profiles), public.account_clear_logs(uuid), public.log_unnamed(text, jsonb), public.account_number_back(uuid),
+  public.account_clear_application(uuid, uuid), public.account_clear_person(uuid, public.profiles, boolean), public.account_part(uuid, public.profiles), public.account_let_go(uuid, public.profiles, uuid[], text[], text[], text[]),
+  public.account_hide_numbers(uuid, text[], text[]), public.account_sweep(uuid[], text), public.account_near(uuid[]), public.account_drop_bells(uuid[]), public.account_files(uuid), public.account_name_alone(text, uuid, uuid[], uuid[]),
+  public.account_unby(jsonb, text, text[]), public.account_unname(jsonb, text), public.account_unname(text, text), public.account_words(text[]), public.account_teams(public.profiles, uuid[]), public.account_people(public.profiles),
+  public.account_applications(public.profiles), public.account_line_names(public.team_people), public.account_full(text, text), public.account_same(text, text[]), public.account_same(text, text), public.account_first(text),
+  public.account_names(public.profiles), public.account_cells(uuid), public.account_emails(uuid), public.account_email(uuid), public.account_gone_at(uuid), public.account_gone(text), public.account_gone(uuid), public.account_clear_on(uuid);
 alter table public.app_settings drop column if exists delete_clears_all;
 commit;

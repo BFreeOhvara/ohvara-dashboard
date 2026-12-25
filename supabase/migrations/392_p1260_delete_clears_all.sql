@@ -24,60 +24,95 @@ $$;
 create function public.account_gone(p text) returns boolean language sql stable security definer set search_path = public as $$
   select case when p ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' then account_gone(p::uuid) else false end
 $$;
+-- When it was deleted: now, unless it was before this change. Nothing made after that is theirs, so someone who came back keeps their new things.
+create function public.account_gone_at(p_uid uuid) returns timestamptz language sql stable security definer set search_path = public as $$
+  select coalesce((select deleted_at from profiles where id = p_uid), now())
+$$;
 -- What is surely theirs. Emails: the one they sign in with, once it's confirmed, and the one an invite they used was sent to. Cells: confirmed by a
--- code call, or by the invite texted to it. What's typed on a profile isn't here: anyone can type anyone's.
+-- code call, or by the invite texted to it. Never one somebody with an account has now (an invite can be passed on). What's typed on a profile isn't
+-- here: anyone can type anyone's.
+create function public.account_email(p_uid uuid) returns text language sql stable security definer set search_path = public as $$
+  select nullif(lower(btrim(u.email)), '') from auth.users u join profiles p on p.id = u.id where u.id = p_uid and u.email_confirmed_at is not null and not p.email_confirm_pending
+$$;
 create function public.account_emails(p_uid uuid) returns text[] language sql stable security definer set search_path = public as $$
-  select array(select lower(btrim(u.email)) from auth.users u join profiles p on p.id = u.id where u.id = p_uid and u.email_confirmed_at is not null and not p.email_confirm_pending and btrim(u.email) <> ''
-         union select lower(btrim(invited_email)) from rep_invites where used_by = p_uid and used_at is not null and btrim(invited_email) <> '')
+  select array(select account_email(p_uid) where account_email(p_uid) is not null
+         union select lower(btrim(i.invited_email)) from rep_invites i where i.used_by = p_uid and i.used_at is not null and btrim(i.invited_email) <> '' and not exists (select 1 from profiles x where x.id <> p_uid and x.deleted_at is null and lower(x.email) = lower(btrim(i.invited_email))))
 $$;
 create function public.account_cells(p_uid uuid) returns text[] language sql stable security definer set search_path = public as $$
   select array(select call_phone from deedstone_agent_lines where agent_id = p_uid and call_phone is not null
-         union select invited_phone from rep_invites where used_by = p_uid and used_at is not null and invited_phone is not null)
+         union select i.invited_phone from rep_invites i where i.used_by = p_uid and i.used_at is not null and i.invited_phone is not null and not exists (select 1 from deedstone_agent_lines l join profiles x on x.id = l.agent_id and x.deleted_at is null where l.agent_id <> p_uid and l.call_phone = i.invited_phone))
 $$;
 -- Every name they've had here: now, at sign-up, and on what they did.
 create function public.account_names(o profiles) returns text[] language sql stable security definer set search_path = public as $$
   select array(select distinct n from (select btrim(regexp_replace(x, '\s*\(told .*\)$', '')) n from (
       select o.full_name x union all select raw_user_meta_data ->> 'full_name' from auth.users where id = o.id
-      union all select by_name from team_people_log where by_id = o.id union all select by_name from team_application_log where by_id = o.id) y) z
+      union all select by_name from team_people_log where by_id = o.id union all select l.by_name from team_application_log l join team_applications a on a.id = l.application_id where l.by_id = o.id and lower(btrim(l.by_name)) <> lower(btrim(a.first_name || ' ' || a.last_name))) y) z      -- an answer to an application carries the applicant's name
     where length(n) >= 2 and n <> 'Deleted user')
 $$;
--- P1244's rule for "the same person": the first names agree (Ben, Benny). One name alone, or the same words in another order, count too. A name
--- without Latin letters has to be the very same.
+-- A first name's everyday short form is the same name (Mike, Michael). Lowercase, letters only.
+create function public.account_first(t text) returns text language sql immutable set search_path = public as $$
+  select coalesce((select split_part(g, ' ', 1) from unnest(array['michael mike mikey mick', 'robert bob bobby rob robbie', 'william bill billy will willie', 'james jim jimmy', 'thomas tom tommy', 'david dave davey', 'nicholas nicolas nick nicky', 'anthony tony',
+    'joseph joe joey', 'andrew andy drew', 'steven stephen steve stevie', 'richard rick ricky rich dick', 'edward ed eddie eddy ted teddy', 'charles charlie chuck', 'henry hank harry', 'lawrence larry laurence', 'gerald jerry gerry', 'john johnny jack', 'jonathan jon',
+    'jacob jake', 'nathaniel nathan nate', 'zachary zack zach', 'vincent vince vinny', 'martin marty', 'francis frank frankie francisco', 'leonard lenny leonardo leo', 'reginald reggie', 'randall randy randolph', 'russell rusty', 'bernard bernie', 'manuel manny emmanuel',
+    'katherine catherine kathryn kathleen kate katie kathy cathy kat', 'elizabeth liz lizzie beth betty eliza', 'margaret maggie meg peggy peg marguerite', 'patricia patty trish', 'patrick paddy', 'susan sue susie suzanne', 'deborah debra debbie deb', 'rebecca becky becca',
+    'cynthia cindy', 'amanda mandy', 'angela angie', 'jacqueline jackie', 'christina tina kristina', 'melissa missy', 'nicole nikki', 'sandra sandy', 'michelle shelly', 'abigail abby', 'gabriela gabriella gabby', 'alexandra lexi alexis', 'theresa teresa terri', 'victoria vicky vicki tori',
+    'jennifer jenny jen', 'dorothy dot dottie', 'theodore theo']) g where t = any(string_to_array(g, ' ')) limit 1), t)
+$$;
+-- P1244's rule for "the same person": the first names agree (Ben, Benny; or a short form). One name alone, or the same words in another order, count too.
+-- A name without Latin letters has to be the very same.
 create function public.account_same(a text, b text) returns boolean language sql immutable set search_path = public as $$
-  select coalesce(lower(btrim(a)) = lower(btrim(b)), false) or coalesce((select x[1] <> '' and y[1] <> '' and (x @> y or y @> x
+  select coalesce(lower(btrim(a)) = lower(btrim(b)), false) or coalesce((select x[1] <> '' and y[1] <> '' and (x @> y or y @> x or account_first(x[1]) = account_first(y[1])
        or (least(length(x[1]), length(y[1])) >= 2 and (starts_with(x[1], y[1]) or starts_with(y[1], x[1]))))
     from (select regexp_split_to_array(team_name_key(a), ' ') x, regexp_split_to_array(team_name_key(b), ' ') y) k), false)
 $$;
 create function public.account_same(a text, p_names text[]) returns boolean language sql immutable set search_path = public as $$
   select exists (select 1 from unnest(p_names) n where account_same(a, n))
 $$;
--- The applications they sent, from their account or before it. A family can share an email or a phone, so the first name has to agree too, unless both
--- the email and the phone are theirs.
-create function public.account_applications(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
-  with me as materialized (select account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names, sms_e164(o.phone) typed)
-  select a.id from team_applications a, me where (a.agent_id = o.id and a.source = 'Ohvara account')
-      or ((a.agent_id = o.id or (a.agent_id is null and (lower(a.email) = any(ems) or sms_e164(a.phone) = any(cells))))
-          and (account_same(a.first_name || ' ' || a.last_name, names) or (lower(a.email) = any(ems) and sms_e164(a.phone) = any(cells || typed))))
+-- The same, and the last name agrees too (Maria Lopez isn't Maria Gomez).
+create function public.account_full(a text, b text) returns boolean language sql immutable set search_path = public as $$
+  select account_same(a, b) and coalesce((select cardinality(x) = 1 or cardinality(y) = 1 or x @> y or y @> x or starts_with(x[cardinality(x)], y[cardinality(y)]) or starts_with(y[cardinality(y)], x[cardinality(x)])
+    from (select regexp_split_to_array(team_name_key(a), ' ') x, regexp_split_to_array(team_name_key(b), ' ') y) k), false)
 $$;
--- Their lines on a team's list: the recruit they were, the agent they are, and one from before the account. The list also matches accounts by a typed
--- phone and copies the account's email and license number onto the line, so a line that carries their id is theirs only when it was made for them or
--- something proven ties it, AND the name agrees; or it holds an application of theirs; or it's their own WhatsApp number under a nickname.
+-- Who a line on a team's list says it is. The other names it went by count only when that name is one word: two people with one first name get joined too.
+create function public.account_line_names(p team_people) returns text[] language sql immutable set search_path = public as $$
+  select case when btrim(p.name) ~ '\s' then array[p.name] else p.name || array(select x from unnest(p.aliases) x where btrim(x) ~ '\s') end
+$$;
+-- The applications they sent, from their account or before it. A family can share an email or a phone, so the first name has to agree too, unless both
+-- the email and the phone are theirs. One under another email counts when the list has it on their own line, with their whole name and the phone they
+-- typed. (case: the name is only compared once something ties the row, or every row in the table pays for it.)
+create function public.account_applications(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
+  with me as materialized (select o.id uid, account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names, sms_e164(o.phone) typed, account_gone_at(o.id) gone_at,
+      array(select application_id from team_people where agent_id = o.id and application_id is not null) held)
+  select a.id from team_applications a, me where (a.agent_id = uid and a.source = 'Ohvara account')
+      or case when a.agent_id = uid or (a.agent_id is null and a.created_at <= gone_at and (lower(a.email) = any(ems) or a.phone = any(cells) or (cardinality(cells) > 0 and a.phone !~ '^\+1[0-9]{10}$' and sms_e164(a.phone) = any(cells))))
+         then account_same(a.first_name || ' ' || a.last_name, names) or (lower(a.email) = any(ems) and sms_e164(a.phone) = any(cells || typed))
+         when a.agent_id is null and a.id = any(held) then sms_e164(a.phone) = typed and exists (select 1 from unnest(names) n where account_full(a.first_name || ' ' || a.last_name, n)) else false end
+$$;
+-- Their lines on a team's list: the recruit they were, the agent they are, and one from before the account. The list also matches accounts to lines by a
+-- typed phone, and copies the account's email, phone and license number onto the line. So on a line that carries their id those prove something only when
+-- the whole name agrees; and a line with somebody else's portal on it is never theirs, whatever it carries.
 create function public.account_people(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
-  with me as materialized (select account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names, array(select account_applications(o)) apps)
+  with me as materialized (select o.id uid, o.role::text <> 'recruit' agent, case when o.npn_status = 'verified' then o.npn end checked, sms_e164(o.phone) typed, account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names,
+      array(select account_applications(o)) apps, account_gone_at(o.id) gone_at)
   select person_id from team_path where user_id = o.id
-  union select p.id from team_people p, me where o.role::text <> 'recruit' and (p.agent_id = o.id or p.agent_id is null) and (
-      (p.application_id = any(apps) and (p.agent_id = o.id or exists (select 1 from team_applications a where a.id = p.application_id and account_same(p.name, a.first_name || ' ' || a.last_name))))
-      or (p.agent_id = o.id and exists (select 1 from team_wa_senders s where s.team_id = p.team_id and s.sender_key = any(p.sender_keys) and s.sender_key = any(cells) and nullif(btrim(s.real_name), '') is null))
-      or ((lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells)
-           or (p.agent_id = o.id and p.created_at >= coalesce((select min(l.at) from agent_team_log l where l.team_id = p.team_id and l.agent_id = o.id and l.what = 'joined'), '-infinity')))
-          and exists (select 1 from unnest(p.name || p.aliases) x where account_same(x, names))))
+  union select p.id from team_people p, me where agent and (p.agent_id = uid or p.application_id = any(apps) or (p.agent_id is null and p.created_at <= gone_at and uid <> all(p.not_same))) and (      -- not_same: a leader said it isn't them
+      -- it holds an application of theirs, and says their name or the one they applied with. Not when it's the name of a teammate whose account is on it.
+      case when p.application_id = any(apps) then (account_same(p.name, names) or exists (select 1 from team_applications a where a.id = p.application_id and account_same(p.name, a.first_name || ' ' || a.last_name)))
+           and not exists (select 1 from profiles g where g.id = p.agent_id and g.id <> uid and g.deleted_at is null and account_full(p.name, g.full_name)) else false end
+      or case when p.agent_id is null and (lower(p.email) = any(ems) or p.phone = any(cells) or (cardinality(cells) > 0 and p.phone !~ '^\+1[0-9]{10}$' and sms_e164(p.phone) = any(cells)))
+         then exists (select 1 from unnest(account_line_names(p)) x where account_same(x, names)) else false end
+      -- made for them, or tied by something proven; or the very same name with the phone they typed
+      or case when p.agent_id = uid then exists (select 1 from unnest(account_line_names(p)) x, unnest(names) n where case
+              when lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells) or p.npn = checked or p.created_at >= coalesce((select min(l.at) from agent_team_log l where l.team_id = p.team_id and l.agent_id = uid and l.what = 'joined'), '-infinity')
+              then account_full(x, n) else sms_e164(p.phone) = typed and (lower(btrim(x)) = lower(btrim(n)) or (team_name_key(x) <> '' and team_name_key(x) = team_name_key(n))) end) else false end)
+    and not exists (select 1 from team_path w where w.person_id = p.id and w.user_id <> uid and not account_gone(w.user_id))
 $$;
 -- Every team they were on, led or did something for, by id. An admin's name can be on any of our own teams.
-create function public.account_teams(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
+create function public.account_teams(o profiles, p_people uuid[]) returns setof uuid language sql stable security definer set search_path = public as $$
   select team_id from agent_team_members where agent_id = o.id
   union select id from agent_teams where leader_id = o.id or (o.role::text = 'admin' and kind = 'house')
   union select team_id from agent_team_log where team_id is not null and o.id in (agent_id, by_id)
-  union select team_id from team_people where agent_id = o.id or id in (select account_people(o)) or id in (select person_id from team_people_log where by_id = o.id)
+  union select team_id from team_people where agent_id = o.id or id = any(p_people) or id in (select person_id from team_people_log where by_id = o.id)
   union select team_id from team_applications where id in (select application_id from team_application_log where by_id = o.id)
 $$;
 
@@ -188,6 +223,7 @@ begin
   update team_wa_senders s set agent_id = p_uid, linked_by = null, linked_at = null where s.team_id = p.team_id and s.agent_id is null and coalesce(team_sender_agent(s.team_id, s.sender_key), p_uid) = p_uid
      and (s.sender_key = any(p.sender_keys) or s.sender_key = sms_e164(p.phone) or nullif(team_name_key(s.real_name), '') = team_name_key(p.name))
      and (nullif(btrim(s.real_name), '') is null or account_same(s.real_name, p.name || account_names(o)))
+     and not exists (select 1 from team_wins w where w.team_id = s.team_id and w.sender_key = s.sender_key and w.deleted_at is null and w.posted_at > account_gone_at(p_uid))      -- still selling from it
      and not exists (select 1 from team_people q where q.team_id = p.team_id and q.id <> p.id and q.agent_id is distinct from p_uid and (s.sender_key = any(q.sender_keys) or s.sender_key = sms_e164(q.phone) or (s.sender_key <> all(p.sender_keys) and team_name_key(q.name) = team_name_key(p.name))));
   -- their own words in the history: they go from bells that quote them too
   mine := array(select l.id from team_people_log l where l.person_id = p.id and (l.by_name like '%(their page)' or l.text like 'Typed a different NPN%' or l.by_id = p_uid or (l.by_id is null and (l.by_name = p.name or l.text like 'Signed up with %'))));
@@ -219,6 +255,8 @@ begin
   update team_people set phone = null, email = null, npn = null, dates = '{}', done = '{}', step_dates = '{}', states = null, course_pct = null, blocker = null, check_at = null,
          carriers = '[]', stats = null, eterna = null, training = '{}', program = null, sender_keys = '{}',
          name = case when p_name then 'Deleted user' else name end, aliases = case when p_name then '{}' else aliases end,
+         agent_id = case when agent_id = p_uid then agent_id end,
+         application_id = case when exists (select 1 from team_applications a where a.id = application_id and a.id not in (select account_applications(o)) and not exists (select 1 from unnest(account_names(o)) n where account_full(a.first_name || ' ' || a.last_name, n))) then null else application_id end,      -- somebody else's: the list makes it a line of its own
          out = 'left', out_at = coalesce(out_at, now()), confirmed_at = now(), confirmed_by = 'Ohvara', updated_at = now() where id = p.id;
   update activity_log set who = case when p_name then 'Deleted user' else who end, what = left(account_unname(what, re), 240), meta = account_unname(meta, re) - 'said' where person_id = p.id;
   update team_people_log set text = left(account_unname(text, re), 1100) where person_id = p.id and text ~* re;
@@ -227,6 +265,51 @@ begin
   perform set_config('ohvara.ask', ask_was, true);
 end; $$;
 
+-- Two people on one line. The list joins lines by a phone, an email or a first name, and a couple or a father and son can share those. The leaver's
+-- portal on a line that is a teammate's own moves to a line by itself first, and that one is cleared. A teammate's account that sits on the leaver's own
+-- line comes off it: the list gives them one again.
+create function public.account_part(p_person uuid, o profiles) returns uuid language plpgsql security definer set search_path = public as $$
+declare p team_people; g profiles; y uuid; nm text := left(coalesce(nullif(btrim(o.full_name), ''), 'Recruit'), 120);
+begin
+  select * into p from team_people where id = p_person for update;
+  select * into g from profiles where id = p.agent_id and id <> o.id and deleted_at is null;
+  if g.id is null then return p_person; end if;
+  -- the very name of the leaver, or a name that isn't the teammate's: it's the leaver's line
+  if lower(btrim(p.name)) = lower(nm) or not exists (select 1 from unnest(account_names(g)) n where account_full(p.name, n)) then update team_people set agent_id = null where id = p.id; return p.id; end if;
+  insert into team_people (team_id, name, step, step_at, step_dates, handler) values (p.team_id, nm, p.step, p.step_at, p.step_dates, p.handler) returning id into y;
+  update team_path set person_id = y where person_id = p.id;
+  update team_path_files set person_id = y where person_id = p.id;
+  update recruit_checkins set person_id = y where person_id = p.id;
+  update recruit_links set person_id = y where person_id = p.id;
+  update team_own_asks set person_id = y where person_id = p.id;
+  update team_people_log set person_id = y where person_id = p.id and by_name like '%(their page)';
+  return y;
+end; $$;
+-- A line that isn't theirs: the list had matched it to this account. The account comes off it, with the email, phone and license number the list had copied.
+-- When somebody else's portal is on it under the leaver's name (two lines joined), it's that person's line from now on.
+create function public.account_let_go(p_person uuid, o profiles, p_apps uuid[], p_names text[], p_emails text[], p_cells text[]) returns void language plpgsql security definer set search_path = public as $$
+declare p team_people; w team_path; a team_applications; nm text; ph text; npn_ boolean;
+begin
+  select * into p from team_people where id = p_person for update;
+  if p.id is null then return; end if;
+  select * into w from team_path where person_id = p.id and user_id <> o.id and not account_gone(user_id);
+  select * into a from team_applications where id = p.application_id and id <> all(p_apps);
+  if w.person_id is not null and exists (select 1 from unnest(p_names) n where account_full(p.name, n)) then
+    nm := left(coalesce((select nullif(btrim(full_name), '') from profiles where id = w.user_id and full_name not in ('New user', 'Deleted user')), (select x from unnest(p.aliases) x where not account_same(x, p_names) limit 1), 'Recruit'), 120);
+    if lower(nm) = lower(btrim(p.name)) then nm := null; end if;      -- it has their name already
+  end if;
+  -- nm = the line was the leaver's until the two were joined, so what's on it was too
+  ph := coalesce(sms_e164(w.info ->> 'phone'), (select k from unnest(p.sender_keys) k where k like '+%' and k <> all(p_cells) limit 1), sms_e164(a.phone));
+  npn_ := p.npn = o.npn and p.npn is distinct from a.npn;             -- with the carriers and numbers Eterna matched by it
+  update team_people set agent_id = null, updated_at = now(), name = coalesce(nm, p.name),
+         aliases = array(select x from unnest(p.aliases) x where lower(btrim(x)) <> lower(coalesce(nm, p.name)) and lower(btrim(x)) <> all(array(select lower(n) from unnest(p_names) n))),
+         email = case when nm is not null or (lower(p.email) = any(p_emails) and lower(p.email) is distinct from lower(a.email)) then w.email else p.email end,
+         phone = case when nm is not null then coalesce(ph, case when sms_e164(p.phone) = any(p_cells) then null else p.phone end)
+                      when sms_e164(p.phone) = any(p_cells) and sms_e164(p.phone) <> all(p.sender_keys) and sms_e164(p.phone) is distinct from sms_e164(a.phone) and w.person_id is null then null else p.phone end,
+         npn = case when npn_ then nullif(w.info ->> 'npn', '') else p.npn end,
+         carriers = case when npn_ then '[]' else p.carriers end, stats = case when npn_ then null else p.stats end, eterna = case when npn_ then null else p.eterna end where id = p.id;
+  perform team_people_say(p.id, null, 'Ohvara', 'note', 'An account matched to this person was deleted');
+end; $$;
 -- The WhatsApp numbers tied to them. The deals stay in the team's totals, under "Deleted user". When it's surely theirs (a confirmed cell, linked by a
 -- leader, or their name on it) the number, the WhatsApp name and the words of the posts go. A number they only typed, under a name we don't know, keeps
 -- both: it may be somebody else's, and a leader can unlink it.
@@ -235,6 +318,7 @@ declare s team_wa_senders; k text; twins jsonb;
 begin
   for s in select * from team_wa_senders where agent_id = p_uid and sender_key not like 'gone:%'
       and (nullif(btrim(real_name), '') is null or account_same(real_name, p_names))
+      and not exists (select 1 from team_wins w where w.team_id = team_wa_senders.team_id and w.sender_key = team_wa_senders.sender_key and w.deleted_at is null and w.posted_at > account_gone_at(p_uid))
       and (linked_at is not null or sender_key = any(p_cells) or account_same(coalesce(nullif(btrim(real_name), ''), nullif(btrim(wa_name), '')), p_names)) for update loop
     k := 'gone:' || replace(gen_random_uuid()::text, '-', '');
     twins := (select jsonb_object_agg(id, twin) from team_wins where team_id = s.team_id and sender_key = s.sender_key and twin is not null);
@@ -276,12 +360,12 @@ end; $$;
 -- o = the profile as it was a moment ago: account_delete has already blanked the row itself.
 create function public.account_clear(o profiles) returns void language plpgsql security definer set search_path = public as $$
 declare uid uuid := o.id; nm text := btrim(o.full_name); gone text := 'Deleted user'; was_recruit boolean := o.role::text = 'recruit';
-        ems text[] := account_emails(o.id); cells text[] := account_cells(o.id); was text[] := account_names(o); mine text := account_words(account_names(o));
-        ppl uuid[]; apps uuid[]; teams uuid[]; invs uuid[]; names text[]; x uuid; one text; q text; re text; ph text := sms_e164(o.phone); same boolean; at_ text[];
+        ems text[] := account_emails(o.id); cells text[] := account_cells(o.id); was text[] := account_names(o); mine text := account_words(account_names(o)); full_ text := account_words(array(select n from unnest(account_names(o)) n where n ~ '\s'));   -- one word ("Daniel") could be anybody in a sentence
+        others uuid[]; near_ uuid[]; ppl uuid[]; apps uuid[]; teams uuid[]; invs uuid[]; names text[]; x uuid; one text; q text; re text; ph text := sms_e164(o.phone); same boolean; at_ text[];
 begin
   -- one at a time with anything else that changes a team's list
-  perform pg_advisory_xact_lock(hashtext('team_people:' || t)) from (select team_id t from team_people where handler = uid union select account_teams(o) order by 1) z;
-  ppl := array(select account_people(o)); apps := array(select account_applications(o)); teams := array(select account_teams(o));
+  perform pg_advisory_xact_lock(hashtext('team_people:' || t)) from (select team_id t from team_people where handler = uid union select account_teams(o, array(select account_people(o))) order by 1) z;
+  ppl := array(select account_part(x.id, o) from (select account_people(o) id) x); apps := array(select account_applications(o)); teams := array(select account_teams(o, ppl)); near_ := account_near(teams);
   -- what to look for in sentences, worked out while the names are still there
   if not was_recruit then
     names := array(select distinct k from (select unnest(was) k union select unnest(p.name || p.aliases) from team_people p where p.id = any(ppl)) z where account_same(k, was) and account_name_alone(k, uid, ppl, apps));
@@ -295,7 +379,7 @@ begin
   delete from app_arrival where user_id = uid;
   delete from agent_intro_seen where user_id = uid;
   delete from email_confirm_tokens where user_id = uid;
-  delete from invite_oauth_holds where used_by = uid or lower(email) = any(ems);
+  delete from invite_oauth_holds where used_by = uid or lower(email) = account_email(uid);
   delete from agent_presence where agent_id = uid;
   delete from va_presence where user_id = uid;
   delete from training_progress where rep_id = uid;
@@ -313,14 +397,15 @@ begin
   delete from team_ai_todos where who = uid;
   delete from team_ai_prefs where leader_id = uid;
   delete from team_ai_call_prefs where leader_id = uid;
-  update team_ai_calls set from_phone = null, asks = '{}', opener = null, closer = null, mem = '{}', pending = null, cards = '[]', transcript = null where leader_id = uid or from_phone = any(cells);
+  update team_ai_calls set from_phone = null, asks = '{}', opener = null, closer = null, mem = '{}', pending = null, cards = '[]', transcript = null where leader_id = uid or (leader_id is null and from_phone = any(cells));
   update team_ai_asks set said = null where said_by = uid and said is not null;
   update activity_log set meta = meta - 'said' where meta ->> 'said_by' = uid::text;
   delete from activity_log where agent_id = uid and kind = 'athena';
 
   -- c. their cell. Deals posted on WhatsApp from it stay in the team's totals, under "Deleted user".
   update team_wa_senders s set agent_id = uid, linked_by = null, linked_at = null where s.agent_id is null and s.team_id = any(teams) and s.sender_key = any(cells || ph) and (nullif(btrim(s.real_name), '') is null or account_same(s.real_name, was)) and coalesce(team_sender_agent(s.team_id, s.sender_key), uid) = uid
-     and not exists (select 1 from team_people p where p.team_id = s.team_id and p.id <> all(ppl) and (s.sender_key = any(p.sender_keys) or s.sender_key = sms_e164(p.phone)));
+     and not exists (select 1 from team_people p where p.team_id = s.team_id and p.id <> all(ppl) and (s.sender_key = any(p.sender_keys) or s.sender_key = sms_e164(p.phone)))
+     and not exists (select 1 from team_wins w where w.team_id = s.team_id and w.sender_key = s.sender_key and w.deleted_at is null and w.posted_at > account_gone_at(uid));
   delete from activity_log where subject_id = uid and kind = 'linked';
   update deedstone_agent_lines set call_phone = null, call_phone_at = null, pending_phone = null, code_hash = null, code_expires_at = null, code_calls = '{}', updated_at = now() where agent_id = uid;
   update deedstone_calls set agent_phone = null where agent_id = uid and agent_phone is not null;
@@ -364,20 +449,19 @@ begin
 
   -- f. them on a team's list, and the applications they sent. A recruit's own delete did its part already (recruit_delete).
   if not was_recruit then
-    -- somebody else's line or application that was matched to this account by a phone, an email or a name: let go, without anything of theirs on it
-    for x in select p.id from team_people p where p.agent_id = uid and p.id <> all(ppl) loop
-      update team_people p set agent_id = null, updated_at = now(), email = case when lower(p.email) = any(ems) and not exists (select 1 from team_applications a where a.id = p.application_id and lower(a.email) = lower(p.email)) then null else p.email end,
-             npn = case when p.npn = o.npn and not exists (select 1 from team_applications a where a.id = p.application_id and a.npn = p.npn) then null else p.npn end where p.id = x;
-      perform team_people_say(x, null, 'Ohvara', 'note', 'An account matched to this person was deleted');
-    end loop;
+    -- somebody else's line or application that was matched to this account by a phone, an email or a name: let go
+    others := array(select id from team_people where agent_id = uid and id <> all(ppl));
+    foreach x in array others loop perform account_let_go(x, o, apps, was, ems, cells); end loop;
     update team_applications set agent_id = null where agent_id = uid and id <> all(apps);
-    update team_people set application_id = null where (id = any(ppl) and application_id <> all(apps)) or (id <> all(ppl) and application_id = any(apps));      -- a line that held somebody else's application: the list makes them one of their own
+    update team_people set application_id = null where id <> all(ppl) and application_id = any(apps);      -- theirs, on somebody else's line
     foreach x in array ppl loop perform account_clear_person(x, o, true); end loop;
     foreach x in array apps loop perform account_clear_application(x, uid); end loop;
   end if;
   perform account_hide_numbers(uid, was, cells);
-  invs := array(select id from rep_invites where (used_by = uid and used_at is not null) or lower(invited_email) = any(ems)      -- and one texted to their cell they never opened, unless it names somebody else who shares the phone
-     or (used_by is null and invited_phone = any(cells) and (coalesce(btrim(coalesce(prefill ->> 'first', prefill ->> 'first_name')), '') = '' or regexp_split_to_array(lower(btrim(coalesce(prefill ->> 'first', prefill ->> 'first_name'))), '\s+') && regexp_split_to_array(lower(nm), '\s+'))));
+  update team_people p set sender_keys = array(select k from unnest(p.sender_keys) k where exists (select 1 from team_wa_senders s where s.team_id = p.team_id and s.sender_key = k)) where p.id = any(others);      -- a number that was the leaver's is on nobody else's line
+  -- invites they used, were sent, or never opened (unless one names somebody else who shares the phone)
+  invs := array(select id from rep_invites where (used_by = uid and used_at is not null) or (created_at <= account_gone_at(uid) and ((lower(invited_email) = account_email(uid) and (used_by is null or used_by = uid or account_gone(used_by)))
+     or (used_by is null and invited_phone = any(cells) and (coalesce(btrim(coalesce(prefill ->> 'first', prefill ->> 'first_name')), '') = '' or regexp_split_to_array(lower(btrim(coalesce(prefill ->> 'first', prefill ->> 'first_name'))), '\s+') && regexp_split_to_array(lower(nm), '\s+'))))));
   update rep_invites set invited_email = null, invited_phone = null, prefill = null where id = any(invs);
   update activity_log set who = gone where ref like 'invite:%' and split_part(ref, ':', 2) = any(invs::text[]);
 
@@ -388,21 +472,24 @@ begin
   if was_recruit or cardinality(was) = 0 then return; end if;
   update inbound_events set actor_name = gone where actor_id = uid;
   update fulfillment_cancels set agent_name = gone where agent_id = uid;
-  update team_people_log set by_name = gone, text = left(account_unname(text, mine), 1100) where by_id = uid;
-  update team_application_log set by_name = gone, note = left(account_unname(note, mine), 1000) where by_id = uid;
+  update team_people_log set by_name = gone, text = left(account_unname(text, full_), 1100) where by_id = uid;
+  update team_application_log set by_name = gone, note = left(account_unname(note, full_), 1000) where by_id = uid;
   update recruit_answers set by_name = gone where by_id = uid;
   update team_news set by_name = gone where by_id = uid;
   update team_wa_senders set named_by_name = gone where named_by = uid;
-  update activity_log set who = 'A teammate', what = left(account_unname(what, mine), 240), meta = account_unname(meta, mine) where subject_id = uid and agent_id is distinct from uid;
+  update activity_log set who = 'A teammate', what = left(account_unname(what, full_), 240), meta = account_unname(meta, full_) where subject_id = uid and agent_id is distinct from uid;
   -- a bell that is about them by id says "Deleted user", whoever else has their name
-  with b as (update notifications set message = account_unname(message, mine), title = account_unname(title, mine), detail = account_unname(detail, mine), data = account_unname(data, mine) where position(uid::text in concat_ws(' ', data, link, dedupe_key)) > 0 and concat_ws(' ', message, title, detail, data) ~* mine returning id),
-       m as (update notification_emails e set subject = account_unname(subject, mine), body = account_unname(body, mine) from b where e.notification_id = b.id)
-  update notification_pushes p set title = account_unname(title, mine), body = account_unname(body, mine) from b where p.notification_id = b.id;
-  -- "by Casey Rivers", exactly, on someone else's steps, files and imports. When a teammate has the same name (or that first name, if it's all we have),
-  -- only what was saved in the same moment as a history line that is theirs by id.
+  with b as (update notifications set message = account_unname(message, full_), title = account_unname(title, full_), detail = account_unname(detail, full_), data = account_unname(data, full_) where position(uid::text in concat_ws(' ', data, link, dedupe_key)) > 0 and concat_ws(' ', message, title, detail, data) ~* full_ returning id),
+       m as (update notification_emails e set subject = account_unname(subject, full_), body = account_unname(body, full_) from b where e.notification_id = b.id)
+  update notification_pushes p set title = account_unname(title, full_), body = account_unname(body, full_) from b where p.notification_id = b.id;
+  -- "by Casey Rivers", exactly, on someone else's steps, files and imports. When a teammate, somebody on the list or an applicant has the same name (or
+  -- that first name, if it's all we have), or it's one Ohvara signs with, only what was saved in the same moment as a history line that is theirs by id.
   foreach one in array was loop
     q := to_jsonb(one)::text;
-    same := exists (select 1 from profiles f where f.id <> uid and f.deleted_at is null and f.id = any(account_near(teams)) and (lower(btrim(f.full_name)) = lower(one) or (one !~ '\s' and lower(split_part(btrim(f.full_name), ' ', 1)) = lower(one))));
+    same := lower(one) in ('ohvara', 'eterna', 'athena', 'a teammate', 'deal posted', 'booked a call', 'canceled the call')
+      or exists (select 1 from profiles f where f.id <> uid and f.deleted_at is null and f.id = any(near_) and (lower(btrim(f.full_name)) = lower(one) or (one !~ '\s' and lower(split_part(btrim(f.full_name), ' ', 1)) = lower(one))))
+      or exists (select 1 from team_people p where p.team_id = any(teams) and p.id <> all(ppl) and (lower(btrim(p.name)) = lower(one) or (one !~ '\s' and lower(split_part(btrim(p.name), ' ', 1)) = lower(one))))
+      or exists (select 1 from team_applications a where a.team_id = any(teams) and a.id <> all(apps) and (lower(btrim(a.first_name || ' ' || a.last_name)) = lower(one) or (one !~ '\s' and lower(btrim(a.first_name)) = lower(one))));
     at_ := case when same then array(select to_jsonb(at) #>> '{}' from team_people_log where by_id = uid) end;
     if not same then
       update team_path_files set by_name = gone where by_name = one and person_id in (select id from team_people where team_id = any(teams));
@@ -412,6 +499,13 @@ begin
       update activity_log set actor_name = gone where team_id = any(teams) and actor_name = one;
       update save_log set note = gone where act = 'offer' and note = one and item_id in (select id from save_policies where team_id = any(teams));   -- who a client was offered to
     end if;
+    -- two places keep only a leader's first name: a recruit reads it on their own portal
+    q := to_jsonb(split_part(one, ' ', 1))::text;
+    if not exists (select 1 from profiles f where f.id <> uid and f.deleted_at is null and f.id = any(near_) and lower(split_part(btrim(f.full_name), ' ', 1)) = lower(split_part(one, ' ', 1))) then
+      update team_path set info_by = (select coalesce(jsonb_object_agg(k, case when v::text = q then '"Your leader"'::jsonb else v end), '{}') from jsonb_each(info_by) z(k, v)), before = case when (before -> 'by')::text = q then jsonb_set(before, '{by}', '"Your leader"') else before end
+       where team_id = any(teams) and (position(q in info_by::text) > 0 or (before -> 'by')::text = q);
+    end if;
+    q := to_jsonb(one)::text;
     update team_path set done = account_unby(done, one, at_), before = account_unby(before, one, at_) where team_id = any(teams) and position(q in concat_ws(' ', done, before)) > 0;
     update team_people set confirmed_by = case when confirmed_by = one and (at_ is null or to_jsonb(confirmed_at) #>> '{}' = any(at_)) then gone else confirmed_by end, done = account_unby(done, one, at_), blocker = account_unby(blocker, one, at_), carriers = account_unby(carriers, one, at_)
      where team_id = any(teams) and (confirmed_by = one or position(q in concat_ws(' ', done, blocker, carriers)) > 0);
@@ -443,6 +537,8 @@ begin
     if r ->> 'target_table' = 'profiles' and account_gone(r ->> 'target_id') then off := who;
     elsif r ->> 'target_table' = 'rep_invites' and exists (select 1 from admin_audit_log c where c.target_table = 'rep_invites' and c.target_id = r ->> 'target_id' and c.new_values = '{"cleared":true}' and c.id > (r ->> 'id')::bigint
         and not exists (select 1 from admin_audit_log d where d.target_table = 'rep_invites' and d.target_id = c.target_id and d.action = 'delete' and d.id between (r ->> 'id')::bigint and c.id)) then off := array['invited_email', 'invited_phone', 'prefill'];   -- an invite deleted and made again under the same id is not that invite
+    elsif r ->> 'target_table' = 'rep_invites' and not exists (select 1 from rep_invites i where i.id::text = r ->> 'target_id') and exists (select 1 from auth.users u where lower(btrim(u.email)) = lower(btrim(coalesce(r -> 'new_values' ->> 'invited_email', r -> 'old_values' ->> 'invited_email')))
+        and u.email_confirmed_at is not null and account_gone(u.id)) then off := array['invited_email', 'invited_phone', 'prefill'];                                    -- one that was canceled, sent to the email they signed in with
     elsif r ->> 'target_table' = 'ghl_campaign_agents' and account_gone(coalesce(r -> 'new_values' ->> 'agent_id', r -> 'old_values' ->> 'agent_id')) then off := array['campaign_name']; end if;
     foreach k in array array['old_values', 'new_values'] loop
       if jsonb_typeof(r -> k) = 'object' then r := jsonb_set(r, array[k], (r -> k) - off); end if;
@@ -461,7 +557,7 @@ declare uid text := p_uid::text;
 begin
   update policy_events e set actor_name = z.r ->> 'actor_name', detail = nullif(z.r -> 'detail', 'null'::jsonb) from (select x.id, to_jsonb(x) was, log_unnamed('policy_events', to_jsonb(x)) r from policy_events x where x.actor_id = p_uid or x.detail ->> 'from' = uid or x.detail ->> 'to' = uid) z where e.id = z.id and z.r <> z.was;
   update admin_audit_log e set actor_name = z.r ->> 'actor_name', old_values = nullif(z.r -> 'old_values', 'null'::jsonb), new_values = nullif(z.r -> 'new_values', 'null'::jsonb) from (select x.id, to_jsonb(x) was, log_unnamed('admin_audit_log', to_jsonb(x)) r from admin_audit_log x
-    where x.actor = p_uid or (x.target_table = 'profiles' and x.target_id = uid) or (x.target_table = 'rep_invites' and x.target_id in (select c.target_id from admin_audit_log c where c.at = now() and c.target_table = 'rep_invites' and c.new_values = '{"cleared":true}')) or (x.target_table = 'ghl_campaign_agents' and uid in (x.new_values ->> 'agent_id', x.old_values ->> 'agent_id'))) z where e.id = z.id and z.r <> z.was;
+    where x.actor = p_uid or (x.target_table = 'profiles' and x.target_id = uid) or (x.target_table = 'rep_invites' and lower(btrim(coalesce(x.new_values ->> 'invited_email', x.old_values ->> 'invited_email'))) = account_email(p_uid)) or (x.target_table = 'rep_invites' and x.target_id in (select c.target_id from admin_audit_log c where c.at = now() and c.target_table = 'rep_invites' and c.new_values = '{"cleared":true}')) or (x.target_table = 'ghl_campaign_agents' and uid in (x.new_values ->> 'agent_id', x.old_values ->> 'agent_id'))) z where e.id = z.id and z.r <> z.was;
 end; $$;
 
 do $do$
@@ -484,7 +580,7 @@ begin
   if position('account_gone' in d) = 0 then
     foreach a in array array['from team_wa_senders s where s.team_id = p_team', 'where m.team_id = p_team and coalesce(btrim(p.full_name), '''') <> ''''', '  -- a. applicants (not the closed ones)'] loop
       if position(a in d) = 0 then raise exception 'P1260: team_people_sync changed since this was written'; end if;
-      d := replace(d, a, case when a like 'from%' then a || ' and not account_gone(s.agent_id)' when a like 'where%' then a || ' and not (p.deleted_at is not null and account_clear_on(p.id))' else '  perform account_number_back(p_team);   -- P1260' || E'\n' || a end);
+      d := replace(d, a, case when a like 'from%' then a || ' and not (account_gone(s.agent_id) and account_clear_on(s.agent_id))' when a like 'where%' then a || ' and not (p.deleted_at is not null and account_clear_on(p.id))' else '  perform account_number_back(p_team);   -- P1260' || E'\n' || a end);
     end loop;
     execute d;
   end if;
@@ -519,7 +615,7 @@ begin
     d := replace(d, a, '  perform set_config(''ohvara.gone_on'', case when account_clear_on(p_uid) then p_uid::text else '''' end, true);' || E'\n' || a);
     a := '    f := split_part(btrim(p.name), '' '', 1);';
     if position(a in d) = 0 then raise exception 'P1260: recruit_delete changed since this was written'; end if;
-    execute replace(d, a, a || E'\n' || '    if current_setting(''ohvara.gone_on'', true) = p_uid::text then perform account_clear_person(p.id, u, false); end if;');
+    execute replace(d, a, '    if current_setting(''ohvara.gone_on'', true) = p_uid::text then l := account_part(p.id, u); select * into p from team_people where id = l; end if;' || E'\n' || a || E'\n' || '    if current_setting(''ohvara.gone_on'', true) = p_uid::text then perform account_clear_person(p.id, u, false); end if;');
   end if;
 end $do$;
 
@@ -557,8 +653,8 @@ create trigger account_quotes_gone after delete on public.bug_reports referencin
 create trigger account_quotes_gone after delete on public.team_messages referencing old table as was for each statement execute function public.account_quotes_gone('', 'sender_id');
 
 do $do$ declare f regprocedure; begin
-  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname in ('account_clear_on', 'account_gone', 'account_emails', 'account_cells', 'account_names', 'account_same', 'account_applications', 'account_people', 'account_teams', 'account_words', 'account_unname', 'account_unby', 'account_name_alone', 'account_files', 'account_drop_bells', 'account_near', 'account_sweep',
-      'account_clear_person', 'account_hide_numbers', 'account_clear_application', 'account_clear', 'log_unnamed', 'account_clear_logs', 'account_forget', 'account_gone_clear', 'account_quotes_gone', 'account_number_back') loop
+  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname in ('account_clear_on', 'account_gone', 'account_gone_at', 'account_email', 'account_emails', 'account_cells', 'account_names', 'account_first', 'account_same', 'account_full', 'account_line_names', 'account_applications', 'account_people', 'account_teams', 'account_words', 'account_unname', 'account_unby', 'account_name_alone', 'account_files', 'account_drop_bells', 'account_near', 'account_sweep',
+      'account_clear_person', 'account_part', 'account_let_go', 'account_hide_numbers', 'account_clear_application', 'account_clear', 'log_unnamed', 'account_clear_logs', 'account_forget', 'account_gone_clear', 'account_quotes_gone', 'account_number_back') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

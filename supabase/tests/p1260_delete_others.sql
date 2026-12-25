@@ -330,6 +330,9 @@ select is(pg_temp.gone(k), 'ok', 'l16 ' || k || ' deletes') from (values ('d9'),
 select pg_temp.mk('db', 'Danilo', 1); select pg_temp.mk('dc', 'Danilo Crusoe', 1); update agent_team_members set role = 'leader' where agent_id = pg_temp.u('dc');
 insert into team_people (id, team_id, name, done) values ('d1261000-0000-4000-8000-0000000000db', pg_temp.t(1), 'Pupil Prentiss', '{"crm":{"at":"2026-12-05T10:00:00+00:00","by":"Danilo"},"profile":{"at":"2026-12-05T10:00:00+00:00","by":"Danilo Crusoe"}}');
 select is(pg_temp.gone('db'), 'ok', 'l18 deletes'); select is((select done -> 'crm' ->> 'by' || ' ' || (done -> 'profile' ->> 'by') from team_people where id = 'd1261000-0000-4000-8000-0000000000db'), 'Danilo Danilo Crusoe', 'l19 a teammate''s "by" with that first name stays');
+-- somebody who calls themselves what Ohvara signs with
+select pg_temp.mk('f9', 'Eterna', 1); update team_tracker_settings set imports = '{"contracting":{"at":"2026-12-06T10:00:00+00:00","by":"Eterna","door":true}}' where team_id = pg_temp.t(1);
+select is(pg_temp.gone('f9'), 'ok', 'l19a deletes'); select is((select imports -> 'contracting' ->> 'by' from team_tracker_settings where team_id = pg_temp.t(1)), 'Eterna', 'l19b Eterna''s own updates still say Eterna');
 -- comes back with the same phone, and sells again; and a number that turns out to be somebody else's
 select pg_temp.mk('de', 'Priscilla Vanterly', 1, '+12145553308', 'pris@example.com'); insert into team_wa_senders (team_id, sender_key, wa_name) values (pg_temp.t(1), '+12145553308', 'Priscilla V');
 insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'l-de1', '+12145553308', 'Priscilla V', 'Americo', 1000, now() - interval '30 days'); select team_people_sync(pg_temp.t(1));
@@ -366,11 +369,11 @@ select pg_temp.mk('f0', 'Zeno Typist', 1, '+12145553320'); update profiles set n
 select is((select row(name, email, agent_id = pg_temp.u('f0'))::text from team_people where '+12145553320' = any(sender_keys)), '(Bee,p1261_f0@example.com,t)', 'm0 his email is on her line');
 select is(pg_temp.gone('f0'), 'ok', 'm1 he deletes'); select team_people_sync(pg_temp.t(1));
 select is(pg_temp.line('Bee'), 'Bee / +12145553320 / - / here / no account', 'm2 her line stays, without his email'); select is(pg_temp.hits('p1261_f0|20333320|Typist'), '', 'm3 and nothing of his is left');
--- the same, but it IS his: his confirmed cell, under the nickname WhatsApp shows
+-- his confirmed cell, under a nickname WhatsApp shows
 insert into team_wa_senders (team_id, sender_key, wa_name) values (pg_temp.t(1), '+12145553321', 'Big Zmike'); insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'm-2', '+12145553321', 'Big Zmike', 'Americo', 1420, now() - interval '3 days'); select team_people_sync(pg_temp.t(1));
 select pg_temp.mk('f1', 'Michael Zimbleton', 1, '+12145553321'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('f1'), '+12145553321') on conflict (agent_id) do update set call_phone = excluded.call_phone; select team_people_sync(pg_temp.t(1));
-select is(pg_temp.gone('f1'), 'ok', 'm4 he deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.hits('Zmike|Zimbleton|2145553321'), '', 'm5 his line under the nickname and his number are gone');
-select is((select p.full_name from team_sales_all(pg_temp.t(1)) s join profiles p on p.id = s.agent where s.ap = 1420), 'Deleted user', 'm6 the sale stays');
+select is(pg_temp.gone('f1'), 'ok', 'm4 he deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Big Zmike'), 'Big Zmike / +12145553321 / - / here / no account', 'm5 a WhatsApp line under a nickname could be somebody he shares the phone with: it stays, let go'); select is(pg_temp.hits('Zimbleton|p1261_f1'), '', 'm6 without his name or email');
 -- one phone for two people: a leader put her real name on the WhatsApp number that is his confirmed cell
 insert into team_wa_senders (team_id, sender_key, wa_name, real_name) values (pg_temp.t(1), '+12145553322', 'Home', 'Ottilie Shareline'); insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'm-3', '+12145553322', 'Home', 'Americo', 1430, now() - interval '3 days');
 select pg_temp.mk('f2', 'Gustav Shareline', 1, '+12145553322'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('f2'), '+12145553322') on conflict (agent_id) do update set call_phone = excluded.call_phone; select team_people_sync(pg_temp.t(1));
@@ -378,6 +381,115 @@ select is(pg_temp.gone('f2'), 'ok', 'm7 he deletes'); select team_people_sync(pg
 -- an application on another team under a nickname, never tied to the account: the application and the line it made both go
 select pg_temp.app('f3', 2, 'Peg', 'Zzelsewhere', 'zzelse@example.com', '+12145553323'); select team_people_sync(pg_temp.t(2)); select pg_temp.mk('f3', 'Marguerite Zzelsewhere', 1, '+12145553323', 'zzelse@example.com');
 select is(pg_temp.gone('f3'), 'ok', 'm9 she deletes'); select is(pg_temp.hits('Zzelsewhere|zzelse@|2145553323'), '', 'm10 both are gone');
+
+-- ── p. two people on one line of the list ──
+create function pg_temp.portal(k text, nm text, ph text, em text) returns uuid language plpgsql as $$      -- a recruit with a portal and a file, nothing else
+declare pid uuid := ('d1261000-0000-4000-8000-0000000001' || k)::uuid;
+begin
+  insert into team_people (id, team_id, name, step, phone, email) values (pid, pg_temp.t(1), nm, 'studying', ph, em);
+  insert into team_path (person_id, team_id, token, email, info, info_by) values (pid, pg_temp.t(1), encode(extensions.gen_random_bytes(32), 'hex'), em, '{"street":"1 Main St"}', '{"street":"Mentora"}');
+  insert into pending_signups (email, role) values (em, 'recruit');
+  insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values ('00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'recruit', em, now(), '{}', '{}', now(), now());
+  perform recruit_account(pid, pg_temp.u(k));
+  insert into team_path_files (person_id, kind, name, path, ready) values (pid, 'Certificate', 'cert.pdf', pg_temp.t(1) || '/' || pid || '/cert.pdf', true); insert into storage.objects (bucket_id, name) values ('recruit-files', pg_temp.t(1) || '/' || pid || '/cert.pdf');
+  return pid;
+end; $$;
+create function pg_temp.has(k text) returns text language sql as $$ select concat_ws(' ', p.name, coalesce(p.phone, '-'), p.email, coalesce(p.out, 'here'), case when p.agent_id is not null then 'account ' || (select full_name from profiles where id = p.agent_id) end, 'portal', (select count(*) from team_path_files f where f.person_id = p.id) || ' file') from team_path w join team_people p on p.id = w.person_id where w.user_id = pg_temp.u(k) $$;
+-- a recruit who also sells on WhatsApp; an agent types her number, and the list folds her line into his
+select pg_temp.portal('90', 'Beatrix Sellero', '+12145553390', 'beatrix@example.com'); insert into team_wa_senders (team_id, sender_key, wa_name) values (pg_temp.t(1), '+12145553390', 'Beatrix');
+insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'p-1', '+12145553390', 'Beatrix', 'Americo', 1510, now() - interval '2 days');
+select pg_temp.mk('91', 'Zachary Folder', 1, '+12145553391'); select team_people_sync(pg_temp.t(1)); update profiles set phone = '+12145553390', npn = '20333391' where id = pg_temp.u('91'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.has('90'), 'Zachary Folder +12145553391 p1261_91@example.com here account Zachary Folder portal 1 file', 'p0 her portal is on his line');
+select is(account_files(pg_temp.u('91')), '[]'::jsonb, 'p1 her file isn''t his to remove'); select is(pg_temp.gone('91'), 'ok', 'p2 he deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.has('90'), 'Beatrix Sellero +12145553390 beatrix@example.com here portal 1 file', 'p3 the line is hers: name, phone, email, portal and file'); select is(pg_temp.hits('Folder|2145553391|p1261_91|20333391'), '', 'p4 and nothing of his is on it');
+-- a father and a son, one phone, one first name: the father deletes; another pair: the son does
+select pg_temp.mk('92', 'Johnny Smitherson', 1, '+12145553392'); select team_people_sync(pg_temp.t(1)); select pg_temp.portal('93', 'Johnny Smitherson Jr', '+12145553392', 'junior93@example.com'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('92'), 'ok', 'p5 the father deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.has('93'), 'Johnny Smitherson Jr +12145553392 junior93@example.com here portal 1 file', 'p6 the son keeps the line, the portal and the file');
+select pg_temp.mk('94', 'Walter Vandermeer', 1, '+12145553394'); select team_people_sync(pg_temp.t(1)); select pg_temp.portal('95', 'Walter Vandermeer Jr', '+12145553394', 'junior95@example.com'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.rdel('95'), 'true', 'p7 the son deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Walter Vandermeer') || ' | ' || pg_temp.line('Walter Vandermeer Jr'), 'Walter Vandermeer / +12145553394 / p1261_94@example.com / here / Walter Vandermeer | Walter Vandermeer Jr / - / - / left / no account', 'p8 the father, an active agent, stays on the list as he was');
+select is((select count(*) from team_path where user_id = pg_temp.u('95')) + (select count(*) from team_path_files where path ~ '000195/'), 0::bigint, 'p9 and the son''s portal and file are gone');
+-- a couple with one phone: she applies and joins, and the list puts her application and her account on his line. She deletes.
+select pg_temp.portal('96', 'Robert Oneline', '+12145553396', 'robert@example.com'); select pg_temp.app('96', 1, 'Anita', 'Oneline', 'anita@example.com', '+12145553396'); select team_people_sync(pg_temp.t(1));
+select pg_temp.mk('97', 'Anita Oneline', 1, '+12145553396', 'anita@example.com'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.gone('97'), 'ok', 'p10 she deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.has('96'), 'Robert Oneline +12145553396 robert@example.com here portal 1 file', 'p11 he keeps his line, phone, portal and file'); select is(pg_temp.hits('Anita|anita@'), '', 'p12 her application and her email are gone');
+-- the same, and he (the recruit) deletes: she gets a line of her own
+select pg_temp.portal('98', 'Roland Twoline', '+12145553398', 'roland@example.com'); select pg_temp.mk('99', 'Ingrid Twoline', 1, '+12145553398'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.rdel('98'), 'true', 'p13 he deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Ingrid Twoline'), 'Ingrid Twoline / +12145553398 / p1261_99@example.com / here / Ingrid Twoline', 'p14 she has one');
+-- what the list copied proves nothing: a leader's phone was put on a recruit with her first name; a leader's email on one with no phone
+select pg_temp.mk('9a', 'Mariana Lopezza', 1, '+12145553340'); select pg_temp.mk('9b', 'Lorena Leadington', 1, '+12145553341', 'lorena@example.com'); update agent_team_members set role = 'leader' where agent_id in (pg_temp.u('9a'), pg_temp.u('9b')); delete from team_people where agent_id in (pg_temp.u('9a'), pg_temp.u('9b'));
+insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('9b'), '+12145553341') on conflict (agent_id) do update set call_phone = excluded.call_phone;
+insert into team_people (team_id, name, phone, email, step) values (pg_temp.t(1), 'Mariana Gomezza', '+12145553340', null, 'exam'), (pg_temp.t(1), 'Rebecca Recruitova', null, 'lorena@example.com', 'exam'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Rebecca Recruitova'), 'Rebecca Recruitova / +12145553341 / lorena@example.com / here / Lorena Leadington', 'p15 her leader''s phone was copied onto her line');
+select is(pg_temp.gone(k), 'ok', 'p16 ' || k || ' deletes') from (values ('9a'), ('9b')) x(k); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Mariana Gomezza') || ' | ' || pg_temp.line('Rebecca Recruitova'), 'Mariana Gomezza / +12145553340 / - / here / no account | Rebecca Recruitova / - / - / here / no account', 'p17 both recruits stay, without the leaders'' details');
+-- on the leader's list before joining: the same full name and phone, and the leader had another email
+insert into team_people (team_id, name, phone, email, step, created_at) values (pg_temp.t(1), 'Cassidy Riverton', '+12145553342', 'cassidy.home@example.com', 'contracting', now() - interval '40 days'); select pg_temp.mk('9c', 'Cassidy Riverton', 1, '+12145553342', 'cassidy.work@example.com'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('9c'), 'ok', 'p18 deletes'); select is(pg_temp.hits('Riverton|2145553342|cassidy\.'), '', 'p19 the leader''s line goes too');
+-- "by" and typed notes: a name an applicant or somebody on the list has too; and one word that could be anybody
+select pg_temp.app('9d', 1, 'Dominic', 'Vegara', 'dvegara@example.com', '+12145553343'); insert into team_application_log (application_id, by_name, kind, note) values ('f1261000-0000-4000-8000-00000000009d', 'Dominic', 'note', 'Booked a call'); select team_people_sync(pg_temp.t(1));
+select pg_temp.mk('9e', 'Dominic', 1); update agent_team_members set role = 'leader' where agent_id = pg_temp.u('9e');
+insert into team_people_log (person_id, by_id, by_name, kind, text) select id, pg_temp.u('9e'), 'Dominic', 'note', 'Called Dominic, his exam is Friday' from team_people where name = 'Dominic Vegara';
+insert into team_people (team_id, name, step) values (pg_temp.t(1), 'Ramona Recruitez', 'studying'); insert into team_people_log (person_id, by_name, kind, text) select id, 'Ramona Recruitez', 'note', 'Asked for a link' from team_people where name = 'Ramona Recruitez'; select pg_temp.mk('9f', 'Ramona Recruitez', 1); update team_people set agent_id = null where agent_id = pg_temp.u('9f');
+select is(pg_temp.gone(k), 'ok', 'p20 ' || k || ' deletes') from (values ('9e'), ('9f')) x(k);
+select is((select by_name from team_application_log where application_id = 'f1261000-0000-4000-8000-00000000009d' and note = 'Booked a call') || ' | ' || (select by_name || ': ' || text from team_people_log where text ~ 'his exam is Friday'), 'Dominic | Deleted user: Called Dominic, his exam is Friday', 'p21 the applicant''s own line and his name in a note stay');
+select is((select by_name from team_people_log where text = 'Asked for a link'), 'Ramona Recruitez', 'p22 and so does the line of the one on the list');
+-- a leader's first name on a recruit's portal; another leader's Athena call from the same cell; an invite somebody else used; one that was canceled
+select pg_temp.mk('ea', 'Mentora Firstname', 1, '+12145553344'); update agent_team_members set role = 'leader' where agent_id = pg_temp.u('ea'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('ea'), '+12145553344') on conflict (agent_id) do update set call_phone = excluded.call_phone;
+insert into team_ai_calls (team_id, leader_id, direction, day, from_phone, status, transcript) values (pg_temp.t(1), pg_temp.u('b1'), 'in', current_date, '+12145553344', 'done', 'zzolive asked about Bea');
+select pg_temp.mk('eb', 'Bernard Usedit', null, null, 'usedit@example.com'); insert into rep_invites (token, role, created_by, channel, invited_email, prefill, used_by, used_at) values ('t-eb', 'agent', pg_temp.u('a1'), 'email', 'usedit@example.com', '{"first":"Bernard"}', pg_temp.u('eb'), now() - interval '90 days');
+update auth.users set email = 'bernard@example.com' where id = pg_temp.u('eb'); update profiles set email = 'bernard@example.com' where id = pg_temp.u('eb'); select pg_temp.mk('ec', 'Annika Usedit', 1, null, 'usedit@example.com');
+insert into rep_invites (token, role, created_by, channel, invited_email, prefill) values ('t-ec', 'agent', pg_temp.u('a2'), 'email', 'usedit@example.com', '{"first":"Annika","last":"Zzcanceled"}'); delete from rep_invites where token = 't-ec';
+select is(pg_temp.gone(k), 'ok', 'p23 ' || k || ' deletes') from (values ('ea'), ('ec')) x(k);
+select is((select info_by ->> 'street' from team_path where user_id = pg_temp.u('90')), 'Your leader', 'p24 a recruit''s portal says "Your leader"'); select is((select count(*) from team_ai_calls where transcript ~ 'zzolive'), 1::bigint, 'p25 the other leader keeps her call');
+select is((select invited_email || ' ' || (prefill ->> 'first') from rep_invites where token = 't-eb') || ' ' || (select count(*) from admin_audit_log where concat_ws(' ', old_values, new_values) ~ 'Zzcanceled'), 'usedit@example.com Bernard 0', 'p26 the invite he used stays his, and the log forgets the one she never got');
+-- a real team, switch off: a number that was linked to somebody who deleted and left sells again
+select pg_temp.mk('ed', 'Xander Oldtimer', 2); insert into team_wa_senders (team_id, sender_key, wa_name, agent_id, linked_at) values (pg_temp.t(2), '+12145553345', 'Nadja', pg_temp.u('ed'), now() - interval '90 days'); select is(pg_temp.gone('ed'), 'ok', 'p27 deletes, as it works today'); select agent_team_put(pg_temp.u('ed'), null, 'admin', null);
+insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(2), 'whatsapp', 'p-9', '+12145553345', 'Nadja', 'Americo', 1590, now() + interval '1 minute'); select team_people_sync(pg_temp.t(2));
+select is(pg_temp.line('Nadja', 2), 'Nadja / +12145553345 / - / here / no account', 'p28 whoever sells from it is on the list, as today');
+
+-- everyday short names, and names that only look alike
+select is((select string_agg(a || '/' || b || ' ' || account_same(a, b), ', ' order by a) from (values ('Mike Jones', 'Michael Jones'), ('Bob Oneline', 'Robert Oneline'), ('Kate Ray', 'Katherine Ray'), ('Ann Ray', 'Bob Ray'), ('Zed Ray', 'Zoe Ray'), ('Иван', 'Олег')) v(a, b)), 'Ann Ray/Bob Ray false, Bob Oneline/Robert Oneline true, Kate Ray/Katherine Ray true, Mike Jones/Michael Jones true, Zed Ray/Zoe Ray false, Иван/Олег false', 'p29 Mike is Michael, Ann isn''t Bob');
+insert into team_people (team_id, name, phone, email, step, created_at) values (pg_temp.t(1), 'Mike Mapleton', '+12145553346', 'mapleton@example.com', 'exam', now() - interval '20 days'); select pg_temp.mk('ee', 'Michael Mapleton', 1, null, 'mapleton@example.com'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('ee'), 'ok', 'p30 deletes'); select is(pg_temp.hits('Mapleton|2145553346'), '', 'p31 the line his leader made for "Mike" goes');
+-- a leader said it isn't them
+insert into team_people (team_id, name, email, step, not_same) values (pg_temp.t(2), 'Corinne Samename', 'samename@example.com', 'exam', array[pg_temp.u('ef')]); select pg_temp.mk('ef', 'Corinne Samename', 1, null, 'samename@example.com');
+select is(pg_temp.gone('ef'), 'ok', 'p32 deletes'); select is(pg_temp.line('Corinne Samename', 2), 'Corinne Samename / - / samename@example.com / here / no account', 'p33 a line a leader said is somebody else stays');
+-- the son's line under his own name, with the father's account on it: his license number stays his
+select pg_temp.portal('fa', 'Gregor Holloway Jr', '+12145553347', 'juniorfa@example.com'); update team_people set npn = '20444347' where name = 'Gregor Holloway Jr'; select pg_temp.mk('fb', 'Gregor Holloway', 1, '+12145553347'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('fb'), 'ok', 'p34 the father deletes'); select is(pg_temp.has('fa') || ' ' || (select npn from team_people where name = 'Gregor Holloway Jr'), 'Gregor Holloway Jr +12145553347 juniorfa@example.com here portal 1 file 20444347', 'p35 the son''s line is as it was');
+
+-- ── q. found by scripts/p1260-fuzz.mjs ──
+-- applied under another email, with the phone they typed later: the list has that application on their own line
+select pg_temp.app('e5', 1, 'Quentin', 'Quillfeather', 'quentin.old@example.com', '+12145553348'); select team_people_sync(pg_temp.t(1)); select pg_temp.mk('e5', 'Quentin Quillfeather', 1, '+12145553348', 'quentin@example.com'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('e5'), 'ok', 'q1 deletes'); select is(pg_temp.hits('Quillfeather|quentin\.old|2145553348'), '', 'q2 the old application goes with them');
+-- a teammate who shares the phone has their account on the leaver's line
+select pg_temp.app('e6', 1, 'Magnus', 'Lindqvistson', 'magnus.old@example.com', '+12145553349'); select team_people_sync(pg_temp.t(1)); select pg_temp.mk('e7', 'Zelda Lindqvistson', 1, '+12145553349'); select team_people_sync(pg_temp.t(1));
+select pg_temp.mk('e6', 'Magnus Lindqvistson', 1, '+12145553349', 'magnus@example.com'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('e6'), '+12145553349') on conflict (agent_id) do update set call_phone = excluded.call_phone; delete from team_people where agent_id = pg_temp.u('e6');
+select is(pg_temp.gone('e6'), 'ok', 'q3 deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.hits('Magnus') || pg_temp.line('Zelda Lindqvistson'), 'Zelda Lindqvistson / +12145553349 / p1261_e7@example.com / here / Zelda Lindqvistson', 'q4 their line goes, and the teammate gets one of her own');
+-- somebody else's application on the leaver's line, with the same first name
+insert into team_people (team_id, name, phone, step) values (pg_temp.t(1), 'Mikey', '+12145553350', 'exam'); select pg_temp.mk('e8', 'Mikey Stonehamer', 1, '+12145553350'); select team_people_sync(pg_temp.t(1)); select pg_temp.app('e8', 1, 'Mikey', 'Smithereens', 'smithereens@example.com', '+12145553350'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('e8'), 'ok', 'q5 deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.line('Mikey Smithereens'), 'Mikey Smithereens / +12145553350 / smithereens@example.com / here / no account / Mikey pending', 'q6 the applicant is on the list under his own name');
+
+-- ── o. someone who deleted before this change, and came back with the same email: the old leftovers step (supabase/drafts) ──
+select pg_temp.mk('f5', 'Returna Comebacker', null, null, 'returna@example.com'); insert into account_devices (user_id, session_id, kind, label) values (pg_temp.u('f5'), gen_random_uuid(), 'web', 'Her old laptop');
+insert into rep_invites (token, role, created_by, invited_email, used_by, used_at, created_at) values ('t-f5', 'agent', pg_temp.u('a1'), 'returna@example.com', pg_temp.u('f5'), now() - interval '20 days', now() - interval '21 days');
+alter table profiles disable trigger account_gone_clear; select is(pg_temp.gone('f5'), 'ok', 'o0 deletes, as it works today'); alter table profiles enable trigger account_gone_clear;
+update profiles set deleted_at = now() - interval '10 days' where id = pg_temp.u('f5'); update auth.users set email = 'gone-f5' where id = pg_temp.u('f5');
+-- back: first as an applicant and on a list, then as an account with an invite of its own
+insert into team_people (id, team_id, name, email, phone, step) values ('d1261000-0000-4000-8000-0000000000f5', pg_temp.t(2), 'Returna Comebacker', 'returna@example.com', '+12145553350', 'exam');
+select pg_temp.app('f5', 1, 'Returna', 'Comebacker', 'returna@example.com', '+12145553350'); select pg_temp.mk('f6', 'Returna Comebacker', null, null, 'returna@example.com');
+insert into rep_invites (token, role, created_by, invited_email, used_by, used_at) values ('t-f6', 'agent', pg_temp.u('a1'), 'returna@example.com', pg_temp.u('f6'), now()), ('t-f6b', 'agent', pg_temp.u('a1'), 'returna@example.com', null, null);
+do $$ declare o profiles; begin select * into o from profiles where id = 'a1261000-0000-4000-8000-0000000000f5'; o.full_name := 'Returna Comebacker'; perform account_forget(o); end $$;
+select is((select count(*) from account_devices where user_id = pg_temp.u('f5')) + (select count(*) from rep_invites where token = 't-f5' and invited_email is not null), 0::bigint, 'o1 what the old account left is gone');
+select is((select string_agg(token, ',' order by token) from rep_invites where invited_email = 'returna@example.com'), 't-f6,t-f6b', 'o2 her new invites are untouched');
+select is((select first_name || ' ' || status from team_applications where id = 'f1261000-0000-4000-8000-0000000000f5') || ' ' || pg_temp.line('Returna Comebacker', 2), 'Returna pending Returna Comebacker / +12145553350 / returna@example.com / here / no account', 'o3 and so are the application and the line from after');
+select is((select full_name || ' ' || email from profiles where id = pg_temp.u('f6')), 'Returna Comebacker returna@example.com', 'o4 and the new account');
+-- an invite that was passed on: it was sent to somebody who has an account of their own
+select pg_temp.mk('f7', 'Original Olsen', null, null, 'olsen@example.com'); select pg_temp.mk('f8', 'Olsen Forwardee', 1, null, 'forwardee@example.com');
+insert into rep_invites (token, role, created_by, invited_email, used_by, used_at) values ('t-f8', 'agent', pg_temp.u('a1'), 'olsen@example.com', pg_temp.u('f8'), now()), ('t-f7', 'agent', pg_temp.u('a1'), 'olsen@example.com', null, null); select pg_temp.app('f7', 2, 'Olsen', 'Original', 'olsen@example.com', '+12145553357');
+select is(pg_temp.gone('f8'), 'ok', 'o5 the one it was passed to deletes');
+select is((select invited_email from rep_invites where token = 't-f7') || ' ' || (select first_name || ' ' || status from team_applications where id = 'f1261000-0000-4000-8000-0000000000f7'), 'olsen@example.com Olsen pending', 'o6 the other keeps their own invite and application');
 
 -- ── j. a permanent record can't be used for anything else ──
 insert into rep_invites (token, role, created_by) values ('t-blank', 'agent', pg_temp.u('a1'));
