@@ -13,6 +13,7 @@ const MARKS = new Set(['device_sign_in', 'presence_ping', 'mark_app_arrival', 'm
 const still = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
 export async function look(kind, pages, { phone = false, say = console.log } = {}) {
+  pages = pages.map(p => `/${p.replace(/^[A-Z]:\/Program Files\/Git/i, '').replace(/^\//, '')}`)   // Git Bash turns /agent into a Windows path
   if (!WHO[kind] || !pages.length || pages.length > MOST || pages.some(p => !/^\/[\w/#?=&.-]*$/.test(p))) throw new Error(`npm run copy -- look <${Object.keys(WHO).join('|')}> /page /page   (${MOST} pages at most, only the ones you changed)`)
   const file = readFileSync(process.env.LOOK_ENV || '../ohvara-dashboard/.env.local', 'utf8'), env = n => new RegExp(`^${n}=(.*)$`, 'm').exec(file)?.[1].trim().replace(/^["']|["']$/g, '')
   const url = `https://${LIVE}.supabase.co`, admin = createClient(url, env('SUPABASE_SERVICE_ROLE'), still)
@@ -21,7 +22,7 @@ export async function look(kind, pages, { phone = false, say = console.log } = {
   if (!me || !(me.is_test || me.is_demo)) throw new Error(`There's no made-up ${kind} on live to sign in as`)
   const link = await timed('a one-time link', admin.auth.admin.generateLink({ type: 'magiclink', email: me.email }))
   const { session } = await timed('signing in', createClient(url, env('VITE_SUPABASE_ANON_KEY'), still).auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'email' }))
-  const reads = new Set(read(COPY, `select proname as n from pg_proc where pronamespace = 'public'::regnamespace and provolatile in ('s', 'i')`).map(r => r.n))   // asked of the copy: it's the same list
+  const reads = new Set((await read(COPY, `select proname as n from pg_proc where pronamespace = 'public'::regnamespace and provolatile in ('s', 'i')`)).map(r => r.n))   // asked of the copy: it's the same list
   const { chromium } = await import('playwright'), b = await chromium.launch(); let bad = 0, stop = ''
   try {
     const ctx = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago' })
