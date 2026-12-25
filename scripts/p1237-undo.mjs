@@ -4,7 +4,7 @@ import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mj
 const db = await PGlite.create({ extensions: EXTENSIONS })
 const have = new Set((await db.query('select name from pg_available_extensions')).rows.map(r => r.name))
 await db.exec(SUPABASE_STANDIN); await replay(db, have); await db.exec('set search_path = public, extensions')
-const undo = readFileSync('supabase/undo/382_undo.sql', 'utf8'), up = readFileSync('supabase/migrations/382_p1237_eterna_door.sql', 'utf8')
+const undo = readFileSync('supabase/undo/382_undo.sql', 'utf8').replace(/\r/g, ''), up = readFileSync('supabase/migrations/382_p1237_eterna_door.sql', 'utf8').replace(/\r/g, '')
 const look = async () => (await db.query(`select md5(string_agg(x, '|' order by x)) h, count(*)::int n from (
   select 'f ' || p.oid::regprocedure || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text, '') x from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f'
   union all select 'c ' || table_name || column_name || data_type || coalesce(column_default, '') || is_nullable from information_schema.columns where table_schema = 'public'
