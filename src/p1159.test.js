@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { showsTeamTab, teamTotals, leaderboard, sponsorCost, ap, hrs } from './lib/team1120.js'
 import { tabOf, titleOf } from './template/paths.js'
 
-const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
+const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replaceAll('\r\n', '\n') // P1255: a Windows checkout's line ends
 
 test('who sees the Team tab: our Team Leader or an agency owner, nobody else', () => {
   assert.equal(showsTeamTab({ leader: true, team: { kind: 'house' } }), true)
@@ -71,10 +71,12 @@ test('wiring: top nav, phone, routes, Billing money lines, sections, cost confir
   for (const k of ['agents', 'board', 'pays']) assert.match(page, new RegExp(`data-tab="${k}"`))
   for (const k of ['data-invite-drawer', 'data-settings-drawer']) assert.match(page, new RegExp(k))
   assert.doesNotMatch(page, /<Requests|<Applications|tm-requests/)
-  assert.match(page, /Nothing on yet/)
+  // P1255: P1244 rebuilt the drawer as a person's page. Its top line says their step and when they were last active; the old
+  // "Active · Nothing on yet" (have they bought a product) went with the drawer.
+  assert.match(page, /last active \$\{a\.last_active \? ago\(a\.last_active\)/)
   assert.match(page, /data-confirm-remove/)
   const ag = read('./template/Agency1131.jsx')
   assert.match(ag, /v \? setAsk\(\{ product: p\.key, agent: null \}\)/) // turning one on asks first, with the cost
   assert.match(ag, /function PayConfirm/)
-  for (const f of ['./template/Team1159.jsx', './template/useTeamPage.js', './template/Agency1131.jsx']) assert.doesNotMatch(read(f), /Brayden|Jordan/)
+  for (const f of ['./template/Team1159.jsx', './template/useTeamPage.js', './template/Agency1131.jsx']) assert.doesNotMatch(read(f).replace(/^\s*\/\/.*$/gm, ''), /Brayden|Jordan(?!', 'Ellis')/) // on screen: comments don't count, nor the made-up recruit Jordan Ellis
 })

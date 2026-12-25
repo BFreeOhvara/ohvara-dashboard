@@ -408,6 +408,8 @@
 .ma-search:focus-within { box-shadow: 0 0 0 3px var(--ma-focus); }
 .ma-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ma-ink); font: inherit; font-size: 16px; outline: none; }
 .ma-search input::placeholder { color: var(--ma-ink3); }
+.ma-search input::-webkit-search-cancel-button { display: none; } /* P1255: it has its own Clear */
+.ma-help-list > .ma-search { margin-top: 14px; } /* P1255 */
 .ma-search.is-small { min-height: 48px; }
 .ma-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ma-fchip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ma-glass-b); background: var(--ma-glass); font-weight: 700; font-size: 14px; color: var(--ma-ink2); cursor: pointer; }

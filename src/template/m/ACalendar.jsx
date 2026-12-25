@@ -63,6 +63,9 @@ export default function ACalendar() {
   const [params, setParams] = useSearchParams()
   const [rcOpen, setRcOpen] = useState(null)
   const rcId = rcOpen || params.get('recruit')
+  // P1255: search's Book a call opens the same window (?book=1).
+  const bookLink = !!params.get('book')
+  const closeBook = () => { setPanel(null); if (bookLink) setParams(p => { const q = new URLSearchParams(p); q.delete('book'); return q }, { replace: true }) }
   const closeRc = () => { setRcOpen(null); if (params.get('recruit')) setParams(p => { const q = new URLSearchParams(p); q.delete('recruit'); return q }, { replace: true }) }
   const tz0 = settings.timeZone || AGENT_TZ
   const events = useMemo(() => {
@@ -208,7 +211,7 @@ export default function ACalendar() {
       <ClientCallSheet e={call} todayIso={todayIso} tz={settings.timeZone} onClose={() => setCall(null)} />
       <HoursDrawer key={panel === 'hours' ? 'h-open' : 'h'} open={panel === 'hours'} onClose={() => setPanel(null)} settings={settings} appts={raw} />
       <BlockDrawer key={panel === 'block' ? 'b-open' : 'b'} open={panel === 'block'} onClose={() => setPanel(null)} appts={raw} blocked={blocked} />
-      <BookCall open={panel === 'book'} onClose={() => setPanel(null)} />
+      <BookCall open={panel === 'book' || bookLink} onClose={closeBook} />
     </div>
   )
 }
