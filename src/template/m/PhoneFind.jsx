@@ -27,7 +27,7 @@ function List({ q, setQ, answers }) {
   // What a row does on the phone: the phone's own screens for Import and Help, the theme, sign out; else its address.
   const sheets = useCallSheets()
   const acts = {
-    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), sheets: () => sheets.store.list() } : null),
+    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     import: () => app.openSub('import'),
     help: () => app.openSub('help'),
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),

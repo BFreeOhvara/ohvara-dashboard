@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ageOf, dateFrom, FIELDS, fromLead, missing, NEEDED, onlyBlanks, privateNumber, shareText, soundsLikeHealth, working } from './callSheet1241.js'
+import { ageOf, dateFrom, FIELDS, fromLead, missing, neededOn, oldNumberWhy, onlyBlanks, privateNumber, REASONS, ENDS, CALL_FOR, sameCaller, shareText, soundsLikeHealth, working } from './callSheet1241.js'
 import { createSheets, forgetAll } from './callSheetStore1241.js'
 import { readPostRules } from '../../ohvara-bot/src/parse.js'
 import { handle } from '../../supabase/functions/athena/core.js'
@@ -11,7 +11,7 @@ import { world, NOW, TZ } from '../../scripts/athenaWorld1235.mjs'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8')
 const cases = JSON.parse(read('./callSheetGuard.cases.json'))
-const sql = read('../../supabase/migrations/376_p1241_call_sheet.sql'); const sqlTest = read('../../supabase/tests/p1241_call_sheet.sql')
+const sql = read('../../supabase/migrations/376_p1241_call_sheet.sql'); const sql383 = read('../../supabase/migrations/383_p1249_call_reason.sql'); const sqlTest = read('../../supabase/tests/p1241_call_sheet.sql')
 
 test('numbers that never belong here are refused, everything normal is fine', () => {
   for (const [t, why] of cases.refused) assert.equal(privateNumber(t), why, t)
@@ -25,8 +25,8 @@ test('the server runs the same patterns on the same examples', () => {
   for (const t of [...cases.refused.map(c => c[0]), ...cases.fine]) assert.ok(sqlTest.includes(`'${t.replace(/'/g, "''")}'`), `not in the SQL test: ${t}`)
 })
 test('every field is one the server keeps, health apart', () => {
-  const keys = name => sql.match(new RegExp(`${name} constant text\\[\\] := array\\[([^\\]]+)\\]`))[1].match(/'(\w+)'/g).map(x => x.slice(1, -1)).sort()
-  assert.deepEqual(FIELDS.filter(f => f.g === 'info').map(f => f.k).sort(), keys('info_keys'))
+  const keys = name => sql383.match(new RegExp(`${name} constant text\\[\\] := array\\[([^\\]]+)\\]`))[1].match(/'(\w+)'/g).map(x => x.slice(1, -1)).sort()
+  assert.deepEqual([...FIELDS.filter(f => f.g === 'info').map(f => f.k), 'ended', 'back'].sort(), keys('info_keys'))
   assert.deepEqual(FIELDS.filter(f => f.g === 'health').map(f => f.k).sort(), keys('health_keys'))
   assert.ok(!FIELDS.some(f => /ssn|social|routing|account|licen/i.test(f.k + f.label)))
 })
@@ -37,7 +37,7 @@ test('dates as they are said', () => {
   assert.equal(ageOf('1961-12-24', now), 64); assert.equal(ageOf('1961-12-23', now), 65); assert.equal(ageOf('', now), null)
 })
 test('what is still needed', () => {
-  assert.equal(missing({ info: {}, health: {} }).length, NEEDED.length)
+  assert.equal(missing({ info: {}, health: {} }).length, neededOn({}).length)
   assert.ok(missing({ info: { name: 'A', phone: '555' }, health: {} }).some(m => m.k === 'phone'))
   assert.ok(!missing({ info: { name: 'A', phone: '(312) 555-0142' }, health: { conditions: 'None' } }).some(m => ['phone', 'name', 'conditions'].includes(m.k)))
   assert.deepEqual(onlyBlanks({ name: 'Bea' }, fromLead({ first_name: 'B', last_name: 'X', phone: '3125550142', state: 'IL' })), { phone: '3125550142', state: 'IL' })
@@ -56,9 +56,12 @@ test('health words are caught before Athena keeps them, sales words are not', ()
 })
 test('what is working adds up', () => {
   const w = working([{ lead_type: 'iul', source: 'bought', talked: 4, sales: 1, ap: 900 }, { lead_type: 'iul', source: 'referral', talked: 1, sales: 1, ap: 300 }, { lead_type: null, source: null, talked: 2, sales: 0, ap: 0 }])
-  assert.deepEqual(w.map(x => [x.key, x.talked, x.sales, x.ap, x.rate]), [['iul', 5, 2, 1200, 40], [null, 2, 0, 0, 0]])
+  assert.deepEqual(w.map(x => [x.key, x.talked, x.sales, x.ap, x.rate]), [['iul', 5, 2, 1200, null], [null, 2, 0, 0, null]])
+  const r = working([{ call_for: 'cash_out', talked: 10, sales: 4, ap: 900 }, { call_for: 'cancel', talked: 9, sales: 3, ap: 300 }], 'call_for')
+  assert.deepEqual(r.map(x => [x.label, x.rate]), [['Cash out', 40], ['Cancel', null]])
 })
 
+const ID = '11111111-2222-4333-8444-555555555555'
 // ── the store ──
 const mem = () => { const m = {}; return { setItem: (k, v) => { m[k] = v }, getItem: k => m[k] ?? null, removeItem: k => { delete m[k] }, m } }
 const tick = ms => new Promise(r => setTimeout(r, ms))
@@ -68,7 +71,8 @@ function server({ fail = () => false } = {}) {
     list: async () => { if (fail()) throw new TypeError('Failed to fetch'); return { on: true, sheets: Object.values(db).map(s => ({ ...s, health: undefined })) } },
     get: async ({ id, lead }) => (id ? db[id] : Object.values(db).find(s => s.lead_id === lead)) || null,
     save: async (id, p) => {
-      calls.push([id, p]); await tick(5); if (fail()) throw new TypeError('Failed to fetch')
+      calls.push([id, structuredClone(p)]); await tick(5); if (fail()) throw new TypeError('Failed to fetch')
+      if (p.end) { const o = Object.values(db).find(x => x.info.phone === p.info.phone) || (db[id] = { id, info: {}, health: {}, calls: [], log: [], ref: 'QKTBD' }); if (!o.log.some(g => g.k === p.end.k)) o.log.push(p.end); Object.assign(o.info, p.info); o.status = 'not_sold'; return { ...structuredClone(o), health: undefined, refused: {}, joined: o.id !== id } }
       const same = p.lead_id && !db[id] ? Object.values(db).find(s => s.lead_id === p.lead_id) : null; const k = same?.id || id
       const s = db[k] ||= { id: k, status: 'open', info: {}, health: {}, calls: [], lead_id: p.lead_id || null, ref: 'QKTBD' }
       Object.assign(s.info, p.info); Object.assign(s.health, p.health); if (p.call) s.calls.push(p.call)
@@ -135,8 +139,52 @@ test('sold sends what was typed first; a wrong number is gone', async () => {
   const w = s.open(); s.edit(w, 'name', 'Nobody'); assert.equal((await s.wrong(w)).ok, true); await tick(10); assert.equal(api.db[w], undefined); assert.equal(s.get().sheets[w], undefined)
 })
 
+// ── P1249: the reason, the old policy, the quick log ──
+test('the pick lists are the server’s', () => {
+  for (const [k] of CALL_FOR) assert.ok(sql383.match(/p_key = 'call_for' then\n\s+if v not in \(([^)]+)\)/)[1].includes(`'${k}'`), k)
+  for (const [k] of [...REASONS, ...ENDS]) if (k !== 'wrong') assert.ok(sql383.includes(`when '${k}' then`), k)
+})
+test('the old policy is only asked about when one is being replaced', () => {
+  const at = r => missing({ info: r ? { replacing: r } : {}, health: {} }).map(m => m.k)
+  assert.ok(at().includes('replacing') && !at().includes('old_carrier')); assert.ok(at('yes').includes('old_carrier')); assert.ok(!at('no').includes('old_carrier') && !at('no').includes('replacing'))
+})
+test('a policy number may be nine digits, a Social Security number may not', () => {
+  for (const v of ['123456789', 'TA-44821', 'U1234567', '00012345678']) assert.equal(oldNumberWhy(v), null, v)
+  assert.equal(oldNumberWhy('123-45-6789'), 'ssn'); assert.equal(oldNumberWhy('ssn 123456789'), 'ssn'); assert.equal(oldNumberWhy('acct 00123456'), 'bank')
+})
+test('the same caller: phone and first name, a couple on one phone stays two', () => {
+  const s = { a: { id: 'a', status: 'sold', info: { name: 'Al Reed', phone: '3125550142' } }, b: { id: 'b', status: 'open', info: { name: 'Al R', phone: '(312) 555-0142' } }, c: { id: 'c', status: 'open', info: { name: 'Bea Reed', phone: '3125550142' } } }
+  assert.equal(sameCaller(s, { phone: '3125550142', name: 'al' }).id, 'b'); assert.equal(sameCaller(s, { phone: '3125550142', name: 'Bea' }).id, 'c'); assert.equal(sameCaller(s, { phone: '3125550142', name: 'Cy' }), null); assert.equal(sameCaller(s, { phone: '312555' }), null)
+})
+test('quick log: one trip; the same caller twice is one record', async () => {
+  const api = server(); const s = createSheets({ api, wait: 5 }); await s.load()
+  const a = await s.quick({ info: { phone: '3125550142', name: 'Al', call_for: 'cancel' }, reason: 'no' }); assert.equal(a.ok, true); assert.equal(api.calls.length, 1)
+  const b = await s.quick({ info: { phone: '3125550142', name: 'Al', call_for: 'questions' }, reason: 'helped' }); assert.equal(b.joined, true); assert.equal(b.id, a.id)
+  assert.equal(Object.keys(s.get().sheets).length, 1); assert.equal(api.db[a.id].log.length, 2)
+  s.open({ id: a.id }); s.edit(a.id, 'job', 'Nurse'); await settle(s); assert.equal((await s.sold(a.id, { ap: 900 })).ok, true); assert.equal(api.db[a.id].info.name, 'Al')
+})
+test('quick log with no internet: kept, then sent once by itself, even after a restart', async () => {
+  let down = true; const store = mem(); const api = server({ fail: () => down }); const s = createSheets({ api, storage: store, wait: 5, retry: 1e6 }); down = false; await s.load(); down = true
+  const r = await s.quick({ info: { phone: '3125550142', name: 'Al', call_for: 'cancel' }, reason: 'busy', back: '2027-01-01T16:00:00Z' })
+  assert.equal(r.offline, true); assert.equal(s.get().sheets[r.id].waiting, true); assert.match(Object.values(store.m)[0], /busy/)
+  down = false; const t = createSheets({ api, storage: store, wait: 5 }); await t.load(); await settle(t)
+  assert.equal(api.db[r.id].log.length, 1); assert.equal(t.get().sheets[r.id].waiting, false); assert.deepEqual(store.m, {})
+})
+test('a new sheet for someone who has one: joined, nothing typed is lost', async () => {
+  const api = server(); api.db.old = { id: 'old', status: 'open', info: { name: 'Al Reed', phone: '3125550142', job: 'Nurse' }, health: { weight: '150' }, calls: [], lead_id: null }
+  const s = createSheets({ api, wait: 5 }); await s.load(); const id = s.open(); s.edit(id, 'phone', '3125550142'); s.edit(id, 'job', 'Cook'); s.edit(id, 'income', '900'); s.edit(id, 'doctor', 'Patel'); await settle(s)
+  await s.join(id, 'old'); await settle(s)
+  assert.equal(s.get().open, 'old'); assert.deepEqual([api.db.old.info.job, api.db.old.info.income, api.db.old.health.doctor, api.db.old.health.weight], ['Nurse', '900', 'Patel', '150']); assert.equal(api.db[id], undefined); assert.equal(s.get().sheets[id], undefined)
+})
+
 // ── Athena ──
-const ID = '11111111-2222-4333-8444-555555555555'
+test('Athena takes the reason, the old policy and the ending; the ending waits for a tap', async () => {
+  const w = sheetWorld([{ id: ID, info: {} }]); const desk = await deskFor(w, { key: 'p-leads', sheets: true, sheet: ID })
+  const out = await runTool(desk, 'call_sheet', { call_for: 'cash_out', replacing: 'yes', old_carrier: 'Americo', old_number: 'TA-44821', old_plan: 'cancel', effective: '2027-02-01', ended: 'price', back: '2026-12-28' })
+  assert.equal(out.ok, true); assert.match(out.next, /Check and save/); assert.equal(w.saves[0].p_patch.end, undefined); assert.equal(w.saves[0].p_patch.info.ended, 'price'); assert.doesNotMatch(JSON.stringify(desk.cards), /Americo|44821/)
+  assert.match((await runTool(desk, 'call_sheet', { old_number: '123-45-6789' })).error, /Social Security/)
+})
+
 const sheetWorld = (sheets = []) => { const w = world({}); w.saves = []; w.RPC.my_call_sheets = () => ({ on: true, sheets }); w.RPC.call_sheet_save = a => { w.saves.push(a); return { id: a.p_id, info: a.p_patch.info, refused: a.p_patch.info.zip === '1' ? { zip: 'bad' } : {} } }; return w }
 const deskFor = (w, page) => deskOf({ ...w.ctx, now: NOW, page })
 test('Athena: health and private numbers are stopped before anything is stored or sent', async () => {

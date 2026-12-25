@@ -1,17 +1,18 @@
 // P1241 — the call sheets on this device: every keystroke is kept here first, then sent. With no internet the unsent part
 // waits in this browser (only until it's saved, only for this person, gone at sign-out) and goes out by itself.
 // api: callSheetReal1241.js (real) or callSheetSample1241.js (sample). No screen code here (callSheetStore1241.test.js).
-import { fieldOf, fromLead, isBlank, onlyBlanks, privateNumber } from './callSheet1241.js'
+import { fieldOf, fromLead, isBlank, oldNumberWhy, onlyBlanks, privateNumber } from './callSheet1241.js'
 
 const uuid = () => globalThis.crypto?.randomUUID?.() || 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16))
 export const noInternet = e => !!e && (e.offline === true || (!e.code && /fetch|network|load failed|timed? ?out|connection/i.test(`${e.name || ''} ${e.message || e}`)))
 const mergePatch = (a, b) => ({ ...a, ...b, info: { ...a?.info, ...b?.info }, health: { ...a?.health, ...b?.health } })
 const KEEP = 'ov-call-sheets:'
+const PICKED = ['date', 'tobacco', 'for', 'yesno', 'plan']
 const omit = (o, k) => Object.fromEntries(Object.entries(o || {}).filter(([x]) => x !== k))
 
 export function createSheets({ api, storage = null, user = 'me', wait = 600, retry = 5000, now = () => new Date(), online = () => true }) {
   let st = { on: false, ready: false, servicing: false, sheets: {}, open: null, view: null, save: 'saved', error: null, refused: {}, known: {}, loading: {} }
-  const subs = new Set(); let pend = {}; const busy = {}; const timers = {}; const moved = {}; let again = null
+  const subs = new Set(); let pend = {}; const busy = {}; const timers = {}; const moved = {}; const last = {}; let again = null
   const key = KEEP + user
   const put = p => { st = { ...st, ...p }; subs.forEach(f => f()) }
   const real = id => moved[id] || id
@@ -34,7 +35,7 @@ export function createSheets({ api, storage = null, user = 'me', wait = 600, ret
       put({ on: !!r.on, servicing: !!r.servicing, ready: true, sheets })
       if (!r.on) return
       let left = {}; try { left = JSON.parse(storage?.getItem(key) || '{}') } catch { /* nothing kept */ }
-      for (const [id, p] of Object.entries(left)) if (!pend[id]) { pend[id] = p; setSheet(id, { status: 'open', calls: [], ...st.sheets[id], info: clean({ ...st.sheets[id]?.info, ...p.info }), health: clean({ ...st.sheets[id]?.health, ...p.health }), lead_id: st.sheets[id]?.lead_id || p.lead_id || null }); put({ save: 'saving' }); flush(id) }
+      for (const [id, p] of Object.entries(left)) if (!pend[id]) { pend[id] = p; setSheet(id, { status: p.end ? 'not_sold' : 'open', ...(p.end ? { waiting: true, next_at: p.end.back || null } : {}), calls: [], ...st.sheets[id], info: clean({ ...st.sheets[id]?.info, ...p.info }), health: clean({ ...st.sheets[id]?.health, ...p.health }), lead_id: st.sheets[id]?.lead_id || p.lead_id || null }); put({ save: 'saving' }); flush(id) }
     } catch (e) { put({ ready: true }); if (noInternet(e)) later() }
   }
   const later = () => { clearTimeout(again); again = setTimeout(() => { Object.keys(pend).forEach(flush); if (!st.on) load() }, retry); again?.unref?.() }
@@ -52,14 +53,16 @@ export function createSheets({ api, storage = null, user = 'me', wait = 600, ret
         const p = pend[id]; const left = {}
         for (const g of ['info', 'health']) for (const [k, v] of Object.entries(p[g] || {})) if (sent[g]?.[k] !== v) (left[g] ||= {})[k] = v
         delete pend[id]
+        if (p.end && p.end !== sent.end) left.end = p.end
         let to = id
         if (r.id !== id) {                                                     // this lead already had a sheet: carry on in that one
           to = r.id; moved[id] = to
           const { [id]: was, ...rest } = st.sheets
           put({ sheets: { ...rest, [to]: { ...was, ...rest[to], full: false } }, open: st.open === id ? to : st.open, refused: { ...st.refused, [to]: st.refused[id] } })
         }
+        if (sent.end) last[id] = { joined: r.joined, said: r.said }
         if (Object.keys(left).length) pend[to] = mergePatch(pend[to] || {}, left)
-        put({ sheets: { ...st.sheets, [to]: { ...take(r), local: false, full: to === id ? true : !!st.sheets[to]?.full } }, known: { ...st.known, [to]: r.known || null }, error: null,
+        put({ sheets: { ...st.sheets, [to]: { ...take(r), local: false, waiting: false, full: to === id ? true : !!st.sheets[to]?.full } }, known: { ...st.known, [to]: r.known || null }, error: null,
           refused: Object.keys(r.refused || {}).length ? { ...st.refused, [to]: { ...st.refused[to], ...r.refused } } : st.refused })
         if (to !== id) getFull(to)
         keep(); st.save === 'offline' && put({ save: 'saving' }); state()
@@ -90,7 +93,7 @@ export function createSheets({ api, storage = null, user = 'me', wait = 600, ret
   function edit(id0, k, value) {
     const id = real(id0); const f = fieldOf(k); if (!f || !st.sheets[id]) return null
     const v = String(value ?? '').slice(0, f.kind === 'long' ? 2000 : 200)
-    const why = ['phone', 'email', 'state', 'zip', 'dob', 'ben_dob', 'draft_day', 'tobacco', 'lead_type', 'source'].includes(k) ? null : privateNumber(v)
+    const why = k === 'old_number' ? oldNumberWhy(v) : ['phone', 'email', 'state', 'zip', 'draft_day', 'lead_type', 'source'].includes(k) || PICKED.includes(f.kind) ? null : privateNumber(v)
     const rest = omit(st.refused[id], k)
     put({ refused: { ...st.refused, [id]: why ? { ...rest, [k]: why } : rest } })
     if (why) return why
@@ -125,6 +128,30 @@ export function createSheets({ api, storage = null, user = 'me', wait = 600, ret
     } catch { /* their own blank sheet is fine */ }
   }
 
+  // The quick log: who, why and how it ended, in one trip. With no internet it waits here and sends itself, like the rest.
+  // → { ok, offline?, id, joined?, said? }. The server puts the same caller in the record they already have.
+  async function quick({ info, reason, back = null }) {
+    const at = now().toISOString(); const id = uuid()
+    const patch = { came: 'new', call: at, info: clean(info), end: { reason, ...(back ? { back } : {}), k: id } }
+    pend[id] = patch; keep()
+    put({ save: 'saving', sheets: { ...st.sheets, [id]: { id, status: 'not_sold', came: 'new', lead_id: null, with_sheet: null, info: patch.info, health: {}, calls: [at], reason: null, next_at: back, created_at: at, updated_at: at, done_at: at, local: true, waiting: true } } })
+    const ok = await flush(id); const to = real(id)
+    if (ok) return { ok: true, id: to, joined: !!last[id]?.joined, said: last[id]?.said || null, status: st.sheets[to]?.status }
+    if (st.save === 'offline') return { ok: true, offline: true, id }
+    const text = st.error || 'Not saved. Try again.'; delete pend[id]; keep(); put({ sheets: omit(st.sheets, id), error: null }); state()
+    return { ok: false, text }
+  }
+  // Two sheets for one person: what was typed on the new one goes in the blanks of the old one, and the new one is erased.
+  async function join(from0, to) {
+    const from = real(from0); const a = st.sheets[from]; if (!a || !st.sheets[to] || from === to) return
+    await getFull(to); const b = st.sheets[to]; if (!b.full) return
+    change(to, { call: a.calls?.at(-1) || a.start?.call || now().toISOString(), info: onlyBlanks(b.info, a.info), health: onlyBlanks(b.health, a.health) })
+    put({ open: to, view: 'sheet' })
+    if (!(await flush(to))) return                                             // no internet: both stay until it's back, nothing is lost
+    clearTimeout(timers[from]); delete pend[from]; keep(); if (busy[from]) await busy[from].catch(() => {})
+    try { await api.wrong(real(from)); drop(from) } catch { /* the extra one stays in the list */ }
+  }
+
   function close() {
     const id = st.open; const s = id && st.sheets[id]
     if (s?.local && !pend[id] && !busy[id] && s.start && isBlank({ ...s, info: Object.fromEntries(Object.entries(s.info).filter(([k]) => !(k in (s.start.info || {})))) })) put({ sheets: omit(st.sheets, id) })   // opened and closed: nothing to keep
@@ -147,7 +174,7 @@ export function createSheets({ api, storage = null, user = 'me', wait = 600, ret
   const drop = id0 => { const id = real(id0); clearTimeout(timers[id]); delete pend[id]; keep(); put({ sheets: omit(st.sheets, id), open: st.open === id ? null : st.open, view: st.open === id ? null : st.view }); state() }
 
   return {
-    get: () => st, sub: f => { subs.add(f); return () => subs.delete(f) }, load, edit, change, open, close, flush: () => Promise.all(Object.keys(pend).map(flush)),
+    get: () => st, sub: f => { subs.add(f); return () => subs.delete(f) }, load, edit, change, open, close, quick, join, quickly: () => put({ open: null, view: 'quick' }), flush: () => Promise.all(Object.keys(pend).map(flush)),
     // Somebody else wrote on it (Athena): read it again, keeping whatever is still unsent here.
     reread: async () => { await load(); if (st.open) await getFull(st.open) },
     list: () => put({ open: null, view: 'list' }), back: () => put({ view: 'list', open: null }),

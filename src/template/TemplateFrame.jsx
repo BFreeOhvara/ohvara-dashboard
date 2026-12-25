@@ -529,7 +529,7 @@ export default function TemplateFrame() {
     ...(serve ? { client: () => setPanel('client') } : null),
     ...(canInvite(teamTab) ? { invite: () => setPanel('invite') } : null),
     book: () => setPanel('book'),
-    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), sheets: () => sheets.store.list() } : null),
+    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     live: () => { setLiveAt(null); setPanel('live') },
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     app: () => setPanel('app'),
