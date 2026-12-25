@@ -377,6 +377,15 @@ begin
     when ''handbook_read'' then handbook_read(array(select jsonb_array_elements_text(coalesce(p_args -> ''p_titles'', ''[]''::jsonb))), p_args ->> ''p_words'')');
 end $do$;
 
+-- The bot's instructions ask for the documents only where the handbook is on. The rest of door_admin is as it was.
+do $do$
+declare d text := replace(pg_get_functiondef('public.door_admin()'::regprocedure), E'\r', ''); a text := '''on'', coalesce(d.is_on, false),';
+begin
+  if position('''documents''' in d) > 0 then return; end if;
+  if position(a in d) = 0 then raise exception 'P1229: door_admin changed since this was written'; end if;
+  execute replace(d, a, a || ' ''documents'', exists (select 1 from handbook_teams hb where hb.team_id = t.id and hb.is_on),');
+end $do$;
+
 -- 8. Who may call what -------------------------------------------------------------------------------------------------------
 do $$
 declare f record;

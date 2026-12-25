@@ -11,6 +11,10 @@ begin
     when ''handbook_mine'' then handbook_mine()
     when ''handbook_read'' then handbook_read(array(select jsonb_array_elements_text(coalesce(p_args -> ''p_titles'', ''[]''::jsonb))), p_args ->> ''p_words'')', '');
 end $do$;
+do $do$
+begin
+  execute replace(pg_get_functiondef('public.door_admin()'::regprocedure), ' ''documents'', exists (select 1 from handbook_teams hb where hb.team_id = t.id and hb.is_on),', '');
+end $do$;
 drop trigger if exists handbook_account_gone on public.profiles;
 do $$
 declare f regprocedure;

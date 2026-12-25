@@ -7,6 +7,7 @@ import { cleanName, matchRow, readCells, statesIn } from './trackerImport1223.js
 import { isoDate } from './bookImport.js'
 import { readPolicies } from './doorPolicies1240.js'
 export { planPolicies } from './doorPolicies1240.js'
+export { compareAsk, readDocs, readParts } from './handbookDoor1229.js'
 
 export const KINDS = { contracting: 'Contracting', onboarding: 'Onboarding', calls: 'Calls', policies: 'Policies' }
 export const MAX_BYTES = 400000, MAX_ROWS = 500, OKS = 3

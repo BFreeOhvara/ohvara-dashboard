@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Lightbulb, ListTodo, Mic, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Lightbulb, ListTodo, Mic, Plus, RotateCcw, Settings, ThumbsDown, Trash2, X } from 'lucide-react'
 import AthenaMark from './AthenaMark'
 import { Switch, useNote } from './kit'
 import { useSampleClients, useSampleLeads } from './data'
@@ -16,6 +16,7 @@ import Ideas from './TeamIdeas1238'
 import { notForAthena } from '../lib/callSheetGuard1241.js'
 import { useCallSheets } from './useCallSheet1241'
 import './athena1235.css'
+import './handbook1229.css'
 
 // P1235 (Brayden, Dec 23: layout B, no question card) — Athena for every agent. One owl on every page; it opens this panel
 // beside the page (over it on a phone). She answers from their own numbers, does small things at once with Undo, and shows a
@@ -141,7 +142,7 @@ function Panel({ a, acts: given, go }) {
             {!d.messages.length && !sent && <Hers><p>Hi. Ask me about your leads, clients or day, or tell me what to do.</p></Hers>}
             {d.messages.map((m, i) => (m.role === 'you'
               ? <li key={m.id} className="is-you"><p>{m.text}</p></li>
-              : <Hers key={m.id}>{m.text && <p>{m.text}</p>}{m.cards.map((c, j) => <Card key={j} c={c} x={card} last={i === d.messages.length - 1} />)}</Hers>))}
+              : <Hers key={m.id}>{m.text && <p>{m.text}</p>}{m.cards.map((c, j) => <Card key={j} c={c} x={card} last={i === d.messages.length - 1} />)}{d.thumbs && m.text && i > 0 && <Thumb on={d.thumbs.includes(m.id)} busy={!!busy} onTap={on => run(m.id, () => api.thumb(m.id, on), false)} />}</Hers>))}
             {sent && d.messages.at(-1)?.text !== sent && <li className="is-you"><p>{sent}</p></li>}
             {busy === 'say' && <Hers><span className="a35-dots" role="status" aria-label="Athena is working on it"><i /><i /><i /></span></Hers>}
             {d.capped && <li className="a35-cap"><p>I’ve hit your limit for this month, so I’m back on the 1st. Everything in Ohvara still works as normal.</p></li>}
@@ -157,6 +158,8 @@ function Panel({ a, acts: given, go }) {
     </div>
   )
 }
+// P1229: this answer was no good. The question goes on the list of what she should know.
+const Thumb = ({ on, busy, onTap }) => <button type="button" className="a35-thumb" aria-pressed={on} aria-label={on ? 'Take back “Not helpful”' : 'Not helpful'} disabled={busy} onClick={() => onTap(!on)} data-thumb><ThumbsDown size={14} aria-hidden="true" />{on && 'Not helpful. Thanks'}</button>
 const Hers = ({ children }) => <li><span className="a35-face"><AthenaMark size={18} /></span><div>{children}</div></li>
 
 const STATE = { done: 'Done', no: 'Left as it was', undone: 'Undone', stale: 'Out of date', failed: 'Didn’t go through', running: 'Working on it' }
