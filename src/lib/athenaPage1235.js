@@ -8,7 +8,7 @@ export function pageNow(pathname, search = '') {
   if (page === 'clients' && id) return { key: 'client', id }
   if (page === 'leads') return { key: q.get('tab') === 'hot' ? 'p-leads-hot' : q.get('tab') === 'outreach' ? (q.get('show') === 'texts' ? 'p-texts' : 'p-dialer') : 'p-leads' }
   if (page === 'settings') return { key: ['profile', 'alerts', 'calls', 'look'].includes(q.get('tab')) ? `p-set-${q.get('tab')}` : 'p-settings' }
-  if (page === 'team') return { key: q.get('tab') === 'board' ? 'p-team-board' : 'p-team' }
+  if (page === 'team') return { key: { board: 'p-team-board', retention: 'p-team-retention' }[q.get('tab')] || 'p-team' }
   if (page === 'submit') return { key: 'a-submit' }
   return { key: ['clients', 'calendar', 'activity', 'billing', 'messages'].includes(page) ? `p-${page}` : 'p-overview' }
 }

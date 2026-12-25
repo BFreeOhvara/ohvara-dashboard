@@ -145,11 +145,15 @@ insert into v select 'ben', public.retention_mine();
 select is((select jsonb_array_length(j -> 'people') from v where k = 'ben'), 1, 'f4 only their own line');
 select is((select count(*) from v, jsonb_array_elements(j -> 'items') x where k = 'ben' and x ->> 'person' <> 'c1270000-0000-4000-8000-000000000001'), 0::bigint, 'f5 only their own policies');
 select is(public.retention_for_me() -> 'one', 'true'::jsonb, 'f6 Athena gets the same');
+select is(public.retention_on(), 'own', 'f6b and the site knows it’s their own');
 select throws_ok($q$select public.retention_goals_set(1, 1, 1)$q$, '42501', 'Team Leaders only', 'f7 an agent can’t change a goal');
 select pg_temp.as_user('0e');
 select throws_ok($q$select public.retention_team()$q$, '42501', 'Team Leaders only', 'f8 another agency’s owner can’t');
 select is(public.retention_mine(), null, 'f9 and has nothing of their own');
 select is(public.retention_for_me(), null, 'f10 Athena neither');
+select is(public.retention_on(), null, 'f11 nothing shows');
+select pg_temp.as_user('0a');
+select is(public.retention_on(), 'team', 'f12 a leader has the tab');
 
 -- g. goals
 select pg_temp.as_user('0a');

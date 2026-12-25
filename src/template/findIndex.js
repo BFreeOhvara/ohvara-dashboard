@@ -21,6 +21,7 @@ const LEADS_WORDS = {
 const TEAM_WORDS = {
   agents: 'members people roster who is on a call active now tracker getting licensed studying exam contracting steps off track',
   board: 'leaderboard ranking top agents podium best sales',
+  retention: 'retention persistency chargebacks rapid chargeback rcb lapsed lapses fell off falling off keeping policies saved losing carrier goals',
   pays: 'billing pays for team fee what the team pays sponsor',
 }
 // P1255: the phone's Settings has its own screens (?set=, m/ASettings.jsx), so a phone row opens that screen, not the list.
@@ -88,7 +89,7 @@ export function agentIndex(ctx = {}) {
   }
   if (ctx.team) {
     add({ id: 'p-team', kind: 'page', title: 'Team', words: 'agents agency downline members', to: paths.team() })
-    for (const [k, label] of TEAM_TABS) add({ id: `p-team-${k}`, kind: 'page', title: label, sub: `Team › ${label}`, words: TEAM_WORDS[k], to: `${paths.team()}?tab=${k}` })
+    for (const [k, label] of TEAM_TABS) if (k !== 'retention' || ctx.retention) add({ id: `p-team-${k}`, kind: 'page', title: label, sub: `Team › ${label}`, words: TEAM_WORDS[k], to: `${paths.team()}?tab=${k}` })
   } else if (ctx.member) {
     // P1183: an agent on a team: the members' Team page (leaderboard, wins, rank). No leader tabs.
     add({ id: 'p-team', kind: 'page', title: 'Team', sub: 'Leaderboard, team wins and your rank', words: 'team leaderboard rank wins sales agents members', to: paths.team() })

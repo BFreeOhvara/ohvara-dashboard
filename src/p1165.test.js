@@ -31,7 +31,7 @@ test('"On a call with Mary · 2:14"', () => {
 })
 
 test('tabs and old links: board/billing land on their tab, invite and live open their drawer, requests → Agents', () => {
-  assert.deepEqual(TEAM_TABS.map(t => t[1]), ['Agents', 'Leaderboard', 'Recruiting', 'What the team pays for']) // P1244: the Tracker is the Agents tab; P1210: Recruiting (house team only, teamTabsFor)
+  assert.deepEqual(TEAM_TABS.map(t => t[1]), ['Agents', 'Leaderboard', 'Retention', 'Recruiting', 'What the team pays for']) // P1244: the Tracker is the Agents tab; P1210: Recruiting (house team only, teamTabsFor)
   assert.deepEqual(teamTabFor(null), { tab: 'agents' })
   assert.deepEqual(teamTabFor('board'), { tab: 'board' })
   assert.deepEqual(teamTabFor('billing'), { tab: 'pays' })

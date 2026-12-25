@@ -23,7 +23,7 @@ const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).re
 // ── Refused outright: the whole drop, nothing kept. Named by its heading, never its value. ─────────────────────────
 export const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/
 // ── Left out: the column is never read. Pay, clients and policies aren't ours to keep. ──────────────────────────────
-const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb/
+const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb(?!%$|percent$|pct$)/
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/
 const LONG = /(?:\d[ -]?){13,}/   // a card or bank number
 export const leaks = v => SSN.test(v) || LONG.test(v)
@@ -48,7 +48,8 @@ export const npnOf = v => { const d = digits(v); return /^\d{4,8}$|^\d{10}$/.tes
 
 const first = (r, ks) => { for (const k of ks) if (text(r[k])) return text(r[k]); return '' }
 const NAME = ['agentname', 'agent', 'agentnamewithnpn', 'name']
-const CALL = { calls: ['inboundcalls', 'calls', 'calls30d'], close: ['closing%', 'closing', 'closerate', 'close%'], ap_call: ['apcall', 'appercall'], hours: ['hrswk', 'hoursperweek', 'hourswk', 'hrsperweek'], subs: ['subs', 'submissions'], m3: ['3mo%', '3mopersist', '3month%', '3mopersist%'] }
+const CALL = { calls: ['inboundcalls', 'calls', 'calls30d'], close: ['closing%', 'closing', 'closerate', 'close%'], ap_call: ['apcall', 'appercall'], hours: ['hrswk', 'hoursperweek', 'hourswk', 'hrsperweek'], subs: ['subs', 'submissions'], m3: ['3mo%', '3mopersist', '3month%', '3mopersist%'],
+  d30: ['30d%', '30dpersist', '30dpersist%', '30day%', '30daypersist', '30daypersist%'], rcb: ['rcb%', 'rcbpercent', 'rcbpct'] } // P1270: 30-day persistency and rapid chargebacks, the percents only
 
 const READ = {
   contracting(r, day) {
@@ -72,7 +73,7 @@ const READ = {
     return { onb: status ? { status, at } : null, odd: cell && !status ? ['Status'] : [] }
   },
   calls(r) {
-    const c = { calls: number(first(r, CALL.calls), 0, 20000), close: number(first(r, CALL.close), 0, 100), ap_call: number(first(r, CALL.ap_call), 0, 100000), hours: number(first(r, CALL.hours), 0, 168), subs: number(first(r, CALL.subs), 0, 5000), m3: number(first(r, CALL.m3), 0, 100) }
+    const c = { calls: number(first(r, CALL.calls), 0, 20000), close: number(first(r, CALL.close), 0, 100), ap_call: number(first(r, CALL.ap_call), 0, 100000), hours: number(first(r, CALL.hours), 0, 168), subs: number(first(r, CALL.subs), 0, 5000), m3: number(first(r, CALL.m3), 0, 100), d30: number(first(r, CALL.d30), 0, 100), rcb: number(first(r, CALL.rcb), 0, 100) }
     for (const k of ['calls', 'subs']) if (c[k] != null) c[k] = Math.round(c[k])
     return { calls: Object.values(c).some(v => v != null) ? c : null, odd: [] }
   },
@@ -171,7 +172,7 @@ export function changesOf(type, row, p, day) {
     if (p.eterna?.status !== row.onb.status) words.push(`Onboarding: ${row.onb.status}${p.eterna?.status ? ` (was ${p.eterna.status})` : ''}`)
   } else if (type === 'calls' && row.calls) {
     const c = row.calls
-    words.push([c.calls != null && `${c.calls} calls this month`, c.close != null && `closes ${c.close}%`, c.ap_call != null && `$${Math.round(c.ap_call)} AP a call`, c.hours != null && `${c.hours} hours a week`].filter(Boolean).join(', ') || 'Numbers')
+    words.push([c.calls != null && `${c.calls} calls this month`, c.close != null && `closes ${c.close}%`, c.ap_call != null && `$${Math.round(c.ap_call)} AP a call`, c.hours != null && `${c.hours} hours a week`, c.d30 != null && `${c.d30}% at 30 days`, c.m3 != null && `${c.m3}% at 3 months`, c.rcb != null && `${c.rcb}% charged back`].filter(Boolean).join(', ') || 'Numbers')
   }
   return { words, moved, seen }
 }

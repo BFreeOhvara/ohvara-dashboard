@@ -14,7 +14,7 @@ begin
   d := replace(pg_get_functiondef('public.door_admin()'::regprocedure), E'\r', '');
   execute replace(d, '''retention'', coalesce((select is_on from retention_teams z where z.team_id = t.id), false), ', '');
 end $do$;
-drop function public.retention_set(uuid, boolean), public.retention_goals_set(int, int, int), public.retention_for_me(), public.retention_mine(date), public.retention_team(date), public.retention_json(uuid, date, uuid), public.retention_word(text);
+drop function public.retention_set(uuid, boolean), public.retention_goals_set(int, int, int), public.retention_for_me(), public.retention_on(), public.retention_mine(date), public.retention_team(date), public.retention_json(uuid, date, uuid), public.retention_word(text);
 drop table public.retention_teams;
 alter table public.team_call_days drop column d30, drop column rcb;
 update public.team_people set stats = stats - array['d30', 'rcb'] where stats ?| array['d30', 'rcb'];

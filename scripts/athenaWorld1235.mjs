@@ -69,7 +69,7 @@ export function world({ leader = false, tracker = false, me = tracker ? 'L1' : '
     reactivation_hot_no_answer: a => { lead(a.p_lead); did('reactivation_hot_no_answer', a); return { next: 'texts' } }, reactivation_set_mode: a => did('reactivation_set_mode', a), reactivation_merge: a => { did('reactivation_merge', a); return { moved: 204, duplicates: 0 } },
     set_live_transfers: a => { did('set_live_transfers', a); w.facts.live.on = a.p_on }, save_my_agent_settings: a => { did('save_my_agent_settings', a); w.facts.hours = a.p.working_hours.map(h => ({ weekday: h.weekday, start: `${h.start}:00`, end: `${h.end}:00` })) }, agent_block_day: a => did('agent_block_day', a), agent_unblock_day: a => did('agent_unblock_day', a), agent_submit_service_request: a => { client(a.p_policy); did('agent_submit_service_request', a) },
   }
-  Object.assign(RPC, { handbook_mine: () => null, handbook_talk: () => null })   // P1229: nobody has a handbook until withHandbook (athenaHandbook1229.mjs)
+  Object.assign(RPC, { handbook_mine: () => null, handbook_talk: () => null, retention_on: () => null })   // P1229: nobody has a handbook until withHandbook (athenaHandbook1229.mjs)
   Object.assign(RPC, { idea_add_undo: a => did('idea_add_undo', a), idea_bug_undo: a => { did('idea_bug_undo', a); w.bugs = w.bugs.filter(b => b.id !== a.p_bug) } })
   const act = (id, st) => { const a = w.actions[id]; if (!a || !st.includes(a.status)) throw shown('That one is already settled'); return a }
   const ADMIN = {

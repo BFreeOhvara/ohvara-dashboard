@@ -124,6 +124,11 @@ begin
   if p.id is null then return null; end if;
   return retention_json(p.team_id, p_month, p.id) || jsonb_build_object('me', me);
 end; $$;
+-- Only which one they have: 'team', 'own' or null. Cheap, so the tab, search and Help can ask on every page.
+create or replace function public.retention_on() returns text
+language sql stable security definer set search_path = public as $$
+  select case when exists (select 1 from retention_teams where team_id = team_recruit_team() and is_on) then 'team'
+    when exists (select 1 from team_people x join agent_team_members m on m.team_id = x.team_id and m.agent_id = x.agent_id join retention_teams r on r.team_id = x.team_id and r.is_on where x.agent_id = auth.uid() and x.out is null and save_active(auth.uid())) then 'own' end $$;
 -- What this person may ask Athena about: their team if they lead it, else their own.
 create or replace function public.retention_for_me() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -149,6 +154,6 @@ begin
   return door_admin();
 end; $$;
 
-revoke all on function public.retention_word(text), public.retention_json(uuid, date, uuid), public.retention_team(date), public.retention_mine(date), public.retention_for_me(), public.retention_goals_set(int, int, int), public.retention_set(uuid, boolean) from public, anon, authenticated;
-grant execute on function public.retention_team(date), public.retention_mine(date), public.retention_for_me(), public.retention_goals_set(int, int, int), public.retention_set(uuid, boolean) to authenticated;
+revoke all on function public.retention_word(text), public.retention_json(uuid, date, uuid), public.retention_team(date), public.retention_mine(date), public.retention_for_me(), public.retention_on(), public.retention_goals_set(int, int, int), public.retention_set(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.retention_team(date), public.retention_mine(date), public.retention_for_me(), public.retention_on(), public.retention_goals_set(int, int, int), public.retention_set(uuid, boolean) to authenticated;
 grant execute on function public.retention_json(uuid, date, uuid) to service_role;

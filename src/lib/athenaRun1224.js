@@ -4,7 +4,8 @@
 import { buildRows, withRules, stepWord, statusOf } from './tracker1223.js'
 import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, fullOf, RULE_WORDS, ruleShow, clock } from './athena1224.js'
 import { before, mentions, named, spellOut } from './athenaWho1224.js'
-import { TOOLS, runTool } from './athenaTools1224.js'
+import { toolsOf, runTool } from './athenaTools1224.js'
+import { RETENTION_RULE } from './retention1270.js'
 import { quietWord } from './own1245.js'
 
 export const MODEL = 'claude-haiku-5-5'
@@ -19,7 +20,7 @@ export const micros = (t, model = MODEL) => { const p = PRICES[model] || PRICES[
 // ── What she's told ────────────────────────────────────────────────────────────────────────────────────────────────
 const plain = s => String(s ?? '').replace(/[<>\s]+/g, ' ')
 export const systemFor = (x, now = new Date(), tz = undefined) => inZone(tz, () => systemIn(x, now))
-function systemIn({ team, people, rules, cfg, leaders, imports }, now) {
+function systemIn({ team, people, rules, cfg, leaders, imports, retention }, now) {
   const name = withCfg(cfg).name; const r = withRules(rules)
   const here = people.filter(p => !p.out); const mix = here.filter(p => p.call)
   const eterna = imports?.contracting?.at || imports?.agent360?.at
@@ -53,7 +54,7 @@ ANSWERING
 - Only from the list below and look_up. The list does have what each person sold this week and this month, their deals, close rate and calls: answer those. If it isn't there, say you don't know and where it would be found. Never guess a number, a date or a reason.
 - When you use states, close rate, calls, three-month numbers or a carrier nobody told you about, say "as of" the Eterna date. A carrier a leader told you about: say who and when. What someone sold this week or month is up to date and needs no date.
 - "Who needs help": Off Track first, then Watch, with the reason. "What does X need": their next items.
-
+${retention ? `${RETENTION_RULE}\n` : ''}
 WHAT YOU CAN'T DO
 - You can't text, call, email or post. draft_message writes a text the leader sends from their own phone.
 - You have no commissions, balances, debt, producer numbers or client information, and no other team. Say so if asked, in one sentence, and leave it there.
@@ -124,7 +125,7 @@ export async function converse({ desk, system, context, text, call, model = MODE
   let usage = NO_USAGE; let words = ''; let calls = 0; let failed = null; const used = []
   for (let n = 0; n < rounds; n++) {
     let r
-    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools: TOOLS.map(t => ({ ...t, strict: true })), messages }) } catch (e) { failed = e; words = TROUBLE; break }
+    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools: toolsOf(desk).map(t => ({ ...t, strict: true })), messages }) } catch (e) { failed = e; words = TROUBLE; break }
     calls++; usage = addUsage(usage, r.usage)
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }

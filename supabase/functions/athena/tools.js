@@ -9,7 +9,8 @@ import { agentStatus } from './portal.js'
 import { IDEA_TOOLS, ideaRun } from './ideas.js'
 import { handbookTools, handbookRun } from './handbook.js'
 import { privateNumber, soundsLikeHealth } from '../_shared/callSheetGuard1241.js'
-import { TOOLS as TRACKER, runTool as runTracker } from '../_shared/athenaTools1224.js'
+import { TOOLS as TRACKER, RETENTION, runTool as runTracker } from '../_shared/athenaTools1224.js'
+import { retentionFacts } from '../_shared/retention1270.js'
 
 const str = description => ({ type: 'string', description })
 const pickOf = (list, description) => ({ type: 'string', enum: list, description })
@@ -24,7 +25,7 @@ const AT = 'YYYY-MM-DDTHH:MM on their own clock'
 export const PAGES = {
   'p-overview': 'Overview', 'p-leads': 'Leads', 'p-leads-hot': 'Hot leads & live transfers', 'p-dialer': 'Dialer', 'p-texts': 'Text campaigns', 'p-clients': 'Clients', 'p-clients-needs_attention': 'Clients that need attention',
   'p-calendar': 'Calendar', 'p-activity': 'Activity', 'p-billing': 'Billing', 'p-messages': 'Messages', 'p-settings': 'Settings', 'p-set-profile': 'Settings, Profile', 'p-set-alerts': 'Settings, Notifications', 'p-set-calls': 'Settings, Booking hours', 'p-set-look': 'Settings, Appearance',
-  'a-import': 'Import leads', 'a-addlead': 'Add a lead', 'a-submit': 'Submit a policy', 'a-password': 'Change password', 'a-help': 'Help and support', 'p-team': 'Team', 'p-team-board': 'Team leaderboard',
+  'a-import': 'Import leads', 'a-addlead': 'Add a lead', 'a-submit': 'Submit a policy', 'a-password': 'Change password', 'a-help': 'Help and support', 'p-team': 'Team', 'p-team-board': 'Team leaderboard', 'p-team-retention': 'Retention',
 }
 const STATUS = ['hot', 'live', 'needs_result', 'booked', 'no_show', 'follow', 'team', 'not_interested', 'sold', 'closed', 'client', 'needs_attention', 'opted_out', 'any']
 
@@ -59,7 +60,10 @@ export const SHEET = { name: 'call_sheet', description: 'Fill in the call sheet,
 const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'address', city: 'city', state: 'state', zip: 'ZIP', dob: 'birth date', birth_place: 'birth place', job: 'job', income: 'income', budget: 'budget', draft_day: 'draft day', ben_name: 'beneficiary', ben_rel: 'beneficiary relationship', ben_dob: 'beneficiary birth date', lead_type: 'lead type', source: 'lead source', call_for: 'reason for the call', replacing: 'replacing an old policy', old_carrier: 'old carrier', old_number: 'old policy number', old_plan: 'what happens to the old policy', effective: 'effective date', ended: 'how it ended', back: 'call back day' }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
-export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f)]
+// P1270: Retention. A leader reads their team's, an agent only their own; the database decides which. Where it isn't on she has no tool or page for it.
+const KEEPS = { team: RETENTION, own: { ...RETENTION, description: 'How many of their own policies stay on: what’s about to fall off, what fell off and was saved this month, persistency at 30 days and 3 months, and rapid chargebacks. Only theirs, never anybody else’s.' } }
+const NO_KEEPS = (t => ({ ...t, input_schema: { ...t.input_schema, properties: { ...t.input_schema.properties, page: { ...t.input_schema.properties.page, enum: t.input_schema.properties.page.enum.filter(k => k !== 'p-team-retention') } } } }))(TOOLS.find(t => t.name === 'open_page'))
+export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])].map(t => (t.name === 'open_page' && f.retention !== 'team' ? NO_KEEPS : t))
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -161,6 +165,7 @@ const RUN = {
     const n = await r('my_notification_list') || []
     return { booking_hours: (f.hours || []).map(h => `${['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.weekday]} ${ampm(h.start)} to ${ampm(h.end)}`), blocked_days: f.blocked, live_transfers: f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan', notifications: n.filter(t => t.can_mute).map(t => `${plain(t.label, 60)}: ${t.muted ? 'off' : 'on'}`), time_zone: tz }
   },
+  retention: async desk => retentionFacts(await desk.db.rpc('retention_for_me'), { now: +desk.now, when: iso => local(desk, iso) }),
   open_page: async (desk, x) => {
     let key = x.page; let label = PAGES[key]
     if (key === 'person') { const w = pin(desk, x.name, x.said, undefined, true); if (w.error) return w; if (w.p.kind === 'team') { key = 'p-team'; label = PAGES[key] } else { key = w.p.ref; label = w.p.name } }

@@ -20,6 +20,8 @@ import TeamWins from './TeamWins1188'
 import { countPeople, teamPeople } from '../lib/team1244.js'
 import { withSellers } from '../lib/team1183.js'
 import Recruiting from './Recruiting1210'
+import Retention from './Retention1270'
+import { useRetentionOn } from './useRetention1270'
 import { useRecruits } from './useRecruits1210'
 import { useRecruitCalls } from './recruitCalls1211'
 import { useRoster } from './useRoster1210'
@@ -166,12 +168,13 @@ function TeamBody({ page, phone }) {
   const owner = isOwnerView(d)
   const tr = useTracker(api, house) // everyone's steps (house team's leaders only)
   const ll = useLeaderLink(tr.on ? tr.api : null) // P1225: my own sign-up link, and calls to cancel or keep
-  const tabs = teamTabsFor(owner, house)
+  const keeps = useRetentionOn(house) // P1270: who keeps their policies
+  const tabs = teamTabsFor(owner, house, keeps.data === 'team')
   // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
   const rec = useRecruits(api, house)
   const roster = useRoster(api, house) // P1230: the WhatsApp people sit in the same list as the agents
   const rcalls = useRecruitCalls(house) // P1211: booked recruitment calls on the cards
-  const tab = tabs.some(([k]) => k === tabPick) ? tabPick : 'agents'
+  const tab = tabs.some(([k]) => k === tabPick) || (tabPick === 'retention' && keeps.loading) ? tabPick : 'agents'
   const agents = withLive(d.agents || [], live)
   // P1244: everyone on the team, once; the Agents tab's count is the same people the list shows as off track
   const people = teamPeople({ agents, roster: roster.rows, rows: tr.data ? tr.rows : [], leaders: tr.data?.leaders, period })
@@ -267,6 +270,8 @@ function TeamBody({ page, phone }) {
       )}
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
       {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
+
+      {tab === 'retention' && <Retention phone={phone} />}
 
       {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} ll={ll} portal={tr.data?.paths ? tr.api?.portal : null} />}
 
