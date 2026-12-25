@@ -9,7 +9,7 @@
 //   --sweep                                              only remove what crashed runs left
 // Exit code: 0 all good, 1 something failed, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
-import { TEAM, cleanup, db, make, newRun, open, problem, scrub, settle, signIn, sweep, track } from './lib.mjs'
+import { TEAM, cleanup, db, giveBack, make, newRun, open, problem, scrub, settle, signIn, sweep, track } from './lib.mjs'
 import { crashLines, merge, report } from './report.mjs'
 import { walk } from './walk.mjs'
 import { jobs } from './jobs.mjs'
@@ -96,4 +96,5 @@ try {
   }
 } catch (e) { if (!stopping) { failed = true; log(`The robot itself broke: ${scrub(e.stack || e.message)}`) } }
 await end()
+await giveBack()
 process.exit(failed ? 1 : 0)

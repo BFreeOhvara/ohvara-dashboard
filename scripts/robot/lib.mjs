@@ -7,6 +7,7 @@ import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 import { COPY, keys, onlyOnCopy } from '../copy/db.mjs'
+import { free, turn as copyTurn } from '../copy/turn.mjs'
 
 export const HOME = 'https://portal.ohvara.com'
 export const TEAM = 'bd8e5c95-dbef-46df-bc48-4bafbb1ce654'          // CC Test Agency, and never another
@@ -422,14 +423,18 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { ret
 export async function takeTurn(ms = 20 * 60e3) {
   mkdirSync(RUNS, { recursive: true })
   for (let end = Date.now() + ms, said = false; ; await sleep(2000)) {
-    try { writeFileSync(TURN, String(process.pid), { flag: 'wx' }); process.on('exit', () => rmSync(TURN, { force: true })); return } catch (e) { if (e.code !== 'EEXIST') throw e }
+    try { writeFileSync(TURN, String(process.pid), { flag: 'wx' }); process.on('exit', () => rmSync(TURN, { force: true })); break } catch (e) { if (e.code !== 'EEXIST') throw e }
     let pid = 0; try { pid = Number(readFileSync(TURN, 'utf8')) } catch { continue }
     if (pid === process.pid) return
     if (pid && !alive(pid)) { rmSync(TURN, { force: true }); continue }
     if (Date.now() > end) throw new Error('Another robot has been running for 20 minutes')
     if (!said) { said = true; console.log('Another robot is running. Waiting for it to finish.') }
   }
+  // and one at a time on the copy, which other builders use too (P1259)
+  await copyTurn('the robot tester', { wait: ms })
+  setInterval(() => copyTurn('the robot tester', { wait: 0 }).catch(() => {}), 4 * 60e3).unref()
 }
+export const giveBack = () => free().catch(() => {})
 
 // Anything a crashed run left more than 2 hours ago: from the lists on disk, and from accounts nobody has a list for any more.
 export async function sweep({ older = OLD } = {}) {
