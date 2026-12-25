@@ -15,6 +15,7 @@ import { whenWord } from '../lib/athena1224.js'
 import Ideas from './TeamIdeas1238'
 import { notForAthena } from '../lib/callSheetGuard1241.js'
 import { useCallSheets } from './useCallSheet1241'
+import { usePayOn } from './usePay1243'
 import './athena1235.css'
 import './handbook1229.css'
 
@@ -50,7 +51,8 @@ function Panel({ a, acts: given, go }) {
   const root = useRef(null); const box = useRef(null); const log = useRef(null)
   const sheets = useCallSheets(); const { on: sheetsOn, open: sheetOpen, store: sheetStore } = sheets
   const acts = useMemo(() => ({ ...given, ...(sheetsOn ? { openSheet: id => sheetStore.open({ id }) } : null) }), [given, sheetsOn, sheetStore])
-  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, sheetsOn, sheetOpen])
+  const payOn = usePayOn()
+  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(payOn ? { pay: true } : {}), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, payOn, sheetsOn, sheetOpen])
   const sees = page.key === 'lead' ? leads?.find(l => l.id === page.id) : page.key === 'client' ? clients?.find(c => c.id === page.id) : null
   const seesName = sees ? [sees.first_name || sees.client_first_name, sees.last_name || sees.client_last_name].filter(Boolean).join(' ') : ''
   const talk = useTalk35(a, { page, note, onEnd: reload })

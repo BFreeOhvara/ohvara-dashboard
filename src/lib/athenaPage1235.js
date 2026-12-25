@@ -10,7 +10,7 @@ export function pageNow(pathname, search = '') {
   if (page === 'settings') return { key: ['profile', 'alerts', 'calls', 'look'].includes(q.get('tab')) ? `p-set-${q.get('tab')}` : 'p-settings' }
   if (page === 'team') return { key: q.get('tab') === 'board' ? 'p-team-board' : 'p-team' }
   if (page === 'submit') return { key: 'a-submit' }
-  return { key: ['clients', 'calendar', 'activity', 'billing', 'messages'].includes(page) ? `p-${page}` : 'p-overview' }
+  return { key: ['clients', 'calendar', 'activity', 'billing', 'messages', 'pay'].includes(page) ? `p-${page}` : 'p-overview' }
 }
 // A page she names → an action this shell runs, or an address. The phone has no tabs for some of them: the closest page.
 const NEAR = { 'p-leads-hot': () => `${paths.leads()}?tab=hot`, 'p-texts': () => paths.outreach('texts'), 'p-dialer': () => paths.dialer(), 'p-clients-needs_attention': () => paths.clients('needs_attention'), 'p-leads': () => paths.leads(), 'p-clients': () => paths.clients() }

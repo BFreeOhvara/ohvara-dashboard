@@ -1,7 +1,7 @@
 // athena — P1235: her numbers, each one said as what it is ("900 of 1,200 Dialer minutes left this week"), so a used number can
 // never be read as what's left. Built from the same functions the portal's pages read. Nothing here is worked out by the AI.
 import { plain, dayWord, whenWord, wall } from './desk.js'
-import { listStatus, REMOVED_LABEL, peopleWords } from './portal.js'
+import { listStatus, REMOVED_LABEL, peopleWords, payName, payNo, payOut, payWhy } from './portal.js'
 
 const n = v => Number(v || 0).toLocaleString('en-US')
 export const usd = c => { const d = Number(c || 0) / 100; return `$${d.toLocaleString('en-US', { minimumFractionDigits: d % 1 ? 2 : 0, maximumFractionDigits: 2 })}` }
@@ -36,6 +36,23 @@ export function results(d) {
   return { last_7_days: w(d?.d7, 7), last_30_days: w(d?.d30, 30), only: 'Fresh leads only. Campaign results are under campaigns and weeks.' }
 }
 export const weeks = l => ({ campaign_weeks: (l || []).slice(-8).map(w => `Week of ${dayWord(w.week)}: ${s(w.texts, 'text')} sent, ${s(w.replies, 'reply', 'replies')}, ${s(w.hot, 'hot lead')}, ${s(w.dials, 'call')} made, ${n(w.connects)} picked up, ${n(w.booked)} booked, ${s(w.minutes, 'Dialer minute')} used`) })
+// P1243: the person's own Pay page, this month and next (my_pay answers for whoever is asking, never for somebody else). Every number is
+// the page's; a deal without one says why, and she never fills it in.
+export function pay(d, next) {
+  if (!d) return { pay_page: 'Not on for their team, so there is nothing here about pay.' }
+  const m = v => usd(Math.round(Number(v || 0) * 100)); const near = i => `${payName(i)}${i.kind !== 'override' && i.first ? `, ${plain(i.carrier, 40)}` : ''}`
+  const all = [...new Map([...(d.items || []), ...(next?.items || [])].map(i => [i.key, i])).values()].filter(i => i.state !== 'twice'); const has = how => all.filter(i => i.how === how).sort((a, b) => String(a.pay).localeCompare(String(b.pay)))
+  const word = iso => new Date(`${iso}T12:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })
+  return tidy({ this_month: `${word(d.month)}: ${m(d.sums.paid)} paid so far, and about ${m(d.sums.expected)} more expected (an estimate)`, next_month: next && `${word(next.month)}: about ${m(next.sums.expected)} expected so far (an estimate)`,
+    comp_level: d.me?.now ? `${d.me.now.level}, ${plain(d.me.now.program, 20)}` : 'not put in yet, so nothing can be worked out: they pick it on the Pay page',
+    coming: has('expected').slice(0, 15).map(i => `${near(i)}: about ${m(i.amt)} around ${dayWord(i.pay)} (${payWhy(i)}${i.owed ? `, after ${m(i.owed)} goes to what they owe` : ''})`),
+    should_be_in_by_now: has('late').slice(0, 8).map(i => `${near(i)}: about ${m(i.amt)}, expected ${dayWord(i.pay)}. They can say if it paid on the Pay page`),
+    paid: (d.paid || []).filter(p => p.on.slice(0, 7) === d.month.slice(0, 7)).slice(-10).map(p => `${near(p)}: ${m(p.amt)} ${p.entry === 'chargeback' ? 'taken back' : 'paid'} ${dayWord(p.on)}`),
+    no_number: has('unsure').slice(0, 10).map(i => { const n = payNo(i, d.fit); return `${near(i)}: ${n ? n.join('. ').replace('?.', '?') : 'the first draft day is missing'}` }), dropped_out: has('out').slice(0, 8).map(i => `${near(i)}: ${payOut(i, d.today)}, not counted any more`),
+    eterna_balance: d.real?.yes && d.real.balance != null ? `${m(d.real.balance)}${d.real.reserve != null ? `, reserve ${m(d.real.reserve)}` : ''}` : 'not here: Eterna keeps their balance and reserve, they see both when they sign in there',
+    who_sees_this: `Only them, not their leader or team. If somebody at Ohvara opens it to help, they give a reason and it’s listed under How this works. ${d.looks?.length ? `Opened ${d.looks.length === 1 ? 'once' : `${d.looks.length} times`} so far` : 'Nobody has opened it'}`,
+    remember: 'Anything not paid yet is an estimate. Eterna and the carriers pay them, Ohvara doesn’t.' })
+}
 export function campaign(l, tz) {
   const p = l.progress || {}; const total = p.total || l.callable; const has = k => p[k] != null
   return tidy({ name: plain(l.name, 80), status: listStatus(l)[1], how: { texts: 'texts only', dialer: 'calls only', both: 'calls and texts' }[l.mode], list: `${peopleWords(l.callable || 0)} can be contacted, out of ${n(l.uploaded)} uploaded`,
