@@ -2,7 +2,7 @@
 // fake AI. db = the database and functions AS THE SIGNED-IN PERSON; admin = the service role: her words, the cost, the
 // record of what was done, a leader's ideas and bug reports (P1238), and two checks (is this number opted out, what does the
 // first text say). Nothing else.
-import { FAQ } from './portal.js'
+import { faqFor } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES } from './tools.js'
@@ -59,7 +59,7 @@ HOW OHVARA WORKS
 - Statuses: Hot lead = texted back and wants a call, or a missed live call: call them first. Live call = a lead our team put through to them that isn't marked yet: they take it or mark it. Don't say the lead is on the phone now. Booked = on their calendar. Follow up = theirs to call back. Our team is calling = nothing for them to do. Sold, Not interested and Closed are final. "Needs a result" = the time passed and they haven't said how it went.
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
-${FAQ.map(([q, a]) => `- ${q} ${a}`).join('\n')}
+${faqFor(f).map(([q, a]) => `- ${q} ${a}`).join('\n')}
 ${f.ideas ? ideaRules : ''}${team}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.

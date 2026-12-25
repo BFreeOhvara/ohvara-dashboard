@@ -113,7 +113,7 @@ test('account menu: one order in every role (Help above Settings above Sign out)
   assert.ok(!menu.includes('fx-mplan') && !menu.includes('planLine'))
   assert.match(menu, /const links = \[\[paths\.billing, 'Billing', CreditCard\], \[paths\.activity, 'Activity', History\]\]/)
   const jsx = menu.slice(menu.indexOf('return ('))
-  const rows = ['data-row="theme"', '{links.map(go)}', 'data-row="app"', "'Help'", "'Settings'", 'data-row="signout"']
+  const rows = ['data-row="theme"', '{links.map(go)}', 'data-row="app"', 'data-row="Help"', "'Settings'", 'data-row="signout"']
   assert.deepEqual(order(jsx, rows), rows)
   assert.match(menu, /<small data-role>\{role\}<\/small>/)
   for (const [file, rows] of [

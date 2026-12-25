@@ -15,7 +15,7 @@ import './announce1242.css'
 // slim line: what's up, how many read it, and New. Past ones sit behind "Past announcements". No tab of its own.
 // On a real account it shows only once the team is switched on (migration 371).
 
-function useNews(watch) {
+export function useNews(watch) {
   const real = useDataSource() === 'real'
   const tab = useTeamTab()
   const rows = useSyncExternalStore(sampleSub, sampleSnap, sampleSnap)

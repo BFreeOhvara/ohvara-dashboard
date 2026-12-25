@@ -5,9 +5,9 @@ import { useCallSheets } from './useCallSheet1241'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
-  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, ChevronDown, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
+  Smartphone, CircleHelp, StickyNote, Keyboard, Bug, PlayCircle, UserPlus, Upload, ShieldPlus, Flame, Timer,
 } from 'lucide-react'
-import { FAQ } from './helpFaq'
+import { HelpAnswers } from './HelpAnswers1255'
 import { useIntro } from '../components/agent/intro/IntroPlayer'
 import './help1002.css'
 import { useTheme } from '../hooks/useTheme'
@@ -285,7 +285,9 @@ export function GetApp({ open, onClose }) {
 
 // Help and support: where to ask, and the one shortcut worth knowing. P1107: agents reach Ohvara only through Messages ->
 // Ohvara support (no "talk to someone" call request, no support email).
-export function Help({ open, onClose, onBug }) {
+// P1255: the answers are an agent's, so only the agent side passes `answers` (the VA and admin sides open this too). ask = the one
+// search picked.
+export function Help({ open, onClose, onBug, answers = false, ask = null }) {
   const keep = useKeep(open)
   const intro = useIntro() // P1110: agent side only (the VA side has no intro video)
   if (!keep) return null
@@ -298,11 +300,7 @@ export function Help({ open, onClose, onBug }) {
         {intro?.available && <li><button type="button" className="fx-mrow" onClick={() => { onClose(); intro.open() }}><PlayCircle size={17} aria-hidden="true" /><span className="tp-grow"><b>Watch the intro</b><small>How Ohvara works, in about a minute</small></span><ChevronRight size={15} aria-hidden="true" /></button></li>}
         <li className="fx-mrow"><Keyboard size={17} aria-hidden="true" /><span className="tp-grow"><b>Search anything</b><small>Press Ctrl K (Cmd K on a Mac)</small></span></li>
       </ul>
-      {/* P1002: the phone's Common questions */}
-      <div className="fx-faq">
-        <h3>Common questions</h3>
-        {FAQ.map(([q, a]) => <details key={q}><summary>{q}<ChevronDown size={16} aria-hidden="true" /></summary><p>{a}</p></details>)}
-      </div>
+      {answers && <HelpAnswers key={ask || ''} ask={ask} />}
     </Drawer>
   )
 }
@@ -338,7 +336,7 @@ function CreateMenu({ open, onClose, at, pick, items }) {
 }
 
 // The avatar menu: account pages, the Active switch, theme, sign out.
-function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
+function AccountMenu({ open, onClose, theme, setTheme, onApp, onHelp }) {
   const account = useAccount()
   const note = useNote()
   const role = roleLabel(useTeamTab())
@@ -367,7 +365,8 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
         {links.map(go)}
         {!isNativeApp() && <button type="button" className="fx-mrow" data-row="app" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b><ChevronRight size={15} aria-hidden="true" /></button>}
         {previews.map(go)}
-        {go([paths.messages, 'Help', CircleHelp])}
+        {/* P1255: opens Help, not Messages (Help's first row is Message Ohvara support) */}
+        <button type="button" className="fx-mrow" data-row="Help" onClick={() => { onClose(); onHelp() }}><CircleHelp size={17} aria-hidden="true" /><b className="tp-grow">Help</b><ChevronRight size={15} aria-hidden="true" /></button>
         {go([paths.settings, 'Settings', Settings])}
         <i className="fx-mline" />
         <button type="button" className="fx-mrow is-danger" data-row="signout" onClick={() => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))}><LogOut size={17} aria-hidden="true" /><b className="tp-grow">Sign out</b></button>
@@ -434,6 +433,7 @@ export default function TemplateFrame() {
   const outlet = useOutlet()
   const [theme, setTheme] = useTheme()
   const [panel, setPanel] = useState(null)
+  const [helpAsk, setHelpAsk] = useState(null) // P1255: the answer search picked
   const account = useAccount()
   const active = tabOf(pathname)
   const loc = useLocation()
@@ -481,7 +481,7 @@ export default function TemplateFrame() {
     if (!q.get('bell')) return
     q.delete('bell'); goTo(`${loc.pathname}?${q}`, { replace: true, state: loc.state })
   }, [loc, goTo])
-  const close = useCallback(() => setPanel(null), [])
+  const close = useCallback(() => { setPanel(null); setHelpAsk(null) }, [])
   const open = which => e => { wig.onClick(e); setPanel(which) }
   // P893: the avatar toggles its menu (a second click closes it, with the menu's close animation)
   const toggleMenu = e => { wig.onClick(e); setPanel(p => (p === 'menu' ? null : 'menu')) }
@@ -534,7 +534,7 @@ export default function TemplateFrame() {
     live: () => { setLiveAt(null); setPanel('live') },
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     app: () => setPanel('app'),
-    help: () => setPanel('help'),
+    help: e => { setHelpAsk(e?.ask || null); setPanel('help') },
     bug: () => setPanel('bug'),
     bell: () => setPanel('bell'),
     ...(account.signOut ? { signout: () => account.signOut() } : null),
@@ -647,9 +647,9 @@ export default function TemplateFrame() {
       {canInvite(teamTab) && <InviteAgentDrawer open={panel === 'invite'} onClose={close} />}
       {serve && <AddClients open={panel === 'client'} onClose={close} />}
       <GetApp open={panel === 'app'} onClose={close} />
-      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} />
+      <Help open={panel === 'help'} onClose={close} onBug={() => setPanel('bug')} answers ask={helpAsk} />
       <ReportBug open={panel === 'bug'} onClose={close} role="Agent" />
-      <AccountMenu open={panel === 'menu'} onClose={close} theme={theme} setTheme={setTheme} onApp={() => setPanel('app')} />
+      <AccountMenu open={panel === 'menu'} onClose={close} theme={theme} setTheme={setTheme} onApp={() => setPanel('app')} onHelp={() => setPanel('help')} />
       <AthenaHost /><Athena1235 acts={findActs} />
       <MoreBelow page={layout} />
     </div>

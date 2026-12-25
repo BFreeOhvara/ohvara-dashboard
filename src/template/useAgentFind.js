@@ -10,6 +10,8 @@ import { canInvite } from './roleLabel1166'
 import { useFreshOpen } from './useFreshOpen'
 import { useServicingOpen } from './useServicingOpen'
 import { teamTotals, leaderboard } from '../lib/team1120'
+import { helpEntries } from './helpFaq.js'
+import { useHelp } from './useHelp1255'
 
 export function useAgentIndex({ theme, phone = false } = {}) {
   const nav = useNavKeys()
@@ -19,7 +21,8 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const servicingSoon = !useServicingOpen() // P1011: Add servicing shows Coming soon while it's closed
   const invite = canInvite(teamTab)
   const { on: sheets } = useCallSheets()
-  return useMemo(() => agentIndex({ nav, has, serve, sheets, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone }), [sheets, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone])
+  const { list: help } = useHelp(phone) // P1255: Help's answers, only the ones this person sees in Help
+  return useMemo(() => [...agentIndex({ nav, has, serve, sheets, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone }), ...helpEntries(help)], [help, sheets, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

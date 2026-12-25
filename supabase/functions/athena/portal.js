@@ -7807,15 +7807,372 @@ const CATALOG_COUNTS = {
 
 //#endregion
 //#region src/template/helpFaq.js
-const FAQ = [
-	["How do I tell you how a call went?", "Open Leads. An appointment is under All leads; live calls and hot leads are under Hot leads & live transfers. Tap Mark result (or the result buttons) and pick one. Our team handles what comes next."],
-	["Who works my clients?", "Our team does: the review call, the carrier and every change after. You see where each one stands under Clients."],
-	["When am I charged?", "Your first payment covers your first 4 days of leads. Your leads start once that payment reaches us, usually 2 to 3 business days later, and Billing shows the day. Then each night we charge one more day, so you’re always paid 4 days ahead and your leads never stop. If a payment fails, your leads keep running through the days already paid while you fix it. Your products, card and charges are in Billing."],
-	["Can I change the hours I take calls?", "Yes. Open Settings, then your call hours. We only book inside those hours."],
-	["What is the team?", "Agents on our team pay team prices and get live coaching from their Team Leader on calls. To join, open Billing, tap Apply on Join our team, then pick a time for a 15-minute call. Or join from a Team Leader’s invite."],
-	["How do I start my own team?", "Open Billing and tap Start your team on Build your own team. It’s a separate thing from joining ours: you run your own agents and pay a monthly team fee."],
-	["How do I reach a person?", "Message Ohvara Support. We answer, usually the same day."]
+const say = (...parts) => parts.filter(Boolean).join(" ");
+const homeName = (c) => c.phone ? "Home" : "Overview";
+const hot = (c) => c.leads ? "Hot leads & live transfers" : "Hot leads";
+const HELP = [
+	{
+		id: "result",
+		group: "day",
+		her: true,
+		q: "How do I tell you how a call went?",
+		words: "mark result outcome sold no show not interested follow up log call went appointment",
+		a: (c) => say(`Open the lead in Leads and tap ${c.phone ? "How did it go?" : "Mark result"}. For an appointment, that opens once its time comes. After you talk to a lead from here, we ask you by ourselves.`, c.serve ? "After a sale, our team takes over the policy." : "")
+	},
+	{
+		id: "hot",
+		group: "day",
+		her: true,
+		q: "What is a hot lead?",
+		words: "hot leads reply replied texted back waiting who to call first",
+		a: (c) => `Someone who wants to talk now, like a person who texted back. They wait in Leads, under ${hot(c)}. Call them first.`
+	},
+	{
+		id: "live",
+		group: "day",
+		her: true,
+		when: (c) => c.leads,
+		q: "How do I turn live transfers on or off?",
+		words: "live transfers off on pause stop calls coming in break lunch duty",
+		a: (c) => say(c.phone ? "Use the Taking live transfers switch on Home." : "Tap the Live transfers button on the left side of the page.", "While it’s off, callers are booked on your calendar instead.")
+	},
+	{
+		id: "import",
+		group: "day",
+		q: "How do I bring in my own leads?",
+		words: "import upload csv spreadsheet file list my own leads old aged leads",
+		a: (c) => say(`Open Leads and tap ${c.phone ? "Import" : "Import leads"}. Upload a CSV file or paste from a sheet, and say what kind of leads they are.`, c.native ? "A brand-new list is started on the Ohvara website." : "Set your licensed states in Settings first.")
+	},
+	{
+		id: "dialer",
+		group: "day",
+		q: "What is the Dialer + Text campaign?",
+		words: "dialer dialing power dialer auto dial text campaign texting sms outreach weekly",
+		a: (c) => say("It works through your own list. You tap Start dialing and it calls two people at a time, and it can text them too. It’s in Leads, under Outreach.", c.native ? "You start it on the Ohvara website." : "You see the price before you start, and you can cancel any time.")
+	},
+	{
+		id: "call",
+		group: "day",
+		q: "Why does my own phone ring when I tap Call?",
+		words: "call button rings my cell phone press 1 number they see caller id kinward",
+		a: "That’s us connecting you. Answer, press 1, and we ring the other person. They see your Kinward number, not your cell."
+	},
+	{
+		id: "book",
+		group: "day",
+		her: true,
+		q: "How do I book a call?",
+		words: "book a call schedule appointment set meeting calendar nobody to book empty list",
+		a: (c) => say(c.phone ? "Open Calendar, scroll down and tap Book a call." : "Tap Book a call, the phone icon on the left side of the page.", "Pick who, the day and the time. You can pick your clients and the leads you marked Follow up, so if someone’s missing, mark them Follow up first.", c.serve ? "You can also book a service call for our team to make." : "")
+	},
+	{
+		id: "hours",
+		group: "day",
+		her: true,
+		q: "Can I change the hours I take calls?",
+		words: "booking hours availability working hours days off block a day schedule time",
+		a: (c) => say(`Yes. Open Settings, then ${c.phone ? "Calls and calendar, then " : ""}Booking hours. We only book appointments inside those hours.`, c.leads ? "Live transfers don’t follow them: they ring whenever live transfers are on." : "")
+	},
+	{
+		id: "sheet",
+		group: "day",
+		when: (c) => c.sheets,
+		q: "What is a call sheet?",
+		words: "call sheet intake form new call notes application fact finder health questions fill in",
+		a: "A page you fill in while you’re on the phone. It saves as you type and shows what the application still needs. Open Leads and tap New call. Everyone you’ve filled one in for is under Call sheets."
+	},
+	{
+		id: "quick",
+		group: "day",
+		when: (c) => c.sheets,
+		q: "What is Quick log?",
+		words: "quick log short call went nowhere wrong number reason for the call close rate",
+		a: "For a call that went nowhere. In Leads, tap Quick log, pick the reason for the call and how it ended, then Save. If it turns into more, tap Use the full sheet."
+	},
+	{
+		id: "health",
+		group: "day",
+		when: (c) => c.sheets,
+		q: "Who sees the health answers on a call sheet?",
+		words: "health answers private privacy medical who can see erase delete call sheet",
+		a: "You, or whoever takes over that lead. We erase them later by ourselves, and Delete health answers on the sheet does it right away. Never type a Social Security, license, bank or card number on a sheet."
+	},
+	{
+		id: "step",
+		group: "day",
+		when: (c) => c.own && !c.leader,
+		q: "What is the card at the top asking me?",
+		words: "next step quick question card exam test passed license licensing did you pass update my step",
+		a: (c) => `Your next step, or one quick question about getting licensed. It’s on ${homeName(c)}, and a question is in the bell too. Tap an answer and your Team Leader sees it. Wrong tap? Tap Undo right away. No card means there’s nothing to do.`
+	},
+	{
+		id: "clients",
+		group: "clients",
+		her: true,
+		when: (c) => c.serve,
+		q: "Who works my clients?",
+		words: "who works clients servicing service policy retention our team",
+		a: "Our team does: the review call, the carrier and every change after. You see where each one stands under Clients."
+	},
+	{
+		id: "sales",
+		group: "clients",
+		her: true,
+		when: (c) => !c.serve,
+		q: "Where are the people I sold?",
+		words: "sold clients my sales policies where did my client go servicing service",
+		a: (c) => say(c.phone ? "In Leads, under All leads, then Sold." : "In Leads, under All leads, in Sold.", "You look after them yourself.", c.serveOpen ? "With Servicing, our team does it for you." : "Servicing, where our team does it for you, is coming soon.")
+	},
+	{
+		id: "emails",
+		group: "clients",
+		when: (c) => c.serve,
+		q: "How do I connect my carrier emails?",
+		words: "carrier emails forward forwarding gmail outlook missed payment lapse notices connect inbox",
+		a: (c) => `Open Settings, then ${c.phone ? "Calls and calendar, then " : ""}Carrier emails. Add your carriers, follow the steps for Gmail or Outlook, then send a test. After that we catch missed payments for you. We only get the emails you forward, and we never ask for your email password.`
+	},
+	{
+		id: "submit",
+		group: "clients",
+		when: (c) => c.serve,
+		q: "How do I submit a policy?",
+		words: "submit policy application app sale sold send in",
+		a: (c) => `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? "on Account" : "on Clients"}.`
+	},
+	{
+		id: "saving",
+		group: "clients",
+		when: (c) => c.saving && !c.leader,
+		q: "What does Needs saving mean?",
+		words: "needs saving policy pending declined missed payment lapsed lapse save retention eterna",
+		a: (c) => say("The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.", "It leaves the list once Eterna shows it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.", c.serve ? "Our team makes some of these calls for you." : "")
+	},
+	{
+		id: "team",
+		group: "team",
+		her: true,
+		when: (c) => c.known && !c.member && !c.leader,
+		q: "What is the team?",
+		words: "join team join our team coaching training contracted apply saint imperial",
+		a: "Agents on our team pay team prices and get live coaching from their Team Leader on calls. To join, open Billing, tap Apply on Join our team, then pick a time for a 15-minute call. Once you’re in, tap Join the team there. Or join from a Team Leader’s invite."
+	},
+	{
+		id: "build",
+		group: "team",
+		her: true,
+		when: (c) => c.known && !c.member && !c.leader,
+		q: "How do I start my own team?",
+		words: "start build own team agency owner my agents",
+		a: (c) => say(c.native ? "You start one on the Ohvara website, in Billing." : "Open Billing and tap Start your team on Build your own team.", "It’s a separate thing from joining ours: you run your own agents and pay a monthly team fee.")
+	},
+	{
+		id: "member",
+		group: "team",
+		when: (c) => c.member && !c.leader,
+		q: "What’s on the Team page?",
+		words: "team page leaderboard rank wins teammates",
+		a: (c) => say(c.phone ? "Open Account, then Team." : "Open Team at the top.", "It has your rank, the leaderboard, the team’s latest wins and who’s on a call now.")
+	},
+	{
+		id: "news",
+		group: "team",
+		when: (c) => c.news && !c.leader,
+		q: "Where do I see team announcements and contests?",
+		words: "announcement announcements contest contests news prize standings competition past",
+		a: (c) => `At the top of ${homeName(c)}, and in the bell. Tap Got it once you’ve read one. A contest stays there as one line until it ends, and your sales count by themselves. Older ones are under Past announcements.`
+	},
+	{
+		id: "agents",
+		group: "team",
+		when: (c) => c.leader,
+		q: "Where do I see my agents?",
+		words: "agents list tracker roster off track watch on track my people who needs help getting licensed",
+		a: (c) => say(c.phone ? "Open Account, then Team, then Agents." : "Open Team, then Agents.", c.house ? "It’s one list with two parts, Getting licensed and Licensed, and people move over by themselves. Off Track and Watch show who needs you first." : "", `Tap anyone to open their page: sales, calls${c.house ? ", what they need next and notes" : " and notes"}.`)
+	},
+	{
+		id: "steps",
+		group: "team",
+		when: (c) => c.leader && c.house,
+		q: "How do I update someone’s exam or license?",
+		words: "exam passed failed license npn fingerprints contracting step move course percent tracker update undo",
+		a: (c) => say("Open them from the Agents list. Under what they need next, tap Booked, Passed or Done. Wrong tap? Open Done and tap the arrow to undo it.", c.own ? "Most of the time they’ve told us themselves already." : "")
+	},
+	{
+		id: "quiet",
+		group: "team",
+		when: (c) => c.leader && c.own,
+		q: "Who keeps everyone’s steps up to date?",
+		words: "gone quiet nudge not in anymore agents update themselves reminders daily message quiet stopped answering",
+		a: "They do. We ask each person one thing a day, and you get one message a day, only when there’s something new. Anyone who stops answering turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore."
+	},
+	{
+		id: "add",
+		group: "team",
+		when: (c) => c.leader,
+		q: "How do I add someone to my team?",
+		words: "add invite agent person recruit sign up link qr code join email text by hand",
+		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.", c.house ? "My sign-up link is for people you’ve met: they fill in one short form and show under Getting licensed. Add by hand is for typing them in yourself." : "Anyone who signs up from your Sign-up link is on your team right away.")
+	},
+	{
+		id: "listen",
+		group: "team",
+		when: (c) => c.leader,
+		q: "How do I listen in on a call?",
+		words: "listen whisper join coach coaching live call barge monitor",
+		a: "On the Team page, tap the gear. Calls happening now show there with Listen, Whisper and Join. Listen joins you muted, and your agent sees that you’re listening."
+	},
+	{
+		id: "post",
+		group: "team",
+		when: (c) => c.leader && c.news,
+		q: "How do I post an announcement or start a contest?",
+		words: "announcement announcements contest contests post news prize competition most sales most ap picture everyone tell the team",
+		a: (c) => `On ${homeName(c)}, tap New on the announcements line at the top. For a contest, pick Most sales or Most AP and the day it ends. It keeps score and ends by itself. Your whole team sees it, and you see how many have read it.`
+	},
+	{
+		id: "savingteam",
+		group: "team",
+		when: (c) => c.leader && c.saving,
+		q: "What are policies that need saving?",
+		words: "needs saving policies pending declined missed payment lapsed lapse save retention at risk eterna",
+		a: "Policies your agents wrote that are pending, declined, missed a payment or lapsed. They’re one line at the top of the Agents list. The agent tries first. After a few days without a fix you pick: they keep trying, or a teammate licensed in that state takes it."
+	},
+	{
+		id: "recruitcalls",
+		group: "recruit",
+		when: (c) => c.leader && c.house,
+		q: "How do recruiting calls work?",
+		words: "recruiting call interview applicant applied application accept claim request hours calendar",
+		a: "Someone applies and picks a 15-minute time. Every Team Leader is told, and the first to tap Accept has it. It’s on your Calendar and on the Team page under Recruiting. After the call, tap how it went. To change when people can book you, tap Your call hours under Recruiting."
+	},
+	{
+		id: "questions",
+		group: "recruit",
+		when: (c) => c.leader && c.house && c.news,
+		q: "What do I ask on a recruiting call?",
+		words: "questions to ask interview script recruiting call what to say answers edit list",
+		a: "Open the call and scroll down to Questions to ask. Type what they say and it saves by itself. Only Team Leaders see it. Edit list changes the questions for every Team Leader."
+	},
+	{
+		id: "letin",
+		group: "recruit",
+		when: (c) => c.leader && c.house,
+		q: "How do I bring in someone I said yes to?",
+		words: "let them in accept approve invite to the team joined hire recruit yes onboard",
+		a: "Open them on the Team page under Recruiting. If they already have an Ohvara account, tap Let them in and they say yes in Billing. If they don’t, move them to Joined and send the invite."
+	},
+	{
+		id: "portal",
+		group: "recruit",
+		when: (c) => c.leader && c.house && c.portal,
+		q: "What is a recruit’s portal?",
+		words: "recruit portal my path link send email again replace link file upload steps getting licensed page",
+		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. Only they can sign or share."
+	},
+	{
+		id: "makeagent",
+		group: "recruit",
+		when: (c) => c.leader && c.house && c.portal,
+		q: "How do I turn a recruit into an agent?",
+		words: "make an agent recruit into agent account youre in link password finished onboarding ready calls",
+		a: "Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password."
+	},
+	{
+		id: "athena",
+		group: "athena",
+		when: (c) => c.athena === "all",
+		q: "What can Athena do?",
+		words: "athena ai assistant owl chat bot help me ask",
+		a: (c) => `Tap the owl ${c.phone ? "at the bottom of the screen" : "at the top right"}. Ask about your leads, clients or day, or tell her what to do, like add a note, remind you, book a call or mark a result. Anything that reaches someone else waits for your tap. She never takes payments or deletes anything.`
+	},
+	{
+		id: "athenaundo",
+		group: "athena",
+		when: (c) => c.athena === "all",
+		q: "Can I undo what Athena did?",
+		words: "athena undo mistake wrong change back what she did activity",
+		a: "Yes, for most things. Tap Undo on the card in your chat with her, within a day. Everything she did is in your Activity. She writes texts and emails for you, but you’re the one who sends them."
+	},
+	{
+		id: "athenateam",
+		group: "athena",
+		when: (c) => c.athena === "team",
+		q: "What can Athena do?",
+		words: "athena ai assistant owl chat bot tracker agents list recruit",
+		a: "She keeps your Agents list up to date. Tap her button and tell her what happened, like who passed or who moved their exam, or ask who needs help. She doesn’t text or call your people."
+	},
+	{
+		id: "ideas",
+		group: "athena",
+		when: (c) => c.ideas,
+		q: "How do I ask for something new in Ohvara?",
+		words: "idea ideas suggestion feature request wish something new build athena light bulb",
+		a: "Tell Athena what you wish Ohvara did. She says it back to you, and it’s sent when you tap That’s it. Tap the light bulb in her window to see your team’s ideas and which ones are being built."
+	},
+	{
+		id: "charged",
+		group: "money",
+		her: true,
+		q: "When am I charged?",
+		words: "charged charge bill billing payment when pay cost price card weekly monthly failed",
+		a: (c) => say("The Dialer + Text campaign is charged the day you start it, then every week on that day.", c.leads ? "For Fresh leads, your first payment covers your first 4 days of leads. Your leads start once that payment reaches us, usually 2 to 3 business days later, and Billing shows the day. Then each night we charge one more day, so you’re always paid 4 days ahead and your leads never stop. If a payment fails, your leads keep running through the days already paid while you fix it." : "", c.leads || c.serve ? "Monthly products go on one bill, on the date Billing shows." : "", "You only pay for what you turn on. Your products, card and charges are in Billing.")
+	},
+	{
+		id: "cancel",
+		group: "money",
+		q: "How do I cancel?",
+		words: "cancel pause stop subscription end quit refund dialer",
+		a: (c) => c.native ? "You do that on the Ohvara website, or message Ohvara Support." : say("The Dialer + Text campaign: open Leads, then Outreach, then Calls. Cancel is at the bottom.", c.leads || c.serve ? `${[c.leads && "Fresh leads", c.serve && "Servicing"].filter(Boolean).join(" and ")}: open Billing${c.phone ? ", tap Products, card and charges," : ""} and go to the bottom.` : "")
+	},
+	{
+		id: "person",
+		group: "account",
+		her: true,
+		q: "How do I reach a person?",
+		words: "contact support human person talk to someone phone number message ohvara stuck",
+		a: "Open Messages. Ohvara Support is at the top."
+	},
+	{
+		id: "password",
+		group: "account",
+		q: "How do I change my password?",
+		words: "password forgot reset change login sign in passcode",
+		a: (c) => `Open Settings, then ${c.phone ? "Privacy and security, then Password" : "Profile, then Change password"}.`
+	},
+	{
+		id: "alerts",
+		group: "account",
+		q: "How do I change which alerts I get?",
+		words: "alerts notifications push too many turn off mute sound bell",
+		a: "Open Settings, then Notifications. The switches are for alerts on your phone. Everything still shows in the bell."
+	},
+	{
+		id: "app",
+		group: "account",
+		when: (c) => !c.phone && !c.native,
+		q: "How do I get the phone app?",
+		words: "phone app iphone android download install mobile qr",
+		a: "Tap Get the phone app on the left side of the page and scan the code with your phone."
+	}
 ];
+const helpFor = (c = {}) => HELP.filter((h) => !h.when || h.when(c)).map((h) => ({
+	id: h.id,
+	group: h.group,
+	q: h.q,
+	a: typeof h.a === "function" ? h.a(c) : h.a,
+	words: h.words
+}));
+const faqFor = (f) => {
+	const c = {
+		known: true,
+		leads: !!f?.products?.leads,
+		serve: !!f?.products?.servicing,
+		leader: !!f?.team,
+		member: !!f?.on_team
+	};
+	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));
+	return helpFor(c).filter((h) => mine.has(h.id)).map((h) => [h.q, h.a]);
+};
 
 //#endregion
-export { CARRIER_CATALOG, FAQ, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };
+export { CARRIER_CATALOG, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };

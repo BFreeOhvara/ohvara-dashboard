@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Search, Users, PhoneIncoming, FileText, LayoutGrid, ChevronRight, CornerDownLeft, Zap, Crosshair, TrendingUp, Sparkles, History } from 'lucide-react'
+import { Search, Users, PhoneIncoming, FileText, LayoutGrid, ChevronRight, CornerDownLeft, Zap, Crosshair, TrendingUp, Sparkles, History, CircleHelp } from 'lucide-react'
 import { useSampleClients, useSampleLeads } from './data'
 import { stageChip } from './LeadOutcome'
 import { clientStatus } from '../lib/clientCheck.js'
@@ -19,8 +19,8 @@ import './find1171.css'
 // open the drawer), Pages and their tabs, On this page (the page opens, scrolls to the card and lights it up), then
 // Clients · Leads · Policies. Best group first; the best row is selected. Empty: suggestions and recent searches.
 const RECORDS = [['clients', 'Clients', Users], ['leads', 'Leads', PhoneIncoming], ['policies', 'Policies', FileText]]
-const KINDS = [['answer', 'Answers', TrendingUp, 3], ['action', 'Actions', Zap, 4], ['page', 'Pages', LayoutGrid, 6], ['section', 'On this page', Crosshair, 4]]
-const ICON = { answer: TrendingUp, action: Zap, page: LayoutGrid, section: Crosshair }
+const KINDS = [['answer', 'Answers', TrendingUp, 3], ['action', 'Actions', Zap, 4], ['page', 'Pages', LayoutGrid, 6], ['section', 'On this page', Crosshair, 4], ['help', 'Help', CircleHelp, 4]]
+const ICON = { answer: TrendingUp, action: Zap, page: LayoutGrid, section: Crosshair, help: CircleHelp }
 
 function Mark({ text, q }) {
   if (!q) return text
@@ -117,7 +117,7 @@ export default function Palette({ onClose: onDone, pages, rows: given = null, pl
     remember()
     if (r.go) { pick(r); return }
     const run = r.act && acts[r.act]
-    if (run) { onClose(run); return }
+    if (run) { onClose(() => run(r)); return } // P1255: a Help row says which answer to open
     onClose()
     if (r.to) navigate(r.to)
     if (r.find) jumpTo(r.find, r.to)
