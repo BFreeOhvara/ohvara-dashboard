@@ -1,0 +1,121 @@
+// P1240 — the Eterna door's fourth kind: policies. The one place a client's name may come in, and only as a first name and one
+// letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
+// be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
+import { dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
+
+export const MAX_POLICIES = 1500
+export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
+const key = h => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim() : '')
+const COLS = { word: ['status', 'policystatus'], num: ['policy', 'policynumber', 'policyno', 'policynum'], client: ['clientname', 'client', 'insured', 'insuredname'], agent: ['agent', 'agentname', 'writingagent', 'agentnamewithnpn'],
+  npn: ['npn', 'agentnpn'], car: ['carrier', 'carriername'], st: ['st', 'state', 'clientstate'], ap: ['ap', 'annualpremium', 'annualizedpremium'], rep: ['reported', 'reportedon', 'datereported', 'solddate', 'submitted'],
+  at: ['statusdate', 'statusupdated', 'statuschanged', 'statussince'], draft: ['draftdate', 'nextdraft', 'nextdraftdate', 'firstdraft', 'firstdraftdate'] }
+const KNOWN = new Set(Object.values(COLS).flat())
+const get = (r, k) => { for (const c of COLS[k]) if (text(r[c])) return text(r[c]); return '' }
+
+// What Eterna's word means. The page showed UW IN PROCESS, UW APPROVED, UW DECLINED, PAYMENT PROCESSING and EFF PAID on Dec 24;
+// nobody has seen its words for a missed payment or a lapse yet, so those go by the plain words any carrier uses.
+export function clsOf(word) {
+  const w = text(word).toLowerCase()
+  if (!w) return 'unknown'
+  if (/pending lapse|lapse (pending|notice|warning)|grace|\bnsf\b|insufficient|past due|overdue|unpaid|at risk|miss(ed)? .*(pay|premium|draft)|(pay|draft|premium).*(fail|declin|reject|return|miss|due)|returned (pay|draft|premium)/.test(w)) return 'missed'
+  if (/laps|terminat|cancel|surrender|not taken|withdrawn|charge ?back/.test(w)) return 'lapsed'
+  if (/declin|reject|postpone/.test(w)) return 'declined'
+  if (/^(eff(ective)?[ ,/&-]*paid|active|in ?-?force|issued?[ ,/&-]*(and )?paid|paid)\b/.test(w)) return 'ok'
+  if (/approved|payment processing|issued/.test(w)) return 'approved'
+  if (/\buw\b|underwrit/.test(w)) return 'underwriting'
+  if (/pending|waiting|stale|submitted|received|process/.test(w)) return 'pending'
+  return 'unknown'
+}
+const luhn = d => { let t = 0; [...d].reverse().forEach((c, i) => { let n = Number(c); if (i % 2) { n *= 2; if (n > 9) n -= 9 } t += n }); return t % 10 === 0 }
+// a policy number may be long, so it isn't held to the card rule unless it really adds up like a card
+const badNumber = s => /^\D*\d{3}[- ]\d{2}[- ]\d{4}\D*$/.test(s) || (/^\d{15,16}$/.test(s.replace(/[ -]/g, '')) && luhn(s.replace(/[ -]/g, '')))
+export const policyKey = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const cap = s => s.toLowerCase().replace(/(^|[\s'’-])\p{L}/gu, c => c.toUpperCase())
+// "GOMEZ, MARIA ELENA" and "Maria Elena Gomez" are both Maria G. The rest of the last name is never kept.
+export function clientOf(v) {
+  const n = nameOf(v); if (!n) return { first: null, last1: null }
+  const p = n.replace(/,? (jr|sr|ii|iii|iv)\.?$/i, '').split(' ').filter(Boolean)
+  return { first: cap(p[0]).slice(0, 30), last1: p.length > 1 ? p[p.length - 1][0].toUpperCase() : null }
+}
+
+export function readPolicies(b, day, run) {
+  const raw = b.rows
+  if (!Array.isArray(raw) || raw.some(r => !r || typeof r !== 'object' || Array.isArray(r))) return no('rows is a list, one object per policy, with Eterna’s own column names.')
+  if (raw.length > MAX_POLICIES) return no(`At most ${MAX_POLICIES} policies in one drop.`, 413)
+  const heads = new Set(), rows0 = []; let extra = false
+  for (const r of raw) {
+    const o = {}
+    for (const [h, v] of Object.entries(r)) {
+      const k = key(h)
+      if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, '')}” is private. Never send that column.`, 422)
+      const isNum = COLS.num.includes(k)
+      if (isNum ? badNumber(text(v)) : leaks(text(v))) return no('Refused, nothing was kept: a cell looks like a Social Security, card or bank number.', 422)
+      if (!KNOWN.has(k)) { extra = true; continue }
+      heads.add(k); o[k] = v
+    }
+    rows0.push(o)
+  }
+  const has = k => COLS[k].some(c => heads.has(c))
+  const missing = raw.length ? [!has('agent') && 'Agent', !has('word') && 'Status', !has('num') && 'Policy #', !has('car') && 'Carrier'].filter(Boolean) : []
+  if (missing.length) return no(`Missing ${missing.join(' and ')}. Nothing was kept. Use Eterna’s own column names.`)
+  const rows = [], odd = {}; let bad = 0
+  for (const r of rows0) {
+    const cell = get(r, 'agent'), name = nameOf(cell), car = get(r, 'car').slice(0, 60).replace(/[^\p{L}\d &'’.+/-]/gu, ''), c = clientOf(get(r, 'client'))
+    const num = /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(get(r, 'num')) && /\d/.test(get(r, 'num')) ? get(r, 'num') : null
+    if (!name || !car || (!num && !c.first)) { bad++; continue }
+    const w = get(r, 'word'), word = w.replace(/[^\p{L}\d &/-]/gu, '').slice(0, 40), cls = clsOf(w)
+    if (cls === 'unknown') odd[word || 'blank'] = (odd[word || 'blank'] || 0) + 1
+    const m = /-?\d+(\.\d+)?/.exec(get(r, 'ap').replace(/,/g, '')), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1000000 ? Math.round(Number(m[0]) * 100) / 100 : null
+    const st = get(r, 'st').toUpperCase(), draft = dayOf(get(r, 'draft'))
+    rows.push({ agent: name, npn: npnOf(get(r, 'npn')) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), num, first: c.first, last1: c.last1, car, word, cls, at: dayOf(get(r, 'at'), day), rep: dayOf(get(r, 'rep'), day), draft, ap, st: /^[A-Z]{2}$/.test(st) ? st : null })
+  }
+  const notes = []
+  if (bad) notes.push(`${bad} ${bad === 1 ? 'row' : 'rows'} skipped: no agent, carrier or policy we could read`)
+  for (const [w, n] of Object.entries(odd).slice(0, 5)) notes.push(`“${w}” is a status we don’t know yet (${n}), so nothing was said about ${n === 1 ? 'it' : 'them'}`)
+  if (extra) notes.push('Other columns were left out')
+  const total = Number.isInteger(b.total) && b.total >= 0 && b.total <= 20000 ? b.total : null
+  return { type: 'policies', run, day, rows, got: raw.length, total, notes }
+}
+
+const same = (r, k) => (k.car || '').toLowerCase() === r.car.toLowerCase() && (k.first || '').toLowerCase() === (r.first || '').toLowerCase() && (k.last1 || '') === (r.last1 || '') && Math.abs((k.ap ?? 0) - (r.ap ?? 0)) < 1
+export const clientWord = x => (x.first ? `${x.first}${x.last1 ? ` ${x.last1}.` : ''}` : 'A client')
+// ctx.known: what Ohvara has now, [{ id, key, p, word, cls, first, last1, car, ap, draft, st, gone }]. A policy goes by its number;
+// one that had no number yet is found again by its agent, carrier, client and AP.
+export function planPolicies(drop, ctx) {
+  const people = ctx.people || [], known = ctx.known || [], byKey = new Map(known.map(k => [k.key, k]))
+  const mine = new Map(), asks = [], others = [], found = [], used = new Set(); let moved = 0, seenOld = 0, strangers = 0
+  const lead = new Set((ctx.leaders || []).map(nameKey))
+  for (const r of drop.rows) {
+    const m = whoIs({ name: r.agent, npn: r.npn }, people, ctx.answers)
+    if (m.ask) { if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: m.ask.slice(0, 6), row: null }); continue }
+    if (!m.id) { strangers++; if (!lead.has(nameKey(r.agent)) && !others.some(o => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, status: null }); continue }
+    found.push(m.id)
+    let old = r.num ? byKey.get(policyKey(r.num)) : null
+    if (!old) old = known.find(k => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
+    const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()
+    const had = mine.get(k)
+    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id } else had.also.push(m.id) } continue }
+    if (old) used.add(old.id)
+    mine.set(k, { k, p: m.id, r, old, also: [] })
+  }
+  const items = []
+  for (const { k, p, r, old, also } of mine.values()) {
+    const cls = r.cls === 'unknown' ? old?.cls || 'unknown' : r.cls, words = [], who = `${clientWord(r)}, ${r.car}`
+    if (old) { seenOld++; if (old.cls !== cls) moved++ }
+    if (!old) words.push(`${who}: ${r.word || 'no status'}`)
+    else if (old.word !== r.word) words.push(`${who}: ${r.word || 'no status'} (was ${old.word || 'blank'})`)
+    else if (old.p !== p) words.push(`${who}: now theirs`)
+    else if (old.gone) words.push(`${who}: showing again`)
+    else if (old.key !== k || (r.draft && r.draft !== old.draft) || (r.ap != null && r.ap !== old.ap) || (r.st && r.st !== old.st) || (also.length && !also.every(a => (old.also || []).includes(a)))) words.push(`${who}: details`)
+    if (!words.length) continue
+    const row = { ...r, cls, key: k, id: old?.id || null, also: [...new Set(also)] }; delete row.agent; delete row.npn
+    items.push({ p, name: people.find(x => x.id === p)?.name || '', words, row })
+  }
+  const seen = [...new Set([...mine.values()].flatMap(x => [x.k, x.old?.key]).filter(Boolean))], open = known.filter(k => !k.gone), gone = open.filter(k => !seen.includes(k.key)).length
+  const odd = !drop.got ? 'It sent no rows.'
+    : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} policies and only ${drop.got} came in.`
+      : open.length >= 4 && gone * 2 >= open.length ? `${gone} of the ${open.length} policies from last time are missing.`
+        : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : null
+  return { items, asks, others, found: [...new Set(found)], seen, same: mine.size - items.length, strangers, odd }
+}

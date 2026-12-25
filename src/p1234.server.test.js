@@ -102,7 +102,7 @@ test('the sweep: claims before sending, gives it back if it fails, and one bad r
   const taken = deps({ answer: fn => (fn === 'my_path_mail_list' ? [row()] : false) }); await sweep(taken, now); assert.equal(taken.mails.length, 0)
 })
 test('the link: read from after the #; the stop link is its own', async () => {
-  assert.deepEqual(readLink(`#${T}`), { t: T }); assert.deepEqual(readLink(`#${T}.stop`), { t: T }, 'an old email still opens'); assert.deepEqual(readLink(`#stop-${ID}`), { stop: ID })
+  assert.deepEqual(readLink(`#${T}`), { t: T }); assert.deepEqual(readLink(`#${T}.stop`), { t: T }, 'an old email still opens'); assert.deepEqual(readLink(`#${T}.passed`), { t: T, pick: 'passed' }, 'P1245: the answer tapped in the email'); assert.deepEqual(readLink(`#stop-${ID}`), { stop: ID })
   assert.equal(readLink('#abc'), null); assert.equal(readLink(''), null); assert.equal(pageLink('https://s/', T), `https://s/path#${T}`)
 })
 test('the browser side: sign in with the code, big files refused, a lost sign-in is known, a leader’s step goes to the Tracker', async () => {

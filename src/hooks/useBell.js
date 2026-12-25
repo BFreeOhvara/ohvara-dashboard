@@ -76,7 +76,8 @@ export function useNotifPrefs(role, lead = false) {
   const list = useNotificationList(real ? profile?.id : null)
   const set = useSetNotificationMute(profile?.id)
   const muted = useSyncExternalStore(muteSub, muteSnap, muteSnap)
-  const rows = useMemo(() => (real ? list.data || [] : sampleSettings(role).filter(forSample(lead)).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, list.data, role, muted, lead])
+  const daily = real && (list.data || []).some(r => r.type === 'tracker_day') // P1245: their team's news comes in one message a day
+  const rows = useMemo(() => (real ? (list.data || []).map(r => (daily && ['tracker_exam', 'tracker_stuck', 'tracker_move'].includes(r.type) ? { ...r, daily } : r)) : sampleSettings(role).filter(forSample(lead)).map(r => ({ ...r, muted: muted.has(r.type) }))), [real, daily, list.data, role, muted, lead])
   const setMuted = useCallback((type, on) => {
     if (real) { set.mutate({ type, muted: on }); return }
     sampleMuted = new Set(sampleMuted)

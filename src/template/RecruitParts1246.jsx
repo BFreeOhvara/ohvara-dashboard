@@ -11,6 +11,7 @@ import { dayDate } from '../lib/tracker1223.js'
 import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, lastMonths, lastWord, messageReady, oldContracts, releaseWord, signOffSessions } from '../lib/path1234.js'
 import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, todayWords, twoWeeks } from '../lib/plan1246.js'
 import { filledBy, useRecruit } from './recruitCtx1246.js'
+import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
 import './recruit1246.css'
 
 // P1246 — what the desktop and the phone build of the recruit portal share: the one thing to do, a step, the questions and
@@ -30,6 +31,13 @@ const Out = ({ href, children, className, onClick, ...p }) => <a className={clas
 // ── The one thing ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The only place on the Today screen that says what to do.
 export function Now() {
+  const c = useRecruit()
+  // P1245: what the email or the leader's list is waiting on goes first, unless it's the very thing the page already asks.
+  const ask = !c.by && c.own?.ask, same = ask && c.t.kind === 'result' && ask.kind === 'result'
+  return <>{!c.by && c.own?.last && <div className="r46-undo"><OwnSaved said={c.own.last.said} onUndo={() => c.save({ own_undo: c.own.last.key }, 'Put back')} /></div>}
+    {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : <Today />}</>
+}
+function Today() {
   const c = useRecruit(), { me, t } = c
   const [went, setWent] = useState(false) // they opened the course: ask when they come back
   const [asking, setAsking] = useState(null) // the step waiting for a date, a number or a file

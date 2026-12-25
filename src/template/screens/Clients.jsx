@@ -20,6 +20,7 @@ import { StageBlock } from '../Stages911'
 import '../p899.css'
 import { CheckTip } from '../CheckTip'
 import { SaleLine } from '../Sale1169'
+import { MySaving } from '../Saving1240'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
@@ -301,6 +302,7 @@ export default function Clients() {
         <Link to={paths.submit()} className="tp-primary fx-accent"><Plus size={16} />Submit a policy</Link>
       </div>
 
+      {!q.trim() && stage === 'all' && <MySaving />}
       {showLists && <div className="ck-lists is-one" aria-label="Monthly check"><CheckBox key={merged.drafts.join()} m={merged} /></div>}
 
       <div className="fx-cgrid ck-grid" aria-label="Clients">

@@ -5,7 +5,7 @@
 // ── The lists (migration 282). Settings and the sample bell follow these. ─────────────────────────────────────
 export const ROLE_TYPES = {
   agent: ['live_transfer', 'appointment_booked', 'appointment_soon', 'transfer_missed', 'appointment_rebooked',
-    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move', 'team_news'],
+    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move', 'team_news'] /* P1245: tracker_day, my_step and my_step_nudge only reach a team whose agents update themselves; the server's list has them */,
   fulfillment: ['va_ring', 'new_client', 'task_due', 'va_save_call', 'call_soon', 'call_handed_to_you', 'call_not_started',
     'message', 'client_request', 'shift_soon', 'missed_strike', 'paid', 'pay_problem'],
   admin: ['agent_ready', 'billing_payment_problem', 'message', 'rep_strikes', 'payout_problem', 'job_failed', 'bug_report',
@@ -21,7 +21,7 @@ export const TYPE_KIND = {
   paid: 'drafted', pay_problem: 'payment',
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
-  tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved',
+  tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved', tracker_day: 'moved', my_step: 'todo', my_step_nudge: 'todo',
   team_news: 'message',
   idea_question: 'message', idea_news: 'moved', ideas_waiting: 'todo',   // P1238
 }
@@ -42,6 +42,9 @@ export const TYPE_INFO = {
   tracker_exam: ['Exam days and results', true, false, true],
   tracker_stuck: ['Someone is stuck or behind', false, false, true],
   tracker_move: ['Someone moves forward', false, false, true],
+  tracker_day: ['Your team, once a day', true, false, true],
+  my_step: ['Your next step', true, false, true],
+  my_step_nudge: ['A reminder about your next step', true, false, true],
   // P1242, people on a team only: at most two a day, bell only
   team_news: ['Team announcements', false, false, true],
   va_ring: ['Incoming call', true, false, false],
@@ -72,6 +75,8 @@ export function sampleSettings(role) {
 }
 // What a settings row says about where it arrives.
 export function whereWords(r) {
+  if (r.daily) return 'Part of your one message a day'
+  if (r.type === 'my_step' || r.type === 'my_step_nudge') return 'Phone + Bell. One a day at most'
   if (r.type === 'tracker_question') return 'One alert a day at your check-in time. Exam results the same day'
   if (r.type === 'tracker_stuck' || r.type === 'tracker_move') return 'Bell + your daily alert'
   const parts = []

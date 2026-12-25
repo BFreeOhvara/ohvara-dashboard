@@ -8,7 +8,7 @@ import { inZone, asksFor, askId, checkin, quietNow, localParts, withCfg, withPre
 import { named } from './athenaWho1224.js'
 
 // One notification type each, so each has its own mute. Questions can't be muted: they are bundled, never lost.
-export const NOTE = { ask: 'tracker_question', exam: 'tracker_exam', move: 'tracker_move', stuck: 'tracker_stuck' }
+export const NOTE = { ask: 'tracker_question', exam: 'tracker_exam', move: 'tracker_move', stuck: 'tracker_stuck', day: 'tracker_day' }
 export const isTrackerNote = t => String(t || '').startsWith('tracker_')
 const PAGE = '/agent/team?tab=agents'
 export const personLink = id => `${PAGE}&person=${id}`

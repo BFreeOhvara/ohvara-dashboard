@@ -36,13 +36,15 @@ function Inside() {
     const was = document.title; document.title = 'My portal'
     return () => { window.removeEventListener('hashchange', on); tags.forEach(t => t.remove()); document.title = was }
   }, [])
+  // P1245: the answer they tapped in the email. One that needs a day or a number opens on their page instead.
+  const tapped = useCallback(async () => { if (link?.pick) await myPortal(supabase).save({ own: { key: null, pick: { id: link.pick } } }).catch(() => {}) }, [link])
   const look = useCallback(async () => {
     if (!link?.t || inside.current) return // signed in with it a moment ago: they're still picking a password
     try {
       const r = await api.look(link.t)
       if (mine) { // already signed in here: straight in, unless the link is somebody else's
         const me = await myPortal(supabase).home().then(d => d.me, () => null)
-        if (me && (r.state !== 'good' || firstName(me.name) === r.first)) { nav('/recruit', { replace: true }); return }
+        if (me && (r.state !== 'good' || firstName(me.name) === r.first)) { if (r.state === 'good') await tapped(); nav('/recruit', { replace: true, state: { pick: link.pick } }); return }
       }
       if (agent) { // the new agent, already signed in here: same screen, and it still asks if they have no password
         const me = await myOldPath(supabase).home().then(d => d?.me, () => null)
@@ -50,7 +52,7 @@ function Inside() {
       }
       setGot(r)
     } catch (e) { setGot({ err: e.message }) }
-  }, [link, api, mine, agent, nav])
+  }, [link, api, mine, agent, nav, tapped])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the answer arrives later, from the server
   useEffect(() => { if (!loading && !busy) look() }, [loading, look]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -59,7 +61,8 @@ function Inside() {
     try {
       if (!await api.enter(link.t)) { setGot({ state: 'old' }); setBusy(false); return }
       if (got.hello) await myPortal(supabase).save({ hello: true }).catch(() => {}) // they just saw it
-      nav('/recruit', { replace: true })
+      await tapped()
+      nav('/recruit', { replace: true, state: { pick: link.pick } })
     } catch (e) { if (e.code === 'used') setGot({ state: 'old' }); note.bad(e.message); setBusy(false) }
   }
   // Their first minute as an agent: the link signs them in, then their password is saved. If the password is refused they're still in, and try again.
@@ -72,7 +75,7 @@ function Inside() {
       nav('/', { replace: true })
     } catch (e) { if (e.code === 'used') setGot({ state: 'old' }); note.bad(e.message); setBusy(false) }
   }
-  const go = <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={enter} data-open-mine>Open my portal</button>
+  const go = <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={enter} data-open-mine>{link?.pick ? 'Save my answer' : 'Open my portal'}</button>
   if (link?.stop) return <Stop onStop={() => api.stop(link.stop)} />
   if (!link) return <Gate kind="bad" title="This link doesn’t work" text="Open the newest email from your leader, or ask them for a new link." />
   if (got?.err) return <Gate kind="err" title="We couldn’t open your portal" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); look() }}>Try again</button></Gate>
@@ -84,7 +87,7 @@ function Inside() {
     <button type="button" className="tp-primary fx-accent" onClick={() => nav('/', { replace: true })}>Back to my portal</button><button type="button" className="r46-text" disabled={busy} onClick={async () => { setBusy(true); await signOut(); if (got.agent) { setGot({ ...got, in: true }); setBusy(false) } else await enter() }}>Sign me out and open it</button></Gate>
   if (got.agent) return <YoureIn name={got.first} team={got.team} ask={got.ask} busy={busy} onHome={start} />
   if (got.hello) return <Welcome first={got.first} leader={got.leader} team={got.team} busy={busy} onGo={enter} />
-  return <Gate kind="back" title={`Hi ${got.first}`} text="Everything you did is where you left it.">{go}</Gate>
+  return <Gate kind="back" title={`Hi ${got.first}`} text={link.pick ? 'One tap saves it and opens your portal.' : 'Everything you did is where you left it.'}>{go}</Gate>
 }
 function Stop({ onStop }) {
   const [done, setDone] = useState(false), note = useNote(), [busy, setBusy] = useState(false)

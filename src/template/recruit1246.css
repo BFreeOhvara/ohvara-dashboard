@@ -176,3 +176,4 @@
 .l46-card li em { display: block; font-style: normal; font-size: 13px; color: var(--ov-mid); overflow-wrap: anywhere; } .l46-card p a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 650; }
 .r46-acct { flex-wrap: wrap; } .r46-acct .r46-text { min-height: 44px; }
 .is-phone .r46-car, .r46-sheet .r46-car { grid-template-columns: minmax(0, 1fr); } .r46-sheet .r46-pills button { flex: 1; min-height: 50px; padding: 0 10px; min-width: 0; }
+.r46-undo { grid-column: 1 / -1; }
