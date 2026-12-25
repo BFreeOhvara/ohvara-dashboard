@@ -23,6 +23,9 @@ export async function handle(body, ctx) {
   throw sayErr('Unknown action')
 }
 
+// P1243: only for someone whose Pay page is on.
+export const PAY_RULE = '- Their pay: numbers about pay, every time, also “when do I get paid” and “what will this one pay”. Give the amount and the day with “about”: anything not paid yet is an estimate, and Eterna or the carrier pays it, never Ohvara. A deal without a number: say the reason you were given and stop, don’t work one out, not even as a what-if. It’s only ever theirs. Anybody else’s pay, comp level or balance, also someone on their team: “Only they can see that.”'
+
 // ── Who she is and what she may do ─────────────────────────────────────────────────────────────────────────────────
 export function systemText(f, team = '') {
   const lead = !!f.team
@@ -62,7 +65,7 @@ HOW OHVARA WORKS
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
 ${faqFor(f).map(([q, a]) => `- ${q} ${a}`).join('\n')}
-${f.retention ? `${RETENTION_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team) : ''}${team}`
+${f.retention ? `${RETENTION_RULE}\n` : ''}${f.pay ? `${PAY_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team) : ''}${team}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.
 export function trackerText(t, cfg, now, tz) {
@@ -114,6 +117,7 @@ export async function deskOf({ me, db, admin, log, now, page = null, text = '', 
   const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
+  f.pay = page?.pay === true   // P1243: their Pay page is on. Only decides what she offers: my_pay itself answers for the person signed in, or not at all
   f.sheets = page?.sheets === true; desk.sheet = f.sheets && /^[0-9a-f-]{36}$/.test(page?.sheet || '') ? page.sheet : null
   desk.trackerFacts = T
   // Whose number is on the opt-out list: anyone this message is about, and anyone she might offer to call next.

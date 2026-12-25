@@ -38,7 +38,7 @@ const SETTINGS = [
 ]
 
 // The agent side (agents, Team Leaders, agency owners). ctx: { nav (Set of the tabs their plan opens), has(k), serve,
-// team (Team Leader / owner: the Team tab), invite (can invite agents), freshOpen, servicingSoon, theme, phone }.
+// team (Team Leader / owner: the Team tab), pay (P1243), invite (can invite agents), freshOpen, servicingSoon, theme, phone }.
 export function agentIndex(ctx = {}) {
   const nav = ctx.nav || new Set(['overview', 'leads', 'clients', 'calendar', 'activity', 'billing'])
   const has = ctx.has || (k => nav.has(k))
@@ -95,6 +95,8 @@ export function agentIndex(ctx = {}) {
     add({ id: 'p-team', kind: 'page', title: 'Team', sub: 'Leaderboard, team wins and your rank', words: 'team leaderboard rank wins sales agents members', to: paths.team() })
   }
   add({ id: 'p-calendar', kind: 'page', title: 'Calendar', words: 'appointments schedule booked week', to: paths.calendar() })
+  if (ctx.pay) add({ id: 'p-pay', kind: 'page', title: 'Pay', sub: 'What your deals should pay, and when', words: 'pay commission commissions money calendar paycheck payout estimate estimated advance reserve slip slips when do i get paid', to: paths.pay() })
+  if (ctx.pay) add({ id: 'a-paylevel', kind: 'action', title: 'My comp level', sub: 'Pay › How this works', words: 'comp level contract percent program sparkx limitless spark owe balance overrides', to: `${paths.pay()}?open=how` })
   add({ id: 'p-activity', kind: 'page', title: 'Activity', words: 'history log what happened', to: paths.activity() })
   add({ id: 'p-billing', kind: 'page', title: 'Billing', words: 'money payment card charges plan invoices', to: paths.billing() })
   add({ id: 'p-messages', kind: 'page', title: 'Messages', words: 'chat inbox texts support team', to: paths.messages() })

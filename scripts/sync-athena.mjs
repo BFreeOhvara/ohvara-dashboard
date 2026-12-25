@@ -6,10 +6,12 @@ import { rolldown } from 'rolldown'
 export const SHARED = ['tracker1223.js', 'athena1224.js', 'athenaWho1224.js', 'plainWords1265.js', 'athenaTools1224.js', 'athenaRun1224.js', 'athenaCall1228.js', 'trackerNotes1233.js', 'own1245.js', 'path1234.js', 'pathMails1234.js', 'usStates.js', 'states1234.js', 'callSheetGuard1241.js']
 export const PORTAL = 'supabase/functions/athena/portal.js'
 export const DOOR = 'supabase/functions/eterna-door/door.js' // P1237: what the Eterna door reads and refuses
+export const PAY_DOOR = 'supabase/functions/eterna-pay/door.js' // P1243: what the pay door reads and refuses
 export const packPortal = () => pack('src/lib/athenaPortal1235.js')
 export const packDoor = () => pack('src/lib/door1237.js')
 export const KEEPS = 'supabase/functions/_shared/retention1270.js' // P1270: the Retention screen's own numbers and words, packed with what they lean on
 export const packKeeps = () => pack('src/lib/retention1270.js')
+export const packPayDoor = () => pack('src/lib/payDoor1243.js')
 async function pack(input) {
   const b = await rolldown({ input, logLevel: 'silent' })
   const { output } = await b.generate({ format: 'esm', minify: false })
@@ -21,4 +23,5 @@ if (process.argv[1]?.endsWith('sync-athena.mjs')) {
   writeFileSync(PORTAL, await packPortal())
   writeFileSync(DOOR, await packDoor())
   writeFileSync(KEEPS, await packKeeps())
+  writeFileSync(PAY_DOOR, await packPayDoor())
 }

@@ -2,7 +2,7 @@
 // Three kinds, as Brayden approved them: looks things up, does it now with Undo, or shows a card first. What she never does
 // (payments, deleting, passwords, sign-in, opt-outs, signing, another agent's things) has no tool at all: she opens the page.
 import { pin, plain, wall, whenWord, dayWord, timeWord, calendarOf, sub, norm, isOut, opted, nextUp } from './desk.js'
-import { dialer, bills, results, weeks, campaign } from './figures.js'
+import { dialer, bills, results, weeks, campaign, pay } from './figures.js'
 import { cantReach } from './say.js'
 import { show, SERVICE } from './cards.js'
 import { agentStatus } from './portal.js'
@@ -24,7 +24,7 @@ const AT = 'YYYY-MM-DDTHH:MM on their own clock'
 // Where she can take them: the same pages, tabs and actions the portal's search finds (src/template/findIndex.js; tested).
 export const PAGES = {
   'p-overview': 'Overview', 'p-leads': 'Leads', 'p-leads-hot': 'Hot leads & live transfers', 'p-dialer': 'Dialer', 'p-texts': 'Text campaigns', 'p-clients': 'Clients', 'p-clients-needs_attention': 'Clients that need attention',
-  'p-calendar': 'Calendar', 'p-activity': 'Activity', 'p-billing': 'Billing', 'p-messages': 'Messages', 'p-settings': 'Settings', 'p-set-profile': 'Settings, Profile', 'p-set-alerts': 'Settings, Notifications', 'p-set-calls': 'Settings, Booking hours', 'p-set-look': 'Settings, Appearance',
+  'p-pay': 'Pay', 'p-calendar': 'Calendar', 'p-activity': 'Activity', 'p-billing': 'Billing', 'p-messages': 'Messages', 'p-settings': 'Settings', 'p-set-profile': 'Settings, Profile', 'p-set-alerts': 'Settings, Notifications', 'p-set-calls': 'Settings, Booking hours', 'p-set-look': 'Settings, Appearance',
   'a-import': 'Import leads', 'a-addlead': 'Add a lead', 'a-submit': 'Submit a policy', 'a-password': 'Change password', 'a-help': 'Help and support', 'p-team': 'Team', 'p-team-board': 'Team leaderboard', 'p-team-retention': 'Retention',
 }
 const STATUS = ['hot', 'live', 'needs_result', 'booked', 'no_show', 'follow', 'team', 'not_interested', 'sold', 'closed', 'client', 'needs_attention', 'opted_out', 'any']
@@ -62,8 +62,14 @@ const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'addre
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
 // P1270: Retention. A leader reads their team's, an agent only their own; the database decides which. Where it isn't on she has no tool or page for it.
 const KEEPS = { team: RETENTION, own: { ...RETENTION, description: 'How many of their own policies stay on: what’s about to fall off, what fell off and was saved this month, persistency at 30 days and 3 months, and rapid chargebacks. Only theirs, never anybody else’s.' } }
-const NO_KEEPS = (t => ({ ...t, input_schema: { ...t.input_schema, properties: { ...t.input_schema.properties, page: { ...t.input_schema.properties.page, enum: t.input_schema.properties.page.enum.filter(k => k !== 'p-team-retention') } } } }))(TOOLS.find(t => t.name === 'open_page'))
-export const toolsFor = f => [...TOOLS, ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])].map(t => (t.name === 'open_page' && f.retention !== 'team' ? NO_KEEPS : t))
+// P1243: the Pay page is only for some teams. Without it, neither tool knows the word.
+const forPay = (f, t) => {
+  const hide = [...(f.pay ? [] : ['p-pay']), ...(f.retention === 'team' ? [] : ['p-team-retention'])]
+  if (t.name === 'open_page') return !hide.length ? t : { ...t, input_schema: { ...t.input_schema, properties: { ...t.input_schema.properties, page: { ...t.input_schema.properties.page, enum: t.input_schema.properties.page.enum.filter(k => !hide.includes(k)) } } } }
+  if (t.name !== 'numbers' || !f.pay) return t
+  return { ...t, description: `${t.description} pay: what their own deals should pay and when, what was paid, their comp level, and why a deal has no number.`, input_schema: { ...t.input_schema, properties: { about: { ...t.input_schema.properties.about, enum: [...t.input_schema.properties.about.enum, 'pay'] } } } }
+}
+export const toolsFor = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -161,6 +167,7 @@ const RUN = {
     }
     if (x.about === 'results') return results(await r('my_lead_results'))
     if (x.about === 'bills') return bills(await r('my_bills'), tz)
+    if (x.about === 'pay') { const d = await r('my_pay'); const n = d && new Date(`${d.month}T12:00Z`); if (n) n.setUTCMonth(n.getUTCMonth() + 1); return pay(d, d && await r('my_pay', { p_month: n.toISOString().slice(0, 10) })) }
     if (x.about === 'weeks') return weeks(await r('my_campaign_weeks', { p_weeks: 8 }))
     const n = await r('my_notification_list') || []
     return { booking_hours: (f.hours || []).map(h => `${['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.weekday]} ${ampm(h.start)} to ${ampm(h.end)}`), blocked_days: f.blocked, live_transfers: f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan', notifications: n.filter(t => t.can_mute).map(t => `${plain(t.label, 60)}: ${t.muted ? 'off' : 'on'}`), time_zone: tz }
