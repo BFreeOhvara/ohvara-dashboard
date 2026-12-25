@@ -3,11 +3,14 @@
 // here. Order matters:
 //   1. an agent's Stripe plan is cancelled now (if Stripe can't be reached,
 //      nothing is deleted: never leave someone billed with no account);
-//   2. account_delete() (migration 156) removes their personal data and
-//      messages, anonymises the profile, keeps pay / call records, and tells
-//      the admins (bell + email);
-//   3. their profile photo is removed from storage;
-//   4. the login is deleted (soft: the auth row stays, scrambled, so records
+//   2. P1260: the files they gave us leave storage (recruit files, license
+//      photos, bug screenshots). First, because the rows that say where they
+//      are go in the next step. If they can't be removed, nothing else is;
+//   3. account_delete() (migration 279) and its clean-up (385) remove their
+//      personal data and messages, anonymise the profile, keep pay / call
+//      records, and tell the admins (bell + email);
+//   4. their profile photo is removed from storage;
+//   5. the login is deleted (soft: the auth row stays, scrambled, so records
 //      that point at the id keep working; nobody can sign in with it).
 // What's deleted vs kept: brain/Account Deletion.md (vault).
 
@@ -23,12 +26,16 @@ export type Me = {
   is_owner?: boolean | null
 }
 
+export type File = { bucket: string; path: string }
+
 export interface Deps {
   userFromJwt(jwt: string): Promise<string | null>
   profile(id: string): Promise<Me | null>
   // 'cancelled' | 'gone' (already ended / not found); throws when Stripe fails.
   cancelSubscription(subId: string): Promise<'cancelled' | 'gone'>
   stripeReady: boolean
+  files(id: string): Promise<File[]>
+  removeFiles(files: File[]): Promise<void>
   deleteData(id: string): Promise<Record<string, unknown>>
   removePhoto(id: string): Promise<void>
   deleteLogin(id: string): Promise<void>
@@ -75,7 +82,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
   }
 
-  // 2. The data.
+  // 2. Their files.
+  try {
+    const files = await deps.files(uid)
+    if (files.length) await deps.removeFiles(files)
+  } catch (e) {
+    console.error('[delete-account] files:', (e as Error).message)
+    return json({ error: 'Couldn’t delete your account. Try again in a minute.', plan }, 502)
+  }
+
+  // 3. The data.
   let removed: Record<string, unknown>
   try {
     removed = await deps.deleteData(uid)
@@ -87,7 +103,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json({ error: 'Couldn’t delete your account. Try again in a minute.', plan }, 500)
   }
 
-  // 3–4. Photo and login. The profile is already anonymous and switched off,
+  // 4–5. Photo and login. The profile is already anonymous and switched off,
   // so a failure here is logged, not shown: the person is signed out anyway.
   try { await deps.removePhoto(uid) } catch (e) { console.error('[delete-account] photo:', (e as Error).message) }
   // P1017: the soft delete is what frees the email (and Google/Apple sign-in) for a new account, so try twice.
@@ -97,6 +113,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   return json({ ok: true, plan, removed })
+}
+
+// Storage takes one bucket at a time: [bucket, up to `size` paths], in order.
+export function batches(files: File[], size = 100): [string, string[]][] {
+  const out: [string, string[]][] = []
+  for (const bucket of new Set(files.map(f => f.bucket))) {
+    const paths = files.filter(f => f.bucket === bucket).map(f => f.path)
+    for (let i = 0; i < paths.length; i += size) out.push([bucket, paths.slice(i, i + size)])
+  }
+  return out
 }
 
 // Stripe: cancel now (not at period end). Already-ended or missing = gone.
