@@ -31,9 +31,11 @@ const NOT_RENDERED = new Set(['src/lib/billingInbound.js'])
 // GoHighLevel. No agent ever sees this file's text.
 const ADMIN_GHL_NAMES = new Set(['src/adminshell/connectSteps.js'])
 
+// P1237: what the Eterna bot reads and answers. "Inbound calls" is Eterna's own column name, and no agent ever sees these two.
+const NOT_FOR_AGENTS = new Set(['src/lib/door1237.js', 'src/lib/doorText1237.js'])
 const files = globSync('src/**/*.{js,jsx}')
   .map(f => f.replaceAll('\\', '/'))
-  .filter(f => !/\.test\.jsx?$/.test(f))
+  .filter(f => !/\.test\.jsx?$/.test(f) && !NOT_FOR_AGENTS.has(f.replaceAll('\\', '/')))
   .filter(f => !NOT_RENDERED.has(f) && !ADMIN_GHL_NAMES.has(f))
   .sort()
 

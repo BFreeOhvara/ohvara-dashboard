@@ -91,6 +91,7 @@ export const teamApi = db => ({
   page: () => rpc(db, 'team_page'),
   invites: () => rpc(db, 'team_invites'),
   // P1183: the members' read-only view of their own team (any agent on a team; migration 339).
+  myCalls: () => rpc(db, 'my_eterna_calls'), // P1237: an agent's own inbound calls, from Eterna
   memberPage: () => rpc(db, 'team_member_page'),
   // P1188: leaders delete a wrong WhatsApp win, and link a WhatsApp number to an agent by hand (null = unlink) (migration 342).
   winDelete: id => rpc(db, 'team_win_delete', { p_win: id }),
@@ -134,6 +135,17 @@ export const teamApi = db => ({
     portal: portalApi(db),
     path: {
       rules: r => rpc(db, 'team_path_rules', { p: r }),
+    },
+    // P1237: Eterna updates (migration 382, eterna-door). Admins only; doorAsk is a leader's answer to "Is that one of yours?"
+    doorAsk: (id, person) => rpc(db, 'door_ask_answer', { p_ask: id, p_person: person }),
+    door: {
+      home: () => rpc(db, 'door_admin'),
+      set: (team, on) => rpc(db, 'door_set', { p_team: team, p_on: on === true }),
+      keyNew: team => rpc(db, 'door_key_new', { p_team: team }),
+      hook: (team, url, key) => rpc(db, 'door_hook_set', { p_team: team, p_url: url, p_key: key }),
+      answer: (id, save) => rpc(db, 'door_run_answer', { p_run: id, p_save: save === true }),
+      undo: id => rpc(db, 'door_run_undo', { p_run: id }),
+      refresh: team => invoke(db, 'eterna-door', { action: 'refresh', team }),
     },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),
   },

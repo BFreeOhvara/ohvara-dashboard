@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { ChevronRight, CloudDownload, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
 import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
@@ -22,6 +22,8 @@ import AddPerson from './AddPerson1223'
 import { Rules, Training } from './Tracker1223'
 import Person from './Person1244'
 import { Part } from './Part1234'
+import { EternaAsk, EternaDrawer } from './Eterna1237'
+import { isStale, whenWord } from '../lib/door1237.js'
 import { addItems, useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -86,8 +88,8 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   const from = only && !finding ? nameless : people
   const groups = !steps ? [['all', 'Agents', filterPeople(from, f)]] : VIEWS.map(([k, label]) => [k, label, filterPeople(from.filter(p => p.view === k), f)]).filter(([k, , l]) => (finding ? l.length : k === view))
   const found = groups.reduce((n, [, , l]) => n + l.length, 0)
-  const at = d?.imports?.contracting?.at, old = at ? daysSince(at) : null, isOld = old > rules.stale_import
-  const age = steps && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
+  const at = d?.imports?.contracting?.at, old = at ? daysSince(at) : null, auto = d?.imports?.contracting?.door, isOld = old > rules.stale_import || (auto && isStale(at))
+  const age = steps && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at && auto ? <>Eterna, updated {whenWord(at)}{isOld && <b className="t23-old"> · over a day old</b>}</> : at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
   const filtered = f.status !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.q || only
   const picks = steps && <>
     <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />
@@ -111,6 +113,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   return (
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
+      {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
       <div className="fx-tile t30t-card">
         {(steps || admin) && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
@@ -187,7 +190,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
     x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
     !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
-    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`]
+    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`, p.row?.calls?.week?.calls != null && `${plural(p.row.calls.week.calls, 'call')} this week`]
   return (
     <li>
       <button type="button" className={`t30t-r is-${view}`} onClick={onOpen} data-person={p.id} data-status={p.status} {...(p.agent ? { 'data-agent': p.agent.agent_id } : p.numbers[0] ? { 'data-sender': p.numbers[0].sender_key } : null)}
@@ -203,7 +206,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
             <span>{chapter ? <ChapterCell p={r} /> : x?.course == null ? '—' : <span className="t30t-bar"><i aria-hidden="true"><s style={{ width: `${x.course}%` }} /></i><span className="tm-mono">{x.course}%</span></span>}</span>
             <span>{x?.exam || '—'}</span><span className={x?.over ? 'is-bad' : x?.soon ? 'is-soon' : ''}>{x?.cutoff || '—'}{chapter && <small>{dayOfCourse(r, rules)}</small>}</span></>
             : <><Now a={p.agent} />
-              {view === 'all' ? <span className="tm-mono">{p.appts ?? '—'}</span> : <><span className={wait ? '' : 't44-none'}>{wait ? `${wait} waiting` : '—'}</span><span className={`tm-mono${close == null ? ' t44-none' : ''}`}>{close != null ? `${close}%` : '—'}</span></>}
+              {view === 'all' ? <span className="tm-mono">{p.appts ?? '—'}</span> : <><span className={wait ? '' : 't44-none'}>{wait ? `${wait} waiting` : '—'}</span><span className={`tm-mono${close == null ? ' t44-none' : ''}`}>{close != null ? `${close}%` : '—'}{p.row?.calls?.week?.calls != null && <small>{plural(p.row.calls.week.calls, 'call')} this week</small>}</span></>}
               <span className="tm-mono">{p.sales}</span><span className="t30-ap tp-money">{ap(p.ap)}</span></>}
         <ChevronRight size={16} aria-hidden="true" className="t23-go" />
       </button>
@@ -264,8 +267,9 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
 }
 
 // The gear's rows for a team whose people have steps.
-export const GearRows = ({ onPick }) => (
+export const GearRows = ({ onPick, eterna = false }) => (
   <ul className="t44-gear">
+    {eterna && <li><button type="button" onClick={() => onPick('eterna')} data-gear="eterna"><CloudDownload size={19} aria-hidden="true" /><span className="tp-grow"><b>Eterna updates</b><small>The bot that keeps this list current</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
     <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
   </ul>
@@ -273,10 +277,13 @@ export const GearRows = ({ onPick }) => (
 
 // Admin › Agents › Steps: the same list for our own team, and the only place a file is brought in.
 export function AdminAgents({ tr, phone = false }) {
-  const [sheet, setSheet] = useState(null)
+  const loc = useLocation(), nav = useNavigate(), asked = new URLSearchParams(loc.search).get('eterna') === '1' // the bell opens it
+  const [pick, setSheet] = useState(null), sheet = pick || (asked && tr.api?.door ? 'eterna' : null)
+  const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete('eterna'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   return <>
     <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
-    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} /></Drawer>
+    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} /></Drawer>
+    {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
     <AgentSheets sheet={sheet} setSheet={setSheet} tr={tr} real={tr.real} admin />
   </>
 }

@@ -9,6 +9,8 @@ import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
 import { ap, podium, PERIODS, periodWord, leaderWord } from '../lib/team1120'
 import { memberBoard, memberTotal, youLine, nextUp, winWhat, winWhen, winFrom, withSellers, memberRoster } from '../lib/team1183.js'
+import { MyEternaCalls } from './Eterna1237'
+import './tracker1223.css'
 import './team1159.css'
 import './team1169.css'
 import './team1183.css'
@@ -74,6 +76,7 @@ export default function MemberTeam({ phone = false }) {
         </dl>
       </section>
 
+      <MyEternaCalls load={page.myCalls} />
       <div className="t83-grid">
         <section className="fx-tile t59-sec t59-board" aria-labelledby="t83-board-h" data-tab="board">
           <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-board-h">Leaderboard</h2><p>AP {pw}.</p></span></header>

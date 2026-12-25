@@ -16,6 +16,7 @@ import { PersonAsks } from './TrackerAsks1233'
 import { CourseSection } from './Chapters1234'
 import { TheirPortal } from './RecruitLead1246'
 import { Part } from './Part1234'
+import { EternaCalls } from './Eterna1237'
 import { dayList } from './days1244.js'
 
 // P1244 — one person, one page. It was three drawers: the agent's (live status, Listen, numbers, leader and remove), the
@@ -61,6 +62,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
   const lic = who.view === 'lic'
   const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
   const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
+  const calls = part('calls', () => row?.calls && <EternaCalls c={row.calls} goal={rules.close_goal} at={d?.imports?.agent360?.door ? d.imports.agent360.at : null} />)
   const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
   const needs = part('what they need next', () => p && !portal && <section className="t23-sec" aria-labelledby="t23-needs">
     {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
@@ -88,7 +90,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
   </section>)
-  const cars = part('carriers', () => row?.carriers?.length > 0 && <Carriers p={row} rules={rules} />)
+  const cars = part('carriers', () => (row?.carriers?.length > 0 || row?.eterna) && <Carriers p={row} rules={rules} />)
 
   return (
     <Drawer open={!!who} onClose={onClose} title={who.name} sub={sub} footer={foot}>
@@ -104,7 +106,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money] : lic ? [money, needs, cars, path] : [course, needs, path, cars, money]}
+        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls] : lic ? [money, calls, needs, cars, path] : [course, needs, path, cars, money, calls]}
 
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
@@ -193,11 +195,11 @@ function Numbers({ who, d, rules }) {
           {a && <tr><th scope="row">Appointments</th>{cols.map(([k]) => <td key={k}>{n(a[k]?.appointments)}</td>)}</tr>}
         </tbody>
       </table>
-      {stats && <dl className="t23-kpis">
+      {stats && !p.calls && <dl className="t23-kpis">
         <div className={closeRateLow(p, rules) ? 'is-low' : ''}><dt>Close rate</dt><dd className="tm-mono">{p.stats?.close != null ? `${p.stats.close}%` : '—'}</dd><small>{p.stats?.close == null ? 'No data yet' : p.stats.calls < rules.close_min_calls ? `Only ${p.stats.calls} calls so far` : `Goal ${rules.close_goal}%, ${p.stats.calls} calls`}</small></div>
         <div><dt>Still active at 3 months</dt><dd className="tm-mono">{p.stats?.m3 != null ? `${p.stats.m3}%` : '—'}</dd><small>{p.stats?.m3 != null ? 'Policies kept' : 'No data yet'}</small></div>
       </dl>}
-      {stats && p.stats && d?.imports?.agent360?.at && <p className="t23-src">Close rate and 3 months: Eterna, {shortDate(d.imports.agent360.at)}</p>}
+      {stats && !p.calls && p.stats && d?.imports?.agent360?.at && <p className="t23-src">Close rate and 3 months: Eterna, {shortDate(d.imports.agent360.at)}</p>}
       {a && <dl className="t59-dl t44-calls" aria-label="Calls and Dialer">
         <div><dt>Calls today</dt><dd className="tm-mono">{a.calls_today ?? 0}</dd></div>
         <div><dt>Dialer this week</dt><dd className="tm-mono">{hrs(a.dialer_minutes_week)}</dd></div>
@@ -216,6 +218,7 @@ function Carriers({ p, rules }) {
   const turned = p.carriers.filter(c => c.status === 'Rejected')
   return (
     <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
+      {p.eterna && <p className="t23-src" data-eterna-status>Eterna says {p.eterna.status}{p.eterna.at ? `, since ${shortDate(p.eterna.at)}` : ''}</p>}
       <ul className="t23-cars">
         {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
         {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}

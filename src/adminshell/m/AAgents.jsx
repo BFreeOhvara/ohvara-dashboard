@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ChevronRight, MessageCircle, AlertTriangle, CreditCard, Search, X, Mail, Smartphone, Send } from 'lucide-react'
 import { useAdmAgents, useAdmIdleSignups, useAdmClients, useAdmLeads, useAdmAudit, useAdmDay, useAdmSource, useAdmInvites, useAdmActions, PLANS, chargeFor } from '../data'
 import { chipsText, planLineOf, planPriceOf, hasLeads } from '../products955'
@@ -34,6 +35,10 @@ export default function AAgents() {
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   // P1145: Our team · Agencies · Solo agents, as on the desktop. The pills and search work inside the tab.
   const [tab, setTab] = useState('ours')
+  // P1237: a bell row links to one tab (?tab=tracker), as on the computer
+  const asked = new URLSearchParams(useLocation().search).get('tab')
+  const [was, setWas] = useState(null)
+  if (was !== asked) { setWas(asked); if (asked) setTab(asked) }
   const tr = useAdminTracker() // P1223: a fourth tab, our team's steps (P1244: the Agents list)
   const [picked, setFilter] = useState(null) // P1015: null = nothing chosen = every agent (no All pill)
   const [q, setQ] = useState('')

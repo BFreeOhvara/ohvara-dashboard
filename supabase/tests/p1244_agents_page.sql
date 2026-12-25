@@ -113,9 +113,9 @@ select pg_temp.as_user('a1244000-0000-4000-8000-00000000000b'); select throws_ok
 select is(pg_temp.try('select public.team_tracker()'), 'Team Leaders only', 'd and never sees anyone''s steps');
 select pg_temp.as_user('a1244000-0000-4000-8000-00000000000e'); select throws_ok((select s from q), '42501', null, 'd another agency''s owner: refused');
 
--- e. nothing sent says Tracker, links open Agents
+-- e. nothing sent says Tracker, links open Agents (Admin's own tab is still called tracker in its address, P1237)
 select pg_temp.as_owner();
-select is((select coalesce(array_agg(proname::text), '{}') from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' and prosrc ~ 'tab=tracker|on the Tracker[.'']|Tracker rules|to the Tracker'''), '{}'::text[], 'e no function sends the old words');
+select is((select coalesce(array_agg(proname::text), '{}') from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' and prosrc ~ '(?<!admin/agents\?)tab=tracker|on the Tracker[.'']|Tracker rules|to the Tracker'''), '{}'::text[], 'e no function sends the old words');
 select pg_temp.lee();
 select public.team_tracker_change(pg_temp.pid('Quinn Named'), format('{"handler":"%s"}', 'a1244000-0000-4000-8000-00000000000c')::jsonb);
 select pg_temp.as_owner();
