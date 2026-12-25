@@ -471,6 +471,15 @@ select is(pg_temp.gone('e6'), 'ok', 'q3 deletes'); select team_people_sync(pg_te
 insert into team_people (team_id, name, phone, step) values (pg_temp.t(1), 'Mikey', '+12145553350', 'exam'); select pg_temp.mk('e8', 'Mikey Stonehamer', 1, '+12145553350'); select team_people_sync(pg_temp.t(1)); select pg_temp.app('e8', 1, 'Mikey', 'Smithereens', 'smithereens@example.com', '+12145553350'); select team_people_sync(pg_temp.t(1));
 select is(pg_temp.gone('e8'), 'ok', 'q5 deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.line('Mikey Smithereens'), 'Mikey Smithereens / +12145553350 / smithereens@example.com / here / no account / Mikey pending', 'q6 the applicant is on the list under his own name');
 
+-- ── r. old policies (P1250): the clients an agent is moving to a new carrier. That table empties itself, with this switch on or off. ──
+select pg_temp.mk('ca', 'Oldrich Policyman', 1); select pg_temp.mk('cb', 'Teamrich Policyman', 1); select pg_temp.mk('cc', 'Realrich Policyman', 2);
+insert into old_policies (agent_id, main, first, last, phone, car, old_car, old_num) values (pg_temp.u('ca'), true, 'Zzclienta', 'Oldpolicy', '+12145553361', 'Americo', 'Old Carrier', 'ZZA-1'), (pg_temp.u('ca'), false, 'Zzclienta', 'Oldpolicy', '+12145553361', 'Americo', 'Other Carrier', 'ZZA-2'),
+  (pg_temp.u('cb'), true, 'Zzclientb', 'Oldpolicy', '+12145553362', 'Americo', 'Old Carrier', 'ZZB-1'), (pg_temp.u('cc'), true, 'Zzclientc', 'Oldpolicy', '+12145553363', 'Americo', 'Old Carrier', 'ZZC-1');
+select is(pg_temp.gone(k), 'ok', 'r1 ' || k || ' deletes') from (values ('ca'), ('cc')) x(k);
+select is(pg_temp.hits('Zzclienta|ZZA-[12]|2145553361'), '', 'r2 test team: the client, the phone and the old policy numbers are gone from every table');
+select is(pg_temp.hits('Zzclientc|ZZC-1|2145553363'), '', 'r3 a real team, switch off: the same');
+select is((select string_agg(concat_ws(' ', first, old_num, phone), ',') from old_policies where agent_id = pg_temp.u('cb')), 'Zzclientb ZZB-1 +12145553362', 'r4 a teammate''s old policies are untouched');
+
 -- ── o. someone who deleted before this change, and came back with the same email: the old leftovers step (supabase/drafts) ──
 select pg_temp.mk('f5', 'Returna Comebacker', null, null, 'returna@example.com'); insert into account_devices (user_id, session_id, kind, label) values (pg_temp.u('f5'), gen_random_uuid(), 'web', 'Her old laptop');
 insert into rep_invites (token, role, created_by, invited_email, used_by, used_at, created_at) values ('t-f5', 'agent', pg_temp.u('a1'), 'returna@example.com', pg_temp.u('f5'), now() - interval '20 days', now() - interval '21 days');
