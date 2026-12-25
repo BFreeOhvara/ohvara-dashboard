@@ -1,4 +1,4 @@
--- p1260_delete_clears — pgTAP checks for 385: a recruit, an agent who was one, an agent who never was, a leader. Each deletes; nothing personal is
+-- p1260_delete_clears — pgTAP checks for 391: a recruit, an agent who was one, an agent who never was, a leader. Each deletes; nothing personal is
 -- left in any table, and nobody else lost anything.
 -- RUN: `npm run test:sql -- supabase/tests/p1260_delete_clears.sql` (PGlite, in memory). Never against live.
 -- How it looks: every person has words nobody else has (their name, email, phones, NPN and a tag on everything they typed). `found` searches
@@ -41,11 +41,8 @@ begin
   return o;
 end; $$;
 
--- Two records are permanent (the admin log, the client history). Names come off them with drafts/p1260_everyone.sql, which waits for a yes.
-create function pg_temp.want(t text) returns text language sql stable as $$ select case when to_regprocedure('public.log_unnamed(text,jsonb)') is null then t else regexp_replace(t, '(admin_audit_log|policy_events) [0-9]+(, )?', '', 'g') end $$;
-
-insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', em, jsonb_build_object('provider', 'email', 'role', job), jsonb_build_object('full_name', nm), now(), now() from who where job <> 'recruit';
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', em, now(), jsonb_build_object('provider', 'email', 'role', job), jsonb_build_object('full_name', nm), now(), now() from who where job <> 'recruit';
 update public.profiles p set phone = w.ph, npn = w.npn, npn_name = upper(w.nm), npn_status = 'verified', username = w.tag, carriers = array[w.tag || ' Life'], live_transfer_phone = w.cell, caller_id_number = w.cell, avatar_url = 'x/' || w.tag, last_login_at = now() from who w where p.id = pg_temp.u(w.k);
 insert into auth.sessions (id, user_id) select pg_temp.s(k), pg_temp.u(k) from who where job <> 'recruit';
 insert into public.agent_team_settings (id) values (true) on conflict do nothing;
@@ -69,8 +66,8 @@ insert into r select 'link' || k, public.recruit_link(person, em) from who where
 select pg_temp.bot();
 insert into public.pending_signups (email, role) select em, 'recruit' from who where job = 'recruit';
 select pg_temp.owner();
-insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'recruit', em, '{}', '{}', now(), now() from who where job = 'recruit';
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'recruit', em, now(), '{}', '{}', now(), now() from who where job = 'recruit';
 insert into auth.sessions (id, user_id) select pg_temp.s(k), pg_temp.u(k) from who where job = 'recruit';
 select public.recruit_account(person, pg_temp.u(k)) from who where job = 'recruit';
 create function pg_temp.fill(p text) returns void language plpgsql as $$
@@ -166,6 +163,7 @@ begin
   perform team_people_say(pid, lid, 'Casimir Riverstone', 'note', 'Called ' || w.nm || ', good talk');
   insert into team_tracker_news (team_id, person_id, kind, note) values (pg_temp.t(), pid, 'stuck', w.tag);
   insert into team_call_days (person_id, day, calls) values (pid, current_date, 40);
+  insert into team_own_asks (person_id, ask_key, team_id, ask, said) values (pid, 'o' || p, pg_temp.t(), jsonb_build_object('text', w.nm), w.tag);
   insert into team_ai_asks (team_id, ask_key, for_id, person_id, ask, asked_on, said) values (pg_temp.t(), 'k' || p, lid, pid, jsonb_build_object('text', 'How is ' || w.nm), current_date, w.tag);
   insert into team_ai_actions (team_id, leader_id, person_id, kind, title, payload, before, after) values (pg_temp.t(), lid, pid, 'change', w.nm || ' moved', jsonb_build_object('phone', w.ph), jsonb_build_object('email', w.em), jsonb_build_object('n', w.tag));
   insert into team_ai_todos (team_id, who, by_id, person_id, text) values (pg_temp.t(), pg_temp.u('b3'), lid, pid, 'Call ' || w.nm);
@@ -180,6 +178,9 @@ insert into public.team_people (team_id, agent_id, name) select pg_temp.t(), pg_
 select pg_temp.about(k) from who where k <> 'b4';
 insert into public.door_runs (team_id, kind, run, day, status, items, before, notes, found)
 select pg_temp.t(), 'contracting', 'run-1', current_date, 'saved', jsonb_agg(jsonb_build_object('p', person, 'name', nm, 'row', jsonb_build_object('npn', npn))), jsonb_agg(jsonb_build_object('p', person, 'a', '{}'::jsonb, 'b', jsonb_build_object('email', em))), '[]', array_agg(person) from who where person is not null;
+-- a client one agent wrote, taken on by one who will leave and offered to another who will
+insert into public.save_policies (id, team_id, person_id, key, first, last1, carrier, cls, cls_on, holder, held_at, offer_to, offer_at) select '5a1e0000-0000-4000-8000-000000000001', pg_temp.t(), person, 'k1', 'Rosa', 'M', 'Americo', 'lapsed', current_date - 9, pg_temp.u('0e'), now(), pg_temp.u('0a'), now() from who where k = 'b1';
+insert into public.save_log (item_id, by_id, act, note, for_id) values ('5a1e0000-0000-4000-8000-000000000001', pg_temp.u('b3'), 'offer', 'Zebulon Quackenbush', pg_temp.u('0e'));
 -- the leader's own things
 update public.team_people set done = done || '{"crm":{"at":"2026-12-02","by":"Casimir Riverstone"}}', blocker = '{"note":"waiting","by":"Casimir Riverstone"}', carriers = carriers || '[{"name":"Foresters","by":"Casimir Riverstone"}]' where id = (select person from who where k = 'b2');
 update public.team_path set done = done || '{"profile":{"by":"Casimir Riverstone"}}' where person_id = (select person from who where k = 'b2');
@@ -206,7 +207,7 @@ end; $$;
 create temp table had as select * from pg_temp.counts();
 insert into was select 'apps', (select count(*)::text from public.team_applications);
 select ok(pg_temp.found(pg_temp.words(k)) <> '', 'b0 ' || k || ' is all over the database') from who where k like '0%';
-select ok(not has_function_privilege(rl, f, 'execute'), 'b1 ' || rl || ' can''t run ' || f) from (values ('anon'), ('authenticated'), ('recruit')) a(rl), (values ('public.account_clear(public.profiles)'), ('public.account_clear_person(uuid,boolean)'), ('public.account_clear_application(uuid,uuid)'), ('public.account_files(uuid)'), ('public.account_recruit_files(uuid)'), ('public.account_people(uuid)'), ('public.recruit_delete_files(uuid)'), ('public.account_gone_clear()')) b(f);
+select ok(not has_function_privilege(rl, f, 'execute'), 'b1 ' || rl || ' can''t run ' || f) from (values ('anon'), ('authenticated'), ('recruit')) a(rl), (values ('public.account_clear(public.profiles)'), ('public.account_clear_person(uuid,uuid,boolean)'), ('public.account_clear_application(uuid,uuid)'), ('public.account_files(uuid)'), ('public.account_sweep(uuid[],text)'), ('public.account_clear_logs(uuid)'), ('public.log_unnamed(text,jsonb)'), ('public.account_email(uuid)'), ('public.account_people(uuid)'), ('public.recruit_delete_files(uuid)'), ('public.account_gone_clear()')) b(f);
 
 -- gone = what delete-account does: their files leave storage, then the account
 create function pg_temp.gone(p text) returns jsonb language plpgsql as $$
@@ -225,7 +226,7 @@ end; $$;
 -- ── c. an agent who was a recruit ──
 insert into r select 'e', pg_temp.gone('0e');
 select is((select v ->> 'files' from r where k = 'e'), '4', 'c1 the certificate, the upload that never finished, the license photo and the screenshot');
-select is(pg_temp.found(pg_temp.words('0e')), pg_temp.want('admin_audit_log 3, policy_events 1, team_wa_senders 1, team_wins 1'), 'c2 nothing personal left anywhere but the two permanent logs and the team''s own WhatsApp posts');
+select is(pg_temp.found(pg_temp.words('0e')), 'team_wa_senders 1, team_wins 1', 'c2 nothing personal left in any table but the team''s own WhatsApp group');
 select is((select row(name, phone, email, npn, out, done, dates, carriers, sender_keys)::text from public.team_people where id = (select person from who where k = '0e')), '("Deleted user",,,,left,{},{},[],{})', 'c3 the team''s list says a deleted user left');
 select is((select row(first_name, last_name, email, note, stage, status)::text from public.team_applications where id = (select app from who where k = '0e')), '(Deleted,User,deleted-' || pg_temp.u('0e') || '@deleted.invalid,,selling,invited)', 'c4 the application stays in the numbers, without who it was');
 select is((select count(*) from public.team_people_log where person_id = (select person from who where k = '0e') and text = 'Called Deleted user, good talk'), 1::bigint, 'c5 the leader''s own note stays, without the name');
@@ -236,25 +237,25 @@ select is((public.account_delete(pg_temp.u('0e')) ->> 'already')::boolean, true,
 -- ── d. an agent who never was one ──
 insert into r select 'n', pg_temp.gone('0a');
 select is((select v ->> 'files' from r where k = 'n'), '2', 'd1 the license photo and the screenshot');
-select is(pg_temp.found(pg_temp.words('0a')), pg_temp.want('admin_audit_log 3, policy_events 1, team_wa_senders 1, team_wins 1'), 'd2 nothing personal left');
+select is(pg_temp.found(pg_temp.words('0a')), 'team_wa_senders 1, team_wins 1', 'd2 nothing personal left');
 
 -- ── e. a recruit ──
 select pg_temp.bot();
-insert into r select 'rf', to_jsonb(public.recruit_delete_files(pg_temp.u('0d')));
+insert into r select 'rf', public.account_files(pg_temp.u('0d'));
 select pg_temp.owner();
 select is(jsonb_array_length((select v from r where k = 'rf')), 2, 'e1 their file, and the one that never finished');
-delete from storage.objects o using (select jsonb_array_elements_text(v) p from r where k = 'rf') x where o.name = x.p;
+delete from storage.objects o using (select jsonb_array_elements(v) ->> 'path' p from r where k = 'rf') x where o.name = x.p;
 select pg_temp.bot();
 insert into r select 'rd', public.recruit_delete(pg_temp.u('0d'));
 select pg_temp.owner();
-select is(pg_temp.found('thad\.iron|2145550141|\(214\) 555-0141'), pg_temp.want('admin_audit_log 1, team_applications 1'), 'e2 their email and phone are only on the application they sent, as they were told');
+select is(pg_temp.found('thad\.iron|2145550141|\(214\) 555-0141'), 'team_applications 1', 'e2 their email and phone are only on the application they sent, as they were told');
 select is(pg_temp.found('zztag-r'), 'recruit_answers 1, team_applications 1', 'e3 nothing they typed is left, but that application');
 select is((select name || ' ' || out from public.team_people where id = (select person from who where k = '0d')), 'Thaddeus Ironwood left', 'e4 their name stays on the list as someone who left');
 select is((select count(*) from public.notifications where dedupe_key = 'recruit_deleted:' || pg_temp.u('0d')), 1::bigint, 'e5 their leader still hears about it');
 
 -- ── f. a leader ──
 insert into r select 'l', pg_temp.gone('0c');
-select is(pg_temp.found(pg_temp.words('0c')), pg_temp.want('admin_audit_log 3, policy_events 1, team_wa_senders 1'), 'f1 nothing personal left');
+select is(pg_temp.found(pg_temp.words('0c')), 'team_wa_senders 1', 'f1 nothing personal left');
 select is((select count(*) from public.leader_links) + (select count(*) from public.recruit_hours), 0::bigint, 'f2 their public link and call hours are gone');
 select is((select row(p.handler, w.made_by)::text from public.team_people p join public.team_path w on w.person_id = p.id where p.id = (select person from who where k = 'b2')), '(,)', 'f3 their recruit goes back to the team');
 select is((select owner_id from public.recruit_calls where application_id = (select app from who where k = 'b2') and status = 'booked'), null, 'f4 and so does the call they had taken');
@@ -265,20 +266,22 @@ select is((select answer || ' by ' || by_name from public.recruit_answers where 
 
 select is((select row(p.done -> 'crm' ->> 'by', p.blocker ->> 'note', p.carriers -> 1 ->> 'name', w.done -> 'profile' ->> 'by')::text from public.team_people p join public.team_path w on w.person_id = p.id where p.id = (select person from who where k = 'b2')), '("Deleted user",waiting,Foresters,"Deleted user")', 'f9 what they ticked for someone else stays ticked');
 
+select is((select row(holder, offer_to, first, cls)::text from public.save_policies), '(,,Rosa,lapsed)', 'f10 a client someone took on to save goes back to the leader, still on the list');
+
 -- ── g. nobody else lost anything ──
 select is(pg_temp.found(pg_temp.words(k)), (select v from was where was.k = who.k), 'g1 ' || nm || ' has everything they had') from who where k in ('b1', 'b2', 'b3', 'b4');
 select is((select sum(ap)::text from public.team_deal_amounts(pg_temp.t())), (select v from was where k = 'ap'), 'g2 the team''s sales total didn''t move');
 select is(concat_ws(' ', (select sum(micros) from public.athena_usage), (select sum(micros) from public.team_ai_usage), (select sum(micros) from public.team_ai_calls), (select sum(micros) from public.athena_calls), (select sum(amount_cents) from public.lead_spend_charges)), (select v from was where k = 'cost'), 'g3 every dollar is still counted');
 select is((select count(*)::text from public.team_applications), (select v from was where k = 'apps'), 'g4 the team''s recruiting numbers didn''t move');
 select is((select count(distinct coalesce(p.full_name, s.wa_name)) from public.team_wa_senders s left join public.profiles p on p.id = public.team_sender_agent(s.team_id, s.sender_key) where s.sender_key in (select cell from who where k in ('0e', '0a', '0c'))), 1::bigint, 'g5 their WhatsApp deals show as Deleted user');
-select is((select string_agg(h.t, ' ' order by h.t) from had h join pg_temp.counts() c on c.t = h.t where c.n < h.n), 'account_devices agent_blocked_days agent_calendar_calls agent_intro_seen agent_licenses agent_presence agent_setup_ticks agent_sms_senders agent_team_requests agent_upgrade_nudge app_arrival athena_actions athena_messages athena_people athena_todos bug_reports closer_followups direct_messages door_asks email_confirm_tokens leader_links licence_reviews messages notification_emails notification_pushes notifications payment_intake_addresses payment_intake_emails policy_messages push_devices recruit_answers recruit_checkins recruit_hours recruit_links team_ai_asks team_ai_call_prefs team_ai_messages team_ai_prefs team_ai_todos team_call_days team_path team_path_files team_people_log team_tracker_news training_progress va_presence va_training_video', 'g5b only these tables have fewer rows, every other one kept all of them');
+select is((select string_agg(h.t, ' ' order by h.t) from had h join pg_temp.counts() c on c.t = h.t where c.n < h.n), 'account_devices activity_log agent_blocked_days agent_calendar_calls agent_intro_seen agent_licenses agent_presence agent_setup_ticks agent_sms_senders agent_team_requests agent_upgrade_nudge app_arrival athena_actions athena_messages athena_people athena_todos bug_reports closer_followups direct_messages door_asks email_confirm_tokens leader_links licence_reviews messages notification_emails notification_pushes notifications payment_intake_addresses payment_intake_emails policy_messages push_devices recruit_answers recruit_checkins recruit_hours recruit_links team_ai_asks team_ai_call_prefs team_ai_messages team_ai_prefs team_ai_todos team_call_days team_own_asks team_path team_path_files team_people_log team_tracker_news training_progress va_presence va_training_video', 'g5b only these tables have fewer rows, every other one kept all of them');
 select public.team_people_sync(pg_temp.t());
 select is((select count(*) from public.team_people where team_id = pg_temp.t()), 7::bigint, 'g6 the list doesn''t grow them back');
-select is(pg_temp.found('Quackenbush|Vanterpool'), pg_temp.want('admin_audit_log 5, policy_events 2'), 'g7 not even after the list fills itself again');
+select is(pg_temp.found('Quackenbush|Vanterpool'), '', 'g7 not even after the list fills itself again');
 
 -- ── h. the switch: nobody outside the test team ──
-insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', 'p1260_' || k || '@example.com', '{"provider":"email","role":"agent"}', jsonb_build_object('full_name', 'Real Person' || k), now(), now() from (values ('c1'), ('c2')) x(k);
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', 'p1260_' || k || '@example.com', now(), '{"provider":"email","role":"agent"}', jsonb_build_object('full_name', 'Real Person' || k), now(), now() from (values ('c1'), ('c2')) x(k);
 update public.app_settings set delete_clears_all = false;
 insert into public.athena_todos (agent_id, text) select pg_temp.u(k), 'mine' from (values ('c1'), ('c2')) x(k);
 insert into storage.objects (bucket_id, name) select 'licence-docs', pg_temp.u(k) || '/a.jpg' from (values ('c1'), ('c2')) x(k);
@@ -290,8 +293,8 @@ select is(pg_temp.gone('c2') ->> 'files', '1', 'h3 on: their files too');
 select is((select count(*) from public.athena_todos where agent_id = pg_temp.u('c2')), 0::bigint, 'h4 on: everyone gets the full clean-up');
 -- everyone else who can delete: a VA and an admin
 insert into who (k, job, nm, em, ph, npn, tag) values ('d1', 'fulfillment', 'Wilhelmina Frostbite', 'wil.frost@example.com', '+12145550191', '20777888', 'zztag-v'), ('d2', 'admin', 'Montgomery Applewhite', 'mont.apple@example.com', '+12145550192', '20777999', 'zztag-m'), ('d3', 'agent', 'John Smithers', 'john.smithers@example.com', '+12145550193', '20777100', 'zztag-j');
-insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', em, jsonb_build_object('provider', 'email', 'role', job), jsonb_build_object('full_name', nm), now(), now() from who where k like 'd%';
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'authenticated', em, now(), jsonb_build_object('provider', 'email', 'role', job), jsonb_build_object('full_name', nm), now(), now() from who where k like 'd%';
 update public.profiles p set phone = w.ph from who w where w.k like 'd%' and p.id = pg_temp.u(w.k);
 insert into public.va_day_off_requests (va_id, off_date, reason) values (pg_temp.u('d1'), current_date + 5, 'Doctor zztag-v');
 insert into public.fulfillment_time_entries (profile_id, clock_in, clock_out) values (pg_temp.u('d1'), now() - interval '8 hours', now());
@@ -301,11 +304,11 @@ insert into public.fulfillment_cancels (rep_id, agent_id, client_name, agent_nam
 insert into public.leads (business_name, contact_name, phone) values ('Lead', 'John Smithers', '+19725559999');
 insert into public.notifications (profile_id, type, message, title) values (pg_temp.u('b1'), 'team_joined', 'x', 'John Smithers texted you back');
 select is(pg_temp.gone('d1') ->> 'deleted', 'true', 'i1 a VA deletes');
-select is(pg_temp.found(pg_temp.words('d1')), pg_temp.want('admin_audit_log 1'), 'i2 nothing personal left, the reason for a day off included');
+select is(pg_temp.found(pg_temp.words('d1')), '', 'i2 nothing personal left, the reason for a day off included');
 select is((select count(*) from public.fulfillment_time_entries where profile_id = pg_temp.u('d1')) + (select count(*) from public.fulfillment_payouts where rep_id = pg_temp.u('d1') and paid_to = 'Bank 1234'), 2::bigint, 'i3 their hours and pay stay for tax forms');
 select is((select row(stripe_account_id, bank_name, last4)::text from public.fulfillment_payout_accounts where rep_id = pg_temp.u('d1')), '(acct_va,,)', 'i4 the payout account stays, the bank''s name doesn''t');
 select is(pg_temp.gone('d2') ->> 'deleted', 'true', 'i5 an admin deletes');
-select is(pg_temp.found(pg_temp.words('d2')), pg_temp.want('admin_audit_log 1'), 'i6 nothing personal left');
+select is(pg_temp.found(pg_temp.words('d2')), '', 'i6 nothing personal left');
 select is(pg_temp.gone('d3') ->> 'deleted', 'true', 'i7 an agent whose name a lead shares deletes');
 select is((select title from public.notifications where profile_id = pg_temp.u('b1') and title like '%texted you back'), 'John Smithers texted you back', 'i8 the lead with the same name keeps theirs');
 select is((select agent_name from public.fulfillment_cancels where agent_id = pg_temp.u('d3')), 'Deleted user', 'i9 a VA''s paid cancel no longer names the agent');
@@ -314,6 +317,19 @@ update public.profiles set is_active = false where role = 'admin' and id <> pg_t
 select throws_ok(format('select public.account_delete(%L)', pg_temp.u('b4')), '42501', null, 'h5 the last admin is still refused');
 insert into storage.objects (bucket_id, name) values ('bug-screenshots', pg_temp.u('b4') || '/a.png');
 select is(public.account_files(pg_temp.u('b4')), '[]'::jsonb, 'h6 and keeps their files');
+
+-- ── o. the leader who owns the team ──
+insert into was select 'ap2', (select sum(ap)::text from public.team_deal_amounts(pg_temp.t()));
+create function pg_temp.own(t text) returns text language sql immutable as $$ select regexp_replace(t, '(notification[a-z_]*|team_ai_[a-z]+) [0-9]+(, )?', '', 'g') $$;   -- the owner's own bells and Athena chats about him go with the owner
+insert into was select 'left', pg_temp.own(pg_temp.found(pg_temp.words(k))) from who where k = 'b1';
+insert into r select 'o', pg_temp.gone('b3');
+select is(pg_temp.found(pg_temp.words('b3')), 'team_wa_senders 1', 'o1 nothing personal left');
+select is((select row(name, active, leader_id = pg_temp.u('b3'))::text from public.agent_teams where id = pg_temp.t()), '("Test Crew",t,t)', 'o2 the team is still there and still on');
+select is((select count(*) from public.agent_team_members where team_id = pg_temp.t()), 5::bigint, 'o3 with everyone who was on it');
+select is((select sum(ap)::text from public.team_deal_amounts(pg_temp.t())), (select v from was where k = 'ap2'), 'o4 its sales total didn''t move');
+select is(public.my_path_me((select person from who where k = 'b2')) ->> 'leader', 'Your leader', 'o5 their recruit''s page never says Deleted');
+select is(public.recruit_view((select person from who where k = 'b2'), false) #>> '{me,leader}', 'Your leader', 'o6 on any part of it');
+select is(pg_temp.own(pg_temp.found(pg_temp.words('b1'))), (select v from was where k = 'left'), 'o7 their agent has everything they had');
 
 -- ── k. the permanent records stay permanent ──
 select throws_ok(q, '42501', null, 'k ' || q) from (values

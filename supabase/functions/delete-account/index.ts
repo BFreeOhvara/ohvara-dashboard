@@ -41,8 +41,11 @@ Deno.serve(req => handle(req, {
     return data ?? {}
   },
   async removePhoto(id) {
-    const { data: files } = await admin.storage.from('avatars').list(id)
-    if (files?.length) await admin.storage.from('avatars').remove(files.map(f => `${id}/${f.name}`))
+    const { data: files, error } = await admin.storage.from('avatars').list(id)
+    if (error) throw new Error(error.message)   // logged: a public photo must not stay behind unnoticed
+    if (!files?.length) return
+    const { error: stuck } = await admin.storage.from('avatars').remove(files.map(f => `${id}/${f.name}`))
+    if (stuck) throw new Error(stuck.message)
   },
   async deleteLogin(id) {
     // Soft delete: the login can never be used again and its email/phone are

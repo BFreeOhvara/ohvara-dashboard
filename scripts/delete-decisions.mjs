@@ -8,13 +8,13 @@
 //   kept: why       it only holds their id, which now reads "Deleted user", unless the line says otherwise
 const DECISIONS = [
   // ── what they gave us, wrote or uploaded ──
-  ['gone', 'team_path team_path_files recruit_checkins recruit_links recruit_answers team_tracker_news team_call_days'],            // the recruit they were (files leave storage first)
+  ['gone', 'team_path team_path_files recruit_checkins recruit_links recruit_answers team_tracker_news team_call_days team_own_asks'],            // the recruit they were (files leave storage first)
   ['gone', 'athena_messages athena_actions athena_todos athena_people team_ai_messages team_ai_prefs team_ai_call_prefs team_ai_todos team_ai_asks'],
   ['gone', 'direct_messages direct_message_reads policy_messages policy_message_reads team_messages messages team_news_reads bug_reports idea_notes'],
   ['gone', 'notifications notification_emails notification_pushes push_devices'],
   ['gone', 'account_devices app_arrival agent_intro_seen email_confirm_tokens agent_presence va_presence training_progress va_training_video agent_upgrade_nudge agent_setup_ticks rep_credentials'],
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
-  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests'],
+  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests va_day_off_requests'],
 
   // ── the row stays, who it was doesn't ──
   ['name off: name, email, phone, photo, license number and every setting', 'profiles'],
@@ -24,25 +24,29 @@ const DECISIONS = [
   ['name off: the email, phone and name an invite was sent to', 'rep_invites'],
   ['name off: what they did on a lead or a client’s cancel', 'inbound_events fulfillment_cancels'],
   ['name off: a team keeps its announcement', 'team_news'],
-  ['name off: what Athena cost stays, without a word of the chat', 'athena_calls team_ai_calls team_ai_actions'],
+  ['name off: what Athena cost stays, without a word of the chat', 'athena_calls team_ai_calls'],
+  ['name off: what a leader changed through Athena stays the team’s; about them it’s emptied', 'team_ai_actions'],
   ['name off: an idea stays without their words (P1238)', 'idea_people'],
   ['name off: their cell comes off the call; the call stays', 'deedstone_agent_lines deedstone_calls deedstone_numbers'],
   ['name off: card and bank names; what was paid stays', 'agent_billing_plans reactivation_cards fulfillment_payout_accounts lead_spend_charges'],
-  ['name off: the reason for a day off', 'va_day_off_requests'],
-  ['name off: who imported a list', 'team_tracker_settings door_asks door_runs'],
+  ['name off: an ad campaign is named for its agent. Ours loses it; Meta’s own copy keeps it', 'ghl_campaign_agents meta_ads_log'],
+  ['name off: who imported a list, and Eterna’s row about them', 'team_tracker_settings door_asks door_runs'],
+  ['name off: a client they took on to save goes back to the leader', 'save_policies save_log'],
+  ['name off: the team stays, with everyone on it. An agency’s license number goes when it’s their own', 'agent_teams'],
+  ['name off: permanent records. Who did what and when stays; a deleted person’s name and contact details are the only thing that can come off', 'policy_events admin_audit_log'],
 
   // ── kept ──
-  ['kept: money. Tax forms, refunds and what we were charged need it', 'agent_billing_events agent_lead_ledger agent_lead_spend agent_inbound_spend agent_inbound_spend_log lead_spend_delivered lead_spend_ledger lead_spend_weeks dialer_subscriptions agency_sponsorships reactivation_deliveries commission_payouts commissions subscriptions fulfillment_payouts fulfillment_pay fulfillment_time_entries fulfillment_hour_fixes fulfillment_missed_calls fulfillment_cancel_events athena_usage team_ai_usage ad_insights_daily ad_spend_daily number_bank_log'],
-  ['kept: a signed agreement or a recorded yes. It’s our proof', 'agency_owner_agreements team_ai_call_consents client_text_consents ai_consent_versions'],
-  ['kept: calls and texts to leads and clients. The law can ask about them for years', 'leads lead_intake lead_numbers lead_sms_replies calls call_attempts call_queue ai_calls deedstone_inbound deedstone_number_use dialer_calls dialer_sessions fulfillment_recordings front_desk_calls help_calls transfer_checks va_lines team_listens team_number_texts sms_outbox dnc_numbers reactivation_lists reactivation_contacts reactivation_replies reactivation_texts'],
-  ['kept: a client’s policy and its history (P775: the work was done for the client)', 'policies policy_documents payment_missed_events servicing_tasks servicing_task_notes carrier_portal_checks client_import_batches doc_sends clients follow_up_queue'],
-  ['kept: ads and lead settings. States, budgets and hours, no name; the ads need them to stay switched off', 'agent_campaign_control agent_coverage agent_duty agent_launch agent_lead_pause agent_lead_pause_log agent_lead_product agent_lead_settings agent_lead_split agent_lead_split_log agent_targeting_states creative_runs meta_campaigns meta_swaps ghl_campaign_agents ghl_control_log number_list_plans number_suggestions transfer_readiness'],
-  ['kept: the team they were on, so its sales totals don’t move', 'agent_teams agent_team_members agent_team_log team_join_links team_conversations'],
-  ['kept: the team’s own WhatsApp group: the deals, and the WhatsApp name and number each came from. Ohvara shows them as "Deleted user"', 'team_wins team_wa_senders team_win_posts'],
-  ['kept: a permanent record. Their name comes off it with supabase/drafts/p1260_everyone.sql, which waits for Brayden’s yes', 'policy_events admin_audit_log'],
+  ['kept: money. Tax forms, refunds and what we were charged need it. A payout says which bank it went to', 'agent_lead_ledger agent_lead_spend agent_inbound_spend agent_inbound_spend_log lead_spend_delivered lead_spend_ledger lead_spend_weeks dialer_subscriptions agency_sponsorships reactivation_deliveries commission_payouts commissions subscriptions fulfillment_payouts fulfillment_pay fulfillment_time_entries fulfillment_hour_fixes fulfillment_missed_calls fulfillment_cancel_events athena_usage team_ai_usage ad_insights_daily ad_spend_daily number_bank_log'],
+  ['kept: they agreed to be charged. The date, the card’s last four digits and the browser are our proof in a card dispute', 'agent_billing_events'],
+  ['kept: a signed agreement or a recorded yes, with the number Athena may call. It’s our proof', 'agency_owner_agreements team_ai_call_consents client_text_consents ai_consent_versions'],
+  ['kept: calls and texts to leads and clients. The law can ask about them for years. A text keeps its exact words, the agent’s name included', 'leads lead_intake lead_numbers lead_sms_replies calls call_attempts call_queue ai_calls deedstone_inbound deedstone_number_use dialer_calls dialer_sessions fulfillment_recordings front_desk_calls help_calls transfer_checks va_lines team_listens team_number_texts sms_outbox recovery_sms_log dnc_numbers reactivation_lists reactivation_contacts reactivation_replies reactivation_texts'],
+  ['kept: a client’s policy (P775: the work was done for the client)', 'policies policy_documents payment_missed_events servicing_tasks servicing_task_notes carrier_portal_checks client_import_batches doc_sends clients follow_up_queue'],
+  ['kept: ads and lead settings. States, budgets and hours; the ads need them to stay switched off', 'agent_campaign_control agent_coverage agent_duty agent_launch agent_lead_pause agent_lead_pause_log agent_lead_product agent_lead_settings agent_lead_split agent_lead_split_log agent_targeting_states creative_runs meta_campaigns meta_swaps ghl_control_log number_list_plans number_suggestions transfer_readiness'],
+  ['kept: the team they were on, so its sales totals don’t move', 'agent_team_members agent_team_log team_join_links team_conversations'],
+  ['kept: the team’s own WhatsApp group: the deals, and the WhatsApp name and number each came from. Ohvara shows them as "Deleted user"', 'team_wins team_wa_senders team_win_posts team_bot_state'],
   ['kept: hours worked, for pay', 'va_shifts presence_log'],
-  ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings idea_teams lead_split_rules reactivation_settings sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas'],
-  // these five have no link the test can see; they're here so the list is whole
+  ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas'],
+  // these have no link the test can see; they're here so the list is whole
   ['gone', 'pending_signups invite_oauth_holds'],
   ['kept: "don’t text me" has to be honoured for good', 'sms_opt_outs'],
   ['kept: a scrambled code nobody can read back', 'signup_attempts'],

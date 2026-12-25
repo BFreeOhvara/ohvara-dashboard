@@ -4,12 +4,14 @@
 //   1. an agent's Stripe plan is cancelled now (if Stripe can't be reached,
 //      nothing is deleted: never leave someone billed with no account);
 //   2. P1260: the files they gave us leave storage (recruit files, license
-//      photos, bug screenshots). First, because the rows that say where they
-//      are go in the next step. If they can't be removed, nothing else is;
-//   3. account_delete() (migration 279) and its clean-up (385) remove their
+//      photos, bug screenshots, their photo). First, because the rows that say
+//      where they are go in the next step. If they can't be removed, nothing
+//      else is;
+//   3. account_delete() (migration 279) and its clean-up (391) remove their
 //      personal data and messages, anonymise the profile, keep pay / call
 //      records, and tell the admins (bell + email);
-//   4. their profile photo is removed from storage;
+//   4. their profile photo is removed from storage (for anyone step 2 is
+//      still off for);
 //   5. the login is deleted (soft: the auth row stays, scrambled, so records
 //      that point at the id keep working; nobody can sign in with it).
 // What's deleted vs kept: brain/Account Deletion.md (vault).

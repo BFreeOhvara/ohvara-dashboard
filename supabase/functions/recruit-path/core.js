@@ -178,6 +178,9 @@ export async function handle(d, b, ip) {
     // Files first: once the rows are gone nobody would know what to remove. Trouble there stops it, and they can try again.
     const files = (await d.admin('recruit_delete_files', { p_uid: me.id })) || []
     if (files.length) await d.removeFiles(files)
+    // P1260: and the rest of what's theirs: a photo, papers from when they were an agent, an upload that never finished. Empty while it's off for their team.
+    const more = await d.admin('account_files', { p_uid: me.id })
+    if (Array.isArray(more)) for (const b of new Set(more.map(f => f.bucket))) await d.removeFiles(more.filter(f => f.bucket === b).map(f => f.path), b)
     await d.admin('recruit_delete', { p_uid: me.id })
     // The sign-in itself. Their data is gone and they're signed out either way, so trouble here is logged, not shown; twice, because it frees their email.
     try { await d.account.remove(me.id) } catch { try { await d.account.remove(me.id) } catch (e) { d.log(`delete login: ${e?.message}`) } }

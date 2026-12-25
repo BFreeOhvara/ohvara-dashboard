@@ -63,7 +63,7 @@ Deno.serve(async req => {
         code: async (email: string) => { const { data, error } = await service.auth.admin.generateLink({ type: 'magiclink', email }); if (error) throw error; return data.properties.hashed_token },
       },
       upload: async (path: string) => { const { data, error } = await FILES.createSignedUploadUrl(path); if (error) throw error; return { path, token: data.token, url: data.signedUrl } },
-      removeFiles: async (paths: string[]) => { const { error } = await FILES.remove(paths); if (error) throw error },
+      removeFiles: async (paths: string[], bucket = 'recruit-files') => { for (let i = 0; i < paths.length; i += 100) { const { error } = await service.storage.from(bucket).remove(paths.slice(i, i + 100)); if (error) throw error } },
       sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
       over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),
       isCron: () => isCron(req, service),
