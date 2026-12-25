@@ -20,7 +20,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const RUNS = join(ROOT, '.robot')
 
 // ── settings ── P1259: the test copy, always. The keys are asked for when it starts and never written down. Pointed anywhere else, it stops here.
-const { url: URL_, anon: ANON, service: KEY } = keys()
+const { url: URL_, anon: ANON, service: KEY } = await keys()
 onlyOnCopy('The robot tester', process.env.ROBOT_URL || URL_, ANON, KEY)
 const COPY_PORTAL = join(ROOT, 'dist-copy')   // the portal built to talk to the copy: npm run copy -- portal
 const DB_HOST = new URL(URL_).host
