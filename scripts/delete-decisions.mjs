@@ -14,7 +14,7 @@ const DECISIONS = [
   ['gone', 'notifications notification_emails notification_pushes push_devices'],
   ['gone', 'account_devices app_arrival agent_intro_seen email_confirm_tokens agent_presence va_presence training_progress va_training_video agent_upgrade_nudge agent_setup_ticks rep_credentials'],
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
-  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests va_day_off_requests'],
+  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets old_policies recruit_hours leader_links agent_team_requests va_day_off_requests'],
 
   // ── the row stays, who it was doesn't ──
   ['name off: name, email, phone, photo, license number and every setting. The code in their ad link (DS- and four letters) stays, so an old ad never reaches someone new', 'profiles'],

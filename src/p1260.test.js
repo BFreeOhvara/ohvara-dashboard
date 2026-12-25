@@ -11,7 +11,7 @@ import { teamPeople } from './lib/team1244.js'
 const dir = new URL('../supabase/migrations/', import.meta.url)
 const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort().map(f => readFileSync(new URL(f, dir), 'utf8').replace(/--[^\n]*/g, ''))
 // The newest words of each function that runs when an account goes.
-const RUNS = ['account_delete', 'recruit_delete', 'account_clear', 'account_clear_person', 'account_clear_application', 'account_drop_bells', 'account_sweep', 'account_clear_logs', 'call_sheets_account_gone', 'idea_account_gone', 'account_number_back', 'account_quotes_gone', 'account_hide_numbers']
+const RUNS = ['account_delete', 'recruit_delete', 'account_clear', 'account_clear_person', 'account_clear_application', 'account_drop_bells', 'account_sweep', 'account_clear_logs', 'call_sheets_account_gone', 'old_policies_account_gone', 'idea_account_gone', 'account_number_back', 'account_quotes_gone', 'account_hide_numbers']
 const body = RUNS.map(n => files.flatMap(t => [...t.matchAll(new RegExp(`create (?:or replace )?function public\\.${n}\\([\\s\\S]*?as (\\$[a-z]*\\$)([\\s\\S]*?)\\1`, 'gi'))].map(m => m[2])).at(-1) || '').join('\n')
 
 test('every table that points at a person says what deleting an account does to it', () => {

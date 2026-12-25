@@ -59,17 +59,18 @@ create function public.account_applications(o profiles) returns setof uuid langu
       or ((a.agent_id = o.id or (a.agent_id is null and (lower(a.email) = any(ems) or sms_e164(a.phone) = any(cells))))
           and (account_same(a.first_name || ' ' || a.last_name, names) or (lower(a.email) = any(ems) and sms_e164(a.phone) = any(cells || typed))))
 $$;
--- Their lines on a team's list: the recruit they were, the agent they are, and one from before the account. The list matches accounts by a typed phone
--- too, so a line that carries their id is theirs only when it was made for them, or something proven ties it, and the name agrees.
+-- Their lines on a team's list: the recruit they were, the agent they are, and one from before the account. The list also matches accounts by a typed
+-- phone and copies the account's email and license number onto the line, so a line that carries their id is theirs only when it was made for them or
+-- something proven ties it, AND the name agrees; or it holds an application of theirs; or it's their own WhatsApp number under a nickname.
 create function public.account_people(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
-  with me as materialized (select account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names, sms_e164(o.phone) typed, array(select account_applications(o)) apps)
+  with me as materialized (select account_emails(o.id) ems, account_cells(o.id) cells, account_names(o) names, array(select account_applications(o)) apps)
   select person_id from team_path where user_id = o.id
-  union select p.id from team_people p, me where (p.agent_id = o.id and p.application_id = any(apps))
-      or ((p.agent_id = o.id or (p.agent_id is null and o.role::text <> 'recruit'))
-          and ((lower(p.email) = any(ems) and sms_e164(p.phone) = any(cells || typed))
-            or ((lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells) or p.application_id = any(apps)
-                 or (p.agent_id = o.id and p.created_at >= coalesce((select min(l.at) from agent_team_log l where l.team_id = p.team_id and l.agent_id = o.id and l.what = 'joined'), '-infinity')))
-                and exists (select 1 from unnest(p.name || p.aliases) x where account_same(x, names)))))
+  union select p.id from team_people p, me where o.role::text <> 'recruit' and (p.agent_id = o.id or p.agent_id is null) and (
+      (p.application_id = any(apps) and (p.agent_id = o.id or exists (select 1 from team_applications a where a.id = p.application_id and account_same(p.name, a.first_name || ' ' || a.last_name))))
+      or (p.agent_id = o.id and exists (select 1 from team_wa_senders s where s.team_id = p.team_id and s.sender_key = any(p.sender_keys) and s.sender_key = any(cells) and nullif(btrim(s.real_name), '') is null))
+      or ((lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells)
+           or (p.agent_id = o.id and p.created_at >= coalesce((select min(l.at) from agent_team_log l where l.team_id = p.team_id and l.agent_id = o.id and l.what = 'joined'), '-infinity')))
+          and exists (select 1 from unnest(p.name || p.aliases) x where account_same(x, names))))
 $$;
 -- Every team they were on, led or did something for, by id. An admin's name can be on any of our own teams.
 create function public.account_teams(o profiles) returns setof uuid language sql stable security definer set search_path = public as $$
@@ -233,6 +234,7 @@ create function public.account_hide_numbers(p_uid uuid, p_names text[], p_cells 
 declare s team_wa_senders; k text; twins jsonb;
 begin
   for s in select * from team_wa_senders where agent_id = p_uid and sender_key not like 'gone:%'
+      and (nullif(btrim(real_name), '') is null or account_same(real_name, p_names))
       and (linked_at is not null or sender_key = any(p_cells) or account_same(coalesce(nullif(btrim(real_name), ''), nullif(btrim(wa_name), '')), p_names)) for update loop
     k := 'gone:' || replace(gen_random_uuid()::text, '-', '');
     twins := (select jsonb_object_agg(id, twin) from team_wins where team_id = s.team_id and sender_key = s.sender_key and twin is not null);
@@ -241,7 +243,7 @@ begin
     update team_wins w set twin = t.value::uuid from jsonb_each_text(twins) t where w.id = t.key::uuid and w.twin is distinct from t.value::uuid;   -- a sale in both places still counts once
     delete from team_wa_senders where team_id = s.team_id and sender_key = s.sender_key;
     delete from team_win_posts where team_id = s.team_id and sender_key = s.sender_key;
-    delete from team_bot_state where (key like 'name_edit:%' or key like 'confirm:%') and position(s.sender_key in key || value::text) > 0;
+    delete from team_bot_state where key = 'name_edit:' || s.sender_key or (key like 'confirm:%' and position(to_jsonb(s.sender_key)::text in value::text) > 0);
     update activity_log set who = 'A teammate' where ref like 'win:%' and split_part(ref, ':', 2) in (select id::text from team_wins where team_id = s.team_id and sender_key = k);
   end loop;
   update team_wins set discord_name = null where agent_id = p_uid and discord_name is not null;
@@ -317,7 +319,7 @@ begin
   delete from activity_log where agent_id = uid and kind = 'athena';
 
   -- c. their cell. Deals posted on WhatsApp from it stay in the team's totals, under "Deleted user".
-  update team_wa_senders s set agent_id = uid, linked_by = null, linked_at = null where s.agent_id is null and s.team_id = any(teams) and (s.sender_key = any(cells) or (s.sender_key = ph and (nullif(btrim(s.real_name), '') is null or account_same(s.real_name, was)))) and coalesce(team_sender_agent(s.team_id, s.sender_key), uid) = uid
+  update team_wa_senders s set agent_id = uid, linked_by = null, linked_at = null where s.agent_id is null and s.team_id = any(teams) and s.sender_key = any(cells || ph) and (nullif(btrim(s.real_name), '') is null or account_same(s.real_name, was)) and coalesce(team_sender_agent(s.team_id, s.sender_key), uid) = uid
      and not exists (select 1 from team_people p where p.team_id = s.team_id and p.id <> all(ppl) and (s.sender_key = any(p.sender_keys) or s.sender_key = sms_e164(p.phone)));
   delete from activity_log where subject_id = uid and kind = 'linked';
   update deedstone_agent_lines set call_phone = null, call_phone_at = null, pending_phone = null, code_hash = null, code_expires_at = null, code_calls = '{}', updated_at = now() where agent_id = uid;
@@ -369,7 +371,7 @@ begin
       perform team_people_say(x, null, 'Ohvara', 'note', 'An account matched to this person was deleted');
     end loop;
     update team_applications set agent_id = null where agent_id = uid and id <> all(apps);
-    update team_people set application_id = null where id = any(ppl) and application_id <> all(apps);      -- the list makes them a line of their own
+    update team_people set application_id = null where (id = any(ppl) and application_id <> all(apps)) or (id <> all(ppl) and application_id = any(apps));      -- a line that held somebody else's application: the list makes them one of their own
     foreach x in array ppl loop perform account_clear_person(x, o, true); end loop;
     foreach x in array apps loop perform account_clear_application(x, uid); end loop;
   end if;

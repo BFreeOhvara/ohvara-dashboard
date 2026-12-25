@@ -360,6 +360,25 @@ select is(pg_temp.rdel('e0'), 'true', 'l25 deletes');
 select is((select count(*) from notifications where detail ~ 'my car broke' and detail ~ 'Samara')::text || (select count(*) from notifications where detail ~ 'my car broke' and detail ~ 'Tessaly') || (select count(*) from notifications where detail = '$15000 a year'), '101', 'l26 only the bell about them goes, and a license number is never taken for an amount');
 select is(pg_temp.line('Tessaly Elsewhere', 2), 'Tessaly Elsewhere / - / tessaly@example.com / here / no account', 'l27 the other team''s list is untouched');
 
+-- ── m. the list copies an account's email onto a line it matched by a typed phone ──
+insert into team_wa_senders (team_id, sender_key, wa_name) values (pg_temp.t(1), '+12145553320', 'Bee'); insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'm-1', '+12145553320', 'Bee', 'Americo', 1410, now() - interval '3 days'); select team_people_sync(pg_temp.t(1));
+select pg_temp.mk('f0', 'Zeno Typist', 1, '+12145553320'); update profiles set npn = '20333320' where id = pg_temp.u('f0'); select team_people_sync(pg_temp.t(1));
+select is((select row(name, email, agent_id = pg_temp.u('f0'))::text from team_people where '+12145553320' = any(sender_keys)), '(Bee,p1261_f0@example.com,t)', 'm0 his email is on her line');
+select is(pg_temp.gone('f0'), 'ok', 'm1 he deletes'); select team_people_sync(pg_temp.t(1));
+select is(pg_temp.line('Bee'), 'Bee / +12145553320 / - / here / no account', 'm2 her line stays, without his email'); select is(pg_temp.hits('p1261_f0|20333320|Typist'), '', 'm3 and nothing of his is left');
+-- the same, but it IS his: his confirmed cell, under the nickname WhatsApp shows
+insert into team_wa_senders (team_id, sender_key, wa_name) values (pg_temp.t(1), '+12145553321', 'Big Zmike'); insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'm-2', '+12145553321', 'Big Zmike', 'Americo', 1420, now() - interval '3 days'); select team_people_sync(pg_temp.t(1));
+select pg_temp.mk('f1', 'Michael Zimbleton', 1, '+12145553321'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('f1'), '+12145553321') on conflict (agent_id) do update set call_phone = excluded.call_phone; select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('f1'), 'ok', 'm4 he deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.hits('Zmike|Zimbleton|2145553321'), '', 'm5 his line under the nickname and his number are gone');
+select is((select p.full_name from team_sales_all(pg_temp.t(1)) s join profiles p on p.id = s.agent where s.ap = 1420), 'Deleted user', 'm6 the sale stays');
+-- one phone for two people: a leader put her real name on the WhatsApp number that is his confirmed cell
+insert into team_wa_senders (team_id, sender_key, wa_name, real_name) values (pg_temp.t(1), '+12145553322', 'Home', 'Ottilie Shareline'); insert into team_wins (team_id, source, source_msg_id, sender_key, sender_name, carrier, ap, posted_at) values (pg_temp.t(1), 'whatsapp', 'm-3', '+12145553322', 'Home', 'Americo', 1430, now() - interval '3 days');
+select pg_temp.mk('f2', 'Gustav Shareline', 1, '+12145553322'); insert into deedstone_agent_lines (agent_id, call_phone) values (pg_temp.u('f2'), '+12145553322') on conflict (agent_id) do update set call_phone = excluded.call_phone; select team_people_sync(pg_temp.t(1));
+select is(pg_temp.gone('f2'), 'ok', 'm7 he deletes'); select team_people_sync(pg_temp.t(1)); select is(pg_temp.line('Ottilie Shareline'), 'Ottilie Shareline / +12145553322 / - / here / no account', 'm8 she is on the list with her number and her sales');
+-- an application on another team under a nickname, never tied to the account: the application and the line it made both go
+select pg_temp.app('f3', 2, 'Peg', 'Zzelsewhere', 'zzelse@example.com', '+12145553323'); select team_people_sync(pg_temp.t(2)); select pg_temp.mk('f3', 'Marguerite Zzelsewhere', 1, '+12145553323', 'zzelse@example.com');
+select is(pg_temp.gone('f3'), 'ok', 'm9 she deletes'); select is(pg_temp.hits('Zzelsewhere|zzelse@|2145553323'), '', 'm10 both are gone');
+
 -- ── j. a permanent record can't be used for anything else ──
 insert into rep_invites (token, role, created_by) values ('t-blank', 'agent', pg_temp.u('a1'));
 insert into admin_audit_log (action, target_table, target_id, new_values, at) select 'insert', 'rep_invites', id::text, '{"invited_email":"keep@example.com"}', now() - interval '1 day' from rep_invites where token = 't-blank';
