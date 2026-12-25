@@ -50,7 +50,7 @@ export async function fill({ rows = settings(), agents = 30, leads = 40, clients
   const s = await rows, names = Object.keys(s)
   say(`Settings: ${names.length} tables, ${Object.values(s).flat().length} rows, all from the migrations in this repo`)
   let part = ''
-  const send = async () => { if (part) await change(`set session_replication_role = replica; ${part}`); part = '' }
+  const send = async () => { if (part) await change(`set session_replication_role = replica; ${part}; reset session_replication_role`); part = '' }
   for (const t of names) for (let i = 0; i < s[t].length; i += 400) { const x = load(t, s[t].slice(i, i + 400)); if (part.length + x.length > 12e5) await send(); part += x }
   await send()
   // numbered tables carry on after the rows just put in

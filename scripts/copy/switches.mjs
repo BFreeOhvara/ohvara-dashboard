@@ -25,7 +25,7 @@ export const switchesOf = async (ref, shape) => (await read(ref, ask(wanted(shap
 
 export async function takeSwitches(shape, { say = console.log } = {}) {
   const list = wanted(shape), rows = await read(LIVE, ask(list)), who = new Map(list.map(x => [x.t, x.who]))
-  const [{ failed }] = await change(`set session_replication_role = replica; create temp table no_go (t text, why text);
+  const [{ failed }] = await change(`set session_replication_role = replica; drop table if exists no_go; create temp table no_go (t text, why text);
     do $$ declare r record; cols text; made text; begin
       for r in select * from jsonb_to_recordset(${q(JSON.stringify(rows.map(x => ({ ...x, who: who.get(x.t) }))))}::jsonb) as x(t text, v jsonb, who text) loop begin
         select string_agg(quote_ident(k), ', ') into cols from jsonb_object_keys(r.v) k;
@@ -37,6 +37,6 @@ export async function takeSwitches(shape, { say = console.log } = {}) {
         end if;
         execute format('update public.%I set (%s) = (select %s from jsonb_populate_record(null::public.%I, $1)) %s', r.t, cols, cols, r.t, case when r.who is not null then format('where %I = %L', r.who, '${TEAM}') else 'where true' end) using r.v;
       exception when others then insert into no_go values (r.t, sqlerrm); end; end loop;
-    end $$; select coalesce(jsonb_agg(t || ': ' || why), '[]') as failed from no_go`)
+    end $$; reset session_replication_role; select coalesce(jsonb_agg(t || ': ' || why), '[]') as failed from no_go`)
   say(`Took live's switches: ${rows.length} settings tables, true/false and numbers only${failed.length ? `. Not taken: ${failed.join('; ')}` : ''}`)
 }
