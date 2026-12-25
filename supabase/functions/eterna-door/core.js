@@ -43,5 +43,8 @@ export async function handle(deps, { auth, raw, ip }) {
   if (pol && !pol.on) return say(409, { error: 'Policies are off in Ohvara for this team. Nothing was kept. Skip that page.' })
   const ctx = await deps.rpc('door_ctx', { p_team: t.team, p_kind: drop.type, p_run: drop.run })
   if (ctx.again) return say(200, { ok: true, result: `already had this ${KINDS[drop.type].toLowerCase()} run, nothing changed` })
-  return say(200, await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...(pol ? planPolicies(drop, { ...ctx, known: pol.known }) : planDrop(drop, ctx)), got: drop.got, notes: drop.notes } }))
+  const plan = pol ? planPolicies(drop, { ...ctx, known: pol.known }) : planDrop(drop, ctx)
+  // P1240: a policy whose agent isn't on the Agents page (a leader's own can be one) is said, never quietly dropped
+  const notes = plan.strangers ? [...drop.notes, `${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the agent isn’t on the Agents page`] : drop.notes
+  return say(200, await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...plan, got: drop.got, notes } }))
 }

@@ -60,6 +60,7 @@ const first = [R('AM100', 'GOMEZ, MARIA ELENA', 'Selena Le (NPN 20010001)', 'Lap
 r = await send(first)
 ok('b1 the first one waits', /waiting/.test(r.body.result) && r.body.changes === 7, r)
 ok('b2 the word it doesn’t know is named', r.body.notes.some(x => /Brand new word/.test(x)), r.body.notes)
+ok('b2b one whose agent isn’t on the page is said', r.body.notes.some(x => /1 policy left out/.test(x)), r.body.notes)
 let run = (await state()).runs[0]
 ok('b3 the admin sees a first name and a letter', run.items.some(i => i.words[0] === 'Maria G., Americo: Lapsed') && run.kind === 'policies', run)
 ok('b4 no last name and no face amount anywhere', !/gomez|100,000|maria e/i.test(JSON.stringify(await sql('select * from door_runs'))), await sql('select items from door_runs'))
