@@ -1,3 +1,4 @@
+import { SavingAlone } from './Saving1240'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PhoneIncoming, ShieldCheck, Plus, Loader2, CircleAlert, ArrowRight, ExternalLink, X } from 'lucide-react'
@@ -442,7 +443,9 @@ export function ServicingGate({ page = 'clients', wrap = node => node, children 
   const { serve } = useProducts()
   const { isLoading } = useSampleBilling()
   if (isLoading) return null
-  return serve ? children : wrap(<ServicingNeeded page={page} />)
+  if (serve) return children
+  // P1240: an agent without Servicing has no client list, but Eterna's policies that need saving still show here
+  return wrap(page === 'clients' ? <><SavingAlone /><ServicingNeeded page={page} /></> : <ServicingNeeded page={page} />)
 }
 
 // P1114: Submit a sale and Clients need Servicing (P1116: on price book v4 Leads no longer includes it). Shown in their

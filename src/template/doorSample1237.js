@@ -14,7 +14,7 @@ export const sampleMyCalls = async () => (doorOn() ? { ...callsOf(4, 12, 41.5), 
 const it = (name, ...words) => ({ name, words })
 let teams = [
   { team: 'si', name: 'Saint Imperial', test: false, on: false, key: null, hook: false, oks: {}, last: {}, stopped: null, left: 3, runs: [], others: [] },
-  { team: 'tt', name: 'CC Test Agency', test: true, on: true, key: { ends: '7f3a', at: ago(50) }, hook: true, oks: { contracting: 2, onboarding: 3 }, last: { contracting: ago(2), onboarding: ago(2), calls: ago(2) }, stopped: null, left: 2, runs: [
+  { team: 'tt', name: 'CC Test Agency', test: true, on: true, saving: true, key: { ends: '7f3a', at: ago(50) }, hook: true, oks: { contracting: 2, onboarding: 3 }, last: { contracting: ago(2), onboarding: ago(2), calls: ago(2) }, stopped: null, left: 2, runs: [
     { id: 'r1', kind: 'contracting', at: ago(2), status: 'waiting', got: 58, odd: null, notes: ['Pay, client and policy columns were left out'], n: 6, undo: false, items: [it('Renee Castillo', 'TransAmerica: Completed (was Sent to Carrier)', '16 states'), it('Vanessa Park', 'Ethos: Partial'), it('Caleb Turner', 'Americo: Eterna says Rejected, a leader said Completed. We’ll ask'), it('Derek Lawson', 'Corebridge: Completed (was Sent to Producer)'), it('Ben Cole', 'SBLI: Not Started'), it('Cara Lin', 'Foresters: Completed')] },
     { id: 'r2', kind: 'calls', at: ago(2), status: 'odd', got: 3, odd: 'Eterna shows 8 people and only 3 came in.', notes: [], n: 3, undo: false, items: [it('Ben Cole', '96 calls this month, closes 17%'), it('Cara Lin', '61 calls this month, closes 19%'), it('Dev Shah', '188 calls this month, closes 24%')] },
     { id: 'r3', kind: 'onboarding', at: ago(2), status: 'saved', got: 75, odd: null, notes: [], n: 2, undo: true, items: [] }, { id: 'r4', kind: 'contracting', at: ago(26), status: 'saved', got: 58, odd: null, notes: [], n: 4, undo: false, items: [] }],
@@ -24,6 +24,7 @@ const set = (f, g) => { teams = teams.map(t => (f(t) ? { ...t, ...g(t) } : t)); 
 const run = (id, status) => set(t => t.runs.some(r => r.id === id), t => ({ runs: t.runs.map(r => (r.id === id ? { ...r, status, undo: status === 'saved' } : r)) }))
 export const SAMPLE_DOOR = {
   home: async () => { await wait(); return teams },
+  saving: async (team, on) => { await wait(); return set(t => t.team === team, () => ({ saving: on })) },
   set: async (team, on) => { await wait(); return set(t => t.team === team, () => ({ on })) },
   keyNew: async team => { await wait(); set(t => t.team === team, () => ({ key: { ends: '0000', at: ago(0) } })); return { key: `edoor_sample_${'0'.repeat(56)}` } },
   hook: async team => { await wait(); return set(t => t.team === team, () => ({ hook: true })) },
