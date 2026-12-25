@@ -38,7 +38,7 @@ const LISTED = /\b(it|that|this|idea|them)(['’]s| is| are)? (now )?(on|added t
 const PASSED = /\b(passed|sent|forwarded|submitted) (it|that|this|them|your idea) (on|along|over|in|to)\b/i
 // "Your mock call idea is on the list" is fine when there is one: two of its own words are in the chat.
 const onIt = (desk, words) => { const t = new Set(norm(`${desk.text} ${words}`).split(' ')); return desk.ideas.some(i => { const k = [...new Set(norm(i.title).split(' '))].filter(w => w.length > 3); return k.length && k.filter(w => t.has(w)).length >= Math.min(2, k.length) }) }
-const unlisted = (desk, words) => !!desk.ideas && !desk.cards.some(c => c.type === 'done') && (PASSED.test(words) || (LISTED.test(words) && (desk.cards.some(c => c.type === 'show') || !onIt(desk, words))))
+const unlisted = (desk, words) => !!desk.ideas && !desk.missed && !desk.cards.some(c => c.type === 'done') && (PASSED.test(words) || (LISTED.test(words) && (desk.cards.some(c => c.type === 'show') || !onIt(desk, words))))
 // Everything wrong with an answer, as words back to her. [] = it can go out.
 export function wrong(desk, words, { system, context, used, first }) {
   const bad = []; const showing = desk.cards.some(c => c.type === 'show' || c.type === 'which')

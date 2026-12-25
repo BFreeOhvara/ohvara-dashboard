@@ -104,3 +104,4 @@ test('talks about the agency use the better model; everything else, and the bill
   const c = ai('Two.'); await say(w, 'how many clients', c); assert.equal(c.seen[0].model, 'claude-haiku-5-5')
 })
 test('“hit the target” is no button', async () => { const { badButtons } = await import('../supabase/functions/athena/say.js'); for (const s of ['Only for months the office hit the target.', 'Once you hit $50,000 it moves.', 'If you hit your daily limit.']) assert.deepEqual(badButtons(s, ''), [], s); assert.equal(badButtons('Hit Save to finish.', '').length, 1) })
+test('“200 thousand” and “$200k” are the $200,000 she was given', async () => { const { madeUp } = await import('../supabase/functions/athena/say.js'); for (const s of ['Over 200 thousand a month.', '$200k a month.', '$200,000 a month.']) assert.deepEqual(madeUp(s, ['You need $200,000 a month']), [], s); assert.equal(madeUp('Over 300 thousand.', ['You need $200,000']).length, 1) })
