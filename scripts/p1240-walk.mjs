@@ -43,7 +43,13 @@ async function walk(W, theme) {
   await p.click('[data-saving-item=m2] .s40-more'); await shot('2-agent-open', '[data-saving=mine]')
   await p.click('[data-saving-item=m2] >> text=Asked not to be called'); await p.waitForSelector('[data-saving-item=m2]', { state: 'detached' }); ok(`${at} off the list`, true)
   // home says it in one line
-  await p.goto(`${base}/template?saving=on`); await p.waitForSelector('[data-saving=line]', { timeout: 6000 }); ok(`${at} home: one line`, /\d polic(y|ies) needs? saving/.test(await text('[data-saving=line]')), await text('[data-saving=line]')); ok(`${at} home: side by side`, await p.evaluate(() => document.querySelector('[data-saving=line]').getBoundingClientRect().height < 90)); await shot('0-home')
+  await p.goto(`${base}/template?saving=on`); await p.waitForSelector('[data-saving=line]', { timeout: 6000 }); ok(`${at} home: one line`, /\d polic(y|ies) needs? saving/.test(await text('[data-saving=line]')), await text('[data-saving=line]')); ok(`${at} home: side by side`, await p.evaluate(() => document.querySelector('[data-saving=line]').getBoundingClientRect().height < 90))
+  if (!phone) for (const w of [1440, 1100, 900]) {
+    await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(250)
+    const g = await p.evaluate(() => { const l = document.querySelector('[data-saving=line]').getBoundingClientRect(), all = [...document.querySelector('.fx-ovl').children].filter(e => !e.matches('[data-saving=line]') && e.offsetParent && e.getBoundingClientRect().height > 40).map(e => e.getBoundingClientRect()); return { bottom: l.bottom, next: Math.min(...all.map(r => r.top)), wide: l.width / document.querySelector('.fx-ovl').getBoundingClientRect().width, hero: Math.max(...all.map(r => r.height)) } })
+    ok(`${at} home at ${w}: on top, full width`, g.bottom <= g.next + 1 && g.wide > 0.95 && g.hero < 1400, g)
+  }
+  if (!phone) await p.setViewportSize({ width: W, height: 900 }); await shot('0-home')
   // a leader
   await p.goto(`${base}/template/team?agency=house&tab=agents&saving=on`); await p.waitForSelector('[data-saving=team]', { timeout: 6000 })
   ok(`${at} one line for the leader`, /5 policies need saving/.test(await text('[data-saving=team]')) && /\$5,080 AP at risk/.test(await text('[data-saving=team]')) && /2 for you to pick/.test(await text('[data-saving=team]')), await text('[data-saving=team]'))
