@@ -196,9 +196,10 @@ export const checkPortal = (dist = COPY_PORTAL) => {
 }
 
 // person: from make(), or null for signed out. path: where to go first (null = nowhere yet).
+// pref: what they picked in Settings, when it isn't simply the theme ('system' = it follows the computer, so a window can change it live).
 // wide: 1280, or under 768 for the phone portal. allow: what this window may save, see allowed(); 'all' = anything (a person's own look around).
 // The page gets: problems [{ kind, saw }] (crash, request, log, toast), blocked [names], who, size, theme, and leave() to close it.
-export async function open(browser, person, { wide = 1280, theme = 'light', allow = [], dist, path = '/agent', appSheet = false } = {}) {
+export async function open(browser, person, { wide = 1280, theme = 'light', pref = theme, allow = [], dist, path = '/agent', appSheet = false } = {}) {
   dist = checkPortal(dist || undefined)
   let leave; const before = seat; seat = new Promise(ok => { leave = ok }); await before
   let ctx, left = false
@@ -207,17 +208,17 @@ export async function open(browser, person, { wide = 1280, theme = 'light', allo
     if (!await calm()) throw new Error('The copy is too slow right now, so the robot stopped adding to it')
     const [session, reads] = await Promise.all([person ? signIn(person) : null, readOnly()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
     ctx = await browser.newContext({ viewport: { width: wide, height: small ? 844 : 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US', colorScheme: theme, ...(small && { isMobile: true, hasTouch: true, userAgent: PHONE_UA }) })
-    await ctx.addInitScript(({ key, session, theme, uid, sheet }) => {
+    await ctx.addInitScript(({ key, session, pref, uid, sheet }) => {
       if (top !== window || location.protocol === 'about:') return
       try {
         if (localStorage.getItem('robot') !== '1') {   // once per window, so a sign-out inside the portal stays signed out
-          localStorage.setItem('robot', '1'); localStorage.setItem('ohvara-theme', theme)
+          localStorage.setItem('robot', '1'); localStorage.setItem('ohvara-theme', pref)
           if (session) { localStorage.setItem('ohvara-keep-signed-in', '1'); localStorage.setItem(key, session) }
         }
         if (uid && !sheet) sessionStorage.setItem('ohvara.getappShown', JSON.stringify({ u: uid, at: Date.now() }))
       } catch { /* no storage here */ }
       addEventListener('click', e => { const a = e.target.closest?.('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]'); if (a) e.preventDefault() }, true)
-    }, { key: SESSION_KEY, session: session && JSON.stringify(session), theme, uid: person?.id, sheet: appSheet })
+    }, { key: SESSION_KEY, session: session && JSON.stringify(session), pref, uid: person?.id, sheet: appSheet })
     const page = await ctx.newPage()
     Object.assign(page, { problems: [], blocked: [], who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: out })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
@@ -251,14 +252,16 @@ async function guard(route, { page, lists, reads, dist, uid }) {
   } catch (e) { if (!/closed|already handled/i.test(e.message)) { try { await route.abort() } catch { /* window went away */ } } }
 }
 
+// Runs inside the page: no loader anywhere, and some words on screen. The walk (walk.mjs) asks it too.
+export const loaded = () => {
+  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+  if (document.querySelector('.ol.is-on, html.ol-hold')) return false
+  if ([...document.querySelectorAll('.lw:not(.lw-ghost), .lw-line')].some(e => !e.closest('[inert],.a31-load') && seen(e))   /* .a31-load only waits to be scrolled to */) return false
+  return (document.body?.innerText || '').replace(/\s+/g, '').length > 20
+}
 // Waits until the portal has finished loading: no loader, some words on screen, and a short quiet moment. false = it never did.
 export async function settle(page, { ms = 30e3, quiet = 500 } = {}) {
-  const ready = () => page.evaluate(() => {
-    const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
-    if (document.querySelector('.ol.is-on, html.ol-hold')) return false
-    if ([...document.querySelectorAll('.lw:not(.lw-ghost), .lw-line')].some(e => !e.closest('[inert],.a31-load') && seen(e))   /* .a31-load only waits to be scrolled to */) return false
-    return (document.body?.innerText || '').replace(/\s+/g, '').length > 20
-  }).catch(() => false)
+  const ready = () => page.evaluate(loaded).catch(() => false)
   for (let since = 0, end = Date.now() + ms; Date.now() < end; await sleep(100)) {
     if (!await ready()) since = 0
     else if (!since) since = Date.now()
@@ -279,7 +282,7 @@ export async function problem(page, { kind = 'page', did, saw, at = page && addr
 }
 
 // ── taking it all away ── one call to the copy (clean.sql) that removes this run's people and everything of theirs, and whatever a run
-// that crashed over 2 hours ago left. everywhere: also looks through every table for anything clean.sql forgot; for whoever adds a job.
+// that crashed over 3 hours ago left. everywhere: also looks through every table for anything clean.sql forgot; for whoever adds a job.
 export async function cleanup(run, { everywhere = false } = {}) {
   const ids = l => `array[${l.map(q).join(',')}]::uuid[]`, mine = `${q(run.id)}, ${ids(run.leads)}, ${ids(run.policies)}, ${ids(run.team_people)}`
   const [{ gone }] = await change(`${readFileSync(new URL('./clean.sql', import.meta.url), 'utf8')}

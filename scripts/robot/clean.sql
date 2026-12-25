@@ -1,5 +1,5 @@
 -- P1248: takes everything a robot run made off the test copy again: its people, their leads, clients, Tracker rows and what hangs on them.
--- One call at the end of every run (lib.mjs cleanup). It also takes what a run that crashed over 2 hours ago left. The copy only.
+-- One call at the end of every run (lib.mjs cleanup). It also takes what a run that crashed over 3 hours ago left. The copy only.
 
 -- what belongs to the robots: this run's word is in every email and name it made
 create or replace function copy.robot_ids(p_run text, p_leads uuid[], p_policies uuid[], p_people uuid[], out runs text[], out who uuid[], out folks uuid[], out l uuid[], out p uuid[], out s uuid[], out idea uuid[])
@@ -7,8 +7,8 @@ language plpgsql set search_path = public as $$
 begin
   if p_run !~ '^[a-z]{6}$' then raise exception 'Which run?'; end if;
   select array_agg(distinct x) into runs from (select p_run x
-    union all select split_part(email, '.', 2) from auth.users where email like 'robot.%@notices.ohvara.com' and created_at < now() - interval '2 hours'
-    union all select lower(split_part(name, ' ', 3)) from team_people where name ~ '^Robot \w+ [A-Z][a-z]{5}$' and created_at < now() - interval '2 hours') z;
+    union all select split_part(email, '.', 2) from auth.users where email like 'robot.%@notices.ohvara.com' and created_at < now() - interval '3 hours'
+    union all select lower(split_part(name, ' ', 3)) from team_people where name ~ '^Robot \w+ [A-Z][a-z]{5}$' and created_at < now() - interval '3 hours') z;
   select coalesce(array_agg(id), '{}') into who from auth.users where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (runs);
   select coalesce(array_agg(id), '{}') into folks from team_people where id = any (p_people) or agent_id = any (who) or (name ~ '^Robot \w+ [A-Z][a-z]{5}$' and lower(split_part(name, ' ', 3)) = any (runs)) or id in (select person_id from team_path where user_id = any (who));
   select coalesce(array_agg(id), '{}') into l from leads where id = any (p_leads) or assigned_rep_id = any (who);
@@ -29,6 +29,7 @@ begin
               and c.conrelid not in ('public.policies'::regclass, 'public.profiles'::regclass) loop
     execute format('delete from %s where %I = any ($1)', r.t, r.c) using r.v;
   end loop;
+  delete from doc_audit where policy_id = any (i.p);   -- goes with its client by itself, but refuses to while the rules are on
 end $$;
 
 create or replace function copy.robot_clean(p_run text, p_leads uuid[], p_policies uuid[], p_people uuid[], p_everywhere boolean default false) returns jsonb
@@ -46,6 +47,7 @@ begin
     execute format('delete from public.%I where %I = any ($1)', r.t, r.c) using r.v;
   end loop;
   update leads set client_policy_id = null, booking_id = null where id = any (i.l) and (client_policy_id is not null or booking_id is not null);   -- a lead and the client it became point at each other
+  update policies set assigned_fulfillment_id = null where assigned_fulfillment_id = any (i.who) and not id = any (i.p);   -- the database can hand another robot's client to this run's VA
   delete from policies where id = any (i.p); delete from leads where id = any (i.l); delete from team_people where id = any (i.folks); delete from auth.users where id = any (i.who);
   delete from pending_signups where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);
   delete from copy.caught where to_whom ~ 'robot\.\w+\.\w+@notices\.ohvara\.com';

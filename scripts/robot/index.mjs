@@ -82,7 +82,7 @@ const end = () => ending ??= (async () => {
   if (!run) return
   for (let n = 1; ; n++) {
     try { const c = await cleanup(run, { everywhere: !!opt.everywhere }); log(`Taken away: ${c.accounts} accounts, ${c.leads} leads, ${c.clients} clients, ${c.people} Tracker people${c.old ? `, and what ${c.old} crashed runs left` : ''}.${opt.everywhere ? ' Nothing left in any table.' : ''}`); return }
-    catch (e) { if (n === 3 || /Left behind/.test(e.message)) { failed = true; log(`NOT CLEAN: ${e.message}. The next run tries again after 2 hours.`); return } await new Promise(r => setTimeout(r, 2000 * n)) }
+    catch (e) { if (n === 3 || /Left behind/.test(e.message)) { failed = true; log(`NOT CLEAN: ${e.message}. The next run tries again after 3 hours.`); return } await new Promise(r => setTimeout(r, 2000 * n)) }
   }
 })()
 const abort = (why, code) => { if (!stopping) { broke = true; log(`Stopping: ${why}. Cleaning up first.`) } end().then(giveBack).finally(() => process.exit(code)) }
