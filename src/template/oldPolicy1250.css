@@ -1,0 +1,28 @@
+/* P1250: the old policy card. Tokens only. */
+.o50 { display: flex; flex-direction: column; gap: 11px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--ov-line); background: var(--ov-warn-tint); color: var(--ov-hi); text-align: left; }
+.o50.is-ok { background: var(--ov-up-tint); } .o50.is-bad { background: color-mix(in srgb, var(--sh-coral) 13%, transparent); } .o50.is-quiet { background: none; gap: 4px; }
+.o50 p { margin: 0; }
+.o50-top { display: flex; align-items: flex-start; gap: 10px; }
+.o50-top > svg { flex: none; margin-top: 1px; color: var(--ov-warn); } .o50.is-ok .o50-top > svg { color: var(--ov-up); } .o50.is-bad .o50-top > svg { color: var(--sh-coral); } .o50.is-quiet .o50-top > svg { color: var(--ov-mid); }
+.o50-top p { min-width: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.o50-top b { display: block; font-size: 15.5px; font-weight: 650; } .o50-top span { display: block; } .o50-top small { display: block; margin-top: 2px; font-size: 13px; color: var(--ov-mid); }
+.o50-top .o50-who { margin: 0; font-size: 14px; font-weight: 600; color: var(--ov-hi); }
+.o50-next { font-size: 14.5px; line-height: 1.45; font-weight: 600; } .o50-next small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ov-mid); }
+.o50-quiet { font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
+.o50-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.o50-acts > :is(.tp-primary, .tp-btn) { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; white-space: nowrap; }
+.o50-acts .fx-pillbtn { min-height: 40px; padding: 0 14px; }
+.o50-more { align-self: flex-start; min-height: 42px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ov-hi); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.o50.is-quiet .o50-more { margin-left: 21px; }
+.o50-more:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 2px; border-radius: 10px; }
+.o50-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: 10px; padding-top: 11px; border-top: 1px solid var(--ov-line); }
+.o50-form > p { grid-column: 1 / -1; font-size: 14px; line-height: 1.45; } .o50-form .tp-input { width: 100%; min-height: 44px; } .o50-form > .tp-primary { min-height: 44px; justify-content: center; }
+.o50-set { display: flex; flex-direction: column; gap: 10px; } .o50-set.is-app { margin: 14px 0 4px; }
+.o50-box { padding: 18px 20px; margin-bottom: 14px; scroll-margin-top: 80px; }
+.o50-box h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 650; color: var(--ov-hi); }
+.o50-box ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 10px; }
+.o50-fold { margin-top: 2px; } .o50-fold .t23-fold { min-height: 44px; } .o50-fold ul { margin-top: 4px; }
+@media (max-width: 767.98px) {
+  .o50-box { padding: 16px; } .o50-form .tp-input { font-size: 16px; }
+  .o50-acts:not(.is-more) > :is(.tp-primary, .tp-btn) { flex: 1 1 auto; min-height: 46px; } .o50-acts .fx-pillbtn, .o50-more { min-height: 44px; }
+}

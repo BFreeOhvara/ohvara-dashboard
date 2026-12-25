@@ -12,6 +12,7 @@ import { AddClients } from '../AddClients891'
 import { useApp, SubPage, Ini, rise } from './AppKit'
 import { CheckCard } from './MClients'
 import { MySaving } from '../Saving1240'
+import { MyOld } from '../OldPolicy1250'
 import { CLIENT_GROUPS, CLIENT_TONE, groupClients, clientNow } from './appModel'
 
 // P974 — Clients, built out (the same data hooks and status rules as the portal's Clients page). On top: three
@@ -83,7 +84,7 @@ function ClientsBody({ tab = false }) {
       <label className="ma-search is-small ma-rise" style={rise(1)}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Find a client" placeholder="Name, phone or carrier" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       {f !== 'all' && <button type="button" className="ma-link-btn is-left" onClick={() => setF('all')}>Show all clients</button>}
 
-      {f === 'all' && !searching && <MySaving />}
+      {f === 'all' && !searching && <><MySaving /><MyOld /></>}
       {/* P1017: a brand-new agent has no check lists yet (merged is null) */}
       {merged?.rows?.length > 0 && (f === 'all' || f === 'needs_attention') && !searching && <div className="ma-checkwrap"><CheckCard key={merged.drafts.join()} m={merged} /></div>}
 

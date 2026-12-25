@@ -21,6 +21,7 @@ import '../p899.css'
 import { CheckTip } from '../CheckTip'
 import { SaleLine } from '../Sale1169'
 import { MySaving } from '../Saving1240'
+import { MyOld, OldForClient } from '../OldPolicy1250'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
@@ -209,6 +210,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
         {st !== 'closed' && <button type="button" className="tp-btn ov-ghost" onClick={() => setAppLink(true)}><Send size={14} aria-hidden="true" />Send app link</button>}
         {st !== 'closed' && !c.fixing && !due && onLapsed && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}
       </>}>
+      <OldForClient id={c.id} />
       {/* P1169: the sale's AP: on the lead it came from, else on the client (submitted without a lead). Not for a
           book the agent added. */}
       {from?.stage === 'sold' ? <SaleLine lead={from} /> : !c.added && <SaleLine client={{ id: c.id, name, sale: c.sale || null }} />}
@@ -302,7 +304,7 @@ export default function Clients() {
         <Link to={paths.submit()} className="tp-primary fx-accent"><Plus size={16} />Submit a policy</Link>
       </div>
 
-      {!q.trim() && stage === 'all' && <MySaving />}
+      {!q.trim() && stage === 'all' && <><MySaving /><MyOld /></>}
       {showLists && <div className="ck-lists is-one" aria-label="Monthly check"><CheckBox key={merged.drafts.join()} m={merged} /></div>}
 
       <div className="fx-cgrid ck-grid" aria-label="Clients">
