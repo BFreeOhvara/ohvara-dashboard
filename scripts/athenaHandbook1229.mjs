@@ -14,7 +14,7 @@ export const ACME = [
   { topic: 'Office', title: 'Opening a paid office', also: 'fund an office rent', leaders: true, source: 'Office Rules', link: 'https://example.com/office', dated: '2026-10-01', checked: '2026-11-01', body: 'Acme pays rent for a team office.\nYou need 8 agents and $200,000 a month as a team.\nThe owner pays the whole deposit.' },
   { topic: 'States', title: 'How many states', also: 'licenses', leaders: false, source: 'State Guide', link: null, dated: '2026-10-01', checked: '2026-11-01', body: 'You need 10 states to start.' },
 ]
-// The same answers as migration 392 (p1229_handbook.sql checks the real one).
+// The same answers as migration 393 (p1229_handbook.sql checks the real one).
 export function withHandbook(w, { sections = ACME, leads = true, agency = 'Acme', ask_who = 'Dana' } = {}) {
   const l = structuredClone(sections); const may = l.filter(s => leads || !s.leaders); const was = {}; w.missed = []; const row = t => l.find(s => s.title.toLowerCase() === String(t).trim().toLowerCase())
   Object.assign(w.RPC, {
@@ -39,7 +39,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const lead = !process.argv.includes('--agent') && t.as !== 'agent'; const w = withHandbook(world({ tracker: lead, ideas: lead ? [] : null }), { sections: SECTIONS, leads: lead, agency: 'Eterna', ask_who: 'Michelle' }); if (t.people && w.team) t.people.forEach(p => w.team.people?.push?.(p))
   let k = 0; const call = async body => {
     k++; writeFileSync(`${at}/ask-${k}.json`, JSON.stringify(body, null, 1))
-    const f = `${at}/answer-${k}.json`; while (!existsSync(f)) await new Promise(r => setTimeout(r, 300)); await new Promise(r => setTimeout(r, 100)); const a = JSON.parse(readFileSync(f, 'utf8')); return { stop_reason: a.some(c => c.type === 'tool_use') ? 'tool_use' : 'end_turn', content: a.map((c, i) => (c.type === 'tool_use' ? { id: `t${k}-${i}`, ...c } : c)), usage: { input_tokens: 0, output_tokens: 0 } }
+    const f = `${at}/answer-${k}.json`; const t0 = Date.now(); while (!existsSync(f)) if (Date.now() - t0 > 9e5) process.exit(2); else await new Promise(r => setTimeout(r, 300)); await new Promise(r => setTimeout(r, 100)); const a = JSON.parse(readFileSync(f, 'utf8')); return { stop_reason: a.some(c => c.type === 'tool_use') ? 'tool_use' : 'end_turn', content: a.map((c, i) => (c.type === 'tool_use' ? { id: `t${k}-${i}`, ...c } : c)), usage: { input_tokens: 0, output_tokens: 0 } }
   }
   const log = []; for (const text of t.says) { const from = w.messages.length; await handle({ action: 'say', text, page: { key: 'p-team' }, tz: TZ }, { ...w.ctx, now: NOW, call }); const m = w.messages.slice(from).filter(x => x.role === 'athena'); log.push({ them: text, athena: m.map(x => x.text).join(' '), cards: m.flatMap(x => x.cards) }); writeFileSync(`${at}/talk.json`, JSON.stringify({ ...t, log, missed: w.missed, errors: w.errors, calls: k }, null, 1)) }
   writeFileSync(`${at}/done`, 'yes'); process.exit(0)

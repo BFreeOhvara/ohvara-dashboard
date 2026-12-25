@@ -170,7 +170,7 @@ export const teamApi = db => ({
       undo: id => rpc(db, 'door_run_undo', { p_run: id }),
       refresh: team => invoke(db, 'eterna-door', { action: 'refresh', team }),
     },
-    // P1229: what Athena knows about the team's agency (migration 392). Admins, except mine and answer: a leader's own team.
+    // P1229: what Athena knows about the team's agency (migration 393). Admins, except mine and answer: a leader's own team.
     book: {
       home: () => rpc(db, 'handbook_admin'),
       set: (team, on) => rpc(db, 'handbook_set', { p_team: team, p_on: on === true }),

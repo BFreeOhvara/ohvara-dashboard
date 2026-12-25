@@ -1,4 +1,4 @@
--- Undo for 392 (P1229). Run whole, after the athena and eterna-door functions are put back. The handbook's words go with it:
+-- Undo for 393 (P1229). Run whole, after the athena and eterna-door functions are put back. The handbook's words go with it:
 -- they are also kept in the private vault.
 begin;
 do $$ begin

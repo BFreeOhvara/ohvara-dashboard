@@ -142,7 +142,8 @@ export function heShe(desk, words, used = []) {
     .replace(/\b(they(?:[’']re| are| were)\b[^.!?,;]{0,40}?(?: and |, ))(is|was|has|wants|needs)\b/gi, (m, a, v) => a + { is: 'are', was: 'were', has: 'have', wants: 'want', needs: 'need' }[v.toLowerCase()])
     .replace(/\b(is|was) they\b/g, (m, v) => `${v === 'is' ? 'are' : 'were'} they`)
 }
-const tidy = s => String(s || '').replace(/\*\*|__|^#+ /gm, '').replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead')).trim().slice(0, 1500)
+// An agency's own form or program can have "inbound" in its name (P1229); everywhere else it's a lead.
+const tidy = (s, keep = false) => { const t = String(s || '').replace(/\*\*|__|^#+ /gm, ''); return (keep ? t : t.replace(/\binbounds?\b/gi, m => (/s$/i.test(m) ? 'leads' : 'lead'))).trim().slice(0, 1500) }
 export async function converse(desk, system, call, { model = MODEL, better = HANDBOOK_MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
   const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: `${plain(desk.f.name, 80) || 'They'} just typed this to you. Answer it:\n${desk.text}` }] }]
   const tools = sent(desk.f)
@@ -151,7 +152,7 @@ export async function converse(desk, system, call, { model = MODEL, better = HAN
     let r; if (better && desk.looked) model = better   // P1229: a talk about the agency
     try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? `${BROKE}, so I stopped part way. What’s shown here is all that happened.` : TROUBLE; break }
     usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage), model)
-    const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
+    const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'), !!desk.looked)
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
     if (said || checked) words = said
     const todo = (r.content || []).filter(c => c.type === 'tool_use'); if (r.stop_reason === 'max_tokens') { if (todo.length || !words) words = 'That was too much at once, so I stopped. Ask me for one part of it.'; break }

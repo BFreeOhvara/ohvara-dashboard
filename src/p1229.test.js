@@ -44,6 +44,7 @@ test('sums are done here, from numbers somebody gave', async () => {
   for (const s of ['', '1/0', 'process.exit()', '2**3', '1,2,3+', '(1', '1e9', 'alert(1)']) assert.equal(reckon(s), s === '1,2,3+' ? null : null, s)
   const w = lead(); const d = await deskOf({ ...w.ctx, text: 'we did 64k last month', msg: 'm' }); assert.match((await runTool(d, 'work_out', { what: 'x', sum: '200000 - 64000', unit: 'dollars' })).error, /200000/)
   await runTool(d, ...OFFICE); assert.equal((await runTool(d, 'work_out', { what: 'still missing', sum: '200000 - 64000', unit: 'dollars' })).answer, '$136,000')
+  const e = await deskOf({ ...lead().ctx, text: 'half of 2000', msg: 'm' }); assert.equal((await runTool(e, 'work_out', { what: 'x', sum: '2000 / 2', unit: 'dollars' })).answer, '$1,000')   // nothing looked up in this message
   assert.equal((await runTool(d, 'work_out', { what: 'agents', sum: '200000 / 64000', unit: 'people' })).answer, '4')
 })
 test('a gap is written down once: by her, or by the code when she forgets', async () => {
@@ -67,7 +68,7 @@ test('team_now counts who sells, never someone who left', () => {
   assert.equal(t.cleared_to_sell, 1); assert.equal(t.team_premium_this_month, '$5,000'); assert.match(t.getting_licensed[0], /stuck: No test dates/); assert.doesNotMatch(JSON.stringify(t), /Gone/)
 })
 test('no agency’s real facts in the public repo', () => {
-  const files = ['supabase/functions/athena/handbook.js', 'supabase/migrations/392_p1229_handbook.sql', 'scripts/athenaHandbook1229.mjs', ...readdirSync('src/template').filter(f => /1229/.test(f)).map(f => `src/template/${f}`)]
+  const files = ['supabase/functions/athena/handbook.js', 'supabase/migrations/393_p1229_handbook.sql', 'scripts/athenaHandbook1229.mjs', ...readdirSync('src/template').filter(f => /1229/.test(f)).map(f => `src/template/${f}`)]
   for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /persistency of|81%|\$24,000|Roll Up Reserve|Trusted Agent/i, f)
   assert.match(systemText({ handbook: { agency: 'Acme', team: 'T', leads: true, topics: [{ topic: 'Office', titles: ['Opening a paid office'] }] } }), /Office: Opening a paid office/)
 })
@@ -93,3 +94,6 @@ test('documents: off, unknown, too much, private or unreadable keeps nothing', a
   assert.equal((await drop(doorWorld({ answer: 'sorry' }), [DOC])).status, 500); const same = doorWorld({ had: { same: true } }); await drop(same, [DOC]); assert.ok(!same.calls.some(c => c[0] === 'ai'))
 })
 test('the bot is told about documents only where it’s on', () => { assert.doesNotMatch(botText(), /Document library/); assert.match(botText(undefined, { documents: true }), /Document library[\s\S]*Never start a course/) })
+test('an agency’s own name keeps “inbound”; a lead is still a lead', async () => {
+  const w = lead(); assert.match((await say(w, 'what form', ai([OFFICE], 'The New Inbound Agent form.'))).text, /New Inbound Agent/); assert.match((await say(w, 'who first', ai('Your inbound Harold Nguyen.'))).text, /Your lead Harold/)
+})
