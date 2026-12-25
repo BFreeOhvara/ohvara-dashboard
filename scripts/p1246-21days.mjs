@@ -44,6 +44,7 @@ async function act(p, c, day) {
   if (k === 'leader') { await theirPortal(caseyDb, p.id).save({ done: i.tk || i.key }); return true }
   if (i.key === 'npn_issued') { if ((p.waited = (p.waited || 0) + 1) < 3) return false; await p.api.save({ done: 'npn_issued', info: { npn: `2001${1000 + day}` } }); return true }
   if (['info', 'new_email', 'profile'].includes(i.key)) { await p.api.save({ info: { ...INFO, first: p.name.split(' ')[0], last: p.name.split(' ')[1], state: p.k === 'finn' ? 'Florida' : 'Texas' } }); await p.api.save({ agree: true, words: 'yes' }); return true }
+  if (i.key === 'before') { await p.api.save({ before: { had: true, agency: 'Old Agency', release: 'no', carriers: [{ name: 'Americo', number: 'A1', last: '2026-10' }] } }); return true }
   if (i.recs) { for (const r of ['script', 'ssn', 'bank', 'think', 'family', 'paper']) await p.api.save({ recording: r, on: true }); return true }
   await p.api.save({ done: i.key, ...(i.date ? { date: at(i.key === 'exam_booked' ? 2 : 1) } : null) }); return true
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, Lock, LogOut, Moon, Sun } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, Lock, LogOut, Moon, Sun, Trash2 } from 'lucide-react'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { useTheme } from '../hooks/useTheme'
 import { avatarHue } from './avatarHue'
@@ -8,7 +8,7 @@ import { CountUp, RollTitle, useExit, wig } from './motion'
 import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
 import { planDay, planRules, streakOf } from '../lib/plan1246.js'
 import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
-import { GROUPS, TABS, groupDone, groupWord, useRecruit } from './recruitCtx1246.js'
+import { TABS, groupDone, groupWord, groupsOf, useRecruit } from './recruitCtx1246.js'
 
 // P1246 — the recruit portal on a computer: the real portal's header, background and tiles, four tabs, no rail.
 export default function Recruit() {
@@ -40,13 +40,14 @@ export function LeadBar() {
   return <div className="r46-bar" role="status" data-lead-bar><Eye size={17} aria-hidden="true" /><p><b>You’re in {f}’s portal.</b> <span>This is exactly what {f} sees. Anything you fill in says it was you.</span></p><button type="button" onClick={c.leave}>Close</button></div>
 }
 function Menu({ open, onClose }) {
-  const { me, by, signOut, addPassword } = useRecruit(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
+  const { me, by, signOut, addPassword, deleteMe } = useRecruit(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
   if (!shown) return null
   return <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation"><button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
     <section className="fx-menu" role="dialog" aria-label="Your account"><header className="fx-menu-h"><span className={`fx-av av-${avatarHue(me.name)}`}>{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header>
       <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button><i className="fx-mline" />
       {!by && addPassword && <button type="button" className="fx-mrow" onClick={() => { onClose(); addPassword() }} data-add-password><Lock size={17} /><b className="tp-grow">Add a password</b></button>}
-      {!by && <button type="button" className="fx-mrow is-danger" onClick={signOut} data-sign-out><LogOut size={17} /><b className="tp-grow">Sign out</b></button>}</section></div>
+      {!by && <button type="button" className="fx-mrow is-danger" onClick={signOut} data-sign-out><LogOut size={17} /><b className="tp-grow">Sign out</b></button>}
+      {!by && deleteMe && <button type="button" className="fx-mrow" onClick={() => { onClose(); deleteMe() }} data-delete-account><Trash2 size={17} /><b className="tp-grow">Delete my account</b></button>}</section></div>
 }
 function Kpis() {
   const { me, rules, t } = useRecruit(), day = planDay(me), r = planRules(rules, me), run = streakOf(me)
@@ -74,10 +75,10 @@ function Steps() {
     <Tile key={s.key} className="r46-pane" title={s.label} sub={s.state === 'later' ? 'Have a look. It opens when you get here.' : s.key === 'course' && s.state === 'now' ? `${chaptersDone(me.course)} of ${CHAPTERS} chapters done` : `${s.done} of ${s.items.length} done`} i={0}><ul className="r46-steps">{s.items.map(i => <Step key={i.key} i={i} />)}</ul></Tile></div>
 }
 function Info() {
-  const { me, at, go } = useRecruit(), n = Math.max(0, GROUPS.findIndex(g => g.key === at)), g = GROUPS[at ? n : Math.max(0, GROUPS.findIndex(x => !x.later && !groupDone(x, me)))]
+  const { me, at, go } = useRecruit(), GROUPS = groupsOf(me), n = Math.max(0, GROUPS.findIndex(g => g.key === at)), g = GROUPS[at ? n : Math.max(0, GROUPS.findIndex(x => !x.later && !groupDone(x, me)))]
   const next = GROUPS[GROUPS.indexOf(g) + 1]
   return <div className="r46-split"><Tile className="r46-menu"><ol>{GROUPS.map(x => <li key={x.key}><button type="button" className={`${groupDone(x, me) ? 'is-done' : ''}${x === g ? ' is-on' : ''}`} aria-current={x === g ? 'true' : undefined} onClick={() => go('info', x.key)}><i>{groupDone(x, me) && <Check size={15} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span></button></li>)}</ol></Tile>
-    <Tile key={g.key} className="r46-pane" i={0}><Group g={g} next={g.f || g.key === 'share' ? next : null} onNext={() => go('info', next.key)} /></Tile></div>
+    <Tile key={g.key} className="r46-pane" i={0}><Group g={g} next={g.f || g.key === 'share' || (g.key === 'before' && me.before) ? next : null} onNext={() => go('info', next.key)} /></Tile></div>
 }
 function Team() {
   const { me } = useRecruit()

@@ -118,6 +118,7 @@ export const SAMPLE_TRACKER = {
     async copy(id, email) { await wait(); if (email) await this.send(id, email); put({ people: get().people.map(p => (p.id === id && p.path_link ? { ...p, path_link: { ...p.path_link, copied: true } } : p)) }); return `https://saintimperialgroup.com/path#${'0'.repeat(64)}` },
     async nudge() { await wait(); return { sent: true } },
     async file() { throw new Error('Sample only') },
+    async addFile(id, kind) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, files: [{ id: `${kind}${Date.now()}`, kind, by: meName(), at: new Date().toISOString() }, ...(p.files || [])] } : p)) }) },
     async ofApp() { return 't9' },
     async pace(id, pace) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, pace } : p)) }) },
     // ?pays=1 previews a leader who pays for the team's Dialer; ?pays=other, one who doesn't

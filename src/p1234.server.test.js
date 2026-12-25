@@ -112,7 +112,12 @@ test('the browser side: sign in with the code, big files refused, a lost sign-in
   await assert.rejects(myPortal(db()).addFile('Certificate', { size: 11 * 1024 * 1024 }), /10 MB/)
   await assert.rejects(myPortal(db({ rpc: { error: { message: 'Sign in again', hint: GONE } } })).home(), e => e.code === GONE)
   seen.length = 0; await theirPortal(db(), 'p').save({ done: 'eterna' }); assert.deepEqual(seen.map(x => x[0]), ['team_tracker_change', 'recruit_open'])
-  seen.length = 0; await theirPortal(db(), 'p').save({ info: { first: 'A' } }); assert.deepEqual(seen.map(x => x[0]), ['recruit_fill']); assert.equal(theirPortal(db(), 'p').addFile, null)
+  seen.length = 0; await theirPortal(db(), 'p').save({ info: { first: 'A' } }); assert.deepEqual(seen.map(x => x[0]), ['recruit_fill'])
+  // P1254: a leader adds a file for them, and it opens their portal again; the recruit's own goes the way it did
+  const did = [], put = async () => ({ ok: true }), fdb = db({ fn: b => { did.push(b.action); return { id: 'f', url: 'u' } } }), pdf = { size: 9, name: 'a.pdf', type: 'application/pdf' }
+  seen.length = 0; await theirPortal(fdb, 'p', { put }).addFile('Certificate', pdf); assert.deepEqual([did, seen.map(x => x[0])], [['lead_file_new', 'lead_file_done'], ['recruit_open']])
+  did.length = 0; await myPortal(fdb, { put }).addFile('Other', pdf); assert.deepEqual(did, ['file_new', 'file_done'])
+  await assert.rejects(myPortal(fdb, { put: async () => ({ ok: false }) }).addFile('Other', pdf), /didn’t upload/)
 })
 test('the evening email: 7 PM with no check-in, three evenings at most, never after a check-in', () => {
   const p = { step: 'studying', dates: { course_start: '2026-12-20' }, course: { list: [] } }, at = (d, h, checkins = [], sent, opened_at = '2026-12-20T15:00:00Z') => whichMail(row({ me: { ...row().me, ...p, checkins, opened_at }, tz: 'America/New_York', mails: sent || { day1: '2026-12-20T15:00:00Z' } }), new Date(`2026-12-${d}T${h}:30:00-05:00`))?.kind || null

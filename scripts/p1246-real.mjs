@@ -43,7 +43,7 @@ createServer(async (q, s) => {
 
 const lead = portalApi(w.client(await w.session(CASEY)))
 const person = async (name, x = {}) => (await w.sql(`insert into public.team_people (team_id, name, step, handler) values ($1, $2, $3, $4) returning id`, [TEAM, name, x.step || 'studying', CASEY]))[0].id
-const marcus = await person('Marcus Dunn'), priya = await person('Priya Nolan'), kim = await person('Kim Extra'), jo = await person('Jo Ready', { step: 'contracting' })
+const marcus = await person('Marcus Dunn'), priya = await person('Priya Nolan'), kim = await person('Kim Extra'), jo = await person('Jo Ready', { step: 'contracting' }), dana = await person('Dana Ortiz', { step: 'contracting' }), finn = await person('Finn Again')
 const to = who => w.mails.filter(m => m.to === `${who}@example.invalid`).at(-1), url = m => `${HOME}/path#${w.linkIn(m)}`
 
 const b = await chromium.launch()
@@ -156,8 +156,56 @@ const walkJo = async () => { // every step done: an agent, a recruit again, then
   await ph.click('[data-make-yes]'); await ph.waitForSelector('[data-portal="agent"]'); const ch = await w.sql('select amount_cents a from public.lead_spend_charges'); ok('one charge, that exact price', ch.length === 1 && ch[0].a === c, JSON.stringify(ch))
   for (const x of [p, casey, ph, nu, old]) ok('no page crashed (agent)', x.errs.length === 0, x.errs[0])
 }
+// P1254: already licensed with four carriers, a file from the leader, the group message, delete, then invited again. And one who failed.
+const PDF = { name: 'receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }
+const says = (p, re) => p.waitForFunction(x => new RegExp(x).test(document.body.innerText), re.source)
+const choose = async (p, field, label) => { await field.locator('button').first().click(); await p.getByRole('option', { name: label, exact: true }).click() }
+const walkDana = async () => {
+  await w.sql(`update public.team_people set npn = '20010044', states = array['TX','FL'] where id = $1`, [dana]); await lead.send(dana, 'dana@example.invalid')
+  const p = await device(390); await p.goto(url(to('dana'))); await gate(p, 'hello'); await p.click('[data-lets-start]'); await p.waitForSelector('[data-one]')
+  await p.goto(`${HOME}/recruit/info`); await p.click('[data-row="before"]'); await p.waitForSelector('[data-before]'); ok('nothing more is asked before a yes', await p.locator('[data-agency]').count() === 0)
+  await p.click('[data-pick="yes"]'); await p.fill('[data-agency]', 'Bright Path Life'); ok('no release picked: can’t save yet, and it says why', await p.locator('[data-before-save]').isDisabled())
+  const four = [['Americo', 'AM4418', null], ['Mutual of Omaha', '', 'Never sent any'], ['Transamerica', 'TA-9', 'Over 2 years ago'], ['Foresters', '', 'I don’t remember']]
+  for (const [i, [name, num, last]] of four.entries()) { if (i) await p.click('[data-car-add]'); const car = p.locator(`[data-car="${i}"]`); await car.locator('[data-car-name]').fill(name); if (num) await car.locator('[data-car-number]').fill(num); await choose(p, car, last || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) }
+  await p.click('[data-before] [data-pick="yes"] >> nth=1'); ok('a release: no form to end anything', await p.locator('[data-terminate]').count() === 0)
+  await p.click('[data-before] [data-pick="no"] >> nth=1'); ok('no release: Eterna’s form is right there', await p.locator('[data-terminate] a').getAttribute('href') === 'https://signoff.eternaops.com/termination'); await fits(p, 'last agency on a phone'); await shot(p, 'before-390')
+  await p.click('[data-before-save]'); await says(p, /Saved/); const b = (await w.sql('select before from public.team_path where person_id = $1', [dana]))[0].before; ok('it saved all four', b.carriers.length === 4 && b.release === 'no' && b.carriers[0].number === 'AM4418', JSON.stringify(b))
+  const casey = await device(1440, await w.session(CASEY)); await casey.goto(`${HOME}/recruits/${dana}/info/before`); await casey.waitForSelector('[data-covered="before"]'); ok('covered until she shares', !/Bright Path/.test(await casey.content()))
+  await casey.goto(`${HOME}/agent/team?tab=agents&person=${dana}`); await casey.waitForSelector('[data-portal]'); ok('and not on her page either', await casey.locator('[data-before-card]').count() === 0)
+  await p.goto(`${HOME}/recruit/info/reach`); await p.fill('[data-f="email"]', 'dana.vtr@example.com'); await p.locator('[data-f="email"]').blur(); await p.waitForSelector('.r46-ok'); await p.fill('[data-f="phone"]', '(512) 555-0144'); await p.locator('[data-f="phone"]').blur(); await p.waitForTimeout(500)
+  await w.sql(`update public.team_path set info = info || '{"state":"Texas"}' where person_id = $1`, [dana]); await p.goto(`${HOME}/recruit/info/share`); await p.reload(); await p.click('[data-agree]'); await says(p, /You said yes/)
+  await casey.reload(); await casey.waitForSelector('[data-before-card]'); const card = await casey.locator('[data-before-card]').innerText(); ok('shared: agency, carriers and the release are on her page', /Came from Bright Path Life/.test(card) && /Americo/.test(card) && /AM4418/.test(card) && /Can’t get a release/.test(card), card)
+  // the leader adds a file
+  await choose(casey, casey.locator('[data-new-file]'), 'License receipt'); await casey.locator('[data-new-file] input[type=file]').setInputFiles(PDF); await casey.waitForSelector('[data-path-files]'); ok('it says who added it', /Casey added this/.test(await casey.locator('[data-path-files]').innerText())); await fits(casey, 'the leader’s page'); await casey.locator('[data-before-card]').scrollIntoViewIfNeeded(); await shot(casey, 'leader-before-1440')
+  await p.goto(`${HOME}/recruit/info/files`); await says(p, /Casey added this/); await choose(p, p.locator('[data-new-file]'), 'Something else'); await p.locator('[data-new-file] input[type=file]').setInputFiles(PDF); await says(p, /File added/); ok('and she can add her own, of any kind', (await w.sql('select kind from public.team_path_files where person_id = $1 and ready and by_name is null', [dana]))[0]?.kind === 'Other'); await fits(p, 'files on a phone')
+  // everything done but the leader's part: the message for the group
+  const keys = [...new Set(PATH.filter(i => i.key !== 'upline').flatMap(i => [i.key, i.tk]).filter(Boolean))], all = Object.fromEntries([...keys, 'rec_script', 'rec_ssn', 'rec_bank', 'rec_think', 'rec_family', 'rec_paper'].map(k => [k, { at: new Date().toISOString() }]))
+  await w.sql('update public.team_people set done = done || $2::jsonb where id = $1', [dana, JSON.stringify(all)]); await p.goto(`${HOME}/recruit`); await p.waitForSelector('[data-group-message]'); const msg = await p.locator('[data-group-message] textarea').inputValue()
+  ok('the message for the group is on Today, filled in', /^Onboarding complete:\nFull Name: Dana Ortiz\nState\(s\): TX, FL\nNPN: 20010044/.test(msg), msg); await fits(p, 'the group message'); await shot(p, 'message-390'); await p.goto(`${HOME}/recruit/steps/calls`); await p.waitForSelector('[data-step="upline"] [data-group-message]'); ok('and on the last step', true)
+  await casey.reload(); await casey.waitForSelector('[data-group-message]'); ok('and on the leader’s page', true)
+  // delete
+  const pc = await device(1440); await lead.send(dana); await pc.goto(url(to('dana'))); await pc.waitForSelector('[data-gate="back"], [data-recruit]'); if (await pc.$('[data-open-mine]')) await pc.click('[data-open-mine]'); await pc.waitForSelector('[data-recruit]')
+  await pc.click('.fx-me'); await pc.click('[data-delete-account]'); await pc.waitForSelector('[data-delete-me]'); await fits(pc, 'delete on a computer'); await shot(pc, 'delete-1440'); ok('locked until the word is typed', await pc.locator('[data-delete-yes]').isDisabled()); await pc.fill('[data-delete-word]', 'delete'); ok('the exact word', await pc.locator('[data-delete-yes]').isDisabled())
+  await p.goto(`${HOME}/recruit/info`); await p.click('[data-delete-account]'); await p.waitForSelector('[data-delete-me]'); await p.waitForTimeout(500); await fits(p, 'delete on a phone'); await shot(p, 'delete-390')
+  const held = w.files.size; await p.fill('[data-delete-word]', 'DELETE'); await p.click('[data-delete-yes]'); await p.waitForFunction(() => location.pathname === '/login'); await says(p, /account was deleted/); ok('gone, and the sign-in page says so', true)
+  ok('both files left storage', w.files.size <= held - 2 && (await w.sql("select count(*)::int n from storage.objects where name like '%' || $1 || '%'", [dana]))[0].n === 0); const [row] = await w.sql('select name, out, phone, email, npn from public.team_people where id = $1', [dana]); ok('only her name stays, as someone who left', row.name === 'Dana Ortiz' && row.out === 'left' && !row.phone && !row.email && !row.npn, JSON.stringify(row))
+  await pc.reload(); await gate(pc, 'out'); ok('her computer is signed out too', true)
+  await casey.goto(`${HOME}/agent/team?tab=agents`); await casey.waitForTimeout(800); ok('off the leader’s list', !/Dana Ortiz/.test(await casey.locator('main').innerText()))
+  // invited again
+  await w.client(await w.session(CASEY)).rpc('team_tracker_add', { p_name: 'Dana Ortiz', p_step: 'contracting' }); await lead.send(dana, 'dana@example.invalid'); await p.goto(url(to('dana'))); await gate(p, 'hello'); await p.click('[data-lets-start]'); await p.waitForSelector('[data-one]'); await p.goto(`${HOME}/recruit/info/files`); await says(p, /What is it|Add a file/); ok('back with the same email, starting clean', !/Casey added this/.test(await text(p)))
+  for (const x of [p, pc, casey]) ok('no page crashed (last agency)', x.errs.length === 0, x.errs[0])
+}
+const walkFinn = async () => {
+  await w.sql(`update public.team_people set dates = '{"course_start":"2026-12-01","exam_result":"failed","said_result":true}', done = '{"course_start":{},"course_exam":{}}' where id = $1`, [finn]); await lead.send(finn, 'finn@example.invalid')
+  const p = await device(390); await p.goto(url(to('finn'))); await gate(p, 'hello'); await p.click('[data-lets-start]'); await says(p, /Book your new test date/); ok('one who failed: the new date is still the one thing', true)
+  await p.goto(`${HOME}/recruit/info`); await p.waitForSelector('[data-row="work"]'); ok('and isn’t asked about a last agency', await p.locator('[data-row="before"]').count() === 0 && await p.locator('[data-group-message]').count() === 0); await fits(p, 'info for one who failed')
+  // closed by the leader: they can still delete
+  await w.sql("update public.team_people set out = 'left' where id = $1", [finn]); await p.goto(`${HOME}/recruit`); await gate(p, 'closed'); await p.click('[data-delete-account]'); await p.fill('[data-delete-word]', 'DELETE'); await p.click('[data-delete-yes]'); await p.waitForFunction(() => location.pathname === '/login'); ok('a closed portal can still be deleted', (await w.sql('select count(*)::int n from public.team_path where person_id = $1', [finn]))[0].n === 0)
+  ok('no page crashed (failed)', p.errs.length === 0, p.errs[0])
+}
 const safe = f => f().catch(e => ok(f.name, false, String(e.message || e).split('\n').slice(0, 3).join(' ')))
-await Promise.all([safe(walkMarcus), safe(walkPriya), safe(walkKim), safe(walkJo)])
+const only = (process.argv[4] || '').split(',').filter(Boolean) // e.g. walkJo,walkDana
+for (const some of [[walkMarcus, walkPriya, walkKim], [walkJo, walkFinn], [walkDana]]) await Promise.all(some.filter(f => !only.length || only.includes(f.name)).map(safe)) // Casey signs in on a computer in both Jo's and Dana's: one device at a time, so never together
 const five = new Set(['recruit_home', 'recruit_save', 'recruit_file_new', 'recruit_file_done', 'recruit_file', 'password']), rec = asked.filter(x => x[0] === 'recruit')
 ok('a recruit’s browser only ever asks for its own calls', rec.every(x => five.has(x[1])), [...new Set(rec.filter(x => !five.has(x[1])).map(x => x[1]))].join())
 if (SHOTS) writeFileSync(join(SHOTS, 'classes.txt'), [...seen].join('\n'))
