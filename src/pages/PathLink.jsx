@@ -43,7 +43,7 @@ function Inside() {
     try {
       const r = await api.look(link.t)
       if (mine) { // already signed in here: straight in, unless the link is somebody else's
-        const me = await myPortal(supabase).home().then(d => d.me, () => null)
+        const me = await myPortal(supabase).home().then(d => (d.me.none ? null : d.me), () => null) // P1264: a sign-in without a portal isn’t in: the link opens the one there is
         if (me && (r.state !== 'good' || firstName(me.name) === r.first)) { if (r.state === 'good') await tapped(); nav('/recruit', { replace: true, state: { pick: link.pick } }); return }
       }
       if (agent) { // the new agent, already signed in here: same screen, and it still asks if they have no password

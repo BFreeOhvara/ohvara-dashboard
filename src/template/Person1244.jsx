@@ -147,7 +147,7 @@ function SamePerson({ first, q, busy, onAnswer }) {
   const [sure, setSure] = useState(false)
   return (
     <div className="t44-card" data-same={q.id}>
-      <p><b>{sure ? `Join them into one?` : `Same person as ${q.name}?`}</b><small>{sure ? `${first}’s deals and history move to ${q.name}. This can’t be split again.` : `${q.why}.`}</small></p>
+      <p><b>{sure ? `Join them into one?` : `Same person as ${q.name}?`}</b><small>{sure ? `${first}’s deals and history move to ${q.name}.${q.two ? ' They each have a portal: the one used last stays, with the answers and files from both.' : ''} This can’t be split again.` : `${q.why}.`}</small></p>
       <div className="t44-two">{sure
         ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer(true)} data-same-join>Join them</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Back</button></>
         : <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => setSure(true)} data-same-yes><Users size={15} aria-hidden="true" />Same person</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></>}</div>

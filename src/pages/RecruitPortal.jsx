@@ -83,7 +83,7 @@ function Portal({ api: api0, id = null, by = null }) {
 
   const d = got?.d
   const c = useMemo(() => {
-    if (!d || d.me.out) return null
+    if (!d || d.me.out || d.me.none) return null
     const todo = (f, said) => { const p = line.current.then(f).then(x => { setGot({ d: x }); if (said) note(said); return true }, async e => { if (!await lost(e)) note.bad(e.message); return false }); line.current = p; return p }
     const save = (x, said) => todo(() => api.save(x), said), to = (tab, at) => `${base}/${tab}${at ? `/${at}` : ''}`
     return { ...portalOf(d, by), pick, note, save, to, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
@@ -99,7 +99,11 @@ function Portal({ api: api0, id = null, by = null }) {
   const bye = api.deleteMe && <DeleteMe open={del} onClose={() => setDel(false)} team={d?.me.team} leader={d?.me.leader} onDelete={goodbye} />
   if (got?.err) return <Gate kind="err" title="We couldn’t open this page" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); load() }}>Try again</button></Gate>
   if (!d) return <LogoWait size="page" onRetry={() => load()} />
-  if (d.me.out) return <Gate kind="closed" title="This portal is closed" text="If you want to come back, message your leader.">{bye && <><button type="button" className="r46-soft" onClick={() => setDel(true)} data-delete-account>Delete my account</button>{bye}</>}</Gate>
+  const deleteIt = bye && <><button type="button" className="r46-soft" onClick={() => setDel(true)} data-delete-account>Delete my account</button>{bye}</>
+  if (d.me.out) return <Gate kind="closed" title="This portal is closed" text="If you want to come back, message your leader.">{deleteIt}</Gate>
+  // P1264: signed in, but the portal is under another sign-in now. Their leader made two into one, or this one never got a portal.
+  if (d.me.none) return <Gate kind="none" title={d.me.leader ? 'You have one portal now' : 'Your portal isn’t on this sign-in'} text={d.me.leader ? `${d.me.leader} made your two portals one, with everything from both. Sign in with your other email, or ask ${d.me.leader} for a new link.` : 'Sign in with your other email if you have one, or ask your leader for a new link.'}>
+    <button type="button" className="tp-primary fx-accent" onClick={async () => { await signOut().catch(() => {}); nav('/login') }} data-other-email>Sign in with my other email</button>{deleteIt}</Gate>
   return <Ctx.Provider value={{ ...c, tab, at, helping, setHelping }}>{d.me.hello && !by ? <Hello /> : phone ? <MRecruit /> : <Recruit />}
     {api.password && <Password open={pass} onClose={() => setPass(false)} save={api.password} />}{bye}</Ctx.Provider>
 }
