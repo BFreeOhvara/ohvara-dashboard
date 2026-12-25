@@ -73,6 +73,7 @@ create or replace procedure copy.put_in() language plpgsql as $$ declare r recor
     end loop;
     commit;
   end loop;
+  execute 'reset check_function_bodies'; execute 'reset search_path';
 end $$;`
 
 export const corner = () => change(CORNER)
