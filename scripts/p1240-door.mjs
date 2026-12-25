@@ -162,7 +162,7 @@ await sql(`delete from dnc_numbers`)
 
 // g. our VAs
 const t200 = (await pol('AM200')).id; await no('g1 not without servicing', call(U.nate, 'save_choose', t200, 'vas', null), /plan/); await no('g2 not someone we don’t have', call(U.nate, 'save_choose', (await pol('AM203')).id, 'vas', null), /in Ohvara/)
-await sql(`update profiles set has_servicing = true where id = $1`, [U.ben]); const tasks = async () => (await sql(`select count(*)::int c from servicing_tasks where policy_id = $1 and kind = 'lapse_save'`, [c1]))[0].c
+await sql(`update profiles set has_servicing = true where id = $1`, [U.ben]); await no('g2b nor one who has it but hasn’t paid', call(U.nate, 'save_choose', t200, 'vas', null), /plan/); await sql(`update profiles set billing_exempt = true where id = $1`, [U.ben]); const tasks = async () => (await sql(`select count(*)::int c from servicing_tasks where policy_id = $1 and kind = 'lapse_save'`, [c1]))[0].c
 await call(U.nate, 'save_choose', t200, 'vas', null); ok('g3 one save call opened', (await tasks()) === 1)
 b = await call(U.ben, 'save_mine'); ok('g4 the agent is only told', it('AM200').vas === true && it('AM200').level === 0); await no('g5 no second call', call(U.nate, 'save_choose', t200, 'vas', null), /already calling/); await no('g6 nor a teammate at the same time', call(U.nate, 'save_choose', t200, 'offer', U.sel), /already calling/)
 ok('g7 still one', (await tasks()) === 1); await older('AM200', 9); await clear(); await sql('select save_daily()'); ok('g8 quiet while they call', (await call(U.nate, 'save_team')).items.find(x => x.id === t200).level === 0)
@@ -184,6 +184,25 @@ r = await send(less.slice(0, 3), { total: 40 }); ok('h6 not every page: held', /
 // i. the days are settings
 await no('i1 an agent can’t', call(U.sel, 'save_days_set', 0, 2, 4), /Leaders only/); await no('i2 the order holds', call(U.nate, 'save_days_set', 0, 5, 5), /more days/)
 t = await call(U.nate, 'save_days_set', 20, 2, 4); ok('i3 pending ones wait their days', t.days.pending === 20 && !t.items.some(x => x.cls === 'underwriting'), t.days); await older('AM203', 2); ok('i4 two days now', (await call(U.nate, 'save_team')).items.find(x => x.num === 'AM203').level === 1); await call(U.nate, 'save_days_set', 0, 3, 6)
+
+// k. with Servicing: Eterna's word goes to the VAs by itself, down Servicing's own road, once
+{
+  await sql(`update profiles set has_servicing = true, billing_exempt = true where id = $1`, [U.cara]); const open = async p => sql(`select id, status, note, cancel_reason from servicing_tasks where policy_id = $1 and kind = 'lapse_save' order by created_at`, [p]), miss = async p => sql('select * from payment_missed_events where policy_id = $1', [p]), pic = async p => (await sql('select fixing_reason from policies where id = $1', [p]))[0].fixing_reason
+  const k1 = await client(U.cara, 'Uma', 'Fry', { num: 'KK1' }), k2 = await client(U.cara, 'Van', 'Gil', { num: 'KK2' }), k3 = await client(U.cara, 'Xia', 'Hon', { num: 'KK3' }), k4 = await client(U.cara, 'Yan', 'Ito', { num: 'KK4' })
+  const base = [...less, R('KK1', 'Uma Fry', 'Cara Lin', 'EFF PAID'), R('KK2', 'Van Gil', 'Cara Lin', 'EFF PAID'), R('KK3', 'Someone Else', 'Cara Lin', 'Lapsed'), R('KK4', 'Yan Ito', 'Cara Lin', 'UW IN PROCESS')], w = (k, s) => { base.forEach(x => { if (x['POLICY #'] === k) x.STATUS = s }) }
+  await send(base); await okRun(); ok('k1 fine or in underwriting: no call', (await open(k1)).length + (await open(k2)).length + (await open(k4)).length === 0)
+  await clear(); w('KK1', 'Payment missed'); w('KK2', 'Lapsed'); await send(base); await okRun(); let c = await call(U.cara, 'save_mine')
+  ok('k2 a miss: Servicing’s own missed payment, one call, the agent told once', (await miss(k1)).length === 1 && (await open(k1)).length === 1 && (await bells('client_payment_failed', U.cara)).length === 1, [(await miss(k1)).length, (await open(k1)).length, (await sql('select type, title, detail, profile_id from notifications'))])
+  ok('k3 a lapse: one call and the client reads being fixed', (await open(k2)).length === 1 && /Eterna shows Lapsed/.test((await open(k2))[0].note) && (await pic(k2)) === 'lapsed', await open(k2))
+  ok('k4 the agent is only told, shown once', c.items.filter(x => x.vas).length === 2 && c.ours.length === 0, c); await clear(); await sql('select save_daily()'); ok('k5 and not asked to call them', !(await bells('save_mine', U.cara)).some(x => /Uma|Van/.test(x.detail)), await bells('save_mine', U.cara))
+  ok('k6 the wrong name on the number: nobody is called', (await open(k3)).length === 0); await call(U.cara, 'save_act', (await pol('KK3')).id, 'client_yes'); ok('k7 until the agent says it’s them', (await open(k3)).length === 1)
+  await send(base); await okRun(); ok('k8 the same word again: still one call', (await open(k1)).length === 1 && (await miss(k1)).length === 1)
+  w('KK1', 'EFF PAID'); await send(base); await okRun(); ok('k9 paid before anyone called: the call is let go, nobody gets credit', (await open(k1))[0].status === 'cancelled' && (await miss(k1))[0].resolution === 'paid' && (await pol('KK1')).closed_how === 'itself', [await open(k1), await pol('KK1')])
+  await sql(`update servicing_tasks set status = 'in_progress' where policy_id = $1 and kind = 'lapse_save'`, [k2]); await sql(`update servicing_tasks set outcome = 'saved' where policy_id = $1 and kind = 'lapse_save'`, [k2]); await sql(`update servicing_tasks set status = 'done' where policy_id = $1 and kind = 'lapse_save'`, [k2]); await sql('select save_daily()')
+  c = await call(U.cara, 'save_mine'); ok('k10 the VA saved it: waits for Eterna to show it', c.items.find(x => x.num === 'KK2').fixed === today && !c.items.find(x => x.num === 'KK2').vas && (await pic(k2)) === null, c.items); w('KK2', 'EFF PAID'); await send(base); await okRun(); ok('k11 then it counts', (await pol('KK2')).closed_how === 'saved')
+  w('KK4', 'Lapsed'); for (let i = 0; i < 4 && (await send(base)).body.result !== 'saved'; i++) await okRun(); const k4open = (await open(k4)).length; const last = (await state()).runs.find(x => x.undo); await call(U.admin, 'door_run_undo', last.id)
+  ok('k12 undo lets go of the call too', k4open === 1 && (await open(k4))[0].status === 'cancelled' && (await pic(k4)) === null && (await pol('KK4')).cls === 'underwriting', [k4open, await open(k4), (await pol('KK4')).cls]); less.push(...base.slice(less.length))
+}
 
 // j. 200 policies, joining two people, turning it off
 const big = Array.from({ length: 200 }, (_, i) => R(`BG${1000 + i}`, `Client${'abcdefghij'[i % 10]} Last${'klmnopqrst'[i % 10]}`, 'Selena Le', i % 3 ? 'UW IN PROCESS' : 'Lapsed', { AP: `${500 + i}` }))
