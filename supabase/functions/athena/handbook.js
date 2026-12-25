@@ -14,8 +14,12 @@ const SUM = { name: 'work_out', description: 'Do the math. Use it for every numb
 const TEAM = { name: 'team_now', description: 'Where their own team stands today: how many people, who is selling and what they sold, close rates, who is getting licensed and who is stuck. Use it to make an answer about them, next to what the agency asks for.', input_schema: obj({}) }
 const MISS = { name: 'handbook_missing', description: 'Write down a question about the agency that handbook_look had no answer to, so someone finds out. Use it whenever you have to say you don’t have it. Also when they tell you something new about the agency that isn’t in there.', input_schema: obj({ question: str('The question in one plain sentence that makes sense on its own, without anyone’s name. Or the new fact, starting with "They say:"') }) }
 const FIX = { name: 'handbook_change', description: 'A Team Leader tells you something you said about the agency changed ("it’s 12 states now"). Shows old next to new on a card; they tap Save. Read that part with handbook_look first.', input_schema: obj({ title: str('The title of the part, copied exactly'), old: str('The whole sentence or line that is out of date, copied exactly from that part'), now: str('The same sentence with only what they told you changed') }) }
-// A better model for these longer talks, or null for the usual one. Decided by testing both (scripts/athenaHandbook1229.mjs).
-export const HANDBOOK_MODEL = null
+// A better model for these longer talks. Tested Dec 25 on the same talks: the usual one mixed up conditions and missed follow-ups,
+// this one didn't. Everything else stays on the usual one. It takes over once she has looked something up, and stays for the
+// next message when her last answer came from the handbook ("so how much?").
+export const HANDBOOK_MODEL = 'claude-sonnet-5-6'
+export const BOOK = { type: 'book' }   // kept with her answer; no screen shows it
+export const onBook = desk => !!desk.f?.handbook && !!(desk.looked || desk.history?.findLast(m => m.role === 'athena')?.cards?.some(c => c.type === 'book'))
 export const handbookTools = f => (f.handbook ? [LOOK, SUM, MISS, ...(f.team?.tracker ? [TEAM] : []), ...(f.handbook.leads ? [FIX] : [])] : [])
 export const HANDBOOK_VOICE = [LOOK, SUM, MISS]
 
@@ -31,6 +35,7 @@ You know how ${A} works, and you talk it through like a sharp colleague who has 
 - Never say “handbook” or name a tool: it’s “${A}’s docs” or just what’s true.\n- Two to four short sentences a turn, the way people talk. No lists, no headings, no “according to”. Say it so it works out loud. When they ask for the whole list or all the steps, give all of it, in plain sentences.
 - “That one”, “ok so how much”, “what about the other thing”, half a sentence: it’s about what you two were just on. A new topic is fine. A vague start (“what do I need for an office”) gets the short answer to the likely meaning, saying which one you mean, not a question back.
 - Make it about them. ${h.leads ? 'team_now has where their team stands: put their number next to the one asked for (“they want 8, you have 3 selling right now”). ' : ''}When it’s about one person on their team, look that person up and hold the rule against what you find.
+- Every condition counts: say “or” where it’s either one, “and” where it’s both, and don’t move a rule from one thing to another.
 - Work it out with them: a what-if, what’s still missing, what to do first. Every new number comes from work_out. What the handbook says is a fact, say it as one. What you worked out is an estimate: say so, and what it’s based on. A person’s sales in Ohvara are what was submitted here, not what ${A} counted: say that when it matters.
 - Not in there: “${A}’s docs don’t say. I’d ask ${who || 'your upline'}.” One sentence, call handbook_missing in the same answer, then go on helping with the part you do have. Never fill the gap with a guess, a usual figure or a range.
 - Two documents disagree: use the one the section says wins, and mention the other in a few words only if it could trip them up.
@@ -91,7 +96,7 @@ async function miss(desk, q) {
   try { await desk.admin('handbook_miss', { p_agent: desk.me, p_question: t }) } catch (e) { desk.log?.('[athena] handbook_miss', e?.raw || e?.message) }
 }
 // She said she doesn't have it but didn't write it down: the code does.
-const LACKS = /\b(docs?|documents?|handbook)\b[^.?!]{0,30}\b(don['’]?t|doesn['’]?t|do not|does not) (say|cover|mention|list|give|spell)|\bi don['’]?t have (that|it|anything|a (number|figure))\b|\bi['’]d ask\b/i
+const LACKS = /\b(docs?|documents?|handbook)\b[^.?!]{0,30}\b(don['’]?t|doesn['’]?t|do not|does not) (say|cover|mention)\b|\bi don['’]?t have (that|it|anything)\b/i
 export const saidMissing = async (desk, words) => { if (desk.f?.handbook && desk.looked && !desk.missed && LACKS.test(words)) await miss(desk, desk.text) }
 
 // ── A leader's correction: old next to new, then a tap ──

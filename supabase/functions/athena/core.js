@@ -8,7 +8,7 @@ import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES } from './tools.js'
 import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
-import { handbookRules, noHandbook, saidMissing, HANDBOOK_MODEL } from './handbook.js'
+import { handbookRules, noHandbook, saidMissing, onBook, BOOK, HANDBOOK_MODEL } from './handbook.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
 import { trackerOwn } from '../_shared/own1245.js'
@@ -82,7 +82,7 @@ export function contextText(desk) {
   const due = people.filter(p => p.needs); const follow = people.filter(p => p.key === 'follow' && !isOut(p) && p.L.followAt && p.L.followAt.slice(0, 10) <= day)
   const about = opted(desk).filter(p => named(desk).includes(p) || desk.page?.ref === p.ref)
   const cal = calendarOf(desk, day, next); const page = desk.page?.ref && people.find(p => p.ref === desk.page.ref)
-  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, desk.f.handbook ? 1200 : 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}${c.lines ? ` ${q(c.lines.join(' '))}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`)
+  const hist = desk.history.map(m => `${m.role === 'you' ? 'Them' : 'You'}: ${plain(m.text, desk.f.handbook ? 1200 : 500)}${(m.cards || []).map(c => ` [${c.type === 'which' ? `asked which: ${c.rows.map(r => plain(r.name, 60)).join(', ')}` : c.type === 'done' ? `did: ${plain(c.who || c.name, 80)}, ${plain(c.what || (c.words || []).join?.(', '), 160)}` : c.type === 'show' ? `card: ${plain(c.title, 100)}${c.words && c.local ? ` ${q(c.words)}` : ''}${c.lines ? ` ${q(c.lines.join(' '))}` : ''}, ${{ waiting: 'not tapped', done: 'they tapped it, done', no: 'they said no', stale: 'out of date', undone: 'undone' }[m.settled?.[c.action_id]] || 'shown'}` : c.type}]`).join('')}`.replace(' [book]', ''))
   return [
     `${calendar(now, f.tz)}\nYou're talking to ${plain(f.name, 80)}${f.team ? `, a Team Leader of ${plain(f.team.name, 80)}` : f.on_team ? ', an agent on a team' : ''}. They have: ${[f.products?.leads && 'Fresh leads', f.products?.servicing && 'Servicing'].filter(Boolean).join(', ') || 'no Fresh leads or Servicing'}.`,
     `THE PAGE THEY'RE ON: ${page ? `${page.name}'s page (${sub(page)}). "They", "them", "he", "she" or no name in the message means ${page.name}, unless the chat was just about somebody else` : plain(desk.page?.label, 80) || 'unknown'}`,
@@ -149,7 +149,7 @@ export async function converse(desk, system, call, { model = MODEL, better = HAN
   const tools = sent(desk.f)
   let usage = NO_USAGE; let words = ''; let failed = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
   for (let n = 0; n < rounds; n++) {
-    let r; if (better && desk.looked) model = better   // P1229: a talk about the agency
+    let r; if (better && onBook(desk)) model = better   // P1229: a talk about the agency
     try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? `${BROKE}, so I stopped part way. What’s shown here is all that happened.` : TROUBLE; break }
     usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage), model)
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'), !!desk.looked)
@@ -193,7 +193,7 @@ async function sayIt(body, c) {
   } catch (e) { why = e; log('[athena] say setup', e?.raw || e?.message) }
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
-  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? cardsOf(desk) : []} })
+  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? [...cardsOf(desk), ...(desk.looked && !r.failed ? [BOOK] : [])] : []} })
   if (r.failed) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
 }

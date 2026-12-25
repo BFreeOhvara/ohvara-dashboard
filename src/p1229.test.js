@@ -97,3 +97,9 @@ test('the bot is told about documents only where it’s on', () => { assert.does
 test('an agency’s own name keeps “inbound”; a lead is still a lead', async () => {
   const w = lead(); assert.match((await say(w, 'what form', ai([OFFICE], 'The New Inbound Agent form.'))).text, /New Inbound Agent/); assert.match((await say(w, 'who first', ai('Your inbound Harold Nguyen.'))).text, /Your lead Harold/)
 })
+test('talks about the agency use the better model; everything else, and the bill, stay on the usual one', async () => {
+  const w = lead(); const bills = []; const post = w.ADMIN.athena_post; w.ADMIN.athena_post = a => { if (a.p.usage) bills.push([a.p.usage.model, a.p.usage.micros]); return post(a) }
+  const a = ai([OFFICE], 'You need 8 agents.'); await say(w, 'office?', a); assert.deepEqual(a.seen.map(b => b.model), ['claude-haiku-5-5', 'claude-sonnet-5-6']); assert.ok(bills[1][1] > bills[0][1] * 10)
+  const b = ai('8.'); await say(w, 'how many again', b); assert.equal(b.seen[0].model, 'claude-sonnet-5-6'); assert.doesNotMatch(JSON.stringify(b.seen[0].messages), /\[book\]/)
+  const c = ai('Two.'); await say(w, 'how many clients', c); assert.equal(c.seen[0].model, 'claude-haiku-5-5')
+})
