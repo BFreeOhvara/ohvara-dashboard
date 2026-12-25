@@ -394,8 +394,47 @@ const get = (r, k) => {
 	for (const c of COLS[k]) if (text$2(r[c])) return text$2(r[c]);
 	return "";
 };
+const WORDS = Object.entries({
+	"uw in process": { cls: "underwriting" },
+	"uw approved": { cls: "approved" },
+	"uw declined": { cls: "declined" },
+	"uw lapsed": { cls: "lapsed" },
+	"uw action needed": {
+		cls: "underwriting",
+		act: true
+	},
+	"payment processing": { cls: "approved" },
+	"eff paid": { cls: "ok" },
+	"eff cancelled": {
+		cls: "lapsed",
+		lost: "cancelled"
+	},
+	"eff canceled": {
+		cls: "lapsed",
+		lost: "cancelled"
+	},
+	"eff rcb": {
+		cls: "lapsed",
+		lost: "chargeback"
+	}
+}).map(([w, v]) => [key$1(w), v]), TAGS = [
+	"action",
+	"conservation",
+	"chargeback"
+];
+function eternaWord(word) {
+	let k = key$1(word);
+	const tag = () => TAGS.find((t) => k.startsWith(t));
+	for (let t = tag(); t; t = tag()) k = k.slice(t.length);
+	const hit = WORDS.find(([w]) => k.startsWith(w));
+	if (!hit) return null;
+	k = k.slice(hit[0].length);
+	for (let t = tag(); t; t = tag()) k = k.slice(t.length);
+	return !k || text$2(word).length >= 40 && TAGS.some((t) => t.startsWith(k)) ? hit[1] : null;
+}
 function clsOf(word) {
-	const w = text$2(word).toLowerCase();
+	const w = text$2(word).toLowerCase(), own = eternaWord(word);
+	if (own) return own.cls;
 	if (!w) return "unknown";
 	if (/pending lapse|lapse (pending|notice|warning)|grace|\bnsf\b|insufficient|past due|overdue|unpaid|at risk|miss(ed)? .*(pay|premium|draft)|(pay|draft|premium).*(fail|declin|reject|return|miss|due)|returned (pay|draft|premium)/.test(w)) return "missed";
 	if (/laps|terminat|cancel|surrender|not taken|withdrawn|charge ?back/.test(w)) return "lapsed";
@@ -471,7 +510,7 @@ function readPolicies(b, day, run) {
 			bad++;
 			continue;
 		}
-		const w = get(r, "word"), word = w.replace(/[^\p{L}\d &/-]/gu, "").slice(0, 40), cls = clsOf(w);
+		const at = get(r, "word"), w = eternaWord(at) ? at.replace(/^((?:(?:action|conservation|chargeback) ?)+)(.+)$/i, "$2 $1").trim() : at, word = w.replace(/[^\p{L}\d &/-]/gu, "").slice(0, 40), cls = clsOf(w);
 		if (cls === "unknown") odd[word || "blank"] = (odd[word || "blank"] || 0) + 1;
 		const m = /-?\d+(\.\d+)?/.exec(get(r, "ap").replace(/,/g, "")), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1e6 ? Math.round(Number(m[0]) * 100) / 100 : null;
 		const st = get(r, "st").toUpperCase(), draft = dayOf(get(r, "draft"));
