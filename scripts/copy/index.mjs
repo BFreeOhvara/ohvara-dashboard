@@ -15,10 +15,11 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { build, corner } from './build.mjs'
+import { build, corner, shapeOf } from './build.mjs'
 import { COPY, LIVE, change, cli, json, keys, onlyOnCopy, q } from './db.mjs'
 import { putFunctions } from './functions.mjs'
 import { same } from './same.mjs'
+import { takeSwitches } from './switches.mjs'
 
 const here = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const [cmd = 'status', ...args] = process.argv.slice(2)
@@ -77,6 +78,7 @@ const RUN = {
   async portal() { const k = await keys(); const r = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-copy', '--logLevel', 'warn'], { shell: true, stdio: 'inherit', env: { ...process.env, VITE_SUPABASE_URL: k.url, VITE_SUPABASE_ANON_KEY: k.anon } }); if (r.status) throw new Error('The build failed'); console.log('Built in dist-copy. To look at it: npx vite preview --outDir dist-copy --port 4199') },
   async caught() { if (args[0] === 'clear') { await change('delete from copy.caught'); return console.log('Cleared.') } const l = await change(`select to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI:SS AM') t, kind, sent_by, to_whom, left(said, 200) said from copy.caught order by id desc limit ${Number(args[0]) || 20}`); console.log(l.length ? l.map(r => `${r.t}  ${r.kind} from ${r.sent_by}${r.to_whom ? ` to ${r.to_whom}` : ''}: ${(r.said || '').replace(/\s+/g, ' ')}`).join('\n') : 'Nothing caught.') },
   madeup, corners,   // corners: put our own helpers on the copy again after changing them
+  async switches() { await takeSwitches(await shapeOf(COPY)) },   // take live's switches again without a full reset
   async look() { const { look } = await import('./look.mjs'); if (await look(args[0], args.slice(1).filter(a => a !== '--phone'), { phone: args.includes('--phone') })) process.exitCode = 1 },
   async load() { const k = await keys(); onlyOnCopy('Load test', k.url, k.service); await (await import('./load.mjs')).load() },
   async reset() {
@@ -88,7 +90,7 @@ const RUN = {
     }
     const { fill, settings } = await import('./people.mjs'), rows = settings()
     const up = build({ say: lap }), up2 = up.then(stuck => { if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`) }).then(corners)
-    await Promise.all([up2.then(() => fill({ rows, say: lap })).then(madeup), up2.then(() => cli(['config', 'push', `--remote=${COPY}`, '--yes', '--workdir', 'scripts/copy'])), putFunctions({ from: 'live', ready: up2, say: lap })])
+    await Promise.all([up2.then(() => fill({ rows, say: lap })).then(async () => takeSwitches(await shapeOf(COPY), { say: lap })).then(madeup), up2.then(() => cli(['config', 'push', `--remote=${COPY}`, '--yes', '--workdir', 'scripts/copy'])), putFunctions({ from: 'live', ready: up2, say: lap })])
     console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same()
   },
 }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { COPY, LIVE, change, cli, json, read } from './db.mjs'
 import { deployed } from './functions.mjs'
 import { jobsOf } from './build.mjs'
+import { switchesOf } from './switches.mjs'
 
 const SHAPE = readFileSync(new URL('./shape.sql', import.meta.url), 'utf8')
 // Functions come back as a fingerprint of their words without comments and spacing; everything else in full, because the same rule can be
@@ -40,11 +41,12 @@ export async function same() {
   const [live, copy, jl, jc, fl, fc, conf, kept] = await Promise.all([ask(LIVE), ask(COPY), jobsOf(LIVE), jobsOf(COPY), deployed(LIVE), deployed(COPY), cli(['config', 'diff', `--remote=${LIVE}`, '--workdir', 'scripts/copy', '--output-format', 'json']),
     change(`select file, who, to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI AM') t from copy.tried where kept order by id`)])
   const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` }), fn = f => ({ kind: 'server function', name: f.name, def: String(f.open) })
-  let out = [...compare(live, copy), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.map(fn))]
+  const [sl, sc] = await Promise.all([switchesOf(LIVE, live), switchesOf(COPY, copy)])
+  let out = [...compare(live, copy), ...compare(sl, sc), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.map(fn))]
   for (const f of fl) { const c = fc.find(x => x.name === f.name); if (c && f.at > c.at) out.push(`live has a newer one: server function ${f.name}`) }
   for (const c of json(conf).changes) if (!MEANT.test(c.path.join('.'))) out.push(`different: sign-in setting ${c.path.join('.')} (live ${JSON.stringify(c.remote)}, copy ${JSON.stringify(c.local)})`)
   out = shorter(out)
-  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer and sign-in setting.` }
+  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer, switch and sign-in setting.` }
   return { count: out.length, text: `The copy and live differ in ${out.length} places:\n${out.slice(0, 40).map(x => `   ${x}`).join('\n')}${out.length > 40 ? `\n   and ${out.length - 40} more` : ''}${kept.length ? `\nPut on the copy and left there: ${kept.map(k => `${k.file} (${k.who}, ${k.t})`).join(', ')}` : ''}\nIf nobody is testing those on the copy right now, \`npm run copy -- reset\` makes it match again.` }
 }
 

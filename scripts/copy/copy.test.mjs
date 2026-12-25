@@ -7,6 +7,7 @@ import { COPY, LIVE, onlyOnCopy, refOf, sql } from './db.mjs'
 import { column, statements } from './ddl.mjs'
 import { compare, flat, shorter } from './same.mjs'
 import { madeUp } from './people.mjs'
+import { wanted } from './switches.mjs'
 
 const jwt = ref => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ iss: 'supabase', ref, role: 'service_role' })).toString('base64url')}.x`
 const url = ref => `https://${ref}.supabase.co`
@@ -65,4 +66,9 @@ test('live\'s own address never gets onto the copy', () => {
 test('phone numbers and emails in settings become made-up ones that look the same', () => {
   const s = madeUp('{"a":"(800) 432-9876","b":"+18004329876","c":"800-432-9876","mail":"claims@realcarrier.com","id":"2026122512"}')
   assert.match(s, /\(800\) 555-01\d\d/); assert.match(s, /"\+180055501\d\d"/); assert.match(s, /800-555-01\d\d/); assert.match(s, /someone\d+@example\.com/)
+})
+test('only true/false and numbers are taken from live\'s settings, never words or a person\'s row', () => {
+  const c = (name, def) => ({ kind: 'column', name, def: `001 ${def}` })
+  const w = wanted([c('app_settings.id', 'integer not null'), c('app_settings.open', 'boolean default false not null'), c('app_settings.cap', 'numeric(12,2)'), c('app_settings.link', 'text'), c('app_settings.more', 'jsonb'), c('agent_lead_settings.agent_id', 'uuid not null'), c('agent_lead_settings.active', 'boolean'), c('save_teams.team_id', 'uuid not null'), c('save_teams.is_on', 'boolean'), { kind: 'constraint', name: 'save_teams.save_teams_pkey', def: 'PRIMARY KEY (team_id)' }, c('leads.is_sample', 'boolean')])
+  assert.deepEqual(w, [{ t: 'app_settings', cols: ['open', 'cap'], who: null }, { t: 'save_teams', cols: ['is_on'], who: 'team_id' }])
 })
