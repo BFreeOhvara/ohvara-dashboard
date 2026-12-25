@@ -1,5 +1,6 @@
 /* P1245 — agents update themselves (Own1245.jsx). Tokens only (DESIGN.md). */
 .ow-tile, .fx-tile.ow-tile { display: flex; flex-direction: row; align-items: flex-start; gap: 14px; padding: 18px 20px; }
+.fx-tile.ow-tile { margin-bottom: 14px; }
 .ow-tile > .tp-grow { min-width: 0; }
 .ow-tile.is-phone { padding: 16px; margin-bottom: 14px; }
 .ow-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: var(--sh-sky); background: color-mix(in srgb, var(--sh-f-sky) 26%, transparent); }
@@ -34,9 +35,5 @@
 .r46 .ow-answers, .r46-one .ow-answers { margin-top: 0; width: 100%; } .r46-one .ow-btn { border-radius: 999px; --f: white; --g: 14%; --b: 34%; color: var(--ov-hi); } .r46-one .ow-btn.is-save, .r46-one .ow-two:first-child .ow-btn:first-child { background: white; color: var(--sh-fi-sky); border-color: transparent; } .r46-one .ow-more { color: var(--ov-hi); }
 @media (min-width: 1000px) {
   .ow-tile .ow-q { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 28px; } .ow-tile .ow-answers { grid-area: 1 / 2 / span 2; flex-flow: row wrap; align-items: center; justify-content: flex-end; max-width: 560px; margin-top: 0; } .ow-tile .ow-form { width: auto; } .ow-tile .ow-form > :first-child { min-width: 220px; } .ow-tile .ow-links { grid-column: 1; margin-top: 2px; }
-  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .ow-tile) { grid-template-areas: "step step" "hero needs" "pair mix" "week week"; grid-template-rows: auto max(480px, calc(100vh - 400px)) auto auto; }
-  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .ow-tile):has(> .an42) { grid-template-areas: "step step" "news news" "hero needs" "pair mix" "week week"; grid-template-rows: auto auto max(480px, calc(100vh - 400px)) auto auto; }
-  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .ow-tile { grid-area: step; }
 }
-@media (max-width: 999px) { .fx-ovl > .ow-tile { grid-column: 1 / -1; } }
 @media (max-width: 767px) { .ow-form .tp-input { font-size: 16px; } .ow-two { width: 100%; } .ow-two .ow-btn { flex: 1 1 130px; } .ow-says { flex-direction: column; align-items: stretch; } }

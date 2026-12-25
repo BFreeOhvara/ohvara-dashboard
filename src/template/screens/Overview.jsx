@@ -209,9 +209,8 @@ export default function Overview() {
   const view = cmp.mode === 'dialer' ? 'dialer' : cmp.mode === 'both' ? pick : 'fresh'
 
   return (
+    <>{/* P1245: one question or one next step, above the grid (every spot in it is named); gone when there's nothing to do */}<NextStep />
     <div className="tp-page fx-page fx-ovl">
-      {/* P1245: one question or one next step, on top; gone when there's nothing to do */}
-      <NextStep />
       {/* P1242: the team's announcement, one card on top until it's read or ends */}
       <SavingLine />{/* P1240 */}
       <TeamNews />
@@ -316,6 +315,6 @@ export default function Overview() {
       </Tile>
       <CallDrawer open={call} onClose={() => setCall(null)} />
       <PastNews />
-    </div>
+    </div></>
   )
 }
