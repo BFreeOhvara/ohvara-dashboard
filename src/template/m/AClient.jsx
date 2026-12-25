@@ -16,6 +16,7 @@ import { threadIdFor, sendLocal } from './threadStore'
 import { NoteIcon } from './ANotes'
 import { last4, clientNow, clientSince, clientTimeline, leadOfClient } from './appModel'
 import { paths } from '../paths'
+import { OldForClient } from '../OldPolicy1250'
 import './p1002.css'
 
 // P972 — one client, as its own screen (it used to be a sheet). A coloured hero with where they stand (Protected /
@@ -109,6 +110,8 @@ export function AClient({ id }) {
           <div className="ma-two"><button type="button" className="ma-btn is-solid ma-press" onClick={() => answer([c], due.draft)}><Check size={17} aria-hidden="true" />Yes, still on</button><button type="button" className="ma-btn is-soft ma-press" onClick={() => answer([c], due.draft, [c.id])}>No</button></div>
         </div>
       )}
+
+      <OldForClient id={c.id} className="is-app" />
 
       <p className="ma-cap is-out">What our team is doing</p>
       <div className={`ma-doing is-${tone} ma-rise`} style={rise(2)}>

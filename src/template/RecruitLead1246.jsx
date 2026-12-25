@@ -7,6 +7,7 @@ import { Select } from './Select'
 import { dayDate } from '../lib/tracker1223.js'
 import { firstName, pathView } from '../lib/path1234.js'
 import { missingFor, notInYet, planRules, quietDays } from '../lib/plan1246.js'
+import { BeforeCard, GroupMessage, NewFile } from './RecruitParts1246'
 import { paths } from './paths'
 import './recruit1246.css'
 
@@ -57,7 +58,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
         <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.label}` : ''}</small></p></div>
       {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t opened their portal yet</b><p>{l.mailed === false ? unsent : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Email it again, or ask them to look in Promotions and spam.`}</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
       {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>{l?.reminders === false ? `${f} turned emails off, so call or text.` : `We email ${f} at 7 PM on a day with no check-in.`}</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={nudge} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
-      {!l ? (email == null && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
+      {!l ? (email == null && !['none', 'unsent'].includes(p.own?.how) && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
         : open && missing.length > 0 && <Link className={`${isQuiet ? 'r46-soft' : 'tp-primary fx-accent'} is-wide`} to={open} data-open-portal><Eye size={17} aria-hidden="true" />Open {f}’s portal</Link>}
       {missing.length === 0 ? <div className="l46-card is-ready" data-ready><b>{f} is ready</b><p>All 7 steps are done and you cleared {f} for calls.</p>{api.agent && <button type="button" className="tp-primary fx-accent is-wide" onClick={() => setMake(true)} data-make>Make {f} an agent<ArrowRight size={17} aria-hidden="true" /></button>}</div>
         : missing.length <= 6 && <div className="l46-card" data-missing={missing.length}><b>{many(missing.length, 'thing')} left before {f} is an agent</b><ul>{missing.map(m => <li key={m.key}><span>{m.key === 'upline' ? `Clear ${f} for calls` : m.label}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul></div>}
@@ -70,7 +71,10 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
       {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
       <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
         onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tap Email it again.`); return true }} />
+      {missing.every(m => m.key === 'upline') && <GroupMessage key={p.states?.join()} p={p} />}
+      <BeforeCard b={p.before} first={f} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
+      {api.addFile && <NewFile busy={busy} onAdd={(kind, file) => run(() => api.addFile(p.id, kind, file), `Added to ${f}’s files`)} />}
     </section>
   )
 }

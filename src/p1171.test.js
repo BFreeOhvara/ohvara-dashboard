@@ -111,7 +111,7 @@ test('admin and VA indexes: their own pages and tabs, nobody else\'s', () => {
 
 test('the palette runs actions after it closes, and pages follow ?tab= / ?open= / ?period=', () => {
   const p = read('./template/Palette.jsx')
-  assert.match(p, /if \(run\) \{ onClose\(run\); return \}/)
+  assert.match(p, /if \(run\) \{ onClose\(\(\) => run\(r\)\); return \}/)
   assert.match(p, /if \(r\.find\) jumpTo\(r\.find, r\.to\)/)
   assert.match(read('./template/TemplateFrame.jsx'), /<AgentFind onClose=\{close\} theme=\{theme\} acts=\{findActs\} \/>/)
   assert.match(read('./adminshell/AdminFrame.jsx'), /<AdminFind onClose=\{close\} acts=\{findActs\}/)

@@ -2,19 +2,21 @@
 // index as the desktop search (findIndex.js agentIndex, phone build), the same matcher (lib/finder.js), and for Team
 // Leaders and agency owners the team's numbers. Empty: suggestions and recent searches.
 import { useState } from 'react'
-import { Zap, LayoutGrid, TrendingUp, Sparkles, History, ChevronRight } from 'lucide-react'
+import { Zap, LayoutGrid, TrendingUp, Sparkles, History, ChevronRight, CircleHelp } from 'lucide-react'
 import { rank, addRecent } from '../../lib/finder.js'
 import { useCallSheets } from '../useCallSheet1241'
 import { suggestions } from '../findIndex.js'
 import { useAgentIndex } from '../useAgentFind'
+import { useHelpOn } from '../useHelp1255'
 import { TeamNumbers } from '../AgentFind'
 import { useTeamTab } from '../useTeamPage'
 import { useTheme } from '../../hooks/useTheme'
 import { useAccount } from '../kit'
+import { paths } from '../paths'
 import { useApp } from './AppKit'
 import '../find1171.css'
 
-const ICON = { answer: TrendingUp, action: Zap, page: LayoutGrid }
+const ICON = { answer: TrendingUp, action: Zap, page: LayoutGrid, help: CircleHelp }
 const readRecent = key => { try { const v = JSON.parse(window.localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : [] } catch { return [] } }
 
 function List({ q, setQ, answers }) {
@@ -27,20 +29,21 @@ function List({ q, setQ, answers }) {
   // What a row does on the phone: the phone's own screens for Import and Help, the theme, sign out; else its address.
   const sheets = useCallSheets()
   const acts = {
-    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), sheets: () => sheets.store.list() } : null),
+    ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     import: () => app.openSub('import'),
-    help: () => app.openSub('help'),
+    help: e => app.openSub('help', e?.ask ? { ask: e.ask } : {}),
+    ...(useHelpOn() ? { book: () => app.open(`${paths.calendar()}?book=1`) } : null), // P1255: it was missing from the phone's search
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     ...(account?.signOut ? { signout: () => account.signOut() } : null),
   }
   const runOf = e => acts[e.phoneAct || e.act]
   const all = [...answers, ...index].filter(e => !e.act || runOf(e) || e.to)
   const n = q.trim()
-  const rows = n ? rank(all, n).slice(0, 6) : suggestions(all)
+  const rows = n ? rank(all, n).slice(0, 7) : suggestions(all)
   const choose = e => {
     if (n) { const next = addRecent(recent, n); setRecent(next); try { window.localStorage.setItem(key, JSON.stringify(next)) } catch { /* private window */ } }
     const run = runOf(e)
-    if (run) run()
+    if (run) run(e)
     else if (e.to) app.open(e.to)
   }
   return (

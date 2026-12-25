@@ -26,8 +26,8 @@ async function call(db, body) {
 // "/path#<64 letters>" opens the portal; "/path#stop-<code>" is the small link at the bottom of every email.
 export function readLink(hash) {
   const h = String(hash || '').trim().toLowerCase()
-  const stop = /^#?stop-([0-9a-f-]{36})$/.exec(h), t = /^#?([0-9a-f]{64})(?:\.[a-z]+)?$/.exec(h)
-  return stop ? { stop: stop[1] } : t ? { t: t[1] } : null
+  const stop = /^#?stop-([0-9a-f-]{36})$/.exec(h), t = /^#?([0-9a-f]{64})(?:\.([a-z_]+))?$/.exec(h)
+  return stop ? { stop: stop[1] } : t ? { t: t[1], ...(t[2] && t[2] !== 'stop' ? { pick: t[2] } : null) } : null // P1245: pick = the answer they tapped in the email
 }
 export const linkApi = db => ({
   look: t => call(db, { action: 'look', t }),
@@ -44,18 +44,21 @@ export const linkApi = db => ({
 })
 
 const MAX = 10 * 1024 * 1024
+export async function sendFile(db, put, body, file, done) {
+  if (file.size > MAX) throw fail('That file is over 10 MB. Try a smaller photo.')
+  const up = await call(db, { ...body, name: file.name, type: file.type })
+  let ok = false
+  try { ok = (await put(up.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })).ok } catch { /* said below */ }
+  if (!ok) throw fail('That file didn’t upload. Try again.')
+  return call(db, { action: done, id: up.id })
+}
+const leadFile = (db, put, id, kind, file) => sendFile(db, put, { action: 'lead_file_new', id, kind }, file, 'lead_file_done')
 export const myPortal = (db, { put = (...a) => fetch(...a) } = {}) => ({
   home: () => rpc(db, 'recruit_home', { p_tz: zone() }),
   save: change => rpc(db, 'recruit_save', { p_change: change, p_tz: zone() }),
-  async addFile(kind, file) {
-    if (file.size > MAX) throw fail('That file is over 10 MB. Try a smaller photo.')
-    const up = await call(db, { action: 'file_new', kind, name: file.name, type: file.type })
-    let ok = false
-    try { ok = (await put(up.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })).ok } catch { /* said below */ }
-    if (!ok) throw fail('That file didn’t upload. Try again.')
-    return call(db, { action: 'file_done', id: up.id })
-  },
+  addFile: (kind, file) => sendFile(db, put, { action: 'file_new', kind }, file, 'file_done'),
   openFile: id => call(db, { action: 'file', id }).then(d => d.url),
+  deleteMe: confirm => call(db, { action: 'delete', confirm }),
   password: async next => { const { error } = await db.auth.updateUser({ password: next }); if (error) throw fail(error.message) },
 })
 
@@ -63,23 +66,24 @@ export const myPortal = (db, { put = (...a) => fetch(...a) } = {}) => ({
 export const myOldPath = db => ({ home: () => rpc(db, 'recruit_back'), openFile: id => call(db, { action: 'back_file', id }).then(d => d.url) })
 
 const LEADERS = new Set(PATH.filter(i => i.who === 'leader').flatMap(i => [i.key, i.tk]).filter(Boolean))
-export const theirPortal = (db, id) => ({
+export const theirPortal = (db, id, { put = (...a) => fetch(...a) } = {}) => ({
   home: () => rpc(db, 'recruit_open', { p_id: id }),
   async save(change) {
     if (!LEADERS.has(change.done)) return rpc(db, 'recruit_fill', { p_id: id, p_change: change })
     await rpc(db, 'team_tracker_change', { p_id: id, p_change: { done: change.done } })
     return rpc(db, 'recruit_open', { p_id: id })
   },
-  addFile: null, // files are theirs to add
+  addFile: async (kind, file) => { await leadFile(db, put, id, kind, file); return rpc(db, 'recruit_open', { p_id: id }) }, // it says who added it
   openFile: file => call(db, { action: 'leader_file', id: file }).then(d => d.url),
 })
 
-export const portalApi = db => ({
+export const portalApi = (db, { put = (...a) => fetch(...a) } = {}) => ({
   send: (id, email = null, { replace = false } = {}) => call(db, { action: 'send', id, email, replace }),
   copy: (id, email = null) => call(db, { action: 'copy', id, email }).then(d => d.link),
   nudge: id => call(db, { action: 'nudge', id }),
   pace: (id, pace) => rpc(db, 'recruit_pace', { p_id: id, p_fast: pace === 'fast' }),
   file: id => call(db, { action: 'leader_file', id }).then(d => d.url),
+  addFile: (id, kind, file) => leadFile(db, put, id, kind, file),
   ofApp: app => rpc(db, 'recruit_of_app', { p_app: app }),
   // What's missing, and what the Dialer costs when this leader pays for the team's. cents = the price they said yes to.
   agentLook: id => call(db, { action: 'agent_look', id }),

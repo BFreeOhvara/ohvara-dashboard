@@ -549,8 +549,8 @@ async function failingLine(db, text) {
   }
 }
 
-async function replay(db, available) {
-  const files = readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort()
+async function replay(db, available, { skip = () => false } = {}) {
+  const files = readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql') && !skip(f)).sort()
   const failures = []
   const rewrites = []
   const notes = []

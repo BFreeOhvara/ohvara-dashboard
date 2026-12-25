@@ -1,4 +1,5 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
+import { doorOn, sampleDoorFor, SAMPLE_DOOR } from './doorSample1237.js'
 import { RECRUITS46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
 import { mergeCarriers } from '../lib/trackerImport1223.js'
@@ -65,12 +66,12 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(3), by: 'Brayden' }, agent360: { at: back(3), by: 'Brayden' } },
+      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
         sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
-        imported_at: x.carriers ? back(3) : null, portal: !x.agent_id,
+        imported_at: x.carriers ? back(3) : null, portal: !x.agent_id, ...(doorOn() ? sampleDoorFor(id, step, x) : null),
       })).concat(marcus || []),
     }
   }
@@ -80,6 +81,9 @@ const put = patch => { store = { ...get(), ...patch }; subs.forEach(f => f()) }
 const meName = () => LEADERS[0].name
 
 export const SAMPLE_TRACKER = {
+  // P1237: ?eterna=on shows the Agents page with Eterna updating it
+  door: SAMPLE_DOOR,
+  async doorAsk(id) { await wait(); const x = get().door; if (x) put({ door: { ...x, asks: x.asks.filter(a => a.id !== id) } }) },
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file
   xcel: { changed: [{ name: 'Tasha Greene', how: 'Matched by email', from: 'Chapter 5', to: 'Chapter 6' }, { name: 'Owen Pratt', how: 'Matched by name', from: 'Chapter 8', to: 'Chapter 9' }], same: 2, lost: [{ name: 'J. Whitmore', email: 'jw.agent@example.com' }] },
   async load() {
@@ -118,6 +122,7 @@ export const SAMPLE_TRACKER = {
     async copy(id, email) { await wait(); if (email) await this.send(id, email); put({ people: get().people.map(p => (p.id === id && p.path_link ? { ...p, path_link: { ...p.path_link, copied: true } } : p)) }); return `https://saintimperialgroup.com/path#${'0'.repeat(64)}` },
     async nudge() { await wait(); return { sent: true } },
     async file() { throw new Error('Sample only') },
+    async addFile(id, kind) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, files: [{ id: `${kind}${Date.now()}`, kind, by: meName(), at: new Date().toISOString() }, ...(p.files || [])] } : p)) }) },
     async ofApp() { return 't9' },
     async pace(id, pace) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, pace } : p)) }) },
     // ?pays=1 previews a leader who pays for the team's Dialer; ?pays=other, one who doesn't

@@ -1,8 +1,9 @@
 // P922 door check: what can a stranger reach over the internet with only the
 // public key? Rerun after every big change:   node scripts/security/door-check.mjs
 //
-// Reads VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (the publishable key every
-// browser has) from .env.local / the environment. Sends only requests that a
+// P1259: it knocks on the test copy's doors, never live's. The copy has the same tables, rules
+// and functions (npm run copy -- same), and about 2,000 knocks is too many for live.
+// Sends only requests that a
 // correctly locked door refuses before doing anything: no sign-in, no real
 // secret, empty or junk bodies. Nothing is created, sent or charged when the
 // doors are locked. Prints one line per door and exits 1 if any door is open.
@@ -20,20 +21,12 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { keys, onlyOnCopy } from '../copy/db.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-function env(name) {
-  if (process.env[name]) return process.env[name]
-  for (const f of ['.env.local', '../ohvara-dashboard/.env.local']) {
-    const p = join(root, f)
-    if (!existsSync(p)) continue
-    const m = readFileSync(p, 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'))
-    if (m) return m[1].trim().replace(/^["']|["']$/g, '')
-  }
-  return null
-}
-const URL_ = env('VITE_SUPABASE_URL')
-const KEY = env('VITE_SUPABASE_ANON_KEY')
+const URL_ = process.env.VITE_SUPABASE_URL || keys().url
+if (process.env.VITE_SUPABASE_URL) onlyOnCopy('The door check', URL_)
+const KEY = keys().anon
 if (!URL_ || !KEY) { console.error('Need VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY'); process.exit(2) }
 if (!KEY.startsWith('sb_publishable_') && !/"role":"anon"/.test(Buffer.from(KEY.split('.')[1] ?? '', 'base64url').toString())) {
   console.error('Refusing: VITE_SUPABASE_ANON_KEY is not a publishable/anon key'); process.exit(2)

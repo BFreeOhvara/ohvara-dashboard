@@ -1,7 +1,8 @@
 import { logWords } from './recruit1210.js'
 import { withCfg, withPrefs } from './athena1224.js'
 import { withPaths } from './path1234.js'
-import { portalApi } from './recruitApi1246.js'
+import { portalApi, sendFile } from './recruitApi1246.js'
+import { withOwn } from './own1245.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
 // client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
 // Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
@@ -69,11 +70,30 @@ const athenaApi = db => ({
   },
 })
 
+// P1245: an agent's own next step (migration 390). A file goes up the way a recruit's does.
+const stepApi = db => ({
+  home: () => rpc(db, 'my_next_step'),
+  answer: (key, pick) => rpc(db, 'my_next_answer', { p_key: key, p_pick: pick }),
+  undo: key => rpc(db, 'my_next_undo', { p_key: key }),
+  addFile: (kind, file) => sendFile(db, (...a) => fetch(...a), { action: 'next_file_new', kind }, file, 'next_file_done'),
+})
+
 export const teamApi = db => ({
+  step: stepApi(db),
   athena: athenaApi(db), asks: asksApi(db),
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
   mine: () => rpc(db, 'my_team'),
+  // P1240: policies that need saving (migration 388). An agent's own list; a leader's team, and who tries next.
+  saving: {
+    mine: () => rpc(db, 'save_mine'),
+    act: (id, act) => rpc(db, 'save_act', { p_id: id, p_act: act }),
+    answer: (id, take) => rpc(db, 'save_offer_answer', { p_id: id, p_take: take === true }),
+    team: () => rpc(db, 'save_team'),
+    takers: (id, st = null) => rpc(db, 'save_takers', { p_id: id, p_state: st }),
+    choose: (id, what, to = null) => rpc(db, 'save_choose', { p_id: id, p_what: what, p_to: to }),
+    days: (pending, leader, decide) => rpc(db, 'save_days_set', { p_pending: pending, p_leader: leader, p_decide: decide }),
+  },
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
   decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
@@ -91,6 +111,7 @@ export const teamApi = db => ({
   page: () => rpc(db, 'team_page'),
   invites: () => rpc(db, 'team_invites'),
   // P1183: the members' read-only view of their own team (any agent on a team; migration 339).
+  myCalls: () => rpc(db, 'my_eterna_calls'), // P1237: an agent's own inbound calls, from Eterna
   memberPage: () => rpc(db, 'team_member_page'),
   // P1188: leaders delete a wrong WhatsApp win, and link a WhatsApp number to an agent by hand (null = unlink) (migration 342).
   winDelete: id => rpc(db, 'team_win_delete', { p_win: id }),
@@ -119,7 +140,7 @@ export const teamApi = db => ({
   tracker: {
     load: async () => {
       const d = await rpc(db, 'team_tracker')
-      return withPaths({ ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) })
+      return withOwn(withPaths({ ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) }))
     },
     change: (id, c) => rpc(db, 'team_tracker_change', { p_id: id, p_change: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'handler_name')) }),
     add: ({ name, phone, step }) => rpc(db, 'team_tracker_add', { p_name: name, p_phone: phone || null, p_step: step }),
@@ -130,10 +151,24 @@ export const teamApi = db => ({
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
     linkCall: (id, cancel) => rpc(db, 'leader_link_call', { p_call: id, p_cancel: cancel === true }),
     rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
+    // P1245: agents update themselves (migration 390). Only where it's on: d.own.
+    own: { nudge: id => rpc(db, 'team_own_nudge', { p_id: id }), confirm: (id, key) => rpc(db, 'team_own_confirm', { p_id: id, p_key: key }), rules: r => rpc(db, 'team_own_rules', { p: r }) },
     // P1246: the recruit portal (migration 378, recruit-path). Shown only where the team has it on.
     portal: portalApi(db),
     path: {
       rules: r => rpc(db, 'team_path_rules', { p: r }),
+    },
+    // P1237: Eterna updates (migration 382, eterna-door). Admins only; doorAsk is a leader's answer to "Is that one of yours?"
+    doorAsk: (id, person) => rpc(db, 'door_ask_answer', { p_ask: id, p_person: person }),
+    door: {
+      home: () => rpc(db, 'door_admin'),
+      set: (team, on) => rpc(db, 'door_set', { p_team: team, p_on: on === true }),
+      saving: (team, on) => rpc(db, 'save_set', { p_team: team, p_on: on === true }), // P1240
+      keyNew: team => rpc(db, 'door_key_new', { p_team: team }),
+      hook: (team, url, key) => rpc(db, 'door_hook_set', { p_team: team, p_url: url, p_key: key }),
+      answer: (id, save) => rpc(db, 'door_run_answer', { p_run: id, p_save: save === true }),
+      undo: id => rpc(db, 'door_run_undo', { p_run: id }),
+      refresh: team => invoke(db, 'eterna-door', { action: 'refresh', team }),
     },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),
   },

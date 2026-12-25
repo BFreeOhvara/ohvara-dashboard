@@ -225,9 +225,10 @@ test('one question open: answering it opens the next, the last one goes back to 
 })
 
 test('settings: the questions can’t be muted, the news can', () => {
-  for (const t of Object.values(NOTE)) { assert.ok(ROLE_TYPES.agent.includes(t)); assert.equal(TYPE_INFO[t][3], t !== NOTE.ask) }
+  for (const t of Object.values(NOTE)) { assert.ok(t === NOTE.day || ROLE_TYPES.agent.includes(t)); // P1245's own: only where agents update themselves
+    assert.equal(TYPE_INFO[t][3], t !== NOTE.ask) }
   assert.equal(sampleSettings('agent').find(r => r.type === NOTE.ask).bell, true)
-  const sql = readFileSync('supabase/migrations/366_p1233_tracker_notes.sql', 'utf8'); for (const t of Object.values(NOTE)) assert.ok(sql.includes(`'${t}'`))
+  const sql = readFileSync('supabase/migrations/366_p1233_tracker_notes.sql', 'utf8'); for (const t of Object.values(NOTE)) if (t !== NOTE.day) assert.ok(sql.includes(`'${t}'`)) // P1245's own: 390
 })
 
 // ── The server side, on the pretend database: answers from the bell never touch her chat ─────────────────────────────────

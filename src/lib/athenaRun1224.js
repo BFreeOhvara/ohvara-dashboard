@@ -5,6 +5,7 @@ import { buildRows, withRules, stepWord, statusOf } from './tracker1223.js'
 import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, answerOf, wrapUp, localParts, addDays, brief, needsConfirm, withCfg, withPrefs, firstOf, fullOf, RULE_WORDS, ruleShow, clock } from './athena1224.js'
 import { before, mentions, named, spellOut } from './athenaWho1224.js'
 import { TOOLS, runTool } from './athenaTools1224.js'
+import { quietWord } from './own1245.js'
 
 export const MODEL = 'claude-haiku-5-5'
 export const EFFORT = 'low'
@@ -67,8 +68,9 @@ Eterna data: ${eterna ? `as of ${String(eterna).slice(0, 10)}` : 'none yet'}
 Rules: ${Object.keys(RULE_WORDS).map(k => `${k} (${RULE_WORDS[k]}) = ${k === 'states' ? `${r.states.length} states` : plain(ruleShow(r[k]))}`).join('; ')}
 Steps, in order: Applied, Call booked, Studying, Exam booked, Passed, NPN + fingerprints, Contracting, Academy, Orientation + sign-off, Selling
 ${mix.length ? `Easy to mix up: ${mix.map(p => plain(fullOf(p))).join('; ')}. Always write these names in full, brackets included, every time.
+` : ''}${here.some(p => p.own) ? `Agents update themselves here: each one is asked about their own next step, one thing a day, and it shows on the list. So never ask the leader how someone is doing, and never ask them to check on someone or find out. A leader who already knows something can still just tell you, and you save it. "Who's gone quiet?" = the people marked GONE QUIET below: say who, what they were asked and since when. Nobody marked: "Nobody has gone quiet." The leader can tap Nudge, Call or Not in anymore on that person's page.
 ` : ''}People (${here.length}):
-${here.map(p => plain(brief(p, rules, now))).join('\n') || 'Nobody yet'}`
+${here.map(p => plain([brief(p, rules, now), quietWord(p)].filter(Boolean).join(' | '))).join('\n') || 'Nobody yet'}`
 }
 
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

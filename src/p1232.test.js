@@ -64,7 +64,7 @@ test('Let them in calls the offer', async () => {
 })
 
 test('two separate things: no one-tap request left, nobody named', () => {
-  for (const f of ['./template/teamJoin1180.jsx', './template/TeamCards1232.jsx', './template/Join1232.jsx', './template/Team1120.jsx', './template/helpFaq.js']) {
+  for (const f of ['./template/teamJoin1180.jsx', './template/TeamCards1232.jsx', './template/Join1232.jsx', './template/Team1120.jsx', './template/helpFaq.js', './template/helpOld1255.js']) {
     const s = read(f)
     assert.doesNotMatch(s, /Request to join/, f)
     assert.doesNotMatch(s.replace(/\/\/.*|\{\/\*[\s\S]*?\*\//g, ''), /Brayden|Jordan/, f)
