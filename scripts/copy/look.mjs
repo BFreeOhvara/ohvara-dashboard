@@ -13,6 +13,7 @@ const MARKS = new Set(['device_sign_in', 'presence_ping', 'mark_app_arrival', 'm
 const still = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
 export async function look(kind, pages, { phone = false, say = console.log } = {}) {
+  pages = pages.map(p => `/${p.replace(/^[A-Z]:\/Program Files\/Git/i, '').replace(/^\//, '')}`)   // Git Bash turns /agent into a Windows path
   if (!WHO[kind] || !pages.length || pages.length > MOST || pages.some(p => !/^\/[\w/#?=&.-]*$/.test(p))) throw new Error(`npm run copy -- look <${Object.keys(WHO).join('|')}> /page /page   (${MOST} pages at most, only the ones you changed)`)
   const file = readFileSync(process.env.LOOK_ENV || '../ohvara-dashboard/.env.local', 'utf8'), env = n => new RegExp(`^${n}=(.*)$`, 'm').exec(file)?.[1].trim().replace(/^["']|["']$/g, '')
   const url = `https://${LIVE}.supabase.co`, admin = createClient(url, env('SUPABASE_SERVICE_ROLE'), still)

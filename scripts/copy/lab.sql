@@ -1,6 +1,17 @@
 -- P1259: what `npm run copy -- practice` runs on. Lives in the copy's own corner; live never has it, so this can't be run there by mistake.
 -- The shape view (copy.shape) is made from shape.sql just before this file.
 
+-- The database can make web calls by itself. On the copy it may only call the copy's own functions; anything else is written in the caught list
+-- and dropped before the sender sees it.
+create or replace function copy.hold_request() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.url ~ '^https://vypxkgwhhhsfdyehubnm\.supabase\.co/' then return new; end if;
+  insert into copy.caught (kind, sent_by, to_whom, said, method, url) values ('web call', 'the database', substring(new.url from '^\w+://([^/]+)'), left(convert_from(coalesce(new.body, ''), 'UTF8'), 4000), new.method::text, split_part(new.url, '?', 1));
+  return null;
+end $$;
+drop trigger if exists hold_request on net.http_request_queue;
+create trigger hold_request before insert on net.http_request_queue for each row execute function copy.hold_request();
+
 -- how many rows each table has, and a fingerprint of what's in them
 create or replace function copy.rows_now() returns jsonb language plpgsql set search_path = '' as $$
 declare r record; j jsonb := '{}'; v text;
@@ -66,4 +77,4 @@ begin
   return jsonb_build_object('ms', ms, 'undo_ms', undo_ms, 'shape', copy.differ(s0, s1), 'rows', copy.differ(w0, w1), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a1)) x where not shaky @> jsonb_build_array(x)), 'asked', (select count(*) from jsonb_object_keys(a0)), 'shaky', jsonb_array_length(shaky),
     'undone', case when p_undo is null then null else jsonb_build_object('shape', copy.differ(s0, s2), 'rows', copy.differ(w0, w2), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a2)) x where not shaky @> jsonb_build_array(x))) end);
 end $$;
-revoke all on function copy.rows_now(), copy.answers(), copy.practice(text, text), copy.differ(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function copy.hold_request(), copy.rows_now(), copy.answers(), copy.practice(text, text), copy.differ(jsonb, jsonb) from public, anon, authenticated;
