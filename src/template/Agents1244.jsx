@@ -179,12 +179,14 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const r = p.leader ? null : p.row
   const lead = p.leader ? leaderWord(p.agent || { leader: true }, house) : null
   const step = !r ? (p.needsName ? 'WhatsApp number' : p.agent ? '' : 'WhatsApp only') : view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
-  const next = r?.next && !r.reason.includes(r.next.text) ? r.next.text : null
+  const know = r?.know && !p.guess && r.know.tone !== 'quiet' ? r.know.text : null // P1245: how we know, and when
+  const next = know || (r?.next && !r.reason.includes(r.next.text) ? r.next.text : null)
   const x = view === 'new' && r ? licensingOf(r, rules) : null
   const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
   const close = p.row?.stats?.close
   const tag = p.same.length ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : null
-  const reason = p.guess && r ? 'Nobody has confirmed their step' : p.reason
+  const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says ${r.says[0].word}` : null
+  const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
   const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
@@ -259,7 +261,7 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
         close()
       }} />
       <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
-      <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} onSave={async (p, w) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w) }, 'Rules saved')) close() }} />
+      <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} own={!!d.own && !!tr.api?.own} onSave={async (p, w, o) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w); if (o) await tr.api.own.rules(o) }, 'Rules saved')) close() }} />
       {admin && <TrackerImport open={sheet === 'file'} people={d.people} leaders={d.leaders} busy={busy} onClose={close} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
       {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={tr.rows.filter(r => !r.leader && viewOf(r) === 'new')} plan={tr.api.xcel} onClose={close} />}
     </>}

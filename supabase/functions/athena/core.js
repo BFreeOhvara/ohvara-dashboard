@@ -10,6 +10,7 @@ import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
+import { trackerOwn } from '../_shared/own1245.js'
 import { notForAthena } from '../_shared/callSheetGuard1241.js'
 
 export async function handle(body, ctx) {
@@ -101,7 +102,7 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
   const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
   // A leader's own team's ideas, or null: not on for them. Never in the way of everything else she does.
-  const [T, ideas] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker') : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null])
+  const [T, ideas] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker').then(t => trackerOwn(t, now)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null])
   f.ideas = !!ideas
   const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)

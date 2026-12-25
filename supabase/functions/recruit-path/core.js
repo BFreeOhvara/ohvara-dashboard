@@ -29,12 +29,13 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 // Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
 export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null }) {
   const [subject, words] = MAILS[kind](me, rules)
-  const lines = words.includes(LINK) ? words : [...words, LINK]
+  const lines = words.includes(LINK) || words.some(l => l.id) ? words : [...words, LINK] // P1245: { id, label } = an answer, its own link
   const mail = kind !== 'agent', link = pageLink(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
-  const p = l => `<p style="margin:0 0 14px">${l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
+  const to_ = l => `${link}.${l.id}`
+  const p = l => `<p style="margin:0 0 14px">${l.id ? `<a href="${esc(to_(l))}">${esc(l.label)}</a>` : l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
     to, subject, from: mailFrom(by), reply, // a reply goes to that leader's own email
-    text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l === LINK ? link : l)), by, ...(mail ? [`Stop reminders: ${off}`] : [])].join('\n\n'),
+    text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l.id ? `${l.label}: ${to_(l)}` : l === LINK ? link : l)), by, ...(mail ? [`Stop reminders: ${off}`] : [])].join('\n\n'),
     html: `<!doctype html><html><body style="font:15px/1.5 Arial,Helvetica,sans-serif;color:#222222">${p(`Hi ${firstName(me.name)},`)}${lines.map(p).join('')}${p(by)}${mail ? `<p style="margin:24px 0 0;font-size:12px;color:#777777"><a href="${esc(off)}" style="color:#777777">Stop reminders</a></p>` : ''}</body></html>`,
     // not on the first one: that header is how mailing lists look, and it's from one person to one person
     headers: kind === 'page' || !mail ? {} : { 'List-Unsubscribe': `<${fn}?stop=${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -51,10 +52,10 @@ export function onWall(iso, tz) {
 const replyTo = (d, p_person, p_by = null) => d.admin('recruit_reply', { p_person, p_by }).catch(() => null)
 export function whichMail(row, now) {
   const at = v => (v ? onWall(v, row.tz) : v)
-  const me = forState({ ...row.me, opened_at: at(row.me.opened_at), course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
+  const me = forState({ ...row.me, ...(row.own?.ask ? { ask: row.own.ask, n: row.own.n } : null), opened_at: at(row.me.opened_at), course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
   const sent = Object.fromEntries(Object.entries({ ...row.mails, last: row.mail_at }).filter(([, v]) => v).map(([k, v]) => [k, at(v)]))
   const wall = new Date(at(now))
-  const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent })
+  const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent, own: row.own || null })
   return kind && { kind, key: mailKey(kind, me), me }
 }
 
@@ -68,7 +69,7 @@ export async function sweep(d, now = new Date()) {
       n.due++
       const token = await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
       const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) })).catch(() => false)
-      if (ok) n.sent++; else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
+      if (ok) { n.sent++; if (m.kind === 'ask') await d.admin('team_own_told', { p_person: row.person_id, p_key: m.me.ask.key }) } else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
     } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
   }
   return n
@@ -168,7 +169,7 @@ export async function handle(d, b, ip) {
     await d.admin(sent ? 'team_path_sent' : 'recruit_mail_failed', { p_person: m.person_id })
     return yes({ ok: true, sent, email: m.email })
   }
-  if (!['file_new', 'file_done', 'file', 'back_file', 'lead_file_new', 'lead_file_done', 'delete'].includes(action)) return no('Unknown action')
+  if (!['file_new', 'file_done', 'file', 'back_file', 'lead_file_new', 'lead_file_done', 'next_file_new', 'next_file_done', 'delete'].includes(action)) return no('Unknown action')
   const me = await d.user()
   if (!me) return no('Sign in again', 'sign_in_again', 401)
   if (await d.over('recruit-path-file', me.id, 120, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
@@ -181,6 +182,12 @@ export async function handle(d, b, ip) {
     // The sign-in itself. Their data is gone and they're signed out either way, so trouble here is logged, not shown; twice, because it frees their email.
     try { await d.account.remove(me.id) } catch { try { await d.account.remove(me.id) } catch (e) { d.log(`delete login: ${e?.message}`) } }
     return yes({ ok: true })
+  }
+  if (action === 'next_file_new') {   // P1245: an agent's receipt for the step they're on
+    const ext = TYPES[b.type]
+    if (!ext) return no('Use a photo or a PDF')
+    const f = await me.rpc('my_next_file_new', { p_kind: String(b.kind || ''), p_name: String(b.name || ''), p_ext: ext })
+    return yes({ id: f.id, ...(await d.upload(f.path)) })
   }
   if (action === 'lead_file_new') {
     const ext = TYPES[b.type]
@@ -197,6 +204,7 @@ export async function handle(d, b, ip) {
   }
   if (!UUID_RE.test(b.id || '')) return no('That file isn’t here')
   if (action === 'back_file') return yes({ url: await d.sign(await me.rpc('recruit_back_file', { p_id: b.id })) })   // an agent's own old files
+  if (action === 'next_file_done') { await me.rpc('my_next_file_done', { p_id: b.id }); return yes({ ok: true }) }
   if (action === 'lead_file_done') { await me.rpc('recruit_lead_file_done', { p_id: b.id }); return yes({ ok: true }) }
   if (action === 'file_done') return yes(await me.rpc('recruit_file_done', { p_id: b.id }))
   return yes({ url: await d.sign(await me.rpc('recruit_file', { p_id: b.id })) })

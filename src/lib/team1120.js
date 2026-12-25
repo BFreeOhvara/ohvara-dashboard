@@ -1,7 +1,8 @@
 import { logWords } from './recruit1210.js'
 import { withCfg, withPrefs } from './athena1224.js'
 import { withPaths } from './path1234.js'
-import { portalApi } from './recruitApi1246.js'
+import { portalApi, sendFile } from './recruitApi1246.js'
+import { withOwn } from './own1245.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
 // client), so node --test can fake it. Screens: template/Team1120.jsx (agent side), adminshell/screens/Teams1120.jsx.
 // Migration 298 holds the rules: who is on a team, team prices (billing_book_for overlays them), team calls.
@@ -69,7 +70,16 @@ const athenaApi = db => ({
   },
 })
 
+// P1245: an agent's own next step (migration 387). A file goes up the way a recruit's does.
+const stepApi = db => ({
+  home: () => rpc(db, 'my_next_step'),
+  answer: (key, pick) => rpc(db, 'my_next_answer', { p_key: key, p_pick: pick }),
+  undo: key => rpc(db, 'my_next_undo', { p_key: key }),
+  addFile: (kind, file) => sendFile(db, (...a) => fetch(...a), { action: 'next_file_new', kind }, file, 'next_file_done'),
+})
+
 export const teamApi = db => ({
+  step: stepApi(db),
   athena: athenaApi(db), asks: asksApi(db),
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
@@ -120,7 +130,7 @@ export const teamApi = db => ({
   tracker: {
     load: async () => {
       const d = await rpc(db, 'team_tracker')
-      return withPaths({ ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) })
+      return withOwn(withPaths({ ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) }))
     },
     change: (id, c) => rpc(db, 'team_tracker_change', { p_id: id, p_change: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'handler_name')) }),
     add: ({ name, phone, step }) => rpc(db, 'team_tracker_add', { p_name: name, p_phone: phone || null, p_step: step }),
@@ -131,6 +141,8 @@ export const teamApi = db => ({
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
     linkCall: (id, cancel) => rpc(db, 'leader_link_call', { p_call: id, p_cancel: cancel === true }),
     rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
+    // P1245: agents update themselves (migration 387). Only where it's on: d.own.
+    own: { nudge: id => rpc(db, 'team_own_nudge', { p_id: id }), confirm: (id, key) => rpc(db, 'team_own_confirm', { p_id: id, p_key: key }), rules: r => rpc(db, 'team_own_rules', { p: r }) },
     // P1246: the recruit portal (migration 378, recruit-path). Shown only where the team has it on.
     portal: portalApi(db),
     path: {

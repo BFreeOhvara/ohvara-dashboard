@@ -11,9 +11,9 @@ export const COURSE_LINK = 'https://www.xcelsolutions.com/customer/account/login
 export const filledBy = who => (who ? `${firstName(who)} filled this in` : '')
 
 // What both the preview and the real portal hand to every piece, worked out from one person's row.
-export function portalOf({ me: raw, rules, group = [], news = [] }, by = null) {
+export function portalOf({ me: raw, rules, group = [], news = [], own = null }, by = null) {
   const me = forState({ covered: [], ...raw, info: raw.info || {}, files: raw.files || [], dates: raw.dates || {}, done: raw.done || {} }), v = pathView(me, rules)
-  return { me, by, rules, course: rules?.path?.course_link || COURSE_LINK, t: todayOf(me, rules), where: v.step ? `Step ${v.step.n} of ${v.step.of} · ${v.step.label}` : 'All 7 steps', board: board([...group, me], me.id), news }
+  return { me, by, rules, course: rules?.path?.course_link || COURSE_LINK, t: todayOf(me, rules), where: v.step ? `Step ${v.step.n} of ${v.step.of} · ${v.step.label}` : 'All 7 steps', board: board([...group, me], me.id), news, own }
 }
 // Filled in: they can see it, or it's covered until its owner shares it.
 const has = (me, k) => !!me.info[k] || (me.covered || []).includes(k)

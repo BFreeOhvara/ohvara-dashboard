@@ -26,8 +26,8 @@ async function call(db, body) {
 // "/path#<64 letters>" opens the portal; "/path#stop-<code>" is the small link at the bottom of every email.
 export function readLink(hash) {
   const h = String(hash || '').trim().toLowerCase()
-  const stop = /^#?stop-([0-9a-f-]{36})$/.exec(h), t = /^#?([0-9a-f]{64})(?:\.[a-z]+)?$/.exec(h)
-  return stop ? { stop: stop[1] } : t ? { t: t[1] } : null
+  const stop = /^#?stop-([0-9a-f-]{36})$/.exec(h), t = /^#?([0-9a-f]{64})(?:\.([a-z_]+))?$/.exec(h)
+  return stop ? { stop: stop[1] } : t ? { t: t[1], ...(t[2] && t[2] !== 'stop' ? { pick: t[2] } : null) } : null // P1245: pick = the answer they tapped in the email
 }
 export const linkApi = db => ({
   look: t => call(db, { action: 'look', t }),
@@ -44,7 +44,7 @@ export const linkApi = db => ({
 })
 
 const MAX = 10 * 1024 * 1024
-async function sendFile(db, put, body, file, done) {
+export async function sendFile(db, put, body, file, done) {
   if (file.size > MAX) throw fail('That file is over 10 MB. Try a smaller photo.')
   const up = await call(db, { ...body, name: file.name, type: file.type })
   let ok = false

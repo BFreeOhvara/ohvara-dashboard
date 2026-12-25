@@ -18,6 +18,7 @@ import {
 import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
 import { useBellAsks } from './useBellAsks1233'
+import { useMyStep } from './useMyStep1245'
 import { useTrackerAsks } from './useTrackerAsks1233'
 import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
@@ -469,7 +470,7 @@ export default function TemplateFrame() {
   // P910: the Leads count = leads waiting on the agent (calls to mark, live calls pinned), in its grey circle.
   const needs = new Set([...needList.now.filter(n => n.kind === 'lead').map(n => n.ref), ...liveCalls(allLeads).map(l => l.id)]).size
   const asks = useTrackerAsks()
-  const bell = useBell('agent', asks.on).unread + asks.needs.length
+  const bell = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count
   // P1233: the daily alert opens the bell (?bell=1)
   const goTo = useNavigate()
   const byLink = new URLSearchParams(loc.search).get('bell') ? loc.key : null

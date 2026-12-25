@@ -21,6 +21,7 @@ import { targetOf } from '../../lib/deedstoneCall'
 import { AddLeadsCard } from '../Products955'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamNews, PastNews } from '../Announce1242'
+import { NextStep } from '../Own1245'
 import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
 import { ResultRibbon } from '../ResultRibbon'
@@ -180,6 +181,7 @@ export default function AHome() {
         <h1>{greeting(hour)}, {o.name}</h1>
       </div>
 
+      <NextStep phone />{/* P1245: one question or one next step */}
       <TeamNews phone />{/* P1242: the team's announcement until it's read or ends */}
 
       {next

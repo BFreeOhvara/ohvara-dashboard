@@ -15,6 +15,7 @@ import { settles } from '../lib/trackerNotes1233.js'
 import { PersonAsks } from './TrackerAsks1233'
 import { CourseSection } from './Chapters1234'
 import { TheirPortal } from './RecruitLead1246'
+import { PersonOwn } from './Own1245'
 import { Part } from './Part1234'
 import { EternaCalls } from './Eterna1237'
 import { dayList } from './days1244.js'
@@ -52,7 +53,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
   const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
   const tel = String(row?.phone || '').replace(/[^\d+]/g, '')
   const foot = !p || who.guess || (result && asks?.of(p.id).some(q => q.topic === 'exam')) ? null : result ? <>
-    <span className="t23-ask">Did {first} pass?</span>
+    <span className="t23-ask">{p.own ? 'Know how it went?' : `Did ${first} pass?`}</span>
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ result: 'passed' }, `${first} passed`)}>Passed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'failed' }, `${first} is back at Studying`)}>Failed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'no_show' }, `${first} is back at Studying`)}>Didn’t show</button>
@@ -65,7 +66,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
   const calls = part('calls', () => row?.calls && <EternaCalls c={row.calls} goal={rules.close_goal} at={d?.imports?.agent360?.door ? d.imports.agent360.at : null} />)
   const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
   const needs = part('what they need next', () => p && !portal && <section className="t23-sec" aria-labelledby="t23-needs">
-    {p.said === 'passed' && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
+    {p.said === 'passed' && !p.own && <p className="c34-line" data-said-passed><Chip tone="green">Says they passed</Chip> {first} told us on their own page. The license number confirms it.</p>}
     <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
     {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api?.path && d?.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
       <li key={i.key} data-need={i.key}>
@@ -100,6 +101,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
         {p && who.guess && <CheckStep p={p} first={first} busy={busy} change={change} />}
         {who.needsName && <WaName r={numbers[0]} act={act} busy={busy} need />}
         {p && !who.guess && <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>}
+        {part('how we know', () => p && p.own && !who.guess && api?.own && <PersonOwn key={`o${p.id}`} p={p} api={api} busy={busy} run={run} />)}
         {leader && <p className="t87-role" data-role={isOwnerRow(a) ? 'owner' : 'leader'}><Chip tone="blue">{leaderWord(a || { leader: true }, house)}</Chip> {isOwnerRow(a) ? (house ? 'Runs the team.' : 'Owns the agency.') : 'Can invite, see stats, remove people and make Team Leaders.'}</p>}
         {part('right now', () => a && <Live a={a} listen={listen} real={real} />)}
         {tel && <div className="t23-reach">

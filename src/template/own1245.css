@@ -1,0 +1,40 @@
+/* P1245 — agents update themselves (Own1245.jsx). Tokens only (DESIGN.md). */
+.ow-tile { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; }
+.ow-tile.is-phone { padding: 16px; margin-bottom: 14px; }
+.ow-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: var(--sh-sky); background: color-mix(in srgb, var(--sh-f-sky) 26%, transparent); }
+.ow-kick { display: block; font-size: 13px; font-weight: 600; color: var(--ov-mid); }
+.ow-q h2 { margin: 2px 0 0; font-size: 18px; font-weight: 650; line-height: 1.3; color: var(--ov-hi); }
+.ow-q p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--ov-mid); }
+.ow-answers { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.ow-two, .ow-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ow-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; border: 1px solid color-mix(in srgb, var(--f, var(--ov-hi)) var(--b, 24%), transparent); border-radius: 12px; background: color-mix(in srgb, var(--f, var(--ov-hi)) var(--g, 6%), transparent); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--ov-hi); text-decoration: none; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.ow-btn.is-good { --f: var(--sh-f-sage); --g: 24%; --b: 80%; } .ow-btn.is-bad { --f: var(--sh-f-coral); --g: 24%; --b: 80%; } .ow-btn.is-wait { --f: var(--sh-f-apricot); --g: 24%; --b: 80%; }
+.ow-btn:hover:not(:disabled) { --g: 14%; } .ow-btn:is(.is-good, .is-bad, .is-wait):hover:not(:disabled) { --g: 38%; }
+.ow-btn.is-on { border-color: var(--ov-hi); }
+.ow-btn.is-save { border-color: var(--ov-hi); background: var(--ov-hi); color: var(--bg-surface); }
+.ow-btn:disabled { opacity: .55; cursor: default; }
+.ow-more { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ov-mid); cursor: pointer; }
+.ow-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; } .ow-form > .tp-input { flex: 1 1 200px; min-width: 0; min-height: 44px; }
+.ow-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.ow-links :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ov-hi); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ow-saved { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 14.5px; color: var(--ov-hi); } .ow-saved > svg { flex: none; color: var(--sh-sage); } .ow-saved span { min-width: 0; }
+.ow-saved button { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ow-bell { margin-bottom: 18px; padding: 14px; border: 1px solid var(--ov-line); border-radius: 18px; background: color-mix(in srgb, var(--ov-hi) 5%, transparent); } .ow-bell .ow-q h2 { font-size: 16px; }
+.ow-quiet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.ow-quiet .nb-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--ov-hi); } .ow-quiet .nb-h span { font-size: 12px; font-weight: 600; color: var(--ov-mute); }
+.ow-quiet ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; } .ow-quiet li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; } .ow-quiet li + li { border-top: 1px solid var(--ov-line); }
+.ow-quiet small, .ow-person small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--ov-mid); }
+.ow-name { min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 650; color: var(--ov-hi); cursor: pointer; text-align: left; }
+.ow-acts .ow-btn { padding: 8px 12px; } .ow-sure { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--ov-hi); }
+.ow-person { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--ov-line); border-radius: 16px; background: color-mix(in srgb, var(--ov-hi) 4%, transparent); }
+.ow-person:is(.is-quiet, .is-none) { background: color-mix(in srgb, var(--sh-f-apricot) 14%, transparent); }
+.ow-person p { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ov-hi); } .ow-says { display: flex; align-items: center; gap: 12px; } .ow-says > span { flex: 1; min-width: 0; font-weight: 500; } .ow-says b { font-weight: 650; }
+.ow-wide { align-self: flex-start; }
+.r46 .ow-answers, .r46-one .ow-answers { margin-top: 0; width: 100%; } .r46-one .ow-btn { border-radius: 999px; --f: white; --g: 14%; --b: 34%; color: var(--ov-hi); } .r46-one .ow-btn.is-save, .r46-one .ow-two:first-child .ow-btn:first-child { background: white; color: var(--sh-fi-sky); border-color: transparent; } .r46-one .ow-more { color: var(--ov-hi); }
+@media (min-width: 1000px) {
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .ow-tile) { grid-template-areas: "step step" "hero needs" "pair mix" "week week"; grid-template-rows: auto max(480px, calc(100vh - 400px)) auto auto; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl:has(> .ow-tile):has(> .an42) { grid-template-areas: "step step" "news news" "hero needs" "pair mix" "week week"; grid-template-rows: auto auto max(480px, calc(100vh - 400px)) auto auto; }
+  .tp-app.is-overview:not(.fs):not(.adm) .fx-ovl > .ow-tile { grid-area: step; }
+}
+@media (max-width: 999px) { .fx-ovl > .ow-tile { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .ow-form .tp-input { font-size: 16px; } .ow-two { width: 100%; } .ow-two .ow-btn { flex: 1 1 130px; } .ow-says { flex-direction: column; align-items: stretch; } }

@@ -4,6 +4,7 @@ import { withRules } from '../_shared/tracker1223.js'
 import { withCfg, diffWords, luckText, stillOpen, saidWords, fullOf } from '../_shared/athena1224.js'
 import { named, leadName } from '../_shared/athenaWho1224.js'
 import { notePlan, noteAsk } from '../_shared/trackerNotes1233.js'
+import { leaderDay, ownPlan, tellWords, trackerOwn } from '../_shared/own1245.js'
 import { systemFor, contextFor, converse, nextAsks, askCard, askRow, answerPlan, tickPlan, second, micros, MODEL, TROUBLE } from '../_shared/athenaRun1224.js'
 
 // What the next check of "already asked?" sees: everything open on this leader's side.
@@ -16,7 +17,8 @@ export async function handle(body, { me, rpc, admin, call, log = () => {}, now =
   throw Object.assign(new Error('Unknown action'), { shown: true })
 }
 
-export function deskFor({ t, s, me, rpc, now, msg = null }) {
+export function deskFor({ t: t0, s, me, rpc, now, msg = null }) {
+  const t = trackerOwn(t0, now)   // P1245: who has gone quiet, so she can say
   const cfg = withCfg(s.cfg)
   return {
     people: named(t.people, t.leaders, cfg), rules: withRules(t.rules), cfg, leaders: t.leaders, me, owner: s.owner, now, tz: s.tz, text: '', history: s.history || [], asks: s.asks || [], cards: [], touched: new Set(),
@@ -178,11 +180,23 @@ export async function tick({ admin, log = () => {}, now = new Date(), calls = nu
   const n = { posts: 0, closed: 0, unconfirmed: 0, reminders: 0, failed: 0 }
   for (const t of await admin('team_ai_tick_data')) {
     try {
+      // P1245: agents update themselves. Nobody asks this team's leaders anything; they get one message a day.
+      let own = null
+      if (t.notes) try { own = await admin('team_own_data', { p_team: t.team_id }) } catch (e) { log('[team-ai] own', e?.raw || e?.message) }
+      if (own?.on) for (const [id, on] of Object.entries(own.told_on || {})) if (own.people?.[id]) own.people[id].told_on = on
       const plan = tickPlan(t, now)
       if (plan.close.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: plan.close, p_status: 'closed' }); n.closed += plan.close.length }
       if (plan.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: plan.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += plan.unconfirmed.length }
+      if (own?.on) for (const p of plan.posts) if (p.wrapped) delete p.notify   // the Sunday wrap-up waits in her chat: the day's one message is below
       for (const p of plan.posts) if (await admin('team_ai_post', { p: { team_id: t.team_id, ...p } })) n.posts++
-      if (t.notes) {   // P1233: the questions and the news, in the bell
+      if (own?.on) {
+        const mine = ownPlan(t, own, now)
+        if (mine.close.length) await admin('team_own_close', { p_team: t.team_id, p_list: mine.close })
+        for (const x of mine.send) {   // one person's trouble never stops the next one's
+          try { const w = tellWords(x.ask, x.n); if (await admin('team_own_send', { p_team: t.team_id, p_person: x.person_id, p_ask: x.ask, p_title: w.title, p_detail: w.detail })) n.asked = (n.asked || 0) + 1 } catch (e) { n.failed++; log('[team-ai] own send', e?.raw || e?.message) }
+        }
+        for (const p of leaderDay(t, own, now)) n.notes = (n.notes || 0) + (await admin('team_tracker_post', { p: { team_id: t.team_id, ...p } }) || 0)
+      } else if (t.notes) {   // P1233: the questions and the news, in the bell
         try { t.cfg = { ...t.cfg, first_ids: await admin('my_path_first', { p_team: t.team_id }) || [] } } catch { /* P1234 not there: the leaders are asked right away */ }
         const say = notePlan(t, plan.live, now)
         if (say.unconfirmed.length) { await admin('team_ai_ask_set', { p_team: t.team_id, p_keys: say.unconfirmed, p_status: 'unconfirmed' }); n.unconfirmed += say.unconfirmed.length }

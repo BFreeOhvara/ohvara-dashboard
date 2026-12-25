@@ -58,6 +58,7 @@ import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
 import '@fontsource/urbanist/800.css'
 import { usePresence } from '../../hooks/usePresence'
+import { useMyStep } from '../useMyStep1245'
 
 // P967 — the agent app on a phone (below 768 px, and the native app), rebuilt from Brayden's approved mockup
 // (media/app-mockup/agent-app-mockup.dc.html). Five tabs side by side you swipe between (Home · Leads · Calendar ·
@@ -150,7 +151,7 @@ function Frame() {
   const { serve } = useProducts()
   const needClients = serve && tabs.includes('clients') ? clients.filter(c => statusOf(c) === 'needs_attention').length : 0
   const asks = useTrackerAsks() // P1233: questions about a Team Leader's people count too
-  const unseen = useBell('agent', asks.on).unread + asks.needs.length
+  const unseen = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count
   // the daily alert opens the bell (?bell=1)
   useEffect(() => { if (new URLSearchParams(loc.search).get('bell')) navigate(`${loc.pathname}?s=notif`, { replace: true, state: loc.state }) }, [loc, navigate])
   const now = clockNow()
