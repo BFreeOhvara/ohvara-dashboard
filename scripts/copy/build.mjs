@@ -74,18 +74,19 @@ create or replace procedure copy.put_in() language plpgsql as $$ declare r recor
 end $$;`
 
 export const corner = () => change(CORNER)
-export function build({ say = console.log, shape = shapeOf(LIVE), jobs = jobsOf(LIVE) } = {}) {
+export async function build({ say = console.log } = {}) {
+  const [shape, jobs] = await Promise.all([shapeOf(LIVE), jobsOf(LIVE), change(CORNER + WORK).then(() => change('call copy.wipe()'))])
   say(`Read live's shape: ${shape.length} tables, columns, rules and functions. No rows of data.`)
-  change(CORNER + WORK); change('call copy.wipe()'); say('  Cleared the copy')
+  say('  Cleared the copy')
   const list = statements(shape)
   for (let i = 0, id = 0; i < list.length;) {
     const part = []; let size = 0
     while (i < list.length && size < 12e5) { const [phase, s] = list[i++]; part.push({ id: ++id, phase, sql: s }); size += s.length + 60 }
-    change(`insert into copy.todo (id, phase, sql) select x.id, x.phase, x.sql from jsonb_to_recordset(${q(JSON.stringify(part))}::jsonb) as x(id int, phase int, sql text)`)
+    await change(`insert into copy.todo (id, phase, sql) select x.id, x.phase, x.sql from jsonb_to_recordset(${q(JSON.stringify(part))}::jsonb) as x(id int, phase int, sql text)`)
   }
-  change('call copy.put_in()'); say('  Put the tables, rules and functions in')
+  await change('call copy.put_in()'); say('  Put the tables, rules and functions in')
   // every timer is here and switched off: they'd use up the month's free allowance, which live shares. A test runs the one it needs by hand.
-  const [{ stuck }] = change(`select cron.alter_job(cron.schedule(x.jobname, x.schedule, x.command), active => false) from jsonb_to_recordset(${q(JSON.stringify(jobs).replaceAll(LIVE, COPY))}::jsonb) as x(jobname text, schedule text, command text);
+  const [{ stuck }] = await change(`select cron.alter_job(cron.schedule(x.jobname, x.schedule, x.command), active => false) from jsonb_to_recordset(${q(JSON.stringify(jobs).replaceAll(LIVE, COPY))}::jsonb) as x(jobname text, schedule text, command text);
     -- the words live's timers and mail use to prove who they are: different ones here, made inside the copy and never seen
     select vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), n) from unnest(array['fulfillment_cron_secret', 'resend_inbound_secret']) n where not exists (select 1 from vault.secrets s where s.name = n);
     update copy.about set built_at = now(); notify pgrst, 'reload config'; notify pgrst, 'reload schema';

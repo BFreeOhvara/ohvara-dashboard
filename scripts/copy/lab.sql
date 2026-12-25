@@ -9,8 +9,7 @@ begin
   insert into copy.caught (kind, sent_by, to_whom, said, method, url) values ('web call', 'the database', substring(new.url from '^\w+://([^/]+)'), left(convert_from(coalesce(new.body, ''), 'UTF8'), 4000), new.method::text, split_part(new.url, '?', 1));
   return null;
 end $$;
-drop trigger if exists hold_request on net.http_request_queue;
-create trigger hold_request before insert on net.http_request_queue for each row execute function copy.hold_request();
+do $$ begin if not exists (select 1 from pg_trigger where tgname = 'hold_request') then create trigger hold_request before insert on net.http_request_queue for each row execute function copy.hold_request(); end if; end $$;   -- it can be added but not taken off: Supabase owns that table
 
 -- how many rows each table has, and a fingerprint of what's in them
 create or replace function copy.rows_now() returns jsonb language plpgsql set search_path = '' as $$
@@ -22,6 +21,11 @@ begin
   end loop;
   return j;
 end $$;
+
+-- a fingerprint of every table, column, rule and function; for a function, of its words without comments and spacing
+create or replace function copy.shape_now() returns jsonb language sql stable set search_path = public, extensions as $$
+  select jsonb_object_agg(kind || ' ' || name, md5(case kind when 'function' then regexp_replace(regexp_replace(def, '--[^\n]*', '', 'g'), '\s+', '', 'g') else def end)) from copy.shape
+$$;
 
 -- Every kind of person opens everything they can open without being asked for anything more: each table, and each read-only call. What they
 -- got is kept as a fingerprint, or as the refusal. This replaces "check every account before and after" on live.
@@ -62,13 +66,13 @@ create or replace function copy.practice(p_sql text, p_undo text) returns jsonb 
 declare s0 jsonb; s1 jsonb; s2 jsonb; w0 jsonb; w1 jsonb; w2 jsonb; a0 jsonb; a1 jsonb; a2 jsonb; shaky jsonb; t timestamptz; ms int; undo_ms int; at text := 'looking before'; m text; c text;
 begin
   begin
-    s0 := (select jsonb_object_agg(kind || ' ' || name, md5(def)) from copy.shape); w0 := copy.rows_now(); a0 := copy.answers();
+    s0 := copy.shape_now(); w0 := copy.rows_now(); a0 := copy.answers();
     shaky := copy.differ(a0, copy.answers());   -- answers that change by themselves (they hold a clock or a random word) prove nothing
     at := 'putting it in'; t := clock_timestamp(); execute p_sql; set constraints all immediate; ms := extract(milliseconds from clock_timestamp() - t)::int + 60000 * extract(minute from clock_timestamp() - t)::int;
-    at := 'looking after'; s1 := (select jsonb_object_agg(kind || ' ' || name, md5(def)) from copy.shape); w1 := copy.rows_now(); a1 := copy.answers();
+    at := 'looking after'; s1 := copy.shape_now(); w1 := copy.rows_now(); a1 := copy.answers();
     if p_undo is not null then
       at := 'taking it out'; t := clock_timestamp(); execute p_undo; set constraints all immediate; undo_ms := extract(milliseconds from clock_timestamp() - t)::int;
-      at := 'looking after the undo'; s2 := (select jsonb_object_agg(kind || ' ' || name, md5(def)) from copy.shape); w2 := copy.rows_now(); a2 := copy.answers();
+      at := 'looking after the undo'; s2 := copy.shape_now(); w2 := copy.rows_now(); a2 := copy.answers();
     end if;
     raise exception using errcode = 'CP001', message = 'back to how it was';
   exception when sqlstate 'CP001' then null;
@@ -77,4 +81,4 @@ begin
   return jsonb_build_object('ms', ms, 'undo_ms', undo_ms, 'shape', copy.differ(s0, s1), 'rows', copy.differ(w0, w1), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a1)) x where not shaky @> jsonb_build_array(x)), 'asked', (select count(*) from jsonb_object_keys(a0)), 'shaky', jsonb_array_length(shaky),
     'undone', case when p_undo is null then null else jsonb_build_object('shape', copy.differ(s0, s2), 'rows', copy.differ(w0, w2), 'answers', (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(copy.differ(a0, a2)) x where not shaky @> jsonb_build_array(x))) end);
 end $$;
-revoke all on function copy.hold_request(), copy.rows_now(), copy.answers(), copy.practice(text, text), copy.differ(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function copy.hold_request(), copy.rows_now(), copy.shape_now(), copy.answers(), copy.practice(text, text), copy.differ(jsonb, jsonb) from public, anon, authenticated;

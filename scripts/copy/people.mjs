@@ -24,7 +24,7 @@ const seen = new Map(), swap = (v, make) => { if (!seen.has(v)) seen.set(v, make
 export const madeUp = s => s.replace(PHONE, m => swap(m, () => { const d = `${m.replace(/\D/g, '').length === 11 ? '1' : ''}80055501${String(n++ % 100).padStart(2, '0')}`; let i = 0; return m.replace(/\d/g, () => d[i++]) })).replace(MAIL, m => swap(m, () => `someone${n++}@example.com`))
 
 // Every settings row the migrations make. A row that mentions one of the accounts they once made for real people is left out.
-async function settings() {
+export async function settings() {
   const { PGlite, EXTENSIONS, SUPABASE_STANDIN, replay } = await import('../run-sql-tests.mjs')
   const db = await PGlite.create({ extensions: EXTENSIONS })
   await db.exec(SUPABASE_STANDIN)
@@ -46,16 +46,16 @@ do $l$ declare cols text; begin
   execute format('insert into public.%I (%s) overriding system value select %s from jsonb_populate_recordset(null::public.%I, $1) on conflict do nothing', '${t}', cols, cols, '${t}') using ${q(`[${rows.join(',')}]`)}::jsonb;
 end $l$;`
 
-export async function fill({ agents = 30, leads = 40, clients = 20, say = console.log } = {}) {
-  const s = await settings(), names = Object.keys(s)
+export async function fill({ rows = settings(), agents = 30, leads = 40, clients = 20, say = console.log } = {}) {
+  const s = await rows, names = Object.keys(s)
   say(`Settings: ${names.length} tables, ${Object.values(s).flat().length} rows, all from the migrations in this repo`)
   let part = ''
-  const send = () => { if (part) change(`set session_replication_role = replica; ${part}`); part = '' }
-  for (const t of names) for (let i = 0; i < s[t].length; i += 400) { const x = load(t, s[t].slice(i, i + 400)); if (part.length + x.length > 7e5) send(); part += x }
-  send()
+  const send = async () => { if (part) await change(`set session_replication_role = replica; ${part}`); part = '' }
+  for (const t of names) for (let i = 0; i < s[t].length; i += 400) { const x = load(t, s[t].slice(i, i + 400)); if (part.length + x.length > 12e5) await send(); part += x }
+  await send()
   // numbered tables carry on after the rows just put in
-  change(`do $$ declare r record; begin for r in select c.relname t, a.attname c from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and pg_get_serial_sequence(format('public.%I', c.relname), a.attname) is not null loop execute format('select setval(pg_get_serial_sequence(%L, %L), greatest((select max(%I) from public.%I), 1))', 'public.' || quote_ident(r.t), r.c, r.c, r.t); end loop; end $$;`)
-  change(readFileSync(new URL('./people.sql', import.meta.url), 'utf8') + `
+  await change(`do $$ declare r record; begin for r in select c.relname t, a.attname c from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and pg_get_serial_sequence(format('public.%I', c.relname), a.attname) is not null loop execute format('select setval(pg_get_serial_sequence(%L, %L), greatest((select max(%I) from public.%I), 1))', 'public.' || quote_ident(r.t), r.c, r.c, r.t); end loop; end $$;`)
+  await change(readFileSync(new URL('./people.sql', import.meta.url), 'utf8') + `
     select copy.person(x.id, x.email, x.name, x.role, x.test, x.demo) from jsonb_to_recordset(${q(JSON.stringify(CAST.map(([id, email, name, role, f]) => ({ id, email, name, role, test: !!f.test, demo: !!f.demo }))))}::jsonb) as x(id uuid, email text, name text, role text, test boolean, demo boolean);`)
-  change(`select copy.test_team('${TEAM}'); select copy.agency('${AGENCY}', ${agents}, ${leads}, ${clients}); update copy.about set filled_at = now();`)
+  await change(`select copy.test_team('${TEAM}'); select copy.agency('${AGENCY}', ${agents}, ${leads}, ${clients}); update copy.about set filled_at = now();`)
 }

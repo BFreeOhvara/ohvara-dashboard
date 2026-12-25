@@ -1,6 +1,6 @@
 // P1259: does the copy still match live? Compares every table, column, rule, function, trigger, permission, timer and server function.
 import { readFileSync } from 'node:fs'
-import { COPY, LIVE, change, read } from './db.mjs'
+import { COPY, LIVE, change, cli, json, read } from './db.mjs'
 import { deployed } from './functions.mjs'
 import { jobsOf } from './build.mjs'
 
@@ -33,15 +33,23 @@ export function compare(live, copy) {
   return out.sort()
 }
 
-export function same() {
-  const live = ask(LIVE), out = compare(live, ask(COPY))
-  const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` })
-  out.push(...compare(jobsOf(LIVE).map(job), jobsOf(COPY).map(job)))
-  const fl = deployed(LIVE), fc = deployed(COPY)
-  out.push(...compare(fl.map(f => ({ kind: 'server function', name: f.name, def: String(f.open) })), fc.map(f => ({ kind: 'server function', name: f.name, def: String(f.open) }))))
+// Sign-in settings that differ on purpose: the copy can't use live's Google, Apple or "are you a person" keys, and its emails go to the caught list.
+const MEANT = /^(api\.schemas|auth\.(captcha|external|hook)\.|db\.pooler\.)/
+
+export async function same() {
+  const [live, copy, jl, jc, fl, fc, conf, kept] = await Promise.all([ask(LIVE), ask(COPY), jobsOf(LIVE), jobsOf(COPY), deployed(LIVE), deployed(COPY), cli(['config', 'diff', `--remote=${LIVE}`, '--workdir', 'scripts/copy', '--output-format', 'json']),
+    change(`select file, who, to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI AM') t from copy.tried where kept order by id`)])
+  const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` }), fn = f => ({ kind: 'server function', name: f.name, def: String(f.open) })
+  let out = [...compare(live, copy), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.map(fn))]
   for (const f of fl) { const c = fc.find(x => x.name === f.name); if (c && f.at > c.at) out.push(`live has a newer one: server function ${f.name}`) }
-  const kept = change(`select file, who, to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI AM') t from copy.tried where kept order by id`)
-  const why = kept.length ? `\nPut on the copy and left there: ${kept.map(k => `${k.file} (${k.who}, ${k.t})`).join(', ')}` : ''
-  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer.` }
-  return { count: out.length, text: `The copy and live differ in ${out.length} places:\n${out.slice(0, 40).map(x => `   ${x}`).join('\n')}${out.length > 40 ? `\n   and ${out.length - 40} more` : ''}${why}\nIf nobody is testing those on the copy right now, \`npm run copy -- reset\` makes it match again.` }
+  for (const c of json(conf).changes) if (!MEANT.test(c.path.join('.'))) out.push(`different: sign-in setting ${c.path.join('.')} (live ${JSON.stringify(c.remote)}, copy ${JSON.stringify(c.local)})`)
+  out = shorter(out)
+  if (!out.length) return { count: 0, text: `The copy matches live: ${live.length} tables, columns, rules, functions and permissions, ${fl.length} server functions, every timer and sign-in setting.` }
+  return { count: out.length, text: `The copy and live differ in ${out.length} places:\n${out.slice(0, 40).map(x => `   ${x}`).join('\n')}${out.length > 40 ? `\n   and ${out.length - 40} more` : ''}${kept.length ? `\nPut on the copy and left there: ${kept.map(k => `${k.file} (${k.who}, ${k.t})`).join(', ')}` : ''}\nIf nobody is testing those on the copy right now, \`npm run copy -- reset\` makes it match again.` }
+}
+
+// A whole new table says so once, not again for each of its columns; a new function not again for who may run it.
+export function shorter(out) {
+  const whole = new Set(out.map(x => /^(only on [\w ]+): (?:table|function|view) (.+)$/.exec(x)).filter(Boolean).map(m => `${m[1]} ${m[2]}`))
+  return out.filter(x => { const m = /^(only on [\w ]+): (column|constraint|grant|column grant|function grant|comment|policy|trigger|index|sequence) (.+)$/.exec(x); if (!m) return true; const n = m[3].replace(/^(public\.|pg_class |pg_proc |sequence )/, ''); return !whole.has(`${m[1]} ${m[2] === 'function grant' ? n : n.split('.')[0]}`) && ![...whole].some(w => ['index', 'sequence', 'grant'].includes(m[2]) && n.startsWith(w.slice(m[1].length + 1).split('(')[0] + '_')) })
 }

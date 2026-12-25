@@ -2,7 +2,7 @@
 //   LIVE  the database Ohvara's agents use. From here it can only be read.
 //   COPY  the test copy: same tables, rules and functions, made-up people only. Everything heavy runs here.
 // The answer comes from the address or key a script is about to use, never from a setting someone can forget.
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,18 +32,21 @@ export function onlyOnCopy(what, ...targets) {
   }
 }
 
-// Runs SQL through the Supabase tool this computer is signed in to, so no key is ever read, printed or stored. Gives back the last rows that came out,
-// so when several statements go in at once, end with one that always answers with a row.
-export function sql(ref, text, { write = false, ms = 170e3 } = {}) {
+// The Supabase tool this computer is signed in to. No key is read, printed or stored.
+export const cli = (args, { ms = 280e3 } = {}) => new Promise((ok, no) => {
+  const p = spawn('npx', ['supabase', ...args], { shell: true, windowsHide: true }), said = { stdout: '', stderr: '' }, late = setTimeout(() => { said.stderr += `no answer after ${ms / 1000} seconds`; p.kill() }, ms)
+  for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', d => said[k] += d)
+  p.on('error', no); p.on('close', code => { clearTimeout(late); if (code === 0) ok(said.stdout); else no(new Error(`${said.stderr}${said.stdout}`.trim().slice(-900) || 'no answer')) })
+})
+export const json = s => JSON.parse(s.slice(s.search(/[[{]/), Math.max(s.lastIndexOf('}'), s.lastIndexOf(']')) + 1))
+
+// Gives back the last rows that came out, so when several statements go in at once, end with one that always answers with a row.
+export async function sql(ref, text, { write = false, ms = 170e3 } = {}) {
   if (write) onlyOnCopy('Changing a database from here', ref)
   const dir = mkdtempSync(join(tmpdir(), 'copy-')), file = join(dir, 'q.sql')
-  try {
-    writeFileSync(file, text)
-    const r = spawnSync('npx', ['supabase', 'db', 'query', `--remote=${ref}`, write ? '--yes' : '--read-only', '-f', `"${file}"`, '-o', 'json'], { shell: true, encoding: 'utf8', timeout: ms, maxBuffer: 256e6, windowsHide: true })
-    if (r.status === 0) { const m = /\{\s*"boundary"[\s\S]*\}/.exec(r.stdout); if (!m) return []; try { return JSON.parse(m[0]).rows ?? [] } catch { throw new Error(`The answer couldn't be read: ${m[0].slice(0, 300)}`) } }
-    const said = `${r.stderr || ''}${r.stdout || ''}`
-    const e = new Error(/"message":"(?:Failed to run sql query: )?((?:[^"\\]|\\.)*)"/.exec(said)?.[1].replaceAll('\\n', '\n').replaceAll('\\"', '"') || said.trim().slice(-600) || `no answer after ${ms / 1000} seconds`)
-    e.asleep = /paused|inactive|not.*(active|running)|connection (refused|terminated)/i.test(said)
+  try { writeFileSync(file, text); return json(await cli(['db', 'query', `--remote=${ref}`, write ? '--yes' : '--read-only', '-f', `"${file}"`, '-o', 'json'], { ms })).rows ?? [] } catch (x) {
+    const e = new Error(/"message":"(?:Failed to run sql query: )?((?:[^"\\]|\\.)*)"/.exec(x.message)?.[1].replaceAll('\\n', '\n').replaceAll('\\"', '"') || x.message)
+    e.asleep = /paused|inactive|not.*(active|running)|connection (refused|terminated)/i.test(x.message)
     throw e
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }
@@ -53,12 +56,9 @@ export const q = v => v == null ? 'null' : `'${String(v).replaceAll("'", "''")}'
 
 // The copy's own two keys, asked for when a script starts, held in memory and never written down. Only ever the copy's.
 let held
-export function keys() {
-  if (held) return held
-  const r = spawnSync('npx', ['supabase', 'projects', 'api-keys', `--remote=${COPY}`, '--output-format', 'json'], { shell: true, encoding: 'utf8', timeout: 60e3, windowsHide: true })
-  if (r.status !== 0) throw new Error("Couldn't ask Supabase for the copy's keys. Is this computer signed in to the Supabase tool?")
-  const list = Object.values(JSON.parse(r.stdout.slice(r.stdout.search(/[[{]/)))).find(Array.isArray), key = n => list.find(k => k.name === n)?.api_key
-  held = { url: COPY_URL, anon: key('anon'), service: key('service_role') }
-  onlyOnCopy('The test tools', held.anon, held.service)
-  return held
-}
+export const keys = () => held ??= (async () => {
+  const list = Object.values(json(await cli(['projects', 'api-keys', `--remote=${COPY}`, '--output-format', 'json'], { ms: 60e3 }).catch(() => { throw new Error("Couldn't ask Supabase for the copy's keys. Is this computer signed in to the Supabase tool?") }))).find(Array.isArray), key = n => list.find(k => k.name === n)?.api_key
+  const k = { url: COPY_URL, anon: key('anon'), service: key('service_role') }
+  onlyOnCopy('The test tools', k.anon, k.service)
+  return k
+})()

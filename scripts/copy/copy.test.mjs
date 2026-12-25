@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { COPY, LIVE, onlyOnCopy, refOf, sql } from './db.mjs'
 import { column, statements } from './ddl.mjs'
-import { compare, flat } from './same.mjs'
+import { compare, flat, shorter } from './same.mjs'
 import { madeUp } from './people.mjs'
 
 const jwt = ref => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ iss: 'supabase', ref, role: 'service_role' })).toString('base64url')}.x`
@@ -25,7 +25,7 @@ test('heavy work runs on the copy and nowhere else', () => {
   for (const t of ['https://portal.ohvara.com', '', undefined, 'sb_secret_abc']) assert.throws(() => onlyOnCopy('The robot', t), /can't place/)
   assert.throws(() => onlyOnCopy('The robot'), /say what it's connected to/)
 })
-test('nothing here can write to live', () => assert.throws(() => sql(LIVE, 'select 1', { write: true }), /LIVE Ohvara/))
+test('nothing here can write to live', () => assert.rejects(sql(LIVE, 'select 1', { write: true }), /LIVE Ohvara/))
 
 // The real scripts, started the way someone would by mistake: with live's address.
 const start = (cmd, args, env) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 20e3, env: { ...process.env, SUPABASE_URL: url(LIVE), VITE_SUPABASE_URL: url(LIVE), SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_SERVICE_ROLE: 'x', SETUP_PASSWORD: 'x', ...env } }); return r.error ? null : `${r.status} ${r.stdout}${r.stderr}` }
@@ -47,6 +47,10 @@ test('the same rule written with other brackets is the same rule; other logic is
 test('finds what is missing, extra and different', () => {
   const a = [{ kind: 'policy', name: 'leads.own', def: 'using ((a AND b) AND c)' }, { kind: 'grant', name: 'leads', def: 'anon:SELECT' }, { kind: 'table', name: 'x', def: 'rls' }], b = [{ kind: 'policy', name: 'leads.own', def: 'using (a AND b AND c)' }, { kind: 'grant', name: 'leads', def: '' }, { kind: 'table', name: 'y', def: 'rls' }]
   assert.deepEqual(compare(a, b), ['different: grant leads', 'only on live: table x', 'only on the copy: table y']); assert.deepEqual(compare(a, a), [])
+})
+test('a new table is said once, not once for each column; a hole in an old table still shows', () => {
+  assert.deepEqual(shorter(['only on live: column asks.id', 'only on live: constraint asks.asks_pkey', 'only on live: grant asks', 'only on live: index asks_at_idx', 'only on live: policy public.asks.own', 'only on live: table asks', 'only on live: column leads.extra', 'only on the copy: policy public.leads.zz', 'only on live: function f(a int)', 'only on live: function grant f(a int)']),
+    ['only on live: table asks', 'only on live: column leads.extra', 'only on the copy: policy public.leads.zz', 'only on live: function f(a int)'])
 })
 test('reads a column back into its parts', () => {
   assert.deepEqual(column("003 text default 'not null'::text not null"), { type: 'text', made: '', fallback: "'not null'::text", must: ' not null' })

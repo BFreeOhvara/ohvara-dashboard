@@ -9,7 +9,7 @@ const at = (l, p) => l.length ? Math.round([...l].sort((a, b) => a - b)[Math.min
 
 // Signs in with a one-time link that is made and used right here. Only on the copy.
 export async function signIn(email) {
-  const k = keys(); onlyOnCopy('Signing in as a made-up person', k.url, k.service)
+  const k = await keys(); onlyOnCopy('Signing in as a made-up person', k.url, k.service)
   const { data, error } = await createClient(k.url, k.service, still).auth.admin.generateLink({ type: 'magiclink', email }); if (error) throw error
   const r = await createClient(k.url, k.anon, still).auth.verifyOtp({ token_hash: data.properties.hashed_token, type: 'email' }); if (r.error) throw r.error
   return r.data.session
@@ -26,8 +26,8 @@ function eyeOnLive() {   // the public key every browser has, and one row of the
 }
 
 export async function load({ rounds = [1, 2, 4, 8, 16, 32, 64, 128], secs = 6, slow = 3000, say = console.log } = {}) {
-  const k = keys(), eye = eyeOnLive(); onlyOnCopy('The load test', k.url, k.anon)
-  const mails = change(`select email from profiles where role::text = 'agent' and email like 'agent%@example.com' order by email limit 10`).map(r => r.email), tabs = []
+  const k = await keys(), eye = eyeOnLive(); onlyOnCopy('The load test', k.url, k.anon)
+  const mails = (await change(`select email from profiles where role::text = 'agent' and email like 'agent%@example.com' order by email limit 10`)).map(r => r.email), tabs = []
   for (const m of mails) tabs.push((await signIn(m)).access_token)
   await sleep(6000); const quiet = eye?.seen.map(x => x[1]) ?? [], from = Date.now()
   let worst = null, moved = 0

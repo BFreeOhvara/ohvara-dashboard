@@ -24,9 +24,8 @@ import { fileURLToPath } from 'node:url'
 import { keys, onlyOnCopy } from '../copy/db.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const URL_ = process.env.VITE_SUPABASE_URL || keys().url
-if (process.env.VITE_SUPABASE_URL) onlyOnCopy('The door check', URL_)
-const KEY = keys().anon
+if (process.env.VITE_SUPABASE_URL) onlyOnCopy('The door check', process.env.VITE_SUPABASE_URL)
+const { url: URL_, anon: KEY } = await keys()
 if (!URL_ || !KEY) { console.error('Need VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY'); process.exit(2) }
 if (!KEY.startsWith('sb_publishable_') && !/"role":"anon"/.test(Buffer.from(KEY.split('.')[1] ?? '', 'base64url').toString())) {
   console.error('Refusing: VITE_SUPABASE_ANON_KEY is not a publishable/anon key'); process.exit(2)
