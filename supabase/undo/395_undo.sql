@@ -51,6 +51,32 @@ begin
   end if;
 end; $function$;
 
+CREATE OR REPLACE FUNCTION public.door_ask_answer(p_ask uuid, p_person uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare tid uuid := team_tracker_scope(); a door_asks; k text; v jsonb; who text;
+begin
+  select * into a from door_asks where id = p_ask and team_id = tid for update;
+  if a.id is null or a.status <> 'open' then raise exception 'Someone already answered that' using errcode = 'P0001'; end if;
+  if p_person is not null and not (p_person = any (a.options) and exists (select 1 from team_people where id = p_person and team_id = tid and out is null)) then raise exception 'That person is gone' using errcode = 'P0001'; end if;
+  select full_name into who from profiles where id = auth.uid();
+  perform pg_advisory_xact_lock(hashtext('team_people:' || tid));
+  update door_asks set status = 'answered', person_id = p_person, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = a.id;
+  if p_person is null then
+    insert into door_others (team_id, key, npn, name) values (tid, a.key, coalesce(a.npn, ''), a.name) on conflict do nothing;
+  else
+    perform team_people_say(p_person, auth.uid(), who, 'note', 'Is ' || a.name || ' in Eterna');
+    -- what Eterna said about that name, saved now (only a kind that already saves by itself; the rest comes with the next OK)
+    for k, v in select * from jsonb_each(a.rows) loop
+      if k in ('contracting', 'onboarding', 'calls') and coalesce((select (oks ->> k)::int from door_teams where team_id = tid), 0) >= 3 then perform door_apply(tid, k, (v ->> 'day')::date, p_person, v -> 'row', jsonb_build_array('From Eterna'), null); end if;
+    end loop;
+  end if;
+  return jsonb_build_object('ok', true);
+end; $function$;
+
 CREATE OR REPLACE FUNCTION public.door_run_answer(p_run uuid, p_save boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -605,17 +631,26 @@ drop function if exists public.team_name_parts(text);
 drop function if exists public.team_name_whole(text);
 drop function if exists public.team_names_agree(text[],text[]);
 drop function if exists public.team_names_apart(text[],text[]);
+drop function if exists public.team_names_both(text[],text[],text[],text[]);
+drop function if exists public.team_names_first(text[],text[]);
 drop function if exists public.team_names_say(text,text);
 drop function if exists public.team_parts_say(text[],text[],boolean);
 drop function if exists public.team_path_covered(team_path);
 drop function if exists public.team_path_join(team_path,team_path);
 drop function if exists public.team_path_own(team_path);
+drop function if exists public.team_path_state(team_path);
 drop function if exists public.team_people_as(uuid,text,text,text,text,uuid,text[]);
 drop function if exists public.team_people_emails(team_people);
 drop function if exists public.team_people_found(uuid,text,text);
 drop function if exists public.team_people_match(team_people,team_people);
 drop function if exists public.team_people_names(team_people);
 drop function if exists public.team_people_number(team_people);
+drop function if exists public.team_people_typed(team_people);
+drop function if exists public.team_phone_office(uuid,text);
+drop function if exists public.team_was_by(jsonb);
+drop function if exists public.team_was_cut(jsonb,jsonb,boolean);
+drop function if exists public.team_was_over(jsonb,jsonb);
+drop function if exists public.team_was_settle(jsonb,jsonb);
 drop function if exists public.team_name_same(text,text);
 drop function if exists public.team_name_letters(text);
 alter table public.team_path drop column if exists was;

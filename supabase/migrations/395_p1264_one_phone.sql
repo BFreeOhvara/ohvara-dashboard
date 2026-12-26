@@ -1,9 +1,10 @@
 -- 395_p1264_one_phone.sql — P1264: people who share a phone stay two people, and joining two rows never loses anything.
 -- Found Dec 25: the list joined anyone with the same phone and a first name that starts the same (a couple, brothers). It can't be undone, and one of
 -- them lost their portal and check-ins. Even an ordinary join dropped check-ins, links, both kinds of question and a day of calls.
---   * BY ITSELF only when it's sure (team_people_match): the same license number or email and first names that agree, or the same phone and the same name
---     when nothing says it's two people. Never when each has their own way in (a portal or an account), or when a leader said no. Anything less stays two
---     rows (brothers Chris and Christian, a couple, a father and a son), and the page asks "Same person?" as it always did.
+--   * BY ITSELF only when it's sure (team_people_match): the same license number, the same email with the same first name, or the same phone and the same
+--     name when nothing says it's two people. Never when each has their own way in (a portal or an account), or when a leader said no. Anything less stays
+--     two rows (brothers Chris and Christian, a couple, a father and a son), and the page asks "Same person?" as it always did.
+--   * THE NAME SOMEBODY TYPES in their own portal never joins them to anybody. It only speaks against it. A phone more than a dozen people have says nothing.
 --   * THE SAME RULE everywhere the list goes by a phone: applicants, accounts, WhatsApp numbers, Add by hand (a leader's and Athena's) and a leader's
 --     sign-up link. Those took whoever had the phone, without looking at the name.
 --   * A JOIN KEEPS EVERYTHING. Every table that points at a person moves; where both have the same one, the newer stays. supabase/tests/p1264_one_phone.sql
@@ -79,14 +80,32 @@ create or replace function public.team_names_apart(a text[], b text[]) returns b
   select count(*) > 0 and not coalesce(bool_or(team_last_same(x[3:], y[3:])), false)
     from (select team_name_parts(n) x from unnest(a) n where team_name_whole(n)) p, (select team_name_parts(n) y from unnest(b) n where team_name_whole(n)) q
 $$;
+-- The very same first name on both, and not one of them a Jr: with one email that's one person, whatever the last name (she married).
+create or replace function public.team_names_first(a text[], b text[]) returns boolean language sql immutable set search_path = public as $$
+  select coalesce(bool_or(x[1] = y[1] and x[2] = y[2]) and not bool_or(x[1] = y[1] and x[2] <> y[2] and cardinality(x) > 2 and cardinality(y) > 2), false)
+    from (select team_name_parts(n) x from unnest(a) n) p, (select team_name_parts(n) y from unnest(b) n) q where length(x[1]) > 1 and length(y[1]) > 1
+$$;
+-- What two rows' names say (a, b), and what each typed as their own name in their portal (ta, tb). That one never speaks for it: people type a partner's
+-- name, or somebody else's. It speaks against it when the list has only a first name for one of them.
+create or replace function public.team_names_both(a text[], b text[], ta text[], tb text[]) returns text language plpgsql immutable set search_path = public as $$
+declare s text := team_names_agree(a, b); t text[] := '{}';
+begin
+  if s is distinct from 'first' then return s; end if;
+  if ta <> '{}' then t := t || coalesce(team_names_agree(ta, b || tb), 'nick'); end if;
+  if tb <> '{}' then t := t || coalesce(team_names_agree(a || ta, tb), 'nick'); end if;
+  return case when 'two' = any (t) then 'two' when 'nick' = any (t) then 'nick' when 'near' = any (t) then 'near' else s end;
+end; $$;
 
 -- ── 2. may two rows become one by themselves? ───────────────────────────────────────────────────────────────────────
--- Every name and every email we have for someone: on the list, their portal, their account, their application.
+-- Every name and every email we have for someone: on the list, their account, their application (and the email of their portal).
 create or replace function public.team_people_names(p team_people) returns text[] language sql stable set search_path = public as $$
   select coalesce(array_agg(distinct btrim(n)) filter (where btrim(n) <> ''), '{}') from (
     select p.name n union all select unnest(p.aliases) union all select a.first_name || ' ' || a.last_name from team_applications a where a.id = p.application_id
-    union all select f.full_name from profiles f where f.id = p.agent_id and f.deleted_at is null
-    union all select concat_ws(' ', w.info ->> 'first', w.info ->> 'last') from team_path w where w.person_id = p.id) x
+    union all select f.full_name from profiles f where f.id = p.agent_id and f.deleted_at is null) x
+$$;
+-- The name they typed in their own portal: see team_names_both.
+create or replace function public.team_people_typed(p team_people) returns text[] language sql stable set search_path = public as $$
+  select coalesce(array_agg(n) filter (where n <> ''), '{}') from (select btrim(concat_ws(' ', w.info ->> 'first', w.info ->> 'last')) n from team_path w where w.person_id = p.id) x
 $$;
 create or replace function public.team_people_emails(p team_people) returns text[] language sql stable set search_path = public as $$
   select coalesce(array_agg(distinct lower(btrim(e))) filter (where btrim(e) <> ''), '{}') from (
@@ -105,29 +124,36 @@ create or replace function public.team_people_as(p_team uuid, p_name text, p_pho
 returns team_people language sql stable set search_path = public as $$
   select jsonb_populate_record(null::team_people, jsonb_build_object('team_id', p_team, 'name', p_name, 'phone', p_phone, 'email', p_email, 'npn', p_npn, 'agent_id', p_agent, 'sender_keys', p_keys, 'aliases', '{}'::text[], 'not_same', '{}'::uuid[]))
 $$;
+-- A phone more than a dozen people on the list have is an office's: it says nothing about who's who.
+create or replace function public.team_phone_office(p_team uuid, p_phone text) returns boolean language sql stable set search_path = public as $$
+  select count(*) > 12 from team_people p where p.team_id = p_team and p.out is null and sms_e164(p.phone) = p_phone
+$$;
 -- no:    a leader said it isn't, or each has their own account, application or way in. Only a leader can join those.
 -- sure:  one person. The list joins them by itself.
 -- two:   one phone, and their last names or emails differ: a couple, brothers, a father and son.
 -- maybe: nothing says so either way. Only the very same full name still joins (the list's own rule since P1223).
 create or replace function public.team_people_match(a team_people, b team_people) returns text language plpgsql stable cost 10000 set search_path = public as $$
-declare x team_path; y team_path; na text[]; nb text[]; ea text[]; eb text[]; pa text := sms_e164(a.phone); pb text := sms_e164(b.phone); ph text; says text; num text; may constant text[] := '{same,full,first,near}';
+declare x team_path; y team_path; na text[]; nb text[]; ta text[]; tb text[]; ea text[]; eb text[]; pa text := sms_e164(a.phone); pb text := sms_e164(b.phone); ph text; says text; num text; may constant text[] := '{same,full,first,near}';
 begin
   if b.id = any (a.not_same) or a.id = any (b.not_same) or b.agent_id = any (a.not_same) or a.agent_id = any (b.not_same)
      or (a.agent_id is not null and b.agent_id is not null) or (a.application_id is not null and b.application_id is not null) then return 'no'; end if;
   select * into x from team_path where person_id = a.id; select * into y from team_path where person_id = b.id;
   if (x.person_id is not null and y.person_id is not null) or x.user_id <> b.agent_id or y.user_id <> a.agent_id then return 'no'; end if;      -- a portal with a sign-in of its own, and somebody's account
-  na := team_people_names(a); nb := team_people_names(b); says := team_names_agree(na, nb); ea := team_people_emails(a); eb := team_people_emails(b);
-  if says is not null and (a.npn = b.npn or ea && eb) then return 'sure'; end if;
+  na := team_people_names(a); nb := team_people_names(b); ta := team_people_typed(a); tb := team_people_typed(b); says := team_names_both(na, nb, ta, tb); ea := team_people_emails(a); eb := team_people_emails(b);
+  if says is not null and a.npn = b.npn then return 'sure'; end if;
+  -- a couple can have one email too (Chris and Christina), and so can a father and his son: only with the same first name
+  if ea && eb and (says in ('same', 'full', 'first') or (says = 'two' and team_names_first(na, nb)) or (says = 'nick' and not team_names_apart(na, nb) and not team_names_apart(na || ta, nb || tb))) then return 'sure'; end if;
   ph := case when pa = pb or pa = any (b.sender_keys) then pa when pb = any (a.sender_keys) then pb else (select k from unnest(a.sender_keys) k where k = any (b.sender_keys) limit 1) end;
   if ph is null then return 'maybe'; end if;
   if says = 'two' or (cardinality(ea) > 0 and cardinality(eb) > 0 and not ea && eb) then return 'two'; end if;
+  if team_phone_office(coalesce(a.team_id, b.team_id), ph) then return 'maybe'; end if;
   if says = 'same' then return 'sure'; end if;
   num := case when team_people_number(a) = 'nick' then 'a' when team_people_number(b) = 'nick' then 'b' end;      -- the one that's only a number, under the name WhatsApp shows
   if says is null or says = 'nick' or (says = 'near' and num is null) then
     -- a number goes to whoever has that phone, and to whoever arrives with it. Not when WhatsApp shows another last name, or somebody else has that phone too.
     -- Two rows already on the list are asked about.
     if num is null or (a.id is not null and b.id is not null) then return 'maybe'; end if;
-    if team_names_apart(na, nb) then return 'two'; end if;
+    if team_names_apart(na, nb) or team_names_apart(na || ta, nb || tb) then return 'two'; end if;
     if exists (select 1 from team_people c where c.team_id = coalesce(a.team_id, b.team_id) and c.id is distinct from a.id and c.id is distinct from b.id and (sms_e164(c.phone) = ph or ph = any (c.sender_keys))
                 and not coalesce(team_names_agree(team_people_names(c), case num when 'a' then nb else na end) = any (may), false)) then return 'maybe'; end if;
     return 'sure';
@@ -154,30 +180,55 @@ create or replace function public.team_path_covered(w team_path) returns boolean
   select w.agreed_at is null and (coalesce(w.before is not null and not w.before ? 'by', false)
       or exists (select 1 from jsonb_each_text(w.info) e(k, v) where e.v <> '' and not coalesce(w.info_by ? e.k, false) and e.k not in ('first', 'last')))
 $$;
--- was = the portals this one was made of (here = the one that's still used), each with what was its own. This brings "here" up to date: everything on the
--- portal now that didn't come from one of the others. So nothing of either is lost, and "Delete my account" on the other sign-in takes what came from it.
+-- was = the portals this one was made of (here = the one that's still used). own = everything that was on it, gave = what the one that's used got from it
+-- and didn't have itself. So nothing of either is lost, "Delete my account" on the other sign-in takes exactly what came from it, and what somebody
+-- corrects afterwards is theirs, even when it's the same words. A leader's name isn't kept in here.
+create or replace function public.team_was_by(v jsonb) returns jsonb language sql immutable set search_path = public as $$
+  select case when v ->> 'by' is null or v ->> 'by' like '%(their page)' or v ->> 'by' in ('Eterna', 'Ohvara', 'Athena') then v else v || '{"by":"Your leader"}' end
+$$;
+-- Everything "Delete my account" clears, as it is right now.
+create or replace function public.team_path_state(w team_path) returns jsonb language sql stable set search_path = public as $$
+  select coalesce(jsonb_object_agg(e.k, e.v) filter (where e.v not in ('null'::jsonb, '{}'::jsonb, '[]'::jsonb)), '{}'::jsonb) from team_people p, lateral jsonb_each(jsonb_build_object(
+    'phone', p.phone, 'email', p.email, 'npn', p.npn, 'states', p.states, 'course_pct', p.course_pct, 'check_at', p.check_at, 'dates', p.dates, 'blocker', team_was_by(p.blocker),
+    'marks', (select jsonb_object_agg(k, team_was_by(v)) from jsonb_each(p.done) z(k, v)),
+    'agreed_at', w.agreed_at at time zone 'utc', 'agreed_words', w.agreed_words, 'before', team_was_by(w.before), 'said', w.said, 'course', w.course, 'days', w.days,
+    'info', (select jsonb_object_agg(k, jsonb_build_object('v', v) || case when w.info_by ? k then '{"by":"Your leader"}'::jsonb else '{}'::jsonb end) from jsonb_each(w.info) z(k, v) where btrim(v #>> '{}') <> ''),
+    'done', (select jsonb_object_agg(k, team_was_by(v)) from jsonb_each(w.done) z(k, v)),
+    'files', (select jsonb_agg(f.id) from team_path_files f where f.person_id = p.id),
+    'checks', (select jsonb_object_agg(c.on_day, c.at at time zone 'utc') from recruit_checkins c where c.person_id = p.id),
+    'asks', (select jsonb_object_agg(q.ask_key, coalesce(q.said_at, q.made_at) at time zone 'utc') from team_own_asks q where q.person_id = p.id),
+    'log', (select jsonb_agg(l.id) from team_people_log l where l.person_id = p.id and (l.by_name like '%(their page)' or l.text like 'Typed a different NPN%')),
+    'news', (select jsonb_agg(n.id) from team_tracker_news n where n.person_id = p.id))) e(k, v) where p.id = w.person_id
+$$;
+-- Two of those side by side. A form, ticks, dates and lists go one by one, the rest as a whole.
+-- cut: what of a is (same) or isn't the same in b.        over: b laid over a.
+create or replace function public.team_was_cut(a jsonb, b jsonb, same boolean) returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, z) filter (where z is not null), '{}'::jsonb) from (
+    select y.k, case when y.k = any ('{info,done,dates,marks,checks,asks}') then (select jsonb_object_agg(x.k, x.v) from jsonb_each(y.v) x(k, v) where coalesce(b -> y.k -> x.k = x.v, false) = same)
+                     when jsonb_typeof(y.v) = 'array' then (select jsonb_agg(x) from jsonb_array_elements(y.v) x where coalesce(b -> y.k @> x, false) = same)
+                     when coalesce(b -> y.k = y.v, false) = same then y.v end z from jsonb_each(a) y(k, v)) q
+$$;
+create or replace function public.team_was_over(a jsonb, b jsonb) returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, case when k = any ('{info,done,dates,marks,checks,asks}') or jsonb_typeof(b -> k) = 'array' then coalesce((a -> k) || (b -> k), a -> k, b -> k) else coalesce(b -> k, a -> k) end), '{}'::jsonb)
+    from (select jsonb_object_keys(a) k union select jsonb_object_keys(b)) z
+$$;
+-- The list, with "here" up to date: everything there now that didn't come from one of the others.
 create or replace function public.team_path_own(w team_path) returns jsonb language plpgsql stable set search_path = public as $$
-declare p team_people; o jsonb; inf jsonb; rest jsonb;
+declare s jsonb := team_path_state(w); o jsonb := coalesce((select e -> 'own' from jsonb_array_elements(w.was) e where e ? 'here' limit 1), '{}'::jsonb); g jsonb := '{}'; x jsonb;
 begin
-  select * into p from team_people where id = w.person_id;
-  rest := (select coalesce(jsonb_agg(e -> 'own'), '[]'::jsonb) from jsonb_array_elements(w.was) e where e ? 'own' and not e ? 'here');
-  o := coalesce((select e -> 'own' from jsonb_array_elements(w.was) e where e ? 'own' and e ? 'here' limit 1), '{}'::jsonb);
-  -- a leader's name isn't kept in here
-  o := o || coalesce((select jsonb_object_agg(e.k, e.v) from jsonb_each(jsonb_build_object('name', p.name, 'phone', p.phone, 'email', p.email, 'npn', p.npn, 'agreed_at', w.agreed_at, 'agreed_words', w.agreed_words,
-         'before', case when w.before ? 'by' then w.before || '{"by":"Your leader"}' else w.before end, 'said', w.said, 'course', w.course)) e(k, v)
-       where e.v <> 'null'::jsonb and not exists (select 1 from jsonb_array_elements(rest) r where r -> e.k = e.v)), '{}'::jsonb);
-  inf := coalesce(o -> 'info', '{}'::jsonb) || coalesce((select jsonb_object_agg(e.k, e.v) from jsonb_each(w.info) e(k, v) where btrim(e.v #>> '{}') <> '' and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'info' -> e.k = e.v)), '{}'::jsonb);
-  o := o || jsonb_build_object('info', inf,
-    'info_by', coalesce((select jsonb_object_agg(k, 'Your leader') from jsonb_object_keys(inf) k where case when w.info -> k = inf -> k then w.info_by ? k else o -> 'info_by' ? k end), '{}'::jsonb),
-    'done', coalesce(o -> 'done', '{}'::jsonb) || coalesce((select jsonb_object_agg(e.k, jsonb_build_object('at', e.v -> 'at')) from jsonb_each(w.done) e(k, v) where not exists (select 1 from jsonb_array_elements(rest) r where r -> 'done' -> e.k -> 'at' = e.v -> 'at')), '{}'::jsonb),
-    'days', (select coalesce(jsonb_agg(x order by x), '[]'::jsonb) from (select jsonb_array_elements_text(o -> 'days') x union select x::text from unnest(w.days) x where not exists (select 1 from jsonb_array_elements(rest) r where r -> 'days' ? x::text)) z),
-    'files', (select coalesce(jsonb_agg(f.id), '[]'::jsonb) from team_path_files f where f.person_id = w.person_id and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'files' ? f.id::text)),
-    'checks', (select coalesce(jsonb_object_agg(c.on_day, c.at), '{}'::jsonb) from recruit_checkins c where c.person_id = w.person_id and not exists (select 1 from jsonb_array_elements(rest) r where (r -> 'checks' ->> c.on_day::text)::timestamptz = c.at)),
-    'log', (select coalesce(jsonb_agg(g.id), '[]'::jsonb) from team_people_log g where g.person_id = w.person_id and (g.by_name like '%(their page)' or g.text like 'Typed a different NPN%') and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'log' @> to_jsonb(g.id))));
+  for x in select e -> 'gave' from jsonb_array_elements(w.was) e where not e ? 'here' loop g := team_was_over(g, team_was_cut(x, s, true)); end loop;
+  -- where one of the others' is shown, what this one had itself is remembered
+  o := (select coalesce(jsonb_object_agg(k, case when k = any ('{info,done,dates,marks,checks,asks}') then (select coalesce(jsonb_object_agg(y.k, y.v), '{}'::jsonb) from jsonb_each(z.v) y(k, v) where g -> z.k ? y.k) else v end), '{}'::jsonb)
+          from jsonb_each(o) z(k, v) where g ? k and jsonb_typeof(v) <> 'array');
   return coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(w.was) with ordinality z(e, i) where not e ? 'here'), '[]'::jsonb)
-      || jsonb_build_array(jsonb_build_object('at', now(), 'user_id', w.user_id, 'email', w.email, 'stop', w.stop_code, 'first_pass', w.first_pass, 'here', true, 'own', o));
+      || jsonb_build_array(jsonb_build_object('at', now(), 'user_id', w.user_id, 'email', w.email, 'stop', w.stop_code, 'first_pass', w.first_pass, 'here', true, 'own', team_was_over(o, team_was_cut(s, g, false))));
 end; $$;
--- w = the one that stays (used last), l = the other. w's answers win and l fills the blanks; the whole of both is kept in was too.
+-- After a join, or when another of them is used again: what each of the others gave. p_now = what's there now.
+create or replace function public.team_was_settle(p_was jsonb, p_now jsonb) returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg(case when e ? 'here' then e - 'gave' else e || jsonb_build_object('gave', team_was_cut(team_was_cut(coalesce(e -> 'gave', e -> 'own'), p_now, true), h.own, false)) end order by i), '[]'::jsonb)
+    from jsonb_array_elements(p_was) with ordinality z(e, i), (select (select x -> 'own' from jsonb_array_elements(p_was) x where x ? 'here' limit 1) own) h
+$$;
+-- w = the one that stays (used last), l = the other. w's answers win and l fills the blanks; the whole of both is kept in was too (team_was_settle, once all has moved).
 create or replace function public.team_path_join(w team_path, l team_path) returns team_path language plpgsql stable set search_path = public as $$
 declare mine jsonb := coalesce((select jsonb_object_agg(e.k, e.v) from jsonb_each(w.info) e(k, v) where btrim(e.v #>> '{}') <> ''), '{}'::jsonb); covered boolean := team_path_covered(w) or team_path_covered(l);
         nw int := (select count(*) from jsonb_array_elements(w.course -> 'list') c where c ->> 'end' is not null); nl int := (select count(*) from jsonb_array_elements(l.course -> 'list') c where c ->> 'end' is not null);
@@ -228,7 +279,7 @@ end; $$;
 drop function if exists public.team_people_merge(uuid, uuid);
 create or replace function public.team_people_merge(p_keep uuid, p_drop uuid, p_said boolean default false) returns void language plpgsql security definer set search_path = public as $$
 declare k team_people; d team_people; w team_path; l team_path; before_ team_path; ahead boolean; shut boolean; app uuid; st text; ki text; di text; had text; there text; more text := ''; b jsonb;
-        ek jsonb; ed jsonb; dts jsonb; dn jsonb; exams constant text[] := '{exam_at,exam_result,exam_result_at,retake_at,said_result}';
+        quiet text := current_setting('ohvara.ask', true); ek jsonb; ed jsonb; dts jsonb; dn jsonb; exams constant text[] := '{exam_at,exam_result,exam_result_at,retake_at,said_result}';
         words constant jsonb := '{"course_start":"course start","fingerprints_at":"fingerprints","license_at":"license","npn_applied_at":"NPN applied","npn_at":"NPN in","eterna_at":"onboarded in Eterna","orientation_at":"orientation","signoff_at":"signed off","live_at":"first day"}';
 begin
   if p_keep = p_drop then return; end if;
@@ -339,6 +390,7 @@ begin
   had := concat_ws(', ', case when coalesce(sms_e164(d.phone), d.phone) <> coalesce(sms_e164(k.phone), k.phone) then 'phone ' || d.phone end, case when lower(btrim(d.email)) <> lower(btrim(k.email)) then 'email ' || d.email end, case when d.npn <> k.npn then 'NPN ' || d.npn end,
     (select string_agg((words ->> e.k) || ' ' || to_char(left(e.v, 10)::date, 'Mon FMDD'), ', ' order by e.v) from jsonb_each_text(d.dates) e(k, v) where words ? e.k and e.v ~ '^\d{4}-\d\d-\d\d' and left(k.dates ->> e.k, 10) <> left(e.v, 10)));
   delete from team_people where id = d.id;
+  perform set_config('ohvara.ask', 'joined', true);      -- a join isn't news: what each of them did already was
   update team_people set
     application_id = app, agent_id = coalesce(k.agent_id, d.agent_id),
     sender_keys = (select coalesce(array_agg(distinct v), '{}') from unnest(k.sender_keys || d.sender_keys) v),
@@ -361,6 +413,8 @@ begin
     not_same = (select coalesce(array_agg(distinct v), '{}') from unnest(k.not_same || d.not_same) v where v not in (k.id, d.id)),
     out = case when k.out is not null and d.out is not null then k.out end, out_at = case when k.out is not null and d.out is not null then greatest(k.out_at, d.out_at) end, updated_at = now()
    where id = k.id;
+  perform set_config('ohvara.ask', coalesce(quiet, ''), true);
+  if w.person_id is not null and l.person_id is not null then update team_path t set was = team_was_settle(t.was, team_path_state(t)) where t.person_id = k.id; end if;
   -- in their own name, so it goes when they delete their account
   if had <> '' or there is not null or more <> '' then perform team_people_say(k.id, null, k.name, 'note', 'Two rows became one.' || coalesce(' The other had ' || nullif(had, '') || '.', '') || coalesce(there, '') || more); end if;
   -- the application's stage is the step: it comes along, whichever of the two was further
@@ -535,8 +589,8 @@ end; $$;
 
 -- ── 6. Add by hand, and a leader's sign-up link ─────────────────────────────────────────────────────────────────────
 -- A brother with the same phone is a new person, not "already on the list". Athena's Undo asks the same question as her Add, so it puts back the right one.
--- The sign-up link went by the phone alone. Now somebody else with that phone gets an application of their own. One person never gets two: with an open
--- application or an account, the same full name on the same phone (or the same email) is still them, and what they typed is written down as before.
+-- The sign-up link went by the phone or the email alone. Now somebody else with that phone or that email gets a row of their own. What a person who's here
+-- already typed is written down as before.
 do $do$
 declare d text; x text[];
 begin
@@ -544,26 +598,51 @@ begin
     ['public.team_tracker_add(text, text, text)', '  select * into p from team_people x where x.team_id = tid and (team_name_key(x.name) = team_name_key(nm) or sms_e164(x.phone) = sms_e164(p_phone)) order by (x.out is null) desc limit 1;',
      '  select * into p from team_people_found(tid, nm, p_phone);   -- P1264'],
     ['public.team_ai_add(uuid, text, text, text, text)', 'from team_people x where x.team_id = tid and x.out is not null and (team_name_key(x.name) = team_name_key(p_name) or sms_e164(x.phone) = sms_e164(p_phone)) limit 1;',
-     'from team_people_found(tid, p_name, p_phone) x where x.out is not null;   -- P1264'],
-    ['public.leader_link_apply(text, text, text, text, text, text, boolean, text, text, text, date)', '  select x.* into p from team_people x left join profiles f on f.id = x.agent_id
-   where x.team_id = l.team_id and (lower(x.email) = em or lower(f.email) = em or sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys))
-   order by (lower(x.email) = em or lower(f.email) = em) desc nulls last,', '  -- P1264: the email of an open application or an account is theirs. Else the names have to agree too, and by the phone it has to be surely them.
-  select x.* into p from team_people x left join profiles f on f.id = x.agent_id left join team_applications o on o.id = x.application_id and o.stage <> ''not_fit''
-   where x.team_id = l.team_id
-     and (((lower(x.email) = em or lower(f.email) = em or lower(o.email) = em) and (x.agent_id is not null or o.id is not null or team_names_agree(team_people_names(x), array[nm]) is not null))
-       or ((sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys)) and (team_people_match(x, team_people_as(l.team_id, nm, ph, em)) = ''sure''
-            or ((x.agent_id is not null or o.id is not null) and team_names_agree(team_people_names(x), array[nm]) in (''same'', ''full'', ''first'')))))
-   order by (lower(x.email) = em or lower(f.email) = em or lower(o.email) = em) desc nulls last,']] loop
+     'from team_people_found(tid, p_name, p_phone) x where x.out is not null;   -- P1264']] loop
     d := replace(pg_get_functiondef(x[1]::regprocedure), E'\r', '');
     if position('P1264' in d) > 0 then continue; end if;
     if position(x[2] in d) = 0 then raise exception 'P1264: % changed since this was written', x[1]; end if;
     d := replace(d, x[2], x[3]);
-    if x[1] like '%leader_link_apply%' then
-      if (length(d) - length(replace(d, 'team_name_key(', ''))) / 14 <> 6 then raise exception 'P1264: leader_link_apply changed since this was written (the names)'; end if;
-      d := replace(replace(d, 'team_name_key(x.name) = team_name_key(nm)', 'team_name_same(x.name, nm)'), 'team_name_key(p.name) <> team_name_key(nm)', 'not team_name_same(p.name, nm)');
-    end if;
     execute d;
   end loop;
+end $do$;
+do $do$
+declare d text := replace(pg_get_functiondef('public.leader_link_apply(text, text, text, text, text, text, boolean, text, text, text, date)'::regprocedure), E'\r', ''); x text[];
+begin
+  if position('P1264' in d) > 0 then return; end if;
+  if (length(d) - length(replace(d, 'team_name_key(', ''))) / 14 <> 6 then raise exception 'P1264: leader_link_apply changed since this was written (the names)'; end if;
+  foreach x slice 1 in array array[
+    -- who is it? Surely them, or the same name and phone on somebody with an account or an open application: one person never gets two of those
+    [$q$  select x.* into p from team_people x left join profiles f on f.id = x.agent_id
+   where x.team_id = l.team_id and (lower(x.email) = em or lower(f.email) = em or sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys))
+   order by (lower(x.email) = em or lower(f.email) = em) desc nulls last,$q$, $q$  select x.* into p from team_people x left join profiles f on f.id = x.agent_id left join team_applications o on o.id = x.application_id and o.stage <> 'not_fit'
+   where x.team_id = l.team_id and (lower(x.email) = em or lower(f.email) = em or lower(o.email) = em or exists (select 1 from team_path w where w.person_id = x.id and w.email = em) or sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys))
+     and (team_people_match(x, team_people_as(l.team_id, nm, ph, em)) = 'sure'
+          or ((x.agent_id is not null or o.id is not null) and (sms_e164(x.phone) = ph or sms_e164(f.phone) = ph or ph = any(x.sender_keys)) and team_names_both(team_people_names(x), array[nm], team_people_typed(x), '{}') in ('same', 'full', 'first') and not team_phone_office(l.team_id, ph)))
+   order by (lower(x.email) = em or lower(f.email) = em or lower(o.email) = em) desc nulls last,$q$],
+    [$q$known boolean := false; other text;$q$, $q$known boolean := false; other text; alone boolean := false; used text;   -- P1264$q$],
+    -- One email can have one open application. When somebody else has it (a couple, or another team), they're on the list all the same, without one, and the leader hears it
+    [$q$    select * into a from team_applications where team_id = l.team_id and lower(email) = em and status = 'pending' for update;$q$, $q$    select * into a from team_applications o where o.team_id = l.team_id and lower(o.email) = em and o.status = 'pending' and not exists (select 1 from team_people y where y.application_id = o.id) for update;$q$],
+    [$q$coalesce(p.handler, l.leader_id), now())
+      returning * into a;
+    end if;$q$, $q$coalesce(p.handler, l.leader_id), now()) on conflict do nothing
+      returning * into a;
+    end if;
+    alone := a.id is null;
+    if alone then select y.name into used from team_people y join team_applications o on o.id = y.application_id where y.team_id = l.team_id and lower(o.email) = em and o.status = 'pending' limit 1; end if;$q$],
+    [$q$    if known then update team_people set application_id = a.id where id = p.id and application_id is distinct from a.id;$q$, $q$    if known then update team_people set application_id = a.id where id = p.id and a.id is not null and application_id is distinct from a.id;$q$],
+    [$q$values (l.team_id, a.id, a.first_name || ' ' || a.last_name, ph, em,$q$, $q$values (l.team_id, a.id, coalesce(a.first_name || ' ' || a.last_name, nm), ph, em,$q$],
+    [$q$then '. Typed the phone ' || ph else '' end;$q$, $q$then '. Typed the phone ' || ph else '' end
+          || case when alone then '. ' || coalesce(used || ' has an open application with the same email', 'There’s already an open application with that email') || ', so this one isn’t in Recruiting. They said: ' || upper(btrim(p_state)) || ', ' || team_recruit_path_word(pth)
+               || coalesce(', ' || case p_years when 'lt1' then 'under 1 year' when '1-2' then '1–2 years' when '3-5' then '3–5 years' when '6-10' then '6–10 years' when '10+' then '10+ years' end, '') || coalesce('. ' || nullif(btrim(p_note), ''), '') else '' end;$q$],
+    [$q$|| '. Now at ' || team_step_word(st) || '.' end$q$, $q$|| '. Now at ' || team_step_word(st) || '.' end
+    || case when alone then ' ' || coalesce('They used the same email as ' || used, 'There’s already an open application with their email') || ', so they’re on your list but not in Recruiting.' else '' end$q$],
+    [$q$team_name_key(x.name) = team_name_key(nm)$q$, $q$team_name_same(x.name, nm)$q$],
+    [$q$team_name_key(p.name) <> team_name_key(nm)$q$, $q$not team_name_same(p.name, nm)$q$]] loop
+    if position(x[1] in d) = 0 then raise exception 'P1264: leader_link_apply changed since this was written (%)', x[1]; end if;
+    d := replace(d, x[1], x[2]);
+  end loop;
+  execute d;
 end $do$;
 
 -- ── 7. the recruit whose portal isn't there anymore ─────────────────────────────────────────────────────────────────
@@ -591,51 +670,51 @@ $$;
 -- "Delete my account" on the other sign-in of two that became one: what came from it goes, and where the one that stays had its own, that comes back.
 -- The portal is the other's and stays. When it was one person after all, nothing they typed in the portal they still use is touched.
 create or replace function public.recruit_delete_other(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
-declare w team_path; p team_people; list jsonb; o jsonb; rest jsonb; em text; e record; b jsonb; at_ jsonb;
+declare w team_path; pid uuid; x jsonb; s jsonb; g jsonb; alt jsonb; mine jsonb; ks text[]; quiet text := current_setting('ohvara.ask', true);
 begin
-  select * into w from team_path where was @> jsonb_build_array(jsonb_build_object('user_id', p_uid)) and user_id is distinct from p_uid limit 1 for update;
-  if w.person_id is null then return; end if;
-  select * into p from team_people where id = w.person_id for update;
-  list := team_path_own(w);      -- the one they still use, up to date
-  select x -> 'own', x ->> 'email' into o, em from jsonb_array_elements(list) x where x ->> 'user_id' = p_uid::text limit 1; o := coalesce(o, '{}'::jsonb);
-  rest := (select coalesce(jsonb_agg(x -> 'own' order by (x ? 'here') desc), '[]'::jsonb) from jsonb_array_elements(list) x where x ->> 'user_id' is distinct from p_uid::text and x ? 'own');
-  for e in select k, v from jsonb_each(o -> 'info') z(k, v) loop
-    if w.info -> e.k is distinct from e.v or exists (select 1 from jsonb_array_elements(rest) r where r -> 'info' -> e.k = e.v) then continue; end if;
-    b := (select r from jsonb_array_elements(rest) with ordinality z(r, i) where r -> 'info' ? e.k order by i limit 1);
-    w.info := case when b is null then w.info - e.k else w.info || jsonb_build_object(e.k, b -> 'info' -> e.k) end;
-    w.info_by := (coalesce(w.info_by, '{}'::jsonb) - e.k) || case when b -> 'info_by' ? e.k then jsonb_build_object(e.k, b -> 'info_by' -> e.k) else '{}'::jsonb end;
+  for pid in select person_id from team_path where was @> jsonb_build_array(jsonb_build_object('user_id', p_uid)) and user_id is distinct from p_uid order by person_id loop
+    select * into w from team_path where person_id = pid for update; perform 1 from team_people where id = pid for update;
+    w.was := team_path_own(w); s := team_path_state(w); mine := (select e -> 'own' from jsonb_array_elements(w.was) e where e ? 'here');
+    -- g = what they brought that's still the way they brought it. alt = what the others have themselves, the one that's still used first
+    g := '{}'; for x in select e from jsonb_array_elements(w.was) e where e ->> 'user_id' = p_uid::text and not e ? 'here' loop g := team_was_over(g, team_was_cut(x -> 'gave', s, true)); end loop;
+    alt := '{}'; for x in select e from jsonb_array_elements(w.was) with ordinality z(e, i) where e ->> 'user_id' is distinct from p_uid::text order by e ? 'here', i desc loop alt := team_was_over(alt, x -> 'own'); end loop;
+    ks := array(select jsonb_object_keys(g -> 'info'));
+    w.info := (w.info - ks) || coalesce((select jsonb_object_agg(k, v -> 'v') from jsonb_each(alt -> 'info') z(k, v) where k = any (ks)), '{}'::jsonb);
+    w.info_by := (w.info_by - ks) || coalesce((select jsonb_object_agg(k, v -> 'by') from jsonb_each(alt -> 'info') z(k, v) where k = any (ks) and v ? 'by'), '{}'::jsonb);
+    ks := array(select jsonb_object_keys(g -> 'done')); w.done := (w.done - ks) || coalesce((select jsonb_object_agg(k, v) from jsonb_each(alt -> 'done') z(k, v) where k = any (ks)), '{}'::jsonb);
+    if g ? 'before' then w.before := alt -> 'before'; end if; if g ? 'course' then w.course := alt -> 'course'; end if; if g ? 'said' then w.said := alt -> 'said'; end if;
+    if g ? 'agreed_at' then      -- their yes was for what they typed
+      w.agreed_at := (mine ->> 'agreed_at')::timestamp at time zone 'utc'; w.agreed_words := mine ->> 'agreed_words'; if w.agreed_at is null then w.done := w.done - 'info'; end if;
+    end if;
+    if g ? 'days' then w.days := array(select v from unnest(w.days) v where not g -> 'days' ? v::text or coalesce(alt -> 'days' ? v::text, false) order by v); end if;
+    delete from team_path_files where person_id = pid and g -> 'files' ? id::text;
+    delete from recruit_checkins where person_id = pid and g -> 'checks' ? on_day::text;
+    delete from team_own_asks where person_id = pid and g -> 'asks' ? ask_key;
+    delete from recruit_links where person_id = pid and for_email in (select e ->> 'email' from jsonb_array_elements(w.was) e where e ->> 'user_id' = p_uid::text and not e ? 'here');
+    delete from team_people_log where person_id = pid and (g -> 'log' @> to_jsonb(id) or text like 'Two rows became one.%');
+    delete from team_tracker_news where person_id = pid and g -> 'news' @> to_jsonb(id);
+    perform set_config('ohvara.ask', 'deleted', true);      -- nor is this news
+    update team_people set
+      phone = case when g ? 'phone' then alt ->> 'phone' else phone end, email = case when g ? 'email' then alt ->> 'email' else email end, npn = case when g ? 'npn' then alt ->> 'npn' else npn end,
+      dates = (dates - array(select jsonb_object_keys(g -> 'dates'))) || coalesce((select jsonb_object_agg(k, v) from jsonb_each(alt -> 'dates') z(k, v) where g -> 'dates' ? k), '{}'::jsonb),
+      done = (done - array(select jsonb_object_keys(g -> 'marks'))) || coalesce((select jsonb_object_agg(k, v) from jsonb_each(alt -> 'marks') z(k, v) where g -> 'marks' ? k), '{}'::jsonb),
+      states = case when g ? 'states' then nullif(array(select v from unnest(states) v where not g -> 'states' ? v or coalesce(alt -> 'states' ? v, false)), '{}') else states end,
+      course_pct = case when g ? 'course_pct' then (alt ->> 'course_pct')::numeric else course_pct end, blocker = case when g ? 'blocker' then alt -> 'blocker' else blocker end,
+      check_at = case when g ? 'check_at' then (alt ->> 'check_at')::date else check_at end, updated_at = now() where id = pid;
+    perform set_config('ohvara.ask', coalesce(quiet, ''), true);
+    update team_path set info = w.info, info_by = w.info_by, done = w.done, before = w.before, course = w.course, said = w.said, agreed_at = w.agreed_at, agreed_words = w.agreed_words, days = w.days where person_id = pid returning * into w;
+    -- the rest of the list. Where a third one's is back in its place, that one gave it now
+    w.was := (select coalesce(jsonb_agg(e order by i), '[]'::jsonb) from jsonb_array_elements(team_path_own(w)) with ordinality z(e, i) where e ->> 'user_id' is distinct from p_uid::text or e ? 'here');
+    update team_path t set was = case when exists (select 1 from jsonb_array_elements(w.was) e where not e ? 'here') then (select jsonb_agg(case when e ? 'here' then e || jsonb_build_object('own', mine) else e || jsonb_build_object('gave',
+      team_was_over(e -> 'gave', team_was_cut(team_was_cut(team_was_cut(e -> 'own', team_path_state(t), true), s, false), mine, false))) end order by i) from jsonb_array_elements(w.was) with ordinality z(e, i)) else '[]'::jsonb end where t.person_id = pid;
+    perform team_people_say(pid, null, 'Ohvara', 'note', 'Deleted their other sign-in, and what was only in its portal');
   end loop;
-  for e in select k from jsonb_object_keys(o -> 'done') k loop
-    at_ := o -> 'done' -> e.k -> 'at';
-    if w.done -> e.k -> 'at' is distinct from at_ or exists (select 1 from jsonb_array_elements(rest) r where r -> 'done' -> e.k -> 'at' = at_) then continue; end if;
-    b := (select r -> 'done' -> e.k from jsonb_array_elements(rest) with ordinality z(r, i) where r -> 'done' ? e.k order by i limit 1);
-    w.done := case when b is null then w.done - e.k else w.done || jsonb_build_object(e.k, b) end;
-  end loop;
-  -- one thing each: theirs goes, and the first of the others that has one comes back
-  if w.before - 'by' = (o -> 'before') - 'by' and not exists (select 1 from jsonb_array_elements(rest) r where (r -> 'before') - 'by' = (o -> 'before') - 'by') then w.before := (select r -> 'before' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'before' order by i limit 1); end if;
-  if w.course = o -> 'course' and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'course' = o -> 'course') then w.course := (select r -> 'course' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'course' order by i limit 1); end if;
-  if w.said = o -> 'said' and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'said' = o -> 'said') then w.said := (select r -> 'said' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'said' order by i limit 1); end if;
-  if to_jsonb(w.agreed_at) = o -> 'agreed_at' and not exists (select 1 from jsonb_array_elements(rest) r where r -> 'agreed_at' = o -> 'agreed_at') then w.agreed_at := null; w.agreed_words := null; w.done := w.done - 'info'; end if;      -- their yes was for what they typed
-  w.days := (select coalesce(array_agg(x order by x), '{}') from unnest(w.days) x where not coalesce(o -> 'days' ? x::text, false) or exists (select 1 from jsonb_array_elements(rest) r where r -> 'days' ? x::text));
-  w.was := (select coalesce(jsonb_agg(x order by i), '[]'::jsonb) from jsonb_array_elements(list) with ordinality z(x, i) where x ->> 'user_id' is distinct from p_uid::text);
-  if not exists (select 1 from jsonb_array_elements(w.was) x where not x ? 'here') then w.was := '[]'; end if;
-  update team_path set info = w.info, info_by = w.info_by, done = w.done, before = w.before, course = w.course, said = w.said, agreed_at = w.agreed_at, agreed_words = w.agreed_words, days = w.days, was = w.was where person_id = p.id;
-  delete from team_path_files f where f.person_id = p.id and o -> 'files' ? f.id::text;
-  delete from recruit_checkins c where c.person_id = p.id and (o -> 'checks' ->> c.on_day::text)::timestamptz = c.at;
-  delete from recruit_links where person_id = p.id and for_email = em;
-  delete from team_people_log g where g.person_id = p.id and (o -> 'log' @> to_jsonb(g.id) or g.text like 'Two rows became one.%');
-  update team_people set
-    phone = case when phone = o ->> 'phone' and not exists (select 1 from jsonb_array_elements(rest) r where r ->> 'phone' = phone) then (select r ->> 'phone' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'phone' order by i limit 1) else phone end,
-    email = case when email = o ->> 'email' and not exists (select 1 from jsonb_array_elements(rest) r where r ->> 'email' = email) then (select r ->> 'email' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'email' order by i limit 1) else email end,
-    npn = case when npn = o ->> 'npn' and not exists (select 1 from jsonb_array_elements(rest) r where r ->> 'npn' = npn) then (select r ->> 'npn' from jsonb_array_elements(rest) with ordinality z(r, i) where r ? 'npn' order by i limit 1) else npn end, updated_at = now()
-   where id = p.id;
-  perform team_people_say(p.id, null, 'Ohvara', 'note', 'Deleted their other sign-in, and what was only in its portal');
 end; $$;
 -- The files to take out of storage: all of theirs, or on the other sign-in only what came from it.
 create or replace function public.recruit_delete_files(p_uid uuid) returns text[] language sql stable security definer set search_path = public as $$
   select coalesce(array_agg(f.path), '{}') from team_path w join team_path_files f on f.person_id = w.person_id
    where exists (select 1 from profiles where id = p_uid and role::text = 'recruit')
-     and (w.user_id = p_uid or exists (select 1 from jsonb_array_elements(w.was) e where e ->> 'user_id' = p_uid::text and w.user_id is distinct from p_uid and e -> 'own' -> 'files' ? f.id::text))
+     and (w.user_id = p_uid or exists (select 1 from jsonb_array_elements(w.was) e where e ->> 'user_id' = p_uid::text and w.user_id is distinct from p_uid and e -> 'gave' -> 'files' ? f.id::text))
 $$;
 do $do$
 declare d text; a text;
@@ -658,37 +737,42 @@ begin
   -- a leader moves the portal to the email of the other sign-in: that one is used again. It can't be made twice.
   d := replace(pg_get_functiondef('public.recruit_link(uuid, text, text, boolean)'::regprocedure), E'\r', '');
   if position('P1264' in d) = 0 then
-    foreach a in array array['moved boolean; taken uuid;', '  m := team_path_make(p_id, p_email, coalesce(p_replace, false));', '  update team_path set made_by = auth.uid() where person_id = p_id;'] loop
+    foreach a in array array['moved boolean; taken uuid;', '  select x.* into was from team_path x where x.person_id = p_id and x.team_id = team_tracker_scope();', '  m := team_path_make(p_id, p_email, coalesce(p_replace, false));', '  update team_path set made_by = auth.uid() where person_id = p_id;'] loop
       if position(a in d) = 0 then raise exception 'P1264: recruit_link changed since this was written (%)', a; end if;
     end loop;
-    d := replace(d, 'moved boolean; taken uuid;', 'moved boolean; taken uuid; own jsonb;   -- P1264');
+    d := replace(d, 'moved boolean; taken uuid;', 'moved boolean; taken uuid; own jsonb; other uuid;   -- P1264');
+    -- a join may be going on: the team's turn first, then the portal, then the row
+    d := replace(d, '  select x.* into was from team_path x where x.person_id = p_id and x.team_id = team_tracker_scope();', '  perform pg_advisory_xact_lock(hashtext(''team_people:'' || team_tracker_scope()));' || E'\n' || '  select x.* into was from team_path x where x.person_id = p_id and x.team_id = team_tracker_scope() for update;');
     d := replace(d, '  m := team_path_make(p_id, p_email, coalesce(p_replace, false));', '  if was.person_id is not null then own := team_path_own(was); end if;' || E'\n' || '  m := team_path_make(p_id, p_email, coalesce(p_replace, false));');
     execute replace(d, '  update team_path set made_by = auth.uid() where person_id = p_id;', '  if moved and w.user_id is not null then
-    update team_path t set user_id = u.id, first_pass = (select e ->> ''first_pass'' from jsonb_array_elements(own) e where e ->> ''user_id'' = u.id::text limit 1),
-           was = (select jsonb_agg(case when e ->> ''user_id'' = u.id::text then e || ''{"here":true}'' else e - ''here'' end order by i) from jsonb_array_elements(own) with ordinality z(e, i)) from profiles u
-     where t.person_id = p_id and lower(u.email) = w.email and u.id <> w.user_id and u.role::text = ''recruit'' and u.is_active and u.deleted_at is null and not exists (select 1 from team_path x where x.user_id = u.id);
-    select * into w from team_path where person_id = p_id;
+    select u.id into other from profiles u where lower(u.email) = w.email and u.id <> w.user_id and u.role::text = ''recruit'' and u.is_active and u.deleted_at is null and not exists (select 1 from team_path x where x.user_id = u.id);
+    if other is not null then
+      own := (select jsonb_agg(case when i = n then e || ''{"here":true}'' else e - ''here'' end order by i) from (select e, i, max(i) filter (where e ->> ''user_id'' = other::text) over () n from jsonb_array_elements(own) with ordinality z(e, i)) z);
+      update team_path t set user_id = other, first_pass = (select e ->> ''first_pass'' from jsonb_array_elements(own) e where e ? ''here''), was = team_was_settle(own, team_path_state(t)) where t.person_id = p_id returning * into w;
+    end if;
   end if;' || E'\n' || '  update team_path set made_by = auth.uid() where person_id = p_id;');
   end if;
   -- deleting their account takes the other sign-in along (also = whose sign-in the server removes), and what a join wrote down. The other sign-in's own
   -- "Delete my account" takes what came from it.
   d := replace(pg_get_functiondef('public.recruit_delete(uuid)'::regprocedure), E'\r', '');
   if position('P1264' in d) = 0 then
-    foreach a in array array['f text; l uuid;', 'or text like ''Typed a different NPN%'')', E'\n  perform account_delete(p_uid);', '  return jsonb_build_object(''ok'', true);' || E'\n' || 'end'] loop
+    foreach a in array array['f text; l uuid;', '  select * into w from team_path where user_id = p_uid for update;', 'or text like ''Typed a different NPN%'')', E'\n  perform account_delete(p_uid);', '  return jsonb_build_object(''ok'', true);' || E'\n' || 'end'] loop
       if position(a in d) = 0 then raise exception 'P1264: recruit_delete changed since this was written (%)', a; end if;
     end loop;
     d := replace(d, 'f text; l uuid;', 'f text; l uuid; also uuid[] := ''{}'';   -- P1264');
+    d := replace(d, '  select * into w from team_path where user_id = p_uid for update;', '  perform pg_advisory_xact_lock(hashtext(''team_people:'' || z.t)) from (select distinct team_id t from team_path where user_id = p_uid or was @> jsonb_build_array(jsonb_build_object(''user_id'', p_uid)) order by 1) z;' || E'\n' || '  select * into w from team_path where user_id = p_uid for update;');
     d := replace(d, 'or text like ''Typed a different NPN%'')', 'or text like ''Typed a different NPN%'' or text like ''Two rows became one.%'')');
-    d := replace(d, E'\n  perform account_delete(p_uid);', E'\n  if w.person_id is null then perform recruit_delete_other(p_uid); end if;\n  perform account_delete(p_uid);');
+    d := replace(d, E'\n  perform account_delete(p_uid);', E'\n  perform recruit_delete_other(p_uid);\n  perform account_delete(p_uid);');
     execute replace(d, '  return jsonb_build_object(''ok'', true);' || E'\n' || 'end', '  for l in select o.id from profiles o where o.id::text in (select e ->> ''user_id'' from jsonb_array_elements(w.was) e) and o.role::text = ''recruit'' and o.deleted_at is null and not exists (select 1 from team_path x where x.user_id = o.id) loop
-    perform account_delete(l); delete from auth.sessions where user_id = l; also := also || l;
+    perform recruit_delete_other(l); perform account_delete(l); delete from auth.sessions where user_id = l; also := also || l;
   end loop;
   return jsonb_build_object(''ok'', true, ''also'', to_jsonb(also));' || E'\n' || 'end');
   end if;
 end $do$;
 
 -- ── 8. an Eterna update and a join at the same moment ───────────────────────────────────────────────────────────────
--- A join now corrects the Eterna updates that name somebody. So whoever saves, undoes or takes one in waits their turn at the team's list first, as a join does.
+-- A join now corrects the Eterna updates and questions that name somebody. So whoever saves, undoes, answers or takes one in waits their turn at the team's
+-- list first, as a join does.
 do $do$
 declare d text; x text[];
 begin
@@ -696,7 +780,8 @@ begin
     ['public.door_save(uuid)', '  select * into r from door_runs where id = p_run for update;', '(select team_id from door_runs where id = p_run)'],
     ['public.door_run_undo(uuid)', '  select * into r from door_runs where id = p_run for update;', '(select team_id from door_runs where id = p_run)'],
     ['public.door_run_answer(uuid, boolean)', '  perform 1 from door_teams where team_id = (select team_id from door_runs where id = p_run) for update;', '(select team_id from door_runs where id = p_run)'],
-    ['public.door_take(uuid, text, text, date, jsonb)', '  select * into t from door_teams where team_id = p_team for update;', 'p_team']] loop
+    ['public.door_take(uuid, text, text, date, jsonb)', '  select * into t from door_teams where team_id = p_team for update;', 'p_team'],
+    ['public.door_ask_answer(uuid, uuid)', '  select * into a from door_asks where id = p_ask and team_id = tid for update;', 'tid']] loop
     d := replace(pg_get_functiondef(x[1]::regprocedure), E'\r', '');
     if position('P1264' in d) > 0 then continue; end if;
     if position(x[2] in d) = 0 then raise exception 'P1264: % changed since this was written', x[1]; end if;
@@ -706,8 +791,9 @@ end $do$;
 
 -- ── who may call these: nobody from outside. The pages reach them only through what already checks who's asking. ─────
 do $do$ declare f regprocedure; begin
-  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname in ('team_name_letters', 'team_name_same', 'team_name_parts', 'team_last_same', 'team_parts_say', 'team_names_say', 'team_name_whole', 'team_names_agree', 'team_names_apart',
-      'team_people_names', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_people_match', 'team_people_found', 'team_path_covered', 'team_path_own', 'team_path_join', 'team_carrier_join', 'team_people_merge', 'recruit_no_portal', 'recruit_delete_other') loop
+  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname in ('team_name_letters', 'team_name_same', 'team_name_parts', 'team_last_same', 'team_parts_say', 'team_names_say', 'team_name_whole', 'team_names_agree', 'team_names_apart', 'team_names_first', 'team_names_both',
+      'team_people_names', 'team_people_typed', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_phone_office', 'team_people_match', 'team_people_found',
+      'team_path_covered', 'team_was_by', 'team_path_state', 'team_was_cut', 'team_was_over', 'team_path_own', 'team_was_settle', 'team_path_join', 'team_carrier_join', 'team_people_merge', 'recruit_no_portal', 'recruit_delete_other') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

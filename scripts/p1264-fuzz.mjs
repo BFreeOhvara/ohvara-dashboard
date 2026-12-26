@@ -1,6 +1,7 @@
 // P1264 — random made-up teams where people share phones, emails and first names, the way couples and families do. The list syncs again and again,
-// numbers get names and accounts, and a leader says "Same person" or "Two people". Nothing anybody has may be lost, two people who are clearly two may
-// never end up on one row by themselves, and a second look at the list may not change it.
+// numbers get names and accounts, some type somebody else's name in their own portal, some sign up with a leader's link, a leader says "Same person" or
+// "Two people", and some delete their account. Nothing anybody has may be lost, two people who are clearly two may never end up on one row by themselves,
+// a second look at the list may not change it, and who deletes their account takes exactly what was theirs.
 // Run it after changing team_people_match, team_people_merge or team_people_sync. In memory only, never live.
 //   node scripts/p1264-fuzz.mjs [seed] [seconds]          several at once: a different seed each
 //   node scripts/p1264-fuzz.mjs 1 1 <team number>         one team, step by step
@@ -18,11 +19,11 @@ const user = (id, email, role, name) => q(`insert into auth.users (instance_id, 
 await user(LEAD, 'lead@x.example', 'agent', 'Olive Keeperson')
 await db.exec(`insert into agent_team_settings (id) values (true) on conflict do nothing; update agent_teams set active = false where kind = 'house';
   insert into agent_teams (id, name, leader_id, created_by, kind, status, active) values ('${T}', 'Crew', '${LEAD}', '${LEAD}', 'house', 'active', true); select agent_team_put('${LEAD}', '${T}', 'leader', null);
-  insert into team_tracker_settings (team_id, paths_on) values ('${T}', true) on conflict (team_id) do update set paths_on = true; insert into team_ai (team_id, is_on, cfg) values ('${T}', true, '{"tracker_notes":true}') on conflict (team_id) do update set is_on = true`)
+  insert into leader_links (slug, leader_id, team_id) values ('fuzz', '${LEAD}', '${T}') on conflict do nothing; insert into team_tracker_settings (team_id, paths_on) values ('${T}', true) on conflict (team_id) do update set paths_on = true; insert into team_ai (team_id, is_on, cfg) values ('${T}', true, '{"tracker_notes":true}') on conflict (team_id) do update set is_on = true`)
 
 let state = 0; const rnd = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const pick = a => a[Math.floor(rnd() * a.length)], chance = p => rnd() < p
-const FIRST = ['Ann', 'Bob', 'Mike', 'Michael', 'Jon', 'Jonathan', 'Maria', 'Zed', 'Иван', 'Jean-Luc'], LAST = ['Carter', 'Carterly', 'Stone', 'Lopez', 'Lopez-Garcia', 'Smith', 'Smith Jr', 'O’Neil', ''], KINDS = ['agent', 'agent', 'recruit', 'recruit', 'applicant', 'listed', 'listed', 'whatsapp', 'whatsapp', 'again', 'again']
+const FIRST = ['Ann', 'Bob', 'Mike', 'Michael', 'Jon', 'Jonathan', 'Maria', 'Zed', 'Иван', 'Jean-Luc'], LAST = ['Carter', 'Carterly', 'Stone', 'Lopez', 'Lopez-Garcia', 'Smith', 'Smith Jr', 'O’Neil', ''], KINDS = ['agent', 'agent', 'recruit', 'recruit', 'recruit', 'applicant', 'listed', 'listed', 'whatsapp', 'whatsapp', 'link', 'again', 'again']
 
 // ── what a careful person would say about two of them, written again here so it doesn't just repeat the database's own answer ──
 const parts = n => { const w = n.normalize('NFD').toLowerCase().replace(/[^\p{L}\s-]/gu, '').trim().split(/\s+/).filter(Boolean), tail = ['jr', 'sr', 'ii', 'iii'].includes(w.at(-1)) ? w.pop() : ''; return { first: (w[0] || '').replace(/-/g, ''), last: w.slice(1).flatMap(x => x.split('-')), tail } }
@@ -33,13 +34,19 @@ const shares = (a, b, k) => [...a[k]].some(v => b[k].has(v))
 const tie = (a, b) => { // why these two may be on one row
   if (a.who === b.who || a.said?.has(b.i) || b.said?.has(a.i)) return 'same'
   if (a.name && b.name && a.name.toLowerCase() === b.name.toLowerCase()) return 'name'
-  if (firsts(a.name, b.name) && (shares(a, b, 'npns') || shares(a, b, 'emails'))) return 'sure'
+  const x = parts(a.name), y = parts(b.name)
+  if (firsts(a.name, b.name) && shares(a, b, 'npns')) return 'license'
+  if (x.first === y.first && !(x.last.length && y.last.length && x.tail !== y.tail) && shares(a, b, 'emails')) return 'email'      // a couple (Jon, Jonathan) or a father and son can have one email too
   if (a.nick || b.nick) return shares(a, b, 'phones') ? 'number' : null
   // brothers' first names can start the same (Jon, Jonathan): by the phone alone it has to be the same one
-  return shares(a, b, 'phones') && parts(a.name).first === parts(b.name).first && lasts(a.name, b.name) !== false && !(a.emails.size && b.emails.size) ? 'phone' : null
+  // somebody with an account or an open application who signs up again with the leader's link may use another email
+  return shares(a, b, 'phones') && x.first === y.first && lasts(a.name, b.name) !== false && (!(a.emails.size && b.emails.size) || a.link || b.link) ? 'phone' : null
 }
 
-let bad = {}, worlds = 0, joins = 0, told = 0
+// what they type as their own name in their portal: often right, sometimes somebody else's
+const wrote = (p, people) => { const n = chance(0.4) ? p.name : chance(0.6) && people.length ? pick(people).name : `${pick(FIRST)} ${pick(LAST)}`; return { first: n.split(' ')[0], last: n.split(' ').slice(1).join(' ') } }
+
+let bad = {}, worlds = 0, joins = 0, told = 0, left = 0
 const oops = (w, x) => { (bad[w] ||= []).push(x) }
 async function world(id) {
   state = id * 7919 + 13; const log = [], say = x => log.push(x), phones = [1, 2, 3].map(n => `+1214555${1000 + n}`), shared = ['fam1@x.example', 'fam2@x.example'], used = new Set(), people = []
@@ -56,7 +63,7 @@ async function world(id) {
   try {
     const n = 2 + Math.floor(rnd() * 5)
     for (let i = 0; i < n; i++) {
-      const k = (16 + i).toString(16), tag = `zz${k}tag`; let kind = pick(KINDS); const old = kind === 'again' && people.length ? pick(people) : null; if (kind === 'again') kind = old ? pick(['listed', 'applicant', 'recruit']) : 'listed'
+      const k = (16 + i).toString(16), tag = `zz${k}tag`; let kind = pick(KINDS); const old = kind === 'again' && people.length ? pick(people) : null; if (kind === 'again') kind = old ? pick(['listed', 'applicant', 'recruit', 'link']) : 'listed'
       const name = old ? old.name : `${pick(FIRST)} ${pick(LAST)}`.trim(), phone = old && chance(0.7) ? [...old.phones][0] || pick(phones) : chance(0.75) ? pick(phones) : `+1214556${2000 + i}`; let email = old && chance(0.5) ? [...old.emails][0] || null : chance(0.4) ? pick(shared) : chance(0.5) ? `own${k}@x.example` : null
       const p = { i, k, kind, name, who: old ? old.who : i, phones: new Set(), emails: new Set(), npns: new Set(), tag }, pid = `d2640000-0000-4000-8000-0000000000${k}`
       const withPhone = chance(0.85), npn = chance(0.25) ? `20${pick([11, 22])}77` : null
@@ -68,7 +75,7 @@ async function world(id) {
         await q(`insert into team_own_asks (person_id, ask_key, team_id, ask) values ($1, $2, $3, '{}')`, [pid, tag, T]); await q(`insert into team_ai_asks (team_id, ask_key, person_id, ask, asked_on) values ($1, $2, $3, '{}', current_date)`, [T, `${pid}|${tag}`, pid]); await q(`insert into team_call_days (person_id, day, mtd_calls) values ($1, date '2026-01-01' + $2::int, 5)`, [pid, i]); has.rows++
         p.at = 'select person_id from team_people_log where text = $1'; p.key = [tag]
         if (kind === 'recruit') {
-          used.add(email); await q(`insert into team_path (person_id, team_id, token, email, info, sent_at) values ($1, $2, encode(extensions.gen_random_bytes(32), 'hex'), $3, $4, now())`, [pid, T, email, JSON.stringify({ street: tag })])
+          used.add(email); await q(`insert into team_path (person_id, team_id, token, email, info, sent_at) values ($1, $2, encode(extensions.gen_random_bytes(32), 'hex'), $3, $4, now())`, [pid, T, email, JSON.stringify({ street: tag, ...(chance(0.5) ? wrote(old || p, people) : null) })])
           await user(U(k), email, 'recruit'); await q('insert into auth.sessions (id, user_id) values ($1, $1)', [U(k)]); await q('select recruit_account($1, $2)', [pid, U(k)]); if (chance(0.7)) await q(`update team_path set opened_at = now() - interval '9 days', expires_at = now() + make_interval(days => $2) where person_id = $1`, [pid, 171 + i])
           await q(`insert into recruit_links (hash, person_id, how) values (recruit_hash($1), $2, 'mail')`, [tag, pid]); await q(`insert into recruit_checkins (person_id, on_day, said) values ($1, date '2026-01-01' + $2::int, 'finished')`, [pid, i]); await q(`insert into team_path_files (person_id, kind, name, path, ready) values ($1, 'Other', $2, $2, true)`, [pid, tag]); has.portals++; has.files++; p.portal = true; p.email = email
         }
@@ -76,6 +83,13 @@ async function world(id) {
         let em = email || `own${k}@x.example`; if (used.has(`app:${em}`)) em = `own${k}@x.example`; used.add(`app:${em}`); if (!parts(name).first) { p.kind = 'none'; continue }
         await q(`insert into team_applications (team_id, first_name, last_name, email, phone, state, licensed, status, stage, note) values ($1, $2, $3, $4, $5, 'TX', false, 'pending', 'studying', $6)`, [T, name.split(' ')[0], name.split(' ').slice(1).join(' ') || 'Solo', em, phone, tag]); has.applied++
         p.name = `${name.split(' ')[0]} ${name.split(' ').slice(1).join(' ') || 'Solo'}`; p.phones.add(phone); p.emails.add(em); p.at = 'select p.id from team_people p join team_applications a on a.id = p.application_id where a.note = $1'; p.key = [tag]
+      } else if (kind === 'link') {
+        const em = email || `own${k}@x.example`, [f, ...l] = name.split(' '), was = await one(`select coalesce(max(id), 0) from team_application_log where note like 'Signed up%'`), had = await one('select count(*)::int from team_applications where team_id = $1', [T])
+        if (!parts(name).first) { p.kind = 'none'; continue }
+        p.name = `${f} ${l.join(' ') || 'Solo'}`; const r = await one(`select leader_link_apply('fuzz', $1, $2, $3, $4, 'TX', false, 'new')`, [f, l.join(' ') || 'Solo', em, phone]); if (!r?.ok) oops('a sign-up was turned away', `${id} ${p.name}`)
+        const row = (await q(`select p.id from team_application_log g join team_people p on p.application_id = g.application_id where g.id > $1 and g.note like 'Signed up%'`, [was]))[0]?.id || await one(`select person_id from team_people_log where text like 'Signed up%' order by id desc limit 1`)
+        const now = await one('select count(*)::int from team_applications where team_id = $1', [T]); if (now < had || now > had + 1) oops('a sign-up made more than one application', String(id)); has.applied = now
+        await q(`insert into team_people_log (person_id, by_name, kind, text) values ($1, 'x', 'note', $2)`, [row, `link ${tag}`]); p.link = true; used.add(`app:${em}`); p.phones.add(phone); p.emails.add(em); p.at = 'select person_id from team_people_log where text = $1'; p.key = [`link ${tag}`]
       } else if (kind === 'agent') {
         if (!email || used.has(email)) email = `own${k}@x.example`; used.add(email); await user(U(k), email, 'agent', name); await q('update profiles set full_name = $2, phone = $3, npn = $4 where id = $1', [U(k), name, withPhone ? phone : null, npn]); await q(`select agent_team_put($1, $2, 'admin', null)`, [U(k), T])
         if (withPhone) p.phones.add(phone); p.emails.add(email); if (npn) p.npns.add(npn); p.at = 'select id from team_people where agent_id = $1'; p.key = [U(k)]
@@ -125,6 +139,18 @@ async function world(id) {
       for (const p of people.filter(p => p.portal)) { const s = (await one('select recruit_link_look($1)', [p.tag]))?.state; if (s === 'bad') oops('an old link is a dead end', `${id} ${p.name}`) }
       await q('select team_people_sync($1)', [T]); await named('after a leader joined two')
     }
+    // and one or two of them delete their account: everything of theirs goes, wherever a join put it, and nothing of anybody else
+    if (!OLD) for (let turn = 0; turn < 2; turn++) {
+      const those = people.filter(p => p.portal && !p.gone), p = those.length && chance(0.8) ? pick(those) : null; if (!p) break
+      const w = (await q('select user_id, was from team_path where user_id = $1 or was @> $2', [U(p.k), JSON.stringify([{ user_id: U(p.k) }])]))[0]; if (!w) break      // an account now
+      const here = w.user_id === U(p.k), mates = those.filter(m => m !== p && (w.user_id === U(m.k) || JSON.stringify(w.was).includes(U(m.k)))), others = those.filter(m => m !== p && !mates.includes(m))
+      const what = async () => await one(`select concat_ws(' ', (select string_agg(w::text, ' ') from team_path w where w.team_id = $1), (select string_agg(name, ' ') from team_path_files), (select string_agg('day' || (on_day - date '2026-01-01'), ' ') from recruit_checkins))`, [T])
+      await q('select recruit_delete($1)', [U(p.k)]); p.gone = true; left++; const now = await what(), has_ = (m, x) => now.includes(m.tag) === x && new RegExp(`day${m.i}\\b`).test(now) === x; say(`${p.i} deletes the account${here ? ', the one in use' : mates.length ? `, the other one of ${mates.map(m => m.i)}` : ''}`)
+      if (!has_(p, false)) { oops('something of a deleted account is still there', String(id)); say(`   ${now}`) }
+      if (mates.some(m => !has_(m, !here)) || others.some(m => !has_(m, true))) { oops('a deleted account took somebody else’s', String(id)); say(`   ${now}`) }
+      if (here) for (const m of mates) m.gone = true
+      await q('select team_people_sync($1)', [T])
+    }
     worlds++
   } catch (e) { oops('the script itself: ' + e.message.slice(0, 140), String(id)) }
   await db.exec('rollback').catch(() => {}); await as()
@@ -132,5 +158,5 @@ async function world(id) {
 }
 if (ONE) { console.log((await world(Number(ONE))).join('\n')); console.log(bad) }
 else { const end = Date.now() + SECS * 1000; for (let i = SEED * 100000; Date.now() < end; i++) await world(i)
-  console.log(`${OLD ? 'BEFORE P1264: ' : ''}${worlds} teams, ${joins} rows holding more than one, ${told} joined by a leader`); for (const [w, l] of Object.entries(bad)) console.log(`${l.length} x ${w}: ${l.slice(0, 6).join(' | ')}`) }
+  console.log(`${OLD ? 'BEFORE P1264: ' : ''}${worlds} teams, ${joins} rows holding more than one, ${told} joined by a leader, ${left} accounts deleted`); for (const [w, l] of Object.entries(bad)) console.log(`${l.length} x ${w}: ${l.slice(0, 6).join(' | ')}`) }
 process.exit(Object.keys(bad).length ? 1 : 0)
