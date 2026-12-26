@@ -384,4 +384,12 @@ export async function breather() {
 }
 // A page that froze never answers anything. frozen: the walk says so and goes on in a new window.
 export const within = (answer, ms = 60e3) => { let t; return Promise.race([answer, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('the page froze'), { frozen: true })), ms) })]).finally(() => clearTimeout(t)) }
+export const FROZE = 'the page froze: for a whole minute nothing on it answered'
+export const answers = page => within(page.evaluate(() => 1).catch(() => 0))
+// Does something on a page, and stops as soon as the page itself no longer answers.
+export async function awake(page, work) {
+  let over = false
+  const watch = async () => { while (!over && !page.isClosed()) { await answers(page); await sleep(2e3) } await new Promise(() => {}) }
+  try { return await Promise.race([work(), watch()]) } finally { over = true }
+}
 export const giveBack = async () => { clearInterval(renew); if (since) await free().catch(() => {}) }

@@ -6,7 +6,7 @@
 // Every job runs twice, on a computer (1280) and a phone (390), so it makes its own lead, client or recruit each time instead of counting on
 // one another job may have used. Name everything "Robot ..." and never write a real phone number: phone() gives one nobody has.
 // A failure is said in a person's words: what they did (step), and what they saw.
-import { HOME, copyWas, gist, plain, read, scrub, settle, sleep } from '../lib.mjs'
+import { FROZE, HOME, answers, awake, copyWas, gist, plain, read, scrub, settle, sleep } from '../lib.mjs'
 
 export { HOME, addClient, addLead, dayOf, inDays, phone, plain, read, scrub, settle, sleep } from '../lib.mjs'
 export const PHONE = 390, COMPUTER = 1280
@@ -60,20 +60,23 @@ export async function use(ctx, job, person, { wide, allow = [], path, who }, fn)
     page = await ctx.open(person, { wide, allow, path, theme: small(wide) ? 'dark' : 'light' }); page.setDefaultTimeout(12e3); if (who) page.who = who
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
     page.at = `opened ${path.split(/[?#]/)[0].replace(/[0-9a-f-]{36}/, 'one')}`
-    if (!await settle(page) || await trouble(page)) {   // once more, like a person would. It's only let go when the copy was slow
-      if (page.problems.some(p => p.kind === 'crash')) no('a page that ran into a problem')
-      const bad = await trouble(page), saw = `${bad ? `"${bad.slice(0, 160)}"` : 'it never finished loading'}${asked().map(p => ` (${p.saw})`).join('')}`, slow = copyWas.slow > was
-      page.problems.length = 0; await page.reload({ waitUntil: 'domcontentloaded' })
-      if (!await settle(page)) no('the page never finished loading, twice', true)
-      if (slow) ctx.log(`     SLOW: ${page.at}: ${saw}. It was fine the second time`)
-      else await ctx.fail(page, { kind: 'job', did: page.at, saw: `${saw} (it was fine after a refresh)`, key: `job ${job} ${plain(page.at)} ${gist(saw)}` })
-    }
-    await fn(page); done = true
+    await awake(page, async () => {
+      if (!await settle(page) || await trouble(page)) {   // once more, like a person would. It's only let go when the copy was slow
+        if (page.problems.some(p => p.kind === 'crash')) no('a page that ran into a problem')
+        const bad = await trouble(page), saw = `${bad ? `"${bad.slice(0, 160)}"` : 'it never finished loading'}${asked().map(p => ` (${p.saw})`).join('')}`, slow = copyWas.slow > was
+        page.problems.length = 0; await page.reload({ waitUntil: 'domcontentloaded' })
+        if (!await settle(page)) no('the page never finished loading, twice', true)
+        if (slow) ctx.log(`     SLOW: ${page.at}: ${saw}. It was fine the second time`)
+        else await ctx.fail(page, { kind: 'job', did: page.at, saw: `${saw} (it was fine after a refresh)`, key: `job ${job} ${plain(page.at)} ${gist(saw)}` })
+      }
+      await fn(page)
+    })
+    done = true
   } catch (e) {
     if (e.slow) throw e   // the copy, not the portal: index.mjs tries the job once more
-    const saw = e.saw || await (page && trouble(page)) || tidy(e.message)
+    const froze = e.frozen || (page && await answers(page).then(() => false, () => true)), saw = froze ? FROZE : e.saw || await (page && trouble(page)) || tidy(e.message)
     // a crash on the page already says why the job ended here. A request that was refused (400 to 499) is a real no, however slow the copy is.
-    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: (!!e.late || e.name === 'TimeoutError') && !asked().some(p => /answered 4\d\d/.test(p.saw)), key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
+    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: !froze && (!!e.late || e.name === 'TimeoutError') && !asked().some(p => /answered 4\d\d/.test(p.saw)), key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
     if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
     return false
   } finally {

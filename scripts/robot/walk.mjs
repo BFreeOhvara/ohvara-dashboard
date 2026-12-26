@@ -5,7 +5,7 @@
 // .robot/not-pressed.txt, so a new pop-up nobody listed can be seen, and small things to know to .robot/notes.txt.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey, crashWords, forget, loaded, make, plain, scrub, sleep, steady, tired, within } from './lib.mjs'
+import { FROZE, HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey, crashWords, forget, loaded, make, plain, scrub, sleep, steady, tired, within } from './lib.mjs'
 
 // ── the pages ── [address, what a person calls it, what must be on the screen (when an empty shell, or another page, could pass for it)]
 const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
@@ -19,7 +19,7 @@ const AGENT = who => [
   ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Di'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
   ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
   ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
-  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity', who.leads && 'text=Robot Cy'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard', 'h2:text-is("Leaderboard")'],
+  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity', who.leads && ['text=Robot Cy', 'text=Robot Di']], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard', 'h2:text-is("Leaderboard")'],
   ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=$75']] : []),
 ]
 const DESK = who => [...AGENT(who), ...named('/settings?tab=', TAB, { profile: 'Profile', licence: 'Licence', alerts: 'Notifications', calls: 'Booking hours', billing: 'Billing', look: 'Appearance' }), ['/settings?tab=setup', 'Settings, Your setup', 'h2:text-is("Your setup")'],
@@ -234,10 +234,10 @@ export class Window {
     }
     return []
   }
-  // go to an address: inside the window like a tap on the menu, or with a full load
+  // go to an address: inside the window like a tap on the menu, or with a full load. A crash takes the menu with it, and then a person presses Reload
   async go(at, full = false) {
     this.slowAt = copyWas.slow
-    if (full || !this.page.url().startsWith(HOME)) { forget(this.page); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
+    if (full || !this.page.url().startsWith(HOME) || await within(this.page.evaluate(() => !!document.querySelector('.ov-crash')))) { forget(this.page); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
     else await within(this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at))
     this.dirty = false
     return this.rest()
@@ -257,9 +257,9 @@ export class Window {
     // One trouble shows in several ways: a crash writes a line and draws a card, and a request that failed makes the page say so. It's told once.
     const asked = heard.filter(h => h.kind === 'request'), card = list.find(x => x.kind === 'crash'), hurt = []
     const crashes = heard.filter(h => h.kind === 'crash').map(h => ({ part: /^\[Part\] (.+?): /.exec(h.saw)?.[1], why: crashWords(h.saw) })).filter((c, i, all) => all.findIndex(o => plain(o.why) === plain(c.why)) === i)
-    for (const x of list.filter(x => x.kind === 'part')) { const i = crashes.findIndex(c => c.part === x.why), [c] = i < 0 ? [] : crashes.splice(i, 1); hurt.push({ kind: 'crash', saw: c ? `${x.saw} (${c.why})` : x.saw, why: c?.why || `part ${x.why}`, base: x.saw }) }
-    if (card && !crashes.length && !hurt.length) hurt.push({ kind: 'crash', saw: card.saw, why: 'the card' })
-    crashes.forEach((c, i) => hurt.push({ kind: 'crash', saw: card && !i ? `This page ran into a problem (${c.why})` : `an error in ${c.part ? `one part of the page (${c.part})` : 'the page'}: ${c.why}`, why: c.why }))
+    for (const x of list.filter(x => x.kind === 'part')) { const i = crashes.findIndex(c => c.part === x.why), [c] = i < 0 ? [] : crashes.splice(i, 1); hurt.push({ kind: 'crash', saw: c ? `${x.saw} (${c.why})` : x.saw, why: c?.why || `part ${x.why}`, base: x.saw, bare: !c }) }
+    if (card && !crashes.length && !hurt.length) hurt.push({ kind: 'crash', saw: card.saw, why: 'the card', bare: true })
+    crashes.forEach((c, i) => hurt.push({ kind: 'crash', saw: card && !i ? `This page ran into a problem (${c.why})` : `an error in ${c.part ? `one part of the page (${c.part})` : 'the page'}: ${c.why}`, why: c.why, base: card && !i ? card.saw : undefined }))
     if (hurt.length) { if (asked.length) hurt[0].saw += `. It also got ${asked.map(h => h.saw).join(' and ')}`; return hurt }
     const shown = asked.length && list.find(x => ['error', 'loading', 'blank'].includes(x.kind))
     return [...list.filter(x => x !== shown), ...asked.map((h, i) => ({ kind: 'request', saw: shown && !i ? `${shown.saw} (${h.saw})` : `a failed request: ${h.saw}`, why: h.saw, toast: i ? undefined : shown?.toast }))]
@@ -274,8 +274,9 @@ export class Window {
       const was = this.toasts.get(x.toast), fresh = !was || Date.now() - was.at > 60e3; this.toasts.set(x.toast, { spot: fresh ? spot : was.spot, at: Date.now() })
       if (!fresh && was.spot !== spot && x.kind === 'error') return
     }
-    if (this.told.has(key)) return
-    this.told.add(key); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, why: x.why, key })
+    const face = x.kind === 'crash' && `face ${place(this.at.split('?')[0])} ${x.base || x.saw}`   // the same crash, seen again without its reason, is told already
+    if (this.told.has(key) || (x.bare && this.told.has(face))) return
+    this.told.add(key); if (face) this.told.add(face); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, why: x.why, key })
   }
   // What a page said wrong with itself counts at once. Trouble a slow copy can cause gets one more try: the same again is a failure, and so is
   // one that went away. Only when the copy really was slow just then is it said and not filed.
@@ -285,15 +286,15 @@ export class Window {
     for (const x of now) await this.fail(x, did, spot)
     if (!maybe.length) return
     if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
-    const second = await again(), still = this.slow()
+    const second = (await again()).map(x => maybe.find(m => m.saw.startsWith(`${x.saw} (`)) || x), still = this.slow()   // one of the two may have heard the request behind it too
     for (const x of second) if (!now.some(n => n.saw === x.saw)) { if (still && MAYBE.includes(x.kind)) this.miss(spot, `${did}: ${x.saw}. The copy was slow, twice`); else await this.fail(x, did, spot) }
-    for (const x of maybe) if (!second.some(s => s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw))) { if (slow) this.note('slow the first time', `${did}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
+    for (const x of maybe) if (!second.some(s => (s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw)) || s.saw.startsWith(`${x.saw} (`))) { if (slow) this.note('slow the first time', `${did}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
   }
   // The same thing in the other theme: nothing is loaded again, so only the look can differ. An error that shows now came late: it's judged like any other.
   async flip(did, spot) {
     if (!this.both) return
     await this.theme(other(this.main))
-    const bad = (await this.wrong(this.page.blocked.length)).filter(x => !this.standing.includes(x.saw))
+    const bad = (await this.wrong(this.page.blocked.length)).filter(x => !this.stood(x))
     for (const x of bad.filter(x => !MAYBE.includes(x.kind))) await this.fail(x, did, spot)
     await this.theme(this.main)
     await this.judge(bad.filter(x => MAYBE.includes(x.kind)), did, spot, async () => { const from = this.page.blocked.length, ok = await this.go(this.at, true); await sleep(1000); return this.wrong(from, ok) })
@@ -332,8 +333,10 @@ export class Window {
     }
   }
   left(b) { this.notes.left.add(b.name.replace(/\d+/g, '#')) }
-  // what a press added to what was already wrong with the page
-  async fresh(from) { return (await this.wrong(from, this.loaded)).filter(x => !this.standing.includes(x.saw)) }
+  // Was it wrong with the page already? One of the two times may have heard more: the request behind it, or a crash's reason.
+  stood(x) { return this.standing.some(s => s && (s === x.saw || s.startsWith(`${x.saw} (`) || x.saw.startsWith(`${s} (`))) }
+  // what a press added to that
+  async fresh(from) { return (await this.wrong(from, this.loaded)).filter(x => !this.stood(x)) }
   // Presses one button. Returns 'gone' | 'same' | 'changed' | 'layer' | 'page'.
   async tap(b, top) {
     if (!await this.in('mark', b.key, top)) return 'gone'
@@ -477,7 +480,7 @@ export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], 
     }
     const each = async (x, popups) => {
       try { await w.visit(x, popups) } catch (e) {
-        if (e.frozen) { await w.fail({ kind: 'frozen', saw: 'the page froze: for a whole minute nothing on it answered' }, w.doing, place(x[0])); await w.page.leave(); await start(); return w.go(list[0][0][0], true) }
+        if (e.frozen) { await w.fail({ kind: 'frozen', saw: FROZE }, w.doing, place(x[0])); await w.page.leave(); await start(); return w.go(list[0][0][0], true) }
         if (w.page.isClosed() || e.slow) throw e
         w.miss(place(x[0].split('?')[0]), `${x[1]}: the robot tripped (${scrub(e.message).slice(0, 160)})`); await w.theme(main); await w.go(x[0], true)
       }
