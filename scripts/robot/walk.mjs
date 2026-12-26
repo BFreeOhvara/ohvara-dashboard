@@ -441,9 +441,9 @@ async function work(ctx, va) {
   const monday = -((new Date().getUTCDay() + 6) % 7)
   await Promise.all([
     db.from('servicing_tasks').insert([{ agent_id: owner.id, policy_id: kit, kind: 'payment_change', status: 'requested', requested_by: 'agent', due_at: soon(5), note: 'Robot test' }, { agent_id: owner.id, policy_id: kit, kind: 'review_call', status: 'scheduled', requested_by: 'system', due_at: soon(30) }]),
-    db.from('va_shifts').insert(Array.from({ length: 14 }, (_, i) => i).filter(i => i % 7 < 5).map(i => ({ va_id: va.id, shift_date: day(-(monday + i)), starts: '08:00', ends: '18:00', tz: 'America/Chicago' }))),
+    db.from('va_shifts').upsert(Array.from({ length: 14 }, (_, i) => i).filter(i => i % 7 < 5).map(i => ({ va_id: va.id, shift_date: day(-(monday + i)), starts: '08:00', ends: '18:00', tz: 'America/Chicago' })), { onConflict: 'va_id,shift_date', ignoreDuplicates: true }),
     db.from('policy_messages').insert({ policy_id: kit, sender_id: owner.id, sender_name: owner.name, sender_role: 'agent', body: 'Robot test: can you call them after 3?' }),
-    db.from('fulfillment_payouts').insert({ rep_id: va.id, period_start: day(-(monday - 7)), period_end: day(-(monday - 1)), hours: 40, amount_cents: 24000, status: 'approved', cancels: 1 }),
+    db.from('fulfillment_payouts').upsert({ rep_id: va.id, period_start: day(-(monday - 7)), period_end: day(-(monday - 1)), hours: 40, amount_cents: 24000, status: 'approved', cancels: 1 }, { onConflict: 'rep_id,period_start', ignoreDuplicates: true }),
   ]).then(all => all.forEach((r, i) => good(r, `VA work ${i + 1}`)))
   return Object.assign(va, { client: kit })
 }

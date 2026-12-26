@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { CORNER } from './build.mjs'
 import { COPY, LIVE, onlyOnCopy, refOf, rowsIn, sql } from './db.mjs'
 import { column, statements } from './ddl.mjs'
+import { NO_AGENT, plainAgent, seesSample, WHO } from './look.mjs'
 import { compare, flat, shorter } from './same.mjs'
 import { madeUp } from './people.mjs'
 import { wanted } from './switches.mjs'
@@ -113,4 +114,12 @@ test('finds a real phone number or email however it is written, and nothing in i
   assert.equal(await found(), 0)
   for (const bad of ['+15124447788', '5124447788', '15124447788', '(512) 444-7788', '512-444-7788', '512.444.7788', '512 444 7788', '+1 512 444 7788', 'someone@gmail.com', 'brayden@ohvara.internal']) { await db.query('delete from people'); await db.query('insert into people values ($1, null)', [bad]); assert.equal(await found(), 1, bad) }
   await db.close()
+})
+// P1271: the look signed in Casey as the leader, and she only ever sees sample info
+test('the one look at live: the leader sees real pages, and a leader is never passed off as an agent', () => {
+  const p = (id, x) => ({ id, role: 'agent', is_demo: true, is_test: false, is_active: true, deleted_at: null, ...x }), casey = p('7e570000-0000-4000-8000-000000000002', { is_test: true }), test_ = p('3f2b2df7-40b1-4921-80e2-09981c819642'), leads = [casey.id, test_.id]
+  assert.equal(WHO.leader.id, test_.id); assert.equal(seesSample(casey), true); assert.equal(seesSample(test_), false)
+  assert.equal(plainAgent([casey, test_], leads), null); assert.match(NO_AGENT, /no made-up plain agent/)
+  assert.equal(plainAgent([casey, test_, p('a')], leads).id, 'a')
+  for (const x of [{ is_test: true }, { is_demo: false }, { is_active: false }, { deleted_at: '2026-12-01' }, { role: 'fulfillment' }]) assert.equal(plainAgent([p('a', x)], leads), null, JSON.stringify(x))   // not made up = a real person: never
 })

@@ -1,6 +1,6 @@
 // P1248: the everyday saves: settings, a message, a client who lapsed, and a policy handed to our team. The portal says "saved" or "sent" the moment
 // you tap, before the database has answered, so only the database can tell whether it's true.
-import { Size, addClient, go, kept, must, no, phone, pick, read, small, step, until, use, words, worker } from './kit.mjs'
+import { Size, addClient, go, gone, kept, must, no, phone, pick, read, small, step, until, use, words, worker } from './kit.mjs'
 
 // Save under a settings form: greyed out until something changed.
 const save = async page => { const b = page.locator('.fx-form-f .tp-primary, .ma-savebar .ma-btn').first(); await until(page, 'Save stayed greyed out after a change', () => b.isEnabled(), 5e3); await b.click() }
@@ -68,6 +68,32 @@ const lapsed = { area: 'clients', does: 'marks a client Lapsed, and our team get
   }))
 } }
 
+// P1273: three clients (welcomed: before that nobody is asked), two draft dates, one of them fell off. The page asks in one box; the database takes one draft date at a time.
+const books = { area: 'clients', does: 'answers "Still on the books?" for clients with different draft dates', async run(ctx, wide) {
+  const who = await worker(ctx), S = Size(wide), ago = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+  const due = async (first, n) => {
+    const id = await addClient(ctx.run, who, { first: `${first} ${S}`, draft_day: +ago(n).slice(8), check_from: ago(20), welcomed_at: new Date(Date.now() - 15 * 864e5).toISOString(), is_sample: false })
+    await read(ctx.db.from('servicing_tasks').insert({ policy_id: id, agent_id: who.id, kind: 'welcome_call', status: 'done', outcome: 'welcomed', done_at: new Date(Date.now() - 15 * 864e5).toISOString(), requested_by: 'system' }).select('id').single(), 'their welcome call')
+    return id
+  }
+  const [ned, ola, pat] = [await due('Ned', 5), await due('Ola', 5), await due('Pat', 8)], box = '[data-check-box]'
+  const now = id => read(ctx.db.from('policies').select('checked_through, fixing_reason').eq('id', id).single(), 'client')
+  await use(ctx, 'books', who, { wide, allow: [{ rpc: ['agent_books_check'] }], path: '/agent/clients' }, async page => {
+    await step(page, 'said which policies are still on the books', async () => {
+      await page.locator(box).first().waitFor(); if (await page.locator('[data-check-more]').isVisible()) await page.locator('[data-check-more]').click()
+      if (small(wide)) {
+        await page.getByRole('button', { name: new RegExp(`^Robot Ned ${S}.*: fell off$`) }).click()
+        await kept('the one that fell off', () => now(ned), p => p.fixing_reason === 'off_books', page)
+        await page.locator(box).getByRole('button', { name: /^(All \d+ s|S)till on the books$/ }).click()
+      } else { await page.locator(`${box} li`, { hasText: `Robot Ned ${S}` }).locator('input').check(); await page.locator(`${box} footer button`).click() }
+      for (const id of [ola, pat]) await kept('a policy that is still on the books', () => now(id), p => p.checked_through && !p.fixing_reason, page)
+      await kept('the one that fell off', () => now(ned), p => p.fixing_reason === 'off_books', page)
+      await kept('a call for our team to save it', () => read(ctx.db.from('servicing_tasks').select('status').eq('policy_id', ned).eq('kind', 'lapse_save').limit(1).maybeSingle(), 'save call'), t => t.status === 'requested', page)
+    })
+    await step(page, 'opened their clients again', async () => { await go(page, '/agent/clients'); await gone(page, `${box} :text("Robot Ola ${S}")`, 'it asks again about a policy they already answered') })
+  })
+} }
+
 // The client, the policy, "no old policy", and off to our team. The computer asks for it in 3 steps, the phone on one page.
 const submit = { area: 'clients', does: 'hands our team a policy they sold', async run(ctx, wide) {
   const who = await worker(ctx), last = `Sam ${Size(wide)} ${ctx.run.id}`, num = phone()
@@ -91,4 +117,4 @@ const submit = { area: 'clients', does: 'hands our team a policy they sold', asy
   })) } finally { if (!was) await live(was) }
 } }
 
-export const jobs = { hours, carriers, message, support, lapsed, submit }
+export const jobs = { hours, carriers, message, support, lapsed, books, submit }

@@ -3,11 +3,11 @@ import { MyOld } from '../OldPolicy1250'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Search, CalendarCheck, Check, MapPin, Wrench, Send, Share2, Copy, MessageSquareText, ShieldCheck, ShieldAlert, X } from 'lucide-react'
-import { useDataSource, useSampleClients, useSampleClient, useSampleThreads, useSampleActions } from '../data'
+import { useDataSource, useSampleClients, useSampleClient, useSampleThreads } from '../data'
 import { Chip, Money, useNote } from '../kit'
-import { agentOpensSaveCall } from '../ful/data'
+import { useAnswer, useLapse, useTeamMessage, noTeam, noTeamLine } from '../clientSaves'
 import { useCheckSettings, todayFor } from '../checkSettings'
-import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag, workingWhy, dueCheck, nextCheck, checkLists, mergeLists, draftRange, answerList, shortDate, ordinal } from '../../lib/clientCheck.js'
+import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag, workingWhy, dueCheck, nextCheck, checkLists, mergeLists, draftRange, shortDate, ordinal } from '../../lib/clientCheck.js'
 import { stagesOf, dateWord } from '../../lib/clientStages.js'
 import { StageBlock } from '../Stages911'
 import { Sheet, ActionSheet, ActRow } from './Sheet'
@@ -25,25 +25,14 @@ const fullName = c => `${c.client_first_name} ${c.client_last_name}`
 const where = c => [c.carrier_name, [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 const standOf = (c, st) => (st === 'working' ? (stagesOf(c).current?.label || workingWhy(c)) : st === 'needs_attention' ? 'Still on the books?' : st === 'closed' ? (c.track?.closed || 'Closed') : 'Nothing needed')
 
-export function useAnswer() {
-  const { answerChecks } = useSampleActions()
-  const note = useNote()
-  return (clients, draft, fellOff = []) => {
-    const { yes, no } = answerList({ clients }, fellOff)
-    answerChecks?.({ yes, no, draft })
-    no.forEach(id => { const c = clients.find(x => x.id === id); agentOpensSaveCall({ who: fullName(c), why: 'off_books', draft, state: c.state, city: c.city }) })
-    note(no.length ? `${fullName(clients.find(x => x.id === no[0]))}: our team is calling to save it` : yes.length === 1 ? `${fullName(clients[0])}: still on the books` : `All ${yes.length} still on the books`)
-  }
-}
-
 // P949: every unanswered draft date in ONE card ("Drafted Oct 27 – Nov 1"): a row per client with Yes / No (44 px),
 // and one button for all of them.
 export function CheckCard({ m }) {
-  const answer = useAnswer()
+  const { answer, busy } = useAnswer()
   // P1106: the app opens its own Settings screen; the phone portal links to Settings → Carrier emails.
   const app = useApp()
   const n = m.rows.length
-  const all = () => m.drafts.forEach(d => { const cs = m.rows.filter(r => r.draft === d).map(r => r.c); if (cs.length) answer(cs, d) })
+  const all = () => answer(m.drafts.map(draft => ({ draft, clients: m.rows.filter(r => r.draft === draft).map(r => r.c) })))
   return (
     <section className="mx-card mx-check" data-check-box>
       <header className="mx-check-h"><span className="mx-row-ic is-warn"><CalendarCheck size={18} aria-hidden="true" /></span><span className="tp-grow"><b>Still on the books?</b><small>Drafted {draftRange(m.from, m.to)} · {n} {n === 1 ? 'policy' : 'policies'}</small></span></header>
@@ -51,12 +40,12 @@ export function CheckCard({ m }) {
         {m.rows.map(({ c, draft }) => (
           <li key={c.id}>
             <span className="tp-grow"><b>{fullName(c)}</b><small>{`Drafted ${shortDate(draft)} · ${c.carrier_name || 'Carrier not given'}`}</small></span>
-            <button type="button" className="mx-yn is-yes" aria-label={`${fullName(c)}: still on the books`} onClick={() => answer([c], draft)}><Check size={18} aria-hidden="true" />Yes</button>
-            <button type="button" className="mx-yn" aria-label={`${fullName(c)}: fell off`} onClick={() => answer([c], draft, [c.id])}>No</button>
+            <button type="button" className="mx-yn is-yes" aria-label={`${fullName(c)}: still on the books`} disabled={busy} onClick={() => answer([{ draft, clients: [c] }])}><Check size={18} aria-hidden="true" />Yes</button>
+            <button type="button" className="mx-yn" aria-label={`${fullName(c)}: fell off`} disabled={busy} onClick={() => answer([{ draft, clients: [c], fellOff: [c.id] }])}>No</button>
           </li>
         ))}
       </ul>
-      {n > 1 && <button type="button" className="mx-btn is-primary is-wide" onClick={all}><Check size={18} aria-hidden="true" />All {n} still on the books</button>}
+      {n > 1 && <button type="button" className="mx-btn is-primary is-wide" disabled={busy} onClick={all}><Check size={18} aria-hidden="true" />All {n} still on the books</button>}
       <p className="mx-sub">A No sends our team to save it. Nothing else for you to do.</p>
       <CheckTip drafts={m.drafts} to={`${mp.settings()}?tab=email`} onOpen={app ? () => app.open(`${mp.settings()}?set=email`) : undefined} className="is-phone" />
     </section>
@@ -85,10 +74,7 @@ export function AppLinkSheet({ c, open, onClose }) {
 export function ClientSheet({ id, onClose, today, settings, onLapsed }) {
   const { data: c } = useSampleClient(id)
   const { data: threads } = useSampleThreads()
-  const { sendMessage } = useSampleActions()
-  const answer = useAnswer()
-  const note = useNote()
-  const [msg, setMsg] = useState('')
+  const { answer, busy } = useAnswer()
   const [appLink, setAppLink] = useState(false)
   const name = fullName(c)
   const st = clientStatusOf(c, today, settings)
@@ -97,6 +83,7 @@ export function ClientSheet({ id, onClose, today, settings, onLapsed }) {
   const due = st === 'needs_attention' ? dueCheck(c, today, settings) : null
   const next = st === 'protected' ? nextCheck(c, today, settings) : null
   const thread = threads.find(t => t.client_id === c.id)
+  const box = useTeamMessage(c, thread)
   const facts = [['Phone', c.client_phone], ['Carrier', c.carrier_name || 'Not given'], ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : 'Not given'],
     [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted) || 'Not given'], ...(Number(c.monthly_premium) > 0 ? [['Premium', <Money key="p" v={c.monthly_premium} />]] : []), ...(next ? [['Next check', shortDate(next.askOn)]] : [])]
   const closed = st === 'closed'
@@ -112,7 +99,7 @@ export function ClientSheet({ id, onClose, today, settings, onLapsed }) {
         <section className="mx-card mx-ask">
           <h3><CalendarCheck size={18} aria-hidden="true" />Still on the books?</h3>
           <p className="mx-sub">It drafted {shortDate(due.draft)}.</p>
-          <div className="mx-two"><button type="button" className="mx-btn is-primary" onClick={() => answer([c], due.draft)}>Yes, still on</button><button type="button" className="mx-btn" onClick={() => answer([c], due.draft, [c.id])}>No</button></div>
+          <div className="mx-two"><button type="button" className="mx-btn is-primary" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c] }])}>Yes, still on</button><button type="button" className="mx-btn" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c], fellOff: [c.id] }])}>No</button></div>
         </section>
       )}
       {(st === 'working' || (closed && c.track?.closed)) && <div className="mx-stages"><StageBlock c={c} /></div>}
@@ -126,8 +113,10 @@ export function ClientSheet({ id, onClose, today, settings, onLapsed }) {
         {thread?.messages?.length
           ? <ol className="mx-tl">{thread.messages.map(m => <li key={m.id}><i aria-hidden="true" /><span><b>{m.from === 'me' ? 'You' : 'Our team'}</b><q>{m.text}</q><small>{m.at}</small></span></li>)}</ol>
           : <p className="mx-sub">No messages yet.</p>}
-        <textarea className="mx-input mx-ta" aria-label="Message the team" placeholder="Write a message" value={msg} onChange={e => setMsg(e.target.value)} />
-        {msg.trim() && <button type="button" className="mx-btn is-primary is-wide" onClick={() => { if (thread) sendMessage(thread.id, msg.trim()); setMsg(''); note('Message sent to the team') }}><MessageSquareText size={18} aria-hidden="true" />Send</button>}
+        {noTeam(c) ? <p className="mx-sub" data-no-team>{noTeamLine(c)}</p> : <>
+          <textarea className="mx-input mx-ta" aria-label="Message the team" placeholder="Write a message" value={box.text} onChange={e => box.setText(e.target.value)} />
+          {box.text.trim() && <button type="button" className="mx-btn is-primary is-wide" disabled={box.busy} onClick={box.submit}><MessageSquareText size={18} aria-hidden="true" />{box.busy ? 'Sending' : 'Send'}</button>}
+        </>}
       </section>
       {!closed && !c.fixing && !due && <button type="button" className="mx-btn is-ghost is-wide" onClick={() => onLapsed(c)}>Mark lapsed</button>}
       <AppLinkSheet c={c} open={appLink} onClose={() => setAppLink(false)} />
@@ -139,11 +128,10 @@ export default function MClients() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: clients } = useSampleClients()
-  const { markLapsed } = useSampleActions()
+  const { lapse, busy: lapseBusy } = useLapse()
   const source = useDataSource()
   const settings = useCheckSettings()
   const today = todayFor(source)
-  const note = useNote()
   const [q, setQ] = useState('')
   const [stage, setStage] = useState('all')
   const [lapsing, setLapsing] = useState(null)
@@ -155,13 +143,7 @@ export default function MClients() {
   const n = q.trim().toLowerCase()
   const rows = clients.filter(c => (stage === 'all' ? statusOf.get(c.id) !== 'closed' : statusOf.get(c.id) === stage) && (!n || `${fullName(c)} ${c.client_phone} ${c.carrier_name || ''}`.toLowerCase().includes(n)))
   const showLists = lists.length > 0 && (stage === 'all' || stage === 'needs_attention') && !n
-  const lapse = () => {
-    const c = lapsing
-    markLapsed?.(c.id, today)
-    agentOpensSaveCall({ who: fullName(c), why: 'lapsed', state: c.state, city: c.city })
-    note(`${fullName(c)} marked lapsed. Our team is calling to get it back on`)
-    setLapsing(null)
-  }
+  const lapseIt = async () => { if (await lapse(lapsing, today)) setLapsing(null) } // P1273: stays up when it didn't save
   return (
     <div className="mx-page">
       <label className="mx-find is-page"><Search size={18} aria-hidden="true" /><input aria-label="Find a client" placeholder="Name, phone or carrier" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="mx-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
@@ -173,7 +155,7 @@ export default function MClients() {
       </div>
 
       {!n && stage === 'all' && <><MySaving /><MyOld /></>}
-      {showLists && <CheckCard key={merged.drafts.join()} m={merged} />}
+      {showLists && <CheckCard m={merged} />}
 
       <Sec title={stage === 'all' ? 'Your book' : CLIENT_STATUS[stage].label}>
         {rows.length
@@ -187,7 +169,7 @@ export default function MClients() {
 
       {id && (source === 'sample' || clients.some(c => c.id === id)) && <ClientSheet key={id} id={id} today={today} settings={settings} onLapsed={setLapsing} onClose={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(mp.clients()))} />}
       <ActionSheet open={!!lapsing} onClose={() => setLapsing(null)} title="Mark lapsed?" sub={lapsing ? `${fullName(lapsing)} moves to Working and our team calls to get it back on.` : ''}>
-        <ActRow icon={ShieldAlert} tone="warn" label="Yes, it lapsed" onClick={lapse} />
+        <ActRow icon={ShieldAlert} tone="warn" label="Yes, it lapsed" disabled={lapseBusy} onClick={lapseIt} />
         <ActRow icon={X} label="Cancel" onClick={() => setLapsing(null)} />
       </ActionSheet>
     </div>

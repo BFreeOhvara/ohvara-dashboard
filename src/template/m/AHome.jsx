@@ -27,7 +27,7 @@ import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
 import { ResultRibbon } from '../ResultRibbon'
 import { AllClear } from '../AllClear'
-import { useAnswer } from './MClients'
+import { useAnswer } from '../clientSaves'
 import { greeting, minutesOf, untilWords, stageOf, TONE } from './appModel'
 import { clockNow } from '../leadLifecycle'
 import { LeadMixTile, WeekStripTile, BookTile } from './HomeTiles1002'
@@ -66,7 +66,7 @@ function LiveRow() {
 export function NeedCard({ item, leads, lists }) {
   const app = useApp()
   const mark = useMark()
-  const answer = useAnswer()
+  const { answer, busy } = useAnswer()
   if (item.key) {
     return (
       <div className="ma-need is-coral">
@@ -83,7 +83,7 @@ export function NeedCard({ item, leads, lists }) {
       <div className="ma-need is-sage">
         <div className="ma-need-top"><span className="ma-need-ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="ma-grow"><b>Still on the books?</b><small>{n ? `${n} ${n === 1 ? 'policy' : 'policies'} · ${item.what.split('.')[0]}` : item.what}</small></span></div>
         <div className="ma-need-btns">
-          {n > 0 && <button type="button" className="ma-nb is-main is-wide ma-press" onClick={() => answer(cs, item.ref)}>{n === 1 ? 'Still on' : `All ${n} still on`}</button>}
+          {n > 0 && <button type="button" className="ma-nb is-main is-wide ma-press" disabled={busy} onClick={() => answer([{ draft: item.ref, clients: cs }])}>{n === 1 ? 'Still on' : `All ${n} still on`}</button>}
           <button type="button" className="ma-nb ma-press" onClick={() => app.open(`${paths.clients()}`, { cf: 'need' })}>Pick</button>
         </div>
       </div>

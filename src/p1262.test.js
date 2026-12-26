@@ -37,8 +37,9 @@ test('paid clears it, lapsed and action needed are on the list, cancelled and ch
   assert.equal(lostOf({ cls: 'lapsed', word: 'UW LAPSED Chargeback' }), null); assert.equal(lostOf({ cls: 'lapsed' }), null)
 })
 test('what can be saved is first, what’s lost is last', () => {
-  const x = (id, word, level) => ({ id, word, cls: clsOf(word), level, days: 0 }), items = [x('rcb', 'EFF RCB', 2), x('lap', 'UW LAPSED', 2), x('app', 'UW APPROVED', 2), x('act', 'UW ACTION NEEDED', 2), x('pro', 'UW IN PROCESS', 1)]
-  assert.equal(splitMine({ items }).now.map(i => i.id).join(), 'lap,act,app,pro,rcb'); assert.equal(splitTeam(items).pick.map(i => i.id).join(), 'lap,act,app,rcb')
+  const x = (id, word, level) => ({ id, word, cls: clsOf(word), level, days: 0 }), items = [x('rcb', 'EFF RCB', 0), x('lap', 'UW LAPSED', 2), x('app', 'UW APPROVED', 2), x('act', 'UW ACTION NEEDED', 2), x('pro', 'UW IN PROCESS', 1)]
+  assert.equal(splitMine({ items }).now.map(i => i.id).join(), 'lap,act,app,pro,rcb'); assert.equal(splitTeam(items).pick.map(i => i.id).join(), 'lap,act,app')
+  const g = splitTeam([...items, x('old', 'EFF CANCELLED', 2)]); assert.deepEqual([g.lost, g.rest].map(l => l.map(i => i.id).join()), ['rcb,old', ''])   // P1271: lost ones are apart, whatever level the server gave
 })
 test('the link sheet shows the team’s link it is handed', () => {
   const read = f => readFileSync(new URL(`./template/${f}`, import.meta.url), 'utf8')

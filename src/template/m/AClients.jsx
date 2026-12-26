@@ -86,7 +86,7 @@ function ClientsBody({ tab = false }) {
 
       {f === 'all' && !searching && <><MySaving /><MyOld /></>}
       {/* P1017: a brand-new agent has no check lists yet (merged is null) */}
-      {merged?.rows?.length > 0 && (f === 'all' || f === 'needs_attention') && !searching && <div className="ma-checkwrap"><CheckCard key={merged.drafts.join()} m={merged} /></div>}
+      {merged?.rows?.length > 0 && (f === 'all' || f === 'needs_attention') && !searching && <div className="ma-checkwrap"><CheckCard m={merged} /></div>}
 
       {groups.map(g => (
         <section key={g.key} className="ma-cgroup" aria-label={g.label}>

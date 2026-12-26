@@ -3,7 +3,8 @@ import { ArrowUp, Search, X, Users } from 'lucide-react'
 import { useFulActions, useFulClients, useFulSource } from '../../ful/data'
 import { useVaNow } from './useVaNow'
 import { useOptionalAuth } from '../../../hooks/useAuth'
-import { useStandingThreads, useDmMessages, useSendDm, useMarkDmRead } from '../../../hooks/useDirectMessages'
+import { useStandingThreads, useDmMessages, useMarkDmRead } from '../../../hooks/useDirectMessages'
+import { useSendBox, useSendLine } from '../../useSendBox'
 import { whenText } from '../../../lib/fulReal'
 import { isSupport, emptySupport, SUPPORT_THREAD, shownName } from '../../support911'
 import { useApp, SubPage, Ini, rise } from '../AppKit'
@@ -91,7 +92,7 @@ export function VThread({ id }) {
 function NewThread({ t, client }) {
   const { sendMessage } = useFulActions()
   const real = useFulSource() === 'real'
-  const send = (v, at) => { if (real) sendMessage(t.client_id, v); sendLocal(t.id, v, at) }
+  const send = (v, at) => (real ? sendMessage(t.client_id, v) : sendLocal(t.id, v, at))
   return <ChatView t={{ ...t, agent: client?.agent || t.agent || 'Agent' }} msgs={t.messages || []} onSend={send} />
 }
 
@@ -112,35 +113,29 @@ function DmThread({ t }) {
   const me = useOptionalAuth()?.profile?.id || null
   const { nowMs, tz } = useVaNow()
   const q = useDmMessages(t.dm.agentId, t.dm.peerKey)
-  const sendDm = useSendDm(t.dm.agentId, t.dm.peerKey, me)
+  const sendDm = useSendLine(t.dm.agentId, t.dm.peerKey, me)
   const markDm = useMarkDmRead(me)
   useEffect(() => { if (t.unread > 0) markDm.mutate(t.dm) }, [t.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const msgs = useMemo(() => (q.data || []).map(m => ({ id: m.id, from: m.sender_id === me ? 'me' : shownName(m.sender_name, m.sender_role) || 'Ohvara', text: m.body, at: whenText(m.created_at, nowMs, tz) })), [q.data, me, nowMs, tz])
-  return <ChatView t={t} msgs={msgs} onSend={v => sendDm.mutate(v)} />
+  return <ChatView t={t} msgs={msgs} onSend={sendDm} />
 }
 
 function ChatView({ t, msgs, onSend, offline = false }) {
   const app = useApp()
-  const [text, setText] = useState('')
+  const { text, setText, busy, submit } = useSendBox(v => onSend(v, `Today, ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`))
   const end = useRef(null)
   const root = useRef(null)
   const input = useRef(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
   useKeyboard(root, input)
   const to = isSupport(t) ? 'Ohvara' : t.va ? firstName(t.name) : `${firstName(t.agent)} about ${firstName(t.name)}`
-  const send = e => {
-    e.preventDefault()
-    const v = text.trim()
-    if (!v || offline) return
-    onSend(v, `Today, ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
-    setText('')
-  }
+  const send = e => { e.preventDefault(); if (!offline) submit() }
   const runs = runsOf(msgs, m => whoOf(t, m))
   const foot = (
     <form className="ma-compose" onSubmit={send}>
       <input ref={input} type="text" aria-label={`Message ${to}`} placeholder={offline ? 'Opens soon for VAs' : `Message ${to}`} value={text} disabled={offline} onChange={e => setText(e.target.value)} enterKeyHint="send"
         onFocus={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 260)} />
-      <button type="submit" className={`ma-send ma-press${text.trim() ? ' is-ready' : ''}`} aria-label="Send" disabled={!text.trim() || offline}><ArrowUp size={19} aria-hidden="true" /></button>
+      <button type="submit" className={`ma-send ma-press${text.trim() ? ' is-ready' : ''}`} aria-label="Send" disabled={!text.trim() || offline || busy}><ArrowUp size={19} aria-hidden="true" /></button>
     </form>
   )
   return (

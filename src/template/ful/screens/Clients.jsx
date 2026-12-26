@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, MessageSquare, CalendarClock, MapPin, TriangleAlert, LifeBuoy, PhoneCall, Archive } from 'lucide-react'
 import { useFulClients, useFulCalls, useFulTasks, useFulThreads, useFulActions, useFulClock } from '../data'
 import { Avatar, Chip, Money, SampleTag, Empty, Switch, useNote } from '../../kit'
+import { useSendBox } from '../../useSendBox'
 import { RecordDrawer, Block } from '../../Record'
 import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag } from '../../../lib/clientCheck.js'
 import { FilterPills } from '../../FilterPills'
@@ -82,17 +83,21 @@ function ClientDrawer({ id, onClose }) {
   const { data: threads } = useFulThreads()
   const { sendMessage } = useFulActions()
   const note = useNote()
-  const [msg, setMsg] = useState('')
   const { dateText, today, isoOf } = useFulClock()
   const nextBooked = useNextBooked()
   const c = clients.find(x => x.id === id) || clients[0]
+  // P1273: a chat's id is the client's id, so the first message goes the same way; "Sent" only once it's saved.
+  const box = useSendBox(async v => {
+    if ((await sendMessage(threads.find(t => t.client_id === c.id)?.id || c.id, v)) === false) return false
+    note(`Sent to ${c.agent}`)
+    return true
+  })
   if (!c) return <RecordDrawer label="Not found" kicker="Clients" onClose={onClose} hero={<h2>Not one of your clients</h2>}><p className="fx-calm">This client isn't on your list.</p></RecordDrawer>
   const { tone, label, sub } = statusOf(c, isoOf(today))
   const next = nextBooked[c.id]
   const myCalls = calls.filter(k => k.client_id === c.id)
   const myTasks = tasks.filter(t => t.client_id === c.id)
   const thread = threads.find(t => t.client_id === c.id)
-  const send = () => { sendMessage(thread.id, msg.trim()); setMsg(''); note(`Sent to ${c.agent}`) }
   return (
     <RecordDrawer label={c.name} kicker={`${c.agent}'s client · since ${c.submitted}`} tone={tone} onClose={onClose}
       hero={<>
@@ -128,9 +133,8 @@ function ClientDrawer({ id, onClose }) {
       </Block>
       <Block title={`Message ${c.agent}`} sub={`About ${c.client_first_name}. The client doesn't see this.`}>
         {thread && <ul className="tp-list">{thread.messages.slice(-2).map(m => <li key={m.id} className="tp-li fx-msg"><span className="tp-grow"><b>{m.from === 'me' ? 'You' : c.agent}</b><small>{m.text}</small></span></li>)}</ul>}
-        <textarea className="tp-input fx-ta" aria-label={`Message ${c.agent}`} placeholder={`Write to ${c.agent.split(' ')[0]} about ${c.client_first_name}`} value={msg} onChange={e => setMsg(e.target.value)} />
-        {msg.trim() && thread && <button type="button" className="tp-primary sm fx-accent fx-self" onClick={send}>Send</button>}
-        {msg.trim() && !thread && <button type="button" className="tp-primary sm fx-accent fx-self" onClick={() => { setMsg(''); note(`Sent to ${c.agent}`) }}>Send</button>}
+        <textarea className="tp-input fx-ta" aria-label={`Message ${c.agent}`} placeholder={`Write to ${c.agent.split(' ')[0]} about ${c.client_first_name}`} value={box.text} onChange={e => box.setText(e.target.value)} />
+        {box.text.trim() && <button type="button" className="tp-primary sm fx-accent fx-self" disabled={box.busy} onClick={box.submit}>{box.busy ? 'Sending' : 'Send'}</button>}
       </Block>
     </RecordDrawer>
   )
