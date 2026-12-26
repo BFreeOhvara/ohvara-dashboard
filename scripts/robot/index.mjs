@@ -10,7 +10,7 @@
 //   --everywhere  after cleaning up, look in every table for something a new job left behind       --night   the 3 AM run (night.mjs)
 // Exit code: 0 all good, 1 something failed, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
-import { TEAM, breather, checkPortal, cleanup, db, giveBack, make, newRun, open, problem, scrub, settle, sql, takeTurn, track } from './lib.mjs'
+import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, giveBack, make, newRun, open, problem, scrub, settle, sql, takeTurn, track, waited } from './lib.mjs'
 import { closeNight } from './list.mjs'
 import { crashLines, merge, report } from './report.mjs'
 import { walk } from './walk.mjs'
@@ -43,8 +43,8 @@ const full = !area && !opt.jobs && !onlyPages && !opt.sizes && !opt.quick && !op
 const LIMIT = (full ? 120 : 45) * 60e3, JOB_LIMIT = 4 * 60e3
 
 const began = Date.now(), log = s => console.log(s)
-let run = null, browser = null, stopping = false, failed = false, broke = false, ending = null, count = {}
-const problems = [], making = new Set(), shared = {}
+let run = null, browser = null, stopping = false, failed = false, broke = false, ending = null, telling = null, count = {}
+const problems = [], unchecked = [], making = new Set(), shared = {}
 const keep = p => { making.add(p); p.catch(() => {}).finally(() => making.delete(p)); return p }
 const itself = e => { failed = broke = true; log(`The robot itself broke: ${scrub(e.stack || e.message)}`) }
 
@@ -58,20 +58,34 @@ const ctx = {
   open: (person, o = {}) => open(browser, person, { dist: opt.dist, ...o }),
   track: (table, id) => track(run, table, id),
   // fail(page, { kind, did: 'opened Leads', saw: 'a blank page', key? }): one failure, with its picture
-  fail: async (page, what) => { const p = await problem(page, what); problems.push(p); log(`  FAIL ${p.key}`); return p },
+  fail: async (page, what) => { const p = await problem(page, what); problems.push(p); told(p); return p },
 }
+const told = p => log(`  FAIL ${p.did}, and saw: ${p.saw}  [${p.key}]`)
 
-async function job(name, size) {
-  const t = Date.now(), before = problems.length; let timer
-  const pagesOpen = [], mine = Object.create(ctx, { open: { value: async (...a) => { const p = await ctx.open(...a); pagesOpen.push(p); return p } } })
-  try { await Promise.race([jobs[name].run(mine, WIDE[size]), new Promise((_, no) => { timer = setTimeout(() => no(new Error('it did not finish in time')), JOB_LIMIT) })]) }
+// One go at a job, with what broke in a list of its own. again: with new people, so nothing of the first go is in the way.
+async function go(name, size, again) {
+  const found = [], opened = [], was = copyWas.slow, t = Date.now(), w = waited(); let over = false, timer
+  const still = () => { if (over) throw new Error('This job is over') }   // a job that ran out of time must not open another window
+  const mine = Object.create(ctx, {
+    open: { value: async (...a) => { still(); const p = await ctx.open(...a); if (over) await p.leave(); still(); opened.push(p); return p } },
+    fail: { value: async (page, what) => { if (over) return null; const p = await problem(page, what); found.push(p); told(p); return p } },
+    ...(again && { crew: { value: {} }, fresh: { value: (kind, o) => ctx.fresh(kind, { ...o, as: `${o?.as || kind}b` }) } }),
+  })
+  try { await Promise.race([jobs[name].run(mine, WIDE[size]), new Promise((_, no) => { timer = setInterval(() => { if (Date.now() - t - (waited() - w) > JOB_LIMIT) no(new Error('it did not finish in time')) }, 1000) })]) }
   catch (e) {
-    if (stopping) return
-    const page = pagesOpen.filter(p => !p.isClosed()).pop() || pagesOpen.at(-1)
-    await ctx.fail(page, { kind: 'job', did: e.did || `did the "${name}" job on a ${size}`, saw: scrub(e.saw || e.message).split(' Call log')[0].slice(0, 260), key: `job ${name} stopped` })
-  } finally { clearTimeout(timer); await Promise.allSettled(pagesOpen.map(p => p.leave())) }
-  count.jobs = (count.jobs || 0) + 1
-  log(`${problems.length === before ? 'ok  ' : 'BAD '} job ${name}, ${size} (${Math.round((Date.now() - t) / 1000)} s)`)
+    if (e.slow || stopping) return { slow: true, found: [], unchecked: true }
+    await mine.fail(opened.filter(p => !p.isClosed()).pop() || opened.at(-1), { kind: 'job', did: e.did || `did the "${name}" job on a ${size}`, saw: scrub(e.saw || e.message).split(' Call log')[0].slice(0, 260), key: `job ${name} stopped` })
+  } finally { over = true; clearInterval(timer); await Promise.allSettled(opened.map(p => p.leave())) }
+  return { found, slow: copyWas.slow > was }
+}
+// A job that failed while the copy was slow is done once more: what's really broken fails again.
+async function job(name, size) {
+  const t = Date.now(); let r = await go(name, size)
+  if (r.slow && (r.unchecked || r.found.length) && !r.found.some(p => p.kind === 'crash') && !stopping) { log('     The copy was slow just then. Once more, with new people'); await calm(); r = await go(name, size, true) }
+  if (stopping) return
+  if (r.unchecked) { unchecked.push(`${name} on a ${size}`); return log(`SKIP job ${name}, ${size}: ${SLOW}`) }
+  problems.push(...r.found); count.jobs = (count.jobs || 0) + 1
+  log(`${r.found.length ? 'BAD ' : 'ok  '} job ${name}, ${size} (${Math.round((Date.now() - t) / 1000)} s)`)
 }
 
 // Everything made is taken away, whatever happened. Runs once, however many times it's asked.
@@ -85,7 +99,17 @@ const end = () => ending ??= (async () => {
     catch (e) { if (n === 3 || /Left behind/.test(e.message)) { failed = true; log(`NOT CLEAN: ${e.message}. The next run tries again after 3 hours.`); return } await new Promise(r => setTimeout(r, 2000 * n)) }
   }
 })()
-const abort = (why, code) => { if (!stopping) { broke = true; log(`Stopping: ${why}. Cleaning up first.`) } end().then(giveBack).finally(() => process.exit(code)) }
+// What broke goes on the list, also when the run is stopped half way.
+const tell = () => telling ??= (async () => {
+  problems.push(...await crashLines(run))
+  const r = await report(problems, { dry: !!opt.dry, log }), n = merge(problems).length, minutes = Math.round((Date.now() - began) / 60e3)
+  if (n) failed = true
+  if (unchecked.length) failed = broke = true
+  const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ') || '0 jobs'}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : 'Nothing broke'}. ${minutes} minutes.${unchecked.length ? ` The copy was too slow to check: ${unchecked.join(', ')}.` : ''}`
+  log(said); log(`It asked the copy ${copyWas.asked} things and got ${(copyWas.bytes / 1e6).toFixed(0)} MB back.${copyWas.slow ? ` ${copyWas.slow} answers were slow.` : ''}`)
+  if (opt.night && !opt.dry) closeNight(broke ? `${said} It stopped part way, so this wasn't everything.` : said, full && !broke ? new Set(problems.map(p => p.key)) : null)
+})()
+const abort = (why, code) => { if (!stopping) { broke = stopping = true; log(`Stopping: ${why}. Cleaning up first.`) } (run && !opt.open ? tell().catch(e => log(scrub(e.message))) : Promise.resolve()).then(end).then(giveBack).finally(() => process.exit(code)) }
 process.on('SIGINT', () => abort('Ctrl C', 130)); process.on('SIGTERM', () => abort('asked to stop', 143)); process.on('SIGBREAK', () => abort('asked to stop', 130))
 process.on('uncaughtException', e => abort(scrub(e.message), 1)); process.on('unhandledRejection', e => { if (!stopping) abort(scrub(e?.message || e), 1) })
 
@@ -105,20 +129,15 @@ try {
   run = newRun(); log(`Robot run ${run.id}${opt.dry ? ' (dry)' : ''}: ${opt.open ? `a window as ${opt.open}` : [walks.length && 'pages', jobsToo && `jobs ${names.join(', ')}`].filter(Boolean).join(' and ')}`)
   if (opt.open) await look()
   else {
-    setTimeout(() => abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1), LIMIT).unref()
+    const from = Date.now(), idle = waited()
+    setInterval(() => { if (Date.now() - from - (waited() - idle) > LIMIT) abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1) }, 5000).unref()
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(c => { for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
     if (jobsToo) for (const n of names) for (const s of sizes) if (!stopping) { await breather(); await job(n, s) }
-    if (!stopping) {
-      problems.push(...await crashLines(run))
-      const r = await report(problems, { dry: !!opt.dry, log }), n = merge(problems).length, minutes = Math.round((Date.now() - began) / 60e3)
-      if (n) failed = true
-      const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ')}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : 'Nothing broke'}. ${minutes} minutes.`
-      log(said)
-      if (opt.night && !opt.dry) closeNight(broke ? `${said} The robot itself broke part way, so this wasn't everything.` : said, full && !broke ? new Set(problems.map(p => p.key)) : null)
-    }
+    if (!stopping) await tell()
   }
 } catch (e) { if (!stopping) itself(e) }
+if (stopping) await new Promise(() => {})   // abort() reports, cleans up and ends it
 await end()
 await giveBack()
 process.exit(failed ? 1 : 0)

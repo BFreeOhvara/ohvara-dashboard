@@ -126,11 +126,23 @@ async function fill(run, who) {
   ])
 }
 
-// ── signing in ── a one-time link is made and used at once; nothing is emailed. One session per person, in memory only.
+// ── waiting ── for the copy to be free, to answer quickly again, or to take sign-ins again. The time limits stand still meanwhile.
+let idle = 0, idleFrom = 0
+const waiting = async fn => { idleFrom ||= Date.now(); try { return await fn() } finally { if (idleFrom) idle += Date.now() - idleFrom; idleFrom = 0 } }
+export const waited = () => idle + (idleFrom && Date.now() - idleFrom)
+// How often the copy was too slow for the portal so far (an answer took over 5 seconds, or was given up), and what all windows together fetched.
+export const copyWas = { slow: 0, asked: 0, bytes: 0 }
+
+// ── signing in ── a one-time link is made and used at once; nothing is emailed. One session per person, in memory only, and a new one after 40
+// minutes, because a window open that long has traded the old one in by itself. The copy takes about 30 sign-ins in 5 minutes from everybody together.
 const sessions = new WeakMap()
-export function signIn(who) {
-  if (!sessions.has(who)) sessions.set(who, copySignIn(who.email).catch(e => { sessions.delete(who); throw new Error(`sign-in: ${scrub(e.message)}`) }))
-  return sessions.get(who)
+export async function signIn(who) {
+  const had = sessions.get(who)
+  if (had && Date.now() - had.at < 40 * 60e3) return had.session
+  for (let n = 0; ; n++) {
+    try { const session = await copySignIn(who.email); sessions.set(who, { session, at: Date.now() }); return session }
+    catch (e) { if (n === 6 || !(e.status === 429 || /rate limit|too many/i.test(e.message))) throw new Error(`sign-in: ${scrub(e.message)}`); if (!n) console.log('     The copy takes no more sign-ins for a moment. Waiting.'); await waiting(() => sleep(60e3)) }
+  }
 }
 
 // ── the guard ── every save and every server function is refused unless its name is on a list. A database call that can only read
@@ -183,11 +195,19 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
 
 // ── opening the portal ── one window at a time, and none while the copy is slow: other builders use it too.
 // false = it stayed slow for about a minute.
-export async function calm() {
+export const calm = () => waiting(async () => {
   for (let i = 0; i < 12; i++) { const t = Date.now(), { error } = await db.from('agent_teams').select('id').eq('id', TEAM); if (!error && Date.now() - t < 1200) return true; await sleep(4000) }
   return false
-}
+})
+export const SLOW = 'The copy is too slow right now, so the robot stopped adding to it'
 let seat = Promise.resolve()
+// A page asks for 30 or 40 things at once, and the copy is a very small machine (2 slow processors, under half a gigabyte of memory): a few at a
+// time go through, the rest wait their turn here. page.flying says since when each one is out (0 = still waiting here).
+const AT_ONCE = Number(process.env.ROBOT_AT_ONCE) || 4
+const lane = { out: new Set(), wait: [] }
+const passes = async (page, r) => { if (lane.out.size >= AT_ONCE) await new Promise(ok => lane.wait.push(ok)); lane.out.add(r); page.flying.set(r, Date.now()); setTimeout(() => back(page, r), 12e3).unref() }
+const back = (page, r) => { page.flying.delete(r); if (lane.out.delete(r) && lane.out.size < AT_ONCE) lane.wait.shift()?.() }
+const emptyLane = () => { lane.out.clear(); lane.wait.splice(0).forEach(ok => ok()) }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.ico': 'image/x-icon' }
 const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 export const checkPortal = (dist = COPY_PORTAL) => {
@@ -203,9 +223,9 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
   dist = checkPortal(dist || undefined)
   let leave; const before = seat; seat = new Promise(ok => { leave = ok }); await before
   let ctx, left = false
-  const out = async () => { if (left) return; left = true; try { await ctx?.close() } finally { leave() } }
+  const out = async () => { if (left) return; left = true; try { await ctx?.close() } finally { emptyLane(); leave() } }
   try {
-    if (!await calm()) throw new Error('The copy is too slow right now, so the robot stopped adding to it')
+    if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
     const [session, reads] = await Promise.all([person ? signIn(person) : null, readOnly()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
     ctx = await browser.newContext({ viewport: { width: wide, height: small ? 844 : 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US', colorScheme: theme, ...(small && { isMobile: true, hasTouch: true, userAgent: PHONE_UA }) })
     await ctx.addInitScript(({ key, session, pref, uid, sheet }) => {
@@ -220,10 +240,16 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
       addEventListener('click', e => { const a = e.target.closest?.('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]'); if (a) e.preventDefault() }, true)
     }, { key: SESSION_KEY, session: session && JSON.stringify(session), pref, uid: person?.id, sheet: appSheet })
     const page = await ctx.newPage()
-    Object.assign(page, { problems: [], blocked: [], who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: out })
+    Object.assign(page, { problems: [], blocked: [], flying: new Map(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: out })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
     await ctx.routeWebSocket(u => u.host !== DB_HOST, ws => { page.blocked.push(`socket ${new URL(ws.url()).host}`); ws.close() })
     await ctx.route('**/*', route => guard(route, { page, lists, reads, dist, uid: person?.id }))
+    // slow answers, and how much came back: the free plan gives live and the copy 5 GB a month together
+    const ours = r => new URL(r.url()).host === DB_HOST
+    page.on('request', r => { if (/^http/.test(r.url())) page.flying.set(r, ours(r) ? 0 : Date.now()) })
+    page.on('requestfailed', r => back(page, r))
+    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if (since && Date.now() - since > 5000) copyWas.slow++; const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
+    page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) copyWas.slow++ })
     page.on('pageerror', e => note('crash', e.message))
     page.on('console', m => { if (m.type() === 'error' && /^\[(ErrorBoundary|Part|admin shell crash)\]/.test(m.text())) note('crash', m.text()) })
     page.on('response', r => {
@@ -244,7 +270,7 @@ async function guard(route, { page, lists, reads, dist, uid }) {
       return await route.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] || 'application/octet-stream' })
     }
     const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, reads, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
-    if (!no) return await route.continue()
+    if (!no) { if (new URL(url).host === DB_HOST) await passes(page, req); return await route.continue() }
     page.blocked.push(no)
     if (req.isNavigationRequest()) return await route.abort('blockedbyclient')
     const h = { 'x-robot': 'blocked', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }
@@ -297,7 +323,7 @@ export async function cleanup(run, { everywhere = false } = {}) {
 const TURN = join(RUNS, 'turn')
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 let since = 0, renew, resting = false
-const mine = async wait => { await copyTurn('the robot tester', { wait }); since = Date.now(); resting = false }
+const mine = async wait => { await waiting(() => copyTurn('the robot tester', { wait })); since = Date.now(); resting = false }
 export async function takeTurn(ms = 30 * 60e3) {
   mkdirSync(RUNS, { recursive: true })
   for (let end = Date.now() + ms, said = false; ; await sleep(1500)) {
@@ -313,6 +339,6 @@ export async function takeTurn(ms = 30 * 60e3) {
 // Between two parts of a long run: after 8 minutes, whoever is waiting for the copy goes first (they ask every 5 seconds).
 export async function breather() {
   if (!since || Date.now() - since < 8 * 60e3) return
-  resting = true; await free(); await sleep(6500); await mine(30 * 60e3)
+  resting = true; await free(); await sleep(15e3); await mine(30 * 60e3)
 }
 export const giveBack = async () => { clearInterval(renew); if (since) await free().catch(() => {}) }

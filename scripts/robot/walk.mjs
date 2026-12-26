@@ -130,15 +130,14 @@ const other = theme => theme === 'dark' ? 'light' : 'dark'
 const steady = s => plain(String(s).replace(/\b(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b|\b[ap]m\b|\b(today|tomorrow|yesterday)\b/gi, ''))
 export class Window {
   constructor(ctx, page, notes) {
-    Object.assign(this, { ctx, page, notes, done: new Set(), told: new Set(), out: new Map(), standing: [], pages: 0, popups: 0, main: page.theme })
-    page.on('request', r => this.out.set(r, Date.now())); for (const e of ['requestfinished', 'requestfailed']) page.on(e, r => this.out.delete(r))
+    Object.assign(this, { ctx, page, notes, done: new Set(), told: new Set(), standing: [], pages: 0, popups: 0, main: page.theme })
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
   }
   in(fn, ...a) { return this.page.evaluate(([fn, a]) => window.__robot[fn](...a), [fn, a]) }
   // Ready: no loader, words on the screen, and nothing asked for that hasn't come back, for a short moment. false = it never was.
   async rest(quiet = 200, ms = 30e3) {
     for (let since = 0, end = Date.now() + ms; Date.now() < end; await sleep(40)) {
-      if ([...this.out.values()].some(t => Date.now() - t < 9000) || !await this.page.evaluate(loaded).catch(() => false)) since = 0
+      if ([...this.page.flying.values()].some(t => !t || Date.now() - t < 9000) || !await this.page.evaluate(loaded).catch(() => false)) since = 0
       else if (!since) since = Date.now()
       else if (Date.now() - since >= quiet) return true
     }
@@ -146,7 +145,7 @@ export class Window {
   }
   // go to an address: inside the window like a tap on the menu, or with a full load
   async go(at, full = false) {
-    if (full || !this.page.url().startsWith(HOME)) { this.out.clear(); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
+    if (full || !this.page.url().startsWith(HOME)) { this.page.flying.clear(); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
     else await this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at)
     this.dirty = false
     return this.rest()

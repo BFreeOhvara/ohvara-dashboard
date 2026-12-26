@@ -72,6 +72,7 @@ export async function use(ctx, job, person, { wide, allow = [], path, who }, fn)
     }
     await fn(page); done = true
   } catch (e) {
+    if (e.slow) throw e   // the copy, not the portal: index.mjs tries the job once more
     const saw = e.saw || await (page && trouble(page)) || tidy(e.message)
     await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw, key: `job ${job} ${plain(page?.at || 'open')}` })
     if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
@@ -90,7 +91,7 @@ const tidy = m => { const s = scrub(m).split(/ ?Call log/)[0], l = /waiting for 
 const crews = new WeakMap()
 const crew = (ctx, kind, as) => {
   if (!crews.has(ctx.run)) crews.set(ctx.run, {})
-  const c = crews.get(ctx.run)
+  const c = ctx.crew || crews.get(ctx.run)
   return c[as] ??= ctx.fresh(kind, { as }).catch(e => { delete c[as]; throw e })
 }
 export const worker = ctx => crew(ctx, 'full', 'worker')

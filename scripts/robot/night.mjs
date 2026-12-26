@@ -5,7 +5,7 @@
 //   node scripts/robot/night.mjs --now     the same thing, right now, to see that it works
 // To stop it for good (PowerShell):  Unregister-ScheduledTask -TaskName "Ohvara robot tester" -Confirm:$false
 import { spawn } from 'node:child_process'
-import { appendFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { closeNight } from './list.mjs'
@@ -19,7 +19,7 @@ const write = s => { appendFileSync(LOG, s); process.stdout.write(s) }
 // Runs one command, keeps what it says, and never waits longer than it should.
 const run = (cmd, args, minutes) => new Promise(ok => {
   write(`\n[${new Date().toLocaleTimeString('en-US', { timeZone: 'America/Chicago' })}] ${cmd} ${args.join(' ')}\n`)
-  const p = spawn(cmd, args, { cwd: ROOT, shell: cmd === 'npm', windowsHide: true }); let out = ''
+  const p = spawn(cmd, args, { cwd: ROOT, shell: /^np[mx]$/.test(cmd), windowsHide: true }); let out = ''
   const hear = d => { out += d; write(String(d)) }
   p.stdout.on('data', hear); p.stderr.on('data', hear); p.on('error', e => { hear(e.message); ok({ code: 1, out }) })
   const late = setTimeout(() => { hear(`\nstopped after ${minutes} minutes`); spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }) }, minutes * 60e3)
@@ -32,6 +32,13 @@ try {
   // the newest code; this file itself is read already, everything after it comes from the new one
   await need('The newest code could not be fetched', run('git', ['fetch', '--quiet', 'origin', 'master'], 5))
   await need('The newest code could not be put in place', run('git', ['checkout', '--quiet', '--detach', '--force', 'origin/master'], 3))
+  // its own packages and browser, put in again only when the list of them changed
+  const lock = readFileSync(join(ROOT, 'package-lock.json'), 'utf8'), have = join(ROOT, '.robot/packages')
+  if (!existsSync(have) || readFileSync(have, 'utf8') !== lock) {
+    await need('The packages could not be put in', run('npm', ['ci', '--no-audit', '--no-fund', '--loglevel', 'error'], 20))
+    await need('The browser could not be put in', run('npx', ['playwright', 'install', 'chromium'], 10))
+    writeFileSync(have, lock)
+  }
   // the copy: matching live, with fresh made-up people. Left as it is while a builder has work on it.
   let note = ''
   if ((await run('npm', ['run', 'copy', '--silent', '--', 'same'], 5)).code) {

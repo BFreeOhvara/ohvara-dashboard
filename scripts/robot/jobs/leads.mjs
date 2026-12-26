@@ -7,7 +7,7 @@ const typed = p => p.slice(2)   // +15125550101 -> 5125550101
 const clientCard = (page, name) => page.locator(page.size === 'phone' ? '.ma-lead.is-client' : '.fx-ccard', { hasText: name }).first()
 
 const sold = { area: 'leads', does: 'fills in a call sheet, marks it Sold and finds the new client', async run(ctx, wide) {
-  const who = await worker(ctx), S = Size(wide), num = `RB-${S}-44821`
+  const who = await worker(ctx), S = Size(wide), num = `RB-${S}-${Date.now() % 1e6}`
   await use(ctx, 'sold', who, { wide, allow: [SHEET], path: '/agent/leads' }, async page => {
     const { cs, id } = await sheet(ctx, page, who, { name: `Robot Sol ${S}`, num: phone() })
     await step(page, 'marked a call sheet Sold', async () => {
