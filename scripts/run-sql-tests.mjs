@@ -555,7 +555,7 @@ async function replay(db, available, { skip = () => false } = {}) {
   const rewrites = []
   const notes = []
   for (const file of files) {
-    const raw = readFileSync(join(MIGRATIONS, file), 'utf8')
+    const raw = readFileSync(join(MIGRATIONS, file), 'utf8').replace(/\r\n/g, '\n')   // a Windows checkout ends its lines differently, and a migration that patches a function by its text would miss
     const r = rewriteExtensions(file, raw, available)
     rewrites.push(...r.rewrites)
     notes.push(...r.notes)

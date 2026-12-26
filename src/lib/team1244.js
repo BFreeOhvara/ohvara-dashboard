@@ -3,11 +3,13 @@ import { countRows } from './tracker1223.js'
 
 // P1244 — one Agents page: everyone on the team, each person once, with everything known about them on one row. A row can
 // come from their steps (team_tracker's people), their portal account (team_page) and the team WhatsApp (team_wa_roster).
-// The server joins what it is sure about (account, phone, email, NPN, full name) before the page reads it; here the three
-// lists meet. What only looks alike is a question for a leader ("Same person?"), never joined by itself.
+// The server joins what it is sure about before the page reads it (team_people_match, P1264: one license number, or one
+// email or phone with the same name); here the three lists meet. What only looks alike is a question for a leader ("Same
+// person?"), never joined by itself.
 
 const digits = v => String(v || '').replace(/\D/g, '').slice(-10)
 const samePhone = (a, b) => digits(a).length === 10 && digits(a) === digits(b)
+const phonesOf = p => [p.row?.phone, ...p.numbers.map(w => w.sender_key)]
 const words = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 const num = v => Number(v) || 0
 const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
@@ -19,11 +21,12 @@ export function teamPeople({ agents = [], roster = null, rows = [], leaders = []
   const wa = roster || [], usedWa = new Set(), usedAgent = new Set()
   const take = f => { const l = wa.filter(w => !usedWa.has(w.sender_key) && f(w)); l.forEach(w => usedWa.add(w.sender_key)); return l }
   const byName = n => { const l = wa.filter(w => !w.agent_id && w.real_name && words(w.real_name) === words(n)); return l.length === 1 ? l[0].sender_key : null }
+  const taken = new Set((rows || []).flatMap(r => r.sender_keys || [])) // P1264: a number is its account's, else its own row's, never everyone's who shares that phone
   const out = (rows || []).map(r => {
     const agent = r.agent_id ? (agents || []).find(a => a.agent_id === r.agent_id) || null : null
     if (agent) usedAgent.add(agent.agent_id)
     const named = (rows || []).filter(x => words(x.name) === words(r.name)).length === 1 ? byName(r.name) : null
-    const numbers = take(w => (r.agent_id && w.agent_id === r.agent_id) || r.sender_keys?.includes(w.sender_key) || (!w.agent_id && (samePhone(w.sender_key, r.phone) || w.sender_key === named)))
+    const numbers = take(w => (w.agent_id ? w.agent_id === r.agent_id : r.sender_keys?.includes(w.sender_key) || (!taken.has(w.sender_key) && (samePhone(w.sender_key, r.phone) || w.sender_key === named))))
     return make({ row: r, agent, numbers })
   })
   for (const a of agents || []) if (!usedAgent.has(a.agent_id)) out.push(make({ agent: a, numbers: take(w => w.agent_id === a.agent_id) }))
@@ -54,7 +57,7 @@ export function teamPeople({ agents = [], roster = null, rows = [], leaders = []
   }
 }
 
-// Who this might also be. Asked on one of the two rows: the one with less behind it (no account, or the shorter name).
+// Who this might also be. Asked on one of the two rows: the one with less behind it (no account, or the shorter name). two = each has a portal.
 function sameAs(p, people) {
   if (!p.row || p.agent) return []
   const no = new Set(p.row.not_same || [])
@@ -63,13 +66,14 @@ function sameAs(p, people) {
     if (q === p || no.has(q.id) || no.has(q.agent?.agent_id) || q.row?.not_same?.includes(p.id) || (!q.row && !q.agent)) return null
     const both = !q.agent // neither has an account: ask on one of them only
     const theirs = words(q.name)
-    const why = samePhone(p.row.phone, q.row?.phone) ? 'Same phone number'
+    const why = phonesOf(p).some(a => phonesOf(q).some(b => samePhone(a, b))) ? 'Same phone number'
       : p.row.email && p.row.email.toLowerCase() === q.row?.email?.toLowerCase() ? 'Same email'
         : p.row.npn && p.row.npn === q.row?.npn ? 'Same NPN'
           : mine.includes(theirs) ? 'Same name' : null
-    if (why) return both && String(p.id) < String(q.id) ? null : { id: q.id, name: q.name, why }
+    const two = !!p.row.path_link && !!q.row?.path_link
+    if (why) return both && String(p.id) < String(q.id) ? null : { id: q.id, name: q.name, why, ...(two ? { two } : null) }
     const one = mine.find(m => !m.includes(' ') && m.length > 2 && theirs.includes(' ') && theirs.split(' ').includes(m))
-    return one && !words(p.name).includes(' ') ? { id: q.id, name: q.name, why: 'The names look alike' } : null
+    return one && !words(p.name).includes(' ') ? { id: q.id, name: q.name, why: 'The names look alike', ...(two ? { two } : null) } : null
   }).filter(Boolean).slice(0, 3)
 }
 

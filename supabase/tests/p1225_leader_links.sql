@@ -132,13 +132,13 @@ select public.recruit_book_token('dre@example.com');
 select public.recruit_call_book((pg_temp.app('dre@example.com')).book_token, (select s from public.recruit_open_slots('b1225000-0000-4000-8000-000000000001') s offset 200 limit 1), 'America/Chicago');
 create temp table dre as select c.id from public.recruit_calls c where c.application_id = (pg_temp.app('dre@example.com')).id; grant all on dre to authenticated, service_role;
 truncate n1; insert into n1 select pg_temp.n_people();
-select pg_temp.sign('nate', 'Andre', 'Cole', 'andre.new@example.com', '+15125550110', false, pg_temp.today());
+select pg_temp.sign('nate', 'Dre', 'Cole-Banks', 'andre.new@example.com', '+15125550110', false, pg_temp.today());   -- P1264: with another first name it would be somebody else (p1264_one_phone.sql, h)
 select is((select count(*)::int from public.team_applications where phone = '+15125550110'), 1, 'same phone: one application');
 select is((pg_temp.app('dre@example.com')).stage, 'studying', 'moved past Call booked');
 select is((pg_temp.app('dre@example.com')).assigned_to, 'a1225000-0000-4000-8000-00000000000a'::uuid, 'nobody had them: Nate does');
 select is((pg_temp.app('dre@example.com')).utm ->> 'source', 'fb', 'where they first came from is kept');
 select is((pg_temp.person('dre@example.com')).name, 'Dre Cole', 'the form can''t rename someone');
-select ok(exists (select 1 from public.team_application_log g where g.application_id = (pg_temp.app('dre@example.com')).id and g.note like '%Typed the name Andre Cole%andre.new@example.com%'), 'what they typed is written down');
+select ok(exists (select 1 from public.team_application_log g where g.application_id = (pg_temp.app('dre@example.com')).id and g.note like '%Typed the name Dre Cole-Banks%andre.new@example.com%'), 'what they typed is written down');
 select is((select status from public.recruit_calls where id = (select id from dre)), 'booked', 'their call is not touched');
 select ok(pg_temp.told('0a', '%still have a call booked%Cancel it?%'), 'the ping asks about the call');
 select pg_temp.roos();
