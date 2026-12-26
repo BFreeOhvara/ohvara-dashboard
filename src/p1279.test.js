@@ -46,7 +46,7 @@ test('P1279: every reason the server can give has words', () => {
   assert.equal(secsWords(65), '1 min 5 s')
 })
 test('P1279: no phone number or person is written in the code', () => {
-  for (const p of ['../supabase/migrations/398_p1279_owner_tests.sql', '../supabase/functions/fulfillment-call/ownerTest.ts', './adminshell/Tests1279.jsx', './lib/ownerTests1279.js', './hooks/ownerTestsReal1279.js']) {
+  for (const p of ['../supabase/migrations/399_p1279_owner_tests.sql', '../supabase/functions/fulfillment-call/ownerTest.ts', './adminshell/Tests1279.jsx', './lib/ownerTests1279.js', './hooks/ownerTestsReal1279.js']) {
     assert.doesNotMatch(read(p), /\+?1?[2-9]\d{9}\b/, p); assert.doesNotMatch(read(p), /[0-9a-f]{8}-[0-9a-f]{4}-4/i, p)
   }
 })

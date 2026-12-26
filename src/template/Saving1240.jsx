@@ -123,6 +123,7 @@ function TeamDrawer({ s, open, onClose }) {
         {g.pick.length > 0 && <section className="t23-sec" data-saving-group="pick"><h3>Pick who tries next ({g.pick.length})</h3><ul className="s40-list">{g.pick.map(row)}</ul></section>}
         {g.waited.length > 0 && <section className="t23-sec" data-saving-group="waited"><h3>Waited {many(d.days.leader, 'day')} ({g.waited.length})</h3><ul className="s40-list">{g.waited.map(row)}</ul></section>}
         {g.rest.length > 0 && <section className="t23-sec" data-saving-group="rest"><Fold label={`Being worked (${g.rest.length})`} open={fold === 'rest' || !(g.pick.length + g.waited.length)} onToggle={() => setFold(f => (f === 'rest' ? null : 'rest'))}><ul className="s40-list">{g.rest.map(row)}</ul></Fold></section>}
+        {g.lost.length > 0 && <section className="t23-sec" data-saving-group="lost"><Fold label={`Lost, nothing to save (${g.lost.length})`} open={fold === 'lost' || !(g.pick.length + g.waited.length + g.rest.length)} onToggle={() => setFold(f => (f === 'lost' ? null : 'lost'))}><ul className="s40-list">{g.lost.map(row)}</ul></Fold></section>}
         <section className="t23-sec"><Fold label="Days" open={fold === 'days'} onToggle={() => setFold(f => (f === 'days' ? null : 'days'))} data-saving-fold="days"><Days key={JSON.stringify(d.days)} d={d.days} busy={busy} onSave={(a, b, c) => go(() => api.days(a, b, c), 'Saved')} /></Fold></section>
       </div>
     </Drawer>
