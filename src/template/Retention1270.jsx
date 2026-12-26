@@ -8,7 +8,7 @@ import { paths } from './paths'
 import { whenWord } from '../lib/door1237.js'
 import { shortDate } from '../lib/tracker1223.js'
 import { dollars, many, policies } from '../lib/saving1240.js'
-import { goalWord, inMonth, isNow, KEYS, leftOut, monthWord, NAMES, NOTHING, pointWord, readAge, retentionView, stepMonth } from '../lib/retention1270.js'
+import { counted, goalWord, inMonth, isNow, KEYS, leftOut, monthWord, NAMES, NOTHING, pointWord, readAge, retentionView, stepMonth } from '../lib/retention1270.js'
 import { useTeamSaving } from './useSaving1240'
 import { useRetention, useRetentionOn } from './useRetention1270'
 import { Line, TeamRow } from './Saving1240'
@@ -30,10 +30,10 @@ function Read({ d }) {
   return <p className={`r70-read${age.late ? ' is-late' : ''}`} data-read={age.late ? 'late' : 'ok'} role={age.late ? 'status' : undefined}>
     {age.late ? <><b>Eterna was last read {age.days > 1 ? `${many(age.days, 'day')} ago` : 'over a day ago'}</b>, {whenWord(age.at)}. These numbers may be behind.</> : `Eterna was last read ${whenWord(age.at)}.`}{d.held && ' A newer update is waiting for a check.'}</p>
 }
-const Tile = ({ k, label, big, small, low, money }) => <div data-kpi={k} className={low ? 'is-low' : ''}><dt>{label}</dt><dd className="tm-mono">{big}</dd><small>{money ? <><span className="tp-money">{dollars(money.ap)}</span> AP</> : small}</small></div>
+const Tile = ({ k, label, big, small, low, money, unread }) => <div data-kpi={k} className={low ? 'is-low' : ''}><dt>{label}</dt><dd className="tm-mono">{unread ? '—' : big}</dd><small>{unread ? NOTHING : money ? <><span className="tp-money">{dollars(money.ap)}</span> AP</> : small}</small></div>
 // One percent in a row: the number, and the goal under it only when it's missed.
 const Pct = ({ k, p, goal }) => <span className={`r70-pct is-${p.kind}${p.ok === false ? ' is-bad' : ''}`} data-pct={k} title={p.kind === 'pct' ? `${NAMES[k]}: ${p.why}` : p.why}><b className={p.kind === 'few' ? '' : 'tm-mono'}>{p.text}</b>{p.ok === false && <small>{k === 'rcb' ? `Goal under ${goal}%` : `Goal ${goal}%`}</small>}</span>
-const Count = ({ x, bad }) => (x.n ? <span className={bad ? 'is-bad' : ''}><b className="tm-mono">{x.n}</b><small className="tp-money">{dollars(x.ap)}</small></span> : <span className="r70-zero tm-mono">0</span>)
+const Count = ({ x, bad, d }) => (!counted(d) ? <span className="r70-zero" title={NOTHING}>—</span> : x.n ? <span className={bad ? 'is-bad' : ''}><b className="tm-mono">{x.n}</b><small className="tp-money">{dollars(x.ap)}</small></span> : <span className="r70-zero tm-mono">0</span>)
 
 export default function Retention({ phone = false }) {
   const [month, setMonth] = useState(null), [who, setWho] = useState(null), [goals, setGoals] = useState(false), [full, setFull] = useState(false), [none, setNone] = useState(false)
@@ -49,9 +49,9 @@ export default function Retention({ phone = false }) {
             <div className="r70-month" role="group" aria-label="Month"><button type="button" onClick={() => turn(-1)} disabled={d.month <= d.from || r.turning} aria-label="Month before"><ChevronLeft size={18} aria-hidden="true" /></button><b aria-live="polite">{monthWord(d.month)}</b><button type="button" onClick={() => turn(1)} disabled={now || r.turning} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button></div>
             <button type="button" className="tp-btn ov-ghost r70-goals" onClick={() => setGoals(true)} data-goals-open><Target size={15} aria-hidden="true" />Goals</button></div></header>
         <dl className="t23-kpis r70-kpis">
-          <Tile k="risk" label="About to fall off" big={v.risk.n} money={v.risk} low={v.risk.n > 0} />
-          <Tile k="off" label={`Fell off ${inMonth(d)}`} big={v.off.n} money={v.off} />
-          <Tile k="saved" label={`Saved ${inMonth(d)}`} big={v.saved.n} money={v.saved} />
+          <Tile k="risk" label="About to fall off" big={v.risk.n} money={v.risk} low={v.risk.n > 0} unread={!counted(d)} />
+          <Tile k="off" label={`Fell off ${inMonth(d)}`} big={v.off.n} money={v.off} unread={!counted(d)} />
+          <Tile k="saved" label={`Saved ${inMonth(d)}`} big={v.saved.n} money={v.saved} unread={!counted(d)} />
           <Tile k="m3" label="Still active at 3 months" big={v.m3.kind === 'few' ? 'Too few' : v.m3.text} low={v.m3.ok === false} small={v.m3.kind === 'none' ? v.m3.why : v.m3.kind === 'few' ? `${policies(v.m3.n)} so far` : `${goalWord('m3', d.goals.m3)}${v.m3.n ? `, from ${policies(v.m3.n)}` : ''}`} />
         </dl>
         <Read d={d} />
@@ -86,10 +86,10 @@ function Row({ p, d, phone, onOpen }) {
     <li><button type="button" className="r70-r" onClick={onOpen} data-person={p.id} data-risk={p.risk.n} aria-label={say}>
       {name}
       {phone ? <>
-        <span className={`r70-lead${p.risk.n ? ' is-bad' : ''}`}><b className="tm-mono">{p.risk.n}</b><small>about to fall off{p.risk.n > 0 && <>, <span className="tp-money">{dollars(p.risk.ap)}</span></>}</small></span>
-        <span className="r70-small"><span><b className="tm-mono">{p.off.n}</b> fell off</span><span><b className="tm-mono">{p.saved.n}</b> saved</span>
+        <span className={`r70-lead${p.risk.n ? ' is-bad' : ''}`}><b className="tm-mono">{counted(d) ? p.risk.n : '—'}</b><small>about to fall off{p.risk.n > 0 && <>, <span className="tp-money">{dollars(p.risk.ap)}</span></>}</small></span>
+        <span className="r70-small">{counted(d) && <><span><b className="tm-mono">{p.off.n}</b> fell off</span><span><b className="tm-mono">{p.saved.n}</b> saved</span></>}
           {KEYS.map(k => <span key={k} className={p.pct[k].ok === false ? 'is-bad' : ''} data-pct={k}>{{ d30: '30 days', m3: '3 months', rcb: 'Charged back' }[k]} <b className={p.pct[k].kind === 'few' ? '' : 'tm-mono'}>{p.pct[k].text}</b></span>)}</span>
-      </> : <><Count x={p.risk} bad /><Count x={p.off} />{KEYS.map(k => <Pct key={k} k={k} p={p.pct[k]} goal={d.goals[k]} />)}<Count x={p.saved} /></>}
+      </> : <><Count x={p.risk} d={d} bad /><Count x={p.off} d={d} />{KEYS.map(k => <Pct key={k} k={k} p={p.pct[k]} goal={d.goals[k]} />)}<Count x={p.saved} d={d} /></>}
       <ChevronRight size={18} aria-hidden="true" />
     </button></li>
   )
@@ -120,13 +120,13 @@ function Person({ p, d, onClose, onMoved }) {
     : <li key={x.id} data-retention-item={x.id}><Line x={x} todo={x.closed === 'gone' ? 'Marked gone for good.' : x.closed === 'stop' ? 'They asked not to be called.' : null} sub={[x.state === 'off' && pointWord(x), x.gone && `Eterna stopped showing it ${shortDate(x.gone)}`].filter(Boolean).join(' · ')} /></li>)
   const group = (k, title, list, sum) => list.length > 0 && <section className="t23-sec" aria-labelledby={`${h}${k}`} data-retention-group={k}><h3 id={`${h}${k}`}>{title} ({list.length})</h3>{sum && <p className="t23-src">{ap(sum)}</p>}<ul className="s40-list">{list}</ul></section>
   return (
-    <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : 'Nothing about to fall off'}>
+    <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : counted(d) ? 'Nothing about to fall off' : 'No policies from Eterna yet'}>
       <div className="t23-p r70-person" data-retention-person={p.id}>
         <dl className="t23-kpis r70-three">{KEYS.map(k => { const x = p.pct[k]; return <Tile key={k} k={k} label={NAMES[k]} big={x.text} low={x.ok === false} small={x.kind === 'pct' ? goalWord(k, d.goals[k]) : x.why} /> })}</dl>
         {group('risk', 'About to fall off', p.risk.list.map(item), p.risk)}
         {group('off', `Fell off ${inMonth(d)}`, p.off.list.map(item), p.off)}
         {group('rest', 'Also on the saving list', rest.map(item))}
-        {!shown.size && !rest.length && <Empty title="All good here" sub={`Nothing fell off ${inMonth(d)} and nothing needs saving.`} />}
+        {counted(d) && !shown.size && !rest.length && <Empty title="All good here" sub={`Nothing fell off ${inMonth(d)} and nothing needs saving.`} />}
         {p.saved.n > 0 && <p><Chip tone="green">{`${p.saved.n} saved ${inMonth(d)}, ${ap(p.saved)}`}</Chip></p>}
       </div>
     </Drawer>
@@ -164,7 +164,7 @@ export function MyRetention() {
     <section className="fx-tile t59-sec r70-mine" aria-labelledby="r70-mine" data-retention="mine"><header className="r70-h"><div><h2 id="r70-mine">Your policies</h2><p>What’s staying on, and what isn’t. Only you and your leaders see this.</p></div>
       {p.risk.n > 0 && <Link className="fx-pillbtn" to={`${paths.clients()}?saving=1`}>Open the list</Link>}</header>
       <dl className="t23-kpis r70-six">
-        <Tile k="risk" label="About to fall off" big={p.risk.n} money={p.risk} low={p.risk.n > 0} /><Tile k="off" label="Fell off this month" big={p.off.n} money={p.off} /><Tile k="saved" label="Saved this month" big={p.saved.n} money={p.saved} />
+        <Tile k="risk" label="About to fall off" big={p.risk.n} money={p.risk} low={p.risk.n > 0} unread={!counted(d)} /><Tile k="off" label="Fell off this month" big={p.off.n} money={p.off} unread={!counted(d)} /><Tile k="saved" label="Saved this month" big={p.saved.n} money={p.saved} unread={!counted(d)} />
         {KEYS.map(k => { const x = p.pct[k]; return <Tile key={k} k={k} label={NAMES[k]} big={x.text} low={x.ok === false} small={x.kind === 'pct' ? goalWord(k, d.goals[k]) : x.why} /> })}</dl>
       <Read d={d} /></section>
   )

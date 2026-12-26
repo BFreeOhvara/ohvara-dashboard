@@ -428,6 +428,7 @@ function retentionView(d) {
 			n: all.reduce((t, p) => t + p.saved.n, 0),
 			ap: all.reduce((t, p) => t + p.saved.ap, 0)
 		},
+		unread: !counted(d),
 		wait: {
 			n: add("wait", (k) => k.wait),
 			ap: add("wait", (k) => k.wait_ap)
@@ -521,7 +522,7 @@ function retentionFacts(d, { most = 15, now = Date.now(), when = (iso) => shortD
 		off: true,
 		say: "Retention isn’t on for them."
 	};
-	const v = retentionView(d), age = readAge(d, now), mine = !!d.one, w = (x) => `${policies(x.n)}, ${dollars(x.ap)} AP`;
+	const v = retentionView(d), age = readAge(d, now), mine = !!d.one, w = (x) => counted(d) ? `${policies(x.n)}, ${dollars(x.ap)} AP` : "nothing from Eterna yet";
 	const row = (p) => ({
 		name: p.you ? `${p.name} (this person)` : p.name,
 		...p.gone ? { left_the_team: true } : null,
@@ -560,4 +561,4 @@ function retentionFacts(d, { most = 15, now = Date.now(), when = (iso) => shortD
 }
 
 //#endregion
-export { FEW, KEYS, NAMES, NOTHING, RETENTION_RULE, byCarrier, goalWord, inMonth, isNow, leftOut, meets, monthWord, percent, pointWord, readAge, retentionFacts, retentionView, stepMonth, teamPercent };
+export { FEW, KEYS, NAMES, NOTHING, RETENTION_RULE, byCarrier, counted, goalWord, inMonth, isNow, leftOut, meets, monthWord, percent, pointWord, readAge, retentionFacts, retentionView, stepMonth, teamPercent };

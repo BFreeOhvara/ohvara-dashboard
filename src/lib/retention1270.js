@@ -13,7 +13,7 @@ export const NOTHING = 'Nothing from Eterna yet'
 const sum = l => ({ n: l.length, ap: l.reduce((t, x) => t + (Number(x.ap) || 0), 0) })
 const num = v => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 // Do we know how many policies are behind a percent? Only where the policies are read too.
-const counted = d => !!d?.read?.list && !!d.read.policies
+export const counted = d => !!d?.read?.list && !!d.read.policies
 
 // Good or bad against the goal. null = no goal, or nothing to judge.
 export const meets = (k, v, goal) => (v == null || goal == null ? null : k === 'rcb' ? v < goal : v >= goal)
@@ -40,7 +40,7 @@ export function retentionView(d) {
   const add = (k, f) => all.reduce((t, p) => t + (Number(f(p.k || {})) || 0), 0)
   return {
     rows, none: all.filter(p => empty(p) && !p.gone), risk: sum(items.filter(x => x.state === 'risk')), off: sum(items.filter(x => x.state === 'off')),
-    saved: { n: all.reduce((t, p) => t + p.saved.n, 0), ap: all.reduce((t, p) => t + p.saved.ap, 0) },
+    saved: { n: all.reduce((t, p) => t + p.saved.n, 0), ap: all.reduce((t, p) => t + p.saved.ap, 0) }, unread: !counted(d), // policies never read: say so, never 0
     wait: { n: add('wait', k => k.wait), ap: add('wait', k => k.wait_ap) }, old: { n: add('old', k => k.old), ap: add('old', k => k.old_ap) },
     m3: teamPercent(d, all, 'm3'), carriers: byCarrier(items), goals: KEYS.some(k => d.goals?.[k] != null),
   }
@@ -87,7 +87,7 @@ export const RETENTION_RULE = '- Retention (who keeps their policies, persistenc
 const one = (k, p) => (p.kind === 'pct' ? `${p.text}${p.ok === false ? ' (misses the goal)' : p.ok ? ' (meets the goal)' : ''}` : p.kind === 'few' ? `too few policies to judge (${p.n})` : p.why.toLowerCase())
 export function retentionFacts(d, { most = 15, now = Date.now(), when = iso => shortDate(iso) } = {}) {
   if (!d) return { off: true, say: 'Retention isn’t on for them.' }
-  const v = retentionView(d), age = readAge(d, now), mine = !!d.one, w = x => `${policies(x.n)}, ${dollars(x.ap)} AP`
+  const v = retentionView(d), age = readAge(d, now), mine = !!d.one, w = x => (counted(d) ? `${policies(x.n)}, ${dollars(x.ap)} AP` : 'nothing from Eterna yet')
   const row = p => ({ name: p.you ? `${p.name} (this person)` : p.name, ...(p.gone ? { left_the_team: true } : null), about_to_fall_off: w(p.risk), fell_off_this_month: w(p.off), saved_this_month: w(p.saved), persistency_30_days: one('d30', p.pct.d30), persistency_3_months: one('m3', p.pct.m3), rapid_chargebacks: one('rcb', p.pct.rcb) })
   return {
     whose: mine ? 'only their own numbers' : 'their team',

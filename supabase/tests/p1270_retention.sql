@@ -134,6 +134,13 @@ select is(pg_temp.pp('after', 'Ross Colead') -> 'saved', '{"n":1,"ap":800}'::jso
 select is(pg_temp.it('after', 'Miss'), null, 'e4 and it’s off the list');
 select is(pg_temp.it('after', 'Act') ->> 'state', 'off', 'e5 gone for good = fell off');
 select is(pg_temp.it('after', 'Act') -> 'paid', 'false'::jsonb, 'e6 before the first payment');
+select pg_temp.as_owner();
+select pg_temp.run('d1270000-0000-4000-8000-000000000014', 0, jsonb_build_array(pg_temp.i(2, pg_temp.row('B7', 'Sameday', 'ok', 'EFF PAID', 750, 90))));
+select pg_temp.run('d1270000-0000-4000-8000-000000000015', 0, jsonb_build_array(pg_temp.i(2, pg_temp.row('B7', 'Sameday', 'lapsed', 'EFF LAPSED', 750, 90)), pg_temp.i(1, pg_temp.row('A9', 'Stray', 'lapsed', 'EFF RCB', 50, 300))));
+select pg_temp.as_user('0a');
+insert into v select 'same', public.retention_team();
+select is(pg_temp.it('same', 'Sameday') ->> 'state', 'off', 'e7 seen good in the morning, lapsed by noon: fell off today');
+select is(pg_temp.it('same', 'Stray'), null, 'e8 one that was already off stays out, whatever it’s called next');
 
 -- f. who sees what
 select pg_temp.as_user('0c');

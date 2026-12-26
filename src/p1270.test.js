@@ -79,6 +79,11 @@ import { toolsFor, sent, runTool, PAGES } from '../supabase/functions/athena/too
 import { deskOf, systemText } from '../supabase/functions/athena/core.js'
 import { world, NOW } from '../scripts/athenaWorld1235.mjs'
 
+test('policies never read is said, never shown as 0', () => {
+  const d = D([P('a', 'Al')], [], { read: { policies: null, calls: '2026-12-25T14:00:00Z', list: true } })
+  assert.equal(retentionView(d).unread, true); assert.equal(retentionView(D([P('a', 'Al')])).unread, false)
+  assert.equal(retentionFacts(d, { now: Date.parse('2026-12-25T15:00:00Z') }).team.about_to_fall_off, 'nothing from Eterna yet')
+})
 test('the tab, search and Help show it only where it’s on', () => {
   const tabs = (...a) => teamTabsFor(...a).map(([k]) => k)
   assert.deepEqual(tabs(false, true, true), ['agents', 'board', 'retention', 'recruit']); assert.ok(!tabs(true, true, false).includes('retention') && !tabs(true, false).includes('retention'))

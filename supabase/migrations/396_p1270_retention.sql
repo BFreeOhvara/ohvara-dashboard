@@ -73,18 +73,21 @@ begin
   m := date_trunc('month', least(coalesce(p_month, now_), now_))::date;
   m := greatest(m, date_trunc('month', coalesce(d0, now_))::date);
   select imports into imp from team_tracker_settings where team_id = p_team;
-  with lg as (
-    select l.item_id, bool_or(retention_word(l.note) ~ '^(eff|active|inforce|paid|issued?(and)?paid)') paid, (array_agg(l.run_id order by l.id))[1] run
-      from save_log l join save_policies s on s.id = l.item_id where s.team_id = p_team and (p_person is null or s.person_id = p_person) and l.act = 'eterna' group by l.item_id),
-  a as (
-    select s.*, retention_word(s.word) w, coalesce(lg.paid, false) or s.cls = 'ok' paid_, coalesce((select day from door_runs where id = lg.run), save_day(s.created_at)) seen
-      from save_policies s left join lg on lg.item_id = s.id where s.team_id = p_team and (p_person is null or s.person_id = p_person)),
+  -- each policy's own log is looked up by its index: right after a big update the planner's counts are stale, and a join here took 9 seconds for 400 policies
+  with a as (
+    select s.*, retention_word(s.word) w, coalesce(lg.paid, false) or s.cls = 'ok' paid_, coalesce((select day from door_runs where id = lg.run), save_day(s.created_at)) seen, lg.first_w
+      from save_policies s left join lateral (
+        select bool_or(retention_word(l.note) ~ '^(eff|active|inforce|paid|issued?(and)?paid)') paid, (array_agg(l.run_id order by l.id))[1] run, (array_agg(retention_word(l.note) order by l.id))[1] first_w
+          from save_log l where l.item_id = s.id and l.act = 'eterna') lg on true
+     where s.team_id = p_team and (p_person is null or s.person_id = p_person)),
   b as (
     select a.*, case when cls in ('lapsed', 'declined') or closed_how = 'gone' and cls <> 'ok' then 'off' when cls = 'missed' or cls = 'underwriting' and w like 'uwactionneeded%' then 'risk' when cls = 'ok' then 'ok' when cls = 'unknown' then 'none' else 'wait' end state,
            case when cls in ('lapsed', 'declined') then cls_on else closed_on end off_on,
            case when paid_ or w like 'eff%' then true when cls in ('declined', 'pending', 'underwriting', 'approved') or w ~ '^(uw|nottaken|withdrawn)' then false end paid from a),
   c as (
-    select b.*, state = 'off' and cls in ('lapsed', 'declined') and cls_on = seen and (sold_on is null or date_trunc('month', sold_on) <> date_trunc('month', cls_on)) and (seen = d0 or coalesce(sold_on, '2000-01-01') < seen - 45) old from b),
+    select b.*, state = 'off' and cls in ('lapsed', 'declined') and cls_on = seen
+           -- it was already off the first time we saw it (one we saw good that same day fell off today)
+           and (first_w is null or first_w = w or first_w ~ '(laps|declin|cancel|rcb|charge|terminat|withdr|nottaken|void)') and (sold_on is null or date_trunc('month', sold_on) <> date_trunc('month', cls_on)) and (seen = d0 or coalesce(sold_on, '2000-01-01') < seen - 45) old from b),
   sav as (
     select coalesce((select p.id from team_people p where p.team_id = p_team and p.agent_id = l.for_id limit 1), s.person_id) pid, l.ap
       from save_log l join save_policies s on s.id = l.item_id where s.team_id = p_team and l.act = 'saved' and l.day >= m and l.day < m + interval '1 month'),
