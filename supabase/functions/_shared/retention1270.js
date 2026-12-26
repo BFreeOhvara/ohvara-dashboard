@@ -363,7 +363,7 @@ const sum = (l) => ({
 	ap: l.reduce((t, x) => t + (Number(x.ap) || 0), 0)
 });
 const num = (v) => v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
-const counted = (d) => !!d?.read?.list && !!d.read.policies;
+const counted = (d) => !!d?.read?.list && (!!d.read.policies || !!d.items?.length || !!d.people?.some((p) => p.k?.all > 0));
 const meets = (k, v, goal) => v == null || goal == null ? null : k === "rcb" ? v < goal : v >= goal;
 const goalWord = (k, goal) => goal == null ? "No goal" : k === "rcb" ? `Goal: under ${goal}%` : `Goal: ${goal}%`;
 function percent(k, v, n, goal) {

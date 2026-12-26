@@ -80,7 +80,8 @@ import { deskOf, systemText } from '../supabase/functions/athena/core.js'
 import { world, NOW } from '../scripts/athenaWorld1235.mjs'
 
 test('policies never read is said, never shown as 0', () => {
-  const d = D([P('a', 'Al')], [], { read: { policies: null, calls: '2026-12-25T14:00:00Z', list: true } })
+  const read = { policies: null, calls: '2026-12-25T14:00:00Z', list: true }, d = D([P('a', 'Al', { k: K({ n: 0, n30: 0, n3: 0, all: 0 }) })], [], { read })
+  assert.equal(retentionView(D([P('a', 'Al')], [I('1', 'a', 'off', 50)], { read })).unread, false, 'there are some, so they count')
   assert.equal(retentionView(d).unread, true); assert.equal(retentionView(D([P('a', 'Al')])).unread, false)
   assert.equal(retentionFacts(d, { now: Date.parse('2026-12-25T15:00:00Z') }).team.about_to_fall_off, 'nothing from Eterna yet')
 })

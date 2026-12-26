@@ -13,7 +13,8 @@ export const NOTHING = 'Nothing from Eterna yet'
 const sum = l => ({ n: l.length, ap: l.reduce((t, x) => t + (Number(x.ap) || 0), 0) })
 const num = v => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 // Do we know how many policies are behind a percent? Only where the policies are read too.
-export const counted = d => !!d?.read?.list && !!d.read.policies
+// The policies were read: there's a time for it, or there simply are some.
+export const counted = d => !!d?.read?.list && (!!d.read.policies || !!d.items?.length || !!d.people?.some(p => p.k?.all > 0))
 
 // Good or bad against the goal. null = no goal, or nothing to judge.
 export const meets = (k, v, goal) => (v == null || goal == null ? null : k === 'rcb' ? v < goal : v >= goal)
