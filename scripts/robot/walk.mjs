@@ -450,7 +450,9 @@ async function desk(ctx, admin) {
 
 const ORDER = ['visitor', 'recruit', 'va', 'admin', 'full', 'empty', 'leader'], HOMES = ['/agent', '/recruit', '/fulfillment', '/admin']
 const PAGES = { visitor: [() => OUT, () => OUT], recruit: [() => RECRUIT, () => RECRUIT], va: [VA_DESK, VA_PHONE], admin: [BOSS_DESK, BOSS_PHONE], full: [DESK, PHONE], empty: [DESK, PHONE], leader: [DESK, PHONE] }
-const SETUP = { va: work, admin: desk, full: saving }
+// The new agent has no Servicing: Clients and Submit a policy say something else then.
+const bare = async (ctx, who) => good(await ctx.db.from('profiles').update({ has_servicing: false }).eq('id', who.id), 'no Servicing')
+const SETUP = { va: work, admin: desk, full: saving, empty: bare }
 export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], themes = ['light', 'dark'], pages } = {}) {
   const notes = { left: new Set() }, began = Date.now(), ready = {}; let nPages = 0, nPop = 0, seenAny = false, team, helloed = false
   const wanted = list => !pages ? list : list.filter(([at]) => pages.some(p => p.includes('?') ? at === p : at.split('?')[0] === p || (!HOMES.includes(p) && at.startsWith(`${p}/`))))
