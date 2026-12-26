@@ -12,9 +12,9 @@ create or replace function public.team_course_open(p team_people) returns boolea
   select exists (select 1 from team_path w where w.person_id = p.id and not w.done ? 'course_exam')
      and coalesce((select a.path from team_applications a where a.id = p.application_id), case when p.npn is not null and not p.dates ? 'course_start' then 'licensed' end, '') <> 'licensed' $$;
 
--- Eterna has the leader's form. Anything Eterna only gives after it proves it too (SHOWN_BY).
+-- Eterna has the leader's form. Orientation proves it too, and a leader's own last steps (SHOWN_BY). Never a tap the recruit can make first.
 create or replace function public.team_form_in(p team_people) returns boolean language sql immutable set search_path = public as $$
-  select p.done ?| array['upline', 'orientation', 'signoff', 'sign_off', 'cleared'] or coalesce(p.dates ->> 'orientation_at', p.dates ->> 'signoff_at') is not null $$;
+  select p.done ?| array['upline', 'orientation', 'signoff', 'cleared'] or coalesce(p.dates ->> 'orientation_at', p.dates ->> 'signoff_at') is not null $$;
 
 -- What's still open before somebody can be cleared for calls, in order. Whoever has a portal goes by its steps, everybody else by the Tracker's
 -- list. portal and tracker = the last Tracker step it's still asked at (99 = always, null = not on that list).
@@ -64,11 +64,12 @@ create or replace function public.team_steps_open(p team_people) returns text[] 
                 (select count(distinct x) from unnest(p.states) x where case when jsonb_typeof(t.rules -> 'states') = 'array' then t.rules -> 'states' ? x else x = any ('{AL,AZ,CO,FL,GA,MD,MI,MS,NV,NM,NC,OH,PA,SC,TN,TX,VA}') end)
                   >= coalesce((t.rules ->> 'states_now')::int, 10) states
            from (select 1) one left join team_path w on w.person_id = p.id left join team_tracker_settings t on t.team_id = p.team_id)
-  select coalesce(array_agg(s.words order by s.i), '{}')
+  select coalesce(array_agg(case when me.portal and s.k = 'npn_issued' then 'NPN on file' else s.words end order by s.i), '{}')
     from steps s, me
    where me.n <= case when me.portal then s.portal else s.tracker end
      and case s.who when 'new' then not me.licensed when 'licensed' then me.licensed when 'past' then me.past else true end
-     and not (me.d ? s.k or p.dates ->> s.day is not null and not (me.portal and s.k = 'course_start'))
+     -- ticked or dated. With a portal "NPN issued" isn't enough: contracts and Make an agent need the number itself.
+     and not (not (me.portal and s.k = 'npn_issued') and (me.d ? s.k or p.dates ->> s.day is not null and not (me.portal and s.k = 'course_start')))
      and not case s.k when 'chapters' then me.chapters >= 12 when 'npn_issued' then p.npn is not null when 'eterna' then me.carriers when 'vtr' then me.carriers when 'states' then me.states
                       when 'prework' then me.d ? 'academy_exam' when 'carrier_proof' then me.d ? 'academy_exam' when 'upline' then team_form_in(p) when 'sign_off' then me.signed
                       when 'recordings' then me.signed or me.d ? 'sign_off' or me.d ?& array['rec_script', 'rec_ssn', 'rec_bank', 'rec_think', 'rec_family', 'rec_paper'] else false end $$;
@@ -82,7 +83,7 @@ declare d text; was text; now_ text; f text; i int;
   c constant text[] := array[
     -- a leader's own change, and Athena's
     'public.team_tracker_change(uuid, jsonb)', '"roleplay":["Roleplay done"],"upline":["Upline submission"],', '"roleplay":["Roleplay done"],"vtr":["Send VTR their form"],"upline":["Send Eterna their form"],"cleared":["Cleared for calls"],',
-    'public.team_tracker_change(uuid, jsonb)', E'    retake := k = ''exam_booked'' and failed;', E'    if k = ''cleared'' and cardinality(team_steps_open(p)) > 0 then raise exception ''Not yet. Still to do: %'', team_open_words(p) using errcode = ''P0001'', hint = ''missing''; end if;\n    retake := k = ''exam_booked'' and failed;',
+    'public.team_tracker_change(uuid, jsonb)', E'    retake := k = ''exam_booked'' and failed;', E'    if k = ''cleared'' and cardinality(team_steps_open(p)) > 0 then raise exception ''Not yet. Still to do: %'', team_open_words(p) using errcode = ''P0001'', hint = ''missing''; end if;\n    if k = ''exam_booked'' then p.dates := p.dates - ''said_result''; end if;   -- a new date: their page asks how that one went\n    retake := k = ''exam_booked'' and failed;',
     'public.team_tracker_change(uuid, jsonb)', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' then go := ''exam''; end if;', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' and not team_course_open(p) then go := ''exam''; end if;',
     -- the recruit's own page, and what their leader fills in for them there
     'public.my_path_save(text, jsonb, text)', '"expectations":["Sign Expectations"],', '"expectations":["Sign Expectations"],"carrier_proof":["Upload carrier proof"],',
@@ -93,7 +94,7 @@ declare d text; was text; now_ text; f text; i int;
     'public.my_path_save(text, jsonb, text)', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' then go := ''exam''; end if;', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' and not team_course_open(p) then go := ''exam''; end if;',
     'public.my_path_save(text, jsonb, text)', 'when p.step = ''studying'' then p.dates ->> ''retake_at'' end;', 'when p.step = ''studying'' then p.dates ->> case when coalesce(p.dates ->> ''exam_result'', '''') = '''' then ''exam_at'' else ''retake_at'' end end;',
     -- what the page needs to say the same as the leader's list
-    'public.my_path_me(uuid)', '''states'', to_jsonb(p.states),', '''states'', to_jsonb(p.states), ''has_carriers'', jsonb_array_length(coalesce(p.carriers, ''[]''::jsonb)) > 0,',
+    'public.my_path_me(uuid)', '''states'', to_jsonb(p.states),', '''states'', to_jsonb(p.states), ''tz'', w.tz, ''has_carriers'', jsonb_array_length(coalesce(p.carriers, ''[]''::jsonb)) > 0,',
     'public.my_path_me(uuid)', '''orientation_at'', ''signoff_session_at'')', '''orientation_at'', ''signoff_session_at'', ''npn_applied_at'', ''npn_at'', ''eterna_at'', ''signoff_at'')',
     'public.recruit_view(uuid, boolean)', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)),', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)) || jsonb_strip_nulls(jsonb_build_object(''states_later'', s.rules -> ''states_later'', ''lead_states'', s.rules -> ''states'')),',
     'public.my_path_view(text, text)', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)),', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)) || jsonb_strip_nulls(jsonb_build_object(''states_later'', s.rules -> ''states_later'', ''lead_states'', s.rules -> ''states'')),',

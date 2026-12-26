@@ -125,6 +125,26 @@ test('orientation waits for the leader’s form, everywhere', () => {
   assert.equal(v0('2026-12-31T22:30:00Z'), '2026-12-28T15:00'); assert.equal(v0('2026-12-31T23:30:00Z'), '2027-01-04T15:00')
 })
 
+test('what a recruit taps never stands in for the leader’s form, and a leader picks the hour on the recruit’s clock', () => {
+  const p = forState(R.form), early = { ...p, done: { ...p.done, sign_off: { at: 'x' } }, dates: { ...p.dates, signoff_session_at: dayOf(2, '12:00') } }
+  assert.equal(isItemDone(early, 'upline'), ''); assert.equal(pathView(early).next.key, 'upline'); assert.ok(all(pathView(early)).find(i => i.key === 'orientation').closed)
+  const mon = (tz, who) => liveSessions('orientation', new Date('2026-12-25T18:00:00Z'), tz, 1, who)[0]
+  assert.deepEqual(mon('America/New_York', 'Marcus'), { value: '2026-12-28T15:00', label: 'Mon Dec 28, 3:00 PM ET' }); assert.deepEqual(mon('America/Los_Angeles', 'Marcus'), { value: '2026-12-28T12:00', label: 'Mon Dec 28, 3:00 PM ET (12:00 PM for Marcus)' })
+})
+test('somebody mid-way: a failed test stays in front, and “NPN issued” without the number asks for it', () => {
+  // failed under the old rules with a new date set and only 5 chapters tapped: still the test, never back to the course
+  const f = forState({ ...R.failed, course: courseOf([16, 15, 14, 13, 12]), done: { ...R.failed.done, course_exam: undefined }, dates: { ...R.failed.dates, retake_at: dayOf(3, '09:00') } }), v = pathView(f)
+  assert.equal(v.next.label, 'Your new test date is set'); assert.equal(v.step.label, 'The state test'); assert.equal(todayOf(f).kind, 'practice'); assert.match(todayWords(f, todayOf(f)).line, /^Your test is in 3 days/)
+  // a leader books the new date: the answer about the old one is gone, so their page asks again
+  const row = { id: 'a', name: 'A B', step: 'studying', dates: { exam_at: dayOf(-3), exam_result: 'failed', said_result: true }, done: {}, carriers: [], log: [] }, n = applyChange(row, { done: 'exam_booked', date: dayOf(9) }, 'Casey')
+  assert.equal(n.dates.retake_at, dayOf(9)); assert.ok(!('said_result' in n.dates))
+  for (const step of ['npn', 'contracting', 'signoff']) {
+    const p = person('TX', { step, info: { first: 'Marcus', last: 'Dunn', state: 'Texas' }, done: { info: { at: 'x' }, new_email: { at: 'x' }, npn_issued: { at: 'x', by: 'Casey' } }, dates: { npn_at: dayOf(-1), exam_result: 'passed' } }), i = all(pathView(p)).find(x => x.key === 'npn_issued')
+    assert.equal(i.state === 'done', false, step); assert.equal(i.label, 'Add your NPN'); const l = needsOf(p); assert.ok([...l.now, ...l.later].some(x => x.key === 'npn_issued' && x.label === 'NPN on file'), step); assert.ok(missingFor(p).some(m => m.key === 'npn_issued'))
+    assert.equal(all(pathView({ ...p, npn: '20010046' })).find(x => x.key === 'npn_issued').state, 'done')
+  }
+})
+
 test('cleared is last: one step open and nobody can tick it or make them an agent', () => {
   const p = forState(R.ready); assert.deepEqual(missingFor(p), [])
   for (const i of PATH.filter(i => !i.daily && !i.optional && i.key !== 'cleared')) {

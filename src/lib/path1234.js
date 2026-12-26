@@ -195,9 +195,10 @@ export const recsDone = p => RECORDINGS.filter(([k]) => p.done?.[`rec_${k}`]).le
 // and someone who signed up in time may only tell us on the Wednesday.
 const SESSIONS = { signoff: { at: [[1, 9, 30], [5, 12, 0]], on: 0 }, orientation: { at: [[1, 15, 0]], on: 75 } }
 const wall = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]))
-// The next few, as the recruit's own clock ("2026-12-28T08:30") with New York's time in the words.
+// The next few, as the recruit's own clock ("2026-12-28T08:30") with New York's time in the words. A leader picking one for them
+// gives the recruit's zone and name.
 export const signOffSessions = (now, tz, n) => liveSessions('signoff', now, tz, n)
-export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone, n = 6) {
+export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone, n = 6, who = 'you') {
   const out = [], { at: list, on } = SESSIONS[kind]
   for (let i = -Math.ceil(on / 24); out.length < n && i < 60; i++) {
     const t = wall(new Date(+now + i * 86400000), 'America/New_York')
@@ -207,7 +208,7 @@ export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().
     if (+at + on * 3600000 <= +now) continue
     const l = wall(at, tz), value = `${l.year}-${l.month}-${l.day}T${l.hour}:${l.minute}`, say = (z, o) => at.toLocaleString('en-US', { timeZone: z, ...o })
     const et = say('America/New_York', { hour: 'numeric', minute: '2-digit' }), own = say(tz, { hour: 'numeric', minute: '2-digit' })
-    out.push({ value, label: `${say('America/New_York', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')}, ${et} ET${own === et ? '' : ` (${own} for you)`}` })
+    out.push({ value, label: `${say('America/New_York', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')}, ${et} ET${own === et ? '' : ` (${own} for ${who})`}` })
   }
   return out
 }
@@ -216,8 +217,10 @@ export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().
 const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
 const ASK_ANYWAY = ['info', 'new_email', 'npn_issued', 'eo', 'aml', 'profile', 'groups'] // a later step doesn't prove these
 const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
-// Licensed before they came, or moved on by a leader: nothing is on its way, we just don't have the number. Their contracts need it.
-export const askNpn = p => !p.npn && !p.info?.npn && (p.path === 'licensed' || stepIndex(p.step) > stepIndex('npn'))
+const hasNpn = p => !!(p.npn || p.info?.npn)
+// Licensed before they came, moved on by a leader, or ticked without it: nothing is on its way, we just don't have the number.
+// Their contracts need it.
+export const askNpn = p => !hasNpn(p) && (p.path === 'licensed' || !!isItemDone(p, 'npn_issued') || stepIndex(p.step) > stepIndex('npn'))
 const PRINTS = ['fingerprints_booked', 'fingerprints_done']
 const stateName = st => US_STATES.find(s => s.code === st)?.name || ''
 // ── Two payments (P1276) ──
@@ -252,7 +255,7 @@ export function pathItems(p, rules) {
   const licensed = p.path === 'licensed', lead = p.leader || 'your leader'
   const done = p.done || {}, st = statesOf(p, rules)
   const own = i => (i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, 'signoff') : i.key === 'states' ? st.done
-    : i.key === 'course_start' ? !!done.course_start : (i.key === 'npn_issued' && !!p.info?.npn) || [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
+    : i.key === 'course_start' ? !!done.course_start : i.key === 'npn_issued' ? hasNpn(p) : [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
   // What only this person can say about a step.
   const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, ask: `Ask ${lead} which ones to get.` }
     : i.key === 'orientation' && !isItemDone(p, 'upline') ? { does: `${LEADER_FORM} ${i.does.replace('Sign up', 'Then sign up')}`, closed: true }
@@ -273,8 +276,8 @@ export function pathItems(p, rules) {
 }
 export function pathView(p, rules) {
   const items = pathItems(p, rules)
-  // A failed test: the retake is the next step, whatever else is open. With a new date set, a course they never finished goes on.
-  const retake = failedExam(p) && !(p.dates.retake_at && items.some(i => i.stage === 'course' && !i.done))
+  // A failed test: the retake is the next step, whatever else is open.
+  const retake = failedExam(p)
   // The first open step that holds things up. A leader's side form comes up only when it's all that's left before they're cleared.
   const must = items.findIndex(i => !i.done && !free(i)), side = items.findIndex(i => !i.done && i.side)
   const open = side >= 0 && (must < 0 || items[must].key === 'cleared') ? side : must
@@ -406,7 +409,7 @@ export const chapterRows = (course, now = new Date()) => chapterBlocks(course).m
 export const listItem = i => (i.tk ? CHECKLIST.find(x => x.key === i.tk) : null)
 // What's the leader's own to do on somebody's steps right now, in the leader's words, each with its form.
 export function forLeader(p, rules) {
-  const all = pathView(p, rules).stages.flatMap(s => s.items), npn = !!(p.npn || p.info?.npn)
+  const all = pathView(p, rules).stages.flatMap(s => s.items), npn = hasNpn(p)
   return all.filter(i => i.who === 'leader' && !i.daily && !i.closed && (i.state === 'now' || (i.side && i.state !== 'done' && npn)))
     .map(i => { const t = listItem(i) || i; return { key: i.key, tk: i.tk || i.key, label: t.label, hint: t.hint || null, link: t.link || null, linkWord: t.linkWord || null } })
 }
@@ -414,7 +417,7 @@ export function forLeader(p, rules) {
 // order they see them; without one it's the Tracker's list.
 export function needsOf(p, rules, now = new Date()) {
   if (!p.portal || !p.path_link) return checklist(p, rules, now)
-  const say = i => ({ key: i.tk || i.key, label: i.key === 'chapters' ? `12 chapters (${chaptersDone(p.course)} done)` : i.recs ? `6 practice recordings (${recsDone(p)} done)` : listItem(i)?.label || i.label, hint: listItem(i)?.hint || null, by: p.done?.[i.tk || i.key]?.by, at: p.done?.[i.tk || i.key]?.at })
+  const say = i => ({ key: i.tk || i.key, label: i.key === 'npn_issued' && i.state !== 'done' && askNpn(p) ? 'NPN on file' : i.key === 'chapters' ? `12 chapters (${chaptersDone(p.course)} done)` : i.recs ? `6 practice recordings (${recsDone(p)} done)` : listItem(i)?.label || i.label, hint: listItem(i)?.hint || null, by: p.done?.[i.tk || i.key]?.by, at: p.done?.[i.tk || i.key]?.at })
   const { stages, next } = pathView(p, rules), all = stages.flatMap(s => s.items), mine = new Set(forLeader(p, rules).map(i => i.key))
   const open = all.filter(i => i.state !== 'done' && !i.daily && !i.optional), here = i => i.key === next?.key || mine.has(i.key) || (i.stage === next?.stage && !i.closed && i.key !== 'exam_passed')
   return { now: open.filter(here).map(say), later: open.filter(i => !here(i)).map(say), done: all.filter(i => i.state === 'done').map(i => ({ ...say(i), assumed: !p.done?.[i.tk || i.key] })) }

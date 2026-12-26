@@ -63,6 +63,8 @@ select is(pg_temp.lead('4', jsonb_build_object('done', 'exam_booked', 'date', pg
 update public.team_people set dates = dates || jsonb_build_object('exam_at', pg_temp.day(0, '00:01')) where id = pg_temp.p('4');
 select is(pg_temp.rec('f', '{"result":"failed"}') || pg_temp.at('4'), 'savedstudying', 'a13 they took it before the course was done, and didn''t pass');
 select is(pg_temp.rec('f', '{"result":"passed"}'), 'Add your test date first', 'a14 no second answer about the old date');
+select is(pg_temp.lead('4', jsonb_build_object('done', 'exam_booked', 'date', pg_temp.day(5))), 'saved', 'a14a their leader books the new date');
+select is((select dates ->> 'retake_at' = pg_temp.day(5) and not dates ? 'said_result' from public.team_people where id = pg_temp.p('4')), true, 'a14b and their page asks how that one went');
 select is(pg_temp.rec('f', jsonb_build_object('done', 'exam_booked', 'date', pg_temp.day(0, '00:02'))), 'saved', 'a15 a new date');
 select is((select dates ->> 'exam_at' = pg_temp.day(0, '00:01') and dates ->> 'retake_at' = pg_temp.day(0, '00:02') from public.team_people where id = pg_temp.p('4')), true, 'a16 kept apart from the first');
 select is(pg_temp.rec('f', '{"done":"course_exam"}') || pg_temp.at('4'), 'savedstudying', 'a17 finishing the course doesn''t undo a failed test');
@@ -72,6 +74,12 @@ select is(pg_temp.rec('f', '{"result":"passed"}') || pg_temp.at('4'), 'savedpass
 update public.team_people set step = 'passed', npn = '20010046', dates = dates || '{"exam_result":"passed"}', done = done || '{"exam_passed":true,"license":true,"npn_issued":true}' where id = pg_temp.p('1');
 select is(pg_temp.rec('d', jsonb_build_object('done', 'orientation', 'date', pg_temp.day(1, '15:00'))), 'Your leader sends one form first', 'b1 not before the form');
 select is(pg_temp.fill('1', jsonb_build_object('done', 'orientation', 'date', pg_temp.day(1, '15:00'))), 'Send Eterna their form first', 'b2 nor by their leader');
+-- signing up for the last sign off early doesn't stand in for the form
+select is(pg_temp.rec('d', jsonb_build_object('done', 'sign_off', 'date', pg_temp.day(2, '12:00'))) || pg_temp.rec('d', jsonb_build_object('done', 'orientation', 'date', pg_temp.day(1, '15:00'))), 'savedYour leader sends one form first', 'b2a the sign off never opens orientation');
+select ok((select 'Send Eterna the upline form' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('1')), 'b2b and the form stays on the leader''s list');
+update public.team_people set done = done - 'sign_off', dates = dates - 'signoff_session_at' where id = pg_temp.p('1');
+-- the page gets the recruit's own clock, so a leader somewhere else picks the right hour
+select is(public.my_path_me(pg_temp.p('1')) ->> 'tz', 'America/New_York', 'b2c their clock');
 select is(string_agg(pg_temp.rec('d', jsonb_build_object('done', k)), ',' order by k), 'Your leader marks that one,Your leader marks that one,Your leader marks that one', 'b3 the leader''s own three stay the leader''s') from unnest(array['cleared', 'upline', 'vtr']) k;
 select is(pg_temp.rec('d', '{"done":"carrier_proof"}') || pg_temp.has('1', 'carrier_proof'), 'savedtrue', 'b4 carrier proof is theirs to tick, and it''s on the leader''s list');
 select is(pg_temp.rec('d', '{"done":"headshot"}') || pg_temp.has('1', 'headshot'), 'savedtrue', 'b5 the headshot too');
@@ -93,6 +101,10 @@ select is(pg_temp.lead('1', '{"done":"mocks"}') || pg_temp.rec('d', '{"recording
 select is(pg_temp.lead('1', '{"done":"cleared"}'), 'Not yet. Still to do: New Agent Sign Off', 'c5 one step open is enough to say no');
 select is(pg_temp.rec('d', jsonb_build_object('done', 'sign_off', 'date', pg_temp.day(2, '12:00'))), 'saved', 'c6 signed up for the sign off');
 select is(pg_temp.open('1'), 0, 'c7 nothing left');
+-- "NPN issued" ticked, and nobody typed the number
+update public.team_people set npn = null where id = pg_temp.p('1');
+select is(pg_temp.lead('1', '{"done":"cleared"}'), 'Not yet. Still to do: NPN on file', 'c7a a tick without the number isn''t enough');
+update public.team_people set npn = '20010046' where id = pg_temp.p('1');
 select is(pg_temp.lead('1', '{"done":"cleared"}'), 'saved', 'c8 cleared');
 select is(pg_temp.lead('1', '{"undo":"cleared"}') || pg_temp.has('1', 'cleared'), 'savedfalse', 'c9 and it can be taken back');
 select is(pg_temp.lead('1', '{"undo":"orientation"}') || pg_temp.lead('1', '{"done":"cleared"}'), 'savedNot yet. Still to do: Register for orientation', 'c10 a step taken back closes it again');
@@ -108,9 +120,9 @@ select ok(exists (select 1 from public.team_people p, unnest(public.team_steps_o
 -- applied as licensed, and nobody has the number: their page asks for it, and nobody clears them without it
 insert into public.team_applications (id, team_id, first_name, last_name, email, phone, state, path, licensed, stage, years) values (pg_temp.t(9), pg_temp.t(1), 'Dana', 'Ortiz', 'p1276_e@example.com', '+15125550144', 'TX', 'licensed', true, 'contracting', 'new');
 update public.team_people set npn = null, application_id = pg_temp.t(9) where id = pg_temp.p('2');
-select ok((select 'NPN issued' = any (public.team_steps_open(p)) and not 'Pass the exam' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3a licensed, no NPN on file: asked for that and not for the test');
+select ok((select 'NPN on file' = any (public.team_steps_open(p)) and not 'Pass the exam' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3a licensed, no NPN on file: asked for that and not for the test');
 select is(pg_temp.rec('e', '{"done":"npn_issued","info":{"npn":"20010044"}}'), 'saved', 'd3b they type it on their page');
-select ok((select npn = '20010044' and not 'NPN issued' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3c and it''s done');
+select ok((select npn = '20010044' and not 'NPN on file' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3c and it''s done');
 update public.team_people set application_id = null, done = '{}', dates = '{}' where id = pg_temp.p('2'); delete from public.team_applications where id = pg_temp.t(9);
 update public.team_people set step = 'signoff', done = '{"crm":1,"upline":1,"state_proof":1,"mocks":1}', dates = '{"orientation_at":"2026-12-28"}', states = '{TX,GA,FL,AL,AZ,CO,MD,MI,MS}' where id = pg_temp.p('3');
 select is(pg_temp.words('3'), 'Get your states and Final sign-off', 'd4 no portal: the Tracker''s own list, nine states isn''t ten');

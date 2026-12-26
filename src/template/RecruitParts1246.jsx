@@ -101,6 +101,7 @@ export function Act({ item, hero }) {
   if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
   if (item.who === 'leader') return <p className="r46-calm">{c.me.leader} does this one.</p>
   if (item.recs) return <Recs hero={hero} />
+  if (item.key === 'exam_passed') return <p className="r46-calm">After the test, Today asks how it went.</p>
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
   if (['info', 'before', 'profile', 'new_email'].includes(item.key)) return <button type="button" className={main} onClick={() => c.go('info', { info: 'name', before: 'before', profile: 'live', new_email: 'reach' }[item.key])}>{item.button}</button>
   const out = ['course_start', 'course_exam'].includes(item.key) ? { link: c.course, word: 'Open my course' } : item.book || (item.link ? { link: item.link, word: `Open ${item.linkWord}` } : null)
@@ -120,7 +121,7 @@ function Recs({ hero }) {
 function Ask({ item, onClose }) {
   const c = useRecruit()
   const [day, setDay] = useState(''), [time, setTime] = useState(''), [npn, setNpn] = useState(''), [file, setFile] = useState(null)
-  const isNpn = item?.key === 'npn_issued', sessions = item?.session ? liveSessions(item.session) : null
+  const isNpn = item?.key === 'npn_issued', sessions = item?.session ? liveSessions(item.session, undefined, (c.by && c.me.tz) || undefined, 6, c.by ? firstName(c.me.name) : 'you') : null
   const ok = isNpn ? /^\d{5,10}$/.test(npn) : item?.date ? !!day && !!time : true
   const send = async () => {
     if (file && await c.addFile(item.up, file) === false) return

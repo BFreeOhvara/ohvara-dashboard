@@ -6,7 +6,7 @@ declare d text; was text; now_ text; f text; i int;
   c constant text[] := array[
     -- a leader's own change, and Athena's
     'public.team_tracker_change(uuid, jsonb)', '"roleplay":["Roleplay done"],"upline":["Upline submission"],', '"roleplay":["Roleplay done"],"vtr":["Send VTR their form"],"upline":["Send Eterna their form"],"cleared":["Cleared for calls"],',
-    'public.team_tracker_change(uuid, jsonb)', E'    retake := k = ''exam_booked'' and failed;', E'    if k = ''cleared'' and cardinality(team_steps_open(p)) > 0 then raise exception ''Not yet. Still to do: %'', team_open_words(p) using errcode = ''P0001'', hint = ''missing''; end if;\n    retake := k = ''exam_booked'' and failed;',
+    'public.team_tracker_change(uuid, jsonb)', E'    retake := k = ''exam_booked'' and failed;', E'    if k = ''cleared'' and cardinality(team_steps_open(p)) > 0 then raise exception ''Not yet. Still to do: %'', team_open_words(p) using errcode = ''P0001'', hint = ''missing''; end if;\n    if k = ''exam_booked'' then p.dates := p.dates - ''said_result''; end if;   -- a new date: their page asks how that one went\n    retake := k = ''exam_booked'' and failed;',
     'public.team_tracker_change(uuid, jsonb)', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' then go := ''exam''; end if;', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' and not team_course_open(p) then go := ''exam''; end if;',
     -- the recruit's own page, and what their leader fills in for them there
     'public.my_path_save(text, jsonb, text)', '"expectations":["Sign Expectations"],', '"expectations":["Sign Expectations"],"carrier_proof":["Upload carrier proof"],',
@@ -17,7 +17,7 @@ declare d text; was text; now_ text; f text; i int;
     'public.my_path_save(text, jsonb, text)', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' then go := ''exam''; end if;', 'if k = ''exam_booked'' and not retake and p.step = ''studying'' and not team_course_open(p) then go := ''exam''; end if;',
     'public.my_path_save(text, jsonb, text)', 'when p.step = ''studying'' then p.dates ->> ''retake_at'' end;', 'when p.step = ''studying'' then p.dates ->> case when coalesce(p.dates ->> ''exam_result'', '''') = '''' then ''exam_at'' else ''retake_at'' end end;',
     -- what the page needs to say the same as the leader's list
-    'public.my_path_me(uuid)', '''states'', to_jsonb(p.states),', '''states'', to_jsonb(p.states), ''has_carriers'', jsonb_array_length(coalesce(p.carriers, ''[]''::jsonb)) > 0,',
+    'public.my_path_me(uuid)', '''states'', to_jsonb(p.states),', '''states'', to_jsonb(p.states), ''tz'', w.tz, ''has_carriers'', jsonb_array_length(coalesce(p.carriers, ''[]''::jsonb)) > 0,',
     'public.my_path_me(uuid)', '''orientation_at'', ''signoff_session_at'')', '''orientation_at'', ''signoff_session_at'', ''npn_applied_at'', ''npn_at'', ''eterna_at'', ''signoff_at'')',
     'public.recruit_view(uuid, boolean)', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)),', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)) || jsonb_strip_nulls(jsonb_build_object(''states_later'', s.rules -> ''states_later'', ''lead_states'', s.rules -> ''states'')),',
     'public.my_path_view(text, text)', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)),', '''states'', coalesce(s.rules -> ''states_now'', ''10''::jsonb)) || jsonb_strip_nulls(jsonb_build_object(''states_later'', s.rules -> ''states_later'', ''lead_states'', s.rules -> ''states'')),',

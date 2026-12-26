@@ -212,7 +212,7 @@ export const CHECKLIST = [
 // Is it done? One answer for the leader's list, the recruit's portal, Athena and the bot. 'yes' = ticked, dated or on file.
 // 'shown' = a later thing proves it: the Academy gives the exam only after the lessons and the carrier proof, and Eterna takes
 // nobody for orientation before the leader's form.
-const SHOWN_BY = { prework: ['academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'sign_off', 'cleared'] }
+const SHOWN_BY = { prework: ['academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'cleared'] }
 export function isItemDone(p, key) {
   const date = CHECKLIST.find(i => i.key === key)?.date
   if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && (p.carriers?.length || p.has_carriers))) return 'yes'
@@ -278,6 +278,7 @@ export function applyChange(p, c, by, at = new Date().toISOString()) {
     if (!retake) n.done[c.done] = { at, by }
     const dk = retake ? 'retake_at' : item?.date
     if (dk) n.dates[dk] = c.date || at.slice(0, 10)
+    if (c.done === 'exam_booked') delete n.dates.said_result // a new date: their page asks how that one went
     log('done', `${retake ? 'Retake booked' : item?.label || (c.done === 'program' ? 'Program confirmed' : c.done)}${dk && c.date ? `: ${dayDate(c.date)}` : ''}`)
     if (c.done === 'exam_booked' && !retake && n.step === 'studying' && !courseOpen(p)) go('exam')
     if (c.done === 'exam_passed') { n.dates.exam_result = 'passed'; go('passed') }
