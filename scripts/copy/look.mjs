@@ -62,9 +62,9 @@ export async function look(kind, pages, { phone = false, say = console.log } = {
     page.on('response', r => { const q = r.request(), ms = Date.now() - (begun.get(q) ?? Date.now()), p = new URL(r.url()).pathname; if (r.status() >= 400 && r.status() !== 403) seen.push(`${q.method()} ${p} answered ${r.status()}`); if (r.url().startsWith(url) && ms > SLOW) stop ||= `${p} took ${ms} ms` })
     for (const p of pages) {
       seen.length = 0; refused.clear(); await page.goto(HOME + p, { waitUntil: 'domcontentloaded', timeout: 30e3 }); await page.waitForLoadState('networkidle', { timeout: 12e3 }).catch(() => {}); await page.waitForTimeout(600)
-      const got = await page.evaluate(() => ({ at: location.pathname, words: (document.body.innerText || '').replace(/\s+/g, ' ').trim(), wide: document.documentElement.scrollWidth - innerWidth }))
+      const got = await page.evaluate(() => ({ at: location.pathname, words: (document.body.innerText || '').replace(/\s+/g, ' ').trim(), main: (document.querySelector('main')?.innerText || '').replace(/\s+/g, ' ').trim(), wide: document.documentElement.scrollWidth - innerWidth }))
       if (got.words.length < 40) seen.push('nearly blank'); if (got.wide > 0) seen.push(`scrolls sideways by ${got.wide}px`)
-      say(`${seen.length ? 'BAD' : 'ok '} ${kind} ${p}${got.at === p.split(/[?#]/)[0] ? '' : ` -> ${got.at}`}: ${got.words.slice(0, 110)}${seen.length ? `\n     ${seen.join('\n     ')}` : ''}${refused.size ? `\n     not saved: ${[...refused].join(', ')}` : ''}`); bad += seen.length ? 1 : 0
+      say(`${seen.length ? 'BAD' : 'ok '} ${kind} ${p}${got.at === p.split(/[?#]/)[0] ? '' : ` -> ${got.at}`}: ${(got.main || got.words).slice(0, 400)}${seen.length ? `\n     ${seen.join('\n     ')}` : ''}${refused.size ? `\n     not saved: ${[...refused].join(', ')}` : ''}`); bad += seen.length ? 1 : 0
       if (stop) throw new Error(`Live was slow (${stop}). Stopped here: wait 5 minutes and try again. Still slow = write it in Memories and make a card.`)
     }
   } finally { await b.close(); if (session) await admin.auth.admin.signOut(session.access_token, 'local').catch(e => say(`Couldn't sign out again: ${e.message}`)) }
