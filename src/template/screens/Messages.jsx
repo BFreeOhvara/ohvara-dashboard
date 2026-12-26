@@ -6,7 +6,8 @@ import { useSampleThreads, useSampleActions, useDataSource } from '../data'
 import { Avatar, Empty } from '../kit'
 import { paths } from '../paths'
 import { useAuth } from '../../hooks/useAuth'
-import { useDmMessages, useSendDm } from '../../hooks/useDirectMessages'
+import { useDmMessages } from '../../hooks/useDirectMessages'
+import { useSendBox, useSendLine } from '../useSendBox'
 import { SUPPORT_NAME, isSupport, pinSupport, emptySupport } from '../support911'
 import { ListEmpty, PickConversation } from '../msgsEmpty'
 import { useMyTeam, useTeamLine } from '../useMyTeam'
@@ -22,9 +23,9 @@ function RealSupport({ children }) {
   const { profile } = useAuth()
   const me = profile?.id || null
   const dm = useDmMessages(me, me ? 'admin' : null)
-  const send = useSendDm(me, 'admin', me)
+  const send = useSendLine(me, 'admin', me)
   const thread = useMemo(() => ({ ...emptySupport(), messages: (dm.data || []).map(m => ({ id: m.id, from: m.sender_id === me ? 'me' : 'team', text: m.body, at: new Date(m.created_at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })) }), [dm.data, me])
-  return children(thread, text => send.mutate(text))
+  return children(thread, send)
 }
 
 // P1165: texts and voicemails clients left on a team agent's line are ordinary conversations in the list (one per
@@ -53,7 +54,6 @@ function Inbox({ realSupport = null, sendReal = null, lines = [], refreshLine = 
   const support = { thread: hasSup ? null : realSupport, sendReal: hasSup ? null : sendReal }
   const threads = useMemo(() => [...(realSupport && !hasSup ? [realSupport] : []), ...lines, ...rows], [rows, realSupport, hasSup, lines])
   const [sel, setSel] = useState(() => threads.find(t => !isSupport(t) && t.unread > 0)?.id || threads.find(t => !isSupport(t))?.id)
-  const [text, setText] = useState('')
   const [q, setQ] = useState('')
   // P908: on a phone, the list first; a thread opens on its own with a back arrow.
   const phone = usePhone()
@@ -72,12 +72,7 @@ function Inbox({ realSupport = null, sendReal = null, lines = [], refreshLine = 
   }
   const sup = isSupport(t)
   const isLine = !!t?.line
-  const send = e => {
-    e.preventDefault()
-    if (!text.trim()) return
-    if (sup && support.sendReal) support.sendReal(text.trim()); else sendMessage(t.id, text.trim())
-    setText('')
-  }
+  const { text, setText, busy, submit } = useSendBox(v => (sup && support.sendReal ? support.sendReal(v) : sendMessage(t.id, v)))
   // P1013: no conversations yet keeps the whole box (empty list note + "Pick a conversation"), never a bare message.
   const first = t ? t.name.split(' ')[0] : ''
   return (
@@ -107,9 +102,9 @@ function Inbox({ realSupport = null, sendReal = null, lines = [], refreshLine = 
           {t.messages.map(m => <div key={m.id} className={`tp-bub${m.from === 'me' ? ' me' : ''}`}>{m.text}<small>{m.from === 'me' ? 'You' : sup ? SUPPORT_NAME : 'Fulfillment'} · {m.at}</small></div>)}
           {sup && t.messages.length === 0 && <p className="tp-sub">Write to Ohvara Support. We answer, usually the same day.</p>}
         </div>
-        <form className="tp-conv-f" onSubmit={send}>
+        <form className="tp-conv-f" onSubmit={submit}>
           <input className="tp-input" aria-label={sup ? `Message ${SUPPORT_NAME}` : `Message fulfillment about ${first}`} placeholder={sup ? `Message ${SUPPORT_NAME}…` : `Message fulfillment about ${first}…`} value={text} onChange={e => setText(e.target.value)} />
-          <button type="submit" className="tp-primary fx-accent" disabled={!text.trim()}>Send</button>
+          <button type="submit" className="tp-primary fx-accent" disabled={!text.trim() || busy}>Send</button>
         </form>
         </>}
         </>}

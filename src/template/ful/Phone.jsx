@@ -10,6 +10,7 @@ import { useFulCalls, useFulActions, useFulDay, useFulTasks, useFulAgents, useFu
 import { callGate } from '../../lib/callOpen'
 import { useCallOpenMin } from '../../hooks/useCallOpen'
 import { Avatar, Field, PillTabs, useNote } from '../kit'
+import { useSaved } from '../useSendBox'
 import { useClientZone } from '../useClientZone'
 import { clockOf, zoneAbbr } from '../../lib/callSlots'
 import { clock } from '../../lib/portalPhone'
@@ -82,6 +83,8 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
   const { nowIso: NOW_ISO, real: realClock, tz: vaTz } = useFulClock()
   const openMin = useCallOpenMin(!!realClock)
   const note = useNote()
+  const { saved, busy: savingRes } = useSaved()
+  const [unsaved, setUnsaved] = useState(false) // P1273: the result didn't save: it stays up, with a way out
   const navigate = useNavigate()
   const loc = useLocation()
   const [tab, setTab] = useState('todo')
@@ -296,7 +299,7 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
   const srv = (action, extra) => { if (rl && call?.lineId) rl.send(call.lineId, action, extra).catch(e => note.bad(e.message)) }
   const partyOf = p => (p.role === 'lead' ? 'lead' : p.role === 'client' ? 'client' : p.role)
   const took = call ? clock(((call.end || now) - call.start) / 1000) : ''
-  const finish = () => { act({ type: 'clear' }); setSheet(null); setTab('todo') }
+  const finish = () => { setUnsaved(false); act({ type: 'clear' }); setSheet(null); setTab('todo') }
   const openRec = who => { if (who?.rec) navigate(who.rec) }
 
   let body
@@ -411,11 +414,12 @@ export default function FulPhone({ open, onClose, ringId, onAnswer, onDecline, o
   } else if (call) {
     body = <Result call={call} took={took} agent={xAgent} pres={pres} now={now} pick={pick} setPick={setPick} alarm={alarm && !pick}
       onMore={() => { presDo({ type: 'more' }); rl?.wrapMore().catch(() => {}) }}
-      save={r => {
+      busy={savingRes} leave={unsaved ? () => { presDo({ type: 'done', outcome: 'Not saved' }); rl?.wrapDone('Not saved').catch(() => {}); finish() } : null}
+      save={async r => {
         const p = call.who
         if (p.callId && (r.pick === 'cancelled' || r.pick === 'no_answer')) {
-          if (r.pick === 'cancelled') { markCall(p.callId, 'cancelled', { notes: r.notes }); note(`Old policy cancelled for ${p.name.split(' ')[0]}`) }
-          else { markCall(p.callId, 'no_answer', { notes: r.notes || 'No answer.' }); note(`No answer logged for ${p.name.split(' ')[0]}`) }
+          if (r.pick === 'cancelled') { if (!await saved(() => markCall(p.callId, 'cancelled', { notes: r.notes }), `Old policy cancelled for ${p.name.split(' ')[0]}`)) { setUnsaved(true); return } }
+          else if (!await saved(() => markCall(p.callId, 'no_answer', { notes: r.notes || 'No answer.' }), `No answer logged for ${p.name.split(' ')[0]}`)) { setUnsaved(true); return }
         } else note(`Call with ${p.name} logged · you're Available`)
         const word = CALL_WORD[r.pick] || r.pick
         presDo({ type: 'done', outcome: word })
@@ -653,7 +657,7 @@ function XferCard({ x, agent, now, onTransfer, onBook, onClear }) {
 // P882 wrap-up: the outcome is required before the VA is Available again (no Skip). 60 seconds, +60 s at a time (each
 // one counted); past 3 minutes the admins are told.
 const FREE = ['Reached them', 'No answer', 'Left a voicemail']
-function Result({ call, took, agent, pres, now, onMore, save, pick, setPick, alarm = false }) {
+function Result({ call, took, agent, pres, now, onMore, save, pick, setPick, alarm = false, busy = false, leave = null }) {
   const p = call.who
   const transferred = call.outcome === 'transferred'
   const handed = call.outcome === 'handed_off'
@@ -688,7 +692,8 @@ function Result({ call, took, agent, pres, now, onMore, save, pick, setPick, ala
       </div>
       <Field label="Notes" hint={p.agent ? `${p.agent.split(' ')[0]} sees these` : undefined}><textarea className="tp-input fx-ta" rows={3} placeholder="What happened on the call" value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       <div className="fs-ph-acts">
-        <button type="button" className="tp-primary fx-accent" data-first disabled={!ready} onClick={() => save({ pick, notes })}><CircleCheck size={16} />Save · Available</button>
+        <button type="button" className="tp-primary fx-accent" data-first disabled={!ready || busy} onClick={() => save({ pick, notes })}><CircleCheck size={16} />Save · Available</button>
+        {leave && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={leave}>Close without saving</button>}
       </div>
     </div>
   )

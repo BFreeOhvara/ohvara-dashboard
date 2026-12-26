@@ -414,7 +414,15 @@
 .ma-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ma-fchip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ma-glass-b); background: var(--ma-glass); font-weight: 700; font-size: 14px; color: var(--ma-ink2); cursor: pointer; }
 .ma-fchip.is-on { background: var(--ma-solid); color: var(--ma-solid-ink); border-color: transparent; }
-.ma-checkwrap { margin-bottom: 12px; }
+/* P1273: "Still on the books?" is the phone portal's card (m.css, scoped to .mx); here it wears the app's own glass. */
+.ma-checkwrap { --mx-r: 20px; --mx-edge: 1px solid var(--ma-glass-b); margin-bottom: 12px; line-height: 1.35; }
+.ma-checkwrap .mx-card { background: var(--ma-glass); }
+.ma-checkwrap small { display: block; font-size: 14px; color: var(--ma-ink2); }
+.ma-checkwrap .mx-check-rows b { font-size: 16px; }
+.ma-checkwrap .mx-yn { color: var(--ma-ink); }
+.ma-checkwrap .mx-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 16px; font-weight: 700; font-size: 16px; }
+.ma-checkwrap :is(.mx-btn.is-primary, .mx-yn.is-yes) { background: var(--ma-solid); color: var(--ma-solid-ink); border-color: transparent; }
+.ma-checkwrap :is(.mx-btn, .mx-yn):disabled { opacity: .45; }
 
 /* Today, calendar day: time column and call cards. */
 .ma-agenda { display: flex; flex-direction: column; gap: 8px; }

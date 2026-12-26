@@ -7,9 +7,10 @@ import { useVaDesk } from './useVaDesk'
 import { soft, isMissing } from './agentRealData'
 import { instantOf } from '../lib/callSlots'
 import {
-  DEFAULT_TZ, realClock, toClient, toCall, toQueueLead, toTask, toThreads, toFeed, toPay, toAgents, dayOf, scheduleOf,
+  DEFAULT_TZ, realClock, toClient, toCall, toQueueLead, toTask, toThreads, toFeed, toPay, toAgents, dayOf, scheduleOf, workdaysOn,
   callResultRpc, keyDayName, dateOfKey, whenText,
 } from '../lib/fulReal'
+import { whyNot } from '../lib/saveWords'
 import { useNote } from '../template/kit'
 import { useFulSampleLive, useFulSampleUi, usePluggedShift } from '../template/ful/data'
 import { CALL_TONE, CALL_WORD } from '../template/ful/words'
@@ -150,9 +151,9 @@ export function useFulDayReal() {
   }
 }
 export function useFulScheduleReal() {
-  const tz = useTz()
-  const calls = useFulCallsReal(); const queue = useFulQueueReal()
-  const data = useMemo(() => scheduleOf({ calls: calls.data, queue: queue.data }, tz).map(i => (i.kind === 'call' ? { ...i, tone: CALL_TONE[i.status], word: CALL_WORD[i.status] } : i)), [calls.data, queue.data, tz])
+  const tz = useTz(); const now = useTick()
+  const calls = useFulCallsReal(); const queue = useFulQueueReal(); const tasks = useFulTasksReal()
+  const data = useMemo(() => scheduleOf({ calls: calls.data, queue: queue.data, tasks: tasks.data }, tz, now).map(i => (i.kind === 'call' ? { ...i, tone: CALL_TONE[i.status], word: CALL_WORD[i.status] } : i)), [calls.data, queue.data, tasks.data, tz, now])
   return { data, isLoading: calls.isLoading, error: calls.error }
 }
 // Appointments the VA booked for agents: they live on the agent's calendar (agent_bookings), not readable by a VA yet.
@@ -199,6 +200,7 @@ export function useFulStatusReal() {
 }
 
 // ── Writes ───────────────────────────────────────────────────────────────────────────────────────────────────────
+const AGAIN_DAYS = { no_answer: 1, fixing: 3 }
 const SEND = { 'Coverage question': 'coverage', 'Needs advice': 'advice' }
 // A time word from a picker ('Today, 4:30 PM', 'Fri, 10:00 AM') → the next such instant on the VA's clock.
 export function instantFromWords(text, clock, tz) {
@@ -228,33 +230,36 @@ export function useFulActionsReal() {
   return useMemo(() => {
     const refresh = (...keys) => keys.forEach(k => qc.invalidateQueries({ queryKey: k }))
     // Every write: run it, refresh what it touched, and say so plainly if the server refused (its own words).
-    const run = (fn, keys) => Promise.resolve().then(fn).then(() => refresh(...keys)).catch(e => {
+    // P1273: gives back true once it's saved and false when it isn't, so a page says "done" only then.
+    const run = (fn, keys) => Promise.resolve().then(fn).then(() => { refresh(...keys); return true }).catch(e => {
       refresh(...keys)
-      note.bad(isMissing(e) ? 'That part isn’t connected yet. Nothing was saved.' : (e?.message || 'That didn’t save. Try again.'))
+      note.bad(isMissing(e) ? 'That part isn’t connected yet. Nothing was saved.' : `That didn’t save. ${whyNot(e)}`)
+      return false
     })
     const rpc = async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw error; return data }
     const Q = [K, 'queue']; const S = [K, 'servicing']; const P = ['policies']; const T = [K, 'threads']; const PAY = [K, 'pay']
     const leadRow = id => queue.data.find(l => l.id === id)
     const outcome = (id, o, extra = {}) => run(() => rpc('va_set_lead_outcome', { p_lead: id, p_agent: extra.agent || null, p_outcome: o, p_callback_at: extra.at || null, p_booking_id: null, p_checklist: drafts.get(id) || null }).then(() => drafts.delete(id)), [Q])
-    const notYet = what => note(`${what} isn’t connected yet. Nothing was saved.`)
+    const no = text => { note.bad(text); return false }
+    const notYet = what => no(`${what} isn’t connected yet. Nothing was saved.`)
     return {
       // Queue
       holdLead: id => run(() => rpc('va_claim', { p_lead: id }), [Q]),
       releaseLead: id => run(() => rpc('va_release', { p_lead: id }), [Q]),
       setChecklist: (id, checklist) => { drafts.set(id, checklist); ui.bump() },
       notReached: id => outcome(id, 'not_reached'),
-      callback: (id, _when, iso) => (iso ? outcome(id, 'callback', { at: iso }) : note.bad('Pick a time first')),
+      callback: (id, _when, iso) => (iso ? outcome(id, 'callback', { at: iso }) : no('Pick a time first')),
       closeLead: id => outcome(id, 'not_interested'),
       // Booked on the agent's calendar after the agent's hours check (useVaDesk.book), then recorded on the lead.
       bookLead: (id, agentId, _when, iso, ctz) => {
         const l = leadRow(id)
-        if (!l || !iso) return note.bad('Pick a time first')
+        if (!l || !iso) return no('Pick a time first')
         return run(() => desk.book.mutateAsync({ lead: { lead_id: id, contact_name: l.name, phone: l.phone, city: l.city, state: l.checklist.state || l.state }, agentId, scheduledAt: iso, timezone: ctz || tz, carrier: null, checklist: drafts.get(id) || l.checklist }), [Q])
       },
       // Calls (cancellation calls on policies assigned to this VA)
       markCall: (id, status, extra = {}) => {
         const r = callResultRpc(id, status, { ...extra, proof: !!extra.confirmation })
-        if (!r) return null
+        if (!r) return notYet('That result')
         // A No answer ends a call, so it opens one first if the phone didn't (voice_live is off: nothing dials).
         if (status === 'no_answer') return run(async () => { await rpc('fulfillment_start_call', { p_policy: id }).catch(e => { if (!/already|live/i.test(e?.message || '')) throw e }); await rpc(...r) }, [P, PAY])
         return run(() => rpc(...r), [P, PAY])
@@ -264,12 +269,31 @@ export function useFulActionsReal() {
       // Servicing (migration 206's functions)
       startTask: id => run(() => rpc('va_servicing_claim', { p_task: id }), [S]),
       putBack: id => run(() => rpc('va_servicing_release', { p_task: id }), [S]),
-      finishTask: (id, o, reason) => run(() => rpc('va_servicing_outcome', reason ? { p_task: id, p_outcome: o, p_reason: reason } : { p_task: id, p_outcome: o }), [S]),
+      // P1273: the server saves a result only for the VA holding the step (taking it again is fine), and the step stays open
+      // until it's told it's done. Nobody picked up, or being fixed: when the server made no next call itself, this one
+      // stays on the calendar for a later working day instead of closing.
+      finishTask: (id, o, reason) => run(async () => {
+        await rpc('va_servicing_claim', { p_task: id })
+        await rpc('va_servicing_outcome', reason ? { p_task: id, p_outcome: o, p_reason: reason } : { p_task: id, p_outcome: o })
+        if (o === 'not_reached') return
+        const again = AGAIN_DAYS[o]
+        if (again) {
+          const rows = (await rpc('va_servicing_queue')) || []
+          const t = rows.find(r => r.task_id === id)
+          if (t && !rows.some(r => r.task_id !== id && r.kind === t.kind && r.policy_id === t.policy_id)) {
+            await rpc('va_servicing_schedule', { p_task: id, p_at: workdaysOn(Math.max(Date.now(), Date.parse(t.due_at) || 0), again, tz) })
+            await rpc('va_servicing_release', { p_task: id })
+            return
+          }
+        }
+        await rpc('va_servicing_done', { p_task: id })
+      }, [S]),
+      callLater: (id, iso) => run(() => rpc('va_servicing_schedule', { p_task: id, p_at: iso }), [S]),
       scheduleTask: (id, when) => {
         const at = instantFromWords(when, clock, tz)
-        return at ? run(() => rpc('va_servicing_schedule', { p_task: id, p_at: at }), [S]) : note.bad('Pick a time first')
+        return at ? run(() => rpc('va_servicing_schedule', { p_task: id, p_at: at }), [S]) : no('Pick a time first')
       },
-      sendToAgent: (id, reason) => run(() => rpc('va_servicing_send_to_agent', { p_task: id, p_reason: SEND[reason] || 'other', p_question: SEND[reason] ? null : reason }), [S]),
+      sendToAgent: (id, reason) => run(async () => { await rpc('va_servicing_claim', { p_task: id }); await rpc('va_servicing_send_to_agent', { p_task: id, p_reason: SEND[reason] || 'other', p_question: SEND[reason] ? null : reason }) }, [S]),
       textConsent: () => notYet('Saving the text-updates answer'),
       // Messages (policy_messages: the agent and the VA about one client)
       sendMessage: (threadId, text) => run(async () => { const { error } = await supabase.from('policy_messages').insert({ policy_id: threadId, sender_id: me.id, body: text }); if (error) throw error }, [T]),

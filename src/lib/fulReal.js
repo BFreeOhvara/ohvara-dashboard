@@ -2,7 +2,7 @@
 // of the sample door (src/template/ful/data.js), so the screens read real rows without knowing it. No network here
 // (hooks/fulRealData.js fetches); every function is plain data in, plain data out, and node-tested.
 import { rememberPerson } from '../template/avatarHue.js'
-import { clockOf, dateOf, zoneOf, blockTime } from './callSlots.js'
+import { clockOf, dateOf, zoneOf, blockTime, instantOf } from './callSlots.js'
 
 // P1001: each agent's avatar colour comes from their user id, so the VA sees the colour the agent sees on their own
 // portal. Remember name -> id as the agents load; returns the name.
@@ -193,7 +193,9 @@ export function dayOf({ calls = [], queue = [], tasks = [], threads = [] }, toda
 }
 
 // Everything at a time, one list (the Schedule): cancellation calls and callbacks due (people from the queue).
-export function scheduleOf({ calls = [], queue = [] }, tz = DEFAULT_TZ) {
+// P1273: an open save call (the agent said Lapsed, or No on the monthly check) is on the calendar at the time it's due by,
+// today if that has passed. Nobody booked that minute, so it can be started any time (anytime).
+export function scheduleOf({ calls = [], queue = [], tasks = [] }, tz = DEFAULT_TZ, nowMs = Date.now()) {
   const items = calls.map(k => ({
     ref: k.id, kind: 'call', day: k.day, time: k.time, iso: k.iso, tz: k.tz, when: k.when, status: k.status, name: k.name,
     label: `${k.old_carrier} to ${k.carrier}`, sub: `${k.agent}'s client`, done: k.status === 'cancelled' || k.status === 'passed',
@@ -202,7 +204,23 @@ export function scheduleOf({ calls = [], queue = [] }, tz = DEFAULT_TZ) {
     ref: l.id, kind: 'callback', day: keyOf(l.cb_iso, tz), time: clockOf(l.cb_iso, tz), iso: l.cb_iso, tz: l.cb_tz, when: blockTime(l.cb_iso, tz, l.cb_tz),
     tone: 'warn', status: 'callback', word: 'Callback', name: l.name, label: l.type ? `${l.type} · call back` : 'Call back', sub: [l.city, l.state].filter(Boolean).join(', '), done: false,
   }))
+  tasks.filter(t => t.kind === 'lapse_save' && t.due !== 'done' && t.due_at).forEach(t => {
+    const today = dateOf(new Date(nowMs).toISOString(), tz)
+    const iso = dateOf(t.due_at, tz) < today ? instantOf(today, clockOf(t.due_at, tz), tz) : new Date(t.due_at).toISOString()
+    items.push({
+      ref: t.id, id: t.id, kind: 'task', type: 'save', day: keyOf(iso, tz), time: clockOf(iso, tz), iso, tz: null, when: `By ${clockOf(iso, tz)}`, anytime: true,
+      status: t.status, state: 'open', done: false, tone: 'warn', word: 'Save call', name: t.name, label: 'Save call', sub: `${t.agent}'s client`, agent: t.agent, row: t,
+    })
+  })
   return items.sort((a, b) => ms(a.iso) - ms(b.iso))
+}
+
+// P1273: n working days after an instant, at the same clock time on the team's clock.
+export function workdaysOn(fromMs, n, tz = DEFAULT_TZ) {
+  const clock = clockOf(new Date(fromMs).toISOString(), tz)
+  const d = new Date(`${dateOf(new Date(fromMs).toISOString(), tz)}T12:00:00Z`)
+  for (let left = n; left > 0;) { d.setUTCDate(d.getUTCDate() + 1); if (![0, 6].includes(d.getUTCDay())) left-- }
+  return instantOf(d.toISOString().slice(0, 10), clock, tz)
 }
 
 // ── Writes: the sample action's arguments → the RPC's ───────────────────────────────────────────────────────────

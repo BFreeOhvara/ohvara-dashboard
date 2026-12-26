@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarClock, MapPin, Hand, Undo2, Send, CircleCheck, Check } from 'lucide-react'
 import { useFulTasks, useFulActions, bookedText } from '../data'
-import { Avatar, Chip, Drawer, PillTabs, useNote } from '../../kit'
+import { Avatar, Chip, Drawer, PillTabs } from '../../kit'
+import { useSaved } from '../../useSendBox'
 import { MoveBooking } from '../MoveBooking'
 import { isCallKind } from '../bookings'
 import { RecordDrawer, Block, Stepper } from '../../Record'
@@ -39,8 +40,8 @@ const NOTICE = { missed: 'Missed payment', lapse_notice: 'Lapse notice', chargeb
 // The welcome call's text-updates question: only a yes is logged as consent (P891).
 function WelcomeAsk({ t }) {
   const { textConsent } = useFulActions()
-  const note = useNote()
-  const say = yes => { textConsent(t.id, yes); note(yes ? 'Yes to texts. Logged' : 'No texts. Nothing logged') }
+  const { saved } = useSaved()
+  const say = yes => saved(() => textConsent(t.id, yes), yes ? 'Yes to texts. Logged' : 'No texts. Nothing logged')
   if (t.texts) return <span className="wc-said"><Check size={14} aria-hidden="true" />{t.texts === 'yes' ? 'Said yes. Logged as their text consent' : 'Said no. No texts, nothing logged'}</span>
   if (t.status === 'done') return null
   return (
@@ -87,7 +88,7 @@ function WhatHappened({ t }) {
 export function TaskDrawer({ id, onClose, inline = false, center = false }) {
   const { data: tasks } = useFulTasks()
   const { startTask, putBack, finishTask, moveTask, sendToAgent, showLive } = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const t = tasks.find(x => x.id === id)
   const [panel, setPanel] = useState(null)
   const [result, setResult] = useState(null)
@@ -112,22 +113,22 @@ export function TaskDrawer({ id, onClose, inline = false, center = false }) {
         <p><MapPin size={13} aria-hidden="true" />{[[t.client.city, t.client.state].filter(Boolean).join(', '), t.carrier].filter(Boolean).join(' · ')}</p>
         <div className="fx-hero-bot"><b className="fx-hero-big tp-num">{t.client.client_phone}</b><Avatar name={t.name} tone={tone} /></div>
       </>}
-      stepper={isCallKind(t.kind) ? null : <Stepper label="Where this step is" steps={STEPS} current={t.status} onPick={k => (k === 'in_progress' ? (startTask(t.id), note('Started')) : k === 'done' ? setPanel('done') : null)} />}
+      stepper={isCallKind(t.kind) ? null : <Stepper label="Where this step is" steps={STEPS} current={t.status} onPick={k => (k === 'in_progress' ? saved(() => startTask(t.id), 'Started') : k === 'done' ? setPanel('done') : null)} />}
       actions={done ? openClient : booked ? <>
         <StartCall iso={t.iso} onStart={startCall} label={t.held ? 'Call' : 'Start call'} />
         {t.held && <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('done')}><CircleCheck size={16} />Record the result</button>}
         {!t.held && canMove && <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('move')}><CalendarClock size={15} />Move</button>}
         <span className="tp-grow" />
         <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('send')}><Send size={15} />Send to agent</button>
-        {t.held && <button type="button" className="tp-btn ov-ghost" onClick={() => { putBack(t.id); note('Put back') }}><Undo2 size={15} />Put back</button>}
+        {t.held && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => saved(() => putBack(t.id), 'Put back')}><Undo2 size={15} />Put back</button>}
       </> : t.held ? <>
         {/* P946: no Call button here. A VA calls only from the phone on the rail when a call is due (Start call, or a call that comes in). */}
         <button type="button" className="tp-primary fx-accent" onClick={() => setPanel('done')}><CircleCheck size={16} />Record the result</button>
         <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('send')}><Send size={15} />Send to agent</button>
         <span className="tp-grow" />
-        <button type="button" className="tp-btn ov-ghost" onClick={() => { putBack(t.id); note('Put back') }}><Undo2 size={15} />Put back</button>
+        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => saved(() => putBack(t.id), 'Put back')}><Undo2 size={15} />Put back</button>
       </> : <>
-        <button type="button" className="tp-primary fx-accent" onClick={() => { startTask(t.id); note(`Working on ${t.name}`) }}><Hand size={16} />Start</button>
+        <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => saved(() => startTask(t.id), `Working on ${t.name}`)}><Hand size={16} />Start</button>
         {canMove && <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('move')}><CalendarClock size={15} />Move</button>}
         <span className="tp-grow" />
         <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('send')}><Send size={15} />Send to agent</button>
@@ -143,7 +144,7 @@ export function TaskDrawer({ id, onClose, inline = false, center = false }) {
       </>}
 
       <Drawer open={panel === 'done'} center onClose={() => setPanel(null)} title="Record the result" sub={`${KIND[t.kind]} · ${t.name}`}
-        footer={<button type="button" className="tp-primary fx-accent" disabled={!result || (result === 'not_saved' && !lost)} onClick={() => { finishTask(t.id, result, lost); note(`${outcomeLabel(t.kind, result)}. ${t.agent} can see it`); setPanel(null) }}><CircleCheck size={16} />Save result</button>}>
+        footer={<button type="button" className="tp-primary fx-accent" disabled={busy || !result || (result === 'not_saved' && !lost)} onClick={() => saved(() => finishTask(t.id, result, lost), `${outcomeLabel(t.kind, result)}. ${t.agent} can see it`, () => setPanel(null))}><CircleCheck size={16} />Save result</button>}>
         <PillTabs role="radiogroup" label="Result" className="fx-chips fs-wrap" itemClass="fx-chip" value={result} onChange={setResult} items={outcomesOf(t.kind).map(([k, label]) => ({ key: k, label: <b>{label}</b> }))} />
         {/* P924: a save call ends in the agent's hands (live or booked) or in Closed with the reason. */}
         {t.kind === 'lapse_save' && result === 'to_agent' && <p className="tp-mid fs-hint">Use Check agent on the call first. If {t.agent} picks up, the client is handed over live.</p>}
@@ -155,7 +156,7 @@ export function TaskDrawer({ id, onClose, inline = false, center = false }) {
       </Drawer>
       <MoveBooking open={panel === 'move'} onClose={() => setPanel(null)} name={t.name} state={t.client.state} city={t.client.city} tz={t.tz} exceptId={t.id} onMove={(iso, va) => moveTask(t.id, iso, va)} />
       <Drawer open={panel === 'send'} center onClose={() => setPanel(null)} title={`Send to ${t.agent}`} sub="It leaves your list and goes back to the agent."
-        footer={<button type="button" className="tp-primary fx-accent" onClick={() => { sendToAgent(t.id, why); note(`Sent to ${t.agent}`); onClose() }}><Send size={16} />Send</button>}>
+        footer={<button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => saved(() => sendToAgent(t.id, why), `Sent to ${t.agent}`, onClose)}><Send size={16} />Send</button>}>
         <PillTabs role="radiogroup" label="Why" className="fx-chips fs-wrap" itemClass="fx-chip" value={why} onChange={setWhy} items={SEND_REASONS.map(r => ({ key: r, label: <b>{r}</b> }))} />
       </Drawer>
     </RecordDrawer>

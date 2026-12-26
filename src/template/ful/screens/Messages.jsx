@@ -9,7 +9,8 @@ import { ListEmpty, PickConversation } from '../../msgsEmpty'
 import { useVaThreads, dmStore } from '../../m/va/vaStore'
 import { VaStandingProvider } from '../../m/va/VMessages'
 import { useOptionalAuth } from '../../../hooks/useAuth'
-import { useDmMessages, useSendDm, useMarkDmRead } from '../../../hooks/useDirectMessages'
+import { useDmMessages, useMarkDmRead } from '../../../hooks/useDirectMessages'
+import { useSendBox, useSendLine } from '../../useSendBox'
 
 // P845 — Messages, the agent's page mirrored. P847: a client conversation is titled by the client ("Gloria Santos";
 // "Agent: Dana Walker" under it). The client never sees these. Same panes: the list and the conversation scroll on
@@ -75,19 +76,19 @@ function LocalPane({ t }) {
 function DmPane({ t }) {
   const me = useOptionalAuth()?.profile?.id || null
   const q = useDmMessages(t.dm.agentId, t.dm.peerKey)
-  const sendDm = useSendDm(t.dm.agentId, t.dm.peerKey, me)
+  const sendDm = useSendLine(t.dm.agentId, t.dm.peerKey, me)
   const markDm = useMarkDmRead(me)
   useEffect(() => { if (t.unread > 0) markDm.mutate(t.dm) }, [t.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const msgs = useMemo(() => (q.data || []).map(m => ({ id: m.id, from: m.sender_id === me ? 'me' : 'them', who: shownName(m.sender_name, m.sender_role) || '', text: m.body, at: new Date(m.created_at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })), [q.data, me])
-  return <Pane t={t} msgs={msgs} onSend={v => sendDm.mutate(v)} />
+  return <Pane t={t} msgs={msgs} onSend={sendDm} />
 }
 
 function Pane({ t, msgs, onSend, offline = false }) {
-  const [text, setText] = useState('')
+  const { text, setText, busy, submit } = useSendBox(onSend)
   const kind = kindOf(t)
   const first = String(t.name || '').split(' ')[0]
   const agentFirst = String(t.agent || '').split(' ')[0]
-  const send = e => { e.preventDefault(); if (!text.trim() || offline) return; onSend(text.trim()); setText('') }
+  const send = e => { e.preventDefault(); if (!offline) submit() }
   const who = m => (m.from === 'me' ? 'You' : kind === 'support' ? SUPPORT_NAME : kind === 'va' ? t.name : m.who || (m.from === 'team' ? 'A VA' : t.agent))
   const place = kind === 'support' ? `Message ${SUPPORT_NAME}…` : kind === 'va' ? `Message ${first}…` : `Message ${agentFirst} about ${first}…`
   return <>
@@ -102,7 +103,7 @@ function Pane({ t, msgs, onSend, offline = false }) {
     </div>
     <form className="tp-conv-f" onSubmit={send}>
       <input className="tp-input" aria-label={place.replace('…', '')} placeholder={place} value={text} onChange={e => setText(e.target.value)} />
-      <button type="submit" className="tp-primary fx-accent" disabled={!text.trim() || offline}>Send</button>
+      <button type="submit" className="tp-primary fx-accent" disabled={!text.trim() || offline || busy}>Send</button>
     </form>
   </>
 }
