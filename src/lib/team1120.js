@@ -94,6 +94,13 @@ export const teamApi = db => ({
     choose: (id, what, to = null) => rpc(db, 'save_choose', { p_id: id, p_what: what, p_to: to }),
     days: (pending, leader, decide) => rpc(db, 'save_days_set', { p_pending: pending, p_leader: leader, p_decide: decide }),
   },
+  // P1270: Retention (migration 396). A leader's team, or an agent's own; month is '2026-12', none = this one.
+  retention: {
+    on: () => rpc(db, 'retention_on'),
+    team: (month = null) => rpc(db, 'retention_team', { p_month: month ? `${month}-01` : null }),
+    mine: (month = null) => rpc(db, 'retention_mine', { p_month: month ? `${month}-01` : null }),
+    goals: g => rpc(db, 'retention_goals_set', { p_d30: g.d30, p_m3: g.m3, p_rcb: g.rcb }),
+  },
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
   decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
@@ -164,6 +171,7 @@ export const teamApi = db => ({
       home: () => rpc(db, 'door_admin'),
       set: (team, on) => rpc(db, 'door_set', { p_team: team, p_on: on === true }),
       saving: (team, on) => rpc(db, 'save_set', { p_team: team, p_on: on === true }), // P1240
+      retention: (team, on) => rpc(db, 'retention_set', { p_team: team, p_on: on === true }), // P1270
       keyNew: team => rpc(db, 'door_key_new', { p_team: team }),
       hook: (team, url, key) => rpc(db, 'door_hook_set', { p_team: team, p_url: url, p_key: key }),
       answer: (id, save) => rpc(db, 'door_run_answer', { p_run: id, p_save: save === true }),
@@ -375,10 +383,11 @@ export const onCallLine = (call, now = Date.now()) =>
   (call ? `On a call with ${call.client || 'a lead'} · ${clock((now - Date.parse(call.since)) / 1000)}` : '')
 // The Team page's tabs and where old links land: ?tab=board|billing|pays → that tab; invite → the Invite drawer;
 // live → Team settings; tracker (one list since P1244), requests (retired) and anything else → Agents.
-export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['recruit', 'Recruiting'], ['pays', 'What the team pays for']]
+export const TEAM_TABS = [['agents', 'Agents'], ['board', 'Leaderboard'], ['retention', 'Retention'], ['recruit', 'Recruiting'], ['pays', 'What the team pays for']]
 // P1187: what the team pays for is the owner's (his card); co-leaders get Agents and Leaderboard only.
 // P1210: Recruiting (applications from saintimperialgroup.com) is for every leader of our house team, not agencies.
-export const teamTabsFor = (owner, house = false) => TEAM_TABS.filter(([k]) => (k !== 'pays' || owner) && (k !== 'recruit' || house))
+// P1270: Retention only where it's on for the team.
+export const teamTabsFor = (owner, house = false, retention = false) => TEAM_TABS.filter(([k]) => (k !== 'pays' || owner) && (k !== 'recruit' || house) && (k !== 'retention' || retention))
 // P1187: a team can have several Team Leaders. The owner (who owns / pays for the team) is always one; a server from
 // before migration 342 sends no owner flags, so the page's leader is the owner there.
 export const isOwnerView = d => d?.owner !== false
@@ -394,6 +403,7 @@ export const leaderWord = (a, house) => (!a?.leader ? null : isOwnerRow(a) && !h
 export function teamTabFor(q) {
   if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
   if (q === 'billing' || q === 'pays') return { tab: 'pays' }
+  if (q === 'retention') return { tab: 'retention' }
   if (q === 'recruiting' || q === 'recruit' || q === 'applications') return { tab: 'recruit' }
   if (q === 'invite') return { tab: 'agents', open: 'invite' }
   if (q === 'live' || q === 'settings') return { tab: 'agents', open: 'settings' }

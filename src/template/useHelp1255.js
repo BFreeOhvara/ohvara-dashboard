@@ -16,8 +16,10 @@ import { useCallSheets } from './useCallSheet1241'
 import { useMyStep } from './useMyStep1245'
 import { useMySaving } from './useSaving1240'
 import { useOldPolicies } from './useOldPolicy1250'
+import { usePayOn } from './usePay1243'
 import { useProducts } from './useProducts'
 import { useServicingOpen } from './useServicingOpen'
+import { useRetentionOn } from './useRetention1270'
 import { useTeamTab } from './useTeamPage'
 import { useTrackerAsks } from './useTrackerAsks1233'
 
@@ -32,13 +34,14 @@ export function useHelp(phone = false) {
   const { has, serve } = useProducts(), leads = has('leads'), serveOpen = useServicingOpen()
   const { show: leader, kind, member, loading } = useTeamTab()
   const { on: sheets } = useCallSheets(), { on: her, data: herData } = useAthena35(), teamAthena = useTeamAthenaOn()
-  const news = useNews(false, on), saving = !!useMySaving(on).data, old = !!useOldPolicies(on).data
+  const news = useNews(false, on), saving = !!useMySaving(on).data, old = !!useOldPolicies(on).data, pay = usePayOn()
+  const retention = useRetentionOn(on && kind === 'house').data || null // P1270: 'team' | 'own'
   const own = useMyStep().on, asks = useTrackerAsks()
   const { on: newsOn, recruits } = news
   const house = kind === 'house', athena = her ? 'all' : teamAthena ? 'team' : null
   const ideas = her && !!herData?.ideas, theirs = !!asks.home?.own
-  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, athena, ideas, saving, old, own: leader ? theirs : own })),
-    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, athena, ideas, saving, old, theirs, own])
+  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, athena, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
+    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, athena, ideas, saving, old, pay, retention, theirs, own])
   return { on, list }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].

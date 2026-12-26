@@ -29,6 +29,8 @@ export const paths = {
   more: both('/more', '/agent/more'),
   // P1120: the Team Leader's page.
   team: both('/team', '/agent/team'),
+  // P1243: what each deal should pay and when. Only for people whose team has it (usePay1243.js).
+  pay: both('/pay', '/agent/pay'),
   // P1130: the Dialer. P1178: one Dialer, the tab inside Leads; the old /agent/dialer address redirects there.
   // P1212: the tab is Outreach; the Dialer is its Calls filter, the Text campaign its Texts filter.
   dialer: both('/leads?tab=outreach&show=calls', '/agent/leads?tab=outreach&show=calls'),
@@ -57,6 +59,7 @@ export const SHELL_ROUTES = {
   billing: '/agent/billing',
   more: '/agent/more',
   team: '/agent/team',
+  pay: '/agent/pay',
   dialer: '/agent/dialer',
   settings: '/settings',
   messages: '/messages',
@@ -95,11 +98,11 @@ const TITLES = {
   '/': 'Overview', '/leads': 'Leads', '/calendar': 'Calendar', '/clients': 'Clients',
   '/submit': 'Submit', '/request-service': 'Request a service', '/messages': 'Messages',
   '/activity': 'Activity', '/billing': 'Billing', '/settings': 'Settings', '/more': 'More',
-  '/team': 'Team',
+  '/team': 'Team', '/pay': 'Pay',
 }
 
 // Which top tab is lit. Pages reached from the rail or the account menu light none.
-const TAB_PAGES = ['/calendar', '/activity', '/billing', '/team'] // P1159: Team is a top tab
+const TAB_PAGES = ['/calendar', '/activity', '/billing', '/team', '/pay'] // P1159: Team is a top tab
 export function tabOf(pathname) {
   const p = plain(pathname)
   if (p === '/') return 'overview'

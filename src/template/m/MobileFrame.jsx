@@ -14,6 +14,7 @@ import { AgencyDueBanner } from '../Agency1131'
 import { DialerUsageBanner } from '../Dialer'
 import { useShowsOutreach } from '../leadsTabs1147'
 import TeamPage from '../Team1159'
+import PayPage from '../Pay1243'
 import { AthenaFab, AthenaHost } from '../Athena1224' // P1224
 import { useAthena } from '../useAthena1224'
 import Athena1235, { Owl35 } from '../Athena1235'
@@ -85,6 +86,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
     case 'team': return <TeamSub />
+    case 'pay': return <SubPage big title="Pay" line="What your deals should pay, and when"><PayPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ServicingGate page="submit" wrap={node => <SubPage big title="Submit a policy">{node}</SubPage>}><ASubmit root={root} nested={nested} /></ServicingGate>
     case 'search': return <ASearch />

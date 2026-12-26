@@ -22,7 +22,7 @@ const desk = (w, text = '', x = {}) => deskOf({ ...w.ctx, text, ...x })
 const tool = async (w, text, name, input, x) => { const d = await desk(w, text, x); return { out: await runTool(d, name, input), d } }
 
 test('the packed portal rules are up to date', async () => assert.equal(readFileSync(PORTAL, 'utf8').replaceAll('\r', ''), await packPortal(), 'run: npm run sync:athena'))
-test('every page she can open is one the portal’s own search opens', () => { const ids = new Set(agentIndex({ team: true, serve: true, has: () => true }).map(e => e.id)); for (const k of Object.keys(PAGES)) assert.ok(ids.has(k), k) })
+test('every page she can open is one the portal’s own search opens', () => { const ids = new Set(agentIndex({ team: true, retention: true, pay: true, serve: true, has: () => true }).map(e => e.id)); for (const k of Object.keys(PAGES)) assert.ok(ids.has(k), k) })
 test('no tool exists for anything on the never list', () => { const t = JSON.stringify(TOOLS.map(x => x.name)); assert.doesNotMatch(t, /delete|remove|pay|refund|password|plan|sign|opt|dnc|licen/i); assert.ok(!toolsFor({}).some(x => /^tracker_|invite/.test(x.name))) })
 
 test('who: two Denises is a question, a full name is not', async () => {

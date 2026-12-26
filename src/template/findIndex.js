@@ -21,6 +21,7 @@ const LEADS_WORDS = {
 const TEAM_WORDS = {
   agents: 'members people roster who is on a call active now tracker getting licensed studying exam contracting steps off track',
   board: 'leaderboard ranking top agents podium best sales',
+  retention: 'retention persistency chargebacks rapid chargeback rcb lapsed lapses fell off falling off keeping policies saved losing carrier goals',
   pays: 'billing pays for team fee what the team pays sponsor',
 }
 // P1255: the phone's Settings has its own screens (?set=, m/ASettings.jsx), so a phone row opens that screen, not the list.
@@ -37,7 +38,7 @@ const SETTINGS = [
 ]
 
 // The agent side (agents, Team Leaders, agency owners). ctx: { nav (Set of the tabs their plan opens), has(k), serve,
-// team (Team Leader / owner: the Team tab), invite (can invite agents), freshOpen, servicingSoon, theme, phone }.
+// team (Team Leader / owner: the Team tab), pay (P1243), invite (can invite agents), freshOpen, servicingSoon, theme, phone }.
 export function agentIndex(ctx = {}) {
   const nav = ctx.nav || new Set(['overview', 'leads', 'clients', 'calendar', 'activity', 'billing'])
   const has = ctx.has || (k => nav.has(k))
@@ -88,12 +89,14 @@ export function agentIndex(ctx = {}) {
   }
   if (ctx.team) {
     add({ id: 'p-team', kind: 'page', title: 'Team', words: 'agents agency downline members', to: paths.team() })
-    for (const [k, label] of TEAM_TABS) add({ id: `p-team-${k}`, kind: 'page', title: label, sub: `Team › ${label}`, words: TEAM_WORDS[k], to: `${paths.team()}?tab=${k}` })
+    for (const [k, label] of TEAM_TABS) if (k !== 'retention' || ctx.retention) add({ id: `p-team-${k}`, kind: 'page', title: label, sub: `Team › ${label}`, words: TEAM_WORDS[k], to: `${paths.team()}?tab=${k}` })
   } else if (ctx.member) {
     // P1183: an agent on a team: the members' Team page (leaderboard, wins, rank). No leader tabs.
     add({ id: 'p-team', kind: 'page', title: 'Team', sub: 'Leaderboard, team wins and your rank', words: 'team leaderboard rank wins sales agents members', to: paths.team() })
   }
   add({ id: 'p-calendar', kind: 'page', title: 'Calendar', words: 'appointments schedule booked week', to: paths.calendar() })
+  if (ctx.pay) add({ id: 'p-pay', kind: 'page', title: 'Pay', sub: 'What your deals should pay, and when', words: 'pay commission commissions money calendar paycheck payout estimate estimated advance reserve slip slips when do i get paid', to: paths.pay() })
+  if (ctx.pay) add({ id: 'a-paylevel', kind: 'action', title: 'My comp level', sub: 'Pay › How this works', words: 'comp level contract percent program sparkx limitless spark owe balance overrides', to: `${paths.pay()}?open=how` })
   add({ id: 'p-activity', kind: 'page', title: 'Activity', words: 'history log what happened', to: paths.activity() })
   add({ id: 'p-billing', kind: 'page', title: 'Billing', words: 'money payment card charges plan invoices', to: paths.billing() })
   add({ id: 'p-messages', kind: 'page', title: 'Messages', words: 'chat inbox texts support team', to: paths.messages() })

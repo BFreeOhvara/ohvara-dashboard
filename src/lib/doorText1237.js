@@ -43,7 +43,8 @@ Send all 13 carriers that have a word in them. If a cell also has a date, send i
 {"type":"onboarding","run":"2026-12-28-0800","total":75,"rows":[{"Agent Name":"Jane Sample","NPN":"20012345","Email":"jane@example.com","Status":"Awaiting Appointments","Days in Status":4,"Last Updated":"12/24/2026"}]}
 
 3. CALLS: portal.goeterna.com/agent-360, Writing Agents. Use Export CSV if it has Inbound calls
-{"type":"calls","run":"2026-12-28-0800","total":8,"rows":[{"Agent":"Jane Sample","Inbound calls":42,"Closing %":"12%","AP/Call":"$41.50","Hrs/wk":22,"Subs":5,"3-Mo Persist.":"81%"}]}
+{"type":"calls","run":"2026-12-28-0800","total":8,"rows":[{"Agent":"Jane Sample","Inbound calls":42,"Closing %":"12%","AP/Call":"$41.50","Hrs/wk":22,"Subs":5,"30-D Persist.":"92%","3-Mo Persist.":"81%","RCB %":"4%"}]}
+RCB % is the percent only. Never send RCB AP or any other dollar amount about chargebacks.
 ${policies ? POLICIES : ''}${documents ? DOCUMENTS : ''}
 IF YOU HAVE TO STOP
 {"type":"stopped","why":"signed_out"}   why is signed_out, page_changed or other
