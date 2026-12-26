@@ -24,6 +24,11 @@ Deno.serve(req => handle(req, {
   },
   stripeReady: !!KEY,
   cancelSubscription: subId => stripeCancel(KEY!, subId),
+  async also(id) {
+    const { data, error } = await admin.rpc('account_also', { p_uid: id })
+    if (error) throw new Error(error.message)
+    return data ?? []
+  },
   async files(id) {
     const { data, error } = await admin.rpc('account_files', { p_uid: id })
     if (error) throw new Error(error.message)

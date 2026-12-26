@@ -26,7 +26,7 @@ createServer(async (q, s) => {
   if (u.pathname === '/functions/v1/delete-account') {
     const r = await deleteAccount(new Request(HOME + u.pathname, { method: q.method, headers: { Authorization: String(q.headers.authorization || '') }, body: q.method === 'POST' ? buf : undefined }), {
       userFromJwt: async t => readJwt(t)?.sub ?? null, profile: async id => (await w.sql('select id, role::text, is_demo, is_owner, billing_exempt, billing_status, stripe_subscription_id, deleted_at from public.profiles where id = $1', [id]))[0] ?? null,
-      stripeReady: false, cancelSubscription: async () => 'gone', files: id => w.admin('account_files', { p_uid: id }), removeFiles, deleteData: id => w.admin('account_delete', { p_uid: id }), removePhoto: async () => {},
+      stripeReady: false, cancelSubscription: async () => 'gone', also: id => w.admin('account_also', { p_uid: id }), files: id => w.admin('account_files', { p_uid: id }), removeFiles, deleteData: id => w.admin('account_delete', { p_uid: id }), removePhoto: async () => {},
       deleteLogin: async id => { await w.sql(`update auth.users set email = 'gone-' || id, deleted_at = now() where id = $1`, [id]); await w.sql('delete from auth.sessions where user_id = $1', [id]) } })
     return json(r.status, await r.json())
   }

@@ -1,4 +1,4 @@
--- p1260_delete_clears — pgTAP checks for 392: a recruit, an agent who was one, an agent who never was, a leader. Each deletes; nothing personal is
+-- p1260_delete_clears — pgTAP checks for 397: a recruit, an agent who was one, an agent who never was, a leader. Each deletes; nothing personal is
 -- left in any table, and nobody else lost anything.
 -- RUN: `npm run test:sql -- supabase/tests/p1260_delete_clears.sql` (PGlite, in memory). Never against live.
 -- How it looks: every person has words nobody else has (their name, email, phones, NPN and a tag on everything they typed). `found` searches

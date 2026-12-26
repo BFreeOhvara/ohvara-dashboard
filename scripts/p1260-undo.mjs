@@ -1,4 +1,4 @@
-// P1260 — 392 and its undo leave the database exactly as it was: every function, grant, column, trigger, check and index. In memory only.
+// P1260 — 397 and its undo leave the database exactly as it was: every function, grant, column, trigger, check and index. In memory only.
 //   node scripts/p1260-undo.mjs
 import { readFileSync } from 'node:fs'
 import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mjs'

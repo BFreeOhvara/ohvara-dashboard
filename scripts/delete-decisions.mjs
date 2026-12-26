@@ -14,6 +14,7 @@ const DECISIONS = [
   ['gone', 'notifications notification_emails notification_pushes push_devices'],
   ['gone', 'account_devices app_arrival agent_intro_seen email_confirm_tokens agent_presence va_presence training_progress va_training_video agent_upgrade_nudge agent_setup_ticks rep_credentials'],
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
+  ['gone', 'pay_people pay_marks pay_slips pay_balances handbook_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
   ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets old_policies recruit_hours leader_links agent_team_requests va_day_off_requests'],
 
   // ── the row stays, who it was doesn't ──
@@ -31,6 +32,7 @@ const DECISIONS = [
   ['name off: their cell comes off the call; the call stays', 'deedstone_agent_lines deedstone_calls deedstone_numbers'],
   ['name off: card and bank names; what was paid stays', 'agent_billing_plans reactivation_cards fulfillment_payout_accounts lead_spend_charges'],
   ['name off: an ad campaign is named for its agent. Ours loses it; Meta’s own copy keeps it', 'ghl_campaign_agents meta_ads_log'],
+  ['name off: who opened a Pay page. Looks at theirs are gone; a look they took at someone else’s says "Deleted user"', 'pay_looks'],
   ['name off: who imported a list, and Eterna’s row about them', 'team_tracker_settings door_asks door_runs'],
   ['name off: a client they took on to save goes back to the leader', 'save_policies save_log'],
   ['name off: the team stays, with everyone on it. An agency’s license number goes unless it’s a different one from theirs', 'agent_teams'],
@@ -45,7 +47,7 @@ const DECISIONS = [
   ['kept: ads and lead settings. States, budgets and hours; the ads need them to stay switched off', 'agent_campaign_control agent_coverage agent_duty agent_launch agent_lead_pause agent_lead_pause_log agent_lead_product agent_lead_settings agent_lead_split agent_lead_split_log agent_targeting_states creative_runs meta_campaigns meta_swaps ghl_control_log number_list_plans number_suggestions transfer_readiness'],
   ['kept: the team they were on, so its sales totals don’t move', 'agent_team_members agent_team_log team_join_links team_conversations'],
   ['kept: hours worked, for pay', 'va_shifts presence_log'],
-  ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas'],
+  ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas handbook_teams handbook_sections handbook_was handbook_changes pay_teams retention_teams'],
   // these have no link the test can see; they're here so the list is whole
   ['gone', 'pending_signups invite_oauth_holds'],
   ['kept: "don’t text me" has to be honoured for good', 'sms_opt_outs'],

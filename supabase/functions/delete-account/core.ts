@@ -7,13 +7,15 @@
 //      photos, bug screenshots, their photo). First, because the rows that say
 //      where they are go in the next step. If they can't be removed, nothing
 //      else is;
-//   3. account_delete() (migration 279) and its clean-up (392) remove their
+//   3. account_delete() (migration 279) and its clean-up (397) remove their
 //      personal data and messages, anonymise the profile, keep pay / call
 //      records, and tell the admins (bell + email);
 //   4. their profile photo is removed from storage (for anyone step 2 is
 //      still off for);
 //   5. the login is deleted (soft: the auth row stays, scrambled, so records
-//      that point at the id keep working; nobody can sign in with it).
+//      that point at the id keep working; nobody can sign in with it). An
+//      agent who was two joined recruit portals has a second one (P1264):
+//      it goes with them.
 // What's deleted vs kept: brain/Account Deletion.md (vault).
 
 export type Me = {
@@ -36,6 +38,8 @@ export interface Deps {
   // 'cancelled' | 'gone' (already ended / not found); throws when Stripe fails.
   cancelSubscription(subId: string): Promise<'cancelled' | 'gone'>
   stripeReady: boolean
+  // P1264: the other sign-in of the same person. Asked before anything goes.
+  also(id: string): Promise<string[]>
   files(id: string): Promise<File[]>
   removeFiles(files: File[]): Promise<void>
   deleteData(id: string): Promise<Record<string, unknown>>
@@ -85,7 +89,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   // 2. Their files.
+  let also: string[]
   try {
+    also = await deps.also(uid)
     const files = await deps.files(uid)
     if (files.length) await deps.removeFiles(files)
   } catch (e) {
@@ -109,9 +115,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // so a failure here is logged, not shown: the person is signed out anyway.
   try { await deps.removePhoto(uid) } catch (e) { console.error('[delete-account] photo:', (e as Error).message) }
   // P1017: the soft delete is what frees the email (and Google/Apple sign-in) for a new account, so try twice.
-  try { await deps.deleteLogin(uid) } catch (e) {
-    console.error('[delete-account] login:', (e as Error).message)
-    try { await deps.deleteLogin(uid) } catch (e2) { console.error('[delete-account] login retry:', (e2 as Error).message) }
+  for (const id of [uid, ...also]) {
+    try { await deps.deleteLogin(id) } catch (e) {
+      console.error('[delete-account] login:', (e as Error).message)
+      try { await deps.deleteLogin(id) } catch (e2) { console.error('[delete-account] login retry:', (e2 as Error).message) }
+    }
   }
 
   return json({ ok: true, plan, removed })

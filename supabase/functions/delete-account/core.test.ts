@@ -21,6 +21,7 @@ function deps(me: Partial<Me> | null, over: Partial<Deps> = {}) {
     },
     stripeReady: true,
     async cancelSubscription(id) { log.push(`stripe:${id}`); return 'cancelled' },
+    async also() { return [] },
     async files() { return [] },
     async removeFiles(files) { log.push(`files:${files.length}`) },
     async deleteData(id) { log.push(`data:${id}`); return { deleted: true } },
@@ -95,6 +96,7 @@ test('P1260: their files leave storage before the rows that say where they are',
 test('P1260: files that can’t be listed or removed stop the delete: nothing is left without its address', async () => {
   for (const over of [
     { async files() { throw new Error('down') } },
+    { async also() { throw new Error('down') } },
     { async files() { return [{ bucket: 'recruit-files', path: 'a' }] }, async removeFiles() { throw new Error('down') } },
   ] as Partial<Deps>[]) {
     const { d, log } = deps({ role: 'fulfillment' }, over)
@@ -103,6 +105,17 @@ test('P1260: files that can’t be listed or removed stop the delete: nothing is
     assert.match((await res.json()).error, /Try again in a minute/)
     assert.deepEqual(log, [])
   }
+})
+
+test('P1264: the other sign-in of two joined portals goes too, and a hiccup on one doesn’t keep the other', async () => {
+  const two = '22222222-2222-4222-8222-222222222222'
+  const { d, log } = deps({ role: 'agent', stripe_subscription_id: null }, { async also(id) { assert.equal(id, UID); return [two] } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), d)).status, 200)
+  assert.deepEqual(log, [`data:${UID}`, `photo:${UID}`, `login:${UID}`, `login:${two}`])
+  const gone: string[] = []
+  const stuck = deps({ role: 'agent', stripe_subscription_id: null }, { async also() { return [two] }, async deleteLogin(id) { if (id === UID) throw new Error('auth'); gone.push(id) } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), stuck.d)).status, 200)
+  assert.deepEqual(gone, [two])
 })
 
 test('P1260: one bucket at a time, 100 files at most', () => {
