@@ -36,11 +36,12 @@ export const RECRUITS46 = {
   almost: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-41), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS.slice(0, 4)), course: courseOf(run(41, 30)), checkins: says(...run(41, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
   ready: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-44), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS, 'mocks', 'sign_off', 'cleared'), course: courseOf(run(44, 33)), checkins: says(...run(44, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
 }
-// P1254: Dana already had a license. licensed = not asked yet; moved = four carriers, no release; free = never with another agency.
+// P1254: Dana already had a license. licensed = not asked yet; moved = four carriers, no release; free = never with another agency; nonpn = we don't
+// have the number yet (P1276).
 const DANA = { ...base, name: 'Dana Ortiz', path: 'licensed', step: 'contracting', st: 'TX', info: { ...INFO, first: 'Dana', last: 'Ortiz', email: 'dana.ortiz.vtr@example.com', npn: '20010044' }, dates: {}, done: did('info', 'new_email', 'eo', 'aml', 'profile'), course: null }
 export const BEFORE46 = { had: true, agency: 'Bright Path Life', release: 'no', at: at(1), carriers: [['Americo', 'AM4418', dayOf(-40).slice(0, 7)], ['Mutual of Omaha', '', dayOf(-100).slice(0, 7)], ['Transamerica', 'TA-90122', 'older'], ['American-Amicable', '', 'never']].map(([name, number, last]) => ({ name, number, last })) }
 const asked = before => ({ ...DANA, before, past_carriers: oldContracts(before), done: { ...DANA.done, ...did('before') } })
-Object.assign(RECRUITS46, { licensed: DANA, moved: asked(BEFORE46), free: asked({ had: false, at: at(1) }) })
+Object.assign(RECRUITS46, { licensed: DANA, nonpn: { ...DANA, info: { ...DANA.info, npn: '' } }, moved: asked(BEFORE46), free: asked({ had: false, at: at(1) }) })
 // Already cut down to a first name and one letter, like the server sends it.
 export const CLASS46 = [['c1', 'Alana P.', 9], ['c2', 'Joel V.', 7], ['c3', 'Priya N.', 5], ['c4', 'Sam W.', 3], ['c5', 'Keisha B.', 1]].map(([id, name, done]) => ({ id, name, done }))
 export const NEWS46 = [

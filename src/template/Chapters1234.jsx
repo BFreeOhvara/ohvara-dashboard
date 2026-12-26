@@ -12,7 +12,7 @@ import './path1234.css'
 const Blocks = ({ course, stuck }) => (
   <span className="c34-blocks" aria-hidden="true">{chapterBlocks(course).map(c => <s key={c.n} className={`is-${c.state}${c.state === 'now' && stuck ? ` is-${stuck}` : ''}`} />)}</span>
 )
-const portalDay = (p, rules) => `Day ${planDay(p)} of ${planRules(rules, p).days}` // P1246: the same day the recruit sees
+const portalDay = (p, rules) => { const d = planDay(p), of = planRules(rules, p).days; return !d ? null : d > of ? `Day ${d}, goal was ${of}` : `Day ${d} of ${of}` } // P1246: the same day the recruit sees
 const bad = p => (p.chapter && ['off', 'watch'].includes(p.status) ? p.status : null)
 const spent = o => (o.days < 1 ? 'started today' : `${o.days} ${o.days === 1 ? 'day' : 'days'} on it`)
 

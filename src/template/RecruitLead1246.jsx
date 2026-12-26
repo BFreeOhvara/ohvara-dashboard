@@ -5,7 +5,7 @@ import { CopyForm, TheirFiles } from './Chapters1234'
 import { AccountProvider, Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { dayDate } from '../lib/tracker1223.js'
-import { firstName, forLeader, messageReady, pathView, vtrRows } from '../lib/path1234.js'
+import { firstName, forLeader, listItem, messageReady, pathView, vtrRows } from '../lib/path1234.js'
 import { missingFor, notInYet, planRules, quietDays } from '../lib/plan1246.js'
 import { BeforeCard, GroupMessage, NewFile } from './RecruitParts1246'
 import { paths } from './paths'
@@ -55,7 +55,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy, change }) {
     <section className="t23-sec l46" aria-labelledby="l46-h" data-portal={l ? 'on' : 'new'}>
       <h3 id="l46-h">{f}’s portal</h3>
       <div><ol className="l46-line" aria-hidden="true">{view.stages.map(s => <li key={s.key} className={`is-${s.state}`} />)}</ol>
-        <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.label}` : ''}</small></p></div>
+        <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.who === 'leader' ? mineName(listItem(view.next) || view.next, f) : view.next.label}` : ''}</small></p></div>
       {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t opened their portal yet</b><p>{l.mailed === false ? unsent : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Email it again, or ask them to look in Promotions and spam.`}</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
       {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>{l?.reminders === false ? `${f} turned emails off, so call or text.` : `We email ${f} at 7 PM on a day with no check-in.`}</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={nudge} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
       {!l ? (email == null && !['none', 'unsent'].includes(p.own?.how) && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
@@ -78,17 +78,19 @@ export function TheirPortal({ p: row, rules, me, api, run, busy, change }) {
     </section>
   )
 }
+// A leader's own step, said to the leader.
+const mineName = (i, f) => (i.key === 'cleared' ? `Clear ${f} for calls` : i.label)
 // P1276: the steps that are the leader's own, each with its form, and everything that's left once it's only a few things. One card.
 function Left({ p, f, mine, missing, busy, change }) {
   const [last, setLast] = useState(null) // the one they just tapped, so a wrong tap can be put back
-  const few = missing.length <= 6, rest = few ? missing.filter(m => !mine.some(i => i.key === m.key)) : [], name = i => (i.key === 'cleared' ? `Clear ${f} for calls` : i.label)
+  const few = missing.length <= 6, rest = few ? missing.filter(m => !mine.some(i => i.key === m.key)) : [], name = i => mineName(i, f)
   if (!few && !mine.length && !last) return null
   const tap = async i => { if (await change({ done: i.tk }, `${name(i)}: done`)) setLast(i) }
   return <div className="l46-card" data-missing={few ? missing.length : undefined} data-mine={mine.length}><b>{few ? `${many(missing.length, 'thing')} left before ${f} is an agent` : mine.length ? `${many(mine.length, 'thing')} for you to do` : 'Nothing else for you right now'}</b>
     {mine.length > 0 && <ul className="t23-needs l46-mine">{mine.map(i => <li key={i.key} data-need={i.tk}><span className="tp-grow"><b>{name(i)}</b>{i.hint && <small>{i.hint}</small>}{i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">Open the form<ExternalLink size={11} aria-hidden="true" /></a>}</span>
       <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tap(i)} aria-label={`${name(i)}: done`}><Check size={14} aria-hidden="true" />Done</button>
       {i.key === 'vtr' && p.agreed_at && <div className="c34 l46-form"><CopyForm title="What it asks for" rows={vtrRows(p)} first={f} foot={`${f} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-vtr /></div>}</li>)}</ul>}
-    {rest.length > 0 && <ul>{rest.map(m => <li key={m.key}><span>{m.key === 'cleared' ? `Clear ${f} for calls` : m.label}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul>}
+    {rest.length > 0 && <ul>{rest.map(m => <li key={m.key}><span>{name(m)}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul>}
     {last && <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={async () => { if (await change({ undo: last.tk }, 'Put back on the list')) setLast(null) }} data-undo-mine><RotateCcw size={15} aria-hidden="true" />Undo: {name(last)}</button></div>}
   </div>
 }

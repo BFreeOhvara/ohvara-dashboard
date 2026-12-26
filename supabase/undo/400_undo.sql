@@ -32,8 +32,8 @@ declare d text; was text; now_ text; f text; i int;
     'public.team_own_answer(uuid, text, jsonb)', '"expectations":"I signed it",', '"expectations":"I signed it","carrier_proof":"I sent it",'];
 begin
   for i in reverse array_length(c, 1) / 3 .. 1 loop
-    f := c[i * 3 - 2]; was := c[i * 3 - 1]; now_ := c[i * 3];
-    d := replace(pg_get_functiondef(f::regprocedure), E'\r', '');
+    f := c[i * 3 - 2]; was := c[i * 3 - 1]; now_ := c[i * 3]; d := pg_get_functiondef(f::regprocedure);
+    if position(E'\r' in d) > 0 then was := replace(was, E'\n', E'\r\n'); now_ := replace(now_, E'\n', E'\r\n'); end if;
     if position(now_ in d) = 0 then raise exception 'P1276 undo: % changed since', f; end if;
     execute replace(d, now_, was);
   end loop;

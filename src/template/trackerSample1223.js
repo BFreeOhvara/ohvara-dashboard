@@ -56,7 +56,7 @@ const crowdIds = (list, n) => list.map((p, i) => ({ ...p, sender_keys: [], agent
 // P1246: ?marcus=<day1|day5|behind|license|almost|ready|new> puts Marcus Dunn on the list, with his portal
 const marcusRow = () => {
   const k = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('marcus'), m = RECRUITS46[k === 'new' ? 'day1' : k]
-  return m ? { carriers: [], training: [], step_dates: {}, handler: 's-own', handler_name: 'Casey Rivers', step_at: back(1), confirmed_at: back(0), confirmed_by: 'Casey Rivers', log: [], out: null, blocker: null, ...m, leader: undefined, id: 'm1', phone: '+15125550142', portal: true, sample: k === 'new' ? 'day1' : k, npn: m.info.npn || null, ...(m.info.npn ? { carriers: FULL } : null), states: m.done.states ? LEAD_STATES.slice(0, 10) : null, ...(k === 'new' ? { path_link: null } : null) } : null
+  return m ? { carriers: [], training: [], step_dates: {}, handler: 's-own', handler_name: 'Casey Rivers', step_at: back(1), confirmed_at: back(0), confirmed_by: 'Casey Rivers', log: [], out: null, blocker: null, ...m, leader: undefined, id: 'm1', phone: '+15125550142', portal: true, sample: k === 'new' ? 'day1' : k, npn: m.info.npn || null, ...(m.info.npn && m.done.contracts ? { carriers: FULL } : null), states: m.done.states ? LEAD_STATES.slice(0, 10) : null, ...(k === 'new' ? { path_link: null } : null) } : null
 }
 let store = null
 const subs = new Set()

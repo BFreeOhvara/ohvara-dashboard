@@ -3,6 +3,8 @@ import { chromium } from 'playwright'
 import { readFileSync, mkdirSync } from 'node:fs'
 const [, , IN, OUT, only] = process.argv; mkdirSync(OUT, { recursive: true })
 const S = { // name: [columns, width of one, [[shot, caption]...]]
+  '8-right-order-computer': [2, 760, [['start-d-light', 'Day 1: the chapter, and the test can be booked'], ['form-d-dark', 'Waiting for the leader’s form'], ['train-d-light', 'Orientation waits for that form'], ['pay-d-dark', 'The license is a second payment'], ['mineform-d-light', 'The leader’s own step'], ['vtr-d-dark', 'VTR’s form, ready to copy']]],
+  '9-right-order-phone': [5, 300, [['start-m-light', 'Day 1'], ['booked-m-dark', 'Test booked, course goes on'], ['bookit-m-light', 'Book the test early'], ['pay-m-dark', 'The second payment'], ['join-m-light', 'Join the team'], ['train-m-dark', 'Training'], ['form-m-light', 'The leader’s turn'], ['nonpn-m-dark', 'Licensed, no NPN yet'], ['mineform-m-light', 'The leader’s own step'], ['vtr-m-dark', 'VTR’s form']]],
   '1-first-day-computer': [2, 760, [['first-d-light', 'The first time in'], ['start-d-light', 'Day 1'], ['first-d-dark', 'Dark'], ['start-d-dark', 'Dark']]],
   '2-today-computer': [2, 760, [['day5-d-light', 'Day 5'], ['back-d-light', 'Back from the course'], ['behind-d-light', 'Two days behind'], ['chapters-d-light', 'All 12 chapters done'], ['practice-d-light', 'Between the course and the test'], ['license-d-light', 'Waiting on the license']]],
   '3-today-computer-dark': [2, 760, [['day5-d-dark', 'Day 5'], ['back-d-dark', 'Back from the course'], ['behind-d-dark', 'Two days behind'], ['license-d-dark', 'Waiting on the license']]],

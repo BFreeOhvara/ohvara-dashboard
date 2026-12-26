@@ -108,8 +108,9 @@ declare d text; was text; now_ text; f text; i int;
     'public.team_own_answer(uuid, text, jsonb)', '"expectations":"I signed it",', '"expectations":"I signed it","carrier_proof":"I sent it",'];
 begin
   for i in 1 .. array_length(c, 1) / 3 loop
-    f := c[i * 3 - 2]; was := c[i * 3 - 1]; now_ := c[i * 3];
-    d := replace(pg_get_functiondef(f::regprocedure), E'\r', '');
+    f := c[i * 3 - 2]; was := c[i * 3 - 1]; now_ := c[i * 3]; d := pg_get_functiondef(f::regprocedure);
+    -- some were saved with Windows line endings: they keep them, so the undo puts back exactly what was there
+    if position(E'\r' in d) > 0 then was := replace(was, E'\n', E'\r\n'); now_ := replace(now_, E'\n', E'\r\n'); end if;
     continue when position(now_ in d) > 0;
     if position(was in d) = 0 then raise exception 'P1276: % changed since this was written: %', f, was; end if;
     execute replace(d, was, now_);
