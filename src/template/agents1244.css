@@ -14,7 +14,6 @@
 .t44-gear button:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; border-radius: 12px; }
 .t44-gear b { display: block; font-size: 14.5px; font-weight: 600; } .t44-gear small { display: block; font-size: 12.5px; color: var(--ov-mute); }
 .t44-gear svg { flex: none; color: var(--ov-mid); }
-.t44-join { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ov-line); }
 
 .t44 .t30t-counts .is-call > i { background: var(--ov-up); }
 .t44 .t30-p b + .tp-chip { margin-left: 8px; }

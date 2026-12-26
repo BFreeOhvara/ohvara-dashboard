@@ -167,6 +167,8 @@ update public.profiles set phone = '+15125550901' where id = 'a1223000-0000-4000
 select pg_temp.lee();
 select ok(pg_temp.seen('Rita Rivera') is null, 'f1 another team''s person never shows');
 select throws_ok($$ select public.team_tracker_change(pg_temp.pid('Rita Rivera'), '{"note":"hi"}') $$, 'P0001', 'That person is gone', 'f2 nor can a leader change one');
+select ok(pg_temp.seen('Isaiah Stone') is not null, 'f3 a leader named this number Isaiah, and Ben typed the same phone: two people until somebody says so (P1264)');
+select public.team_wa_link('+15125550901', 'a1223000-0000-4000-8000-00000000000b');
 select ok(pg_temp.seen('Isaiah Stone') is null, 'f3 Izzy''s number turns out to be Ben''s: one person');
 select is((pg_temp.seen('Ben Agent') #>> '{sales,week,ap}')::numeric, 1200::numeric, 'f4 with the deals, counted once');
 select is(pg_temp.seen('Ben Agent') ->> 'step', 'selling', 'f5 and he is Selling');

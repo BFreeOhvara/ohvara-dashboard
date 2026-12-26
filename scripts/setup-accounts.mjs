@@ -5,14 +5,17 @@
  * Requires Node.js 18+ for native fetch.
  *
  * Usage:
- *   SUPABASE_URL=https://jjextitmbptoaolacocs.supabase.co \
+ *   SUPABASE_URL=https://vypxkgwhhhsfdyehubnm.supabase.co \
  *   SUPABASE_SERVICE_ROLE_KEY=<service_role_key> \
  *   node scripts/setup-accounts.mjs
  *
  * Service role key: Supabase Dashboard → Project Settings → API → service_role (secret)
  */
 
+import { onlyOnCopy } from './copy/db.mjs'
+
 const SUPABASE_URL     = process.env.SUPABASE_URL
+const PASSWORD         = process.env.SETUP_PASSWORD   // P1259: never written in the file again, this repo is public
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
@@ -20,9 +23,12 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   if (!SUPABASE_URL)        console.error('  SUPABASE_URL')
   if (!SERVICE_ROLE_KEY)    console.error('  SUPABASE_SERVICE_ROLE_KEY')
   console.error('\nExample:')
-  console.error('  SUPABASE_URL=https://jjextitmbptoaolacocs.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> node scripts/setup-accounts.mjs\n')
+  console.error('  SUPABASE_URL=https://vypxkgwhhhsfdyehubnm.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> node scripts/setup-accounts.mjs\n')
   process.exit(1)
 }
+
+if (!PASSWORD) { console.error('SETUP_PASSWORD is needed too'); process.exit(1) }
+onlyOnCopy('Making test accounts', SUPABASE_URL)
 
 const AUTH_BASE = `${SUPABASE_URL}/auth/v1`
 const HEADERS   = {
@@ -32,8 +38,8 @@ const HEADERS   = {
 }
 
 const ACCOUNTS = [
-  { username: 'brayden11', password: 'Ohvara2026!', full_name: 'Brayden', role: 'admin' },
-  { username: 'rep_sarah',  password: 'Sarah2026!',  full_name: 'Sarah',   role: 'rep'   },
+  { username: 'brayden11', password: PASSWORD, full_name: 'Brayden', role: 'admin' },
+  { username: 'rep_sarah',  password: PASSWORD,  full_name: 'Sarah',   role: 'rep'   },
 ]
 
 async function main() {
@@ -60,7 +66,7 @@ async function main() {
     if (res.ok) {
       const user = JSON.parse(text)
       console.log(`  ✓ Created  ${user.id}`)
-      console.log(`  ✓ Login:   ${username} / ${password}`)
+      console.log(`  ✓ Login:   ${username}`)
     } else if (res.status === 422 || text.includes('already been registered')) {
       console.log(`  ℹ Already exists — skipped`)
     } else {

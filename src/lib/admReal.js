@@ -229,7 +229,7 @@ export function toBug(b, now = Date.now()) {
     file: null, status: b.status === 'resolved' ? 'fixed' : 'new', page: b.page_url || '', browser: '', screen: '', real: true,
   }
 }
-const ACTION_WORD = { route_lead: 'Routed a lead', move_lead: 'Moved a lead', INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Removed' }
+const ACTION_WORD = { pay_looked: 'Opened an agent’s Pay page', pay_real_on: 'Turned on real pay numbers', pay_real_off: 'Turned off real pay numbers', route_lead: 'Routed a lead', move_lead: 'Moved a lead', INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Removed' }
 export function toAudit(r, now = Date.now()) {
   const what = ACTION_WORD[r.action] || String(r.action || '').replace(/_/g, ' ')
   return { id: `au-${r.id}`, at: whenText(r.at, now), who: r.actor_name || (r.actor ? 'Someone' : 'System'), what, target: `${String(r.target_table || '').replace(/_/g, ' ')}${r.target_id ? ` ${String(r.target_id).slice(0, 8)}` : ''}`, real: true }

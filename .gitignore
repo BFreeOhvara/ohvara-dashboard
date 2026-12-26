@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-copy
 *.local
 .env
 .env.local
@@ -18,6 +19,7 @@ dist-ssr
 .env.*
 !.env.example
 supabase/.temp/
+scripts/copy/supabase/.temp/
 
 # Editor directories and files
 .vscode/*
@@ -34,3 +36,6 @@ supabase/.temp/
 
 # P877: training videos are built in ohvara-reels/training-video and hosted outside the repo
 public/training-video/
+
+# P1248: the robot tester run lists (ids only) and its own pictures
+.robot/

@@ -1,12 +1,30 @@
 // P1237 — the Eterna door's one job: check the key, read the drop, save or hold it. No database client and no Deno in here, so the
 // tests run the very same code. What may come in is in door.js (packed from src/lib/door1237.js).
-import { KINDS, MAX_BYTES, planDrop, planPolicies, readDrop, readIdeas } from './door.js'
+import { KINDS, MAX_BYTES, compareAsk, leaks, planDrop, planPolicies, readDocs, readDrop, readIdeas, readParts } from './door.js'
 
 export const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('')
 const say = (status, body) => ({ status, body })
 const HOW = 'The format is in the bot’s instructions in Ohvara.'
 
-// deps: { rpc(fn, args), over(bucket, key, max, seconds), admin(jwt) → is this an Ohvara admin?, wake(url, key) → did Grok take it? }
+// P1229: what the agency's own documents say now, for Athena's handbook. Its own switch per team; only ever a proposal.
+async function documents(deps, team, d) {
+  if (d.error) return say(d.status, { error: d.error })
+  if (d.list) {
+    const r = await deps.rpc('handbook_list', { p_team: team, p_docs: d.list })
+    return r.off ? say(409, { error: 'Documents are off in Ohvara for this team. Nothing was kept. Skip that page.' }) : say(200, { ok: true, result: r.send.length ? 'send the words of these, one at a time' : 'nothing new', send: r.send })
+  }
+  const hash = await sha256(d.doc.words); const had = await deps.rpc('handbook_from', { p_team: team, p_doc: d.doc.title, p_hash: hash })
+  if (!had) return say(409, { error: 'Documents are off in Ohvara for this team. Nothing was kept. Skip that page.' })
+  if (!had.known) return say(400, { error: 'Send the list of titles first, with this one on it.' })
+  const save = async items => say(200, await deps.rpc('handbook_propose', { p_team: team, p_doc: d.doc.title, p_hash: hash, p_items: items }))
+  if (had.same) return save([])
+  if (await deps.over('eterna-door-docs', team, 40, 86400)) return say(429, { error: 'That’s 40 documents today. Send the rest tomorrow.' })
+  const r = readParts(await deps.ask(compareAsk(d.doc, had)), d.doc, had, leaks); if (!r) return say(500, { error: 'Ohvara couldn’t read that one. Try once more in 10 minutes.' })
+  const out = await save(r.items); if (r.dropped) out.body.left_out = r.dropped
+  return out
+}
+
+// deps: { rpc(fn, args), over(bucket, key, max, seconds), admin(jwt) → is this an Ohvara admin?, wake(url, key) → did Grok take it?, ask(body) → the AI's words }
 export async function handle(deps, { auth, raw, ip }) {
   const token = String(auth || '').replace(/^Bearer\s+/i, '').trim()
   if (raw.length > MAX_BYTES) return say(413, { error: 'Too big. Send one kind at a time.' })
@@ -36,6 +54,7 @@ export async function handle(deps, { auth, raw, ip }) {
     const r = readIdeas(body)
     return r.error ? say(r.status, { error: r.error }) : say(200, await deps.rpc('door_ideas', { p_team: t.team, p: r.ideas }))
   }
+  if (type === 'documents') return documents(deps, t.team, readDocs(body, leaks))
   const drop = readDrop(body, t.day)
   if (drop.error) return say(drop.status, { error: drop.error })
   // P1240: policies have their own switch, per team

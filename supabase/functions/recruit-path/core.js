@@ -178,9 +178,10 @@ export async function handle(d, b, ip) {
     // Files first: once the rows are gone nobody would know what to remove. Trouble there stops it, and they can try again.
     const files = (await d.admin('recruit_delete_files', { p_uid: me.id })) || []
     if (files.length) await d.removeFiles(files)
-    await d.admin('recruit_delete', { p_uid: me.id })
+    const gone = await d.admin('recruit_delete', { p_uid: me.id })
     // The sign-in itself. Their data is gone and they're signed out either way, so trouble here is logged, not shown; twice, because it frees their email.
     try { await d.account.remove(me.id) } catch { try { await d.account.remove(me.id) } catch (e) { d.log(`delete login: ${e?.message}`) } }
+    for (const id of gone?.also || []) try { await d.account.remove(id) } catch (e) { d.log(`delete other login: ${e?.message}`) }   // P1264: two portals became one, and this was the other's
     return yes({ ok: true })
   }
   if (action === 'next_file_new') {   // P1245: an agent's receipt for the step they're on

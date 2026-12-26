@@ -79,6 +79,7 @@ export function parseFile(text) {
   if (!kind) return { kind: null, rows: [], error: 'That file isn’t one we know. Use Eterna’s Contracting Status or Agent 360 export, or the Onboarding sheet.' }
   const h = head.map(key)
   const at = (r, k) => { const i = h.indexOf(k); return i < 0 ? '' : r[i] || '' }
+  const more = (r, k, col) => (h.includes(col) ? { [k]: num(at(r, col)) } : null) // P1270: only when the file has that column
   const pick = (r, list) => { for (const k of list) { const v = at(r, k); if (v) return v } return '' }
   const rows = body.map(r => {
     if (kind === 'contracting') {
@@ -86,7 +87,7 @@ export function parseFile(text) {
       const detail = at(r, 'licensedstatesdetail')
       return { name: cleanName(at(r, 'agentname')), npn: digits(at(r, 'agentnpn')) || null, program: at(r, 'programtype') || null, states: statesIn(detail || at(r, 'licensedstates')), carriers }
     }
-    if (kind === 'agent360') return { name: cleanName(at(r, 'agent')), npn: null, stats: { close: num(at(r, 'closing%')), calls: num(at(r, 'inboundcalls')), m3: num(at(r, '3mo%')) } }
+    if (kind === 'agent360') return { name: cleanName(at(r, 'agent')), npn: null, stats: { close: num(at(r, 'closing%')), calls: num(at(r, 'inboundcalls')), m3: num(at(r, '3mo%')), ...more(r, 'd30', '30d%'), ...more(r, 'rcb', 'rcb%') } }
     const exam = dateOf(pick(r, SHEET.exam)); const pct = num(pick(r, SHEET.pct))
     return {
       name: cleanName(pick(r, SHEET.name) || `${pick(r, SHEET.first)} ${pick(r, SHEET.last)}`), npn: digits(pick(r, SHEET.npn)) || null, phone: pick(r, SHEET.phone) || null, email: pick(r, SHEET.email) || null,
@@ -148,7 +149,7 @@ export function changesFor(row, p, kind, asOf = null) {
     }
   } else if (kind === 'agent360') {
     const s = p?.stats || {}
-    if (['close', 'calls', 'm3'].some(k => (row.stats[k] ?? null) !== (s[k] ?? null))) {
+    if (['close', 'calls', 'm3', ...['d30', 'rcb'].filter(k => k in row.stats)].some(k => (row.stats[k] ?? null) !== (s[k] ?? null))) {
       patch.stats = row.stats
       if (row.stats.close != null) words.push(`Close rate ${row.stats.close}%`)
       if (row.stats.m3 != null) words.push(`3-month ${row.stats.m3}%`)

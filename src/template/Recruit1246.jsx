@@ -115,9 +115,12 @@ export function YoureIn({ name, team, p, steps, ask, busy, onHome, onSteps, onFi
     <button type="button" className="tp-primary fx-accent" onClick={onHome}>Back to my portal</button></Gate>
 }
 // An old, used or replaced link. It never says whose it was.
-export function OldLink({ onAgain }) {
+// moved (P1264) = the leader who made two portals one: this link was the other one's, and a new link goes to the email that stays. The page never shows that email.
+export function OldLink({ moved, onAgain }) {
   const [sent, setSent] = useState(false), [busy, setBusy] = useState(false)
   const again = async () => { setBusy(true); try { await onAgain?.(); setSent(true) } catch { /* the page said why */ } setBusy(false) }
+  if (moved) return <Gate kind="moved" title={sent ? 'Check your other email' : 'You have one portal now'} text={sent ? 'A new link is on its way there. Nothing you did is lost.' : `${moved} made your two portals one, with everything from both. It opens with your other email.`}>
+    {!sent && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={again} data-old-link>Send a link to my other email</button>}<p>Not sure which email? Ask {moved}.</p></Gate>
   return <Gate kind="old" title={sent ? 'Check your email' : 'This link has run out'} text={sent ? 'If that link was yours, a new one is on its way. Nothing you did is lost.' : 'We can email a new one to the address we have for you.'}>
     {!sent && <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={again} data-old-link>Send me a new link</button>}</Gate>
 }

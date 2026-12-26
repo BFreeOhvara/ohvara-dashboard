@@ -87,10 +87,10 @@ async function say(body, { me, rpc, admin, call, log, now }) {
   const s = await rpc('team_ai_say', { p_text: text, p_tz: typeof body.tz === 'string' ? body.tz : null })
   let desk; let r = { text: TROUBLE, usage: null }
   try {
-    const t = await rpc('team_tracker')
+    const [t, keeps] = await Promise.all([rpc('team_tracker'), rpc('retention_on').catch(() => null)])
     desk = deskFor({ t, s, me, rpc, now, msg: s.id })
-    desk.text = text
-    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports }, now, s.tz),
+    desk.text = text; if (keeps === 'team') desk.retention = () => rpc('retention_for_me')   // P1270
+    r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports, retention: !!desk.retention }, now, s.tz),
       context: contextFor({ me, leaders: t.leaders, people: desk.people, history: s.history, asks: desk.asks, now, tz: s.tz }) })
     if (r.failed) log('[team-ai] say', r.failed.raw || r.failed.message)
     await closeAnswered({ me, admin, now }, s, desk)

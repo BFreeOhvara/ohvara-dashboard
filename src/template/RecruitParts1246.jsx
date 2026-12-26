@@ -232,15 +232,19 @@ export function GroupMessage({ p }) {
 }
 
 // ── Delete my account: type DELETE, like every other account ──
-export function DeleteMe({ open, onClose, team, leader, onDelete }) {
+// other (P1264) = this sign-in's portal is under their other email now: only this sign-in goes, and what came from it.
+export function DeleteMe({ open, onClose, team, leader, other, onDelete }) {
   const [v, setV] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   const close = () => { if (busy) return; setV(''); setErr(''); onClose() }
   const go = async () => { setBusy(true); setErr(''); try { await onDelete('DELETE') } catch (e) { setErr(e.message); setBusy(false) } }
   return <Sheet open={open} onClose={close} title="Delete my account" sub="This can’t be undone."
     footer={<><button type="button" className="r46-soft" disabled={busy} onClick={close}>Keep my account</button><button type="button" className="r46-del" disabled={busy || v.trim() !== 'DELETE'} onClick={go} data-delete-yes><Trash2 size={16} aria-hidden="true" />{busy ? 'Deleting…' : 'Delete my account'}</button></>}>
-    <div className="r46-gone" data-delete-me><div><b>What goes away</b><ul><li>Your sign-in and every link we emailed you</li><li>Your phone, email, address and NPN</li><li>Your steps, chapters, check-ins and dates</li><li>Your files, and any your leader added for you</li><li>What you told us about your last agency</li></ul></div>
+    <div className="r46-gone" data-delete-me={other ? 'other' : 'all'}>{other ? <><div><b>What goes away</b><ul><li>This sign-in and every link we emailed it</li>{leader && <li>What you filled in, answered and added with it</li>}</ul></div>
+      <div><b>What stays</b><ul><li>{leader ? 'Your portal, with everything from your other email' : 'Your portal, if you have one with another email'}</li></ul></div>
+      <p className="r46-q">To delete that too, sign in with your other email and delete your account there.</p></>
+      : <><div><b>What goes away</b><ul><li>Your sign-in and every link we emailed you</li><li>Your phone, email, address and NPN</li><li>Your steps, chapters, check-ins and dates</li><li>Your files, and any your leader added for you</li><li>What you told us about your last agency</li></ul></div>
       <div><b>What stays</b><ul><li>Your name on {team ? `${team}’s` : 'the team’s'} list, as someone who left</li><li>Notes your leaders wrote themselves</li><li>If you applied on the team’s site, that application</li></ul></div>
-      <p className="r46-q">Your XCEL course, licenses and contracts aren’t ours, so nothing happens to them. You can come back later if {leader || 'your leader'} sends a new link.</p>
+      <p className="r46-q">Your XCEL course, licenses and contracts aren’t ours, so nothing happens to them. You can come back later if {leader || 'your leader'} sends a new link.</p></>}
       <Field label="Type DELETE to confirm"><input className="tp-input" value={v} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy} onChange={e => { setErr(''); setV(e.target.value) }} data-delete-word /></Field>
       {err && <p role="alert" className="r46-err">{err}</p>}</div></Sheet>
 }

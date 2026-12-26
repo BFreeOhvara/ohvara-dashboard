@@ -73,11 +73,11 @@ select is(pg_temp.seen('Ben Agent') ->> 'step' || (pg_temp.seen('Ben Agent') ->>
 
 -- b. the same person from two places is one row
 select pg_temp.as_owner();
-insert into public.team_people (team_id, name, step, email, created_at) values ('b1244000-0000-4000-8000-000000000001', 'Mari L', 'studying', 'MARIA@example.com', now() - interval '3 days');
+insert into public.team_people (team_id, name, step, email, created_at) values ('b1244000-0000-4000-8000-000000000001', 'Maria L', 'studying', 'MARIA@example.com', now() - interval '3 days');
 insert into public.team_people (team_id, name, step, npn) values ('b1244000-0000-4000-8000-000000000001', 'Benny A', 'selling', '20019999');
 insert into public.activity_log (at, ref, kind, vis, team_id, who, what, person_id) select now(), 'p1244:1', 'tracker_step', 'team', 'b1244000-0000-4000-8000-000000000001', 'Benny A', 'x', pg_temp.pid('Benny A');
 select pg_temp.lee(); select public.team_tracker();
-select is(pg_temp.person('Mari L') is null and (pg_temp.person('Maria Lopez')).step = 'studying', true, 'b same email: one row, the furthest step');
+select is(pg_temp.person('Maria L') is null and (pg_temp.person('Maria Lopez')).step = 'studying', true, 'b same email and first name: one row, the furthest step');
 select is((pg_temp.person('Ben Agent')).aliases || (pg_temp.person('Ben Agent')).step, array['Benny A', 'selling'], 'b same license number: one row, the account stays');
 select pg_temp.as_owner();
 select is((select person_id from public.activity_log where ref = 'p1244:1'), pg_temp.pid('Ben Agent'), 'b and its Activity came along');

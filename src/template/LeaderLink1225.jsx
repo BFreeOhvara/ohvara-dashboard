@@ -38,7 +38,8 @@ export function LeaderCallAsks({ ll, real, onDone }) {
   )
 }
 
-export function LeaderLinkSheet({ ll, real, open, onClose, onAdd }) {
+// P1262: children = the team's own link (TeamJoinLink), under the leader's.
+export function LeaderLinkSheet({ ll, real, open, onClose, onAdd, children }) {
   const note = useNote()
   const [qr, setQr] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -65,8 +66,9 @@ export function LeaderLinkSheet({ ll, real, open, onClose, onAdd }) {
     setBusy(false)
   }
   return (
-    <Drawer open={open} onClose={() => { setAsk(false); onClose() }} title="My sign-up link" sub="For people you’ve already met. No call to book.">
+    <Drawer open={open} onClose={() => { setAsk(false); onClose() }} title={children ? 'Sign-up links' : 'My sign-up link'} sub={children ? 'Yours first, the team’s below' : 'For people you’ve already met. No call to book.'}>
       <div className="t25" data-leader-sheet>
+        {children && <div className="t25-head"><h3>My link</h3><p>For people you’ve already met. No call to book.</p></div>}
         <div className={`t25-qr${link.on ? '' : ' is-off'}`}>
           {qr?.slug === slug ? <img src={qr.d} alt={`QR code for ${shortUrl(slug)}`} width="1000" height="1000" /> : <span className="t25-wait" aria-busy="true" />}
           {!link.on && <b>Link is off</b>}
@@ -87,6 +89,7 @@ export function LeaderLinkSheet({ ll, real, open, onClose, onAdd }) {
             : <button type="button" className="t25-text" onClick={() => setAsk(true)} data-reset><RefreshCw size={14} aria-hidden="true" />Get a new link</button>}
         </div>
         {onAdd && <button type="button" className="t25-text" onClick={onAdd} data-add-recruit><UserPlus size={14} aria-hidden="true" />Or type them in yourself</button>}
+        {children && <div className="t25-team" data-team-link>{children}</div>}
       </div>
     </Drawer>
   )

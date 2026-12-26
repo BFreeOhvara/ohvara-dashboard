@@ -4,8 +4,9 @@
 // change taken from the part of the message about somebody else. Pure: no AI, no network.
 import { bare, editDistance, firstOf, fullOf, withCfg } from './athena1224.js'
 import { shortDate, stepWord } from './tracker1223.js'
+import { isPlain } from './plainWords1265.js'
 
-const toks = s => bare(String(s || '').replace(/['’](s|re|ll|d|ve)\b/gi, '')).split(' ').filter(Boolean)
+const toks = s => bare(String(s || '').replace(/n['’]t\b/gi, 'nt').replace(/['’](s|re|ll|d|ve)\b/gi, '')).split(' ').filter(Boolean)   // P1265: "don't" is one word, not somebody called Don
 const SHE = /^(she|her|hers|shes)$/; const HE = /^(he|him|his|hes)$/; const THEY = /^(they|them|their|theirs|theyre)$/
 const isPro = t => SHE.test(t) || HE.test(t) || THEY.test(t)
 const SUBJ = /^(he|she|they|hes|shes|theyre)$/; const SAY = /^(says|said|thinks|swears|texted|told)$/
@@ -86,6 +87,10 @@ export function couldBe(ws, people) {
   return people.filter(p => levelOf(ws, p) >= 2 || twin(ws, p, sure))
 }
 
+// P1265: an ordinary word ("dates", "rates", "read") is a name only when somebody's name is spelled exactly like it. One letter
+// off, or sounding the same, isn't enough: "any dates for Marcus" is about Marcus, not about somebody called Yates.
+const ordinary = (w, people) => isPlain(w) && !people.some(p => [p.name, ...(p.aliases || [])].some(n => toks(n).includes(w)))
+
 // The names in a message, in order: [{ at, len, who: [people it could be] }], and names nobody here has.
 export function mentions(text, people, leaders = []) {
   const clean = s => toks(String(s || '').replace(/\b(will|may)\b/g, ''))
@@ -100,9 +105,10 @@ export function mentions(text, people, leaders = []) {
     let took = 0
     for (const n of [3, 2, 1]) {
       const ws = t.slice(i, i + n); if (ws.length < n || (n === 1 && ws[0].length < 2) || ws[0].length < 2) continue
+      if (n === 1 && ordinary(ws[0], people)) continue
       // a lone word that is only nearly a name must be long and one letter off ("zyrei"), or ordinary words turn into people
       const all = couldBe(ws, people); const sure = all.filter(p => levelOf(ws, p) === 3)
-      const who = all.filter(p => twin(ws, p, sure) || (n > 1 ? levelOf(ws, p) === 3 || (n === 2 && ws[1].length > 2 && toks(p.name).includes(ws[1]) && toks(p.name)[0] !== ws[1] && levelOf(ws, p) >= 1) : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1))))
+      const who = all.filter(p => twin(ws, p, sure) || (n > 1 ? levelOf(ws, p) === 3 || (n === 2 && !ordinary(ws[0], people) && ws[1].length > 2 && toks(p.name).includes(ws[1]) && toks(p.name)[0] !== ws[1] && levelOf(ws, p) >= 1) : levelOf(ws, p) >= 2 || (ws[0].length >= 5 && toks(p.name).some(x => editDistance(ws[0], x) <= 1))))
       if (who.length) { out.push({ at: i, len: n, who }); took = n; break }
     }
     if (!took && NAMES.has(t[i]) && !leaders.some(l => toks(l.name).includes(t[i]))) strangers.push({ at: i, len: 1, word: t[i], who: [] })
@@ -166,6 +172,8 @@ export function whoMeant(desk, name, said, parts = []) {
     // the name in brackets counts as typed only if it really was
     const tap = byCall(toks(said).join(' ')).filter(x => String(desk.text).includes(x.call)); let could = tap.length === 1 ? tap : couldBe(word, here)
     if (!could.length) return { error: `Nobody here is called “${word.join(' ')}”. Nothing was saved. Say so, and ask who they mean; offer to add them if they’re new.` }
+    // An ordinary word taken for a name (“move the dates”, “read passed”) is a doubt, whoever the AI picked.
+    const odd = tap.length !== 1 && word.find(w => ordinary(w, here)); if (odd) return doubt(could, `“${odd}” may just be a word here, not a name.`)
     if (could.length > 1) { const full = uniq(M.list.filter(m => m.len > 1 && m.who.length === 1).flatMap(m => m.who)).filter(x => could.includes(x)); if (full.length === 1) could = full }
     if (could.length > 1) return doubt(could, `${names(could)} both fit “${word.join(' ')}”.`)
     if (could[0].id !== p.id) return doubt([could[0], p], `“${word.join(' ')}” is ${fullOf(could[0])}, not ${fullOf(p)}.`)

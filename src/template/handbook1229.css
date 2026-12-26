@@ -1,0 +1,16 @@
+/* P1229: what Athena knows about a team's agency */
+.h29 .t23-imp, .h29-edit { margin: 0; }
+.h29 .t23-imp { padding: 0; list-style: none; }
+.h29 .t23-imp li { flex-wrap: wrap; }
+.h29 .t23-imp li > .tp-grow { flex: 1 1 220px; min-width: 0; }
+.h29 .t23-imp b, .h29 .t23-imp small { overflow-wrap: anywhere; }
+.h29-body { white-space: pre-line; }
+.h29-two { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.h29-top { display: flex; gap: 8px; } .h29-top input { flex: 1 1 0; min-width: 0; }
+.h29-edit textarea { min-height: 180px; resize: vertical; line-height: 1.5; padding-block: 10px; height: auto; }
+.h29-change { margin: 0 0 12px; }
+.h29-change dl { display: grid; gap: 10px; margin: 0 0 12px; } .h29-change dt { font-size: 12.5px; color: var(--ov-mute); } .h29-change dd { margin: 2px 0 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; color: var(--ov-hi); }
+.h29-ask { margin: 0 0 12px; } .h29-ask > p { margin: 0 0 6px; }
+.a35-thumb { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 2px 0 0 -6px; padding: 0 6px; border: 0; background: none; color: var(--ov-mid); font-size: 13px; }
+.a35-thumb[aria-pressed="true"] { color: var(--ov-hi); font-weight: 600; }
+@media (max-width: 767px) { .a35-thumb { min-height: 44px; } }

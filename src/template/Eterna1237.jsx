@@ -41,6 +41,8 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           <Switch on={d.on} onChange={v => !busy && go(() => api.set(d.team, v), v ? 'On' : 'Off')} label="Let Eterna update the Agents page" /></div>
         {d.on && <div className="t23-rule" data-eterna-saving={d.saving ? 'on' : 'off'}><span className="tp-grow"><b>Policies that need saving</b><small>Agents see their pending, missed and lapsed policies, then their leader does. Clients come in as a first name and one letter. After you change this, copy the bot’s instructions again.</small></span>
           <Switch on={!!d.saving} onChange={v => !busy && go(() => api.saving(d.team, v), v ? 'On' : 'Off')} label="Policies that need saving" /></div>}
+        {d.on && <div className="t23-rule" data-eterna-retention={d.retention ? 'on' : 'off'}><span className="tp-grow"><b>Retention</b><small>Leaders get a Retention tab on Team, and agents see their own numbers. It needs Policies that need saving. After you change this, copy the bot’s instructions again.</small></span>
+          <Switch on={!!d.retention} onChange={v => !busy && go(() => api.retention(d.team, v), v ? 'On' : 'Off')} label="Retention" /></div>}
 
         {ask.map(r => <Run key={r.id} r={r} busy={busy} more={more === r.id} onMore={() => fold(r.id)} sure={sure === r.id} left={OKS - (d.oks[r.kind] || 0)}
           onSave={() => (r.status === 'odd' && sure !== r.id ? setSure(r.id) : go(() => api.answer(r.id, true), `${KINDS[r.kind]} saved`, true))} onSkip={() => go(() => api.answer(r.id, false), 'Skipped. Nothing changed')} />)}
@@ -56,7 +58,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           <div className="e37-acts">
             {sure === 'key' ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={newKey}>Yes, new key</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(null)}>Keep this one</button></>
               : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => (d.key ? setSure('key') : newKey())} data-eterna-newkey><KeyRound size={15} aria-hidden="true" />{d.key ? 'Make a new key' : 'Make a key'}</button>}
-            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(undefined, { policies: !!d.saving }), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
+            <button type="button" className="tp-btn ov-ghost" onClick={() => copy(botText(undefined, { policies: !!d.saving, documents: !!d.documents }), 'Instructions copied. Paste them in Grok')} data-eterna-text><Copy size={15} aria-hidden="true" />Copy the bot’s instructions</button>
           </div>
           {sure === 'key' && <p className="t23-src">The old key stops working right away.</p>}
         </section>

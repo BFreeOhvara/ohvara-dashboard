@@ -15,6 +15,7 @@
  */
 
 import { readFileSync, existsSync } from 'fs'
+import { onlyOnCopy } from './copy/db.mjs'
 
 // ── env loader (zero-dep, mirrors seed_leads.py pattern) ──────────────────
 function loadEnvLocal() {
@@ -42,6 +43,7 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
   process.exit(1)
 }
+onlyOnCopy('The lead sharing test', SUPABASE_URL)   // P1259: it makes accounts and hands out leads
 
 const AUTH_BASE = `${SUPABASE_URL}/auth/v1`
 const REST_BASE = `${SUPABASE_URL}/rest/v1`

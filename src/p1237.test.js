@@ -25,7 +25,7 @@ test('onboarding: the license number inside the name, days in status, an unknown
   assert.equal(one('onboarding', { 'Agent Name': 'Ana Ruiz', Status: 'Brand new word' }).onb, null)
 })
 test('calls: the page’s column names and the export’s', () => {
-  assert.deepEqual(one('calls', { Agent: 'A B', 'Inbound calls': '1,042', 'Closing %': '12%', 'AP per call': '$41.50', 'Hours per week': 22, Submissions: 5, '3-month %': 81 }).calls, { calls: 1042, close: 12, ap_call: 41.5, hours: 22, subs: 5, m3: 81 })
+  assert.deepEqual(one('calls', { Agent: 'A B', 'Inbound calls': '1,042', 'Closing %': '12%', 'AP per call': '$41.50', 'Hours per week': 22, Submissions: 5, '3-month %': 81 }).calls, { calls: 1042, close: 12, ap_call: 41.5, hours: 22, subs: 5, m3: 81, d30: null, rcb: null })
   assert.equal(one('calls', { Agent: 'A B', Closing: '900%', 'AP/Call': '$1' }).calls.close, null)
 })
 test('private things are refused, pay is left out, and a phone, a date or a business name isn’t mistaken for them', () => {

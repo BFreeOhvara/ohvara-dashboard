@@ -6,12 +6,13 @@ import { SHEET, TOOLS, runTool, toolsFor } from './tools.js'
 import { say as sayErr } from './cards.js'
 import { plain } from './desk.js'
 import { IDEA_TOOLS } from './ideas.js'
+import { HANDBOOK_VOICE } from './handbook.js'
 import { turnsOf, microsOf, secsOf, agentBody, CENTS_PER_MIN, VOICE_MODEL } from '../_shared/athenaCall1228.js'
 
 export const VOICE = '11labs-Kathrine'
 const MAX_MIN = 20
 const strip = s => (Array.isArray(s) ? s.map(strip) : s && typeof s === 'object' ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'additionalProperties').map(([k, v]) => [k, strip(v)])) : s)
-const ALL = [...TOOLS, SHEET, ...toolsFor({ team: {} }).filter(t => t.name === 'invite_agent'), ...IDEA_TOOLS]
+const ALL = [...TOOLS, SHEET, ...toolsFor({ team: {} }).filter(t => t.name === 'invite_agent'), ...IDEA_TOOLS, ...HANDBOOK_VOICE]
 const TALK = `
 
 YOU ARE TALKING, OUT LOUD

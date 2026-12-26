@@ -1,6 +1,6 @@
 -- P922 stranger test: can a signed-up agent reach anything that isn't theirs?
 --
--- HOW TO RUN (live, nothing is saved):
+-- HOW TO RUN (on the test copy only since P1259; nothing is saved). Live is refused by the first block below:
 --   Paste this whole file into the Supabase SQL editor (or run it through the
 --   Supabase MCP execute_sql tool), then run the select at the bottom once per
 --   attacker. Every account, call and write happens inside a block that is
@@ -45,6 +45,9 @@
 --
 -- A change of shape (new table, new function) needs no edit here: the lists
 -- come from the catalog each run. Add new ID-type parameter names to st_arg.
+
+-- P1259: only the test copy has this table. It calls every function as four attackers, which is too much for live.
+do $$ begin if to_regclass('copy.about') is null then raise exception 'The stranger test only runs on the test copy. This is another database, so nothing ran.'; end if; end $$;
 
 create or replace function pg_temp.st_hash(p_tbl text, p_excl text)
 returns text language plpgsql as $$

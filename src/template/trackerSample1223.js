@@ -1,5 +1,6 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
 import { doorOn, sampleDoorFor, SAMPLE_DOOR } from './doorSample1237.js'
+import { SAMPLE_BOOK } from './handbookSample1229.js'
 import { RECRUITS46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
 import { mergeCarriers } from '../lib/trackerImport1223.js'
@@ -83,6 +84,7 @@ const meName = () => LEADERS[0].name
 export const SAMPLE_TRACKER = {
   // P1237: ?eterna=on shows the Agents page with Eterna updating it
   door: SAMPLE_DOOR,
+  book: SAMPLE_BOOK,
   async doorAsk(id) { await wait(); const x = get().door; if (x) put({ door: { ...x, asks: x.asks.filter(a => a.id !== id) } }) },
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file
   xcel: { changed: [{ name: 'Tasha Greene', how: 'Matched by email', from: 'Chapter 5', to: 'Chapter 6' }, { name: 'Owen Pratt', how: 'Matched by name', from: 'Chapter 8', to: 'Chapter 9' }], same: 2, lost: [{ name: 'J. Whitmore', email: 'jw.agent@example.com' }] },

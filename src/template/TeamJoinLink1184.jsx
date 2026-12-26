@@ -10,7 +10,8 @@ import './team1184.css'
 
 const joinUrl = code => `${WEB_ORIGIN}/join/${code}`
 
-export default function TeamJoinLink({ api, real }) {
+// P1262: a leader sees it under their own link, so there it goes by its own name and says who it's for.
+export default function TeamJoinLink({ api, real, name = 'Team sign-up link', who = null }) {
   const note = useNote()
   const [link, setLink] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -56,8 +57,8 @@ export default function TeamJoinLink({ api, real }) {
       <header className="fx-tile-h">
         <span className="t84-ic" aria-hidden="true"><Link2 size={18} /></span>
         <span className="tp-grow">
-          <h2 id="t84-h">Team sign-up link</h2>
-          <p>Anyone who makes an Ohvara account from this link joins {link?.team || 'your team'} right away. It never expires.</p>
+          <h2 id="t84-h">{name}</h2>
+          <p>{who || `Anyone who makes an Ohvara account from this link joins ${link?.team || 'your team'} right away. It never expires.`}</p>
         </span>
         {link && <span className="t84-onoff"><small>{link.on ? 'On' : 'Off'}</small><Switch on={!!link.on} label="Team sign-up link on" onChange={v => !busy && toggle(v)} /></span>}
       </header>

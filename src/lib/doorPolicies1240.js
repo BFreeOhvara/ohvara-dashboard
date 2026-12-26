@@ -13,10 +13,26 @@ const COLS = { word: ['status', 'policystatus'], num: ['policy', 'policynumber',
 const KNOWN = new Set(Object.values(COLS).flat())
 const get = (r, k) => { for (const c of COLS[k]) if (text(r[c])) return text(r[c]); return '' }
 
-// What Eterna's word means. The page showed UW IN PROCESS, UW APPROVED, UW DECLINED, PAYMENT PROCESSING and EFF PAID on Dec 24;
-// nobody has seen its words for a missed payment or a lapse yet, so those go by the plain words any carrier uses.
+// P1262: every word on Eterna's page (seen Dec 25), and the small tags it puts beside them. The word decides what happens; a tag
+// never does, so "EFF PAID Chargeback" is still paid. lost = nothing left to save; act = Eterna is waiting on somebody.
+const ETERNA = { 'uw in process': { cls: 'underwriting' }, 'uw approved': { cls: 'approved' }, 'uw declined': { cls: 'declined' }, 'uw lapsed': { cls: 'lapsed' }, 'uw action needed': { cls: 'underwriting', act: true },
+  'payment processing': { cls: 'approved' }, 'eff paid': { cls: 'ok' }, 'eff cancelled': { cls: 'lapsed', lost: 'cancelled' }, 'eff canceled': { cls: 'lapsed', lost: 'cancelled' }, 'eff rcb': { cls: 'lapsed', lost: 'chargeback' } }
+const WORDS = Object.entries(ETERNA).map(([w, v]) => [key(w), v]), TAGS = ['action', 'conservation', 'chargeback']
+// { cls, lost?, act? }, or null when it isn't one of Eterna's. Spaces and capitals don't matter: a tag may come glued to its word.
+export function eternaWord(word) {
+  let k = key(word)
+  const tag = () => TAGS.find(t => k.startsWith(t))
+  for (let t = tag(); t; t = tag()) k = k.slice(t.length)
+  const hit = WORDS.find(([w]) => k.startsWith(w))
+  if (!hit) return null
+  k = k.slice(hit[0].length)
+  for (let t = tag(); t; t = tag()) k = k.slice(t.length)
+  return !k || (text(word).length >= 40 && TAGS.some(t => t.startsWith(k))) ? hit[1] : null   // we keep 40 letters, so the last tag may be cut
+}
+// What a status means: Eterna's own words first, then the plain ones any carrier uses.
 export function clsOf(word) {
-  const w = text(word).toLowerCase()
+  const w = text(word).toLowerCase(), own = eternaWord(word)
+  if (own) return own.cls
   if (!w) return 'unknown'
   if (/pending lapse|lapse (pending|notice|warning)|grace|\bnsf\b|insufficient|past due|overdue|unpaid|at risk|miss(ed)? .*(pay|premium|draft)|(pay|draft|premium).*(fail|declin|reject|return|miss|due)|returned (pay|draft|premium)/.test(w)) return 'missed'
   if (/laps|terminat|cancel|surrender|not taken|withdrawn|charge ?back/.test(w)) return 'lapsed'
@@ -64,7 +80,7 @@ export function readPolicies(b, day, run) {
     const cell = get(r, 'agent'), name = nameOf(cell), car = get(r, 'car').slice(0, 60).replace(/[^\p{L}\d &'’.+/-]/gu, ''), c = clientOf(get(r, 'client'))
     const num = /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(get(r, 'num')) && /\d/.test(get(r, 'num')) ? get(r, 'num') : null
     if (!name || !car || (!num && !c.first)) { bad++; continue }
-    const w = get(r, 'word'), word = w.replace(/[^\p{L}\d &/-]/gu, '').slice(0, 40), cls = clsOf(w)
+    const at = get(r, 'word'), w = eternaWord(at) ? at.replace(/^((?:(?:action|conservation|chargeback) ?)+)(.+)$/i, '$2 $1').trim() : at, word = w.replace(/[^\p{L}\d &/-]/gu, '').slice(0, 40), cls = clsOf(w)
     if (cls === 'unknown') odd[word || 'blank'] = (odd[word || 'blank'] || 0) + 1
     const m = /-?\d+(\.\d+)?/.exec(get(r, 'ap').replace(/,/g, '')), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1000000 ? Math.round(Number(m[0]) * 100) / 100 : null
     const st = get(r, 'st').toUpperCase(), draft = dayOf(get(r, 'draft'))

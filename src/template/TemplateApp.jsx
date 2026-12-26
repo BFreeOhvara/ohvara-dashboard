@@ -16,6 +16,7 @@ import Billing from './screens/Billing'
 import Settings from './screens/Settings'
 import { ToDialer } from './ToDialer'
 import TeamPage from './Team1159'
+import PayPage from './Pay1243'
 import More from './screens/More'
 import Signup from './screens/Signup'
 import Welcome from './screens/Welcome'
@@ -79,6 +80,8 @@ export default function TemplateApp() {
             <Route path="billing" element={<Billing />} />
             {/* P1131: sample team billing for an agency owner (?agency=active|past_due|canceling|pending|ended). */}
             <Route path="team" element={<TeamPage />} />
+            {/* P1243: ?pay=on | new | lead | real picks whose month it is */}
+            <Route path="pay" element={<PayPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="more" element={<Pick d={More} m={MMore} />} />
           </Route>

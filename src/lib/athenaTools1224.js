@@ -9,6 +9,7 @@
 import { CHECKLIST, STEP_KEYS, STEPS, CARRIERS, dayDate, statusOf, checklist, withRules } from './tracker1223.js'
 import { whoIs, inZone, diffWords, needsConfirm, ruleChange, ruleShow, RULE_WORDS, CARRIER_STATUS, detail, askId, answerOf, firstOf, fullOf, whenWord, withCfg } from './athena1224.js'
 import { named, whoMeant } from './athenaWho1224.js'
+import { retentionFacts } from './retention1270.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DAYTIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
@@ -19,6 +20,9 @@ const NAME = str('The person’s full name, exactly as on the team list')
 const SAID = str('The word(s) the leader typed for this person in this message, copied exactly ("Marcus", "zyrei", "he"), or "" if they typed none')
 const WORDS = str('The leader’s own words this comes from, copied exactly from this message, with the person’s name if it is in that part')
 
+// P1270: only where Retention is on for the team. The same numbers the Retention tab shows, read when she's asked.
+export const RETENTION = { name: 'retention', description: 'Who on the team is keeping their policies and who is losing them: what’s about to fall off, what fell off and was saved this month, persistency at 30 days and 3 months, rapid chargebacks, and by carrier. Use it for “how’s retention?”, “who’s losing the most?”, persistency and chargebacks.', input_schema: obj({}) }
+export const toolsOf = desk => [...TOOLS, ...(desk.retention ? [RETENTION] : [])]
 export const TOOLS = [
   { name: 'update_person', description: 'Save what the leader told you about one person on the team. Several things about one person go in one call, in the order they happened. Only save what the leader said.',
     input_schema: obj({ name: NAME, said: SAID, changes: { type: 'array', items: obj({
@@ -149,6 +153,7 @@ const asKind = c => (c.result ? { kind: 'exam_result', text: c.result } : c.done
 
 export async function runTool(desk, name, input) {
   try {
+    if (name === 'retention') return desk.retention ? retentionFacts(await desk.retention(), { now: +desk.now }) : err('Retention isn’t on for this team')
     if (name === 'look_up') { const w = pinDown(desk, input.name, input.said); return w.error ? w : inZone(desk.tz, () => detail(w.p, desk.rules, desk.now)) }
     if (name === 'update_person') {
       const w = pinDown(desk, input.name, input.said, input.changes.map(c => ({ words: c.words, fits: fitsOf(c) }))); if (w.error) return w

@@ -1,0 +1,11 @@
+// P1243 — does what's on screen fit, can it be read, is it big enough to tap? Runs in the page (p.evaluate(fits)).
+export const fits = () => {
+  const vis = e => e.offsetParent && e.getBoundingClientRect().height > 0, all = s => [...document.querySelectorAll(s)].filter(vis), phone = innerWidth < 768
+  const lum = v => { const [r, g, b] = v.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }, cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const rgb = (l, col) => { cv.clearRect(0, 0, 1, 1); for (const x of [...l, col]) { cv.fillStyle = x; cv.fillRect(0, 0, 1, 1) } return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3) }, behind = e => { const l = []; for (let x = e; x; x = x.parentElement) l.unshift(getComputedStyle(x).backgroundColor); return l }
+  const boxes = '.p43 *, .p43-howto *, .p43-list *'
+  return { side: Math.max(0, document.documentElement.scrollWidth - innerWidth), cut: all(boxes).filter(e => e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflow !== 'hidden').map(e => String(e.className).slice(0, 40)).slice(0, 5), out: all(boxes).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 }).length,
+    small: all('.p43 button, .p43-howto button, .p43-list button, .p43-list input').filter(e => { const r = e.getBoundingClientRect(); const h = r.height + (e.role === 'switch' ? 12 : 0); return h < (phone ? 43.5 : 31.5) || r.width < (phone ? 40 : 30) }).map(e => `${(e.innerText || e.ariaLabel || e.type).slice(0, 24)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`).slice(0, 6),
+    dim: all(boxes).filter(e => [...e.childNodes].some(t => t.nodeType === 3 && t.textContent.trim()) && !e.closest('.is-away, :disabled, .p43-total.is-wait')).map(e => { const bg = rgb(behind(e), 'transparent'), fg = rgb(behind(e), getComputedStyle(e).color), [x, y] = [lum(bg), lum(fg)].sort((a, b) => b - a); return [(x + 0.05) / (y + 0.05), e.innerText?.slice(0, 24)] }).filter(x => x[0] < 4.4).map(x => `${x[0].toFixed(1)} ${x[1]}`).slice(0, 5) }
+}
+export const good = r => r.side <= 1 && !r.cut.length && !r.out && !r.small.length && !r.dim.length

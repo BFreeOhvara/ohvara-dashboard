@@ -4,6 +4,7 @@
 import { resultsFor, lockedWhy, followUpPick, listStatus, REMOVED_LABEL, REMOVED_ORDER, peopleWords, CARRIER_CATALOG } from './portal.js'
 import { wall, instant, whenWord, dayWord, timeWord, theirZone, calendarOf, plain } from './desk.js'
 import { ideaCard } from './ideas.js'
+import { handbookCard } from './handbook.js'
 
 const no = error => ({ error })
 const usd = n => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
@@ -215,6 +216,7 @@ export const CARDS = {
     async run(desk, x) { await desk.db.fn('send-agent-invite', { action: 'send', channel: 'email', to: x.email, team: true }); return { say: `Invite sent to ${x.email}.` } },
   },
   idea: ideaCard,
+  handbook: handbookCard,
 }
 const toWeek = w => Object.entries(w).map(([d, [start, end]]) => ({ weekday: Number(d), start, end }))
 export const say = m => Object.assign(new Error(m), { shown: true })
