@@ -31,7 +31,11 @@ const near = (a, b) => { if (a === b) return true; if (Math.min(a.length, b.leng
 const firsts = (a, b) => { const x = parts(a).first, y = parts(b).first; return a.trim().toLowerCase() === b.trim().toLowerCase() || (x.length > 1 && y.length > 1 && (x.startsWith(y) || y.startsWith(x))) }
 const lasts = (a, b) => { const x = parts(a), y = parts(b); if (!x.last.length || !y.last.length) return null; if (x.tail !== y.tail) return false; return x.last.includes(y.last.at(-1)) || y.last.includes(x.last.at(-1)) || near(x.last.at(-1), y.last.at(-1)) }
 const shares = (a, b, k) => [...a[k]].some(v => b[k].has(v))
-const tie = (a, b) => { // why these two may be on one row
+const tie = (a, b) => { // why these two may be on one row, by any name they go by (a leader said that number is this account's: its name is theirs too)
+  for (const n of [a.name, ...(a.also || [])]) for (const m of [b.name, ...(b.also || [])]) { const why = tieBy({ ...a, name: n }, { ...b, name: m }); if (why) return why }
+  return null
+}
+const tieBy = (a, b) => {
   if (a.who === b.who || a.said?.has(b.i) || b.said?.has(a.i)) return 'same'
   if (a.name && b.name && a.name.toLowerCase() === b.name.toLowerCase()) return 'name'
   const x = parts(a.name), y = parts(b.name)
@@ -101,7 +105,7 @@ async function world(id) {
       people.push(p); say(`${p.who === i ? '' : `(again: ${p.who}) `}${i} ${p.kind} "${p.name}" ${[...p.phones].join()} ${[...p.emails].join()} ${[...p.npns].join()}${p.nick ? ' nick' : ''}`)
       if (chance(0.55)) await sync()
       if (chance(0.15)) { const s = (await q(`select sender_key from team_wa_senders where team_id = $1 and real_name is null order by sender_key limit 1`, [T]))[0], w = s && people.find(x => x.kind === 'whatsapp' && x.phones.has(s.sender_key)); if (w) { const nm = chance(0.5) ? pick(people).name : `${pick(FIRST)} ${pick(LAST)}`.trim(); if (parts(nm).first) { await q('update team_wa_senders set real_name = $3 where team_id = $1 and sender_key = $2', [T, s.sender_key, nm]); w.named = nm; say(`   ${w.i}'s number is named "${nm}"`) } } }
-      if (chance(0.12)) { const a = people.find(x => x.kind === 'agent'), w = people.find(x => x.kind === 'whatsapp'); if (a && w) { await q('update team_wa_senders set agent_id = $3, linked_by = $4 where team_id = $1 and sender_key = $2', [T, [...w.phones][0], U(a.k), LEAD]); (w.said ||= new Set()).add(a.i); w.linked = true; say(`   ${w.i}'s number is ${a.i}'s account`) } }
+      if (chance(0.12)) { const a = people.find(x => x.kind === 'agent'), w = people.find(x => x.kind === 'whatsapp'); if (a && w) { await q('update team_wa_senders set agent_id = $3, linked_by = $4 where team_id = $1 and sender_key = $2', [T, [...w.phones][0], U(a.k), LEAD]); (w.said ||= new Set()).add(a.i); w.linked = true; if (!w.nick) (a.also ||= []).push(w.name); say(`   ${w.i}'s number is ${a.i}'s account`) } }
       if (chance(0.12) && people.length > 1) { const [a, b] = [pick(people), pick(people)], [x, y] = [await rowOf(a), await rowOf(b)]; if (x && y && x !== y) { await as(LEAD, 'authenticated'); await q('select team_people_same($1, $2, false)', [x, y]).catch(() => {}); await as(); (a.not ||= new Set()).add(b.i); say(`   leader: ${a.i} and ${b.i} are two people`) } }
     }
     // what only names a row: her question's card in a leader's chat, and whose deals pay the leader an override

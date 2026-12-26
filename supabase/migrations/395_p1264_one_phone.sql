@@ -130,7 +130,7 @@ create or replace function public.team_phone_office(p_team uuid, p_phone text) r
 $$;
 -- no:    a leader said it isn't, or each has their own account, application or way in. Only a leader can join those.
 -- sure:  one person. The list joins them by itself.
--- two:   one phone, and their last names or emails differ: a couple, brothers, a father and son.
+-- two:   one phone, and their last names, emails or license numbers differ: a couple, brothers, a father and son.
 -- maybe: nothing says so either way. Only the very same full name still joins (the list's own rule since P1223).
 create or replace function public.team_people_match(a team_people, b team_people) returns text language plpgsql stable cost 10000 set search_path = public as $$
 declare x team_path; y team_path; na text[]; nb text[]; ta text[]; tb text[]; ea text[]; eb text[]; pa text := sms_e164(a.phone); pb text := sms_e164(b.phone); ph text; says text; num text; may constant text[] := '{same,full,first,near}';
@@ -145,8 +145,11 @@ begin
   if ea && eb and (says in ('same', 'full', 'first') or (says = 'two' and team_names_first(na, nb)) or (says = 'nick' and not team_names_apart(na, nb) and not team_names_apart(na || ta, nb || tb))) then return 'sure'; end if;
   ph := case when pa = pb or pa = any (b.sender_keys) then pa when pb = any (a.sender_keys) then pb else (select k from unnest(a.sender_keys) k where k = any (b.sender_keys) limit 1) end;
   if ph is null then return 'maybe'; end if;
-  if says = 'two' or (cardinality(ea) > 0 and cardinality(eb) > 0 and not ea && eb) then return 'two'; end if;
+  if says = 'two' or a.npn <> b.npn or (cardinality(ea) > 0 and cardinality(eb) > 0 and not ea && eb) then return 'two'; end if;
   if team_phone_office(coalesce(a.team_id, b.team_id), ph) then return 'maybe'; end if;
+  -- two Anns with one phone, each with an email of their own: one more "Ann" could be either
+  if exists (select 1 from team_people c, team_people_emails(c) ec, team_people_names(c) nc where c.team_id = coalesce(a.team_id, b.team_id) and c.id is distinct from a.id and c.id is distinct from b.id and (sms_e164(c.phone) = ph or ph = any (c.sender_keys)) and cardinality(ec) > 0
+              and (cardinality(ea) > 0 and not ec && ea and team_names_agree(nc, nb) = any ('{same,full,first}') or cardinality(eb) > 0 and not ec && eb and team_names_agree(nc, na) = any ('{same,full,first}'))) then return 'maybe'; end if;
   if says = 'same' then return 'sure'; end if;
   num := case when team_people_number(a) = 'nick' then 'a' when team_people_number(b) = 'nick' then 'b' end;      -- the one that's only a number, under the name WhatsApp shows
   if says is null or says = 'nick' or (says = 'near' and num is null) then
@@ -535,7 +538,8 @@ begin
         end if;
         continue;
       end if;
-      if not only_ and not coalesce(say = any ('{same,full,first,near}'), false) then
+      if not only_ and not coalesce(say = any ('{same,full,first,near}'), false)
+         and not exists (select 1 from unnest(team_people_names(cur)) v where team_names_agree(array[v], array[r.real_name]) in ('same', 'full')) then      -- (one of the names they go by is enough to keep it)
         -- two people share the phone: whoever had the number keeps their name and everything else, and the one it's named after gets a row
         update team_people set sender_keys = array_remove(sender_keys, r.sender_key), updated_at = now() where id = cur.id;
         cur := null;
