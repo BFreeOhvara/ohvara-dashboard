@@ -52,6 +52,7 @@ export function useDmMessages(agentId, peerKey) {
 export function useSendDm(agentId, peerKey, senderId) {
   const qc = useQueryClient()
   return useMutation({
+    networkMode: 'always', // P1273: with no internet it says no right away, instead of waiting quietly
     mutationFn: async body => {
       const { error } = await supabase.from('direct_messages').insert({
         agent_id: agentId,

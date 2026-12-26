@@ -31,8 +31,8 @@ import FitTabs from '../FitTabs'
 // keypad tones, ring the carrier, merge, hang up). Until then the screen keeps the time, the line and the notes.
 //   Brief (a bottom sheet) → Start call → the call screen (full, dark) → End → the result sheet.
 // Ending a call ALWAYS opens the result sheet and it can't be closed without a pick (the desktop rule, P946): no scrim
-// tap, no swipe down, no Escape. A pick saves through the desktop's own actions (vaModel outcomePlan) and the agent
-// sees it at once. If the app is closed with the sheet up, it comes back on the next open (kept on this phone).
+// tap, no swipe down, no Escape. (P1273: a pick that didn't save adds "Close without saving".)
+// A pick saves through the desktop's own actions (vaModel outcomePlan) and the agent sees it at once. If the app is closed with the sheet up, it comes back on the next open (kept on this phone).
 const PENDING = 'ohvara-va-pending-result'
 const readPending = () => { try { return JSON.parse(localStorage.getItem(PENDING) || 'null') } catch { return null } }
 const writePending = v => { try { if (v) localStorage.setItem(PENDING, JSON.stringify(v)); else localStorage.removeItem(PENDING) } catch { /* private window */ } }
@@ -60,6 +60,8 @@ export function VaCallProvider({ schedule = [], children }) {
   const [heldAt] = useState(() => Date.now())
   const [mini, setMini] = useState(false)    // P982: the call screen swiped down to the green pill
   const [phone, setPhone] = useState(false)  // P982: the dialer
+  const [saving, setSaving] = useState(false)
+  const [stuck, setStuck] = useState('')     // P1273: why the last pick didn't save; the result sheet stays up with it
   const [sheet, setSheet] = useState(null)   // P1002: a booked-call action sheet (Cancelled, Move, Pass on, Send to agent)
   // P1002: no calls until training is done (the desktop rule, Overview.jsx: Start call stays off until every lesson is passed).
   const account = useAccount()
@@ -67,7 +69,7 @@ export function VaCallProvider({ schedule = [], children }) {
   const trained = !!training.complete
 
   const { nowMs } = useVaNow()
-  const gateOf = useCallback(i => callGate({ iso: i?.iso, done: i?.done, nowMs, lead: openMin }), [nowMs, openMin])
+  const gateOf = useCallback(i => callGate({ iso: i?.anytime ? null : i?.iso, done: i?.done, nowMs, lead: openMin }), [nowMs, openMin])
   const lineId = call?.lineId || null
   const srv = useCallback((action, extra) => { if (rl && lineId) rl.send(lineId, action, extra).catch(e => note.bad(e.message)) }, [rl, lineId, note])
 
@@ -83,19 +85,22 @@ export function VaCallProvider({ schedule = [], children }) {
     return true
   }, [call, rl, note])
 
-  const start = useCallback(it => {
+  const start = useCallback(async it => {
     if (!trained) { note(TRAIN_FIRST); return }
     const g = gateOf(it)
     if (!g.open) { note(g.done ? 'This call is done' : `Start call opens at ${clockOf(new Date(g.at).toISOString(), clock.tz)}`); return }
+    if (call) { begin(fromItem(it), it); return }
+    // P1273: a save call is taken first (the server gives its phone number only to the VA who has it).
+    if (it.anytime && !it.row?.held && (await actions.startTask(it.ref)) === false) return
     begin(fromItem(it), it)
-  }, [trained, gateOf, begin, note, clock.tz])
+  }, [trained, gateOf, begin, call, actions, note, clock.tz])
 
   // A caller waiting on the incoming line: the real ring routed to this VA, or the sample's callers on hold.
   const offer = rl?.offer || null
   const holdCount = offer ? 1 : held
   const takeHold = useCallback(() => {
     if (offer) {
-      const who = { key: `o-${offer.id}`, kind: offer.leadId ? 'lead' : 'call', id: offer.leadId || offer.policyId, role: offer.leadId ? 'lead' : 'client', name: offer.name, number: offer.last4 ? `…${offer.last4}` : '', state: offer.state, reason: 'Called in', offer: true }
+      const who = { key: `o-${offer.id}`, kind: offer.leadId ? 'lead' : 'call', id: offer.leadId || offer.policyId, role: offer.leadId ? 'lead' : 'client', clientId: offer.leadId ? null : offer.policyId || null, name: offer.name, number: offer.last4 ? `…${offer.last4}` : '', state: offer.state, reason: 'Called in', offer: true }
       if (!begin(who, null)) return
       rl.accept(offer, { onEnd: () => act({ type: 'end' }) }).then(info => act({ type: 'line', lineId: info.lineId, callSid: info.callSid })).catch(e => { note.bad(e.message); act({ type: 'end' }) })
       return
@@ -119,35 +124,58 @@ export function VaCallProvider({ schedule = [], children }) {
 
   const owed = useMemo(() => (pending ? { ...pending, item: item && item.ref === pending.ref ? item : schedule.find(s => s.ref === pending.ref) || null } : null), [pending, item, schedule])
 
-  const tellAgent = useCallback((who, clientId, words) => {
+  // The agent gets it as a message about this client (their chat's id is the client's id, so it needs no chat yet).
+  // 'nobody' = the caller isn't one of our clients, so there's no agent to write to. The sample keeps its Activity line.
+  const tellAgent = useCallback(async (who, clientId, words) => {
     const t = threads.find(x => !x.support && clientId && x.client_id === clientId)
-    const text = `${who} needs you: ${words}`
-    if (t) actions.sendMessage(t.id, text)
-    return !!t
-  }, [threads, actions])
+    const to = t?.id || (source === 'sample' ? null : clientId)
+    return to ? (await actions.sendMessage(to, `${who} needs you: ${words}`)) !== false : 'nobody'
+  }, [threads, actions, source])
 
-  const pick = useCallback(k => {
-    if (!owed) return
+  const closeCall = useCallback((word = 'Not saved') => {
+    rl?.wrapDone?.(word).catch?.(() => {})
+    writePending(null)
+    setPending(null)
+    setItem(null)
+    setStuck('')
+    act({ type: 'clear' })
+  }, [rl])
+
+  // P1273: each save is waited for. One that doesn't go through keeps the sheet up and says what to do instead.
+  const pick = useCallback(async k => {
+    if (!owed || saving) return
     const it = owed.item
     const notes = call?.notes || ''
     const plan = outcomePlan(it, k, { tz: it?.tz || clock.tz, notes })
     const first = firstName(owed.name)
-    for (const [name, ...args] of plan.run) {
+    const clientId = owed.clientId || it?.row?.client_id || null
+    const c = clients.find(x => x.id === clientId)
+    const runOne = async ([name, ...args]) => {
       if (name === 'tellAgent') {
-        const told = tellAgent(owed.name, owed.clientId || it?.row?.client_id, notes || (it ? whyShort(it) : 'they called in'))
-        if (!told) note(`${first}: the agent is told in Activity`)
-      } else if (name === 'bookCallback') {
-        const c = clients.find(x => x.id === owed.clientId)
-        actions.bookCallback?.({ name: owed.name, phone: c?.client_phone || '', city: c?.city || '', state: c?.state || '', clientId: owed.clientId, agentId: c?.agent_id || null, ...args[0] })
-      } else actions[name]?.(...args)
+        const told = await tellAgent(owed.name, clientId, notes || (it ? whyShort(it) : 'they called in'))
+        if (told === 'nobody' && source !== 'sample') return `Nobody was told: ${first} isn’t one of our clients, so there’s no agent to message. Pick another, or close without saving.`
+        return told ? '' : 'The agent wasn’t told. Try again, or close without saving.'
+      }
+      const noTime = `No new call was booked for ${first}: that can’t be saved from here yet. Call them again yourself${clientId ? ', or pick “Agent needs to step in” and their agent gets a message' : ''}.`
+      if (name === 'bookCallback') {
+        if (!actions.bookCallback) return noTime // no real save for this yet: nothing on the server books a VA's call back
+        actions.bookCallback({ name: owed.name, phone: c?.client_phone || '', city: c?.city || '', state: c?.state || '', clientId: owed.clientId, agentId: c?.agent_id || null, ...args[0] })
+        return ''
+      }
+      if (name === 'moveTask' && actions.callLater) return (await actions.callLater(...args)) === false ? 'That didn’t save. Try again, pick another, or close without saving.' : ''
+      if (!actions[name]) return noTime
+      return (await actions[name](...args)) === false ? (name === 'moveCall' ? noTime : 'That didn’t save. Try again, pick another, or close without saving.') : ''
     }
-    rl?.wrapDone?.(plan.word).catch?.(() => {})
-    writePending(null)
-    setPending(null)
-    setItem(null)
-    act({ type: 'clear' })
-    note(`${first}: ${plan.word.toLowerCase()}${k === 'agent' ? ' · the agent sees it now' : ''}`)
-  }, [owed, call?.notes, clock.tz, tellAgent, clients, actions, rl, note])
+    setSaving(true)
+    setStuck('')
+    let bad = ''
+    for (const step of plan.run) { bad = await runOne(step); if (bad) break }
+    setSaving(false)
+    if (bad) { setStuck(bad); return }
+    closeCall(plan.word)
+    // A caller with no booking has no result to keep (real): say the call is closed, never that something was saved.
+    note(source !== 'sample' && !plan.run.length ? `${first}: call closed` : `${first}: ${plan.word.toLowerCase()}${k === 'agent' ? ' · the agent sees it now' : ''}`)
+  }, [owed, saving, call?.notes, clock.tz, tellAgent, clients, actions, source, closeCall, note])
 
   // P982: the dialer. Someone on file: their booked call when it's open now, else a call to them. A number not on file
   // only runs while calling is off (the screen keeps time and notes); the live line never dials a free number.
@@ -179,14 +207,19 @@ export function VaCallProvider({ schedule = [], children }) {
         onAction={what => { setBrief(null); setSheet({ what, it: brief }) }} onResult={value.needResult} />
       <CallActionSheets sheet={sheet} onClose={() => setSheet(null)} />
       {phone && !call && <PhoneScreen onClose={() => setPhone(false)} onDial={dial} />}
-      {call && !call.end && !mini && <CallScreen call={call} act={act} srv={srv} rl={rl} item={item} onMin={() => setMini(true)} />}
+      {call && !call.end && !mini && <CallScreen call={numbered(call, schedule)} act={act} srv={srv} rl={rl} item={item} onMin={() => setMini(true)} />}
       {call && !call.end && mini && <CallPill call={call} onOpen={() => setMini(false)} />}
-      <ResultSheet owed={owed} onPick={pick} />
+      <ResultSheet owed={owed} onPick={pick} onLeave={closeCall} stuck={stuck} busy={saving} real={source !== 'sample'} booked={source === 'sample' || !!owed?.item} />
     </CallCtx.Provider>
   )
 }
 
 // ── The brief ────────────────────────────────────────────────────────────────────────────────────────────────────
+// The number of a step taken a moment ago comes with the next read of the calendar.
+const numbered = (call, schedule) => {
+  const n = call.who.kind === 'task' && !call.who.number && schedule.find(i => i.ref === call.who.id)?.row?.client?.client_phone
+  return n ? { ...call, who: { ...call.who, number: n } } : call
+}
 function BriefSheet({ it, onClose, onStart, gate, tz, trained, onAction, onResult }) {
   const cancelGate = useGate(it?.name || '')
   // A cancellation also waits for the new policy to be issued (P886); nobody starts a call before training is done (P1002).
@@ -504,7 +537,7 @@ function PhoneScreen({ onClose, onDial }) {
 }
 
 // ── The result sheet: it can't be closed without a pick ─────────────────────────────────────────────────────────
-function ResultSheet({ owed, onPick }) {
+function ResultSheet({ owed, onPick, onLeave, stuck = '', busy = false, real = false, booked = true }) {
   const [shown] = useExit(!!owed)
   const [shake, setShake] = useState(0)
   const sheet = useRef(null)
@@ -522,13 +555,16 @@ function ResultSheet({ owed, onPick }) {
       <div className="ma-scrim" aria-hidden="true" onClick={() => setShake(n => n + 1)} />
       <section ref={sheet} key={shake} className={`ma-sheet${shake ? ' va-shake' : ''}`} role="dialog" aria-modal="true" aria-label={`How did the call with ${first} go?`}>
         <p className="ma-sheet-t">How did the call with {first} go?</p>
-        <p className={`ma-sheet-s${shake ? ' is-need' : ''}`}>{shake ? 'Pick one to close the call.' : 'Pick one to close the call. The agent sees it right away.'}</p>
+        {stuck
+          ? <p className="ma-sheet-s is-need" role="alert" data-result-stuck>{stuck}</p>
+          : <p className={`ma-sheet-s${shake ? ' is-need' : ''}`}>{shake || !booked ? 'Pick one to close the call.' : 'Pick one to close the call. The agent sees it right away.'}</p>}
         {OUTCOMES.map(o => (
-          <button key={o.key} type="button" className="ma-pick" data-result={o.key} onClick={() => onPick(o.key)}>
+          <button key={o.key} type="button" className="ma-pick" data-result={o.key} disabled={busy} onClick={() => onPick(o.key)}>
             <span className={`ma-pick-ic is-${o.tone}`} aria-hidden="true">{o.sym}</span>
-            <span className="ma-grow"><b>{o.label}</b><small>{o.sub}</small></span>
+            <span className="ma-grow"><b>{o.label}</b><small>{real && o.key === 'no_answer' ? 'Nobody picked up' : o.sub}</small></span>
           </button>
         ))}
+        {stuck && <button type="button" className="ma-btn is-soft is-tall va-wide ma-press" disabled={busy} onClick={() => onLeave()}>Close without saving</button>}
       </section>
     </div>,
     document.body,

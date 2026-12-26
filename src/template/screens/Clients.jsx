@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, Plus, MessageSquare, MapPin, Users, UserPlus, Archive, CalendarCheck, Check, ShieldCheck, ShieldAlert, Wrench, Send, Inbox, Copy, ChevronRight } from 'lucide-react'
 import { useProducts } from '../useProducts'
-import { useDataSource, useSampleClients, useSampleClient, useSampleThreads, useSampleActions, useSampleActivity, useSampleLeads } from '../data'
+import { useDataSource, useSampleClients, useSampleClient, useSampleThreads, useSampleActivity, useSampleLeads } from '../data'
 import { clientTimeline, leadOfClient } from '../m/appModel'
 import { Avatar, Chip, Drawer, Money, Empty, Switch, useNote } from '../kit'
 import { RecordDrawer, Block } from '../Record'
@@ -12,9 +12,9 @@ import { AddClients } from '../AddClients891'
 import { FilterPills } from '../FilterPills'
 import { CallOrCopy } from '../CallOrCopy'
 import { targetOf } from '../../lib/deedstoneCall'
-import { agentOpensSaveCall } from '../ful/data'
+import { useAnswer, useLapse, useTeamMessage, noTeam, noTeamLine } from '../clientSaves'
 import { useCheckSettings, todayFor } from '../checkSettings'
-import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag, workingWhy, dueCheck, nextCheck, checkLists, mergeLists, mergedQuestion, answerList, shortDate, ordinal } from '../../lib/clientCheck.js'
+import { CLIENT_STATUS, STATUS_ORDER, clientStatusOf, clientStatus, requestTag, workingWhy, dueCheck, nextCheck, checkLists, mergeLists, mergedQuestion, shortDate, ordinal } from '../../lib/clientCheck.js'
 import { stagesOf, dateWord } from '../../lib/clientStages.js'
 import { StageBlock } from '../Stages911'
 import '../p899.css'
@@ -30,19 +30,6 @@ import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 // client can be marked Lapsed. Rules: lib/clientCheck.js.
 const fullName = c => `${c.client_first_name} ${c.client_last_name}`
 const where = c => [c.carrier_name, [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
-
-// Yes / No on one client's check. No hands it to the team: Working, and the VA gets a save call.
-function useAnswer() {
-  const { answerChecks } = useSampleActions()
-  const note = useNote()
-  return (clients, draft, fellOff = [], quiet = false) => {
-    const { yes, no } = answerList({ clients }, fellOff)
-    answerChecks?.({ yes, no, draft })
-    no.forEach(id => { const c = clients.find(x => x.id === id); agentOpensSaveCall({ who: fullName(c), why: 'off_books', draft, state: c.state, city: c.city }) })
-    if (quiet) return { yes, no }
-    note(no.length ? `${no.length === 1 ? fullName(clients.find(x => x.id === no[0])) : `${no.length} clients`}: our team is calling to save ${no.length === 1 ? 'it' : 'them'}${yes.length ? `. ${yes.length} still on the books` : ''}` : yes.length === 1 ? `${fullName(clients[0])}: still on the books` : `All ${yes.length} still on the books`)
-  }
-}
 
 // P949 — one box for every unanswered check: "These policies drafted Oct 27 – Nov 1. Are they still on the books?"
 // One list of clients (each with its draft date), "Fell off?" ticks, the first 5 then Show all, and one button.
@@ -64,8 +51,9 @@ function useCardsPerRow(ref) {
   return cols
 }
 function CheckBox({ m }) {
-  const answer = useAnswer()
-  const [off, setOff] = useState([])
+  const { answer, busy } = useAnswer()
+  const [ticked, setOff] = useState([])
+  const off = ticked.filter(id => m.rows.some(r => r.c.id === id)) // P1273: one that was answered takes its tick along
   const [all, setAll] = useState(false)
   const flip = id => setOff(o => (o.includes(id) ? o.filter(x => x !== id) : [...o, id]))
   const many = m.rows.length > 1
@@ -73,20 +61,11 @@ function CheckBox({ m }) {
   const cols = useCardsPerRow(rowsRef)
   const per = cols > 1 ? cols : SHOW
   const shown = all ? m.rows : m.rows.slice(0, per)
-  // Each draft date is answered on its own (the check is per draft); the ticks say which fell off.
-  const note = useNote()
-  const save = () => {
-    let yes = 0
-    const no = []
-    for (const d of m.drafts) {
-      const clients = m.rows.filter(r => r.draft === d).map(r => r.c)
-      const r = answer(clients, d, off.filter(id => clients.some(c => c.id === id)), true)
-      yes += r.yes.length
-      no.push(...r.no)
-    }
-    const name = id => fullName(m.rows.find(r => r.c.id === id).c)
-    note(no.length ? `${no.length === 1 ? name(no[0]) : `${no.length} clients`}: our team is calling to save ${no.length === 1 ? 'it' : 'them'}${yes ? `. ${yes} still on the books` : ''}` : yes === 1 ? `${fullName(m.rows[0].c)}: still on the books` : `All ${yes} still on the books`)
-    setOff([])
+  // Each draft date is answered on its own (the check is per draft); the ticks say which fell off. P1273: what didn't
+  // save stays in the box with its ticks.
+  const save = async () => {
+    const saved = await answer(m.drafts.map(draft => ({ draft, clients: m.rows.filter(r => r.draft === draft).map(r => r.c), fellOff: off })))
+    setOff(o => o.filter(id => !saved.includes(id)))
   }
   return (
     <section className="fx-tile ck-list ck-one" style={{ '--i': 0 }} aria-label="Still on the books?" data-check-box>
@@ -101,7 +80,7 @@ function CheckBox({ m }) {
             <li key={c.id} className={gone ? 'is-off' : ''}>
               <Avatar name={fullName(c)} tone={gone ? 'mute' : 'warn'} />
               <span className="tp-grow"><Link to={paths.client(c.id)}><b>{fullName(c)}</b></Link><small>{[`Drafted ${shortDate(draft)}`, c.carrier_name, [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small></span>
-              <label className="ck-off"><input type="checkbox" checked={gone} onChange={() => flip(c.id)} /><span>{gone ? 'Fell off' : many ? 'Fell off?' : 'No longer on the books'}</span></label>
+              <label className="ck-off"><input type="checkbox" checked={gone} disabled={busy} onChange={() => flip(c.id)} /><span>{gone ? 'Fell off' : many ? 'Fell off?' : 'No longer on the books'}</span></label>
             </li>
           )
         })}
@@ -109,8 +88,8 @@ function CheckBox({ m }) {
       {m.rows.length > per && <button type="button" className="tp-link ck-more" data-check-more onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `Show all ${m.rows.length}`}</button>}
       <footer className="ck-f">
         {off.length === 0
-          ? <button type="button" className="tp-primary fx-accent" onClick={save}><Check size={16} aria-hidden="true" />{many ? 'All still on the books' : 'Still on the books'}</button>
-          : <button type="button" className="tp-primary fx-accent" onClick={save}><Check size={16} aria-hidden="true" />Save: {off.length} fell off{m.rows.length - off.length ? `, ${m.rows.length - off.length} still on` : ''}</button>}
+          ? <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={save}><Check size={16} aria-hidden="true" />{many ? 'All still on the books' : 'Still on the books'}</button>
+          : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={save}><Check size={16} aria-hidden="true" />Save: {off.length} fell off{m.rows.length - off.length ? `, ${m.rows.length - off.length} still on` : ''}</button>}
         <small>{off.length ? 'Our team calls each one that fell off to save it.' : 'Tick only the ones that fell off.'}</small>
       </footer>
       <CheckTip drafts={m.drafts} to={`${paths.settings()}?tab=email`} />
@@ -134,7 +113,7 @@ function standOf(c, st, due) {
 // P911: every card the same shape: name, carrier · city, state, "Drafts the 12th · Sold Oct 27", one line for where it
 // stands, and the buttons pinned at the bottom. No premium (it's optional; the drawer shows it if entered).
 function ClientCard({ c, i, today, settings, onLapsed }) {
-  const answer = useAnswer()
+  const { answer, busy } = useAnswer()
   const st = clientStatusOf(c, today, settings)
   const { tone, label } = clientStatus(st)
   const name = fullName(c)
@@ -155,8 +134,8 @@ function ClientCard({ c, i, today, settings, onLapsed }) {
       </div>
       <div className="fx-ccard-bot ck-bot">
         {due && <Pair sm>
-          <button type="button" className="tp-primary sm fx-accent fx-over" onClick={() => answer([c], due.draft)}>Yes</button>
-          <button type="button" className="tp-btn ov-ghost sm fx-over" onClick={() => answer([c], due.draft, [c.id])}>No</button>
+          <button type="button" className="tp-primary sm fx-accent fx-over" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c] }])}>Yes</button>
+          <button type="button" className="tp-btn ov-ghost sm fx-over" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c], fellOff: [c.id] }])}>No</button>
         </Pair>}
         {!due && canLapse && onLapsed && <button type="button" className="tp-btn ov-ghost sm fx-over ck-lapse" onClick={() => onLapsed(c)}>Lapsed</button>}
         <span className="tp-grow" />
@@ -169,13 +148,11 @@ function ClientCard({ c, i, today, settings, onLapsed }) {
 function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
   const { data: c } = useSampleClient(id)
   const { data: threads } = useSampleThreads()
-  const { sendMessage } = useSampleActions()
   const { data: act } = useSampleActivity()
   const { data: leads } = useSampleLeads()
   const navigate = useNavigate()
-  const answer = useAnswer()
+  const { answer, busy } = useAnswer()
   const note = useNote()
-  const [msg, setMsg] = useState('')
   const [appLink, setAppLink] = useState(false)
   const name = fullName(c)
   const st = clientStatusOf(c, today, settings)
@@ -184,7 +161,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
   const due = st === 'needs_attention' ? dueCheck(c, today, settings) : null
   const next = st === 'protected' ? nextCheck(c, today, settings) : null
   const thread = threads.find(t => t.client_id === c.id)
-  const send = () => { if (thread) sendMessage(thread.id, msg.trim()); setMsg(''); note('Message sent to the team') }
+  const box = useTeamMessage(c, thread)
   // P911: premium is optional; it shows only when it was entered.
   // P1126: only what we actually know; a field nobody entered isn't shown at all.
   const facts = [['Name', name], ['Phone', c.client_phone], ['City', c.city], ['State', c.state], ['Carrier', c.carrier_name],
@@ -219,9 +196,9 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
           <header><h3><CalendarCheck size={16} aria-hidden="true" />Still on the books?</h3></header>
           <p className="tp-mid">{c.client_first_name}{'’'}s policy drafted on {shortDate(due.draft)}. Is it still on the books?</p>
           <div className="tp-row tp-wrap">
-            <button type="button" className="tp-primary sm fx-accent" onClick={() => answer([c], due.draft)}>Yes, still on the books</button>
-            <button type="button" className="tp-btn ov-ghost" onClick={() => answer([c], due.draft, [c.id])}>No</button>
-            <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>
+            <button type="button" className="tp-primary sm fx-accent" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c] }])}>Yes, still on the books</button>
+            <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c], fellOff: [c.id] }])}>No</button>
+            {onLapsed && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}
           </div>
         </section>
       )}
@@ -245,8 +222,10 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
         {thread?.messages?.length
           ? <ol className="tp-tl fx-tl ck-tl">{thread.messages.map(m => <li key={m.id} className="done"><i /><div><b>{m.from === 'me' ? 'You' : 'Our team'}</b><span>{m.text}</span><small>{m.at}</small></div></li>)}</ol>
           : <p className="tp-sub">No messages yet.</p>}
-        <textarea className="tp-input fx-ta" aria-label="Message the team" placeholder="Write a message" value={msg} onChange={e => setMsg(e.target.value)} />
-        {msg.trim() && <button type="button" className="tp-primary sm fx-accent fx-self" onClick={send}>Send</button>}
+        {noTeam(c) ? <p className="tp-sub" data-no-team>{noTeamLine(c)}</p> : <>
+          <textarea className="tp-input fx-ta" aria-label="Message the team" placeholder="Write a message" value={box.text} onChange={e => box.setText(e.target.value)} />
+          {box.text.trim() && <button type="button" className="tp-primary sm fx-accent fx-self" disabled={box.busy} onClick={box.submit}>{box.busy ? 'Sending' : 'Send'}</button>}
+        </>}
       </Block>
       <Drawer open={appLink} onClose={() => setAppLink(false)} title="Send app link" sub={`${c.client_first_name}’s own page: their policy, and changes that go straight to our team`}
         footer={<button type="button" className="tp-primary fx-accent" onClick={copyLink}><Copy size={14} aria-hidden="true" />Copy link</button>}>
@@ -263,11 +242,10 @@ export default function Clients() {
   const { serve } = useProducts()
   const navigate = useNavigate()
   const { data: clients } = useSampleClients()
-  const { markLapsed } = useSampleActions()
+  const { lapse, busy: lapseBusy } = useLapse()
   const source = useDataSource()
   const settings = useCheckSettings()
   const today = todayFor(source)
-  const note = useNote()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(params.get('add') === '1')
@@ -285,13 +263,8 @@ export default function Clients() {
   const keep = extra => ({ ...(showClosed ? { closed: '1' } : {}), ...extra })
   const setStage = k => setParams(keep(k === 'all' ? {} : { stage: k }), { replace: true })
   const setClosed = on => setParams(on ? { closed: '1', stage: 'closed' } : {}, { replace: true })
-  const lapse = () => {
-    const c = lapsing
-    markLapsed?.(c.id, today)
-    agentOpensSaveCall({ who: fullName(c), why: 'lapsed', state: c.state, city: c.city })
-    note(`${fullName(c)} marked lapsed. Our team is calling to get it back on`)
-    setLapsing(null)
-  }
+  // P1273: the question closes once it's marked; when it didn't save it stays up, with why in the note.
+  const lapseIt = async () => { if (await lapse(lapsing, today)) setLapsing(null) }
   const showLists = lists.length > 0 && (stage === 'all' || stage === 'needs_attention') && !q.trim()
   return (
     <div className="tp-page fx-page">
@@ -305,7 +278,7 @@ export default function Clients() {
       </div>
 
       {!q.trim() && stage === 'all' && <><MySaving /><MyOld /></>}
-      {showLists && <div className="ck-lists is-one" aria-label="Monthly check"><CheckBox key={merged.drafts.join()} m={merged} /></div>}
+      {showLists && <div className="ck-lists is-one" aria-label="Monthly check"><CheckBox m={merged} /></div>}
 
       <div className="fx-cgrid ck-grid" aria-label="Clients">
         {rows.map((c, i) => <ClientCard key={c.id} c={c} i={i} today={today} settings={settings} onLapsed={serve ? setLapsing : null} />)}
@@ -315,7 +288,7 @@ export default function Clients() {
 
       <AddClients open={adding} onClose={() => setAdding(false)} />
       <Drawer open={!!lapsing} center onClose={() => setLapsing(null)} title="Mark lapsed?" sub={lapsing ? fullName(lapsing) : ''}
-        footer={<button type="button" className="tp-primary fx-accent" onClick={lapse}>Yes, it lapsed</button>}>
+        footer={<button type="button" className="tp-primary fx-accent" disabled={lapseBusy} onClick={lapseIt}>Yes, it lapsed</button>}>
         <p className="tp-mid">It moves to Working and our team calls {lapsing?.client_first_name} to get it back on. Nothing else for you to do.</p>
       </Drawer>
       {id && (source === 'sample' || clients.some(c => c.id === id)) && <ClientDrawer id={id} today={today} settings={settings} onLapsed={serve ? setLapsing : null} onClose={() => navigate(paths.clients(stage === 'all' ? undefined : stage))} />}

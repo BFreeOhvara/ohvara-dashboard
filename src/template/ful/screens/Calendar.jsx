@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Phone, MessageSquare, CalendarClock, CircleCheck, PhoneMissed, Forward, Users, ChevronRight } from 'lucide-react'
 import { useFulCalls, useFulActions, useFulSchedule, useVaBooking, useFulClock, useFulSource, minutesOf, bookedText } from '../data'
-import { Chip, Drawer, Empty, Field, useNote } from '../../kit'
+import { Chip, Drawer, Empty, Field } from '../../kit'
+import { useSaved } from '../../useSendBox'
 import { DayBox, WeekList } from '../../DayBox'
 import { CalBar } from '../../CalBar'
 import { SlotPick } from '../../SlotPick'
@@ -61,7 +62,7 @@ export function CallDrawer({ id, onClose, ...rest }) {
 }
 function CallCard({ k, onClose, inline = false, center = false }) {
   const { markCall, moveCall, showLive } = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const [panel, setPanel] = useState(null)
   const notes = k.notes
   const [endNote, setEndNote] = useState('')
@@ -91,7 +92,7 @@ function CallCard({ k, onClose, inline = false, center = false }) {
       actions={open ? <>
         <StartCall iso={k.iso} done={!open} blocked={!gate.open} why="Waits for the new policy to be issued" onStart={() => showLive(k.id)} />
         <button type="button" className="tp-btn ov-ghost" disabled={!gate.open} onClick={() => setPanel('cancelled')}><CircleCheck size={15} />Cancelled</button>
-        <button type="button" className="tp-btn ov-ghost" onClick={() => { markCall(k.id, 'no_answer', { notes: notes || 'No answer.' }); note(`No answer logged for ${first}`) }}><PhoneMissed size={15} />No answer</button>
+        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => saved(() => markCall(k.id, 'no_answer', { notes: notes || 'No answer.' }), `No answer logged for ${first}`)}><PhoneMissed size={15} />No answer</button>
         <span className="tp-grow" />
         <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('move')}><CalendarClock size={15} />Move</button>
         <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('pass')}><Forward size={15} />Pass on</button>
@@ -112,21 +113,19 @@ function CallCard({ k, onClose, inline = false, center = false }) {
         gate={open && !gate.open ? <ol className="fs-steps cp-gatebox"><GateStep who={k.name} /></ol> : null} />
 
       <Drawer open={panel === 'cancelled'} center onClose={() => setPanel(null)} title="Old policy cancelled" sub={`${k.name} · ${k.old_carrier}`}
-        footer={<button type="button" className="tp-primary fx-accent" onClick={() => { markCall(k.id, 'cancelled', { notes: [notes, endNote.trim()].filter(Boolean).join('\n') }); note(`Old policy cancelled for ${first}`); setPanel(null) }}><CircleCheck size={16} />Save</button>}>
+        footer={<button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => saved(() => markCall(k.id, 'cancelled', { notes: [notes, endNote.trim()].filter(Boolean).join('\n') }), `Old policy cancelled for ${first}`, () => setPanel(null))}><CircleCheck size={16} />Save</button>}>
         <Field label="Note" hint={`Optional. ${k.agent.split(' ')[0]} sees it`}><textarea className="tp-input fx-ta" rows={3} value={endNote} placeholder="Anything worth knowing about the call" onChange={e => setEndNote(e.target.value)} /></Field>
       </Drawer>
       <Drawer open={panel === 'move'} center onClose={() => setPanel(null)} title="Move this call" sub={`${k.name} · the client's time`}
-        footer={<button type="button" className="tp-primary fx-accent" disabled={!mPick} onClick={() => {
+        footer={<button type="button" className="tp-primary fx-accent" disabled={!mPick || busy} onClick={() => {
           const mine = mPick.va.id === book.me
-          moveCall(k.id, mPick.iso, mPick.va.id)
-          note(`Moved to ${dayName(mDay)}, ${dateText(mDay)}, ${mTime} ${zoneAbbr(zone.tz, mPick.iso)}, their time. ${first} gets a text with the new time${mine ? '' : `. ${mPick.va.name} has it now`}`)
-          setPanel(null)
+          saved(() => moveCall(k.id, mPick.iso, mPick.va.id), `Moved to ${dayName(mDay)}, ${dateText(mDay)}, ${mTime} ${zoneAbbr(zone.tz, mPick.iso)}, their time. ${first} gets a text with the new time${mine ? '' : `. ${mPick.va.name} has it now`}`, () => setPanel(null))
         }}><CalendarClock size={16} />Move it</button>}>
         <SlotPick days={BOOK_DAYS} day={mDay} onDay={setMDay} slots={slots} value={mTime} onPick={setMTime} zone={zone} place={`${k.client.city}, ${k.client.state}`}
           viewerTz={book.viewerTz} mine={book.me} notBefore={NOW_ISO} showVa label="New time" hint={hoursLine(k.old_carrier)} />
       </Drawer>
       <Drawer open={panel === 'pass'} center onClose={() => setPanel(null)} title="Pass this call on?" sub={k.name}
-        footer={<><button type="button" className="tp-primary fx-accent" disabled={!taker} onClick={() => { markCall(k.id, 'passed', { passed_to: taker.id }); note(`Passed on to ${taker.name}`); setPanel(null) }}><Forward size={16} />Pass it on</button><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel(null)}>Keep it</button></>}>
+        footer={<><button type="button" className="tp-primary fx-accent" disabled={!taker || busy} onClick={() => saved(() => markCall(k.id, 'passed', { passed_to: taker.id }), `Passed on to ${taker.name}`, () => setPanel(null))}><Forward size={16} />Pass it on</button><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel(null)}>Keep it</button></>}>
         {taker
           ? <p className="tp-mid">{taker.name} takes it: on shift and free at {k.when}. Use this when you can't make the time.</p>
           : <p className="tp-mid">Nobody else on shift is free at {k.when}: each has a call within 30 minutes. Move it to another time instead.</p>}
