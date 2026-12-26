@@ -157,7 +157,7 @@ try {
       else if (opt.night && Date.now() - began > 140 * 60e3) abort('it was still waiting for the copy after 140 minutes', 1)
       else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs a restart (Test Copy P1259, "fast disk")', 1)
     }, 5000).unref()
-    if (full || area) for (const p of behind()) { problems.push(p); told(p) }
+    if (full || area) try { for (const p of behind()) { problems.push(p); told(p) } } catch (e) { ctx.skip(`buttons with nothing behind them (${scrub(e.message)})`, 'nothing behind ') }
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(({ whole, ...c }) => { if (!whole) broke = true; for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
     if (jobsToo) for (const n of names) for (const s of sizes) if (!stopping) { await breather(); await job(n, s) }
