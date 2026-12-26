@@ -15,8 +15,8 @@ const doneOf = (items, by) => Object.fromEntries(items.flatMap(i => [i.key, i.tk
 const starting = by => doneOf(PATH.filter(i => i.stage === 'start'), by)
 const setPerson = (ctx, who, x) => read(ctx.db.from('team_people').update({ confirmed_at: ago(1), confirmed_by: 'Robot', ...x }).eq('id', who.person).like('name', 'Robot %').select('id').single(), 'recruit')
 const setPortal = (ctx, who, x) => read(ctx.db.from('team_path').update(x).eq('person_id', who.person).like('email', 'robot.%').select('person_id').single(), 'their portal')
-const personNow = (ctx, who) => read(ctx.db.from('team_people').select('step, dates, blocker, agent_id').eq('id', who.person).single(), 'recruit')
-const portalNow = (ctx, who) => read(ctx.db.from('team_path').select('user_id, email, opened_at, course, info, agreed_at').eq('person_id', who.person).maybeSingle(), 'their portal')
+const personNow = (ctx, who) => read(ctx.db.from('team_people').select('step, dates, done, blocker, agent_id').eq('id', who.person).single(), 'recruit')
+const portalNow = (ctx, who) => read(ctx.db.from('team_path').select('user_id, email, opened_at, course, info, done, agreed_at').eq('person_id', who.person).maybeSingle(), 'their portal')
 
 // ── the leader's side ── Team, then Agents, then the person
 const rowOf = who => `[data-person="${who.person}"]`
@@ -170,7 +170,7 @@ const emailtap = { area: 'recruits', does: 'answers "Did you book your test?" fr
   await read(ctx.db.from('recruit_checkins').insert({ person_id: who.person, on_day: dayOf(inDays(-1)), said: 'finished', at: ago(1) }), 'check-in')   // somebody who went quiet isn't asked
   await askByMail(ctx, who)
   const mail = (await readMail(who.email))[0]; must(mail, 'no email asked them about their test'); must(mail.subject === 'Did you book your test?', `the email asks "${mail.subject}" and not "Did you book your test?"`)
-  const booked = () => kept('the test day they picked', () => personNow(ctx, who), p => p.step === 'exam' && p.dates.exam_at === `${day}T10:00`)
+  const booked = () => kept('the test day they picked', () => personNow(ctx, who), p => p.step === 'studying' && p.dates.exam_at === `${day}T10:00`)   // P1276: the course isn't done, so they stay in it
   const did = await byLink(ctx, 'emailtap', linkIn(mail, 'booked'), { wide }, async page => {
     const form = `${today} [data-one="ask"] .ow-form`
     const save = async () => {
@@ -185,7 +185,7 @@ const emailtap = { area: 'recruits', does: 'answers "Did you book your test?" fr
       await getIn(page, 'back', '[data-open-mine]'); await shows(page, form, 'it never asked which day')
       // On purpose (PathLink.jsx, tapped): the tap is tried as an answer first, the server says a day is missing, and the page asks for it. Nobody sees that no.
       page.problems.splice(0, page.problems.length, ...page.problems.filter(p => p.saw !== 'POST rpc/recruit_save answered 400'))
-      must((await personNow(ctx, who)).step === 'studying', 'it saved something before they picked a day')
+      must(!(await personNow(ctx, who)).dates.exam_at, 'it saved something before they picked a day')
     })
     await step(page, 'picked their test day and tapped Save', save)
     await step(page, 'tapped Undo on their test day', async () => {
@@ -217,6 +217,70 @@ const emailtap = { area: 'recruits', does: 'answers "Did you book your test?" fr
       const b = page.locator('[data-own-send]'); must(/^Send Robot’s portal$/.test((await b.innerText()).trim()) && await b.isEnabled(), 'there is no button to send their portal')
     })
   })
+} }
+
+// P1276: where the state lets them, the test is booked on day one, for right after week 2, and the course goes on.
+const dayone = { area: 'recruits', does: 'books the state test on day one, stays in the course, and the leader sees both', async run(ctx, wide) {
+  const lead = await boss(ctx), who = await ctx.fresh('recruit', { as: as('dayone', wide) }), day = dayOf(inDays(16))
+  await setPerson(ctx, who, { handler: lead.id, done: starting(lead), dates: { course_start: dayOf(new Date()) } })
+  await setPortal(ctx, who, { info: { state: 'Texas' }, sent_at: ago(1), opened_at: ago(1), hello_at: ago(1) })
+  const did = await use(ctx, 'dayone', who, { wide, allow: [{ rpc: ['recruit_save'] }], path: '/recruit' }, async page => {
+    await step(page, 'looked at Today on the first day', async () => {
+      await words(page, /Due today: chapter 1\b/, 'nothing says chapter 1 is due today')
+      await shows(page, `${today} [data-meanwhile="exam_booked"]`, 'it doesn\'t say they can book their test already')
+    })
+    await step(page, 'booked their test on the first day', async () => {
+      await page.locator('[data-meanwhile="exam_booked"] button').click(); await page.locator('[data-step="exam_booked"] [data-step-done]').click()
+      await pick(page, page.locator('button[aria-label^="Day:"]'), dayDate(day)); await pick(page, page.locator('button[aria-label^="Time:"]'), '10:00 AM')
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await kept('the test day they booked, with the course still open', () => personNow(ctx, who), p => p.step === 'studying' && p.dates.exam_at === `${day}T10:00`)
+    })
+    await step(page, 'went back to Today after booking', async () => {
+      await tab(page, 'today'); await words(page, /Due today: chapter 1\b/, 'chapter 1 isn\'t due any more, only because they booked their test')
+      must(!await page.locator('[data-meanwhile="exam_booked"]').count(), 'it still says they can book their test')
+    })
+  })
+  if (did) await use(ctx, 'dayone', lead, { wide, path: LIST }, page => step(page, 'looked at a recruit who booked on the first day', async () => {
+    await openPerson(page, who); const it = page.locator('[data-tracker-person]')
+    await until(page, 'it doesn\'t say they are in the course', async () => /Step 2 of 7 · The course/.test(await it.innerText()), 12e3)
+    must((await it.innerText()).includes(dayDate(day)), 'the test date isn\'t on their page')
+  }))
+} }
+
+// P1276: the end of the road, in Eterna's order. Orientation waits for the leader's form, and the leader clears them after everything else.
+const laststeps = { area: 'recruits', does: 'as a leader, sends Eterna the form; the recruit signs up for orientation and sign off; the leader clears them, and only then can they be an agent', async run(ctx, wide) {
+  const lead = await boss(ctx), who = await ctx.fresh('recruit', { as: as('finisher', wide) }), end = dayOf(new Date()), OPEN = ['upline', 'orientation', 'sign_off', 'cleared']
+  await setPerson(ctx, who, { handler: lead.id, step: 'signoff', npn: `2002${String(Date.now()).slice(-6)}`, states: ['OK', 'TX'], training: ['a', 'b', 'c', 'd', 'e', 'f'], done: { ...doneOf(PATH.filter(i => !OPEN.includes(i.key)), lead), ...doneOf(RECORDINGS.map(([k]) => ({ key: `rec_${k}` })), lead) }, dates: { exam_result: 'passed', course_start: dayOf(inDays(-30)) } })
+  await setPortal(ctx, who, { sent_at: ago(30), opened_at: ago(30), hello_at: ago(30), course: { at: now(), final: 'passed', list: Array.from({ length: CHAPTERS }, (_, i) => ({ n: i + 1, end })) } })
+  const need = k => `[data-need="${k}"]`, change = [{ rpc: ['team_tracker_change'] }], mine = [{ rpc: ['recruit_save'] }]
+  const has = (what, k, on = true) => kept(what, async () => ({ ...(await personNow(ctx, who)).done, ...(await portalNow(ctx, who)).done }), d => !!d[k] === on)
+  const notYet = async page => must(!await page.locator('[data-make]').count(), 'they can be made an agent with a step still open')
+  // one step with a date: opens the question, takes the first day it offers, saves it
+  const sign = async (page, k, label) => {
+    await shows(page, `${today} [data-one="${k}"]`, 'Today asks for something else'); await page.locator(`${today} [data-step-done="${k}"]`).click()
+    await pick(page, page.locator(`button[aria-label^="${label}:"]`)); await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await has('that they signed up', k)
+  }
+  const waited = await use(ctx, 'laststeps', who, { wide, path: '/recruit' }, page => step(page, 'looked for orientation before their leader sent the form', async () => {
+    await shows(page, `${today} [data-one="leader"]`, 'Today doesn\'t say it\'s their leader\'s turn')
+    await go(page, '/recruit/steps/train'); const it = page.locator('[data-step="orientation"]'); await it.waitFor()
+    must(/Your leader sends one form first/.test(await it.innerText()), 'orientation doesn\'t say what it waits for'); must(!await it.locator('[data-step-done]').count(), 'they can sign up before the form is in')
+  }))
+  const sent = waited && await use(ctx, 'laststeps', lead, { wide, allow: change, path: LIST }, page => step(page, 'marked the form to Eterna as sent, took it back and marked it again', async () => {
+    await openPerson(page, who); await shows(page, need('upline'), 'the form isn\'t on the leader\'s list'); await notYet(page)
+    must(!await page.locator(need('cleared')).count(), 'it already asks the leader to clear them')
+    const done = async () => { await page.locator(`${need('upline')} button.fx-pillbtn`).click(); await gone(page, need('upline'), 'it stayed on the list'); await has('that the form was sent', 'upline') }
+    await done(); await page.locator('[data-undo-mine]').click(); await shows(page, need('upline'), 'Undo didn\'t put it back'); await has('that it was taken back', 'upline', false); await done()
+  }))
+  const signed = sent && await use(ctx, 'laststeps', who, { wide, allow: mine, path: '/recruit' }, async page => {
+    await step(page, 'signed up for orientation', () => sign(page, 'orientation', 'It starts'))
+    await step(page, 'signed up for their sign off', () => sign(page, 'sign_off', 'Session'))
+    await step(page, 'looked at Today with every step of their own done', () => shows(page, `${today} [data-one="leader"]`, 'Today doesn\'t say it\'s their leader\'s turn'))
+  })
+  if (signed) await use(ctx, 'laststeps', lead, { wide, allow: change, path: LIST }, page => step(page, 'cleared a recruit for calls', async () => {
+    await openPerson(page, who); await shows(page, need('cleared'), 'it doesn\'t ask the leader to clear them'); await notYet(page)
+    await page.locator(`${need('cleared')} button.fx-pillbtn`).click(); await shows(page, '[data-make]', 'there is no Make an agent button once everything is done'); await has('that they were cleared', 'cleared')
+  }))
 } }
 
 const makeagent = { area: 'recruits', does: 'makes a finished recruit an agent for $0; the email signs them in, they pick a password and land in the agent portal', async run(ctx, wide) {
@@ -293,4 +357,4 @@ const leaderfile = { area: 'recruits', does: 'as a leader, adds a file for a rec
   })
 } }
 
-export const jobs = { send, marcus, emailtap, makeagent, leaderfile }
+export const jobs = { send, marcus, emailtap, dayone, laststeps, makeagent, leaderfile }
