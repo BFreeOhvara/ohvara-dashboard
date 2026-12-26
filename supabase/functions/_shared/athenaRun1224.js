@@ -125,7 +125,7 @@ export async function converse({ desk, system, context, text, call, model = MODE
   let usage = NO_USAGE; let words = ''; let calls = 0; let failed = null; const used = []
   for (let n = 0; n < rounds; n++) {
     let r
-    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools: toolsOf(desk).map(t => ({ ...t, strict: true })), messages }) } catch (e) { failed = e; words = TROUBLE; break }
+    try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools: toolsOf(desk).map(t => (t.name === 'retention' ? t : { ...t, strict: true })), messages }) } catch (e) { failed = e; words = TROUBLE; break }
     calls++; usage = addUsage(usage, r.usage)
     const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'))
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
