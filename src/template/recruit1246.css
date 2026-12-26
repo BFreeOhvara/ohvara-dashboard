@@ -177,3 +177,8 @@
 .r46-acct { flex-wrap: wrap; } .r46-acct .r46-text { min-height: 44px; }
 .is-phone .r46-car, .r46-sheet .r46-car { grid-template-columns: minmax(0, 1fr); } .r46-sheet .r46-pills button { flex: 1; min-height: 50px; padding: 0 10px; min-width: 0; }
 .r46-undo { grid-column: 1 / -1; }
+
+/* ── P1276: where a price comes from, and the leader’s own steps with their forms ── */
+.r46-src { flex-basis: 100%; display: inline-flex; align-items: center; width: fit-content; min-height: 44px; font-size: 13.5px; font-weight: 600; color: var(--ov-mid); text-decoration: underline; text-underline-offset: 3px; }
+.l46-card .l46-mine { display: block; border-radius: 14px; } .l46-card .l46-mine li { gap: 8px 10px; } .l46-card .l46-mine li small { margin-left: 0; white-space: normal; } .l46-mine a { min-height: 44px; }
+.l46-form { flex-basis: 100%; min-width: 0; } .l46-card .l46-form ul { display: block; } .l46-card .l46-form li { padding: 0; } .l46-card .l46-form b { font-size: 15px; }

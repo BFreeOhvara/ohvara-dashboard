@@ -2,7 +2,7 @@
 // told, and how the words heard so far become "the leader's message" the P1224 rules check. No network here (that is
 // supabase/functions/team-ai/calls.js), so every line is tested with fakes and nothing costs money.
 import { withCfg, localParts, addDays, clock, firstOf, fullOf, stillOpen, applyAll, diffWords, answerOf } from './athena1224.js'
-import { dayDate } from './tracker1223.js'
+import { dayDate, examDay } from './tracker1223.js'
 import { mentions } from './athenaWho1224.js'
 import { calendar } from './athenaRun1224.js'
 import { TOOLS } from './athenaTools1224.js'
@@ -29,10 +29,10 @@ export function callAsks(asks, people, rules, cfg, now, tz) {
 const num = n => ['no', 'one', 'two', 'three', 'four', 'five'][n] || String(n)
 export function openers({ first, name, asks, people, now, tz, kind }) {
   const L = localParts(now, tz); const n = asks.length
-  const exam = people.find(p => !p.out && p.step === 'exam' && String(p.dates?.exam_at || '').startsWith(L.day) && clock(p.dates.exam_at) && p.dates.exam_at.slice(11, 13) > String(L.hour).padStart(2, '0'))
+  const exam = people.find(p => { const at = p.out ? null : examDay(p); return at && at.startsWith(L.day) && clock(at) && at.slice(11, 13) > String(L.hour).padStart(2, '0') })
   return [
     kind === 'callback' && { key: 'back', text: `Hey ${first}, it’s ${name}, calling back like you asked.` },
-    exam && { key: `big:${L.day}`, text: `Hey ${first}, it’s ${name}. Big day, ${fullOf(exam)} tests at ${clock(exam.dates.exam_at).replace(/ [AP]M/, '')}.` },
+    exam && { key: `big:${L.day}`, text: `Hey ${first}, it’s ${name}. Big day, ${fullOf(exam)} tests at ${clock(examDay(exam)).replace(/ [AP]M/, '')}.` },
     L.hour < 11 && { key: 'morning', text: `Morning ${first}, it’s ${name}.` },
     n === 1 && { key: 'just1', text: `Hey ${first}, it’s ${name}. Just one thing.` },
     n > 1 && n < 4 && { key: 'few', text: `Hey ${first}, it’s ${name}. ${num(n)[0].toUpperCase()}${num(n).slice(1)} quick things.` },

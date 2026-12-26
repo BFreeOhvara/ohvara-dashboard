@@ -76,7 +76,7 @@ export function Rules({ open, rules, rows, admin, real, paths, own, busy, onClos
         <section className="t23-sec"><h3>“Partial” counts as done</h3>{picks('partial_counts', CARRIERS, 'Partial counts as done')}</section>
         <section className="t23-sec"><h3>Lead states ({v.states.length})</h3>{picks('states', PICK_STATES, 'Lead states')}
           <div className="t23-rule"><span className="tp-grow"><b>States to start</b>{paths && <small>Shown on their page too</small>}</span>{n('states_now', 'States to start')}</div>
-          <div className="t23-rule"><span className="tp-grow"><b>States within 30 days</b></span>{n('states_later', 'States within 30 days')}</div></section>
+          <div className="t23-rule"><span className="tp-grow"><b>States within 30 days</b>{paths && <small>Shown on their page too</small>}</span>{n('states_later', 'States within 30 days')}</div></section>
         {admin && <section className="t23-sec"><h3>Discord</h3>
           <div className="t23-rule"><span className="tp-grow"><b>One daily line in leaders-chat</b><small>{line ? `“${line}” with a link here` : 'Nothing to say today, so nothing would post'}. Agents never get a message.</small></span>
             <Switch on={v.discord_daily} onChange={x => set({ discord_daily: x })} label="One daily line in leaders-chat" /></div></section>}

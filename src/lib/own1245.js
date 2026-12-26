@@ -2,7 +2,8 @@
 // The rule: nobody is asked something a system, a file or the person themselves can tell us. Order: automatic (site, deal bot,
 // Eterna, XCEL), then the person's own tap or file, then a leader, only by choice.
 // Pure: no React, no network, no AI. supabase/functions/_shared/own1245.js is a copy (npm run sync:athena; a test checks it).
-import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, failedExam, shortDate, stepIndex, withRules } from './tracker1223.js'
+import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, examDay, failedExam, isItemDone, shortDate, statesOf, stepIndex, withRules } from './tracker1223.js'
+import { withPaths } from './path1234.js'
 import { addDays, clock, firstOf, inZone, localParts, quietNow, withCfg, withPrefs } from './athena1224.js'
 import { named } from './athenaWho1224.js'
 import { NOTE, BELL_LINK, countdowns, newsText } from './trackerNotes1233.js'
@@ -58,48 +59,65 @@ const say = (id, label, changes, x = {}) => ({ id, label, changes, tone: 'good',
 const pick = (id, label, date, x = {}) => ({ id, label, date, tone: 'good', ...x })
 const stuck = { id: 'stuck', label: 'Something’s in the way', words: 'What’s in the way?', tone: 'wait' }
 const isDone = (p, k) => !!p.done?.[k]
-// The steps a licensed person does themselves, in order. key = what is saved as done.
+// The steps a licensed person does themselves. The same order as the leader's list and the recruit's portal (CHECKLIST), and
+// each from the same step on: src/p1276.test.js fails when they disagree. key = what is saved as done. when = not before that.
+const ACADEMY = { link: 'https://academy.eternaops.com', linkWord: 'the Academy' }
 export const LICENSED = [
-  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => carriersMet(p, r) },
-  { key: 'states', from: 'contracting', text: 'Get your states', ask: 'Did you buy your states?', does: 'More states means more people you can help.', yes: 'I bought them', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing', met: (p, r) => (p.states || []).filter(s => r.states.includes(s)).length >= r.states_now },
-  { key: 'state_proof', from: 'contracting', text: 'Send your state receipt', ask: 'Did you send your state receipt?', does: 'Add the NIPR receipt here, and send it on Eterna’s form.', yes: 'I sent it', file: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'Eterna form' },
-  { key: 'academy_exam', from: 'academy', text: 'Finish Eterna Academy', ask: 'Did you pass the Academy exam?', does: 'Do the lessons, then pass the exam with 80% or better.', yes: 'I passed', file: 'Academy certificate', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
-  { key: 'expectations', from: 'academy', text: 'Sign the expectations', ask: 'Did you sign the expectations?', does: 'What we expect, and what you can expect from us.', yes: 'I signed it', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
-  { key: 'crm', from: 'signoff', text: 'Get Dialpad', ask: 'Do you have Dialpad?', does: 'Your phone line. Ask for it in the Eterna portal.', yes: 'I have it', link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
-  { key: 'orientation', from: 'signoff', text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: 'It’s live, with Eterna. Sign up by Monday at 9 AM ET.', date: 'orientation', link: 'https://signoff.eternaops.com/orientation', linkWord: 'Sign up', at: 'orientation_at' },
+  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => carriersMet(p, r) },
+  { key: 'expectations', from: 'academy', text: 'Sign the expectations', ask: 'Did you sign the expectations?', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', yes: 'I signed it', ...ACADEMY },
+  { key: 'carrier_proof', from: 'academy', text: 'Show proof of your carrier contracts', ask: 'Did you upload proof of your carrier contracts?', does: 'Upload it in the Academy. It asks for this before the exam.', yes: 'I sent it', ...ACADEMY },
+  { key: 'academy_exam', from: 'academy', text: 'Pass the Academy exam', ask: 'Did you pass the Academy exam?', does: 'It comes after every lesson. You need 80% or better.', yes: 'I passed', file: 'Academy certificate', ...ACADEMY },
+  { key: 'crm', from: 'signoff', text: 'Get Dialpad', ask: 'Do you have Dialpad?', does: 'Your phone line. Ask for it with your Eterna sign-in.', yes: 'I have it', link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
+  { key: 'orientation', from: 'signoff', when: p => !!isItemDone(p, 'upline'), text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', date: 'orientation', link: 'https://signoff.eternaops.com/orientation', linkWord: 'the sign-up form' },
+  { key: 'states', from: 'signoff', text: 'Get your states', ask: 'Did you buy your states?', does: r => `${r.states_now} to start, ${r.states_later} within 30 days. More states means more people you can help.`, yes: 'I bought them', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing', met: (p, r) => statesOf(p, r).done },
+  { key: 'state_proof', from: 'signoff', text: 'Send your state receipt', ask: 'Did you send your state receipt?', does: 'Add the NIPR receipt here, and send it on the form.', yes: 'I sent it', file: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form' },
   { key: 'mocks', from: 'signoff', text: 'Pass your 8 practice calls', ask: 'Did you pass all 8 practice calls?', does: 'Practice until it feels easy.', yes: 'All 8' },
 ]
-// The one thing next for somebody licensed, or null: done, or it's the leader's or Eterna's turn.
+// The one thing next for somebody licensed, or null: done, or it's the leader's or Eterna's turn. What belongs to a step they
+// already left counts as done, like on the leader's list.
+const left = (p, i) => i.key !== 'contracts' && stepIndex(i.from) < stepIndex(p.step)
 export function nextStepOf(p, rules) {
   const r = withRules(rules); const at = stepIndex(p.step)
   if (p.out || p.leader || p.step === 'selling' || at < stepIndex('contracting')) return null
-  return LICENSED.find(i => stepIndex(i.from) <= at && !isDone(p, i.key) && !(i.at && p.dates?.[i.at]) && !i.met?.(p, r)) || null
+  const i = LICENSED.find(x => stepIndex(x.from) <= at && !left(p, x) && !isItemDone(p, x.key) && !x.met?.(p, r) && (!x.when || x.when(p)))
+  return i ? { ...i, does: typeof i.does === 'function' ? i.does(r) : i.does } : null
+}
+// ── One reminder about states (P1276): 10 to start, 15 within 30 days ──
+// Two weeks after they said they have the first ten. Asked once, never nudged, and no answer never counts as gone quiet.
+export const REMIND = 'more_states'
+const statesAsk = (p, r, since, on) => {
+  const s = statesOf(p, r); const at = p.done?.states?.at || p.done?.state_proof?.at
+  return !p.out && !p.leader && s.done && s.have < s.later && !isDone(p, 'states_more') && at && since(on(at)) >= 14
+    ? { key: REMIND, kind: REMIND, text: `${s.now} states to start, ${s.later} within 30 days. Do you have ${s.later} yet?`, short: `getting to ${s.later} states`, urgent: 10, once: true, facts: { done: ['states_more'] },
+        answers: [say('yes', `I have ${s.later}`, [{ done: 'states_more' }]), { id: 'not_yet', label: 'Not yet', changes: [] }] } : null
 }
 const stepAsk = i => [i.date ? pick('yes', 'Pick the day', i.date, { ahead: true }) : say('yes', i.yes, [{ done: i.key }]), later('Not yet', 3), stuck]
 
 export const ownAsks = (p, rules, cfg, now = new Date(), tz = undefined) => inZone(tz, () => asksIn(p, rules, cfg, now, tz))
 function asksIn(p, rules, cfg, now, tz) {
-  if (p.out || p.leader || ['applied', 'call', 'selling'].includes(p.step)) return []
+  if (p.out || p.leader || ['applied', 'call'].includes(p.step)) return []
   const r = withRules(rules); const c = withCfg(cfg); const L = localParts(now, tz); const d = p.dates || {}; const out = []
   const since = v => (v ? gap(String(v).slice(0, 10), L.day) : null)
   const on = v => (v ? localParts(new Date(v), tz).day : null)
+  const remind = [statesAsk(p, r, since, on)].filter(Boolean)
+  if (p.step === 'selling') return remind
   const add = (urgent, key, text, short, facts, answers) => out.push({ key, kind: key.split(':')[0], text, short, urgent, facts: { step: p.step, ...facts }, answers })
   const booked = (label = 'Pick the day') => pick('booked', label, 'exam_booked', { time: true, ahead: true })
 
   if (p.step === 'studying' && failedExam(p)) {
     if (!d.retake_at) add(3, `retake:${d.exam_result_at}`, 'When is your new test?', 'your new test day', { dates: { retake_at: null } }, [booked(), later('Not booked yet', 2), stuck])
   } else if (p.step === 'studying') {
-    const n = since(d.course_start); const free = { dates: { exam_at: null } }
+    const n = since(d.course_start); const free = { dates: { exam_at: null } }; const set = !!examDay(p) // booked already, and still studying: nobody asks about booking
     if (n == null) add(9, 'nostart', 'Did you start the course?', 'starting the course', { dates: { course_start: null } }, [say('yes', 'I started', [{ done: 'course_start' }]), later('Not yet', 2), stuck])
-    else if (p.blocker?.note && n >= r.exam_off) {
+    else if (!set && p.blocker?.note && n >= r.exam_off) {
       const age = since(on(p.blocker.at) || d.course_start)
       if (age >= c.blocker_every) add(4, `blocker:${Math.floor(age / c.blocker_every)}:${String(p.blocker.at).slice(0, 10)}`, `Is this still in the way: ${p.blocker.note}?`, 'what’s in the way', { ...free, blocker: p.blocker.note }, [say('clear', 'All clear', [{ blocker: null }]), later('It still is', c.blocker_every, 'still'), booked('I booked my test')])
-    } else if (n >= r.exam_off) add(1, `cutoff:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 1), stuck])
-    else if (n >= c.warn_day) add(4, `warn:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 2), stuck])
-    else if (n >= c.week_day) add(7, `week:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 3), stuck])
+    } else if (!set && n >= r.exam_off) add(1, `cutoff:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 1), stuck])
+    else if (!set && n >= c.warn_day) add(4, `warn:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 2), stuck])
+    else if (!set && n >= c.week_day) add(7, `week:${d.course_start}`, 'Did you book your test?', 'booking the test', free, [booked(), later('Not yet', 3), stuck])
     else if (n >= c.start_day && !isDone(p, 'course_start') && p.course_pct == null && !p.course?.list?.length) add(8, `start:${d.course_start}`, 'Did you start the course?', 'starting the course', { done: ['course_start'] }, [say('yes', 'I started', [{ done: 'course_start' }]), later('Not yet', 1), stuck])
   }
-  const examAt = p.step === 'exam' ? d.exam_at : failedExam(p) ? d.retake_at : null; const ek = p.step === 'exam' ? 'exam_at' : 'retake_at'
+  const examAt = examDay(p); const ek = failedExam(p) ? 'retake_at' : 'exam_at'
   if (p.step === 'exam' && !d.exam_at) add(3, 'noexamdate', 'What day is your test?', 'the test day', { dates: { exam_at: null } }, [booked(), later('Not booked yet', 2)])
   if (examAt) {
     const n = since(examAt); const at = clock(examAt); const h = at ? +examAt.slice(11, 13) + +examAt.slice(14, 16) / 60 + c.exam_after_hours : c.exam_no_time_hour
@@ -118,8 +136,9 @@ function asksIn(p, rules, cfg, now, tz) {
     }
   }
   if (p.step === 'signoff') {
-    if (!d.orientation_at && !isDone(p, 'orientation') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'Did you sign up for orientation? It closes Monday at 9 AM ET.', 'orientation', { dates: { orientation_at: null } }, [pick('yes', 'Pick the day', 'orientation', { ahead: true }), later('Not yet', 1), stuck])
-    else if (d.orientation_at && since(d.orientation_at) > 0 && !isDone(p, 'mocks')) add(6, `mocks:${d.orientation_at}`, 'Did you pass all 8 practice calls?', 'the practice calls', { done: ['mocks'] }, [say('yes', 'All 8', [{ done: 'mocks' }]), later('Not yet', 2), stuck])
+    const next = nextStepOf(p, r)?.key // orientation waits for the leader's form, and practice calls for what comes before them
+    if (!d.orientation_at && !isDone(p, 'orientation') && isItemDone(p, 'upline') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'Did you sign up for orientation? It closes Monday at 9 AM ET.', 'orientation', { dates: { orientation_at: null } }, [pick('yes', 'Pick the day', 'orientation', { ahead: true }), later('Not yet', 1), stuck])
+    else if (d.orientation_at && since(d.orientation_at) > 0 && next === 'mocks') add(6, `mocks:${d.orientation_at}`, 'Did you pass all 8 practice calls?', 'the practice calls', { done: ['mocks'] }, [say('yes', 'All 8', [{ done: 'mocks' }]), later('Not yet', 2), stuck])
   }
   // Eterna says a contract waits for their own signature: the only carrier news that's theirs to give.
   if (stepIndex(p.step) >= stepIndex('contracting')) for (const x of p.carriers || []) if (x.status === 'Sent to Producer' && since(x.at) >= 2) add(4, `carriers:${x.name}:${x.at}`, `Did you sign your ${x.name} contract?`, `the ${x.name} contract`, { carrier: { name: x.name, status: x.status } }, [say('yes', 'I signed it', [{ carrier: { name: x.name, status: 'Sent to Carrier' } }]), later('Not yet', 2), stuck])
@@ -128,11 +147,11 @@ function asksIn(p, rules, cfg, now, tz) {
     const seen = since(on(p.confirmed_at || p.step_at)); const i = nextStepOf(p, r)
     if (seen != null && seen >= Math.min(c.stale, i ? 3 : c.stale) && !p.checkins?.length) {
       const wk = Math.floor(seen / c.stale)
-      if (i) add(8, `still:${i.key}:${on(p.confirmed_at || p.step_at)}:${wk}`, i.ask, i.text.toLowerCase(), i.at ? { dates: { [i.at]: null } } : { done: [i.key] }, stepAsk(i))
+      if (i) add(8, `still:${i.key}:${on(p.confirmed_at || p.step_at)}:${wk}`, i.ask, i.text.toLowerCase(), i.date ? { dates: { [CHECKLIST.find(x => x.key === i.key).date]: null } } : { done: [i.key] }, stepAsk(i))
       else add(9, `still:${on(p.confirmed_at || p.step_at)}:${wk}`, 'Are you still in?', 'if they’re still in', {}, [say('yes', 'I’m still in', [{ confirm: true }]), stuck])
     }
   }
-  return out.sort((a, b) => a.urgent - b.urgent)
+  return [...out, ...remind].sort((a, b) => a.urgent - b.urgent)
 }
 
 // Is a saved question still true for this person? The same check the database makes.
@@ -152,7 +171,7 @@ export function quietOf(p, o, rules, now = new Date(), tz = o?.tz) {
   if (!o || p.out || p.leader || ['applied', 'call', 'selling'].includes(p.step)) return null
   const lim = ownRules(rules).quiet_days; const day = v => localParts(new Date(v), tz).day
   // asked and not answered, or a recruit with a portal who stopped checking in while they study
-  const told = o.ask?.status === 'open' ? o.ask.told?.[0] : null
+  const told = o.ask?.status === 'open' && o.ask.key !== REMIND ? o.ask.told?.[0] : null
   const start = told || (p.step === 'studying' && p.dates?.course_start && !p.dates?.exam_result && o.opened_at) || null
   if (!start) return null
   const from = o.seen && new Date(o.seen) > new Date(start) ? o.seen : start
@@ -184,7 +203,7 @@ export function ownPlan(t, own, now = new Date()) {
     })
     if (!ask) continue
     const r = rows.get(`${p.id}|${ask.key}`); const told = r?.status === 'open' ? r.told || [] : []
-    if (told.length > lim.nudges) continue                       // asked and nudged: from here it's Gone quiet
+    if (told.length > (ask.once ? 0 : lim.nudges)) continue       // asked and nudged: from here it's Gone quiet
     if (quiet && ask.urgent > 0) continue                         // already quiet about something: only a test result still goes
     out.send.push({ person_id: p.id, ask, n: told.length })
   }
@@ -240,7 +259,7 @@ export function knowOf(p, o, rules, now = new Date()) {
   if (!o || p.leader) return null
   const f = firstOf(p.name); const q = quietOf(p, o, rules, now)
   if (q) return { tone: 'quiet', text: quietText(q) }
-  const told = o.ask?.status === 'open' && o.ask.told?.length ? o.ask.told[0] : null
+  const told = o.ask?.status === 'open' && o.ask.key !== REMIND && o.ask.told?.length ? o.ask.told[0] : null
   if (told) return { tone: 'wait', text: `Waiting on ${f} since ${sinceDay(told, now)}` }
   if (p.step !== 'selling' && !['applied', 'call'].includes(p.step)) {
     if (o.how === 'none') return { tone: 'none', text: `No way to reach ${f}` }
@@ -269,8 +288,9 @@ export function saysOf(p, rules) {
 
 // The team's rows with all of it on: own (as saved), quiet, know, says. d = team_tracker()'s answer.
 export const withOwn = d => (d?.own ? { ...d, people: (d.people || []).map(p => ({ ...p, own: d.own.people?.[p.id] || { how: 'none' } })) } : d)
-// The same for the server (Athena): each person with what they were asked and whether they've gone quiet.
-export const trackerOwn = (t, now = new Date()) => (t?.own ? { ...t, people: withOwn(t).people.map(p => ({ ...p, quiet: quietOf(p, p.own, t.rules, now) })) } : t)
+// The same for the server (Athena): each person with their own portal's steps on (P1276: so she and the page say the same), what
+// they were asked and whether they've gone quiet.
+export const trackerOwn = (t0, now = new Date()) => { const t = withPaths(t0); return t?.own ? { ...t, people: withOwn(t).people.map(p => ({ ...p, quiet: quietOf(p, p.own, t.rules, now) })) } : t }
 export function ownRows(rows, own, rules, now = new Date()) {
   if (!own) return rows
   return rows.map(p => {

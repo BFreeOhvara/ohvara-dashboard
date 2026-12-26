@@ -27,7 +27,7 @@ export const RECRUITS = {
   studied: { ...base, step: 'studying', streak: 11, dates: { course_start: dayOf(-12) }, done: did(...START, 'course_exam'), course: courseOf(ALL12), files: [{ id: 'Certificate', kind: 'Certificate' }] },
 }
 // The sign off, and the same moments for someone in Connecticut and in Michigan.
-const JOINED = ['info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna', 'contracts', 'old_contracts', 'academy_exam', 'expectations', 'crm', 'states', 'state_proof', 'orientation', 'mocks']
+const JOINED = ['info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna', 'vtr', 'contracts', 'old_contracts', 'expectations', 'carrier_proof', 'academy_exam', 'crm', 'upline', 'orientation', 'states', 'state_proof', 'mocks']
 RECRUITS.recordings = { ...RECRUITS.licensed, step: 'signoff', done: did(...JOINED, 'rec_script', 'rec_ssn') }
 RECRUITS.signoff = { ...RECRUITS.licensed, step: 'signoff', done: did(...JOINED, ...['script', 'ssn', 'bank', 'think', 'family', 'paper'].map(k => `rec_${k}`)) }
 for (const [k, st, state, first, last] of [['ct', 'CT', 'Connecticut', 'Cora', 'Bell'], ['mi', 'MI', 'Michigan', 'Mitch', 'Lane'], ['ga', 'GA', 'Georgia', 'Gina', 'Cole'], ['co', 'CO', 'Colorado', 'Cody', 'Hart']]) {

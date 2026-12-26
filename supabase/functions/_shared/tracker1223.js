@@ -20,6 +20,8 @@ export const stepOfStage = (stage, path) => ({ new: 'applied', contacted: 'appli
 
 export const CARRIERS = ['TransAmerica', 'Mutual of Omaha', 'Americo', 'Corebridge', 'Ethos', 'Fidelity Life', 'Fidelity & Guaranty', 'American Amicable', 'Foresters', 'NLG', 'SBLI', 'Augustar', 'North American']
 
+// Only the upline can send this one, and Eterna takes orientation sign-ups only after it.
+export const UPLINE_FORM = 'https://signoff.eternaops.com/upline'
 export const DEFAULT_RULES = {
   exam_watch: 10, exam_off: 14,          // days since the course started with no exam booked
   carrier_watch: 5, carrier_off: 14,     // days a carrier has been waiting
@@ -97,6 +99,14 @@ function stepStatus(p, r, now) {
         : S('watch', `${what}, no retake booked`, 5)
     }
     const n = daysSince(d.course_start, now)
+    // P1276: booked while they still study. The date is safe; the course has its own day to be done by.
+    if (examDay(p)) {
+      const t = daysSince(d.exam_at, now)
+      if (t > 0) return S('watch', `Exam was ${shortDate(d.exam_at)}. Did they pass?`, 20 + t)
+      if (t < 0 && n >= r.exam_off) return S('off', `Course not done, day ${n}`, n)
+      if (t < 0 && p.blocker?.note && n >= r.exam_watch) return S('watch', `Blocker: ${p.blocker.note}`, n)
+      return S('on', t === 0 ? 'Exam today' : n > 0 ? `Day ${n}, exam ${dayDate(d.exam_at)}` : `Exam ${dayDate(d.exam_at)}`)
+    }
     if (n == null) return S('none', 'No course start date yet')
     if (n < 0) return S('on', `Course starts ${dayDate(d.course_start)}`)
     if (p.blocker?.note && n >= r.exam_watch) return S('watch', `Blocker: ${p.blocker.note}`, n)
@@ -142,7 +152,7 @@ export function statusOf(p, rules, now = new Date()) {
 // The next thing with a date on it, shown on the row ("Exam Tue Dec 29").
 export function nextDate(p, now = new Date()) {
   const d = p.dates || {}
-  const at = [['Exam', p.step === 'exam' ? d.exam_at : null], ['Retake', p.step === 'studying' ? d.retake_at : null], ['Fingerprints', d.fingerprints_done ? null : d.fingerprints_at],
+  const at = [[failedExam(p) ? 'Retake' : 'Exam', examDay(p)], ['Fingerprints', d.fingerprints_done ? null : d.fingerprints_at],
     ['Orientation', d.orientation_done ? null : d.orientation_at], ['First day', p.step === 'selling' && p.sales?.last ? null : d.live_at], ['Check', p.check_at]]
     .filter(([, v]) => v && daysSince(v, now) <= 0).sort((a, b) => toDate(a[1]) - toDate(b[1]))[0]
   return at ? { what: at[0], at: at[1], text: `${at[0]} ${daysSince(at[1], now) === 0 ? 'today' : dayDate(at[1])}` } : null
@@ -169,6 +179,9 @@ export function dailyLine(rows) {
 // One ordered list. `auto` items answer themselves from Eterna data; the rest are one tap. `date` = Done asks for a
 // date (it's what the next step or check hangs on). Anything from a step they're already past counts as done, except
 // auto items, which stay until the data says so.
+// P1276: this is the one order. The recruit's portal (path1234.js), an agent's own next step (own1245.js), Athena, the emails and
+// the bot follow it, and src/p1276.test.js fails when one of them doesn't. Orientation waits for the upline form, and the
+// clearing for everything before it.
 export const CHECKLIST = [
   { key: 'course_start', step: 'studying', label: 'Start the course', date: 'course_start' },
   { key: 'exam_booked', step: 'studying', label: 'Book the exam', date: 'exam_at', ahead: true, time: true, link: 'https://www.pearsonvue.com', linkWord: 'Pearson VUE' },
@@ -179,21 +192,38 @@ export const CHECKLIST = [
   { key: 'fingerprints_done', step: 'npn', label: 'Get fingerprints done' },
   { key: 'npn_issued', step: 'npn', label: 'NPN issued', date: 'npn_at' },
   { key: 'eterna', step: 'contracting', label: 'Onboard in Eterna', date: 'eterna_at', link: 'https://agent.goeterna.com/onboard', linkWord: 'Eterna' },
+  { key: 'vtr', step: 'contracting', label: 'Fill out VTR’s form', hint: 'At least 7 days before training', link: 'https://vtrcontracting.netlify.app', linkWord: 'VTR’s form' },
   { key: 'program', step: 'contracting', auto: true },
   { key: 'tier1', step: 'contracting', auto: true }, { key: 'tier2', step: 'contracting', auto: true }, { key: 'third', step: 'contracting', auto: true },
-  { key: 'states', step: 'contracting', auto: true },
-  { key: 'state_proof', step: 'contracting', label: 'Upload state proof' },
   { key: 'prework', step: 'academy', label: 'Finish Academy pre-work', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'expectations', step: 'academy', label: 'Sign Expectations', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'carrier_proof', step: 'academy', label: 'Upload carrier proof', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'academy_exam', step: 'academy', label: 'Pass the Academy exam, 80%+', link: 'https://academy.eternaops.com', linkWord: 'Academy' },
   { key: 'roleplay', step: 'academy', label: 'Roleplay: 3 to 5 short a day, 2 recordings reviewed' },
-  { key: 'upline', step: 'academy', label: 'Upline submission' },
   { key: 'crm', step: 'signoff', label: 'Set up CRM + Dialpad' },
+  { key: 'upline', step: 'signoff', label: 'Send Eterna the upline form', hint: 'The day they pass the Academy exam. Orientation waits for it.', link: UPLINE_FORM, linkWord: 'Eterna’s form' },
   { key: 'orientation', step: 'signoff', label: 'Register for orientation (by Mon 9 AM ET)', date: 'orientation_at', ahead: true },
+  { key: 'states', step: 'signoff', auto: true },
+  { key: 'state_proof', step: 'signoff', label: 'Upload state proof' },
   { key: 'mocks', step: 'signoff', label: 'Pass 8 mock calls (80+ on 1 to 7, 70+ on 8)' },
   { key: 'signoff', step: 'signoff', label: 'Final sign-off', date: 'signoff_at' },
+  { key: 'cleared', step: 'signoff', label: 'Clear them for calls' },
 ]
+// Is it done? One answer for the leader's list, the recruit's portal, Athena and the bot. 'yes' = ticked, dated or on file.
+// 'shown' = a later thing proves it: the Academy gives the exam only after the lessons and the carrier proof, and Eterna takes
+// nobody for orientation before the leader's form.
+const SHOWN_BY = { prework: ['academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'sign_off', 'cleared'] }
+export function isItemDone(p, key) {
+  const date = CHECKLIST.find(i => i.key === key)?.date
+  if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && p.carriers?.length)) return 'yes'
+  return (SHOWN_BY[key] || []).some(k => isItemDone(p, k)) ? 'shown' : ''
+}
+// How many states somebody starts with and has to get to, and how many they have. The portal's own rules carry `states` as the number.
+export function statesOf(p, rules) {
+  const r = withRules(rules), lead = Array.isArray(r.states) ? r.states : r.lead_states || DEFAULT_RULES.states
+  const now = typeof rules?.states === 'number' ? rules.states : r.states_now, have = (p.states || []).filter(s => lead.includes(s)).length
+  return { have, now, later: Math.max(now, r.states_later), done: have >= now || !!p.done?.states }
+}
 const CONTRACT_LINK = { link: 'https://agent.goeterna.com/contracting', linkWord: 'Eterna' }
 const orList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`)
 
@@ -205,8 +235,8 @@ function autoItem(key, p, r, now) {
   if (key === 'tier1') return { done: need.tier1, label: `Tier 1 carrier: ${orList(r.tier1)}`, hint: seen ? on(r.tier1) : 'No Eterna data yet', ...CONTRACT_LINK }
   if (key === 'tier2') return { done: need.tier2, label: `Tier 2 carrier: ${orList(r.tier2)}`, hint: seen ? on(r.tier2) : 'No Eterna data yet', ...CONTRACT_LINK }
   if (key === 'third') return { done: need.total, label: `${r.carriers_total} carriers in total`, hint: seen ? [`${need.done.length} done`, on(null)].filter(Boolean).join('. ') : 'No Eterna data yet', ...CONTRACT_LINK }
-  const have = (p.states || []).filter(s => r.states.includes(s)).length
-  return { done: have >= r.states_now, label: `${r.states_now}+ lead states licensed`, hint: p.states ? `${have} of ${r.states_now} now, ${r.states_later} within 30 days` : 'No Eterna data yet', link: 'https://nipr.com', linkWord: 'NIPR' }
+  const s = statesOf(p, r)
+  return { done: s.done, label: `${s.now}+ lead states licensed`, hint: p.states ? `${s.have} of ${s.now} now, ${s.later} within 30 days` : 'No Eterna data yet', link: 'https://nipr.com', linkWord: 'NIPR' }
 }
 export function checklist(p, rules, now = new Date()) {
   const r = withRules(rules)
@@ -215,18 +245,25 @@ export function checklist(p, rules, now = new Date()) {
     const s = stepIndex(i.step)
     if (i.auto) { const a = autoItem(i.key, p, r, now); return a.skip ? null : { ...i, ...a, later: s > at && !a.done } }
     const mark = p.done?.[i.key]
-    const known = !!mark || (i.date && !!p.dates?.[i.date]) || (i.key === 'npn_issued' && !!p.npn) || (i.key === 'eterna' && !!p.carriers?.length)
+    const known = isItemDone(p, i.key)
     const again = i.key === 'exam_booked' && failedExam(p)
     if (again) return { ...i, label: 'Book the retake', date: 'retake_at', done: !!p.dates.retake_at, later: false }
-    return { ...i, done: known || s < at, by: mark?.by, at: mark?.at, assumed: !known && s < at, later: s > at }
+    return { ...i, done: !!known || s < at, by: mark?.by, at: mark?.at, assumed: known !== 'yes' && (!!known || s < at), later: s > at }
   }).filter(Boolean)
+  const is = k => items.find(i => i.key === k)
+  if (!is('upline').done) is('orientation').later = true
+  if (items.some(i => i.key !== 'cleared' && !i.done)) is('cleared').later = true
   return { now: items.filter(i => !i.done && !i.later), later: items.filter(i => !i.done && i.later), done: items.filter(i => i.done) }
 }
 
 // Failed or missed: back at Studying until the retake is passed.
 export const failedExam = p => p.step === 'studying' && ['failed', 'no_show'].includes(p.dates?.exam_result)
+// The day of the test that counts right now. P1276: somebody can pick it while they still study, so it isn't only "Exam booked".
+export const examDay = p => { const d = p.dates || {}; return (failedExam(p) ? d.retake_at : p.step === 'exam' || (p.step === 'studying' && !d.exam_result) ? d.exam_at : null) || null }
+// With their own portal somebody can book the test and go on with the course: they stay in Studying until the course exam is done.
+export const courseOpen = p => !!p.path_link && p.path !== 'licensed' && !p.done?.course_exam
 // The exam day is here (or past) and nobody said how it went.
-export const wantsResult = (p, now = new Date()) => (p.step === 'exam' && daysSince(p.dates?.exam_at, now) >= 0) || (failedExam(p) && daysSince(p.dates?.retake_at, now) >= 0)
+export const wantsResult = (p, now = new Date()) => { const at = examDay(p); return at ? daysSince(at, now) >= 0 : p.step === 'exam' || failedExam(p) }
 
 // ── One change to one person ───────────────────────────────────────────────────────────────────────────────────────
 // Every change is dated, logged with who made it, and counts as "a person confirmed this today".
@@ -242,7 +279,7 @@ export function applyChange(p, c, by, at = new Date().toISOString()) {
     const dk = retake ? 'retake_at' : item?.date
     if (dk) n.dates[dk] = c.date || at.slice(0, 10)
     log('done', `${retake ? 'Retake booked' : item?.label || (c.done === 'program' ? 'Program confirmed' : c.done)}${dk && c.date ? `: ${dayDate(c.date)}` : ''}`)
-    if (c.done === 'exam_booked' && !retake && n.step === 'studying') go('exam')
+    if (c.done === 'exam_booked' && !retake && n.step === 'studying' && !courseOpen(p)) go('exam')
     if (c.done === 'exam_passed') { n.dates.exam_result = 'passed'; go('passed') }
     if (c.done === 'fingerprints_done') n.dates.fingerprints_done = at.slice(0, 10)
   }

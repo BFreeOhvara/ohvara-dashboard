@@ -3,7 +3,7 @@
 //   news ("Priya moved to Contracting") = one bell row per leader, nothing to answer.
 // Pure: no network, no AI. supabase/functions/_shared/trackerNotes1233.js is a copy (npm run sync:athena; a test checks it).
 // What it can work out itself (countdowns, days waiting, days since a sale) is news and never a question.
-import { waitingCarriers, stepWord, stepIndex, withRules, failedExam } from './tracker1223.js'
+import { waitingCarriers, stepWord, stepIndex, withRules, examDay, failedExam } from './tracker1223.js'
 import { inZone, asksFor, askId, checkin, quietNow, localParts, withCfg, withPrefs, firstOf, clock, whenWord } from './athena1224.js'
 import { named } from './athenaWho1224.js'
 
@@ -96,7 +96,7 @@ function countIn(p, rules, now, tz) {
   const r = withRules(rules); const L = localParts(now, tz); const d = p.dates || {}; const n = nm(p); const out = []
   const since = v => (v ? gap(String(v).slice(0, 10), L.day) : null)
   const add = (type, key, topic, text, x = {}) => out.push({ key: `${key.split(':')[0]}:${p.id}:${key.split(':').slice(1).join(':')}`, type, person_id: p.id, name: n, topic, text, ...x })
-  const retake = failedExam(p); const examAt = p.step === 'exam' ? d.exam_at : retake ? d.retake_at : null
+  const retake = failedExam(p); const examAt = examDay(p)
   if (examAt) {
     const left = -since(examAt); const at = clock(examAt) ? ` at ${clock(examAt)}` : ''; const what = retake ? ' (retake)' : ''
     const hour = clock(examAt) ? +examAt.slice(11, 13) + +examAt.slice(14, 16) / 60 : null
@@ -106,7 +106,9 @@ function countIn(p, rules, now, tz) {
   }
   if (p.step === 'studying' && !retake && d.course_start) {
     const day = since(d.course_start); const left = r.exam_off - day
-    if (day >= r.exam_off) add(NOTE.stuck, `cutoff:${d.course_start}:off`, 'exam', `${n} is Off Track: day ${day} with no exam booked`)
+    // P1276: a day is booked and the course isn't done by day 14. The leader sees it and talks to them.
+    if (examAt) { if (day >= r.exam_off && since(examAt) < 0) add(NOTE.stuck, `cutoff:${d.course_start}:course`, 'exam', `${n} is Off Track: day ${day} and the course isn’t done`) }
+    else if (day >= r.exam_off) add(NOTE.stuck, `cutoff:${d.course_start}:off`, 'exam', `${n} is Off Track: day ${day} with no exam booked`)
     else if (left === 1) add(NOTE.stuck, `cutoff:${d.course_start}:last`, 'exam', `1 day left before ${poss(n)} cutoff, no exam booked`)
     else if (day >= r.exam_watch) add(NOTE.stuck, `cutoff:${d.course_start}:watch`, 'exam', `${days(left)} left before ${poss(n)} cutoff, no exam booked`)
   }

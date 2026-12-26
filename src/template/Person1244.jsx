@@ -88,7 +88,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
-  const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} />)
+  const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} change={change} />)
   const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>

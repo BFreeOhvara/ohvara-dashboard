@@ -3,6 +3,10 @@
 // Not confirmed = null or left out, and the page says "ask your leader". Never fill a gap from memory or a prep school.
 // fp.need: true / false / null. listed = "no" because the official lists don't have them. after = they wait for the test or the application.
 // how = that page explains it, nobody books there. first = apply for the license before the test. apply = not on NIPR. report = one more thing they ask for.
+// P1276, read Dec 26, 2026: fee = what the state charges for a life license, a payment of its own after the test. prints = its fingerprint fee on top,
+// test = the test paid in the same go. early = that state's own page (or its test company's) lets somebody test before a course is done, so a date can be
+// picked on day one; left out = it wants the course or the application first, or no page says so. again = apply before passing and the state charges twice.
+// applyIn = how long after passing the state takes the application, because it needs the result first.
 export const STATES = {
   AK: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/ak/insurance.html', src: 'https://www.commerce.alaska.gov/web/ins/InsuranceProducer', on: '2026-12-23' },
@@ -49,12 +53,14 @@ export const STATES = {
     fp: { need: false, src: 'https://portal.ct.gov/cid/licensing/producer-individual', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120700.pdf', on: '2026-12-23' },
     fee: { amount: 140, src: 'https://nipr.com/licensing-center/state-requirements/connecticut-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '1 to 3 business days', src: 'https://nipr.com/licensing-center/state-requirements/connecticut-resident-licensing-individual', on: '2026-12-26' },
   },
   DC: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/dc/insurance.html', src: 'https://www.pearsonvue.com/us/en/dc/insurance.html', on: '2026-12-23' },
     fp: { need: true, who: 'Fieldprint', link: 'https://disb.dc.gov/publication/fingerprinting-requirements', how: true, when: 'After you pass and apply for your license. DC’s insurance office sets up the visit.', after: 'license', src: 'https://disb.dc.gov/publication/fingerprinting-requirements', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120900.pdf', on: '2026-12-23' },
     fee: { amount: 100, src: 'https://nipr.com/licensing-center/state-requirements/district-of-columbia-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '1 day', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120900.pdf', on: '2026-12-26' },
   },
   DE: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/de/insurance.html', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120800.pdf', on: '2026-12-23' },
@@ -89,6 +95,7 @@ export const STATES = {
     fp: { need: true, who: 'Fieldprint', link: 'https://fieldprintiowa.com/individuals', when: 'After you apply for your license. Your NIPR confirmation has the code.', after: 'license', src: 'https://iid.iowa.gov/producer-fingerprinting-and-criminal-history-checks', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf', on: '2026-12-23' },
     fee: { amount: 50, src: 'https://nipr.com/licensing-center/state-requirements/iowa-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '3 to 4 business days', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf', on: '2026-12-26' },
     early: { src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf', on: '2026-12-26' },
   },
   ID: {
@@ -103,6 +110,7 @@ export const STATES = {
     fp: { need: false, listed: true, src: 'https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121400.pdf', on: '2026-12-23' },
     fee: { amount: 215, note: 'It can be less, by your birth month.', src: 'https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '5 days', src: 'https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual', on: '2026-12-26' },
   },
   IN: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/in/insurance.html', src: 'https://www.in.gov/idoi/licensing/resident-licensing/examination-procedure-checklist/', on: '2026-12-23' },
@@ -171,6 +179,7 @@ export const STATES = {
     fp: { need: false, listed: true, src: 'https://nipr.com/licensing-center/state-requirements/missouri-resident-licensing-individual', on: '2026-12-23' },
     retake: { wait: 'You can book again after 1 day.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf', on: '2026-12-23' },
     fee: { amount: 100, src: 'https://nipr.com/licensing-center/state-requirements/missouri-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '1 to 2 days', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf', on: '2026-12-26' },
     early: { src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf', on: '2026-12-26' },
   },
   MS: {
@@ -205,6 +214,7 @@ export const STATES = {
     fp: { need: false, listed: true, src: 'https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf', on: '2026-12-23' },
     retake: { wait: 'You can book again the next day.', src: 'https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf', on: '2026-12-23' },
     fee: { amount: 50, src: 'https://nipr.com/licensing-center/state-requirements/nebraska-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '2 to 3 days', src: 'https://doi.nebraska.gov/sites/default/files/doc/CandidateInfoBulletin.pdf', on: '2026-12-26' },
     early: { src: 'https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf', on: '2026-12-26' },
   },
   NH: {
@@ -272,6 +282,7 @@ export const STATES = {
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124000.pdf', on: '2026-12-23' },
     report: { text: 'Rhode Island also asks for a BCI background report from the Attorney General.', src: 'https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual', on: '2026-12-23' },
     fee: { amount: 120, src: 'https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '3 to 5 days', src: 'https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual', on: '2026-12-26' },
     early: { src: 'https://www.dbr.ri.gov/sites/g/files/xkgbur696/files/2022-02/ins_producer-licensing-instructions.pdf', on: '2026-12-26' },
   },
   SC: {
@@ -279,6 +290,7 @@ export const STATES = {
     fp: { need: true, link: 'https://doi.sc.gov/879/Fingerprinting', how: true, when: 'Only after you apply for your license. South Carolina emails you how to book.', after: 'license', src: 'https://doi.sc.gov/879/Fingerprinting', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/125000.pdf', on: '2026-12-23' },
     fee: { amount: 25, src: 'https://nipr.com/licensing-center/state-requirements/south-carolina-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '2 days', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/125000.pdf', on: '2026-12-26' },
     early: { src: 'https://dc.statelibrary.sc.gov/server/api/core/bitstreams/f7698b2f-95bf-408e-8556-561133aa3673/content', on: '2026-12-26' },
   },
   SD: {
@@ -286,6 +298,7 @@ export const STATES = {
     fp: { need: false, listed: true, src: 'https://nipr.com/licensing-center/state-requirements/south-dakota-resident-licensing-individual', on: '2026-12-23' },
     retake: { wait: 'Wait 24 hours before you test again.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124200.pdf', on: '2026-12-23' },
     fee: { amount: 25, src: 'https://nipr.com/licensing-center/state-requirements/south-dakota-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '2 days', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124200.pdf', on: '2026-12-26' },
     early: { src: 'https://dlr.sd.gov/insurance/producers/resident_producers.aspx', on: '2026-12-26' },
   },
   TN: {
@@ -293,6 +306,7 @@ export const STATES = {
     fp: { need: true, who: 'IdentoGO', link: 'https://www.identogo.com', code: 'TN920680Z', when: 'After you pass, at least 2 business days before you apply for your license.', after: 'test', src: 'https://www.tn.gov/commerce/insurance/agent-producer-resources/fingerprint.html', on: '2026-12-23' },
     retake: { wait: 'Wait 10 days before you test again. After a second try, it’s 30 days.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf', on: '2026-12-23' },
     fee: { amount: 50, src: 'https://nipr.com/licensing-center/state-requirements/tennessee-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '2 days', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf', on: '2026-12-26' },
     early: { src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf', on: '2026-12-26' },
   },
   TX: {
@@ -334,12 +348,14 @@ export const STATES = {
     fp: { need: true, who: 'Fieldprint', link: 'https://www.fieldprintwisconsin.com/', code: 'FPWIOCIInsurance', when: 'Any time before you apply for your license.', src: 'https://oci.wi.gov/Pages/Agents/FingerPrinting.aspx', on: '2026-12-23' },
     retake: { wait: 'You can book again the next day, and test as early as the day after that.', src: 'https://test-takers.psiexams.com/api/content/bulletin/7174', on: '2026-12-23' },
     fee: { amount: 10, src: 'https://nipr.com/licensing-center/state-requirements/wisconsin-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '2 to 3 days', src: 'https://test-takers.psiexams.com/api/content/bulletin/7174', on: '2026-12-26' },
   },
   WV: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/wv/insurance.html', src: 'https://www.wvinsurance.gov/Divisions_Licensing', on: '2026-12-23' },
     fp: { need: true, who: 'IdentoGO', link: 'https://www.identogo.com', code: '228NS5', when: 'After you pass.', after: 'test', src: 'https://www.wvinsurance.gov/Divisions_Licensing', on: '2026-12-23' },
     retake: { wait: 'You can book again after 24 hours.', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124900.pdf', on: '2026-12-23' },
     fee: { amount: 50, src: 'https://nipr.com/licensing-center/state-requirements/west-virginia-resident-licensing-individual', on: '2026-12-26' },
+    applyIn: { wait: '3 to 5 business days', src: 'https://nipr.com/licensing-center/state-requirements/west-virginia-resident-licensing-individual', on: '2026-12-26' },
   },
   WY: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/wy/insurance.html', src: 'https://doi.wyo.gov/licensing/producers', on: '2026-12-23' },

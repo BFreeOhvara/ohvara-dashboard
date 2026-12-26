@@ -2,6 +2,7 @@
 // and a fake AI. rpc = the database as the signed-in leader; admin = the service role (her words, the cost, the check-ins).
 import { withRules } from '../_shared/tracker1223.js'
 import { withCfg, diffWords, luckText, stillOpen, saidWords, fullOf } from '../_shared/athena1224.js'
+import { foldPath, withPaths } from '../_shared/path1234.js'
 import { named, leadName } from '../_shared/athenaWho1224.js'
 import { notePlan, noteAsk } from '../_shared/trackerNotes1233.js'
 import { leaderDay, ownPlan, tellWords, trackerOwn } from '../_shared/own1245.js'
@@ -33,13 +34,13 @@ export function deskFor({ t: t0, s, me, rpc, now, msg = null }) {
       const before = t.people.find(p => p.id === plan.changes[0]?.person_id)
       const did = await rpc('team_ai_answer', { p_ask: ask.id, p_said: plan.said, p_next: plan.next, p_changes: plan.changes })
       if (!did.length) return null
-      const fresh = await rpc('team_tracker'); t.people = fresh.people
+      const fresh = trackerOwn(await rpc('team_tracker'), now); t.people = fresh.people; t.paths = fresh.paths
       return { id: did[0].id, before, after: t.people.find(p => p.id === did[0].person_id) }
     },
   }
 }
 // the newest copy of a person, so a second change in the same message builds on the first
-function keep(t, p) { t.people = t.people.some(x => x.id === p.id) ? t.people.map(x => (x.id === p.id ? p : x)) : [...t.people, p]; return p }
+function keep(t, row) { const p = foldPath(row, t); t.people = t.people.some(x => x.id === p.id) ? t.people.map(x => (x.id === p.id ? p : x)) : [...t.people, p]; return p }
 
 // What comes next about someone goes to the other leaders too, quietly (no ping). Never in the way of the leader's own card.
 export async function share({ admin, log }, { team_id, leaders, people, me, cards, next }) {
@@ -136,7 +137,7 @@ async function answer(body, { me, rpc, admin, log, now }) {
       }
     }
   }
-  const read = async () => { const t = await rpc('team_tracker'); return { ...t, people: named(t.people, t.leaders, cfg) } }
+  const read = async () => { const t = withPaths(await rpc('team_tracker')); return { ...t, people: named(t.people, t.leaders, cfg) } }
   const before = await read()
   const done = await settle()
   if (!done) return ok()

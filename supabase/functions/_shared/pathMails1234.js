@@ -1,14 +1,31 @@
 // P1234 — My Path's reminder emails: every word, and which one is due. Pure. One a day at most, 9 AM to 8 PM on the
 // recruit's own clock, and none once they tap Stop reminders. Texts are off. Nothing is sent from here.
-import { daysSince, toDate } from './tracker1223.js'
-import { bringList, chaptersDone, courseDay, currentChapter, dayTime, firstName, paceLine, CHAPTERS } from './path1234.js'
+import { daysSince, examDay, failedExam, toDate } from './tracker1223.js'
+import { bookEarly, bringList, chaptersDone, courseDay, currentChapter, dayTime, firstName, licenseCost, paceLine, CHAPTERS } from './path1234.js'
+import { US_STATES } from './usStates.js'
 import { STATES } from './states1234.js'
 
 // P1246: from the leader, plain, like a person wrote it. "Casey at Saint Imperial".
 export const mailFrom = leader => `${firstName(leader) || 'Your team'} at Saint Imperial`
 const time = v => toDate(v).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
-const testAt = p => (p.step === 'exam' ? p.dates?.exam_at : p.dates?.retake_at) || p.dates?.exam_at
+const testAt = p => examDay(p) || p.dates?.exam_at
+const stateIs = p => US_STATES.find(s => s.code === p.st)?.name || 'Your state'
+// What the evening email asks about. p.now = the recruit's own clock, from the server. A chapter is due the day it's their turn (a chapter a day); ahead of that, nothing is.
+const evening = p => {
+  const c = currentChapter(p.course), n = daysSince(p.dates?.course_start, p.now)
+  if (c) return n != null && c.n > n + 1 ? `Did you get to chapter ${c.n} today?` : `Chapter ${c.n} is due today. Did you get to it?`
+  return p.done?.course_exam ? 'Did you book your test today?' : 'Did you get to the course exam today?'
+}
+const afterTest = p => {
+  const x = STATES[p.st]
+  if (x?.first) return 'You already applied, so your state looks at your license next.'
+  const buy = x?.applyIn ? `Buy your state license next. Wait ${x.applyIn.wait} first, so your result can reach the state.` : null
+  if (p.fingerprints === false) return buy || 'Buy your state license today.'
+  if (x?.fp?.after === 'test') return 'Book your fingerprints today. Your state license comes right after.'
+  if (p.fingerprints) return buy ? `Get your fingerprints done. ${buy}` : 'Buy your state license today, and get your fingerprints done.'
+  return `${buy || 'Buy your state license today.'} Ask me if your state needs fingerprints.`
+}
 // key: [subject, lines]. p = the recruit, r = the rules. Their leader is the one writing, so it says I and me.
 export const LINK = '(link)' // where the link goes, on its own line; after the last line when a mail doesn't say
 export const MAILS = {
@@ -19,21 +36,22 @@ export const MAILS = {
   nudge: () => ['Checking in', ['I haven’t seen you in a couple of days. Is something in the way? Tell me and we’ll sort it out.', LINK]],
   // P1246: the day they become an agent. The link signs them in and asks for a password there, so nobody needs Forgot password.
   agent: p => ['You’re in', [`You’re an agent at ${p.team} now. Your steps and your files came with you.`, LINK, p.pass ? 'That link signs you in. It works once, for 7 days. After that, use your password.' : 'That link signs you in and asks you to pick a password. It works once, for 7 days.']],
-  day1: (p, r) => ['Here’s the plan', [`You have ${r.course_days} days to finish 12 chapters and book your state test. One chapter a day gets you there.`, `The team rule: your test is booked by the end of week 2, or you could lose your spot. If something is in the way, tell me early.`]],
-  quiet: p => ['How did today go?', [`Did you get to chapter ${currentChapter(p.course)?.n || 1} today? One tap is all I need, even if the answer is not yet.`, LINK]],
-  cutoff4: (p, r) => ['4 days left to book your test', [chaptersDone(p.course) >= CHAPTERS ? paceLine(p, r) : `You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r)}`, 'Test dates fill up, so look at them now.']],
+  // P1276: a chapter a day is expected, and by day 14 the course, its exam and a test date. Nobody is told they could lose their spot.
+  day1: (p, r) => ['Here’s the plan', ['One chapter a day is what we expect. Miss a day and the next one asks for two.', `By day ${r.course_days} you’ve finished the course, passed its exam and picked your test date. If something is in the way, tell me early.`, ...(bookEarly(p) ? [`${stateIs(p)} lets you book your test now, so pick a date for right after week 2.`] : [])]],
+  quiet: p => ['How did today go?', [`${evening(p)} One tap is all I need, even if the answer is not yet.`, LINK]],
+  cutoff4: (p, r) => ['4 days left to book your test', [chaptersDone(p.course) >= CHAPTERS ? paceLine(p, r, p.now) : `You’ve finished ${chaptersDone(p.course)} of ${CHAPTERS} chapters. ${paceLine(p, r, p.now)}`, 'Test dates fill up, so look at them now.']],
   cutoff1: () => ['Book your test by tomorrow', ['Tomorrow is the end of week 2. If you can’t get a date, tell me today and say why.']],
   exam3: p => ['Your test is in 3 days', [`${dayTime(testAt(p))}. Take the practice exams until you pass them easily.`, 'Check that the name on your ID matches your booking.']],
   exam1: p => [`Tomorrow at ${time(testAt(p))}: your test`, [`What to bring: ${bringList(p.st).join('. ')}.`, 'Get some sleep. You’ve done the work.']],
   exam0: p => ['Good luck today', [`Your test is at ${time(testAt(p))}. Leave early.`, 'Tell me how it went when you’re done.']],
   result: () => ['How did the test go?', ['Open your portal and tap one answer. Whatever happened, we go from there.']],
-  passed: p => ['You passed! Here’s what’s next', [STATES[p.st]?.first ? 'You already applied, so your state looks at your license next.' : p.fingerprints === false ? 'Buy your state license today.' : STATES[p.st]?.fp?.after === 'test' ? 'Book your fingerprints today. Your state license comes right after.' : p.fingerprints ? 'Buy your state license today, and get your fingerprints done.' : `Buy your state license today. Ask me if your state needs fingerprints.`, 'Your license usually comes back in up to 3 business days.']],
+  passed: p => ['You passed! Here’s what’s next', [afterTest(p), ...(STATES[p.st]?.first ? [] : [`What you paid for the test covers only the test. ${licenseCost(p.st).does.replace('This is a second', 'The license is a second')}`]), 'Your license usually comes back in up to 3 business days.']],
   retake: p => ['Let’s get your new test date', ['It happens. Look back at the parts that felt hard, then book a new date.', STATES[p.st]?.retake?.wait || 'Ask me when your state lets you test again.']],
   prints: p => ['Fingerprints tomorrow', [`${dayTime(p.dates.fingerprints_at)}. Bring your photo ID.`]],
   license: p => ['Is your license back yet?', [`It’s been 3 days since you ${STATES[p.st]?.first ? 'passed your test' : 'bought it'}. When it shows up, add your NPN so we can start your contracts.`]],
   contracts: () => ['Your contracts are ready to sign', ['Look for emails from Eterna and SureLC, and check your spam folder. Only you can sign them.', 'Try to finish within 48 hours so nothing slows you down.']],
-  signoff: p => ['Your sign off is tomorrow', [`${dayTime(p.dates.signoff_session_at)}, your time. Send Eterna your 6 recordings first.`, 'Not sure how to join? Ask me.']],
-  orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`]],
+  signoff: p => ['Your sign off is tomorrow', [`${dayTime(p.dates.signoff_session_at)}, your time. Send in your 6 recordings first.`, 'Not sure how to join? Ask me.']],
+  orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`, 'Come all four days, Monday to Thursday, 3 to 6 PM Eastern.']],
 }
 
 // How an email is remembered, so each goes once. One about a day goes once per day it is about: a moved or second test gets its own.
@@ -50,8 +68,8 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   const d = p.dates || {}
   const until = v => (v ? -daysSince(v, now) : null)
   const day = courseDay(p, r, now)
-  const failed = ['failed', 'no_show'].includes(d.exam_result) && p.step === 'studying'
-  const exam = p.step === 'exam' ? d.exam_at : failed ? d.retake_at : null
+  const failed = failedExam(p)
+  const exam = examDay(p) // P1276: they can have one while they still study
   const due = []
   if (exam) { const n = until(exam); if (n === 0 && +now < +toDate(exam)) due.push('exam0'); if (n === 1) due.push('exam1'); if (n > 1 && n <= 3) due.push('exam3'); if (+now >= +toDate(exam) + 3 * 3600000 && !d.said_result) due.push('result') }
   if (until(d.fingerprints_at) === 1 && !p.done?.fingerprints_done) due.push('prints')
@@ -60,8 +78,8 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   if (failed && !d.retake_at) due.push('retake')
   if (p.step === 'studying' && !failed && day) {
     const left = day.left - 1 // counted like their page: the day they start is Day 1
-    if (left === 1) due.push('cutoff1')
-    if (left > 1 && left <= 4) due.push('cutoff4')
+    if (left === 1 && !exam) due.push('cutoff1')
+    if (left > 1 && left <= 4 && !exam) due.push('cutoff4')
     if (day.day <= 1) due.push('day1')
     // no check-in by 7 PM their time: one email that evening. Counted from the day they first got in, and never before that.
     const last = p.opened_at ? Math.min(...(p.checkins || []).map(c => daysSince(c.on, now)), daysSince(p.opened_at, now), day.day) : 0

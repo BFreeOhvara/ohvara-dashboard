@@ -71,8 +71,8 @@ export function Lately() {
 function Steps() {
   const { t, at, go, me } = useRecruit(), list = t.view.stages
   const s = list.find(x => x.key === at) || list.find(x => x.state === 'now') || list.at(-1)
-  return <div className="r46-split"><Tile className="r46-menu"><ol>{list.map((x, n) => <li key={x.key}><button type="button" className={`is-${x.state}${x === s ? ' is-on' : ''}`} aria-current={x === s ? 'true' : undefined} onClick={() => go('steps', x.key)}><i>{x.state === 'done' ? <Check size={15} aria-hidden="true" /> : n + 1}</i><span><b>{x.label}</b><small>{x.state === 'done' ? 'Done' : x.state === 'now' ? 'You’re here' : `${x.items.length} ${x.items.length === 1 ? 'thing' : 'things'}`}</small></span></button></li>)}</ol></Tile>
-    <Tile key={s.key} className="r46-pane" title={s.label} sub={s.state === 'later' ? 'Have a look. It opens when you get here.' : s.key === 'course' && s.state === 'now' ? `${chaptersDone(me.course)} of ${CHAPTERS} chapters done` : `${s.done} of ${s.items.length} done`} i={0}><ul className="r46-steps">{s.items.map(i => <Step key={i.key} i={i} />)}</ul></Tile></div>
+  return <div className="r46-split"><Tile className="r46-menu"><ol>{list.map((x, n) => <li key={x.key}><button type="button" className={`is-${x.state}${x === s ? ' is-on' : ''}`} aria-current={x === s ? 'true' : undefined} onClick={() => go('steps', x.key)}><i>{x.state === 'done' ? <Check size={15} aria-hidden="true" /> : n + 1}</i><span><b>{x.label}</b><small>{x.state === 'done' ? 'Done' : x.state === 'now' ? 'You’re here' : `${x.of} ${x.of === 1 ? 'thing' : 'things'}`}</small></span></button></li>)}</ol></Tile>
+    <Tile key={s.key} className="r46-pane" title={s.label} sub={s.state === 'later' ? 'Have a look. It opens when you get here.' : s.key === 'course' && s.state === 'now' ? `${chaptersDone(me.course)} of ${CHAPTERS} chapters done` : `${s.done} of ${s.of} done`} i={0}><ul className="r46-steps">{s.items.map(i => <Step key={i.key} i={i} />)}</ul></Tile></div>
 }
 function Info() {
   const { me, at, go } = useRecruit(), GROUPS = groupsOf(me), n = Math.max(0, GROUPS.findIndex(g => g.key === at)), g = GROUPS[at ? n : Math.max(0, GROUPS.findIndex(x => !x.later && !groupDone(x, me)))]
@@ -92,12 +92,13 @@ export function Gate({ kind, title, text, children }) {
     <OhvaraMark height={40} back="var(--ov-mark-back)" front="var(--ov-mark-front)" /><h1>{title}</h1>{text && <p>{text}</p>}{children}</section></div>
 }
 // The first time: one hello, one button.
-export function Welcome({ first, leader, team, busy, onGo }) {
+// A licensed recruit skips the course, so theirs says that instead of the two weeks.
+export function Welcome({ first, leader, team, licensed, busy, onGo }) {
   return <Gate kind="hello" title={`Welcome, ${first}`} text={`${leader} set this up for you. It takes you from today to your first call at ${team}.`}>
-    <ul data-hello><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span><b>Two weeks to your test</b>About a chapter a day, at your own time.</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
+    <ul data-hello><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span>{licensed ? <><b>You already have your license</b>So you skip the course and the test.</> : <><b>Two weeks to your test</b>One chapter every day. Miss a day and the next one asks for two.</>}</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onGo} data-lets-start>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></Gate>
 }
-export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} onGo={() => save({ hello: true })} /> }
+export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} licensed={me.path === 'licensed'} onGo={() => save({ hello: true })} /> }
 // The first minute as an agent, and the look back: nothing here can be changed.
 // ask = they have no password of their own yet: they pick it here, once, and that's their sign-in from now on.
 export function YoureIn({ name, team, p, steps, ask, busy, onHome, onSteps, onFile }) {

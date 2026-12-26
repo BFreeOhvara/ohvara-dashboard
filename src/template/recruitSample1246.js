@@ -2,6 +2,7 @@
 // in memory only.
 import { dayOf, courseOf } from './pathSample1234.js'
 import { oldContracts } from '../lib/path1234.js'
+import { courseOpen } from '../lib/tracker1223.js'
 
 const at = n => new Date(Date.now() - n * 86400000).toISOString()
 const did = (...k) => Object.fromEntries(k.map(x => [x, { at: at(1) }]))
@@ -10,7 +11,8 @@ const run = (from, to) => Array.from({ length: from - to + 1 }, (_, i) => from -
 const START = ['info', 'new_email', 'course_start']
 const COURSE = [...START, 'course_exam', 'exam_booked']
 const PASSED = [...COURSE, 'fingerprints_booked', 'exam_passed', 'license', 'fingerprints_done']
-const JOINED = [...PASSED, 'npn_issued', 'eo', 'aml', 'profile', 'groups', 'eterna', 'contracts', 'academy_exam', 'expectations', 'crm', 'states', 'state_proof', 'roleplay', 'orientation']
+const FORM = [...PASSED, 'npn_issued', 'eo', 'aml', 'profile', 'groups', 'eterna', 'vtr', 'contracts', 'expectations', 'carrier_proof', 'academy_exam', 'roleplay', 'crm'] // next: their leader's form
+const JOINED = [...FORM, 'upline', 'orientation', 'states', 'state_proof']
 const RECS = ['script', 'ssn', 'bank', 'think', 'family', 'paper'].map(k => `rec_${k}`)
 const FILES = { Certificate: { id: 'f1', kind: 'Certificate', at: at(3) }, Test: { id: 'f2', kind: 'Test confirmation', at: at(3) }, Receipt: { id: 'f3', kind: 'License receipt', at: at(1) } }
 const INFO = { first: 'Marcus', last: 'Dunn', email: 'marcus.dunn.vtr@example.com', phone: '(512) 555-0142', street: '418 Pecan St', city: 'Austin', state: 'Texas', zip: '78702', npn: '', past: '', start: '' }
@@ -24,13 +26,15 @@ export const RECRUITS46 = {
   first: { ...base, hello: true, step: 'studying', dates: {}, done: {}, course: null, agreed_at: null, info: { ...INFO, email: '', street: '', city: '', zip: '' } },
   day1: { ...base, step: 'studying', dates: { course_start: dayOf(0) }, done: did(...START), course: courseOf([]) },
   day5: { ...base, step: 'studying', dates: { course_start: dayOf(-4) }, done: did(...START), course: courseOf([4, 3, 2, 1], { at: 1 }), checkins: says(4, 3, 2, 1) },
+  booked: { ...base, step: 'studying', dates: { course_start: dayOf(-4), exam_at: dayOf(12, '10:30') }, done: did(...START, 'exam_booked'), course: courseOf([4, 3, 2, 1], { at: 1 }), checkins: says(4, 3, 2, 1), files: [FILES.Test] },
   behind: { ...base, step: 'studying', dates: { course_start: dayOf(-6) }, done: did(...START), course: courseOf([6, 5, 4, 3], { at: 3 }), checkins: says(6, 5, 4, 3) },
   chapters: { ...base, step: 'studying', dates: { course_start: dayOf(-12) }, done: did(...START), course: courseOf(DONE12, { at: 1 }), checkins: says(...DONE12) },
   practice: { ...base, step: 'exam', dates: { course_start: dayOf(-13), exam_at: dayOf(4, '10:30') }, done: did(...COURSE, 'fingerprints_booked'), course: courseOf(run(13, 2), { at: 1 }), checkins: says(...run(13, 1)), files: [FILES.Test, FILES.Certificate] },
   failed: { ...base, step: 'studying', dates: { course_start: dayOf(-16), exam_at: dayOf(-1, '10:30'), exam_result: 'failed', said_result: true }, done: did(...START, 'course_exam', 'fingerprints_booked'), course: courseOf(run(16, 5)), checkins: says(...run(16, 1)), files: [FILES.Certificate] },
   license: { ...base, step: 'npn', dates: { course_start: dayOf(-19), exam_at: dayOf(-2, '10:30'), exam_result: 'passed', said_result: true, license_at: dayOf(-1) }, done: did(...PASSED), course: courseOf(run(19, 8)), checkins: says(...run(19, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
+  form: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-34), exam_result: 'passed', said_result: true }, done: did(...FORM), course: courseOf(run(34, 23)), checkins: says(...run(34, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
   almost: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-41), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS.slice(0, 4)), course: courseOf(run(41, 30)), checkins: says(...run(41, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
-  ready: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-44), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS, 'mocks', 'sign_off', 'upline'), course: courseOf(run(44, 33)), checkins: says(...run(44, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
+  ready: { ...base, step: 'signoff', info: { ...INFO, npn: '20010046' }, dates: { course_start: dayOf(-44), exam_result: 'passed', said_result: true }, done: did(...JOINED, ...RECS, 'mocks', 'sign_off', 'cleared'), course: courseOf(run(44, 33)), checkins: says(...run(44, 1)), files: [FILES.Receipt, FILES.Test, FILES.Certificate] },
 }
 // P1254: Dana already had a license. licensed = not asked yet; moved = four carriers, no release; free = never with another agency.
 const DANA = { ...base, name: 'Dana Ortiz', path: 'licensed', step: 'contracting', st: 'TX', info: { ...INFO, first: 'Dana', last: 'Ortiz', email: 'dana.ortiz.vtr@example.com', npn: '20010044' }, dates: {}, done: did('info', 'new_email', 'eo', 'aml', 'profile'), course: null }
@@ -66,7 +70,8 @@ export function sampleChange(p, c) {
   if (c.done) {
     n.done[c.done] = { at: now, by: c.by || null }
     if (c.done === 'course_start') { n.dates.course_start = today; n.course = courseOf([]) }
-    if (c.done === 'exam_booked') { delete n.dates.said_result; if (p.step === 'studying' && n.dates.exam_result) n.dates.retake_at = c.date; else { n.dates.exam_at = c.date; n.step = 'exam' } }
+    if (c.done === 'exam_booked') { delete n.dates.said_result; if (p.step === 'studying' && n.dates.exam_result) n.dates.retake_at = c.date; else { n.dates.exam_at = c.date; if (!courseOpen(n)) n.step = 'exam' } }
+    if (c.done === 'course_exam' && n.step === 'studying' && n.dates.exam_at && !n.dates.exam_result) n.step = 'exam'
     if (c.done === 'fingerprints_booked') n.dates.fingerprints_at = c.date
     if (c.done === 'npn_issued') n.step = 'contracting'
   }

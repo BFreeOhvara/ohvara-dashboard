@@ -6,7 +6,8 @@
 //     propose({ kind, person_id, payload, title, lines }) → id, todo({ who, person_id, text, due_at, remind }) → row,
 //     answer(ask, answerId, { date, text }) }
 // She has no tool for texting, calling, posting, money, sign-ins or another team: those can't be asked for.
-import { CHECKLIST, STEP_KEYS, STEPS, CARRIERS, dayDate, statusOf, checklist, withRules } from './tracker1223.js'
+import { CHECKLIST, STEP_KEYS, STEPS, CARRIERS, dayDate, statusOf, withRules } from './tracker1223.js'
+import { needsOf } from './path1234.js'
 import { whoIs, inZone, diffWords, needsConfirm, ruleChange, ruleShow, RULE_WORDS, CARRIER_STATUS, detail, askId, answerOf, firstOf, fullOf, whenWord, withCfg } from './athena1224.js'
 import { named, whoMeant } from './athenaWho1224.js'
 import { retentionFacts } from './retention1270.js'
@@ -46,7 +47,7 @@ export const TOOLS = [
 // Could this change come from these words? Only asked when a message names several people and says "he" or "she".
 // The word(s) a leader would use for each checklist item. If neither the message nor the chat just before it has one, the AI
 // ticked the wrong box ("got her license" is not "Upload state proof").
-const ITEM_SAID = { npn_applied: /npn|n p n/, npn_issued: /npn|n p n/, license: /li[cs]/, fingerprints_booked: /print|prnt|finger/, fingerprints_done: /print|prnt|finger/, eterna: /eterna|onboard/, state_proof: /proof|state/, prework: /pre ?-?work/, expectations: /expect/, carrier_proof: /proof|carrier/, academy_exam: /academy|exam|exm|test/, roleplay: /role/, upline: /upline/, crm: /crm|dial ?pad/, orientation: /orient/, mocks: /mock/, signoff: /sign/ }
+const ITEM_SAID = { npn_applied: /npn|n p n/, npn_issued: /npn|n p n/, license: /li[cs]/, fingerprints_booked: /print|prnt|finger/, fingerprints_done: /print|prnt|finger/, eterna: /eterna|onboard/, vtr: /vtr|v t r/, state_proof: /proof|state/, prework: /pre ?-?work/, expectations: /expect/, carrier_proof: /proof|carrier/, academy_exam: /academy|exam|exm|test/, roleplay: /role/, upline: /upline|form|submission|inbound/, cleared: /clear|calls|phones/, crm: /crm|dial ?pad/, orientation: /orient/, mocks: /mock/, signoff: /sign/ }
 const low = s => String(s || '').toLowerCase()
 // "hector is done with his" names no item at all, so the whole message counts for it.
 const wrongBox = (c, desk) => {
@@ -143,7 +144,7 @@ export const saved = (desk, r, p, changes = []) => {
   desk.people = desk.people.map(x => (x.id === p.id ? { ...r.after, ...(x.call ? { call: x.call } : {}), ...(x.leads ? { leads: x.leads } : {}) } : x))
   return inZone(desk.tz, () => {
     const s = statusOf(r.after, desk.rules, desk.now)
-    const all = checklist(r.after, desk.rules, desk.now); const l = { ...all, now: all.now.filter(i => !(i.key === 'fingerprints_booked' && r.after.done?.fingerprints_done)) }; const left = l.now.length ? { still_needs: l.now.map(i => i.label) } : { still_needs: [], next_after_that: l.later.slice(0, 1).map(i => i.label) }
+    const all = needsOf(r.after, desk.rules, desk.now); const l = { ...all, now: all.now.filter(i => !(i.key === 'fingerprints_booked' && r.after.done?.fingerprints_done)) }; const left = l.now.length ? { still_needs: l.now.map(i => i.label) } : { still_needs: [], next_after_that: l.later.slice(0, 1).map(i => i.label) }
     return { ok: true, person: fullOf(p), saved: words.length ? words : ['It was already on file'], status: `${s.status}: ${s.reason}`, ...left }
   })
 }

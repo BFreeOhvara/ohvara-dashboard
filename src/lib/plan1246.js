@@ -2,8 +2,8 @@
 // file only spreads the course over the days, says what today is, and which later steps can start early.
 // XCEL: 20 to 40 hours; 30 days of course access, then 30 days of review; "85% or better" on its practice exams
 // (xcelsolutions.com, read Dec 23, 2026). Every number below is a setting.
-import { daysSince, dayDate, toDate } from './tracker1223.js'
-import { CHAPTERS, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
+import { daysSince, dayDate, examDay, toDate } from './tracker1223.js'
+import { CHAPTERS, bookEarly, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
 import { STATES } from './states1234.js'
 import { HOURS } from './hours1246.js'
 
@@ -13,7 +13,7 @@ export const PLAN = {
   fast_days: 7,      // what a leader can pick for someone in a hurry
   hours: [20, 40],   // XCEL's own range for the whole course
   cap: 3,            // never asks for more chapters than this in one day
-  dates_by: 7,       // have a look at test dates by this day
+  dates_by: 7,       // where the test can be booked early and still isn't: the course card says it again from this day (and on day 1)
   practice: 85,      // % on XCEL's practice exams
   access_days: 30, access_warn: 7,
   nudge_hour: 19,    // no check-in by then, their time: one email
@@ -74,12 +74,18 @@ export function coursePlan(p, rules, now = new Date()) {
   const from = done + 1
   return { day, of: r.days, done, today, want, todo, behind, ahead, late, catchDays, chapters: Array.from({ length: Math.min(todo, CHAPTERS - done) }, (_, i) => from + i), r }
 }
+// P1276 (Brayden, Dec 26): a chapter a day is expected, and two weeks is the longest the course takes. Miss a day and the next one
+// asks for both (wantOn). Two behind and the leader sees it (path1234.js courseTrouble). The portal never removes anyone.
 export const chapterWords = l => (l.length === 0 ? '' : l.length === 1 ? `Chapter ${l[0]}` : l.length === 2 ? `Chapters ${l[0]} and ${l[1]}` : `Chapters ${l[0]} to ${l[l.length - 1]}`)
 
+const pastIt = (of, lead) => `You’re past the ${of} days. Talk to ${lead} today.`
+
 // One line under today's chapter. Never a scolding, and never a promise the numbers don't keep.
-export function planLine(c) {
+export function planLine(c, lead = 'your leader') {
   if (!c) return ''
   if (c.done === CHAPTERS) return ''
+  if (c.day > c.of) return pastIt(c.of, lead)
+  if (c.day === 1 && c.want === 1 && c.todo) return 'One chapter every day. Miss a day and the next one asks for two.'
   if (c.behind && c.today && c.todo) return `${c.todo === 1 ? 'One' : c.todo} more today keeps you catching up.`
   if (c.late) return `${plural(CHAPTERS - c.done, 'chapter')} to go. A steady pace still gets you there.`
   if (c.behind && !c.catchDays) return `${plural(c.want, 'chapter')} today is a strong day.`
@@ -130,21 +136,27 @@ export function twoWeeks(p, rules, now = new Date()) {
   const ended = new Map()
   for (const c of p.course?.list || []) if (c.end) { const n = day - daysSince(c.end, now); ended.set(n, [...(ended.get(n) || []), c.n]) }
   let at = chaptersDone(p.course) - (ended.get(day) || []).length, exam = !!p.done?.course_exam
+  const test = examDay(p), testOn = test ? day - daysSince(test, now) : 0
   return Array.from({ length: r.days }, (_, i) => {
     const n = i + 1, did = ended.get(n)
     if (n < day) return { n, what: did ? span(Math.min(...did), Math.max(...did)) : n > r.study && exam ? 'Course exam' : '', state: seen.has(n) ? 'done' : 'missed' }
     const want = wantOn(at, n, r), from = at + 1
     at += want
-    const what = want ? span(from, at) : n === r.days ? 'Test booked' : at === CHAPTERS && !exam ? 'Course exam' : n === day && did ? span(Math.min(...did), Math.max(...did)) : 'Review'
+    const what = n === testOn ? 'State test' : want ? span(from, at) : n === r.days && !test ? 'Test booked' : at === CHAPTERS && !exam ? 'Course exam' : n === day && did ? span(Math.min(...did), Math.max(...did)) : 'Review'
     if (what === 'Course exam') exam = true
     return { n, what, state: n === day ? 'now' : 'later' }
   })
 }
 
 // ── What can start early ───────────────────────────────────────────────────────────────────────────────────────────
-// Later steps can be read. These can really be done while something else is on its way.
-export function canStart(p, i, next) {
-  if (!next || i.state !== 'later') return false
+// Later steps can be read. These can really be done while something else is on its way. A leader's own step is for the leader.
+export function canStart(p, i, next, leader = false) {
+  if (!next || i.state !== 'later' || i.closed) return false
+  if (i.who === 'leader') return leader && !!i.side && !!(p.npn || p.info?.npn)
+  if (i.optional) return [i.stage, 'calls'].includes(next.stage)
+  if (i.key === 'exam_booked') return bookEarly(p) && next.stage === 'course'
+  if (i.key === 'states' || (i.key === 'state_proof' && p.done?.states)) return next.key === 'upline'
+  if (i.key === 'recordings') return next.key === 'mocks'
   if (['eo', 'aml'].includes(i.key)) return next.key === 'npn_issued' || !!(p.done?.license && !p.done?.npn_issued)
   if (i.key === 'fingerprints_booked') { const fp = STATES[p.st]?.fp; return !!fp?.need && !fp.after && next.stage === 'test' }
   return false
@@ -159,22 +171,24 @@ export function todayOf(p, rules, now = new Date()) {
   const ask = testQuestion(p, now)
   if (ask) return { kind: 'result', view, next, at: ask.at }
   if (!next) return { kind: 'done', view, next }
-  if (next.key === 'chapters') return { kind: 'course', view, next, plan: coursePlan(p, rules, now), chapter: currentChapter(p.course) }
-  const at = p.step === 'exam' ? p.dates?.exam_at : p.step === 'studying' ? p.dates?.retake_at : null
-  if (at && (next.key === 'exam_passed' || p.dates?.retake_at)) {
-    const left = -daysSince(at, now)
-    return left <= 0 ? { kind: 'testday', view, next, at, left: 0 } : { kind: 'practice', view, next, at, left }
+  const at = examDay(p), left = at ? -daysSince(at, now) : null, all = view.stages.flatMap(s => s.items)
+  if (at && left <= 0) return { kind: 'testday', view, next, at, left: 0 }
+  if (next.key === 'chapters') {
+    const plan = coursePlan(p, rules, now), early = !plan || plan.day === 1 || plan.day >= plan.r.dates_by ? all.find(i => i.key === 'exam_booked' && canStart(p, i, next)) : null
+    return { kind: 'course', view, next, plan, chapter: currentChapter(p.course), early: early ? { ...early, does: 'You can book it now, for right after week 2.' } : null }
   }
-  if (next.key === 'npn_issued') return { kind: 'wait', view, next, meanwhile: view.stages.flatMap(s => s.items).filter(i => canStart(p, i, next)) }
-  return { kind: next.who === 'leader' ? 'leader' : 'step', view, next }
+  if (at && (next.key === 'exam_passed' || p.dates?.retake_at)) return { kind: 'practice', view, next, at, left }
+  const meanwhile = () => all.filter(i => canStart(p, i, next) && !i.optional)
+  if (next.key === 'npn_issued') return { kind: 'wait', view, next, meanwhile: meanwhile() }
+  return next.who === 'leader' ? { kind: 'leader', view, next, meanwhile: meanwhile() } : { kind: 'step', view, next }
 }
 // The words on the big card.
 export function todayWords(p, t, rules) {
   const lead = p.leader || 'your leader', n = t.next
   if (t.kind === 'course') {
     const c = t.plan
-    if (!c || c.todo > 0) return { title: chapterWords(c?.chapters || [t.chapter?.n || 1]), line: planLine(c), time: hoursLine(p.st, c?.chapters.length || 1, c?.r) }
-    return { title: c.today ? `Chapter ${c.done} done` : 'You’re ahead', line: c.today ? `That’s today’s plan. Chapter ${c.done + 1} is next.` : planLine(c), resting: true }
+    if (!c || c.todo > 0) return { title: `Due today: ${chapterWords(c?.chapters || [t.chapter?.n || 1]).toLowerCase()}`, line: planLine(c, lead), time: hoursLine(p.st, c?.chapters.length || 1, c?.r) }
+    return { title: c.today ? `Chapter ${c.done} done` : 'You’re ahead', line: c.today ? `That’s all for today. Chapter ${c.done + 1} is due tomorrow.` : planLine(c, lead), resting: true }
   }
   if (t.kind === 'practice') return { title: 'Take a practice exam', line: t.left === 1 ? `Your test is tomorrow, ${dayTime(t.at).split(', ').pop()}. Do the last one today.` : `Your test is in ${plural(t.left, 'day')}. Aim for ${planRules(rules, p).practice}% or better, every day until then.` }
   if (t.kind === 'testday') return { title: 'Your test is today', line: dayTime(t.at) }
@@ -182,7 +196,8 @@ export function todayWords(p, t, rules) {
   if (t.kind === 'wait') return { title: 'Your license is on its way', line: 'It usually takes up to 3 business days. Your NPN comes with it.' }
   if (t.kind === 'leader') return { title: n.label, line: `${lead} does this one.` }
   if (t.kind === 'done') return { title: 'You did all of it', line: `${lead} opens your agent portal next.` }
-  return { title: n?.label, line: n?.does }
+  const of = planRules(rules, p).days, past = ['course_exam', 'exam_booked'].includes(n?.key) && !p.dates?.exam_result && planDay(p) > of
+  return { title: n?.label, line: n?.does, late: past ? pastIt(of, lead) : null }
 }
 
 export { missingFor } from './path1234.js'

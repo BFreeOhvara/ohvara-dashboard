@@ -54,7 +54,7 @@ export function whichMail(row, now) {
   const at = v => (v ? onWall(v, row.tz) : v)
   const me = forState({ ...row.me, ...(row.own?.ask ? { ask: row.own.ask, n: row.own.n } : null), opened_at: at(row.me.opened_at), course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
   const sent = Object.fromEntries(Object.entries({ ...row.mails, last: row.mail_at }).filter(([, v]) => v).map(([k, v]) => [k, at(v)]))
-  const wall = new Date(at(now))
+  const wall = new Date(at(now)); me.now = wall
   const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent, own: row.own || null })
   return kind && { kind, key: mailKey(kind, me), me }
 }

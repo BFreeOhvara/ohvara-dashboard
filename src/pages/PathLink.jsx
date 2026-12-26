@@ -86,7 +86,7 @@ function Inside() {
   if (profile && !mine && !got.in) return <Gate kind="not-yours" title={`This is ${got.first}’s link`} text={`You’re signed in as ${profile.full_name}. Opening it here uses it up and signs you out, so send it to ${got.first} instead.`}>
     <button type="button" className="tp-primary fx-accent" onClick={() => nav('/', { replace: true })}>Back to my portal</button><button type="button" className="r46-text" disabled={busy} onClick={async () => { setBusy(true); await signOut(); if (got.agent) { setGot({ ...got, in: true }); setBusy(false) } else await enter() }}>Sign me out and open it</button></Gate>
   if (got.agent) return <YoureIn name={got.first} team={got.team} ask={got.ask} busy={busy} onHome={start} />
-  if (got.hello) return <Welcome first={got.first} leader={got.leader} team={got.team} busy={busy} onGo={enter} />
+  if (got.hello) return <Welcome first={got.first} leader={got.leader} team={got.team} licensed={got.licensed} busy={busy} onGo={enter} />
   return <Gate kind="back" title={`Hi ${got.first}`} text={link.pick ? 'One tap saves it and opens your portal.' : 'Everything you did is where you left it.'}>{go}</Gate>
 }
 function Stop({ onStop }) {

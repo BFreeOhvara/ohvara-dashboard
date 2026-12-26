@@ -50,21 +50,25 @@ export function CourseSection({ p, rules }) {
   )
 }
 
+// A form the leader fills out somewhere else: what it asks for, filled from what we know, each line ready to copy.
+export function CopyForm({ title, rows, first, foot, ...more }) {
+  const note = useNote(), [open, setOpen] = useState(false)
+  const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); note(said) } catch { note.bad('Couldn’t copy. Try again.') } }
+  return <><button type="button" className="t23-fold" aria-expanded={open} onClick={() => setOpen(!open)} {...more}>{title}<ChevronDown size={14} aria-hidden="true" /></button>
+    {open && <><ul className="c34-copy">{rows.map(r => <li key={r.key}><span><small>{r.label}</small><b className={r.value ? '' : 'is-blank'}>{r.value || (r.from === 'leader' ? r.hint || 'You fill this in' : `${first} hasn’t added it`)}</b></span>
+      {r.value && <button type="button" onClick={() => copy(r.value, `${r.label} copied`)} aria-label={`Copy ${r.label}`}><Copy size={16} aria-hidden="true" /></button>}</li>)}</ul>
+      <p className="c34-line">{foot}</p></>}</>
+}
 // What came from their portal that a leader uses: the files, and Eterna's invite form ready to copy.
 export function TheirFiles({ p, me, api, run, busy }) {
-  const note = useNote(), [open, setOpen] = useState(false), first = firstName(p.name)
-  const copy = async (t, said) => { try { await navigator.clipboard.writeText(t); note(said) } catch { note.bad('Couldn’t copy. Try again.') } }
+  const first = firstName(p.name)
   const openFile = f => run(async () => { window.location.assign(await api.file(f.id)) })
   const rows = eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
   if (!p.files?.length && !p.agreed_at) return null
   return <div className="c34" data-their-files>
     {p.files?.length > 0 && <ul className="c34-copy" data-path-files>{p.files.map(f => <li key={f.id}><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>
       <button type="button" disabled={busy} onClick={() => openFile(f)} aria-label={`Download ${first}’s ${f.kind}`}><Download size={16} aria-hidden="true" /></button></li>)}</ul>}
-    {p.info && p.agreed_at && <>
-      <button type="button" className="t23-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-copy-info>Fill out the Eterna invite<ChevronDown size={14} aria-hidden="true" /></button>
-      {open && <><ul className="c34-copy">{rows.map(r => <li key={r.key}><span><small>{r.label}</small><b className={r.value ? '' : 'is-blank'}>{r.value || (r.from === 'leader' ? 'You fill this in' : `${first} hasn’t added it`)}</b></span>
-        {r.value && <button type="button" onClick={() => copy(r.value, `${r.label} copied`)} aria-label={`Copy ${r.label}`}><Copy size={16} aria-hidden="true" /></button>}</li>)}</ul>
-      <p className="c34-line">Same order as Eterna’s form. {first} agreed to share this {dayDate(p.agreed_at)}.</p></>}</>}
+    {p.info && p.agreed_at && <CopyForm title="Fill out the Eterna invite" rows={rows} first={first} foot={`Same order as Eterna’s form. ${first} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-info />}
   </div>
 }
 

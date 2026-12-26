@@ -1,5 +1,5 @@
 import { phoneMasked } from './recruit1210.js'
-import { STEPS, stepIndex, daysSince, dayDate, shortDate, toDate, failedExam } from './tracker1223.js'
+import { STEPS, stepIndex, daysSince, dayDate, shortDate, toDate, examDay, failedExam } from './tracker1223.js'
 
 // P1230 — small rules of the Team page's Agents list (the list itself: team1244.js).
 
@@ -34,9 +34,9 @@ export function licensingOf(p, rules, now = new Date()) {
   const retake = failedExam(p)
   const exam = past ? (d.exam_result_at || d.exam_at ? `Passed ${shortDate(d.exam_result_at || d.exam_at)}` : 'Passed')
     : retake ? (d.retake_at ? `Retake ${dayWord(d.retake_at, now)}${timeOf(d.retake_at)}` : 'Retake not booked')
-      : p.step === 'exam' ? (d.exam_at ? `${dayWord(d.exam_at, now)}${timeOf(d.exam_at)}` : 'No date yet') : at < stepIndex('studying') ? 'Not yet' : 'Not booked'
+      : examDay(p) ? `${dayWord(d.exam_at, now)}${timeOf(d.exam_at)}` : p.step === 'exam' ? 'No date yet' : at < stepIndex('studying') ? 'Not yet' : 'Not booked'
   if (past) return { course, exam, cutoff: 'Done', over: false }
-  if (p.step === 'exam' || (retake && d.retake_at)) return { course, exam, cutoff: 'Booked', over: false }
+  if (p.step === 'exam' || examDay(p)) return { course, exam, cutoff: 'Booked', over: false }
   const n = p.step === 'studying' && !retake ? daysSince(d.course_start, now) : null
   if (n == null) return { course, exam, cutoff: retake ? 'Book the retake' : at < stepIndex('studying') ? 'Not started' : 'No start date', over: false }
   if (n < 0) return { course, exam, cutoff: `Starts ${shortDate(d.course_start)}`, over: false }

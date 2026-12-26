@@ -2,7 +2,8 @@
 // Pure: no React, no network, no AI. Shared by the chat (src/template/Athena1224.jsx), the sample portal, the tests and
 // the server (supabase/functions/_shared/athena1224.js is a copy; a test fails if they differ).
 // Nothing here is Saint Imperial's own: steps and rules come from the team's Tracker settings, timings from DEFAULT_CFG.
-import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carrierState, DEFAULT_RULES, carriersMet, carrierNeeds, failedExam, checklist, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
+import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carrierState, DEFAULT_RULES, carriersMet, carrierNeeds, examDay, failedExam, isItemDone, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
+import { needsOf } from './path1234.js'
 
 export const DEFAULT_CFG = {
   name: 'Athena',
@@ -149,18 +150,18 @@ function asksIn(p, rules, cfg, now, tz) {
   if (p.step === 'studying' && failedExam(p)) {
     if (!d.retake_at) add(3, `retake:${d.exam_result_at}`, 'exam', `When is ${poss(f)} retake?`, [booked('booked', 'Pick the day'), again('Not booked yet', 2)])
   } else if (p.step === 'studying') {
-    const n = since(d.course_start)
+    const n = since(d.course_start); const set = !!examDay(p) // booked while they still study (their own portal lets them): nothing about booking
     if (n == null) add(9, 'nostart', 'course', `When did ${f} start the course?`, [doneDate('started', 'Pick the day', 'course_start', { ahead: false }), again('Not started', 2)])
-    else if (n >= r.exam_off) {
+    else if (!set && n >= r.exam_off) {
       if (p.blocker?.note) {
         const age = since(String(p.blocker.at || d.course_start).slice(0, 10))
         if (age >= c.blocker_every) add(4, `blocker:${Math.floor(age / c.blocker_every)}:${String(p.blocker.at).slice(0, 10)}`, 'exam', `Is this still holding ${f} up: ${p.blocker.note}?`, [again('Still is', c.blocker_every, 'still'), booked(), { id: 'clear', label: 'All clear', changes: [{ blocker: null }] }, remove])
       } else add(1, `cutoff:${d.course_start}`, 'exam', `${f} is past the cutoff, day ${n} with no exam. Remove, or a real blocker?`, [booked(), blocker, remove, again('Give them a day', 1)])
-    } else if (n >= c.warn_day) add(4, `warn:${d.course_start}`, 'exam', `${r.exam_off - n} ${r.exam_off - n === 1 ? 'day' : 'days'} left before ${poss(f)} cutoff. Is the exam booked?`, [booked(), again('Not yet', 2), blocker])
-    else if (n >= c.week_day) add(7, `week:${d.course_start}`, 'course', `How far along is ${f}, and is the exam booked?`, [booked('booked', 'Exam booked'), ...[25, 50, 75, 100].map(x => ({ id: `pct${x}`, label: `${x}%`, changes: [{ course_pct: x }] }))])
+    } else if (!set && n >= c.warn_day) add(4, `warn:${d.course_start}`, 'exam', `${r.exam_off - n} ${r.exam_off - n === 1 ? 'day' : 'days'} left before ${poss(f)} cutoff. Is the exam booked?`, [booked(), again('Not yet', 2), blocker])
+    else if (!set && n >= c.week_day) add(7, `week:${d.course_start}`, 'course', `How far along is ${f}, and is the exam booked?`, [booked('booked', 'Exam booked'), ...[25, 50, 75, 100].map(x => ({ id: `pct${x}`, label: `${x}%`, changes: [{ course_pct: x }] }))])
     else if (n >= c.start_day && !has('course_start') && p.course_pct == null) add(8, `start:${d.course_start}`, 'course', `Did ${f} start the course?`, [{ id: 'yes', label: 'Yes', changes: [{ done: 'course_start', date: d.course_start }] }, again('Not yet', 1)])
   }
-  const examAt = p.step === 'exam' ? d.exam_at : failedExam(p) ? d.retake_at : null
+  const examAt = examDay(p)
   if (p.step === 'exam' && !d.exam_at) add(3, 'noexamdate', 'exam', `What day is ${poss(f)} exam?`, [booked('booked', 'Pick the day'), unsure('Not sure yet', 2)])
   if (examAt) {
     const n = since(examAt); const at = clock(examAt); const h = at ? +examAt.slice(11, 13) + +examAt.slice(14, 16) / 60 + c.exam_after_hours : c.exam_no_time_hour
@@ -194,7 +195,7 @@ function asksIn(p, rules, cfg, now, tz) {
   for (const x of (p.carriers || []).filter(x => x.file)) add(2, `file:${x.name}:${x.file.status}:${x.file.on}`, 'carrier', `Eterna’s ${shortDate(x.file.on)} file has ${x.name} as ${carWord(x.file.status)} for ${f}. ${p.leads?.[x.by] || firstOf(x.by)} said ${carWord(x.status)} on ${shortDate(x.on)}. Which is right?`,
     [{ id: 'leader', label: carWord(x.status), changes: [{ carrier: { name: x.name, status: x.status } }] }, { id: 'file', label: carWord(x.file.status), changes: [{ carrier: { name: x.name, status: x.file.status } }] }])
   if (p.step === 'signoff') {
-    if (!d.orientation_at && !has('orientation') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'training', `Is ${f} registered for orientation? It closes Monday at 9 AM ET.`, [doneDate('yes', 'Registered', 'orientation'), again('Not yet', 1)])
+    if (!d.orientation_at && !has('orientation') && isItemDone(p, 'upline') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'training', `Is ${f} registered for orientation? It closes Monday at 9 AM ET.`, [doneDate('yes', 'Registered', 'orientation'), again('Not yet', 1)])
     else if (d.orientation_at && since(d.orientation_at) > 0 && !has('mocks')) add(6, `mocks:${d.orientation_at}`, 'training', `Did ${f} pass all 8 mock calls?`, [{ id: 'yes', label: 'All 8', changes: [{ done: 'mocks' }], tone: 'green' }, again('Not yet', 2)])
   }
   if (p.step === 'selling') {
@@ -257,7 +258,7 @@ export function answerOf(ask, id, { date, text, is } = {}) {
   if (a.words) { const t = String(text || '').trim().slice(0, a.as === 'blocker' ? 120 : 1000); return t ? { changes: [a.as === 'blocker' ? { blocker: t } : { note: t }], a } : { error: a.words } }
   return { changes: a.changes || [], again: a.again || null, draft: a.draft || null, then: a.then || null, a }
 }
-export const luckText = p => `Hey ${firstOf(p.name)}, big day tomorrow${clock(p.dates?.exam_at || p.dates?.retake_at) ? ` at ${clock(p.dates?.exam_at || p.dates?.retake_at)}` : ''}. Get some rest, read each question twice, and trust the work you put in. Text me as soon as you’re out!`
+export const luckText = p => `Hey ${firstOf(p.name)}, big day tomorrow${clock(examDay(p)) ? ` at ${clock(examDay(p))}` : ''}. Get some rest, read each question twice, and trust the work you put in. Text me as soon as you’re out!`
 
 // ── Sunday evening ─────────────────────────────────────────────────────────────────────────────────────────────────
 // weeks: { this: ap, last: ap } from the team's own deals, or null. Under 10 lines.
@@ -266,7 +267,7 @@ export function wrapUp(rows, rules, now = new Date(), tz, weeks = null) {
   const inWeek = v => { const x = String(v || '').slice(0, 10); return x >= from && x <= L.day }
   const moved = rows.filter(p => inWeek(p.step_at && localParts(new Date(p.step_at), tz).day) && stepIndex(p.step) > 0)
   const off = rows.filter(p => p.status === 'off'); const watch = rows.filter(p => p.status === 'watch').length
-  const exams = rows.map(p => ({ p, at: p.step === 'exam' ? p.dates?.exam_at : failedExam(p) ? p.dates?.retake_at : null })).filter(x => x.at && gap(L.day, x.at.slice(0, 10)) > 0 && gap(L.day, x.at.slice(0, 10)) <= 7).sort((a, b) => a.at.localeCompare(b.at))
+  const exams = rows.map(p => ({ p, at: examDay(p) })).filter(x => x.at && gap(L.day, x.at.slice(0, 10)) > 0 && gap(L.day, x.at.slice(0, 10)) <= 7).sort((a, b) => a.at.localeCompare(b.at))
   const rate = rows.filter(p => p.stats?.close != null && p.stats.calls >= r.close_min_calls); const low = rate.filter(p => closeRateLow(p, r))
   const money = n => `$${Math.round(n).toLocaleString('en-US')}`
   const some = (a, n = 4) => (a.length > n ? `${a.slice(0, n).map(fullOf).join(', ')} and ${a.length - n} more` : list(a.map(fullOf)))
@@ -304,15 +305,15 @@ export function ruleChange(rules, { rule, op, value }) {
 
 // ── What she's told about the team (names and progress only: no phone, email, NPN, commissions, balances or clients) ─
 export function brief(p, rules, now = new Date()) {
-  const s = statusOf(p, rules, now); const d = p.dates || {}; const next = checklist(p, rules, now).now.map(i => i.label.split(':')[0])
-  const dates = [['course start', d.course_start], ['exam', p.step === 'exam' ? d.exam_at : null], ['retake', failedExam(p) ? d.retake_at : null], ['fingerprints', d.fingerprints_done ? null : d.fingerprints_at], ['orientation', d.orientation_at], ['first day', d.live_at]].filter(([, v]) => v && !(stepIndex(p.step) > 5 && v === d.course_start)).map(([k, v]) => `${k} ${v}`)
+  const s = statusOf(p, rules, now); const d = p.dates || {}; const next = needsOf(p, rules, now).now.map(i => i.label.split(':')[0])
+  const dates = [['course start', d.course_start], [failedExam(p) ? 'retake' : 'exam', examDay(p)], ['fingerprints', d.fingerprints_done ? null : d.fingerprints_at], ['orientation', d.orientation_at], ['first day', d.live_at]].filter(([, v]) => v && !(stepIndex(p.step) > 5 && v === d.course_start)).map(([k, v]) => `${k} ${v}`)
   return [fullOf(p), stepWord(p.step), `${daysSince(p.step_at, now) ?? '?'}d in step`, `${{ off: 'OFF TRACK', watch: 'WATCH', on: 'on track', none: 'no data' }[s.status]}: ${s.reason}`,
     p.handler_name ? `handled by ${p.handler_name}` : 'no leader is handling them', next.length ? `needs: ${next.join('; ')}` : null, dates.join(', ') || null,
     p.sales ? `sold this week $${Math.round(p.sales.week?.ap || 0)} (${p.sales.week?.deals || 0}), month $${Math.round(p.sales.month?.ap || 0)} (${p.sales.month?.deals || 0})` : null,
     p.stats?.close != null ? `close rate ${p.stats.close}% on ${p.stats.calls ?? '?'} calls` : null].filter(Boolean).join(' | ')
 }
 export function detail(p, rules, now = new Date()) {
-  const l = checklist(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined)
+  const l = needsOf(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined)
   return { name: fullOf(p), step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => i.label.split(':')[0]),
     dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` since ${c.at}` : ''}${c.src === 'leader' ? `, told by ${p.leads?.[c.by] || firstOf(c.by)} ${c.on}` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
     trainings: (p.training || []).slice(-5), last_confirmed: p.confirmed_at ? `${String(p.confirmed_at).slice(0, 10)} by ${p.confirmed_by}` : null, eterna_data_from: p.imported_at ? String(p.imported_at).slice(0, 10) : null,

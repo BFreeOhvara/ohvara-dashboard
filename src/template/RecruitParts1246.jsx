@@ -8,7 +8,7 @@ import { STATE_OPTIONS, timeOptions } from './selectOptions'
 import { dayList } from './days1244.js'
 import { ago } from '../lib/team1120'
 import { dayDate } from '../lib/tracker1223.js'
-import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, lastMonths, lastWord, messageReady, oldContracts, releaseWord, signOffSessions } from '../lib/path1234.js'
+import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, lastMonths, lastWord, listItem, liveSessions, messageReady, oldContracts, releaseWord } from '../lib/path1234.js'
 import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, todayWords, twoWeeks } from '../lib/plan1246.js'
 import { filledBy, useRecruit } from './recruitCtx1246.js'
 import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
@@ -47,25 +47,31 @@ function Today() {
   const day = dayN && dayN <= of ? `Day ${dayN} of ${of}` : null
   const course = (label = 'Open my course', main = true) => <Out className={main ? 'r46-go' : 'r46-alt'} href={c.course} onClick={() => setWent(true)} data-open-course>{label}</Out>
 
-  if (t.kind === 'course' && !w.resting) return <One kicker={went ? 'Welcome back' : [day, 'today’s plan'].filter(Boolean).join(' · ')} title={went ? 'How far did you get?' : w.title} line={went ? null : w.line} more={went ? null : w.time} kind="course">
-    {went ? <CheckIn went onAgain={() => setWent(false)} /> : <>{course()}<CheckIn /></>}
+  if (t.kind === 'course' && !w.resting) return <One kicker={went ? 'Welcome back' : day} title={went ? 'How far did you get?' : w.title} line={went ? null : w.line} more={went ? null : w.time} kind="course">
+    {went ? <CheckIn went onAgain={() => setWent(false)} /> : <>{course()}<CheckIn />{t.early && <Also list={[t.early]} word="Book it" />}</>}
   </One>
-  if (t.kind === 'course') return <One done kicker={[day, 'today’s plan'].filter(Boolean).join(' · ')} title={w.title} line={w.line} kind="rest">{course('Keep going', false)}<Streak /></One>
+  if (t.kind === 'course') return <One done kicker={day} title={w.title} line={w.line} kind="rest">{course('Keep going', false)}<Streak />{t.early && <Also list={[t.early]} word="Book it" />}</One>
   if (t.kind === 'practice') return <One done={!!said} kicker={dayTime(t.at)} title={said ? 'Practice exam done' : w.title} line={said ? `${t.left} ${t.left === 1 ? 'day' : 'days'} to your test. Another one tomorrow.` : w.line} more={said ? null : 'About an hour · in your XCEL course'} kind="practice">
     {course(said ? 'Take another' : 'Open my course', !said)}{said ? <Streak /> : <Answers list={[['finished', 'I took one'], ['still', 'Not today'], ['stuck', 'I’m stuck']]} onSay={c.say} />}</One>
   if (t.kind === 'testday') return <One kicker={dayTime(t.at)} title={w.title} line="You’re ready. Bring these:" kind="testday"><ul className="r46-bring">{bringList(me.st).map(b => <li key={b}><Check size={15} aria-hidden="true" />{b}</li>)}</ul></One>
   if (t.kind === 'result') return <One kicker={dayTime(t.at)} title={w.title} line={w.line} kind="result"><div className="r46-answers">
     <button type="button" className="is-main" onClick={() => c.save({ result: 'passed' }, 'You passed!')}>I passed</button><button type="button" onClick={() => c.save({ result: 'failed' }, `${me.leader} knows. Next is a new date.`)}>Not this time</button><button type="button" onClick={() => c.save({ result: 'no_show' }, 'Let’s get you a new date.')}>I didn’t take it</button></div></One>
-  if (t.kind === 'wait') return <One kicker="Step 4 of 7 · Your license" title={w.title} line={w.line} kind="wait">
-    {t.meanwhile.length > 0 && <div className="r46-wait"><p>Do {t.meanwhile.length === 1 ? 'this' : 'these two'} while you wait</p>{t.meanwhile.map(i => <div key={i.key} data-meanwhile={i.key}><span><b>{i.label}</b><small>{i.does}</small></span><button type="button" className="r46-mini" onClick={() => c.look(i)}>Start</button></div>)}</div>}
+  if (t.kind === 'wait') return <One kicker={c.where} title={w.title} line={w.line} kind="wait"><Also list={t.meanwhile} waiting />
     <button type="button" className="r46-text" onClick={() => setAsking(n)} data-have-npn>My license came back</button><Ask item={asking} onClose={() => setAsking(null)} /></One>
-  if (t.kind === 'leader') return <One kicker={c.where} title={w.title} line={`${w.line} ${n.does || ''}`} kind="leader">{c.by ? <Act item={n} hero /> : messageReady(me, c.rules) ? null : <p className="r46-calm">Nothing for you to do on this one.</p>}{messageReady(me, c.rules) && <GroupMessage p={me} />}</One>
+  if (t.kind === 'leader') { const ready = messageReady(me, c.rules); return <One kicker={c.where} title={w.title} line={`${w.line} ${n.does || ''}`} kind="leader">{c.by ? <Act item={n} hero /> : !ready && !t.meanwhile.length && <p className="r46-calm">Nothing for you to do on this one.</p>}<Also list={t.meanwhile} waiting />{ready && <GroupMessage p={me} />}</One> }
   if (t.kind === 'done') return <One done kicker="All 7 steps" title={w.title} line={w.line} kind="done"><GroupMessage p={me} /></One>
   if (t.kind === 'out') return <One title="This portal is closed" line={`If you want to come back, message ${me.leader}.`} kind="out" />
   // Any other step.
   const over = { info: ['Tell us about you', 'Three short questions. You only do this once.'], course_exam: ['Take the course exam', 'It’s in your XCEL course. Save the certificate when you pass.'], course_start: ['Start the course', 'It opens in a new tab. Come back here when you’re in.'] }[n.key]
-  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={n.ask} kind={n.key}><Act item={n} hero /></One>
+  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={[w.late, n.ask].filter(Boolean).join(' ')} kind={n.key}><Act item={n} hero /><Src s={n.src} /></One>
 }
+// Small rows under the one thing: what can be done today too, or while somebody else has it. Each opens its step.
+function Also({ list, waiting, word = 'Start' }) {
+  const c = useRecruit()
+  return list.length > 0 && <div className="r46-wait">{waiting && <p>Do {list.length === 1 ? 'this' : 'these two'} while you wait</p>}{list.map(i => <div key={i.key} data-meanwhile={i.key}><span><b>{i.label}</b><small>{i.does}</small></span><button type="button" className="r46-mini" onClick={() => c.look(i)}>{word}</button></div>)}</div>
+}
+// Where a price comes from, and the day it was read.
+const Src = ({ s }) => (s ? <a className="r46-src" href={s.link} target="_blank" rel="noopener noreferrer">{s.word}</a> : null)
 export function One({ kicker, title, line, more, children, kind, done }) {
   return <section className={`r46-one fx-tile is-fill is-${done ? 'green' : 'blue'}`} data-one={kind} aria-labelledby="r46-one">
     {kicker && <p className="r46-kick">{done && <Check size={15} aria-hidden="true" />}{kicker}</p>}<h2 id="r46-one">{title}</h2>{line && <p className="r46-line">{line}</p>}{more && <p className="r46-more">{more}</p>}
@@ -92,7 +98,7 @@ export function Act({ item, hero }) {
   const c = useRecruit(), [asking, setAsking] = useState(null)
   const main = hero ? 'r46-go' : 'tp-primary fx-accent', alt = hero ? 'r46-alt' : 'r46-soft'
   if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what="sign this" />
-  if (item.who === 'leader' && c.by) return <button type="button" className={main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')}>Mark it done</button>
+  if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
   if (item.who === 'leader') return <p className="r46-calm">{c.me.leader} does this one.</p>
   if (item.recs) return <Recs hero={hero} />
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
@@ -114,17 +120,17 @@ function Recs({ hero }) {
 function Ask({ item, onClose }) {
   const c = useRecruit()
   const [day, setDay] = useState(''), [time, setTime] = useState(''), [npn, setNpn] = useState(''), [file, setFile] = useState(null)
-  const isNpn = item?.key === 'npn_issued', sessions = item?.session ? signOffSessions() : null
+  const isNpn = item?.key === 'npn_issued', sessions = item?.session ? liveSessions(item.session) : null
   const ok = isNpn ? /^\d{5,10}$/.test(npn) : item?.date ? !!day && !!time : true
   const send = async () => {
     if (file && await c.addFile(item.up, file) === false) return
     if (await c.save(isNpn ? { done: item.key, info: { npn } } : { done: item.key, ...(item.date ? { date: `${day}T${time}` } : null) }, 'Saved') !== false) onClose()
   }
-  return <Sheet open={!!item} onClose={onClose} title={isNpn ? 'What’s your NPN?' : sessions ? 'Which session?' : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
+  return <Sheet open={!!item} onClose={onClose} title={isNpn ? 'What’s your NPN?' : sessions ? (item.session === 'orientation' ? 'Which week?' : 'Which session?') : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
     footer={<button type="button" className="tp-primary fx-accent" disabled={!ok} onClick={send}>Save</button>}>
     <div className="r46-form">
       {isNpn && <Field label="NPN"><input className="tp-input" inputMode="numeric" maxLength={10} value={npn} onChange={e => setNpn(e.target.value.replace(/\D/g, ''))} /></Field>}
-      {item?.date && (sessions ? <Select label="Session" placeholder="Pick one" value={day && `${day}T${time}`} search={false} options={sessions} onChange={v => { const [d, h] = v.split('T'); setDay(d); setTime(h) }} />
+      {item?.date && (sessions ? <Select label={item.session === 'orientation' ? 'It starts' : 'Session'} placeholder="Pick one" value={day && `${day}T${time}`} search={false} options={sessions} onChange={v => { const [d, h] = v.split('T'); setDay(d); setTime(h) }} />
         : <div className="r46-two"><Select label="Day" placeholder="Day" value={day} options={dayList(true)} search={false} onChange={setDay} /><Select label="Time" placeholder="Time" value={time} options={timeOptions(7, 20)} search={false} onChange={setTime} /></div>)}
       {item?.up && c.addFile && <AddFile kind={item.up} name={file?.name} onPick={setFile} />}
     </div>
@@ -144,14 +150,14 @@ export function AddFile({ kind, name, onPick }) {
 // ── A step in a stage ──────────────────────────────────────────────────────────────────────────────────────────────
 export function Step({ i }) {
   const c = useRecruit(), { me, t } = c
-  const early = canStart(me, i, t.next), open = i.state === 'now' || early
+  const early = canStart(me, i, t.next, !!c.by), open = i.state === 'now' || early
   const d = me.done[i.key] || me.done[i.tk]
   return <li className={`r46-step is-${i.state}${early ? ' is-early' : ''}`} data-step={i.key} aria-current={i.state === 'now' ? 'step' : undefined}>
     <i className="r46-dot" aria-hidden="true">{i.state === 'done' && <Check size={13} />}</i>
     <div><b>{i.label}</b>
       {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}</small>
         : <><p>{i.key === 'chapters' ? `${chaptersDone(me.course)} of ${CHAPTERS} done. ${i.does}` : i.does}{i.ask ? ` ${i.ask}` : ''}</p>{i.code && open && <p>Code: <b>{i.code}</b></p>}</>}
-      {open && <div className="r46-acts"><Act item={i} /></div>}{i.key === 'upline' && messageReady(me, c.rules) && <GroupMessage p={me} />}</div>
+      {i.state !== 'done' && <Src s={i.src} />}{open && <div className="r46-acts"><Act item={i} /></div>}{i.key === 'cleared' && messageReady(me, c.rules) && <GroupMessage p={me} />}</div>
     {i.state !== 'done' && <em>{early ? 'You can start now' : i.state === 'now' ? 'You’re here' : 'Later'}</em>}
   </li>
 }
@@ -214,7 +220,7 @@ function Before() {
     <p className="r46-q">{by ? `${firstName(me.name)} sees that you filled it in.` : `${me.leader} sees this once you share your info.`} Never a Social Security number.</p>
   </div>
 }
-export const Terminate = ({ release }) => <div className="r46-note" data-terminate><p>{release === 'unsure' ? 'Ask your old agency first. If they say no, end your old contracts with Eterna’s form.' : 'Without a release, your old contracts have to end first. Eterna has a form for it.'}</p><Out className="r46-soft" href={TERMINATION}>Open the form</Out></div>
+export const Terminate = ({ release }) => <div className="r46-note" data-terminate><p>{release === 'unsure' ? 'Ask your old agency first. If they say no, end your old contracts with this form.' : 'Without a release, your old contracts have to end first. There’s a form for it.'}</p><Out className="r46-soft" href={TERMINATION}>Open the form</Out></div>
 // What a leader reads on their page.
 export function BeforeCard({ b, first }) {
   if (!b) return null

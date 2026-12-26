@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, BellRing, Check, Eye, Link2, Mail, Phone, RotateCcw } from 'lucide-react'
-import { TheirFiles } from './Chapters1234'
+import { ArrowRight, BellRing, Check, ExternalLink, Eye, Link2, Mail, Phone, RotateCcw } from 'lucide-react'
+import { CopyForm, TheirFiles } from './Chapters1234'
 import { AccountProvider, Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { dayDate } from '../lib/tracker1223.js'
-import { firstName, pathView } from '../lib/path1234.js'
+import { firstName, forLeader, messageReady, pathView, vtrRows } from '../lib/path1234.js'
 import { missingFor, notInYet, planRules, quietDays } from '../lib/plan1246.js'
 import { BeforeCard, GroupMessage, NewFile } from './RecruitParts1246'
 import { paths } from './paths'
@@ -15,7 +15,7 @@ import './recruit1246.css'
 // the same seven steps they see, nudge when they go quiet, and make them an agent.
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n)
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
-export function TheirPortal({ p: row, rules, me, api, run, busy }) {
+export function TheirPortal({ p: row, rules, me, api, run, busy, change }) {
   const p = { ...row, leader: row.handler_name } // on the leader's list `leader` means "is a Team Leader"
   const note = useNote(), [email, setEmail] = useState(null), [how, setHow] = useState('email'), [made, setMade] = useState(''), [sure, setSure] = useState(false), [make, setMake] = useState(false)
   const f = firstName(p.name), l = p.path_link, view = pathView(p, rules), missing = missingFor(p, rules)
@@ -61,7 +61,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
       {!l ? (email == null && !['none', 'unsent'].includes(p.own?.how) && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
         : open && missing.length > 0 && <Link className={`${isQuiet ? 'r46-soft' : 'tp-primary fx-accent'} is-wide`} to={open} data-open-portal><Eye size={17} aria-hidden="true" />Open {f}’s portal</Link>}
       {missing.length === 0 ? <div className="l46-card is-ready" data-ready><b>{f} is ready</b><p>All 7 steps are done and you cleared {f} for calls.</p>{api.agent && <button type="button" className="tp-primary fx-accent is-wide" onClick={() => setMake(true)} data-make>Make {f} an agent<ArrowRight size={17} aria-hidden="true" /></button>}</div>
-        : missing.length <= 6 && <div className="l46-card" data-missing={missing.length}><b>{many(missing.length, 'thing')} left before {f} is an agent</b><ul>{missing.map(m => <li key={m.key}><span>{m.key === 'upline' ? `Clear ${f} for calls` : m.label}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul></div>}
+        : <Left p={p} f={f} mine={l ? forLeader(p, rules) : []} missing={missing} busy={busy} change={change} />}
       {email != null && <form className="l46-card" onSubmit={e => { e.preventDefault(); if (good) (how === 'copy' ? copy : send)(email.trim()) }}><Field label={`Is this ${f}’s email?`}><input className="tp-input" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} data-portal-email /></Field><div className="l46-acts"><button type="submit" className="tp-primary fx-accent" disabled={!good || busy} data-portal-go>{how === 'copy' ? 'Copy link' : 'Send'}</button><button type="button" className="r46-soft" onClick={() => setEmail(null)}>Cancel</button></div></form>}
       <div className="l46-acts">{l && open && missing.length === 0 && <Link className="r46-soft" to={open} data-open-portal><Eye size={15} aria-hidden="true" />Open {f}’s portal</Link>}
         <button type="button" className="r46-soft" disabled={busy} onClick={() => (l ? copy(null) : ask('copy'))} data-copy><Link2 size={15} aria-hidden="true" />Copy link</button>{l && email == null && <button type="button" className="r46-soft" disabled={busy} onClick={() => ask('email')} data-again><Mail size={15} aria-hidden="true" />Email it again</button>}{l && email == null && !sure && <button type="button" className="r46-soft" disabled={busy} onClick={() => setSure(true)} data-replace><RotateCcw size={15} aria-hidden="true" />Replace link</button>}</div>
@@ -71,12 +71,26 @@ export function TheirPortal({ p: row, rules, me, api, run, busy }) {
       {p.step === 'studying' && !p.dates?.exam_result && <Select label="Plan" value={p.pace || 'std'} search={false} onChange={v => run(() => api.pace(p.id, v))} options={[{ value: 'std', label: '14-day plan, about a chapter a day' }, { value: 'fast', label: '7-day plan, 2 to 3 chapters a day' }]} />}
       <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
         onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tap Email it again.`); return true }} />
-      {missing.every(m => m.key === 'upline') && <GroupMessage key={p.states?.join()} p={p} />}
+      {messageReady(p, rules) && <GroupMessage key={p.states?.join()} p={p} />}
       <BeforeCard b={p.before} first={f} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} />
       {api.addFile && <NewFile busy={busy} onAdd={(kind, file) => run(() => api.addFile(p.id, kind, file), `Added to ${f}’s files`)} />}
     </section>
   )
+}
+// P1276: the steps that are the leader's own, each with its form, and everything that's left once it's only a few things. One card.
+function Left({ p, f, mine, missing, busy, change }) {
+  const [last, setLast] = useState(null) // the one they just tapped, so a wrong tap can be put back
+  const few = missing.length <= 6, rest = few ? missing.filter(m => !mine.some(i => i.key === m.key)) : [], name = i => (i.key === 'cleared' ? `Clear ${f} for calls` : i.label)
+  if (!few && !mine.length && !last) return null
+  const tap = async i => { if (await change({ done: i.tk }, `${name(i)}: done`)) setLast(i) }
+  return <div className="l46-card" data-missing={few ? missing.length : undefined} data-mine={mine.length}><b>{few ? `${many(missing.length, 'thing')} left before ${f} is an agent` : mine.length ? `${many(mine.length, 'thing')} for you to do` : 'Nothing else for you right now'}</b>
+    {mine.length > 0 && <ul className="t23-needs l46-mine">{mine.map(i => <li key={i.key} data-need={i.tk}><span className="tp-grow"><b>{name(i)}</b>{i.hint && <small>{i.hint}</small>}{i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">Open the form<ExternalLink size={11} aria-hidden="true" /></a>}</span>
+      <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tap(i)} aria-label={`${name(i)}: done`}><Check size={14} aria-hidden="true" />Done</button>
+      {i.key === 'vtr' && p.agreed_at && <div className="c34 l46-form"><CopyForm title="What it asks for" rows={vtrRows(p)} first={f} foot={`${f} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-vtr /></div>}</li>)}</ul>}
+    {rest.length > 0 && <ul>{rest.map(m => <li key={m.key}><span>{m.key === 'cleared' ? `Clear ${f} for calls` : m.label}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul>}
+    {last && <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={async () => { if (await change({ undo: last.tk }, 'Put back on the list')) setLast(null) }} data-undo-mine><RotateCcw size={15} aria-hidden="true" />Undo: {name(last)}</button></div>}
+  </div>
 }
 // Before the yes: is every step really done, and does it cost this leader anything? The server answers both.
 function MakeAgent({ open, p, f, busy, look, onClose, onYes }) {
