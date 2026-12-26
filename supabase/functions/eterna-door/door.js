@@ -759,7 +759,7 @@ const digits = (v) => String(v ?? "").replace(/\D/g, "");
 const nameKey = (v) => cleanName(v).toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
 const text = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
 const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/;
-const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb/;
+const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb(?!%$|percent$|pct$)/;
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/;
 const LONG = /(?:\d[ -]?){13,}/;
 const leaks = (v) => SSN.test(v) || LONG.test(v);
@@ -828,6 +828,19 @@ const CALL = {
 		"3mopersist",
 		"3month%",
 		"3mopersist%"
+	],
+	d30: [
+		"30d%",
+		"30dpersist",
+		"30dpersist%",
+		"30day%",
+		"30daypersist",
+		"30daypersist%"
+	],
+	rcb: [
+		"rcb%",
+		"rcbpercent",
+		"rcbpct"
 	]
 };
 const READ = {
@@ -878,7 +891,9 @@ const READ = {
 			ap_call: number(first(r, CALL.ap_call), 0, 1e5),
 			hours: number(first(r, CALL.hours), 0, 168),
 			subs: number(first(r, CALL.subs), 0, 5e3),
-			m3: number(first(r, CALL.m3), 0, 100)
+			m3: number(first(r, CALL.m3), 0, 100),
+			d30: number(first(r, CALL.d30), 0, 100),
+			rcb: number(first(r, CALL.rcb), 0, 100)
 		};
 		for (const k of ["calls", "subs"]) if (c[k] != null) c[k] = Math.round(c[k]);
 		return {
@@ -1042,7 +1057,10 @@ function changesOf(type, row, p, day) {
 			c.calls != null && `${c.calls} calls this month`,
 			c.close != null && `closes ${c.close}%`,
 			c.ap_call != null && `$${Math.round(c.ap_call)} AP a call`,
-			c.hours != null && `${c.hours} hours a week`
+			c.hours != null && `${c.hours} hours a week`,
+			c.d30 != null && `${c.d30}% at 30 days`,
+			c.m3 != null && `${c.m3}% at 3 months`,
+			c.rcb != null && `${c.rcb}% charged back`
 		].filter(Boolean).join(", ") || "Numbers");
 	}
 	return {

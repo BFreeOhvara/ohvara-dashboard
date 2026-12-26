@@ -9,6 +9,8 @@ export const DOOR = 'supabase/functions/eterna-door/door.js' // P1237: what the 
 export const PAY_DOOR = 'supabase/functions/eterna-pay/door.js' // P1243: what the pay door reads and refuses
 export const packPortal = () => pack('src/lib/athenaPortal1235.js')
 export const packDoor = () => pack('src/lib/door1237.js')
+export const KEEPS = 'supabase/functions/_shared/retention1270.js' // P1270: the Retention screen's own numbers and words, packed with what they lean on
+export const packKeeps = () => pack('src/lib/retention1270.js')
 export const packPayDoor = () => pack('src/lib/payDoor1243.js')
 async function pack(input) {
   const b = await rolldown({ input, logLevel: 'silent' })
@@ -20,5 +22,6 @@ if (process.argv[1]?.endsWith('sync-athena.mjs')) {
   for (const f of SHARED) copyFileSync(`src/lib/${f}`, `supabase/functions/_shared/${f}`)
   writeFileSync(PORTAL, await packPortal())
   writeFileSync(DOOR, await packDoor())
+  writeFileSync(KEEPS, await packKeeps())
   writeFileSync(PAY_DOOR, await packPayDoor())
 }

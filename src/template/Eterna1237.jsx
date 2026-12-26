@@ -41,6 +41,8 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           <Switch on={d.on} onChange={v => !busy && go(() => api.set(d.team, v), v ? 'On' : 'Off')} label="Let Eterna update the Agents page" /></div>
         {d.on && <div className="t23-rule" data-eterna-saving={d.saving ? 'on' : 'off'}><span className="tp-grow"><b>Policies that need saving</b><small>Agents see their pending, missed and lapsed policies, then their leader does. Clients come in as a first name and one letter. After you change this, copy the bot’s instructions again.</small></span>
           <Switch on={!!d.saving} onChange={v => !busy && go(() => api.saving(d.team, v), v ? 'On' : 'Off')} label="Policies that need saving" /></div>}
+        {d.on && <div className="t23-rule" data-eterna-retention={d.retention ? 'on' : 'off'}><span className="tp-grow"><b>Retention</b><small>Leaders get a Retention tab on Team, and agents see their own numbers. It needs Policies that need saving. After you change this, copy the bot’s instructions again.</small></span>
+          <Switch on={!!d.retention} onChange={v => !busy && go(() => api.retention(d.team, v), v ? 'On' : 'Off')} label="Retention" /></div>}
 
         {ask.map(r => <Run key={r.id} r={r} busy={busy} more={more === r.id} onMore={() => fold(r.id)} sure={sure === r.id} left={OKS - (d.oks[r.kind] || 0)}
           onSave={() => (r.status === 'odd' && sure !== r.id ? setSure(r.id) : go(() => api.answer(r.id, true), `${KINDS[r.kind]} saved`, true))} onSkip={() => go(() => api.answer(r.id, false), 'Skipped. Nothing changed')} />)}

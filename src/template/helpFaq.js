@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   ideas, saving, old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
+//   ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -89,6 +89,10 @@ export const HELP = [
     a: c => `On ${homeName(c)}, tap New on the announcements line at the top. For a contest, pick Most sales or Most AP and the day it ends. It keeps score and ends by itself. Your whole team sees it, and you see how many have read it.` },
   { id: 'savingteam', group: 'team', when: c => c.leader && c.saving, q: 'What are policies that need saving?', words: 'needs saving policies pending declined missed payment lapsed lapse save retention at risk eterna',
     a: 'Policies your agents wrote that are pending, declined, missed a payment or lapsed. They’re one line at the top of the Agents list. The agent tries first. After a few days without a fix you pick: they keep trying, or a teammate licensed in that state takes it.' },
+  { id: 'retention', group: 'team', when: c => c.leader && c.retention === 'team', q: 'How do I see who’s keeping their policies?', words: 'retention persistency persist chargeback chargebacks rcb lapse lapsed fell off falling off losing policies keeping saved goals carrier 30 day 3 month',
+    a: 'On the Team page, tap Retention. It shows what’s about to fall off, what fell off this month and what got saved, with whoever needs help first at the top. Tap someone to see their policies. Under 10 policies you see how many there are, because a percent would mean nothing yet. Tap Goals to change your goals or turn one off.' },
+  { id: 'myretention', group: 'team', when: c => !c.leader && c.retention === 'own', q: 'Where do I see how many of my policies stay on?', words: 'retention persistency persist chargeback rcb lapse lapsed fell off my policies stay active saved 30 day 3 month',
+    a: 'Open Team and look under Your policies. It comes from Eterna each morning: what’s about to fall off, what fell off, what you saved, and how many are still active after 30 days and 3 months. Only you and your Team Leaders see it.' },
 
   // ── Recruiting ──
   { id: 'recruitcalls', group: 'recruit', when: c => c.leader && c.house, q: 'How do recruiting calls work?', words: 'recruiting call interview applicant applied application accept claim request hours calendar',

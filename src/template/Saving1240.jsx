@@ -11,6 +11,7 @@ import { US_STATES } from '../lib/usStates.js'
 import { shortDate } from '../lib/tracker1223.js'
 import { apOf, clientWord, dollars, lastWord, lostOf, many, policies, savedWord, splitMine, splitTeam, whereWord, wordsFor } from '../lib/saving1240.js'
 import { useMySaving, useTeamSaving } from './useSaving1240'
+import { useAct } from './savingAct1240'
 import './saving1240.css'
 
 // P1240 (Quincy's idea) — policies that need saving. The agent's own list sits on top of Clients; their leaders get one line on the
@@ -20,18 +21,10 @@ const FIRST = 5
 const facts = x => [x.carrier, x.st, x.ap ? `${dollars(x.ap)} AP` : null].filter(Boolean).join(' · ')
 const wants = loc => new URLSearchParams(loc.search).get('saving') === '1'
 
-function useAct(put, reload) {
-  const note = useNote(), [busy, setBusy] = useState(false)
-  const go = async (f, said) => {
-    setBusy(true)
-    try { const d = await f(); put(d); if (said) note(said); return true } catch (e) { note.bad(e.message); reload(); return false } finally { setBusy(false) }
-  }
-  return [busy, go]
-}
 const Fold = ({ label, open, onToggle, children, ...rest }) => <div className="s40-fold" {...rest}><button type="button" className="t23-fold" aria-expanded={open} onClick={onToggle}>{label}<ChevronDown size={14} aria-hidden="true" /></button>{open && children}</div>
-function Line({ x, children, sub }) {
+export function Line({ x, children, sub, todo }) {
   const w = wordsFor(x)
-  return <div className={`s40-line is-${w.tone}`}><i aria-hidden="true" /><p><b>{clientWord(x)}</b> <span className="s40-facts">{facts(x)}</span><span className="s40-what"><strong>{w.what}.</strong> {w.todo}</span>{sub && <small>{sub}</small>}</p>{children}</div>
+  return <div className={`s40-line is-${w.tone}`}><i aria-hidden="true" /><p><b>{clientWord(x)}</b> <span className="s40-facts">{facts(x)}</span><span className="s40-what"><strong>{w.what}.</strong> {todo || w.todo}</span>{sub && <small>{sub}</small>}</p>{children}</div>
 }
 
 // ── The agent's own ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -135,14 +128,14 @@ function TeamDrawer({ s, open, onClose }) {
     </Drawer>
   )
 }
-function TeamRow({ x, open, onOpen, busy, go, api }) {
+export function TeamRow({ x, open, onOpen, busy, go, api, extra }) {
   const note = useNote(), [who, setWho] = useState(null), [finding, setFinding] = useState(false)
   const find = async st => { setFinding(true); try { setWho(await api.takers(x.id, st)) } catch (e) { note.bad(e.message) } finally { setFinding(false) } }
   const choose = async (what, said, to) => { if (await go(() => api.choose(x.id, what, to), said)) setWho(null) }
   const name = x.holder || x.agent, lost = lostOf(x)
   return (
     <li data-saving-item={x.id} data-level={x.level}>
-      <button type="button" className="s40-open" aria-expanded={open} onClick={onOpen}><Line x={x} sub={whereWord(x)} /></button>
+      <button type="button" className="s40-open" aria-expanded={open} onClick={onOpen}><Line x={x} sub={[whereWord(x), extra].filter(Boolean).join(' · ')} /></button>
       {open && <div className="s40-pick">
         {x.vas ? <p className="t23-src">Our team is already calling them, so nobody else should.</p>
           : x.stopped ? <p className="t23-src">They asked not to be called, so nobody can be offered them.</p>
