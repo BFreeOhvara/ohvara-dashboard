@@ -12,9 +12,9 @@ const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
 const named = (at, css, set) => Object.entries(set).map(([k, name]) => [at + k, `Settings, ${name}`, css(name)])   // a wrong address opens the first one, so it must say which one it is
 const TAB = name => `[role="tabpanel"][aria-label="${name}"]`, TITLE = name => `h1:text-is("${name}")`
 // Someone who isn't signed in. The links are made up, so those pages must say so.
-const OUT = [['/login', 'the sign-in page', 'input[type="email"]'], ['/signup', 'the sign-up page', 'h1'], ['/join', 'the page to join a team', 'h1'], ['/reset-password', 'the page for a new password', 'h2'], ['/confirm-email?token=robot', 'the page that confirms an email', 'h2'],
+const OUT = [['/login', 'the sign-in page', 'input[type="password"]'], ['/signup', 'the sign-up page', 'h2'], ['/join', 'the page to join a team', 'h2'], ['/reset-password', 'the page for a new password', 'h2'], ['/confirm-email?token=robot', 'the page that confirms an email', 'h2'],
   ['/r/robot', 'a link to move a call', 'h1'], ['/b/robot', 'a link to book a call', 'h1'], ['/sign/robot', 'a link to sign a form', 'h1'], ['/j/robot', 'a link to join a team', 'h2'], ['/protect', 'the mortgage protection page', 'h1']]
-const OUT_ASKS = { fn: ['recovery-reschedule:info', 'claim-invite:check', 'account-email:confirm'], rpc: ['book_link_view', 'team_link_join'] }
+const OUT_ASKS = { fn: ['self-signup:status', 'recovery-reschedule:info', 'claim-invite:check', 'account-email:confirm'], rpc: ['book_link_view', 'team_link_join'] }
 const AGENT = who => [
   ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Di'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
   ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],

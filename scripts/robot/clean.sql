@@ -50,7 +50,7 @@ begin
   delete from notification_emails where notification_id in (select id from bells);
   -- the short list: rows that would stay behind with nobody on them, because their link is only loosened when its person goes
   -- (working hours go first: while they go, the database writes the agent a lead setting, and that needs the agent to be there still)
-  for r in select * from (values ('agent_working_hours', 'agent_id', i.who), ('call_sheet_health', 'sheet_id', i.s), ('call_sheets', 'id', i.s), ('team_wins', 'agent_id', i.who), ('deedstone_calls', 'lead_id', i.l), ('deedstone_calls', 'policy_id', i.p), ('call_attempts', 'lead_id', i.l), ('call_attempts', 'policy_id', i.p), ('fulfillment_cancels', 'policy_id', i.p),
+  for r in select * from (values ('agent_working_hours', 'agent_id', i.who), ('call_sheet_health', 'sheet_id', i.s), ('call_sheets', 'id', i.s), ('team_wins', 'agent_id', i.who), ('deedstone_calls', 'lead_id', i.l), ('deedstone_calls', 'policy_id', i.p), ('call_attempts', 'lead_id', i.l), ('call_attempts', 'policy_id', i.p),
       ('inbound_events', 'lead_id', i.l), ('inbound_events', 'agent_id', i.who), ('activity_log', 'lead_id', i.l), ('activity_log', 'agent_id', i.who), ('activity_log', 'subject_id', i.who), ('activity_log', 'actor_id', i.who), ('activity_log', 'person_id', i.folks),
       ('idea_notes', 'agent_id', i.who), ('idea_people', 'agent_id', i.who), ('ideas', 'id', i.idea), ('bug_reports', 'reporter_id', i.who), ('agent_team_log', 'agent_id', i.who), ('save_policies', 'person_id', i.folks)) x (t, c, v) loop
     execute format('delete from public.%I where %I = any ($1)', r.t, r.c) using r.v;

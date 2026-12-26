@@ -46,7 +46,8 @@ const message = { area: 'messages', does: 'writes to our team on a client\'s pag
 } }
 
 const support = { area: 'messages', does: 'writes to Ohvara Support, and the message is still there after a refresh', async run(ctx, wide) {
-  const who = await worker(ctx), S = Size(wide), say = `Robot test from a ${S.toLowerCase()}, no answer needed`
+  const S = Size(wide), say = `Robot test from a ${S.toLowerCase()}, no answer needed`, who = await ctx.fresh('empty', { as: `asker${S.toLowerCase()}` })
+  await read(ctx.db.from('profiles').update({ is_demo: false }).eq('id', who.id), 'a real agent')   // the database keeps made-up people off this line, on purpose
   await use(ctx, 'support', who, { wide, allow: [{ table: ['POST direct_messages'] }], path: '/messages' }, async page => {
     const line = page.locator('.tp-thread.is-support, .ma-thread:has-text("Ohvara Support")').first(), box = page.locator('.tp-conv-f input, .ma-compose input').first()
     await step(page, 'wrote to Ohvara Support', async () => {
