@@ -47,7 +47,7 @@ try {
     else if (r.code) throw new Error(`The copy could not be made fresh: ${last(r.out)}`)
   }
   await need('The portal could not be built', run('npm', ['run', 'copy', '--silent', '--', 'portal'], 10))
-  const r = await run(process.execPath, ['--no-deprecation', 'scripts/robot/index.mjs', '--night'], 150)
+  const r = await run(process.execPath, ['--no-deprecation', 'scripts/robot/index.mjs', '--night', ...(note ? ['--mixed'] : [])], 150)
   if (!/^\d+ (pages|jobs)/m.test(r.out)) throw new Error(`The robot did not finish: ${last(r.out)}`)
   if (note) closeNight(`${note}See the line under this one.`)
 } catch (e) { write(`\n${e.stack || e.message}\n`); closeNight(`NOT TESTED. ${e.message}`); process.exitCode = 1 }

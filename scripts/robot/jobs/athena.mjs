@@ -53,7 +53,7 @@ const IDEAS = {
     card: { title: 'Print your Agents list', line_1: 'You print the whole list in one tap.', line_2: 'You stop taking screenshots for the Tuesday meeting.', today: 'They take a screenshot', first_words: 'I need a way to print' } },
 }
 const idea = { area: 'athena', does: "gives Athena an idea as a Team Leader, taps That's it and finds it on the list", async run(ctx, wide) {
-  const who = await boss(ctx), { says, about, asks, card } = IDEAS[Size(wide)], open = '[data-card="show"][data-status="waiting"]'
+  const who = await boss(ctx), { says, about, asks, card: words } = IDEAS[Size(wide)], card = { ...words, title: `${words.title}, no. ${Date.now() % 1e5}` }, open = '[data-card="show"][data-status="waiting"]'
   await use(ctx, 'idea', who, { wide, allow: [{ fn: ['athena:say', 'athena:tap'] }], path: '/agent' }, async page => {
     await wake(ctx, page, ({ asked, seen: [done] }) => done ? (done.error ? `That didn’t go on a card. ${done.error}` : 'Here’s what I have.') : asked.includes(says[0]) ? asks : ['idea_save', card])
     const box = page.locator(CHAT).locator(open).last()

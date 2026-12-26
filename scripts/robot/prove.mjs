@@ -21,7 +21,7 @@ const BUGS = {
   recruit: { name: 'No recruit can get an account', fn: 'recruit-path', every: true, args: ['--jobs', 'send', '--sizes', 'computer'], looks: /recruit.*saw:/i, edits: [['supabase/functions/recruit-path/core.js',
     "const { error: pending } = await service.from('pending_signups').upsert({ email: clean, role: 'recruit', created_at: new Date().toISOString() })",
     'const pending = null']] },
-  book: { name: 'Book a call crashes with nobody to book', args: page('empty', '/agent'), looks: /pressed "Book a call" and saw: .*(crashed|error in the page)/i, edits: [['src/template/TemplateFrame.jsx', '(forFul || who) && <Field label="Who">', '<Field label="Who">'], ['src/template/TemplateFrame.jsx', 'value={who?.ref}', 'value={who.ref}']] },
+  book: { name: 'Book a call crashes with nobody to book', args: page('empty', '/agent'), looks: /pressed "Book a call" and saw: .*(ran into a problem|error in the page)/i, edits: [['src/template/TemplateFrame.jsx', '(forFul || who) && <Field label="Who">', '<Field label="Who">'], ['src/template/TemplateFrame.jsx', 'value={who?.ref}', 'value={who.ref}']] },
   panel: { name: "Marcus's panel crashes when a recruit hasn't shared yet", args: page('leader', '/agent/team'), looks: /has not agreed to share and saw: .*(error in the page|part of the page failed)/i, edits: [['src/lib/path1234.js', 'eternaRows = (info, mine) =>', 'eternaRows = (info = {}, mine = {}) =>'], ['src/lib/path1234.js', '(from ? mine : info)?.[k]', '(from ? mine : info)[k]']] },
 }
 

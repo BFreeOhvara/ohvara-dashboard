@@ -5,13 +5,13 @@
 // .robot/not-pressed.txt, so a new pop-up nobody listed can be seen.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOME, RUNS, TEAM, TEST_AGENT, addClient, address, calm, forget, loaded, make, plain, sleep } from './lib.mjs'
+import { HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey, crashWords, forget, loaded, make, plain, scrub, sleep, steady, tired, within } from './lib.mjs'
 
 // ── the pages ── [address, what a person calls it, what must be on the screen (when an empty shell could pass for the page)]
 const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
 const AGENT = who => [
-  ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
-  ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients'],
+  ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Ann'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
+  ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
   ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
   ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
   ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=Robot Gus']] : []),
@@ -95,7 +95,10 @@ const inside = R => {
     print: () => `${location.pathname}${location.search}|${layers().length}|${tidy(document.body.innerText)}|${[...document.querySelectorAll('[aria-expanded],[aria-pressed],[aria-selected],[class*="is-on"]')].map(e => `${e.ariaExpanded}${e.ariaPressed}${e.ariaSelected}${e.classList.contains('is-on')}`)}`,
     // everything that is wrong with what is on the screen now. why: what a failure is known by, when its words can change from night to night
     look: () => {
-      const out = [], say = (kind, saw, why) => out.some(o => o.saw === saw) || out.push({ kind, saw, why }), body = tidy(document.body.innerText), text = e => tidy(e.innerText).slice(0, 140)
+      const out = [], say = (kind, saw, why) => out.some(o => o.saw === saw) || out.push({ kind, saw, why }), text = e => tidy(e.innerText).slice(0, 140)
+      // the portal's own crash lines, read out on the admin's Bug reports page, say nothing about the page they're on
+      const auto = e => (e.innerText || '').includes('[Automatic]'), quoted = auto(document.body) ? [...document.querySelectorAll('body *')].filter(e => auto(e) && ![...e.children].some(auto)) : []
+      const own = e => quoted.reduce((s, q) => e.contains(q) || q.contains(e) ? s.replace(tidy(q.innerText), ' ') : s, tidy(e.innerText)), body = own(document.body)
       for (const e of document.querySelectorAll('.ov-crash')) if (seen(e)) say('crash', 'This page ran into a problem')
       for (const e of document.querySelectorAll('[data-part-failed]')) if (seen(e)) say('part', `one part of the page failed (${e.dataset.partFailed}): ${text(e)}`, e.dataset.partFailed)
       for (const e of document.querySelectorAll('.dz-err,.tp-note-toast.is-bad,[role="alert"]')) {
@@ -108,7 +111,7 @@ const inside = R => {
       const labels = [...document.querySelectorAll('[aria-label],input,textarea')].filter(live).map(e => `${e.getAttribute('aria-label') || ''} ${e.value || ''} ${e.placeholder || ''}`)
       const broken = /\bundefined\b|\bnull\b|\bNaN\b|\[object Object\]|\bInvalid Date\b/
       if (broken.test(body) || labels.some(t => broken.test(t))) {   // the smallest piece that says it
-        const small = [...document.querySelectorAll('body *')].filter(e => !e.matches('script,style') && seen(e) && broken.test(e.innerText || '')).sort((x, y) => x.innerText.length - y.innerText.length)[0], says = small ? tidy(small.innerText).split(' · ').find(t => broken.test(t)) : tidy(labels.find(t => broken.test(t)))
+        const small = [...document.querySelectorAll('body *')].filter(e => !e.matches('script,style') && seen(e) && broken.test(own(e))).sort((x, y) => x.innerText.length - y.innerText.length)[0], says = small ? own(small).split(' · ').find(t => broken.test(t)) : tidy(labels.find(t => broken.test(t)))
         say('words', `broken words on the screen: ${says.slice(0, 90)}`, `${broken.exec(says)[0]} in ${small ? small.closest('[class]')?.classList[0] : 'a label'}`)
       }
       if (body.length < 400) { const rest = document.body.cloneNode(true); rest.querySelectorAll('nav,aside,script,style,noscript,.lw-sr,[inert]').forEach(e => e.remove()); if (tidy(rest.textContent).length < 25) say('blank', 'a blank page') }
@@ -126,18 +129,22 @@ const inside = R => {
 
 // ── one window ──
 const other = theme => theme === 'dark' ? 'light' : 'dark'
-// The words a failure is known by: no names, numbers, days or times in them, so it's the same failure tomorrow.
-const steady = s => plain(String(s).replace(/\b(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b|\b[ap]m\b|\b(today|tomorrow|yesterday)\b/gi, ''))
+// Trouble a slow copy can cause too. It gets a second try, like a person would give it.
+const MAYBE = ['request', 'error', 'loading', 'missing', 'blank', 'elsewhere']
+const place = at => at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
 export class Window {
-  constructor(ctx, page, notes) {
-    Object.assign(this, { ctx, page, notes, done: new Set(), told: new Set(), standing: [], pages: 0, popups: 0, main: page.theme })
+  // was: the window before this one, when that one froze
+  constructor(ctx, page, notes, was) {
+    Object.assign(this, { ctx, page, notes, done: was?.done || new Set(), told: was?.told || new Set(), standing: [], pages: was?.pages || 0, popups: was?.popups || 0, main: page.theme, slowAt: 0 })
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
   }
-  in(fn, ...a) { return this.page.evaluate(([fn, a]) => window.__robot[fn](...a), [fn, a]) }
+  in(fn, ...a) { return within(this.page.evaluate(([fn, a]) => window.__robot[fn](...a), [fn, a])) }
+  // Was the copy too slow for the portal since this step began?
+  slow() { return copyWas.slow > this.slowAt || [...this.page.flying.values()].some(t => !t || Date.now() - t > 5000) }
   // Ready: no loader, words on the screen, and nothing asked for that hasn't come back, for a short moment. false = it never was.
   async rest(quiet = 200, ms = 30e3) {
     for (let since = 0, end = Date.now() + ms; Date.now() < end; await sleep(40)) {
-      if ([...this.page.flying.values()].some(t => !t || Date.now() - t < 9000) || !await this.page.evaluate(loaded).catch(() => false)) since = 0
+      if ([...this.page.flying.values()].some(t => !t || Date.now() - t < 9000) || !await within(this.page.evaluate(loaded)).catch(e => { if (e.frozen) throw e; return false })) since = 0
       else if (!since) since = Date.now()
       else if (Date.now() - since >= quiet) return true
     }
@@ -145,8 +152,9 @@ export class Window {
   }
   // go to an address: inside the window like a tap on the menu, or with a full load
   async go(at, full = false) {
+    this.slowAt = copyWas.slow
     if (full || !this.page.url().startsWith(HOME)) { forget(this.page); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
-    else await this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at)
+    else await within(this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at))
     this.dirty = false
     return this.rest()
   }
@@ -161,30 +169,35 @@ export class Window {
     const mine = x => x.kind === 'error' && (stopped.length || /robot tester never saves/i.test(x.saw)) && (this.note('caused by the guard', `${x.saw} (${[...new Set(stopped)].join(', ')})`), true)
     const list = seen.filter(x => !['hint', 'theme'].includes(x.kind) && !mine(x))
     // One trouble shows in several ways: a crash writes a line and draws a card, and a request that failed makes the page say so. It's told once.
-    const crash = heard.find(h => h.kind === 'crash'), card = list.find(x => x.kind === 'crash' || x.kind === 'part'), part = list.find(x => x.kind === 'part')
-    if (part) return [part]
-    if (crash || card) { const why = crash?.saw.replace(/^\[[\w ]+\] \S+: /, ''); return [{ kind: 'crash', saw: card ? `This page ran into a problem${why ? ` (${why})` : ''}` : `an error in the page: ${why}`, why: why || 'the card' }] }
-    const asked = heard.filter(h => h.kind === 'request'), shown = asked.length && list.find(x => ['error', 'loading', 'blank'].includes(x.kind))
+    const asked = heard.filter(h => h.kind === 'request'), card = list.find(x => x.kind === 'crash'), hurt = []
+    const crashes = heard.filter(h => h.kind === 'crash').map(h => ({ part: /^\[Part\] (.+?): /.exec(h.saw)?.[1], why: crashWords(h.saw) })).filter((c, i, all) => all.findIndex(o => plain(o.why) === plain(c.why)) === i)
+    for (const x of list.filter(x => x.kind === 'part')) { const i = crashes.findIndex(c => c.part === x.why), [c] = i < 0 ? [] : crashes.splice(i, 1); hurt.push({ kind: 'crash', saw: c ? `${x.saw} (${c.why})` : x.saw, why: c?.why || `part ${x.why}` }) }
+    if (card && !crashes.length && !hurt.length) hurt.push({ kind: 'crash', saw: card.saw, why: 'the card' })
+    crashes.forEach((c, i) => hurt.push({ kind: 'crash', saw: card && !i ? `This page ran into a problem (${c.why})` : `an error in ${c.part ? `one part of the page (${c.part})` : 'the page'}: ${c.why}`, why: c.why }))
+    if (hurt.length) { if (asked.length) hurt[0].saw += `. It also got ${asked.map(h => h.saw).join(' and ')}`; return hurt }
+    const shown = asked.length && list.find(x => ['error', 'loading', 'blank'].includes(x.kind))
     return [...list.filter(x => x !== shown), ...asked.map((h, i) => ({ kind: 'request', saw: shown && !i ? `${shown.saw} (${h.saw})` : `a failed request: ${h.saw}`, why: h.saw }))]
   }
   note(kind, what) { (this.notes[kind] ??= new Set()).add(`${this.page.who}, ${this.page.size}: ${what}`) }
-  // A crash, a failed request and broken words are known by what broke, wherever it shows; the rest by the place too. Once a window.
+  // Something this window couldn't check: said at the end, and what the bug list knows about that spot stays there.
+  miss(spot, what, small) { this.note('NOT CHECKED', what); this.ctx.skip(`${this.name} on a ${this.page.size}`, spot, small) }
+  // A failed request is known by what was asked, wherever it shows; a crash and broken words by the page too; the rest by the button as well. Once a window.
   async fail(x, did, spot) {
-    const key = x.kind === 'crash' ? `crash ${address(this.page.url())} ${plain(x.why)}` : x.why ? `${x.kind} ${plain(x.why)}` : `${x.kind} ${spot} ${steady(x.saw)}`
+    const key = x.kind === 'crash' ? crashKey(this.page.url(), x.why) : x.kind === 'request' ? `request ${plain(x.why)}` : x.why ? `${x.kind} ${place(this.at.split('?')[0])} ${plain(x.why)}` : `${x.kind} ${spot} ${steady(x.saw)}`
     if (this.told.has(key)) return
-    this.told.add(key); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, key })
+    this.told.add(key); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, why: x.why, key })
   }
-  // What a page said wrong with itself counts at once. A failed request, an error message or a page that never came gets one more try, like a person
-  // would: the same again is a failure, and so is one that went away, unless the copy was only slow (then it's said, not filed).
+  // What a page said wrong with itself counts at once. Trouble a slow copy can cause gets one more try: the same again is a failure, and so is
+  // one that went away. Only when the copy really was slow just then is it said and not filed.
   async judge(list, did, spot, again) {
     if (!list.length) return
-    const maybe = list.filter(x => ['request', 'error', 'loading', 'missing'].includes(x.kind)), now = list.filter(x => !maybe.includes(x))
+    const maybe = list.filter(x => MAYBE.includes(x.kind)), now = list.filter(x => !maybe.includes(x)), slow = this.slow()
     for (const x of now) await this.fail(x, did, spot)
     if (!maybe.length) return
-    if (!await calm()) throw new Error(SLOW)
-    const second = await again(), same = x => second.some(s => s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw)), late = x => x.kind === 'loading' || [...this.page.slow].some(n => x.saw.includes(n)) || /answered 5\d\d|failed \(/.test(x.why || '')
-    for (const x of second) if (!now.some(n => n.saw === x.saw)) await this.fail(x, did, spot)
-    for (const x of maybe) if (!same(x)) { if (late(x)) this.note('slow the first time', `${spot}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
+    if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
+    const second = await again(), still = this.slow()
+    for (const x of second) if (!now.some(n => n.saw === x.saw)) { if (still && MAYBE.includes(x.kind)) this.miss(spot, `${did}: ${x.saw}. The copy was slow, twice`); else await this.fail(x, did, spot) }
+    for (const x of maybe) if (!second.some(s => s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw))) { if (slow) this.note('slow the first time', `${did}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
   }
   // The same thing in the other theme: nothing is loaded again, so only the look can differ.
   async flip(did, spot) {
@@ -196,7 +209,7 @@ export class Window {
   async theme(t) { await this.page.emulateMedia({ colorScheme: t }); this.page.theme = t; for (let i = 0; i < 20; i++) { await sleep(25); if (await this.page.evaluate(() => document.documentElement.dataset.theme) === t) return } }
   async visit([at, name, needs], popups) {
     this.at = at; this.name = name; this.last = ''; this.pages++
-    const spot = at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id'), did = `opened ${name}`, once = async full => { const from = this.page.blocked.length, ok = await this.go(at, full), bad = await this.wrong(from, ok)
+    const spot = place(at), did = this.doing = `opened ${name}`, once = async full => { const from = this.page.blocked.length, ok = await this.go(at, full), bad = await this.wrong(from, ok)
       if (needs && !bad.length && !await this.page.locator(needs).filter({ visible: true }).count()) bad.push({ kind: 'missing', saw: 'the page opened without what should be on it' })
       this.standing = bad.map(x => x.saw); return bad }
     await this.judge(await once(false), did, spot, () => once(true))
@@ -222,13 +235,13 @@ export class Window {
   // Presses one button. Returns 'gone' | 'same' | 'changed' | 'layer' | 'page'.
   async tap(b, top) {
     if (!await this.in('mark', b.key, top)) return 'gone'
-    const was = await this.in('print'), url = this.page.url(), n = await this.in('layers')
-    try { await this.page.click('[data-robot]', { timeout: 4000 }) } catch (e) { this.note('could not press', `"${b.name}" on ${this.name} (${/intercepts/.test(e.message) ? 'something is on top of it' : 'it did not hold still'})`); return 'stuck' }
+    const was = await this.in('print'), url = this.page.url(), n = await this.in('layers'); this.slowAt = copyWas.slow
+    try { await this.page.click('[data-robot]', { timeout: 4000 }) } catch (e) { this.miss(steady(b.spot), `"${b.name}" on ${this.name} could not be pressed (${/intercepts/.test(e.message) ? 'something is on top of it' : 'it did not hold still'})`, true); return 'stuck' }
     this.last = b.name; this.dirty = true; await sleep(60); this.loaded = await this.rest(120, 20e3)
     return await this.in('layers') > n ? 'layer' : this.page.url() !== url ? 'page' : await this.in('print') !== was ? 'changed' : 'same'
   }
   async one(b, spot, base, top) {
-    const did = `opened ${this.name} and pressed "${b.name}"`, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
+    const did = this.doing = `opened ${this.name} and pressed "${b.name}"`, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
     const go = async () => { const from = this.page.blocked.length, what = await this.tap(b, top); return [what, /gone|stuck/.test(what) ? [] : await this.fresh(from)] }
     let [what, bad] = await go()
     if (what === 'gone' && this.dirty) { await this.go(this.at, true); [what, bad] = await go() }   // a button before it changed the page: start over
@@ -248,7 +261,7 @@ export class Window {
         if (r === 'gone') { if (!await reopen()) break; from = this.page.blocked.length; r = await this.tap(i, true) }   // the one before it changed what's in the pop-up
         if (r === 'gone' || r === 'stuck') continue
         this.popups++
-        const did2 = `${did}, then "${i.name}"`, at2 = `${at} ${steady(i.spot)}`
+        const did2 = this.doing = `${did}, then "${i.name}"`, at2 = `${at} ${steady(i.spot)}`
         await this.judge(await this.fresh(from), did2, at2, async () => { await this.go(this.at, true); await this.tap(b, top); const f = this.page.blocked.length; await this.tap(i, true); return this.fresh(f) })
         if (r === 'layer' || r === 'changed') await this.flip(did2, at2)
         if (r === 'layer') await this.close(open, did2, at2)
@@ -272,8 +285,7 @@ export class Window {
     await this.go(this.at, true); return false
   }
 }
-const SLOW = 'The copy stayed slow, so the walk stopped early and the rest was not checked'
-const good = ({ data, error }, what) => { if (error) throw new Error(`${what}: ${error.message}`); return data }
+const good = ({ data, error }, what) => { if (error) throw Object.assign(new Error(`${what}: ${scrub(error.message)}`), { slow: tired(error) }); return data }
 const ago = n => new Date(Date.now() - n * 864e5).toISOString(), day = n => ago(n).slice(0, 10)
 
 // The people a Team Leader must be able to open: one sent a portal who hasn't agreed to share (Marcus), one with nothing, one far along,
@@ -327,12 +339,12 @@ const SETUP = { va: work, admin: desk, full: saving }
 export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], themes = ['light', 'dark'], pages } = {}) {
   const notes = { left: new Set() }, began = Date.now(), ready = {}; let nPages = 0, nPop = 0, seenAny = false, team, helloed = false
   const wanted = list => !pages ? list : list.filter(([at]) => pages.some(p => p.includes('?') ? at === p : at.split('?')[0] === p || (!HOMES.includes(p) && at.startsWith(`${p}/`))))
-  const person = kind => ready[kind] ??= (async () => { const who = await ctx.person(kind); await SETUP[kind]?.(ctx, who); return who })()
+  const person = kind => ready[kind] ??= (async () => { const who = await ctx.person(kind); await SETUP[kind]?.(ctx, who); return who })().catch(e => { delete ready[kind]; throw e })
   const listFor = async (kind, size, who) => {
     const own = PAGES[kind][size === 'phone' ? 1 : 0](who)
     if (kind !== 'leader') return wanted(own).map(p => [p, true])
     // a leader's own pages are the agent's, already pressed all over by the two agents: here they are only opened
-    team ??= Promise.all([people(ctx), person('full')]).then(([p]) => p)
+    team ??= Promise.all([people(ctx), person('full')]).then(([p]) => p, e => { team = null; throw e })
     return [...wanted(TEAMS(await team)).map(p => [p, true]), ...wanted(own.filter(([at]) => !at.startsWith('/agent/team'))).map(p => [p, false])]
   }
   const window_ = async (kind, size) => {
@@ -340,9 +352,19 @@ export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], 
     if (!list.length) return
     seenAny = true
     const best = size === 'phone' ? 'dark' : 'light', main = themes.includes(best) ? best : themes[0]
-    const page = await ctx.open(who, { path: null, wide: size === 'phone' ? 390 : 1280, theme: main, pref: 'system' }); await page.addInitScript(inside, RULES)
-    const w = new Window(ctx, page, notes), before = ctx.problems.length; w.both = themes.length > 1 && !ctx.quick
-    const each = async (x, popups) => { try { await w.visit(x, popups) } catch (e) { if (page.isClosed() || e.message === SLOW) throw e; w.note('the robot tripped', `${x[1]}: ${e.message.split('\n')[0].slice(0, 160)}`); await w.theme(main); await w.go(x[0], true) } }
+    let w; const before = ctx.problems.length
+    const start = async () => {
+      const page = await ctx.open(who, { path: null, wide: size === 'phone' ? 390 : 1280, theme: main, pref: 'system' }); await page.addInitScript(inside, RULES)
+      w = new Window(ctx, page, notes, w); w.both = themes.length > 1 && !ctx.quick
+    }
+    const each = async (x, popups) => {
+      try { await w.visit(x, popups) } catch (e) {
+        if (e.frozen) { await w.fail({ kind: 'frozen', saw: 'the page froze: for a whole minute nothing on it answered' }, w.doing, place(x[0])); await w.page.leave(); return start() }
+        if (w.page.isClosed() || e.slow) throw e
+        w.miss(place(x[0].split('?')[0]), `${x[1]}: the robot tripped (${scrub(e.message).slice(0, 160)})`); await w.theme(main); await w.go(x[0], true)
+      }
+    }
+    await start()
     try {
       if (kind === 'recruit' && !pages) {   // the hello they see the first time, then as someone who has tapped "Let's start"
         await each(['/recruit/today', 'their portal for the first time'], false)
@@ -354,15 +376,19 @@ export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], 
       if (!pages) for (const at of await w.in('menu')) if (!list.some(([[a]]) => at.split('?')[0] === a.split('?')[0] || (!HOMES.includes(a) && at.startsWith(`${a.split('?')[0]}/`)))) { w.note('new in the menu', at); await each([at, at], true) }
       const n = ctx.problems.length - before
       ctx.log(`${n ? 'BAD ' : 'ok  '} ${kind}, ${size}: ${w.pages} pages, ${w.popups} buttons, ${w.both ? 'light and dark' : main} (${Math.round((Date.now() - t) / 1000)} s)`)
-    } finally { nPages += w.pages; nPop += w.popups; await page.leave() }
+    } finally { nPages += w.pages; nPop += w.popups; await w.page.leave() }
   }
-  let broke
-  try { for (const kind of ORDER.filter(k => kinds.includes(k))) for (const size of sizes) { await ctx.breather(); await window_(kind, size) } } catch (e) { broke = e }
+  // One kind of person that can't be walked, because making it failed or the copy stayed slow, doesn't stop the others.
+  let whole = true
+  for (const kind of ORDER.filter(k => kinds.includes(k))) for (const size of sizes) {
+    await ctx.breather()
+    if (ctx.over()) return { pages: nPages, popups: nPop, whole: false }
+    try { await window_(kind, size) } catch (e) { if (ctx.over()) continue; whole = false; ctx.skip(`the rest of ${kind} on a ${size}`); ctx.log(`SKIP ${kind}, ${size}: ${e.slow ? SLOW : scrub(e.stack || e.message).slice(0, 400)}`) }
+  }
 
   for (const [k, v] of Object.entries(notes)) if (k !== 'left') for (const x of v) ctx.log(`  note, ${k}: ${x}`)
   mkdirSync(RUNS, { recursive: true }); writeFileSync(join(RUNS, 'not-pressed.txt'), [...notes.left].sort().join('\n'))
   ctx.log(`Walk: ${nPages} pages, ${nPop} buttons, ${Math.round((Date.now() - began) / 1000)} s. ${notes.left.size} kinds of button left alone (.robot/not-pressed.txt).${ctx.quick ? ' Quick: the second theme was not looked at.' : ''}`)
-  if (broke) throw broke
-  if (!seenAny) throw new Error(`No page called ${pages?.join(', ')} for ${kinds.join(', ')}`)
-  return { pages: nPages, popups: nPop }
+  if (!seenAny && whole) throw new Error(`No page called ${pages?.join(', ')} for ${kinds.join(', ')}`)
+  return { pages: nPages, popups: nPop, whole }
 }

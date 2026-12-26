@@ -10,9 +10,10 @@ import { COPY, change, keys, onlyOnCopy, q } from '../copy/db.mjs'
 import { signIn as copySignIn } from '../copy/load.mjs'
 import { TEAM } from '../copy/people.mjs'
 import { free, turn as copyTurn } from '../copy/turn.mjs'
+import { HOME, address, crashKey, crashWords, plain, scrub } from './words.mjs'
 
+export * from './words.mjs'
 export { TEAM }                                                     // CC Test Agency
-export const HOME = 'http://localhost:4248'                         // nothing listens there: every page comes from the build on this computer, so a slip opens nothing
 export const TEST_AGENT = '3f2b2df7-40b1-4921-80e2-09981c819642'    // leads the team; signs for team changes
 const EMAIL = /^robot\.([a-z]{6})\.([a-z]{2,20})@notices\.ohvara\.com$/   // dots: a dash would look like an agent's payment address
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -28,13 +29,18 @@ const still = { auth: { persistSession: false, autoRefreshToken: false, detectSe
 export const db = createClient(URL_, KEY, still)
 export const sql = change   // for a job that has to set something up or read it back; the copy only
 
-// Takes anything secret-looking out of words that will be printed or kept.
-export const scrub = s => String(s ?? '').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '(token)').replace(/\b[0-9a-f]{32,}\b/gi, '(code)').replace(/([?&#](?:token|token_hash|t|code|apikey|access_token|refresh_token)=)[^&\s]+/gi, '$1(hidden)').replace(/\s+/g, ' ').trim()
-const must = async (q, what) => { const { data, error } = await q; if (error) throw new Error(`${what}: ${scrub(error.message)}`); return data }
+// An answer the copy never gave, because it was too busy or the line dropped. That's no bug in the portal: whatever needed it is done again.
+export const tired = e => /57014|time-?d? ?out|fetch failed|no answer after|terminated|ECONN|EPIPE|socket|network|(^|\D)(50[234]|52\d|54[46])(\D|$)/i.test(`${e?.code || ''} ${e?.status || ''} ${e?.message || e || ''}`)
+// Reads or changes the copy's database and says what for when it fails.
+export const read = async (q, what) => { const { data, error } = await q; if (error) throw Object.assign(new Error(`${what}: ${scrub(error.message)}`), { slow: tired(error) }); return data }
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
 const letters = n => Array.from({ length: n }, () => 'bcdfghjklmnpqrstvwxz'[Math.floor(Math.random() * 20)]).join('')
 const hex = len => Array.from(crypto.getRandomValues(new Uint8Array(len / 2)), b => b.toString(16).padStart(2, '0')).join('')
 const cap = s => s[0].toUpperCase() + s.slice(1)
+
+// Days are counted the way Ohvara counts them: in Central.
+export const dayOf = when => new Date(when).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })   // 2026-12-26
+export const inDays = (d, hour = 17) => `${dayOf(Date.now() + d * 864e5)}T${String(hour).padStart(2, '0')}:00:00.000Z`   // about noon there
 
 // ── a run ── its word is in every email and name it makes, so what it made can always be found again
 const LISTS = ['leads', 'policies', 'team_people']
@@ -66,24 +72,24 @@ export async function make(run, kind, { as = kind, account = true } = {}) {
   if (!EMAIL.test(email)) throw new Error(`"${as}" must be 2 to 20 small letters`)
   const who = Object.defineProperty({ kind, as, email, name }, 'run', { value: run })
   if (kind === 'recruit') {
-    who.person = track(run, 'team_people', (await must(db.from('team_people').insert({ team_id: TEAM, name, step: 'studying' }).select('id').single(), 'recruit row')).id)
+    who.person = track(run, 'team_people', (await read(db.from('team_people').insert({ team_id: TEAM, name, step: 'studying' }).select('id').single(), 'recruit row')).id)
     if (!account) return who
-    await must(db.from('team_path').insert({ person_id: who.person, team_id: TEAM, email, token: hex(64), made_by: TEST_AGENT, reminders: false }), 'recruit page')
+    await read(db.from('team_path').insert({ person_id: who.person, team_id: TEAM, email, token: hex(64), made_by: TEST_AGENT, reminders: false }), 'recruit page')
   }
-  await must(db.from('pending_signups').upsert({ email, role: ROLE[kind], created_at: new Date().toISOString() }), 'sign-up hold')
+  await read(db.from('pending_signups').upsert({ email, role: ROLE[kind], created_at: new Date().toISOString() }), 'sign-up hold')
   const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true, app_metadata: { role: ROLE[kind], robot: run.id }, user_metadata: { full_name: name }, ...(kind === 'recruit' && { role: 'recruit' }) })
-  if (error) throw new Error(`account ${kind}: ${scrub(error.message)}`)
+  if (error) throw Object.assign(new Error(`account ${kind}: ${scrub(error.message)}`), { slow: tired(error) })
   who.id = data.user.id
   run.people.push({ id: who.id, as, kind })
   // An account marked is_test sees sample pages, so agents and leaders are is_demo only: they see the real ones.
   const now = new Date().toISOString(), test = kind === 'va' || kind === 'recruit'
-  await must(db.from('profiles').update({ full_name: name, is_demo: true, is_test: test, timezone: 'America/Chicago', timezone_confirmed_at: now, terms_accepted_at: now }).eq('id', who.id), 'flags')
-  if (kind === 'recruit') { await must(db.rpc('recruit_account', { p_person: who.person, p_user: who.id }), 'recruit account'); return who }
-  await must(db.from('agent_intro_seen').upsert({ user_id: who.id, how: 'existing' }), 'intro video')
+  await read(db.from('profiles').update({ full_name: name, is_demo: true, is_test: test, timezone: 'America/Chicago', timezone_confirmed_at: now, terms_accepted_at: now }).eq('id', who.id), 'flags')
+  if (kind === 'recruit') { await read(db.rpc('recruit_account', { p_person: who.person, p_user: who.id }), 'recruit account'); return who }
+  await read(db.from('agent_intro_seen').upsert({ user_id: who.id, how: 'existing' }), 'intro video')
   if (AGENTS[kind]) {
-    await must(db.rpc('agent_team_put', { p_agent: who.id, p_team: TEAM, p_how: 'admin', p_by: TEST_AGENT }), 'team')
-    if (kind === 'leader') await must(db.from('agent_team_members').update({ role: 'leader' }).eq('agent_id', who.id).eq('team_id', TEAM), 'leader')
-    if (kind !== 'empty') await must(db.from('athena_people').insert({ agent_id: who.id, is_on: true, cap_cents: 20 }), 'Athena')
+    await read(db.rpc('agent_team_put', { p_agent: who.id, p_team: TEAM, p_how: 'admin', p_by: TEST_AGENT }), 'team')
+    if (kind === 'leader') await read(db.from('agent_team_members').update({ role: 'leader' }).eq('agent_id', who.id).eq('team_id', TEAM), 'leader')
+    if (kind !== 'empty') await read(db.from('athena_people').insert({ agent_id: who.id, is_on: true, cap_cents: 20 }), 'Athena')
   }
   if (kind === 'full') await fill(run, who)
   return who
@@ -91,20 +97,20 @@ export async function make(run, kind, { as = kind, account = true } = {}) {
 
 // One made-up lead. A booked one gets its event, so the time shows. first_call_outcome stays empty (that starts texts).
 export async function addLead(run, who, { name, stage = 'new', outcome = null, at = null, ...more } = {}) {
-  const row = await must(db.from('leads').insert({
+  const row = await read(db.from('leads').insert({
     source: 'google_maps', business_name: `Robot ${name}`, contact_name: `Robot ${name}`, phone: phone(), city: 'Austin', state: 'TX', status: 'New',
     lead_type: 'general_life', inbound_stage: stage, outcome, outcome_at: outcome && new Date().toISOString(),
     assigned_rep_id: who.id, delivered_at: new Date().toISOString(), is_sample: true, from_sheet: true, ...more,
   }).select('id, assigned_rep_id').single(), `lead ${stage}`)
   track(run, 'leads', row.id)
   if (row.assigned_rep_id !== who.id) throw new Error(`lead ${stage}: it didn't stay with its robot`)
-  if (at) await must(db.from('inbound_events').insert({ lead_id: row.id, agent_id: who.id, kind: 'booked', state: 'done', at: new Date().toISOString(), label: 'Appointment booked', detail: { appointment_at: at }, is_sample: true, actor_name: 'Robot', actor_role: 'system' }), 'booked time')
+  if (at) await read(db.from('inbound_events').insert({ lead_id: row.id, agent_id: who.id, kind: 'booked', state: 'done', at: new Date().toISOString(), label: 'Appointment booked', detail: { appointment_at: at }, is_sample: true, actor_name: 'Robot', actor_role: 'system' }), 'booked time')
   return row.id
 }
 // One made-up client. Never handed to a VA, never called.
 export async function addClient(run, who, { first, last = cap(run.id), ap = 900, sold = 20, ...more }) {
   const day = new Date(Date.now() - sold * 864e5).toISOString().slice(0, 10)
-  const row = await must(db.from('policies').insert({
+  const row = await read(db.from('policies').insert({
     agent_id: who.id, client_first_name: `Robot ${first}`, client_last_name: last, client_phone: phone(), client_city: 'Austin', state: 'TX', client_timezone: 'America/Chicago',
     policy_sold_date: day, effective_date: day, monthly_premium: +(ap / 12).toFixed(2), status: 'In Effect', product_name: 'Whole Life', carrier_name: 'Americo', source: 'agent_added', draft_day: 10,   // no draft day = the portal doesn't call it a client yet
     fulfillment_assigned: false, is_sample: true, ...more,
@@ -112,9 +118,8 @@ export async function addClient(run, who, { first, last = cap(run.id), ap = 900,
   return track(run, 'policies', row.id)
 }
 async function fill(run, who) {
-  const inDays = (d, h = 17) => { const t = new Date(Date.now() + d * 864e5); t.setUTCHours(h, 0, 0, 0); return t.toISOString() }
   // 8 AM to 8 PM every day, so a job can book whatever day it runs. An "empty" agent has none, like a new one.
-  await must(db.from('agent_working_hours').insert([1, 2, 3, 4, 5, 6, 7].map(weekday => ({ agent_id: who.id, weekday, start_time: '08:00', end_time: '20:00' }))), 'working hours')
+  await read(db.from('agent_working_hours').insert([1, 2, 3, 4, 5, 6, 7].map(weekday => ({ agent_id: who.id, weekday, start_time: '08:00', end_time: '20:00' }))), 'working hours')
   ;[who.leads, who.policies] = await Promise.all([
     Promise.all([
       addLead(run, who, { name: 'Ann New' }), addLead(run, who, { name: 'Bo Contacting', stage: 'contacting' }),
@@ -130,7 +135,8 @@ async function fill(run, who) {
 let idle = 0, idleFrom = 0
 const waiting = async fn => { idleFrom ||= Date.now(); try { return await fn() } finally { if (idleFrom) idle += Date.now() - idleFrom; idleFrom = 0 } }
 export const waited = () => idle + (idleFrom && Date.now() - idleFrom)
-// How often the copy was too slow for the portal so far (an answer took over 5 seconds, or was given up), and what all windows together fetched.
+// How often the copy was too slow for the portal so far (an answer took over 5 seconds, 8 with the wait in our own line, or was given up), and what
+// all windows together fetched.
 export const copyWas = { slow: 0, asked: 0, bytes: 0 }
 
 // ── signing in ── a one-time link is made and used at once; nothing is emailed. One session per person, in memory only, and a new one after 40
@@ -141,14 +147,15 @@ export async function signIn(who) {
   if (had && Date.now() - had.at < 40 * 60e3) return had.session
   for (let n = 0; ; n++) {
     try { const session = await copySignIn(who.email); sessions.set(who, { session, at: Date.now() }); return session }
-    catch (e) { if (n === 6 || !(e.status === 429 || /rate limit|too many/i.test(e.message))) throw new Error(`sign-in: ${scrub(e.message)}`); if (!n) console.log('     The copy takes no more sign-ins for a moment. Waiting.'); await waiting(() => sleep(60e3)) }
+    catch (e) { if (n === 6 || !(e.status === 429 || /rate limit|too many/i.test(e.message))) throw Object.assign(new Error(`sign-in: ${scrub(e.message)}`), { slow: tired(e) }); if (!n) console.log('     The copy takes no more sign-ins for a moment. Waiting.'); await waiting(() => sleep(60e3)) }
   }
 }
 
 // ── the guard ── every save and every server function is refused unless its name is on a list. A database call that can only read
-// (the database itself marks those) is let through; the ones below write only the viewer's own small marks, or their own Tracker view.
+// (the database itself marks those) is let through; the ones below write only the viewer's own small marks, their own Tracker view, or tidy up
+// after themselves when a page opens (the admin's Bank tab).
 const VIEW = ['device_sign_in', 'presence_ping', 'mark_app_arrival', 'mark_agent_intro', 'notifications_mark_read', 'team_news_read', 'athena_home', 'my_carrier_emails',
-  'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view']
+  'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view', 'admin_number_bank']
 // What a job may save: { rpc: [names], fn: ['function' or 'function:action'], table: ['METHOD name'], auth: ['verify' | 'password' | 'logout'], storage: true }
 export const allowed = (...lists) => {
   const out = { rpc: [], fn: [], table: [], auth: [], storage: false }
@@ -196,14 +203,15 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
 // ── opening the portal ── one window at a time, and none while the copy is slow: other builders use it too.
 // false = it stayed slow for about a minute.
 export const calm = () => waiting(async () => {
-  for (let i = 0; i < 12; i++) { const t = Date.now(), { error } = await db.from('agent_teams').select('id').eq('id', TEAM); if (!error && Date.now() - t < 1200) return true; await sleep(4000) }
+  for (let i = 0; i < 12; i++) { const t = Date.now(), { error } = await db.from('agent_teams').select('id').eq('id', TEAM).abortSignal(AbortSignal.timeout(5000)); if (!error && Date.now() - t < 1200) return true; await sleep(4000) }
   return false
 })
 export const SLOW = 'The copy is too slow right now, so the robot stopped adding to it'
 let seat = Promise.resolve()
 // A page asks for 30 or 40 things at once, and the copy is a very small machine (2 slow processors, under half a gigabyte of memory): a few at a
-// time go through, the rest wait their turn here. page.flying says since when each one is out (0 = still waiting here).
+// time go through, the rest wait their turn here. page.flying says since when each one is out (0 = still waiting here), asked when the page wanted it.
 const AT_ONCE = Number(process.env.ROBOT_AT_ONCE) || 4
+const asked = new WeakMap()
 let out = new Set(), line = []
 const next = () => { if (out.size < AT_ONCE) line.shift()?.() }
 // false = the page or the window went away while this one waited, so it isn't sent at all
@@ -212,7 +220,7 @@ async function passes(page, r) {
   if (out.size >= AT_ONCE) await new Promise(ok => line.push(ok))
   if (mine !== out) return false
   if (page.gone.has(r)) { next(); return false }
-  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => back(page, r), 12e3).unref()
+  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => { if (page.flying.has(r)) copyWas.slow++; asked.delete(r); back(page, r) }, 12e3).unref()
   return true
 }
 const back = (page, r) => { page.flying.delete(r); page.gone.add(r); if (out.delete(r)) next() }
@@ -257,9 +265,9 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     await ctx.route('**/*', route => guard(route, { page, lists, reads, dist, uid: person?.id }))
     // slow answers, and how much came back: the free plan gives live and the copy 5 GB a month together
     const ours = r => new URL(r.url()).host === DB_HOST
-    page.on('request', r => { if (/^http/.test(r.url())) page.flying.set(r, ours(r) ? 0 : Date.now()) })
+    page.on('request', r => { if (/^http/.test(r.url())) { asked.set(r, Date.now()); page.flying.set(r, ours(r) ? 0 : Date.now()) } })
     page.on('requestfailed', r => back(page, r))
-    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if (since && Date.now() - since > 5000) copyWas.slow++; const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
+    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if ((since && Date.now() - since > 5000) || Date.now() - asked.get(r) > 8000) copyWas.slow++; const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
     page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) copyWas.slow++ })
     page.on('pageerror', e => note('crash', e.message))
     page.on('console', m => { if (m.type() === 'error' && /^\[(ErrorBoundary|Part|admin shell crash)\]/.test(m.text())) note('crash', m.text()) })
@@ -307,11 +315,11 @@ export async function settle(page, { ms = 30e3, quiet = 500 } = {}) {
   return false
 }
 
-// ── one failure ── key never holds an id, a time, a count or a robot's name, so the same trouble has the same key every night
-export const plain = s => scrub(s).toLowerCase().replace(/robot \w+( [a-z]{6}\b)?/g, 'someone').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '').replace(/https?:\/\/\S+/g, '').replace(/[0-9]+/g, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).replace(/-$/, '')
-export const address = u => new URL(u, HOME).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
-export async function problem(page, { kind = 'page', did, saw, at = page && address(page.url()), key }) {
-  const p = { key: key || `${kind} ${at} ${plain(saw)}`, who: page?.who || 'robot', size: page?.size || '', theme: page?.theme || '', page: at || '', did: scrub(did), saw: scrub(saw), shot: null }
+// ── one failure ──
+// why: what it's really about. The same trouble on several pages is one line on the bug list.
+export async function problem(page, { kind = 'page', did, saw, why, late = false, at = page && address(page.url()), key }) {
+  if (kind === 'crash' && !key) { key = crashKey(at, saw); why = crashWords(saw); saw = `an error in the page: ${why}` }
+  const p = { key: key || `${kind} ${at} ${plain(saw)}`, kind, why, late, who: page?.who || 'robot', size: page?.size || '', theme: page?.theme || '', page: at || '', did: scrub(did), saw: scrub(saw), shot: null }
   // the picture is held in memory until report.mjs keeps it; a place that shows a private link is painted over
   const pic = page && !page.isClosed() ? await page.screenshot({ type: 'jpeg', quality: 60, scale: 'css', timeout: 8000, mask: [page.locator('[data-made-link], input[type="password"]')] }).catch(() => null) : null
   Object.defineProperty(p, 'pic', { value: pic, enumerable: false })
@@ -321,10 +329,11 @@ export async function problem(page, { kind = 'page', did, saw, at = page && addr
 // ── taking it all away ── one call to the copy (clean.sql) that removes this run's people and everything of theirs, and whatever a run
 // that crashed over 3 hours ago left. everywhere: also looks through every table for anything clean.sql forgot; for whoever adds a job.
 export async function cleanup(run, { everywhere = false } = {}) {
+  const make = readFileSync(new URL('./clean.sql', import.meta.url), 'utf8')
   const ids = l => `array[${l.map(q).join(',')}]::uuid[]`, mine = `${q(run.id)}, ${ids(run.leads)}, ${ids(run.policies)}, ${ids(run.team_people)}`
-  const [{ gone }] = await change(`${readFileSync(new URL('./clean.sql', import.meta.url), 'utf8')}
-    ;set session_replication_role = replica; select copy.robot_logs(${mine}); reset session_replication_role; select copy.robot_clean(${mine}, ${everywhere}) as gone`)
-  if (gone.files.length) { const { error } = await db.storage.from('recruit-files').remove(gone.files); if (error) throw new Error(`recruit files: ${scrub(error.message)}`) }
+  const [{ files }] = await change(`${make}; select copy.robot_files(${mine}) as files`)   // the files first: once their rows are gone, nobody knows them
+  if (files.length) { const { error } = await db.storage.from('recruit-files').remove(files); if (error) throw new Error(`recruit files: ${scrub(error.message)}`) }
+  const [{ gone }] = await change(`set session_replication_role = replica; select copy.robot_logs(${mine}); reset session_replication_role; select copy.robot_clean(${mine}, ${everywhere}) as gone`)
   if (gone.left.length) throw new Error(`Left behind by run ${run.id}: ${gone.left.join(', ')}. Add it to scripts/robot/clean.sql`)
   return gone
 }
@@ -350,6 +359,12 @@ export async function takeTurn(ms = 30 * 60e3) {
 // Between two parts of a long run: after 8 minutes, whoever is waiting for the copy goes first (they ask every 5 seconds).
 export async function breather() {
   if (!since || Date.now() - since < 8 * 60e3) return
-  resting = true; await free(); await sleep(15e3); await mine(30 * 60e3)
+  resting = true
+  for (let n = 1; ; n++) {
+    try { await free(); await waiting(() => sleep(15e3)); return await mine(30 * 60e3) }
+    catch (e) { if (n === 3 || /has had the copy/.test(e.message)) throw e; await sleep(10e3) }
+  }
 }
+// A page that froze never answers anything. frozen: the walk says so and goes on in a new window.
+export const within = (answer, ms = 60e3) => { let t; return Promise.race([answer, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('the page froze'), { frozen: true })), ms) })]).finally(() => clearTimeout(t)) }
 export const giveBack = async () => { clearInterval(renew); if (since) await free().catch(() => {}) }

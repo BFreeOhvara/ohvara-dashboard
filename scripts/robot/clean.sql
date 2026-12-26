@@ -14,8 +14,12 @@ begin
   select coalesce(array_agg(id), '{}') into l from leads where id = any (p_leads) or assigned_rep_id = any (who);
   select coalesce(array_agg(id), '{}') into p from policies where id = any (p_policies) or agent_id = any (who);
   select coalesce(array_agg(id), '{}') into s from call_sheets where agent_id = any (who);
-  select coalesce(array_agg(distinct idea_id), '{}') into idea from idea_people where agent_id = any (who);
+  select coalesce(array_agg(distinct idea_id), '{}') into idea from idea_people where agent_id = any (who) and is_first;   -- its own ideas; a "me too" on somebody's idea only takes that back
 end $$;
+
+-- the files of its recruits: they're taken out of storage before their rows go
+create or replace function copy.robot_files(p_run text, p_leads uuid[], p_policies uuid[], p_people uuid[]) returns jsonb language sql set search_path = public as $$
+  select coalesce(jsonb_agg(path), '[]') from team_path_files where person_id = any ((copy.robot_ids(p_run, p_leads, p_policies, p_people)).folks) $$;
 
 -- rows that refuse to let their person go (billing notes and the like). The database knows which ones, so this list keeps itself. Some of these
 -- logs can't be deleted from at all, so it's called with the rules off.
@@ -34,11 +38,12 @@ end $$;
 
 create or replace function copy.robot_clean(p_run text, p_leads uuid[], p_policies uuid[], p_people uuid[], p_everywhere boolean default false) returns jsonb
 language plpgsql set search_path = public as $$
-declare i record; r record; n int; files text[]; ids uuid[]; found text[] := '{}';
+declare i record; r record; n int; ids uuid[]; found text[] := '{}';
 begin
   select * into i from copy.robot_ids(p_run, p_leads, p_policies, p_people);
   ids := i.who || i.folks || i.l || i.p || i.s || i.idea;
-  select coalesce(array_agg(path), '{}') into files from team_path_files where person_id = any (i.folks);
+  -- a page that crashed for the test admin writes a line in her name; she stays, the lines since this run began don't
+  delete from bug_reports where reporter_id = 'c0c0c0c0-0000-4000-8000-000000000001' and description like '[Automatic]%' and created_at >= (select min(created_at) from auth.users where id = any (i.who));
   -- the short list: rows that would stay behind with nobody on them, because their link is only loosened when its person goes
   -- (working hours go first: while they go, the database writes the agent a lead setting, and that needs the agent to be there still)
   for r in select * from (values ('agent_working_hours', 'agent_id', i.who), ('call_sheet_health', 'sheet_id', i.s), ('call_sheets', 'id', i.s), ('team_wins', 'agent_id', i.who), ('deedstone_calls', 'lead_id', i.l), ('deedstone_calls', 'policy_id', i.p), ('call_attempts', 'lead_id', i.l), ('call_attempts', 'policy_id', i.p),
@@ -60,5 +65,5 @@ begin
       if n > 0 then found := found || format('%s (%s)', r.t, n); end if;
     end loop;
   end if;
-  return jsonb_build_object('accounts', cardinality(i.who), 'leads', cardinality(i.l), 'clients', cardinality(i.p), 'people', cardinality(i.folks), 'old', cardinality(i.runs) - 1, 'files', files, 'left', found);
+  return jsonb_build_object('accounts', cardinality(i.who), 'leads', cardinality(i.l), 'clients', cardinality(i.p), 'people', cardinality(i.folks), 'old', cardinality(i.runs) - 1, 'left', found);
 end $$;

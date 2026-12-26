@@ -6,20 +6,16 @@
 // Every job runs twice, on a computer (1280) and a phone (390), so it makes its own lead, client or recruit each time instead of counting on
 // one another job may have used. Name everything "Robot ..." and never write a real phone number: phone() gives one nobody has.
 // A failure is said in a person's words: what they did (step), and what they saw.
-import { HOME, plain, scrub, settle, sleep } from '../lib.mjs'
+import { HOME, copyWas, gist, plain, read, scrub, settle, sleep } from '../lib.mjs'
 
-export { HOME, addClient, addLead, phone, plain, scrub, settle, sleep } from '../lib.mjs'
+export { HOME, addClient, addLead, dayOf, inDays, phone, plain, read, scrub, settle, sleep } from '../lib.mjs'
 export const PHONE = 390, COMPUTER = 1280
 export const small = wide => wide < 768
 export const Size = wide => small(wide) ? 'Phone' : 'Desk'          // for names: "Robot Sol Phone"
-export const inDays = (d, hour = 17) => { const t = new Date(Date.now() + d * 864e5); t.setUTCHours(hour, 0, 0, 0); return t.toISOString() }
-export const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })   // 2026-12-26, in Central
 export const near = (iso, days) => Math.abs(Date.parse(iso) - Date.now() - days * 864e5) < 1.5 * 864e5
 
-// Reads or changes the copy's database and says what for when it fails.
-export const read = async (q, what) => { const { data, error } = await q; if (error) throw new Error(`${what}: ${scrub(error.message)}`); return data }
-// Ends the job: what the person saw instead.
-export const no = saw => { throw Object.assign(new Error(saw), { saw }) }
+// Ends the job: what the person saw instead. late: it didn't come in time, which a slow copy can cause too, so then the job is done once more.
+export const no = (saw, late = false) => { throw Object.assign(new Error(saw), { saw, late }) }
 export const must = (ok, saw) => { if (!ok) no(saw) }
 
 // ── using a page ──
@@ -30,8 +26,8 @@ export const trouble = page => page.evaluate(() => [...document.querySelectorAll
 export async function until(page, missing, test, ms = 25e3) {
   for (const end = Date.now() + ms; ; await sleep(150)) {
     if (await test().catch(() => false)) return
-    const bad = await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`)
-    if (Date.now() > end) no(missing)
+    const bad = await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`, true)
+    if (Date.now() > end) no(missing, true)
   }
 }
 export const shows = (page, css, missing, ms) => until(page, missing, () => page.locator(css).first().isVisible(), ms)
@@ -51,36 +47,41 @@ export async function pick(page, button, option, type) {
 }
 // Asks the database until it agrees: some saves finish a moment after the screen does.
 export async function kept(what, ask, good, page) {
-  for (const end = Date.now() + 10e3; Date.now() < end; await sleep(400)) { const row = await ask(); if (row && good(row)) return row; const bad = page && await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`) }
-  no(`the page said it was done, but the database doesn't have it: ${what}`)
+  for (const end = Date.now() + 10e3; Date.now() < end; await sleep(400)) { const row = await ask(); if (row && good(row)) return row; const bad = page && await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`, true) }
+  no(`the page said it was done, but the database doesn't have it: ${what}`, true)
 }
 
 // Opens a page as someone, does the job on it, and reports what went wrong with a picture of that very page. It also reports a crash or a failed
 // request on the way, even when the job got done. Gives back true when the job got done, so a second page can carry on from it.
 //   person: from ctx.fresh / ctx.person / worker / boss, or null for signed out.   allow: only what this job saves, see allowed() in lib.mjs
 export async function use(ctx, job, person, { wide, allow = [], path, who }, fn) {
-  let page, done = false
+  let page, done = false; const was = copyWas.slow, asked = () => (page?.problems || []).filter(p => p.kind === 'request' && ![...page.slow].some(n => p.saw.includes(`/${n} answered 500`)))
   try {
     page = await ctx.open(person, { wide, allow, path, theme: small(wide) ? 'dark' : 'light' }); page.setDefaultTimeout(12e3); if (who) page.who = who
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
     page.at = `opened ${path.split(/[?#]/)[0].replace(/[0-9a-f-]{36}/, 'one')}`
-    if (!await settle(page) || await trouble(page)) {   // once more, like a person would; said out loud, and a second time is a failure
-      if (page.problems.some(p => p.kind === 'crash')) no(page.problems.find(p => p.kind === 'crash').saw)
-      ctx.log(`     SLOW: ${page.at} and it didn't load the first time (${page.problems.map(p => p.saw).join(', ') || 'no answer'}). Tried once more`)
+    if (!await settle(page) || await trouble(page)) {   // once more, like a person would. It's only let go when the copy was slow
+      if (page.problems.some(p => p.kind === 'crash')) no('a page that ran into a problem')
+      const bad = await trouble(page), saw = `${bad ? `"${bad.slice(0, 160)}"` : 'it never finished loading'}${asked().map(p => ` (${p.saw})`).join('')}`, slow = copyWas.slow > was
       page.problems.length = 0; await page.reload({ waitUntil: 'domcontentloaded' })
-      must(await settle(page), 'the page never finished loading, twice')
+      if (!await settle(page)) no('the page never finished loading, twice', true)
+      if (slow) ctx.log(`     SLOW: ${page.at}: ${saw}. It was fine the second time`)
+      else await ctx.fail(page, { kind: 'job', did: page.at, saw: `${saw} (it was fine after a refresh)`, key: `job ${job} ${plain(page.at)} ${gist(saw)}` })
     }
     await fn(page); done = true
   } catch (e) {
     if (e.slow) throw e   // the copy, not the portal: index.mjs tries the job once more
     const saw = e.saw || await (page && trouble(page)) || tidy(e.message)
-    await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw, key: `job ${job} ${plain(page?.at || 'open')}` })
+    // a crash on the page already says why the job ended here
+    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: !!e.late || e.name === 'TimeoutError', key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
     if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
     return false
   } finally {
-    // a request the database gave up on after 8 seconds is slowness: said, not filed. A refusal that already failed the job isn't filed twice.
+    // a request the database gave up on after 8 seconds is slowness: said, not filed. One that failed along with the job is in its line already.
     for (const n of page?.slow || []) ctx.log(`     SLOW: ${n} took over 8 seconds and was given up`)
-    for (const p of (page?.problems || []).filter(p => p.kind !== 'request' || (done && ![...page.slow].some(n => p.saw.includes(`/${n} answered 500`))))) await ctx.fail(page, { kind: p.kind, did: `did the "${job}" job (last: ${page.at})`, saw: p.saw })
+    const did = `did the "${job}" job (last: ${page?.at})`
+    for (const p of (page?.problems || []).filter(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'crash', did, saw: p.saw })
+    if (done) for (const p of asked()) await ctx.fail(page, { kind: 'request', did, saw: `a failed request: ${p.saw}`, why: p.saw, late: /answered 5(0[2-4]|2\d|4[46])|failed \(/.test(p.saw), key: `request ${plain(p.saw)}` })
     await page?.leave()
   }
   return done

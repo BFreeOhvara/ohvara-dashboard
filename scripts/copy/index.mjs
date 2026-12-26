@@ -106,7 +106,7 @@ const RUN = {
     const t = Date.now(), lap = w => console.log(`  ${w} (${Math.round((Date.now() - t) / 1000)} s)`)
     // other builders use the copy too: don't wipe it from under them
     if (!args.includes('--anyway') && (await change(`select to_regclass('public.profiles') is not null and to_regclass('copy.tried') is not null as up`))[0].up) {
-      const [{ busy }] = await change(`select coalesce(jsonb_agg(x), '[]') as busy from (select who || ' left ' || file || ' on it' as x from copy.tried where kept and who <> ${q(me())} and at > now() - interval '12 hours' union all (select 'the robot is using it' from profiles where email like 'robot.%' and created_at > now() - interval '30 minutes' limit 1)) z`)
+      const [{ busy }] = await change(`select coalesce(jsonb_agg(x), '[]') as busy from (select who || ' left ' || file || ' on it' as x from copy.tried where kept and who <> ${q(me())} and at > now() - interval '12 hours' union all (select 'the robot is using it' from profiles where email like 'robot.%' and created_at > now() - interval '3 hours' limit 1)) z`)
       if (busy.length) throw new Error(`Someone may be testing: ${busy.join(', ')}. Check with them first, or add --anyway.`)
     }
     const { fill, settings } = await import('./people.mjs'), rows = settings()
