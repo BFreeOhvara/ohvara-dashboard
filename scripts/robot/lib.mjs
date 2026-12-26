@@ -161,8 +161,8 @@ export async function signIn(who) {
 // (the database itself marks those) is let through; the ones below write only the viewer's own small marks, their own Tracker view, or tidy up
 // after themselves when a page opens (the admin's Bank tab).
 const VIEW = ['device_sign_in', 'presence_ping', 'mark_app_arrival', 'mark_agent_intro', 'notifications_mark_read', 'team_news_read', 'athena_home', 'my_carrier_emails',
-  'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view', 'admin_number_bank']
-const MARKS = ['POST policy_message_reads', 'POST direct_message_reads'], LOOKS = ['agent-billing:stripe_check']   // "I've read this", and a function that only looks
+  'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view', 'admin_number_bank', 'owner_tests']
+const MARKS = ['POST policy_message_reads', 'POST direct_message_reads'], LOOKS = ['agent-billing:stripe_check', 'fulfillment-call:test_ready']   // "I've read this", and a function that only looks
 // What a job may save: { rpc: [names], fn: ['function' or 'function:action'], table: ['METHOD name'], auth: ['verify' | 'password' | 'logout'], storage: true }
 export const allowed = (...lists) => {
   const out = { rpc: [], fn: [], table: [], auth: [], storage: false }
