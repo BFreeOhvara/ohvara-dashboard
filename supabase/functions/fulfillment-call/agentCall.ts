@@ -146,18 +146,23 @@ export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv,
     const why = b.reason || 'refused'
     refuse(AGENT_WORDS[why] ? `Can't call now: ${AGENT_WORDS[why]}` : 'Can\'t call now.', 409, why, { next_at: b.next_at ?? null })
   }
+  await ringAgent(store, twilio, env, b)
+  return { ok: true, call_id: b.call_id!, name: b.name ?? null }
+}
+
+// Rings the agent's own phone for a call that just began; help-voice takes over when they answer (ds_bridge). extra: P1279's time limit.
+export async function ringAgent(store: AgentStore, twilio: Twilio, env: AgentEnv, b: Begin, extra: Record<string, string> = {}) {
   const id = b.call_id!
   const res = await twilio('POST', '/Calls.json', {
     To: b.agent_phone!, From: b.from!, Url: bridgeUrl(env, 'ds_bridge', id), Method: 'POST', Timeout: '25',
     StatusCallback: bridgeUrl(env, 'ds_agent_leg', id), StatusCallbackMethod: 'POST',
-    StatusCallbackEvent: ['answered', 'completed'],
+    StatusCallbackEvent: ['answered', 'completed'], ...extra,
   }).catch(e => ({ status: 599, data: { message: (e as Error).message } }))
   if (res.status >= 400 || !res.data?.sid) {
     await store.saveAgentCall(id, { status: 'ended', end_reason: 'ring_failed', ended_at: new Date().toISOString() })
     refuse('Your phone couldn\'t be rung. Try again.', 502, 'twilio')
   }
   await store.saveAgentCall(id, { agent_call_sid: res.data.sid })
-  return { ok: true, call_id: id, name: b.name ?? null }
 }
 
 // ── P1120: team calls ────────────────────────────────────────────────────────────────────────────────────────────

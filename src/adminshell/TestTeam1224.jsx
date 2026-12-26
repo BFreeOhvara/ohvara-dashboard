@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { RotateCcw, UserCheck } from 'lucide-react'
 import { LogoWait } from '../components/shared/Loader'
 import { useAdmSource } from './data'
 import { useNote } from '../template/kit'
 import { Pair } from '../template/Pair1181'
 import { TEAM } from '../hooks/teamReal'
+import { ap } from './paths'
 
 // P1224 — Settings › Test team (admins, desktop and phone): Test Agent's own team of made-up people. Reset puts the 12
 // back with today's dates and starts Athena's check-in; "answers first" is the second leader tapping before Test Agent does.
@@ -65,6 +67,7 @@ export function TestTeam({ phone = false }) {
       <header className="fx-form-h"><h2>Test team</h2><p>{d.name}. Sign in as {d.leader} to use it. Nothing here reaches Saint Imperial, Discord or company numbers.</p></header>
       <ul className="tp-list">{rows.map(([k, v]) => <li key={k} className="fx-mrow"><span className="tp-grow"><b>{k}</b></span><small className="tp-num">{v}</small></li>)}</ul>
       {said}
+      <p className="tp-sub"><Link to={ap('tests')}>Tests that need you</Link>: tap I’m ready and your own phone rings.</p>
       <footer className="fx-form-f"><Pair>
         <button type="button" className="tp-btn ov-ghost" disabled={!!busy || !d.open} onClick={answer}><UserCheck size={15} aria-hidden="true" />{second} answers first</button>
         <button type="button" className="tp-primary fx-accent" disabled={!!busy} onClick={reset}><RotateCcw size={15} aria-hidden="true" />{busy === 'reset' ? 'Resetting…' : 'Reset test team'}</button>

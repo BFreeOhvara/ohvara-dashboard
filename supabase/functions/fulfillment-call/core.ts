@@ -21,6 +21,7 @@
 
 import { actLine, endLine, Refused as LineRefused, type LineStore } from './lines.ts'
 import { actAgent, AGENT_ACTIONS, Refused as AgentRefused, type AgentStore, type AgentEnv } from './agentCall.ts'
+import { actOwner, OWNER_ACTIONS, type OwnerStore } from './ownerTest.ts'
 
 export type Leg = {
   call_sid: string
@@ -221,7 +222,8 @@ export async function act(store: Store, twilio: Twilio, env: Env, userId: string
 // P882: the line path (any call type, lines.ts) and the sweep's cron path ride on the same function.
 export type Lines = { store: LineStore; isCron(secret: string): Promise<boolean> }
 // P916: an agent's Call through Kinward and the phone code call (agentCall.ts).
-export type Agents = { store: AgentStore; env: AgentEnv }
+// P1279: owner, an admin's one-tap test call (ownerTest.ts).
+export type Agents = { store: AgentStore; env: AgentEnv; owner?: OwnerStore }
 
 export async function handle(req: Request, store: Store, twilio: Twilio, env: Env, lines?: Lines, agents?: Agents): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -243,6 +245,7 @@ export async function handle(req: Request, store: Store, twilio: Twilio, env: En
   if (!userId) return json({ error: 'Not signed in' }, 401)
   try { body = await req.json() } catch { /* empty body */ }
   try {
+    if (agents?.owner && OWNER_ACTIONS.includes(body?.action)) return json(await actOwner(agents.owner, agents.store, twilio, agents.env, userId, body))
     if (agents && AGENT_ACTIONS.includes(body?.action)) return json(await actAgent(agents.store, twilio, agents.env, userId, body))
     if (lines && (body?.line_id || body?.action === 'open_line')) {
       return json(await actLine(lines.store, twilio, env, userId, body))
