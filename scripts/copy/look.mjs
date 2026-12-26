@@ -1,14 +1,23 @@
 // P1259: the one light look at LIVE after a change has gone there. Everything else is tested on the copy first.
 //   npm run copy -- look <agent|leader|va> /agent/leads /agent/clients      add --phone for a 390-wide phone
+// It says who it signs in as, and first of all when that account only sees sample info. `agent` needs a made-up agent who leads nothing; with none it opens nothing.
 // One made-up account, one window, one page after another, six at most. Anything that would save is refused, even
 // the small marks a page leaves by itself, like "seen" or "online", except the four calls in NEEDED. The first answer slower than 2 seconds ends it, so it never piles onto a busy database.
 import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
+import { resolveMode } from '../../src/lib/dataMode.js'
 import { COPY, LIVE, read } from './db.mjs'
 
 const HOME = 'https://portal.ohvara.com', SLOW = 2000, MOST = 6
-// live's own made-up accounts. The look refuses any account that isn't marked as a test one.
-const WHO = { agent: { id: '3f2b2df7-40b1-4921-80e2-09981c819642' }, leader: { id: '7e570000-0000-4000-8000-000000000002' }, va: { role: 'fulfillment' } }
+// live's own made-up accounts. The look refuses any account that isn't marked as a made-up one, and it never changes one (see Gotchas, P1224).
+//   leader  Test Agent: leads CC Test Agency and sees its real pages. Casey Rivers leads it too, but is_test makes the portal show her sample info.
+//   agent   a made-up agent of that team who doesn't lead it and sees real pages. There's none since P1271 looked, and then it says so.
+export const WHO = { agent: { plain: true }, leader: { id: '3f2b2df7-40b1-4921-80e2-09981c819642' }, va: { role: 'fulfillment' } }
+// The portal's own rule (src/lib/dataMode.js): a test account sees sample info, always. An admin can pick it.
+export const seesSample = p => resolveMode({ profile: p }) === 'sample'
+// Of a team's people: made up, still here, not leading anything, and seeing real pages. leads = every id that leads a team.
+export const plainAgent = (people, leads) => people.find(p => p.role === 'agent' && p.is_demo && p.is_active !== false && !p.deleted_at && !seesSample(p) && !leads.includes(p.id)) || null
+export const NO_AGENT = "Nothing was opened. Live has no made-up plain agent who sees real pages: CC Test Agency only has Team Leaders. `look leader` opens an agent's pages too, but signed in as a leader, so say that in your note. For a plain agent use the test copy."
 // Four calls a page can't open without. They mostly read. What they can write is about the made-up test team only: the test leader's time zone,
 // and the Tracker's own tidying of who is on it. "I'm signed in here" is refused on purpose: it would sign Brayden out if he's using the same
 // test account right now.
@@ -24,8 +33,16 @@ export async function look(kind, pages, { phone = false, say = console.log } = {
   // everything that can fail comes before signing in, so a session is never left behind on live
   const reads = new Set((await read(COPY, `select proname as n from pg_proc where pronamespace = 'public'::regnamespace and provolatile in ('s', 'i')`)).map(r => r.n))   // asked of the copy: it's the same list
   if (reads.size < 100) throw new Error("Couldn't read the list of calls that only read, so nothing was opened")
-  const w = WHO[kind], [me] = await timed('finding the test account', w.id ? admin.from('profiles').select('id, email, is_test, is_demo').eq('id', w.id) : admin.from('profiles').select('id, email, is_test, is_demo').eq('role', w.role).eq('is_test', true).is('deleted_at', null).limit(1))
+  const w = WHO[kind], cols = 'id, email, full_name, role, is_test, is_demo, is_active, data_view, deleted_at'; let me
+  if (w.plain) {
+    const teams = (await timed('finding the test team', admin.from('agent_teams').select('id').eq('is_test', true).eq('active', true))).map(t => t.id)
+    const on = await timed('finding its people', admin.from('agent_team_members').select('agent_id').in('team_id', teams)), ids = on.map(m => m.agent_id)
+    const leads = [...(await timed('finding who leads', admin.from('agent_team_members').select('agent_id').in('agent_id', ids).eq('role', 'leader'))).map(m => m.agent_id), ...(await timed('finding who owns', admin.from('agent_teams').select('leader_id').in('leader_id', ids))).map(t => t.leader_id)]
+    me = plainAgent(await timed('finding a plain agent', admin.from('profiles').select(cols).in('id', ids)), leads)
+    if (!me) throw new Error(NO_AGENT)
+  } else [me] = await timed('finding the test account', w.id ? admin.from('profiles').select(cols).eq('id', w.id) : admin.from('profiles').select(cols).eq('role', w.role).eq('is_test', true).is('deleted_at', null).order('id').limit(1))
   if (!me || !(me.is_test || me.is_demo)) throw new Error(`There's no made-up ${kind} on live to sign in as`)
+  say(seesSample(me) ? `CAREFUL: ${me.full_name} is a test account, so these pages show SAMPLE info, not what's in the database. This look proves the page opens, nothing about real rows.` : `Signing in as ${me.full_name}, who sees real pages.`)
   const { chromium } = await import('playwright'), b = await chromium.launch(); let bad = 0, stop = '', session
   try {
     const link = await timed('a one-time link', admin.auth.admin.generateLink({ type: 'magiclink', email: me.email })), t = Date.now()
