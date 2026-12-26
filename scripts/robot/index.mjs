@@ -18,11 +18,11 @@ import { walk } from './walk.mjs'
 import { jobs } from './jobs/index.mjs'
 
 const FLAGS = { walk: 0, jobs: 1, pages: 1, kinds: 1, sizes: 1, themes: 1, quick: 0, open: 1, phone: 0, dark: 0, dry: 0, dist: 1, everywhere: 0, night: 0, mixed: 0 }
-const KINDS = ['recruit', 'va', 'admin', 'full', 'empty', 'leader'], SIZES = ['computer', 'phone'], THEMES = ['light', 'dark'], WIDE = { computer: 1280, phone: 390 }
+const KINDS = ['visitor', 'recruit', 'va', 'admin', 'full', 'empty', 'leader'], SIZES = ['computer', 'phone'], THEMES = ['light', 'dark'], WIDE = { computer: 1280, phone: 390 }
 // The parts of Ohvara a builder can name. A job says its own area.
 const AREAS = {
   leads: { pages: ['/agent/leads', '/agent/inbounds', '/agent/activity'] }, calendar: { pages: ['/agent', '/agent/calendar'] }, clients: { pages: ['/agent/clients', '/agent/submit'] }, team: { pages: ['/agent/team', '/recruits'] },
-  recruits: { pages: ['/recruit', '/recruits'] }, billing: { pages: ['/agent/billing'] }, pay: { pages: ['/agent/pay'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
+  recruits: { pages: ['/recruit/today', '/recruit/steps', '/recruit/info', '/recruit/team', '/recruits'] }, billing: { pages: ['/agent/billing'] }, pay: { pages: ['/agent/pay'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
 }
 const wrong = why => { console.error(why); process.exit(2) }
 const opt = {}, areas = [], places = []
@@ -85,7 +85,8 @@ async function go(name, size, again) {
   catch (e) {
     if (e.slow || stopping) return { slow: true, found, unchecked: true }
     const saw = scrub(e.saw || e.message).split(' Call log')[0].slice(0, 260)
-    await mine.fail(opened.filter(p => !p.isClosed()).pop() || opened.at(-1), { kind: 'job', did: e.did || `did the "${name}" job on a ${size}`, saw, late: !!e.late || e.name === 'TimeoutError', key: `job ${name} stopped ${gist(saw)}` })
+    const last = opened.filter(p => !p.isClosed()).pop() || opened.at(-1)
+    await mine.fail(last, { kind: 'job', did: e.did || (last?.at ? `${last.at} (the "${name}" job)` : `did the "${name}" job on a ${size}`), saw, late: !!e.late || e.name === 'TimeoutError', key: `job ${name} stopped ${gist(saw)}` })
   } finally { over = true; clearInterval(timer); await Promise.allSettled(opened.map(p => p.leave())) }
   return { found, slow: copyWas.slow > was }
 }

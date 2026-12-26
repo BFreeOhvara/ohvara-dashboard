@@ -164,14 +164,14 @@ export const allowed = (...lists) => {
   for (const x of lists.flat()) for (const [k, v] of Object.entries(x)) { if (!(k in out)) throw new Error(`A job can't allow "${k}"`); if (k === 'storage') out.storage = v; else out[k].push(...v) }
   return out
 }
-let readers
-const readOnly = () => readers ??= fetch(`${URL_}/rest/v1/`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }).then(r => r.json())
-  .then(j => new Set(Object.entries(j.paths).filter(([p, v]) => p.startsWith('/rpc/') && v.get).map(([p]) => p.slice(5))))
-  .then(s => { if (s.size < 50) throw new Error('The list of read-only calls looks wrong'); return s })
-  .catch(e => { readers = null; throw e })
+// Every function the copy has, and which of them can only read.
+let calls
+const known = () => calls ??= change("select proname as name, bool_and(provolatile in ('s', 'i')) as reads from pg_proc where pronamespace = 'public'::regnamespace group by 1")
+  .then(rows => { const names = l => new Set(l.map(r => r.name)), out = { all: names(rows), reads: names(rows.filter(r => r.reads)) }; if (out.reads.size < 50) throw new Error('The list of read-only calls looks wrong'); return out })
+  .catch(e => { calls = null; throw Object.assign(e, { slow: tired(e) }) })
 
-// Returns '' when a call may go out, or the plain name of what was refused.
-export function refuse({ method, url, body = '' }, allow, readers, uid) {
+// Returns '' when a call may go out, or the plain name of what was refused. "no such ..." = a name that doesn't exist: the page asked for the wrong thing.
+export function refuse({ method, url, body = '' }, allow, calls, uid) {
   const u = new URL(url), read = method === 'GET' || method === 'HEAD'
   if (u.protocol === 'data:' || u.protocol === 'blob:') return ''
   if (u.origin === HOME) return read ? '' : `${method} ${u.pathname}`
@@ -182,9 +182,9 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
   if (area === 'functions') {
     let b = {}; try { b = JSON.parse(body) || {} } catch { /* no body */ }
     const action = String(b.action || '')
-    return allow.fn.includes(name) || (action && [...allow.fn, ...LOOKS].includes(`${name}:${action}`)) ? '' : `function ${name}${action ? `:${action}` : ''}`
+    return allow.fn.includes(name) || (action && [...allow.fn, ...LOOKS].includes(`${name}:${action}`)) ? '' : `${existsSync(join(ROOT, 'supabase', 'functions', name)) ? '' : 'no such '}function ${name}${action ? `:${action}` : ''}`
   }
-  if (area === 'rest' && name === 'rpc') return readers.has(rest[1]) || VIEW.includes(rest[1]) || allow.rpc.includes(rest[1]) ? '' : `call ${rest[1]}`
+  if (area === 'rest' && name === 'rpc') return calls.reads.has(rest[1]) || VIEW.includes(rest[1]) || allow.rpc.includes(rest[1]) ? '' : `${calls.all.has(rest[1]) ? '' : 'no such '}call ${rest[1]}`
   if (read) return ''
   if (area === 'rest') {
     // the portal's own crash line: a signal the robot reads, and it goes with the account
@@ -256,7 +256,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
   const close = async () => { if (left) return; left = true; try { await ctx?.close() } finally { emptyLane(); leave() } }
   try {
     if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
-    const [session, reads] = await Promise.all([person ? signIn(person) : null, readOnly()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
+    const [session, calls] = await Promise.all([person ? signIn(person) : null, known()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
     ctx = await browser.newContext({ viewport: { width: wide, height: small ? 844 : 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US', colorScheme: theme, ...(small && { isMobile: true, hasTouch: true, userAgent: PHONE_UA }) })
     await ctx.addInitScript(({ key, session, pref, uid, sheet }) => {
       if (top !== window || location.protocol === 'about:') return
@@ -273,7 +273,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
     await ctx.routeWebSocket(u => u.host !== DB_HOST, ws => { page.blocked.push(`socket ${new URL(ws.url()).host}`); ws.close() })
-    await ctx.route('**/*', route => guard(route, { page, lists, reads, dist, uid: person?.id }))
+    await ctx.route('**/*', route => guard(route, { page, lists, calls, dist, uid: person?.id }))
     // slow answers, and how much came back: the free plan gives live and the copy 5 GB a month together
     const ours = r => new URL(r.url()).host === DB_HOST
     page.on('request', r => { if (/^http/.test(r.url())) { asked.set(r, Date.now()); page.flying.set(r, ours(r) ? 0 : Date.now()) } })
@@ -291,7 +291,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     return page
   } catch (e) { await close(); throw e }
 }
-async function guard(route, { page, lists, reads, dist, uid }) {
+async function guard(route, { page, lists, calls, dist, uid }) {
   const req = route.request(), method = req.method(), url = req.url()
   try {
     if (url.startsWith(`${HOME}/`) && method === 'GET') {
@@ -299,11 +299,12 @@ async function guard(route, { page, lists, reads, dist, uid }) {
       if (!(f + sep).startsWith(root + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(root, 'index.html')
       return await route.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] || 'application/octet-stream' })
     }
-    const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, reads, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
+    const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, calls, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
     if (!no) return new URL(url).host !== DB_HOST || await passes(page, req) ? await route.continue() : undefined
+    const open_ = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }, h = { ...open_, 'x-robot': 'blocked' }
+    if (no.startsWith('no such ')) return await route.fulfill({ status: 404, headers: open_, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: `There is ${no}` }) })   // counts as a failed request
     page.blocked.push(no)
     if (req.isNavigationRequest()) return await route.abort('blockedbyclient')
-    const h = { 'x-robot': 'blocked', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }
     return await route.fulfill({ status: 403, headers: h, contentType: 'application/json', body: JSON.stringify({ code: 'ROBOT', message: 'The robot tester never saves this', error: 'The robot tester never saves this' }) })
   } catch (e) { if (!/closed|already handled/i.test(e.message)) { try { await route.abort() } catch { /* window went away */ } } }
 }
