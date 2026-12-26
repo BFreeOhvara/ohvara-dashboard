@@ -72,8 +72,8 @@ export async function use(ctx, job, person, { wide, allow = [], path, who }, fn)
   } catch (e) {
     if (e.slow) throw e   // the copy, not the portal: index.mjs tries the job once more
     const saw = e.saw || await (page && trouble(page)) || tidy(e.message)
-    // a crash on the page already says why the job ended here
-    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: !!e.late || e.name === 'TimeoutError', key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
+    // a crash on the page already says why the job ended here. A request that was refused (400 to 499) is a real no, however slow the copy is.
+    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: (!!e.late || e.name === 'TimeoutError') && !asked().some(p => /answered 4\d\d/.test(p.saw)), key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
     if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
     return false
   } finally {
