@@ -97,6 +97,7 @@ export default function AYou() {
         <Row onClick={() => app.openSub('tickets')} lead={<Sym tone="apricot" Icon={Rocket} />} title="Setup" sub={`${tickets.filter(c => c.stage !== 'live').length} open tickets · paid agents to live`} />
         <Row onClick={() => app.openSub('deedstone')} lead={<Sym tone="sage" Icon={PhoneCall} />} title="Kinward numbers" sub="Lines and the VAs on each" />
         <Row onClick={() => app.openSub('compliance')} lead={<Sym tone="butter" Icon={Scale} />} title="Compliance" sub="Do not call, complaints, legal holds" />
+        <Row onClick={() => app.openSub('tests')} lead={<Sym tone="sky" Icon={PhoneCall} />} title="Tests that need you" sub="Tap I’m ready and your phone rings" />
       </div>
       {/* P1166 (Brayden, Dec 12): every role's order: Dark mode · (Billing = Payouts) · … · Get the phone app · Help ·
           Settings, then Sign out (Help right above Settings, Settings right above Sign out) */}

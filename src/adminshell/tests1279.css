@@ -1,0 +1,22 @@
+/* P1279 — Tests that need you: one card a test, on the page's own colours. */
+.t79 { display: grid; gap: 12px; max-width: 560px; }
+.t79.ma-glass { padding: 18px; }
+.t79 h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ov-hi); }
+.t79 p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ov-mid); }
+.t79 > small { font-size: 12.5px; color: var(--ov-mid); }
+.t79-now { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--ov-hi) 6%, transparent); }
+.t79-now b { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--ov-hi); }
+.t79-now > span { font-size: 14px; line-height: 1.45; color: var(--ov-mid); }
+.t79-now ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.t79-now li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--ov-mid); }
+.t79-now li svg { flex: none; margin-top: 2px; }
+.t79-now li em { font-style: normal; }
+.t79-now li.is-ok, .t79-now li.is-bad { color: var(--ov-hi); }
+.t79-now.is-going b svg { animation: t79-ring 1.2s ease-in-out infinite; }
+.t79-stop { margin-top: 8px !important; color: var(--ov-hi) !important; }
+.t79-ask { display: grid; gap: 10px; }
+.t79-ask > b { font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.t79-go { justify-self: start; min-width: 160px; min-height: 44px; justify-content: center; }
+.t79.ma-glass .t79-go { justify-self: stretch; }
+@keyframes t79-ring { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(-12deg); } 30% { transform: rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { .t79-now.is-going b svg { animation: none; } }

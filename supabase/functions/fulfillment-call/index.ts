@@ -212,4 +212,9 @@ Deno.serve(req => handle(req, store, twilio, {
 }, {
   store: agentStore,
   env: { from: FROM, helpUrl: `${SUPABASE_URL}/functions/v1/help-voice`, configured: !!(SID && TOKEN), fetchRecording },
+  // P1279: Admin › Tests that need you
+  owner: {
+    target: async (adminId, test) => (await rpc('owner_test_target', { p_admin: adminId, p_test: test })) ?? { ok: false },
+    begin: async (adminId, test) => (await rpc('owner_test_begin', { p_admin: adminId, p_test: test })) ?? { ok: false },
+  },
 }))
