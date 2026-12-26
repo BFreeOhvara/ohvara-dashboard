@@ -81,7 +81,7 @@ function Inside() {
   if (got?.err) return <Gate kind="err" title="We couldn’t open your portal" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); look() }}>Try again</button></Gate>
   if (loading || !got) return <LogoWait size="page" onRetry={look} />
   if (got.state === 'signin') return <Gate kind="signin" title="You’re an agent now" text="This link did its job. Sign in with your email and your password."><button type="button" className="tp-primary fx-accent" onClick={() => nav(profile ? '/' : '/login')}>{profile ? 'Open my portal' : 'Sign in'}</button></Gate>
-  if (got.state !== 'good') return <OldLink onAgain={async () => { try { await api.again(link.t) } catch (e) { note.bad(e.message); throw e } }} />
+  if (got.state !== 'good') return <OldLink moved={got.state === 'moved' && got.leader} onAgain={async () => { try { await api.again(link.t) } catch (e) { note.bad(e.message); throw e } }} />
   // A leader trying the link they copied: opening it would sign them out of their own portal.
   if (profile && !mine && !got.in) return <Gate kind="not-yours" title={`This is ${got.first}’s link`} text={`You’re signed in as ${profile.full_name}. Opening it here uses it up and signs you out, so send it to ${got.first} instead.`}>
     <button type="button" className="tp-primary fx-accent" onClick={() => nav('/', { replace: true })}>Back to my portal</button><button type="button" className="r46-text" disabled={busy} onClick={async () => { setBusy(true); await signOut(); if (got.agent) { setGot({ ...got, in: true }); setBusy(false) } else await enter() }}>Sign me out and open it</button></Gate>

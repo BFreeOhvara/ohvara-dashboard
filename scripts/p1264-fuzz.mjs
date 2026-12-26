@@ -25,7 +25,7 @@ const pick = a => a[Math.floor(rnd() * a.length)], chance = p => rnd() < p
 const FIRST = ['Ann', 'Bob', 'Mike', 'Michael', 'Jon', 'Jonathan', 'Maria', 'Zed', 'Иван', 'Jean-Luc'], LAST = ['Carter', 'Carterly', 'Stone', 'Lopez', 'Lopez-Garcia', 'Smith', 'Smith Jr', 'O’Neil', ''], KINDS = ['agent', 'agent', 'recruit', 'recruit', 'applicant', 'listed', 'listed', 'whatsapp', 'whatsapp', 'again', 'again']
 
 // ── what a careful person would say about two of them, written again here so it doesn't just repeat the database's own answer ──
-const parts = n => { const w = n.normalize('NFD').toLowerCase().replace(/[^a-z\s-]/g, '').trim().split(/\s+/).filter(Boolean), tail = ['jr', 'sr', 'ii', 'iii'].includes(w.at(-1)) ? w.pop() : ''; return { first: (w[0] || '').replace(/-/g, ''), last: w.slice(1).flatMap(x => x.split('-')), tail } }
+const parts = n => { const w = n.normalize('NFD').toLowerCase().replace(/[^\p{L}\s-]/gu, '').trim().split(/\s+/).filter(Boolean), tail = ['jr', 'sr', 'ii', 'iii'].includes(w.at(-1)) ? w.pop() : ''; return { first: (w[0] || '').replace(/-/g, ''), last: w.slice(1).flatMap(x => x.split('-')), tail } }
 const near = (a, b) => { if (a === b) return true; if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) }
 const firsts = (a, b) => { const x = parts(a).first, y = parts(b).first; return a.trim().toLowerCase() === b.trim().toLowerCase() || (x.length > 1 && y.length > 1 && (x.startsWith(y) || y.startsWith(x))) }
 const lasts = (a, b) => { const x = parts(a), y = parts(b); if (!x.last.length || !y.last.length) return null; if (x.tail !== y.tail) return false; return x.last.includes(y.last.at(-1)) || y.last.includes(x.last.at(-1)) || near(x.last.at(-1), y.last.at(-1)) }
@@ -35,7 +35,8 @@ const tie = (a, b) => { // why these two may be on one row
   if (a.name && b.name && a.name.toLowerCase() === b.name.toLowerCase()) return 'name'
   if (firsts(a.name, b.name) && (shares(a, b, 'npns') || shares(a, b, 'emails'))) return 'sure'
   if (a.nick || b.nick) return shares(a, b, 'phones') ? 'number' : null
-  return shares(a, b, 'phones') && firsts(a.name, b.name) && lasts(a.name, b.name) !== false && !(a.emails.size && b.emails.size) ? 'phone' : null
+  // brothers' first names can start the same (Jon, Jonathan): by the phone alone it has to be the same one
+  return shares(a, b, 'phones') && parts(a.name).first === parts(b.name).first && lasts(a.name, b.name) !== false && !(a.emails.size && b.emails.size) ? 'phone' : null
 }
 
 let bad = {}, worlds = 0, joins = 0, told = 0
@@ -95,7 +96,7 @@ async function world(id) {
     await q(`insert into team_ai_messages (team_id, leader_id, role, cards) select $1, $2, 'athena', coalesce(jsonb_agg(jsonb_build_object('type', 'ask', 'ask_id', ask_key)), '[]') from team_ai_asks where team_id = $1`, [T, LEAD])
     const named = async when => {
       const over = await one('select over from pay_people where agent_id = $1', [LEAD]), rows = new Set((await q('select id from team_people where team_id = $1', [T])).map(r => r.id))
-      for (const p of paid.keys()) { const r = await rowOf(p); if (r && !(r in over)) { oops('a leader’s override was lost', `${id} ${when} ${p.name}`); say(`   no override on ${p.i} (${r}): ${JSON.stringify(over)}`) } }
+      for (const p of paid.keys()) { const r = await rowOf(p); if (r && !(r in over) && !p.named) { oops('a leader’s override was lost', `${id} ${when} ${p.name}`); say(`   no override on ${p.i} (${r}): ${JSON.stringify(over)}`) } }
       if (Object.keys(over).some(r => !rows.has(r))) oops('an override names a row that’s gone', `${id} ${when}`)
       if (await one(`select count(*)::int from team_ai_messages m, jsonb_array_elements(m.cards) c where m.team_id = $1 and not exists (select 1 from team_ai_asks a where a.team_id = $1 and a.ask_key = c ->> 'ask_id')`, [T])) oops('a question in the chat turned blank', `${id} ${when}`)
     }

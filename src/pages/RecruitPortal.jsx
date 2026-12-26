@@ -96,7 +96,7 @@ function Portal({ api: api0, id = null, by = null }) {
 
   // Gone: the sign-in page says "Your account was deleted" once, like for every other account.
   const goodbye = async word => { await api.deleteMe(word); try { sessionStorage.setItem('ohvara-deleted', '1') } catch { /* private mode */ } await signOut().catch(() => {}); nav('/login', { replace: true }) }
-  const bye = api.deleteMe && <DeleteMe open={del} onClose={() => setDel(false)} team={d?.me.team} leader={d?.me.leader} onDelete={goodbye} />
+  const bye = api.deleteMe && <DeleteMe open={del} onClose={() => setDel(false)} team={d?.me.team} leader={d?.me.leader} other={d?.me.none} onDelete={goodbye} />
   if (got?.err) return <Gate kind="err" title="We couldn’t open this page" text={got.err}><button type="button" className="tp-primary fx-accent" onClick={() => { setGot(null); load() }}>Try again</button></Gate>
   if (!d) return <LogoWait size="page" onRetry={() => load()} />
   const deleteIt = bye && <><button type="button" className="r46-soft" onClick={() => setDel(true)} data-delete-account>Delete my account</button>{bye}</>

@@ -52,6 +52,16 @@ test('a sign-in whose portal is under another email is told so, and can still de
   const t = read('./pages/RecruitPortal.jsx'), i = t.indexOf('if (d.me.none) return <Gate')
   assert.ok(i > 0 && t.slice(i, i + 900).includes('{deleteIt}</Gate>'), 'the page says it, with Delete my account'); assert.match(t, /if \(!d \|\| d\.me\.out \|\| d\.me\.none\) return null/)
   assert.match(read('./pages/PathLink.jsx'), /d\.me\.none \? null : d\.me/)   // and a working link still opens the portal there is
+  // deleting there takes this sign-in and what came from it, and the box says so; the words about losing everything are for the portal itself
+  assert.match(t, /<DeleteMe .*other=\{d\?\.me\.none\} onDelete/)
+  const box = read('./template/RecruitParts1246.jsx'), a = box.indexOf("data-delete-me={other ? 'other' : 'all'}>{other ? <>"), b = box.indexOf('</>\n      : <>', a), other = box.slice(a, b)
+  assert.ok(a > 0 && b > a); assert.match(other, /This sign-in and every link we emailed it/); assert.match(other, /sign in with your other email and delete your account there/); assert.doesNotMatch(other, /Your phone, email|as someone who left/)
+  assert.ok(box.indexOf('data-delete-word') > b, 'both ask to type DELETE')
+})
+test('a link of the portal that went into the other says so, whom to ask, and mails a new one', () => {
+  assert.match(read('./pages/PathLink.jsx'), /if \(got\.state !== 'good'\) return <OldLink moved=\{got\.state === 'moved' && got\.leader\} onAgain=/)
+  const t = read('./template/Recruit1246.jsx'), i = t.indexOf('  if (moved) return <Gate kind="moved"'), page = t.slice(i, t.indexOf('</Gate>', i))
+  assert.ok(i > 0); assert.match(page, /You have one portal now/); assert.match(page, /Ask \{moved\}/); assert.match(page, /onClick=\{again\} data-old-link/); assert.doesNotMatch(page, /\bemail\}/)
 })
 test('deleting an account that was two takes both sign-ins, and trouble with the second one doesn’t stop it', async () => {
   const did = [], d = also => ({ user: async () => ({ id: 'me' }), over: async () => false, log: m => did.push(m), removeFiles: async () => {}, account: { remove: async id => { if (id === 'broken') throw new Error('no'); did.push(id) } }, admin: async fn => (fn === 'recruit_delete' ? { ok: true, also } : []) })
