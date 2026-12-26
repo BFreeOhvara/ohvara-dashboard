@@ -22,7 +22,7 @@ const KINDS = ['recruit', 'va', 'admin', 'full', 'empty', 'leader'], SIZES = ['c
 // The parts of Ohvara a builder can name. A job says its own area.
 const AREAS = {
   leads: { pages: ['/agent/leads', '/agent/inbounds', '/agent/activity'] }, calendar: { pages: ['/agent', '/agent/calendar'] }, clients: { pages: ['/agent/clients', '/agent/submit'] }, team: { pages: ['/agent/team', '/recruits'] },
-  recruits: { pages: ['/recruit', '/recruits'] }, billing: { pages: ['/agent/billing'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
+  recruits: { pages: ['/recruit', '/recruits'] }, billing: { pages: ['/agent/billing'] }, pay: { pages: ['/agent/pay'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
 }
 const wrong = why => { console.error(why); process.exit(2) }
 const opt = {}, areas = [], places = []
@@ -118,9 +118,10 @@ const end = () => ending ??= (async () => {
 const tell = () => telling ??= (async () => {
   problems.push(...await crashLines(run).catch(e => { itself(e); return [] }))
   const r = await report(problems, { dry: !!opt.dry, mixed: !!opt.mixed, log }), n = merge(problems).length, minutes = Math.round((Date.now() - began) / 60e3)
-  const missed = [...new Set([...unchecked.filter(u => !u.small), ...unchecked.filter(u => u.small)].map(u => u.what))]
+  const missed = [...new Set(unchecked.filter(u => !u.small).map(u => u.what))], stuck = unchecked.filter(u => u.small).length
+  if (stuck) missed.push(`${stuck} button${stuck > 1 ? 's' : ''} it couldn't press`)
   if (n || unchecked.some(u => !u.small)) failed = true
-  const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ') || '0 jobs'}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : broke ? 'Nothing broke in what it did see' : 'Nothing broke'}. ${minutes} minutes.${missed.length ? ` Not checked: ${missed.slice(0, 6).join(', ')}${missed.length > 6 ? ` and ${missed.length - 6} more` : ''}.` : ''}`
+  const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ') || '0 jobs'}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : broke ? 'Nothing broke in what it did see' : 'Nothing broke'}. ${minutes} minutes.${missed.length ? ` Not checked: ${missed.length > 7 ? [...missed.slice(0, 6), `${missed.length - 6} more`].join(', ') : missed.join(', ')}.` : ''}`
   log(said); log(`It asked the copy ${copyWas.asked} things and got ${(copyWas.bytes / 1e6).toFixed(0)} MB back.${copyWas.slow ? ` ${copyWas.slow} answers were slow.` : ''}`)
   // what a job that failed, or a page nobody saw, would have found further on is still on the list
   const half = [...unchecked.map(u => u.at), ...problems.map(p => /^job \w+ /.exec(p.key)?.[0])].filter(Boolean)

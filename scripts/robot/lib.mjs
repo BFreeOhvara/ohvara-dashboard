@@ -156,6 +156,7 @@ export async function signIn(who) {
 // after themselves when a page opens (the admin's Bank tab).
 const VIEW = ['device_sign_in', 'presence_ping', 'mark_app_arrival', 'mark_agent_intro', 'notifications_mark_read', 'team_news_read', 'athena_home', 'my_carrier_emails',
   'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view', 'admin_number_bank']
+const MARKS = ['POST policy_message_reads', 'POST direct_message_reads'], LOOKS = ['agent-billing:stripe_check']   // "I've read this", and a function that only looks
 // What a job may save: { rpc: [names], fn: ['function' or 'function:action'], table: ['METHOD name'], auth: ['verify' | 'password' | 'logout'], storage: true }
 export const allowed = (...lists) => {
   const out = { rpc: [], fn: [], table: [], auth: [], storage: false }
@@ -180,14 +181,14 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
   if (area === 'functions') {
     let b = {}; try { b = JSON.parse(body) || {} } catch { /* no body */ }
     const action = String(b.action || '')
-    return allow.fn.includes(name) || (action && allow.fn.includes(`${name}:${action}`)) ? '' : `function ${name}${action ? `:${action}` : ''}`
+    return allow.fn.includes(name) || (action && [...allow.fn, ...LOOKS].includes(`${name}:${action}`)) ? '' : `function ${name}${action ? `:${action}` : ''}`
   }
   if (area === 'rest' && name === 'rpc') return readers.has(rest[1]) || VIEW.includes(rest[1]) || allow.rpc.includes(rest[1]) ? '' : `call ${rest[1]}`
   if (read) return ''
   if (area === 'rest') {
     // the portal's own crash line: a signal the robot reads, and it goes with the account
     if (name === 'bug_reports' && method === 'POST' && uid) { try { const b = [JSON.parse(body)].flat(); if (b.every(x => x.reporter_id === uid && /^\[Automatic\]/.test(x.description))) return '' } catch { /* refuse */ } }
-    return allow.table.includes(`${method} ${name}`) ? '' : `${method} ${name}`
+    return [...allow.table, ...MARKS].includes(`${method} ${name}`) ? '' : `${method} ${name}`
   }
   if (area === 'storage') return allow.storage || (rest[0] === 'object' && ['sign', 'list'].includes(rest[1])) ? '' : `${method} storage`
   if (area === 'auth') {
@@ -299,7 +300,7 @@ async function guard(route, { page, lists, reads, dist, uid }) {
 
 // Runs inside the page: no loader anywhere, and some words on screen. The walk (walk.mjs) asks it too.
 export const loaded = () => {
-  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true }) }
   if (document.querySelector('.ol.is-on, html.ol-hold')) return false
   if ([...document.querySelectorAll('.lw:not(.lw-ghost), .lw-line')].some(e => !e.closest('[inert],.a31-load') && seen(e))   /* .a31-load only waits to be scrolled to */) return false
   return (document.body?.innerText || '').replace(/\s+/g, '').length > 20

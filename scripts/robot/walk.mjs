@@ -2,7 +2,7 @@
 // One window per person and size: the pages change inside it, like a tap on the menu. Each page and pop-up is looked at in light and in dark
 // without loading it again (the portal follows the computer's own setting). A page is ready when nothing is loading any more, not after a wait.
 // --quick leaves the second theme out. Buttons are pressed only when a rule below names them; what was left alone is written to
-// .robot/not-pressed.txt, so a new pop-up nobody listed can be seen.
+// .robot/not-pressed.txt, so a new pop-up nobody listed can be seen, and small things to know to .robot/notes.txt.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey, crashWords, forget, loaded, make, plain, scrub, sleep, steady, tired, within } from './lib.mjs'
@@ -13,7 +13,7 @@ const AGENT = who => [
   ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Ann'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
   ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
   ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
-  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
+  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
   ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=Robot Gus']] : []),
 ]
 const DESK = who => [...AGENT(who), ...words('profile setup licence alerts calls email billing look', '/settings?tab=', 'Settings')]
@@ -22,7 +22,7 @@ const PHONE = who => [...AGENT(who), ['/agent/more', 'Account'], ...words('searc
   ...words('account notify calendar billing privacy profile zone licence carriers setup calls email receipts appearance password', '/settings?set=', 'Settings')]
 const PANEL = '[role="dialog"] h3'   // the person's page is open, with its parts on it
 const TEAMS = p => [
-  ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=agents&saving=1', 'Team, Agents, Policies that need saving', '[data-saving-team]'], ['/agent/team?tab=board', 'Team, Leaderboard'], ['/agent/team?tab=recruit', 'Team, Recruiting'],
+  ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=agents&saving=1', 'Team, Agents, Policies that need saving', '[data-saving-team]'], ['/agent/team?tab=board', 'Team, Leaderboard'], ['/agent/team?tab=retention', 'Team, Retention'], ['/agent/team?tab=recruit', 'Team, Recruiting'],
   ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'],
   [`/agent/team?tab=agents&person=${p.sent}`, 'a person who was sent a portal and has not agreed to share', PANEL], [`/agent/team?tab=agents&person=${p.blank}`, 'a person with nothing filled in', PANEL],
   [`/agent/team?tab=agents&person=${p.far}`, 'a person who is far along', PANEL],
@@ -46,8 +46,10 @@ const BOSS_PHONE = a => [...BOSS(a), ...words('money', '/admin?s=', 'Home'), ...
 // ── which buttons ── a name or a mark on this list, and nothing on the lists after it. The guard refuses any save on top of this.
 const RULES = {
   // opens something, whatever it says (still not when the words say it does something)
-  marks: '[aria-haspopup],[aria-expanded],[role="tab"],[data-ft-more],a.fx-cover,.ma-lead-open,[data-new-call],[data-sheets-list],[data-import-btn],[data-act="spend"],[data-open],button[data-row],[data-add-password],[data-help],.tp-ev,.fx-wk-ev,.ma-up,a.ma-wk-ev,a.a31-r,.ma-thread,.tp-thread,.fx-kind,.fx-fpill,.pb-pill,.ma-csum-t,button[data-stage],[data-view-tab],[data-person]',
+  marks: 'summary,[aria-haspopup],[aria-expanded],[role="tab"],[data-ft-more],a.fx-cover,.ma-lead-open,[data-new-call],[data-sheets-list],[data-import-btn],[data-act="spend"],[data-open],button[data-row],[data-add-password],[data-help],.tp-ev,.fx-wk-ev,.ma-up,a.ma-wk-ev,a.a31-r,.ma-thread,.tp-thread,.fx-kind,.fx-fpill,.pb-pill,.ma-csum-t,button[data-stage],[data-view-tab],[data-person]',
   names: '^(search.*|create|notifications.*|book a call|get the phone app.*|help|help and support|your account.*|month|today|hours|your hours|block (a day|time)|add clients|add a client|add a note.*|import( leads)?|mark|mark result|lapsed|change (your )?daily (lead )?spend|your states|change password|watch the intro.*|report a problem.*|edit profile|how pay works|call brief|request a day off|ask for a day off.*|swap a shift|message an agent.*|new call|call sheets|filters?|sort.*|last month|next month|previous week|next week.*|athena|i need help|all of today|add someone|add a person|invite an agent|taking live transfers.*|(add a lead|call sheet|book a call|import leads|report a bug|feedback on|health conditions|medicines|add clients you already have|add by hand|my sign-up link|invite by email or text|invite an agent|request a day off|how to:|pick their step|log a real blocker|can’t make it|edit name|ask to swap|ask for a file|log a call|send a form to sign|start lesson|send to agent|pass on)\\b.*|move|open client|open the call|open calendar|show closed clients|start training|how to: .*|.*[’\']s record|\\d+:\\d\\d (am|pm)\\b.*)$',
+  // a tab or a fold: what it shows is pressed too, while it's open
+  opens: 'summary,[role="tab"],[data-view-tab]',
   // these say "send" or "make" but only open the second step; the leader's own test people only
   steps: '[data-send],[data-make],[data-replace]',
   never: '[role="switch"],[role="option"],[role="radio"],input,a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"],a[target="_blank"],a[href^="http"],.is-danger,.tp-danger,.ma-quiet-danger,[data-sign-out],[data-row="signout"],.fx-signout,.ma-signout,.wz-state,.tp-sheet-f .tp-primary,.fx-rec-f .tp-primary,[data-result],[data-say],[data-agree],[data-answer],[data-yes],[data-copy],[data-again],[data-nudge],[data-portal-go],[data-replace-yes],[data-make-yes],[data-unmake],[data-move],[data-confirm-pay],[data-confirm-remove],[data-confirm-lead],[data-confirm-leader],[data-confirm-new],[data-health-yes],[data-help-send],[data-password-save],[data-testid^="call-"],[data-testid="dialer-start"],[data-act="pause"],[data-act="cancel"]',
@@ -62,10 +64,11 @@ const RULES = {
 // Runs inside the page: small helpers the walk calls by name.
 const inside = R => {
   if (window.__robot || top !== window) return
-  const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0' }
+  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) }   // also no for what's inside a closed fold
   const live = e => !e.closest('[inert],[aria-hidden="true"],.is-leaving') && seen(e)
   // something lies on top of it (a phone screen keeps the one below it): not there for a person
-  const covered = e => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const t = document.elementFromPoint(x, y), at = e.closest('.ma-layer,.ma-page,section,main,div[class*="sub"]'); return !!t && !e.contains(t) && !t.contains(e) && !e.parentElement?.contains(t) && !(at && at.contains(t)) && !t.closest(R.frame) }
+  const covered = e => { const sub = [...document.querySelectorAll('.ma-layer-r:not(.is-under)')].filter(live).at(-1); if (sub && !sub.contains(e) && !e.closest(`${R.layers},.ma-tabbar`)) return true
+    const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const t = document.elementFromPoint(x, y), at = e.closest('.ma-layer,.ma-page,section,main,div[class*="sub"]'); return !!t && !e.contains(t) && !t.contains(e) && !e.parentElement?.contains(t) && !(at && at.contains(t)) && !t.closest(R.frame) }
   const tidy = s => (s || '').replace(/\s+/g, ' ').trim()
   const layers = () => { const all = [...document.querySelectorAll(R.layers)].filter(live); return all.filter(e => !all.some(o => o !== e && o.contains(e))) }
   const nameOf = e => tidy(e.getAttribute('aria-label') || e.innerText || e.title).slice(0, 60)
@@ -74,7 +77,7 @@ const inside = R => {
     const at = top ? layers().at(-1) : document
     if (!at) return []
     const list = [], count = {}
-    for (const e of at.querySelectorAll('button,a[href],[role="tab"],[role="button"],[role="menuitem"]')) {
+    for (const e of at.querySelectorAll('button,a[href],summary,[role="tab"],[role="button"],[role="menuitem"]')) {
       if (e.disabled || e.getAttribute('aria-disabled') === 'true' || !live(e) || covered(e)) continue
       const name = nameOf(e), said = tidy(e.innerText), step = e.matches(R.steps)
       if (/^(close|back|go back)/i.test(name) || e.matches('.ma-back,.tp-back,.fx-x,.ma-tab,.fx-tab')) continue
@@ -82,7 +85,7 @@ const inside = R => {
       const row = e.matches(R.rows) || /^\d+:\d\d (am|pm)\b|[’']s record$|^how to:/i.test(name), kind = [...e.classList].slice(0, 2).join('.') + [...e.attributes].filter(a => /^data-/.test(a.name) && a.name !== 'data-robot').map(a => a.name).join()
       if (ok && row && (count[kind] = (count[kind] || 0) + 1) > 2) continue
       const key = `${row ? `row ${count[kind]} ` : ''}${kind} ${row ? '' : name.replace(/\d+/g, '')}`
-      if (!list.some(x => x.key === key)) list.push({ key, name: name || kind, spot: row ? `a row ${kind}` : name || kind, ok, frame: !top && !!e.closest(R.frame), e })
+      if (!list.some(x => x.key === key)) list.push({ key, name: name || kind, spot: row ? `a row ${kind}` : name || kind, ok, opens: e.matches(R.opens), frame: !top && !!e.closest(R.frame), e })
     }
     return list
   }
@@ -107,7 +110,7 @@ const inside = R => {
         if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`); else say('hint', text(e))
       }
       const gate = document.querySelector('[data-gate="err"],[data-gate="out"],[data-gate="old"],[data-gate="bad"],[data-gate="closed"]'); if (gate) say('error', `a closed door: ${text(gate)}`)
-      const m = /[^.!?]{0,60}(couldn[’']t (load|open|reach)|didn[’']t load|something went wrong|something[’']s broken|ran into a problem)[^.!?]{0,40}/i.exec(body); if (m && !out.some(o => o.kind !== 'hint')) say('error', `an error message: ${tidy(m[0])}`)
+      const m = /[^.!?]{0,60}(couldn[’']t (load|open|reach (us|ohvara|the))|didn[’']t load|something went wrong|something[’']s broken|ran into a problem)[^.!?]{0,40}/i.exec(body); if (m && !out.some(o => o.kind !== 'hint')) say('error', `an error message: ${tidy(m[0])}`)
       const labels = [...document.querySelectorAll('[aria-label],input,textarea')].filter(live).map(e => `${e.getAttribute('aria-label') || ''} ${e.value || ''} ${e.placeholder || ''}`)
       const broken = /\bundefined\b|\bnull\b|\bNaN\b|\[object Object\]|\bInvalid Date\b/
       if (broken.test(body) || labels.some(t => broken.test(t))) {   // the smallest piece that says it
@@ -210,23 +213,27 @@ export class Window {
   async visit([at, name, needs], popups) {
     this.at = at; this.name = name; this.last = ''; this.pages++
     const spot = place(at), did = this.doing = `opened ${name}`, once = async full => { const from = this.page.blocked.length, ok = await this.go(at, full), bad = await this.wrong(from, ok)
+      const went = new URL(this.page.url()).pathname, asked = at.split('?')[0]; if (went !== asked && !went.startsWith(`${asked}/`)) bad.push({ kind: 'elsewhere', saw: `it opened ${place(went)} instead` })
       if (needs && !bad.length && !await this.page.locator(needs).filter({ visible: true }).count()) bad.push({ kind: 'missing', saw: 'the page opened without what should be on it' })
       this.standing = bad.map(x => x.saw); return bad }
     await this.judge(await once(false), did, spot, () => once(true))
     await this.flip(did, spot)
     if (await this.in('layers') === 0 || /person=|saving=|tab=(settings|invite)|[?&]s=|inbounds|clients\/|pipeline\/|calendar\/|agents\/|fulfillment\/|info\//.test(at)) { if (popups) await this.press(spot) } else this.note('was already open', name)
-    if (new URL(this.page.url()).pathname !== at.split('?')[0]) this.note('went elsewhere', `${spot} opened ${new URL(this.page.url()).pathname.replace(/[0-9a-f-]{36}/, ':id')}`)
   }
   // Every allowed button on the page, one after another; the page is put back after each.
   async press(spot) {
     const base = await this.in('layers'), top = base > 0
-    const list = await this.in('list', top), screen = this.at.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, ':id').replace(/^(\/recruit\/\w+)\/.*/, '$1')   // the same button on another tab of a page is the same button
+    await this.all(await this.in('list', top), spot, base, top)
+  }
+  // via: the tab or fold that has to be open for these
+  async all(list, spot, base, top, via) {
+    const screen = this.at.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, ':id').replace(/^(\/recruit\/\w+)\/.*/, '$1')   // the same button on another tab of a page is the same button
     for (const b of list.filter(b => !b.ok)) this.left(b)
     for (const b of list.filter(b => b.ok)) {
       const id = b.frame ? `frame ${b.key}` : `${screen} ${b.key}`
       if (this.done.has(id)) continue
       this.done.add(id)
-      await this.one(b, b.frame ? 'every page' : spot, base, top)
+      await this.one(b, b.frame ? 'every page' : spot, base, top, list, via)
     }
   }
   left(b) { this.notes.left.add(b.name.replace(/\d+/g, '#')) }
@@ -240,18 +247,19 @@ export class Window {
     this.last = b.name; this.dirty = true; await sleep(60); this.loaded = await this.rest(120, 20e3)
     return await this.in('layers') > n ? 'layer' : this.page.url() !== url ? 'page' : await this.in('print') !== was ? 'changed' : 'same'
   }
-  async one(b, spot, base, top) {
-    const did = this.doing = `opened ${this.name} and pressed "${b.name}"`, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
+  async one(b, spot, base, top, list, via) {
+    const did = this.doing = `opened ${this.name}${via ? `, then "${via.name}",` : ''} and pressed "${b.name}"`, back = async full => { await this.go(this.at, full); if (via) await this.tap(via, top) }, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
     const go = async () => { const from = this.page.blocked.length, what = await this.tap(b, top); return [what, /gone|stuck/.test(what) ? [] : await this.fresh(from)] }
     let [what, bad] = await go()
-    if (what === 'gone' && this.dirty) { await this.go(this.at, true); [what, bad] = await go() }   // a button before it changed the page: start over
+    if (what === 'gone' && this.dirty) { await back(true); [what, bad] = await go() }   // a button before it changed the page: start over
     if (what === 'gone' || what === 'stuck') return
     this.popups++
-    await this.judge(bad, did, at, async () => { await this.go(this.at, true); return (await go())[1] })
+    await this.judge(bad, did, at, async () => { await back(true); return (await go())[1] })
     if (what === 'same') this.note('did nothing', `"${b.name}" on ${this.name}`)
+    if (b.opens && !via && (what === 'changed' || (what === 'page' && new URL(this.page.url()).pathname === new URL(url).pathname))) await this.all((await this.in('list', top)).filter(x => !list.some(y => y.key === x.key)), spot, await this.in('layers'), top, b)
     if (what === 'layer') {   // one step deeper: the tabs and buttons inside it
       await this.flip(did, at)
-      const inner = await this.in('list', true), open = await this.in('layers'), reopen = async () => { await this.close(base, null); if (this.page.url() !== url) await this.go(this.at); return await this.tap(b, top) === 'layer' }
+      const inner = await this.in('list', true), open = await this.in('layers'), reopen = async () => { await this.close(base, null); if (this.page.url() !== url) await back(); return await this.tap(b, top) === 'layer' }
       for (const i of inner.filter(i => !i.ok)) this.left(i)
       if (inner.filter(i => i.ok).length > 20) this.note('more than 20 buttons in one pop-up', `"${b.name}" on ${this.name}`)
       for (const i of inner.filter(i => i.ok).slice(0, 20)) {
@@ -262,14 +270,14 @@ export class Window {
         if (r === 'gone' || r === 'stuck') continue
         this.popups++
         const did2 = this.doing = `${did}, then "${i.name}"`, at2 = `${at} ${steady(i.spot)}`
-        await this.judge(await this.fresh(from), did2, at2, async () => { await this.go(this.at, true); await this.tap(b, top); const f = this.page.blocked.length; await this.tap(i, true); return this.fresh(f) })
+        await this.judge(await this.fresh(from), did2, at2, async () => { await back(true); await this.tap(b, top); const f = this.page.blocked.length; await this.tap(i, true); return this.fresh(f) })
         if (r === 'layer' || r === 'changed') await this.flip(did2, at2)
         if (r === 'layer') await this.close(open, did2, at2)
-        if (r === 'page') { await this.go(this.at); if (base === 0) await this.close(0) }
+        if (r === 'page') { await back(); if (base === 0) await this.close(0) }
       }
     }
     if (await this.in('layers') > base) await this.close(base, did, at)
-    if (this.page.url() !== url || await this.in('layers') !== base) await this.go(this.at, await this.in('layers') !== base)
+    if (this.page.url() !== url || await this.in('layers') !== base) await back(await this.in('layers') !== base)
   }
   // Closes down to n open pop-ups the way a person would: Escape, then its Close button, then a tap outside.
   async close(n, did, spot) {
@@ -303,9 +311,9 @@ export async function people(ctx) {
   return { sent, blank: blank.person, far: far.person, early: early.person }
 }
 // Policies the full agent must save, so Clients and the leader's Agents page have some.
-async function saving({ db }, who) {
-  const [me] = good(await db.from('team_people').select('id').eq('agent_id', who.id).eq('team_id', TEAM), 'their Tracker row')
-  if (!me) throw new Error('the full agent has no Tracker row, so nothing can need saving')
+async function saving({ db, track }, who) {
+  let [me] = good(await db.from('team_people').select('id').eq('agent_id', who.id).eq('team_id', TEAM), 'their Tracker row')
+  if (!me) { me = good(await db.from('team_people').insert({ team_id: TEAM, agent_id: who.id, name: who.name, step: 'contracting' }).select('id').single(), 'their Tracker row'); track('team_people', me.id) }   // the portal makes it when a leader opens the Tracker
   const one = (first, cls, d) => ({ team_id: TEAM, person_id: me.id, key: `robot ${who.id} ${first}`, first, last1: 'R', carrier: 'Americo', st: 'TX', ap: 900, cls, cls_on: day(d), open_on: day(d), moved_at: ago(d) })
   good(await db.from('save_policies').insert([one('Lou', 'missed', 1), one('Mia', 'lapsed', 9)]), 'policies that need saving')
 }
@@ -386,9 +394,10 @@ export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], 
     try { await window_(kind, size) } catch (e) { if (ctx.over()) continue; whole = false; ctx.skip(`the rest of ${kind} on a ${size}`); ctx.log(`SKIP ${kind}, ${size}: ${e.slow ? SLOW : scrub(e.stack || e.message).slice(0, 400)}`) }
   }
 
-  for (const [k, v] of Object.entries(notes)) if (k !== 'left') for (const x of v) ctx.log(`  note, ${k}: ${x}`)
-  mkdirSync(RUNS, { recursive: true }); writeFileSync(join(RUNS, 'not-pressed.txt'), [...notes.left].sort().join('\n'))
-  ctx.log(`Walk: ${nPages} pages, ${nPop} buttons, ${Math.round((Date.now() - began) / 1000)} s. ${notes.left.size} kinds of button left alone (.robot/not-pressed.txt).${ctx.quick ? ' Quick: the second theme was not looked at.' : ''}`)
+  const said = Object.entries(notes).filter(([k]) => k !== 'left').flatMap(([k, v]) => [...v].map(x => `${k}: ${x}`))
+  for (const x of said.filter(x => /^(NOT CHECKED|new in the menu|slow the first|wrong theme|more than)/.test(x))) ctx.log(`  note, ${x}`)
+  mkdirSync(RUNS, { recursive: true }); writeFileSync(join(RUNS, 'not-pressed.txt'), [...notes.left].sort().join('\n')); writeFileSync(join(RUNS, 'notes.txt'), said.join('\n'))
+  ctx.log(`Walk: ${nPages} pages, ${nPop} buttons, ${Math.round((Date.now() - began) / 1000)} s. ${notes.left.size} kinds of button left alone (.robot/not-pressed.txt), ${said.length} notes (.robot/notes.txt).${ctx.quick ? ' Quick: the second theme was not looked at.' : ''}`)
   if (!seenAny && whole) throw new Error(`No page called ${pages?.join(', ')} for ${kinds.join(', ')}`)
   return { pages: nPages, popups: nPop, whole }
 }
