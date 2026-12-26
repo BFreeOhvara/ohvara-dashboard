@@ -45,8 +45,8 @@ export function splitMine(d) {
 export const apOf = list => list.reduce((t, x) => t + (Number(x.ap) || 0), 0)
 export const savedWord = s => (s?.n ? `${s.n} saved this month, ${dollars(s.ap)} AP` : null)
 
-// A leader's groups. 2 = pick who tries next, 1 = waited, 0 = with the agent (or already on its way).
-export const splitTeam = items => { const l = n => worstFirst(items.filter(x => x.level === n)); return { pick: l(2), waited: l(1), rest: l(0) } }
+// A leader's groups. 2 = pick who tries next, 1 = waited, 0 = with the agent (or already on its way). What's lost is apart: nobody tries next on it.
+export const splitTeam = items => { const l = n => worstFirst(items.filter(x => x.level === n && !lostOf(x))); return { pick: l(2), waited: l(1), rest: l(0), lost: items.filter(x => !!lostOf(x)) } }
 export function whereWord(x) {
   if (x.vas) return 'Our team is calling them'
   if (x.offer) return `Offered to ${x.offer.to}, ${dayWord(x.offer.day)}`

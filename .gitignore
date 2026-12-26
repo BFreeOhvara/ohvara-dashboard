@@ -39,3 +39,7 @@ public/training-video/
 
 # P1248: the robot tester run lists (ids only) and its own pictures
 .robot/
+
+# P1269: scratch files that hold the test copy's address
+.robot-addr.local
+*.local.mjs

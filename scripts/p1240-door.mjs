@@ -9,7 +9,7 @@ const db = await PGlite.create({ extensions: EXTENSIONS })
 const available = new Set((await db.query('select name from pg_available_extensions')).rows.map(r => r.name))
 await db.exec(SUPABASE_STANDIN)
 const rep = await replay(db, available)
-const mine = rep.failures.filter(f => /p1240/.test(f.file)); ok('the migration applies', !mine.length, mine.map(f => f.message || f.error?.message))
+const mine = rep.failures.filter(f => /p1240|p1271/.test(f.file)); ok('the migration applies', !mine.length, mine.map(f => f.message || f.error?.message))
 await db.exec('set search_path = public, extensions')
 const sql = async (q, a) => (await db.query(q, a)).rows
 const id = k => `e1240000-0000-4000-8000-00000000000${k}`
@@ -202,6 +202,47 @@ t = await call(U.nate, 'save_days_set', 20, 2, 4); ok('i3 pending ones wait thei
   c = await call(U.cara, 'save_mine'); ok('k10 the VA saved it: waits for Eterna to show it', c.items.find(x => x.num === 'KK2').fixed === today && !c.items.find(x => x.num === 'KK2').vas && (await pic(k2)) === null, c.items); w('KK2', 'EFF PAID'); await send(base); await okRun(); ok('k11 then it counts', (await pol('KK2')).closed_how === 'saved')
   w('KK4', 'Lapsed'); for (let i = 0; i < 4 && (await send(base)).body.result !== 'saved'; i++) await okRun(); const k4open = (await open(k4)).length; const last = (await state()).runs.find(x => x.undo); await call(U.admin, 'door_run_undo', last.id)
   ok('k12 undo lets go of the call too', k4open === 1 && (await open(k4))[0].status === 'cancelled' && (await pic(k4)) === null && (await pol('KK4')).cls === 'underwriting', [k4open, await open(k4), (await pol('KK4')).cls]); less.push(...base.slice(less.length))
+}
+
+// l. P1271: Eterna's own words. No flood the first time, Action needed never waits, a lost one is said as lost and never called by our VAs
+{
+  const { eternaWord } = await import('../src/lib/doorPolicies1240.js'), base = [...less], add = (...x) => base.push(...x), w = (k, s, x) => base.forEach(y => { if (y['POLICY #'] === k) Object.assign(y, { STATUS: s }, x) }), go = async () => { await send(base); await okRun() }
+  const T3 = ['', 'Action', 'Conservation', 'Chargeback', 'Action Chargeback', 'Action Conservation Chargeback'], odd = ['EFF CANCELLED Pending', 'EFF RCBX', 'UW ACTION', 'Zebra', '', 'Client cancelled', 'Lapsed']
+  const words = [...['UW IN PROCESS', 'UW LAPSED', 'UW ACTION NEEDED', 'UW APPROVED', 'EFF PAID', 'EFF CANCELLED', 'EFF CANCELED', 'EFF RCB', 'eff rcb'].flatMap(a => T3.flatMap(t => [`${a} ${t}`.trim(), `${t} ${a}`.trim(), `${a}${t}`])), ...odd].map(x => x.slice(0, 40)), off = []
+  for (const cls of ['lapsed', 'underwriting', 'ok']) for (const x of words) { const e = eternaWord(x), want = cls === 'lapsed' && e?.lost ? { cancelled: 'cancelled', chargeback: 'charged' }[e.lost] : cls === 'underwriting' && e?.act ? 'act' : null, [{ k }] = await sql('select save_kind($1, $2) k', [cls, x]); if (k !== want) off.push([cls, x, k, want]) }
+  ok('l1 the database and the screens read every word the same way', !off.length, off)
+  // the first time: old lapsed and lost ones aren't news, whatever else is still is
+  add(R('LL1', 'Old One', 'Selena Le', 'UW LAPSED', { REPORTED: back(61) }), R('LL2', 'Old Two', 'Selena Le', 'EFF RCB', { REPORTED: back(200) }), R('LL3', 'New One', 'Selena Le', 'EFF CANCELLED', { REPORTED: back(60) }), R('LL4', 'Old Act', 'Selena Le', 'UW ACTION NEEDED', { REPORTED: back(90) }),
+    R('LL5', 'Old Miss', 'Selena Le', 'Payment missed', { REPORTED: back(90) }), R('LL6', 'Old Dated', 'Selena Le', 'UW LAPSED', { REPORTED: back(90), 'STATUS DATE': back(5) }), R('LL7', 'No Date', 'Selena Le', 'UW LAPSED', { REPORTED: '' }))
+  await go(); const list = async (u = U.sel) => (await call(u, 'save_mine')).items.map(x => x.num).filter(x => /^LL/.test(x)).sort().join()
+  ok('l2 reported over 60 days ago and already lapsed or lost: not listed', (await list()) === 'LL3,LL4,LL5,LL6,LL7', await list()); await go(); ok('l3 nor the next morning', (await list()) === 'LL3,LL4,LL5,LL6,LL7')
+  w('LL1', 'EFF RCB'); await go(); ok('l4 nor when it goes from lapsed to lost', (await pol('LL1')).open_on === null); w('LL1', 'EFF PAID'); await go(); w('LL1', 'UW LAPSED'); await go(); ok('l5 good again and then lapsed: that is news', /LL1/.test(await list()))
+  // the alert
+  const only = async (...k) => { await sql(`update save_policies set closed_on = door_today(), closed_how = 'gone' where person_id = $1 and not (num = any ($2))`, [P.sel, k]); await sql(`update save_policies set closed_on = null, closed_how = null, acted = false, moved_at = now() where num = any ($1)`, [k]); await clear(); await sql('select save_daily()'); const [x] = await bells('save_mine', U.sel); return x ? `${x.title} | ${x.detail}` : null }
+  const says = async (what, k, want) => { const got = await only(...k); ok(`l6 the alert: ${what}`, got === want, got) }
+  await says('lost', ['LL3'], '1 policy was lost | New O. was cancelled. There’s nothing to save, so take it off your list.'); w('LL2', 'EFF RCB')
+  await sql(`update save_policies set open_on = door_today(), times = 1 where num = 'LL2'`); await says('two lost', ['LL2', 'LL3'], '2 policies were lost | Old T. was charged back, and 1 more. There’s nothing to save, so take them off your list.').catch(e => ok('l6', false, e.message))
+  await says('action needed', ['LL4'], '1 policy needs saving | Old A. needs action in Eterna.'); await says('lapsed', ['LL6'], '1 policy needs saving | Old D. lapsed.')
+  await says('all three: what can be saved first, lost last', ['LL3', 'LL4', 'LL6'], '2 policies need saving | Old D. lapsed, and 1 more. 1 other was lost.')
+  // a leader isn't asked who tries next on a lost one
+  await older('LL3', 9); await older('LL4', 9); await clear(); await sql('select save_daily()'); t = await call(U.nate, 'save_team'); const lv = k => t.items.find(x => x.num === k)?.level
+  ok('l7 the leader hears about Action needed, not about a lost one', lv('LL3') === 0 && lv('LL4') === 2 && /^1 policy needs you to pick/.test((await bells('save_team', U.nate))[0]?.title), [lv('LL3'), lv('LL4'), await bells('save_team', U.nate)])
+  // Action needed never waits
+  add(R('LL8', 'Wait One', 'Selena Le', 'UW IN PROCESS', { REPORTED: back(4) })); await go(); await call(U.nate, 'save_days_set', 20, 3, 6); ok('l8 pending waits, Action needed is there', !/LL8/.test(await list()) && /LL4/.test(await list()), await list())
+  await older('LL8', 8); w('LL8', 'UW ACTION NEEDED'); await go(); m = (await call(U.sel, 'save_mine')).items.find(x => x.num === 'LL8'); ok('l9 the day Eterna says so it joins, with fresh days: the agent’s turn first', m?.level === 0 && m.since === today && m.days === 0, m)
+  await older('LL8', 3); ok('l10 its days count from there, not after the wait', (await call(U.nate, 'save_team')).items.find(x => x.num === 'LL8').level === 1)
+  await call(U.sel, 'save_act', (await pol('LL8')).id, 'fixed'); w('LL8', 'UW IN PROCESS'); await go(); ok('l11 sent, and Eterna moved on: it waits like the others, not "said fixed"', !/LL8/.test(await list()) && (await pol('LL8')).fixed_at === null)
+  for (let i = 0; i < 4 && (await send(base)).body.result !== 'saved'; i++) await okRun(); const before = await pol('LL8'); w('LL8', 'UW ACTION NEEDED'); await go(); await call(U.admin, 'door_run_undo', (await state()).runs.find(x => x.undo).id); const after = await pol('LL8')
+  ok('l12 undo puts the word, the days and the date back', ['word', 'cls'].every(k => before[k] === after[k]) && +before.moved_at === +after.moved_at && +before.cls_on === +after.cls_on, [before, after]); w('LL8', 'UW IN PROCESS'); await call(U.nate, 'save_days_set', 0, 3, 6)
+  // our VAs
+  const open = async p => (await sql(`select count(*)::int c from servicing_tasks where policy_id = $1 and kind = 'lapse_save'`, [p]))[0].c, v1 = await client(U.cara, 'Abe', 'Lot', { num: 'LV1' }), v2 = await client(U.cara, 'Bea', 'Mix', { num: 'LV2' }), v3 = await client(U.cara, 'Cal', 'Nix', { num: 'LV3' })
+  add(R('LV1', 'Abe Lot', 'Cara Lin', 'EFF CANCELLED'), R('LV2', 'Bea Mix', 'Cara Lin', 'EFF PAID'), R('LV3', 'Someone Else', 'Cara Lin', 'EFF RCB')); await go(); w('LV2', 'EFF RCB Chargeback'); await go(); await call(U.cara, 'save_act', (await pol('LV3')).id, 'client_yes')
+  ok('l13 lost: no save call, new, changed, or after "that’s my client"', (await open(v1)) + (await open(v2)) + (await open(v3)) === 0 && (await pol('LV1')).policy_id === v1 && (await pol('LV2')).policy_id === v2 && (await pol('LV3')).policy_id === v3, [await open(v1), await open(v2), await open(v3)])
+  ok('l14 and the client isn’t marked as being fixed', (await sql(`select count(*)::int c from policies where id = any ($1) and fixing_reason is not null`, [[v1, v2, v3]]))[0].c === 0)
+  t = await call(U.nate, 'save_team'); ok('l15 a leader isn’t offered our team either', t.items.find(x => x.num === 'LV1').can_vas === false); await no('l16 nor by asking for it', call(U.nate, 'save_choose', (await pol('LV1')).id, 'vas', null), /nothing left to save/)
+  w('LV1', 'UW LAPSED'); await go(); ok('l17 Eterna takes the cancel back: now they call, once', (await open(v1)) === 1); await go(); ok('l18 still once', (await open(v1)) === 1)
+  ok('l19 a stranger and an agent can’t call the new pieces', (await sql(`select count(*)::int c from pg_proc where proname in ('save_kind', 'save_lost') and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))`))[0].c === 0)
+  less.length = 0; less.push(...base)
 }
 
 // j. 200 policies, joining two people, turning it off

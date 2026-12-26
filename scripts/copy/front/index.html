@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Ohvara test copy</title>
+<style>
+:root { color-scheme: light dark; --bg: #f3f3ef; --card: #fff; --ink: #14213d; --soft: #5b6478; --line: #dcdcd4; --go: #14213d; --go-ink: #fff; --ok: #1d7a4c }
+@media (prefers-color-scheme: dark) { :root { --bg: #0c0f18; --card: #161b28; --ink: #eef0f6; --soft: #9aa3b8; --line: #2a3144; --go: #eef0f6; --go-ink: #0c0f18; --ok: #5cc48f } }
+* { box-sizing: border-box } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif } main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px }
+h1 { font-size: 26px; margin: 0 0 4px; line-height: 1.2 } h2 { font-size: 18px; margin: 40px 0 12px } p { margin: 0; color: var(--soft) }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 24px }
+.people button { text-align: left; background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font: inherit; cursor: pointer; min-height: 76px }
+.people button:hover { border-color: var(--ink) } .people button:disabled { opacity: .5; cursor: default } .people b { display: block } .people span { color: var(--soft); font-size: 14px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px } article h3 { margin: 0 0 8px; font-size: 16px } dl { margin: 0; display: grid; grid-template-columns: 112px 1fr; gap: 4px 12px } dt { color: var(--soft) } dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line }
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; gap: 0 } dd { margin-bottom: 8px } }
+.ticks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center } .ticks button { background: var(--go); color: var(--go-ink); border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-size: 14px; cursor: pointer } .ticks span { color: var(--ok); font-size: 14px }
+#say { min-height: 24px; margin-top: 12px } a { color: inherit }
+</style>
+</head>
+<body><main>
+<h1>Ohvara test copy</h1><p>Made-up people only. Nothing you do here reaches anyone.</p>
+<div class="people" id="people"></div><p id="say" role="status"></p>
+<h2>What's new</h2><div id="news"><p>Loading...</p></div>
+</main>
+<script>
+const URL_ = '__URL__', ANON = '__ANON__', CODE = '__CODE__', KEY = 'sb-__REF__-auth-token'
+const WHO = [['agent', 'Agent', 'Sells life insurance'], ['leader', 'Team Leader', 'An agent with a team'], ['recruit', 'Recruit', 'Getting licensed'], ['va', 'VA', 'Calls leads for Ohvara'], ['admin', 'Admin', 'Runs Ohvara'], ['new', 'Brand-new agent', 'Nothing in it yet'], ['busy', 'Busy agent', 'Lots of leads and clients']]
+const $ = id => document.getElementById(id), el = (t, text, more) => Object.assign(document.createElement(t), { textContent: text ?? '' }, more)
+const ask = async body => { const r = await fetch(URL_ + '/functions/v1/copy-front', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: CODE, ...body }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "The test copy didn't answer. Try again in a minute."); return j }
+async function enter(who, name) {
+  const all = [...document.querySelectorAll('#people button')]; all.forEach(b => b.disabled = true); $('say').textContent = 'Signing you in as ' + name + '...'
+  try {
+    const { token } = await ask({ do: 'enter', who })
+    const r = await fetch(URL_ + '/auth/v1/verify', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'email', token_hash: token }) }), s = await r.json().catch(() => ({}))
+    if (r.status === 429) throw new Error('Too many sign-ins just now. Wait 5 minutes, then try again.')
+    if (!s.access_token) throw new Error("That didn't work. Try again in a minute.")
+    const theme = localStorage.getItem('ohvara-theme'); localStorage.clear(); sessionStorage.clear(); if (theme) localStorage.setItem('ohvara-theme', theme)   // nothing of the last person stays behind
+    localStorage.setItem('ohvara-keep-signed-in', '1'); localStorage.setItem(KEY, JSON.stringify({ ...s, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + s.expires_in }))
+    location.href = '/'
+  } catch (e) { $('say').textContent = e.message; all.forEach(b => b.disabled = false) }
+}
+for (const [who, name, what] of WHO) { const b = el('button', '', { type: 'button', onclick: () => enter(who, name) }); b.append(el('b', name), el('span', what)); $('people').append(b) }
+const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+async function news() {
+  try {
+    const { news: list } = await ask({ do: 'news' }), box = $('news'); box.replaceChildren()
+    if (!list.length) return box.append(el('p', 'Nothing new.'))
+    for (const n of list) {
+      const a = el('article'), d = el('dl'); a.append(el('h3', n.id + '. ' + n.title))
+      for (const [k, v] of [['What changed', n.changed], ['Be', n.who], ['Do', n.steps], ['Should happen', n.should]]) d.append(el('dt', k), el('dd', v))
+      const dd = el('dd'); if (/^https:\/\/github\.com\//.test(n.link || '')) dd.append(el('a', 'Prompt ' + n.prompt, { href: n.link, rel: 'noreferrer' })); else dd.textContent = 'Prompt ' + n.prompt
+      d.append(el('dt', 'Code'), dd)
+      const t = el('div', '', { className: 'ticks' })
+      for (const [bot, name] of [['tester', 'Tester'], ['checker', 'Checker']]) t.append(n[bot + '_at'] ? el('span', '✓ ' + name + ', ' + when(n[bot + '_at']) + (n[bot + '_said'] ? ': ' + n[bot + '_said'] : '')) : el('button', name + ' did this', { type: 'button', onclick: async e => { e.target.disabled = true; try { await ask({ do: 'tick', id: n.id, bot }); news() } catch (x) { $('say').textContent = x.message; e.target.disabled = false } } }))
+      a.append(d, t); box.append(a)
+    }
+  } catch (e) { $('news').replaceChildren(el('p', e.message)) }
+}
+news()
+</script></body></html>

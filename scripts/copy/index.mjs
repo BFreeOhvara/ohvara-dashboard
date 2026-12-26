@@ -7,6 +7,8 @@
 //   npm run copy -- busy <what>              take the copy for a while before clicking through it; -- free when done. It's one small database
 //   npm run copy -- functions [names]        put this folder's server functions on the copy (no names = all that live has; --open for a new one that needs no sign-in; --live puts live's back)
 //   npm run copy -- portal                   build this folder's portal so it talks to the copy, in dist-copy
+//   npm run copy -- web                      put the portal from dist-copy on the web for the Grok bots, with its front page (after shipping). -- web where = its address
+//   npm run copy -- news [add <file>|drop <n>]  what's new, for the bots: every shipped prompt adds its lines. See web.mjs
 //   npm run copy -- caught [how many|clear]  the texts, calls, charges, emails and alerts it tried to send. None of them left
 //   npm run copy -- madeup                   check every row of every table for a real phone number or email
 //   npm run copy -- load                     ask more and more until it slows down, with one light eye on live
@@ -96,6 +98,13 @@ const RUN = {
     // training videos and intro audio are fixed links to live's files: they'd use up live's allowance, so on the copy they lead nowhere
     for (const f of readdirSync('dist-copy', { recursive: true }).map(f => join('dist-copy', f))) if (/\.(js|html|json|css)$/.test(f)) { const s = readFileSync(f, 'utf8'); if (s.includes(LIVE)) writeFileSync(f, s.replaceAll(`https://${LIVE}.supabase.co`, '').replaceAll(LIVE, COPY)) }
     console.log('Built in dist-copy, with nothing in it that points at live. To look at it: npx vite preview --outDir dist-copy --port 4199') },
+  async web() { const { address, putWeb } = await import('./web.mjs'); if (args[0] === 'where') return console.log(await address()); await holding('putting it on the web', () => putWeb({ anyway: args.includes('--anyway') })) },
+  async news() {
+    const { addNews, dropNews, listNews } = await import('./web.mjs')
+    if (args[0] === 'add') { if (!existsSync(args[1] || '')) throw new Error('Which file? npm run copy -- news add news.json, a list of { prompt, title, changed, who, steps, should, link }'); return console.log(`Added ${await addNews(readFileSync(args[1], 'utf8'))}. The bots see them next time they wake.`) }
+    if (args[0] === 'drop') { await dropNews(args[1]); return console.log('Taken off the list.') }
+    const l = await listNews(); console.log(l.length ? l.map(n => `${n.id}. ${n.title} (${n.prompt}, ${n.day})  Tester ${n.tester ? `done${n.tester_said ? `: ${n.tester_said}` : ''}` : 'not yet'}, Checker ${n.checker ? `done${n.checker_said ? `: ${n.checker_said}` : ''}` : 'not yet'}`).join('\n') : 'Nothing on the list.')
+  },
   async caught() { if (args[0] === 'clear') { await change('delete from copy.caught'); return console.log('Cleared.') } const l = await change(`select to_char(at at time zone 'America/Chicago', 'Mon FMDD FMHH12:MI:SS AM') t, kind, sent_by, to_whom, left(said, 200) said from copy.caught order by id desc limit ${Number(args[0]) || 20}`); console.log(l.length ? l.map(r => `${r.t}  ${r.kind} from ${r.sent_by}${r.to_whom ? ` to ${r.to_whom}` : ''}: ${(r.said || '').replace(/\s+/g, ' ')}`).join('\n') : 'Nothing caught.') },
   madeup, corners: () => holding('updating its helpers', corners),   // corners: put our own helpers on the copy again after changing them
   switches: () => holding("taking live's switches", async () => takeSwitches(await shapeOf(COPY))),   // take live's switches again without a full reset
