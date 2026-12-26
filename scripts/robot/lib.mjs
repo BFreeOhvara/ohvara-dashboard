@@ -68,6 +68,7 @@ export const phone = () => `+1512555${String(100 + (n++ % 100)).padStart(4, '0')
 export async function make(run, kind, { as = kind, account = true } = {}) {
   if (kind === 'admin') return Object.defineProperty({ ...ADMIN }, 'run', { value: run })
   if (!ROLE[kind]) throw new Error(`No such kind: ${kind}`)
+  if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
   const email = emailFor(run, as), name = nameFor(run, as)
   if (!EMAIL.test(email)) throw new Error(`"${as}" must be 2 to 20 small letters`)
   const who = Object.defineProperty({ kind, as, email, name }, 'run', { value: run })
@@ -202,10 +203,19 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
 }
 
 // ── opening the portal ── one window at a time, and none while the copy is slow: other builders use it too.
-// false = it stayed slow for about a minute.
+// The copy gets an allowance of fast disk a day. Once everybody together has used it up, it crawls until it has been left alone for a while. So a slow
+// copy gets one light question now and then until it answers quickly again. false = the run has no patience left, and then the run ends (index.mjs).
+let patience = 10 * 60e3
+export const patient = ms => { patience = ms }
+export const worn = () => patience <= 0
 export const calm = () => waiting(async () => {
-  for (let i = 0; i < 12; i++) { const t = Date.now(), { error } = await db.from('agent_teams').select('id').eq('id', TEAM).abortSignal(AbortSignal.timeout(5000)); if (!error && Date.now() - t < 1200) return true; await sleep(4000) }
-  return false
+  for (let n = 0, from = Date.now(); ; n++) {
+    const t = Date.now(), { error } = await db.from('agent_teams').select('id').eq('id', TEAM).abortSignal(AbortSignal.timeout(5000)), long = n > 12
+    if (!error && Date.now() - t < 1200) { if (long) patience -= Date.now() - from; return true }   // a short wait costs no patience
+    if (Date.now() - from >= patience) { patience = 0; return false }
+    if (n === 12) console.log('     The copy is very slow. Waiting until it answers quickly again.')
+    await sleep(n < 12 ? 4000 : 30e3)
+  }
 })
 export const SLOW = 'The copy is too slow right now, so the robot stopped adding to it'
 let seat = Promise.resolve()
@@ -344,7 +354,12 @@ export async function cleanup(run, { everywhere = false } = {}) {
 const TURN = join(RUNS, 'turn')
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 let since = 0, renew, resting = false
-const mine = async wait => { await waiting(() => copyTurn('the robot tester', { wait })); since = Date.now(); resting = false }
+const mine = async wait => {
+  for (const from = Date.now(); ;) {   // a copy that doesn't answer at all is asked again while there is patience
+    try { await waiting(() => copyTurn('the robot tester', { wait })); break } catch (e) { if (!tired(e) || Date.now() - from > patience) throw e; await waiting(() => sleep(30e3)) }
+  }
+  since = Date.now(); resting = false
+}
 export async function takeTurn(ms = 30 * 60e3) {
   mkdirSync(RUNS, { recursive: true })
   for (let end = Date.now() + ms, said = false; ; await sleep(1500)) {

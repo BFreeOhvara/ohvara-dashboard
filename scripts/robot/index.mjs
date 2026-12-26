@@ -11,7 +11,7 @@
 //   --night   the 3 AM run (night.mjs)     --mixed   the copy has a builder's change on it, so nothing on the list counts as fixed
 // Exit code: 0 nothing new broke, 1 something new broke or couldn't be checked, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
-import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, problem, scrub, settle, sql, takeTurn, track, waited } from './lib.mjs'
+import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, patient, problem, scrub, settle, sql, takeTurn, tired, track, waited, worn } from './lib.mjs'
 import { closeNight } from './list.mjs'
 import { crashLines, report } from './report.mjs'
 import { walk } from './walk.mjs'
@@ -47,7 +47,7 @@ const began = Date.now(), log = s => console.log(s)
 let run = null, browser = null, stopping = false, failed = false, broke = false, ending = null, telling = null, count = {}
 const problems = [], unchecked = [], making = new Set(), shared = {}, taken = new Set()
 const keep = p => { making.add(p); p.catch(() => {}).finally(() => making.delete(p)); return p }
-const itself = e => { failed = broke = true; log(`The robot itself broke: ${scrub(e.stack || e.message)}`) }
+const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. Try again in an hour. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
 
 // What the walk and the jobs are handed.
 const ctx = {
@@ -95,7 +95,7 @@ const second = {}
 // wasn't checked. Everything else that was found counts, whatever the second go says.
 async function job(name, size) {
   const t = Date.now(), one = await go(name, size), sure = one.found.filter(p => !p.late); let r = one
-  if (one.slow && (one.unchecked || one.found.length > sure.length) && !stopping) { log('     The copy was slow just then. Once more, with new people'); await calm(); r = await go(name, size, true) }
+  if (one.slow && (one.unchecked || one.found.length > sure.length) && !stopping && !worn()) { log('     The copy was slow just then. Once more, with new people'); await calm(); r = await go(name, size, true) }
   if (stopping) return problems.push(...sure)
   const found = r.slow ? r.found.filter(p => !p.late) : r.found, all = r === one ? found : [...sure, ...found]
   problems.push(...all); count.jobs = (count.jobs || 0) + 1
@@ -143,6 +143,7 @@ async function look() {
 
 try {
   checkPortal(typeof opt.dist === 'string' ? opt.dist : undefined)
+  if (opt.night) patient(60 * 60e3)   // nobody is there to try again in the morning
   await takeTurn()
   run = newRun(); log(`Robot run ${run.id}${opt.dry ? ' (dry)' : ''}: ${opt.open ? `a window as ${opt.open}` : [walks.length && 'pages', jobsToo && `jobs ${names.join(', ')}`].filter(Boolean).join(' and ')}`)
   if (opt.open) await look()
@@ -152,6 +153,7 @@ try {
     setInterval(() => {
       if (Date.now() - from - (waited() - idle) > LIMIT) abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1)
       else if (opt.night && Date.now() - began > 140 * 60e3) abort('it was still waiting for the copy after 140 minutes', 1)
+      else if (worn()) abort('the copy stayed too slow. Try again in an hour', 1)
     }, 5000).unref()
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(({ whole, ...c }) => { if (!whole) broke = true; for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
