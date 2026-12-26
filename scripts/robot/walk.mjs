@@ -1,0 +1,415 @@
+// P1248: the walk. Each kind of person opens every page and tab of their menu, and opens and closes the pop-ups on it.
+// One window per person and size: the pages change inside it, like a tap on the menu. Each page and pop-up is looked at in light and in dark
+// without loading it again (the portal follows the computer's own setting). A page is ready when nothing is loading any more, not after a wait.
+// --quick leaves the second theme out. Buttons are pressed only when a rule below names them; what was left alone is written to
+// .robot/not-pressed.txt, so a new pop-up nobody listed can be seen, and small things to know to .robot/notes.txt.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey, crashWords, forget, loaded, make, plain, scrub, sleep, steady, tired, within } from './lib.mjs'
+
+// ── the pages ── [address, what a person calls it, what must be on the screen (when an empty shell could pass for the page)]
+const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
+const AGENT = who => [
+  ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Di'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
+  ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
+  ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
+  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
+  ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=Robot Gus']] : []),
+]
+const DESK = who => [...AGENT(who), ...words('profile setup licence alerts calls email billing look', '/settings?tab=', 'Settings')]
+const PHONE = who => [...AGENT(who), ['/agent/more', 'Account'], ...words('search needs today import notif help', '/agent?s=', 'the phone app'), ['/agent/billing?full=1', 'Billing, everything'],
+  ...(who.leads ? words('mark booked follow sold', '/agent/leads?lane=', 'Leads') : []), ['/settings', 'Settings'],
+  ...words('account notify calendar billing privacy profile zone licence carriers setup calls email receipts appearance password', '/settings?set=', 'Settings')]
+const PANEL = '[role="dialog"] h3'   // the person's page is open, with its parts on it
+const TEAMS = p => [
+  ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=agents&saving=1', 'Team, Agents, Policies that need saving', '[data-saving-team]'], ['/agent/team?tab=board', 'Team, Leaderboard'], ['/agent/team?tab=retention', 'Team, Retention'], ['/agent/team?tab=recruit', 'Team, Recruiting'],
+  ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'],
+  [`/agent/team?tab=agents&person=${p.sent}`, 'a person who was sent a portal and has not agreed to share', PANEL], [`/agent/team?tab=agents&person=${p.blank}`, 'a person with nothing filled in', PANEL],
+  [`/agent/team?tab=agents&person=${p.far}`, 'a person who is far along', PANEL],
+  [`/agent/team?tab=agents&person=${p.early}`, 'a person who ticked chapters before saying the course started', PANEL],
+  ...['sent', 'far'].flatMap(k => ['today', 'steps', 'info', 'team'].map(t => [`/recruits/${p[k]}/${t}`, `${k === 'far' ? 'the portal of someone far along' : 'the portal of someone who has not agreed'}, ${t}`, `[data-recruit="${t}"]`])),
+]
+const RECRUIT = [['/recruit/today', 'Today'], ['/recruit/steps', 'My steps'], ...words('start course test license join train calls', '/recruit/steps/', 'My steps'), ['/recruit/info', 'My info'], ...words('name live reach work share files remind', '/recruit/info/', 'My info'), ['/recruit/team', 'My team']]
+const VA = v => [['/fulfillment', 'Overview'], ['/fulfillment/calendar', 'Calendar'], ['/fulfillment/pipeline', 'Clients', 'text=Robot Kit'], ['/fulfillment/schedule', 'Schedule'], ['/fulfillment/pay', 'Pay'], ['/fulfillment/training', 'Training'], ['/messages', 'Messages'],
+  [`/fulfillment/pipeline/${v.client}`, 'a client', 'text=Robot Kit']]
+const VA_DESK = v => [...VA(v), [`/fulfillment/calendar/${v.client}`, 'a booked call', 'text=Robot Kit'], ...words('profile hours pay alerts look', '/settings?tab=', 'Settings')]
+const VA_PHONE = v => [...VA(v), ['/fulfillment/more', 'Me'], ...words('notif search settings profile pay training help clients', '/fulfillment/more?s=', 'Me'), [`/fulfillment/more?s=client&c=${v.client}`, 'a client', 'text=Robot Kit'],
+  ...words('account alerts shifts pay privacy zone', '/fulfillment/more?s=settings&t=', 'Settings')]
+// The admin sees everyone on the copy, so the pages of one person, lead and client are those of the copy's own made-up people.
+const BOSS = a => [['/admin', 'Overview'], ['/admin/agents', 'Agents'], [`/admin/agents/${a.agent}`, 'an agent', 'text=Felix'], ['/admin/fulfillment', 'Fulfillment'], [`/admin/fulfillment/${a.va}`, 'a VA', 'text=Val'], ['/admin/inbounds', 'Leads'], [`/admin/inbounds/${a.lead}`, 'a lead'],
+  ['/admin/pipeline', 'Clients'], [`/admin/pipeline/${a.client}`, 'a client'], ['/admin/setup', 'Setup'], ['/admin/billing', 'Revenue'], ['/admin/messages', 'Messages'], ['/admin/settings', 'Settings'], ['/admin/bugs', 'Bug reports'], ['/admin/compliance', 'Compliance'], ['/admin/activity', 'Activity']]
+const BOSS_DESK = a => [...BOSS(a), ...words('agencies solo tracker', '/admin/agents?tab=', 'Agents'), ...words('calendar rota requests pay lines bank', '/admin/fulfillment?tab=', 'Fulfillment'), ...words('ai reactivation', '/admin/inbounds?view=', 'Leads'),
+  ...words('results agents va charges payouts stripe', '/admin/billing?tab=', 'Revenue'), ['/admin/ads', 'Ads'], ['/admin/ads?tab=creatives', 'Ads, Creatives'], ...words('people audit prefs test', '/admin/settings?tab=', 'Settings')]
+const BOSS_PHONE = a => [...BOSS(a), ...words('money', '/admin?s=', 'Home'), ...words('notif search unassigned ai payouts plans settings profile deedstone help audit', '/admin/settings?s=', 'You'), ...words('account alerts privacy test zone', '/admin/settings?s=settings&t=', 'Settings'),
+  [`/admin/settings?s=bug&t=${a.bug}`, 'a bug report', 'text=Robot']]
+
+// ── which buttons ── a name or a mark on this list, and nothing on the lists after it. The guard refuses any save on top of this.
+const RULES = {
+  // opens something, whatever it says (still not when the words say it does something)
+  marks: 'summary,[aria-haspopup],[aria-expanded],[role="tab"],[data-ft-more],a.fx-cover,.ma-lead-open,[data-new-call],[data-sheets-list],[data-import-btn],[data-act="spend"],[data-open],button[data-row],[data-add-password],[data-help],.tp-ev,.fx-wk-ev,.ma-up,a.ma-wk-ev,a.a31-r,.ma-thread,.tp-thread,.fx-kind,.fx-fpill,.pb-pill,.ma-csum-t,button[data-stage],[data-view-tab],[data-person]',
+  names: '^(search.*|create|notifications.*|book a call|get the phone app.*|help|help and support|your account.*|month|today|hours|your hours|block (a day|time)|add clients|add a client|add a note.*|import( leads)?|mark|mark result|lapsed|change (your )?daily (lead )?spend|your states|change password|watch the intro.*|report a problem.*|edit profile|how pay works|call brief|request a day off|ask for a day off.*|swap a shift|message an agent.*|new call|call sheets|filters?|sort.*|last month|next month|previous week|next week.*|athena|i need help|all of today|add someone|add a person|invite an agent|taking live transfers.*|(add a lead|call sheet|book a call|import leads|report a bug|feedback on|health conditions|medicines|add clients you already have|add by hand|my sign-up link|invite by email or text|invite an agent|request a day off|how to:|pick their step|log a real blocker|can’t make it|edit name|ask to swap|ask for a file|log a call|send a form to sign|start lesson|send to agent|pass on)\\b.*|move|open client|open the call|open calendar|show closed clients|start training|how to: .*|.*[’\']s record|\\d+:\\d\\d (am|pm)\\b.*)$',
+  // a tab or a fold: what it shows is pressed too, while it's open
+  opens: 'summary,[role="tab"],[data-view-tab]',
+  // these say "send" or "make" but only open the second step; the leader's own test people only
+  steps: '[data-send],[data-make],[data-replace]',
+  never: '[role="switch"],[role="option"],[role="radio"],input,a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"],a[target="_blank"],a[href^="http"],.is-danger,.tp-danger,.ma-quiet-danger,[data-sign-out],[data-row="signout"],.fx-signout,.ma-signout,.wz-state,.tp-sheet-f .tp-primary,.fx-rec-f .tp-primary,[data-result],[data-say],[data-agree],[data-answer],[data-yes],[data-copy],[data-again],[data-nudge],[data-portal-go],[data-replace-yes],[data-make-yes],[data-unmake],[data-move],[data-confirm-pay],[data-confirm-remove],[data-confirm-lead],[data-confirm-leader],[data-confirm-new],[data-health-yes],[data-help-send],[data-password-save],[data-testid^="call-"],[data-testid="dialer-start"],[data-act="pause"],[data-act="cancel"]',
+  words: '\\b(send|resend|text|call|dial|hang up|pay|charge|buy|start|resume|pause|turn (on|off)|go live|launch|publish|post|invite|delete|remove|unlink|archive|cancel|sign out|log out|save|submit|book it|confirm|approve|decline|refund|make .* agent|clock (in|out)|undo|yes|passed|failed|still true|take it|add card|mark all read|(dark|light) mode|switch theme)\\b|^(light|dark|system) *(light|dark|system)?$',
+  // long lists of the same thing: the first two are enough
+  rows: '.fx-cover,.ma-lead-open,.tp-ev,.fx-wk-ev,.ma-up,.ma-wk-ev,.ma-thread,.tp-thread,.a31-r,[data-person],.ma-note-row,button[data-stage],[role="menuitem"]',
+  // the frame around every page: pressed once per window
+  frame: '.fx-rail,.fx-top,aside,header.tp-top,.ma-tabbar,.at-fab,.a35-sub,.fx-ib,.fx-ri,.fx-me',
+  // stays until a result is picked, on purpose, and the browser remembers it
+  picks: '.va-result', kept: 'ohvara-va-pending-result',
+  layers: '[role="dialog"],[role="menu"],[role="listbox"],.tp-layer,.fx-rec-layer,.fx-menu-layer,.fx-pal-layer,.ma-layer,.ma-layer-l,.mx-layer,.ft-layer,.a35-layer,.cs',
+}
+
+// Runs inside the page: small helpers the walk calls by name.
+const inside = R => {
+  if (window.__robot || top !== window) return
+  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) }   // also no for what's inside a closed fold
+  const live = e => !e.closest('[inert],[aria-hidden="true"],.is-leaving') && seen(e)
+  // something lies on top of it (a phone screen keeps the one below it): not there for a person
+  const covered = e => { const sub = [...document.querySelectorAll('.ma-layer-r:not(.is-under)')].filter(live).at(-1); if (sub && !sub.contains(e) && !e.closest(`${R.layers},.ma-tabbar`)) return true
+    const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const t = document.elementFromPoint(x, y), at = e.closest('.ma-layer,.ma-page,section,main,div[class*="sub"]'); return !!t && !e.contains(t) && !t.contains(e) && !e.parentElement?.contains(t) && !(at && at.contains(t)) && !t.closest(R.frame) }
+  const tidy = s => (s || '').replace(/\s+/g, ' ').trim()
+  const layers = () => { const all = [...document.querySelectorAll(R.layers)].filter(live); return all.filter(e => !all.some(o => o !== e && o.contains(e))) }
+  const nameOf = e => tidy(e.getAttribute('aria-label') || e.innerText || e.title).slice(0, 60)
+  const allow = new RegExp(R.names, 'i'), bad = new RegExp(R.words, 'i')
+  const find = top => {
+    const at = top ? layers().at(-1) : document
+    if (!at) return []
+    const list = [], count = {}
+    for (const e of at.querySelectorAll('button,a[href],summary,[role="tab"],[role="button"],[role="menuitem"]')) {
+      if (e.disabled || e.getAttribute('aria-disabled') === 'true' || !live(e) || covered(e)) continue
+      const name = nameOf(e), said = tidy(e.innerText), step = e.matches(R.steps)
+      if (/^(close|back|go back)/i.test(name) || e.matches('.ma-back,.tp-back,.fx-x,.ma-tab,.fx-tab')) continue
+      const ok = !e.matches(R.never) && !e.closest('[role="listbox"]') && (step || allow.test(name) || (e.matches(R.marks) && (e.matches(R.rows) || !bad.test(`${name} ${said}`)))) && !(e.matches('[data-person]') && !/robot/i.test(e.innerText + name))
+      const row = e.matches(R.rows) || /^\d+:\d\d (am|pm)\b|[’']s record$|^how to:/i.test(name), kind = [...e.classList].slice(0, 2).join('.') + [...e.attributes].filter(a => /^data-/.test(a.name) && a.name !== 'data-robot').map(a => a.name).join()
+      if (ok && row && (count[kind] = (count[kind] || 0) + 1) > 2) continue
+      const key = `${row ? `row ${count[kind]} ` : ''}${kind} ${row ? '' : name.replace(/\d+/g, '')}`
+      if (!list.some(x => x.key === key)) list.push({ key, name: name || kind, spot: row ? `a row ${kind}` : name || kind, ok, opens: e.matches(R.opens), frame: !top && !!e.closest(R.frame), e })
+    }
+    return list
+  }
+  window.__robot = {
+    layers: () => layers().length,
+    picks: () => { const e = [...document.querySelectorAll(R.picks)].some(live); if (e) localStorage.removeItem(R.kept); return e },
+    menu: () => [...new Set([...document.querySelectorAll('nav a[href^="/"],aside a[href^="/"]')].map(e => e.getAttribute('href')))],
+    list: top => find(top).map(({ e, ...x }) => x),
+    mark: (key, top) => { document.querySelectorAll('[data-robot]').forEach(e => e.removeAttribute('data-robot')); const x = find(top).find(x => x.key === key); x?.e.setAttribute('data-robot', '1'); return !!x },
+    closer: () => { document.querySelectorAll('[data-robot]').forEach(e => e.removeAttribute('data-robot')); const at = layers().at(-1); const all = [...(at || document).querySelectorAll('button')].filter(e => live(e) && !e.matches('[class*="scrim"]') && /^(close|cancel|back|go back|not now|done)\b/i.test(nameOf(e))); const e = all.at(-1) || [...document.querySelectorAll('.ma-back,.tp-back')].filter(live).at(-1); e?.setAttribute('data-robot', '1'); return !!e },
+    print: () => `${location.pathname}${location.search}|${layers().length}|${tidy(document.body.innerText)}|${[...document.querySelectorAll('[aria-expanded],[aria-pressed],[aria-selected],[class*="is-on"]')].map(e => `${e.ariaExpanded}${e.ariaPressed}${e.ariaSelected}${e.classList.contains('is-on')}`)}`,
+    // everything that is wrong with what is on the screen now. why: what a failure is known by, when its words can change from night to night
+    look: () => {
+      const out = [], say = (kind, saw, why, toast) => out.some(o => o.saw === saw) || out.push({ kind, saw, why, toast }), text = e => tidy(e.innerText).slice(0, 140)
+      // the portal's own crash lines, read out on the admin's Bug reports page, say nothing about the page they're on
+      const auto = e => (e.innerText || '').includes('[Automatic]'), quoted = auto(document.body) ? [...document.querySelectorAll('body *')].filter(e => auto(e) && ![...e.children].some(auto)) : []
+      const own = e => quoted.reduce((s, q) => e.contains(q) || q.contains(e) ? s.replace(tidy(q.innerText), ' ') : s, tidy(e.innerText)), body = own(document.body)
+      for (const e of document.querySelectorAll('.ov-crash')) if (seen(e)) say('crash', 'This page ran into a problem')
+      for (const e of document.querySelectorAll('[data-part-failed]')) if (seen(e)) say('part', `one part of the page failed (${e.dataset.partFailed}): ${text(e)}`, e.dataset.partFailed)
+      for (const e of document.querySelectorAll('.dz-err,.tp-note-toast.is-bad,[role="alert"]')) {
+        if (!live(e) || !text(e) || e.closest('.ov-crash,[data-part-failed]')) continue
+        // a form saying what it needs ("Pick the states you're licensed in first") is not an error: noted, not failed
+        if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`, undefined, e.matches('.tp-note-toast') ? text(e) : undefined); else say('hint', text(e))
+      }
+      const gate = document.querySelector('[data-gate="err"],[data-gate="out"],[data-gate="old"],[data-gate="bad"],[data-gate="closed"]'); if (gate) say('error', `a closed door: ${text(gate)}`)
+      const m = /[^.!?]{0,60}(couldn[’']t (load|open|reach (us|ohvara|the))|didn[’']t load|something went wrong|something[’']s broken|ran into a problem)[^.!?]{0,40}/i.exec(body); if (m && !out.some(o => o.kind !== 'hint')) say('error', `an error message: ${tidy(m[0])}`)
+      const labels = [...document.querySelectorAll('[aria-label],input,textarea')].filter(live).map(e => `${e.getAttribute('aria-label') || ''} ${e.value || ''} ${e.placeholder || ''}`)
+      const broken = /\bundefined\b|\bnull\b|\bNaN\b|\[object Object\]|\bInvalid Date\b/
+      if (broken.test(body) || labels.some(t => broken.test(t))) {   // the smallest piece that says it, with a few words around it
+        const small = [...document.querySelectorAll('body *')].filter(e => !e.matches('script,style') && e.getClientRects().length && broken.test(own(e))).sort((x, y) => x.innerText.length - y.innerText.length)[0], says = small ? own(small).split(' · ').find(t => broken.test(t)) : tidy(labels.find(t => broken.test(t)))
+        const near = n => { const m = broken.exec(says); return new RegExp(`(\\S+\\s+){0,${n}}\\S*$`).exec(says.slice(0, m.index))[0] + m[0] + new RegExp(`^\\S*(\\s+\\S+){0,${n}}`).exec(says.slice(m.index + m[0].length))[0] }
+        say('words', `broken words on the screen: ${near(4)}`, near(1))
+      }
+      if (body.length < 400) { const rest = document.body.cloneNode(true); rest.querySelectorAll('nav,aside,script,style,noscript,.lw-sr,[inert]').forEach(e => e.remove()); if (tidy(rest.textContent).length < 25) say('blank', 'a blank page') }
+      // clientWidth, not innerWidth: a phone zooms out to fit what sticks out, and then innerWidth says nothing is wrong
+      const page = document.documentElement, by = page.scrollWidth - page.clientWidth; if (by > 1) say('sideways', `the page scrolls sideways by ${by} px`)
+      const slides = e => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)
+      for (const e of document.querySelectorAll('main,.tp-main,.fx-main,[data-ma-scroll]')) if (live(e) && slides(e)) say('sideways', `the page scrolls sideways by ${e.scrollWidth - e.clientWidth} px`)
+      // a pop-up, or the tall part of it that scrolls; a low strip that slides is meant to
+      for (const l of layers()) for (const e of [l, ...l.querySelectorAll('*')]) if (slides(e) && live(e) && e.clientHeight > 200 && e.clientHeight > l.clientHeight * .4) { say('sideways', `the pop-up scrolls sideways by ${e.scrollWidth - e.clientWidth} px`); break }
+      say('theme', page.dataset.theme)
+      return out
+    },
+  }
+}
+
+// ── one window ──
+const other = theme => theme === 'dark' ? 'light' : 'dark'
+// Trouble a slow copy can cause too. It gets a second try, like a person would give it.
+const MAYBE = ['request', 'error', 'loading', 'missing', 'blank', 'elsewhere']
+const said = s => s.length > 58 ? s.replace(/\s+\S*$/, '…') : s   // a long name is cut at 60
+const place = at => at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
+export class Window {
+  // was: the window before this one, when that one froze
+  constructor(ctx, page, notes, was) {
+    Object.assign(this, { ctx, page, notes, done: was?.done || new Set(), told: was?.told || new Set(), toasts: new Map(), standing: [], pages: was?.pages || 0, popups: was?.popups || 0, main: page.theme, slowAt: 0 })
+    page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
+  }
+  in(fn, ...a) { return within(this.page.evaluate(([fn, a]) => window.__robot[fn](...a), [fn, a])) }
+  // Was the copy too slow for the portal since this step began?
+  slow() { return copyWas.slow > this.slowAt || [...this.page.flying.values()].some(t => !t || Date.now() - t > 5000) }
+  // Ready: no loader, words on the screen, and nothing asked for that hasn't come back, for a short moment. false = it never was.
+  async rest(quiet = 200, ms = 30e3) {
+    for (let since = 0, end = Date.now() + ms; Date.now() < end; await sleep(40)) {
+      if ([...this.page.flying.values()].some(t => !t || Date.now() - t < 9000) || !await within(this.page.evaluate(loaded)).catch(e => { if (e.frozen) throw e; return false })) since = 0
+      else if (!since) since = Date.now()
+      else if (Date.now() - since >= quiet) return true
+    }
+    return false
+  }
+  // go to an address: inside the window like a tap on the menu, or with a full load
+  async go(at, full = false) {
+    this.slowAt = copyWas.slow
+    if (full || !this.page.url().startsWith(HOME)) { forget(this.page); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
+    else await within(this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at))
+    this.dirty = false
+    return this.rest()
+  }
+  // what is wrong now. from = where page.blocked stood before the step: a message caused by the guard's own refusal is no failure
+  async wrong(from, loaded = true) {
+    const p = this.page
+    if (p.problems.some(x => x.kind === 'crash')) { await sleep(2200); await this.rest() }   // the page tries once more by itself
+    const heard = p.problems.splice(0), seen = await this.in('look'), stopped = p.blocked.slice(from).filter(b => !/fetch-secrets|va_beat/.test(b))
+    for (const h of seen.filter(x => x.kind === 'hint')) this.note('a form asked for something', `"${h.saw}" on ${this.name}`)
+    const theme = seen.find(x => x.kind === 'theme')?.saw; if (theme !== p.theme) this.note('wrong theme', `${theme}, not ${p.theme}, on ${this.name}${this.last ? ` after "${this.last}"` : ''}`)
+    if (!loaded) seen.push({ kind: 'loading', saw: 'it never finished loading' })
+    const mine = x => x.kind === 'error' && (stopped.length || /robot tester never saves/i.test(x.saw)) && (this.note('caused by the guard', `${x.saw} (${[...new Set(stopped)].join(', ')})`), true)
+    const list = seen.filter(x => !['hint', 'theme'].includes(x.kind) && !mine(x))
+    // One trouble shows in several ways: a crash writes a line and draws a card, and a request that failed makes the page say so. It's told once.
+    const asked = heard.filter(h => h.kind === 'request'), card = list.find(x => x.kind === 'crash'), hurt = []
+    const crashes = heard.filter(h => h.kind === 'crash').map(h => ({ part: /^\[Part\] (.+?): /.exec(h.saw)?.[1], why: crashWords(h.saw) })).filter((c, i, all) => all.findIndex(o => plain(o.why) === plain(c.why)) === i)
+    for (const x of list.filter(x => x.kind === 'part')) { const i = crashes.findIndex(c => c.part === x.why), [c] = i < 0 ? [] : crashes.splice(i, 1); hurt.push({ kind: 'crash', saw: c ? `${x.saw} (${c.why})` : x.saw, why: c?.why || `part ${x.why}` }) }
+    if (card && !crashes.length && !hurt.length) hurt.push({ kind: 'crash', saw: card.saw, why: 'the card' })
+    crashes.forEach((c, i) => hurt.push({ kind: 'crash', saw: card && !i ? `This page ran into a problem (${c.why})` : `an error in ${c.part ? `one part of the page (${c.part})` : 'the page'}: ${c.why}`, why: c.why }))
+    if (hurt.length) { if (asked.length) hurt[0].saw += `. It also got ${asked.map(h => h.saw).join(' and ')}`; return hurt }
+    const shown = asked.length && list.find(x => ['error', 'loading', 'blank'].includes(x.kind))
+    return [...list.filter(x => x !== shown), ...asked.map((h, i) => ({ kind: 'request', saw: shown && !i ? `${shown.saw} (${h.saw})` : `a failed request: ${h.saw}`, why: h.saw, toast: i ? undefined : shown?.toast }))]
+  }
+  note(kind, what) { (this.notes[kind] ??= new Set()).add(`${this.page.who}, ${this.page.size}: ${what}`) }
+  // Something this window couldn't check: said at the end, and what the bug list knows about that spot stays there.
+  miss(spot, what, small) { this.note('NOT CHECKED', what); this.ctx.skip(`${this.name} on a ${this.page.size}`, spot, small) }
+  // A failed request is known by what was asked, wherever it shows; a crash and broken words by the page too; the rest by the button as well. Once a window.
+  async fail(x, did, spot) {
+    const key = x.kind === 'crash' ? crashKey(this.page.url(), x.why) : x.kind === 'request' ? `request ${plain(x.why)}` : x.why ? `${x.kind} ${place(this.at.split('?')[0])} ${plain(x.why)}` : `${x.kind} ${spot} ${steady(x.saw)}`
+    if (x.toast) {   // a message at the bottom of the screen lives on for a few seconds, over the next page too: it's told once
+      const was = this.toasts.get(x.toast), fresh = !was || Date.now() - was.at > 60e3; this.toasts.set(x.toast, { spot: fresh ? spot : was.spot, at: Date.now() })
+      if (!fresh && was.spot !== spot && x.kind === 'error') return
+    }
+    if (this.told.has(key)) return
+    this.told.add(key); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, why: x.why, key })
+  }
+  // What a page said wrong with itself counts at once. Trouble a slow copy can cause gets one more try: the same again is a failure, and so is
+  // one that went away. Only when the copy really was slow just then is it said and not filed.
+  async judge(list, did, spot, again) {
+    if (!list.length) return
+    const maybe = list.filter(x => MAYBE.includes(x.kind)), now = list.filter(x => !maybe.includes(x)), slow = this.slow()
+    for (const x of now) await this.fail(x, did, spot)
+    if (!maybe.length) return
+    if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
+    const second = await again(), still = this.slow()
+    for (const x of second) if (!now.some(n => n.saw === x.saw)) { if (still && MAYBE.includes(x.kind)) this.miss(spot, `${did}: ${x.saw}. The copy was slow, twice`); else await this.fail(x, did, spot) }
+    for (const x of maybe) if (!second.some(s => s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw))) { if (slow) this.note('slow the first time', `${did}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
+  }
+  // The same thing in the other theme: nothing is loaded again, so only the look can differ. An error that shows now came late: it's judged like any other.
+  async flip(did, spot) {
+    if (!this.both) return
+    await this.theme(other(this.main))
+    const bad = (await this.wrong(this.page.blocked.length)).filter(x => !this.standing.includes(x.saw))
+    for (const x of bad.filter(x => !MAYBE.includes(x.kind))) await this.fail(x, did, spot)
+    await this.theme(this.main)
+    await this.judge(bad.filter(x => MAYBE.includes(x.kind)), did, spot, async () => { const from = this.page.blocked.length, ok = await this.go(this.at, true); await sleep(1000); return this.wrong(from, ok) })
+  }
+  async theme(t) { await this.page.emulateMedia({ colorScheme: t }); this.page.theme = t; for (let i = 0; i < 20; i++) { await sleep(25); if (await this.page.evaluate(() => document.documentElement.dataset.theme) === t) return } }
+  async visit([at, name, needs], popups) {
+    this.at = at; this.name = name; this.last = ''; this.pages++
+    const spot = place(at), did = this.doing = `opened ${name}`, once = async full => { const from = this.page.blocked.length, ok = await this.go(at, full), bad = await this.wrong(from, ok)
+      const went = new URL(this.page.url()).pathname, asked = at.split('?')[0]; if (went !== asked && !went.startsWith(`${asked}/`)) bad.push({ kind: 'elsewhere', saw: `it opened ${place(went)} instead` })
+      if (needs && !bad.length && !await this.page.locator(needs).filter({ visible: true }).count()) bad.push({ kind: 'missing', saw: 'the page opened without what should be on it' })
+      this.standing = bad.map(x => x.saw); return bad }
+    await this.judge(await once(false), did, spot, () => once(true))
+    await this.flip(did, spot)
+    if (await this.in('layers') === 0 || /person=|saving=|tab=(settings|invite)|[?&]s=|inbounds|clients\/|pipeline\/|calendar\/|agents\/|fulfillment\/|info\//.test(at)) { if (popups) await this.press(spot) } else this.note('was already open', name)
+  }
+  // Every allowed button on the page, one after another; the page is put back after each.
+  async press(spot) {
+    const base = await this.in('layers'), top = base > 0
+    await this.all(await this.in('list', top), spot, base, top)
+  }
+  // via: the tab or fold that has to be open for these
+  async all(list, spot, base, top, via) {
+    const screen = this.at.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, ':id').replace(/^(\/recruit\/\w+)\/.*/, '$1')   // the same button on another tab of a page is the same button
+    for (const b of list.filter(b => !b.ok)) this.left(b)
+    for (const b of list.filter(b => b.ok)) {
+      const id = b.frame ? `frame ${b.key}` : `${screen} ${b.key}`
+      if (this.done.has(id)) continue
+      this.done.add(id)
+      await this.one(b, b.frame ? 'every page' : spot, base, top, list, via)
+    }
+  }
+  left(b) { this.notes.left.add(b.name.replace(/\d+/g, '#')) }
+  // what a press added to what was already wrong with the page
+  async fresh(from) { return (await this.wrong(from, this.loaded)).filter(x => !this.standing.includes(x.saw)) }
+  // Presses one button. Returns 'gone' | 'same' | 'changed' | 'layer' | 'page'.
+  async tap(b, top) {
+    if (!await this.in('mark', b.key, top)) return 'gone'
+    const was = await this.in('print'), url = this.page.url(), n = await this.in('layers'); this.slowAt = copyWas.slow
+    try { await this.page.click('[data-robot]', { timeout: 4000 }) } catch (e) { this.miss(steady(b.spot), `"${b.name}" on ${this.name} could not be pressed (${/intercepts/.test(e.message) ? 'something is on top of it' : 'it did not hold still'})`, true); return 'stuck' }
+    this.last = b.name; this.dirty = true; await sleep(60); this.loaded = await this.rest(120, 20e3)
+    return await this.in('layers') > n ? 'layer' : this.page.url() !== url ? 'page' : await this.in('print') !== was ? 'changed' : 'same'
+  }
+  async one(b, spot, base, top, list, via) {
+    const did = this.doing = `opened ${this.name}${via ? `, then "${via.name}",` : ''} and pressed "${said(b.name)}"`, back = async full => { await this.go(this.at, full); if (via) await this.tap(via, top) }, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
+    const go = async () => { const from = this.page.blocked.length, what = await this.tap(b, top); return [what, /gone|stuck/.test(what) ? [] : await this.fresh(from)] }
+    let [what, bad] = await go()
+    if (what === 'gone' && this.dirty) { await back(true); [what, bad] = await go() }   // a button before it changed the page: start over
+    if (what === 'gone' || what === 'stuck') return
+    this.popups++
+    await this.judge(bad, did, at, async () => { await back(true); return (await go())[1] })
+    if (what === 'same') this.note('did nothing', `"${b.name}" on ${this.name}`)
+    if (b.opens && !via && (what === 'changed' || (what === 'page' && new URL(this.page.url()).pathname === new URL(url).pathname))) await this.all((await this.in('list', top)).filter(x => !list.some(y => y.key === x.key)), spot, await this.in('layers'), top, b)
+    if (what === 'layer') {   // one step deeper: the tabs and buttons inside it
+      await this.flip(did, at)
+      const inner = await this.in('list', true), open = await this.in('layers'), reopen = async () => { await this.close(base, null); if (this.page.url() !== url) await back(); return await this.tap(b, top) === 'layer' }
+      for (const i of inner.filter(i => !i.ok)) this.left(i)
+      if (inner.filter(i => i.ok).length > 20) this.note('more than 20 buttons in one pop-up', `"${b.name}" on ${this.name}`)
+      for (const i of inner.filter(i => i.ok).slice(0, 20)) {
+        const id = `${b.key} > ${i.key}`; if (this.done.has(id)) continue; this.done.add(id)
+        if (await this.in('layers') < open && !await reopen()) break
+        let from = this.page.blocked.length, r = await this.tap(i, true)
+        if (r === 'gone') { if (!await reopen()) break; from = this.page.blocked.length; r = await this.tap(i, true) }   // the one before it changed what's in the pop-up
+        if (r === 'gone' || r === 'stuck') continue
+        this.popups++
+        const did2 = this.doing = `${did}, then "${said(i.name)}"`, at2 = `${at} ${steady(i.spot)}`
+        await this.judge(await this.fresh(from), did2, at2, async () => { await back(true); await this.tap(b, top); const f = this.page.blocked.length; await this.tap(i, true); return this.fresh(f) })
+        if (r === 'layer' || r === 'changed') await this.flip(did2, at2)
+        if (r === 'layer') await this.close(open, did2, at2)
+        if (r === 'page') { await back(); if (base === 0) await this.close(0) }
+      }
+    }
+    if (await this.in('layers') > base) await this.close(base, did, at)
+    if (this.page.url() !== url || await this.in('layers') !== base) await back(await this.in('layers') !== base)
+  }
+  // Closes down to n open pop-ups the way a person would: Escape, then its Close button, then a tap outside.
+  async close(n, did, spot) {
+    const shut = async () => { for (let i = 0; i < 10; i++) { if (await this.in('layers') <= n) return true; await sleep(40) } return false }
+    for (const way of ['Escape', 'button', 'button', 'outside']) {
+      if (await this.in('layers') <= n) return true
+      if (way === 'Escape') await this.page.keyboard.press('Escape')
+      else if (way === 'button') { if (await this.in('closer')) await this.page.click('[data-robot]', { timeout: 3000 }).catch(() => {}) }
+      else await this.page.mouse.click(4, 4)
+      if (await shut()) return true
+    }
+    if (await this.in('picks')) this.note('stays until a result is picked', `"${this.last}" on ${this.name}`)
+    else if (did) await this.fail({ kind: 'stuck', saw: 'a pop-up that would not close' }, did, spot)
+    await this.go(this.at, true); return false
+  }
+}
+const good = ({ data, error }, what) => { if (error) throw Object.assign(new Error(`${what}: ${scrub(error.message)}`), { slow: tired(error) }); return data }
+const ago = n => new Date(Date.now() - n * 864e5).toISOString(), day = n => ago(n).slice(0, 10)
+
+// The people a Team Leader must be able to open: one sent a portal who hasn't agreed to share (Marcus), one with nothing, one far along,
+// and one who ticked chapters with no course start date.
+export async function people(ctx) {
+  const { run, db } = ctx, bare = as => make(run, 'recruit', { as, account: false })
+  const [{ person: sent }, blank, far, early] = await Promise.all([ctx.person('recruit'), bare('blank'), bare('far'), bare('early')])
+  const token = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join(''), chapters = n => Array.from({ length: n }, (_, i) => ({ n: i + 1, end: day(Math.max(0, 4 - Math.floor(i / 3))) }))
+  const page = (who, more) => db.from('team_path').insert({ person_id: who.person, team_id: TEAM, email: who.email, token: token(), made_by: TEST_AGENT, reminders: false, hello_at: ago(20), opened_at: ago(1), ...more })
+  const done = Object.fromEntries(['course_start', 'exam_booked', 'fingerprints_booked', 'exam_passed', 'license', 'fingerprints_done', 'npn_issued', 'eterna'].map(k => [k, { at: ago(1), by: 'Robot' }]))
+  // no exam result and a fresh start date: either one would ring the test leaders' phones
+  good(await db.from('team_people').update({ done, npn: '20010046', states: ['TX', 'OK'], dates: { course_start: day(4) } }).eq('id', far.person).eq('team_id', TEAM), 'far along')
+  good(await page(far, { info: { first: 'Robot', last: 'Far', street: '1 Test St', city: 'Austin', state: 'TX', zip: '78701', npn: '20010046' }, agreed_at: ago(2), agreed_words: 'Robot test', course: { at: ago(3), final: 'passed', list: chapters(12) } }), 'far along page')
+  good(await page(early, { course: { at: ago(1), list: chapters(3) } }), 'early page')
+  return { sent, blank: blank.person, far: far.person, early: early.person }
+}
+// Policies the full agent must save, so Clients and the leader's Agents page have some.
+async function saving({ db, track }, who) {
+  let [me] = good(await db.from('team_people').select('id').eq('agent_id', who.id).eq('team_id', TEAM), 'their Tracker row')
+  if (!me) { me = good(await db.from('team_people').insert({ team_id: TEAM, agent_id: who.id, name: who.name, step: 'contracting' }).select('id').single(), 'their Tracker row'); track('team_people', me.id) }   // the portal makes it when a leader opens the Tracker
+  const one = (first, cls, d) => ({ team_id: TEAM, person_id: me.id, key: `robot ${who.id} ${first}`, first, last1: 'R', carrier: 'Americo', st: 'TX', ap: 900, cls, cls_on: day(d), open_on: day(d), moved_at: ago(d) })
+  good(await db.from('save_policies').insert([one('Lou', 'missed', 1), one('Mia', 'lapsed', 9)]), 'policies that need saving')
+}
+// A VA with work: four clients handed to them (a call to make, one coming up, one nobody answered, one done), two client requests, two weeks of
+// shifts, a message and a payout. A test account would see sample pages, so it's marked as a real one here.
+async function work(ctx, va) {
+  const { run, db } = ctx, owner = await ctx.person('full'), soon = h => new Date(Date.now() + h * 36e5).toISOString()
+  good(await db.from('profiles').update({ is_test: false }).eq('id', va.id), 'VA')
+  const hand = { fulfillment_assigned: true, assigned_fulfillment_id: va.id, replaced_old_policy: true, fulfillment_stage: 'Pending', is_sample: false }, client = (first, more) => addClient(run, owner, { first, ...hand, ...more })
+  const [kit] = await Promise.all([client('Kit', { scheduled_call_at: soon(2) }), client('Liv', { scheduled_call_at: soon(26) }), client('Max', { scheduled_call_at: soon(-20), last_call_outcome: 'no_answer', last_call_at: soon(-19), call_attempts: 1 }),
+    client('Noa', { scheduled_call_at: soon(-48), fulfillment_stage: 'Complete', fulfillment_completed_at: soon(-47), cancellation_confirmation: 'ROBOT1' })])
+  const monday = -((new Date().getUTCDay() + 6) % 7)
+  await Promise.all([
+    db.from('servicing_tasks').insert([{ agent_id: owner.id, policy_id: kit, kind: 'payment_change', status: 'requested', requested_by: 'agent', due_at: soon(5), note: 'Robot test' }, { agent_id: owner.id, policy_id: kit, kind: 'review_call', status: 'scheduled', requested_by: 'system', due_at: soon(30) }]),
+    db.from('va_shifts').insert(Array.from({ length: 14 }, (_, i) => i).filter(i => i % 7 < 5).map(i => ({ va_id: va.id, shift_date: day(-(monday + i)), starts: '08:00', ends: '18:00', tz: 'America/Chicago' }))),
+    db.from('policy_messages').insert({ policy_id: kit, sender_id: owner.id, sender_name: owner.name, sender_role: 'agent', body: 'Robot test: can you call them after 3?' }),
+    db.from('fulfillment_payouts').insert({ rep_id: va.id, period_start: day(-(monday - 7)), period_end: day(-(monday - 1)), hours: 40, amount_cents: 24000, status: 'approved', cancels: 1 }),
+  ]).then(all => all.forEach((r, i) => good(r, `VA work ${i + 1}`)))
+  return Object.assign(va, { client: kit })
+}
+// What the admin opens: Felix and Val, the copy's own made-up people, one lead and one client of Felix's, and a bug report a robot sent.
+async function desk(ctx, admin) {
+  const { db } = ctx, agent = 'c0c0c0c0-0000-4000-8000-000000000011', first = async (table, col) => good(await db.from(table).select('id').eq(col, agent).order('id').limit(1).single(), `one of ${table}`).id, who = await ctx.person('full')
+  const bug = good(await db.from('bug_reports').insert({ reporter_id: who.id, description: 'Robot test: the page is blue', page_url: `${HOME}/agent` }).select('id').single(), 'bug report').id
+  return Object.assign(admin, { agent, va: 'c0c0c0c0-0000-4000-8000-000000000002', lead: await first('leads', 'assigned_rep_id'), client: await first('policies', 'agent_id'), bug })
+}
+
+const ORDER = ['recruit', 'va', 'admin', 'full', 'empty', 'leader'], HOMES = ['/agent', '/recruit', '/fulfillment', '/admin']
+const PAGES = { recruit: [() => RECRUIT, () => RECRUIT], va: [VA_DESK, VA_PHONE], admin: [BOSS_DESK, BOSS_PHONE], full: [DESK, PHONE], empty: [DESK, PHONE], leader: [DESK, PHONE] }
+const SETUP = { va: work, admin: desk, full: saving }
+export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], themes = ['light', 'dark'], pages } = {}) {
+  const notes = { left: new Set() }, began = Date.now(), ready = {}; let nPages = 0, nPop = 0, seenAny = false, team, helloed = false
+  const wanted = list => !pages ? list : list.filter(([at]) => pages.some(p => p.includes('?') ? at === p : at.split('?')[0] === p || (!HOMES.includes(p) && at.startsWith(`${p}/`))))
+  const person = kind => ready[kind] ??= (async () => { const who = await ctx.person(kind); await SETUP[kind]?.(ctx, who); return who })().catch(e => { delete ready[kind]; throw e })
+  const listFor = async (kind, size, who) => {
+    const own = PAGES[kind][size === 'phone' ? 1 : 0](who)
+    if (kind !== 'leader') return wanted(own).map(p => [p, true])
+    // a leader's own pages are the agent's, already pressed all over by the two agents: here they are only opened
+    team ??= Promise.all([people(ctx), person('full')]).then(([p]) => p, e => { team = null; throw e })
+    return [...wanted(TEAMS(await team)).map(p => [p, true]), ...wanted(own.filter(([at]) => !at.startsWith('/agent/team'))).map(p => [p, false])]
+  }
+  const window_ = async (kind, size) => {
+    const who = await person(kind), list = await listFor(kind, size, who), t = Date.now()
+    if (!list.length) return
+    seenAny = true
+    const best = size === 'phone' ? 'dark' : 'light', main = themes.includes(best) ? best : themes[0]
+    let w; const before = ctx.problems.length
+    const start = async () => {
+      const page = await ctx.open(who, { path: null, wide: size === 'phone' ? 390 : 1280, theme: main, pref: 'system' }); await page.addInitScript(inside, RULES)
+      w = new Window(ctx, page, notes, w); w.both = themes.length > 1 && !ctx.quick
+    }
+    const each = async (x, popups) => {
+      try { await w.visit(x, popups) } catch (e) {
+        if (e.frozen) { await w.fail({ kind: 'frozen', saw: 'the page froze: for a whole minute nothing on it answered' }, w.doing, place(x[0])); await w.page.leave(); return start() }
+        if (w.page.isClosed() || e.slow) throw e
+        w.miss(place(x[0].split('?')[0]), `${x[1]}: the robot tripped (${scrub(e.message).slice(0, 160)})`); await w.theme(main); await w.go(x[0], true)
+      }
+    }
+    await start()
+    try {
+      if (kind === 'recruit' && !pages) {   // the hello they see the first time, then as someone who has tapped "Let's start"
+        await each(['/recruit/today', 'their portal for the first time'], false)
+        if (!helloed) { helloed = true; good(await ctx.db.from('team_path').update({ hello_at: new Date().toISOString() }).eq('person_id', who.person), 'hello') }
+        await w.go('/recruit/today', true)
+      }
+      for (const [x, popups] of list) await each(x, popups)
+      // a page in the menu that isn't on the list above is walked too, so a new one is never missed
+      if (!pages) for (const at of await w.in('menu')) if (!list.some(([[a]]) => at.split('?')[0] === a.split('?')[0] || (!HOMES.includes(a) && at.startsWith(`${a.split('?')[0]}/`)))) { w.note('new in the menu', at); await each([at, at], true) }
+      const n = ctx.problems.length - before
+      ctx.log(`${n ? 'BAD ' : 'ok  '} ${kind}, ${size}: ${w.pages} pages, ${w.popups} buttons, ${w.both ? 'light and dark' : main} (${Math.round((Date.now() - t) / 1000)} s)`)
+    } finally { nPages += w.pages; nPop += w.popups; await w.page.leave() }
+  }
+  // One kind of person that can't be walked, because making it failed or the copy stayed slow, doesn't stop the others.
+  let whole = true
+  for (const kind of ORDER.filter(k => kinds.includes(k))) for (const size of sizes) {
+    await ctx.breather()
+    if (ctx.over()) return { pages: nPages, popups: nPop, whole: false }
+    try { await window_(kind, size) } catch (e) { if (ctx.over()) continue; whole = false; ctx.skip(`the rest of ${kind} on a ${size}`); ctx.log(`SKIP ${kind}, ${size}: ${e.slow ? SLOW : scrub(e.stack || e.message).slice(0, 400)}`) }
+  }
+
+  const said = Object.entries(notes).filter(([k]) => k !== 'left').flatMap(([k, v]) => [...v].map(x => `${k}: ${x}`))
+  for (const x of said.filter(x => /^(NOT CHECKED|new in the menu|slow the first|wrong theme|more than)/.test(x))) ctx.log(`  note, ${x}`)
+  mkdirSync(RUNS, { recursive: true }); writeFileSync(join(RUNS, 'not-pressed.txt'), [...notes.left].sort().join('\n')); writeFileSync(join(RUNS, 'notes.txt'), said.join('\n'))
+  ctx.log(`Walk: ${nPages} pages, ${nPop} buttons, ${Math.round((Date.now() - began) / 1000)} s. ${notes.left.size} kinds of button left alone (.robot/not-pressed.txt), ${said.length} notes (.robot/notes.txt).${ctx.quick ? ' Quick: the second theme was not looked at.' : ''}`)
+  if (!seenAny && whole) throw new Error(`No page called ${pages?.join(', ')} for ${kinds.join(', ')}`)
+  return { pages: nPages, popups: nPop, whole }
+}

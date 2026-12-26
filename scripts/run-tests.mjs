@@ -8,7 +8,7 @@ const wording = spawnSync(process.execPath, ['scripts/check-wording.mjs'], { std
 if (wording.status !== 0) process.exit(wording.status ?? 1)
 
 const filters = process.argv.slice(2)
-const files = globSync(['src/**/*.test.js', 'scripts/copy/*.test.mjs'])   // P1259: the guard that keeps heavy work off live is checked every time
+const files = globSync(['src/**/*.test.js', 'scripts/copy/*.test.mjs', 'scripts/robot/*.test.mjs'])   // P1259: the guard that keeps heavy work off live is checked every time
   .map(f => f.replaceAll('\\', '/'))
   .filter(f => !filters.length || filters.some(q => f.includes(q)))
   .sort()
