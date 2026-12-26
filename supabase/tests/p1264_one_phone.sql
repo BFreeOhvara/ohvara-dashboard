@@ -136,7 +136,13 @@ select is(pg_temp.pair('Ann Smith', '+12145550100', null, 'Bob Smith', '+1214555
 select is(pg_temp.pair('Ann Smith', '+12145550100', 'us@example.com', 'Bob Smith', '+12145550100', 'us@example.com'), 'Ann Smith[] Bob Smith[]', 'c a couple with one phone and one email');
 select is(pg_temp.pair('John Smith', '+12145550100', null, 'John Smith Jr', '+12145550100', null), 'John Smith[] John Smith Jr[]', 'c a father and a son');
 select is(pg_temp.pair('John Smith', '+12145550100', 'john@example.com', 'John Smith', '+12145550100', 'johnny@example.com'), 'John Smith[] John Smith[]', 'c even with one name, when the emails differ');
-select is(pg_temp.pair('Ben Ortiz', '+12145550100', 'ben@example.com', 'Benny Ortiz', '+12145550100', null), 'Ben Ortiz(+Benny Ortiz)[]', 'c Ben and Benny is one person, as before');
+select is(pg_temp.pair('Chris Bell', '+12145550100', null, 'Christian Bell', '+12145550100', null), 'Chris Bell[] Christian Bell[]', 'c brothers whose first names start the same: asked, never joined by the phone alone');
+select is(pg_temp.pair('Ben Ortiz', '+12145550100', 'ben@example.com', 'Benny Ortiz', '+12145550199', 'BEN@example.com'), 'Ben Ortiz(+Benny Ortiz)[]', 'c Ben and Benny with one email is one person, as before');
+-- two names on one phone, both ways round: may they be one person by themselves?
+create function pg_temp.says(a text, b text) returns text language sql as $$ select (select string_agg(distinct public.team_people_match(public.team_people_as(pg_temp.t(), x, '+12145550100'), public.team_people_as(pg_temp.t(), y, '(214) 555-0100')), '/') from (values (a, b), (b, a)) v(x, y)) $$;
+select is((select string_agg(a || ' + ' || b || ' = ' || pg_temp.says(a, b), ', ') from (values ('Jose Luis Cruz', 'Jose Miguel Cruz'), ('Mary Ann Jones', 'Mary Beth Jones'), ('Muhammad Ali Khan', 'Muhammad Bilal Khan'), ('Jose L. Cruz', 'Jose M. Cruz'), ('John Smith', 'John Smith Junior'), ('John Smith', 'John Smith 3rd'), ('John Smith II', 'John Smith III'),
+    ('John (Jr) Smith', 'John Smith'), ('Mr. Bill Jones', 'Mrs. Ann Jones'), ('Mr Jones', 'Mrs Jones'), ('Иван Петров', 'Иван Сидоров'), ('Иван Петров', 'Мария Иванова'), ('王伟', '李娜'), ('Dan Ortiz', 'Daniela Ortiz'), ('Jo Smith', 'John Smith'), ('Tom Smith (wife Sue)', 'Tom Jones'), ('😀', '😎'), ('Van Tran', 'Van Trang')) v(a, b) where pg_temp.says(a, b) like '%sure%'), null, 'c relatives and roommates on one phone stay two people');
+select is((select string_agg(a || ' + ' || b || ' = ' || pg_temp.says(a, b), ', ') from (values ('Maria Garcia', 'Maria Garcia Lopez'), ('Tina M', 'Tina Marsh'), ('Sam O''Neil', 'sam ONEAL'), ('José  Núñez', 'jose nunez'), ('John Smith Jr', 'John Smith, Jr.'), ('John (Jr) Smith', 'John Smith Junior'), ('Mr. Bill Jones', 'Bill Jones'), ('Ann Smith (Dallas)', 'Ann Smith'), ('Иван Петров', 'иван ПЕТРОВ'), ('王伟', '王伟'), ('😀', '😀'), ('Jean-Luc Roy', 'Jean-luc Roy')) v(a, b) where pg_temp.says(a, b) <> 'sure'), null, 'c the same person typed another way is one person');
 select is(pg_temp.pair('Jordan Lopez', '+12145550100', null, 'Jordan', '+12145550100', null), 'Jordan Lopez(+Jordan)[]', 'c a first name alone is him, when nobody else on that phone could be');
 select is(pg_temp.pair('Ana Rodriguez', '+12145550100', null, 'Ana Rodrigues', '+12145550100', null), 'Ana Rodriguez(+Ana Rodrigues)[]', 'c a letter off is still her');
 select is(pg_temp.pair('Ann Smith', null, 'ann@example.com', 'Ann Jones', null, 'ANN@example.com'), 'Ann Smith(+Ann Jones)[]', 'c the same email and first name: one person, whatever the last name');
@@ -154,6 +160,16 @@ select is(pg_temp.list(), 'Ann Jones(+Ann Smith)[]', 'c and Ann Jones, also Ann 
 -- a third row between two people never pulls them together
 select pg_temp.clear(); select pg_temp.add('01', 'Chris Bell', '+12145550100'), pg_temp.add('02', 'Chris Bell', '+12145550100', 'c2@example.com'), pg_temp.add('03', 'Chris Bell', '+12145550100', 'c3@example.com'); select pg_temp.sync(); select pg_temp.sync();
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 2, 'c two emails on one phone and name stay two, even with a row between them that fits both');
+-- a name somebody is also known by never pulls in a third person, whoever came first
+select pg_temp.clear(); select pg_temp.add('01', 'Robert Smith', '+12145550100'), pg_temp.add('02', 'Bob Jones', '+12145550100'); update public.team_people set aliases = '{Bob}' where id = pg_temp.p('01'); select pg_temp.sync();
+select is(pg_temp.list(), 'Bob Jones[] Robert Smith(+Bob)[]', 'c Robert Smith, also Bob, isn''t his roommate Bob Jones');
+select pg_temp.clear(); select pg_temp.add('01', 'Robert Smith', '+12145550100'); update public.team_people set aliases = '{Bob}' where id = pg_temp.p('01'); select pg_temp.applied('Bob', 'Jones', 'bobjones@example.com', '+12145550100'); select pg_temp.agent('c2', 'Bob Reed', '+12145550100'); select pg_temp.sync(); select pg_temp.sync();
+select is(pg_temp.list(), 'Bob Jones[p] Bob Reed[a] Robert Smith(+Bob)[]', 'c nor when he applies, or has an account');
+select is((select string_agg(distinct pg_temp.pair(a, '+12145550100', null, b, '+12145550100', null), ' | ') from (values ('Christina Bell', 'Christopher Bell'), ('Christopher Bell', 'Christina Bell')) v(a, b)), 'Christina Bell[] Christopher Bell[]', 'c Christina and Christopher, either one first');
+select pg_temp.clear(); select pg_temp.add('01', 'Christina Bell', '+12145550100'), pg_temp.add('02', 'Christopher Bell', '+12145550100'); update public.team_people set aliases = '{Chris Bell}' where id = pg_temp.p('01'); select pg_temp.sync();
+select is(pg_temp.list(), 'Christina Bell(+Chris Bell)[] Christopher Bell[]', 'c Christina, also Chris Bell, isn''t her brother');
+select pg_temp.clear(); insert into public.team_people (team_id, name, phone, step) select pg_temp.t(), 'Sam Unit' || chr(96 + n), '+12145550100', 'studying' from generate_series(1, 14) n; insert into public.team_people (team_id, name, phone, step) values (pg_temp.t(), 'Sam Unita', '+12145550100', 'studying'); select pg_temp.sync();
+select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 15, 'c the office''s phone, on fifteen people, says nothing about who''s who');
 
 -- ── d. portals ──
 select pg_temp.clear(); select pg_temp.add('01', 'Jordan Lopez', '+12145550100'), pg_temp.add('02', 'Jordan Lopez', '+12145550100'); select pg_temp.portal('01', 'j1@example.com'), pg_temp.portal('02', 'j2@example.com');
@@ -182,17 +198,28 @@ select pg_temp.clear(); select pg_temp.applied('Marcus', 'Dunn', 'm1@example.com
 select is(pg_temp.list() || (select a.stage from public.team_people p join public.team_applications a on a.id = p.application_id where p.team_id = pg_temp.t()), 'Marcus Dunn[p]studying', 'e applied again: the same row follows the new application');
 select pg_temp.clear(); select pg_temp.applied('Ann', 'Dunn', 'ann@example.com', '+12145550100'); select pg_temp.sync(); update public.team_applications set stage = 'not_fit', status = 'declined' where team_id = pg_temp.t(); select pg_temp.applied('Marcus', 'Dunn', 'm1@example.com', '+12145550100'); select pg_temp.sync();
 select is(pg_temp.list(), 'Ann Dunn[p] Marcus Dunn[p]', 'e and someone else''s closed row isn''t taken over');
+select pg_temp.clear(); select pg_temp.add('01', 'Chris Bell', '+12145550100', 'chris@example.com'); update public.team_people set out = 'left', out_at = now() - interval '30 days' where id = pg_temp.p('01'); select pg_temp.applied('Chris', 'Stone', 'stone@example.com', '+12145550100'); select pg_temp.sync();
+select is((select string_agg(name || coalesce(' ' || out, ''), ', ' order by name) from public.team_people where team_id = pg_temp.t()), 'Chris Bell left, Chris Stone', 'e somebody who left, and another Chris who applies with that phone');
+select pg_temp.applied('Chris', 'Bell', 'chris@example.com', '+12145550100'); select pg_temp.sync();
+select is((select string_agg(name || coalesce(' ' || out, ''), ', ' order by name) from public.team_people where team_id = pg_temp.t()), 'Chris Bell, Chris Stone', 'e when he applies again himself, he''s back on the list');
 
 -- ── f. an account on the team ──
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'); select pg_temp.agent('c1', 'Bob Smith', '+12145550100'); select pg_temp.sync(); select pg_temp.sync();
 select is(pg_temp.list(), 'Ann Smith[] Bob Smith[a]', 'f his wife is on the list with the same phone: he gets his own row');
-select pg_temp.clear(); select pg_temp.add('01', 'Rob Smith', '+12145550100'); select pg_temp.agent('c1', 'Robert Smith', '(214) 555-0100'); select pg_temp.sync();
+select pg_temp.clear(); select pg_temp.add('01', 'Rob Smith', '+12145550100', 'rob@example.com'); select pg_temp.agent('c1', 'Robert Smith', '(214) 555-0100', 'rob@example.com'); select pg_temp.sync();
 select is(pg_temp.list(), 'Rob Smith[a]', 'f the same person: his account goes on his row');
+select pg_temp.clear(); select pg_temp.add('01', 'Rob Smith', '+12145550100'); select pg_temp.agent('c1', 'Robert Smith', '(214) 555-0100'); select pg_temp.sync();
+select is(pg_temp.list(), 'Rob Smith[] Robert Smith[a]', 'f only the phone, and a first name that starts the same: asked');
+select pg_temp.clear(); select pg_temp.add('01', 'Jane Doe', '+12145550151', 'jane@example.com'); select pg_temp.portal('01', 'jane@example.com'); update public.team_people set out = 'left', out_at = now() - interval '9 days' where id = pg_temp.p('01'); select pg_temp.agent('c1', 'Jane Doe', '+12145550151', 'jane@example.com'); select pg_temp.sync();
+select is(pg_temp.list() || (select coalesce(out, ' and back') from public.team_people where id = pg_temp.p('01')), 'Jane Doe[a*] and back', 'f a portal nobody opened yet doesn''t keep her account off her row, and joining the team brings her back');
 select pg_temp.clear(); select pg_temp.add('01', 'Robert Smith'); select pg_temp.agent('c1', 'Robert Smith', '+12145550100'); select pg_temp.sync();
 select is(pg_temp.list(), 'Robert Smith[a]', 'f the very same full name still joins on its own');
 select pg_temp.clear(); select pg_temp.add('01', '🔥'); select pg_temp.agent('c1', 'Иван Петров'); select pg_temp.sync();
 
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t() and name <> 'Olive Keeperson'), 2, 'f an emoji and a name in another alphabet aren''t the same name');
+select is((select string_agg(coalesce(team_names_say(x, y), '-'), ' ' order by i) from (values (1, 'Иван', 'Иван Петров'), (2, 'Иван Петров', 'Иван  петров'), (3, 'Иван Петров', 'Иван Сидоров'), (4, 'Иван', 'Олег Петров'), (5, 'Иван', 'Ivan'), (6, '🔥', 'Ann'), (7, 'Иван Lopezza', 'Иван'), (8, 'A', 'A Smith')) v(i, x, y)), 'first full two - - - first -', 'f a first name without Latin letters is the same when it''s typed the same');
+select pg_temp.clear(); select pg_temp.add('01', 'Иван', '+12145550101', 'ivan@example.com'); select pg_temp.add('02', 'Олег', '+12145550100', 'ivan@example.com'); select pg_temp.agent('c1', 'Иван Петров', '+12145550100', 'ivan@example.com'); select pg_temp.sync();
+select is(pg_temp.list(), 'Иван[a] Олег[]', 'f same email and first name in another alphabet: his row. Same phone and email but another first name: not his');
 
 -- ── g. WhatsApp numbers ──
 select pg_temp.clear(); select pg_temp.wa('+12145550100', 'King B'); select pg_temp.sync(); select pg_temp.agent('c1', 'Bob Smith', '+12145550100'); select pg_temp.sync();
@@ -212,13 +239,17 @@ select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'); s
 select is(pg_temp.list(), 'Ann Smith[] Bob Smith[w]', 'g a number somebody named Bob, on Ann''s phone: two people');
 select pg_temp.clear(); select pg_temp.wa('+12145550100', 'x', 'Isaiah Stone'); select pg_temp.sync(); select pg_temp.agent('c1', 'Ben Ortiz', '+12145550100'); select pg_temp.sync(); select pg_temp.sync();
 select is(pg_temp.list(), 'Ben Ortiz[a] Isaiah Stone[w]', 'g a number a leader named Isaiah, on Ben''s phone: two people, until somebody says so');
-update public.team_wa_senders set real_name = 'Benny Ortiz' where team_id = pg_temp.t(); select pg_temp.sync(); select is(pg_temp.list(), 'Ben Ortiz(+Isaiah Stone)[aw]', 'g and once it has his name, it''s him');
+update public.team_wa_senders set real_name = 'Ben Ortiz' where team_id = pg_temp.t(); select pg_temp.sync(); select is(pg_temp.list(), 'Ben Ortiz(+Isaiah Stone)[aw]', 'g and once it has his name, it''s him');
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'); select pg_temp.wa('+12145550100', 'x'); select pg_temp.sync(); select pg_temp.agent('c1', 'Quinn Leader', '+12145550100'); update public.agent_team_members set role = 'leader' where agent_id = pg_temp.u('c1'); select pg_temp.sync();
 select is(pg_temp.list(), 'Ann Smith[]', 'g a leader with her phone doesn''t take over her row');
 select pg_temp.clear(); select pg_temp.wa('+12145550166', 'Bobby'); select pg_temp.sync(); select pg_temp.agent('c1', 'Zed Smith', '+12145550155'); select pg_temp.sync(); update public.team_wa_senders set agent_id = pg_temp.u('c1'), linked_by = pg_temp.u('a1') where team_id = pg_temp.t(); select pg_temp.sync();
 select is(pg_temp.list(), 'Zed Smith(+Bobby)[aw]', 'g a leader says a number is somebody''s account: one row, whatever WhatsApp calls them');
 select pg_temp.clear(); select pg_temp.add('01', 'Ann Smith', '+12145550100'), pg_temp.add('02', 'Bob Smith', '+12145550100'); update public.team_people set not_same = array[pg_temp.p('02')] where id = pg_temp.p('01'); select pg_temp.wa('+12145550100', 'x'); select pg_temp.sync();
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 3, 'g a number two people share is asked about, not given to one of them');
+-- a leader names a number that somebody else's row had: that one keeps their name and everything else
+select pg_temp.clear(); select pg_temp.add('01', 'Ann Lopez', '+12145550100'); select pg_temp.portal('01', 'ann@example.com'); select pg_temp.wa('+12145550100', 'Bobby'); select pg_temp.sync(); select is(pg_temp.list(), 'Ann Lopez[w*]', 'g a nickname on her phone is hers');
+update public.team_wa_senders set real_name = 'Bob Smith' where team_id = pg_temp.t(); select pg_temp.sync(); select pg_temp.sync(); select is(pg_temp.list(), 'Ann Lopez[*] Bob Smith[w]', 'g until a leader says it''s Bob: she keeps her name and her portal, he gets a row');
+select pg_temp.clear(); select pg_temp.add('01', 'Robert Smith', '+12145550100'); select pg_temp.wa('+12145550100', 'x', 'Rob Smith'); select pg_temp.sync(); select pg_temp.sync(); select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 2, 'g a number named Rob Smith, on Robert Smith''s phone: asked');
 
 -- ── h. Add by hand ──
 select pg_temp.clear(); select pg_temp.add('01', 'Marcus Dunn', '+12145550100'); select pg_temp.be('a1');
@@ -228,6 +259,28 @@ select pg_temp.owner(); select pg_temp.sync(); select is(pg_temp.list(), 'Marcus
 update public.team_people set out = 'left', out_at = now() where name = 'Marcus Dunn'; select pg_temp.be('a1');
 select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Andre Dunn', '+12145550100', 'studying')), 'ok', 'h a brother of somebody who left'); select pg_temp.owner();
 select is((select string_agg(name || coalesce(' ' || out, ''), ', ' order by name) from public.team_people where team_id = pg_temp.t()), 'Andre Dunn, Marcus Dunn left, Tasha Dunn', 'h is added himself: the one who left doesn''t come back in his place');
+select pg_temp.clear(); select pg_temp.be('a1');
+select is(pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Иван Петров', '+12145550171', 'studying')) || pg_temp.try(format('select public.team_tracker_add(%L, %L, %L)', 'Мария Иванова', '+12145550172', 'studying')), 'okok', 'h two names in another alphabet are two names'); select pg_temp.owner();
+-- Athena adds back the right one of two who shared a phone and left, and her Undo puts that one back
+select pg_temp.clear(); select pg_temp.add('01', 'Ann Lopez', '+12145550100', null, 'selling'), pg_temp.add('02', 'Bob Reed', '+12145550100', null, 'exam'); update public.team_people set out = 'left', out_at = now() - interval '9 days', course_pct = case name when 'Ann Lopez' then 33 else 77 end where team_id = pg_temp.t();
+create temp table msg as with x as (insert into public.team_ai_messages (team_id, leader_id, role, text) values (pg_temp.t(), pg_temp.u('a1'), 'you', 'Bob is back') returning id) select id from x; grant select on msg to public;
+create function pg_temp.both() returns text language sql security definer as $$ select string_agg(concat_ws(' ', name, step, course_pct, out), ', ' order by name) from public.team_people where team_id = pg_temp.t() $$;
+select pg_temp.be('a1'); create temp table added as select public.team_ai_add((select id from msg), 'Bob Reed', '214-555-0100', 'studying') v; select is(pg_temp.both(), 'Ann Lopez selling 33 left, Bob Reed studying 77', 'h Athena adds Bob back: Ann stays gone');
+select public.team_ai_undo((select (v ->> 'id')::uuid from added)); select is(pg_temp.both(), 'Ann Lopez selling 33 left, Bob Reed exam 77 left', 'h Undo puts Bob back as he was, not as Ann was'); select pg_temp.owner();
+-- a leader's sign-up link
+insert into public.leader_links (slug, leader_id, team_id) values ('p1264', pg_temp.u('a1'), pg_temp.t());
+create function pg_temp.sign(f text, l text, em text, ph text) returns text language sql security definer as $$ select public.leader_link_apply('p1264', f, l, em, ph, 'TX', false, 'new') ->> 'ok' $$;
+create function pg_temp.told(who text) returns text language sql security definer as $$ select string_agg(title || ': ' || detail, ' | ') from public.notifications where profile_id = pg_temp.u('a1') and type = 'team_application' and title like who || ' %' $$;
+select pg_temp.clear(); select pg_temp.sign('Dre', 'Cole', 'dre@example.com', '+12145550100'); select pg_temp.sign('Kia', 'Cole', 'kia@example.com', '+12145550100'); select pg_temp.sync();
+select is(pg_temp.list(), 'Dre Cole[p] Kia Cole[p]', 'h his wife signs up with the same phone: her own row and application');
+select is(pg_temp.told('Kia Cole'), 'Kia Cole signed up with your link: TX, getting licensed. Now at Studying.', 'h and the leader hears about her, not that she''s Dre');
+select pg_temp.sign('Kia', 'Cole-Banks', 'kia.new@example.com', '+12145550100'); select pg_temp.sync();
+select is(pg_temp.list() || (select count(*) from public.team_applications where team_id = pg_temp.t()), 'Dre Cole[p] Kia Cole[p]2', 'h she signs up again, with another email: still one application');
+select ok(exists (select 1 from public.team_application_log g join public.team_applications a on a.id = g.application_id where a.email = 'kia@example.com' and g.note like '%Typed the name Kia Cole-Banks. Typed the email kia.new@example.com%'), 'h and what she typed is written down');
+select pg_temp.clear(); select pg_temp.add('01', 'Ann Lopez', '+12145550100', 'us@example.com'); select pg_temp.sign('Bob', 'Lopez', 'us@example.com', '+12145550100'); select pg_temp.sync();
+select is(pg_temp.list(), 'Ann Lopez[] Bob Lopez[p]', 'h a couple with one email too: he gets his own row');
+select pg_temp.clear(); select pg_temp.add('01', 'Иван Петров'); select pg_temp.sign('Мария', 'Иванова', 'maria@example.com', '+12145550172'); select is(pg_temp.list(), 'Иван Петров[] Мария Иванова[p]', 'h and a name in another alphabet isn''t the only other one');
+select pg_temp.clear(); select pg_temp.wa('+12145550100', 'King B'); select pg_temp.sync(); select pg_temp.sign('Brandon', 'King', 'bk@example.com', '+12145550100'); select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 1, 'h a number nobody named goes with the one who signs up with it');
 
 -- ── i. "Same person": a leader joins two portals ────────────────────────────────────────────────────────────────────
 select pg_temp.clear(); select pg_temp.add('01', 'Jordan Lopez', '+12145550100', 'old@example.com'), pg_temp.add('02', 'Jordan L', '+12145550133', 'new@example.com');
@@ -248,15 +301,17 @@ select is(pg_temp.list(), 'Jordan Lopez(+Jordan L)[*]', 'i one row, one portal')
 create temp view w as select * from public.team_path where person_id = pg_temp.p('01');
 select is((select email || user_id from w), 'new@example.com' || pg_temp.u('f2'), 'i the one used last stays, with its own sign-in');
 select is((select info from w), '{"first":"Jordan","last":"Lopez","street":"99 Elm St","city":"Dallas","zip":"75001","npn":"20017788"}'::jsonb, 'i the answers of both: the last one''s first, the other fills the blanks');
-select is((select was -> 0 -> 'info' ->> 'street' || (was -> 0 ->> 'email') || (was -> 0 ->> 'user_id') from w), '12 Oak St' || 'old@example.com' || pg_temp.u('f1'), 'i and the other set is kept whole');
-select is((select concat_ws('/', (select string_agg(k, ',' order by k) from jsonb_object_keys(done) k), jsonb_array_length(course -> 'list'), array_to_string(days, ','), before ->> 'had', agreed_words, (select string_agg(k, ',' order by k) from jsonb_object_keys(mails) k)) from w), 'aml,eo,info/3/2026-12-01,2026-12-02,2026-12-20/true/I agree/day3,page', 'i what both ticked, the further chapter, every day, and which reminders they had');
+create function pg_temp.own(k text) returns jsonb language sql as $$ select e from public.team_path t, jsonb_array_elements(t.was) e where t.person_id = pg_temp.p('01') and e ->> 'user_id' = pg_temp.u(k)::text $$;
+select is(pg_temp.own('f1') -> 'own' -> 'info' ->> 'street' || (pg_temp.own('f1') ->> 'email') || jsonb_array_length(pg_temp.own('f1') -> 'own' -> 'files'), '12 Oak Stold@example.com1', 'i and the other set is kept whole');
+select is(pg_temp.own('f2') -> 'own' -> 'info' ->> 'street' || (pg_temp.own('f2') ->> 'here') || (pg_temp.own('f2') -> 'own' -> 'course' ->> 'at') || (select jsonb_array_length(was) from w), '99 Elm Sttrue2026-12-20T00:00:00Z2', 'i and so is the set of the one that stays, with the course the other''s took the place of');
+select is((select concat_ws('/', (select string_agg(k, ',' order by k) from jsonb_object_keys(done) k), jsonb_array_length(course -> 'list'), array_to_string(days, ','), before ->> 'had', agreed_words, (select string_agg(k, ',' order by k) from jsonb_object_keys(mails) k)) from w), 'aml,eo/3/2026-12-01,2026-12-02,2026-12-20/true/day3,page', 'i what both ticked, the further chapter, every day, and which reminders they had. One hadn''t shared their info: not shared until they say yes again');
 select is((select count(*)::int from public.team_path_files where person_id = pg_temp.p('01')) + (select count(*)::int from public.recruit_checkins where person_id = pg_temp.p('01')), 4, 'i both files and both check-ins');
-select is((select string_agg(text, ' | ' order by id) from public.team_people_log where person_id = pg_temp.p('01') and kind = 'note'), 'Two rows became one. The other had phone +12145550133, email new@example.com. The other portal was under old@example.com and had street 12 Oak St. | Same person as Jordan L. Their two portals are one now', 'i History says what was different, and who joined them');
+select is((select string_agg(text, ' | ' order by id) from public.team_people_log where person_id = pg_temp.p('01') and kind = 'note'), 'Two rows became one. The other had phone +12145550133, email new@example.com. The other portal was under old@example.com and had street 12 Oak St. One of them hadn’t shared their info yet, so it’s covered until they say yes again. | Same person as Jordan L. Their two portals are one now', 'i History says what was different, and who joined them');
 -- the old links
 select pg_temp.bot();
 select is(public.recruit_link_look(repeat('b', 64)) ->> 'state', 'good', 'i a link from the other portal''s email still works');
-select is(public.recruit_link_look(repeat('1', 64)) ->> 'state', 'old', 'i its very first one says it has run out, and offers a new one');
-select is(public.recruit_link_again(repeat('1', 64)) ->> 'email', 'new@example.com', 'i which really comes');
+select is(public.recruit_link_look(repeat('1', 64)), '{"state":"moved","leader":"Olive"}', 'i its very first one, used long ago, says there''s one portal now and who to ask');
+select is(public.recruit_link_again(repeat('1', 64)) ->> 'email', 'new@example.com', 'i a new link only ever goes to the email that stays');
 select is(public.recruit_link_use(repeat('b', 64)) ->> 'user_id', pg_temp.u('f2')::text, 'i and opens the portal that stayed');
 -- the other sign-in
 select pg_temp.be('f1', 'recruit');
@@ -292,7 +347,7 @@ create function pg_temp.unopened(em text) returns text language plpgsql as $$ be
   insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('5', 64)), pg_temp.p('01'), 'email'), (public.recruit_hash(repeat('8', 64)), pg_temp.p('02'), 'email'), (public.recruit_hash(repeat('9', 64)), pg_temp.p('02'), 'copy');
   perform pg_temp.be('a1'); perform pg_temp.same('02', '01'); perform pg_temp.owner();
   return (select string_agg(public.recruit_link_look(repeat(n, 64)) ->> 'state', ' ' order by o) from unnest(array['5', '6', '8', '7', '9']) with ordinality x(n, o)); end $$;
-select is(pg_temp.unopened('kia@example.com'), 'good good old old good', 'i never opened: its emailed links have run out, a copied one works, and so do those of the portal that stays');
+select is(pg_temp.unopened('kia@example.com'), 'good good moved moved good', 'i never opened: its emailed links say there''s one portal now, a copied one works, and so do those of the portal that stays');
 select is(public.recruit_link_again(repeat('8', 64)) ->> 'email', 'kai@example.com', 'i and a new one only ever goes to the email that stays');
 select is(pg_temp.unopened('kai@example.com'), 'good good good good good', 'i the same email on both: every link works');
 
@@ -304,7 +359,7 @@ select pg_temp.portal('01', 'kai@example.com', 'c5'), pg_temp.portal('02', 'kai2
 insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('d', 64)), pg_temp.p('02'), 'mail');
 select pg_temp.be('a1'); select is(pg_temp.same('02', '01'), 'ok', 'i an agent who started as a recruit, and a second portal of theirs'); select pg_temp.owner();
 select is((select user_id from w), pg_temp.u('c5'), 'i the account''s own portal stays, whichever was used last');
-select is(public.recruit_link_look(repeat('d', 64)) ->> 'state', 'old', 'i the other''s link never opens an agent''s account'); select is(public.recruit_link_again(repeat('d', 64)) ->> 'email', 'kai@example.com', 'i but offers a new one, which goes to the account''s own email');
+select is(public.recruit_link_look(repeat('d', 64)), '{"state":"moved","leader":"Olive"}', 'i the other''s link never opens an agent''s account: it says there''s one portal now');
 update auth.users set encrypted_password = 'picked' where id = pg_temp.u('c5'); select is(public.recruit_link_look(repeat('d', 64)) ->> 'state', 'signin', 'i or says to sign in, once they have a password');
 -- a recruit''s portal joined to an agent who has none
 select pg_temp.clear(); select pg_temp.agent('c6', 'Lia Park', '+12145550100', 'lia@example.com'); select pg_temp.sync(); select pg_temp.add('02', 'Lia P', '+12145550144'); select pg_temp.recruit('f6', 'lia2@example.com'); select pg_temp.portal('02', 'lia2@example.com', 'f6');
@@ -323,8 +378,74 @@ select is((select a.email || a.stage from public.team_people p join public.team_
 select pg_temp.clear(); select pg_temp.add('01', 'Chris Bell', '+12145550100'), pg_temp.add('02', 'Chris Bell', '+12145550100'); update public.team_people set created_at = now() where id = pg_temp.p('02');
 select pg_temp.be('a1'); select is(pg_temp.same('01', '02', false), 'ok', 'i two people'); select pg_temp.owner(); select pg_temp.sync(); select is((select count(*)::int from public.team_people where team_id = pg_temp.t()), 2, 'i a leader''s no is never joined, even with one name and one phone');
 
+-- ── k. what the row that stays has afterwards ───────────────────────────────────────────────────────────────────────
+-- two people with a portal each, filled in by themselves: k1 is the one used last and stays
+create function pg_temp.two_portals(yes1 boolean default true, yes2 boolean default true) returns void language plpgsql as $$ begin
+  perform pg_temp.clear(); delete from auth.sessions where user_id in (pg_temp.u('d1'), pg_temp.u('d2')); delete from public.profiles where id in (pg_temp.u('d1'), pg_temp.u('d2')); delete from auth.users where id in (pg_temp.u('d1'), pg_temp.u('d2'));
+  perform pg_temp.add('01', 'Ann Smith', '+12145550141'), pg_temp.add('02', 'Ann Smythe', '+12145550142'); perform pg_temp.recruit('d1', 'ann.a@example.com'), pg_temp.recruit('d2', 'ann.b@example.com');
+  perform pg_temp.portal('01', 'ann.a@example.com', 'd1'), pg_temp.portal('02', 'ann.b@example.com', 'd2');
+  perform pg_temp.be('d2', 'recruit'); perform public.recruit_home(); perform public.recruit_save('{"info":{"email":"ann.b@example.com","state":"GA","street":"12 Hidden Way","zip":"30301"}}'); perform public.recruit_save('{"before":{"had":true,"agency":"Other Side Agency","release":"no","carriers":[{"name":"Americo","number":"OTHER-222","last":"2026-10"}]}}'); if yes2 then perform public.recruit_save('{"agree":true}'); end if;
+  perform pg_temp.be('d1', 'recruit'); perform public.recruit_home(); perform public.recruit_save('{"info":{"email":"ann.a@example.com","state":"TX","city":"Dallas"}}'); perform public.recruit_save('{"before":{"had":true,"agency":"Kept Side Agency","release":"yes","carriers":[]}}'); if yes1 then perform public.recruit_save('{"agree":true}'); end if;
+  perform pg_temp.owner(); update public.team_path set opened_at = now() - interval '9 days', expires_at = now() + interval '170 days', days = '{}', before = jsonb_set(before, '{at}', '"2026-12-20T00:00:00+00:00"') where person_id = pg_temp.p('02'); update public.team_path set before = jsonb_set(before, '{at}', '"2026-12-03T00:00:00+00:00"') where person_id = pg_temp.p('01');
+  insert into public.team_path_files (person_id, kind, name, path, ready) values (pg_temp.p('01'), 'Certificate', 'one.pdf', 'p1264/k/1.pdf', true), (pg_temp.p('02'), 'Certificate', 'two.pdf', 'p1264/k/2.pdf', true); insert into public.recruit_checkins (person_id, on_day, said) values (pg_temp.p('01'), '2026-12-02', 'finished'), (pg_temp.p('02'), '2026-12-10', 'still');
+  insert into public.recruit_links (hash, person_id, how, used_at) values (public.recruit_hash(repeat('f', 64)), pg_temp.p('02'), 'email', now());
+  perform pg_temp.be('a1'); perform pg_temp.same('02', '01'); perform pg_temp.owner(); end $$;
+create function pg_temp.leader_sees() returns text language plpgsql as $$ declare r jsonb; begin perform pg_temp.be('a1'); r := public.recruit_open(pg_temp.p('01')) -> 'me'; perform pg_temp.owner(); return concat_ws(' ', r -> 'info' ->> 'street', r -> 'info' ->> 'city', r -> 'before' ->> 'agency', case when jsonb_array_length(r -> 'covered') > 0 then 'covered ' || jsonb_array_length(r -> 'covered') end); end $$;
+create function pg_temp.everything() returns text language sql as $$ select jsonb_build_array(to_jsonb(p), (select to_jsonb(x) from public.team_path x where x.person_id = p.id), (select jsonb_agg(g.text) from public.team_people_log g where g.person_id = p.id), (select jsonb_agg(x.name) from public.team_path_files x where x.person_id = p.id), (select jsonb_agg(x.said) from public.recruit_checkins x where x.person_id = p.id))::text from public.team_people p where p.id = pg_temp.p('01') $$;
+select pg_temp.two_portals(true, true); select is(pg_temp.leader_sees(), '12 Hidden Way Dallas Other Side Agency', 'k both said yes to sharing: their leader sees it all');
+select ok(pg_temp.everything() like '%One of them wrote about their last agency: Kept Side Agency.%', 'k with two last agencies the newer one shows, and History has the other');
+select pg_temp.two_portals(true, false); select is(pg_temp.leader_sees(), 'covered 6', 'k one said yes, the other hadn''t: what was private stays covered'); select ok(pg_temp.everything() like '%One of them hadn’t shared their info yet%' and (select string_agg(text, '') from public.team_people_log where person_id = pg_temp.p('01')) !~ 'Hidden Way|Other Side|OTHER-222', 'k and nothing of it is in what History says');
+select pg_temp.two_portals(false, true); select is(pg_temp.leader_sees(), 'covered 6', 'k the other way round too');
+select pg_temp.be('d1', 'recruit'); select public.recruit_save('{"agree":true}'); select pg_temp.owner(); select is(pg_temp.leader_sees(), '12 Hidden Way Dallas Other Side Agency', 'k until they say yes again');
+-- "Delete my account" on the other sign-in: what came from it goes, the one that stays is as it was
+select pg_temp.two_portals(true, true); update public.team_people set npn = '20011' where id = pg_temp.p('01'); insert into auth.sessions (id, user_id) values (pg_temp.u('d2'), pg_temp.u('d2')) on conflict do nothing;
+select is(public.recruit_delete_files(pg_temp.u('d2')), array['p1264/k/2.pdf'], 'k the other sign-in''s own file, and no other');
+select is(public.recruit_delete(pg_temp.u('d2')), '{"ok":true,"also":[]}', 'k the other sign-in deletes its account');
+select is((select string_agg(x, ', ') from unnest(array['ann.b@example.com', '12 Hidden Way', '30301', '+12145550142', 'Other Side Agency', 'OTHER-222', 'two.pdf', 'still']) x where pg_temp.everything() like '%"' || x || '"%' or (select string_agg(text, '') from public.team_people_log where person_id = pg_temp.p('01')) like '%' || x || '%'), null, 'k nothing of it is left');
+select is((select concat_ws(' ', x.info ->> 'city', x.info ->> 'state', x.before ->> 'agency', x.agreed_at is not null, x.was, p.phone, p.npn, (select string_agg(f.name, '') from public.team_path_files f where f.person_id = p.id), (select string_agg(c.said, '') from public.recruit_checkins c where c.person_id = p.id)) from public.team_people p join public.team_path x on x.person_id = p.id where p.id = pg_temp.p('01')), 'Dallas TX Kept Side Agency t [] +12145550141 20011 one.pdf finished', 'k the one they still use has all its own, and its own last agency is back');
+select is(public.recruit_link_look(repeat('f', 64)) ->> 'state', 'bad', 'k and the deleted one''s links are gone'); select pg_temp.be('d1', 'recruit'); select is(public.recruit_home() -> 'me' ->> 'name', 'Ann Smith', 'k the one that stays still opens'); select pg_temp.owner();
+-- the leader moves it to the other email first, so it's the other way round: what d1 typed later is still d1's
+select pg_temp.two_portals(true, true); select pg_temp.be('d1', 'recruit'); select public.recruit_save('{"info":{"street":"77 Later Ln"}}'); select pg_temp.be('a1'); select public.recruit_link(pg_temp.p('01'), 'ann.b@example.com'); select pg_temp.owner();
+select is((select user_id from public.team_path where person_id = pg_temp.p('01')), pg_temp.u('d2'), 'k moved to the other sign-in'); select public.recruit_delete(pg_temp.u('d1'));
+select is((select concat_ws(' ', info ->> 'street', info ->> 'zip', coalesce(info ->> 'city', '-'), before ->> 'agency', was) from public.team_path where person_id = pg_temp.p('01')), '12 Hidden Way 30301 - Other Side Agency []', 'k the first sign-in deletes its account: what it typed goes, before the move or after, and the other''s own street is back');
+-- a join wrote something down, a second join gives the row another name, and then they delete their account
+select pg_temp.two_portals(true, true); select pg_temp.add('09', 'Annie Smith', '+12145550199'); select pg_temp.be('a1'); select is(pg_temp.same('01', '09'), 'ok', 'k joined once more, into another spelling'); select pg_temp.owner(); select public.recruit_delete(pg_temp.u('d1'));
+select is((select count(*)::int from public.team_people_log where person_id = pg_temp.p('09') and text ~ 'Hidden|became one|ann\.b'), 0, 'k and what the first join wrote down is gone with the account');
+-- an application that was closed doesn't close a portal somebody uses today
+select pg_temp.clear(); select pg_temp.applied('Mia', 'Reed', 'mia@example.com', '+12145550100'); select pg_temp.sync(); update public.team_applications set stage = 'not_fit', status = 'declined' where team_id = pg_temp.t(); create temp table mia as select id from public.team_people where team_id = pg_temp.t(); grant select on mia to public;
+select pg_temp.add('02', 'Mia R', '+12145550177'); select pg_temp.recruit('d7', 'mia2@example.com'); select pg_temp.portal('02', 'mia2@example.com', 'd7');
+select pg_temp.be('a1'); select is(pg_temp.try(format('select public.team_people_same(%L, %L, true)', pg_temp.p('02'), (select id from mia))), 'ok', 'k somebody who was closed once is working here now'); select pg_temp.be('d7', 'recruit'); select is(public.recruit_home() -> 'me' ->> 'name', 'Mia Reed', 'k and the portal still opens'); select pg_temp.owner();
+select is((select text from public.team_people_log where person_id = (select id from mia) and text like 'Two rows%'), 'Two rows became one. The other had phone +12145550177. They applied before, and that was closed. It’s still in Recruiting.', 'k History says where the old application is');
+-- the further step wins, and the application follows it instead of pulling them back
+select pg_temp.clear(); select pg_temp.applied('Samuel', 'Reed', 'sam@example.com', '+12145550100'); update public.team_applications set stage = 'new' where team_id = pg_temp.t(); select pg_temp.sync(); select pg_temp.add('02', 'Sam Reed', '+12145550188', null, 'exam'); create temp table sam as select id from public.team_people where application_id is not null and team_id = pg_temp.t(); grant select on sam to public;
+select pg_temp.be('a1'); select pg_temp.try(format('select public.team_people_same(%L, %L, true)', (select id from sam), pg_temp.p('02'))); select pg_temp.owner(); select pg_temp.sync();
+select is((select p.step || ' ' || a.stage from public.team_people p join public.team_applications a on a.id = p.application_id where p.team_id = pg_temp.t()), 'exam exam', 'k at Exam by hand, just applied in Recruiting: Exam in both');
+-- one exam: passed first, then the later one
+create function pg_temp.exams(a jsonb, b jsonb) returns text language plpgsql as $$ begin perform pg_temp.clear(); perform pg_temp.add('01', 'Chris Bell', '+12145550100'), pg_temp.add('02', 'Chris Bell', '+12145550100'); update public.team_people set dates = case id when pg_temp.p('01') then a else b end, done = case when id = pg_temp.p('02') then '{"exam_booked":{"at":"2026-12-01"}}'::jsonb else '{}' end where team_id = pg_temp.t(); perform pg_temp.sync();
+  return (select concat_ws(' ', dates ->> 'course_start', dates ->> 'exam_at', dates ->> 'exam_result', dates ->> 'retake_at', case when done ? 'exam_booked' then 'booked' end) || coalesce(' / ' || (select text from public.team_people_log g where g.person_id = p.id and text like 'Two rows%'), '') from public.team_people p where team_id = pg_temp.t()); end $$;
+select is(pg_temp.exams('{"course_start":"2026-10-01","exam_at":"2026-11-02T09:00","exam_result":"failed","exam_result_at":"2026-11-02"}', '{"course_start":"2026-11-10","exam_at":"2026-12-29T09:00"}'), '2026-10-01 2026-12-29T09:00 booked / Two rows became one. The other had course start Nov 10. One of them had an exam Nov 2, failed.', 'k an exam that''s coming up takes the place of one that was failed, all of it');
+select is(pg_temp.exams('{"exam_at":"2026-11-02","exam_result":"passed","exam_result_at":"2026-11-02"}', '{"exam_at":"2026-12-29"}'), '2026-11-02 passed / Two rows became one. One of them had an exam Dec 29.', 'k passed is passed');
+-- one carrier on both rows, both ways round
+create function pg_temp.carrier(a jsonb, b jsonb) returns text language sql as $$ select string_agg(distinct concat_ws(' ', c ->> 'status', c ->> 'src', c ->> 'at', 'waits ' || (c -> 'file' ->> 'status'), 'no ' || (c ->> 'file_no')), ' OR ') from (select public.team_carrier_join(a, b) c union all select public.team_carrier_join(b, a)) x $$;
+select is((select string_agg(pg_temp.carrier(a::jsonb, b::jsonb), ' | ' order by i) from (values
+  (1, '{"name":"A","status":"Completed","src":"leader","on":"2026-12-01","at":"2026-12-01"}', '{"name":"A","status":"Not Started","src":"eterna","on":"2026-12-10","at":null}'),
+  (2, '{"name":"A","status":"Completed","src":"leader","on":"2026-12-01","at":"2026-12-01"}', '{"name":"A","status":"Rejected","src":"eterna","on":"2026-12-10","at":"2026-12-09"}'),
+  (3, '{"name":"A","status":"Completed","src":"leader","on":"2026-12-01","at":"2026-12-01"}', '{"name":"A","status":"Rejected","src":"eterna","on":"2026-11-10","at":"2026-11-09"}'),
+  (4, '{"name":"A","status":"Completed","src":"leader","on":"2026-12-01","at":"2026-12-01","file_no":"Rejected"}', '{"name":"A","status":"Rejected","src":"eterna","on":"2026-12-10","at":null}'),
+  (5, '{"name":"A","status":"Completed","src":"leader","on":"2026-12-01","at":"2026-12-01"}', '{"name":"A","status":"Completed","src":"eterna","on":"2026-12-10","at":"2026-11-28"}'),
+  (6, '{"name":"A","status":"Pending","src":"eterna","on":"2026-12-01","at":null}', '{"name":"A","status":"Completed","src":"eterna","on":"2026-12-10","at":"2026-12-02"}'),
+  (7, '{"name":"A","status":"Pending","src":"leader","on":"2026-12-01","at":"2026-12-01"}', '{"name":"A","status":"Completed","src":"leader","on":"2026-12-10","at":"2026-12-10"}')) v(i, a, b)),
+  'Completed leader 2026-12-01 waits Not Started | Rejected eterna 2026-12-09 | Completed leader 2026-12-01 | Completed leader 2026-12-01 no Rejected | Completed leader 2026-11-28 | Completed eterna 2026-12-02 | Completed leader 2026-12-10', 'k a leader''s word on a carrier stays unless Eterna changed it after, whichever row had it');
+-- a leader's 7-day plan, and the numbers from the later Eterna update
+select pg_temp.clear(); select pg_temp.add('01', 'Kai Moss', '+12145550100'), pg_temp.add('02', 'Kai M', '+12145550100'); select pg_temp.portal('01', 'k1@example.com'), pg_temp.portal('02', 'k2@example.com'); update public.team_path set opened_at = now() where person_id = pg_temp.p('01'); update public.team_path set pace = 'fast' where person_id = pg_temp.p('02');
+update public.team_people set stats = '{"close":5}', program = 'Old', eterna = '{"on":"2026-10-01"}', imported_at = now() - interval '60 days' where id = pg_temp.p('01'); update public.team_people set stats = '{"close":25}', program = 'Spark', eterna = '{"on":"2026-12-24"}', imported_at = now() where id = pg_temp.p('02');
+select pg_temp.be('a1'); select pg_temp.same('02', '01'); select pg_temp.owner();
+select is((select concat_ws(' ', x.pace, p.stats ->> 'close', p.program, p.eterna ->> 'on') from public.team_people p join public.team_path x on x.person_id = p.id where p.team_id = pg_temp.t()), 'fast 25 Spark 2026-12-24', 'k the 7-day plan a leader picked, and Eterna''s latest numbers');
+-- an Eterna update and a join at once: both wait at the same door first
+select is((select string_agg(proname, ', ') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('door_save', 'door_run_undo', 'door_run_answer', 'door_take') and not (strpos(prosrc, 'pg_advisory_xact_lock(hashtext(''team_people:''') between 1 and strpos(prosrc, 'for update'))), null, 'k whoever saves an Eterna update waits for the team''s list before its own rows');
+
 -- ── j. who may ──
-select is((select array_agg(p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('team_name_parts', 'team_last_same', 'team_names_say', 'team_rows_say', 'team_name_same', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_people_match', 'team_path_join', 'team_people_merge', 'recruit_no_portal', 'pay_person_joined')
+select is((select array_agg(p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('team_name_letters', 'team_name_same', 'team_name_parts', 'team_last_same', 'team_parts_say', 'team_names_say', 'team_name_whole', 'team_names_agree', 'team_names_apart', 'team_people_names', 'team_people_emails', 'team_people_number', 'team_people_as', 'team_people_match', 'team_people_found', 'team_path_covered', 'team_path_own', 'team_path_join', 'team_carrier_join', 'team_people_merge', 'recruit_no_portal', 'recruit_delete_other', 'recruit_delete_files', 'pay_person_joined')
    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('recruit', p.oid, 'execute'))), null, 'j nobody calls the new ones directly');
 select is((select count(*)::int from pg_proc where proname = 'team_people_merge'), 1, 'j and the old join is gone');
 
