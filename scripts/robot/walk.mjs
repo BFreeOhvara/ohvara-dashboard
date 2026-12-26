@@ -489,8 +489,8 @@ export async function walk(ctx, { kinds = ORDER, sizes = ['computer', 'phone'], 
     }
     await start()
     try {
-      if (kind === 'recruit' && !pages) {   // the hello they see the first time, then as someone who has tapped "Let's start"
-        await each(['/recruit/today', 'their portal for the first time'], false)
+      if (kind === 'recruit') {   // the hello they see the first time, then as someone who has tapped "Let's start". Without that tap every page is only the hello
+        if (!pages) await each(['/recruit/today', 'their portal for the first time'], false)
         if (!helloed) { helloed = true; good(await ctx.db.from('team_path').update({ hello_at: new Date().toISOString() }).eq('person_id', who.person), 'hello') }
         await w.go('/recruit/today', true)
       }
