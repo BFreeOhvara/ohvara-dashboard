@@ -27,9 +27,9 @@ const EVERY = [...new Set(Object.values(NEW).flat())]
 const b = await chromium.launch(); let bad = 0, n = 0; const asked = new Set()
 const ok = (what, pass, more = '') => { n++; if (!pass) { bad++; console.log('BAD ', what, more) } }
 const jobs = []
-// other = any team but the test team, everything else on: Help is exactly what it was, and search has nothing from it
+// other = any team but the test team: the same answers for the same switches
 for (const other of [true, false]) for (const who of other ? ['member', 'leader'] : ['member', 'leader', 'none']) for (const on of [false, true]) for (const w of [1440, 390]) jobs.push(async () => {
-  const at = `${who} ${on ? 'all on' : 'all off'} ${w}${other ? ' other team' : ''}`, RPC = rpcs(who, on, other), was = other || who === 'none'
+  const at = `${who} ${on ? 'all on' : 'all off'} ${w}${other ? ' other team' : ''}`, RPC = rpcs(who, on, other), was = process.env.BEFORE && (other || who === 'none') // P1263: everyone has the new Help; BEFORE=1 checks the undo
   const c = await b.newContext({ viewport: { width: w, height: 860 }, isMobile: w < 800, hasTouch: w < 800 }); await c.addInitScript(v => localStorage.setItem('sb-mock-auth-token', JSON.stringify(v)), SESSION)
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(12000)
   await p.route(`${SB}/**`, async r => {
@@ -50,6 +50,7 @@ for (const other of [true, false]) for (const who of other ? ['member', 'leader'
     ok(`${at}: search has no answers`, await p.locator('[data-entry^="h-"]').count() === 0 && await p.locator('[data-entry="a-help"]').count() === 1)
     return c.close()
   }
+  ok(`${at}: the new Help, none of the old`, await p.locator('[aria-label="Search help"]').count() === 1 && ids.length > 8 && !ids.some(x => x.startsWith('before-')), ids.join())
   ok(at, JSON.stringify(ids.filter(x => EVERY.includes(x)).sort()) === JSON.stringify([...want].sort()), `got ${ids.filter(x => EVERY.includes(x))}`)
   ok(`${at}: no page errors`, !errs.length, errs.join(' | ').slice(0, 300))
   await c.close()
