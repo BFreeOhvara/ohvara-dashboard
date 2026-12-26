@@ -11,9 +11,9 @@
 //   --night   the 3 AM run (night.mjs)     --mixed   the copy has a builder's change on it, so nothing on the list counts as fixed
 // Exit code: 0 all good, 1 something failed or couldn't be checked, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
-import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, newRun, open, problem, scrub, settle, sql, takeTurn, track, waited } from './lib.mjs'
+import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, problem, scrub, settle, sql, takeTurn, track, waited } from './lib.mjs'
 import { closeNight } from './list.mjs'
-import { crashLines, merge, report } from './report.mjs'
+import { crashLines, report } from './report.mjs'
 import { walk } from './walk.mjs'
 import { jobs } from './jobs/index.mjs'
 
