@@ -1,6 +1,6 @@
 // P1248: asking Athena something and giving her an idea. Until the copy has an AI key, only the AI's own words pretend (standin.mjs): what she
 // would say is written here in each job's "brain". The page, the sign-in, her code, the cards, the taps and the database are the real ones.
-import { Size, addClient, boss, kept, must, no, read, small, step, until, use, worker } from './kit.mjs'
+import { Size, addClient, boss, kept, must, no, read, sleep, small, step, until, use, worker } from './kit.mjs'
 import { realAI, standIn } from '../standin.mjs'
 
 const TALKS = 10   // messages to the real AI in one run; each is about a tenth of a cent. She may spend 20 cents on one robot (lib.mjs)
@@ -15,7 +15,7 @@ async function wake(ctx, page, brain) {
 const hers = (ctx, who) => read(ctx.db.from('athena_messages').select('id, text, cards').eq('agent_id', who.id).eq('role', 'athena').order('at', { ascending: false }).limit(20), "Athena's answers")
 // Says one thing to her on the page and gives back her answer, once it's in the database and on the screen. With the real AI, nothing more is
 // asked in a run after a broken answer: it costs money and won't get better.
-async function say(ctx, page, who, text) {
+async function say(ctx, page, who, text, again) {
   const c = runs.get(ctx.run), chat = page.locator(CHAT)
   if (c.real && c.broke) no('she already gave a broken answer in this run, so the robot stopped asking')
   if (c.real && ++c.talks > TALKS) no('it took more messages than a run may send, so the robot stopped')
@@ -25,7 +25,10 @@ async function say(ctx, page, who, text) {
   await chat.locator('button[aria-label="Send"]').click()
   let m
   await until(page, 'she never answered', async () => { m = (await hers(ctx, who)).find(x => !before.has(x.id)); return !!m }, 70e3)
-  if (/broken on my end/i.test(m.text)) { c.broke = true; no(`"${m.text.slice(0, 120)}"`) }
+  if (/broken on my end/i.test(m.text)) {   // "try again in a minute", she says. The copy's own hiccups come out like this too, so with a pretend AI she's asked once more
+    if (!c.real && !again) { ctx.log(`     Athena: "${m.text.slice(0, 120)}" Asked once more`); await sleep(20e3); return say(ctx, page, who, text, true) }
+    c.broke = true; no(`"${m.text.slice(0, 120)}"${again ? ', twice' : ''}`)
+  }
   await until(page, 'her answer never showed on the page', async () => !await chat.locator('[aria-label="Athena is working on it"]').count() && (!m.text || flat(await chat.innerText()).includes(flat(m.text).slice(0, 40))))
   return m
 }

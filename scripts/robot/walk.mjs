@@ -19,10 +19,11 @@ const AGENT = who => [
   ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Di'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
   ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
   ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
-  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
-  ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=Robot Gus']] : []),
+  ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity', who.leads && 'text=Robot Cy'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard', 'h2:text-is("Leaderboard")'],
+  ...(who.leads ? [[`/agent/inbounds/${who.leads[2]}`, 'a booked lead', 'text=Robot Cy'], [`/agent/clients/${who.policies[0]}`, 'a client', 'text=$75']] : []),
 ]
-const DESK = who => [...AGENT(who), ...named('/settings?tab=', TAB, { profile: 'Profile', licence: 'Licence', alerts: 'Notifications', calls: 'Booking hours', billing: 'Billing', look: 'Appearance' }), ...words('setup email', '/settings?tab=', 'Settings')]
+const DESK = who => [...AGENT(who), ...named('/settings?tab=', TAB, { profile: 'Profile', licence: 'Licence', alerts: 'Notifications', calls: 'Booking hours', billing: 'Billing', look: 'Appearance' }), ['/settings?tab=setup', 'Settings, Your setup', 'h2:text-is("Your setup")'],
+  ...(who.kind === 'empty' ? [] : [['/settings?tab=email', 'Settings, Carrier emails', 'h2:text-is("Connect carrier emails")']])]   // only with Servicing
 const PHONE = who => [...AGENT(who), ['/agent/more', 'Account'], ...words('search needs today import notif help', '/agent?s=', 'the phone app'), ['/agent/billing?full=1', 'Billing, everything'],
   ...(who.leads ? words('mark booked follow sold', '/agent/leads?lane=', 'Leads') : []), ['/settings', 'Settings'],
   ...named('/settings?set=', TITLE, { account: 'Account', notify: 'Notifications', calendar: 'Calls and calendar', billing: 'Billing', privacy: 'Privacy and security', profile: 'Edit profile', zone: 'Time zone', licence: 'Licensed states', carriers: 'Carriers you write with',
@@ -37,7 +38,7 @@ const TEAMS = p => [
   ...['sent', 'far'].flatMap(k => ['today', 'steps', 'info', 'team'].map(t => [`/recruits/${p[k]}/${t}`, `${k === 'far' ? 'the portal of someone far along' : 'the portal of someone who has not agreed'}, ${t}`, `[data-recruit="${t}"]`])),
 ]
 const RECRUIT = [['/recruit/today', 'Today'], ['/recruit/steps', 'My steps'], ...words('start course test license join train calls', '/recruit/steps/', 'My steps'), ['/recruit/info', 'My info'], ...words('name live reach work share files remind', '/recruit/info/', 'My info'), ['/recruit/team', 'My team']]
-const VA = v => [['/fulfillment', 'Overview'], ['/fulfillment/calendar', 'Calendar'], ['/fulfillment/pipeline', 'Clients', 'text=Robot Kit'], ['/fulfillment/schedule', 'Schedule'], ['/fulfillment/pay', 'Pay'], ['/fulfillment/training', 'Training'], ['/messages', 'Messages'],
+const VA = v => [['/fulfillment', 'Overview'], ['/fulfillment/calendar', 'Calendar'], ['/fulfillment/pipeline', 'Clients', 'text=Robot Kit'], ['/fulfillment/schedule', 'Schedule'], ['/fulfillment/pay', 'Pay', 'text=$240'], ['/fulfillment/training', 'Training'], ['/messages', 'Messages'],
   [`/fulfillment/pipeline/${v.client}`, 'a client', 'text=Robot Kit']]
 const VA_DESK = v => [...VA(v), [`/fulfillment/calendar/${v.client}`, 'a booked call', 'text=Robot Kit'], ...named('/settings?tab=', TAB, { profile: 'Profile', hours: 'Shift', pay: 'Pay details', alerts: 'Notifications', look: 'Appearance' })]
 const VA_PHONE = v => [...VA(v), ['/fulfillment/more', 'Me'], ...words('notif search settings profile pay training help clients', '/fulfillment/more?s=', 'Me'), [`/fulfillment/more?s=client&c=${v.client}`, 'a client', 'text=Robot Kit'],
@@ -168,7 +169,7 @@ const inside = R => {
       for (const e of document.querySelectorAll('main,.tp-main,.fx-main,[data-ma-scroll]')) if (live(e) && !slides(e) && e.clientWidth > 200 && e.scrollWidth > e.clientWidth + 1) say('cut', `part of the page is cut off at the right edge (${e.scrollWidth - e.clientWidth} px)`, here)
       const rolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) return true; return !/hidden|clip/.test(getComputedStyle(page).overflowY) && page.scrollHeight > page.clientHeight + 1 }
       const lost = [...(layers().at(-1) || sub || document).querySelectorAll('button,a[href]')].filter(e => { const y = spotOf(e)[1]; return (y >= innerHeight || y <= 0) && live(e) && !rolls(e) })
-      if (lost.length) say('cut', `"${nameOf(lost[0])}"${lost.length > 1 ? ` and ${lost.length - 1} more buttons are` : ' is'} off the screen, and nothing scrolls to ${lost.length > 1 ? 'them' : 'it'}`)
+      if (lost.length) { const n = lost.length - 1, first = nameOf(lost[0]); say('cut', `"${first}"${n ? ` and ${n} more button${n > 1 ? 's' : ''} are` : ' is'} off the screen, and nothing scrolls to ${n ? 'them' : 'it'}`, `off the screen ${first}`) }
       const lids = new Map()
       if (!layers().length && !out.some(o => o.kind === 'blank')) for (const e of document.querySelectorAll('button,a[href],[role="tab"]')) {
         if (e.disabled || !live(e)) continue

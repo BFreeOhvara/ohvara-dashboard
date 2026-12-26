@@ -72,7 +72,10 @@ const lapsed = { area: 'clients', does: 'marks a client Lapsed, and our team get
 const submit = { area: 'clients', does: 'hands our team a policy they sold', async run(ctx, wide) {
   const who = await worker(ctx), last = `Sam ${Size(wide)} ${ctx.run.id}`, num = phone()
   await read(ctx.db.from('agent_lead_settings').upsert({ agent_id: who.id, states: ['TX'] }), 'their licensed state')
-  await use(ctx, 'submit', who, { wide, allow: [{ rpc: ['agent_submit_deal', 'agent_policy_details', 'policy_sale_set'] }], path: '/agent/submit' }, page => step(page, 'handed our team a policy they sold', async () => {
+  // Submit is switched off until Brayden opens it, so the job switches it on for itself, and back
+  const live = on => read(ctx.db.from('app_settings').update({ submit_live: on }).eq('id', 1).select('submit_live').single(), 'the Submit switch'), was = (await read(ctx.db.from('app_settings').select('submit_live').eq('id', 1).single(), 'the Submit switch')).submit_live
+  if (!was) await live(true)
+  try { await use(ctx, 'submit', who, { wide, allow: [{ rpc: ['agent_submit_deal', 'agent_policy_details', 'policy_sale_set'] }], path: '/agent/submit' }, page => step(page, 'handed our team a policy they sold', async () => {
     const f = name => page.locator('.tp-field').filter({ has: page.locator('span', { hasText: new RegExp(`^${name}$`) }) }).first(), type = (name, v) => f(name).locator('input').first().fill(v), choose = (name, v, find) => pick(page, f(name).locator('.fx-sel').first(), v, find)
     const next = async () => { await page.getByRole('button', { name: 'Next', exact: true }).click(); if (await page.locator('.fx-sub-err:visible').count()) no(`"${(await page.locator('.fx-sub-err:visible').first().innerText()).trim()}"`) }
     await type(small(wide) ? 'Client name' : 'Full name', `Robot ${last}`); await type(small(wide) ? 'Phone' : 'Best phone', num.slice(2)); await type('City', 'Austin'); await choose('State', 'Texas')
@@ -85,7 +88,7 @@ const submit = { area: 'clients', does: 'hands our team a policy they sold', asy
     must(p.client_phone === num && p.client_city === 'Austin' && p.state === 'TX', 'it saved, but not the phone, city or state typed')
     must([p.carrier_name, p.new_carrier_name].includes('Transamerica') && p.draft_day === 10 && Number(p.monthly_premium) === 98, 'it saved, but not the carrier, draft day or premium typed')
     if (!small(wide)) await kept('its yearly premium', () => read(ctx.db.from('policies').select('sale_ap').eq('agent_id', who.id).eq('client_last_name', last).single(), 'policy'), r => Number(r.sale_ap) === 1176, page)
-  }))
+  })) } finally { if (!was) await live(was) }
 } }
 
 export const jobs = { hours, carriers, message, support, lapsed, submit }
