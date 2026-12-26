@@ -5,7 +5,7 @@ import { useGate } from '../../docs886/data'
 import { useClientZone } from '../../useClientZone'
 import { vaSlots, freeVa, zoneAbbr, clocksBetween } from '../../../lib/callSlots'
 import { SEND_REASONS } from '../../ful/words'
-import { useNote } from '../../kit'
+import { useSaved } from '../../useSendBox'
 import { BottomSheet } from '../AppKit'
 import { SlotChooser } from './VSlots'
 import { useVaChat } from './useVaChat'
@@ -23,7 +23,7 @@ const idOf = it => it?.ref || it?.id
 // The buttons, in the call brief. `go(what)` opens a sheet (the brief closes first); `onDone` closes the brief.
 export function BriefActions({ it, go, onDone, onResult }) {
   const actions = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const gate = useGate(it?.name || '')
   const chat = useVaChat()
   if (!it) return null
@@ -35,17 +35,17 @@ export function BriefActions({ it, go, onDone, onResult }) {
   const held = !isCall && !!row.held
   const canMove = !it.done && !held && (isCall ? !!actions.moveCall : !!actions.moveTask)
   const clientId = clientIdOf(it)
-  const btn = (key, Icon, label, run, extra = {}) => <button key={key} type="button" className="ma-btn is-soft va-act ma-press" onClick={run} disabled={extra.disabled}><Icon size={17} aria-hidden="true" />{label}</button>
+  const btn = (key, Icon, label, run, extra = {}) => <button key={key} type="button" className="ma-btn is-soft va-act ma-press" onClick={run} disabled={busy || extra.disabled}><Icon size={17} aria-hidden="true" />{label}</button>
   const list = []
   if (open) {
     list.push(btn('cancelled', CircleCheck, 'Cancelled', () => go('cancelled'), { disabled: !gate.open }))
-    list.push(btn('noans', PhoneMissed, 'No answer', () => { actions.markCall(idOf(it), 'no_answer', { notes: row.notes || 'No answer.' }); note(`No answer logged for ${first}`); onDone() }))
+    list.push(btn('noans', PhoneMissed, 'No answer', () => saved(() => actions.markCall(idOf(it), 'no_answer', { notes: row.notes || 'No answer.' }), `No answer logged for ${first}`, onDone)))
   }
   if (held) list.push(btn('result', CircleCheck, 'Record the result', () => { onDone(); onResult(it) }))
   if (canMove) list.push(btn('move', CalendarClock, 'Move', () => go('move')))
   if (open) list.push(btn('pass', Forward, 'Pass on', () => go('pass')))
   if (!isCall && !it.done) list.push(btn('send', Send, 'Send to agent', () => go('send')))
-  if (held) list.push(btn('back', Undo2, 'Put back', () => { actions.putBack(idOf(it)); note('Put back'); onDone() }))
+  if (held) list.push(btn('back', Undo2, 'Put back', () => saved(() => actions.putBack(idOf(it)), 'Put back', onDone)))
   return (
     <div className="va-actions" role="group" aria-label="Call actions">
       {list.length > 0 && <div className="va-actgrid">{list}</div>}
@@ -81,10 +81,10 @@ function Head({ title, sub }) { return <><p className="ma-sheet-t">{title}</p>{s
 
 function CancelledSheet({ open, it, onClose }) {
   const { markCall } = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const [text, setText] = useState('')
   const row = it?.row || {}
-  const save = () => { markCall(idOf(it), 'cancelled', { notes: [row.notes, text.trim()].filter(Boolean).join('\n') }); note(`Old policy cancelled for ${firstName(it.name)}`); setText(''); onClose() }
+  const save = () => saved(() => markCall(idOf(it), 'cancelled', { notes: [row.notes, text.trim()].filter(Boolean).join('\n') }), `Old policy cancelled for ${firstName(it.name)}`, () => { setText(''); onClose() })
   return (
     <BottomSheet open={open} onClose={onClose} label="Old policy cancelled">
       {it && <>
@@ -92,7 +92,7 @@ function CancelledSheet({ open, it, onClose }) {
         <label className="va-mynotes"><span>Note · {firstName(it.agent) || 'the agent'} sees it · optional</span>
           <textarea rows={4} value={text} placeholder="Anything worth knowing about the call" onChange={e => setText(e.target.value)} />
         </label>
-        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" onClick={save}><CircleCheck size={18} aria-hidden="true" />Save</button>
+        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" disabled={busy} onClick={save}><CircleCheck size={18} aria-hidden="true" />Save</button>
       </>}
     </BottomSheet>
   )
@@ -101,7 +101,7 @@ function CancelledSheet({ open, it, onClose }) {
 // Move: a new time on the client's clock; the slot says who it goes to (you first). The client gets the confirmation text.
 function MoveSheet({ open, it, onClose }) {
   const actions = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const book = useVaBooking()
   const row = it?.row || {}
   const c = row.client || {}
@@ -115,10 +115,7 @@ function MoveSheet({ open, it, onClose }) {
   const first = firstName(it?.name) || 'The client'
   const save = () => {
     const mine = pick.va.id === book.me
-    if (it.kind === 'call') actions.moveCall(idOf(it), pick.iso, pick.va.id)
-    else actions.moveTask(idOf(it), pick.iso, pick.va.id)
-    note(`Moved to ${dayName(day)}, ${dateText(day)}, ${time} ${zoneAbbr(zone.tz, pick.iso)}, their time. ${first} gets a text with the new time${mine ? '' : `. ${pick.va.name} has it now`}`)
-    onClose()
+    saved(() => (it.kind === 'call' ? actions.moveCall : actions.moveTask)(idOf(it), pick.iso, pick.va.id), `Moved to ${dayName(day)}, ${dateText(day)}, ${time} ${zoneAbbr(zone.tz, pick.iso)}, their time. ${first} gets a text with the new time${mine ? '' : `. ${pick.va.name} has it now`}`, onClose)
   }
   return (
     <BottomSheet open={open} onClose={onClose} label="Move this call" tall>
@@ -127,7 +124,7 @@ function MoveSheet({ open, it, onClose }) {
         <SlotChooser days={bookDays} day={day} onDay={setDay} slots={slots} value={time} onPick={setTime} zone={zone} place={[c.city, c.state].filter(Boolean).join(', ')}
           viewerTz={book.viewerTz} mine={book.me} notBefore={nowIso} showVa label="New time" hint="Inside the team’s hours. Greyed-out times have no VA free." />
         <p className="ma-hint va-movetext"><MessageSquareText size={14} aria-hidden="true" />{first} gets the usual confirmation text with the new time.</p>
-        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" disabled={!pick} onClick={save}><CalendarClock size={18} aria-hidden="true" />Move it</button>
+        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" disabled={!pick || busy} onClick={save}><CalendarClock size={18} aria-hidden="true" />Move it</button>
       </>}
     </BottomSheet>
   )
@@ -136,7 +133,7 @@ function MoveSheet({ open, it, onClose }) {
 // Pass on: to another VA on shift who is free at this call's time. Use it when you can't make the time.
 function PassSheet({ open, it, onClose }) {
   const { markCall } = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const book = useVaBooking()
   const taker = it?.iso ? freeVa({ iso: it.iso, team: book.team, calls: book.calls, load: book.load, skip: [book.me] }) : null
   return (
@@ -148,7 +145,7 @@ function PassSheet({ open, it, onClose }) {
           : `Nobody else on shift is free at ${it.time}: each has a call within 30 minutes. Move it to another time instead.`}</p>
         <div className="ma-two">
           <button type="button" className="ma-btn is-soft is-tall ma-press" onClick={onClose}>Keep it</button>
-          <button type="button" className="ma-btn is-solid is-tall ma-press" disabled={!taker} onClick={() => { markCall(idOf(it), 'passed', { passed_to: taker.id }); note(`Passed on to ${taker.name}`); onClose() }}><Forward size={18} aria-hidden="true" />Pass it on</button>
+          <button type="button" className="ma-btn is-solid is-tall ma-press" disabled={!taker || busy} onClick={() => saved(() => markCall(idOf(it), 'passed', { passed_to: taker.id }), `Passed on to ${taker.name}`, onClose)}><Forward size={18} aria-hidden="true" />Pass it on</button>
         </div>
       </>}
     </BottomSheet>
@@ -158,7 +155,7 @@ function PassSheet({ open, it, onClose }) {
 // Send to agent: it leaves the VA's list and goes back to the agent, with a reason.
 function SendSheet({ open, it, onClose }) {
   const { sendToAgent } = useFulActions()
-  const note = useNote()
+  const { saved, busy } = useSaved()
   const [why, setWhy] = useState(SEND_REASONS[0])
   return (
     <BottomSheet open={open} onClose={onClose} label="Send to agent">
@@ -168,7 +165,7 @@ function SendSheet({ open, it, onClose }) {
         <div className="va-chips" role="radiogroup" aria-label="Why">
           {SEND_REASONS.map(r => <button key={r} type="button" role="radio" aria-checked={why === r} className={`ma-chip va-tap ma-press${why === r ? ' is-solid' : ''}`} onClick={() => setWhy(r)}>{r}</button>)}
         </div>
-        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" onClick={() => { sendToAgent(idOf(it), why); note(`Sent to ${it.agent || 'the agent'}`); onClose() }}><Send size={18} aria-hidden="true" />Send</button>
+        <button type="button" className="ma-btn is-solid is-tall va-wide ma-press" disabled={busy} onClick={() => saved(() => sendToAgent(idOf(it), why), `Sent to ${it.agent || 'the agent'}`, onClose)}><Send size={18} aria-hidden="true" />Send</button>
       </>}
     </BottomSheet>
   )

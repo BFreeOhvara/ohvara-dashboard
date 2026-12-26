@@ -18,6 +18,7 @@ import { chargeRows } from '../template/billing1148.js'
 import { canServe } from '../lib/products.js'
 import { zoneOf } from '../lib/callSlots'
 import { checkLists, withEmailCover } from '../lib/clientCheck'
+import { whyNot } from '../lib/saveWords'
 import { nightly as nightlyOf, expected, TIERS } from '../template/spendPlan'
 import { DEFAULT_LIVE_HOURS } from '../lib/leadSplit'
 import { useNote } from '../template/kit'
@@ -121,7 +122,7 @@ export function useLeadReal(id) {
 }
 
 // ── Clients (the agent's own policies, RLS policies_select) ─────────────────────────────────────────────────────
-const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, state, monthly_premium, annual_premium, status, archived_at, sale_ap, sale_product'
+const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, state, monthly_premium, annual_premium, status, archived_at, sale_ap, sale_product, check_from, checked_through, fixing_reason, fixing_since, closed_at, fulfillment_assigned'
 function useClientRows() {
   const { profile } = useAuth()
   return useQuery({
@@ -560,6 +561,12 @@ export function useActionsReal() {
     const later = (text, ok = false) => setTimeout(() => (ok ? note(text) : note.bad(text)), 60)
     const soon = what => () => later(`${what} starts soon. Nothing changed yet`)
     const again = () => qc.invalidateQueries({ queryKey: ['p848'] })
+    // P1273: read the clients again and wait for them, so a page can't be tapped on what was there before. At most 8
+    // seconds: without internet the read waits until it's back. Everything else that shows them follows by itself.
+    const clientsAgain = async () => {
+      qc.invalidateQueries({ queryKey: ['p848'], predicate: q => q.queryKey[1] !== 'clients' })
+      await Promise.race([qc.invalidateQueries({ queryKey: ['p848', 'clients'] }), new Promise(r => setTimeout(r, 8000))])
+    }
     // P1114: after a Start (paid or not), the profile and the portal's access are read again too, so what was paid
     // opens (Submit, Clients) without a reload.
     const afterPay = async () => {
@@ -712,7 +719,26 @@ export function useActionsReal() {
         if (typeof action === 'string' && action.startsWith('Note: ')) return rpc('agent_add_client_note', { p_policy: id, p_note: action.slice(6) }, 'Note not saved')
         return later('That change isn’t something you can make here. Nothing changed')
       },
-      sendMessage: (threadId, text) => run(supabase.from('policy_messages').insert({ policy_id: threadId, sender_id: me, body: text }), 'Message not sent'),
+      // P1273: a chat's id is the client's id, so the first message about a client needs no chat yet. True once it's saved.
+      sendMessage: async (policyId, text) => {
+        const { error } = await supabase.from('policy_messages').insert({ policy_id: policyId, sender_id: me, body: text })
+        if (error) { note.bad(`Message not sent. ${whyNot(error)}`); return false }
+        qc.invalidateQueries({ queryKey: ['p848', 'threads'] })
+        return true
+      },
+      // P1273 (migration 246): Working, and a save call for our team. false = it didn't save and said why; 'already' = it was marked before.
+      markLapsed: async id => {
+        const { data, error } = await supabase.rpc('agent_mark_lapsed', { p_policy: id })
+        if (error) { note.bad(`Not marked lapsed. ${whyNot(error)}`); clientsAgain(); return false }
+        await clientsAgain()
+        return data?.already ? 'already' : true
+      },
+      // P1273 (migration 246): the answers for ONE draft date. The page says what didn't save, then reads the clients again.
+      answerChecks: async ({ yes = [], no = [], draft }) => {
+        const { error } = await supabase.rpc('agent_books_check', { p_draft: draft, p_policies: [...yes, ...no], p_fell_off: no })
+        return error ? { ok: false, why: whyNot(error) } : { ok: true }
+      },
+      clientsAgain,
       readThread: threadId => run(supabase.from('policy_message_reads').upsert({ policy_id: threadId, profile_id: me, last_read_at: new Date().toISOString() }, { onConflict: 'policy_id,profile_id' }), 'Could not mark it read'),
       submitSale: async form => {
         const [first, ...rest] = String(form.name || '').trim().split(/\s+/)

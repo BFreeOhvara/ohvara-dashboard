@@ -153,11 +153,12 @@ export function toClient(p, st, tasks = [], tz = DEFAULT_TZ) {
     sale: p.sale_ap != null ? { ap: Number(p.sale_ap), product: p.sale_product || null, carrier: p.carrier_name || null } : null,
     note: stage === 'needs_attention' ? (next || 'The team needs you on this client') : next || 'Nothing needed from you', next_step: next, attention: stage === 'needs_attention' ? next : null,
     submitted: shortDay(sold), steps, calls: [], real: true,
-    // P899: what the agent's status and the monthly check read (lib/clientCheck.js). The policies read doesn't ask
-    // for these columns yet (p899_clients_simple.sql isn't applied): until it does they're null, and the client shows
-    // Working / Protected from its servicing stage with no check.
-    draft_day: p.draft_day ?? null, notes: p.notes || null, check_from: p.check_from || p.effective_date || null, checked_through: p.checked_through || null,
+    // P899: what the agent's status and the monthly check read (lib/clientCheck.js). P1273: the policies read asks for
+    // them. The server asks no check about a policy that ended, so neither does the page.
+    draft_day: p.draft_day ?? null, notes: p.notes || null, check_from: st?.stage === 'ended' ? null : p.check_from || null, checked_through: p.checked_through || null,
     fixing: p.fixing_reason ? { why: p.fixing_reason, since: p.fixing_since || null } : null, closed: !!p.closed_at,
+    // P1273: false = our team doesn't work this client, so the database takes no message about them (can_message_policy).
+    team_works: p.fulfillment_assigned !== false,
   }
 }
 

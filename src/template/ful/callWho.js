@@ -14,7 +14,8 @@ export const fromCall = k => ({
 })
 // P907: a booked servicing call (a hand-off, save, change, callback...) opens on the Calendar when it's yours (P918).
 export const fromTask = t => ({
-  key: `t-${t.id}`, kind: 'task', id: t.id, role: t.client.lead ? 'lead' : 'client', name: t.name, number: t.client.client_phone, state: t.client.state, city: t.client.city,
+  key: `t-${t.id}`, kind: 'task', id: t.id, policyId: t.real && !t.client.lead ? t.client_id : null, // P1273: the line opens on the policy, not the step
+  role: t.client.lead ? 'lead' : 'client', name: t.name, number: t.client.client_phone, state: t.client.state, city: t.client.city,
   tz: t.tz || null, agentId: t.client.agent_id || t.agent_id, agent: t.agent, reason: [KIND[t.kind] || 'Servicing', t.carrier].filter(Boolean).join(' · '), carrier: t.carrier, notes: t.note || '',
   rec: t.iso && t.mine !== false ? fp('calendar', t.id) : t.client_id ? fp('clients', t.client_id) : fp('calendar', t.id), when: t.when || t.due_text, iso: t.iso || null, done: t.status === 'done',
   bc: t.kind === 'handoff_call' ? { client: t.client } : null, // P923: the "Before you call" box

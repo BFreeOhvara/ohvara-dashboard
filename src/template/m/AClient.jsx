@@ -1,15 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { MessageCircle, Phone, ShieldCheck, ShieldAlert, Wrench, CalendarCheck, Send, Check, Inbox, ChevronRight } from 'lucide-react'
-import { useSampleClients, useSampleActivity, useSampleActions, useSampleLeads, useDataSource } from '../data'
-import { useNote } from '../kit'
+import { useSampleClients, useSampleActivity, useSampleLeads, useDataSource } from '../data'
 import { useCheckSettings, todayFor } from '../checkSettings'
 import { clientStatusOf, clientStatus, dueCheck, nextCheck, shortDate, ordinal } from '../../lib/clientCheck.js'
 import { stagesOf } from '../../lib/clientStages.js'
-import { agentOpensSaveCall } from '../ful/data'
+import { useAnswer, useLapse, useTeamMessage, noTeam, noTeamLine } from '../clientSaves'
 import { targetOf } from '../../lib/deedstoneCall'
 import { usd } from '../motion'
 import { useApp, SubPage, BottomSheet, CallButton, rise } from './AppKit'
-import { useAnswer, AppLinkSheet } from './MClients'
+import { AppLinkSheet } from './MClients'
 import { useThreadList } from './AMessages'
 import { StageChecklist } from '../Stages911'
 import { threadIdFor, sendLocal } from './threadStore'
@@ -31,21 +30,23 @@ export function AClient({ id }) {
   const app = useApp()
   const { data: clients } = useSampleClients()
   const { data: act } = useSampleActivity()
-  const { markLapsed, sendMessage } = useSampleActions()
+  const { lapse, busy: lapseBusy } = useLapse()
   const { threads } = useThreadList()
   const { data: leads } = useSampleLeads()
   const source = useDataSource()
   const settings = useCheckSettings()
   const today = todayFor(source)
-  const answer = useAnswer()
-  const note = useNote()
+  const { answer, busy } = useAnswer()
   const money = usd(true)
   const [appLink, setAppLink] = useState(false)
   const [lapsing, setLapsing] = useState(false)
-  const [msg, setMsg] = useState('')
   const c = clients.find(x => x.id === id)
   const stagesC = useMemo(() => (c ? stagesOf(c) : null), [c])
   const timeline = useMemo(() => clientTimeline(c, act, stagesC), [c, act, stagesC])
+  // P1002: the desktop client drawer's Messages block: this client's chat with the team, and a box to write in.
+  const thread = c && threads.find(t => t.client_id === c.id)
+  const keep = useCallback(v => sendLocal(threadIdFor(threads, c), v, new Date().toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })), [threads, c])
+  const box = useTeamMessage(c, thread, keep)
   if (!c) return <SubPage title="Client"><p className="ma-empty">This client isn’t here any more.</p></SubPage>
 
   const name = fullName(c)
@@ -69,26 +70,12 @@ export function AClient({ id }) {
     ['Policy', last4(c.policy_number)],
   ].filter(([, v]) => v)
   const chat = () => app.openSub('thread', { t: threadIdFor(threads, c) })
-  // P1002: the desktop client drawer's Messages block: this client's chat with the team, and a box to write in.
-  const thread = threads.find(t => t.client_id === c.id)
   const msgs = thread?.messages || []
-  const send = () => {
-    const v = msg.trim()
-    if (!v) return
-    if (thread && !thread.local) sendMessage(thread.id, v)
-    else sendLocal(threadIdFor(threads, c), v, new Date().toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
-    setMsg('')
-    note('Message sent to the team')
-  }
   // Every Working client shows the steps we take (read-only; the team moves them); a closed one says why.
   const onTrack = st === 'working' || (st === 'closed' && !!c.track?.closed)
-  const lapse = () => {
-    markLapsed?.(c.id, today)
-    agentOpensSaveCall({ who: name, why: 'lapsed', state: c.state, city: c.city })
-    note(`${name} marked lapsed. Our team is calling to get it back on`)
-    setLapsing(false)
-  }
-  const foot = <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={chat}><MessageCircle size={18} aria-hidden="true" />Message the team about {c.client_first_name}</button>
+  const lapseIt = async () => { if (await lapse(c, today)) setLapsing(false) } // P1273: stays up when it didn't save
+  // P1273: a client our team doesn't work has no chat with it (the Messages block says so).
+  const foot = noTeam(c) ? null : <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={chat}><MessageCircle size={18} aria-hidden="true" />Message the team about {c.client_first_name}</button>
 
   return (
     <SubPage bare title={name} foot={foot} className="is-client">
@@ -107,7 +94,7 @@ export function AClient({ id }) {
         <div className="ma-glass ma-pad ma-ask ma-rise" style={rise(1)}>
           <b><CalendarCheck size={18} aria-hidden="true" />Still on the books?</b>
           <small>It drafted {shortDate(due.draft)}. One tap and our team takes it from there.</small>
-          <div className="ma-two"><button type="button" className="ma-btn is-solid ma-press" onClick={() => answer([c], due.draft)}><Check size={17} aria-hidden="true" />Yes, still on</button><button type="button" className="ma-btn is-soft ma-press" onClick={() => answer([c], due.draft, [c.id])}>No</button></div>
+          <div className="ma-two"><button type="button" className="ma-btn is-solid ma-press" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c] }])}><Check size={17} aria-hidden="true" />Yes, still on</button><button type="button" className="ma-btn is-soft ma-press" disabled={busy} onClick={() => answer([{ draft: due.draft, clients: [c], fellOff: [c.id] }])}>No</button></div>
         </div>
       )}
 
@@ -154,8 +141,10 @@ export function AClient({ id }) {
         {msgs.length
           ? <ol className="ma-cmsgs">{msgs.map((m, i) => <li key={m.id || i}><b>{m.from === 'me' ? 'You' : 'Our team'}</b><span>{m.text}</span><small>{m.at}</small></li>)}</ol>
           : <p className="ma-muted">No messages yet.</p>}
-        <textarea className="ma-input is-area" aria-label="Message the team" placeholder="Write a message" value={msg} onChange={e => setMsg(e.target.value)} />
-        {msg.trim() && <button type="button" className="ma-btn is-solid ma-press" onClick={send}>Send</button>}
+        {noTeam(c) ? <p className="ma-muted" data-no-team>{noTeamLine(c)}</p> : <>
+          <textarea className="ma-input is-area" aria-label="Message the team" placeholder="Write a message" value={box.text} onChange={e => box.setText(e.target.value)} />
+          {box.text.trim() && <button type="button" className="ma-btn is-solid ma-press" disabled={box.busy} onClick={box.submit}>{box.busy ? 'Sending' : 'Send'}</button>}
+        </>}
       </div>
 
       <p className="ma-cap is-out">Where {c.client_first_name} came from</p>
@@ -176,7 +165,7 @@ export function AClient({ id }) {
       <BottomSheet open={lapsing} onClose={() => setLapsing(false)} label="Mark lapsed?">
         <p className="ma-sheet-t">Mark lapsed?</p>
         <p className="ma-sheet-s">{name} moves to Working and our team calls to get it back on.</p>
-        <div className="ma-two"><button type="button" className="ma-btn is-soft ma-press" onClick={() => setLapsing(false)}>Cancel</button><button type="button" className="ma-btn is-solid ma-press" onClick={lapse}><ShieldAlert size={17} aria-hidden="true" />Yes, it lapsed</button></div>
+        <div className="ma-two"><button type="button" className="ma-btn is-soft ma-press" onClick={() => setLapsing(false)}>Cancel</button><button type="button" className="ma-btn is-solid ma-press" disabled={lapseBusy} onClick={lapseIt}><ShieldAlert size={17} aria-hidden="true" />Yes, it lapsed</button></div>
       </BottomSheet>
     </SubPage>
   )

@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { ArrowUp, Search, X, ArrowUpRight } from 'lucide-react'
 import { useSampleThreads, useSampleActions, useDataSource } from '../data'
 import { useAuth } from '../../hooks/useAuth'
-import { useDmMessages, useSendDm } from '../../hooks/useDirectMessages'
+import { useDmMessages } from '../../hooks/useDirectMessages'
+import { useSendBox, useSendLine } from '../useSendBox'
 import { isSupport, emptySupport, pinSupport } from '../support911'
 import { paths } from '../paths'
 import { threadMatches } from './p1002'
@@ -21,9 +22,9 @@ function RealSupport({ children }) {
   const { profile } = useAuth()
   const me = profile?.id || null
   const dm = useDmMessages(me, me ? 'admin' : null)
-  const send = useSendDm(me, 'admin', me)
+  const send = useSendLine(me, 'admin', me)
   const thread = useMemo(() => (me ? { ...emptySupport(), messages: (dm.data || []).map(m => ({ id: m.id, from: m.sender_id === me ? 'me' : 'team', text: m.body, at: new Date(m.created_at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })) } : null), [dm.data, me])
-  const value = useMemo(() => ({ thread, send: text => send.mutate(text) }), [thread, send])
+  const value = useMemo(() => ({ thread, send }), [thread, send])
   return <SupportCtx.Provider value={value}>{children}</SupportCtx.Provider>
 }
 // The real support line is read only in real mode (the sample /template page has no sign-in).
@@ -86,32 +87,30 @@ export function AThread({ id }) {
   const app = useApp()
   const { threads, local, realSupportId, sendReal } = useThreadList()
   const { sendMessage, readThread } = useSampleActions()
-  const [text, setText] = useState('')
+  const sample = useDataSource() === 'sample'
   const end = useRef(null)
   const root = useRef(null)
   const input = useRef(null)
-  const t = threads.find(x => x.id === id) || local.find(x => x.id === id)
+  // P1273: once the first message about a client is saved, their real chat shows up in the list and takes over from new-<id>.
+  const started = String(id || '').startsWith('new-') ? String(id).slice(4) : null
+  const t = threads.find(x => x.id === id) || (started && threads.find(x => x.client_id === started)) || local.find(x => x.id === id)
   const real = t && t.id === realSupportId
   useEffect(() => { if (t && !real && !t.local && t.unread > 0) readThread(t.id) }, [t?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [t?.messages?.length])
   useKeyboard(root, input)
+  const { text, setText, busy, submit } = useSendBox(v => {
+    if (real) return sendReal(v)
+    if (!t.local) return sendMessage(t.id, v)
+    return sample ? sendLocal(t.id, v, new Date().toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : sendMessage(t.client_id, v)
+  })
   if (!t) return <SubPage title="Messages"><p className="ma-empty">This chat isn’t here any more.</p></SubPage>
-  const send = e => {
-    e.preventDefault()
-    const v = text.trim()
-    if (!v) return
-    if (real) sendReal(v)
-    else if (t.local) sendLocal(t.id, v, new Date().toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
-    else sendMessage(t.id, v)
-    setText('')
-  }
   const msgs = t.messages || []
   const runs = runsOf(msgs, m => whoOf(t, m))
   const foot = (
-    <form className="ma-compose" onSubmit={send}>
+    <form className="ma-compose" onSubmit={submit}>
       <input ref={input} type="text" aria-label="Message the team" placeholder="Message the team" value={text} onChange={e => setText(e.target.value)} enterKeyHint="send"
         onFocus={() => setTimeout(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 260)} />
-      <button type="submit" className={`ma-send ma-press${text.trim() ? ' is-ready' : ''}`} aria-label="Send" disabled={!text.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
+      <button type="submit" className={`ma-send ma-press${text.trim() ? ' is-ready' : ''}`} aria-label="Send" disabled={!text.trim() || busy}><ArrowUp size={19} aria-hidden="true" /></button>
     </form>
   )
   return (

@@ -39,6 +39,7 @@ export function whyShort(x) {
   const type = typeOf(x?.kind === 'call' || x?.kind === 'task' ? x : t)
   if (type === 'cancel_old') return 'Cancel old policy'
   if (type === 'handoff') return 'After the sale'
+  if (type === 'save' && t.real) return 'Save call, due by then' // P1273: a deadline, not a booked minute
   if (type === 'save') return t.missed?.check ? 'Check it cleared' : NOTICE_WORD[t.missed?.notice] || 'Missed payment'
   if (type === 'change') return CHANGE_WORD[t.kind] || 'Change request'
   if (type === 'cancel_request') return 'Wants to cancel'
@@ -54,6 +55,7 @@ export function whyLine(x) {
   const first = firstOf(t.client, t.name)
   if (type === 'cancel_old') return `Cancel ${first}’s old ${t.old_carrier} policy, so they never pay for both.`
   if (type === 'handoff') return `${agentFirst(t.agent)} sold ${first} a ${t.carrier || 'new'} policy. Welcome them and check the details.`.replace('a A', 'an A')
+  if (type === 'save' && t.real) return t.note || `Call ${first} and get the ${t.carrier || ''} policy back on.`.replace('  ', ' ') // P1273: what the server wrote (lapsed, or off the books)
   if (type === 'save') return t.missed?.check ? `Check ${first}’s ${t.carrier} payment went through.` : `${first}’s ${t.carrier || ''} payment didn’t go through. Fix it together.`.replace('  ', ' ')
   if (type === 'change') return `${first} wants a ${(CHANGE_WORD[t.kind] || 'change').toLowerCase()}.`
   if (type === 'cancel_request') return `${first} asked to cancel. Find out why and try to keep it.`

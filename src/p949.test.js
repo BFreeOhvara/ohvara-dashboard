@@ -29,10 +29,10 @@ test('P949: every unanswered check is one box with a date range', () => {
   assert.equal(mergedQuestion(m), 'These policies drafted Oct 27 – Nov 1. Are they still on the books?')
   assert.equal(mergeLists([]), null)
   const ui = src('./template/screens/Clients.jsx')
-  assert.match(ui, /<CheckBox key=/)
+  assert.match(ui, /<CheckBox m=\{merged\}/) // P1273: no key, so a tick that didn't save stays in the box
   assert.doesNotMatch(ui, /lists\.map\(\(l, i\) => <CheckList/)
   assert.match(ui, /Show all \$\{m\.rows\.length\}/)
-  assert.match(src('./template/m/MClients.jsx'), /<CheckCard key=\{merged\.drafts\.join\(\)\} m=\{merged\}/)
+  assert.match(src('./template/m/MClients.jsx'), /<CheckCard m=\{merged\}/)
 })
 
 test('P949: agent Overview is the P936 chart again; admin keeps the area chart', () => {

@@ -713,13 +713,14 @@ function toClient(p, st, tasks = [], tz = DEFAULT_TZ) {
 		real: true,
 		draft_day: p.draft_day ?? null,
 		notes: p.notes || null,
-		check_from: p.check_from || p.effective_date || null,
+		check_from: st?.stage === "ended" ? null : p.check_from || null,
 		checked_through: p.checked_through || null,
 		fixing: p.fixing_reason ? {
 			why: p.fixing_reason,
 			since: p.fixing_since || null
 		} : null,
-		closed: !!p.closed_at
+		closed: !!p.closed_at,
+		team_works: p.fulfillment_assigned !== false
 	};
 }
 
