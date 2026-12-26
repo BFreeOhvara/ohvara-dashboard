@@ -115,7 +115,7 @@ function Tests({ phone = false }) {
 export const TestsPage = () => (
   <div className="tp-page adm-work">
     <section className="fx-tile fx-panel" aria-label={TITLE}><div className="fx-form">
-      <header className="fx-form-h"><h2>{TITLE}</h2><p>{LINE}</p></header>
+      <header className="fx-form-h"><p>{LINE}</p></header>
       <Tests />
     </div></section>
   </div>

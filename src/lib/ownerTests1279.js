@@ -50,7 +50,7 @@ export function whyWords(result, why) {
   return BROKE[w] || 'The call ended in a way Ohvara doesn’t know.'
 }
 
-export const secsWords = s => (Number(s) >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.max(0, Math.round(Number(s) || 0))} seconds`)
+export const secsWords = s => (Number(s) >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.max(0, Math.round(Number(s) || 0))} second${Math.round(Number(s)) === 1 ? '' : 's'}`)
 
 // What the card says. test: one of owner_tests().tests. Gives { state, head, line, checks, ask } where state is
 // idle | going | works | broke | not_done, and checks are [words, true | false | null (never got that far)].
