@@ -82,6 +82,7 @@ test('“he” and “she” in her reply become the name; the chat’s own pers
   assert.equal(n('Sofia Ramirez’s fingerprints are booked. Next for her is the license. She’s close, and her NPN is next.'), 'Sofia Ramirez’s fingerprints are booked. Next for Sofia is the license. Sofia’s close, and Sofia’s NPN is next.')
   assert.equal(n('Marcus Taylor is handling Sofia Ramirez. I can’t message him. She still needs prints, and he has her number.'), 'Marcus Taylor is handling Sofia Ramirez. I can’t message them. They still need prints, and they have their number.')
   assert.equal(n('Who do you mean? If he’s new, tell me his full name.'), 'Who do you mean? If they’re new, tell me their full name.')
+  assert.equal(n('Marcus Taylor is handling Sofia Ramirez. After she passes, he finishes the list. She misses none.'), 'Marcus Taylor is handling Sofia Ramirez. After they pass, they finish the list. They miss none.')
   assert.equal(n('Kevin isn’t on the Tracker. Did Curtis Yates pass? If Kevin is new, send me his number and I’ll add him.'), 'Kevin isn’t on the Tracker. Did Curtis Yates pass? If Kevin is new, send me their number and I’ll add them.')
   const c = contextFor({ me: 'L1', leaders: LEADERS, people: P, now: NOW, tz: TZ, history: [H('you', 'marcus is at 75%'), H('athena', 'Which Marcus?', { type: 'pick', options: [{ id: 'p1', name: 'Marcus Reed' }, { id: 'p2', name: 'Marcus Bell' }] })] })
   assert.match(c, /it isn't clear who it means/); assert.match(c, /save what they said before \("marcus is at 75%"\)/)

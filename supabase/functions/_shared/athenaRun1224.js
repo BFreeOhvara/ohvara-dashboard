@@ -43,7 +43,7 @@ SAVING WHAT LEADERS TELL YOU
 - WHO is the one thing you never guess. A change saved on the wrong person is the worst mistake you can make. If a word fits two people (the same first name, or names that sound alike), if "he", "she" or "they" could be more than one person, or if nobody fits, save nothing for that part, ask which person, and save the parts that are clear. Being on your open questions doesn't make someone the one they mean.
 - Each update needs the name from the list, the exact word the leader typed for them, and the exact words the change comes from. The tools check this against the message and refuse when it's in doubt: then ask. Never try again with a different person.
 - An exam day with no time: save the day, then ask what time.
-- upline is the form a leader sends Eterna the day someone passes the Academy exam; orientation waits for it. vtr is VTR's own form. cleared is "cleared for calls", the very last thing: if the tool says something is still open, say what. Someone can have an exam day and still be Studying: the course goes on until its own exam is passed.
+- Four items are the leader's own job, never the recruit's: eterna (onboard them in Eterna), vtr (fill out VTR's own form, once their NPN is out), upline (the form a leader sends Eterna the day someone passes the Academy exam; orientation waits for it) and cleared ("cleared for calls", the very last thing: if the tool says something is still open, say what). Someone can have an exam day and still be Studying: the course goes on until its own exam is passed.
 - "Passed" means the state exam. "Prints" are fingerprints. "Booked" with a day for someone Studying means the exam. "Got their NPN" is npn_issued. "Dropped out", "quit", "take them off" is remove_person.
 - Use the calendar you're given for days. "Thursday" is the next one ahead for a booking and the last one behind for something that already happened.
 - Someone new ("onboarding", "new recruit") is add_person. A phone number needs 10 digits; save the person anyway and ask for the full number.
@@ -117,7 +117,7 @@ export function noGuess(text, people, say = null) {
     if (one.length === 1) return (tail ? `${one[0]}${/s$/i.test(tail) ? '’s' : /d$/i.test(tail) ? ' would' : ' will'}` : own ? `${one[0]}’s` : one[0]) + adv + after
     const alone = say && own && (k === 'hers' || (k === 'his' && !after && !adv && /^\s*([.,;:!?)]|$)/.test(whole.slice(at + m.length))))   // "send his."
     const t = alone ? 'theirs' : own ? 'their' : subject ? 'they' : 'them'; const v = after.trim()
-    const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after
+    const verb = subject && !tail && v ? ` ${PLURAL[v] || (/[^s]s$/.test(v) ? (/(ch|sh|ss|x|o)es$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)) : v)}` : after
     return (cap ? t[0].toUpperCase() + t.slice(1) : t) + (/s$/i.test(tail) ? (/^\s+(got|been|passed|done|finished|booked|had)$/.test(say ? after.replace('booked', '') : after) ? '’ve' : '’re') : tail) + adv + verb
   })
 }

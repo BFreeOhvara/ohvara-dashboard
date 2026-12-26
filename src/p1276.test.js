@@ -11,6 +11,7 @@ import { LICENSED, nextStepOf, ownAsks } from './lib/own1245.js'
 import { MAILS, dueMail } from './lib/pathMails1234.js'
 import { brief, detail } from './lib/athena1224.js'
 import { TOOLS, runTool } from './lib/athenaTools1224.js'
+import { systemFor } from './lib/athenaRun1224.js'
 import { STATES } from './lib/states1234.js'
 import { HOURS } from './lib/hours1246.js'
 import { US_STATES } from './lib/usStates.js'
@@ -168,6 +169,11 @@ test('Athena won’t clear somebody with a step open either, and says which', as
   const tool = TOOLS.find(t => t.name === 'update_person'); assert.ok(JSON.stringify(tool).includes('cleared'))
   const call = d => runTool(d, 'update_person', { name: 'Marcus Dunn', said: 'Marcus Dunn', changes: [{ kind: 'done', item: 'cleared', date: null, text: null, words: 'clear Marcus Dunn for calls' }] })
   const r = await call(desk()); assert.match(r.error, /Not yet.*8 mock calls.*6 practice recordings.*New Agent Sign Off/); assert.equal(did.length, 0)
+})
+test('Athena is told which steps are the leader’s own: the same ones the portal says', () => {
+  const line = systemFor({ team: 'T', people: [], rules: {}, cfg: {}, leaders: [], imports: [] }, new Date(), 'America/Chicago').match(/^- Four items are the leader's own job, never the recruit's: (.+)$/m)[1]
+  const together = ['roleplay', 'mocks'], own = PATH.filter(i => i.who === 'leader' && i.tk && !together.includes(i.key)).map(i => i.tk)
+  assert.equal(own.length, 4); inOrder(own, line.match(/\w+(?= \()/g))
 })
 
 test('new steps: carrier proof, VTR’s form and the headshot', () => {
