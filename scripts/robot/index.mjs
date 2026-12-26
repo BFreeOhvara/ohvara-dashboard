@@ -44,10 +44,10 @@ const full = !area && !opt.jobs && !onlyPages && !opt.sizes && !opt.quick && !op
 const LIMIT = (full ? 120 : 45) * 60e3, JOB_LIMIT = 4 * 60e3
 
 const began = Date.now(), log = s => console.log(s)
-let run = null, browser = null, stopping = false, failed = false, broke = false, ending = null, telling = null, count = {}
+let run = null, browser = null, stopping = false, failed = false, broke = false, cut = '', ending = null, telling = null, count = {}
 const problems = [], unchecked = [], making = new Set(), shared = {}, taken = new Set()
 const keep = p => { making.add(p); p.catch(() => {}).finally(() => making.delete(p)); return p }
-const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. Try again in an hour. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
+const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. It may need a restart, see "fast disk" in Test Copy P1259. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
 
 // What the walk and the jobs are handed.
 const ctx = {
@@ -125,9 +125,9 @@ const tell = () => telling ??= (async () => {
   log(said); log(`It asked the copy ${copyWas.asked} things and got ${(copyWas.bytes / 1e6).toFixed(0)} MB back.${copyWas.slow ? ` ${copyWas.slow} answers were slow.` : ''}`)
   // what a job that failed, or a page nobody saw, would have found further on is still on the list
   const half = [...unchecked.map(u => u.at), ...problems.map(p => /^job \w+ /.exec(p.key)?.[0])].filter(Boolean)
-  if (opt.night && !opt.dry) closeNight(broke ? `${said} It stopped part way, so this wasn't everything.` : said, full && !broke && !opt.mixed ? { bad: new Set(problems.map(p => p.key)), unseen: key => half.some(h => key.includes(h)) } : undefined)
+  if (opt.night && !opt.dry) closeNight(broke ? `${said} It stopped part way, so this wasn't everything.${cut && ` Why: ${cut}.`}` : said, full && !broke && !opt.mixed ? { bad: new Set(problems.map(p => p.key)), unseen: key => half.some(h => key.includes(h)) } : undefined)
 })()
-const abort = (why, code) => { if (!stopping) { broke = stopping = true; log(`Stopping: ${why}. Cleaning up first.`) } (run && !opt.open ? tell().catch(e => log(scrub(e.message))) : Promise.resolve()).then(end).then(giveBack).finally(() => process.exit(code)) }
+const abort = (why, code) => { if (!stopping) { broke = stopping = true; cut = why; log(`Stopping: ${why}. Cleaning up first.`) } (run && !opt.open ? tell().catch(e => log(scrub(e.message))) : Promise.resolve()).then(end).then(giveBack).finally(() => process.exit(code)) }
 process.on('SIGINT', () => abort('Ctrl C', 130)); process.on('SIGTERM', () => abort('asked to stop', 143)); process.on('SIGBREAK', () => abort('asked to stop', 130))
 process.on('uncaughtException', e => abort(scrub(e.message), 1)); process.on('unhandledRejection', e => { if (!stopping) abort(scrub(e?.message || e), 1) })
 
@@ -153,7 +153,7 @@ try {
     setInterval(() => {
       if (Date.now() - from - (waited() - idle) > LIMIT) abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1)
       else if (opt.night && Date.now() - began > 140 * 60e3) abort('it was still waiting for the copy after 140 minutes', 1)
-      else if (worn()) abort('the copy stayed too slow. Try again in an hour', 1)
+      else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs a restart (Test Copy P1259, "fast disk")', 1)
     }, 5000).unref()
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(({ whole, ...c }) => { if (!whole) broke = true; for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
