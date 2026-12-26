@@ -6,7 +6,7 @@
 // Every job runs twice, on a computer (1280) and a phone (390), so it makes its own lead, client or recruit each time instead of counting on
 // one another job may have used. Name everything "Robot ..." and never write a real phone number: phone() gives one nobody has.
 // A failure is said in a person's words: what they did (step), and what they saw.
-import { FROZE, HOME, answers, awake, copyWas, gist, plain, read, scrub, settle, sleep } from '../lib.mjs'
+import { FROZE, HOME, answers, awake, copyWas, gist, lagging, plain, read, scrub, settle, sleep, tooSlow, waits } from '../lib.mjs'
 
 export { HOME, addClient, addLead, dayOf, inDays, phone, plain, read, scrub, settle, sleep } from '../lib.mjs'
 export const PHONE = 390, COMPUTER = 1280
@@ -14,7 +14,8 @@ export const small = wide => wide < 768
 export const Size = wide => small(wide) ? 'Phone' : 'Desk'          // for names: "Robot Sol Phone"
 export const near = (iso, days) => Math.abs(Date.parse(iso) - Date.now() - days * 864e5) < 1.5 * 864e5
 
-// Ends the job: what the person saw instead. late: it didn't come in time, which a slow copy can cause too, so then the job is done once more.
+// Ends the job: what the person saw instead. late: it didn't come in time. When the copy was slow at that very moment (lagging, lib.mjs), that's no
+// proof, and the job is done once more.
 export const no = (saw, late = false) => { throw Object.assign(new Error(saw), { saw, late }) }
 export const must = (ok, saw) => { if (!ok) no(saw) }
 
@@ -22,12 +23,15 @@ export const must = (ok, saw) => { if (!ok) no(saw) }
 // What the portal itself says is wrong, if anything.
 export const trouble = page => page.evaluate(() => [...document.querySelectorAll('.ov-crash, .tp-note-toast.is-bad, .cs-bad, .sl-err, [data-save="error"], [data-part-failed], .dz-err')]
   .filter(e => e.getClientRects().length).map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean)[0] || '').catch(() => '')
-// Waits for something to be true. A message saying it went wrong ends the wait at once, in the portal's own words.
+// Waits for something to be true. A message saying it went wrong ends the wait at once, in the portal's own words. While the page is still catching
+// up with a slow copy it waits longer, like a person would, so that "it never came" is really so.
+const enough = (page, from, ms) => Date.now() - from > ms && !(page && waits(page) && Date.now() - from < ms + 35e3)
 export async function until(page, missing, test, ms = 25e3) {
-  for (const end = Date.now() + ms; ; await sleep(150)) {
+  for (const from = Date.now(); ; await sleep(150)) {
+    const over = enough(page, from, ms)   // before the last look, so that what just came in still counts
     if (await test().catch(() => false)) return
     const bad = await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`, true)
-    if (Date.now() > end) no(missing, true)
+    if (over) no(missing, true)
   }
 }
 export const shows = (page, css, missing, ms) => until(page, missing, () => page.locator(css).first().isVisible(), ms)
@@ -45,10 +49,15 @@ export async function pick(page, button, option, type) {
   await layer.locator('[role="option"]:not([aria-disabled="true"])', option ? { hasText: option } : undefined).first().click()
   await layer.waitFor({ state: 'detached' })
 }
+let on = null   // the page the job is on right now
 // Asks the database until it agrees: some saves finish a moment after the screen does.
-export async function kept(what, ask, good, page) {
-  for (const end = Date.now() + 10e3; Date.now() < end; await sleep(400)) { const row = await ask(); if (row && good(row)) return row; const bad = page && await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`, true) }
-  no(`the page said it was done, but the database doesn't have it: ${what}`, true)
+export async function kept(what, ask, good, page = on) {
+  for (const from = Date.now(); ; await sleep(400)) {
+    const over = enough(page, from, 10e3), t = Date.now(), row = await ask(); if (row && good(row)) return row
+    if (Date.now() - t > 3000) tooSlow()   // the robot's own question
+    const bad = page && await trouble(page); if (bad) no(`"${bad.slice(0, 160)}"`, true)
+    if (over) no(`the page said it was done, but the database doesn't have it: ${what}`, true)
+  }
 }
 
 // Opens a page as someone, does the job on it, and reports what went wrong with a picture of that very page. It also reports a crash or a failed
@@ -57,7 +66,7 @@ export async function kept(what, ask, good, page) {
 export async function use(ctx, job, person, { wide, allow = [], path, who }, fn) {
   let page, done = false; const was = copyWas.slow, asked = () => (page?.problems || []).filter(p => p.kind === 'request' && ![...page.slow].some(n => p.saw.includes(`/${n} answered 500`)))
   try {
-    page = await ctx.open(person, { wide, allow, path, theme: small(wide) ? 'dark' : 'light' }); page.setDefaultTimeout(12e3); if (who) page.who = who
+    page = await ctx.open(person, { wide, allow, path, theme: small(wide) ? 'dark' : 'light' }); page.setDefaultTimeout(12e3); on = page; if (who) page.who = who
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
     page.at = `opened ${path.split(/[?#]/)[0].replace(/[0-9a-f-]{36}/, 'one')}`
     await awake(page, async () => {
@@ -74,9 +83,10 @@ export async function use(ctx, job, person, { wide, allow = [], path, who }, fn)
     done = true
   } catch (e) {
     if (e.slow) throw e   // the copy, not the portal: index.mjs tries the job once more
+    const slow = !page || lagging(page); if (slow && copyWas.slow === was) tooSlow()   // what it still waits for won't come in any more: the window closes
     const froze = e.frozen || (page && await answers(page).then(() => false, () => true)), saw = froze ? FROZE : e.saw || await (page && trouble(page)) || tidy(e.message)
     // a crash on the page already says why the job ended here. A request that was refused (400 to 499) is a real no, however slow the copy is.
-    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: !froze && (!!e.late || e.name === 'TimeoutError') && !asked().some(p => /answered 4\d\d/.test(p.saw)), key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
+    if (!page?.problems.some(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'job', did: page?.at || 'tried to open the portal', saw: `${saw}${asked().map(p => ` (${p.saw})`).join('')}`, late: slow && !froze && (!!e.late || e.name === 'TimeoutError') && !asked().some(p => /answered 4\d\d/.test(p.saw)), key: `job ${job} ${plain(page?.at || 'open')} ${gist(saw)}` })
     if (page?.blocked.some(b => !/fetch-secrets/.test(b))) ctx.log(`     refused on that page: ${[...new Set(page.blocked)].join(', ')}`)
     return false
   } finally {
@@ -85,7 +95,7 @@ export async function use(ctx, job, person, { wide, allow = [], path, who }, fn)
     const did = `did the "${job}" job (last: ${page?.at})`
     for (const p of (page?.problems || []).filter(p => p.kind === 'crash')) await ctx.fail(page, { kind: 'crash', did, saw: p.saw })
     if (done) for (const p of asked()) await ctx.fail(page, { kind: 'request', did, saw: `a failed request: ${p.saw}`, why: p.saw, late: /answered 5(0[2-4]|2\d|4[46])|failed \(/.test(p.saw), key: `request ${plain(p.saw)}` })
-    await page?.leave()
+    on = null; await page?.leave()
   }
   return done
 }

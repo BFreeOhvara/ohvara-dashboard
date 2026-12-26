@@ -136,9 +136,14 @@ async function fill(run, who) {
 let idle = 0, idleFrom = 0
 const waiting = async fn => { idleFrom ||= Date.now(); try { return await fn() } finally { if (idleFrom) idle += Date.now() - idleFrom; idleFrom = 0 } }
 export const waited = () => idle + (idleFrom && Date.now() - idleFrom)
-// How often the copy was too slow for the portal so far (an answer took over 5 seconds, 8 with the wait in our own line, or was given up), and what
-// all windows together fetched.
-export const copyWas = { slow: 0, asked: 0, bytes: 0 }
+// How often the copy was too slow for the portal so far (an answer took over 5 seconds, 8 with the wait in our own line, or was given up), when that
+// was last, and what all windows together fetched.
+export const copyWas = { slow: 0, at: 0, asked: 0, bytes: 0 }
+export const tooSlow = page => { copyWas.slow++; copyWas.at = Date.now(); if (page) page.lost = true }   // page: this one never got its answer
+// Is this page still catching up with a slow copy? Only when it waits for an answer, or one came in too late a moment ago. A page that has had everything
+// for 8 seconds isn't going to do more, however slowly it opened. lost: it lacks something until it's loaded again.
+export const waits = page => Date.now() - copyWas.at < 8000 || [...page.flying.keys()].some(r => new URL(r.url()).host === DB_HOST)
+export const lagging = page => page.lost || waits(page)
 
 // ── signing in ── a one-time link is made and used at once; nothing is emailed. One session per person, in memory only, and a new one after 40
 // minutes, because a window open that long has traded the old one in by itself. The copy takes about 30 sign-ins in 5 minutes from everybody together.
@@ -231,7 +236,7 @@ async function passes(page, r) {
   if (out.size >= AT_ONCE) await new Promise(ok => line.push(ok))
   if (mine !== out) return false
   if (page.gone.has(r)) { next(); return false }
-  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => { if (page.flying.has(r)) copyWas.slow++; asked.delete(r); back(page, r) }, 12e3).unref()
+  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => { if (page.flying.has(r)) tooSlow(page); asked.delete(r); back(page, r) }, 12e3).unref()
   return true
 }
 const back = (page, r) => { page.flying.delete(r); page.gone.add(r); if (out.delete(r)) next() }
@@ -270,7 +275,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
       addEventListener('click', e => { const a = e.target.closest?.('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]'); if (a) e.preventDefault() }, true)
     }, { key: SESSION_KEY, session: session && JSON.stringify(session), pref, uid: person?.id, sheet: appSheet })
     const page = await ctx.newPage()
-    Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
+    Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), lost: false, who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
     await ctx.routeWebSocket(u => u.host !== DB_HOST, ws => { page.blocked.push(`socket ${new URL(ws.url()).host}`); ws.close() })
     await ctx.route('**/*', route => guard(route, { page, lists, calls, dist, uid: person?.id }))
@@ -278,8 +283,9 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     const ours = r => new URL(r.url()).host === DB_HOST
     page.on('request', r => { if (/^http/.test(r.url())) { asked.set(r, Date.now()); page.flying.set(r, ours(r) ? 0 : Date.now()) } })
     page.on('requestfailed', r => back(page, r))
-    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if ((since && Date.now() - since > 5000) || Date.now() - asked.get(r) > 8000) copyWas.slow++; const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
-    page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) copyWas.slow++ })
+    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if ((since && Date.now() - since > 5000) || Date.now() - asked.get(r) > 8000) tooSlow(); const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
+    page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) tooSlow(page) })
+    page.on('domcontentloaded', () => { page.lost = false })
     page.on('pageerror', e => note('crash', e.message))
     page.on('console', m => { if (m.type() === 'error' && /^\[(ErrorBoundary|Part|admin shell crash)\]/.test(m.text())) note('crash', m.text()) })
     page.on('response', r => {
