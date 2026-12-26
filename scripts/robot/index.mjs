@@ -49,7 +49,7 @@ const began = Date.now(), log = s => console.log(s)
 let run = null, browser = null, stopping = false, failed = false, broke = false, cut = '', ending = null, telling = null, count = {}
 const problems = [], unchecked = [], making = new Set(), shared = {}, taken = new Set()
 const keep = p => { making.add(p); p.catch(() => {}).finally(() => making.delete(p)); return p }
-const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. It may need a restart, see "fast disk" in Test Copy P1259. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
+const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. It may need to sleep and wake, see "It can get stuck" in Test Copy P1259. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
 
 // What the walk and the jobs are handed.
 const ctx = {
@@ -156,7 +156,7 @@ try {
     setInterval(() => {
       if (Date.now() - from - (waited() - idle) > LIMIT) abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1)
       else if (opt.night && Date.now() - began > 140 * 60e3) abort('it was still waiting for the copy after 140 minutes', 1)
-      else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs a restart (Test Copy P1259, "fast disk")', 1)
+      else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs to sleep and wake (Test Copy P1259, "It can get stuck")', 1)
     }, 5000).unref()
     if (full || area) try { for (const p of behind()) { problems.push(p); told(p) } } catch (e) { ctx.skip(`buttons with nothing behind them (${scrub(e.message)})`, 'nothing behind ') }
     if (opt.night) await forgetQueries()   // a day of testing is in it (scripts/copy/db.mjs)

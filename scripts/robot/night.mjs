@@ -41,7 +41,7 @@ try {
   }
   // a copy that crawls is left alone. Comparing it would slow it down more, and a fresh start that's cut off halfway leaves it empty for everybody.
   const { calm, patient, tired } = await import('./lib.mjs'); patient(45 * 60e3)
-  if (!await calm()) throw new Error('The test copy did not answer for 45 minutes. If nobody is testing there and it still doesn\'t, it needs a restart (Test Copy P1259, "fast disk").')
+  if (!await calm()) throw new Error('The test copy did not answer for 45 minutes. If nobody is testing there and it still doesn\'t, it needs to sleep and wake (Test Copy P1259, "It can get stuck").')
   // the copy: matching live, with fresh made-up people. Left as it is while a builder has work on it.
   let note = ''
   const same = await run('npm', ['run', 'copy', '--silent', '--', 'same'], 5)

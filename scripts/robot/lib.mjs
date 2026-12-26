@@ -203,7 +203,7 @@ export function refuse({ method, url, body = '' }, allow, calls, uid) {
 }
 
 // ── opening the portal ── one window at a time, and none while the copy is slow: other builders use it too.
-// The copy gets an allowance of fast disk a day. Once everybody together has used it up, it crawls until it has been left alone for a while. So a slow
+// The copy gets an allowance of fast disk a day. Once everybody together has used it up, it crawls, and may need to sleep and wake to get over it. So a slow
 // copy gets one light question now and then until it answers quickly again. false = the run has no patience left, and then the run ends (index.mjs).
 let patience = 10 * 60e3
 export const patient = ms => { patience = ms }
