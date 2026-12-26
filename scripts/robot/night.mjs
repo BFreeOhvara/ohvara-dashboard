@@ -39,15 +39,20 @@ try {
     await need('The browser could not be put in', run('npx', ['playwright', 'install', 'chromium'], 10))
     writeFileSync(have, lock)
   }
+  // a copy that crawls is left alone. Comparing it would slow it down more, and a fresh start that's cut off halfway leaves it empty for everybody.
+  const { calm, patient, tired } = await import('./lib.mjs'); patient(45 * 60e3)
+  if (!await calm()) throw new Error('The test copy did not answer for 45 minutes. If nobody is testing there and it still doesn\'t, it needs a restart (Test Copy P1259, "fast disk").')
   // the copy: matching live, with fresh made-up people. Left as it is while a builder has work on it.
   let note = ''
-  if ((await run('npm', ['run', 'copy', '--silent', '--', 'same'], 5)).code) {
+  const same = await run('npm', ['run', 'copy', '--silent', '--', 'same'], 5)
+  if (same.code) {
+    if (!/live differ in/.test(same.out) && tired(same.out)) throw new Error(`The copy could not be compared with live: ${last(same.out)}`)
     const r = await run('npm', ['run', 'copy', '--silent', '--', 'reset'], 15)
     if (r.code && /Someone may be testing|has had the copy since/.test(r.out)) note = 'A builder was using the copy, so it did not match live exactly. '
     else if (r.code) throw new Error(`The copy could not be made fresh: ${last(r.out)}`)
   }
   await need('The portal could not be built', run('npm', ['run', 'copy', '--silent', '--', 'portal'], 10))
-  const r = await run(process.execPath, ['--no-deprecation', 'scripts/robot/index.mjs', '--night', ...(note ? ['--mixed'] : [])], 150)
+  const r = await run(process.execPath, ['--no-deprecation', 'scripts/robot/index.mjs', '--night', ...(note ? ['--mixed'] : [])], 120)
   if (!/^\d+ (pages|jobs)/m.test(r.out)) throw new Error(`The robot did not finish: ${last(r.out)}`)
   if (note) closeNight(`${note}See the line under this one.`)
 } catch (e) { write(`\n${e.stack || e.message}\n`); closeNight(`NOT TESTED. ${e.message}`); process.exitCode = 1 }
