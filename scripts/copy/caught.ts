@@ -25,13 +25,15 @@ Object.defineProperty(Deno.env, 'get', { configurable: true, value: (k: string) 
 
 const fields = (s: string): Record<string, any> => { try { return JSON.parse(s) } catch { try { return Object.fromEntries(new URLSearchParams(s)) } catch { return {} } } }
 const list = (v: any) => [v].flat().filter(Boolean).map((x: any) => typeof x === 'object' ? x.email ?? JSON.stringify(x) : String(x)).join(', ')
+// P1279: asked about one number, it's ours and talks by itself when it's one nobody has (512-555-01xx).
+const ours = (u: URL) => { const n = u.searchParams.get('PhoneNumber') ?? ''; return /^\+151255501\d\d$/.test(n) ? [{ phone_number: n, voice_url: 'https://copy.example.com/echo' }] : [] }
 type Held = { kind: string; to?: string; said?: string; status?: number; answer: any }
 
 function hold(u: URL, method: string, b: Record<string, any>): Held {
   const h = u.host, p = u.pathname, last = p.split('/').pop()!.replace('.json', '')
   if (h === 'api.resend.com') return { kind: 'email', to: list(b.to), said: [b.subject, b.text ?? String(b.html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')].filter(Boolean).join('\n'), answer: { id: crypto.randomUUID() } }
   if (h.endsWith('twilio.com')) {
-    if (method === 'GET') return { kind: 'phone company', said: `GET ${p}`, answer: { messages: [], calls: [], recordings: [], incoming_phone_numbers: [], available_phone_numbers: [{ phone_number: '+15125550123', friendly_name: '(512) 555-0123', region: 'TX', capabilities: { voice: true, SMS: true, MMS: true } }], results: [], services: [], phone_number_prices: [], sid: last, status: 'completed' } }
+    if (method === 'GET') return { kind: 'phone company', said: `GET ${p}`, answer: { messages: [], calls: [], recordings: [], incoming_phone_numbers: ours(u), available_phone_numbers: [{ phone_number: '+15125550123', friendly_name: '(512) 555-0123', region: 'TX', capabilities: { voice: true, SMS: true, MMS: true } }], results: [], services: [], phone_number_prices: [], sid: last, status: 'completed' } }
     const kind = /Messages/.test(p) ? 'text' : /Calls/.test(p) ? 'call' : /Verif/.test(p) ? 'text' : 'phone company'
     return { kind, to: b.To, said: b.Body ?? `${method} ${p}`, status: 201, answer: { sid: ({ text: 'SM', call: 'CA' } as any)[kind] ? ({ text: 'SM', call: 'CA' } as any)[kind] + hex(32) : 'PN' + hex(32), status: /VerificationCheck/.test(p) ? (b.Code === '000000' ? 'approved' : 'pending') : /Verif/.test(p) ? 'pending' : 'queued', to: b.To, from: b.From ?? from, body: b.Body, phone_number: b.PhoneNumber, error_code: null } }
   }

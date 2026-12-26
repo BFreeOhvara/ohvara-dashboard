@@ -9,7 +9,9 @@ import { createClient } from 'npm:@supabase/supabase-js'
 
 const COPY = 'vypxkgwhhhsfdyehubnm', url = Deno.env.get('SUPABASE_URL') ?? ''
 const isCopy = url === `https://${COPY}.supabase.co`
-const PEOPLE: Record<string, string> = { agent: 'test.agent', leader: 'test-leader-2', recruit: 'recruit', va: 'va', admin: 'admin', new: 'empty', busy: 'full' }
+// Never test.agent: that one is shown sample info, so nothing it does is really saved.
+const own = (n: string) => `${n}@ohvara.internal`
+const PEOPLE: Record<string, string> = { agent: 'agent1@example.com', leader: own('test-leader-2'), recruit: own('recruit'), va: own('va'), admin: own('admin'), new: own('empty'), busy: own('full') }
 const BOTS = ['tester', 'checker']
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
 const say = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json' } })
@@ -24,7 +26,7 @@ Deno.serve(async req => {
     if (!web || String(b.code ?? '') !== web.code) return say({ error: 'Open this from the front page.' }, 403)
 
     if (b.do === 'enter') {
-      const email = Object.hasOwn(PEOPLE, String(b.who)) && `${PEOPLE[b.who]}@ohvara.internal`
+      const email = Object.hasOwn(PEOPLE, String(b.who)) && PEOPLE[b.who]
       if (!email) return say({ error: 'Nobody by that name here.' }, 400)
       const { data, error } = await db.auth.admin.generateLink({ type: 'magiclink', email })
       if (error) throw error
