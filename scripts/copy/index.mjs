@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { build, corner, shapeOf } from './build.mjs'
-import { COPY, LIVE, change, cli, json, keys, onlyOnCopy, q } from './db.mjs'
+import { COPY, LIVE, change, cli, forgetQueries, json, keys, onlyOnCopy, q } from './db.mjs'
 import { putFunctions } from './functions.mjs'
 import { same } from './same.mjs'
 import { takeSwitches } from './switches.mjs'
@@ -112,7 +112,7 @@ const RUN = {
     const { fill, settings } = await import('./people.mjs'), rows = settings()
     const up = build({ say: lap }), up2 = up.then(stuck => { if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`) }).then(corners)
     await Promise.all([up2.then(() => fill({ rows, say: lap })).then(async () => takeSwitches(await shapeOf(COPY), { say: lap })).then(madeup), up2.then(pushSettings), putFunctions({ from: 'live', ready: up2, say: lap })])
-    console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same()
+    console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same(); await forgetQueries()
   }),
 }
 try { if (!RUN[cmd]) throw new Error(`No such command: ${cmd}. The list is at the top of scripts/copy/index.mjs`); await RUN[cmd]() } catch (e) { console.error(`\n${e.message}`); if (e.asleep) await awake(); else if (/statement timeout|canceling statement|no answer after/i.test(e.message)) console.error('The copy is busy: someone else is testing on it. Nothing was left behind. Try again in a few minutes.'); process.exitCode = 1 }

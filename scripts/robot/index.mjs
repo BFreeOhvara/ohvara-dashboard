@@ -12,6 +12,7 @@
 // Exit code: 0 nothing new broke, 1 something new broke or couldn't be checked, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
 import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, patient, problem, scrub, settle, sql, takeTurn, tired, track, waited, worn } from './lib.mjs'
+import { forgetQueries } from '../copy/db.mjs'
 import { behind } from './behind.mjs'
 import { closeNight } from './list.mjs'
 import { crashLines, report } from './report.mjs'
@@ -158,6 +159,7 @@ try {
       else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs a restart (Test Copy P1259, "fast disk")', 1)
     }, 5000).unref()
     if (full || area) try { for (const p of behind()) { problems.push(p); told(p) } } catch (e) { ctx.skip(`buttons with nothing behind them (${scrub(e.message)})`, 'nothing behind ') }
+    if (opt.night) await forgetQueries()   // a day of testing is in it (scripts/copy/db.mjs)
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(({ whole, ...c }) => { if (!whole) broke = true; for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
     if (jobsToo) for (const n of names) for (const s of sizes) if (!stopping) { await breather(); await job(n, s) }
