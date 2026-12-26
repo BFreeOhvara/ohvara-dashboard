@@ -138,6 +138,7 @@ const inside = R => {
 const other = theme => theme === 'dark' ? 'light' : 'dark'
 // Trouble a slow copy can cause too. It gets a second try, like a person would give it.
 const MAYBE = ['request', 'error', 'loading', 'missing', 'blank', 'elsewhere']
+const said = s => s.length > 58 ? s.replace(/\s+\S*$/, '…') : s   // a long name is cut at 60
 const place = at => at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
 export class Window {
   // was: the window before this one, when that one froze
@@ -258,7 +259,7 @@ export class Window {
     return await this.in('layers') > n ? 'layer' : this.page.url() !== url ? 'page' : await this.in('print') !== was ? 'changed' : 'same'
   }
   async one(b, spot, base, top, list, via) {
-    const did = this.doing = `opened ${this.name}${via ? `, then "${via.name}",` : ''} and pressed "${b.name}"`, back = async full => { await this.go(this.at, full); if (via) await this.tap(via, top) }, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
+    const did = this.doing = `opened ${this.name}${via ? `, then "${via.name}",` : ''} and pressed "${said(b.name)}"`, back = async full => { await this.go(this.at, full); if (via) await this.tap(via, top) }, at = `${spot} ${steady(b.spot)}`, url = this.page.url()
     const go = async () => { const from = this.page.blocked.length, what = await this.tap(b, top); return [what, /gone|stuck/.test(what) ? [] : await this.fresh(from)] }
     let [what, bad] = await go()
     if (what === 'gone' && this.dirty) { await back(true); [what, bad] = await go() }   // a button before it changed the page: start over
@@ -279,7 +280,7 @@ export class Window {
         if (r === 'gone') { if (!await reopen()) break; from = this.page.blocked.length; r = await this.tap(i, true) }   // the one before it changed what's in the pop-up
         if (r === 'gone' || r === 'stuck') continue
         this.popups++
-        const did2 = this.doing = `${did}, then "${i.name}"`, at2 = `${at} ${steady(i.spot)}`
+        const did2 = this.doing = `${did}, then "${said(i.name)}"`, at2 = `${at} ${steady(i.spot)}`
         await this.judge(await this.fresh(from), did2, at2, async () => { await back(true); await this.tap(b, top); const f = this.page.blocked.length; await this.tap(i, true); return this.fresh(f) })
         if (r === 'layer' || r === 'changed') await this.flip(did2, at2)
         if (r === 'layer') await this.close(open, did2, at2)

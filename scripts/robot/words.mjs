@@ -31,5 +31,5 @@ export function merge(problems) {
 // The first one speaks, the others are named after it.
 export function sentence([p, ...rest]) {
   const me = q => `${WHO[q.who] || 'The robot'} ${where(q)}`.trim(), also = [...new Set(rest.map(q => q.key === p.key ? me(q) : `${me(q)} ${q.did}`))].filter(s => s !== me(p) && s !== `${me(p)} ${p.did}`)
-  return stop(`${me(p)} ${p.did} and saw: ${p.saw}`.replace(/\s+/g, ' ').replace(/%%|\[\[|\]\]/g, ' ')) + (also.length ? ` Also: ${also.slice(0, 6).map(s => s[0].toLowerCase() + s.slice(1)).join('; ')}${also.length > 6 ? `; and ${also.length - 6} more` : ''}.` : '')
+  return stop(`${me(p)} ${p.did} and saw: ${p.saw}`.replace(/\b(Robot \w+) [A-Z][a-z]{5}\b/g, '$1').replace(/\s+/g, ' ').replace(/%%|\[\[|\]\]/g, ' ')) + (also.length ? ` Also: ${also.slice(0, 6).map(s => s[0].toLowerCase() + s.slice(1)).join('; ')}${also.length > 6 ? `; and ${also.length - 6} more` : ''}.` : '')
 }

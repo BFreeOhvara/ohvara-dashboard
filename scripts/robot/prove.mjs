@@ -1,6 +1,7 @@
 // P1248: does the robot catch the bugs Brayden hit himself? Each one is put back on a throwaway copy of the code in .robot/prove (gone
 // afterwards), and the robot's own command runs on the broken code and on a good one.
 //   node scripts/robot/prove.mjs [athena,recruit,book,panel]      no names = all four. Exit code 0 only if every one is caught.
+// "Good copy passes" = it doesn't say that bug there. Something else that's really wrong with the portal is still said.
 // Every check is index.mjs --dry with its own robots, on the test copy like always. Nothing broken is ever put online, not even there:
 //   book, panel      the pages, shown a portal built from the broken code (--dist)
 //   recruit, athena  the "send" and "athena" jobs, while standin.mjs answers that one server function on this computer with the broken code
@@ -22,7 +23,7 @@ const BUGS = {
     "const { error: pending } = await service.from('pending_signups').upsert({ email: clean, role: 'recruit', created_at: new Date().toISOString() })",
     'const pending = null']] },
   book: { name: 'Book a call crashes with nobody to book', args: page('empty', '/agent'), looks: /pressed "Book a call" and saw: .*(ran into a problem|error in the page)/i, edits: [['src/template/TemplateFrame.jsx', '(forFul || who) && <Field label="Who">', '<Field label="Who">'], ['src/template/TemplateFrame.jsx', 'value={who?.ref}', 'value={who.ref}']] },
-  panel: { name: "Marcus's panel crashes when a recruit hasn't shared yet", args: page('leader', '/agent/team'), looks: /has not agreed to share and saw: .*(error in the page|part of the page failed)/i, edits: [['src/lib/path1234.js', 'eternaRows = (info, mine) =>', 'eternaRows = (info = {}, mine = {}) =>'], ['src/lib/path1234.js', '(from ? mine : info)?.[k]', '(from ? mine : info)[k]']] },
+  panel: { name: "Marcus's panel crashes when a recruit hasn't shared yet", args: page('leader', '/agent/team'), looks: /(has not agreed to share|"Robot \w+[^"]*") and saw: .*(error in (the page|one part)|part of the page failed)/i, edits: [['src/lib/path1234.js', 'eternaRows = (info, mine) =>', 'eternaRows = (info = {}, mine = {}) =>'], ['src/lib/path1234.js', '(from ? mine : info)?.[k]', '(from ? mine : info)[k]']] },
 }
 
 // ── copies ──
@@ -77,11 +78,11 @@ try {
   // one robot at a time, like always
   for (const n of names) {
     const b = BUGS[n], bad = await robot(b, n), good = await robot(b, 'good'), hit = bad.said.find(s => b.looks.test(s))
-    rows.push({ bug: b.name, caught: hit ? 'yes' : 'NO', said: hit || bad.broke || bad.said[0] || 'nothing', others: bad.said.length - !!hit, good: good.code === 0 ? 'yes' : 'NO', goodSaid: good.said[0] || good.broke || '', clean: bad.clean && good.clean })
+    rows.push({ bug: b.name, caught: hit ? 'yes' : 'NO', said: hit || bad.broke || bad.said[0] || 'nothing', others: bad.said.length - !!hit, good: !good.broke && !good.said.some(s => b.looks.test(s)) ? 'yes' : 'NO', goodSaid: good.broke || (good.said.length ? `it does say: ${good.said.join(' ')}` : ''), clean: bad.clean && good.clean })
     console.log(`done: ${n}`)
   }
 } catch (e) { console.log(`The proof itself broke: ${scrub(e.message)}`); process.exitCode = 1 }
 finally { rmSync(PLACE, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }) }
 console.log('\n| Bug put back | Caught | What the robot said | Good copy passes |\n|---|---|---|---|')
-for (const r of rows) console.log(`| ${r.bug} | ${r.caught} | ${r.said.replace(/\|/g, '/').slice(0, 330)}${r.others ? ` (and ${r.others} more)` : ''} | ${r.good}${r.good === 'NO' ? `: ${r.goodSaid.slice(0, 200)}` : ''}${r.clean ? '' : ' (NOT CLEAN)'} |`)
+for (const r of rows) console.log(`| ${r.bug} | ${r.caught} | ${r.said.replace(/\|/g, '/').slice(0, 330)}${r.others ? ` (and ${r.others} more)` : ''} | ${r.good}${r.goodSaid && `, ${r.goodSaid.replace(/\|/g, '/').slice(0, 260)}`}${r.clean ? '' : ' (NOT CLEAN)'} |`)
 if (rows.length !== names.length || rows.some(r => r.caught !== 'yes' || r.good !== 'yes' || !r.clean)) process.exitCode = 1

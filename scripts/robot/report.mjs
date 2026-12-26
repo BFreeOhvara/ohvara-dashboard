@@ -23,7 +23,7 @@ export async function report(problems, { dry = false, mixed = false, log = conso
   const out = { filed: [], known: [] }, at = dry ? join(RUNS, 'shots') : join(VAULT, folder()), fresh = []
   for (const all of merge(problems)) {
     const was = Object.fromEntries(all.map(p => [p.key, known(p.key)])), news = all.filter(p => was[p.key] !== 'known'), keys = [...new Set(news.map(p => p.key))], key = keys[0]
-    if (!key) { out.known.push(all[0].key); log(`  known   ${all[0].key}`); continue }
+    if (!key) { out.known.push(all[0].key); log(`  on the list already: ${sentence(all)}`); continue }
     const shot = news.find(p => p.pic)?.pic, pic = shot && `${plain(key.replace(/[:/]/g, ' ')) || 'failure'}.jpg`
     if (pic) { mkdirSync(at, { recursive: true }); writeFileSync(join(at, pic), shot) }
     const line = `${day()}: ${was[key] === 'back' ? 'It came back. ' : ''}${sentence(news)}${news.length < all.length ? ' The same trouble is on this list for another page.' : ''}${mixed ? " A builder's change was on the copy." : ''}`

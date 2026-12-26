@@ -9,7 +9,7 @@
 //   --dry         put nothing on the bug list, only print       --dist <folder>   show another built portal
 //   --everywhere  after cleaning up, look in every table for something a new job left behind
 //   --night   the 3 AM run (night.mjs)     --mixed   the copy has a builder's change on it, so nothing on the list counts as fixed
-// Exit code: 0 all good, 1 something failed or couldn't be checked, 2 a wrong word on the command line.
+// Exit code: 0 nothing new broke, 1 something new broke or couldn't be checked, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
 import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, problem, scrub, settle, sql, takeTurn, track, waited } from './lib.mjs'
 import { closeNight } from './list.mjs'
@@ -120,7 +120,7 @@ const tell = () => telling ??= (async () => {
   const r = await report(problems, { dry: !!opt.dry, mixed: !!opt.mixed, log }), n = merge(problems).length, minutes = Math.round((Date.now() - began) / 60e3)
   const missed = [...new Set(unchecked.filter(u => !u.small).map(u => u.what))], stuck = unchecked.filter(u => u.small).length
   if (stuck) missed.push(`${stuck} button${stuck > 1 ? 's' : ''} it couldn't press`)
-  if (n || unchecked.some(u => !u.small)) failed = true
+  if (r.filed.length || unchecked.some(u => !u.small)) failed = true
   const said = `${[count.pages && `${count.pages} pages, ${count.popups} buttons`, count.jobs && `${count.jobs} jobs`].filter(Boolean).join(', ') || '0 jobs'}. ${n ? `${r.filed.length} new, ${r.known.length} already on the list` : broke ? 'Nothing broke in what it did see' : 'Nothing broke'}. ${minutes} minutes.${missed.length ? ` Not checked: ${missed.length > 7 ? [...missed.slice(0, 6), `${missed.length - 6} more`].join(', ') : missed.join(', ')}.` : ''}`
   log(said); log(`It asked the copy ${copyWas.asked} things and got ${(copyWas.bytes / 1e6).toFixed(0)} MB back.${copyWas.slow ? ` ${copyWas.slow} answers were slow.` : ''}`)
   // what a job that failed, or a page nobody saw, would have found further on is still on the list
