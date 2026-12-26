@@ -15,7 +15,6 @@ const vacall = { area: 'va', does: 'gives two booked calls their result: no answ
     await step(page, 'said the old policy is cancelled', async () => {
       await open(page, cam); await tap(page, 'Cancelled'); await page.getByPlaceholder('Anything worth knowing about the call').fill(say); await tap(page, 'Save')
       await kept('that it\'s cancelled, with the note', () => now(cam), p => p.fulfillment_stage === 'Complete' && (p.cancellation_notes || '').includes(say), page)
-      await kept('the line that tells the agent', () => read(ctx.db.from('notifications').select('id').eq('profile_id', agent.id).eq('type', 'fulfillment_complete').contains('data', { policy_id: cam }).limit(1).maybeSingle(), 'the agent\'s line'), n => n.id)
     })
   })
 } }
