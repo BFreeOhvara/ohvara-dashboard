@@ -41,8 +41,8 @@ test('P1254: deleting needs the word, removes the files first, and stops if they
   const run = async (body, x = {}) => { const did = []; const d = { over: async () => false, user: async () => ('user' in x ? x.user : { id: 'me' }), log: () => did.push('log'),
     admin: async fn => { did.push(fn); return fn === 'recruit_delete_files' ? x.files ?? ['a/1'] : { ok: true } }, removeFiles: async f => { if (x.stuck) throw new Error('storage'); did.push(`files ${f.length}`) }, account: { remove: async () => { did.push('login'); if (x.login) throw new Error('auth') } } }
     try { const r = await handle(d, { action: 'delete', ...body }); return [r.status, did.join(', ')] } catch (e) { return [e.message, did.join(', ')] } }
-  assert.deepEqual(await run({ confirm: 'DELETE' }), [200, 'recruit_delete_files, files 1, recruit_delete, login'])
+  assert.deepEqual(await run({ confirm: 'DELETE' }), [200, 'recruit_delete_files, files 1, account_files, recruit_delete, login'])
   assert.deepEqual(await run({ confirm: 'delete' }), [400, '']); assert.deepEqual(await run({}), [400, '']); assert.deepEqual(await run({ confirm: 'DELETE' }, { user: null }), [401, ''])
-  assert.deepEqual(await run({ confirm: 'DELETE' }, { stuck: true }), ['storage', 'recruit_delete_files']); assert.deepEqual(await run({ confirm: 'DELETE' }, { files: [] }), [200, 'recruit_delete_files, recruit_delete, login'])
-  assert.deepEqual(await run({ confirm: 'DELETE' }, { login: true }), [200, 'recruit_delete_files, files 1, recruit_delete, login, login, log'])
+  assert.deepEqual(await run({ confirm: 'DELETE' }, { stuck: true }), ['storage', 'recruit_delete_files']); assert.deepEqual(await run({ confirm: 'DELETE' }, { files: [] }), [200, 'recruit_delete_files, account_files, recruit_delete, login'])
+  assert.deepEqual(await run({ confirm: 'DELETE' }, { login: true }), [200, 'recruit_delete_files, files 1, account_files, recruit_delete, login, login, log'])
 })

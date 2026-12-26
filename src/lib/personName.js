@@ -2,6 +2,9 @@
 // A name is missing when it is blank, still the email the account was made with (older sign-ups saved it that
 // way), or the "New user" stand-in. Missing names show as "New user" until the person's name is set.
 export const NO_NAME = 'New user'
+// Someone who deleted their account (account_delete writes it). They stay a member so a team's totals don't move, and are nobody to look after.
+export const GONE = 'Deleted user'
+export const isGone = p => p?.name === GONE
 
 export const hasRealName = n => {
   const s = typeof n === 'string' ? n.trim() : ''
@@ -29,7 +32,7 @@ const capWord = w => w.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_, a, b) =
 const NAMEY = /^[\p{L}'’.-]+$/u
 export const nameCase = s => {
   const t = String(s ?? '').trim()
-  if (!t || t.includes('@') || t === NO_NAME || t === 'Deleted user') return t
+  if (!t || t.includes('@') || t === NO_NAME || t === GONE) return t
   return t.split(/\s+/).map((w, i) =>
     (i > 0 && ROMAN.test(w)) || !NAMEY.test(w) || (w.length <= 2 && w === w.toUpperCase() && w !== w.toLowerCase()) ? w : (w === w.toLowerCase() || w === w.toUpperCase()) ? capWord(w) : w).join(' ')
 }

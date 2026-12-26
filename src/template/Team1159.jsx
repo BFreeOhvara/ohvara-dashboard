@@ -19,6 +19,7 @@ import MemberTeam from './Team1183'
 import TeamWins from './TeamWins1188'
 import { countPeople, teamPeople } from '../lib/team1244.js'
 import { withSellers } from '../lib/team1183.js'
+import { isGone } from '../lib/personName.js'
 import Recruiting from './Recruiting1210'
 import Retention from './Retention1270'
 import { useRetentionOn } from './useRetention1270'
@@ -176,6 +177,7 @@ function TeamBody({ page, phone }) {
   const rcalls = useRecruitCalls(house) // P1211: booked recruitment calls on the cards
   const tab = tabs.some(([k]) => k === tabPick) || (tabPick === 'retention' && keeps.loading) ? tabPick : 'agents'
   const agents = withLive(d.agents || [], live)
+  const here = agents.filter(a => !isGone(a)) // P1260: someone who deleted their account counts in the totals, and is listed only for sales they made
   // P1244: everyone on the team, once; the Agents tab's count is the same people the list shows as off track
   const people = teamPeople({ agents, roster: roster.rows, rows: tr.data ? tr.rows : [], leaders: tr.data?.leaders, period })
   const off = countPeople(people).off
@@ -184,9 +186,9 @@ function TeamBody({ page, phone }) {
   // P1188: WhatsApp sellers who aren't on Ohvara yet count in the team's AP / sales and rank on the leaderboard
   const everyone = withSellers(agents, d.senders)
   const tot = teamTotals(everyone, period)
-  const board = leaderboard(everyone, period)
+  const board = leaderboard(everyone.filter(a => !isGone(a) || a[period]?.sales > 0), period)
   const stand = podium(board)
-  const top = board[0] && (board[0].ap > 0 || board[0].sales > 0) ? board[0] : null
+  const top = board.find(a => !isGone(a) && (a.ap > 0 || a.sales > 0)) || null
   const activeNow = agents.filter(a => ['call', 'dialing', 'available'].includes(a.status)).length
   const pw = periodWord(period)
   const status = !house && d.team.status !== 'active' ? STATUS[d.team.status] : null
@@ -232,7 +234,7 @@ function TeamBody({ page, phone }) {
         </div>
       )}
 
-      <TeamStats s={{ tot, activeNow, onCall, agents: agents.length, top, period }} onPeriod={setPeriod} phone={phone} />
+      <TeamStats s={{ tot, activeNow, onCall, agents: here.length, top, period }} onPeriod={setPeriod} phone={phone} />
 
       <PillTabs label="Team" className="fx-ptabs t65-tabs" itemClass="fx-ptab" value={tab} onChange={setTab}
         items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && off ? { count: off, title: `${off} Off Track`, attn: true } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new`, attn: true } : null) }))} />
@@ -269,7 +271,7 @@ function TeamBody({ page, phone }) {
         </section>
       )}
       {/* P1188: WhatsApp sellers (real name once, link), the team's wins (portal + WhatsApp, counted once), linked numbers. */}
-      {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={d.linked || []} agents={agents} api={api} onChange={refresh} />}
+      {tab === 'board' && <TeamWins wins={d.wins || []} senders={d.senders || []} linked={(d.linked || []).filter(l => !String(l.sender_key).startsWith('gone:'))} agents={here} api={api} onChange={refresh} />}
 
       {tab === 'retention' && <Retention phone={phone} />}
 
