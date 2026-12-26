@@ -259,7 +259,10 @@ begin
         continue;
       end if;
       if not only_ and not coalesce(say = any ('{same,full,first,near}'), false)
-         and not exists (select 1 from unnest(team_people_names(cur)) v where team_names_agree(array[v], array[r.real_name]) in ('same', 'full')) then      -- (one of the names they go by is enough to keep it)
+         -- after a leader joined somebody with another name to them, one of the names they go by is enough to keep it, or all of them with that first name
+         and not exists (select 1 from unnest(team_people_names(cur)) v where team_names_agree(array[v], array[r.real_name]) in ('same', 'full'))
+         and not coalesce(team_names_agree(array(select v from unnest(team_people_names(cur)) v, lateral (select (team_name_parts(v))[1] a, (team_name_parts(r.real_name))[1] b) f
+                                                  where f.a = f.b or (f.a <> '' and f.b <> '' and (starts_with(f.a, f.b) or starts_with(f.b, f.a)))), array[r.real_name]) = any ('{same,full,first,near}'), false) then
         -- two people share the phone: whoever had the number keeps their name and everything else, and the one it's named after gets a row
         update team_people set sender_keys = array_remove(sender_keys, r.sender_key), updated_at = now() where id = cur.id;
         cur := null;
