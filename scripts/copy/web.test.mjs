@@ -35,7 +35,7 @@ test('a build or key that points at live never goes up', () => {
 })
 test("the front door refuses any database but the copy's, and stays out of the folder live is deployed from", async () => {
   const { existsSync } = await import('node:fs'), s = readFileSync(new URL('./front/index.ts', import.meta.url), 'utf8')
-  assert.ok(s.includes(`const COPY = '${COPY}'`)); assert.ok(s.indexOf('if (!isCopy) return') < s.indexOf('createClient(url')); assert.ok(!s.includes(LIVE))
+  assert.ok(s.includes(`const COPY = '${COPY}'`)); assert.ok(s.indexOf('if (!isCopy) return') < s.indexOf('createClient(url')); assert.ok(!s.includes(LIVE)); assert.ok(!/'test\.agent/.test(s))   // it sees sample info, so a bot would be testing nothing
   assert.ok(!existsSync(new URL('../../supabase/functions/copy-front', import.meta.url)))
 })
 test("what's new needs every part, and a link to the change", () => {
