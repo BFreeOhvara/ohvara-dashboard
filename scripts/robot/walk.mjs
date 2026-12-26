@@ -10,7 +10,7 @@ import { HOME, RUNS, SLOW, TEAM, TEST_AGENT, addClient, calm, copyWas, crashKey,
 // ── the pages ── [address, what a person calls it, what must be on the screen (when an empty shell could pass for the page)]
 const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
 const AGENT = who => [
-  ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Ann'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
+  ['/agent', 'Overview'], ['/agent/leads?tab=all', 'Leads', who.leads && 'text=Robot Di'], ['/agent/leads?tab=outreach&show=all', 'Leads, Outreach'], ['/agent/leads?tab=outreach&show=calls', 'Leads, Outreach, Calls'],
   ['/agent/leads?tab=outreach&show=texts', 'Leads, Outreach, Texts'], ['/agent/leads?tab=hot', 'Leads, Hot leads'], ['/agent/clients', 'Clients', who.leads && 'text=Robot Gus'],
   ['/agent/clients?saving=1', 'Clients, Needs saving', who.leads && '[data-saving="mine"]'], ['/agent/submit', 'Submit a policy'],
   ['/agent/calendar', 'Calendar'], ['/agent/activity', 'Activity'], ['/agent/billing', 'Billing'], ['/agent/pay', 'Pay'], ['/messages', 'Messages'], ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=board', 'Team, Leaderboard'],
@@ -58,6 +58,8 @@ const RULES = {
   rows: '.fx-cover,.ma-lead-open,.tp-ev,.fx-wk-ev,.ma-up,.ma-wk-ev,.ma-thread,.tp-thread,.a31-r,[data-person],.ma-note-row,button[data-stage],[role="menuitem"]',
   // the frame around every page: pressed once per window
   frame: '.fx-rail,.fx-top,aside,header.tp-top,.ma-tabbar,.at-fab,.a35-sub,.fx-ib,.fx-ri,.fx-me',
+  // stays until a result is picked, on purpose, and the browser remembers it
+  picks: '.va-result', kept: 'ohvara-va-pending-result',
   layers: '[role="dialog"],[role="menu"],[role="listbox"],.tp-layer,.fx-rec-layer,.fx-menu-layer,.fx-pal-layer,.ma-layer,.ma-layer-l,.mx-layer,.ft-layer,.a35-layer,.cs',
 }
 
@@ -91,6 +93,7 @@ const inside = R => {
   }
   window.__robot = {
     layers: () => layers().length,
+    picks: () => { const e = [...document.querySelectorAll(R.picks)].some(live); if (e) localStorage.removeItem(R.kept); return e },
     menu: () => [...new Set([...document.querySelectorAll('nav a[href^="/"],aside a[href^="/"]')].map(e => e.getAttribute('href')))],
     list: top => find(top).map(({ e, ...x }) => x),
     mark: (key, top) => { document.querySelectorAll('[data-robot]').forEach(e => e.removeAttribute('data-robot')); const x = find(top).find(x => x.key === key); x?.e.setAttribute('data-robot', '1'); return !!x },
@@ -98,7 +101,7 @@ const inside = R => {
     print: () => `${location.pathname}${location.search}|${layers().length}|${tidy(document.body.innerText)}|${[...document.querySelectorAll('[aria-expanded],[aria-pressed],[aria-selected],[class*="is-on"]')].map(e => `${e.ariaExpanded}${e.ariaPressed}${e.ariaSelected}${e.classList.contains('is-on')}`)}`,
     // everything that is wrong with what is on the screen now. why: what a failure is known by, when its words can change from night to night
     look: () => {
-      const out = [], say = (kind, saw, why) => out.some(o => o.saw === saw) || out.push({ kind, saw, why }), text = e => tidy(e.innerText).slice(0, 140)
+      const out = [], say = (kind, saw, why, toast) => out.some(o => o.saw === saw) || out.push({ kind, saw, why, toast }), text = e => tidy(e.innerText).slice(0, 140)
       // the portal's own crash lines, read out on the admin's Bug reports page, say nothing about the page they're on
       const auto = e => (e.innerText || '').includes('[Automatic]'), quoted = auto(document.body) ? [...document.querySelectorAll('body *')].filter(e => auto(e) && ![...e.children].some(auto)) : []
       const own = e => quoted.reduce((s, q) => e.contains(q) || q.contains(e) ? s.replace(tidy(q.innerText), ' ') : s, tidy(e.innerText)), body = own(document.body)
@@ -107,15 +110,16 @@ const inside = R => {
       for (const e of document.querySelectorAll('.dz-err,.tp-note-toast.is-bad,[role="alert"]')) {
         if (!live(e) || !text(e) || e.closest('.ov-crash,[data-part-failed]')) continue
         // a form saying what it needs ("Pick the states you're licensed in first") is not an error: noted, not failed
-        if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`); else say('hint', text(e))
+        if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`, undefined, e.matches('.tp-note-toast') ? text(e) : undefined); else say('hint', text(e))
       }
       const gate = document.querySelector('[data-gate="err"],[data-gate="out"],[data-gate="old"],[data-gate="bad"],[data-gate="closed"]'); if (gate) say('error', `a closed door: ${text(gate)}`)
       const m = /[^.!?]{0,60}(couldn[’']t (load|open|reach (us|ohvara|the))|didn[’']t load|something went wrong|something[’']s broken|ran into a problem)[^.!?]{0,40}/i.exec(body); if (m && !out.some(o => o.kind !== 'hint')) say('error', `an error message: ${tidy(m[0])}`)
       const labels = [...document.querySelectorAll('[aria-label],input,textarea')].filter(live).map(e => `${e.getAttribute('aria-label') || ''} ${e.value || ''} ${e.placeholder || ''}`)
       const broken = /\bundefined\b|\bnull\b|\bNaN\b|\[object Object\]|\bInvalid Date\b/
-      if (broken.test(body) || labels.some(t => broken.test(t))) {   // the smallest piece that says it
-        const small = [...document.querySelectorAll('body *')].filter(e => !e.matches('script,style') && seen(e) && broken.test(own(e))).sort((x, y) => x.innerText.length - y.innerText.length)[0], says = small ? own(small).split(' · ').find(t => broken.test(t)) : tidy(labels.find(t => broken.test(t)))
-        say('words', `broken words on the screen: ${says.slice(0, 90)}`, `${broken.exec(says)[0]} in ${small ? small.closest('[class]')?.classList[0] : 'a label'}`)
+      if (broken.test(body) || labels.some(t => broken.test(t))) {   // the smallest piece that says it, with a few words around it
+        const small = [...document.querySelectorAll('body *')].filter(e => !e.matches('script,style') && e.getClientRects().length && broken.test(own(e))).sort((x, y) => x.innerText.length - y.innerText.length)[0], says = small ? own(small).split(' · ').find(t => broken.test(t)) : tidy(labels.find(t => broken.test(t)))
+        const near = n => { const m = broken.exec(says); return new RegExp(`(\\S+\\s+){0,${n}}\\S*$`).exec(says.slice(0, m.index))[0] + m[0] + new RegExp(`^\\S*(\\s+\\S+){0,${n}}`).exec(says.slice(m.index + m[0].length))[0] }
+        say('words', `broken words on the screen: ${near(4)}`, near(1))
       }
       if (body.length < 400) { const rest = document.body.cloneNode(true); rest.querySelectorAll('nav,aside,script,style,noscript,.lw-sr,[inert]').forEach(e => e.remove()); if (tidy(rest.textContent).length < 25) say('blank', 'a blank page') }
       // clientWidth, not innerWidth: a phone zooms out to fit what sticks out, and then innerWidth says nothing is wrong
@@ -138,7 +142,7 @@ const place = at => at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
 export class Window {
   // was: the window before this one, when that one froze
   constructor(ctx, page, notes, was) {
-    Object.assign(this, { ctx, page, notes, done: was?.done || new Set(), told: was?.told || new Set(), standing: [], pages: was?.pages || 0, popups: was?.popups || 0, main: page.theme, slowAt: 0 })
+    Object.assign(this, { ctx, page, notes, done: was?.done || new Set(), told: was?.told || new Set(), toasts: new Map(), standing: [], pages: was?.pages || 0, popups: was?.popups || 0, main: page.theme, slowAt: 0 })
     page.slow = new Set(); page.on('response', async r => { if (r.status() === 500 && (await r.json().catch(() => ({}))).code === '57014') page.slow.add(new URL(r.url()).pathname.split('/').pop()) })
   }
   in(fn, ...a) { return within(this.page.evaluate(([fn, a]) => window.__robot[fn](...a), [fn, a])) }
@@ -179,7 +183,7 @@ export class Window {
     crashes.forEach((c, i) => hurt.push({ kind: 'crash', saw: card && !i ? `This page ran into a problem (${c.why})` : `an error in ${c.part ? `one part of the page (${c.part})` : 'the page'}: ${c.why}`, why: c.why }))
     if (hurt.length) { if (asked.length) hurt[0].saw += `. It also got ${asked.map(h => h.saw).join(' and ')}`; return hurt }
     const shown = asked.length && list.find(x => ['error', 'loading', 'blank'].includes(x.kind))
-    return [...list.filter(x => x !== shown), ...asked.map((h, i) => ({ kind: 'request', saw: shown && !i ? `${shown.saw} (${h.saw})` : `a failed request: ${h.saw}`, why: h.saw }))]
+    return [...list.filter(x => x !== shown), ...asked.map((h, i) => ({ kind: 'request', saw: shown && !i ? `${shown.saw} (${h.saw})` : `a failed request: ${h.saw}`, why: h.saw, toast: i ? undefined : shown?.toast }))]
   }
   note(kind, what) { (this.notes[kind] ??= new Set()).add(`${this.page.who}, ${this.page.size}: ${what}`) }
   // Something this window couldn't check: said at the end, and what the bug list knows about that spot stays there.
@@ -187,6 +191,10 @@ export class Window {
   // A failed request is known by what was asked, wherever it shows; a crash and broken words by the page too; the rest by the button as well. Once a window.
   async fail(x, did, spot) {
     const key = x.kind === 'crash' ? crashKey(this.page.url(), x.why) : x.kind === 'request' ? `request ${plain(x.why)}` : x.why ? `${x.kind} ${place(this.at.split('?')[0])} ${plain(x.why)}` : `${x.kind} ${spot} ${steady(x.saw)}`
+    if (x.toast) {   // a message at the bottom of the screen lives on for a few seconds, over the next page too: it's told once
+      const was = this.toasts.get(x.toast), fresh = !was || Date.now() - was.at > 60e3; this.toasts.set(x.toast, { spot: fresh ? spot : was.spot, at: Date.now() })
+      if (!fresh && was.spot !== spot && x.kind === 'error') return
+    }
     if (this.told.has(key)) return
     this.told.add(key); await this.ctx.fail(this.page, { kind: x.kind, did, saw: x.saw, why: x.why, key })
   }
@@ -202,12 +210,14 @@ export class Window {
     for (const x of second) if (!now.some(n => n.saw === x.saw)) { if (still && MAYBE.includes(x.kind)) this.miss(spot, `${did}: ${x.saw}. The copy was slow, twice`); else await this.fail(x, did, spot) }
     for (const x of maybe) if (!second.some(s => s.kind === x.kind && (s.why || s.saw) === (x.why || x.saw))) { if (slow) this.note('slow the first time', `${did}: ${x.saw}`); else await this.fail({ ...x, saw: `${x.saw} (it was fine the second time)` }, did, spot) }
   }
-  // The same thing in the other theme: nothing is loaded again, so only the look can differ.
+  // The same thing in the other theme: nothing is loaded again, so only the look can differ. An error that shows now came late: it's judged like any other.
   async flip(did, spot) {
     if (!this.both) return
-    await this.theme(other(this.main)); const from = this.page.blocked.length
-    for (const x of (await this.wrong(from)).filter(x => !this.standing.includes(x.saw))) await this.fail(x, did, spot)
+    await this.theme(other(this.main))
+    const bad = (await this.wrong(this.page.blocked.length)).filter(x => !this.standing.includes(x.saw))
+    for (const x of bad.filter(x => !MAYBE.includes(x.kind))) await this.fail(x, did, spot)
     await this.theme(this.main)
+    await this.judge(bad.filter(x => MAYBE.includes(x.kind)), did, spot, async () => { const from = this.page.blocked.length, ok = await this.go(this.at, true); await sleep(1000); return this.wrong(from, ok) })
   }
   async theme(t) { await this.page.emulateMedia({ colorScheme: t }); this.page.theme = t; for (let i = 0; i < 20; i++) { await sleep(25); if (await this.page.evaluate(() => document.documentElement.dataset.theme) === t) return } }
   async visit([at, name, needs], popups) {
@@ -289,7 +299,8 @@ export class Window {
       else await this.page.mouse.click(4, 4)
       if (await shut()) return true
     }
-    if (did) await this.fail({ kind: 'stuck', saw: 'a pop-up that would not close' }, did, spot)
+    if (await this.in('picks')) this.note('stays until a result is picked', `"${this.last}" on ${this.name}`)
+    else if (did) await this.fail({ kind: 'stuck', saw: 'a pop-up that would not close' }, did, spot)
     await this.go(this.at, true); return false
   }
 }

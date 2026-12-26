@@ -123,7 +123,7 @@ async function fill(run, who) {
   ;[who.leads, who.policies] = await Promise.all([
     Promise.all([
       addLead(run, who, { name: 'Ann New' }), addLead(run, who, { name: 'Bo Contacting', stage: 'contacting' }),
-      addLead(run, who, { name: 'Cy Booked', stage: 'booked', at: inDays(2) }), addLead(run, who, { name: 'Di Met', stage: 'met', at: inDays(-1) }),
+      addLead(run, who, { name: 'Cy Booked', stage: 'booked', at: inDays(2) }), addLead(run, who, { name: 'Di Waiting', stage: 'booked', at: inDays(-1) }),
       addLead(run, who, { name: 'Ed Followup', stage: 'follow_up', outcome: 'follow_up', follow_up_at: inDays(1) }),
       addLead(run, who, { name: 'Flo Lost', stage: 'lost', outcome: 'not_interested', outcome_reason: 'Not interested' }),
     ]),
