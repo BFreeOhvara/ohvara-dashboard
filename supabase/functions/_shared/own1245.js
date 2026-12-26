@@ -79,7 +79,9 @@ const left = (p, i) => i.key !== 'contracts' && stepIndex(i.from) < stepIndex(p.
 export function nextStepOf(p, rules) {
   const r = withRules(rules); const at = stepIndex(p.step)
   if (p.out || p.leader || p.step === 'selling' || at < stepIndex('contracting')) return null
-  const i = LICENSED.find(x => stepIndex(x.from) <= at && !left(p, x) && !isItemDone(p, x.key) && !x.met?.(p, r) && (!x.when || x.when(p)))
+  // Contracts signed: the Academy is next, also while no leader has tapped "Move to Academy" yet. Their states used to come here.
+  const upTo = p.step === 'contracting' && (isDone(p, 'contracts') || carriersMet(p, r)) ? stepIndex('academy') : at
+  const i = LICENSED.find(x => stepIndex(x.from) <= upTo && !left(p, x) && !isItemDone(p, x.key) && !x.met?.(p, r) && (!x.when || x.when(p)))
   return i ? { ...i, does: typeof i.does === 'function' ? i.does(r) : i.does } : null
 }
 // ── One reminder about states (P1276): 10 to start, 15 within 30 days ──
