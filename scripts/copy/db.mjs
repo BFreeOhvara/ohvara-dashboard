@@ -61,6 +61,9 @@ export async function sql(ref, text, { write = false, ms = 170e3 } = {}) {
 }
 export const read = (ref, text, o) => sql(ref, text, o)
 export const change = (text, o) => sql(COPY, text, { ...o, write: true })
+// The database remembers every query it ever ran, word for word. After a fresh start or a day of testing that's thousands of long ones, and this small
+// machine chokes on them: on Dec 25, 2026 emptying the list took a plain question from 16 seconds to 3. Nobody needs the list on the copy.
+export const forgetQueries = () => change('select extensions.pg_stat_statements_reset()').catch(() => {})
 export const q = v => v == null ? 'null' : `'${String(v).replaceAll("'", "''")}'`
 
 // The copy's own two keys, asked for when a script starts, held in memory and never written down. Only ever the copy's.

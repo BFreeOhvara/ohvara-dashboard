@@ -12,17 +12,19 @@
 // Exit code: 0 nothing new broke, 1 something new broke or couldn't be checked, 2 a wrong word on the command line.
 import { chromium } from 'playwright'
 import { SLOW, TEAM, breather, calm, checkPortal, cleanup, copyWas, db, gist, giveBack, make, merge, newRun, open, patient, problem, scrub, settle, sql, takeTurn, tired, track, waited, worn } from './lib.mjs'
+import { forgetQueries } from '../copy/db.mjs'
+import { behind } from './behind.mjs'
 import { closeNight } from './list.mjs'
 import { crashLines, report } from './report.mjs'
 import { walk } from './walk.mjs'
 import { jobs } from './jobs/index.mjs'
 
 const FLAGS = { walk: 0, jobs: 1, pages: 1, kinds: 1, sizes: 1, themes: 1, quick: 0, open: 1, phone: 0, dark: 0, dry: 0, dist: 1, everywhere: 0, night: 0, mixed: 0 }
-const KINDS = ['recruit', 'va', 'admin', 'full', 'empty', 'leader'], SIZES = ['computer', 'phone'], THEMES = ['light', 'dark'], WIDE = { computer: 1280, phone: 390 }
+const KINDS = ['visitor', 'recruit', 'va', 'admin', 'full', 'empty', 'leader'], SIZES = ['computer', 'phone'], THEMES = ['light', 'dark'], WIDE = { computer: 1280, phone: 390 }
 // The parts of Ohvara a builder can name. A job says its own area.
 const AREAS = {
   leads: { pages: ['/agent/leads', '/agent/inbounds', '/agent/activity'] }, calendar: { pages: ['/agent', '/agent/calendar'] }, clients: { pages: ['/agent/clients', '/agent/submit'] }, team: { pages: ['/agent/team', '/recruits'] },
-  recruits: { pages: ['/recruit', '/recruits'] }, billing: { pages: ['/agent/billing'] }, pay: { pages: ['/agent/pay'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
+  recruits: { pages: ['/recruit/today', '/recruit/steps', '/recruit/info', '/recruit/team', '/recruits'] }, billing: { pages: ['/agent/billing'] }, pay: { pages: ['/agent/pay'] }, settings: { pages: ['/settings', '/agent/more'] }, messages: { pages: ['/messages'] }, athena: { pages: [] }, va: { kinds: ['va'] }, admin: { kinds: ['admin'] },
 }
 const wrong = why => { console.error(why); process.exit(2) }
 const opt = {}, areas = [], places = []
@@ -47,7 +49,7 @@ const began = Date.now(), log = s => console.log(s)
 let run = null, browser = null, stopping = false, failed = false, broke = false, cut = '', ending = null, telling = null, count = {}
 const problems = [], unchecked = [], making = new Set(), shared = {}, taken = new Set()
 const keep = p => { making.add(p); p.catch(() => {}).finally(() => making.delete(p)); return p }
-const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. It may need a restart, see "fast disk" in Test Copy P1259. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
+const itself = e => { failed = broke = true; log(e.slow || tired(e) ? `The copy isn't answering, so the robot stopped${run ? '' : ' and nothing ran'}. It may need to sleep and wake, see "It can get stuck" in Test Copy P1259. (${scrub(e.message).slice(0, 160)})` : `The robot itself broke: ${scrub(e.stack || e.message)}`) }
 
 // What the walk and the jobs are handed.
 const ctx = {
@@ -85,7 +87,8 @@ async function go(name, size, again) {
   catch (e) {
     if (e.slow || stopping) return { slow: true, found, unchecked: true }
     const saw = scrub(e.saw || e.message).split(' Call log')[0].slice(0, 260)
-    await mine.fail(opened.filter(p => !p.isClosed()).pop() || opened.at(-1), { kind: 'job', did: e.did || `did the "${name}" job on a ${size}`, saw, late: !!e.late || e.name === 'TimeoutError', key: `job ${name} stopped ${gist(saw)}` })
+    const last = opened.filter(p => !p.isClosed()).pop() || opened.at(-1)
+    await mine.fail(last, { kind: 'job', did: e.did || (last?.at ? `${last.at} (the "${name}" job)` : `did the "${name}" job on a ${size}`), saw, late: !!e.late || e.name === 'TimeoutError', key: `job ${name} stopped ${gist(saw)}` })
   } finally { over = true; clearInterval(timer); await Promise.allSettled(opened.map(p => p.leave())) }
   return { found, slow: copyWas.slow > was }
 }
@@ -153,8 +156,10 @@ try {
     setInterval(() => {
       if (Date.now() - from - (waited() - idle) > LIMIT) abort(`it ran longer than ${LIMIT / 60e3} minutes`, 1)
       else if (opt.night && Date.now() - began > 140 * 60e3) abort('it was still waiting for the copy after 140 minutes', 1)
-      else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs a restart (Test Copy P1259, "fast disk")', 1)
+      else if (worn()) abort('the copy stayed too slow. When nobody is testing there and it still is, it needs to sleep and wake (Test Copy P1259, "It can get stuck")', 1)
     }, 5000).unref()
+    if (full || area) try { for (const p of behind()) { problems.push(p); told(p) } } catch (e) { ctx.skip(`buttons with nothing behind them (${scrub(e.message)})`, 'nothing behind ') }
+    if (opt.night) await forgetQueries()   // a day of testing is in it (scripts/copy/db.mjs)
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     for (const w of walks) if (!stopping) await walk(ctx, { kinds, pages, sizes, themes, ...w }).then(({ whole, ...c }) => { if (!whole) broke = true; for (const k in c) count[k] = (count[k] || 0) + c[k] }, e => { if (!stopping) itself(e) })
     if (jobsToo) for (const n of names) for (const s of sizes) if (!stopping) { await breather(); await job(n, s) }

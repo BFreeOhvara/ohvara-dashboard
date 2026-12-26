@@ -136,9 +136,14 @@ async function fill(run, who) {
 let idle = 0, idleFrom = 0
 const waiting = async fn => { idleFrom ||= Date.now(); try { return await fn() } finally { if (idleFrom) idle += Date.now() - idleFrom; idleFrom = 0 } }
 export const waited = () => idle + (idleFrom && Date.now() - idleFrom)
-// How often the copy was too slow for the portal so far (an answer took over 5 seconds, 8 with the wait in our own line, or was given up), and what
-// all windows together fetched.
-export const copyWas = { slow: 0, asked: 0, bytes: 0 }
+// How often the copy was too slow for the portal so far (an answer took over 5 seconds, 8 with the wait in our own line, or was given up), when that
+// was last, and what all windows together fetched.
+export const copyWas = { slow: 0, at: 0, asked: 0, bytes: 0 }
+export const tooSlow = page => { copyWas.slow++; copyWas.at = Date.now(); if (page) page.lost = true }   // page: this one never got its answer
+// Is this page still catching up with a slow copy? Only when it waits for an answer, or one came in too late a moment ago. A page that has had everything
+// for 8 seconds isn't going to do more, however slowly it opened. lost: it lacks something until it's loaded again.
+export const waits = page => Date.now() - copyWas.at < 8000 || [...page.flying.keys()].some(r => new URL(r.url()).host === DB_HOST)
+export const lagging = page => page.lost || waits(page)
 
 // ── signing in ── a one-time link is made and used at once; nothing is emailed. One session per person, in memory only, and a new one after 40
 // minutes, because a window open that long has traded the old one in by itself. The copy takes about 30 sign-ins in 5 minutes from everybody together.
@@ -164,14 +169,14 @@ export const allowed = (...lists) => {
   for (const x of lists.flat()) for (const [k, v] of Object.entries(x)) { if (!(k in out)) throw new Error(`A job can't allow "${k}"`); if (k === 'storage') out.storage = v; else out[k].push(...v) }
   return out
 }
-let readers
-const readOnly = () => readers ??= fetch(`${URL_}/rest/v1/`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }).then(r => r.json())
-  .then(j => new Set(Object.entries(j.paths).filter(([p, v]) => p.startsWith('/rpc/') && v.get).map(([p]) => p.slice(5))))
-  .then(s => { if (s.size < 50) throw new Error('The list of read-only calls looks wrong'); return s })
-  .catch(e => { readers = null; throw e })
+// Every function the copy has, and which of them can only read.
+let calls
+const known = () => calls ??= change("select proname as name, bool_and(provolatile in ('s', 'i')) as reads from pg_proc where pronamespace = 'public'::regnamespace group by 1")
+  .then(rows => { const names = l => new Set(l.map(r => r.name)), out = { all: names(rows), reads: names(rows.filter(r => r.reads)) }; if (out.reads.size < 50) throw new Error('The list of read-only calls looks wrong'); return out })
+  .catch(e => { calls = null; throw Object.assign(e, { slow: tired(e) }) })
 
-// Returns '' when a call may go out, or the plain name of what was refused.
-export function refuse({ method, url, body = '' }, allow, readers, uid) {
+// Returns '' when a call may go out, or the plain name of what was refused. "no such ..." = a name that doesn't exist: the page asked for the wrong thing.
+export function refuse({ method, url, body = '' }, allow, calls, uid) {
   const u = new URL(url), read = method === 'GET' || method === 'HEAD'
   if (u.protocol === 'data:' || u.protocol === 'blob:') return ''
   if (u.origin === HOME) return read ? '' : `${method} ${u.pathname}`
@@ -182,9 +187,9 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
   if (area === 'functions') {
     let b = {}; try { b = JSON.parse(body) || {} } catch { /* no body */ }
     const action = String(b.action || '')
-    return allow.fn.includes(name) || (action && [...allow.fn, ...LOOKS].includes(`${name}:${action}`)) ? '' : `function ${name}${action ? `:${action}` : ''}`
+    return allow.fn.includes(name) || (action && [...allow.fn, ...LOOKS].includes(`${name}:${action}`)) ? '' : `${existsSync(join(ROOT, 'supabase', 'functions', name)) ? '' : 'no such '}function ${name}${action ? `:${action}` : ''}`
   }
-  if (area === 'rest' && name === 'rpc') return readers.has(rest[1]) || VIEW.includes(rest[1]) || allow.rpc.includes(rest[1]) ? '' : `call ${rest[1]}`
+  if (area === 'rest' && name === 'rpc') return calls.reads.has(rest[1]) || VIEW.includes(rest[1]) || allow.rpc.includes(rest[1]) ? '' : `${calls.all.has(rest[1]) ? '' : 'no such '}call ${rest[1]}`
   if (read) return ''
   if (area === 'rest') {
     // the portal's own crash line: a signal the robot reads, and it goes with the account
@@ -203,7 +208,7 @@ export function refuse({ method, url, body = '' }, allow, readers, uid) {
 }
 
 // ── opening the portal ── one window at a time, and none while the copy is slow: other builders use it too.
-// The copy gets an allowance of fast disk a day. Once everybody together has used it up, it crawls until it has been left alone for a while. So a slow
+// The copy gets an allowance of fast disk a day. Once everybody together has used it up, it crawls, and may need to sleep and wake to get over it. So a slow
 // copy gets one light question now and then until it answers quickly again. false = the run has no patience left, and then the run ends (index.mjs).
 let patience = 10 * 60e3
 export const patient = ms => { patience = ms }
@@ -231,7 +236,7 @@ async function passes(page, r) {
   if (out.size >= AT_ONCE) await new Promise(ok => line.push(ok))
   if (mine !== out) return false
   if (page.gone.has(r)) { next(); return false }
-  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => { if (page.flying.has(r)) copyWas.slow++; asked.delete(r); back(page, r) }, 12e3).unref()
+  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => { if (page.flying.has(r)) tooSlow(page); asked.delete(r); back(page, r) }, 12e3).unref()
   return true
 }
 const back = (page, r) => { page.flying.delete(r); page.gone.add(r); if (out.delete(r)) next() }
@@ -256,7 +261,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
   const close = async () => { if (left) return; left = true; try { await ctx?.close() } finally { emptyLane(); leave() } }
   try {
     if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
-    const [session, reads] = await Promise.all([person ? signIn(person) : null, readOnly()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
+    const [session, calls] = await Promise.all([person ? signIn(person) : null, known()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
     ctx = await browser.newContext({ viewport: { width: wide, height: small ? 844 : 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US', colorScheme: theme, ...(small && { isMobile: true, hasTouch: true, userAgent: PHONE_UA }) })
     await ctx.addInitScript(({ key, session, pref, uid, sheet }) => {
       if (top !== window || location.protocol === 'about:') return
@@ -270,16 +275,17 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
       addEventListener('click', e => { const a = e.target.closest?.('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]'); if (a) e.preventDefault() }, true)
     }, { key: SESSION_KEY, session: session && JSON.stringify(session), pref, uid: person?.id, sheet: appSheet })
     const page = await ctx.newPage()
-    Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
+    Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), lost: false, who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
     await ctx.routeWebSocket(u => u.host !== DB_HOST, ws => { page.blocked.push(`socket ${new URL(ws.url()).host}`); ws.close() })
-    await ctx.route('**/*', route => guard(route, { page, lists, reads, dist, uid: person?.id }))
+    await ctx.route('**/*', route => guard(route, { page, lists, calls, dist, uid: person?.id }))
     // slow answers, and how much came back: the free plan gives live and the copy 5 GB a month together
     const ours = r => new URL(r.url()).host === DB_HOST
     page.on('request', r => { if (/^http/.test(r.url())) { asked.set(r, Date.now()); page.flying.set(r, ours(r) ? 0 : Date.now()) } })
     page.on('requestfailed', r => back(page, r))
-    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if ((since && Date.now() - since > 5000) || Date.now() - asked.get(r) > 8000) copyWas.slow++; const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
-    page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) copyWas.slow++ })
+    page.on('requestfinished', async r => { const since = page.flying.get(r); back(page, r); if (!ours(r)) return; copyWas.asked++; if ((since && Date.now() - since > 5000) || Date.now() - asked.get(r) > 8000) tooSlow(); const s = await r.sizes().catch(() => null); if (s) copyWas.bytes += s.responseBodySize + s.responseHeadersSize })
+    page.on('response', async r => { if (r.status() >= 500 && ours(r) && (r.status() > 500 || (await r.json().catch(() => ({}))).code === '57014')) tooSlow(page) })
+    page.on('domcontentloaded', () => { page.lost = false })
     page.on('pageerror', e => note('crash', e.message))
     page.on('console', m => { if (m.type() === 'error' && /^\[(ErrorBoundary|Part|admin shell crash)\]/.test(m.text())) note('crash', m.text()) })
     page.on('response', r => {
@@ -291,7 +297,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     return page
   } catch (e) { await close(); throw e }
 }
-async function guard(route, { page, lists, reads, dist, uid }) {
+async function guard(route, { page, lists, calls, dist, uid }) {
   const req = route.request(), method = req.method(), url = req.url()
   try {
     if (url.startsWith(`${HOME}/`) && method === 'GET') {
@@ -299,11 +305,12 @@ async function guard(route, { page, lists, reads, dist, uid }) {
       if (!(f + sep).startsWith(root + sep) || !existsSync(f) || statSync(f).isDirectory()) f = join(root, 'index.html')
       return await route.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] || 'application/octet-stream' })
     }
-    const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, reads, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
+    const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, calls, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
     if (!no) return new URL(url).host !== DB_HOST || await passes(page, req) ? await route.continue() : undefined
+    const open_ = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }, h = { ...open_, 'x-robot': 'blocked' }
+    if (no.startsWith('no such ')) return await route.fulfill({ status: 404, headers: open_, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: `There is ${no}` }) })   // counts as a failed request
     page.blocked.push(no)
     if (req.isNavigationRequest()) return await route.abort('blockedbyclient')
-    const h = { 'x-robot': 'blocked', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }
     return await route.fulfill({ status: 403, headers: h, contentType: 'application/json', body: JSON.stringify({ code: 'ROBOT', message: 'The robot tester never saves this', error: 'The robot tester never saves this' }) })
   } catch (e) { if (!/closed|already handled/i.test(e.message)) { try { await route.abort() } catch { /* window went away */ } } }
 }
@@ -383,4 +390,12 @@ export async function breather() {
 }
 // A page that froze never answers anything. frozen: the walk says so and goes on in a new window.
 export const within = (answer, ms = 60e3) => { let t; return Promise.race([answer, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('the page froze'), { frozen: true })), ms) })]).finally(() => clearTimeout(t)) }
+export const FROZE = 'the page froze: for a whole minute nothing on it answered'
+export const answers = page => within(page.evaluate(() => 1).catch(() => 0))
+// Does something on a page, and stops as soon as the page itself no longer answers.
+export async function awake(page, work) {
+  let over = false
+  const watch = async () => { while (!over && !page.isClosed()) { await answers(page); await sleep(2e3) } await new Promise(() => {}) }
+  try { return await Promise.race([work(), watch()]) } finally { over = true }
+}
 export const giveBack = async () => { clearInterval(renew); if (since) await free().catch(() => {}) }

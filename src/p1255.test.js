@@ -52,10 +52,10 @@ test('the phone and the computer each get their own directions', () => {
   assert.match(a('build', { ...NONE, phone: true, native: true }), /website/) // the phone app can't start one
 })
 
-test('the test team has the new Help; everyone else keeps the seven answers from before', () => {
-  assert.equal(HELP_FOR_ALL, false); assert.equal(OLD_HELP.length, 7)
+test('everyone has the new Help (P1263); the seven answers from before stay as the undo', () => {
+  assert.equal(HELP_FOR_ALL, true); assert.equal(OLD_HELP.length, 7)
   assert.ok(newHelp({ team: HELP_TEAMS[0] }) && newHelp({ test: true }) && newHelp({ sample: true }))
-  assert.ok(!newHelp() && !newHelp({ team: null }) && !newHelp({ team: '22222222-2222-4222-8222-222222222222' }))
+  assert.ok(newHelp() && newHelp({ team: null }) && newHelp({ team: '22222222-2222-4222-8222-222222222222' }))
   assert.match(OLD_HELP[1].a, /^Our team does/); assert.match(OLD_HELP[6].a, /usually the same day/)
 })
 

@@ -1,6 +1,6 @@
-// P1255 — who has the new Help. Until Brayden says yes for everyone it's the test team only; everybody else keeps the seven
-// answers from before, word for word. To turn it on for all: HELP_FOR_ALL = true (then this list can go).
-export const HELP_FOR_ALL = false
+// P1255 — who has the new Help. Everyone since P1263 (Brayden's yes, Dec 25). To undo: HELP_FOR_ALL = false, and everybody outside the test team gets the seven
+// answers from before, word for word.
+export const HELP_FOR_ALL = true
 export const HELP_TEAMS = ['bd8e5c95-dbef-46df-bc48-4bafbb1ce654'] // CC Test Agency
 export const newHelp = ({ team = null, test = false, sample = false } = {}) => HELP_FOR_ALL || test || sample || HELP_TEAMS.includes(team)
 
