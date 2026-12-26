@@ -172,7 +172,7 @@ export const STATES = {
     fp: { need: true, who: 'PSI', link: 'https://test-takers.psiexams.com/mnins', when: 'On the day of your test, at the same place.', src: 'https://test-takers.psiexams.com/api/content/bulletin/11090', on: '2026-12-23' },
     retake: { wait: 'You can book again the next day, and test as early as the day after that.', src: 'https://test-takers.psiexams.com/api/content/bulletin/11090', on: '2026-12-23' },
     apply: { who: 'Sircon', link: 'https://www.sircon.com/minnesota', src: 'https://test-takers.psiexams.com/api/content/bulletin/11090', on: '2026-12-23' },
-    fee: { amount: 60, src: 'https://www.sircon.com/landingPages/states/minnesota/content.jsp', on: '2026-12-26' },
+    fee: { amount: 60, src: 'https://nipr.com/licensing-center/state-requirements/minnesota-resident-licensing-individual', on: '2026-12-26' },
   },
   MO: {
     test: { who: 'Pearson VUE', book: 'https://www.pearsonvue.com/us/en/mo/insurance.html', src: 'https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf', on: '2026-12-23' },

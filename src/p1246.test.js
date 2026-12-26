@@ -16,9 +16,10 @@ test('P1246: day 1 is the day they start, a chapter a day for 12 days, then the 
   assert.deepEqual([w[0].what, w[11].what, w[12].what, w[13].what, w[4].state, w[3].state, w[5].state], ['Chapter 1', 'Chapter 12', 'Course exam', 'Test booked', 'now', 'done', 'later'])
 })
 test('P1246: today says one thing, with honest words', () => {
-  assert.equal(say(me('day1')).title, 'Chapter 1'); assert.equal(say(me('day5')).title, 'Chapter 5')
+  assert.equal(say(me('day1')).title, 'Due today: chapter 1'); assert.equal(say(me('day5')).title, 'Due today: chapter 5')
+  assert.equal(say(me('day1')).line, 'One chapter every day. Miss a day and the next one asks for two.')
   assert.equal(say(me('day5')).line, 'One chapter today keeps you on track for your test.')
-  const b = say(me('behind')); assert.equal(b.title, 'Chapters 5 and 6'); assert.equal(b.line, '2 chapters today and 2 tomorrow gets you back on track.')
+  const b = say(me('behind')); assert.equal(b.title, 'Due today: chapters 5 and 6'); assert.equal(b.line, '2 chapters today and 2 tomorrow gets you back on track.')
   assert.equal(say(me('chapters')).kind, 'step'); assert.equal(todayOf(me('chapters')).next.key, 'course_exam')
   assert.equal(say(me('practice')).kind, 'practice'); assert.equal(say(me('license')).kind, 'wait'); assert.equal(say(me('ready')).kind, 'done')
   assert.equal(todayOf(me('failed')).next.label, 'Book your new test date')
@@ -39,9 +40,9 @@ test('P1246: what the catch-up line promises is what the plan then asks for', ()
 })
 test('P1246: finishing one doesn’t ask for tomorrow’s, and two asked means two', () => {
   let p = sampleChange(me('day5'), { chapters: 5, said: 'finished' }), s = say(p)
-  assert.equal(s.title, 'Chapter 5 done'); assert.ok(s.resting); assert.equal(streakOf(p), 5)
+  assert.equal(s.title, 'Chapter 5 done'); assert.equal(s.line, 'That’s all for today. Chapter 6 is due tomorrow.'); assert.ok(s.resting); assert.equal(streakOf(p), 5)
   p = sampleChange(me('behind'), { chapters: 5, said: 'finished' }); s = say(p)
-  assert.equal(s.title, 'Chapter 6'); assert.equal(s.line, 'One more today keeps you catching up.')
+  assert.equal(s.title, 'Due today: chapter 6'); assert.equal(s.line, 'One more today keeps you catching up.')
   p = sampleChange(p, { chapters: 6 }); assert.ok(say(p).resting)
 })
 test('P1246: check-ins: days in a row, quiet days', () => {
@@ -65,13 +66,14 @@ test('P1246: course access, 30 days with a warning at 7', () => {
   const d = new Date(); d.setDate(d.getDate() - 23); assert.equal(accessOf({ dates: { course_start: d.toISOString() } }).warn, true)
 })
 test('P1246: later steps can be read; only real while-you-wait ones start', () => {
-  const p = me('license'), t = todayOf(p), can = t.view.stages.flatMap(s => s.items).filter(i => canStart(p, i, t.next)).map(i => i.key)
-  assert.deepEqual(can, ['eo', 'aml'])
-  const q = me('day5'), u = todayOf(q); assert.equal(u.view.stages.flatMap(s => s.items).filter(i => canStart(q, i, u.next)).length, 0)
+  const can = p => { const t = todayOf(p); return t.view.stages.flatMap(s => s.items).filter(i => canStart(p, i, t.next)).map(i => i.key) }
+  assert.deepEqual(can(me('license')), ['eo', 'aml'])
+  // P1276: Texas lets them book the test before the course is done, Ohio doesn't. A date once picked is done.
+  assert.deepEqual(can(me('day5')), ['exam_booked']); assert.deepEqual(can(forState({ ...R.day5, info: { ...R.day5.info, state: 'Ohio' } })), []); assert.deepEqual(can(me('booked')), [])
 })
 test('P1246: turning into an agent says what’s missing, and both sides say the same step', () => {
   assert.deepEqual(missingFor(me('ready')), [])
-  const m = missingFor(me('almost')).map(x => x.key); assert.deepEqual(m, ['mocks', 'recordings', 'sign_off', 'upline'])
+  const m = missingFor(me('almost')).map(x => x.key); assert.deepEqual(m, ['mocks', 'recordings', 'sign_off', 'cleared'])
   assert.equal(stageLine(me('day5')), 'Step 2 of 7 · The course'); assert.equal(CHAPTERS, 12); assert.equal(chapterWords([4, 5, 6]), 'Chapters 4 to 6')
 })
 

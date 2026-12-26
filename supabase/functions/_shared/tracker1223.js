@@ -215,7 +215,7 @@ export const CHECKLIST = [
 const SHOWN_BY = { prework: ['academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'sign_off', 'cleared'] }
 export function isItemDone(p, key) {
   const date = CHECKLIST.find(i => i.key === key)?.date
-  if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && p.carriers?.length)) return 'yes'
+  if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && (p.carriers?.length || p.has_carriers))) return 'yes'
   return (SHOWN_BY[key] || []).some(k => isItemDone(p, k)) ? 'shown' : ''
 }
 // How many states somebody starts with and has to get to, and how many they have. The portal's own rules carry `states` as the number.

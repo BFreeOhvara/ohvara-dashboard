@@ -221,7 +221,7 @@ const stateName = st => US_STATES.find(s => s.code === st)?.name || ''
 // ── Two payments (P1276) ──
 // The test company gets one for the test. The state gets the other, for the license, after they pass (three states: before).
 export function licenseCost(st) {
-  const x = STATES[st], f = x?.fee, name = stateName(st), usd = n => `$${n.toLocaleString('en-US')}`
+  const x = STATES[st], f = x?.fee, name = st === 'DC' ? st : stateName(st), usd = n => `$${n.toLocaleString('en-US')}`
   if (!f) return { does: 'This is a second payment, to your state.' }
   const more = f.prints ? `, plus ${usd(f.prints)} for fingerprints` : ''
   const does = f.test ? `You pay ${name} for both here: ${usd(f.amount)} for the license and ${usd(f.test)} for the test.`

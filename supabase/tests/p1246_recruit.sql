@@ -61,7 +61,7 @@ insert into auth.sessions (id, user_id) select pg_temp.s(k), pg_temp.u(k) from (
 
 -- ── b. links ──
 select pg_temp.bot();
-select is(public.recruit_link_look((select v ->> 'link' from r where k = 'm')) - 'leader', '{"state":"good","first":"Marcus","team":"Saint Test","hello":true}'::jsonb, 'b1 looking says hi');
+select is(public.recruit_link_look((select v ->> 'link' from r where k = 'm')) - 'leader', '{"state":"good","first":"Marcus","team":"Saint Test","hello":true,"licensed":false}'::jsonb, 'b1 looking says hi');
 select is(public.recruit_link_look(repeat('a', 64)), '{"state":"bad"}'::jsonb, 'b2 a made-up link says nothing');
 insert into r select 'use', public.recruit_link_use((select v ->> 'link' from r where k = 'm'));
 select is((select v ->> 'person_id' from r where k = 'use'), pg_temp.p('1')::text, 'b3 it opens his');
@@ -148,7 +148,8 @@ select is(public.recruit_save('{"info":{"street":"418 Pecan St","city":"Austin",
 select throws_ok($$ select public.recruit_save('{"info":{"ssn":"123"}}') $$, 'P0001', 'We don''t keep that here', 'd6 no box for a Social Security number');
 select throws_ok($$ select public.recruit_save('{"info":{"past":"mine is 123-45-6789"}}') $$, 'P0001', null, 'd7 not even typed somewhere else');
 select throws_ok($$ select public.recruit_save('{"agree":true}') $$, 'P0001', null, 'd8 can''t agree before we know how to reach them');
-select throws_ok($$ select public.recruit_save('{"done":"upline"}') $$, 'P0001', 'Your leader marks that one', 'd9 can''t clear themselves for calls');
+select throws_ok($$ select public.recruit_save('{"done":"cleared"}') $$, 'P0001', 'Your leader marks that one', 'd9 can''t clear themselves for calls');
+select throws_ok($$ select public.recruit_save('{"done":"upline"}') $$, 'P0001', 'Your leader marks that one', 'd9a nor say their leader''s form is in');
 select is(public.recruit_save('{"done":"course_start"}') #>> '{me,dates,course_start}', to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD'), 'd10 started the course');
 select is(public.recruit_save('{"said":"finished","chapters":1}') #>> '{me,checkins,0,said}', 'finished', 'd11 checked in');
 select is(jsonb_array_length(public.recruit_save('{"said":"still"}') #> '{me,checkins}'), 1, 'd12 one a day, the last tap counts');

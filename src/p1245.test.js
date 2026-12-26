@@ -35,9 +35,13 @@ test('a licensed person gets one next step at a time, gone when Eterna already k
   const r = DEFAULT_RULES, base = P({ step: 'contracting', npn: 'yes' })
   assert.equal(nextStepOf(base, r).key, 'contracts')
   const signed = { ...base, carriers: ['Mutual of Omaha', 'Ethos', 'Americo'].map(name => ({ name, status: 'Completed' })) }
-  assert.equal(nextStepOf(signed, r).key, 'states'); assert.equal(nextStepOf({ ...signed, states: r.states }, r).key, 'state_proof')
-  assert.equal(nextStepOf({ ...signed, states: r.states, done: { state_proof: { at: 'x' } } }, r), null)
-  assert.equal(cardOf({ on: true, me: { ...signed, states: r.states, done: { state_proof: {} } }, rules: {}, ask: null }), null, 'nothing to do = no card'); assert.equal(cardOf({ on: false }), null)
+  assert.equal(nextStepOf(signed, r), null, 'signed: the leader moves them on')
+  assert.equal(cardOf({ on: true, me: signed, rules: {}, ask: null }), null, 'nothing to do = no card'); assert.equal(cardOf({ on: false }), null)
+  // P1276: then the Academy's own order, and orientation only once Eterna has the leader's form
+  const walk = (p, keys) => { let x = p; const out = []; for (let i = 0; i < 12; i++) { const n = nextStepOf(x, r); if (!n) break; out.push(n.key); x = n.key === 'states' ? { ...x, states: r.states } : { ...x, done: { ...x.done, [n.key]: { at: 'x' } } } } assert.deepEqual(out, keys) }
+  walk({ ...signed, step: 'academy' }, ['expectations', 'carrier_proof', 'academy_exam'])
+  walk({ ...signed, step: 'signoff' }, ['crm', 'states', 'state_proof', 'mocks'])
+  walk({ ...signed, step: 'signoff', done: { upline: { at: 'x' } } }, ['crm', 'orientation', 'states', 'state_proof', 'mocks'])
 })
 test('a question closes the moment what it hangs on changes', () => {
   const p = P({ dates: { exam_at: '2026-12-27T10:00' } }), [a] = ownAsks(p, DEFAULT_RULES, {}, NOW, TZ)

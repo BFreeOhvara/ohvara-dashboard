@@ -22,8 +22,11 @@ const afterTest = p => {
   if (x?.first) return 'You already applied, so your state looks at your license next.'
   const buy = x?.applyIn ? `Buy your state license next. Wait ${x.applyIn.wait} first, so your result can reach the state.` : null
   if (p.fingerprints === false) return buy || 'Buy your state license today.'
-  if (x?.fp?.after === 'test') return 'Book your fingerprints today. Your state license comes right after.'
-  if (p.fingerprints) return buy ? `Get your fingerprints done. ${buy}` : 'Buy your state license today, and get your fingerprints done.'
+  if (x?.fp?.after === 'test') return `Book your fingerprints today. ${buy || 'Your state license comes right after.'}`
+  if (x?.fp?.after === 'license') return `${buy || 'Buy your state license today.'} Your fingerprints come right after that.`
+  // booked with the test already: the license comes first now, like on their page
+  if (p.fingerprints && p.done?.fingerprints_booked) return `${buy || 'Buy your state license today.'} Get your fingerprints done ${buy ? 'while you wait' : 'too'}.`
+  if (p.fingerprints) return buy ? `Book your fingerprints today. ${buy}` : 'Book your fingerprints and buy your state license today.'
   return `${buy || 'Buy your state license today.'} Ask me if your state needs fingerprints.`
 }
 // key: [subject, lines]. p = the recruit, r = the rules. Their leader is the one writing, so it says I and me.

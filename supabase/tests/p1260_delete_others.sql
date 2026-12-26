@@ -488,7 +488,7 @@ select is((select string_agg(concat_ws(' ', first, old_num, phone), ',') from ol
 
 -- ── s. one person, two portals a leader joined (P1264). The sign-ins that aren't used any more go with them. ──
 create function pg_temp.pid(k text) returns uuid language sql immutable as $$ select ('d1261000-0000-4000-8000-0000000001' || k)::uuid $$;      -- the line pg_temp.portal makes
-create function pg_temp.made(p uuid, by_ text default 'b1') returns text language plpgsql as $$ begin update team_people set npn = coalesce(npn, '20444371'), done = done || '{"upline":{"by":"Olive Keeperson"}}' where id = p; return recruit_to_agent(p, pg_temp.u(by_)) ->> 'ok'; end $$;
+create function pg_temp.made(p uuid, by_ text default 'b1') returns text language plpgsql as $$ begin update team_people set npn = coalesce(npn, '20444371'), done = done || '{"upline":{"by":"Olive Keeperson"},"cleared":{"by":"Olive Keeperson"}}' where id = p; return recruit_to_agent(p, pg_temp.u(by_)) ->> 'ok'; end $$;
 select pg_temp.portal('17', 'Josefa Twoportal', '+12145553371', 'josefa@example.com'), pg_temp.portal('18', 'Josie Twoportal', '+12145553372', 'josie.old@example.com'), pg_temp.portal('19', 'Jo Twoportal', '+12145553373', 'jo.older@example.com');
 update team_path set opened_at = now(), expires_at = now() + interval '180 days', agreed_at = now() where user_id = pg_temp.u('17');
 update team_path set info = '{"street":"77 Zzsecond St","zip":"75999"}', agreed_at = now(), before = '{"had":true,"agency":"Zzold Agency","release":"no","carriers":[{"name":"Americo","number":"ZZ-222"}]}' where user_id = pg_temp.u('18');

@@ -30,7 +30,7 @@ test('P1254: the words for each answer', () => {
 })
 test('P1254: the message for the group shows once only the leader’s part is left', () => {
   assert.equal(messageReady(forState(R.ready)), true); assert.equal(messageReady(forState(R.almost)), false); assert.equal(messageReady(forState(R.day5)), false)
-  const done = Object.fromEntries(Object.entries(R.ready.done).filter(([k]) => k !== 'upline')); assert.equal(messageReady(forState({ ...R.ready, done })), true)
+  const done = Object.fromEntries(Object.entries(R.ready.done).filter(([k]) => k !== 'cleared')); assert.equal(messageReady(forState({ ...R.ready, done })), true)
   assert.match(groupMessage(forState({ ...R.ready, states: ['TX', 'FL'] })), /^Onboarding complete:\nFull Name: Marcus Dunn\nState\(s\): TX, FL\nNPN: 20010046\n/); assert.match(groupMessage(forState(R.ready)), /State\(s\): TX\n/)
 })
 test('P1254: every kind of file on the list is one the database takes', () => {

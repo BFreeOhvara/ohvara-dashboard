@@ -91,7 +91,7 @@ select pg_temp.fill(k) from who where job = 'recruit';
 select is((select count(*) from public.team_path_files where ready), 3::bigint, 'a1 three recruits each have a file');
 
 -- one of them becomes an agent
-update public.team_people set done = done || '{"upline":{"at":"2026-12-01","by":"Casimir Riverstone"}}' where id = (select person from who where k = '0e');
+update public.team_people set done = done || '{"upline":{"at":"2026-12-01","by":"Casimir Riverstone"},"cleared":{"at":"2026-12-02","by":"Casimir Riverstone"}}' where id = (select person from who where k = '0e');
 select pg_temp.bot();
 select is((public.recruit_to_agent((select person from who where k = '0e'), pg_temp.u('0c')) ->> 'ok')::boolean, true, 'a2 one of them becomes an agent');
 select pg_temp.owner();

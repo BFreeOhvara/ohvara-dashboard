@@ -160,7 +160,9 @@ export async function runTool(desk, name, input) {
       const w = pinDown(desk, input.name, input.said, input.changes.map(c => ({ words: c.words, fits: fitsOf(c) }))); if (w.error) return w
       const box = input.changes.map(c => (c.kind === 'exam_result' || (c.kind === 'done' && c.item === 'exam_passed') ? noResult(desk) : wrongBox(c, desk))).find(Boolean); if (box) return err(box)
       const all = input.changes.map(c => toChange(c.item === 'exam_booked' ? { ...c, date: keepTime(w.p, c.date) } : c, desk)); const seen = c => c.result && desk.results?.has(`${w.p.id}|${c.result}`)
-      const changes = all.filter(c => !seen(c)); if (all.length && !changes.length) return { ok: true, person: fullOf(w.p), saved: ['Already saved a moment ago'] }
+      const last = c => c.done === 'cleared', changes = all.filter(c => !seen(c)).sort((a, b) => last(a) - last(b)); if (all.length && !changes.length) return { ok: true, person: fullOf(w.p), saved: ['Already saved a moment ago'] }
+      // P1276: the clearing comes last. The database says no too; this one knows about carriers and fingerprints as well.
+      if (changes.some(last)) { const n = needsOf(w.p, desk.rules, desk.now), soon = changes.map(c => c.done), open = [...n.now, ...n.later].filter(i => !soon.includes(i.key)); if (open.length) return err(`Not yet. ${fullOf(w.p)} still has to do: ${open.map(i => i.label).join('; ')}. Nothing was saved`) }
       if (!changes.length || changes.length > 12) return err('Nothing to save')
       if (needsConfirm(changes)) return err('Use remove_person')
       const twice = `${w.p.id}|${JSON.stringify(changes)}`; if (desk.did?.has(twice)) return { ok: true, saved: ['Already saved a moment ago'] }

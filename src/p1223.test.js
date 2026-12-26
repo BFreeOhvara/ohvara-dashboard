@@ -83,9 +83,11 @@ test('what they need next: only this step’s missing items, in order; Limitless
   const p = person({ step: 'contracting', program: 'Limitless', states: ['AL', 'AZ', 'NY'], dates: { eterna_at: d(3) },
     carriers: [{ name: 'Mutual of Omaha', status: 'Partial', at: d(90) }, { name: 'Ethos', status: 'Sent to Carrier', at: d(3) }] })
   const l = checklist(p, null, NOW)
-  assert.deepEqual(l.now.map(i => i.key), ['program', 'tier2', 'third', 'states', 'state_proof'])
+  assert.deepEqual(l.now.map(i => i.key), ['program', 'tier2', 'third'])
   assert.equal(l.now[1].hint, 'Ethos: sent to carrier, 3 days')
-  assert.match(l.now[3].hint, /^2 of 10/)
+  // P1276: Eterna's own order. The upline form, then orientation, then states; the clearing is the last of all.
+  assert.deepEqual(l.later.map(i => i.key), ['prework', 'expectations', 'carrier_proof', 'academy_exam', 'roleplay', 'crm', 'upline', 'orientation', 'states', 'state_proof', 'mocks', 'signoff', 'cleared'])
+  assert.match(l.later.find(i => i.key === 'states').hint, /^2 of 10 now, 15 within 30 days/)
   assert.ok(!checklist(applyChange(p, { done: 'program' }, 'N'), null, NOW).now.some(i => i.key === 'program'))
 })
 test('list: who needs help first; counts, filters and the daily line', () => {

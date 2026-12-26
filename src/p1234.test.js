@@ -147,13 +147,15 @@ test('Step 2 of 7, and never a count of every small thing', () => {
 })
 test('how many states is the team’s setting', () => {
   const l = r => pathView(RECRUITS.marcus, r).stages.flatMap(s => s.items).find(i => i.key === 'states').label
-  assert.equal(l(), 'Get 10 or more states'); assert.equal(l({ states: 15 }), 'Get 15 or more states')
+  assert.equal(l(), 'Get your first 10 states'); assert.equal(l({ states: 12 }), 'Get your first 12 states')
+  const does = r => pathView(RECRUITS.marcus, r).stages.flatMap(s => s.items).find(i => i.key === 'states').does
+  assert.match(does(), /^10 to start, 15 within 30 days\./); assert.match(does({ states: 5, states_later: 9 }), /^5 to start, 9 within 30 days\./)
 })
 test('New Agent Sign Off: six recordings, then Monday 9:30 AM or Friday 12 PM Eastern', () => {
   assert.equal(RECORDINGS.length, 6)
-  const off = did => pathView({ ...RECRUITS.licensed, step: 'signoff', done: Object.fromEntries(['info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna', 'contracts', 'old_contracts', 'academy', 'expectations', 'dialpad', 'states', 'state_proof', 'orientation', 'mocks', ...did].map(k => [k, true])) }).next.key
+  const off = did => pathView({ ...RECRUITS.licensed, step: 'signoff', done: Object.fromEntries(['info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna', 'vtr', 'contracts', 'old_contracts', 'expectations', 'carrier_proof', 'academy', 'dialpad', 'upline', 'orientation', 'states', 'state_proof', 'mocks', ...did].map(k => [k, true])) }).next.key
   assert.equal(off([]), 'recordings'); const six = RECORDINGS.map(([k]) => `rec_${k}`)
-  assert.equal(off(six.slice(1)), 'recordings'); assert.equal(off(six), 'sign_off'); assert.equal(off([...six, 'sign_off']), 'upline')
+  assert.equal(off(six.slice(1)), 'recordings'); assert.equal(off(six), 'sign_off'); assert.equal(off([...six, 'sign_off']), 'cleared')
   const s = signOffSessions(new Date('2026-12-23T21:00:00Z'), 'America/Chicago', 4)
   assert.deepEqual(s.map(x => x.value), ['2026-12-25T11:00', '2026-12-28T08:30', '2027-01-01T11:00', '2027-01-04T08:30'])
   assert.equal(s[1].label, 'Mon Dec 28, 9:30 AM ET (8:30 AM for you)')

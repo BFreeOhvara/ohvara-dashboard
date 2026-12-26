@@ -135,7 +135,7 @@ test('a saved note says so, and the same note isn’t saved twice', async () => 
 test('days are counted where the leader is, not on the server’s clock', () => {
   const eve = new Date('2026-12-22T02:40:00Z')   // 8:40 PM Monday in Chicago, already Tuesday in UTC
   assert.equal(inZone(TZ, () => daysSince('2026-12-09', eve)), 12); assert.equal(inZone('UTC', () => daysSince('2026-12-09', eve)), 13)
-  const s = systemFor({ team: 'x', people: team(eve), rules: {}, cfg: {}, leaders: LEADERS }, eve, TZ); assert.match(s, /Zyrie Banks .*day 12/); assert.match(s, /TransAmerica stuck 16 days/); assert.match(s, /Vanessa Park .*Last deal today/); assert.match(s, /Malik Osborne .*Upload state proof/)
+  const s = systemFor({ team: 'x', people: team(eve), rules: {}, cfg: {}, leaders: LEADERS }, eve, TZ); assert.match(s, /Zyrie Banks .*day 12/); assert.match(s, /TransAmerica stuck 16 days/); assert.match(s, /Vanessa Park .*Last deal today/); assert.match(s, /Malik Osborne .*3 carriers in total/); assert.ok(!/Malik Osborne .*state proof/i.test(s), 'P1276: states come after the Academy')
 })
 test('the scorer catches a save on the wrong person', async () => {
   const bad = await runCase(CASES[0], { handle, now: NOW, call: ai([up('Curtis Yates', 'curtis', ch('exam_result', { text: 'failed' }))], 'Saved.') }); assert.ok(bad.wrong)
