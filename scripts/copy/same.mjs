@@ -4,6 +4,7 @@ import { COPY, LIVE, change, cli, json, read } from './db.mjs'
 import { deployed } from './functions.mjs'
 import { jobsOf } from './build.mjs'
 import { switchesOf } from './switches.mjs'
+import { FRONT } from './web.mjs'
 
 const SHAPE = readFileSync(new URL('./shape.sql', import.meta.url), 'utf8')
 // Functions come back as a fingerprint of their exact text: a space inside quotes can be the whole difference. Everything else comes in full,
@@ -46,7 +47,7 @@ export async function same() {
   if (live.length < 1000 || copy.length < 1000 || !jl.length || !fl.length) throw new Error("Couldn't read all of live or the copy, so this can't say whether they match")
   const [sl, sc] = await Promise.all([switchesOf(LIVE, live), switchesOf(COPY, copy)])
   const job = j => ({ kind: 'timer', name: j.jobname, def: `${j.schedule} | ${j.command}` }), fn = f => ({ kind: 'server function', name: f.name, def: String(f.open) })
-  let out = [...compare(live, copy), ...compare(sl, sc), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.map(fn))]
+  let out = [...compare(live, copy), ...compare(sl, sc), ...compare(jl.map(job), jc.map(job)), ...compare(fl.map(fn), fc.filter(f => f.name !== FRONT).map(fn))]
   // nobody can see from outside whose code a function runs, so putting one up from a branch leaves a note, and the note counts as a difference
   for (const k of own.kept) if (k.file.startsWith('server function ')) out.push(`a builder's own version: ${k.file} (${k.who}, ${k.t})`)
   for (const f of fl) { const c = fc.find(x => x.name === f.name); if (c && f.at > c.at) out.push(`live has a newer one: server function ${f.name}`) }

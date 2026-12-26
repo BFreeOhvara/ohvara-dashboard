@@ -11,13 +11,15 @@ export const deployed = async ref => json(await cli(['functions', 'list', `--rem
 
 // from: 'live' = exactly what live runs now (used by a rebuild). 'here' = this folder's supabase/functions (a builder's own change).
 // ready: something to wait for before they go up.
+// own: a function that belongs to the copy alone and isn't in supabase/functions (P1269's front door), from its own folder.
 // open: the ones live doesn't have yet answer without a sign-in, like deploying with --no-verify-jwt. The rest copy live.
-export async function putFunctions({ names = [], from = 'here', open = false, ready = null, say = console.log } = {}) {
+export async function putFunctions({ names = [], from = 'here', open = false, own = null, ready = null, say = console.log } = {}) {
   const work = mkdtempSync(join(tmpdir(), 'copy-fn-')), dir = join(work, 'supabase', 'functions')
   try {
     mkdirSync(dir, { recursive: true })
     const [live] = await Promise.all([deployed(LIVE), from === 'live' && cli(['functions', 'download', `--remote=${LIVE}`, '--use-api', '--workdir', `"${work}"`])])
     if (from !== 'live') cpSync(REPO, dir, { recursive: true, filter: f => !/\.test\.ts$/.test(f) })
+    if (own) cpSync(fileURLToPath(own), join(dir, names[0]), { recursive: true, filter: f => !/\.html$/.test(f) })
     const here = readdirSync(dir).filter(f => f !== '_shared' && existsSync(join(dir, f, 'index.ts')))
     const want = names.length ? names : here.filter(f => live.some(l => l.name === f)), missing = want.filter(n => !here.includes(n))
     if (!want.length) throw new Error('No functions to put up. Without names the tool would send everything in the folder as it is, uncaught')
