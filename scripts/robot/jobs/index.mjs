@@ -3,5 +3,6 @@ import { jobs as leads } from './leads.mjs'
 import { jobs as recruits } from './recruits.mjs'
 import { jobs as policies } from './policies.mjs'
 import { jobs as athena } from './athena.mjs'
+import { jobs as saves } from './saves.mjs'
 
-export const jobs = { ...recruits, ...leads, ...policies, ...athena }
+export const jobs = { ...recruits, ...leads, ...policies, ...saves, ...athena }

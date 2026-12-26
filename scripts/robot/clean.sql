@@ -44,6 +44,10 @@ begin
   ids := i.who || i.folks || i.l || i.p || i.s || i.idea;
   -- a page that crashed for the test admin writes a line in her name; she stays, the lines since this run began don't
   delete from bug_reports where reporter_id = 'c0c0c0c0-0000-4000-8000-000000000001' and description like '[Automatic]%' and created_at >= (select min(created_at) from auth.users where id = any (i.who));
+  -- what a robot does rings other people's bells too: those lines hold its run's word, or tell of a message it wrote
+  with bells as (delete from notifications where created_at >= (select min(created_at) from auth.users where id = any (i.who)) and (concat_ws(' ', title, detail) ~* ('\m(' || array_to_string(i.runs, '|') || ')\M')
+      or dedupe_key in (select 'pm:' || id from policy_messages where sender_id = any (i.who) union all select 'dm:' || id from direct_messages where sender_id = any (i.who))) returning id)
+  delete from notification_emails where notification_id in (select id from bells);
   -- the short list: rows that would stay behind with nobody on them, because their link is only loosened when its person goes
   -- (working hours go first: while they go, the database writes the agent a lead setting, and that needs the agent to be there still)
   for r in select * from (values ('agent_working_hours', 'agent_id', i.who), ('call_sheet_health', 'sheet_id', i.s), ('call_sheets', 'id', i.s), ('team_wins', 'agent_id', i.who), ('deedstone_calls', 'lead_id', i.l), ('deedstone_calls', 'policy_id', i.p), ('call_attempts', 'lead_id', i.l), ('call_attempts', 'policy_id', i.p),

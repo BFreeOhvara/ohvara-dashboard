@@ -139,7 +139,7 @@ const inside = R => {
       for (const e of document.querySelectorAll('.dz-err,.tp-note-toast.is-bad,[role="alert"]')) {
         if (!live(e) || !text(e) || e.closest('.ov-crash,[data-part-failed]')) continue
         // a form saying what it needs ("Pick the states you're licensed in first") is not an error: noted, not failed
-        if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`, undefined, e.matches('.tp-note-toast') ? text(e) : undefined); else say('hint', text(e))
+        if (e.matches('.dz-err,.tp-note-toast.is-bad') || /robot tester|couldn[’']t|can[’']t (load|open|reach)|didn[’']t (load|save|work)|went wrong|broken|(?<!\b(draft|payment|card) )failed|error|try again|refused|not allowed/i.test(text(e))) say('error', `an error message: ${text(e)}`, undefined, e.matches('.tp-note-toast') ? text(e) : undefined); else say('hint', text(e))
       }
       const gate = document.querySelector('[data-gate="err"],[data-gate="out"],[data-gate="old"],[data-gate="bad"],[data-gate="closed"]'); if (gate) say('error', `a closed door: ${text(gate)}`)
       const m = /[^.!?]{0,60}(couldn[’']t (load|open|reach (us|ohvara|the))|didn[’']t load|something went wrong|something[’']s broken|ran into a problem)[^.!?]{0,40}/i.exec(body); if (m && !out.some(o => o.kind !== 'hint')) say('error', `an error message: ${tidy(m[0])}`)
@@ -156,11 +156,14 @@ const inside = R => {
       const here = `${location.pathname}${location.search}`
       if ((part && left(part, ',h1,[role="tablist"],.ma-back') < 25) || (body.length < 400 && left(document.body, '') < 25)) say('blank', 'a blank page', here)
       // clientWidth, not innerWidth: a phone zooms out to fit what sticks out, and then innerWidth says nothing is wrong
-      const page = document.documentElement, by = page.scrollWidth - page.clientWidth; if (by > 1) say('sideways', `the page scrolls sideways by ${by} px`)
-      const slides = e => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)
-      for (const e of document.querySelectorAll('main,.tp-main,.fx-main,[data-ma-scroll]')) if (live(e) && slides(e)) say('sideways', `the page scrolls sideways by ${e.scrollWidth - e.clientWidth} px`)
+      const page = document.documentElement, slides = e => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)
+      // said with the smallest piece that ends where the sliding ends: that's what sticks out, and what the trouble is known by
+      const aside = (e, what) => { const by = e.scrollWidth - e.clientWidth, end = e === page ? e.clientWidth - scrollX : e.getBoundingClientRect().x + e.clientLeft + e.clientWidth - e.scrollLeft
+        const t = tidy([...e.querySelectorAll('*')].filter(x => live(x) && Math.abs(x.getBoundingClientRect().right - end - by) < 2).at(-1)?.innerText).slice(0, 40); say('sideways', `the ${what} scrolls sideways by ${by} px${t ? `, "${t}" sticks out` : ''}`, `sideways ${what} ${t}`) }
+      if (page.scrollWidth > page.clientWidth + 1) aside(page, 'page')
+      for (const e of document.querySelectorAll('main,.tp-main,.fx-main,[data-ma-scroll]')) if (live(e) && slides(e)) aside(e, 'page')
       // a pop-up, or the tall part of it that scrolls; a low strip that slides is meant to
-      for (const l of layers()) for (const e of [l, ...l.querySelectorAll('*')]) if (slides(e) && live(e) && e.clientHeight > 200 && e.clientHeight > l.clientHeight * .4) { say('sideways', `the pop-up scrolls sideways by ${e.scrollWidth - e.clientWidth} px`); break }
+      for (const l of layers()) for (const e of [l, ...l.querySelectorAll('*')]) if (slides(e) && live(e) && e.clientHeight > 200 && e.clientHeight > l.clientHeight * .4) { aside(e, 'pop-up'); break }
       // what nobody can reach: cut off at the right edge, below the screen with nothing that scrolls to it, or under something invisible
       for (const e of document.querySelectorAll('main,.tp-main,.fx-main,[data-ma-scroll]')) if (live(e) && !slides(e) && e.clientWidth > 200 && e.scrollWidth > e.clientWidth + 1) say('cut', `part of the page is cut off at the right edge (${e.scrollWidth - e.clientWidth} px)`, here)
       const rolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) return true; return !/hidden|clip/.test(getComputedStyle(page).overflowY) && page.scrollHeight > page.clientHeight + 1 }
