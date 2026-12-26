@@ -4,8 +4,9 @@ import { isGone } from './personName.js'
 
 // P1244 — one Agents page: everyone on the team, each person once, with everything known about them on one row. A row can
 // come from their steps (team_tracker's people), their portal account (team_page) and the team WhatsApp (team_wa_roster).
-// The server joins what it is sure about (account, phone, email, NPN, full name) before the page reads it; here the three
-// lists meet. What only looks alike is a question for a leader ("Same person?"), never joined by itself.
+// The server joins what it is sure about before the page reads it (team_people_match, P1264: one license number, or one
+// email or phone with the same name); here the three lists meet. What only looks alike is a question for a leader ("Same
+// person?"), never joined by itself.
 
 const digits = v => String(v || '').replace(/\D/g, '').slice(-10)
 const samePhone = (a, b) => digits(a).length === 10 && digits(a) === digits(b)
