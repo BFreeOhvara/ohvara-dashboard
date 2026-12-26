@@ -34,7 +34,9 @@ export function onlyOnCopy(what, ...targets) {
 
 // The Supabase tool this computer is signed in to. No key is read, printed or stored.
 export const cli = (args, { ms = 280e3 } = {}) => new Promise((ok, no) => {
-  const p = spawn('npx', ['supabase', ...args, '--agent', 'yes'], { shell: true, windowsHide: true }), said = { stdout: '', stderr: '' }, late = setTimeout(() => { said.stderr += `no answer after ${ms / 1000} seconds`; p.kill() }, ms)
+  const p = spawn('npx', ['supabase', ...args, '--agent', 'yes'], { shell: true, windowsHide: true }), said = { stdout: '', stderr: '' }
+  // p is only the shell on Windows, so everything it started is stopped with it, and nobody waits for that
+  const late = setTimeout(() => { if (process.platform === 'win32') spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else p.kill(); no(new Error(`${said.stderr} no answer after ${ms / 1000} seconds`.trim())) }, ms)
   for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', d => said[k] += d)
   p.on('error', no); p.on('close', code => { clearTimeout(late); if (code === 0) ok(said.stdout); else no(new Error(`${said.stderr}${said.stdout}`.trim().slice(-900) || 'no answer')) })
 })
