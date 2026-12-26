@@ -11,7 +11,7 @@ export const day = (o = {}) => new Date().toLocaleDateString('en-US', { timeZone
 export const folder = () => `media/robot/${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}`
 
 const START = () => `---
-date: ${new Date().toISOString().slice(0, 10)}
+date: ${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}
 description: "What the robot tester found broken on the test copy and nobody has fixed yet: one plain line each, with a picture. Raven turns them into prompts. The robot writes here by itself."
 tags:
   - ohvara
