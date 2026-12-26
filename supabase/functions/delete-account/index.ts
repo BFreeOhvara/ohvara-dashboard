@@ -6,7 +6,7 @@
 //
 // Secrets: STRIPE_SECRET_KEY (already set for agent-billing).
 import { createClient } from 'npm:@supabase/supabase-js'
-import { handle, stripeCancel } from './core.ts'
+import { batches, handle, stripeCancel } from './core.ts'
 
 const KEY = Deno.env.get('STRIPE_SECRET_KEY')
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -24,14 +24,28 @@ Deno.serve(req => handle(req, {
   },
   stripeReady: !!KEY,
   cancelSubscription: subId => stripeCancel(KEY!, subId),
+  async files(id) {
+    const { data, error } = await admin.rpc('account_files', { p_uid: id })
+    if (error) throw new Error(error.message)
+    return data ?? []
+  },
+  async removeFiles(files) {
+    for (const [bucket, paths] of batches(files)) {
+      const { error } = await admin.storage.from(bucket).remove(paths)
+      if (error) throw new Error(`${bucket}: ${error.message}`)
+    }
+  },
   async deleteData(id) {
     const { data, error } = await admin.rpc('account_delete', { p_uid: id })
     if (error) throw new Error(error.message)
     return data ?? {}
   },
   async removePhoto(id) {
-    const { data: files } = await admin.storage.from('avatars').list(id)
-    if (files?.length) await admin.storage.from('avatars').remove(files.map(f => `${id}/${f.name}`))
+    const { data: files, error } = await admin.storage.from('avatars').list(id)
+    if (error) throw new Error(error.message)   // logged: a public photo must not stay behind unnoticed
+    if (!files?.length) return
+    const { error: stuck } = await admin.storage.from('avatars').remove(files.map(f => `${id}/${f.name}`))
+    if (stuck) throw new Error(stuck.message)
   },
   async deleteLogin(id) {
     // Soft delete: the login can never be used again and its email/phone are

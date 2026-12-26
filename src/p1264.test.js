@@ -7,7 +7,7 @@ import { teamPeople } from './lib/team1244.js'
 import { buildRows } from './lib/tracker1223.js'
 import { handle } from '../supabase/functions/recruit-path/core.js'
 
-const read = f => readFileSync(new URL(f, import.meta.url), 'utf8'), dir = new URL('../supabase/migrations/', import.meta.url)
+const read = f => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, ''), dir = new URL('../supabase/migrations/', import.meta.url)
 const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort().map(f => readFileSync(new URL(f, dir), 'utf8').replace(/--[^\n]*/g, ''))
 const REF = /references\s+(?:public\.)?team_people\b/i
 

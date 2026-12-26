@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handle, stripeCancel, type Deps, type Me } from './core.ts'
+import { batches, handle, stripeCancel, type Deps, type Me } from './core.ts'
 
 const UID = '11111111-1111-4111-8111-111111111111'
 
@@ -21,6 +21,8 @@ function deps(me: Partial<Me> | null, over: Partial<Deps> = {}) {
     },
     stripeReady: true,
     async cancelSubscription(id) { log.push(`stripe:${id}`); return 'cancelled' },
+    async files() { return [] },
+    async removeFiles(files) { log.push(`files:${files.length}`) },
     async deleteData(id) { log.push(`data:${id}`); return { deleted: true } },
     async removePhoto(id) { log.push(`photo:${id}`) },
     async deleteLogin(id) { log.push(`login:${id}`) },
@@ -82,6 +84,32 @@ test('billed agent: plan cancelled first, then data, photo, login', async () => 
   assert.equal(res.status, 200)
   assert.equal((await res.json()).plan, 'cancelled')
   assert.deepEqual(log, [`stripe:sub_1`, `data:${UID}`, `photo:${UID}`, `login:${UID}`])
+})
+
+test('P1260: their files leave storage before the rows that say where they are', async () => {
+  const { d, log } = deps({}, { async files(id) { assert.equal(id, UID); return [{ bucket: 'recruit-files', path: 'a/b/c.pdf' }, { bucket: 'licence-docs', path: 'x/y.jpg' }] } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), d)).status, 200)
+  assert.deepEqual(log, ['stripe:sub_1', 'files:2', `data:${UID}`, `photo:${UID}`, `login:${UID}`])
+})
+
+test('P1260: files that can’t be listed or removed stop the delete: nothing is left without its address', async () => {
+  for (const over of [
+    { async files() { throw new Error('down') } },
+    { async files() { return [{ bucket: 'recruit-files', path: 'a' }] }, async removeFiles() { throw new Error('down') } },
+  ] as Partial<Deps>[]) {
+    const { d, log } = deps({ role: 'fulfillment' }, over)
+    const res = await handle(req({ confirm: 'DELETE' }), d)
+    assert.equal(res.status, 502)
+    assert.match((await res.json()).error, /Try again in a minute/)
+    assert.deepEqual(log, [])
+  }
+})
+
+test('P1260: one bucket at a time, 100 files at most', () => {
+  const many = Array.from({ length: 205 }, (_, i) => ({ bucket: 'recruit-files', path: `p${i}` }))
+  const got = batches([...many, { bucket: 'licence-docs', path: 'l' }])
+  assert.deepEqual(got.map(([b, p]) => [b, p.length]), [['recruit-files', 100], ['recruit-files', 100], ['recruit-files', 5], ['licence-docs', 1]])
+  assert.deepEqual(batches([]), [])
 })
 
 test('Stripe failing means nothing is deleted', async () => {
