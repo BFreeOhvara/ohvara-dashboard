@@ -21,7 +21,7 @@ const k = await keys(); onlyOnCopy('This walk', k.url, k.service)
 let n = 0, bad = 0
 const ok = (w, p, m) => { n++; if (!p) { bad++; console.log('BAD ', w, m === undefined ? '' : JSON.stringify(m).slice(0, 500)) } }
 const PHONES = `phone like '+1214555016_'`   // nobody on the copy has these
-const clean = () => change(`delete from auth.users where email like 'p1264.%@example.com'; delete from team_people where team_id = ${q(TEAM)} and (name like 'Jordan P1264%' or ${PHONES}); delete from team_applications where team_id = ${q(TEAM)} and email like 'p1264.%@example.com'; delete from copy.caught where to_whom like '%p1264.%'; delete from leader_links where slug = 'p1264-walk'; delete from notifications where body like '%Quenby%' or title like '%Quenby%'; select 1 as ok`)
+const clean = () => change(`delete from auth.users where email like 'p1264.%@example.com'; delete from team_people where team_id = ${q(TEAM)} and (name like 'Jordan P1264%' or ${PHONES}); delete from team_applications where team_id = ${q(TEAM)} and email like 'p1264.%@example.com'; delete from copy.caught where to_whom like '%p1264.%'; select 1 as ok`)
 const DIST = 'dist-copy', TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 createServer((a, s) => { let f = join(DIST, new URL(a.url, base).pathname); if (!extname(f) || !existsSync(f)) f = join(DIST, 'index.html'); s.writeHead(200, { 'Content-Type': TYPE[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(PORT)
 const b = await chromium.launch(), ref = new URL(k.url).hostname.split('.')[0]
@@ -53,11 +53,7 @@ async function list() {
   const r = await db.rpc('team_people_same', { p_id: ids.both[0], p_other: ids.both[1], p_same: true }); ok('list: a leader says the two are one', !r.error, r.error); const now = await has('both')
   ok('list: one portal, both check-ins, links (and the other one’s emailed one), files and questions', now.rows === 1 && now.portals === 1 && now.checkins === 2 && now.links === 3 && now.files === 2 && now.own === 2 && now.athena === 2, now)
   const w = (await change(`select email, info ->> 'street' street, was from team_path where person_id in (${ids.both.map(q)})`))[0]; ok('list: the one used last, and the other one’s answers kept', w?.email === 'p1264.kai2@example.com' && w.was.some(x => /^\d+ both St$/.test(x.own?.info?.street?.v) && x.own.info.street.v !== w.street) && /^\d+ both St$/.test(w.street), w)
-  // a couple with one email signs up with a leader's link: both get in, one application (there can only be one open one per email)
-  const slug = (await change(`insert into leader_links (slug, leader_id, team_id) select 'p1264-walk', leader_id, id from agent_teams where id = ${q(TEAM)} on conflict do nothing; select slug from leader_links l join agent_teams t on t.id = l.team_id and t.leader_id = l.leader_id where t.id = ${q(TEAM)} and l.retired_at is null and l.is_on limit 1`))[0].slug
-  const up = async (first, ph) => (await change(`select leader_link_apply('${slug}', '${first}', 'Quenby', 'p1264.quenby@example.com', '+1214555016${ph}', 'TX', false, 'new') r`))[0].r
-  const [r1, r2] = [await up('Nora', 1), await up('Luis', 2)], both = await change(`select p.name, a.first_name, (select g.text from team_people_log g where g.person_id = p.id order by g.id limit 1) said from team_people p left join team_applications a on a.id = p.application_id where p.team_id = ${q(TEAM)} and p.name like '% Quenby' order by p.name desc`)
-  ok('list: a couple with one email signs up: both get in, on their own rows', r1.ok && r2.ok && both.length === 2 && both[0].first_name === 'Nora' && both[1].first_name === null && /Nora Quenby has an open application with the same email/.test(both[1].said), [r1, r2, both])
+  // (A couple with one email who sign up with a leader's link: supabase/tests/p1264_one_phone.sql. A test team's link is never live, P1224.)
   await clean()
 }
 
