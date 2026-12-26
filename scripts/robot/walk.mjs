@@ -201,6 +201,7 @@ const inside = R => {
 const other = theme => theme === 'dark' ? 'light' : 'dark'
 // Trouble a slow copy can cause too. It gets a second try, like a person would give it.
 const MAYBE = ['request', 'error', 'loading', 'missing', 'blank', 'elsewhere']
+const ENDLESS = 'it never finished loading'
 const said = s => s.length > 58 ? s.replace(/\s+\S*$/, '…') : s   // a long name is cut at 60
 const place = at => at.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')
 export class Window {
@@ -249,7 +250,7 @@ export class Window {
     const heard = p.problems.splice(0), seen = await this.in('look'), stopped = p.blocked.slice(from).filter(b => !/fetch-secrets|va_beat/.test(b))
     for (const h of seen.filter(x => x.kind === 'hint')) this.note('a form asked for something', `"${h.saw}" on ${this.name}`)
     const theme = seen.find(x => x.kind === 'theme')?.saw; if (theme !== p.theme) this.note('wrong theme', `${theme}, not ${p.theme}, on ${this.name}${this.last ? ` after "${this.last}"` : ''}`)
-    if (!loaded) seen.push({ kind: 'loading', saw: 'it never finished loading' })
+    if (!loaded) seen.push({ kind: 'loading', saw: ENDLESS })
     if (await this.stuck()) seen.push({ kind: 'off', saw: 'the whole page is switched off: nothing on it can be pressed', why: 'switched off' })
     seen.push(...await this.pale())
     const mine = x => x.kind === 'error' && (stopped.length || /robot tester never saves/i.test(x.saw)) && (this.note('caused by the guard', `${x.saw} (${[...new Set(stopped)].join(', ')})`), true)
@@ -308,6 +309,7 @@ export class Window {
       for (const css of [needs].flat()) if (css && !bad.length && !await within(this.page.locator(css).filter({ visible: true }).count())) bad.push({ kind: 'missing', saw: `the page opened without ${(/^text=(.+)$|"([^"=]+)"\)$|label="(.+)"\]$/.exec(css)?.slice(1).filter(Boolean).map(t => `"${t}"`)[0]) || 'what should be'} on it` })
       this.standing = bad.flatMap(x => [x.saw, x.base]); return bad }
     await this.judge(await once(false), did, spot, () => once(true))
+    if (this.standing.some(s => s?.startsWith(ENDLESS))) return this.miss(spot, `the buttons on ${name}: ${ENDLESS}`)   // every press would wait for it again
     await this.flip(did, spot)
     if (await this.in('layers') === 0 || /person=|saving=|tab=(settings|invite)|[?&]s=|inbounds|clients\/|pipeline\/|calendar\/|agents\/|fulfillment\/|info\//.test(at)) { if (popups) await this.press(spot) } else this.note('was already open', name)
   }
