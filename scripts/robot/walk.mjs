@@ -5,7 +5,7 @@
 // .robot/not-pressed.txt, so a new pop-up nobody listed can be seen.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOME, RUNS, TEAM, TEST_AGENT, addClient, address, calm, loaded, make, plain, sleep } from './lib.mjs'
+import { HOME, RUNS, TEAM, TEST_AGENT, addClient, address, calm, forget, loaded, make, plain, sleep } from './lib.mjs'
 
 // ── the pages ── [address, what a person calls it, what must be on the screen (when an empty shell could pass for the page)]
 const words = (s, at, name) => s.split(' ').map(x => [at + x, `${name}, ${x}`])
@@ -145,7 +145,7 @@ export class Window {
   }
   // go to an address: inside the window like a tap on the menu, or with a full load
   async go(at, full = false) {
-    if (full || !this.page.url().startsWith(HOME)) { this.page.flying.clear(); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
+    if (full || !this.page.url().startsWith(HOME)) { forget(this.page); await this.page.goto(HOME + at, { waitUntil: 'domcontentloaded', timeout: 45e3 }) }
     else await this.page.evaluate(at => { history.pushState({ idx: (history.state?.idx || 0) + 1, key: Math.random().toString(36).slice(2, 8) }, '', at); dispatchEvent(new PopStateEvent('popstate', { state: history.state })) }, at)
     this.dirty = false
     return this.rest()

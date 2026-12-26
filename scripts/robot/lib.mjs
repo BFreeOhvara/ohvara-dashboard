@@ -204,10 +204,21 @@ let seat = Promise.resolve()
 // A page asks for 30 or 40 things at once, and the copy is a very small machine (2 slow processors, under half a gigabyte of memory): a few at a
 // time go through, the rest wait their turn here. page.flying says since when each one is out (0 = still waiting here).
 const AT_ONCE = Number(process.env.ROBOT_AT_ONCE) || 4
-const lane = { out: new Set(), wait: [] }
-const passes = async (page, r) => { if (lane.out.size >= AT_ONCE) await new Promise(ok => lane.wait.push(ok)); lane.out.add(r); page.flying.set(r, Date.now()); setTimeout(() => back(page, r), 12e3).unref() }
-const back = (page, r) => { page.flying.delete(r); if (lane.out.delete(r) && lane.out.size < AT_ONCE) lane.wait.shift()?.() }
-const emptyLane = () => { lane.out.clear(); lane.wait.splice(0).forEach(ok => ok()) }
+let out = new Set(), line = []
+const next = () => { if (out.size < AT_ONCE) line.shift()?.() }
+// false = the page or the window went away while this one waited, so it isn't sent at all
+async function passes(page, r) {
+  const mine = out
+  if (out.size >= AT_ONCE) await new Promise(ok => line.push(ok))
+  if (mine !== out) return false
+  if (page.gone.has(r)) { next(); return false }
+  out.add(r); page.flying.set(r, Date.now()); setTimeout(() => back(page, r), 12e3).unref()
+  return true
+}
+const back = (page, r) => { page.flying.delete(r); page.gone.add(r); if (out.delete(r)) next() }
+const emptyLane = () => { const left = line; out = new Set(); line = []; left.forEach(ok => ok()) }
+// A full load of a page: whatever the last page still asked for no longer counts.
+export const forget = page => { for (const r of [...page.flying.keys()]) back(page, r) }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.ico': 'image/x-icon' }
 const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 export const checkPortal = (dist = COPY_PORTAL) => {
@@ -223,7 +234,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
   dist = checkPortal(dist || undefined)
   let leave; const before = seat; seat = new Promise(ok => { leave = ok }); await before
   let ctx, left = false
-  const out = async () => { if (left) return; left = true; try { await ctx?.close() } finally { emptyLane(); leave() } }
+  const close = async () => { if (left) return; left = true; try { await ctx?.close() } finally { emptyLane(); leave() } }
   try {
     if (!await calm()) throw Object.assign(new Error(SLOW), { slow: true })
     const [session, reads] = await Promise.all([person ? signIn(person) : null, readOnly()]), lists = allow === 'all' ? null : allowed(allow), small = wide < 768
@@ -240,7 +251,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
       addEventListener('click', e => { const a = e.target.closest?.('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]'); if (a) e.preventDefault() }, true)
     }, { key: SESSION_KEY, session: session && JSON.stringify(session), pref, uid: person?.id, sheet: appSheet })
     const page = await ctx.newPage()
-    Object.assign(page, { problems: [], blocked: [], flying: new Map(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: out })
+    Object.assign(page, { problems: [], blocked: [], flying: new Map(), gone: new WeakSet(), who: person?.kind || 'signed out', person, size: small ? 'phone' : 'computer', theme, leave: close })
     const note = (kind, saw) => { saw = scrub(saw).slice(0, 220); if (!page.problems.some(p => p.kind === kind && p.saw === saw)) page.problems.push({ kind, saw }) }
     await ctx.routeWebSocket(u => u.host !== DB_HOST, ws => { page.blocked.push(`socket ${new URL(ws.url()).host}`); ws.close() })
     await ctx.route('**/*', route => guard(route, { page, lists, reads, dist, uid: person?.id }))
@@ -259,7 +270,7 @@ export async function open(browser, person, { wide = 1280, theme = 'light', pref
     page.on('requestfailed', r => { const u = new URL(r.url()), why = r.failure()?.errorText || ''; if (!/ABORTED|BLOCKED_BY_CLIENT/.test(why) && (u.origin === HOME || u.host === DB_HOST)) note('request', `${r.method()} ${u.pathname} failed (${why})`) })
     if (path) await page.goto(HOME + path, { waitUntil: 'domcontentloaded', timeout: 45e3 })
     return page
-  } catch (e) { await out(); throw e }
+  } catch (e) { await close(); throw e }
 }
 async function guard(route, { page, lists, reads, dist, uid }) {
   const req = route.request(), method = req.method(), url = req.url()
@@ -270,7 +281,7 @@ async function guard(route, { page, lists, reads, dist, uid }) {
       return await route.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] || 'application/octet-stream' })
     }
     const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, reads, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
-    if (!no) { if (new URL(url).host === DB_HOST) await passes(page, req); return await route.continue() }
+    if (!no) return new URL(url).host !== DB_HOST || await passes(page, req) ? await route.continue() : undefined
     page.blocked.push(no)
     if (req.isNavigationRequest()) return await route.abort('blockedbyclient')
     const h = { 'x-robot': 'blocked', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }
