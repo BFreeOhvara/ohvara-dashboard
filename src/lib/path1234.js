@@ -214,8 +214,10 @@ export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().
 
 // Steps from an earlier Tracker step count as done, like on the Tracker: nobody already contracting sees the course.
 const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
-const ASK_ANYWAY = ['info', 'new_email', 'eo', 'aml', 'profile', 'groups'] // the Tracker doesn't know these, so a later step proves nothing
+const ASK_ANYWAY = ['info', 'new_email', 'npn_issued', 'eo', 'aml', 'profile', 'groups'] // a later step doesn't prove these
 const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
+// Licensed before they came, or moved on by a leader: nothing is on its way, we just don't have the number. Their contracts need it.
+export const askNpn = p => !p.npn && !p.info?.npn && (p.path === 'licensed' || stepIndex(p.step) > stepIndex('npn'))
 const PRINTS = ['fingerprints_booked', 'fingerprints_done']
 const stateName = st => US_STATES.find(s => s.code === st)?.name || ''
 // ── Two payments (P1276) ──
@@ -250,12 +252,13 @@ export function pathItems(p, rules) {
   const licensed = p.path === 'licensed', lead = p.leader || 'your leader'
   const done = p.done || {}, st = statesOf(p, rules)
   const own = i => (i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, 'signoff') : i.key === 'states' ? st.done
-    : i.key === 'course_start' ? !!done.course_start : [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
+    : i.key === 'course_start' ? !!done.course_start : (i.key === 'npn_issued' && !!p.info?.npn) || [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
   // What only this person can say about a step.
   const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, ask: `Ask ${lead} which ones to get.` }
     : i.key === 'orientation' && !isItemDone(p, 'upline') ? { does: `${LEADER_FORM} ${i.does.replace('Sign up', 'Then sign up')}`, closed: true }
-      : i.key === 'headshot' ? { ask: `Ask ${lead} where to send it.` } : null)
-  const list = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
+      : i.key === 'headshot' ? { ask: `Ask ${lead} where to send it.` }
+        : i.key === 'npn_issued' && (licensed || askNpn(p)) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' } : null)
+  const list = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
     .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true))
     .map(i => {
       const mail = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
@@ -275,7 +278,7 @@ export function pathView(p, rules) {
   // The first open step that holds things up. A leader's side form comes up only when it's all that's left before they're cleared.
   const must = items.findIndex(i => !i.done && !free(i)), side = items.findIndex(i => !i.done && i.side)
   const open = side >= 0 && (must < 0 || items[must].key === 'cleared') ? side : must
-  const at = retake ? items.findIndex(i => i.key === 'exam_booked') : open < 0 ? items.findIndex(i => !i.done && !i.optional) : open
+  const at = retake ? items.findIndex(i => i.key === 'exam_booked') : open // nothing left that counts = every step done, whatever goes on for weeks
   const name = stateName(p.st), wait = STATES[p.st]?.retake?.wait
   const next = at < 0 ? null : retake ? { ...items[at], done: false, label: p.dates.retake_at ? 'Your new test date is set' : 'Book your new test date', does: wait ? `${name}: ${wait}` : '', ask: [wait ? '' : `Ask ${p.leader || 'your leader'} when you can test again.`, items[at].ask].filter(Boolean).join(' ') || undefined, button: 'I booked my new date' } : items[at]
   const list = items.map((i, n) => ({ ...i, ...(retake && n === at ? next : null), state: i.done && !(retake && n === at) ? 'done' : n === at ? 'now' : 'later' }))
@@ -422,6 +425,6 @@ export function needsOf(p, rules, now = new Date()) {
 export function missingFor(p, rules) {
   const items = pathView(p, rules).stages.flatMap(s => s.items)
   const out = items.filter(i => i.state !== 'done' && !i.daily && !i.optional).map(i => ({ key: i.key, label: i.recs ? `6 practice recordings (${recsDone(p)} so far)` : (i.who === 'leader' && listItem(i)?.label) || i.label, who: i.who || 'you' }))
-  if (!p.info?.npn && !p.npn) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
+  if (!p.info?.npn && !p.npn && !out.some(m => m.key === 'npn_issued')) out.unshift({ key: 'npn', label: 'NPN on file', who: 'you' })
   return out
 }

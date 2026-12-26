@@ -105,6 +105,13 @@ select pg_temp.owner();
 select is(pg_temp.words('2'), 'Your info, A new email just for insurance, E&O insurance and ' || (pg_temp.open('2') - 3) || ' more', 'd1 a licensed one is never asked for the course, the test or the license');
 select ok(not exists (select 1 from public.team_people p, unnest(public.team_steps_open(p)) x where p.id = pg_temp.p('2') and x ~ 'exam$|course|license|NPN|chapters'), 'd2 not one of them');
 select ok(exists (select 1 from public.team_people p, unnest(public.team_steps_open(p)) x where p.id = pg_temp.p('2') and x = 'Your last agency'), 'd3 but about their last agency');
+-- applied as licensed, and nobody has the number: their page asks for it, and nobody clears them without it
+insert into public.team_applications (id, team_id, first_name, last_name, email, phone, state, path, licensed, stage, years) values (pg_temp.t(9), pg_temp.t(1), 'Dana', 'Ortiz', 'p1276_e@example.com', '+15125550144', 'TX', 'licensed', true, 'contracting', 'new');
+update public.team_people set npn = null, application_id = pg_temp.t(9) where id = pg_temp.p('2');
+select ok((select 'NPN issued' = any (public.team_steps_open(p)) and not 'Pass the exam' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3a licensed, no NPN on file: asked for that and not for the test');
+select is(pg_temp.rec('e', '{"done":"npn_issued","info":{"npn":"20010044"}}'), 'saved', 'd3b they type it on their page');
+select ok((select npn = '20010044' and not 'NPN issued' = any (public.team_steps_open(p)) from public.team_people p where id = pg_temp.p('2')), 'd3c and it''s done');
+update public.team_people set application_id = null, done = '{}', dates = '{}' where id = pg_temp.p('2'); delete from public.team_applications where id = pg_temp.t(9);
 update public.team_people set step = 'signoff', done = '{"crm":1,"upline":1,"state_proof":1,"mocks":1}', dates = '{"orientation_at":"2026-12-28"}', states = '{TX,GA,FL,AL,AZ,CO,MD,MI,MS}' where id = pg_temp.p('3');
 select is(pg_temp.words('3'), 'Get your states and Final sign-off', 'd4 no portal: the Tracker''s own list, nine states isn''t ten');
 update public.team_people set states = states || '{TX,NC}' where id = pg_temp.p('3');

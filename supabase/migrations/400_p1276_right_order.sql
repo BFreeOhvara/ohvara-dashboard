@@ -33,7 +33,7 @@ create or replace function public.team_steps_open(p team_people) returns text[] 
     (9, 'license', 'Buy the state license', 'new', 6, 5, 'license_at'),
     (10, 'npn_applied', 'Apply for the NPN', null, null, 5, 'npn_applied_at'),
     (11, 'fingerprints_done', 'Get fingerprints done', null, null, 6, null),
-    (12, 'npn_issued', 'NPN issued', 'new', 6, 6, 'npn_at'),
+    (12, 'npn_issued', 'NPN issued', null, 99, 6, 'npn_at'),
     (13, 'eo', 'E&O insurance', null, 99, null, null),
     (14, 'aml', 'AML training', null, 99, null, null),
     (15, 'profile', 'Finish your profile', null, 99, null, null),

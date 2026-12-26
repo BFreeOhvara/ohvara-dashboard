@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CHECKLIST, applyChange, checklist, courseOpen, examDay, isItemDone, statesOf, statusOf, stepIndex } from './lib/tracker1223.js'
+import { CHECKLIST, STEPS, applyChange, checklist, courseOpen, examDay, isItemDone, statesOf, statusOf, stepIndex } from './lib/tracker1223.js'
 import { CHECKLIST as BOT } from '../ohvara-bot/src/tracker1223.js'
 import { LEADER_FORM, PATH, STAGES, bookEarly, courseTrouble, foldPath, forLeader, forState, licenseCost, liveSessions, messageReady, missingFor, needsOf, pathView, vtrRows } from './lib/path1234.js'
 import { LICENSED, nextStepOf, ownAsks } from './lib/own1245.js'
@@ -22,7 +22,7 @@ const read = f => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/
 const name = st => US_STATES.find(s => s.code === st).name
 const SQL = read('../supabase/migrations/400_p1276_right_order.sql')
 // The database's list: [key, words, who, portal, tracker], in its order.
-const ROWS = [...SQL.matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], portal: m[4] !== 'null', tracker: m[5] !== 'null' }))
+const ROWS = [...SQL.matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], who: m[3].replace(/'/g, ''), portal: m[4] === 'null' ? 0 : +m[4], tracker: m[5] === 'null' ? 0 : +m[5] }))
 const all = v => v.stages.flatMap(s => s.items)
 const inOrder = (few, many) => { let at = -1; for (const k of few) { const n = many.indexOf(k); assert.ok(n > at, `${k} comes too early or too late: ${few.join(' ')}`); at = n } }
 const tkOf = i => i.tk || i.key
@@ -44,7 +44,7 @@ function tick(p, i) {
   return n
 }
 const WALKS = [['TX, brand new', person('TX')], ['OH, the course first', person('OH')], ['NC, applies before the test', person('NC')], ['CT, no fingerprints', person('CT')],
-  ['licensed, never with an agency', person('TX', { step: 'contracting', path: 'licensed', npn: '20010044' })], ['licensed, old contracts to end', person('TX', { step: 'contracting', path: 'licensed', npn: '20010044', past_carriers: true })]]
+  ['licensed, and we don’t have the NPN', person('TX', { step: 'contracting', path: 'licensed' })], ['licensed, never with an agency', person('TX', { step: 'contracting', path: 'licensed', npn: '20010044' })], ['licensed, old contracts to end', person('TX', { step: 'contracting', path: 'licensed', npn: '20010044', past_carriers: true })]]
 
 test('the leader’s list, the portal, the agents’ own steps, the bot and the database have one order', () => {
   const list = CHECKLIST.map(i => i.key)
@@ -60,6 +60,14 @@ test('the leader’s list, the portal, the agents’ own steps, the bot and the 
   for (const r of ROWS) assert.equal(r.words, label(r.key), r.key)
   assert.deepEqual(ROWS.filter(r => r.portal).map(r => r.key), PATH.filter(i => !i.daily && !i.optional && !/^fingerprints/.test(i.key) && i.key !== 'cleared').map(tkOf))
   assert.deepEqual(ROWS.filter(r => r.tracker).map(r => r.key), CHECKLIST.filter(i => (!i.auto || i.key === 'states') && i.key !== 'cleared').map(i => i.key))
+  // … asked of the same people, and up to the same step on the Tracker (99 = until it's done)
+  const bare = (step, x) => all(pathView({ step, name: 'A B', st: 'TX', fingerprints: true, done: {}, dates: {}, ...x })), NEW = {}, LIC = { path: 'licensed', past_carriers: true }
+  for (const r of ROWS.filter(r => r.portal)) {
+    const at = x => STEPS.map(([k]) => k).filter(k => bare(k, x).some(i => tkOf(i) === r.key && i.state !== 'done')).length && STEPS.findLastIndex(([k]) => bare(k, x).some(i => tkOf(i) === r.key && i.state !== 'done')) + 1
+    const fresh = at(NEW), had = at(LIC); assert.equal(r.who, fresh && had ? 'null' : fresh ? 'new' : r.key === 'old_contracts' ? 'past' : 'licensed', `${r.key}: who it’s for`)
+    assert.equal(r.portal >= 99 ? STEPS.length : r.portal, fresh || had, `${r.key}: until which step`)
+  }
+  for (const r of ROWS.filter(r => r.tracker)) assert.equal(r.tracker, stepIndex(CHECKLIST.find(i => i.key === r.key).step) + 1, `${r.key}: its step on the Tracker`)
   inOrder(PATH.map(i => i.stage).filter((s, n, a) => s !== a[n - 1]), STAGES.map(([k]) => k))
 })
 
@@ -67,7 +75,7 @@ test('walking it, all of them ask for the same next thing', () => {
   for (const [who, start] of WALKS) {
     let p = start, seen = []
     for (let n = 0; n < 60; n++) {
-      const v = pathView(p), next = v.next; if (!next || next.optional || next.daily) break
+      const v = pathView(p), next = v.next; if (!next) break
       seen.push(next.key); const at = `${who}, at ${next.key}`
       assert.ok(!next.closed, `${at}: it’s closed`)
       // the leader's list and Athena
@@ -76,9 +84,9 @@ test('walking it, all of them ask for the same next thing', () => {
       if (p.npn && !p.done.vtr && next.stage !== 'license') assert.ok(need.now.some(i => i.key === 'vtr'), `${at}: VTR’s form is the leader’s to send`)
       const row = { ...p, leader: false }
       assert.ok(brief(row, null, new Date()).includes(mine.label.split(':')[0]), `${at}: Athena’s list`); assert.ok(JSON.stringify(detail(row, null, new Date())).includes(mine.label), `${at}: Athena’s look`)
-      assert.equal(missingFor(p).find(m => m.key !== 'npn' && m.key !== 'vtr')?.key ?? 'vtr', next.key === 'vtr' ? missingFor(p).find(m => m.key !== 'npn' && m.key !== 'vtr')?.key : next.key, at)
+      const holds = missingFor(p).filter(m => !['npn', next.key === 'vtr' ? '' : 'vtr'].includes(m.key)); assert.equal(holds[0]?.key, next.key, at)
       // whoever isn't on the portal gets the same from the Tracker's list: the first of its open steps that both have
-      const both = PATH.filter(i => i.tk && !i.daily && !i.side && !/^fingerprints/.test(i.key)), t = checklist({ ...p, portal: false }), open = [...t.now, ...t.later].map(i => i.key), first = both.find(i => all(v).some(x => x.key === i.key && x.state !== 'done'))
+      const both = PATH.filter(i => i.tk && !i.daily && !i.side && !/^fingerprints/.test(i.key)), t = checklist({ ...p, portal: false }), open = [...t.now, ...t.later].map(i => i.key), first = both.find(i => all(v).some(x => x.key === i.key && x.state !== 'done') && stepIndex(CHECKLIST.find(c => c.key === i.tk).step) >= stepIndex(p.step)) // that list never asks back
       if (first && !(STATES[p.st].first && first.key === 'exam_booked')) assert.equal(open.find(k => both.some(i => i.tk === k)), first.tk, at)
       // an agent's own card, for the steps it has
       const own = LICENSED.find(i => i.key === tkOf(next))
@@ -94,9 +102,9 @@ test('walking it, all of them ask for the same next thing', () => {
       }
       p = tick(p, next)
     }
-    assert.equal(seen.at(-1), 'cleared', who); assert.deepEqual(missingFor(p).filter(m => m.key !== 'npn'), [], who)
+    assert.equal(seen.at(-1), 'cleared', who); assert.deepEqual(missingFor(p), [], who); assert.equal(pathView(p).next, null, `${who}: roleplay goes on for weeks and a headshot is a nicety, so neither is “next” after the last step`)
     if (seen.includes('course_start')) inOrder(['info', 'course_start', 'chapters', 'course_exam', 'exam_passed', 'npn_issued', 'eterna', 'contracts', 'academy', 'upline', 'orientation', 'sign_off', 'cleared'], seen)
-    else assert.ok(!seen.some(k => ['course_start', 'chapters', 'exam_booked', 'license'].includes(k)), who)
+    else { assert.ok(!seen.some(k => ['course_start', 'chapters', 'exam_booked', 'license'].includes(k)), who); assert.equal(seen.includes('npn_issued'), !start.npn, `${who}: asked for the NPN only when we don’t have it`) }
   }
 })
 

@@ -132,5 +132,5 @@ export function EternaCalls({ c, goal = 15, at, head = 'Calls from Eterna', id =
 export function MyEternaCalls({ load }) {
   const [c, setC] = useState(null), on = useRef(true)
   useEffect(() => { on.current = true; load?.().then(x => on.current && setC(x || null), () => {}); return () => { on.current = false } }, [load])
-  return c ? <section className="fx-tile t59-sec e37-mine"><EternaCalls c={c} goal={c.goal} at={c.at} head="Your calls from Eterna" id="e37-mine" /></section> : null
+  return c ? <section className="fx-tile t59-sec e37-mine"><EternaCalls c={c} goal={c.goal} at={c.at} head="Your calls" id="e37-mine" /></section> : null
 }

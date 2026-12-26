@@ -7946,7 +7946,7 @@ const HELP = [
 		when: (c) => c.saving && !c.leader,
 		q: "What does Needs saving mean?",
 		words: "needs saving policy pending declined missed payment lapsed lapse save retention eterna",
-		a: (c) => say("The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.", "It leaves the list once Eterna shows it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.", c.serve ? "Our team makes some of these calls for you." : "")
+		a: (c) => say("The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.", "It leaves the list by itself once it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.", c.serve ? "Our team makes some of these calls for you." : "")
 	},
 	{
 		id: "oldpolicy",
@@ -8060,7 +8060,7 @@ const HELP = [
 		when: (c) => !c.leader && c.retention === "own",
 		q: "Where do I see how many of my policies stay on?",
 		words: "retention persistency persist chargeback rcb lapse lapsed fell off my policies stay active saved 30 day 3 month",
-		a: "Open Team and look under Your policies. It comes from Eterna each morning: what’s about to fall off, what fell off, what you saved, and how many are still active after 30 days and 3 months. Only you and your Team Leaders see it."
+		a: "Open Team and look under Your policies. It’s updated each morning: what’s about to fall off, what fell off, what you saved, and how many are still active after 30 days and 3 months. Only you and your Team Leaders see it."
 	},
 	{
 		id: "recruitcalls",
@@ -8092,7 +8092,7 @@ const HELP = [
 		when: (c) => c.leader && c.house && c.portal,
 		q: "What is a recruit’s portal?",
 		words: "recruit portal my path link send email again replace link file upload steps getting licensed page",
-		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. Only they can sign or share."
+		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share."
 	},
 	{
 		id: "makeagent",
@@ -8148,7 +8148,7 @@ const HELP = [
 		when: (c) => c.pay,
 		q: "Why is there no number on one of my deals?",
 		words: "cant estimate no number question mark carrier pay commission missing wrong",
-		a: "We only put a number on a carrier when our math comes within 95% of real Eterna payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier."
+		a: "We only put a number on a carrier when our math comes within 95% of real payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier."
 	},
 	{
 		id: "paywho",

@@ -58,7 +58,7 @@ export const HELP = [
   { id: 'submit', group: 'clients', when: c => c.serve, q: 'How do I submit a policy?', words: 'submit policy application app sale sold send in',
     a: c => `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? 'on Account' : 'on Clients'}.` },
   { id: 'saving', group: 'clients', when: c => c.saving && !c.leader, q: 'What does Needs saving mean?', words: 'needs saving policy pending declined missed payment lapsed lapse save retention eterna',
-    a: c => say('The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.', 'It leaves the list once Eterna shows it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.', c.serve ? 'Our team makes some of these calls for you.' : '') },
+    a: c => say('The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.', 'It leaves the list by itself once it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.', c.serve ? 'Our team makes some of these calls for you.' : '') },
   { id: 'oldpolicy', group: 'clients', when: c => c.old, q: 'When can my client cancel their old policy?', words: 'old policy replace replacing replacement cancel dont cancel yet ok to cancel existing coverage',
     a: c => say('When the card on Clients says OK to cancel now. Until the new policy is issued and its first payment clears, it says don’t cancel, so they’re never left without cover.', c.serve ? 'Then our team makes the call for you.' : 'Then call the old carrier with your client on the line and tap It’s cancelled.') },
 
@@ -92,7 +92,7 @@ export const HELP = [
   { id: 'retention', group: 'team', when: c => c.leader && c.retention === 'team', q: 'How do I see who’s keeping their policies?', words: 'retention persistency persist chargeback chargebacks rcb lapse lapsed fell off falling off losing policies keeping saved goals carrier 30 day 3 month',
     a: 'On the Team page, tap Retention. It shows what’s about to fall off, what fell off this month and what got saved, with whoever needs help first at the top. Tap someone to see their policies. Under 10 policies you see how many there are, because a percent would mean nothing yet. Tap Goals to change your goals or turn one off.' },
   { id: 'myretention', group: 'team', when: c => !c.leader && c.retention === 'own', q: 'Where do I see how many of my policies stay on?', words: 'retention persistency persist chargeback rcb lapse lapsed fell off my policies stay active saved 30 day 3 month',
-    a: 'Open Team and look under Your policies. It comes from Eterna each morning: what’s about to fall off, what fell off, what you saved, and how many are still active after 30 days and 3 months. Only you and your Team Leaders see it.' },
+    a: 'Open Team and look under Your policies. It’s updated each morning: what’s about to fall off, what fell off, what you saved, and how many are still active after 30 days and 3 months. Only you and your Team Leaders see it.' },
 
   // ── Recruiting ──
   { id: 'recruitcalls', group: 'recruit', when: c => c.leader && c.house, q: 'How do recruiting calls work?', words: 'recruiting call interview applicant applied application accept claim request hours calendar',
@@ -102,7 +102,7 @@ export const HELP = [
   { id: 'letin', group: 'recruit', when: c => c.leader && c.house, q: 'How do I bring in someone I said yes to?', words: 'let them in accept approve invite to the team joined hire recruit yes onboard',
     a: 'Open them on the Team page under Recruiting. If they already have an Ohvara account, tap Let them in and they say yes in Billing. If they don’t, move them to Joined and send the invite.' },
   { id: 'portal', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'What is a recruit’s portal?', words: 'recruit portal my path link send email again replace link file upload steps getting licensed page',
-    a: 'A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. Only they can sign or share.' },
+    a: 'A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share.' },
   { id: 'makeagent', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'How do I turn a recruit into an agent?', words: 'make an agent recruit into agent account youre in link password finished onboarding ready calls',
     a: 'Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password.' },
 
@@ -120,7 +120,7 @@ export const HELP = [
   { id: 'pay', group: 'money', when: c => c.pay, q: 'When do my deals pay, and how much?', words: 'pay commission commissions get paid payday when how much estimate estimated money calendar slip advance reserve comp level',
     a: c => `Open Pay${c.phone ? ' on Account' : ' at the top'}. Each day has one number: what you submitted, first drafts, estimated pay, or what was paid. Tap a day for its policies. It needs your comp level and each deal’s product. Anything not paid yet is an estimate. Eterna and the carriers pay you, not Ohvara.` },
   { id: 'payno', group: 'money', when: c => c.pay, q: 'Why is there no number on one of my deals?', words: 'cant estimate no number question mark carrier pay commission missing wrong',
-    a: 'We only put a number on a carrier when our math comes within 95% of real Eterna payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier.' },
+    a: 'We only put a number on a carrier when our math comes within 95% of real payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier.' },
   { id: 'paywho', group: 'money', when: c => c.pay, q: 'Who can see my pay?', words: 'who can see pay private privacy comp level leader team commission',
     a: 'Only you. Not your Team Leader and not your team. If somebody at Ohvara opens it to help you, they have to say why, and you see that on Pay, under How this works.' },
   { id: 'charged', group: 'money', her: true, q: 'When am I charged?', words: 'charged charge bill billing payment when pay cost price card weekly monthly failed',

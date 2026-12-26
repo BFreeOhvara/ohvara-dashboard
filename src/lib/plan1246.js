@@ -3,7 +3,7 @@
 // XCEL: 20 to 40 hours; 30 days of course access, then 30 days of review; "85% or better" on its practice exams
 // (xcelsolutions.com, read Dec 23, 2026). Every number below is a setting.
 import { daysSince, dayDate, examDay, toDate } from './tracker1223.js'
-import { CHAPTERS, bookEarly, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
+import { CHAPTERS, askNpn, bookEarly, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
 import { STATES } from './states1234.js'
 import { HOURS } from './hours1246.js'
 
@@ -179,7 +179,7 @@ export function todayOf(p, rules, now = new Date()) {
   }
   if (at && (next.key === 'exam_passed' || p.dates?.retake_at)) return { kind: 'practice', view, next, at, left }
   const meanwhile = () => all.filter(i => canStart(p, i, next) && !i.optional)
-  if (next.key === 'npn_issued') return { kind: 'wait', view, next, meanwhile: meanwhile() }
+  if (next.key === 'npn_issued' && !askNpn(p)) return { kind: 'wait', view, next, meanwhile: meanwhile() }
   return next.who === 'leader' ? { kind: 'leader', view, next, meanwhile: meanwhile() } : { kind: 'step', view, next }
 }
 // The words on the big card.

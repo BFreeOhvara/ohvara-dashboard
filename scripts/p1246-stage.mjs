@@ -1,6 +1,7 @@
 // P1246 — a throwaway Ohvara for the recruit portal's tests: every migration replayed in memory (like run-sql-tests.mjs), a stand-in
 // for the sign-in server, and the real recruit-path rules. Nothing touches live and no email leaves: they land in `mails`.
 import { randomUUID } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mjs'
 import { handle, sweep, makeAccount } from '../supabase/functions/recruit-path/core.js'
 
@@ -8,11 +9,12 @@ export const TEAM = 'c1246000-0000-4000-8000-000000000001', CASEY = 'a1246000-00
 const b64 = x => Buffer.from(JSON.stringify(x)).toString('base64url')
 export const readJwt = t => { try { return JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()) } catch { return null } }
 
-export async function stage({ site }) {
+// before = the name of a migration it stops short of: run ship() when the people who were there already are set up.
+export async function stage({ site, before = null }) {
   const db = await PGlite.create({ extensions: EXTENSIONS })
   const available = new Set((await db.query('select name from pg_available_extensions')).rows.map(r => r.name))
   await db.exec(SUPABASE_STANDIN)
-  const rep = await replay(db, available); if (rep.failures.length) throw new Error(`migrations: ${rep.failures.map(f => f.file).join()}`)
+  const rep = await replay(db, available, { skip: f => !!before && f >= before }); if (rep.failures.length) throw new Error(`migrations: ${rep.failures.map(f => f.file).join()}`)
   let line = Promise.resolve()
   const one = f => (line = line.then(f, f))
   const sql = (q, a) => one(() => db.query(q, a)).then(r => r.rows)
@@ -84,5 +86,6 @@ export async function stage({ site }) {
     functions: { invoke: async (_, { body }) => { const r = await fn(s && readJwt(s.access_token), body); return r.status === 200 ? { data: r.body, error: null } : { data: null, error: { message: 'non-2xx', context: { json: async () => r.body } } } } },
     auth: { verifyOtp: async ({ token_hash }) => { s = await verify(token_hash); return { error: s ? null : { message: 'expired' } } }, updateUser: async () => ({ error: null }) },
   })
-  return { db, sql, password, rpc, admin, fn, client, session, refresh, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
+  const ship = async () => { for (const f of readdirSync('supabase/migrations').filter(f => before && f >= before).sort()) await one(() => db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8').replace(/\r\n/g, '\n'))) }
+  return { ship, db, sql, password, rpc, admin, fn, client, session, refresh, verify, mails, files, S, sweep: now => sweep(deps(null), now), linkIn: m => /#([0-9a-f]{64})/.exec(m.text)[1] }
 }
