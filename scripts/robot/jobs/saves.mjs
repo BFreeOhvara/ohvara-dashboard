@@ -72,7 +72,7 @@ const lapsed = { area: 'clients', does: 'marks a client Lapsed, and our team get
 const submit = { area: 'clients', does: 'hands our team a policy they sold', async run(ctx, wide) {
   const who = await worker(ctx), last = `Sam ${Size(wide)} ${ctx.run.id}`, num = phone()
   await read(ctx.db.from('agent_lead_settings').upsert({ agent_id: who.id, states: ['TX'] }), 'their licensed state')
-  // Submit is switched off until Brayden opens it, so the job switches it on for itself, and back
+  // Submit is switched off on live, on purpose. The job switches it on for itself, and back
   const live = on => read(ctx.db.from('app_settings').update({ submit_live: on }).eq('id', 1).select('submit_live').single(), 'the Submit switch'), was = (await read(ctx.db.from('app_settings').select('submit_live').eq('id', 1).single(), 'the Submit switch')).submit_live
   if (!was) await live(true)
   try { await use(ctx, 'submit', who, { wide, allow: [{ rpc: ['agent_submit_deal', 'agent_policy_details', 'policy_sale_set'] }], path: '/agent/submit' }, page => step(page, 'handed our team a policy they sold', async () => {
