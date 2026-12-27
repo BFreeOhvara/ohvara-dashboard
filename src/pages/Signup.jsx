@@ -43,12 +43,12 @@ import { toE164 } from '../template/phoneMask'
 
 if (typeof location !== 'undefined' && location.pathname === '/signup') fetchSignupOpen()
 
-function Story() {
+function Story({ asks }) {
   return (
     <>
-      <span className="sx-pill"><i />For life insurance agents, new and licensed</span>
+      <span className="sx-pill"><i />{asks ? 'For life insurance agents, new and licensed' : 'For licensed life insurance agents'}</span>
       <h1 className="sx-h1" style={{ marginTop: 20 }}>Create your <span className="sx-grad">Ohvara</span> account.</h1>
-      <p className="sx-lede">Licensed? Your portal opens right away. Not yet? We’ll help you get your license.</p>
+      <p className="sx-lede">{asks ? 'Licensed? Your portal opens right away. Not yet? We’ll help you get your license.' : 'Make your account and your portal opens right away.'}</p>
       <div className="sx-perks">
         {AGENT_PERKS.map(([Icon, t, s]) => (
           <div className="sx-perk" key={t}>
@@ -248,7 +248,7 @@ export default function Signup() {
   if (phone) return <PhoneAuthPage label="Create account">{body}</PhoneAuthPage>
 
   return (
-    <AuthPage left={<Story />} waiting={waiting}>
+    <AuthPage left={<Story asks={status?.askLicensed !== false} />} waiting={waiting}>
       <section className="sx-card" aria-label={waiting ? 'Checking sign-up' : 'Create your account'} aria-busy={waiting || undefined}>{body}</section>
     </AuthPage>
   )

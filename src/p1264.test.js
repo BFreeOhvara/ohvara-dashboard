@@ -53,9 +53,9 @@ test('a sign-in whose portal is under another email is told so, and can still de
   assert.ok(i > 0 && t.slice(i, i + 900).includes('{deleteIt}</Gate>'), 'the page says it, with Delete my account'); assert.match(t, /if \(!d \|\| d\.me\.out \|\| d\.me\.none\) return null/)
   assert.match(read('./pages/PathLink.jsx'), /d\.me\.none \? null : d\.me/)   // and a working link still opens the portal there is
   // deleting there takes this sign-in and what came from it, and the box says so; the words about losing everything are for the portal itself
-  assert.match(t, /<DeleteMe .*other=\{d\?\.me\.none\} onDelete/)
-  const box = read('./template/RecruitParts1246.jsx'), a = box.indexOf("data-delete-me={other ? 'other' : 'all'}>{other ? <>"), b = box.indexOf('</>\n      : <>', a), other = box.slice(a, b)
-  assert.ok(a > 0 && b > a); assert.match(other, /This sign-in and every link we emailed it/); assert.match(other, /sign in with your other email and delete your account there/); assert.doesNotMatch(other, /Your phone, email|as someone who left/)
+  assert.match(t, /<DeleteMe .*other=\{d\?\.me\.short \|\| d\?\.me\.ask \? 'new' : d\?\.me\.none\} onDelete/) // P1278: an account that never had a portal has its own words
+  const box = read('./template/RecruitParts1246.jsx'), a = box.indexOf(': other ? <><div><b>What goes away</b>'), b = box.indexOf('</>\n      : <>', a), other = box.slice(a, b)
+  assert.ok(a > 0 && b > a); assert.ok(box.includes("data-delete-me={other === 'new' ? 'new' : other ? 'other' : 'all'}")); assert.match(other, /This sign-in and every link we emailed it/); assert.match(other, /sign in with your other email and delete your account there/); assert.doesNotMatch(other, /Your phone, email|as someone who left/)
   assert.ok(box.indexOf('data-delete-word') > b, 'both ask to type DELETE')
 })
 test('a link of the portal that went into the other says so, whom to ask, and mails a new one', () => {
