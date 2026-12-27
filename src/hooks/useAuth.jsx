@@ -43,6 +43,7 @@ export function AuthProvider({ children }) {
   latest.current = { session, profile }
   // P1173: the user each profile read was for, so a slow read for the previous account can never land.
   const profileAsk = useRef(0)
+  const renewed = useRef(null) // P1278: the user whose sign-in was made new once (below)
   const qc = useQueryClient()
   // P1173: a different user (or none) clears every cache before anything renders for them (lib/accountScope.js).
   const scopeTo = s => switchAccount(s?.user?.id || null, { qc, db: supabase })
@@ -272,6 +273,12 @@ export function AuthProvider({ children }) {
         profileUserId.current = null
         setProfile(null)
       } else if (error) {
+        // P1278: their account is a recruit's and this sign-in doesn't say so yet (made a moment too early). A new one does, and is read on its own.
+        if (error.hint === 'sign_in_again' && renewed.current !== userId) {
+          renewed.current = userId
+          await supabase.auth.refreshSession()
+          if (stale()) return
+        }
         console.error('[useAuth] profiles query failed:', error.code, error.message)
         profileUserId.current = null
         setProfile(null)

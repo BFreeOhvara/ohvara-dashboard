@@ -29,7 +29,7 @@ test('every answer is in a group, has words to find it by, and reads as a senten
 })
 
 test('nobody reads about something they don’t have', () => {
-  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'oldpolicy', 'quiet', 'portal', 'makeagent', 'athena', 'athenaundo', 'athenateam', 'ideas']
+  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'oldpolicy', 'quiet', 'portal', 'makeagent', 'wrongpick', 'athena', 'athenaundo', 'athenateam', 'ideas']
   for (const c of [NONE, FULL, MEMBER, LEAD]) for (const id of [...news, ...pilot]) assert.ok(!ids(c).includes(id), id)
   assert.doesNotMatch(text(NONE), /live transfer|Fresh leads|Carrier emails|Off Track|contest|call sheet|Athena|Gone quiet/i)
   assert.doesNotMatch(text(MEMBER), /Join our team|Build your own team|Off Track|recruit/i)
@@ -38,8 +38,8 @@ test('nobody reads about something they don’t have', () => {
   // until we know whether they're on a team, nothing about joining one
   assert.ok(!ids({}).includes('team') && !ids({}).includes('build'))
   // an agency owner's team has no recruiting, steps or recruit portal
-  assert.deepEqual(ids({ known: true, leader: true, member: true }).filter(id => ['steps', 'recruitcalls', 'letin', 'portal', 'makeagent', 'questions'].includes(id)), [])
-  for (const id of ['agents', 'steps', 'quiet', 'add', 'listen', 'post', 'savingteam', 'recruitcalls', 'questions', 'letin', 'portal', 'makeagent', 'athena', 'ideas']) assert.ok(ids(TEST_LEAD).includes(id), id)
+  assert.deepEqual(ids({ known: true, leader: true, member: true }).filter(id => ['steps', 'recruitcalls', 'letin', 'portal', 'makeagent', 'wrongpick', 'questions'].includes(id)), [])
+  for (const id of ['agents', 'steps', 'quiet', 'add', 'listen', 'post', 'savingteam', 'recruitcalls', 'questions', 'letin', 'portal', 'makeagent', 'wrongpick', 'athena', 'ideas']) assert.ok(ids(TEST_LEAD).includes(id), id)
   for (const id of ['news', 'step', 'saving', 'member', 'sheet', 'quick']) assert.ok(ids(TEST_AGENT).includes(id) && (id === 'sheet' || id === 'quick' || !ids(TEST_LEAD).includes(id)), id)
 })
 
@@ -73,6 +73,7 @@ test('the words Help sends people to are on those screens', () => {
     'template/teamJoin1180.jsx': ['Join our team', 'Apply', 'Join the team'], 'template/TeamCards1232.jsx': ['Build your own team', 'Start your team'],
     'template/Announce1242.jsx': ['Got it', 'Past announcements', 'Team announcements'], 'template/Interview1242.jsx': ['Questions to ask', 'Edit list'],
     'template/addMenu1244.js': ['Invite by email or text', 'My sign-up link', 'Sign-up link', 'Add by hand'],
+    'template/Person1244.jsx': ['Not licensed yet', 'Already licensed'], 'template/NotYet1278.jsx': ['Not licensed yet'],
     'template/Agents1244.jsx': ['Getting licensed', 'Licensed'], 'template/Own1245.jsx': ['Gone quiet', 'Nudge', 'Not in anymore'],
     'template/Recruiting1210.jsx': ['Your call hours', 'Let them in'], 'template/m/ABilling.jsx': ['Products, card and charges'],
     'template/Athena1235.jsx': ['Undo', 'Your team’s ideas'], 'template/m/AAccount.jsx': ['Submit a policy'], 'template/screens/Clients.jsx': ['Submit a policy'],

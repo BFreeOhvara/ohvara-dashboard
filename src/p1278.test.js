@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { handle } from '../supabase/functions/recruit-path/core.js'
+import { CHOICES, QUESTION, forgetLicensed, heldLicensed, holdLicensed, inviteIn, licensedApi, saidWord, sure } from './lib/licensed1278.js'
+import { helpFor } from './template/helpFaq.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const T = 'b'.repeat(64), ID = '00000000-0000-4000-8000-000000000002'
@@ -41,4 +43,78 @@ test('P1278: a leader makes someone a recruit who joined from an invite and neve
 })
 test('P1278: an invite can go to someone who made an account before they were licensed and has no portal yet', () => {
   const t = read('../supabase/functions/send-agent-invite/index.ts'); assert.match(t, /if \(who\?\.role !== 'recruit'\) return !!who/); assert.match(t, /from\('team_path'\)\.select\('person_id'\)\.eq\('user_id', who\.id\)/)
+})
+
+test('P1278: the question, its two answers and the confirm, in Brayden\u2019s words', () => {
+  assert.equal(QUESTION, 'Are you licensed to sell life insurance?')
+  assert.deepEqual(CHOICES.map(c => [c.yes, c.title, c.sub]), [[true, 'Yes, I’m licensed', 'You have your state license and an NPN.'], [false, 'Not yet', 'We’ll help you get it.']])
+  assert.deepEqual(sure(true), { title: 'You’re licensed, right?', go: 'Yes, I’m licensed' })
+  assert.deepEqual(sure(false), { title: 'You’re not licensed yet, right?', go: 'Right, not yet' })
+  assert.match(read('./components/auth/Sure.jsx'), /Go back/)
+})
+
+test('P1278: a confirmed answer survives the trip to Google or Apple, for one hour, and nothing else does', t => {
+  const box = new Map()
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) } })
+  t.after(() => (old ? Object.defineProperty(globalThis, 'localStorage', old) : delete globalThis.localStorage))
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T18:00:00Z') })
+  assert.equal(heldLicensed(), null)
+  holdLicensed(false); assert.equal(heldLicensed(), false)
+  t.mock.timers.tick(59 * 60e3); assert.equal(heldLicensed(), false)
+  t.mock.timers.tick(60e3); assert.equal(heldLicensed(), null)
+  holdLicensed(true); assert.equal(heldLicensed(), true)
+  forgetLicensed(); assert.equal(heldLicensed(), null)
+  for (const junk of ['yes', '{}', '{"yes":"true"}', 'null', '{"yes":1,"at":9999999999999}']) { box.set('ohvara-licensed', junk); assert.equal(heldLicensed(), null, junk) }
+})
+
+test('P1278: "I already have a leader" takes the whole invite, a text\u2019s short link, a team link or a portal link, and nothing else', () => {
+  assert.equal(inviteIn(' https://portal.ohvara.com/join?t=abc_DEF-123 '), '/join?t=abc_DEF-123')
+  assert.equal(inviteIn('Join me: https://portal.ohvara.com/join/?utm=x&t=abcdef123456 thanks'), '/join?t=abcdef123456')
+  assert.equal(inviteIn('https://portal.ohvara.com/join/saint-imperial'), '/join/saint-imperial')
+  assert.equal(inviteIn(`https://saintimperialgroup.com/path#${'a1'.repeat(32)}`), `/path#${'a1'.repeat(32)}`)
+  for (const no of ['', null, 'hello', 'https://example.com/', '/join', '/join?t=ab', `/path#${'a'.repeat(63)}`, 'javascript:alert(1)']) assert.equal(inviteIn(no), null, String(no))
+})
+
+test('P1278: the list says what they told us until it knows better', () => {
+  assert.equal(saidWord({ step: 'studying' }), null)
+  assert.equal(saidWord({ step: 'contracting', licensed: { said: true } }), 'Said they’re licensed')
+  assert.equal(saidWord({ step: 'studying', licensed: { said: false } }), 'Not licensed yet')
+  assert.equal(saidWord({ step: 'contracting', npn: '1', licensed: { said: true } }), null)
+  assert.equal(saidWord({ step: 'selling', licensed: { said: true } }), null)
+  assert.match(read('./template/Agents1244.jsx'), /saidWord\(r\)/)
+})
+
+test('P1278: Create account and an agent invite ask first, say it back once, and send the answer; a role is never sent', () => {
+  for (const f of ['./pages/Signup.jsx', './pages/Join.jsx']) {
+    const s = read(f)
+    assert.ok(s.indexOf('<LicensedQuestion') > 0 && s.indexOf('<LicensedQuestion') < s.indexOf('name="given-name"'), `${f}: above the form`)
+    assert.match(s, /licensed === null\)/); assert.match(s, /await sure\(licensed\)/)
+    assert.doesNotMatch(s, /body: \{[^}]*\brole:/)
+  }
+  // only while the server says so, and only an agent invite is ever asked (claim-invite says it: licensed.test.ts)
+  assert.match(read('./pages/Signup.jsx'), /asks = status\?\.askLicensed === true/)
+  assert.match(read('./pages/Join.jsx'), /askLicensed: data\.ask_licensed === true/)
+})
+
+test('P1278: the short page and the invites talk to the server the way it answers', async () => {
+  const sent = [], db = { functions: { invoke: async (fn, { body }) => { sent.push([fn, body]); return { data: { ok: true, book: { at: null } } } } }, rpc: async fn => ({ data: { can: fn === 'my_licensed' } }) }
+  const api = licensedApi(db)
+  await api.take('tok', { licensed: false }); await api.answer({ licensed: true }); await api.book('TX', 'Lane')
+  assert.deepEqual(sent, [['claim-invite', { action: 'claim_oauth', token: 'tok', licensed: false }], ['claim-invite', { action: 'answer', licensed: true }], ['claim-invite', { action: 'book', state: 'TX', last: 'Lane' }]])
+  assert.equal(await api.can(), true)
+  const no = licensedApi({ functions: { invoke: async () => ({ error: { context: { json: async () => ({ error: 'This invite was already used.', code: 'gone' }) } } }) }, rpc: async () => ({ error: {} }) })
+  await assert.rejects(no.take('tok'), e => e.code === 'gone' && e.message === 'This invite was already used.')
+  assert.equal(await no.can(), false)
+})
+
+test('P1278: every window that invites an agent says it in one line, the invite itself stays as it was', () => {
+  for (const f of ['./template/Team1120.jsx', './template/TeamJoinLink1184.jsx', './adminshell/AdminFrame.jsx', './adminshell/m/AHelpAdm.jsx']) assert.match(read(f), /<TheyTellUs real=\{/, f)
+  assert.match(read('./components/shared/TheyTellUs.jsx'), /They’ll tell us if they’re licensed, and get the right portal\./)
+})
+
+test('P1278: Help says where to fix a wrong pick, to the one who can', () => {
+  const ids = c => helpFor(c).map(h => h.id)
+  assert.ok(ids({ known: true, leader: true, house: true, portal: true }).includes('wrongpick') && !ids({ known: true, leader: true, house: true }).includes('wrongpick'))
+  assert.ok(ids({ known: true }).includes('notyet') && !ids({ known: true, leader: true }).includes('notyet'))
 })

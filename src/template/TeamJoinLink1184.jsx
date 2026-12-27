@@ -6,6 +6,7 @@ import { Link2, Copy, Check, QrCode, RefreshCw, Download } from 'lucide-react'
 import { Drawer, Switch, useNote } from './kit'
 import { appQr } from '../lib/appStores'
 import { WEB_ORIGIN } from '../lib/native'
+import { TheyTellUs } from '../components/shared/TheyTellUs'
 import './team1184.css'
 
 const joinUrl = code => `${WEB_ORIGIN}/join/${code}`
@@ -59,6 +60,7 @@ export default function TeamJoinLink({ api, real, name = 'Team sign-up link', wh
         <span className="tp-grow">
           <h2 id="t84-h">{name}</h2>
           <p>{who || `Anyone who makes an Ohvara account from this link joins ${link?.team || 'your team'} right away. It never expires.`}</p>
+          <TheyTellUs real={!!real} className="" />
         </span>
         {link && <span className="t84-onoff"><small>{link.on ? 'On' : 'Off'}</small><Switch on={!!link.on} label="Team sign-up link on" onChange={v => !busy && toggle(v)} /></span>}
       </header>

@@ -80,9 +80,10 @@ export const HELP = [
       c.own ? 'Most of the time they’ve told us themselves already.' : '') },
   { id: 'quiet', group: 'team', when: c => c.leader && c.own, q: 'Who keeps everyone’s steps up to date?', words: 'gone quiet nudge not in anymore agents update themselves reminders daily message quiet stopped answering',
     a: 'They do. We ask each person one thing a day, and you get one message a day, only when there’s something new. Anyone who stops answering turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore.' },
-  { id: 'add', group: 'team', when: c => c.leader, q: 'How do I add someone to my team?', words: 'add invite agent person recruit sign up link qr code join email text by hand',
-    a: c => say('On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.',
-      c.house ? 'My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for agents ready for their own account. Add by hand is for typing them in yourself.' : 'Anyone who signs up from your Sign-up link is on your team right away.') },
+  { id: 'add', group: 'team', when: c => c.leader, q: 'How do I add someone to my team?', words: 'add invite agent person recruit sign up link qr code join email text by hand licensed unlicensed not licensed',
+    a: c => say('On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account. They tell us if they’re licensed, and get the right portal.',
+      c.house ? 'My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for anyone ready for their own account, and asks the same. Add by hand is for typing them in yourself.'
+        : 'Anyone licensed who signs up from your Sign-up link is on your team right away. If someone isn’t licensed yet, we help them get it and tell you.') },
   { id: 'listen', group: 'team', when: c => c.leader, q: 'How do I listen in on a call?', words: 'listen whisper join coach coaching live call barge monitor',
     a: 'On the Team page, tap the gear. Calls happening now show there with Listen, Whisper and Join. Listen joins you muted, and your agent sees that you’re listening.' },
   { id: 'post', group: 'team', when: c => c.leader && c.news, q: 'How do I post an announcement or start a contest?', words: 'announcement announcements contest contests post news prize competition most sales most ap picture everyone tell the team',
@@ -102,9 +103,12 @@ export const HELP = [
   { id: 'letin', group: 'recruit', when: c => c.leader && c.house, q: 'How do I bring in someone I said yes to?', words: 'let them in accept approve invite to the team joined hire recruit yes onboard',
     a: 'Open them on the Team page under Recruiting. If they already have an Ohvara account, tap Let them in and they say yes in Billing. If they don’t, move them to Joined and send the invite.' },
   { id: 'portal', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'What is a recruit’s portal?', words: 'recruit portal my path link send email again replace link file upload steps getting licensed page',
-    a: 'A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share.' },
+    a: 'A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. Someone who joins from your invite and isn’t licensed yet gets it by themselves. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share.' },
   { id: 'makeagent', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'How do I turn a recruit into an agent?', words: 'make an agent recruit into agent account youre in link password finished onboarding ready calls',
     a: 'Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password.' },
+  // P1278: "Are you licensed?" on Create account and the invites
+  { id: 'wrongpick', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'What if someone said they’re licensed and they’re not?', words: 'picked wrong said licensed not licensed yet mistake move to recruit portal make a recruit already licensed unlicensed change',
+    a: 'Open them from the Agents list and tap Not licensed yet. Their agent portal closes and the recruit portal opens, with the same sign-in. It works until they have leads, sales or a plan. The other way around, tap Already licensed: no course, straight to contracts.' },
 
   // ── Athena ──
   { id: 'athena', group: 'athena', when: c => c.athena === 'all', q: 'What can Athena do?', words: 'athena ai assistant owl chat bot help me ask',
@@ -135,6 +139,8 @@ export const HELP = [
   // ── Your account ──
   { id: 'person', group: 'account', her: true, q: 'How do I reach a person?', words: 'contact support human person talk to someone phone number message ohvara stuck',
     a: 'Open Messages. Ohvara Support is at the top.' },
+  { id: 'notyet', group: 'account', her: true, when: c => !c.leader, q: 'What if I’m not licensed yet?', words: 'not licensed yet unlicensed no license picked wrong said licensed by mistake get my license course exam test',
+    a: 'Settings has Not licensed yet in your first week, while you have no leads or sales. Tap it and we move you to the portal that helps you get your license, with the same sign-in. After that, ask your Team Leader or Ohvara Support.' },
   { id: 'password', group: 'account', q: 'How do I change my password?', words: 'password forgot reset change login sign in passcode',
     a: c => `Open Settings, then ${c.phone ? 'Privacy and security, then Password' : 'Profile, then Change password'}.` },
   { id: 'alerts', group: 'account', q: 'How do I change which alerts I get?', words: 'alerts notifications push too many turn off mute sound bell',

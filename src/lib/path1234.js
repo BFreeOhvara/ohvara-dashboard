@@ -217,7 +217,7 @@ export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().
 const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
 const ASK_ANYWAY = ['info', 'new_email', 'npn_issued', 'eo', 'aml', 'profile', 'groups'] // a later step doesn't prove these
 const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
-const hasNpn = p => !!(p.npn || p.info?.npn)
+export const hasNpn = p => !!(p.npn || p.info?.npn)
 // Licensed before they came, moved on by a leader, or ticked without it: nothing is on its way, we just don't have the number.
 // Their contracts need it.
 export const askNpn = p => !hasNpn(p) && (p.path === 'licensed' || !!isItemDone(p, 'npn_issued') || stepIndex(p.step) > stepIndex('npn'))

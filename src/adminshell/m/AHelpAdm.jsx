@@ -5,6 +5,7 @@ import { inviteToError, useIsOwner, ROLE_WORD, roleOptions } from '../owner'
 import { useNote } from '../../template/kit'
 import { ReportBug } from '../../template/ReportBug'
 import { SUPPORT_EMAIL } from '../../components/auth/authUtils'
+import { TheyTellUs } from '../../components/shared/TheyTellUs'
 import { useApp, SubPage, BottomSheet, Row } from '../../template/m/AppKit'
 import FitTabs from '../../template/m/FitTabs'
 
@@ -56,7 +57,8 @@ export function AddVaSheet({ open, onClose, role: fixed = null }) {
   return (
     <BottomSheet open={open} onClose={onClose} label={fixed ? ROLE_TITLE[r] : 'Add someone'} tall>
       <p className="ma-sheet-t">{fixed ? ROLE_TITLE[r] : 'Add someone'}</p>
-      <p className="ma-sheet-s">They get a link to set a password and land on the {r === 'admin' ? 'admin' : r === 'agent' ? 'agent' : 'Fulfillment'} side.</p>
+      <p className="ma-sheet-s">They get a link to set a password and {r === 'agent' ? 'make their account.' : `land on the ${r === 'admin' ? 'admin' : 'Fulfillment'} side.`}</p>
+      {r === 'agent' && <TheyTellUs real={real} className="ma-sheet-s" />}
       {!fixed && <><p className="ma-cap is-out">Role</p>
       <FitTabs className="ma-seg am-seg" role="radiogroup" label="Role" value={r} onChange={setRole} items={roleOptions(owner).map(({ key, label }) => ({ key, label, className: 'is-sky' }))} /></>}
       <label className="va-field"><span>Full name</span><input value={name} onChange={e => setName(e.target.value)} placeholder="First and last name" autoComplete="off" /></label>

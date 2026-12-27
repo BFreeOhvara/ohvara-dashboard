@@ -22,6 +22,7 @@ import { useRoleWord } from '../tier1169'
 import '../settings929.css'
 import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
+import { NotYet } from '../NotYet1278'
 import { PaymentIntakeCard } from '../PaymentIntake'
 import { DeedstonePhone } from '../DeedstonePhone'
 import { KinwardLineCard, TeamCard } from '../Team1120'
@@ -214,6 +215,7 @@ export default function Settings() {
             </div>
             {/* P1142: the cell lives only here (Change asks for a new code). Live transfers and the Dialer ring it. */}
             <DeedstonePhone team={!!myTeam?.team} />
+            <NotYet />
             <div className="fx-form-row">
               <button type="button" className="tp-btn ov-ghost" onClick={() => setPanel('password')}><KeyRound size={15} />Change password</button>
               <a className="tp-btn ov-ghost" href={PRIVACY_URL} target="_blank" rel="noreferrer"><ShieldCheck size={15} />Privacy policy</a>

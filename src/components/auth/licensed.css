@@ -1,0 +1,43 @@
+/* P1278 — "Are you licensed?" (Create account, the invite page, a new account's first minute) and the short page. Colours: the signed-out pages' own
+   --sx-* tokens, so it's right on computers, phones, light and dark. */
+.lc-ask { margin: 16px 0 0; padding: 0; border: 0; min-width: 0; }
+.lc-ask legend { padding: 0; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--sx-hi); }
+.lc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(166px, 1fr)); gap: 10px; margin-top: 10px; }
+.lc-pick { position: relative; display: flex; align-items: flex-start; gap: 11px; min-height: 64px; padding: 13px 14px; border-radius: 16px; cursor: pointer; background: var(--sx-field); border: 1.5px solid var(--sx-line); transition: border-color 140ms ease, background 140ms ease; }
+.lc-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lc-pick i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--sx-line-strong); color: transparent; }
+.lc-pick b { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--sx-hi); }
+.lc-pick small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.4; color: var(--sx-soft); }
+.lc-pick:hover { border-color: var(--sx-line-strong); }
+.lc-pick.is-on { border-color: var(--sx-teal-hi); background: color-mix(in srgb, var(--sx-teal-hi) 12%, var(--sx-field)); }
+.lc-pick.is-on i { background: var(--sx-teal); border-color: var(--sx-teal); color: var(--pa-btn-ink, var(--sx-teal-ink)); }
+.lc-pick:focus-within:has(:focus-visible) { outline: 2px solid var(--sx-teal-hi); outline-offset: 2px; }
+.lc-ask.is-err .lc-pick { border-color: var(--sx-red-line); }
+.lc-said { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 0; padding: 11px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--sx-hi); background: var(--sx-field); border: 1px solid var(--sx-line); }
+
+/* The confirm: the browser's own dialog, so the page behind it can't be reached. Centred on computers, at the bottom on phones. */
+.lc-sure { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px; border: 0; background: var(--ov-scrim); color: var(--sx-hi); display: grid; place-items: center; animation: lc-in 160ms ease; }
+.lc-sure > div { width: 100%; max-width: 380px; padding: 26px 24px 22px; border-radius: 26px; background: var(--pa-card, var(--bg-surface)); border: 1px solid var(--sx-line); box-shadow: 0 24px 60px color-mix(in srgb, var(--ov-scrim) 60%, transparent); }
+.lc-q { display: block; font-size: 23px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; text-align: center; color: var(--sx-hi); outline: none; }
+.lc-sure .sx-btn { margin-top: 18px; }
+.lc-sure .sx-btn + .sx-btn { margin-top: 10px; }
+@keyframes lc-in { from { opacity: 0; } }
+@media (max-width: 767px) {
+  .lc-sure { place-items: end center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .lc-sure > div { max-width: 440px; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-sure { animation: none; } .lc-pick { transition: none; } }
+
+/* The short page */
+.lc-line { margin: 12px 0 0; padding: 11px 14px; border-radius: 14px; font-size: 14px; line-height: 1.45; color: var(--sx-soft); background: var(--sx-field); border: 1px solid var(--sx-line); overflow-wrap: anywhere; }
+.lc-line b { color: var(--sx-hi); font-weight: 700; }
+.lc-line .sx-link { min-height: 0; display: inline; }
+.lc-when { margin: 16px 0 0; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--sx-teal-hi) 12%, var(--sx-field)); border: 1px solid color-mix(in srgb, var(--sx-teal-hi) 34%, transparent); color: var(--sx-soft); font-size: 14px; line-height: 1.45; }
+.lc-when b { display: block; font-size: 17px; font-weight: 700; color: var(--sx-hi); }
+.lc-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; margin-top: 14px; font-size: 13.5px; }
+.lc-more .sx-link { min-height: 40px; }
+.lc-state { appearance: none; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--sx-hi); outline: none; cursor: pointer; }
+.lc-state option { color: var(--ov-hi); background: var(--bg-surface); }
+.lc-cal { --ov-hi: var(--sx-hi); --ov-mid: var(--sx-soft); --ov-mute: var(--sx-mute); --ov-down: var(--sx-red); --sh-f-butter: var(--sx-teal); --sh-fi-butter: var(--pa-btn-ink, var(--sx-teal-ink)); margin-top: 16px; }
+.lc-cal .j32-d, .lc-cal .j32-mh, .lc-cal .j32-t { font-family: inherit; }
+.lc-cal .j32-times > div { grid-template-columns: repeat(3, 1fr); }

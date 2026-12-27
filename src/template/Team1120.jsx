@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LogoWait } from '../components/shared/Loader'
+import { TheyTellUs } from '../components/shared/TheyTellUs'
 import { Users, UserPlus, Headphones, Ear, MessageCircle, PhoneCall, Check, X, Mail, MessageSquare, Voicemail, Smartphone, Play } from 'lucide-react'
 import { TEAM, TEAM as api } from '../hooks/teamReal'
 import { connectVoice } from '../lib/voiceDevice'
@@ -266,6 +267,7 @@ export function Invite({ api = TEAM, agency = false, onSent }) {
   return (
     <div className="tm-invite">
       <p className="tp-sub">The invite comes from Ohvara and only works for the email or phone you enter. They join your team at {agency ? 'agency' : 'our team'} prices, even while public sign-up is closed.</p>
+      <TheyTellUs real={api === TEAM} />
       <Seg label="Send by" value={channel} onChange={k => { setChannel(k); setTo('') }}
         options={[{ key: 'email', label: 'Email', icon: Mail }, { key: 'sms', label: 'Text', icon: Smartphone }]} />
       <div className="tm-row">

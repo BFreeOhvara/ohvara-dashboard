@@ -3,17 +3,20 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { User, Mail, Lock, Phone as PhoneIco, ArrowRight, Loader2, Check, Clock, Info } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { isNativeApp } from '../lib/native'
-import { fetchSignupOpen, useSignupOpen } from '../lib/signupStatus'
+import { fetchSignupOpen, useSignup } from '../lib/signupStatus'
 import { useAuth } from '../hooks/useAuth'
 import { AuthPage, AuField, PasswordField, PhoneField, AuAlert } from '../components/auth/AuthShell'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS, validUsPhone } from '../components/auth/authUtils'
 import { PhoneAuthPage } from '../components/auth/PhoneAuth'
 import { usePhoneAuth } from '../components/auth/usePhoneAuth'
 import { SocialButtons } from '../components/auth/SocialButtons'
+import { LicensedQuestion } from '../components/auth/Licensed'
+import { useSure } from '../components/auth/useSure'
 import { Captcha } from '../components/auth/Captcha'
 import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { markTermsAgreed } from '../lib/oauth'
+import { PICK_ONE, forgetLicensed, holdLicensed } from '../lib/licensed1278'
 import { joinNameCased } from '../lib/personName'
 import { toE164 } from '../template/phoneMask'
 
@@ -34,15 +37,18 @@ import { toE164 } from '../template/phoneMask'
 // P996: rebuilt on /login's look (AuthShell). No flash: the story never changes, and the card waits (same size)
 // until both the sign-in check and the sign-up switch have answered, so a signed-in visitor goes straight to the
 // portal and a closed switch never shows the form first. The switch is asked as soon as this file loads on /signup.
+//
+// P1278 (Brayden, Dec 26): "Are you licensed to sell life insurance?" first, and once more when they send it. A yes is an agent, as before. "Not yet" is
+// never one: /recruit takes them from there. The server decides; the page only sends the answer.
 
 if (typeof location !== 'undefined' && location.pathname === '/signup') fetchSignupOpen()
 
 function Story() {
   return (
     <>
-      <span className="sx-pill"><i />For licensed life insurance agents</span>
+      <span className="sx-pill"><i />For life insurance agents, new and licensed</span>
       <h1 className="sx-h1" style={{ marginTop: 20 }}>Create your <span className="sx-grad">Ohvara</span> account.</h1>
-      <p className="sx-lede">Make your account and your portal opens right away.</p>
+      <p className="sx-lede">Licensed? Your portal opens right away. Not yet? We’ll help you get your license.</p>
       <div className="sx-perks">
         {AGENT_PERKS.map(([Icon, t, s]) => (
           <div className="sx-perk" key={t}>
@@ -75,13 +81,16 @@ export default function Signup() {
   const [search] = useSearchParams()
   const phone = usePhoneAuth()
   const early = !isNativeApp() && search.get('early') === '1'
-  const open = useSignupOpen() // null while asking
+  const status = useSignup() // null while asking
+  const open = status && status.open, asks = status?.askLicensed === true
   const [serverClosed, setServerClosed] = useState(false)
 
   // P1162: only name, email, phone and password here; everything else is asked after sign-up.
   const [form, setForm] = useState({ first: '', last: '', email: '', phone: '', password: '' })
   const [agree, setAgree] = useState(false)
-  const [error, setError] = useState(null) // { field: 'name' | 'email' | 'phone' | 'pw' | 'agree', msg }
+  const [licensed, setLicensed] = useState(null) // P1278: true | false, never picked for them
+  const [sure, sureBox] = useSure()
+  const [error, setError] = useState(null) // { field: 'licensed' | 'name' | 'email' | 'phone' | 'pw' | 'agree', msg }
   const [banner, setBanner] = useState(null) // 'rate' | 'neutral'
   const [submitting, setSubmitting] = useState(false)
   // P1141: a fresh bot-check token for each send (Captcha's getToken). Sign-up spends one; the sign-in right after
@@ -104,11 +113,13 @@ export default function Signup() {
     setError(null); setBanner(null)
     const name = joinNameCased(form.first, form.last)
     const email = form.email.trim()
+    if (asks && licensed === null) return setError({ field: 'licensed', msg: PICK_ONE })
     if (!form.first.trim() || !form.last.trim()) return setError({ field: 'name', msg: 'Type your first and last name.' })
     if (!EMAIL_RE.test(email)) return setError({ field: 'email', msg: 'Type a valid email address.' })
     if (!validUsPhone(form.phone)) return setError({ field: 'phone', msg: 'Type a valid US cell number.' })
     if (!has8 || !hasNum) return setError({ field: 'pw', msg: 'Your password needs 8 or more characters and a number.' })
     if (!agree) return setError({ field: 'agree', msg: 'Agree to the Terms and Privacy Policy to continue.' })
+    if (asks && !(await sure(licensed))) return
 
     setSubmitting(true)
     let leaving = false
@@ -116,7 +127,7 @@ export default function Signup() {
       let token
       try { token = await botToken() } catch { return setError({ field: null, msg: 'Please try again. Our quick security check didn’t finish.' }) }
       const { data, error: fnError } = await supabase.functions.invoke('self-signup', {
-        body: { action: 'signup', full_name: name, email, phone: toE164(form.phone), password: pw, agree_terms: true, captcha_token: token || undefined },
+        body: { action: 'signup', full_name: name, email, phone: toE164(form.phone), password: pw, agree_terms: true, captcha_token: token || undefined, ...(asks ? { licensed } : null) },
       })
       if (fnError) {
         const status = fnError.context?.status
@@ -128,6 +139,7 @@ export default function Signup() {
           try { msg = (await fnError.context.json())?.error || '' } catch { /* no body */ }
           if (/throwaway/i.test(msg)) return setError({ field: 'email', msg })
           if (/phone|cell/i.test(msg)) return setError({ field: 'phone', msg })
+          if (/licensed/i.test(msg)) return setError({ field: 'licensed', msg })
           if (msg) return setError({ field: null, msg })
         }
         return setBanner('neutral')
@@ -168,8 +180,14 @@ export default function Signup() {
     </span>
   )
   // Apple / Google: the same agreement first. Ticked here, the sign-in that comes back skips the terms step.
-  const socialFirst = () => {
+  // P1278: and the same question, asked and confirmed here. /recruit uses the answer when they're back.
+  const socialFirst = async () => {
+    if (asks && licensed === null) { setError({ field: 'licensed', msg: PICK_ONE }); return false }
     if (!agree) { setError({ field: 'agree', msg: 'Agree to the Terms and Privacy Policy to continue.' }); return false }
+    setError(null)
+    if (!asks) forgetLicensed()
+    else if (await sure(licensed)) holdLicensed(licensed)
+    else return false
     markTermsAgreed()
     return true
   }
@@ -190,6 +208,7 @@ export default function Signup() {
         </div>
       )}
       {error && <AuAlert>{error.msg}</AuAlert>}
+      {asks && <LicensedQuestion value={licensed} onPick={v => { setLicensed(v); if (bad === 'licensed') setError(null) }} error={bad === 'licensed'} />}
       <div className="sx-two">
         <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
           autoFocus={!phone} value={form.first}
@@ -222,6 +241,7 @@ export default function Signup() {
       {phone
         ? <p className="pa-alt">Already have an account? <Link to="/login">Sign in</Link><span className="pa-small">VAs and admins join by invite from Ohvara.</span></p>
         : <div className="sx-center-note">Already have an account? <Link to="/login">Sign in</Link></div>}
+      {sureBox}
     </form>
   )
 

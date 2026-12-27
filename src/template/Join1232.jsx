@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Check, Pencil } from 'lucide-react'
+import { Check, Pencil } from 'lucide-react'
 import { Drawer, Field, Seg } from './kit'
 import { Select } from './Select'
 import { Pair } from './Pair1181'
+import { MonthPick } from './MonthPick1232'
 import { US_STATES } from '../lib/usStates'
 import {
-  YEARS, startForm, missingFacts, joinErrors, byDay, monthOf, shiftMonth, monthName, monthGrid, longDay, dayKey, timeText,
-  shortWhen, longWhen, zoneText, myZone, STEPS, stepOf,
+  YEARS, startForm, missingFacts, joinErrors, shortWhen, longWhen, myZone, STEPS, stepOf,
 } from '../lib/join1232'
 import { phoneShown } from '../lib/recruit1210'
 import './join1232.css'
@@ -80,19 +80,12 @@ function ApplySheet({ join, onClose, me }) {
 function PickSheet({ join, open, onClose }) {
   const tz = myZone()
   const { view, state } = join
-  const days = byDay(view?.slots, tz)
-  const keys = [...days.keys()]
-  const [day, setDay] = useState(null)
+  const times = view?.slots?.length > 0
   const [pick, setPick] = useState(null)
-  const [month, setMonth] = useState(null)
   const [done, setDone] = useState(null)
   const [err, setErr] = useState('')
   const moving = state === 'booked' && !done
-  const m0 = keys.length ? monthOf(keys[0]) : null, m1 = keys.length ? monthOf(keys[keys.length - 1]) : null
-  const ym = month && month >= m0 && month <= m1 ? month : m0
-  const today = dayKey(new Date().toISOString(), tz)
-  const sel = day && days.get(day)
-  const shut = () => { onClose(); setDone(null); setDay(null); setPick(null); setErr('') }
+  const shut = () => { onClose(); setDone(null); setPick(null); setErr('') }
   const book = async () => {
     setErr('')
     try { await join.book(pick, tz); setDone(pick) } catch (e) { setErr(e.message); setPick(null) }
@@ -107,28 +100,9 @@ function PickSheet({ join, open, onClose }) {
   }
   return (
     <Drawer open={open} onClose={shut} title={moving ? 'Pick a new time' : 'Pick a call time'} sub={moving ? `Now: ${longWhen(view.app.call.at, tz)}` : 'Step 2 of 2: a 15-minute call with a Team Leader. They call you.'}
-      footer={keys.length ? <Pair><button type="button" className="tp-primary fx-accent" disabled={!pick || join.busy} onClick={book} data-join="book">{join.busy ? 'Booking…' : pick ? `Book ${shortWhen(pick, tz)}` : 'Pick a day, then a time'}</button><button type="button" className="tp-btn ov-ghost" onClick={shut}>{moving ? 'Keep my time' : 'Later'}</button></Pair> : <button type="button" className="tp-primary fx-accent" onClick={shut}>Done</button>}>
-      {!keys.length ? <p className="j32-free">Your application is in. There are no open call times right now, so a Team Leader will reach out to set one up.</p> : (
-        <div className="j32-cal">
-          <div className="j32-mh">
-            <button type="button" className="fx-x" aria-label="Previous month" disabled={ym <= m0} onClick={() => setMonth(shiftMonth(ym, -1))}><ChevronLeft size={18} /></button>
-            <b aria-live="polite">{monthName(ym)}</b>
-            <button type="button" className="fx-x" aria-label="Next month" disabled={ym >= m1} onClick={() => setMonth(shiftMonth(ym, 1))}><ChevronRight size={18} /></button>
-          </div>
-          <div className="j32-wk" aria-hidden="true">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <span key={d}>{d}</span>)}</div>
-          <div className="j32-days" role="group" aria-label={`Days in ${monthName(ym)}`}>
-            {monthGrid(ym).map((k, i) => (!k ? <span key={`p${i}`} /> : days.has(k)
-              ? <button key={k} type="button" className={`j32-d${k === day ? ' is-on' : ''}${k === today ? ' is-today' : ''}`} aria-pressed={k === day} aria-label={`${longDay(k)}, ${days.get(k).length} open`} onClick={() => { setDay(k); setPick(null); setErr('') }}>{Number(k.slice(8))}</button>
-              : <span key={k} className="j32-d is-off" aria-hidden="true">{Number(k.slice(8))}</span>))}
-          </div>
-          {sel ? (
-            <div className="j32-times" key={day}>
-              <p><b>{longDay(day)}</b><span>{sel.length} open · {zoneText(sel[0], tz)}</span></p>
-              <div role="radiogroup" aria-label={`Times on ${longDay(day)}`}>{sel.map(s => <button key={s} type="button" role="radio" aria-checked={s === pick} className={`j32-t${s === pick ? ' is-on' : ''}`} onClick={() => setPick(s)}>{timeText(s, tz)}</button>)}</div>
-            </div>
-          ) : <p className="j32-hint"><CalendarDays size={18} aria-hidden="true" />Pick a day to see its open times</p>}
-          {err && <p className="j32-err" role="alert">{err}</p>}
-        </div>
+      footer={times ? <Pair><button type="button" className="tp-primary fx-accent" disabled={!pick || join.busy} onClick={book} data-join="book">{join.busy ? 'Booking…' : pick ? `Book ${shortWhen(pick, tz)}` : 'Pick a day, then a time'}</button><button type="button" className="tp-btn ov-ghost" onClick={shut}>{moving ? 'Keep my time' : 'Later'}</button></Pair> : <button type="button" className="tp-primary fx-accent" onClick={shut}>Done</button>}>
+      {!times ? <p className="j32-free">Your application is in. There are no open call times right now, so a Team Leader will reach out to set one up.</p> : (
+        <MonthPick key={String(open)} slots={view.slots} tz={tz} pick={pick} onPick={v => { setPick(v); setErr('') }} err={err} />
       )}
     </Drawer>
   )

@@ -12,6 +12,7 @@ import { carWord } from '../lib/athena1224.js'
 import { examLink, printsLink, stateCode } from '../lib/path1234.js'
 import { missingFor } from '../lib/plan1246.js'
 import { settles } from '../lib/trackerNotes1233.js'
+import { saidWord } from '../lib/licensed1278.js'
 import { PersonAsks } from './TrackerAsks1233'
 import { CourseSection } from './Chapters1234'
 import { TheirPortal } from './RecruitLead1246'
@@ -89,6 +90,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
   const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} change={change} />)
+  const told = part('what they told us', () => p && !p.out && api?.portal?.licensed && d?.paths && (a || portal) && <SaidLicensed key={`x${p.id}`} p={p} first={first} portal={portal} api={api.portal} busy={busy} run={run} />)
   const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
@@ -101,6 +103,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
         {part('questions', () => p && asks && !who.guess && <PersonAsks t={asks} id={p.id} name={first} />)}
         {who.same.map(q => <SamePerson key={q.id} first={first} q={q} busy={busy} onAnswer={same => act.same(who, q, same)} />)}
         {p && who.guess && <CheckStep p={p} first={first} busy={busy} change={change} />}
+        {!portal && a && !p?.agent_now && saidWord(p) && told}
         {who.needsName && <WaName r={numbers[0]} act={act} busy={busy} need />}
         {p && !who.guess && <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>}
         {part('how we know', () => p && p.own && !who.guess && api?.own && <PersonOwn key={`o${p.id}`} p={p} api={api} busy={busy} run={run} />)}
@@ -112,6 +115,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
         </div>}
         {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, saving] : lic ? [saving, money, calls, needs, cars, path] : [course, needs, path, cars, money, calls, saving]}
 
+        {portal && told}
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}
             onChange={id => { if (id !== (p.handler || '')) { const l = d.leaders.find(x => x.id === id); change({ handler: id || null, handler_name: l?.name || null }, l ? `${firstOf(l.name)} is handling ${first}` : `Nobody handling ${first}`) } }}
@@ -136,10 +140,28 @@ function CheckStep({ p, first, busy, change }) {
   const [pick, setPick] = useState(false)
   return (
     <div className="t44-card" data-check-step>
-      <p><b>Is {first} at {stepWord(p.step)}?</b><small>{p.npn ? 'Their license is on file, so we started them here.' : p.step === 'contracting' ? 'We guessed this when they joined.' : 'Nothing says they’re licensed yet, so we started them here.'}</small></p>
+      <p><b>Is {first} at {stepWord(p.step)}?</b><small>{p.npn ? 'Their license is on file, so we started them here.' : p.licensed?.said ? 'They said they’re licensed when they joined.' : p.step === 'contracting' ? 'We guessed this when they joined.' : 'Nothing says they’re licensed yet, so we started them here.'}</small></p>
       {pick ? <Select label={`Where is ${p.name} now?`} value={p.step} search={false} disabled={busy} onChange={step => (step === p.step ? change({ confirm: true }, 'Confirmed') : change({ step }, `${first} moved to ${stepWord(step)}`))} options={STEPS.map(([value, label]) => ({ value, label }))} />
         : <div className="t44-two"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => change({ confirm: true }, 'Confirmed')} data-step-right>That’s right</button>
           <button type="button" className="tp-btn ov-ghost" onClick={() => setPick(true)} data-step-pick>Pick their step</button></div>}
+    </div>
+  )
+}
+// ── P1278: what they told us when they joined, and the leader's fix when they picked the wrong one ─────────────────
+// In a recruit's portal it's "I already have my license", both ways, until there's a license number. An agent who said they're licensed and isn't goes to
+// the recruit portal; the server refuses once they have leads, sales or a plan.
+function SaidLicensed({ p, first, portal, api, busy, run }) {
+  const [sure, setSure] = useState(false), has = p.path === 'licensed', said = saidWord(p)
+  if (portal && (p.npn || (!has && stepIndex(p.step) >= stepIndex('npn')))) return null
+  const w = !portal ? { t: said, s: `When they joined${p.licensed.at ? `, ${dayDate(p.licensed.at)}` : ''}. If that’s wrong, move ${first} to the recruit portal.`, fix: 'Not licensed yet', q: `Make ${first} a recruit?`, a: `${first} is signed out, and the next sign-in opens the recruit portal.`, yes: 'Make a recruit', done: `${first} is a recruit now`, go: () => api.agent(p.id, false) }
+    : has ? { t: said || 'Already has a license', s: 'So no course and no test. Contracts are next.', fix: 'Not licensed yet', q: `${first} isn’t licensed yet, right?`, a: 'The course and the state test come back.', yes: 'Right, not yet', done: `${first}’s course is back`, go: () => api.licensed(p.id, false) }
+      : { t: said || 'Getting licensed', s: `If ${first} already has a license, the course and the test go away.`, fix: 'Already licensed', q: `${first} is licensed, right?`, a: 'The course and the test go away, and contracts are next.', yes: 'Yes, licensed', done: `${first} goes straight to contracts`, go: () => api.licensed(p.id, true) }
+  return (
+    <div className="t44-card" data-said-licensed={!portal ? 'agent' : has ? 'yes' : 'no'}>
+      <p><b>{sure ? w.q : w.t}</b><small>{sure ? w.a : w.s}</small></p>
+      <div className="t44-two">{sure
+        ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={async () => { if (await run(w.go, w.done)) setSure(false) }} data-said-yes>{w.yes}</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Go back</button></>
+        : <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(true)} data-said-fix>{w.fix}</button>}</div>
     </div>
   )
 }

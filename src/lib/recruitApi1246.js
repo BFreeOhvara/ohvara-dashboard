@@ -5,7 +5,7 @@
 //   portalApi   the leader's buttons on the Agents page
 import { PATH } from './path1234.js'
 
-const WAIT = 'We couldn’t reach us just now. Check your signal and try again.'
+const WAIT = 'That didn’t go through. Check your signal and try again.'
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const GONE = 'sign_in_again'
 const fail = (message, code) => Object.assign(new Error(message || WAIT), { code: code || null })
@@ -89,4 +89,6 @@ export const portalApi = (db, { put = (...a) => fetch(...a) } = {}) => ({
   agentLook: id => call(db, { action: 'agent_look', id }),
   agent: (id, on, cents = null) => call(db, { action: 'agent', id, on, ...(cents ? { cents } : null) }),
   agentMail: id => call(db, { action: 'agent_mail', id }),
+  // P1278: they picked the wrong one. Same as "I already have my license" in their own portal, and back.
+  licensed: (id, yes) => rpc(db, 'recruit_fill', { p_id: id, p_change: { licensed: yes } }),
 })

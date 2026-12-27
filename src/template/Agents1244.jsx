@@ -12,6 +12,7 @@ import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } fr
 import { licensingOf, viewOf } from '../lib/team1230'
 import { countPeople, filterPeople, findOne, neediest, splitPeople, teamPeople, viewSteps } from '../lib/team1244.js'
 import { dayOfCourse } from '../lib/path1234.js'
+import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
 import { useAthena } from './useAthena1224'
 import { useTrackerAsks } from './useTrackerAsks1233'
@@ -195,7 +196,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says “${r.says[0].word}”` : null
   const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
-  const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
+  const small = [p.agent?.you && 'You', step, saidWord(r), view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
     x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
     !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
@@ -255,7 +256,7 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
   const d = tr.data
   const close = () => setSheet(null)
   const rules = withRules(d?.rules)
-  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For agents ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
+  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For anyone ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
   return <>
     {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join}</LeaderLinkSheet>
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}

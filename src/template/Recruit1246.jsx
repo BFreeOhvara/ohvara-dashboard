@@ -93,12 +93,13 @@ export function Gate({ kind, title, text, children }) {
 }
 // The first time: one hello, one button.
 // A licensed recruit skips the course, so theirs says that instead of the two weeks.
-export function Welcome({ first, leader, team, licensed, busy, onGo }) {
-  return <Gate kind="hello" title={`Welcome, ${first}`} text={`${leader} set this up for you. It takes you from today to your first call at ${team}.`}>
+// joined (P1278) = they made this account themselves, from an invite: their leader didn't set it up.
+export function Welcome({ first, leader, team, licensed, joined, busy, onGo }) {
+  return <Gate kind="hello" title={`Welcome, ${first}`} text={`${joined ? `${leader} is your leader. This page` : `${leader} set this up for you. It`} takes you from today to your first call at ${team}.`}>
     <ul data-hello><li><CalendarCheck size={20} aria-hidden="true" /><span><b>One thing a day</b>Open it each day and it tells you what’s next.</span></li><li><GraduationCap size={20} aria-hidden="true" /><span>{licensed ? <><b>You already have your license</b>So you skip the course and the test.</> : <><b>Two weeks to your test</b>One chapter every day. Miss a day and the next one asks for two.</>}</span></li><li><Flame size={20} aria-hidden="true" /><span><b>{firstName(leader)} is one tap away</b>Tap I need help any time you’re stuck.</span></li></ul>
     <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={onGo} data-lets-start>Let’s start<ArrowRight size={18} aria-hidden="true" /></button></Gate>
 }
-export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} licensed={me.path === 'licensed'} onGo={() => save({ hello: true })} /> }
+export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} licensed={me.path === 'licensed'} joined={me.joined} onGo={() => save({ hello: true })} /> }
 // The first minute as an agent, and the look back: nothing here can be changed.
 // ask = they have no password of their own yet: they pick it here, once, and that's their sign-in from now on.
 export function YoureIn({ name, team, p, steps, ask, busy, onHome, onSteps, onFile }) {

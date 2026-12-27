@@ -11,7 +11,12 @@ import { joinName, joinNameCased, splitName, personName, hasRealName } from '../
 import { phoneDigits, toE164 } from '../template/phoneMask'
 import { SocialButtons } from '../components/auth/SocialButtons'
 import { isNativeApp } from '../lib/native'
-import { holdInviteToken, pendingInviteToken, forgetInviteToken, markTermsAgreed } from '../lib/oauth'
+import { holdInviteToken, pendingInviteToken, inviteFromSignIn, forgetInviteToken, markTermsAgreed } from '../lib/oauth'
+import { LicensedQuestion } from '../components/auth/Licensed'
+import { TakeInvite } from '../components/auth/TakeInvite'
+import { useSure } from '../components/auth/useSure'
+import { PICK_ONE, forgetLicensed, heldLicensed, holdLicensed } from '../lib/licensed1278'
+import { isRecruitToken } from '../lib/deviceGuard'
 import { keepSubmitVisible, EMAIL_RE, SUPPORT_EMAIL, AGENT_PERKS, validUsPhone } from '../components/auth/authUtils'
 import { joinNotice } from '../lib/agency1131.js'
 import { Captcha } from '../components/auth/Captcha'
@@ -44,6 +49,9 @@ import { isCaptchaError } from '../lib/captchaGate'
 // / Google with an older account): "Join <team>?" one tap (team_link_join), saying which team they'd leave. A switched
 // off or replaced link: "This link is no longer active".
 
+// P1278 (Brayden, Dec 26): an agent invite and a team link ask "Are you licensed to sell life insurance?" first, and once more when they send it. A yes joins
+// as an agent, as before. "Not yet" gets that leader's recruit portal. Signed in already to an account with no portal: TakeInvite. The server decides.
+
 const PERKS = {
   agent: AGENT_PERKS, // P996: what an agent gets now (was the old cancel-call lines)
   fulfillment: [
@@ -66,15 +74,17 @@ function roleWords(role, invite) {
   if (role === 'admin') return 'an admin'
   return invite?.team ? `an agent on ${invite.team}` : 'an agent'
 }
+// P1278: until they've said they're licensed nobody calls them an agent.
+const invitedAs = (role, invite) => (invite?.askLicensed ? `to ${invite.team || 'Ohvara'}` : `as ${roleWords(role, invite)}`)
 
 function Story({ role, pay, invite }) {
   const perks = PERKS[role] || PERKS.agent
   return (
     <div className="lg-story">
-      <span className="lg-pill"><i />{invite?.link ? `Joining ${invite.team}` : invite ? `Invited as ${roleWords(role, invite)}` : 'Your invite'}</span>
+      <span className="lg-pill"><i />{invite?.link ? `Joining ${invite.team}` : invite ? `Invited ${invitedAs(role, invite)}` : 'Your invite'}</span>
       <h1 className="lg-h1">{invite?.link ? <>Join {invite.team} on <span className="lg-grad">Ohvara.</span></> : <>You’re invited to <span className="lg-grad">Ohvara.</span></>}</h1>
       <p className="lg-lede">
-        {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : 'Make your account and your portal opens right away.'}
+        {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : invite?.askLicensed ? 'Tell us if you’re licensed, and the right portal opens.' : 'Make your account and your portal opens right away.'}
       </p>
       <ul className="lg-perks">
         {perks.map(([Icon, t, sub], i) => {
@@ -134,6 +144,8 @@ export default function Join() {
   const [reason, setReason] = useState(null)
   const [form, setForm] = useState({ first: '', last: '', email: '', phone: '', password: '' })
   const [agree, setAgree] = useState(false)
+  const [licensed, setLicensed] = useState(null) // P1278: true | false, never picked for them
+  const [sure, sureBox] = useSure()
   const [error, setError] = useState('')
   const [bad, setBad] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -156,7 +168,7 @@ export default function Join() {
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'check', token } })
       if (cancelled) return
       if (!fnError && data?.valid) {
-        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, agency: data.team_kind === 'agency', owner: data.team_owner || null, phone: data.phone ? phoneDigits(data.phone) : null, oauth: data.oauth === true, link: data.link === true })
+        setInvite({ role: data.role, email: data.email || null, byText: !!data.by_text, pay: data.pay_per_cancel_cents ?? null, team: data.team || null, agency: data.team_kind === 'agency', owner: data.team_owner || null, phone: data.phone ? phoneDigits(data.phone) : null, oauth: data.oauth === true, link: data.link === true, askLicensed: data.ask_licensed === true })
         // Prompt 731: an email invite an agent sent only works for that address. P1162: a text invite, that phone.
         if (data.email) setForm(f => ({ ...f, email: data.email }))
         if (data.phone) setForm(f => ({ ...f, phone: phoneDigits(data.phone) }))
@@ -175,30 +187,37 @@ export default function Join() {
   // P1162: signed in and this is the invite they left for Google / Apple from → take it as this account.
   const returning = !!token && pendingInviteToken() === token
   const claimStarted = useRef(false)
+  const recruit = !authLoading && !!session && profile?.role === 'recruit' // P1278: TakeInvite, below
   useEffect(() => {
-    if (!returning || authLoading || !session || oauth || claimStarted.current) return
+    if (!returning || authLoading || !session || oauth || claimStarted.current || profile?.role === 'recruit') return
     claimStarted.current = true
-    supabase.functions.invoke('claim-invite', { body: { action: 'claim_oauth', token } }).then(async ({ data, error: fnError }) => {
+    // P1278: they went to Sign in from the invite and have an agent account: their portal, like before the invite was kept for them.
+    if (inviteFromSignIn()) { forgetInviteToken(); navigate('/', { replace: true }); return }
+    supabase.functions.invoke('claim-invite', { body: { action: 'claim_oauth', token, licensed: heldLicensed() ?? undefined } }).then(async ({ data, error: fnError }) => {
       if (fnError || !data?.ok) {
         let body = null
         try { body = await fnError?.context?.json() } catch { /* none */ }
-        forgetInviteToken()
+        forgetInviteToken(); forgetLicensed()
         if (body?.code === 'existing' && invite?.link) return setOauth('ask')
         if (body?.code === 'off') { setReason('off'); setInvite(null); return setOauth(null) }
         if (body?.code === 'existing') return setOauth('existing')
         setError(body?.error || 'Couldn’t finish joining. Try again.')
         return setOauth('failed')
       }
+      forgetLicensed()
       await refreshProfile?.()
       if (!data.need_name && !data.need_phone) { forgetInviteToken(); return navigate('/', { replace: true }) }
       setNeeds({ name: !!data.need_name, phone: !!data.need_phone })
       setOauth('more')
     })
-  }, [returning, authLoading, session, oauth, token, navigate, refreshProfile, invite?.link])
+  }, [returning, authLoading, session, profile?.role, oauth, token, navigate, refreshProfile, invite?.link])
+
+  // P1278: signed in with no portal yet, and this invite is used up: don't send them back here from /login.
+  useEffect(() => { if (recruit && !checking && !invite) forgetInviteToken() }, [recruit, checking, invite])
 
   // P1184: signed in on a team link (opened it signed in, came back from Sign in, or an older Google account): ask
   // first. Waits for the check, so a plain invite never gets here.
-  const linkAsk = !!invite?.link && !!session && !authLoading && (!returning || oauth === 'ask')
+  const linkAsk = !!invite?.link && !!session && !authLoading && !recruit && (!returning || oauth === 'ask')
   useEffect(() => {
     if (!linkAsk || ask) return
     let gone = false
@@ -233,12 +252,15 @@ export default function Join() {
     setError('')
     const name = joinNameCased(form.first, form.last)
     const email = form.email.trim()
+    const asks = invite.askLicensed
+    if (asks && licensed === null) { setBad({ licensed: true }); return setError(PICK_ONE) }
     if (!form.first.trim() || !form.last.trim()) { setBad({ name: true }); return setError('Type your first and last name.') }
     if (!EMAIL_RE.test(email)) { setBad({ email: true }); return setError('Type a valid email address.') }
     if (!validUsPhone(form.phone)) { setBad({ phone: true }); return setError('Type a valid US cell number.') }
     if (!has8 || !hasNum) { setBad({ pw: true }); return setError('Your password needs 8 or more characters and a number.') }
     if (!agree) { setBad({ agree: true }); return setError('Agree to the Terms and Privacy Policy to continue.') }
     setBad({})
+    if (asks && !(await sure(licensed))) return
     setSubmitting(true)
     let claimed = false
     try {
@@ -250,7 +272,7 @@ export default function Join() {
       // P1184: a team link checks the bot token on the create (a public link), so the sign-in gets a fresh one.
       let botToken = await getBot()
       const { data, error: fnError } = await supabase.functions.invoke('claim-invite', {
-        body: { action: 'claim', token, full_name: name, email, phone: toE164(form.phone), password: pw, ...(invite.link ? { captcha_token: botToken || undefined } : {}) },
+        body: { action: 'claim', token, full_name: name, email, phone: toE164(form.phone), password: pw, ...(asks ? { licensed } : {}), ...(invite.link ? { captcha_token: botToken || undefined } : {}) },
       })
       // supabase-js surfaces non-2xx as fnError with the body unread — pull
       // the function's real error message out of the response when present.
@@ -275,7 +297,15 @@ export default function Join() {
         throw err
       }
       // P1184: an existing account that signed in here: the page asks "Join <team>?" (the effect above).
-      if (invite.link) { setSubmitting(false); return }
+      if (invite.link) {
+        // P1278: just made and not licensed yet: their portal. An account from before, with no portal: it takes this link, with the answer they gave here.
+        const { data: { session: s } } = await supabase.auth.getSession()
+        if (isRecruitToken(s?.access_token)) {
+          if (Date.now() - new Date(s.user.created_at).getTime() < 5 * 60e3) return navigate('/', { replace: true })
+          if (asks) holdLicensed(licensed)
+        }
+        setSubmitting(false); return
+      }
       navigate('/', { replace: true })
     } catch (err) {
       const m = err.message || ''
@@ -289,8 +319,10 @@ export default function Join() {
 
   // P1162: Apple / Google from an invite: the terms box first, then hold a spot for the new account and keep the token.
   async function socialFirst() {
+    if (invite?.askLicensed && licensed === null) { setBad({ licensed: true }); setError(PICK_ONE); return false }
     if (!agree) { setBad({ agree: true }); setError('Agree to the Terms and Privacy Policy to continue.'); return false }
-    setError('')
+    setError(''); setBad({})
+    if (invite?.askLicensed && !(await sure(licensed))) return false
     let botToken = ''
     if (invite?.link && captchaApi.current) { try { botToken = await captchaApi.current.getToken() } catch { /* the function says so */ } }
     const { error: fnError } = await supabase.functions.invoke('claim-invite', { body: { action: 'oauth_start', token, ...(invite?.link ? { captcha_token: botToken || undefined } : {}) } })
@@ -302,11 +334,13 @@ export default function Join() {
     }
     markTermsAgreed()
     holdInviteToken(token)
+    if (invite?.askLicensed) holdLicensed(licensed); else forgetLicensed()
     return true
   }
 
   // P1184: Sign in from a team link comes back here (Login sends a kept token to /join) and asks "Join <team>?".
-  const keepLink = () => { if (invite?.link) holdInviteToken(token) }
+  // P1278: and from any agent invite, for somebody whose account has no portal yet.
+  const keepLink = () => { if (invite?.link || invite?.askLicensed) { holdInviteToken(token, !invite.link); forgetLicensed() } }
 
   const role = invite?.role === 'fulfillment' || invite?.role === 'admin' ? invite.role : 'agent'
 
@@ -322,8 +356,9 @@ export default function Join() {
       <h2>{phone ? 'Create account' : 'Create your account'}</h2>
       {invite.link
         ? <p className="sx-card-sub sx-join-team" data-joining><Users size={15} strokeWidth={2.2} aria-hidden="true" /><span>You’re joining <b>{invite.team}</b></span></p>
-        : <p className="sx-card-sub">You’re invited as {roleWords(role, invite)}. You’ll sign in with your email.</p>}
+        : <p className="sx-card-sub">You’re invited {invitedAs(role, invite)}. You’ll sign in with your email.</p>}
       {error && <AuAlert>{error}</AuAlert>}
+      {invite.askLicensed && <LicensedQuestion value={licensed} onPick={v => { setLicensed(v); if (bad.licensed) { setBad({}); setError('') } }} error={!!bad.licensed} />}
       <div className="sx-two">
         <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
           value={form.first} onChange={e => setForm(f => ({ ...f, first: e.target.value }))}
@@ -362,6 +397,7 @@ export default function Join() {
       {phone
         ? <p className="pa-alt">Already have an account? <Link to="/login" onClick={keepLink}>Sign in</Link></p>
         : <div className="sx-center-note">Already have an account? <Link to="/login" onClick={keepLink}>Sign in</Link>{invite.link ? ` to join ${invite.team}` : ''}</div>}
+      {sureBox}
     </form>
   )
   const askBody = linkAsk && invite ? (
@@ -373,7 +409,11 @@ export default function Join() {
         onJoin={confirmJoin} onOpen={() => { forgetInviteToken(); navigate('/', { replace: true }) }}
         onOther={async () => { forgetInviteToken(); await signOut(); setAsk(null); setOauth(null) }} />
   ) : null
-  const oauthBody = askBody || (returning && !oauth && (authLoading || session) ? (
+  const switchTo = async () => { forgetLicensed(); await signOut(); setAsk(null); setOauth(null) }
+  const takeBody = recruit && !submitting && invite && role === 'agent' ? (
+    <TakeInvite key={token} token={token} team={invite.team} phone={phone} session={session} onOther={switchTo} onOff={() => { setReason('off'); setInvite(null) }} />
+  ) : null
+  const oauthBody = takeBody || askBody || (returning && !oauth && (authLoading || (session && !recruit)) ? (
     <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sh-acc-line)', minHeight: 252, alignItems: 'center' }}>
       <Loader2 size={24} className="animate-spin" aria-label="Finishing your account" />
     </div>

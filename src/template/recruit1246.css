@@ -177,6 +177,10 @@
 .r46-acct { flex-wrap: wrap; } .r46-acct .r46-text { min-height: 44px; }
 .is-phone .r46-car, .r46-sheet .r46-car { grid-template-columns: minmax(0, 1fr); } .r46-sheet .r46-pills button { flex: 1; min-height: 50px; padding: 0 10px; min-width: 0; }
 .r46-undo { grid-column: 1 / -1; }
+/* P1278: confirm your email, for someone who made the account themselves */
+.r46-mail { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; margin: 0; padding: 6px 18px; border-radius: 18px; background: var(--ov-field, color-mix(in srgb, var(--ov-hi) 6%, transparent)); color: var(--ov-mid); font-size: 14px; font-weight: 550; }
+.r46-mail > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; } .r46-mail b { color: var(--ov-hi); } .r46-mail svg { flex: none; }
+.is-phone .r46-mail { margin-bottom: 12px; }
 
 /* ── P1276: where a price comes from, and the leader’s own steps with their forms ── */
 .r46-src { flex-basis: 100%; display: inline-flex; align-items: center; width: fit-content; min-height: 44px; font-size: 13.5px; font-weight: 600; color: var(--ov-mid); text-decoration: underline; text-underline-offset: 3px; }

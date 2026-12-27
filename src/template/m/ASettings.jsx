@@ -12,6 +12,7 @@ import { useLiveSwitch } from '../liveSwitch'
 import { useMyTeam } from '../useMyTeam'
 import { HoursEditor } from '../Hours'
 import { LicenceCard } from '../Licence'
+import { NotYet } from '../NotYet1278'
 import { PaymentIntakeCard } from '../PaymentIntake'
 import { DeedstonePhone } from '../DeedstonePhone'
 import { SetupProgress } from '../SetupProgress'
@@ -92,6 +93,7 @@ function SettingsList() {
         <Row onClick={() => go('billing')} lead={<span className="ma-sym is-butter"><CreditCard size={16} aria-hidden="true" /></span>} title="Billing" sub={leads ? planOf(b).label : productsLabel(picked)} />
         <Row onClick={() => go('privacy')} lead={<span className="ma-sym is-stone"><Shield size={16} aria-hidden="true" /></span>} title="Privacy and security" sub="Password, who sees your clients" />
       </div>
+      <NotYet phone />
     </SubPage>
   )
 }
