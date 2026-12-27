@@ -326,6 +326,7 @@ export function followUpSlot({ from, window = null, date = null, exact = null, l
     const iso = instantOf(date, exact, tz)
     return iso ? { iso, clock: exact, date, window: windowOfMinute(clockMin(exact)), inWindow: true, picked: true, free: ok(iso), off: iso < from || !agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) } : null
   }
+  const soon = new Date(Date.parse(from) + 5 * 60000).toISOString() // our own pick is never a time that passes while they save
   const win = WINDOWS[windowKey(window) || DEFAULT_WINDOW]
   const first = date || dateOf(from, tz)
   const scan = (fromMin, toMin, n) => {
@@ -334,7 +335,7 @@ export function followUpSlot({ from, window = null, date = null, exact = null, l
       if (n > 1 && noHours(week) && !isWeekday(d)) continue // no hours saved: we don't pick a weekend for them
       for (const clock of clocksBetween(fromMin, toMin - step, step)) {
         const iso = instantOf(d, clock, tz)
-        if (iso && ok(iso)) return { iso, clock, date: d }
+        if (iso && iso >= soon && ok(iso)) return { iso, clock, date: d }
       }
     }
     return null

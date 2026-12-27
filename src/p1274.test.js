@@ -90,3 +90,9 @@ test('one loop for the coming days, and real words for a date', () => {
   assert.equal(comingDays('2026-12-31', 2).length, 2)
   assert.equal(dayWords('2026-12-29T21:00:00Z', CT), 'Tue, Dec 29')
 })
+
+test('our own Follow up pick stays 5 minutes ahead, so it can still be saved', () => {
+  const at = from => followUpSlot({ from, window: 'afternoon', leadTz: 'America/Chicago', agentTz: 'America/Chicago', week: null })
+  assert.notEqual(at('2026-12-28T17:58:00.000Z').iso, '2026-12-28T18:00:00.000Z')
+  assert.ok(Date.parse(at('2026-12-28T18:29:30.000Z').iso) - Date.parse('2026-12-28T18:29:30.000Z') >= 300000)
+})

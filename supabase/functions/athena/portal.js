@@ -1113,6 +1113,7 @@ function followUpSlot({ from, window = null, date = null, exact = null, leadTz =
 			})
 		} : null;
 	}
+	const soon = new Date(Date.parse(from) + 5 * 6e4).toISOString();
 	const win = WINDOWS[windowKey(window) || "afternoon"];
 	const first = date || dateOf(from, tz);
 	const scan = (fromMin, toMin, n) => {
@@ -1121,7 +1122,7 @@ function followUpSlot({ from, window = null, date = null, exact = null, leadTz =
 			if (n > 1 && noHours(week) && !isWeekday(d)) continue;
 			for (const clock of clocksBetween(fromMin, toMin - step, step)) {
 				const iso = instantOf(d, clock, tz);
-				if (iso && ok(iso)) return {
+				if (iso && iso >= soon && ok(iso)) return {
 					iso,
 					clock,
 					date: d
