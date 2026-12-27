@@ -63,12 +63,16 @@ $$;
 --   * their leader's own invite went to them: to the email they sign in with, or by text to the phone on that row, or
 --   * a leader says it's them ("Not licensed yet" on that person, "Same person"), and the inbox is theirs.
 -- With the right email but no proof yet it waits for the confirm link. Everybody else gets a row of their own, and the leader is asked "Same person?".
+-- (The call they asked for from their account is theirs. One they sent on the site with that email is, once the inbox is.)
+create function public.licensed_own_app(p_app uuid, p_user uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from licensed_answers l join team_applications a on a.id = l.application_id where l.user_id = p_user and a.id = p_app and (a.source = 'Ohvara account' or l.proven or not l.own))
+$$;
 create function public.licensed_private(p team_people, p_user uuid) returns boolean language sql stable security definer cost 5000 set search_path = public as $$
   select coalesce((select (p.npn is not null and p.npn is distinct from nullif(btrim(u.npn), '')) or (p.phone is not null and sms_e164(p.phone) is distinct from sms_e164(u.phone))
        or exists (select 1 from unnest(p.sender_keys) k where k is distinct from sms_e164(u.phone)) or exists (select 1 from unnest(team_people_emails(p)) e where e <> lower(btrim(u.email)))
        or cardinality(coalesce(p.states, '{}')) > 0 or cardinality(coalesce(p.training, '{}')) > 0 or p.program is not null or p.course_pct is not null or p.blocker is not null or p.check_at is not null or p.eterna is not null or p.stats is not null
        or coalesce(p.carriers, '[]') <> '[]'::jsonb or coalesce(p.done, '{}') <> '{}'::jsonb or coalesce(p.dates, '{}') - 'live_at' <> '{}'::jsonb
-       or (p.application_id is not null and not exists (select 1 from licensed_answers l where l.user_id = u.id and l.application_id = p.application_id))
+       or (p.application_id is not null and not licensed_own_app(p.application_id, u.id))
        or exists (select 1 from team_path_files f where f.person_id = p.id) or exists (select 1 from recruit_checkins c where c.person_id = p.id) or exists (select 1 from team_own_asks q where q.person_id = p.id and q.said_at is not null)
        or exists (select 1 from team_path w where w.person_id = p.id and w.user_id is distinct from u.id)
     from profiles u where u.id = p_user), true)
@@ -228,6 +232,11 @@ end; $$;
 -- no = not someone this is for · here = has a portal · ask = hasn't answered · alone = no team · no_portal = their team has none (its leader is told)
 -- name = no name yet · confirm = they're on the list, and the email has to be theirs first · placed = their portal is there.
 -- p_person: their own line, from when they were an agent here. It opens by the same rule as any other.
+-- A leader said yes and made a portal for this email, and nobody has opened it. Not another team's, when an invite to a team with portals brought them.
+create function public.licensed_waiting(p_email text, p_team uuid default null, p_portal boolean default false, p_first uuid default null) returns uuid language sql stable security definer set search_path = public as $$
+  select x.person_id from team_path x join team_people q on q.id = x.person_id join team_tracker_settings s on s.team_id = x.team_id and s.paths_on
+   where x.email = p_email and x.user_id is null and q.agent_id is null and not team_path_shut(q) and (not p_portal or x.team_id = p_team) order by coalesce(x.person_id = p_first, false) desc, x.made_at desc limit 1
+$$;
 create function public.licensed_place(p_user uuid, p_person uuid default null) returns jsonb language plpgsql security definer set search_path = public as $$
 declare u profiles; l licensed_answers; t agent_teams; p team_people; nu team_people; a team_applications; em text; ph text; nm text; page text; came text; says text := ''; st text;
         n int; pid uuid; want uuid; lead uuid; portal boolean; known boolean := false;
@@ -241,10 +250,8 @@ begin
   select * into t from agent_teams where id = l.team_id and active;
   portal := coalesce((select paths_on from team_tracker_settings where team_id = t.id), false);
 
-  -- a leader said yes and made a portal for this email, and it's waiting. Not another team's, when an invite to a team with portals brought them.
   if l.proven and p_person is null then
-    select x.person_id into pid from team_path x join team_people q on q.id = x.person_id join team_tracker_settings s on s.team_id = x.team_id and s.paths_on
-     where x.email = em and x.user_id is null and q.agent_id is null and not team_path_shut(q) and (not portal or x.team_id = t.id) order by coalesce(x.person_id = l.person_id, false) desc, x.made_at desc limit 1;
+    pid := licensed_waiting(em, t.id, portal, l.person_id);
     if pid is not null then
       perform recruit_account(pid, u.id);
       update team_people set brought = licensed_brings(brought, phone, ph, email, email), phone = coalesce(phone, ph), updated_at = now() where id = pid;
@@ -431,8 +438,7 @@ begin
       'state', a.state, 'invited', a.status = 'invited', 'book', case when a.status = 'pending' then a.book_token end, 'call', case when a.status = 'pending' and c.id is not null then jsonb_build_object('at', c.starts_at, 'minutes', c.minutes) end,
       'again', case when join_again_on(a) > (now() at time zone 'America/Chicago')::date then join_again_on(a) end)
     || case when (t.id is not null and portal and nm <> '' and (l.proven or not l.wait))
-              or (l.proven and exists (select 1 from team_path x join team_people q on q.id = x.person_id join team_tracker_settings s on s.team_id = x.team_id and s.paths_on
-                                                           where x.email = lower(btrim(u.email)) and x.user_id is null and q.agent_id is null and not team_path_shut(q) and (not portal or x.team_id = t.id)))
+              or (l.proven and licensed_waiting(lower(btrim(u.email)), t.id, portal) is not null)
             then '{"try":true}'::jsonb else '{}'::jsonb end;
 end; $$;
 
@@ -576,11 +582,12 @@ begin
 end; $$;
 -- They tapped the link in "Confirm your email" (account-email). Where they signed up: the inbox is theirs, and a portal that waited for that opens. Somewhere else,
 -- while one waits: whoever has the inbox may not be whoever picked the password, so that goes, and open = a one-time link to the portal, where they pick their own.
+-- Nothing waits, but they applied on the site with this email: from here on they can pick a time for that call (licensed_book), and no more than that.
 -- Else only the email is confirmed, like for everyone. p_again: that same link once more, because a mail program opened it first. It works until they've picked one.
 create function public.licensed_confirm(p_user uuid, p_session uuid default null, p_again boolean default false) returns jsonb language plpgsql security definer set search_path = public as $$
-declare u profiles; l licensed_answers; pid uuid; r jsonb;
+declare u profiles; l licensed_answers; pid uuid; r jsonb; em text;
 begin
-  select * into u from profiles where id = p_user for update; select * into l from licensed_answers where user_id = p_user for update;
+  select * into u from profiles where id = p_user for update; select * into l from licensed_answers where user_id = p_user for update; em := lower(btrim(u.email));
   if l.user_id is null or not u.is_active or u.deleted_at is not null then return '{}'::jsonb; end if;
   if p_again then
     select w.person_id into pid from team_path w where w.user_id = u.id;
@@ -593,7 +600,13 @@ begin
     if l.wait then begin perform licensed_place(u.id); exception when others then raise warning 'licensed_confirm: %', sqlerrm; end; end if;      -- opening their page tries again
     return '{}'::jsonb;
   end if;
-  if not l.wait or u.role::text <> 'recruit' then return '{}'::jsonb; end if;
+  if l.licensed is distinct from false or u.role::text <> 'recruit' or exists (select 1 from team_path where user_id = u.id) then return '{}'::jsonb; end if;
+  if not l.wait and licensed_waiting(em, l.team_id, coalesce((select paths_on from team_tracker_settings where team_id = l.team_id), false)) is null then
+    if not exists (select 1 from team_applications where id = l.application_id and status = 'pending') then
+      update licensed_answers set application_id = coalesce((select id from team_applications where lower(email) = em and status = 'pending' order by created_at desc limit 1), application_id) where user_id = u.id;
+    end if;
+    return '{}'::jsonb;
+  end if;
   begin
     perform licensed_new_pass(u.id); update licensed_answers set proven = true where user_id = u.id;
     r := licensed_place(u.id);
@@ -614,7 +627,7 @@ end; $$;
 create function public.licensed_forget(p_user uuid) returns void language plpgsql security definer set search_path = public as $$
 declare a team_applications; u profiles; x record;
 begin
-  select o.* into a from team_applications o join licensed_answers l on l.application_id = o.id where l.user_id = p_user;
+  select o.* into a from team_applications o join licensed_answers l on l.application_id = o.id where l.user_id = p_user and licensed_own_app(o.id, p_user);
   if a.id is null then return; end if;
   perform pg_advisory_xact_lock(hashtext('team_people:' || a.team_id));
   select * into u from profiles where id = p_user;
@@ -701,9 +714,9 @@ alter policy profiles_select on public.profiles using ((auth.uid() is not null) 
 do $$
 declare f text;
 begin
-  foreach f in array array['licensed_ask_on(uuid, uuid)', 'licensed_private(public.team_people, uuid)', 'licensed_unproven(uuid, uuid)', 'licensed_known(public.team_people, text)', 'licensed_shown(public.team_people, uuid)', 'licensed_may_join(public.team_people, public.team_people, uuid, boolean)',
+  foreach f in array array['licensed_ask_on(uuid, uuid)', 'licensed_own_app(uuid, uuid)', 'licensed_private(public.team_people, uuid)', 'licensed_unproven(uuid, uuid)', 'licensed_known(public.team_people, text)', 'licensed_shown(public.team_people, uuid)', 'licensed_may_join(public.team_people, public.team_people, uuid, boolean)',
       'licensed_brings(text[], text, text, text, text, boolean)', 'licensed_let_go(uuid, uuid)', 'licensed_google_is(uuid)', 'licensed_here(uuid, uuid)', 'licensed_brought(public.team_people, public.team_people)', 'licensed_google()', 'licensed_claim(uuid, boolean, uuid, uuid, uuid, uuid, text, text, text, uuid)', 'licensed_confirm(uuid, uuid, boolean)', 'licensed_pays(uuid)', 'licensed_worked(uuid)', 'licensed_dialer_off(uuid)', 'licensed_role(uuid, text)', 'licensed_set(uuid, boolean, text, boolean)', 'licensed_from(uuid, uuid, uuid, uuid, uuid)', 'licensed_tell(uuid, uuid, text, text, text, text)',
-      'licensed_step(uuid, text, text)', 'licensed_start(public.team_people)', 'licensed_path(uuid, uuid, uuid)', 'licensed_new_pass(uuid, uuid)', 'licensed_hold(uuid)', 'licensed_place(uuid, uuid)', 'licensed_joined(uuid)', 'licensed_join(uuid)', 'licensed_answer(uuid, boolean, text, text, text, text)', 'licensed_me(uuid)',
+      'licensed_step(uuid, text, text)', 'licensed_start(public.team_people)', 'licensed_path(uuid, uuid, uuid)', 'licensed_new_pass(uuid, uuid)', 'licensed_hold(uuid)', 'licensed_waiting(text, uuid, boolean, uuid)', 'licensed_place(uuid, uuid)', 'licensed_joined(uuid)', 'licensed_join(uuid)', 'licensed_answer(uuid, boolean, text, text, text, text)', 'licensed_me(uuid)',
       'licensed_book(uuid, text, text)', 'licensed_portal(uuid, boolean, text, text)', 'licensed_can(uuid)', 'my_licensed()', 'licensed_not_yet(uuid)', 'licensed_account(uuid, uuid, text, uuid)', 'licensed_forget(uuid)', 'licensed_account_gone(uuid)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated, recruit', f);
     execute format('grant execute on function public.%s to service_role', f);

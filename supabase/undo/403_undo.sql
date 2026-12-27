@@ -73,12 +73,13 @@ alter policy profiles_select on public.profiles using ((auth.uid() is not null) 
 drop function public.licensed_forget(uuid), public.licensed_account_gone(uuid), public.licensed_confirm(uuid, uuid, boolean), public.licensed_account(uuid, uuid, text, uuid), public.licensed_not_yet(uuid), 
   public.my_licensed(), public.licensed_can(uuid), public.licensed_dialer_off(uuid), public.licensed_worked(uuid), public.licensed_pays(uuid), public.licensed_portal(uuid, boolean, text, text), 
   public.licensed_book(uuid, text, text), public.licensed_me(uuid), public.licensed_claim(uuid, boolean, uuid, uuid, uuid, uuid, text, text, text, uuid), 
-  public.licensed_answer(uuid, boolean, text, text, text, text), public.licensed_join(uuid), public.licensed_joined(uuid), public.licensed_place(uuid, uuid), public.licensed_google(), 
-  public.licensed_here(uuid, uuid), public.licensed_hold(uuid), public.licensed_new_pass(uuid, uuid), public.licensed_path(uuid, uuid, uuid), public.licensed_start(public.team_people), 
-  public.licensed_step(uuid, text, text), public.licensed_tell(uuid, uuid, text, text, text, text), public.licensed_from(uuid, uuid, uuid, uuid, uuid), public.licensed_set(uuid, boolean, text, boolean), 
-  public.licensed_google_is(uuid), public.licensed_role(uuid, text), public.licensed_brought(public.team_people, public.team_people), public.licensed_let_go(uuid, uuid), 
-  public.licensed_brings(text[], text, text, text, text, boolean), public.licensed_may_join(public.team_people, public.team_people, uuid, boolean), public.licensed_shown(public.team_people, uuid), 
-  public.licensed_known(public.team_people, text), public.licensed_unproven(uuid, uuid), public.licensed_private(public.team_people, uuid), public.licensed_ask_on(uuid, uuid);
+  public.licensed_answer(uuid, boolean, text, text, text, text), public.licensed_join(uuid), public.licensed_joined(uuid), public.licensed_place(uuid, uuid), 
+  public.licensed_waiting(text, uuid, boolean, uuid), public.licensed_google(), public.licensed_here(uuid, uuid), public.licensed_hold(uuid), public.licensed_new_pass(uuid, uuid), 
+  public.licensed_path(uuid, uuid, uuid), public.licensed_start(public.team_people), public.licensed_step(uuid, text, text), public.licensed_tell(uuid, uuid, text, text, text, text), 
+  public.licensed_from(uuid, uuid, uuid, uuid, uuid), public.licensed_set(uuid, boolean, text, boolean), public.licensed_google_is(uuid), public.licensed_role(uuid, text), 
+  public.licensed_brought(public.team_people, public.team_people), public.licensed_let_go(uuid, uuid), public.licensed_brings(text[], text, text, text, text, boolean), 
+  public.licensed_may_join(public.team_people, public.team_people, uuid, boolean), public.licensed_shown(public.team_people, uuid), public.licensed_known(public.team_people, text), 
+  public.licensed_unproven(uuid, uuid), public.licensed_private(public.team_people, uuid), public.licensed_own_app(uuid, uuid), public.licensed_ask_on(uuid, uuid);
 delete from public.notification_pushes where notification_id in (select id from public.notifications where type = 'team_new');
 delete from public.notification_emails where type = 'team_new';
 delete from public.notifications where type = 'team_new';
