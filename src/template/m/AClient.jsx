@@ -66,7 +66,7 @@ export function AClient({ id }) {
     ['Carrier', c.carrier_name],
     ['Type', c.product_name],
     ['Premium', Number(c.monthly_premium) > 0 ? <span className="tp-money" key="p">{money(Number(c.monthly_premium))}<em> a month</em></span> : null],
-    ['Draft day', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : null],
+    ['Draft day', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : 'Missing'],
     ['Policy', last4(c.policy_number)],
   ].filter(([, v]) => v)
   const chat = () => app.openSub('thread', { t: threadIdFor(threads, c) })

@@ -24,6 +24,8 @@ export async function findList(desk, name) {
   return no(!all.length ? 'They have no campaigns yet. A list has to be uploaded first: open Import leads for them.' : `${l.length ? 'More than one campaign fits' : 'No campaign has that name'}. Theirs: ${all.slice(0, 12).map(x => `“${plain(x.name, 60)}”`).join(', ')}. Ask which. Nothing was done.`)
 }
 const MODE = { texts: 'Texts only', dialer: 'Calls only', both: 'Calls and texts' }
+// The same hours the way the pages keep them ({ Mon: { on, start: '9:00 AM', end } }), for followUpPick. P1274: it got the rows above, so with hours saved it never found a time.
+export const pageWeek = f => { const w = week(f); return Object.fromEntries(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => [d, { on: !!w[i + 1], start: w[i + 1] ? clock(w[i + 1][0]) : '', end: w[i + 1] ? clock(w[i + 1][1]) : '' }])) }
 const week = f => Object.fromEntries((f.hours || []).map(h => [h.weekday, [String(h.start).slice(0, 5), String(h.end).slice(0, 5)]]))
 // Are their hours still what she set? Undo never writes over a newer change.
 export const sameWeek = (f, w) => { const n = week(f); return [1, 2, 3, 4, 5, 6, 7].every(d => String(n[d]) === String(w[d])) }
@@ -85,7 +87,7 @@ export const CARDS = {
         let at = AT.test(x.at || '') ? x.at : null
         if (!at) {
           const appts = calendarOf(desk, today(desk), '9999-12-31').map(c => ({ iso: instant(c.at, desk.f.tz), ref: c.lead, label: c.what }))
-          at = followUpPick(L, { appts, settings: { timeZone: desk.f.tz, week: Object.keys(week(desk.f)).length ? week(desk.f) : null }, date: x.at || null, now })?.at || null
+          at = followUpPick(L, { appts, settings: { timeZone: desk.f.tz, week: pageWeek(desk.f) }, date: x.at || null, now })?.at || null
         }
         if (!at) return no('No open time was found. Ask for a day and time.')
         if (instant(at, desk.f.tz) <= desk.now.toISOString()) return no('The follow-up has to be in the future. Ask for a day.')

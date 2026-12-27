@@ -139,6 +139,8 @@ const fmt = (tz, opts) => {
 }
 export const clockOf = (iso, tz) => fmt(tz, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso)).replace(/\s/g, ' ')
 export const dateOf = (iso, tz) => fmt(tz, { locale: 'en-CA', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
+// 'Tue, Dec 29' on that clock (P1274: the real day and month in every confirmation).
+export const dayWords = (iso, tz) => (iso && tz ? fmt(tz, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(iso)) : '')
 export const minuteOf = (iso, tz) => clockMin(clockOf(iso, tz))
 export const zoneAbbr = (tz, iso = Date.now()) => {
   const short = timezoneAbbr(tz)
@@ -216,6 +218,15 @@ export function windowOfMinute(m) {
   return Object.values(WINDOWS).find(w => m >= w.from && m < w.to)?.key || null
 }
 const addDay = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+export const weekdayOf = date => new Date(`${date}T12:00:00Z`).getUTCDay() // 0 = Sunday
+export const isWeekday = date => weekdayOf(date) % 6 !== 0
+// P1274 — the coming days to book on, one rule for every picker: `n` dates (YYYY-MM-DD) from `from` on that `keep` says
+// yes to, looking `span` days ahead at most.
+export function comingDays(from, n, keep = isWeekday, span = 60) {
+  const out = []
+  for (let i = 0; i < span && out.length < n; i++) { const d = addDay(from, i); if (keep(d)) out.push(d) }
+  return out
+}
 
 // The next open slot: { iso, clock, date, va, window, inWindow } or null.
 //   from      the earliest instant (now, or the time a call must come after)
@@ -263,11 +274,14 @@ export function inHours(iso, hours, length = DEFAULT_APPT_MIN) {
 }
 // The slot list for an agent's appointment on the client's `date`. Outside the agent's hours = 'off' (not listed by
 // the picker); within length + buffer of another appointment = 'taken'.
-export function agentSlots({ date, clocks, clientTz, appts = [], length, buffer, exceptId = null, hours = null }) {
+//   P1274, a real agent: week + agentTz = their own hours (agentOpen, below), blocked = the days they blocked
+//   (YYYY-MM-DD on their clock), from = the earliest instant that can still be booked.
+export function agentSlots({ date, clocks, clientTz, appts = [], length, buffer, exceptId = null, hours = null, week = null, agentTz = null, blocked = [], from = null }) {
   if (!clientTz) return []
   return clocks.map(clock => {
     const iso = instantOf(date, clock, clientTz)
     if (hours && !inHours(iso, hours, length || DEFAULT_APPT_MIN)) return { clock, iso, open: false, why: 'off' }
+    if ((from && iso < from) || (week && !agentOpen(iso, { week, agentTz: agentTz || clientTz, personTz: clientTz, length })) || blocked.includes(dateOf(iso, agentTz || clientTz))) return { clock, iso, open: false, why: 'off' }
     const open = agentFree(iso, appts, { length, buffer, exceptId })
     return { clock, iso, open, why: open ? null : 'taken' }
   })
@@ -286,30 +300,42 @@ export function inWeek(iso, week, tz, length = DEFAULT_APPT_MIN) {
   const day = week[WD[new Date(`${dateOf(iso, tz)}T12:00:00Z`).getUTCDay()]]
   if (!day?.on) return false
   const m = minuteOf(iso, tz)
-  return m >= clockMin(day.start) && m + length <= clockMin(day.end)
+  return m >= clockMin(day.start) && m + length <= (clockMin(day.end) || 24 * 60) // an end at midnight is the day's end
+}
+// P1274 — is the agent open then? With working hours saved: inside them. With none saved: any time from 8 AM to 8 PM on
+// the person's clock, any day. The server keeps the same rule (migration 402 agent_open_for).
+export const NO_HOURS_MIN = { from: 8 * 60, to: 20 * 60 }
+export const noHours = week => !!week && !WD.some(d => week[d]?.on)
+export function agentOpen(iso, { week = null, agentTz, personTz = null, length = DEFAULT_APPT_MIN }) {
+  if (!noHours(week)) return inWeek(iso, week, agentTz, length)
+  const m = minuteOf(iso, personTz || agentTz)
+  return m >= NO_HOURS_MIN.from && m + length <= NO_HOURS_MIN.to
 }
 // The follow-up's slot: { iso, clock, date, window, inWindow } or null.
 //   from      the earliest instant (now)
 //   window    the lead's best time ('Evenings', 'morning', …); none → afternoon
 //   date      a day the agent picked (YYYY-MM-DD on the lead's clock), optional; exact = a clock time on it, optional
 //   leadTz    the lead's zone (falls back to the agent's); agentTz, week: the agent's zone and hours
+//   personTz  the lead's own zone when leadTz is the clock a time was picked on (no hours saved reads it)
 //   appts     the agent's booked calls [{ id, iso }]; exceptId = the follow-up being moved
-export function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = DEFAULT_APPT_MIN }) {
+export function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = DEFAULT_APPT_MIN }) {
   const tz = leadTz || agentTz
   if (!tz || !from) return null
-  const ok = iso => iso >= from && inWeek(iso, week, agentTz || tz, length) && agentFree(iso, appts, { length, buffer: FOLLOW_CLEAR_MIN, exceptId })
+  const ok = iso => iso > from && agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) && agentFree(iso, appts, { length, buffer: FOLLOW_CLEAR_MIN, exceptId })
   if (date && exact) {
     const iso = instantOf(date, exact, tz)
-    return iso ? { iso, clock: exact, date, window: windowOfMinute(clockMin(exact)), inWindow: true, picked: true, free: ok(iso) } : null
+    return iso ? { iso, clock: exact, date, window: windowOfMinute(clockMin(exact)), inWindow: true, picked: true, free: ok(iso), off: iso < from || !agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) } : null
   }
+  const soon = new Date(Date.parse(from) + 5 * 60000).toISOString() // our own pick is never a time that passes while they save
   const win = WINDOWS[windowKey(window) || DEFAULT_WINDOW]
   const first = date || dateOf(from, tz)
   const scan = (fromMin, toMin, n) => {
     for (let i = 0; i < n; i++) {
       const d = addDay(first, i)
+      if (n > 1 && noHours(week) && !isWeekday(d)) continue // no hours saved: we don't pick a weekend for them
       for (const clock of clocksBetween(fromMin, toMin - step, step)) {
         const iso = instantOf(d, clock, tz)
-        if (iso && ok(iso)) return { iso, clock, date: d }
+        if (iso && iso >= soon && ok(iso)) return { iso, clock, date: d }
       }
     }
     return null

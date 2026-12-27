@@ -2,7 +2,7 @@
 // of the sample door (src/template/ful/data.js), so the screens read real rows without knowing it. No network here
 // (hooks/fulRealData.js fetches); every function is plain data in, plain data out, and node-tested.
 import { rememberPerson } from '../template/avatarHue.js'
-import { clockOf, dateOf, zoneOf, blockTime, instantOf } from './callSlots.js'
+import { clockOf, dateOf, zoneOf, blockTime, instantOf, comingDays } from './callSlots.js'
 
 // P1001: each agent's avatar colour comes from their user id, so the VA sees the colour the agent sees on their own
 // portal. Remember name -> id as the agents load; returns the name.
@@ -23,14 +23,15 @@ const fmtKey = (key, opts) => noon(key).toLocaleDateString('en-US', { timeZone: 
 export const keyDayName = key => fmtKey(key, { weekday: 'short' })
 export const keyDateText = key => fmtKey(key, { month: 'short', day: 'numeric' })
 const dow = key => noon(key).getUTCDay()
+// Dates (YYYY-MM-DD) as a picker's day chips: [['Tue', 20261229], ...] (SlotPick).
+export const dayChips = dates => dates.map(d => [keyDayName(keyOfDate(d)), keyOfDate(d)])
 
 // The clock the VA screens read: today, this week and next (Mon to Fri), the next five working days to book on.
 export function realClock(nowMs, tz = DEFAULT_TZ) {
   const today = keyOf(nowMs, tz)
   const monday = addDays(today, -((dow(today) + 6) % 7))
   const week = start => [0, 1, 2, 3, 4].map(i => addDays(start, i))
-  const bookDays = []
-  for (let k = today; bookDays.length < 5; k = addDays(k, 1)) if (dow(k) >= 1 && dow(k) <= 5) bookDays.push([keyDayName(k), k])
+  const bookDays = dayChips(comingDays(dateOfKey(today), 5))
   return {
     real: true, tz, today, weeks: [week(monday), week(addDays(monday, 7))], nowIso: new Date(nowMs).toISOString(), bookDays,
     dayName: keyDayName, dateText: keyDateText, dayNum: key => Number(String(key).slice(6)), isoOf: dateOfKey,

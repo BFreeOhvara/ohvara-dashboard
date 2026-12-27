@@ -1050,6 +1050,8 @@ function windowOfMinute(m) {
 	return Object.values(WINDOWS).find((w) => m >= w.from && m < w.to)?.key || null;
 }
 const addDay = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const weekdayOf = (date) => (/* @__PURE__ */ new Date(`${date}T12:00:00Z`)).getUTCDay();
+const isWeekday = (date) => weekdayOf(date) % 6 !== 0;
 const AGENT_GAP_MIN = 30;
 const agentGap = (length, buffer) => Math.max(30, (length || 30) + (buffer || 0));
 const agentFree = (iso, appts, { length = 30, buffer = 0, exceptId = null } = {}) => !appts.some((a) => a.id !== exceptId && a.iso && startsTooClose(a.iso, iso, agentGap(length, buffer)));
@@ -1068,12 +1070,27 @@ function inWeek(iso, week, tz, length = 30) {
 	const day = week[WD[(/* @__PURE__ */ new Date(`${dateOf(iso, tz)}T12:00:00Z`)).getUTCDay()]];
 	if (!day?.on) return false;
 	const m = minuteOf(iso, tz);
-	return m >= clockMin(day.start) && m + length <= clockMin(day.end);
+	return m >= clockMin(day.start) && m + length <= (clockMin(day.end) || 1440);
 }
-function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = 30 }) {
+const NO_HOURS_MIN = {
+	from: 480,
+	to: 1200
+};
+const noHours = (week) => !!week && !WD.some((d) => week[d]?.on);
+function agentOpen(iso, { week = null, agentTz, personTz = null, length = 30 }) {
+	if (!noHours(week)) return inWeek(iso, week, agentTz, length);
+	const m = minuteOf(iso, personTz || agentTz);
+	return m >= NO_HOURS_MIN.from && m + length <= NO_HOURS_MIN.to;
+}
+function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = 30 }) {
 	const tz = leadTz || agentTz;
 	if (!tz || !from) return null;
-	const ok = (iso) => iso >= from && inWeek(iso, week, agentTz || tz, length) && agentFree(iso, appts, {
+	const ok = (iso) => iso > from && agentOpen(iso, {
+		week,
+		agentTz: agentTz || tz,
+		personTz: personTz || tz,
+		length
+	}) && agentFree(iso, appts, {
 		length,
 		buffer: 30,
 		exceptId
@@ -1087,17 +1104,25 @@ function followUpSlot({ from, window = null, date = null, exact = null, leadTz =
 			window: windowOfMinute(clockMin(exact)),
 			inWindow: true,
 			picked: true,
-			free: ok(iso)
+			free: ok(iso),
+			off: iso < from || !agentOpen(iso, {
+				week,
+				agentTz: agentTz || tz,
+				personTz: personTz || tz,
+				length
+			})
 		} : null;
 	}
+	const soon = new Date(Date.parse(from) + 5 * 6e4).toISOString();
 	const win = WINDOWS[windowKey(window) || "afternoon"];
 	const first = date || dateOf(from, tz);
 	const scan = (fromMin, toMin, n) => {
 		for (let i = 0; i < n; i++) {
 			const d = addDay(first, i);
+			if (n > 1 && noHours(week) && !isWeekday(d)) continue;
 			for (const clock of clocksBetween(fromMin, toMin - step, step)) {
 				const iso = instantOf(d, clock, tz);
-				if (iso && ok(iso)) return {
+				if (iso && iso >= soon && ok(iso)) return {
 					iso,
 					clock,
 					date: d
@@ -1244,6 +1269,7 @@ function followUpPick(lead, { appts = [], settings = {}, date = null, time = nul
 		date,
 		exact: date && time ? time : null,
 		leadTz: date && time ? tz : zoneOf(lead.state, lead.city),
+		personTz: zoneOf(lead.state, lead.city),
 		agentTz: tz,
 		week: settings.week || null,
 		appts: appts.filter((a) => a.iso && !(a.ref === lead.id && /follow/i.test(a.label || "")))

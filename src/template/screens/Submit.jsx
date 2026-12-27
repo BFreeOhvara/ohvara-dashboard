@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Check, Contact, ChevronLeft, ChevronRight, Pencil, User, ShieldCheck, ClipboardCheck, PhoneCall, Activity as ActivityIcon, Clock3, CalendarClock, UserPlus, Trash2 } from 'lucide-react'
-import { useSampleActions, useSampleSettings, useSampleLeads, useSampleClients } from '../data'
+import { useDataSource, useSampleActions, useSampleSettings, useSampleLeads, useSampleClients } from '../data'
 import { Field, Seg, Chip, useNote, initials } from '../kit'
 import { Select } from '../Select'
 import { matchPeople, fillFromMatch } from '../leadLifecycle'
@@ -39,6 +39,8 @@ const WHEN = [...TIMES.map(x => ({ key: x, label: x })), { key: 'exact', label: 
 // P907: the hand-off call the system would book for this window, shown before Submit (sample; the server books it).
 function AutoBooked({ state, city, window: win }) {
   const p = useAfterSalePreview({ state, city, window: win })
+  // P1274: on a real account our team sets the hand-off call, so no made-up time.
+  if (useDataSource() === 'real') return <p className="tp-sub tp-row fx-sub-auto" role="status"><Clock3 size={14} aria-hidden="true" />Our team calls them in their {win.toLowerCase()}.</p>
   return (
     <p className="tp-sub tp-row fx-sub-auto" role="status"><Clock3 size={14} aria-hidden="true" />
       {p ? `The hand-off call books itself: ${p.text}${p.inWindow === false ? ', the next open time' : ''}.` : `Add their city and state, and the hand-off call books itself in their ${win.toLowerCase()}.`}
@@ -115,6 +117,7 @@ function Suggestions({ matches, active, onPick, query }) {
 
 export default function Submit() {
   const { submitSale } = useSampleActions()
+  const real = useDataSource() === 'real', [sending, setSending] = useState(false)
   const { data: settings } = useSampleSettings()
   const note = useNote()
   const [step, setStep] = useState(0)
@@ -164,13 +167,24 @@ export default function Submit() {
     setChecked(c => [...new Set([...c, step])])
     if (stepOk(step)) setStep(step + 1)
   }
-  const send = () => {
+  const send = async () => {
+    if (sending) return
     setTried(true)
     if (missing.length) { setStep(STEPS.findIndex(s => s.needs.some(k => missing.includes(k)))); return }
     const sale = buildSubmission(f, 'agent', opts)
     if (!sale) return
     sale.linked = f.linked || null
     sale.sale = { ap: apOf(f.ap), carrier: f.carrier || null, product: f.product || null }
+    // P1274: a real sale is saved first, and "Submitted" shows only when it was. The server books it: no sample time here.
+    if (real) {
+      setSending(true)
+      const saved = await Promise.resolve(submitSale(sale)).catch(() => null)
+      setSending(false)
+      if (!saved) return
+      setDone({ name: sale.name, call: null, cancel: null, spouse: sale.household[0]?.name || null })
+      note('Sale submitted for servicing')
+      return
+    }
     const got = bookAfterSale({ who: sale.name, phone: sale.phoneShown, state: sale.state || '', city: sale.city || '', carrier: sale.carrier, window: sale.bestTime,
       exact: sale.booking ? { iso: sale.booking.iso, tz: sale.booking.tz, vaId: sale.booking.vaId } : null,
       replaces: sale.replaces ? { carrier: sale.replaces.carrier, premium: sale.replaces.premium, draftDay: sale.replaces.draftDay } : null, note: sale.notes })
@@ -294,7 +308,7 @@ export default function Submit() {
           <span className="tp-grow" />
           {S.key !== 'review'
             ? <button type="button" className="tp-primary fx-accent" onClick={next}>Next<ChevronRight size={15} aria-hidden="true" /></button>
-            : <button type="button" className="tp-primary fx-accent" onClick={send}><Check size={15} aria-hidden="true" />Submit policy</button>}
+            : <button type="button" className="tp-primary fx-accent" disabled={sending} onClick={send}><Check size={15} aria-hidden="true" />{sending ? 'Submitting' : 'Submit policy'}</button>}
         </footer>
       </section>
 

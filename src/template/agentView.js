@@ -1,5 +1,5 @@
 import { STAGES, needsOutcome, confirmedByText, applyMove, clockNow, dayLabel, timeLabel, minutesFrom } from './leadLifecycle.js'
-import { followUpSlot, instantOf, zoneOf, minuteOf, dateOf } from '../lib/callSlots.js'
+import { followUpSlot, instantOf, zoneOf, minuteOf, dateOf, comingDays, isWeekday, noHours, weekdayOf } from '../lib/callSlots.js'
 
 // P878 — what an agent sees of a lead (How Ohvara Works, "What each role sees of a lead"). Five statuses, Closed under a
 // filter with its reason. Never call attempts, the text sequence or where a lead came from. The VA and admin portals
@@ -131,17 +131,12 @@ export const needsResult = (l, now = clockNow()) => isLiveCall(l) || needsOutcom
 
 // P898: the follow-up day, picked inline: the next ten weekdays from today on the agent's clock (P910: optional; with
 // none the system picks, followUpPick).
-export function followDays(now = clockNow(), n = 10) {
-  const out = []
-  let d = new Date(`${now.slice(0, 10)}T12:00:00Z`)
-  while (out.length < n) {
-    d = new Date(d.getTime() + 86400000)
-    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue
-    const at = `${d.toISOString().slice(0, 10)}T09:00`
-    out.push({ at, label: dayLabel(at) })
-  }
-  return out
+// P1274: with the agent's week, the days they work; with no hours saved, every day.
+export function followDays(now = clockNow(), n = 10, week = null) {
+  const keep = d => (!week ? isWeekday(d) : noHours(week) || !!week[WD[weekdayOf(d)]]?.on)
+  return comingDays(now.slice(0, 10), n, d => d > now.slice(0, 10) && keep(d)).map(d => ({ at: `${d}T09:00`, label: dayLabel(`${d}T09:00`) }))
 }
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 // The one chip on a lead card and drawer: the status, plus a short plain reason where it helps.
 export function agentChip(l, opts) {
@@ -180,6 +175,8 @@ export function unsubmittedSales(leads = [], clients = []) {
   return leads.filter(l => l.stage === 'sold' && !have.has(l.clientId) && !have.has(l.id) && !have.has(digits10(l.phone)))
 }
 export const clientCards = (clients = []) => clients.filter(hasDraftDay)
+// P1274: a real client with no draft day still shows on Clients, saying what's missing. They never vanish.
+export const NO_DRAFT_DAY = 'Draft day missing'
 
 // The agent's timeline: what happened that matters to them. Call attempts and the chase texts are the team's work and
 // stay off it; where the lead came from is never shown. Incoming texts, automatic replies and call tasks stay on.
@@ -228,7 +225,7 @@ export function followUpPick(lead, { appts = [], settings = {}, date = null, tim
   const tz = settings.timeZone || 'America/Chicago'
   // A picked time is on the agent's clock; the system's pick reads the lead's window on the lead's clock.
   const slot = followUpSlot({ from: instantOf(now.slice(0, 10), wallClock(now), tz), window: lead.best_time, date, exact: date && time ? time : null,
-    leadTz: date && time ? tz : zoneOf(lead.state, lead.city), agentTz: tz, week: settings.week || null, appts: appts.filter(a => a.iso && !(a.ref === lead.id && /follow/i.test(a.label || ''))) })
+    leadTz: date && time ? tz : zoneOf(lead.state, lead.city), personTz: zoneOf(lead.state, lead.city), agentTz: tz, week: settings.week || null, appts: appts.filter(a => a.iso && !(a.ref === lead.id && /follow/i.test(a.label || ''))) })
   if (!slot) return null
   const [hh, mm] = [Math.floor(minuteOf(slot.iso, tz) / 60), minuteOf(slot.iso, tz) % 60]
   return { ...slot, at: `${dateOf(slot.iso, tz)}T${pad2(hh)}:${pad2(mm)}` }

@@ -111,7 +111,7 @@ async function bookIt(page, name) {
   if (asked) await pick(page, zone, 'Central')
   const time = page.locator('button[aria-label^="Time (the client"]'), days = page.getByRole('radiogroup', { name: 'Day', exact: true }).getByRole('radio'), n = await days.count()
   let open = false
-  for (let i = 0; i < n && !open; i++) { await days.nth(i).click(); await page.waitForTimeout(150); open = await time.isEnabled() }
+  for (let i = 0; i < n && !open; i++) { if (await days.nth(i).getAttribute('aria-checked') !== 'true') await days.nth(i).click(); await page.waitForTimeout(150); open = await time.isEnabled() }   // the day that's picked can't be tapped
   must(open, 'no day had an open time')
   await pick(page, time)
   await page.getByRole('button', { name: 'Book it', exact: true }).click()
@@ -133,6 +133,19 @@ const bookclient = { area: 'calendar', does: 'books a check-in call with a clien
     const asked = await bookIt(page, `Robot ${first}`)
     await kept('the check-in call', () => read(ctx.db.from('agent_calendar_calls').select('at').eq('agent_id', who.id).eq('policy_id', id).maybeSingle(), 'calendar call'), c => Date.parse(c.at) > Date.now())
     must(!asked, 'it booked, but it asked for the time zone of a client whose city Ohvara has')
+  }))
+} }
+
+// The same with no working hours saved, as most new agents are: any time from 8 AM to 8 PM their time, and a line that says why (P1274).
+const booknohours = { area: 'calendar', does: 'books a call as a new agent who never set working hours', async run(ctx, wide) {
+  const who = await ctx.fresh('empty', { as: `bookno${small(wide) ? 'phone' : 'desk'}` }), name = `Ned ${Size(wide)}`, lead = await addLead(ctx.run, who, { name, stage: 'follow_up', outcome: 'follow_up', follow_up_at: inDays(1) })
+  await use(ctx, 'booknohours', who, { wide, allow: [{ rpc: ['agent_book_lead'] }], path: bookPath(wide) }, page => step(page, 'booked a call with no working hours set', async () => {
+    await bookButton(page).click()
+    await words(page, /set your working hours/, 'it never said the working hours aren\'t set')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await until(page, 'Cancel didn\'t close it', async () => !await page.locator('[data-no-hours]').count())
+    await bookIt(page, name)
+    await kept('the booked call', () => leadNow(ctx, lead), l => l.inbound_stage === 'booked' && !l.outcome)
   }))
 } }
 
@@ -166,4 +179,4 @@ const resultnohours = { area: 'leads', does: 'marks a lead Follow up as a new ag
   await use(ctx, 'resultnohours', who, { wide, allow: [MARK], path: `/agent/inbounds/${lead}` }, page => step(page, 'marked a lead Follow up with no working hours set', () => markFollowUp(ctx, page, lead)))
 } }
 
-export const jobs = { sold, notsold, quicklog, bookempty, book, bookclient, result, resultnohours }
+export const jobs = { sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }

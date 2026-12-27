@@ -1,5 +1,6 @@
 import { MySaving } from '../Saving1240'
 import { MyOld } from '../OldPolicy1250'
+import { NO_DRAFT_DAY } from '../agentView'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Search, CalendarCheck, Check, MapPin, Wrench, Send, Share2, Copy, MessageSquareText, ShieldCheck, ShieldAlert, X } from 'lucide-react'
@@ -84,7 +85,7 @@ export function ClientSheet({ id, onClose, today, settings, onLapsed }) {
   const next = st === 'protected' ? nextCheck(c, today, settings) : null
   const thread = threads.find(t => t.client_id === c.id)
   const box = useTeamMessage(c, thread)
-  const facts = [['Phone', c.client_phone], ['Carrier', c.carrier_name || 'Not given'], ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : 'Not given'],
+  const facts = [['Phone', c.client_phone], ['Carrier', c.carrier_name || 'Not given'], ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))}` : 'Missing'],
     [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted) || 'Not given'], ...(Number(c.monthly_premium) > 0 ? [['Premium', <Money key="p" v={c.monthly_premium} />]] : []), ...(next ? [['Next check', shortDate(next.askOn)]] : [])]
   const closed = st === 'closed'
   return (
@@ -162,7 +163,7 @@ export default function MClients() {
           ? <ul className="mx-people">{rows.map(c => {
             const st = statusOf.get(c.id)
             const { tone, label } = clientStatus(st)
-            return <PersonRow key={c.id} to={mp.client(c.id)} name={fullName(c)} tone={tone} sub={where(c) || 'Details to be added'} right={<span className={`tp-chip is-${tone}`}><i />{label}</span>}><em className="mx-stand">{c.draft_day ? `Drafts the ${ordinal(Number(c.draft_day))} · ` : ''}{standOf(c, st)}</em></PersonRow>
+            return <PersonRow key={c.id} to={mp.client(c.id)} name={fullName(c)} tone={tone} sub={where(c) || 'Details to be added'} right={<span className={`tp-chip is-${tone}`}><i />{label}</span>}><em className="mx-stand">{c.draft_day ? `Drafts the ${ordinal(Number(c.draft_day))} · ` : `${NO_DRAFT_DAY} · `}{standOf(c, st)}</em></PersonRow>
           })}</ul>
           : <p className="mx-empty">{stage === 'needs_attention' ? 'Nothing to check. Every policy is confirmed on the books.' : 'No clients match.'}</p>}
       </Sec>

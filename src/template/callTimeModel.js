@@ -1,5 +1,4 @@
-import { BOOK_DAYS } from './carriers'
-import { zoneAbbr } from '../lib/callSlots'
+import { zoneAbbr, dayWords } from '../lib/callSlots'
 
 // P847 — the call-time step's value (CallTime.jsx): { mode: 'none' | 'exact' | 'window', day, time, window }.
 // P854: + iso (the instant), tz (the client's zone) and vaId (who the 30-minute rule gave it to); time is the client's.
@@ -12,7 +11,7 @@ export function callTimeReady(v) { return v.mode !== 'exact' || (!!v.time && !!v
 
 // One line for summaries and notes.
 export function callTimeText(v, va) {
-  if (v.mode === 'exact') return `${BOOK_DAYS.find(d => d[1] === v.day)?.[0]}, Nov ${v.day}, ${v.time}${v.tz ? ` ${zoneAbbr(v.tz, v.iso)}` : ''} (client's time)${va ? ` with ${va.name}` : ''}`
+  if (v.mode === 'exact') return `${dayWords(v.iso, v.tz)}, ${v.time}${v.tz ? ` ${zoneAbbr(v.tz, v.iso)}` : ''} (client's time)${va ? ` with ${va.name}` : ''}`
   if (v.mode === 'window') return `Best time: ${v.window.toLowerCase()}`
   return 'The team sets the time'
 }

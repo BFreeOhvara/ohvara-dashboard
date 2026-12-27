@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
-import { useSampleActions, useSampleSettings, useSampleLeads } from '../data'
+import { useDataSource, useSampleActions, useSampleSettings, useSampleLeads } from '../data'
 import { Field, Seg, useNote } from '../kit'
 import { Select } from '../Select'
 import { fillFromMatch } from '../leadLifecycle'
@@ -30,6 +30,7 @@ export default function ASubmit({ root = false, nested }) {
 function SubmitForm({ leadId }) {
   const app = useApp()
   const { submitSale } = useSampleActions()
+  const real = useDataSource() === 'real', [sending, setSending] = useState(false)
   const { data: settings } = useSampleSettings()
   const { data: leads } = useSampleLeads()
   const note = useNote()
@@ -48,12 +49,23 @@ function SubmitForm({ leadId }) {
   const bad = k => tried && missing.includes(k)
   const set = k => e => setF({ ...f, [k]: e.target.value })
 
-  const send = () => {
+  const send = async () => {
+    if (sending) return
     setTried(true)
     if (missing.length) { note(`Still needed: ${missing.map(k => NEEDED[k]).join(', ')}`); return }
     const sale = buildSubmission(f, 'agent', opts)
     if (!sale) return
     sale.linked = f.linked || null
+    // P1274: a real sale is saved first, and "Submitted" shows only when it was. The server books it: no sample time here.
+    if (real) {
+      setSending(true)
+      const saved = await Promise.resolve(submitSale(sale)).catch(() => null)
+      setSending(false)
+      if (!saved) return
+      setDone({ name: sale.name, call: null, cancel: null, spouse: sale.household[0]?.name || null })
+      note('Sale submitted for servicing')
+      return
+    }
     const got = bookAfterSale({ who: sale.name, phone: sale.phoneShown, state: sale.state || '', city: sale.city || '', carrier: sale.carrier, window: sale.bestTime,
       exact: null, replaces: sale.replaces ? { carrier: sale.replaces.carrier, premium: sale.replaces.premium, draftDay: sale.replaces.draftDay } : null, note: sale.notes })
     sale.handoff = got.handoff ? { iso: got.handoff.iso, tz: got.handoff.tz, vaId: got.handoff.va?.id || null } : null
@@ -74,7 +86,7 @@ function SubmitForm({ leadId }) {
     )
   }
 
-  const foot = <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" onClick={send}>Send to the team</button>
+  const foot = <button type="button" className="ma-btn is-solid is-grow is-tall ma-press" disabled={sending} onClick={send}>{sending ? 'Sending' : 'Send to the team'}</button>
   return (
     <SubPage title="Submit a policy" line="Our team sets it up with the client and the carrier" foot={foot}>
       <div className="ma-form">

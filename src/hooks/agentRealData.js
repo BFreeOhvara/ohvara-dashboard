@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from './useAuth'
 import { toLead, toClient, wallOf, weekOf, weekToPortal, portalToRows, toActivity, boughtOf, DEFAULT_TZ } from '../lib/agentReal'
 import { atLabel, whenLabel, minutesFrom, needsYouNow, forYourInfo } from '../template/leadLifecycle'
-import { canMove, RESULT_LABEL, clientCards, unsubmittedSales } from '../template/agentView'
+import { bestTimeOf, nextTeamTime } from '../template/bookReal1274.js'
+import { canMove, RESULT_LABEL, unsubmittedSales } from '../template/agentView'
 import { normalizeSettings } from '../lib/agentSettings'
 import { outcomeArgs } from '../lib/leadOutcomes'
 // P1011: the reason saved when Not interested is one tap (the agent gives none).
@@ -122,7 +123,7 @@ export function useLeadReal(id) {
 }
 
 // ── Clients (the agent's own policies, RLS policies_select) ─────────────────────────────────────────────────────
-const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, state, monthly_premium, annual_premium, status, archived_at, sale_ap, sale_product, check_from, checked_through, fixing_reason, fixing_since, closed_at, fulfillment_assigned'
+const POLICY_COLS = 'id, agent_id, created_at, policy_number, client_first_name, client_last_name, client_phone, carrier_name, product_type, product_name, client_city, state, draft_day, monthly_premium, annual_premium, status, archived_at, sale_ap, sale_product, check_from, checked_through, fixing_reason, fixing_since, closed_at, fulfillment_assigned'
 function useClientRows() {
   const { profile } = useAuth()
   return useQuery({
@@ -149,7 +150,7 @@ function withBook(c, b, tz) {
   const book = ['added', 'welcomed', 'serviced', 'problem'].includes(b.book_status) ? b.book_status : 'added'
   const due = b.welcome_due_at ? whenLabel(wallOf(b.welcome_due_at, tz)) : null
   return { ...c, added: true, book, next_step: book === 'added' ? `Welcome call ${due || 'soon'}` : book === 'problem' ? (b.problem || 'The welcome call found a problem') : c.next_step,
-    note: book === 'problem' ? (b.problem || 'The welcome call found a problem') : c.note, face_amount: b.face_amount, draft_day: b.draft_day, effective: b.effective_date }
+    note: book === 'problem' ? (b.problem || 'The welcome call found a problem') : c.note, face_amount: b.face_amount, draft_day: b.draft_day ?? c.draft_day, effective: b.effective_date }
 }
 
 export function useClientsReal() {
@@ -168,11 +169,8 @@ export function useClientReal(id) {
   return { ...all, data: all.data.find(c => c.id === id) || null }
 }
 // P918: the Clients page shows clients with a draft date only; a sale not yet submitted is a to-do (agentView.js).
-export function useClientsBoardReal() {
-  const clients = useClientsReal()
-  const data = useMemo(() => clientCards(clients.data), [clients.data])
-  return { ...clients, data }
-}
+// P1274: every client, also one with no draft day yet (the card says "Draft day missing"): a sold client never vanishes.
+export const useClientsBoardReal = () => useClientsReal()
 export function useClientBoardReal(id) {
   const all = useClientsBoardReal()
   return { ...all, data: all.data.find(c => c.id === id) || null }
@@ -522,7 +520,8 @@ export function useBlocksReal() {
     queryFn: () => soft(supabase.from('agent_blocked_days').select('day').eq('agent_id', profile.id).gte('day', now.slice(0, 10))),
   })
   const data = useMemo(() => { const days = weekOf(now).days; return (q.data || []).map(r => days.find(d => d[3] === r.day)?.[0]).filter(Boolean) }, [q.data, now])
-  return { data, isLoading: q.isLoading, error: q.error || null }
+  const dates = useMemo(() => (q.data || []).map(r => r.day), [q.data]) // P1274: every blocked date from today on (Book a call)
+  return { data, dates, isLoading: q.isLoading, error: q.error || null }
 }
 export const useTalksReal = () => EMPTY
 export const useFeedbackReal = () => EMPTY
@@ -743,9 +742,13 @@ export function useActionsReal() {
       submitSale: async form => {
         const [first, ...rest] = String(form.name || '').trim().split(/\s+/)
         const [carrier, old] = await Promise.all([carrierId(form.carrier), carrierId(form.replaces?.carrier)])
+        // P1274: the server takes morning, afternoon or evening, and wants a call time when an old policy is replaced: the
+        // booked one, else the next open time in the window they picked.
+        const zone = form.booking?.tz || zoneOf(form.state, form.city) || tz
+        const next = form.replaces && !form.booking?.iso ? nextTeamTime({ nowMs: Date.now(), tz: zone, window: form.bestTime, carrier: form.replaces.carrier }) : null
         const { data: policyId, error } = await supabase.rpc('agent_submit_deal', {
-          p_first: first || '', p_last: rest.join(' '), p_phone: form.phone, p_city: form.city, p_state: form.state, p_timezone: form.booking?.tz || zoneOf(form.state, form.city) || tz,
-          p_new_carrier: carrier, p_policy_number: form.policy?.number || null, p_replaced: !!form.replaces, p_old_carrier: old, p_at: form.booking?.iso || null, p_best_time: form.bestTime || null, p_sms_consent: false, p_effective_date: null,
+          p_first: first || '', p_last: rest.join(' '), p_phone: form.phone, p_city: form.city, p_state: form.state, p_timezone: zone,
+          p_new_carrier: carrier, p_policy_number: form.policy?.number || null, p_replaced: !!form.replaces, p_old_carrier: old, p_at: form.booking?.iso || next?.iso || null, p_best_time: bestTimeOf({ window: form.bestTime, time: form.booking?.time }) || 'afternoon', p_sms_consent: false, p_effective_date: null,
         })
         if (error) return later(error.message && !/fetch|network/i.test(error.message) ? `Sale not submitted: ${error.message}` : 'Sale not submitted')
         // P1126: what servicing needs that agent_submit_deal doesn't keep (draft day, premium, email, notes, the old draft day).
@@ -766,6 +769,7 @@ export function useActionsReal() {
           else await rpc('set_inbound_outcome', outcomeArgs(form.linked.id, { outcome: 'sold' }))
         } else if (sale && policyId) await rpc('policy_sale_set', { p_policy: policyId, p_ap: sale.ap, p_product: sale.product || null }, 'AP not saved')
         else again()
+        return true
       },
       // P891: rows = lib/bookImport checked rows (ok ones only); the server checks them again and skips duplicates.
       addClients: (rows, { ack } = {}) => rpc('agent_add_clients', { p_rows: rows, p_ack: !!ack }, 'Clients not added'),
@@ -811,11 +815,12 @@ export function useActionsReal() {
       // P1118: a service or cancellation call with our team = a service request (agent_submit_service_request); the
       // team calls at the time asked for, or sets it.
       bookFulfillmentCall: w => {
-        const c = clients.find(x => `${x.client_first_name} ${x.client_last_name}`.trim() === String(w?.who || '').trim())
+        const c = clients.find(x => x.id === w?.ref) || clients.find(x => `${x.client_first_name} ${x.client_last_name}`.trim() === String(w?.who || '').trim())
         if (!c) return later('Pick the client from the list. Nothing was sent')
-        const best = w.mode === 'exact' ? `${w.day || ''} ${w.time || ''}`.trim() : w.mode === 'window' ? w.window : null
+        // P1274: the server takes morning, afternoon or evening; the exact time or the words picked go in the note.
+        const best = w.mode === 'none' ? null : bestTimeOf(w.mode === 'exact' ? { time: w.time } : { window: w.window })
         const note = w.kind === 'cancellation' ? `Cancel the old policy${w.oldCarrier ? ` with ${w.oldCarrier}` : ''}` : w.what || 'Service call'
-        return ask('agent_submit_service_request', { p_policy: c.id, p_kind: w.kind === 'cancellation' ? 'carrier_call' : (KIND[w.what] || 'other'), p_note: note, p_best_time: best }, 'Call not sent')
+        return ask('agent_submit_service_request', { p_policy: c.id, p_kind: w.kind === 'cancellation' ? 'carrier_call' : (KIND[w.what] || 'other'), p_note: w.asked ? `${note}. ${w.mode === 'exact' ? `Asked for ${w.asked}` : w.asked}` : note, p_best_time: best }, 'Call not sent')
       },
     }
   }, [me, qc, note, clients, leads, tz, profile, refreshProfile, billing, nowWall])

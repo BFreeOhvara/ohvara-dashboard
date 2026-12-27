@@ -8,7 +8,8 @@ import { paths } from './paths'
 import { useProducts } from './useProducts'
 import { agentChip, agentStatus, agentStatusOf, followDays, followUpPick, isLiveCall, awaitingResult, lockedWhy, resultsFor, RESULT_LABEL as LABEL0, RESULT_MEANING as MEANING0, AGENT_RESULTS } from './agentView'
 import { whenLabel, timeLabel, followReminders, clockNow } from './leadLifecycle'
-import { clocksBetween } from '../lib/callSlots'
+import { clocksBetween, noHours } from '../lib/callSlots'
+import { NoHours } from './NoHours'
 import { laneOf } from './stages'
 import { leadText } from './leadTexts'
 import { SaleFields } from './Sale1169'
@@ -58,6 +59,7 @@ const NI_WHY = ['Too expensive', 'Already covered', 'Not the right time', 'Didnâ
 // the lead's best window (else afternoon), 30 minutes clear of other calls (agentView.js followUpPick), shown before
 // saving. The lead gets the two reminder texts.
 const FOLLOW_CLOCKS = clocksBetween(8 * 60, 19 * 60 + 30)
+const ALL_CLOCKS = clocksBetween(0, 23 * 60 + 30) // P1274: with no hours saved, 8 AM to 8 PM is on THEIR clock
 // P1126 (Brayden, Dec 3): one Sold flow. With Servicing, Sold opens Submit (carrier, policy number, draft day, premium,
 // best phone, email); submitting it marks them Sold and starts servicing. Without it, Sold asks the AP (P1169) here.
 // onSaved(result) tells the caller what was saved (the Hot leads card drops the lead, the Dialer saves the call).
@@ -107,12 +109,13 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   if (!lead || oneTapNo) return null
   const name = `${lead.first_name} ${lead.last_name}`
   const live = isLiveCall(lead) || !!lead.hot
-  const days = followDays()
+  const unset = noHours(settings?.week) // P1274: no hours saved: any time from 8 AM to 8 PM their time
+  const days = followDays(undefined, 10, settings?.week)
   const picked = days.find(d => d.at === day)
   const pickDate = picked ? picked.at.slice(0, 10) : null
   const slotOf = t => followUpPick(lead, { appts, settings, date: pickDate, time: t || null })
   const slot = how === 'follow_up' ? slotOf(time) : null
-  const times = pickDate ? FOLLOW_CLOCKS.map(c => ({ value: c, label: c, disabled: !slotOf(c)?.free, sub: slotOf(c)?.free ? undefined : 'Too close to a call, or outside your hours' })) : []
+  const times = pickDate ? (unset ? ALL_CLOCKS : FOLLOW_CLOCKS).map(c => { const s = slotOf(c); return { value: c, label: c, disabled: !s?.free, off: s?.off, sub: s?.free ? undefined : unset ? 'Too close to a call' : 'Too close to a call, or outside your hours' } }).filter(o => !unset || !o.off) : []
   const ready = !!how && (how !== 'follow_up' || (!!slot && slot.free !== false))
   const saleOk = !!saleOf(sale)
   const pick = k => {
@@ -199,7 +202,8 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
               {day && <Field label="Time, optional" hint="Your time. Leave it and we pick the best open time that day."><Select label="Time" placeholder="Best open time" value={time} onChange={setTime} options={[{ value: '', label: 'Best open time' }, ...times]} /></Field>}
               {how === 'follow_up' && <p className="rs-note" data-follow-slot={slot?.iso || ''}>{slot
                 ? slot.picked ? `On your calendar ${whenLabel(slot.at)}.` : `We book it for you: ${whenLabel(slot.at)}, ${slot.inWindow ? `in ${lead.first_name}â€™s ${slot.window || 'best'} window` : 'the next open time'}, 30 minutes clear of your other calls.`
-                : 'No open time in the next two weeks. Pick a day and time.'}</p>}
+                : day ? 'No open time in the two weeks from that day. Pick another day, or change your working hours in Settings.' : 'No open time in the next two weeks. Pick a day and time, or change your working hours in Settings.'}</p>}
+              {how === 'follow_up' && unset && <NoHours onGo={onClose} />}
               <Field label="A note, optional"><textarea className="tp-input fx-ta" value={followNote} onChange={e => setFollowNote(e.target.value)} placeholder="e.g. Wants to talk it over with his wife" /></Field>
               {how === 'follow_up' && slot && (() => {
                 const texts = followReminders(slot.at, clockNow())

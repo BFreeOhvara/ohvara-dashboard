@@ -22,6 +22,7 @@ import { CheckTip } from '../CheckTip'
 import { SaleLine } from '../Sale1169'
 import { MySaving } from '../Saving1240'
 import { MyOld, OldForClient } from '../OldPolicy1250'
+import { hasDraftDay, NO_DRAFT_DAY } from '../agentView'
 import { Pair } from '../Pair1181' // P1181: equal side-by-side buttons
 
 // P899 — Clients, simplified. Agents don't work clients, the team does: the agent sees whether a policy is safe
@@ -126,7 +127,7 @@ function ClientCard({ c, i, today, settings, onLapsed }) {
       <div className="fx-ccard-top"><Avatar name={name} tone={tone} /><span className="fx-tag">{label}</span></div>
       <h3>{name}</h3>
       <p className="ck-where">{where(c) || 'Details to be added'}</p>
-      <p className="ck-dates"><span>Drafts the <b>{ordinal(Number(c.draft_day))}</b></span><span>{cameOn(c)}</span></p>
+      <p className="ck-dates">{hasDraftDay(c) ? <span>Drafts the <b>{ordinal(Number(c.draft_day))}</b></span> : <span data-no-draft>{NO_DRAFT_DAY}</span>}<span>{cameOn(c)}</span></p>
       <div className={`ck-stand is-${st}`}>
         <small>{stand.kicker}</small>
         <span>{stand.text}</span>
@@ -165,7 +166,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
   // P911: premium is optional; it shows only when it was entered.
   // P1126: only what we actually know; a field nobody entered isn't shown at all.
   const facts = [['Name', name], ['Phone', c.client_phone], ['City', c.city], ['State', c.state], ['Carrier', c.carrier_name],
-    ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))} of each month` : null], [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted)],
+    ['Draft date', c.draft_day ? `The ${ordinal(Number(c.draft_day))} of each month` : 'Missing'], [c.added ? 'Added by you' : 'Sold', dateWord(c.submitted)],
     ...(Number(c.monthly_premium) > 0 ? [['Monthly premium', <Money key="p" v={c.monthly_premium} />]] : []), ['Notes', c.notes]].filter(([, v]) => v)
   const onTrack = st === 'working' || (st === 'closed' && c.track?.closed)
   // P1002: what the phone already had. A timeline of what happened, the lead this client came from, and their app link.

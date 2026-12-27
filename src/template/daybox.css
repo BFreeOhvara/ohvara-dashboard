@@ -82,3 +82,8 @@
 .fx-tzline b { color: var(--ov-hi); font-weight: 600; }
 .fx-tzline span { color: var(--ov-mid); }
 .fx-tzwait { display: flex; align-items: center; gap: 6px; }
+
+/* P1274: the line when no working hours are saved, with its link. */
+.fx-nohours { display: block; color: var(--ov-mid); }
+.fx-nohours-a { padding: 0; border: 0; background: none; font: inherit; color: var(--ov-hi); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.fx-nohours-a:focus-visible { outline: 2px solid var(--cs); outline-offset: 2px; }
