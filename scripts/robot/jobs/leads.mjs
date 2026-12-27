@@ -136,6 +136,19 @@ const bookclient = { area: 'calendar', does: 'books a check-in call with a clien
   }))
 } }
 
+// The same with no working hours saved, as most new agents are: any time from 8 AM to 8 PM their time, and a line that says why (P1274).
+const booknohours = { area: 'calendar', does: 'books a call as a new agent who never set working hours', async run(ctx, wide) {
+  const who = await ctx.fresh('empty', { as: `bookno${small(wide) ? 'phone' : 'desk'}` }), name = `Ned ${Size(wide)}`, lead = await addLead(ctx.run, who, { name, stage: 'follow_up', outcome: 'follow_up', follow_up_at: inDays(1) })
+  await use(ctx, 'booknohours', who, { wide, allow: [{ rpc: ['agent_book_lead'] }], path: bookPath(wide) }, page => step(page, 'booked a call with no working hours set', async () => {
+    await bookButton(page).click()
+    await words(page, /set your working hours/, 'it never said the working hours aren\'t set')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await until(page, 'Cancel didn\'t close it', async () => !await page.locator('[data-no-hours]').count())
+    await bookIt(page, name)
+    await kept('the booked call', () => leadNow(ctx, lead), l => l.inbound_stage === 'booked' && !l.outcome)
+  }))
+} }
+
 // ── mark a result ── the "How did it go?" pop-up on a lead they met yesterday. Sold is in the call sheet job.
 const MARK = { rpc: ['set_inbound_outcome'] }
 const metLead = (ctx, who, name) => addLead(ctx.run, who, { name, stage: 'met', at: inDays(-1) })
@@ -166,4 +179,4 @@ const resultnohours = { area: 'leads', does: 'marks a lead Follow up as a new ag
   await use(ctx, 'resultnohours', who, { wide, allow: [MARK], path: `/agent/inbounds/${lead}` }, page => step(page, 'marked a lead Follow up with no working hours set', () => markFollowUp(ctx, page, lead)))
 } }
 
-export const jobs = { sold, notsold, quicklog, bookempty, book, bookclient, result, resultnohours }
+export const jobs = { sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }

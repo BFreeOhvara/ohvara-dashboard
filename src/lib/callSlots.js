@@ -303,7 +303,7 @@ export function inWeek(iso, week, tz, length = DEFAULT_APPT_MIN) {
   return m >= clockMin(day.start) && m + length <= (clockMin(day.end) || 24 * 60) // an end at midnight is the day's end
 }
 // P1274 — is the agent open then? With working hours saved: inside them. With none saved: any time from 8 AM to 8 PM on
-// the person's clock, any day. The server keeps the same rule (migration 401 agent_open_for).
+// the person's clock, any day. The server keeps the same rule (migration 402 agent_open_for).
 export const NO_HOURS_MIN = { from: 8 * 60, to: 20 * 60 }
 export const noHours = week => !!week && !WD.some(d => week[d]?.on)
 export function agentOpen(iso, { week = null, agentTz, personTz = null, length = DEFAULT_APPT_MIN }) {

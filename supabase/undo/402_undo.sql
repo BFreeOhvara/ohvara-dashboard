@@ -1,4 +1,4 @@
--- Undo for 401 (P1274). The three checks read agent_in_working_hours again, so an agent with no hours saved can't book. No calls are removed.
+-- Undo for 402 (P1274). The three checks read agent_in_working_hours again, so an agent with no hours saved can't book. No calls are removed.
 begin;
 do $do$
 declare d text; f text; was text; now_ text; i int;

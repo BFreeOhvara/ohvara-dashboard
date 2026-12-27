@@ -1,4 +1,4 @@
--- 401_p1274_no_hours (Prompt 1274): an agent who never saved working hours can still book their own calls.
+-- 402_p1274_no_hours (Prompt 1274): an agent who never saved working hours can still book their own calls.
 -- Book a call (a Follow up lead, a check-in with a client) and Athena's time check asked agent_in_working_hours, which
 -- says no to everything for an agent with no hours saved, so every booking failed. One rule now, the same one the page
 -- keeps (src/lib/callSlots.js agentOpen): with hours saved, inside them; with none, any time from 8 AM to 8 PM where the
@@ -12,7 +12,8 @@ begin
   if p_agent is null or p_at is null then return false; end if;
   if exists (select 1 from agent_working_hours where agent_id = p_agent) then return agent_in_working_hours(p_agent, p_at); end if;
   select timezone into v_tz from profiles where id = p_agent;
-  if not exists (select 1 from pg_timezone_names where name = v_tz) then v_tz := 'America/Chicago'; end if;
+  begin perform p_at at time zone v_tz; exception when others then v_tz := null; end;
+  v_tz := coalesce(v_tz, 'America/Chicago');
   if agent_day_blocked(p_agent, (p_at at time zone v_tz)::date) then return false; end if;
   -- A state on two clocks: open when it's 8 AM to 8 PM on either (the page knows the city). No state known: their agent's clock.
   select r.tz into v_zones from state_call_rules r where r.state = upper(btrim(coalesce(p_state, '')));
