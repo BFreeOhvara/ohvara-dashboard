@@ -396,7 +396,8 @@ const forms = { area: 'recruits', does: 'the recruit says yes to their forms, th
       await page.locator('[data-save-answers]').click(); await shows(page, row('upline', 'ready'), 'it never said the form is ready')
     })
     await round(page, 'the bot filled in their form', 'fill New Inbound Agent Submission'); await step(page, 'looked over a filled-in form and sent it', () => check('upline', 'New Inbound Agent Submission'))
-    await round(page, 'the bot filled in orientation', 'fill New Agent Orientation'); await step(page, 'looked over orientation and sent it', () => check('orientation', 'New Agent Orientation'))
+    await kept('orientation, filled in right after', () => jobNow('orientation'), j => j.status === 'check')   // the same round goes on with the next form
+    await step(page, 'looked over orientation and sent it', () => check('orientation', 'New Agent Orientation'))
     await round(page, 'the bot looked for more', undefined).catch(e => { if (!/nothing/.test(e.saw || '')) throw e })   // nothing left: never sent twice
   })
   if (sent) await use(ctx, 'forms', who, { wide, path: '/recruit' }, page => step(page, 'looked for "Sent for you"', async () => {
