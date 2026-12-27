@@ -111,7 +111,7 @@ async function bookIt(page, name) {
   if (asked) await pick(page, zone, 'Central')
   const time = page.locator('button[aria-label^="Time (the client"]'), days = page.getByRole('radiogroup', { name: 'Day', exact: true }).getByRole('radio'), n = await days.count()
   let open = false
-  for (let i = 0; i < n && !open; i++) { await days.nth(i).click(); await page.waitForTimeout(150); open = await time.isEnabled() }
+  for (let i = 0; i < n && !open; i++) { if (await days.nth(i).getAttribute('aria-checked') !== 'true') await days.nth(i).click(); await page.waitForTimeout(150); open = await time.isEnabled() }   // the day that's picked can't be tapped
   must(open, 'no day had an open time')
   await pick(page, time)
   await page.getByRole('button', { name: 'Book it', exact: true }).click()
