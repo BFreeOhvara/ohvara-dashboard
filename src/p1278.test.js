@@ -79,6 +79,7 @@ test('P1278: "I already have a leader" takes the whole invite, a text\u2019s sho
 test('P1278: the list says what they told us until it knows better', () => {
   assert.equal(saidWord({ step: 'studying' }), null)
   assert.equal(saidWord({ step: 'contracting', licensed: { said: true } }), 'Said they’re licensed')
+  assert.equal(saidWord({ step: 'contracting', licensed: { said: true, how: 'leader' } }), 'Already licensed')
   assert.equal(saidWord({ step: 'studying', licensed: { said: false } }), 'Not licensed yet')
   assert.equal(saidWord({ step: 'contracting', npn: '1', licensed: { said: true } }), null)
   assert.equal(saidWord({ step: 'selling', licensed: { said: true } }), null)

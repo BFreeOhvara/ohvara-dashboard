@@ -51,10 +51,10 @@ export const licensedApi = db => ({
 })
 
 // The leader's list and the person's page: what they told us when they joined, for as long as it says something the list doesn't know better.
-// r = a row of the list. A license number settles it; so does selling.
+// r = a row of the list. A license number settles it; so does selling. Marked by a leader isn't something they said.
 export function saidWord(r) {
   if (typeof r?.licensed?.said !== 'boolean' || r.npn || r.step === 'selling') return null
-  return r.licensed.said ? 'Said they’re licensed' : 'Not licensed yet'
+  return !r.licensed.said ? 'Not licensed yet' : r.licensed.how === 'leader' ? 'Already licensed' : 'Said they’re licensed'
 }
 
 // "I already have a leader": what they paste → where it opens. The whole link, or just its end. null = not an invite.
