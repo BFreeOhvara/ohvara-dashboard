@@ -35,3 +35,4 @@
 .is-phone .f39-nudge { margin-top: 12px; }
 .f39-ours { display: grid; gap: 12px; justify-items: start; }
 @media (prefers-reduced-motion: reduce) { .f39-row > svg { transition: none; } }
+.f39 .t23-fold { min-height: 44px; }
