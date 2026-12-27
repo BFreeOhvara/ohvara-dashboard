@@ -4,6 +4,10 @@
 .sc-i:hover, .sc-i[aria-expanded='true'] { color: var(--accent); background: var(--accent-subtle); }
 .sc-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sc-pop { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(320px, 80vw); padding: 12px 14px; border-radius: 12px; background: var(--ov-page); border: 1px solid var(--ov-line); box-shadow: 0 0 0 3px var(--ov-surface-tint); font-size: 13px; line-height: 1.5; color: var(--ov-hi); }
+/* P1275: inside a line of text the bubble hangs under the whole line, as wide as it at most, so it never runs past a pop-up's edge. */
+p:has(> .sc-desk) { position: relative; }
+p > .sc-desk { position: static; }
+p > .sc-desk .sc-pop { width: min(320px, 100%); }
 /* The monthly estimate beside a spend slider: "At $100/day: about $3,000 to your ads + $360 booking desk." */
 .sc-est { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--ov-surface-tint); border: 1px solid var(--ov-line); font-size: 14px; color: var(--ov-hi); font-weight: 500; }
 .sc-est .sc-desk { vertical-align: middle; }

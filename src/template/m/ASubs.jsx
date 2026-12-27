@@ -68,6 +68,7 @@ export function ASearch() {
           )
         })}
       </ul>
+      {!n && f !== 'all' && !ls.length && !cs.length && <p className="ma-empty">No {f} yet</p>}
       {n && !ls.length && !cs.length && <p className="ma-empty">No {serve ? 'leads or clients' : 'leads'} match “{q}”.</p>}
     </SubPage>
   )

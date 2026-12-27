@@ -29,6 +29,9 @@
 .t30-line > svg { flex: none; color: var(--ov-mute); }
 .t30-sheet .t30-when { margin: 8px 0 16px; }
 .t30-nums.is-full { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; padding: 0 2px; }
+/* P1275: "2 of 11 · 1 on a call" is wider than a third of a phone. It takes a second line instead of sliding the pop-up. */
+.t30-nums.is-full > div:not(.is-ap):not(.is-top) dd { white-space: normal; }
+.t30-nums.is-full > div:not(.is-ap):not(.is-top) dd small { display: inline-block; line-height: 18px; }
 .t30-nums.is-full > .is-ap, .t30-nums.is-full > .is-top { grid-column: 1 / -1; max-width: none; }
 .t30-nums.is-full > .is-ap dd { font-size: 30px; line-height: 38px; }
 .t30-nums.is-full > .is-top { padding-top: 14px; border-top: 1px solid var(--ov-line); }

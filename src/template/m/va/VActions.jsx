@@ -135,17 +135,18 @@ function PassSheet({ open, it, onClose }) {
   const { markCall } = useFulActions()
   const { saved, busy } = useSaved()
   const book = useVaBooking()
-  const taker = it?.iso ? freeVa({ iso: it.iso, team: book.team, calls: book.calls, load: book.load, skip: [book.me] }) : null
+  const auto = !!book.serverPicks // P1275: a real call: the server gives it to the next free VA, or says nobody is
+  const taker = it?.iso && !auto ? freeVa({ iso: it.iso, team: book.team, calls: book.calls, load: book.load, skip: [book.me] }) : null
   return (
     <BottomSheet open={open} onClose={onClose} label="Pass this call on">
       {it && <>
         <Head title="Pass this call on?" sub={it.name} />
-        <p className="va-passtext">{taker
+        <p className="va-passtext">{auto ? 'The next VA who’s free at that time takes it. Use this when you can’t make the time.' : taker
           ? `${taker.name} takes it: on shift and free at ${it.time}. Use this when you can't make the time.`
           : `Nobody else on shift is free at ${it.time}: each has a call within 30 minutes. Move it to another time instead.`}</p>
         <div className="ma-two">
           <button type="button" className="ma-btn is-soft is-tall ma-press" onClick={onClose}>Keep it</button>
-          <button type="button" className="ma-btn is-solid is-tall ma-press" disabled={!taker || busy} onClick={() => saved(() => markCall(idOf(it), 'passed', { passed_to: taker.id }), `Passed on to ${taker.name}`, onClose)}><Forward size={18} aria-hidden="true" />Pass it on</button>
+          <button type="button" className="ma-btn is-solid is-tall ma-press" disabled={(!taker && !auto) || busy} onClick={() => saved(() => markCall(idOf(it), 'passed', { passed_to: taker?.id }), auto ? 'Passed on' : `Passed on to ${taker.name}`, onClose)}><Forward size={18} aria-hidden="true" />Pass it on</button>
         </div>
       </>}
     </BottomSheet>

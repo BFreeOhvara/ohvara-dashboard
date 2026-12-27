@@ -180,7 +180,7 @@ export function useVaBookingReal() {
       ...queue.data.filter(l => l.cb_iso).map(l => ({ id: l.id, va_id: me?.id, iso: l.cb_iso })),
     ]
     const self = { id: me?.id, name: me?.full_name || 'You', me: true, tz, off: false }
-    return { team: () => [self], calls: busy, load: () => 0, viewerTz: tz, me: me?.id }
+    return { team: () => [self], calls: busy, load: () => 0, viewerTz: tz, me: me?.id, serverPicks: true } // P1275: Pass on: the server finds who's free (fulfillment_pass_on), this VA only sees themself
   }, [calls.data, queue.data, me?.id, me?.full_name, tz])
 }
 

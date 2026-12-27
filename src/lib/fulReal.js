@@ -200,6 +200,7 @@ export function scheduleOf({ calls = [], queue = [], tasks = [] }, tz = DEFAULT_
   const items = calls.map(k => ({
     ref: k.id, kind: 'call', day: k.day, time: k.time, iso: k.iso, tz: k.tz, when: k.when, status: k.status, name: k.name,
     label: `${k.old_carrier} to ${k.carrier}`, sub: `${k.agent}'s client`, done: k.status === 'cancelled' || k.status === 'passed',
+    agent: k.agent, row: k, // P1275: the phone's buttons (No answer, Cancelled, Move, Pass on) read these, like the sample's
   }))
   queue.filter(l => l.bucket === 'callback_due' && l.cb_iso).forEach(l => items.push({
     ref: l.id, kind: 'callback', day: keyOf(l.cb_iso, tz), time: clockOf(l.cb_iso, tz), iso: l.cb_iso, tz: l.cb_tz, when: blockTime(l.cb_iso, tz, l.cb_tz),
