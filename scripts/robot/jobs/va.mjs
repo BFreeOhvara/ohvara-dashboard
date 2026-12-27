@@ -58,6 +58,7 @@ const vasave = { area: 'va', does: 'finds the save call for a policy an agent ma
     })
     if (small(wide)) {   // on the phone: Start call, hang up, pick how it went
       await step(page, 'called from the phone and nobody picked up', async () => {
+        await page.route('**/rest/v1/recovery_config*', r => r.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: [{ voice_live: false }] }))   // no real phone line: the robot never rings anyone
         await go(page, `/fulfillment/calendar/${t.id}`); await page.getByRole('button', { name: 'Start call' }).last().click(); await page.getByRole('button', { name: 'End call' }).click(); await page.locator('[data-result="no_answer"]').click()
         await kept('the next try', task, x => x.outcome === 'no_answer' && x.status !== 'done' && x.due_at > t.due_at, page)
       })
@@ -79,6 +80,7 @@ const vatrain = { area: 'va', does: 'finishes the last lesson on a computer, the
   const ok = await use(ctx, 'vatrain', va, { wide: COMPUTER, allow: save, path: '/fulfillment/training' }, page => step(page, 'passed the last lesson on a computer', async () => {
     const name = (await read(ctx.db.from('profiles').select('full_name').eq('id', va.id).single(), 'VA')).full_name, before = lessons([last.id]); before.practised = { ...before.practised, [last.id]: new Date().toISOString() }
     await page.evaluate(([n, p]) => localStorage.setItem('ful-training:v1', JSON.stringify({ people: { [n]: p }, edits: {} })), [name, before]); await go(page, `/fulfillment/training/${last.id}`)
+    await page.getByRole('button', { name: 'Take the check' }).click()
     for (const [i, q] of last.check.entries()) await page.locator(`.tr-check input[name="q${i}"]`).nth(q.answer).check({ force: true })
     await page.getByRole('button', { name: 'Check my answers' }).click(); await kept('their lessons', mine, all, page)
   }))
