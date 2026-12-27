@@ -61,7 +61,7 @@ export const ASKED = FORMS.filter(x => x.who !== 'you').map(x => x.key) // what 
 export const nameOf = k => formOf(k)?.name || k
 // Eterna needs these from the agent alone. The bot refuses a form that asks for one.
 export const NEVER_FILLS = ['a Social Security number', 'a birth date', 'bank details', 'a photo of a license or an ID', 'a signature']
-export const okWords = (team, keys) => `Yes. ${team} can fill in and send these for me when each one is ready: ${keys.map(k => { const x = formOf(k); return `${x.name} (to ${x.to})` }).join(', ')}. A leader looks at them first. I can take this back any time before one is sent.`
+export const okWords = (team, keys) => `Yes. ${team} can fill in and send these for me when each one is ready: ${keys.map(k => { const x = formOf(k); return `${x.name} (to ${x.to})` }).join(', ')}. They only use what I filled in and what my leaders know. I can take this back any time before one is sent.`
 
 // ── What we know, and how we know it ───────────────────────────────────────────────────────────────────────────────
 const stateName = v => US_STATES.find(s => s.code === v || s.name === v)?.name || ''
@@ -83,7 +83,7 @@ export const PROOF = {
     if (cars.length && !open.length && !odd.length) return { v: 'Yes', saw: `Eterna: nothing left to sign on ${cars.length} ${cars.length === 1 ? 'carrier' : 'carriers'}` }
     return { v: null, saw: [open.length ? `Eterna is still waiting on ${list(open)}` : odd.length ? `Eterna has ${list(odd)} as rejected or discarded` : 'Nothing from Eterna yet', mine && 'They said they signed them all'].filter(Boolean).join('. ') }
   },
-  states(p, rules) { const s = statesOf(p, rules); return { v: null, saw: p.states ? `${s.have} of the ${s.now} you start with are on file` : 'No states on file yet' } },
+  states(p, rules) { const s = statesOf(p, rules); return { v: null, saw: p.states ? `${s.have} ${s.have === 1 ? 'state' : 'states'} on file. You start with ${s.now}` : 'No states on file yet' } },
   carriers(p, rules) { const n = carrierNeeds(p, withRules(rules)); return { v: null, saw: n.done.length ? `${list(n.done)} done${carriersMet(p, withRules(rules)) ? '' : ', not all three tiers yet'}` : 'No carrier is done yet' } },
   selfTermed(p) { const b = p.before; return { v: null, saw: p.done?.old_contracts ? 'They said they ended their old contracts' : p.past_carriers ? 'They still have old contracts to end' : b?.had === false ? 'They had no agency before this one' : b?.had ? `They came from ${b.agency || 'another agency'}` : 'They haven’t said if they had an agency before' } },
   orientation(p) { const at = p.dates?.orientation_at; return { v: null, saw: at ? `Signed up for ${dayDate(at)}` : 'Not signed up yet. That comes after this form' } },
@@ -162,6 +162,24 @@ export const formsOf = (p, rules, keys = FORMS.map(x => x.key)) => keys.map(k =>
 // Ready to copy, field by field, for the ones a leader does by hand.
 export const copyRows = (key, p) => (key === 'vtr' ? vtrRows(p) : key === 'eterna' ? eternaRows({ ...p.info, ...infoOf(p), npn: p.npn || p.info?.npn || '' }, { upline: p.forms?.up?.name || '', program: '' }).filter(r => r.value || r.from === 'leader') : []).map(r => ({ k: r.key, label: r.label, value: r.value }))
 export const valueWord = a => (Array.isArray(a.value) ? a.value.join(', ') : a.value === 'today' ? 'The day it’s sent' : a.value)
+
+// ── The agent's own page ───────────────────────────────────────────────────────────────────────────────────────────
+// me.forms = forms_mine(): { on, practice, oks, sent, going }. state: sent · done · going · yes · no · ask
+export function myForms(me) {
+  return ASKED.map(formOf).map(form => {
+    const m = me.forms || {}, o = m.oks?.[form.key], sent = m.sent?.[form.key]
+    const state = sent ? 'sent' : me.done?.[form.tk] ? 'done' : m.going?.includes(form.key) ? 'going' : o?.off ? 'no' : o?.v === form.v && me.agreed_at ? 'yes' : 'ask'
+    return { key: form.key, form, state, at: sent?.at || o?.at || null, again: state === 'ask' && !!o }
+  })
+}
+export const formsToAsk = me => (me.forms?.on ? myForms(me).filter(f => f.state === 'ask') : [])
+export const theirsToDo = me => FORMS.filter(f => f.who === 'you' && (!f.past || me.past_carriers) && !me.done?.[f.tk])
+// A step we do for them now, and what it still needs from them. null = it's theirs, as before.
+export function doneForThem(me, tk, rules) {
+  const form = me.forms?.on && FORMS.find(f => f.tk === tk && f.who === 'bot' && !f.ownWord)
+  if (!form || myForms(me).find(f => f.key === form.key).state !== 'yes') return null
+  return { form, needs: fillIn(form.key, { ...me, files: me.files || [], forms: { up: { name: '-', email: '-' } } }, rules).missing.filter(m => m.who === 'you').map(m => m.text) }
+}
 
 // What a leader should look at, one line each, most urgent first.
 export function needsLeader(people, rules) {

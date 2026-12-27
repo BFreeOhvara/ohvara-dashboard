@@ -43,9 +43,12 @@ const hits = []
 const hit = (file, node, why) => hits.push(`${file}:${node.loc.start.line}  ${why}`)
 const snip = s => JSON.stringify(s.replace(/\s+/g, ' ').trim().slice(0, 70))
 
+// P1239: Eterna's own questions and form name, word for word. The forms bot finds a field by its label, so these can't be reworded.
+const ETERNA_FORMS = new Set(['New Inbound Agent Submission', 'Does the agent have the required states needed for the inbound program?', 'Has the agent completed the Virtual Inbound Orientation in Eterna Academy?', 'Have you finished Eterna Academy (Inbound Orientation)?'])
+
 // Why a string value is not allowed, or null when it is a code token or a route.
 function badString(value) {
-  if (!WORD.test(value)) return null
+  if (!WORD.test(value) || ETERNA_FORMS.has(value)) return null
   if (ROUTE.test(value)) return null
   if (/Inbound/.test(value)) return 'capitalized Inbound in text'
   if (!CODE_TOKEN.test(value)) return 'inbound next to other words'

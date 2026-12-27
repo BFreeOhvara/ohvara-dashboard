@@ -19,6 +19,7 @@ import { PersonOwn } from './Own1245'
 import { Part } from './Part1234'
 import { EternaCalls } from './Eterna1237'
 import { PersonSaving } from './Saving1240'
+import { PersonForms } from './Forms1239'
 import { dayList } from './days1244.js'
 
 // P1244 — one person, one page. It was three drawers: the agent's (live status, Listen, numbers, leader and remove), the
@@ -33,7 +34,7 @@ const stateLink = (p, j) => { const x = STATE_LINK[j.key](stateCode(p)); return 
 
 // who = one of teamPeople()'s. d = the steps' data (rules, leaders, imports) or null. act = { change, same, waLink, waName,
 // remove, lead }, each saves and reads again. listen = the page's Listen, null where there are no live calls (Admin).
-export default function Person({ who, d, rules, asks, from, busy, api, run, act, listen, house = true, real, onClose }) {
+export default function Person({ who, d, rules, asks, reload, from, busy, api, run, act, listen, house = true, real, onClose }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date
   const [more, setMore] = useState(null)
   const [last, setLast] = useState(null)
@@ -89,6 +90,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
   const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} change={change} />)
+  const forms = part('forms', () => p?.forms && !p.out && !p.agent_now && api?.forms && <PersonForms key={`f${p.id}`} p={p} rules={rules} forms={d.forms} api={api} real={real} reload={reload} change={change} />)
   const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
@@ -110,7 +112,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, saving] : lic ? [saving, money, calls, needs, cars, path] : [course, needs, path, cars, money, calls, saving]}
+        {portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, saving] : lic ? [saving, money, calls, needs, cars, path] : [course, needs, path, cars, money, calls, saving]}
 
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
           <Select label={`Who’s handling ${p.name}`} value={p.handler || ''} disabled={busy}

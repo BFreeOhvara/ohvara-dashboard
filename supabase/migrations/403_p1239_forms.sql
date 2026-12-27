@@ -179,6 +179,7 @@ begin
   return forms_json(tid);
 exception when check_violation or not_null_violation then raise exception 'Pick an answer' using errcode = 'P0001';
 end; $$;
+create function public.forms_wake_team() returns uuid language sql stable security definer set search_path = public as $$ select x from team_tracker_scope() x where forms_on(x) $$;
 create function public.forms_pic(p_job uuid) returns text language plpgsql stable security definer set search_path = public as $$
 declare tid uuid := team_tracker_scope(); f text;
 begin
@@ -388,6 +389,6 @@ end $do$;
 do $$ declare f record; begin
   for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'forms\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    execute format('grant execute on function %s to %s', f.sig, case when f.proname in ('forms_do', 'forms_pic', 'forms_admin', 'forms_set', 'forms_key_new', 'forms_key_off', 'forms_auto', 'forms_hook_set') then 'authenticated, service_role' else 'service_role' end);
+    execute format('grant execute on function %s to %s', f.sig, case when f.proname in ('forms_do', 'forms_pic', 'forms_wake_team', 'forms_admin', 'forms_set', 'forms_key_new', 'forms_key_off', 'forms_auto', 'forms_hook_set') then 'authenticated, service_role' else 'service_role' end);
   end loop;
 end $$;

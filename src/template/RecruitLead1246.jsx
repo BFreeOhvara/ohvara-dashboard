@@ -89,7 +89,7 @@ function Left({ p, f, mine, missing, busy, change }) {
   return <div className="l46-card" data-missing={few ? missing.length : undefined} data-mine={mine.length}><b>{few ? `${many(missing.length, 'thing')} left before ${f} is an agent` : mine.length ? `${many(mine.length, 'thing')} for you to do` : 'Nothing else for you right now'}</b>
     {mine.length > 0 && <ul className="t23-needs l46-mine">{mine.map(i => <li key={i.key} data-need={i.tk}><span className="tp-grow"><b>{name(i)}</b>{i.hint && <small>{i.hint}</small>}{i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">Open the form<ExternalLink size={11} aria-hidden="true" /></a>}</span>
       <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tap(i)} aria-label={`${name(i)}: done`}><Check size={14} aria-hidden="true" />Done</button>
-      {i.key === 'vtr' && p.agreed_at && <div className="c34 l46-form"><CopyForm title="What it asks for" rows={vtrRows(p)} first={f} foot={`${f} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-vtr /></div>}</li>)}</ul>}
+      {i.key === 'vtr' && p.agreed_at && !p.forms && <div className="c34 l46-form"><CopyForm title="What it asks for" rows={vtrRows(p)} first={f} foot={`${f} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-vtr /></div>}</li>)}</ul>}
     {rest.length > 0 && <ul>{rest.map(m => <li key={m.key}><span>{name(m)}</span><small>{m.who === 'leader' ? 'You' : f}</small></li>)}</ul>}
     {last && <div className="l46-acts"><button type="button" className="r46-soft" disabled={busy} onClick={async () => { if (await change({ undo: last.tk }, 'Put back on the list')) setLast(null) }} data-undo-mine><RotateCcw size={15} aria-hidden="true" />Undo: {name(last)}</button></div>}
   </div>

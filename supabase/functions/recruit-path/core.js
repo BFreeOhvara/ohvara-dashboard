@@ -5,6 +5,7 @@
 // A signed-in recruit: file_new { kind, name, type } · file_done { id } · file { id } · delete { confirm: 'DELETE' } (their account, for good). Everything else they do is recruit_save, direct.
 // A Team Leader, with their sign-in: send { id, email?, replace? } · copy { id, email? } · nudge { id } · leader_file { id }
 //   lead_file_new { id, kind, name, type } · lead_file_done { id } → a file they add for someone, marked with their name
+//   form_pic { id } → a filled-in form's picture, for ten minutes · forms_wake → tells the forms bot there's one to send (P1239)
 //   agent_look { id } → what's missing, and the Dialer's price if the leader pays for it · agent { id, on, cents? } → makes them an agent, or a recruit again
 //   agent_mail { id } → emails a new agent their sign-in link again, until they've picked a password. A leader never sees that link.
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
@@ -145,6 +146,13 @@ export async function handle(d, b, ip) {
     }
     if (!TOKEN_RE.test(t)) return yes({ state: 'bad' })
     return yes(action === 'look' ? await d.admin('recruit_link_look', { p_raw: t }) : await enter(d, t))
+  }
+  if (action === 'form_pic' || action === 'forms_wake') { // P1239
+    const leader = await d.user()
+    if (!leader) return no('Sign in again', null, 401)
+    if (action === 'form_pic') return UUID_RE.test(b.id || '') ? yes({ url: await d.sign(await leader.rpc('forms_pic', { p_job: b.id })) }) : no('That picture isn’t here anymore')
+    const team = await leader.rpc('forms_wake_team', {}), h = team && await d.admin('forms_wake', { p_team: team })
+    return yes({ ok: true, woke: !!h && !!d.wake && await d.wake(h).catch(() => false) })
   }
   if (['send', 'copy', 'nudge', 'leader_file', 'agent_look', 'agent', 'agent_mail'].includes(action)) {
     const leader = await d.user()
