@@ -19,7 +19,7 @@ const STATES = ['Alabama', 'Arizona', 'California', 'Colorado', 'Florida', 'Geor
 out('upline.html', page('New Inbound Agent Submission', form('upline', 'Submit agent', 'Received', 'This is only practice, so nobody got it.', [
   text('New agent full name'), text('Agent email (the one they use in the Eterna portal)', 'email'), text('Upline name'), text('Upline email', 'email'), text('Date', 'date'), pick('Program', P4),
   pick('Does the agent have the required states needed for the inbound program?', YN), pick('Has the agent completed the Virtual Inbound Orientation in Eterna Academy?', YN), pick('Does the agent have the approved carriers for Tier 1-3?', YN),
-  pick('Has the agent self-termed all outside carriers?', [...YN, 'No outside carriers']), pick('Has the agent attended an Eterna orientation?', YN), pick('Has a mentor gone over the script and the Spark expectations with them?', YN),
+  pick('Has the agent self-termed all outside carriers?', [...YN, 'No outside carriers']), pick('Has the agent attended an Eterna orientation?', YN), pick('Has a mentor gone through the script and Spark expectations with the agent?', YN),
   pick('Does the agent have access to the Portal and Discord?', YN), pick('Have you added this agent to your CRM?', YN), notes('Additional notes or requests (optional)'), file('Proof of outside carrier terminations, if you have it (optional)', false)].join('\n'))))
 
 out('orientation.html', page('Sign offs and orientation', `<div role="tablist">${['Spark Agent Sign Off', 'New Leader Orientation', 'New Agent Orientation'].map((t, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-tab="${['sao', 'nlo', 'nao'][i]}">${t}</button>`).join('')}</div>

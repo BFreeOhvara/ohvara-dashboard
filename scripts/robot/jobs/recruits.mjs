@@ -3,6 +3,7 @@ import { CHAPTERS, PATH, RECORDINGS } from '../../../src/lib/path1234.js'
 import { dayDate } from '../../../src/lib/tracker1223.js'
 import { sweep } from '../../../supabase/functions/recruit-path/core.js'
 import { tick } from '../../../supabase/functions/team-ai/core.js'
+import { formsBot } from '../formsbot.mjs'
 import { readMail, waitForMail } from '../inbox.mjs'
 import { Size, boss, dayOf, go, gone, inDays, kept, must, no, phone, pick, read, scrub, settle, shows, small, step, text, until, use, words } from './kit.mjs'
 
@@ -357,4 +358,50 @@ const leaderfile = { area: 'recruits', does: 'as a leader, adds a file for a rec
   })
 } }
 
-export const jobs = { send, marcus, emailtap, dayone, laststeps, makeagent, leaderfile }
+// P1239: forms fill themselves. The recruit says yes once, the leader answers what only they know and looks at the picture, and a stand-in bot
+// fills in the practice pages in between. Nothing goes to Eterna: a test team only ever gets the practice pages.
+const forms = { area: 'recruits', does: 'the recruit says yes to their forms, the bot fills them in on practice pages, the leader checks and sends them, and the recruit sees Sent for you', async run(ctx, wide) {
+  const lead = await boss(ctx), who = await ctx.fresh('recruit', { as: as('signer', wide) }), end = dayOf(new Date()), OPEN = ['upline', 'orientation', 'sign_off', 'cleared'], file = `${who.person}/${crypto.randomUUID()}.pdf`
+  await setPerson(ctx, who, { handler: lead.id, step: 'signoff', npn: `2003${String(Date.now()).slice(-6)}`, states: ['OK', 'TX', 'AZ', 'CO', 'FL', 'GA', 'MD', 'MI', 'NC', 'OH', 'PA'], carriers: [{ name: 'Americo', status: 'Completed' }], training: ['a', 'b', 'c', 'd', 'e', 'f'], done: { ...doneOf(PATH.filter(i => !OPEN.includes(i.key)), lead), ...doneOf(RECORDINGS.map(([k]) => ({ key: `rec_${k}` })), lead) }, dates: { exam_result: 'passed', course_start: dayOf(inDays(-30)) } })
+  await setPortal(ctx, who, { sent_at: ago(30), opened_at: ago(30), hello_at: ago(30), agreed_at: ago(20), info: { first: 'Robot', last: first(who), email: who.email, phone: phone().slice(2), state: 'Oklahoma' }, course: { at: now(), final: 'passed', list: Array.from({ length: CHAPTERS }, (_, i) => ({ n: i + 1, end })) } })
+  const up = await ctx.db.storage.from('recruit-files').upload(file, PDF.buffer, { contentType: 'application/pdf' }); if (up.error) throw new Error(`certificate: ${up.error.message}`)
+  await read(ctx.db.from('team_path_files').insert({ person_id: who.person, kind: 'Academy certificate', name: PDF.name, path: file, ready: true }), 'certificate')
+  let bot
+  const jobNow = f => read(ctx.db.from('form_jobs').select('status, practice, how, pic').eq('person_id', who.person).eq('form', f).maybeSingle(), 'their form'), LEAD = [{ rpc: ['forms_do'], fn: ['recruit-path:form_pic', 'recruit-path:forms_wake'] }]
+  const round = (page, did, want) => step(page, did, async () => { bot ??= await formsBot(ctx, page.context().browser()); const got = await bot.round(); must(got.includes(want), `the bot did "${got.join(', ') || 'nothing'}" and not "${want}"`) })
+  await ctx.sql(`insert into form_teams (team_id, is_on) values ('${ctx.team}', true) on conflict (team_id) do update set is_on = true`)
+  const said = await use(ctx, 'forms', who, { wide, allow: [{ rpc: ['recruit_save'] }], path: '/recruit' }, async page => {
+    await step(page, 'said yes to having their forms sent', async () => {
+      await shows(page, '[data-forms-nudge]', 'Today doesn\'t ask about their forms'); await page.locator('[data-forms-nudge]').click()
+      await shows(page, '[data-forms-yes]', 'there is no button to say yes'); must(/Who gets it: Eterna/.test(await text(page)), 'it doesn\'t say who gets each form')
+      await page.locator('[data-forms-yes]').click(); await shows(page, '[data-take-back="upline"]', 'it never said they said yes')
+      await kept('their yes to each form', () => read(ctx.db.from('form_oks').select('form, off_at').eq('person_id', who.person), 'yes'), l => ['upline', 'orientation'].every(f => l.some(x => x.form === f && !x.off_at)))
+    })
+    await step(page, 'took one back and said yes again', async () => {
+      const off = on => kept('that they took it back', () => read(ctx.db.from('form_oks').select('off_at').eq('person_id', who.person).eq('form', 'orientation').single(), 'yes'), x => !!x.off_at === on)
+      await page.locator('[data-take-back="orientation"]').click(); await off(true); await page.locator('[data-yes-after-all="orientation"]').click(); await off(false)
+    })
+  })
+  const sent = said && await use(ctx, 'forms', lead, { wide, allow: LEAD, path: LIST }, async page => {
+    const row = (f, s) => `[data-form="${f}"][data-state="${s}"]`, open = async (f, s) => { await openPerson(page, who); await shows(page, row(f, s), `the ${f} form isn't at "${s}"`); if (!await page.locator(`${row(f, s)} [aria-expanded="true"]`).count()) await page.locator(`${row(f, s)} .f39-row`).click() }
+    const check = async (f, name) => {
+      await go(page, LIST); await open(f, 'check'); await shows(page, '[data-form-picture]', 'the picture of the form never came', 40e3); await page.locator('[data-send-form]').click()
+      await kept('that they said send', () => jobNow(f), j => j.status === 'send'); await round(page, `the bot sent the ${name}`, `send ${name}`)
+      await kept('the form as sent', () => jobNow(f), j => j.status === 'sent' && j.how === 'bot' && j.practice); await kept('the step as done', () => personNow(ctx, who), p => !!p.done[f])
+      await kept('the picture of the page that says so', () => read(ctx.db.from('team_path_files').select('kind').eq('person_id', who.person).eq('kind', 'Form confirmation'), 'file'), l => l.length >= 1)
+    }
+    await step(page, 'answered the questions on Eterna\'s form about a recruit', async () => {
+      await open('upline', 'wait'); const qs = page.locator('[data-ask]'), n = await qs.count(); must(n === 9, `it asks ${n} questions and not 9`)
+      for (let i = 0; i < n; i++) await qs.nth(i).locator('[role=radio]').first().click()
+      await page.locator('[data-save-answers]').click(); await shows(page, row('upline', 'ready'), 'it never said the form is ready')
+    })
+    await round(page, 'the bot filled in their form', 'fill New Inbound Agent Submission'); await step(page, 'looked over a filled-in form and sent it', () => check('upline', 'New Inbound Agent Submission'))
+    await round(page, 'the bot filled in orientation', 'fill New Agent Orientation'); await step(page, 'looked over orientation and sent it', () => check('orientation', 'New Agent Orientation'))
+    await round(page, 'the bot looked for more', undefined).catch(e => { if (!/nothing/.test(e.saw || '')) throw e })   // nothing left: never sent twice
+  })
+  if (sent) await use(ctx, 'forms', who, { wide, path: '/recruit' }, page => step(page, 'looked for "Sent for you"', async () => {
+    await go(page, '/recruit/info/forms'); await words(page, /Sent for you/, 'nothing says their forms were sent'); must(await page.locator('[data-my-form][data-state="sent"]').count() === 2, 'it doesn\'t show both forms as sent')
+  }))
+} }
+
+export const jobs = { send, marcus, emailtap, dayone, laststeps, makeagent, leaderfile, forms }

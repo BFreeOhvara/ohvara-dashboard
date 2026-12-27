@@ -36,7 +36,7 @@ export const FORMS = [
       f('carriers', 'Does the agent have the approved carriers for Tier 1-3?', 'pick', 'A leader', { options: YN, line: true }),
       f('selfTermed', 'Has the agent self-termed all outside carriers?', 'pick', 'A leader', { options: ['Yes', 'No', 'No outside carriers'], line: true }),
       f('orientation', 'Has the agent attended an Eterna orientation?', 'pick', 'A leader', { options: YN, line: true }),
-      f('mentor', 'Has a mentor gone over the script and the Spark expectations with them?', 'pick', 'A leader', { options: YN, line: true, fact: false }),
+      f('mentor', 'Has a mentor gone through the script and Spark expectations with the agent?', 'pick', 'A leader', { options: YN, line: true, fact: false }),
       f('portal', 'Does the agent have access to the Portal and Discord?', 'pick', 'A leader', { options: YN, line: true }),
       f('crm', 'Have you added this agent to your CRM?', 'pick', 'A leader', { options: YN, line: true, fact: false }),
     ] },
