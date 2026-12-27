@@ -1,4 +1,4 @@
--- Undo for 403 (P1239). The forms go away: who said yes, a leader's answers, what was sent and when. Confirmation pictures stay in people's files as "Other",
+-- Undo for 405 (P1239). The forms go away: who said yes, a leader's answers, what was sent and when. Confirmation pictures stay in people's files as "Other",
 -- and every tick on the Tracker stays. Turning it off for a team (form_teams.is_on) keeps everything and is the first thing to try.
 begin;
 do $do$
@@ -6,7 +6,7 @@ declare d text; i int; nl text;
   c constant text[] := array[
     'public.recruit_change(uuid, jsonb, text, text)', 'and (c ? ''agree'' or', 'and (c ? ''agree'' or c ? ''forms'' or',
     'public.recruit_change(uuid, jsonb, text, text)', '  -- the rest is My Path''s own engine, one thing at a time', E'  if c ? ''forms'' then perform forms_say(p.id, c -> ''forms'', c ->> ''words''); end if;   -- P1239\n\n  -- the rest is My Path''s own engine, one thing at a time',
-    'public.recruit_view(uuid, boolean)', '''hello'', w.hello_at is null, ''pace'', w.pace,', '''hello'', w.hello_at is null, ''pace'', w.pace, ''forms'', forms_mine(p.id),',
+    'public.recruit_view(uuid, boolean)', '''pace'', w.pace,', '''pace'', w.pace, ''forms'', forms_mine(p.id),',
     'public.team_tracker()', 'case when s.paths_on then jsonb_build_object(''paths'', team_paths_json(tid)) else ''{}''::jsonb end;', 'case when s.paths_on then jsonb_build_object(''paths'', team_paths_json(tid)) else ''{}''::jsonb end || case when forms_on(tid) then jsonb_build_object(''forms'', forms_json(tid)) else ''{}''::jsonb end;',
     'public.team_people_merge(uuid, uuid, boolean)', 'update team_path_files set person_id = k.id where person_id = d.id;', 'update team_path_files set person_id = k.id where person_id = d.id; perform forms_move(d.id, k.id);',
     'public.account_part(uuid, profiles)', 'update team_path_files set person_id = y where person_id = p.id;', 'update team_path_files set person_id = y where person_id = p.id; perform forms_move(p.id, y);',
