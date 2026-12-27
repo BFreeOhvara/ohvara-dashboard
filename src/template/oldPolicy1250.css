@@ -1,4 +1,7 @@
 /* P1250: the old policy card. Tokens only. */
+.o50-fail { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ov-mid); }
+.o50-fail button { min-height: 32px; padding: 0 4px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ov-hi); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.o50-fail button:focus-visible { outline: 2px solid var(--cs); outline-offset: 2px; }
 .o50 { display: flex; flex-direction: column; gap: 11px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--ov-line); background: var(--ov-warn-tint); color: var(--ov-hi); text-align: left; }
 .o50.is-ok { background: var(--ov-up-tint); } .o50.is-bad { background: color-mix(in srgb, var(--sh-coral) 13%, transparent); } .o50.is-quiet { background: none; gap: 4px; }
 .o50 p { margin: 0; }

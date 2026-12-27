@@ -1,7 +1,6 @@
-import { BOOK_DAYS } from './carriers.js'
 import { phoneComplete, toE164, formatPhone } from './phoneMask.js'
 import { findCarrier, logUnknownCarrier } from '../lib/carriers/catalog.js'
-import { zoneAbbr } from '../lib/callSlots.js'
+import { zoneAbbr, dayWords } from '../lib/callSlots.js'
 import { US_STATES } from '../lib/usStates.js'
 
 const stateName = code => US_STATES.find(s => s.code === code)?.name || code || ''
@@ -59,8 +58,7 @@ export function missingFields(f, { policy = false, licensed = null } = {}) {
 
 export function bookingText(b) {
   if (!b?.iso) return 'No time picked'
-  const d = BOOK_DAYS.find(x => x[1] === b.day)
-  return `${d?.[0] || ''}, Nov ${b.day}, ${b.time} ${zoneAbbr(b.tz, b.iso)} (their time)`
+  return `${dayWords(b.iso, b.tz)}, ${b.time} ${zoneAbbr(b.tz, b.iso)} (their time)`
 }
 export const reachText = f => (f.reach === 'book' ? bookingText(f.booking) : `${f.best}, booked at the next open time`)
 export const livesIn = f => [f.city.trim(), f.state ? stateName(f.state) : ''].filter(Boolean).join(', ')

@@ -86,11 +86,15 @@ function Card({ x, today, busy, act, named = false }) {
   )
 }
 
+// P1274: it couldn't load and there's nothing kept to show: say so. A "don't cancel yet" must never go missing quietly.
+const Failed = ({ reload }) => <p className="o50-fail" role="alert" data-old-fail><span>Your old policies didn’t load.</span> <button type="button" onClick={reload}>Try again</button></p>
+
 function Cards({ pick, fresh, className = '' }) {
   const d = useOldPolicies(), [busy, act] = useAct(d), { reload } = d
   const seen = useRef(fresh)
   useEffect(() => { if (seen.current !== fresh) { seen.current = fresh; reload() } }, [fresh, reload])
   const list = pick(d.data?.items)
+  if (d.error && !d.data) return <Failed reload={reload} />
   if (!list.length) return null
   return <div className={`o50-set ${className}`.trim()} data-old-set={list.length}>{list.map(x => <Card key={x.id} x={x} today={d.data.today} busy={busy} act={act} />)}</div>
 }
@@ -107,6 +111,7 @@ export function MyOld() {
   const wants = new URLSearchParams(loc.search).get('old') === '1'
   useEffect(() => { if (has && wants) box.current?.scrollIntoView({ block: 'start' }) }, [has, wants, loc.key])
   const { now, waiting, ours } = split(d.data?.items), total = now.length + waiting.length + ours.length
+  if (d.error && !d.data) return <Failed reload={d.reload} />
   if (!total) return null
   const row = x => <li key={x.id}><Card x={x} today={d.data.today} busy={busy} act={act} named /></li>
   const folded = (k, label, list) => list.length > 0 && <div className="o50-fold" data-old-fold={k}>

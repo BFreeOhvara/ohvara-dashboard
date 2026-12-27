@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Clock3, Sparkles } from 'lucide-react'
 import './calls.css'
 import { WINDOWS } from './callTimeModel'
@@ -7,6 +7,8 @@ import { SlotPick } from './SlotPick'
 import { useClientZone } from './useClientZone'
 import { BOOK_DAYS, isoOf, sampleSlots, hoursLine } from './carriers'
 import { useVaBooking, NOW_ISO } from './ful/data'
+import { useDataSource } from './data'
+import { teamDays } from './bookReal1274.js'
 import { vaSlots } from '../lib/callSlots'
 
 // P847 — when fulfillment calls, picked while the agent is still on the phone with the client. Both optional:
@@ -26,7 +28,29 @@ const MODES = [
 // P868 — the exact-time picker on its own (CallTime's "Book a time with them", and Submit a policy's "Book a call").
 // value = { day, time, iso, tz, vaId }. kind 'cancellation' books inside the old carrier's open hours; anything else
 // inside the team's hours (8 AM to 6 PM). A VA on shift must be free under the 30-minute rule (no double-booking).
-export function BookTime({ kind = 'cancellation', value, onChange, state, city = '', oldCarrier, viewerTz }) {
+// P1274: on a real account the days are the coming weekdays and the times our team's hours; nobody's name is promised.
+export function BookTime(props) {
+  return useDataSource() === 'real' ? <BookTimeReal {...props} /> : <BookTimeSample {...props} />
+}
+function BookTimeReal({ kind = 'cancellation', value: v, onChange, state, city = '', oldCarrier, viewerTz }) {
+  const carrier = kind === 'cancellation' ? oldCarrier : null
+  const zone = useClientZone(state, city)
+  const [nowMs, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t) }, [])
+  const { days, first, slotsOf } = useMemo(() => teamDays({ nowMs, tz: zone.tz, carrier }), [nowMs, zone.tz, carrier])
+  const day = days.some(d => d[1] === v.day) ? v.day : first
+  const slots = slotsOf(day)
+  const pick = slots.find(s => s.clock === v.time && s.open)
+  const stale = !!v.time && (!pick || pick.iso !== v.iso)
+  useEffect(() => { if (stale) onChange({ ...v, time: '', iso: null, vaId: null, tz: zone.tz }) })
+  return (
+    <SlotPick days={days} day={day} onDay={d => onChange({ ...v, day: d, time: '', iso: null, vaId: null })} slots={slots} value={v.time}
+      onPick={t => onChange({ ...v, day, time: t, iso: slots.find(x => x.clock === t)?.iso || null, tz: zone.tz, vaId: null })}
+      zone={zone} place={city ? `${city}, ${state}` : state || ''} viewerTz={viewerTz} none="No open times that day"
+      hint={kind === 'cancellation' ? hoursLine(carrier) : 'Inside our team’s hours, 8:00 AM to 6:00 PM Central.'} />
+  )
+}
+function BookTimeSample({ kind = 'cancellation', value, onChange, state, city = '', oldCarrier, viewerTz }) {
   const v = value
   const carrier = kind === 'cancellation' ? oldCarrier : null
   const zone = useClientZone(state, city)

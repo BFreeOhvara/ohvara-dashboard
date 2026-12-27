@@ -13,6 +13,7 @@ import { useApp, SubPage, Ini, rise } from './AppKit'
 import { CheckCard } from './MClients'
 import { MySaving } from '../Saving1240'
 import { MyOld } from '../OldPolicy1250'
+import { hasDraftDay, NO_DRAFT_DAY } from '../agentView'
 import { CLIENT_GROUPS, CLIENT_TONE, groupClients, clientNow } from './appModel'
 
 // P974 — Clients, built out (the same data hooks and status rules as the portal's Clients page). On top: three
@@ -44,7 +45,7 @@ function ClientRow({ c, st, today, settings, i }) {
     <li className={`ma-lead is-${CLIENT_TONE[st] || 'sage'} is-client`} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }}>
       <button type="button" className="ma-lead-open" onClick={() => app.open(paths.client(c.id))}>
         <Ini name={fullName(c)} size={44} />
-        <span className="ma-grow"><b>{fullName(c)}</b><small className="is-when">{where}</small><small className="ma-clip2">{clientNow(c, st, stages, next)}</small></span>
+        <span className="ma-grow"><b>{fullName(c)}</b><small className="is-when">{where}</small><small className="ma-clip2">{hasDraftDay(c) ? '' : `${NO_DRAFT_DAY} · `}{clientNow(c, st, stages, next)}</small></span>
       </button>
       <ChevronRight size={18} className="ma-chev" aria-hidden="true" />
     </li>

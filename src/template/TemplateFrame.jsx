@@ -14,7 +14,7 @@ import './help1002.css'
 import { useTheme } from '../hooks/useTheme'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
 import {
-  useSampleClients, useSampleLeads, useSampleThreads, useSampleBilling, useSampleAppointments, useSampleSettings, useSampleActions, useSampleNeeds, useDataStatus, useDataSource,
+  useSampleClients, useSampleLeads, useSampleThreads, useSampleBilling, useSampleAppointments, useSampleSettings, useSampleActions, useSampleBlocks, useSampleNeeds, useDataStatus, useDataSource,
 } from './data'
 import { DeskBell } from '../components/notifications/DeskBell'
 import { useBell, useNotifPrefs } from '../hooks/useBell'
@@ -48,6 +48,9 @@ import { Select } from './Select'
 import { CallTime } from './CallTime'
 import { EMPTY_CALL_TIME, callTimeReady, callTimeText } from './callTimeModel'
 import { BOOK_DAYS, isoOf } from './carriers'
+import { agentDays } from './bookReal1274.js'
+import { NoHours } from './NoHours'
+import { liveHoursText } from '../lib/leadSplit'
 import { CarrierSelect } from './CarrierSelect'
 import { agentBooksCall } from './ful/data'
 import { SlotPick } from './SlotPick'
@@ -61,7 +64,7 @@ import { useLiveSwitch } from './liveSwitch'
 import { LiveSwitchMenu } from './LiveToggle'
 import { ReactivateDrawer } from './Reactivate'
 import { AddClients } from './AddClients891'
-import { agentSlots, clocksBetween, timeLines } from '../lib/callSlots'
+import { agentSlots, clocksBetween, dayWords, noHours, timeLines } from '../lib/callSlots'
 import { LiveClock } from './Clock'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
 import { isSearchKey } from '../lib/searchKey'
@@ -148,27 +151,36 @@ export function BookCall({ open, onClose }) {
   // A name typed in (not on the list) has no city or state yet: the booker picks the zone.
   // P1247: a new agent has no clients and no Follow up leads, so `who` can be nobody: read it with who?. here.
   const who = list.find(p => p.ref === ref) || (forFul && ref ? { ref, kind: 'client', who: ref, state: '', city: '' } : list[0])
+  const { dates: offDays } = useSampleBlocks()
   const myTz = settings.timeZone || AGENT_TZ
   const zone = useClientZone(who?.state, who?.city)
   const place = who?.city ? `${who.city}, ${who.state}` : who?.state || ''
-  const slots = agentSlots({ date: isoOf(date), clocks: APPT_CLOCKS, clientTz: zone.tz, appts: events, hours: { tz: myTz, ...AGENT_HOURS } })
+  // P1274: a real account books on its own coming days and hours (bookReal1274.js); a sample keeps its sample week.
+  const [nowMs, setNow] = useState(() => Date.now())
+  useEffect(() => { if (!open || !real) return undefined; const tick = () => setNow(Date.now()), a = setTimeout(tick, 0), t = setInterval(tick, 30000); return () => { clearTimeout(a); clearInterval(t) } }, [open, real])
+  const week = settings.week || null
+  const own = useMemo(() => (real && open ? agentDays({ nowMs, clocks: APPT_CLOCKS, tz: zone.tz, agentTz: myTz, week, blocked: offDays || [],
+    appts: events.filter(e => !(e.ref === who?.ref && /follow/i.test(e.label || ''))) }) : null), [real, open, nowMs, zone.tz, myTz, week, offDays, events, who?.ref])
+  const days = own ? own.days : DAYS
+  const day = own ? (own.days.some(d => d[1] === date) ? date : own.first) : date
+  const slots = own ? own.slotsOf(day) : agentSlots({ date: isoOf(date), clocks: APPT_CLOCKS, clientTz: zone.tz, appts: events, hours: { tz: myTz, ...AGENT_HOURS } })
+  const unset = real && !status.loading && !status.error && noHours(week)
   const pick = slots.find(s => s.clock === time && s.open)
   const keep = useKeep(open)
   if (!keep) return null
   const ready = !!who && (forFul ? callTimeReady(ct) && (kind !== 'cancellation' || oldCarrier.trim()) : !!pick)
   const save = async () => {
     if (!forFul) {
-      const day = DAYS.find(d => d[1] === date)[0]
+      const when = real ? dayWords(pick.iso, zone.tz) : DAYS.find(d => d[1] === date)[0]
       const clientText = timeLines(pick.iso, zone.tz, null, place).client
       // P1118: on real data the server books it (agent_book_lead / agent_book_client_call) and checks your hours; a
       // refusal shows its reason and the drawer stays open.
       const ok = await bookCall({ ...who, iso: pick.iso, tz: zone.tz, clientText })
       if (real && !ok) return
-      note(`${who.label} with ${who.who} booked for ${day} at ${time}, the client's time`)
+      note(`${who.label} with ${who.who} booked for ${when} at ${time}, ${real ? 'their' : 'the client\'s'} time`)
     } else if (real) {
       // P1118: real = a service request to our team (agent_submit_service_request) with the time asked for.
-      const day = BOOK_DAYS.find(d => d[1] === ct.day)?.[0]
-      const ok = await bookFulfillmentCall({ who: who.who, kind, what, oldCarrier, mode: ct.mode, day, date: ct.day, time: ct.time, window: ct.window })
+      const ok = await bookFulfillmentCall({ ref: who.ref, who: who.who, kind, what, oldCarrier, mode: ct.mode, time: ct.time, window: ct.window, asked: ct.mode === 'none' ? null : callTimeText(ct) })
       if (!ok) return
       const label = kind === 'cancellation' ? 'Cancellation call' : 'Service call'
       note(`${label} with ${who.who} sent to our team. ${ct.mode === 'exact' ? `Asked for ${callTimeText(ct)}` : ct.mode === 'window' ? `Best time: ${ct.window.toLowerCase()}` : 'They set the time'}`)
@@ -194,8 +206,9 @@ export function BookCall({ open, onClose }) {
       {(forFul || who) && <Field label="Who"><Select label="Who" value={who?.ref} onChange={setRef} search={forFul || undefined} allowCustom={forFul}
         placeholder={list.length ? undefined : 'Type their name'} options={list.map(p => ({ value: p.ref, label: p.who, sub: p.kind === 'lead' ? 'Lead' : 'Client' }))} /></Field>}
       {!forFul && who && (
-        <SlotPick days={DAYS} day={date} onDay={setDate} slots={slots} value={time} onPick={setTime} zone={zone} place={place} viewerTz={myTz}
-          hint="Inside your hours, 9:00 AM to 6:00 PM. Greyed-out times are within 30 minutes of another appointment." />
+        <SlotPick days={days} day={day} onDay={setDate} slots={slots} value={time} onPick={setTime} zone={zone} place={place} viewerTz={myTz}
+          none={days.length ? 'No open times that day' : 'No open times in the next four weeks'} note={unset ? <NoHours onGo={onClose} /> : null}
+          hint={real ? `${unset ? '' : `Inside your hours: ${liveHoursText(week)}. `}Greyed-out times are within 30 minutes of another call.` : 'Inside your hours, 9:00 AM to 6:00 PM. Greyed-out times are within 30 minutes of another appointment.'} />
       )}
       {kind === 'cancellation' && <Field label="Carrier they're leaving" hint="Its open hours set the times. Pick one or type it."><CarrierSelect label="Carrier they're leaving" value={oldCarrier} onChange={setOldCarrier} by="agent" /></Field>}
       {kind === 'service' && <Field label="What it's about"><Select label="What it's about" value={what} onChange={setWhat} options={SERVICE_WHAT} /></Field>}
