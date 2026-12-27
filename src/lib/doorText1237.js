@@ -2,7 +2,7 @@
 export const DOOR_URL = `${import.meta.env?.VITE_SUPABASE_URL || 'https://jjextitmbptoaolacocs.supabase.co'}/functions/v1/eterna-door`
 // P1240: only for a team with policies on. The one page where a client's name is sent; the door keeps a first name and one letter.
 const POLICIES = `
-4. POLICIES: portal.goeterna.com/policies, All Downlines, every page. Send every policy, whatever its status.
+4. POLICIES: portal.goeterna.com/policies, All Downlines, All time (it opens on this month only), every page. Send every policy, whatever its status.
 {"type":"policies","run":"2026-12-28-0800","total":43,"rows":[{"STATUS":"UW IN PROCESS","POLICY #":"AM1234567","CLIENT NAME":"Jane D","AGENT":"Sam Sample","CARRIER":"Americo","ST":"TX","AP":"$1,200.00","REPORTED":"12/20/2026"}]}
 Send only those columns, plus "Status Date" and "Draft Date" if the page shows them. Shorten the client to their first name and the first letter of their last name. Never send PRODUCT, FACE, a birth date, an address, a phone number or anything about health.
 Keep each status word exactly as Eterna writes it, above all for a missed payment or a lapse.
