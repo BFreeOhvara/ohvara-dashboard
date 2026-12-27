@@ -125,4 +125,4 @@ const RUN = {
   }),
 }
 try { if (!RUN[cmd]) throw new Error(`No such command: ${cmd}. The list is at the top of scripts/copy/index.mjs`); await RUN[cmd]() } catch (e) { console.error(`\n${e.message}`); if (e.asleep) await awake(); else if (/statement timeout|canceling statement|no answer after/i.test(e.message)) console.error('The copy is busy: someone else is testing on it. Nothing was left behind. Try again in a few minutes.'); process.exitCode = 1 }
-process.exit()
+await new Promise(r => setTimeout(r, 200)); process.exit()   // a moment, or Windows trips over a web call that is still closing
