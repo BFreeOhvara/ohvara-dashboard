@@ -8,6 +8,7 @@ import { CountUp, RollTitle, useExit, wig } from './motion'
 import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
 import { planDay, planRules, streakOf } from '../lib/plan1246.js'
 import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
+import { FormsNudge } from './RecruitForms1239'
 import { TABS, groupDone, groupWord, groupsOf, useRecruit } from './recruitCtx1246.js'
 
 // P1246 — the recruit portal on a computer: the real portal's header, background and tiles, four tabs, no rail.
@@ -60,7 +61,7 @@ function Today() {
   const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me)
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
   return <div className="r46-today"><Now />
-    <div className="r46-side"><Tile i={1}><LeaderCard /></Tile>
+    <div className="r46-side"><FormsNudge /><Tile i={1}><LeaderCard /></Tile>
       {studying ? <Tile title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`} i={2}><Days /></Tile> : <Tile title="Done so far" i={2}><Lately /></Tile>}</div>
     <Tile title="Your seven steps" sub={t.view.step ? `You’re on step ${t.view.step.n}. Tap any step to look.` : 'All done'} i={3} className="r46-wide"><Line onPick={k => c.go('steps', k)} /></Tile></div>
 }

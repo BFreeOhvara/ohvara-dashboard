@@ -1,5 +1,6 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
 import { doorOn, sampleDoorFor, SAMPLE_DOOR } from './doorSample1237.js'
+import { SAMPLE_FORMS_ADMIN, formsOn, sampleForms, sampleFormsApi } from './formsSample1239.js'
 import { SAMPLE_BOOK } from './handbookSample1229.js'
 import { RECRUITS46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
@@ -67,13 +68,13 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
+      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
         sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
         imported_at: x.carriers ? back(3) : null, portal: !x.agent_id, ...(doorOn() ? sampleDoorFor(id, step, x) : null),
-      })).concat(marcus || []),
+      })).map(sampleForms).concat(marcus || []),
     }
   }
   return store
@@ -84,6 +85,7 @@ const meName = () => LEADERS[0].name
 export const SAMPLE_TRACKER = {
   // P1237: ?eterna=on shows the Agents page with Eterna updating it
   door: SAMPLE_DOOR,
+  ...(formsOn ? { forms: sampleFormsApi(id => get().people.find(p => p.id === id), (id, p) => putPerson(id, p)), formsAdmin: SAMPLE_FORMS_ADMIN } : null), // P1239: ?forms=1
   book: SAMPLE_BOOK,
   async doorAsk(id) { await wait(); const x = get().door; if (x) put({ door: { ...x, asks: x.asks.filter(a => a.id !== id) } }) },
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file

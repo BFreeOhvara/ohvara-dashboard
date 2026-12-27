@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Practice: Sign offs and orientation</title>
+<link rel="stylesheet" href="./practice.css"></head><body><main><p class="practice"><b>Practice page.</b> Nothing here is sent to anyone. Made-up people only.</p><h1>Sign offs and orientation</h1><div role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="sao">Spark Agent Sign Off</button><button type="button" role="tab" aria-selected="false" data-tab="nlo">New Leader Orientation</button><button type="button" role="tab" aria-selected="false" data-tab="nao">New Agent Orientation</button></div>
+<form id="sao" data-done="You are registered" data-more="Practice."><label for="sao-first-name">First name</label><input id="sao-first-name" type="text" required autocomplete="off">
+<label for="sao-last-name">Last name</label><input id="sao-last-name" type="text" required autocomplete="off">
+<label for="sao-email">Email</label><input id="sao-email" type="email" required autocomplete="off">
+<label for="sao-upline-name">Upline name</label><input id="sao-upline-name" type="text" required autocomplete="off">
+<label for="sao-1-full-script-run-through">1. Full script run-through</label><input id="sao-1-full-script-run-through" type="file" accept="image/*,application/pdf" required><p class="err" role="alert" hidden></p><button type="submit">Register for the sign off</button></form>
+<form id="nlo" data-done="You are registered" data-more="Practice." hidden><label for="nlo-first-name">First name</label><input id="nlo-first-name" type="text" required autocomplete="off">
+<label for="nlo-last-name">Last name</label><input id="nlo-last-name" type="text" required autocomplete="off">
+<label for="nlo-email">Email</label><input id="nlo-email" type="email" required autocomplete="off">
+<label for="nlo-upline-name">Upline name</label><input id="nlo-upline-name" type="text" required autocomplete="off">
+<label for="nlo-program">Program</label><select id="nlo-program" required><option value="">Select</option><option>Spark</option><option>Limitless</option><option>Other</option></select><p class="err" role="alert" hidden></p><button type="submit">Register for orientation</button></form>
+<form id="nao" data-done="You are registered" data-more="This is only practice, so nobody got it." hidden><label for="first-name">First name</label><input id="first-name" type="text" required autocomplete="off">
+<label for="last-name">Last name</label><input id="last-name" type="text" required autocomplete="off">
+<label for="email">Email</label><input id="email" type="email" required autocomplete="off">
+<label for="phone-optional-">Phone (optional)</label><input id="phone-optional-" type="tel" autocomplete="off">
+<label for="state-optional-">State (optional)</label><input id="state-optional-" type="text" autocomplete="off">
+<label for="upline-name">Upline name</label><input id="upline-name" type="text" required autocomplete="off">
+<label for="program-you-signed-up-for">Program you signed up for</label><select id="program-you-signed-up-for" required><option value="">Select</option><option>Legacy</option><option>Ignite</option><option>Spark</option><option>Limitless</option></select>
+<label for="npn">NPN</label><input id="npn" type="text" required autocomplete="off">
+<label for="eterna-portal-email-if-different-optiona">Eterna portal email, if different (optional)</label><input id="eterna-portal-email-if-different-optiona" type="email" autocomplete="off">
+<label for="have-you-finished-eterna-academy-inbound">Have you finished Eterna Academy (Inbound Orientation)?</label><select id="have-you-finished-eterna-academy-inbound" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+<label for="have-you-requested-dialpad-in-the-portal">Have you requested Dialpad in the portal?</label><select id="have-you-requested-dialpad-in-the-portal" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+<label for="have-you-signed-all-of-your-carrier-cont">Have you signed all of your carrier contracts?</label><select id="have-you-signed-all-of-your-carrier-cont" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+<label for="eterna-academy-certificate">Eterna Academy certificate</label><input id="eterna-academy-certificate" type="file" accept="image/*,application/pdf">
+<label for="anything-else-we-should-know-optional-">Anything else we should know? (optional)</label><textarea id="anything-else-we-should-know-optional-" rows="3"></textarea><p class="err" role="alert" hidden></p><button type="submit">Register for the full class</button></form></main><script src="./practice.js"></script></body></html>

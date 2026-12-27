@@ -13,6 +13,8 @@ import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, t
 import { sure } from '../lib/licensed1278.js'
 import { filledBy, useRecruit } from './recruitCtx1246.js'
 import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
+import { doneForThem } from '../lib/forms1239.js'
+import { DoneForYou, SentForYou, TheirForms } from './RecruitForms1239'
 import './recruit1246.css'
 
 // P1246 — what the desktop and the phone build of the recruit portal share: the one thing to do, a step, the questions and
@@ -120,6 +122,8 @@ export function Act({ item, hero }) {
   if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what="sign this" />
   if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
   if (item.who === 'leader') return <p className="r46-calm">{c.me.leader} does this one.</p>
+  const ours = !c.by && doneForThem(c.me, item.tk, c.rules) // P1239: they said yes, so we send it
+  if (ours) return <><DoneForYou ours={ours} hero={hero} /><button type="button" className={alt} onClick={() => setAsking(item)} data-step-done={item.key}>I sent it myself</button><Ask item={asking} onClose={() => setAsking(null)} /></>
   if (item.recs) return <Recs hero={hero} />
   if (item.key === 'exam_passed') return <p className="r46-calm">After the test, Today asks how it went.</p>
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
@@ -176,7 +180,7 @@ export function Step({ i }) {
   return <li className={`r46-step is-${i.state}${early ? ' is-early' : ''}`} data-step={i.key} aria-current={i.state === 'now' ? 'step' : undefined}>
     <i className="r46-dot" aria-hidden="true">{i.state === 'done' && <Check size={13} />}</i>
     <div><b>{i.label}</b>
-      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}</small>
+      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}<SentForYou tk={i.tk} /></small>
         : <><p>{i.key === 'chapters' ? `${chaptersDone(me.course)} of ${CHAPTERS} done. ${i.does}` : i.does}{i.ask ? ` ${i.ask}` : ''}</p>{i.code && open && <p>Code: <b>{i.code}</b></p>}</>}
       {i.state !== 'done' && <Src s={i.src} />}{open && <div className="r46-acts"><Act item={i} /></div>}{i.key === 'cleared' && messageReady(me, c.rules) && <GroupMessage p={me} />}</div>
     {i.state !== 'done' && <em>{early ? 'You can start now' : i.state === 'now' ? 'You’re here' : 'Later'}</em>}
@@ -191,7 +195,7 @@ export function Group({ g, onNext, next }) {
     {g.f && <div className="r46-fields">{g.f.map(([k, label, auto]) => <Saved key={k} k={k} label={label} auto={auto} />)}</div>}
     {g.key === 'work' && <HaveIt />}
     {g.key === 'before' && <Before key={me.before?.at || 'new'} />}
-    {g.key === 'share' && <Share />}
+    {g.key === 'share' && <Share />}{g.key === 'forms' && <TheirForms />}
     {g.key === 'files' && <><ul className="r46-files">{me.files.map(f => <li key={f.id}><FileText size={18} aria-hidden="true" /><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>{c.openFile && <button type="button" className="r46-mini" onClick={() => c.openFile(f)}>Open</button>}</li>)}</ul>{c.addFile && <NewFile onAdd={c.addFile} />}</>}
     {g.key === 'remind' && <div className="r46-remind"><p>One email at 7 PM, only on days you haven’t checked in.</p><button type="button" className="tp-btn ov-ghost" onClick={() => c.save({ reminders: me.reminders === false }, me.reminders === false ? 'Reminders are on' : 'Reminders are off')}>{me.reminders === false ? 'Turn them on' : 'Turn them off'}</button></div>}
     {next && <button type="button" className="tp-primary fx-accent r46-next" onClick={onNext}>Next: {next.label.toLowerCase()}</button>}

@@ -65,6 +65,8 @@ Deno.serve(async req => {
       },
       upload: async (path: string) => { const { data, error } = await FILES.createSignedUploadUrl(path); if (error) throw error; return { path, token: data.token, url: data.signedUrl } },
       removeFiles: async (paths: string[], bucket = 'recruit-files') => { for (let i = 0; i < paths.length; i += 100) { const { error } = await service.storage.from(bucket).remove(paths.slice(i, i + 100)); if (error) throw error } },
+      // P1239: the forms bot's own webhook. The address was checked when an admin saved it.
+      wake: async ({ url, key }: { url: string; key: string }) => (await fetch(url, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: '{"event":"form_ready"}', signal: AbortSignal.timeout(8000) })).ok,
       sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
       over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),
       isCron: () => isCron(req, service),
