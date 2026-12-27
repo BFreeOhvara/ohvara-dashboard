@@ -5,6 +5,7 @@ import { useCreateInvite, useInviteStatus, useSendAgentInvite } from '../../../h
 import { PhoneSheet } from '../../agent/phone/PhoneSheet'
 import { webUrl } from '../../../lib/native'
 import { useOnce } from '../../../hooks/useOneAtATime'
+import { TheyTellUs } from '../../shared/TheyTellUs'
 
 // Prompt 774 — Add someone from the raised + (mockup AdmAdd.dc.html): Agent
 // or Fulfillment, their name and email, a note on what happens next, Send
@@ -97,7 +98,7 @@ export function AddSomeoneSheet({ onClose, onSent }) {
           </label>
           <div className="aph-blue">
             <Mail size={20} strokeWidth={2} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
-            <span>{status.isSuccess && !ready ? 'Email invites aren’t set up yet. Copy a link instead.' : note}</span>
+            <span>{status.isSuccess && !ready ? 'Email invites aren’t set up yet. Copy a link instead.' : note}{role === 'agent' && <TheyTellUs className="" />}</span>
           </div>
           {status.isError && <p className="ph-mute">Couldn’t check whether email can send. You can still copy a link.</p>}
           {err && <p className="ph-err" role="alert" style={{ margin: 0 }}>{err}</p>}
