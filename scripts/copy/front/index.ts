@@ -41,9 +41,9 @@ Deno.serve(async req => {
       if (!BOTS.includes(bot)) return say('Say who you are: for=tester or for=checker.', 400)
       const open = list.filter(n => !n[`${bot}_at`]).reverse()
       if (!open.length) return say('Nothing new. Stop here, there is nothing to do.')
-      // A builder at work makes pages slow or half-changed, and a bot would report that as a bug. A turn lasts 10 minutes (turn.mjs).
-      const { data: turn } = await copy.from('turn').select('who, at').maybeSingle()
-      if (turn?.who && Date.now() - Date.parse(turn.at) < 600e3) return say(`Busy. A builder is using the test copy right now, so pages can be slow or broken. ${open.length} new when it's free. Wait 15 minutes and open this list again. Still busy the third time? Stop, and look again the next time you wake.`)
+      // A builder at work makes pages slow or half-changed, and a bot would report that as a bug. A turn lasts 10 minutes (turn.mjs). `npm run copy -- busy the Grok bots` keeps it for them.
+      const { data: turn } = await copy.from('turn').select('who, what, at').maybeSingle()
+      if (turn?.who && !/grok bots/i.test(turn.what ?? '') && Date.now() - Date.parse(turn.at) < 600e3) return say(`Busy. A builder is using the test copy right now, so pages can be slow or broken. ${open.length} new when it's free. Wait 15 minutes and open this list again. Still busy the third time? Stop, and look again the next time you wake.`)
       return say(`${open.length} new. Do the first one, tick it, then the next.\n\n` + open.map(n => [`NUMBER ${n.id} (prompt ${n.prompt})`, `What changed: ${n.changed}`, `Be: ${n.who}`, `Do: ${n.steps}`, `Should happen: ${n.should}`, `Code: ${n.link}`].join('\n')).join('\n\n'))
     }
     if (b.do === 'tick') {

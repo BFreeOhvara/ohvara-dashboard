@@ -45,5 +45,5 @@ test("what's new needs every part, and a link to the change", () => {
 })
 test('a bot that wakes while a builder has the copy is told to come back, but only when there is something to do', () => {
   const s = readFileSync(new URL('./front/index.ts', import.meta.url), 'utf8'), at = t => { const i = s.indexOf(t); assert.ok(i > 0, t); return i }
-  assert.ok(at("say('Nothing new.") < at("copy.from('turn')")); assert.ok(at('say(`Busy.') < at('new. Do the first one')); assert.match(s, /< 600e3/)   // the same 10 minutes as turn.mjs
+  assert.ok(at("say('Nothing new.") < at("copy.from('turn')")); assert.ok(at('say(`Busy.') < at('new. Do the first one')); assert.match(s, /< 600e3/); assert.match(s, /grok bots/i)   // the same 10 minutes as turn.mjs
 })
