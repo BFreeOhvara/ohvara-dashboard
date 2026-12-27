@@ -10,6 +10,7 @@ import { FulDataProvider } from '../template/ful/data'
 import { REAL } from '../hooks/fulRealData'
 import { useDataMode } from '../hooks/useDataMode'
 import { FUL } from './paths'
+import { useAccountTraining } from './training/account'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 
 // P845 — the Fulfillment (VA) portal: the rebuilt VA pages (src/template/ful) at the real Fulfillment URLs. ShellSwap
@@ -31,6 +32,7 @@ function Page({ children }) {
 export default function FulfillShell({ account }) {
   const { mode, canPreview, setView } = useDataMode()
   const real = mode === 'real'
+  useAccountTraining(account) // P1275: training is kept with the account, so the phone knows what was done on a computer
   const live = useMemo(() => ({ ...account, view: { mode, canPreview, setView } }), [account, mode, canPreview, setView])
   return (
     <AccountProvider value={live}>

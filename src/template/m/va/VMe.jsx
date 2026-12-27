@@ -153,7 +153,15 @@ export function VPay() {
             <span className="ma-val tp-money">{money(p.amount)}</span>
           </div>
         ))}
-        {!(pay.payouts || []).length && <p className="ma-empty">No payouts yet. Your first one lands on {pay.payday || 'payday'}.</p>}
+        {/* P1275: a week an admin is still checking, as on the computer (screens/Pay.jsx) */}
+        {(pay.pending || []).map(p => (
+          <div key={p.id} className="ma-row">
+            <span className="ma-sym is-stone"><FileText size={16} aria-hidden="true" /></span>
+            <span className="ma-grow"><b>{p.week}</b><small>Being checked</small></span>
+            <span className="ma-val tp-money">{money(p.amount)}</span>
+          </div>
+        ))}
+        {!(pay.payouts || []).length && !(pay.pending || []).length && <p className="ma-empty">No payouts yet. Your first one lands on {pay.payday || 'payday'}.</p>}
       </div>
       {!real && (
         <>

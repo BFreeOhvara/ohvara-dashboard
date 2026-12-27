@@ -106,7 +106,7 @@ export default function Leads() {
   const viewSeg = <Seg label="View" value={view} onChange={setView} options={[{ key: 'board', label: 'Board' }, { key: 'ai', label: 'AI calls' }, { key: 'reactivation', label: 'Your own leads' }]} />
   if (view === 'reactivation') {
     return (
-      <div className="tp-page fx-page fx-leads adm-leads">
+      <div className="tp-page fx-page fx-leads adm-leads is-long">
         <div className="fx-tools"><span className="tp-grow" />{viewSeg}</div>
         <ReactivationView />
         <DialerAdmin />
@@ -115,7 +115,7 @@ export default function Leads() {
   }
   if (view === 'ai') {
     return (
-      <div className="tp-page fx-page fx-leads adm-leads">
+      <div className="tp-page fx-page fx-leads adm-leads is-long">
         <div className="fx-tools"><span className="tp-grow" />{viewSeg}</div>
         <AiCallsView />
       </div>

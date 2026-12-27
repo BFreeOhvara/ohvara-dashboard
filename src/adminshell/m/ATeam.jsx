@@ -102,7 +102,7 @@ export default function ATeam() {
 
 function TrainRow({ v }) {
   const app = useApp()
-  const { sum } = useTraining(v.name)
+  const { sum } = useTraining(v.name, v.training)
   const done = sum.complete
   return (
     <button type="button" className="ma-row" onClick={() => app.openSub('va', { t: v.id })}>
@@ -159,7 +159,7 @@ export function AVa({ id }) {
   const { data: desk } = useAdmDesk()
   const msg = useMessageTo()
   const v = vas.find(x => x.id === id)
-  const { sum } = useTraining(v?.name || '')
+  const { sum } = useTraining(v?.name || '', v?.training)
   if (!v) return <SubPage title="VA"><p className="ma-empty">This VA isn’t here any more.</p></SubPage>
   const calls = desk.filter(c => c.va_id === v.id)
   const foot = (

@@ -418,7 +418,7 @@ function VaDrawer({ id, onClose }) {
         <div className="fx-hero-top"><span className="fx-when"><Headset size={13} aria-hidden="true" />{v.onCall ? 'On a call now' : v.onShift ? `On shift · ${v.hours}` : 'Off today'}</span><Chip tone={bt}>{bw}</Chip></div>
         <h2>{v.name}</h2>
         <p><Phone size={13} aria-hidden="true" />{v.phone} · {v.email}</p>
-        <div className="fx-hero-bot"><b className="fx-hero-big tp-money">{money(v.week.verified + v.week.checking)}</b><Avatar name={v.name} tone={tone} /></div>
+        <div className="fx-hero-bot"><b className="fx-hero-big tp-money">{money(v.week.pay)}</b><Avatar name={v.name} tone={tone} /></div>
       </>}
       actions={<>
         <Link to={`${ap('messages')}?to=${v.id}`} className="tp-primary fx-accent"><MessageSquare size={16} />Message</Link>

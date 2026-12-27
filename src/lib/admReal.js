@@ -90,12 +90,14 @@ export function toAgent(p, { settings = [], onDuty = [], plans = {} } = {}) {
     billing: billingOf(p, plans[plan]), states, plan, paused: p.leads_status === 'paused' ? { since: '', until: '' } : null, real: true,
   }
 }
-export function toVa(p, { accounts = [] } = {}) {
+export function toVa(p, { accounts = [], training = [] } = {}) {
+  const t = training.find(x => x.rep_id === p.id)?.va_lessons || {}
   const acct = accounts.find(a => a.rep_id === p.id || a.profile_id === p.id)
   return {
     id: p.id, name: nameOf(p), role: 'fulfillment', email: p.email || '', phone: fmtPhone(p.phone), hours: '8:00 AM to 6:00 PM',
     access: p.is_active !== false, bank: acct?.payouts_enabled ? 'ready' : 'none', joined: shortDate(p.created_at),
     lastOn: p.last_login_at ? dayText(p.last_login_at) : 'Never', missed: 0, real: true,
+    training: { results: t.results || {}, practised: t.practised || {}, assigned: [] }, // P1275: from their account, not this browser
   }
 }
 export function toInvite(r, now = Date.now()) {
@@ -360,7 +362,7 @@ export function buildAdmState(raw = {}, { now = Date.now(), clock = realClock(no
   const billsBy = Object.fromEntries((raw.bills || []).map(r => [r.agent_id, r]))
   const agents = profiles.filter(p => p.role === 'agent' && !idle(p)).map(p => ({ ...toAgent(p, { settings, onDuty: raw.onDuty || [], plans: plansIdx }), bills: billsBy[p.id] || null }))
   const idleSignups = profiles.filter(p => p.role === 'agent' && idle(p)).map(p => ({ ...toAgent(p, { settings, onDuty: [], plans: plansIdx }), idle: true }))
-  const vas = profiles.filter(p => p.role === 'fulfillment').map(p => toVa(p, { accounts: raw.accounts || [] }))
+  const vas = profiles.filter(p => p.role === 'fulfillment').map(p => toVa(p, { accounts: raw.accounts || [], training: raw.training || [] }))
   // P1004: every admin, the owner marked (migration 275's is_owner; before it, nobody is marked and the list still shows).
   const admins = profiles.filter(p => p.role === 'admin' && !p.deleted_at).map(p => ({ id: p.id, name: personName(p.full_name), email: p.email || '', owner: p.is_owner === true, access: p.is_active !== false, lastOn: p.last_login_at ? whenText(p.last_login_at, now) : 'Never' }))
   const intake = Object.fromEntries((raw.intake || []).map(i => [i.lead_id, i]))

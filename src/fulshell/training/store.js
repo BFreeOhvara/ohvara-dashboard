@@ -104,7 +104,11 @@ function set(next) {
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }
 const snap = () => state
 const progressOf = name => state.people[name] || SEED[name] || emptyProgress
-const putProgress = (name, p) => set({ ...state, people: { ...state.people, [name]: p } })
+export const putProgress = (name, p) => set({ ...state, people: { ...state.people, [name]: p } })
+
+// P1275: what only this browser knows about a person (never the sample), and a call when anything changes. For ./account.js.
+export const localProgress = name => state.people[name] || null
+export const onProgress = f => subscribe(f)
 
 // P979: Practice finished in the practice copy (./practiceRun.js). A Try it lesson is done; a check lesson's check opens.
 export const markPracticed = (name, id) => putProgress(name, recordPractice(progressOf(name), id))
@@ -120,9 +124,10 @@ export function useLessons() {
   return useMemo(() => mergeEdits(s.edits), [s.edits])
 }
 
-export function useTraining(name) {
+// P1275: `known` = what the account says (an admin looking at a real VA); without it, this browser's own.
+export function useTraining(name, known = null) {
   const s = useSyncExternalStore(subscribe, snap)
-  const progress = s.people[name] || SEED[name] || emptyProgress
+  const progress = known || s.people[name] || SEED[name] || emptyProgress
   const states = useMemo(() => lessonStates(progress), [progress])
   const sum = useMemo(() => summary(progress), [progress])
   const submit = useCallback((id, answers) => {

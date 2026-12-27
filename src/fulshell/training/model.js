@@ -92,6 +92,19 @@ export function recordPractice(p, id, at = new Date().toISOString()) {
   const q = { ...p, practised: { ...(p.practised || {}), [id]: at } }
   return endsInQuiz(lessonById(id)) ? q : recordTry(q, id, at)
 }
+// P1275: the account's copy and this browser's, together. Each lesson: a pass beats no pass, else the newer one. The same rule as
+// save_va_training (migration 401).
+export function mergeProgress(a, b) {
+  const x = a?.results || {}, y = b?.results || {}
+  const results = {}
+  for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    const p = x[id], q = y[id]
+    results[id] = !p ? q : !q ? p : !!p.pass !== !!q.pass ? (p.pass ? p : q) : String(q.at || '') >= String(p.at || '') ? q : p
+  }
+  return { results, practised: { ...(b?.practised || {}), ...(a?.practised || {}) }, assigned: b?.assigned || [] }
+}
+const flat = v => (v && typeof v === 'object' ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => `${k}:${flat(v[k])}`)}}` : String(v))
+export const sameProgress = (a, b) => flat([a?.results || {}, a?.practised || {}]) === flat([b?.results || {}, b?.practised || {}])
 const squash = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase()
 // The pressed button's text, as the browser reads it (icons add nothing), against the lesson's Try it button.
 export const matchesTry = (lesson, text) => !!lesson?.tryIt && squash(text) === squash(lesson.tryIt.button)
