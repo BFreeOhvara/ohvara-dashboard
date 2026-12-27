@@ -35,6 +35,7 @@ export const MSG = {
   other: 'This account can’t take this invite. Use your email and a password instead.',
   agent: 'This account is an agent already. Not licensed yet? Open your portal and tell us in Settings.',
   tooMany: 'Too many tries. Try again in an hour.',
+  field: 'Unknown field',
 }
 const no = (error: string, code?: string, status = 400): Result => ({ status, body: { error, ...(code ? { code } : null) } })
 const yes = (body: Record<string, unknown>): Result => ({ status: 200, body: { ok: true, ...body } })
@@ -67,6 +68,7 @@ export async function answerInvite(d: LicensedDeps, userId: string, came: Came, 
   if (!p) return no(MSG.again, undefined, 401)
   if (p.portal) return no(MSG.portal, 'portal')
   if (p.role !== 'recruit' || !p.asked) return no(MSG.other)
+  if ('role' in body) return no(MSG.field)
   const said = saidIn(body.licensed)
   if (said === undefined) return no(MSG.licensed, 'licensed')
   const need = { need_name: !whole(p.full_name) && !whole(text(body.full_name, 120)), need_phone: !p.phone && !came.phone && !text(body.phone, 40), need_terms: !p.terms && !text(body.terms, 20) }
@@ -87,6 +89,7 @@ export async function handleAccount(d: LicensedDeps, action: string, body: Recor
   const me = jwt ? await d.user(jwt) : null
   if (!me) return no('Sign in again', 'sign_in_again', 401)
   if (await d.over('licensed-user', me.id, 40)) return no(MSG.tooMany, 'limit', 429)
+  if ('role' in body) return no(MSG.field)   // the server decides the role, here too
   if (action === 'book') return yes({ book: (await d.rpc('licensed_book', { p_user: me.id, p_state: String(body.state ?? '').slice(0, 2), p_last: text(body.last, 60) }))?.book })
   const said = saidIn(body.licensed)
   if (typeof said !== 'boolean') return no(MSG.licensed, 'licensed')

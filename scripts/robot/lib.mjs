@@ -162,8 +162,8 @@ export async function signIn(who) {
 // after themselves when a page opens (the admin's Bank tab).
 const VIEW = ['device_sign_in', 'presence_ping', 'mark_app_arrival', 'mark_agent_intro', 'notifications_mark_read', 'team_news_read', 'athena_home', 'my_carrier_emails',
   'recruit_home', 'team_ai_home', 'team_tracker', 'team_tracker_asks', 'leader_link', 'join_team_view', 'admin_number_bank', 'owner_tests']
-const MARKS = ['POST policy_message_reads', 'POST direct_message_reads'], LOOKS = ['agent-billing:stripe_check', 'fulfillment-call:test_ready']   // "I've read this", and a function that only looks
-// What a job may save: { rpc: [names], fn: ['function' or 'function:action'], table: ['METHOD name'], auth: ['verify' | 'password' | 'logout'], storage: true }
+const MARKS = ['POST policy_message_reads', 'POST direct_message_reads'], LOOKS = ['agent-billing:stripe_check', 'fulfillment-call:test_ready', 'self-signup:status']   // "I've read this", and a function that only looks
+// What a job may save: { rpc: [names], fn: ['function' or 'function:action'], table: ['METHOD name'], auth: ['verify' | 'signin' | 'password' | 'logout'], storage: true }
 export const allowed = (...lists) => {
   const out = { rpc: [], fn: [], table: [], auth: [], storage: false }
   for (const x of lists.flat()) for (const [k, v] of Object.entries(x)) { if (!(k in out)) throw new Error(`A job can't allow "${k}"`); if (k === 'storage') out.storage = v; else out[k].push(...v) }
@@ -199,6 +199,7 @@ export function refuse({ method, url, body = '' }, allow, calls, uid) {
   if (area === 'storage') return allow.storage || (rest[0] === 'object' && ['sign', 'list'].includes(rest[1])) ? '' : `${method} storage`
   if (area === 'auth') {
     if (name === 'token' && u.searchParams.get('grant_type') === 'refresh_token') return ''
+    if (name === 'token' && u.searchParams.get('grant_type') === 'password' && allow.auth.includes('signin')) return ''   // right after it made its own account
     if (name === 'verify' && allow.auth.includes('verify')) return ''
     if (name === 'logout' && allow.auth.includes('logout')) return ''
     if (name === 'user' && method === 'PUT' && allow.auth.includes('password')) return ''

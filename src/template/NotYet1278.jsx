@@ -36,10 +36,10 @@ export function NotYet({ phone = false }) {
   const sub = 'We’ll move you to the portal that helps you get your license.'
   return (
     <>
-      {phone ? <div className="ma-glass ma-list ma-set ma-rise" style={{ marginTop: 12 }}><Row onClick={() => setOpen(true)} lead={<span className="ma-sym is-apricot"><GraduationCap size={16} aria-hidden="true" /></span>} title="Not licensed yet?" sub={sub} /></div>
+      {phone ? <div className="ma-glass ma-list ma-set ma-rise" style={{ marginTop: 12 }} data-not-yet><Row onClick={() => setOpen(true)} lead={<span className="ma-sym is-apricot"><GraduationCap size={16} aria-hidden="true" /></span>} title="Not licensed yet?" sub={sub} /></div>
         : <div className="fx-form-row fx-form-sw" data-not-yet><div className="tp-grow"><b>Not licensed yet?</b><p className="tp-sub">{sub}</p></div><button type="button" className="tp-btn ov-ghost" onClick={() => setOpen(true)}><GraduationCap size={15} aria-hidden="true" />I’m not licensed yet</button></div>}
       <Drawer center open={open} onClose={close} title={w.title} footer={<Pair><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={close}>Go back</button><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go} data-not-yet-yes>{busy ? 'One moment…' : w.go}</button></Pair>}>
-        <p className="tp-sub">This portal closes for now, and we help you get your license first. You keep the same sign-in. Only your leader can switch you back.</p>
+        <p className="tp-sub">This portal closes for now, and we help you get your license first. You keep the same sign-in.</p>
         {err && <p className="tp-sub" role="alert" style={{ color: 'var(--ov-down)' }}>{err}</p>}
       </Drawer>
     </>

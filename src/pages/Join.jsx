@@ -77,14 +77,14 @@ function roleWords(role, invite) {
 // P1278: until they've said they're licensed nobody calls them an agent.
 const invitedAs = (role, invite) => (invite?.askLicensed ? `to ${invite.team || 'Ohvara'}` : `as ${roleWords(role, invite)}`)
 
-function Story({ role, pay, invite }) {
+function Story({ role, pay, invite, asks }) {
   const perks = PERKS[role] || PERKS.agent
   return (
     <div className="lg-story">
       <span className="lg-pill"><i />{invite?.link ? `Joining ${invite.team}` : invite ? `Invited ${invitedAs(role, invite)}` : 'Your invite'}</span>
       <h1 className="lg-h1">{invite?.link ? <>Join {invite.team} on <span className="lg-grad">Ohvara.</span></> : <>You’re invited to <span className="lg-grad">Ohvara.</span></>}</h1>
       <p className="lg-lede">
-        {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : invite?.askLicensed ? 'Tell us if you’re licensed, and the right portal opens.' : 'Make your account and your portal opens right away.'}
+        {role === 'fulfillment' ? 'Make the cancel calls. Get paid every Monday.' : role === 'admin' ? 'Make your account and the admin side opens right away.' : asks ? 'Tell us if you’re licensed, and the right portal opens.' : 'Make your account and your portal opens right away.'}
       </p>
       <ul className="lg-perks">
         {perks.map(([Icon, t, sub], i) => {
@@ -432,7 +432,7 @@ export default function Join() {
   const shown = oauthBody || body
 
   if (phone) return <PhoneAuthPage label={label}>{shown}</PhoneAuthPage>
-  return <SignInFrame label={label} busy={checking} story={<Story role={role} pay={invite?.pay} invite={invite} />}>{shown}</SignInFrame>
+  return <SignInFrame label={label} busy={checking} story={<Story role={role} pay={invite?.pay} invite={invite} asks={!!invite?.askLicensed && !linkAsk} />}>{shown}</SignInFrame>
 }
 
 // P1162: after Google / Apple from an invite, only what's still missing: the name (Apple often sends none) and the

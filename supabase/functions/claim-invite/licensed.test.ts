@@ -109,6 +109,12 @@ test('signed out, no answer, too many tries, and the call', async () => {
   assert.deepEqual((await handleAccount(f.d, 'book', { state: 'TX', last: ' Rivers ' }, 'in')).body, { ok: true, book: 'link' })
   assert.deepEqual(f.sent[0], { p_user: 'U1', p_state: 'TX', p_last: 'Rivers' })
 })
+test('a role sent along is refused on both, and nothing happens', async () => {
+  const a = fake()
+  assert.deepEqual(await answerInvite(a.d, 'U1', a.came, { licensed: true, role: 'agent' }), { status: 400, body: { error: MSG.field } })
+  assert.deepEqual(await handleAccount(a.d, 'answer', { licensed: false, role: 'agent' }, 'in'), { status: 400, body: { error: MSG.field } })
+  assert.deepEqual(a.calls, [])
+})
 test('after the form: trouble never fails the sign-up', async () => {
   const f = fake({}, { licensed_place: new Error('down') })
   await settle(f.d, 'U1', false); await settle(f.d, 'U1', null); await settle(f.d, 'U1', true)
