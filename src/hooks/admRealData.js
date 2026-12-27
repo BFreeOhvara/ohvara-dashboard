@@ -54,12 +54,13 @@ export async function loadAdmin(sb, clock) {
   const weekStart = `${clock.weekStartIso}T00:00:00-06:00`
   const lastMonthStart = (() => { const [y, m] = clock.monthStartIso.split('-').map(Number); return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01` })()
   const dayBefore = iso => new Date(Date.parse(`${iso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10)
-  const [profiles, leadSettings, onDuty, accounts, invites, leads, unassigned, policies, steps, threads, messages, bugs, audit, app, rc,
+  const [profiles, leadSettings, onDuty, accounts, training, invites, leads, unassigned, policies, steps, threads, messages, bugs, audit, app, rc,
     costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, clientThreads, clientMsgs, bills] = await Promise.all([
     src('people', sb.rpc('admin_list_profiles'), [], failed),
     src('lead settings', sb.from('agent_lead_settings').select('agent_id, active, states'), [], failed),
     src('on duty', sb.rpc('on_duty_agents'), [], []),
     src('payout accounts', sb.from('fulfillment_payout_accounts').select('*'), [], []),
+    src('training', sb.from('training_progress').select('rep_id, va_lessons'), [], []), // P1275: each VA's lessons
     src('invites', sb.from('rep_invites').select('id, role, created_at, expires_at, channel, invited_email, invited_phone').is('used_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }), [], failed),
     src('leads', sb.from('leads').select(COLS_LEAD).in('lead_type', ['mortgage_protection', 'policy_help']).gte('created_at', weekStart).order('created_at').limit(1000), [], failed),
     src('unassigned', sb.from('leads').select(COLS_LEAD).in('lead_type', ['mortgage_protection', 'policy_help']).is('assigned_rep_id', null).order('created_at', { ascending: false }).limit(200), [], failed),
@@ -89,7 +90,7 @@ export async function loadAdmin(sb, clock) {
   const leadIds = [...leads, ...unassigned].map(l => l.id)
   const intake = leadIds.length ? await src('intake', sb.from('lead_intake').select('lead_id, routing, meta_option, agent_ref, campaign_id').in('lead_id', leadIds.slice(0, 300)), [], []) : []
   return {
-    profiles, leadSettings, onDuty: (onDuty || []).map(r => r.agent_id || r.id).filter(Boolean), accounts, invites, leads, unassigned, intake, policies, steps,
+    profiles, leadSettings, onDuty: (onDuty || []).map(r => r.agent_id || r.id).filter(Boolean), accounts, training, invites, leads, unassigned, intake, policies, steps,
     threads, messages: (messages || []).slice().reverse(), bugs, audit, app, rc, costsWeek, costsMonth, costsLast, runs, ticks, dayOff, launch, history, activity, bills, clientThreads, clientMsgs: (clientMsgs || []).slice().reverse(), failed: [...new Set(failed)],
   }
 }
@@ -200,6 +201,8 @@ export function useAdmRealActions() {
       readThread: threadId => {
         if (String(threadId).startsWith('pm:')) { run(supabase.from('policy_message_reads').upsert({ policy_id: String(threadId).slice(3), profile_id: profile?.id, last_read_at: new Date().toISOString() }, { onConflict: 'policy_id,profile_id' })); return }
         const { agentId, peerKey } = threadKey(threadId)
+        // P1275: a made-up (demo) agent's line can't be marked read, the database refuses it. There's nobody waiting on it.
+        if (qc.getQueriesData({ queryKey: ADM_KEY }).some(([, d]) => d?.profiles?.some(p => p.id === agentId && p.is_demo))) return
         run(supabase.from('direct_message_reads').upsert({ agent_id: agentId, peer_key: peerKey, profile_id: profile?.id, last_read_at: new Date().toISOString() }, { onConflict: 'agent_id,peer_key,profile_id' }))
       },
     }

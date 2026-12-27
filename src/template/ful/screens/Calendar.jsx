@@ -77,7 +77,8 @@ function CallCard({ k, onClose, inline = false, center = false }) {
   const slots = vaSlots({ date: isoOf(mDay), clocks, clientTz: zone.tz, team: book.team, calls: book.calls, load: book.load, prefer: book.me, exceptId: k.id })
   const mPick = slots.find(x => x.clock === mTime && x.open && x.iso >= NOW_ISO)
   // Pass on: to another VA on shift who is free at this call's time.
-  const taker = freeVa({ iso: k.iso, team: book.team, calls: book.calls, load: book.load, skip: [book.me] })
+  const auto = !!book.serverPicks // P1275: a real call: the server gives it to the next free VA, or says nobody is
+  const taker = auto ? null : freeVa({ iso: k.iso, team: book.team, calls: book.calls, load: book.load, skip: [book.me] })
   const tone = CALL_TONE[k.status]
   const first = k.name.split(' ')[0]
   const open = k.status === 'booked' || k.status === 'no_answer'
@@ -125,8 +126,10 @@ function CallCard({ k, onClose, inline = false, center = false }) {
           viewerTz={book.viewerTz} mine={book.me} notBefore={NOW_ISO} showVa label="New time" hint={hoursLine(k.old_carrier)} />
       </Drawer>
       <Drawer open={panel === 'pass'} center onClose={() => setPanel(null)} title="Pass this call on?" sub={k.name}
-        footer={<><button type="button" className="tp-primary fx-accent" disabled={!taker || busy} onClick={() => saved(() => markCall(k.id, 'passed', { passed_to: taker.id }), `Passed on to ${taker.name}`, () => setPanel(null))}><Forward size={16} />Pass it on</button><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel(null)}>Keep it</button></>}>
-        {taker
+        footer={<><button type="button" className="tp-primary fx-accent" disabled={(!taker && !auto) || busy} onClick={() => saved(() => markCall(k.id, 'passed', { passed_to: taker?.id }), auto ? 'Passed on' : `Passed on to ${taker.name}`, () => setPanel(null))}><Forward size={16} />Pass it on</button><button type="button" className="tp-btn ov-ghost" onClick={() => setPanel(null)}>Keep it</button></>}>
+        {auto
+          ? <p className="tp-mid">The next VA who’s free at that time takes it. Use this when you can’t make the time.</p>
+          : taker
           ? <p className="tp-mid">{taker.name} takes it: on shift and free at {k.when}. Use this when you can't make the time.</p>
           : <p className="tp-mid">Nobody else on shift is free at {k.when}: each has a call within 30 minutes. Move it to another time instead.</p>}
       </Drawer>
