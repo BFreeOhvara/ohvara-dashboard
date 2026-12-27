@@ -50,6 +50,7 @@ export default function NotLicensed({ me, reload, onSignOut, onDelete }) {
   const [cal, setCal] = useState(null) // { t, slots }
   const [at, setAt] = useState(null)
   const [sent, setSent] = useState(false)
+  const [looked, setLooked] = useState(false)
   const [sure, box] = useSure()
 
   // The app only signs in (P1007): a Google / Apple account that was never finished on the website goes back out with the same words as before.
@@ -89,6 +90,7 @@ export default function NotLicensed({ me, reload, onSignOut, onDelete }) {
     nav(link)
   }
   const resend = () => go('resend', async () => { await api.resend(); setSent(true) })
+  const out = me.mailed || sent   // a link that opens it is in their inbox
   const spin = <Loader2 size={18} className="animate-spin" aria-label="One moment" />
   const back = <button type="button" className="sx-link sx-link--back" onClick={() => to('home')}><ArrowLeft size={16} strokeWidth={2.2} />Back</button>
   const alert = err && <AuAlert>{err}</AuAlert>
@@ -101,10 +103,11 @@ export default function NotLicensed({ me, reload, onSignOut, onDelete }) {
     <>
       <span className={`sx-big-ico sx-big-ico--ok${phone ? ' pa-center-ico' : ''}`}><MailCheck size={24} strokeWidth={2} /></span>
       <h2>Confirm your email</h2>
-      <p className="sx-card-sub">We sent a link to <strong>{me.email}</strong>. Tap it, and your portal opens.</p>
+      <p className="sx-card-sub">{out ? <>We sent a link to <strong>{me.email}</strong>. Tap it, and your portal opens.</> : <>Your portal is ready. We’ll send a link that opens it to <strong>{me.email}</strong>.</>}</p>
       {alert}
-      <button type="button" className="sx-btn" style={{ marginTop: 18 }} disabled={!!busy} onClick={() => go('wait', reload)}>{busy === 'wait' ? spin : 'I tapped it'}</button>
-      <button type="button" className="sx-btn sx-btn--ghost" style={{ marginTop: 10 }} disabled={!!busy || sent} onClick={resend}>{sent ? 'Sent. Check your email.' : busy === 'resend' ? spin : 'Send it again'}</button>
+      {looked && !busy && !err && <p className="lc-line" role="status">Not yet. Tap the link in your email first, then come back here.</p>}
+      {out && <button type="button" className="sx-btn" style={{ marginTop: 18 }} disabled={!!busy} onClick={() => go('wait', async () => { await reload(); setLooked(true) })} data-wait-look>{busy === 'wait' ? spin : 'I tapped it'}</button>}
+      <button type="button" className={`sx-btn${out ? ' sx-btn--ghost' : ''}`} style={{ marginTop: out ? 10 : 18 }} disabled={!!busy || sent} onClick={resend} data-wait-mail>{sent ? 'Sent. Check your email.' : busy === 'resend' ? spin : out ? 'Send it again' : 'Email me the link'}</button>
       {more}
     </>
   ) : view === 'about' ? (
@@ -147,7 +150,7 @@ export default function NotLicensed({ me, reload, onSignOut, onDelete }) {
         : me.invited ? <div className="lc-when"><b>You’re in. Check your email.</b>We sent your next step to {me.email}.</div>
           : me.again ? <p className="lc-line">You can book a call again on <b>{dayWords(me.again)}</b>.</p>
             : <button type="button" className="sx-btn" style={{ marginTop: 18 }} disabled={!!busy} onClick={start} data-licensed-start>{busy === 'call' ? spin : <><CalendarCheck size={18} aria-hidden="true" />Book a call</>}</button>}
-      {me.confirm && <p className="lc-line">Confirm your email: we sent a link to <b>{me.email}</b>. {sent ? 'Sent again.' : <button type="button" className="sx-link" disabled={!!busy} onClick={resend}>Send it again</button>}</p>}
+      {me.confirm && <p className="lc-line">{out ? <>Confirm your email: we sent a link to <b>{me.email}</b>. </> : <>Confirm your email. We’ll send a link to <b>{me.email}</b>. </>}{sent ? 'Check your email.' : <button type="button" className="sx-link" disabled={!!busy} onClick={resend}>{out ? 'Send it again' : 'Send it'}</button>}</p>}
       {me.call && <button type="button" className="sx-btn sx-btn--ghost" style={{ marginTop: 12 }} disabled={!!busy} onClick={start} data-licensed-move>{busy === 'call' ? spin : 'Pick a new time'}</button>}
       <button type="button" className="sx-btn sx-btn--ghost" style={{ marginTop: 10 }} onClick={() => to('leader')} data-licensed-leader>I already have a leader</button>
       <p className={phone ? 'pa-alt' : 'sx-center-note'}>Picked the wrong one? <button type="button" className="sx-link" disabled={!!busy} onClick={licensed} data-licensed-fix>I’m licensed</button></p>

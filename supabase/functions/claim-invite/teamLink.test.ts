@@ -34,7 +34,7 @@ function fake(over: Partial<LinkDeps> = {}, info: LinkInfo = OK_INFO) {
     licensed: {
       async user() { return null }, async over() { return false }, log() {},
       async person() { return { role: 'recruit', asked: true, portal: false, full_name: 'Gina Google', phone: null, terms: false } as Person },
-      async rpc(fn, a) { s.rpc.push(`${fn}:${a.p_user}${'p_licensed' in a ? `:${a.p_licensed}` : ''}`); return fn === 'licensed_answer' ? { ok: true, role: a.p_licensed ? 'agent' : 'recruit' } : fn === 'licensed_place' ? { at: 'placed' } : null },
+      async rpc(fn, a) { s.rpc.push(`${fn}:${a.p_user}${'p_licensed' in a ? `:${a.p_licensed}` : ''}`); return fn === 'licensed_answer' || fn === 'licensed_claim' ? { ok: true, role: a.p_licensed ? 'agent' : 'recruit' } : fn === 'licensed_place' ? { at: 'placed' } : null },
     },
     now: () => NOW,
     async sleep(ms) { s.slept.push(ms) },
@@ -163,7 +163,7 @@ test('P1278 claim: a yes joins the team as before; "Not yet" is a recruit, never
   const y = fake(on)
   assert.equal((await handleLink(y.d, 'check', 'saint-imperial', {}, '1.2.3.4', ''))?.body.ask_licensed, true)
   const yes = await handleLink(y.d, 'claim', 'saint-imperial', { ...good, licensed: true }, '1.2.3.4', '')
-  assert.deepEqual([y.s.pending[0].asked, y.s.pending[0].licensed, y.s.pending[0].team_id, y.s.pending[0].invited_by, y.s.pending[0].link_id, y.s.pending[0].invite_id], [true, true, 'T1', 'N1', 'L1', null])
+  assert.deepEqual([y.s.pending[0].asked, y.s.pending[0].licensed, y.s.pending[0].team_id, y.s.pending[0].invited_by, y.s.pending[0].link_id, y.s.pending[0].invite_id, y.s.pending[0].proven], [true, true, 'T1', 'N1', 'L1', null, false])
   assert.deepEqual([y.s.created[0].role, y.s.put, y.s.rpc], [undefined, ['U1:saint-imperial'], ['licensed_joined:U1']])
   const order: string[] = []
   const n = fake(on)
@@ -205,7 +205,7 @@ test('P1278 claim_oauth: an account with no portal yet answers first, then joins
   assert.deepEqual((await handleLink(a.d, 'claim_oauth', 'saint-imperial', {}, '1.2.3.4', 'old'))?.body, { ok: true, ask: true, need_name: false, need_phone: true, need_terms: true })
   assert.deepEqual([a.s.rpc, a.s.put], [[], []])
   assert.deepEqual((await handleLink(a.d, 'claim_oauth', 'saint-imperial', { licensed: true, phone: '2145550199', terms: '2026-10-30' }, '1.2.3.4', 'old'))?.body, { ok: true, role: 'agent' })
-  assert.deepEqual([a.s.rpc, a.s.put], [['licensed_from:O1', 'licensed_answer:O1:true', 'licensed_joined:O1'], ['O1:saint-imperial']])
+  assert.deepEqual([a.s.rpc, a.s.put], [['licensed_claim:O1:true', 'licensed_joined:O1'], ['O1:saint-imperial']])
   const b = fake({ ...on, ...recruit })
   assert.deepEqual((await handleLink(b.d, 'claim_oauth', 'saint-imperial', { licensed: false, phone: '2145550199', terms: '2026-10-30' }, '1.2.3.4', 'fresh'))?.body, { ok: true, role: 'recruit', at: 'placed' })
   assert.deepEqual(b.s.put, [])

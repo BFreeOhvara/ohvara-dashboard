@@ -6,6 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { answerInvite, forNew, handleAccount, MSG, saidIn, settle, type Came, type LicensedDeps, type Person } from './licensed.ts'
+import { passwordSession } from '../_shared/signedIn.ts'
 
 const WHO: Person = { role: 'recruit', asked: true, portal: false, full_name: 'Gina Google', phone: '+12145550133', terms: true }
 function fake(who: Partial<Person> | null = {}, answers: Record<string, unknown> = {}) {
@@ -17,11 +18,11 @@ function fake(who: Partial<Person> | null = {}, answers: Record<string, unknown>
       calls.push(fn); sent.push(args)
       const a = answers[fn]
       if (a instanceof Error) throw a
-      return a ?? (fn === 'licensed_answer' ? { ok: true, role: args.p_licensed ? 'agent' : 'recruit' } : fn === 'licensed_place' ? { at: 'placed' } : fn === 'licensed_book' ? { ok: true, book: 'link' } : null)
+      return a ?? (fn === 'licensed_answer' || fn === 'licensed_claim' ? { ok: true, role: args.p_licensed ? 'agent' : 'recruit' } : fn === 'licensed_place' ? { at: 'placed' } : fn === 'licensed_book' ? { ok: true, book: 'link' } : null)
     },
     async over() { return false }, log(m) { calls.push(`log ${m}`) },
   }
-  const came: Came = { team_id: 'T1', by: 'N1', invite_id: 'I1', link_id: null, async take() { calls.push('take'); return true }, async back() { calls.push('back') }, async join() { calls.push('join') } }
+  const came: Came = { team_id: 'T1', by: 'N1', invite_id: 'I1', link_id: null, session: 'S1', async join() { calls.push('join') } }
   return { d, came, calls, sent }
 }
 
@@ -30,11 +31,13 @@ test('only true and false are answers. Nothing sent = the page didn’t ask', ()
 })
 
 test('the form: who is made an agent, and what the server keeps', () => {
-  const from = { team_id: 'T1', by: 'N1', invite_id: 'I1', link_id: null }, none = { asked: false, licensed: null, team_id: null, invited_by: null, invite_id: null, link_id: null }
-  const all = { asked: true, team_id: 'T1', invited_by: 'N1', invite_id: 'I1', link_id: null }
+  const from = { team_id: 'T1', by: 'N1', invite_id: 'I1', link_id: null }, none = { asked: false, licensed: null, team_id: null, invited_by: null, invite_id: null, link_id: null, proven: false }
+  const all = { asked: true, team_id: 'T1', invited_by: 'N1', invite_id: 'I1', link_id: null, proven: false }
   assert.deepEqual(forNew(true, true, from), { ask: true, recruit: false, row: { ...all, licensed: true } })
   assert.deepEqual(forNew(true, false, from), { ask: true, recruit: true, row: { ...all, licensed: false } })
   assert.deepEqual(forNew(true, null, from), { ask: true, recruit: true, row: { ...all, licensed: null } })
+  assert.deepEqual(forNew(true, false, from, true), { ask: true, recruit: true, row: { ...all, licensed: false, proven: true } }, 'an invite that was emailed to that address: the inbox is theirs')
+  assert.deepEqual(forNew(false, true, from, true)?.row, none)
   assert.deepEqual(forNew(false, true, from), { ask: false, recruit: false, row: none })
   assert.deepEqual(forNew(false, null, from), { ask: false, recruit: false, row: none })
   assert.equal(forNew(false, false, from)?.recruit, true, '"Not yet" is never an agent, also just after the question is switched off')
@@ -54,18 +57,17 @@ test('an invite, signed in: asked first, and nothing changes until everything is
 test('a yes: the invite, the answer, then the team. "Not yet": the answer, then the recruit portal, and never the team', async () => {
   const y = fake()
   assert.deepEqual((await answerInvite(y.d, 'U1', y.came, { licensed: true, terms: '2026-10-30' })).body, { ok: true, role: 'agent' })
-  assert.deepEqual(y.calls, ['take', 'licensed_from', 'licensed_answer', 'join', 'licensed_joined'])
-  assert.deepEqual(y.sent[0], { p_user: 'U1', p_team: 'T1', p_by: 'N1', p_invite: 'I1', p_link: null })
-  assert.deepEqual([y.sent[1].p_how, y.sent[1].p_terms], ['invite', '2026-10-30'])
+  assert.deepEqual(y.calls, ['licensed_claim', 'join', 'licensed_joined'])
+  assert.deepEqual(y.sent[0], { p_user: 'U1', p_licensed: true, p_team: 'T1', p_by: 'N1', p_invite: 'I1', p_link: null, p_name: null, p_phone: null, p_terms: '2026-10-30', p_session: 'S1' })
   const n = fake()
   assert.deepEqual((await answerInvite(n.d, 'U1', n.came, { licensed: false })).body, { ok: true, role: 'recruit', at: 'placed' })
-  assert.deepEqual(n.calls, ['take', 'licensed_from', 'licensed_answer', 'licensed_place'])
+  assert.deepEqual(n.calls, ['licensed_claim', 'licensed_place'])
 })
 test('the phone a text went to is theirs: it isn’t asked, and what they type doesn’t replace it', async () => {
   const f = fake({ phone: null })
   const r = await answerInvite(f.d, 'U1', { ...f.came, phone: '+12145550122' }, { licensed: false, phone: '9725550100' })
   assert.equal(r.body.role, 'recruit')
-  assert.equal(f.sent[1].p_phone, '+12145550122')
+  assert.equal(f.sent[0].p_phone, '+12145550122')
 })
 test('who can’t: someone with a portal, an account that was never asked, an agent, somebody signed out', async () => {
   for (const [who, code] of [[{ portal: true }, 'portal'], [{ asked: false }, undefined], [{ role: 'agent' }, undefined]] as const) {
@@ -76,17 +78,21 @@ test('who can’t: someone with a portal, an account that was never asked, an ag
   const gone = fake(null)
   assert.equal((await answerInvite(gone.d, 'U1', gone.came, { licensed: true })).status, 401)
 })
-test('someone else used it first: nothing changes. Our trouble: it works again', async () => {
-  const f = fake()
-  assert.deepEqual((await answerInvite(f.d, 'U1', { ...f.came, async take() { return false } }, { licensed: true })).body, { error: MSG.gone, code: 'gone' })
-  assert.deepEqual(f.calls, [])
-  const t = fake({}, { licensed_answer: new Error('Add your first and last name') })
-  await assert.rejects(answerInvite(t.d, 'U1', t.came, { licensed: true }), /first and last name/)
-  assert.deepEqual(t.calls, ['take', 'licensed_from', 'licensed_answer', 'back'])
-  // they're an agent by then: it isn't taken back, and they aren't told something failed
+test('someone else used it first, or something is missing: the database says so, and nothing else runs', async () => {
+  const t = fake({}, { licensed_claim: new Error('This invite link is invalid, expired, or already used.') })
+  await assert.rejects(answerInvite(t.d, 'U1', t.came, { licensed: true }), /already used/)
+  assert.deepEqual(t.calls, ['licensed_claim'])
+  // they're an agent by then: they aren't told something failed
   const j = fake()
   assert.equal((await answerInvite(j.d, 'U1', { ...j.came, async join() { throw new Error('team') } }, { licensed: true })).body.role, 'agent')
-  assert.ok(!j.calls.includes('back'))
+  assert.deepEqual(j.calls, ['licensed_claim', 'log join: team'])
+})
+test('which sign-in it is: only one made with the password counts', () => {
+  const jwt = (p: unknown) => `h.${Buffer.from(JSON.stringify(p)).toString('base64url')}.s`, how = (...m: string[]) => m.map(method => ({ method, timestamp: 1 }))
+  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: how('password'), name: 'José ✓' })), 'S1')
+  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: ['password', 'totp'] })), 'S1')
+  for (const p of [{ session_id: 'S1', amr: how('oauth') }, { session_id: 'S1', amr: how('oauth', 'password') }, { session_id: 'S1', amr: how('otp') }, { session_id: 'S1' }, { amr: how('password') }]) assert.equal(passwordSession(jwt(p)), null)
+  for (const t of ['', 'x', 'a.b.c', 'sb_publishable_x']) assert.equal(passwordSession(t), null)
 })
 
 test('without an invite: the answer, and the team they came from', async () => {

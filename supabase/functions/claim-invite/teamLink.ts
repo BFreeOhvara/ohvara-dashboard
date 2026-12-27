@@ -183,7 +183,6 @@ export async function handleLink(deps: LinkDeps, action: string, code: string, b
     if (prof.role === 'recruit') {
       return await answerInvite(deps.licensed, user.id, {
         team_id: info.team_id!, by: info.leader_id ?? null, invite_id: null, link_id: info.link_id!,
-        take: async () => true, back: async () => {},
         join: async () => { const put = await deps.putOnTeam(user.id, code); if (!put.ok) deps.log(`team_link_put: ${put.state ?? 'failed'}`) },
       }, body)
     }

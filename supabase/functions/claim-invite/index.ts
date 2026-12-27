@@ -42,6 +42,7 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { sendConfirmEmail } from '../_shared/confirmEmail.ts'
+import { passwordSession } from '../_shared/signedIn.ts'
 import { handleLink, type LinkDeps, type LinkInfo } from './teamLink.ts'
 import { answerInvite, forNew, handleAccount, MSG as LICENSED, saidIn, settle, type LicensedDeps } from './licensed.ts'
 
@@ -368,7 +369,8 @@ Deno.serve(async (req) => {
     if ('role' in body) return json({ error: 'Unknown field' }, 400)
     const said = invite.role === 'agent' ? saidIn(body.licensed) : null
     if (said === undefined) return json({ error: LICENSED.licensed, code: 'licensed' }, 400)
-    const made = forNew(await askThem(), said, { team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null })
+    const made = forNew(await askThem(), said, { team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null },
+      invite.channel === 'email' && !!invite.invited_email)   // it only works for that address (below)
     if (!made) return json({ error: 'Couldn’t create your account. Try again.' }, 500)
 
     const { full_name, email, password } = body
@@ -539,12 +541,10 @@ Deno.serve(async (req) => {
     // P1278: an account with no portal yet, new or not ("I already have a leader"): the question, then the team or the recruit portal.
     if (invite.role === 'agent' && prof.role === 'recruit') {
       if (locked) return json({ error: 'This invite was sent to a different email address.', code: 'email' }, 400)
-      const now = () => new Date().toISOString()
       try {
         const r = await answerInvite(licensedDeps(adminClient), user.id, {
           team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null, phone: invite.channel === 'sms' ? usPhone(invite.invited_phone) : null,
-          take: async () => !!(await adminClient.from('rep_invites').update({ used_at: now(), used_by: user.id }).eq('id', invite.id).is('used_at', null).gt('expires_at', now()).select('id').maybeSingle()).data,
-          back: async () => { await adminClient.from('rep_invites').update({ used_at: null, used_by: null }).eq('id', invite.id).eq('used_by', user.id) },
+          session: passwordSession(jwt),
           join: () => applyInvite(adminClient, invite, user.id, null),
         }, body)
         return json(r.body, r.status)

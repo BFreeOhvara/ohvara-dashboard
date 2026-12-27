@@ -74,11 +74,11 @@ function ConfirmMail({ to, send }) {
   return <p className="r46-mail" data-confirm-mail><Mail size={17} aria-hidden="true" /><span>Confirm your email. We sent a link to <b>{to}</b>.</span><button type="button" className="r46-text" disabled={sent} onClick={go}>{sent ? 'Sent' : 'Send it again'}</button></p>
 }
 // P1278: "I already have my license", easy to find until the course starts (after that it's in My info): no course, straight to contracts. And back, until
-// there's an NPN. Their leader can do the same from here.
+// there's an NPN. Their leader can do the same from here. can_say = the question is on for their team.
 function HaveIt() {
   const { me, by, save } = useRecruit(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
   const has = me.path === 'licensed', f = firstName(me.name), w = sure(!has)
-  if (hasNpn(me) || (me.covered || []).includes('npn') || (!has && stepIndex(me.step) >= stepIndex('npn'))) return null
+  if (!me.can_say || hasNpn(me) || (me.covered || []).includes('npn') || (!has && stepIndex(me.step) >= stepIndex('npn'))) return null
   const go = async () => { setBusy(true); const ok = await save({ licensed: !has }, has ? 'Saved. The course is back.' : 'Saved. No course, straight to contracts.'); setBusy(false); if (ok) setOpen(false) }
   return <><button type="button" className="r46-text" onClick={() => setOpen(true)} data-have-license={has ? 'no' : 'yes'}>{has ? by ? `${f} isn’t licensed yet` : 'I’m not licensed yet' : by ? `${f} already has a license` : 'I already have my license'}</button>
     <Sheet open={open} onClose={() => !busy && setOpen(false)} title={by ? has ? `${f} isn’t licensed yet, right?` : `${f} is licensed, right?` : w.title}

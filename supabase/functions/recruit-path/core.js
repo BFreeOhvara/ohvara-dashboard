@@ -104,9 +104,9 @@ async function enter(d, t) {
   try {
     if (!x.agent) {   // an agent's account is theirs: its email is never moved from here
       // P1278: somebody who made their account themselves may have typed an email that isn't theirs. Whoever opens this has the inbox, so it's theirs from
-      // here on: a new password, signed out everywhere else. Unless this browser is signed in to that account already: then it's the same person.
+      // here on: a new password, signed out everywhere else. Unless this browser is signed in to that account with its password already: then it's them.
       const here = await d.user().catch(() => null)
-      const theirs = id => d.admin('licensed_account', { p_person: x.person_id, p_user: id, p_raw: t, p_here: here?.id === id })
+      const theirs = id => d.admin('licensed_account', { p_person: x.person_id, p_user: id, p_raw: t, p_session: here?.id === id ? here.session ?? null : null })
       const id = await ensureAccount(d, x, theirs)
       if (x.user_id) await theirs(id)
     }

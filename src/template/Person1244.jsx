@@ -90,7 +90,7 @@ export default function Person({ who, d, rules, asks, from, busy, api, run, act,
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
   const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} change={change} />)
-  const told = part('what they told us', () => p && !p.out && api?.portal?.licensed && d?.paths && (a || portal) && <SaidLicensed key={`x${p.id}`} p={p} first={first} portal={portal} api={api.portal} busy={busy} run={run} />)
+  const told = part('what they told us', () => p && !p.out && api?.portal?.licensed && d?.paths && p.licensed && (a || portal) && <SaidLicensed key={`x${p.id}`} p={p} first={first} portal={portal} api={api.portal} busy={busy} run={run} />)
   const path = part('steps', () => p && !portal && <section className="t23-sec" aria-label="Steps">
     <ol className="t23-path">{pathOf(p).map(s => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><i aria-hidden="true" /><span>{s.label}</span></li>)}</ol>
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
@@ -149,10 +149,12 @@ function CheckStep({ p, first, busy, change }) {
 }
 // ── P1278: what they told us when they joined, and the leader's fix when they picked the wrong one ─────────────────
 // In a recruit's portal it's "I already have my license", both ways, until there's a license number. An agent who said they're licensed and isn't goes to
-// the recruit portal; the server refuses once they have leads, sales or a plan.
+// the recruit portal; the server refuses once they have leads, sales or a plan. wait = they made an account and this row is more than they typed, so it
+// opens once their email is shown to be theirs.
 function SaidLicensed({ p, first, portal, api, busy, run }) {
   const [sure, setSure] = useState(false), has = p.path === 'licensed', said = saidWord(p)
-  if (portal && (p.npn || (!has && stepIndex(p.step) >= stepIndex('npn')))) return null
+  if (portal && p.licensed.wait) return <div className="t44-card" data-said-licensed="wait"><p><b>{said || 'Getting licensed'}</b><small>{first} made an account and hasn’t confirmed their email yet. Their portal opens when they do.</small></p></div>
+  if (portal && (!p.path_link || p.npn || (!has && stepIndex(p.step) >= stepIndex('npn')))) return null
   const w = !portal ? { t: said, s: `When they joined${p.licensed.at ? `, ${dayDate(p.licensed.at)}` : ''}. If that’s wrong, move ${first} to the recruit portal.`, fix: 'Not licensed yet', q: `Make ${first} a recruit?`, a: `${first} is signed out, and the next sign-in opens the recruit portal.`, yes: 'Make a recruit', done: `${first} is a recruit now`, go: () => api.agent(p.id, false) }
     : has ? { t: said || 'Already has a license', s: 'So no course and no test. Contracts are next.', fix: 'Not licensed yet', q: `${first} isn’t licensed yet, right?`, a: 'The course and the state test come back.', yes: 'Right, not yet', done: `${first}’s course is back`, go: () => api.licensed(p.id, false) }
       : { t: said || 'Getting licensed', s: `If ${first} already has a license, the course and the test go away.`, fix: 'Already licensed', q: `${first} is licensed, right?`, a: 'The course and the test go away, and contracts are next.', yes: 'Yes, licensed', done: `${first} goes straight to contracts`, go: () => api.licensed(p.id, true) }

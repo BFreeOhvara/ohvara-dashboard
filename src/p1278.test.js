@@ -16,19 +16,19 @@ const world = (x = {}) => {
 }
 const names = d => d.did.map(x => x[0])
 
-test('P1278: a leader\u2019s link on an account they made themselves: whoever opens it has the inbox, unless this browser is signed in to that account already', async () => {
+test('P1278: a leader\u2019s link on an account they made themselves: whoever opens it has the inbox, unless this browser is signed in to that account with its password already', async () => {
   const link = user_id => fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id, email: 'pat@example.com' } : fn === 'recruit_unclaimed' ? 'mine' : null)
-  for (const [user, here] of [[null, false], [{ id: 'mine' }, true], [{ id: 'someone else' }, false]]) {
+  for (const [user, session] of [[null, null], [{ id: 'mine', session: 'S1' }, 'S1'], [{ id: 'mine', session: null }, null], [{ id: 'someone else', session: 'S2' }, null]]) {
     const d = world({ user, answer: link(null) })
     assert.deepEqual((await handle(d, { action: 'enter', t: T }, 'ip')).body, { state: 'in', code: 'code for pat@example.com' })
-    assert.deepEqual(d.did.at(-1), ['licensed_account', { p_person: ID, p_user: 'mine', p_raw: T, p_here: here }]); assert.ok(!names(d).includes('create'))
+    assert.deepEqual(d.did.at(-1), ['licensed_account', { p_person: ID, p_user: 'mine', p_raw: T, p_session: session }]); assert.ok(!names(d).includes('create'))
   }
   // the portal was tied to it before they opened this (their leader moved the email to theirs)
   const tied = world({ answer: link('mine') }); await handle(tied, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(tied), ['recruit_link_use', 'licensed_account'])
   // an agent's link stays as it was: their own account, nothing about it changes
   const agent = world({ answer: fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id: 'mine', agent: true, email: 'pat@example.com' } : null) }); await handle(agent, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(agent), ['recruit_link_use'])
   // a sign-in we can't read is nobody's
-  const odd = world({ answer: link(null) }); odd.user = async () => { throw new Error('expired') }; assert.equal((await handle(odd, { action: 'enter', t: T }, 'ip')).body.state, 'in'); assert.equal(odd.did.at(-1)[1].p_here, false)
+  const odd = world({ answer: link(null) }); odd.user = async () => { throw new Error('expired') }; assert.equal((await handle(odd, { action: 'enter', t: T }, 'ip')).body.state, 'in'); assert.equal(odd.did.at(-1)[1].p_session, null)
 })
 test('P1278: "Not licensed yet?" in an agent\u2019s Settings needs the confirm and answers a sign-in code, because becoming a recruit ends every sign-in', async () => {
   const d = world({ user: { id: 'me' }, answer: () => ({ at: 'placed' }) })
@@ -77,7 +77,7 @@ test('P1278: "I already have a leader" takes the whole invite, a text\u2019s sho
 })
 
 test('P1278: the list says what they told us until it knows better', () => {
-  assert.equal(saidWord({ step: 'studying' }), null)
+  for (const nobody of [undefined, null, {}]) assert.equal(saidWord({ step: 'studying', licensed: nobody }), null)   // {} = not answered, null = the question is off for this team
   assert.equal(saidWord({ step: 'contracting', licensed: { said: true } }), 'Said they’re licensed')
   assert.equal(saidWord({ step: 'contracting', licensed: { said: true, how: 'leader' } }), 'Already licensed')
   assert.equal(saidWord({ step: 'studying', licensed: { said: false } }), 'Not licensed yet')
@@ -96,6 +96,22 @@ test('P1278: Create account and an agent invite ask first, say it back once, and
   // only while the server says so, and only an agent invite is ever asked (claim-invite says it: licensed.test.ts)
   assert.match(read('./pages/Signup.jsx'), /asks = status\?\.askLicensed === true/)
   assert.match(read('./pages/Join.jsx'), /askLicensed: data\.ask_licensed === true/)
+})
+
+test('P1278: a portal that waits for a confirmed email: opened from the inbox, it asks for a new password anywhere but where they signed up', () => {
+  const mail = read('../supabase/functions/account-email/index.ts').replace(/\r/g, '')
+  assert.match(mail, /const session = me\?\.id === id \? passwordSession\(/)                                   // only a sign-in to that same account counts
+  assert.match(mail, /return json\(\{ ok: true, \.\.\.\(await portal\(row\.user_id, false\)\) \}\)/)
+  assert.match(mail, /catch \(err\) \{ console\.error\('\[account-email\] licensed_confirm:'[^}]*return null \}/)      // trouble there never stops a confirm
+  assert.match(read('./pages/ConfirmEmail.jsx'), /data\?\.open\) \{ nav\(`\/path#\$\{data\.open\}`, \{ replace: true \}\)/)   // that page asks before it opens
+  const portal = read('./pages/RecruitPortal.jsx'); assert.match(portal, /open=\{pass \|\| \(!!d\.me\.new_pass && !later\)\}/); assert.match(portal, /\{api\.password && <Password/)   // never with a leader looking
+  const wait = read('./pages/NotLicensed.jsx'); assert.match(wait, /const out = me\.mailed \|\| sent/); assert.match(wait, /'Email me the link'/)
+})
+test('P1278: what only works while the question is on for their team isn\u2019t offered when it\u2019s off', () => {
+  assert.match(read('./template/RecruitParts1246.jsx'), /if \(!me\.can_say \|\| hasNpn\(me\)/)
+  const page = read('./template/Person1244.jsx')
+  assert.match(page, /d\?\.paths && p\.licensed && \(a \|\| portal\) && <SaidLicensed/)
+  assert.match(page, /if \(portal && p\.licensed\.wait\) return/); assert.match(page, /if \(portal && \(!p\.path_link \|\| p\.npn/)   // no portal yet: nothing to switch
 })
 
 test('P1278: the short page and the invites talk to the server the way it answers', async () => {

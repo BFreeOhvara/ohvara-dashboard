@@ -53,7 +53,7 @@ export type PendingSignup = {
 // P1278: what they said about their license. handle_new_user makes the account from it: nobody who was asked is an agent
 // before a yes. Always all six, so nothing of an earlier try with this email stays.
 export type Licensed = {
-  asked: boolean; licensed: boolean | null; team_id: string | null; invited_by: string | null; invite_id: string | null; link_id: string | null
+  asked: boolean; licensed: boolean | null; team_id: string | null; invited_by: string | null; invite_id: string | null; link_id: string | null; proven: boolean
 }
 
 export type NewUser = {
@@ -215,7 +215,7 @@ export async function handle(deps: Deps, ip: string | null, body: Record<string,
   await deps.savePending({
     email, role: ROLE, source: 'self', terms_version: TERMS_VERSION,
     terms_accepted_at: now.toISOString(), created_at: now.toISOString(),
-    ...(on === null ? null : { asked, licensed: asked ? said : null, team_id: null, invited_by: null, invite_id: null, link_id: null }),
+    ...(on === null ? null : { asked, licensed: asked ? said : null, team_id: null, invited_by: null, invite_id: null, link_id: null, proven: false }),
   })
 
   let created: Awaited<ReturnType<Deps['createUser']>>

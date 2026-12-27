@@ -8,6 +8,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, makeAccount, originOk } from './core.js'
 import { overLimit } from '../_shared/rateHit.ts'
+import { passwordSession } from '../_shared/signedIn.ts'
 import { isCron } from '../_shared/cronAuth.ts'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
@@ -43,8 +44,8 @@ Deno.serve(async req => {
       user: async () => {
         const auth = req.headers.get('Authorization') ?? ''
         const db = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
-        const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
-        return user ? { id: user.id, rpc: rpcOf(db) } : null
+        const jwt = auth.replace(/^Bearer\s+/i, ''), { data: { user } } = await db.auth.getUser(jwt)
+        return user ? { id: user.id, rpc: rpcOf(db), session: passwordSession(jwt) } : null
       },
       // deno-lint-ignore no-explicit-any
       send: RESEND && ADDR ? async (m: any) => {

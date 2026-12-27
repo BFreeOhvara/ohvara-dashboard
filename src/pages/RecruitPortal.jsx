@@ -61,7 +61,7 @@ function OldPath({ name }) {
 
 function Portal({ api: api0, id = null, by = null }) {
   const { tab: t0, at = null } = useParams(), nav = useNavigate(), note = useNote(), phone = usePhone(), { signOut, session } = useAuth(), pick = useLocation().state?.pick || null, inbox = session?.user?.email
-  const [api] = useState(api0), [got, setGot] = useState(null), [helping, setHelping] = useState(false), [pass, setPass] = useState(false), [del, setDel] = useState(false)
+  const [api] = useState(api0), [got, setGot] = useState(null), [helping, setHelping] = useState(false), [pass, setPass] = useState(false), [later, setLater] = useState(false), [del, setDel] = useState(false)
   const tab = TABS.some(([k]) => k === t0) ? t0 : 'today'
   const line = useRef(Promise.resolve()) // one save at a time, in the order they were tapped
   const base = id ? `/recruits/${id}` : '/recruit'
@@ -111,11 +111,12 @@ function Portal({ api: api0, id = null, by = null }) {
   if (d.me.none) return <Gate kind="none" title={d.me.leader ? 'You have one portal now' : 'Your portal isn’t on this sign-in'} text={d.me.leader ? `${d.me.leader} made your two portals one, with everything from both. Sign in with your other email, or ask ${d.me.leader} for a new link.` : 'Sign in with your other email if you have one, or ask your leader for a new link.'}>
     <button type="button" className="tp-primary fx-accent" onClick={async () => { await signOut().catch(() => {}); nav('/login') }} data-other-email>Sign in with my other email</button>{deleteIt}</Gate>
   return <Ctx.Provider value={{ ...c, tab, at, helping, setHelping }}>{d.me.hello && !by ? <Hello /> : phone ? <MRecruit /> : <Recruit />}
-    {api.password && <Password open={pass} onClose={() => setPass(false)} save={api.password} />}{bye}</Ctx.Provider>
+    {api.password && <Password open={pass || (!!d.me.new_pass && !later)} fresh={!!d.me.new_pass} onClose={() => { setPass(false); setLater(true) }} save={api.password} />}{bye}</Ctx.Provider>
 }
-function Password({ open, onClose, save }) {
+// fresh (P1278) = the password this account was made with stopped working when its email was confirmed somewhere else. Asked once; it stays in the menu.
+function Password({ open, onClose, save, fresh = false }) {
   const note = useNote(), [v, setV] = useState(''), [busy, setBusy] = useState(false)
   const go = async () => { setBusy(true); try { await save(v); setV(''); note('Password added. Your email link still works too.'); onClose() } catch (e) { note.bad(e.message) } setBusy(false) }
-  return <Sheet open={open} onClose={onClose} title="Add a password" sub="So you can sign in with your email any time." footer={<button type="button" className="tp-primary fx-accent" disabled={v.length < 8 || busy} onClick={go} data-password-save>Save</button>}>
+  return <Sheet open={open} onClose={onClose} title={fresh ? 'Pick a password' : 'Add a password'} sub={fresh ? 'You sign in with your email and this. A password from before doesn’t work anymore.' : 'So you can sign in with your email any time.'} footer={<button type="button" className="tp-primary fx-accent" disabled={v.length < 8 || busy} onClick={go} data-password-save>Save</button>}>
     <Field label="Password" hint="8 characters or more"><input className="tp-input" type="password" autoComplete="new-password" value={v} onChange={e => setV(e.target.value)} data-password /></Field></Sheet>
 }

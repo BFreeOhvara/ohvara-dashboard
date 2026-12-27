@@ -136,7 +136,7 @@ test('a new sign-up: an agent, whatever else the request says, no upline, pendin
   assert.deepEqual(f.pending.get('pat@example.com'), {
     email: 'pat@example.com', role: 'agent', source: 'self', terms_version: TERMS_VERSION,
     terms_accepted_at: NOW.toISOString(), created_at: NOW.toISOString(),
-    asked: false, licensed: null, team_id: null, invited_by: null, invite_id: null, link_id: null,
+    asked: false, licensed: null, team_id: null, invited_by: null, invite_id: null, link_id: null, proven: false,
   })
   assert.deepEqual(f.created, [{
     email: 'pat@example.com', password: good.password, email_confirm: true,
