@@ -379,7 +379,7 @@ export const printsLink = st => { const f = STATES[st]?.fp; return f?.need ? { h
 export function foldPath(p, d) {
   if (!d?.paths) return p
   const { own_done = null, ...x } = d.paths[p.id] || {}
-  const all = { ...p, ...x, ...(own_done ? { done: { ...own_done, ...p.done } } : null), portal: !p.agent_id }
+  const all = { ...p, ...x, ...(own_done ? { done: { ...own_done, ...p.done } } : null), portal: !p.agent_id, ...(d.forms?.people?.[p.id] ? { forms: d.forms.people[p.id] } : null) } // P1239
   return all.portal ? forState(all) : all
 }
 export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => foldPath(p, d)) } : d)
