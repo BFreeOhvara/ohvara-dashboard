@@ -215,9 +215,14 @@ max = 0; ok('k5 wrong keys run out', (await go({ type: 'next' }, { key: 'x' })).
 // l. ASKED and the database agree on the list
 ok('l1 same forms', ASKED.every(x => formOf(x)) && (await sql(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = 'form_oks'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%eterna%'`))[0].d.match(/'(\w+)'/g).map(x => x.slice(1, -1)).sort().join() === [...ASKED].sort().join())
 
+// the bell's switch in Settings is only there for a leader whose team has forms on
+const bell = async u => (await call(u, 'my_notification_list')).some(x => x.type === 'form_check')
+await sql(`update form_teams set is_on = false where team_id = $1`, [T]); const lead0 = await bell(U.nate); await sql(`update form_teams set is_on = true where team_id = $1`, [T])
+ok('l2 agents never see the bell’s switch', !(await bell(U.agent)) && !lead0, lead0)
+
 // m. undo puts every page back and leaves nothing
 const undo = readFileSync(new URL(`../supabase/undo/${NO}_undo.sql`, import.meta.url), 'utf8')
-await db.exec(undo).then(() => ok('m1 undo runs', true), e => ok('m1 undo runs', false, e.message)); ok('m2 nothing left', (await sql(`select count(*)::int c from pg_proc where proname like 'forms\\_%'`))[0].c === 0 && (await sql(`select to_regclass('form_jobs') x`))[0].x === null && !(await sql(`select prosrc from pg_proc where proname in ('recruit_change', 'recruit_view', 'team_tracker', 'team_people_merge', 'account_part', 'recruit_delete', 'recruit_delete_other', 'account_clear_person')`)).some(x => /forms_|form_oks/.test(x.prosrc)))
+await db.exec(undo).then(() => ok('m1 undo runs', true), e => ok('m1 undo runs', false, e.message)); ok('m2 nothing left', (await sql(`select count(*)::int c from pg_proc where proname like 'forms\\_%'`))[0].c === 0 && (await sql(`select to_regclass('form_jobs') x`))[0].x === null && !(await sql(`select prosrc from pg_proc where proname in ('recruit_change', 'recruit_view', 'team_tracker', 'team_people_merge', 'account_part', 'recruit_delete', 'recruit_delete_other', 'account_clear_person', 'my_notification_list')`)).some(x => /forms_|form_oks/.test(x.prosrc)))
 ok('m3 the pages still work', !(await page()).forms && (await call(U.nate, 'recruit_open', b)).me.name === 'Dee Two')
 console.log(`${n - bad} of ${n} checks passed`)
 process.exit(bad ? 1 : 0)

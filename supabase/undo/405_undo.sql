@@ -8,11 +8,12 @@ declare d text; i int; nl text;
     'public.recruit_change(uuid, jsonb, text, text)', '  -- the rest is My Path''s own engine, one thing at a time', E'  if c ? ''forms'' then perform forms_say(p.id, c -> ''forms'', c ->> ''words''); end if;   -- P1239\n\n  -- the rest is My Path''s own engine, one thing at a time',
     'public.recruit_view(uuid, boolean)', '''pace'', w.pace,', '''pace'', w.pace, ''forms'', forms_mine(p.id),',
     'public.team_tracker()', 'case when s.paths_on then jsonb_build_object(''paths'', team_paths_json(tid)) else ''{}''::jsonb end;', 'case when s.paths_on then jsonb_build_object(''paths'', team_paths_json(tid)) else ''{}''::jsonb end || case when forms_on(tid) then jsonb_build_object(''forms'', forms_json(tid)) else ''{}''::jsonb end;',
-    'public.team_people_merge(uuid, uuid, boolean)', 'update team_path_files set person_id = k.id where person_id = d.id;', 'update team_path_files set person_id = k.id where person_id = d.id; perform forms_move(d.id, k.id);',
+    'public.team_people_merge(uuid, uuid, boolean)', 'update team_path_files set person_id = k.id where person_id = d.id;', 'update team_path_files set person_id = k.id where person_id = d.id; perform forms_move(d.id, k.id); /* form_oks form_facts form_jobs */',
     'public.account_part(uuid, profiles)', 'update team_path_files set person_id = y where person_id = p.id;', 'update team_path_files set person_id = y where person_id = p.id; perform forms_move(p.id, y);',
     'public.recruit_delete(uuid)', 'delete from team_path_files where person_id = p.id;', 'delete from team_path_files where person_id = p.id; perform forms_forget(p.id);',
     'public.recruit_delete_other(uuid)', 'delete from team_path_files where person_id = pid and g -> ''files'' ? id::text;', 'delete from team_path_files where person_id = pid and g -> ''files'' ? id::text; delete from form_oks where person_id = pid;',
-    'public.account_clear_person(', 'delete from team_path_files where person_id = p.id;', 'delete from team_path_files where person_id = p.id; perform forms_forget(p.id);'];
+    'public.account_clear_person(', 'delete from team_path_files where person_id = p.id;', 'delete from team_path_files where person_id = p.id; perform forms_forget(p.id);',
+    'public.my_notification_list()', 'and (t.type <> ''team_news'' or team_news_team() is not null)', 'and (t.type <> ''team_news'' or team_news_team() is not null) and (t.type <> ''form_check'' or exists (select 1 from lead where forms_on(id)))'];
   o oid;
 begin
   for i in 1 .. array_length(c, 1) by 3 loop
