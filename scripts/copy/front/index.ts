@@ -1,7 +1,7 @@
 // P1269: the test copy's front door. One tap on the front page signs you in as a made-up person, and the "What's new" list lives here.
 // It runs on the test copy and nowhere else: it looks at the address of the database it was given, and stops if that isn't the copy.
 // It is not in supabase/functions on purpose, so a normal deploy to live can never pick it up. scripts/copy/web.mjs puts it in place.
-//   GET  ?code=…&for=tester|checker|improver   the list as plain words, for a bot. An empty list says so in one line
+//   GET  ?code=…&for=tester|checker|improver   the list as plain words, for a bot. An empty list, or a builder at work, says so in one line
 //   POST { code, do: 'enter', who }            a one-time link for one of the people below
 //   POST { code, do: 'news' }                  the list for the front page
 //   POST { code, do: 'tick', id, bot, said? }  a bot did this one
@@ -41,6 +41,9 @@ Deno.serve(async req => {
       if (!BOTS.includes(bot)) return say('Say who you are: for=tester or for=checker.', 400)
       const open = list.filter(n => !n[`${bot}_at`]).reverse()
       if (!open.length) return say('Nothing new. Stop here, there is nothing to do.')
+      // A builder at work makes pages slow or half-changed, and a bot would report that as a bug. A turn lasts 10 minutes (turn.mjs).
+      const { data: turn } = await copy.from('turn').select('who, at').maybeSingle()
+      if (turn?.who && Date.now() - Date.parse(turn.at) < 600e3) return say(`Busy. A builder is using the test copy right now, so pages can be slow or broken. ${open.length} new when it's free. Wait 15 minutes and open this list again. Still busy the third time? Stop, and look again the next time you wake.`)
       return say(`${open.length} new. Do the first one, tick it, then the next.\n\n` + open.map(n => [`NUMBER ${n.id} (prompt ${n.prompt})`, `What changed: ${n.changed}`, `Be: ${n.who}`, `Do: ${n.steps}`, `Should happen: ${n.should}`, `Code: ${n.link}`].join('\n')).join('\n\n'))
     }
     if (b.do === 'tick') {
