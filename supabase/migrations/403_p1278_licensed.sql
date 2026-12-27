@@ -281,6 +281,11 @@ begin
   if u.terms_accepted_at is null and u.signup_source = 'self' and coalesce(length(p_terms), 0) not between 6 and 20 then raise exception 'Agree to the terms first' using errcode = 'P0001', hint = 'terms'; end if;
   update profiles set full_name = nm, phone = ph, terms_version = case when terms_accepted_at is null and length(p_terms) between 6 and 20 then p_terms else terms_version end,
          terms_accepted_at = case when terms_accepted_at is null and length(p_terms) between 6 and 20 then now() else terms_accepted_at end where id = u.id;
+  -- The invite they came from is used once, by one person. Someone else has it by now, or it ran out or was taken back: they came on their own.
+  if l.invite_id is not null then
+    update rep_invites set used_at = coalesce(used_at, now()), used_by = u.id where id = l.invite_id and (used_by = u.id or (used_by is null and used_at is null and expires_at > now()));
+    if not found then update licensed_answers set team_id = null, invited_by = null, invite_id = null where user_id = u.id; end if;
+  elsif l.licensed is null and l.link_id is null then update licensed_answers set team_id = null, invited_by = null where user_id = u.id; end if;
   perform licensed_set(u.id, p_licensed, p_how);
   if not p_licensed then return '{"ok":true,"role":"recruit"}'::jsonb; end if;
   perform licensed_role(u.id, 'agent');
@@ -482,7 +487,7 @@ declare d text; was text; now_ text; f text; i int;
     -- a leader: "Make a recruit" for somebody who joined from an invite and isn't licensed. The limits are the same
     'public.recruit_from_agent(uuid, uuid)', 'by_ profiles;', 'by_ profiles; joined boolean := false;',
     'public.recruit_from_agent(uuid, uuid)', 'if w.person_id is null or by_.id is null or not (', 'if p.id is null or by_.id is null or not (',
-    'public.recruit_from_agent(uuid, uuid)', E'  if p.agent_id is distinct from w.user_id or p.agent_id in', E'  if w.user_id is null and exists (select 1 from licensed_answers where user_id = p.agent_id) and not exists (select 1 from team_path where user_id = p.agent_id) and exists (select 1 from team_tracker_settings where team_id = p.team_id and paths_on) then      -- P1278: they joined from an invite and have no portal yet\n    perform licensed_path(p.id, p.agent_id, p_by); select * into w from team_path where person_id = p.id; joined := true;\n  end if;\n  if p.agent_id is distinct from w.user_id or p.agent_id in',
+    'public.recruit_from_agent(uuid, uuid)', E'  if p.agent_id is distinct from w.user_id or p.agent_id in', E'  if not exists (select 1 from team_tracker_settings where team_id = p.team_id and paths_on) then raise exception ''Recruit portals are off for this team'' using errcode = ''P0001''; end if;      -- P1278\n  if w.user_id is null and exists (select 1 from licensed_answers where user_id = p.agent_id) and not exists (select 1 from team_path where user_id = p.agent_id) then      -- they joined from an invite and have no portal yet\n    perform licensed_path(p.id, p.agent_id, p_by); select * into w from team_path where person_id = p.id; joined := true;\n  end if;\n  if p.agent_id is distinct from w.user_id or p.agent_id in',
     'public.recruit_from_agent(uuid, uuid)', '''step'', ''Made a recruit again'');', '''step'', case when joined then ''Made a recruit. Not licensed yet'' else ''Made a recruit again'' end);\n  perform licensed_set(w.user_id, false, ''leader'') from licensed_answers where user_id = w.user_id;\n  if joined then\n    if p.npn is null then update team_applications set licensed = false, path = ''getting_licensed'' where id = p.application_id; end if;\n    perform licensed_step(p.id, licensed_start(p), by_.full_name);\n  end if;',
     'public.recruit_to_agent(uuid, uuid, integer)', E'  -- their states, as they''d add them: not checked yet\n', E'  perform licensed_set(u.id, true, ''leader'') from licensed_answers where user_id = u.id;      -- P1278\n  -- their states, as they''d add them: not checked yet\n',
     -- deleting an account

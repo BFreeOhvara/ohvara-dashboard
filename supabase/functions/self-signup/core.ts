@@ -3,8 +3,9 @@
 //
 // A public door, so it defends itself: closed unless app_settings says open or
 // the email is on the test list, rate limited, and it never says whether an
-// email already has an account. The role is always 'agent'; nothing in the
-// request can change it, and an account made here has no upline.
+// email already has an account. An account made here has no upline, and nothing in
+// the request can pick its role: it's 'agent', or 'recruit' for someone who isn't
+// licensed (P1278). They have no portal until they're on a team or in Recruiting.
 
 import { isDisposableEmail } from '../_shared/disposable.ts'
 import { ipBucket } from '../_shared/ipLimit.ts'
@@ -34,6 +35,7 @@ export const MSG = {
   disposable: 'Use an email address you keep. Throwaway addresses can’t make an account.',
   captcha: 'We couldn’t check you’re a person. Try again.',
   phone: 'Type a valid US cell number.',
+  licensed: 'Tell us if you’re licensed.',
 }
 
 export type Account = {
@@ -46,17 +48,25 @@ export type Account = {
 export type PendingSignup = {
   email: string; role: typeof ROLE; source: 'self'
   terms_version: string; terms_accepted_at: string; created_at: string
+} & Partial<Licensed>
+
+// P1278: what they said about their license. handle_new_user makes the account from it: nobody who was asked is an agent
+// before a yes. Always all six, so nothing of an earlier try with this email stays.
+export type Licensed = {
+  asked: boolean; licensed: boolean | null; team_id: string | null; invited_by: string | null; invite_id: string | null; link_id: string | null
 }
 
 export type NewUser = {
-  email: string; password: string; email_confirm: true
-  app_metadata: { role: typeof ROLE }; user_metadata: { full_name: string }
+  email: string; password: string; email_confirm: true; role?: 'recruit'
+  app_metadata: { role: typeof ROLE | 'recruit' }; user_metadata: { full_name: string }
 }
 
 export type Deps = {
   // SELF_SIGNUP_TEST_EMAILS: comma-separated, empty by default.
   testEmails: string
   signupOpen(): Promise<boolean>
+  // P1278: is everyone who signs up here asked if they're licensed?
+  askLicensed(): Promise<boolean>
   hash(value: string): Promise<string>
   countAttempts(column: 'ip_hash' | 'email_hash', hash: string, since: string): Promise<number>
   recordAttempt(ipHash: string, emailHash: string, at: string): Promise<void>
@@ -94,6 +104,16 @@ async function isOpen(deps: Deps) {
   }
 }
 
+// null = we couldn't tell. The sign-up goes on without the question, except for someone who said they aren't licensed.
+async function asks(deps: Deps): Promise<boolean | null> {
+  try {
+    return (await deps.askLicensed()) === true
+  } catch (err) {
+    deps.log(`question read failed: ${err instanceof Error ? err.message : 'error'}`)
+    return null
+  }
+}
+
 // P1162: the cell typed on Create account (E.164, US). Optional here so a page loaded before P1162 still works; the page
 // requires it. Saved on the profile; the cell check after sign-in starts with it filled in.
 export function usPhone(v: unknown): string | null {
@@ -111,6 +131,7 @@ function invalid(body: Record<string, unknown>, fullName: string, email: string)
   if (typeof pw !== 'string' || pw.length < 8 || !/\d/.test(pw) || new TextEncoder().encode(pw).length > 72) return MSG.password
   if (body.agree_terms !== true) return MSG.terms
   if (body.phone != null && body.phone !== '' && !usPhone(body.phone)) return MSG.phone
+  if (body.licensed != null && typeof body.licensed !== 'boolean') return MSG.licensed
   return null
 }
 
@@ -136,8 +157,13 @@ async function overLimit(deps: Deps, ip: string, email: string, now: Date) {
 export async function handle(deps: Deps, ip: string | null, body: Record<string, unknown>): Promise<Result> {
   // P1124: bot_check tells the portal and app to show the Turnstile widget. It is on exactly when TURNSTILE_SECRET is
   // set (that secret is the switch), so nothing shows until bot protection is switched on.
-  if (body.action === 'status') return { status: 200, body: { open: await isOpen(deps), bot_check: !!deps.verifyCaptcha } }
+  if (body.action === 'status') {
+    const [open, ask] = await Promise.all([isOpen(deps), asks(deps)])
+    return { status: 200, body: { open, bot_check: !!deps.verifyCaptcha, ask_licensed: ask === true } }
+  }
   if (body.action !== 'signup') return { status: 400, body: { error: 'Unknown action' } }
+  // P1278: the server decides the role. A page that was changed to send one is refused.
+  if ('role' in body) return { status: 400, body: { error: 'Unknown field' } }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   if (!(await isOpen(deps)) && !onTestList(deps.testEmails, email)) {
@@ -176,11 +202,20 @@ export async function handle(deps: Deps, ip: string | null, body: Record<string,
     return await ok()
   }
 
+  // P1278: no answer (a page from before the question) = not asked yet: they answer after they sign in, before anything opens.
+  // "Not yet" is never an agent, whatever the switch says.
+  const said = typeof body.licensed === 'boolean' ? body.licensed : null
+  const on = await asks(deps)
+  if (on === null && said === false) return { status: 500, body: { error: MSG.failed } }
+  const asked = on === true || said === false
+  const recruit = asked && said !== true
+
   // Written first so handle_new_user stamps signup_source and the terms in the
   // same insert: no later update that could fail and leave the account open.
   await deps.savePending({
     email, role: ROLE, source: 'self', terms_version: TERMS_VERSION,
     terms_accepted_at: now.toISOString(), created_at: now.toISOString(),
+    ...(on === null ? null : { asked, licensed: asked ? said : null, team_id: null, invited_by: null, invite_id: null, link_id: null }),
   })
 
   let created: Awaited<ReturnType<Deps['createUser']>>
@@ -189,7 +224,8 @@ export async function handle(deps: Deps, ip: string | null, body: Record<string,
       email,
       password: body.password as string,
       email_confirm: true,
-      app_metadata: { role: ROLE },
+      ...(recruit ? { role: 'recruit' as const } : null),
+      app_metadata: { role: recruit ? 'recruit' : ROLE },
       user_metadata: { full_name: fullName },
     })
   } catch (err) {

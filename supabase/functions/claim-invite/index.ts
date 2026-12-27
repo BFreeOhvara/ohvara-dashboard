@@ -33,12 +33,47 @@
 //   { action: 'claim_oauth', token } + the new account's sign-in → takes the invite for that account (team, upline,
 //     a text invite's phone) → { ok, need_name, need_phone }. Only an account made in the last 30 minutes that never
 //     used an invite; the same answer again if this account already took this invite (a reload).
+//
+// P1278 (Brayden, Dec 26): an agent invite asks "Are you licensed to sell life insurance?" (check says ask_licensed). claim
+// takes licensed: true = as before; false = never an agent: the recruit portal on that team with that leader, or the short
+// page. An account that has no portal yet answers in claim_oauth, or without an invite in answer / book. All in licensed.ts.
 
 import { createClient } from 'npm:@supabase/supabase-js'
 import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { sendConfirmEmail } from '../_shared/confirmEmail.ts'
 import { handleLink, type LinkDeps, type LinkInfo } from './teamLink.ts'
+import { answerInvite, forNew, handleAccount, MSG as LICENSED, saidIn, settle, type LicensedDeps } from './licensed.ts'
+
+// P1278: the database side of the licensed question (see licensed.ts). A sentence the database wrote for the person is shown; anything else isn't.
+function licensedDeps(db: ReturnType<typeof createClient>): LicensedDeps {
+  return {
+    async user(jwt) { const { data } = await db.auth.getUser(jwt); return data?.user ? { id: data.user.id } : null },
+    async person(userId) {
+      const [{ data: p, error }, { data: l }, { data: w }] = await Promise.all([
+        db.from('profiles').select('role, full_name, phone, terms_accepted_at, deleted_at').eq('id', userId).maybeSingle(),
+        db.from('licensed_answers').select('user_id').eq('user_id', userId).maybeSingle(),
+        db.from('team_path').select('person_id').eq('user_id', userId).limit(1),
+      ])
+      if (error) throw new Error(error.message)
+      if (!p || p.deleted_at) return null
+      return { role: String(p.role), asked: !!l, portal: !!w?.length, full_name: p.full_name, phone: p.phone, terms: !!p.terms_accepted_at }
+    },
+    async rpc(fn, args) {
+      const { data, error } = await db.rpc(fn, args)
+      if (error) throw Object.assign(new Error(error.message), { shown: error.code === 'P0001' || error.code === '42501', code: error.hint || undefined, raw: `${fn}: ${error.message}` })
+      return data
+    },
+    over: (bucket, key, max) => overLimit(db, bucket, key, max, 3600),
+    log: m => console.error('[claim-invite licensed]', m),
+  }
+}
+// Are people on this invite asked? null = we couldn't tell.
+async function asks(db: ReturnType<typeof createClient>, team: string | null, by: string | null): Promise<boolean | null> {
+  const { data, error } = await db.rpc('licensed_ask_on', { p_team: team, p_by: by })
+  if (error) { console.error('licensed_ask_on failed:', error.code ?? error.message); return null }
+  return data === true
+}
 
 // P1184: the database side of a team sign-up link (see teamLink.ts).
 const turnstileSecret = Deno.env.get('TURNSTILE_SECRET') ?? ''
@@ -100,6 +135,8 @@ function linkDeps(db: ReturnType<typeof createClient>): LinkDeps {
       const { data } = await db.from('agent_team_members').select('team_id').eq('agent_id', userId).maybeSingle()
       return data?.team_id === teamId
     },
+    asks: (teamId, leaderId) => asks(db, teamId, leaderId),
+    licensed: licensedDeps(db),
     now: () => new Date(),
     sleep: ms => new Promise(r => setTimeout(r, ms)),
     log: m => console.error('[claim-invite link]', m),
@@ -237,7 +274,8 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   )
 
-  let body: Record<string, string>
+  // deno-lint-ignore no-explicit-any
+  let body: Record<string, any>
   try {
     body = await req.json()
   } catch {
@@ -245,6 +283,17 @@ Deno.serve(async (req) => {
   }
 
   const { action, token } = body
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  // P1278: a sentence the database wrote for the person is shown; anything else is ours to look at.
+  // deno-lint-ignore no-explicit-any
+  const trouble = (e: any) => {
+    if (!e?.shown) console.error('[claim-invite licensed]', e?.raw ?? e?.message ?? 'error')
+    return json({ error: e?.shown ? e.message : 'That didn’t work. Try again in a minute.', code: e?.shown ? e.code : undefined }, 400)
+  }
+  // P1278: a signed-in account with no portal yet, without an invite.
+  if (action === 'answer' || action === 'book') {
+    try { const r = await handleAccount(licensedDeps(adminClient), action, body, jwt); return json(r.body, r.status) } catch (e) { return trouble(e) }
+  }
   if (!token || typeof token !== 'string') {
     return json({ error: 'Missing invite token' }, 400)
   }
@@ -257,10 +306,13 @@ Deno.serve(async (req) => {
 
   // P1184: no invite with this token → maybe a permanent team sign-up link (/join/saint-imperial).
   if (!invite && reason === 'invalid') {
-    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-    const r = await handleLink(linkDeps(adminClient), String(action ?? ''), token, body, limitIp(req), jwt)
-    if (r) return json(r.body, r.status)
+    try {
+      const r = await handleLink(linkDeps(adminClient), String(action ?? ''), token, body, limitIp(req), jwt)
+      if (r) return json(r.body, r.status)
+    } catch (e) { if (action !== 'claim_oauth') throw e; return trouble(e) }
   }
+  // P1278: who sent it and for which team: is whoever uses it asked if they're licensed? VAs and admins never are.
+  const askThem = async () => (invite?.role === 'agent' ? await asks(adminClient, invite.team?.id ?? null, invite.created_by) : false)
 
   if (action === 'check') {
     // Deliberately minimal — reveals only whether the link works and what
@@ -289,6 +341,7 @@ Deno.serve(async (req) => {
       prefill: invite.prefill && typeof invite.prefill === 'object'
         ? { first: String(invite.prefill.first || ''), last: String(invite.prefill.last || ''), phone: String(invite.prefill.phone || '') }
         : null,
+      ask_licensed: (await askThem()) === true,
     })
   }
 
@@ -310,6 +363,13 @@ Deno.serve(async (req) => {
     if (!invite) {
       return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
     }
+
+    // P1278: the server decides the role. A page that was changed to send one, or an answer that isn't one, is refused.
+    if ('role' in body) return json({ error: 'Unknown field' }, 400)
+    const said = invite.role === 'agent' ? saidIn(body.licensed) : null
+    if (said === undefined) return json({ error: LICENSED.licensed, code: 'licensed' }, 400)
+    const made = forNew(await askThem(), said, { team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null })
+    if (!made) return json({ error: 'Couldn’t create your account. Try again.' }, 500)
 
     const { full_name, email, password } = body
     const username = body.username?.trim() || null
@@ -383,7 +443,7 @@ Deno.serve(async (req) => {
     // plain public sign-up can't pick one.
     const cleanEmail = email.trim().toLowerCase()
     const { error: pendErr } = await adminClient.from('pending_signups')
-      .upsert({ email: cleanEmail, role: invite.role, created_at: new Date().toISOString() })
+      .upsert({ email: cleanEmail, role: invite.role, created_at: new Date().toISOString(), ...made.row })
     if (pendErr) {
       await adminClient.from('rep_invites').update({ used_at: null }).eq('id', invite.id).is('used_by', null)
       console.error('pending_signups upsert failed:', pendErr.message)
@@ -396,8 +456,9 @@ Deno.serve(async (req) => {
       email: cleanEmail,
       password,
       email_confirm: true,
-      app_metadata: { role: invite.role },
-      user_metadata: { full_name: full_name.trim(), role: invite.role, ...(username ? { username } : {}) },
+      ...(made.recruit ? { role: 'recruit' } : null),
+      app_metadata: { role: made.recruit ? 'recruit' : invite.role },
+      user_metadata: { full_name: full_name.trim(), role: made.recruit ? 'recruit' : invite.role, ...(username ? { username } : {}) },
     })
     if (error) {
       await adminClient.from('pending_signups').delete().eq('email', cleanEmail)
@@ -419,7 +480,8 @@ Deno.serve(async (req) => {
     // so the inviter can never see the new agent's bookings (can_view_agent /
     // upline_of never reach them).
     // P1004: an admin has no upline (admins see everything; the owner is not Jordan's upline).
-    await applyInvite(adminClient, invite, data.user.id, typedPhone)
+    // P1278: no team, no calling number for someone who isn't an agent. Their upline and phone, like everyone's.
+    await applyInvite(adminClient, made.recruit ? { ...invite, role: 'recruit', team: null } : invite, data.user.id, typedPhone)
 
     // Prompt 781: a text invite never knew this email, so it starts
     // unconfirmed: a confirm link goes out now, the portal shows a banner, and
@@ -438,6 +500,7 @@ Deno.serve(async (req) => {
       .update({ used_by: data.user.id })
       .eq('id', invite.id)
     if (usedError) console.error('rep_invites used_at update failed:', usedError.message)
+    if (made.ask) await settle(licensedDeps(adminClient), data.user.id, said)
 
     return json({ success: true })
   }
@@ -457,7 +520,6 @@ Deno.serve(async (req) => {
 
   // Step 2, back from Google/Apple and signed in: this account takes the invite.
   if (action === 'claim_oauth') {
-    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
     const { data: who } = jwt ? await adminClient.auth.getUser(jwt) : { data: null }
     const user = who?.user
     if (!user) return json({ error: 'Sign in again to finish joining.' }, 401)
@@ -471,8 +533,23 @@ Deno.serve(async (req) => {
     }
     // A reload after the claim: the same answer.
     const { data: mine } = await adminClient.from('rep_invites').select('id, channel').eq('token', token).eq('used_by', user.id).maybeSingle()
-    if (mine) return json(await needs(mine.channel === 'sms'))
+    if (mine) return json(prof.role === 'recruit' ? { ok: true, role: 'recruit' } : await needs(mine.channel === 'sms'))
     if (!invite) return json({ error: 'This invite link is invalid, expired, or already used.' }, 400)
+    const locked = !!invite.invited_email && String(user.email ?? '').trim().toLowerCase() !== String(invite.invited_email).trim().toLowerCase()
+    // P1278: an account with no portal yet, new or not ("I already have a leader"): the question, then the team or the recruit portal.
+    if (invite.role === 'agent' && prof.role === 'recruit') {
+      if (locked) return json({ error: 'This invite was sent to a different email address.', code: 'email' }, 400)
+      const now = () => new Date().toISOString()
+      try {
+        const r = await answerInvite(licensedDeps(adminClient), user.id, {
+          team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null, phone: invite.channel === 'sms' ? usPhone(invite.invited_phone) : null,
+          take: async () => !!(await adminClient.from('rep_invites').update({ used_at: now(), used_by: user.id }).eq('id', invite.id).is('used_at', null).gt('expires_at', now()).select('id').maybeSingle()).data,
+          back: async () => { await adminClient.from('rep_invites').update({ used_at: null, used_by: null }).eq('id', invite.id).eq('used_by', user.id) },
+          join: () => applyInvite(adminClient, invite, user.id, null),
+        }, body)
+        return json(r.body, r.status)
+      } catch (e) { return trouble(e) }
+    }
     if (invite.role !== 'agent' || prof.role !== 'agent') return json({ error: 'This account can’t take this invite. Use your email and a password instead.' }, 400)
     const fresh = Date.now() - new Date(user.created_at).getTime() < FRESH_MINS * 60e3
     const { count: usedBefore } = await adminClient.from('rep_invites').select('id', { count: 'exact', head: true }).eq('used_by', user.id)
@@ -480,9 +557,10 @@ Deno.serve(async (req) => {
       return json({ error: 'This Google or Apple account already has an Ohvara account. Sign in to it, or use a different account to join.', code: 'existing' }, 400)
     }
     // P1170 (M1): an invite an agent sent by email only works for that address, same words as the password path (P731).
-    if (invite.invited_email && String(user.email ?? '').trim().toLowerCase() !== String(invite.invited_email).trim().toLowerCase()) {
-      return json({ error: 'This invite was sent to a different email address.', code: 'email' }, 400)
-    }
+    if (locked) return json({ error: 'This invite was sent to a different email address.', code: 'email' }, 400)
+    // P1278: "Not yet" never goes on a team as an agent, however this account came to be one.
+    const said = saidIn(body.licensed)
+    if (said === false || said === undefined) return json({ error: said === false ? LICENSED.agent : LICENSED.licensed }, 400)
     // P1170 (M1): the account must have been made from a hold (handle_new_user marks the hold with it), and this claim
     // uses that hold up. This invite's own hold first. A sign-up-page account (sign-up open, P999) has no hold.
     let holdId: string | null = null
@@ -507,6 +585,11 @@ Deno.serve(async (req) => {
       if (srcErr) console.error('signup_source update failed:', srcErr.message)
     }
     await applyInvite(adminClient, invite, user.id, null)
+    if (said === true && (await askThem()) === true) {
+      const d = licensedDeps(adminClient)
+      try { await d.rpc('licensed_set', { p_user: user.id, p_licensed: true, p_how: 'invite' }) } catch (e) { d.log(`set: ${e instanceof Error ? e.message : 'error'}`) }
+      await settle(d, user.id, true)
+    }
     return json(await needs(invite.channel === 'sms'))
   }
 

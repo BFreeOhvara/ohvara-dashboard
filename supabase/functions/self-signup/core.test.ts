@@ -25,6 +25,7 @@ function fake(over: Partial<Deps> = {}, state: { accounts?: Record<string, Accou
   const d: Deps = {
     testEmails: '',
     async signupOpen() { return true },
+    async askLicensed() { return false },
     async hash(v) { return `h(${v})` },
     async countAttempts(col, hash) { return attempts.filter(a => a[col] === hash).length },
     async recordAttempt(ip_hash, email_hash) { attempts.push({ ip_hash, email_hash }) },
@@ -44,16 +45,21 @@ function fake(over: Partial<Deps> = {}, state: { accounts?: Record<string, Accou
   return { d, attempts, pending, created, sent, marked, slept, locked, phones }
 }
 
-test('status answers { open, bot_check } and nothing else', async () => {
+test('status answers { open, bot_check, ask_licensed } and nothing else', async () => {
   const open = await handle(fake().d, IP, { action: 'status' })
-  assert.deepEqual(open, { status: 200, body: { open: true, bot_check: false } })
+  assert.deepEqual(open, { status: 200, body: { open: true, bot_check: false, ask_licensed: false } })
   const shut = await handle(fake({ async signupOpen() { return false } }).d, IP, { action: 'status' })
-  assert.deepEqual(shut.body, { open: false, bot_check: false })
+  assert.deepEqual(shut.body, { open: false, bot_check: false, ask_licensed: false })
   const broken = await handle(fake({ async signupOpen() { throw new Error('x') } }).d, IP, { action: 'status' })
-  assert.deepEqual(broken.body, { open: false, bot_check: false })
+  assert.deepEqual(broken.body, { open: false, bot_check: false, ask_licensed: false })
   // P1124: bot_check is on exactly when the Turnstile check is wired (TURNSTILE_SECRET set).
   const checked = await handle(fake({ async verifyCaptcha() { return true } }).d, IP, { action: 'status' })
-  assert.deepEqual(checked.body, { open: true, bot_check: true })
+  assert.deepEqual(checked.body, { open: true, bot_check: true, ask_licensed: false })
+  // P1278: the page asks when the switch is on. Trouble reading it never stops sign-up.
+  const asked = await handle(fake({ async askLicensed() { return true } }).d, IP, { action: 'status' })
+  assert.deepEqual(asked.body, { open: true, bot_check: false, ask_licensed: true })
+  const unread = await handle(fake({ async askLicensed() { throw new Error('x') } }).d, IP, { action: 'status' })
+  assert.deepEqual(unread.body, { open: true, bot_check: false, ask_licensed: false })
 })
 
 test('P1124: one IPv6 /64 is one bucket for the per-IP limit', async () => {
@@ -113,7 +119,7 @@ test('every field is checked, and agree_terms must be exactly true', async () =>
   }
 })
 
-test('a new sign-up: role is always agent whatever the request says, no upline, pending row first', async () => {
+test('a new sign-up: an agent, whatever else the request says, no upline, pending row first', async () => {
   const order: string[] = []
   const f = fake()
   const { savePending, createUser, markConfirmPending, sendConfirm } = f.d
@@ -123,13 +129,14 @@ test('a new sign-up: role is always agent whatever the request says, no upline, 
   f.d.sendConfirm = async (i, e) => { order.push('send'); return await sendConfirm(i, e) }
 
   const r = await handle(f.d, IP, {
-    ...good, role: 'admin', app_metadata: { role: 'admin' }, user_metadata: { role: 'admin' }, source: 'invite', upline_id: 'x',
+    ...good, app_metadata: { role: 'admin' }, user_metadata: { role: 'admin' }, source: 'invite', upline_id: 'x',
   })
   assert.deepEqual(r, { status: 200, body: { ok: true } })
   assert.deepEqual(order, ['pending', 'create', 'mark', 'send'])
   assert.deepEqual(f.pending.get('pat@example.com'), {
     email: 'pat@example.com', role: 'agent', source: 'self', terms_version: TERMS_VERSION,
     terms_accepted_at: NOW.toISOString(), created_at: NOW.toISOString(),
+    asked: false, licensed: null, team_id: null, invited_by: null, invite_id: null, link_id: null,
   })
   assert.deepEqual(f.created, [{
     email: 'pat@example.com', password: good.password, email_confirm: true,
@@ -311,4 +318,41 @@ test('P1162: the cell typed on Create account is saved on the new profile; a bad
   // A failed phone save never fails the sign-up.
   const flaky = fake({ async savePhone() { throw new Error('db down') } })
   assert.equal((await handle(flaky.d, IP, { ...good, phone: '+1 214 555 0199' })).status, 200)
+})
+
+test('P1278: what they say about their license decides the role, on the server', async () => {
+  const askLicensed = async () => true
+  const run = async (over: Partial<Deps>, change: Record<string, unknown>) => {
+    const f = fake(over)
+    const r = await handle(f.d, IP, { ...good, ...change })
+    return { status: r.status, body: r.body, row: f.pending.get('pat@example.com'), made: f.created[0] }
+  }
+  const yes = await run({ askLicensed }, { licensed: true })
+  assert.equal(yes.status, 200)
+  assert.deepEqual([yes.row?.role, yes.row?.asked, yes.row?.licensed, yes.made.role, yes.made.app_metadata.role], ['agent', true, true, undefined, 'agent'])
+  const no = await run({ askLicensed }, { licensed: false })
+  assert.deepEqual(no.body, yes.body, 'the same answer either way')
+  assert.deepEqual([no.row?.asked, no.row?.licensed, no.made.role, no.made.app_metadata.role], [true, false, 'recruit', 'recruit'])
+  // a page from before the question: the account is made, and they answer after they sign in
+  const old = await run({ askLicensed }, {})
+  assert.deepEqual([old.status, old.row?.asked, old.row?.licensed, old.made.role], [200, true, null, 'recruit'])
+  // off: nobody is asked and a yes changes nothing. "Not yet" from a page that was open before is still never an agent
+  const off = await run({}, { licensed: true })
+  assert.deepEqual([off.row?.asked, off.row?.licensed, off.made.role], [false, null, undefined])
+  const offNo = await run({}, { licensed: false })
+  assert.deepEqual([offNo.row?.asked, offNo.row?.licensed, offNo.made.role], [true, false, 'recruit'])
+  // the switch can't be read: like before the question, but nobody unlicensed slips through as an agent
+  const down = { async askLicensed(): Promise<boolean> { throw new Error('down') } }
+  const plain = await run(down, {})
+  assert.deepEqual([plain.status, 'asked' in plain.row!, plain.made.role], [200, false, undefined])
+  assert.equal((await run(down, { licensed: false })).status, 500)
+})
+
+test('P1278: a page that was changed to send a role, or an answer that isn’t one, is refused with nothing made', async () => {
+  for (const change of [{ role: 'agent', licensed: false }, { role: 'admin' }, { role: null }, { licensed: 'yes' }, { licensed: 1 }]) {
+    const f = fake({ async askLicensed() { return true } })
+    const r = await handle(f.d, IP, { ...good, ...change })
+    assert.equal(r.status, 400, JSON.stringify(change))
+    assert.equal(f.created.length + f.pending.size + f.attempts.length, 0)
+  }
 })

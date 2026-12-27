@@ -124,6 +124,20 @@ select is(pg_temp.try(format('select public.licensed_answer(%L, false, ''page'')
 select is(pg_temp.try(format('select public.licensed_answer(%L, true, ''page'')', pg_temp.u('b4'))), 'This isn’t open to you', 'an account we had before is never asked');
 select is(pg_temp.try(format('select public.licensed_answer(%L, true, ''page'')', pg_temp.u('b6'))), 'This isn’t open to you', 'nor a recruit a leader sent');
 
+-- one invite, one person: five can start with Google from the same one, and only the first to answer is on the team
+insert into public.rep_invites (id, token, role, created_by, channel, team_id, expires_at) values (pg_temp.i('05'), 'p1278-five', 'agent', pg_temp.u('a1'), 'email', pg_temp.t('1'), now() + interval '7 days'), (pg_temp.i('06'), 'p1278-six', 'agent', pg_temp.u('a1'), 'email', pg_temp.t('1'), now() + interval '7 days');
+insert into public.invite_oauth_holds (invite_id, expires_at) values (pg_temp.i('05'), now() + interval '15 minutes'), (pg_temp.i('05'), now() + interval '15 minutes');
+select pg_temp.auth('e1', 'p1278_e1@example.com', '{"provider":"google"}', '{"full_name":"Early Bird"}', ''), pg_temp.auth('e2', 'p1278_e2@example.com', '{"provider":"google"}', '{"full_name":"Late Comer"}', '');
+select is((select count(*) from public.licensed_answers where invite_id = pg_temp.i('05') and team_id = pg_temp.t('1')), 2::bigint, 'both came from it');
+select is(public.licensed_answer(pg_temp.u('e1'), false, 'page', null, '2145550141') ->> 'role', 'recruit'); select is(pg_temp.place('e1'), 'placed', 'the first one is on the team');
+select ok((select used_by = pg_temp.u('e1') and used_at is not null from public.rep_invites where id = pg_temp.i('05')), 'and the invite is used, by them');
+select is(public.licensed_answer(pg_temp.u('e2'), false, 'page', null, '2145550142') ->> 'role', 'recruit'); select is(pg_temp.place('e2'), 'alone', 'the second one came on their own');
+delete from public.invite_oauth_holds; insert into public.invite_oauth_holds (invite_id, expires_at) values (pg_temp.i('06'), now() + interval '15 minutes');
+select pg_temp.auth('e3', 'p1278_e3@example.com', '{"provider":"google"}', '{"full_name":"Taken Back"}', ''); delete from public.rep_invites where id = pg_temp.i('06');
+select is(public.licensed_answer(pg_temp.u('e3'), true, 'page', null, '2145550143') ->> 'role', 'agent'); select public.licensed_join(pg_temp.u('e3'));
+select ok(public.agent_team_of(pg_temp.u('e3')) is null, 'an invite the leader took back meanwhile opens no team');
+delete from public.invite_oauth_holds;
+
 -- ── f. "Not yet" on a leader's invite: the recruit portal, with that leader ──────────────────────
 select pg_temp.join_('f1', 'Freda New', false, '1', 'a2', '01');
 select is(pg_temp.place('f1'), 'placed', 'their portal is there');

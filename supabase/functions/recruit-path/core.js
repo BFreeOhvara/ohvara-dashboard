@@ -7,6 +7,8 @@
 //   lead_file_new { id, kind, name, type } · lead_file_done { id } → a file they add for someone, marked with their name
 //   agent_look { id } → what's missing, and the Dialer's price if the leader pays for it · agent { id, on, cents? } → makes them an agent, or a recruit again
 //   agent_mail { id } → emails a new agent their sign-in link again, until they've picked a password. A leader never sees that link.
+// P1278: an agent in their first week: not_licensed → "Not licensed yet?" in Settings: they're a recruit from now on. Becoming one ends every sign-in, so it
+// answers a one-time code, like enter. And agent { id, on: false } also works for someone who joined from an invite and never had a portal.
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
 // No texts. Nothing here removes anyone. Making someone an agent is $0, unless the leader pays for their team's Dialer and says yes to that price.
 import { LINK, MAILS, dueMail, mailFrom, mailKey } from '../_shared/pathMails1234.js'
@@ -90,17 +92,24 @@ export async function makeAccount(service, email) {
   throw error ?? new Error('createUser failed')
 }
 // The sign-in behind a person: made once, theirs only. The email on file is the one that signs in.
-export async function ensureAccount(d, { person_id, user_id, email }) {
+export async function ensureAccount(d, { person_id, user_id, email }, attach = id => d.admin('recruit_account', { p_person: person_id, p_user: id })) {
   if (user_id) { if ((await d.account.email(user_id)) !== email) await d.account.setEmail(user_id, email); return user_id }
   const id = (await d.admin('recruit_unclaimed', { p_person: person_id })) || await d.account.create(email)
-  await d.admin('recruit_account', { p_person: person_id, p_user: id })
+  await attach(id)
   return id
 }
 async function enter(d, t) {
   const x = await d.admin('recruit_link_use', { p_raw: t })
   if (!x) return { state: 'old' }
   try {
-    if (!x.agent) await ensureAccount(d, x)   // an agent's account is theirs: its email is never moved from here
+    if (!x.agent) {   // an agent's account is theirs: its email is never moved from here
+      // P1278: somebody who made their account themselves may have typed an email that isn't theirs. Whoever opens this has the inbox, so it's theirs from
+      // here on: a new password, signed out everywhere else. Unless this browser is signed in to that account already: then it's the same person.
+      const here = await d.user().catch(() => null)
+      const theirs = id => d.admin('licensed_account', { p_person: x.person_id, p_user: id, p_raw: t, p_here: here?.id === id })
+      const id = await ensureAccount(d, x, theirs)
+      if (x.user_id) await theirs(id)
+    }
     return { state: 'in', code: await d.account.code(x.email) }
   } catch (e) { await d.admin('recruit_link_back', { p_raw: t }); throw e }   // our trouble, not theirs: the link still works
 }
@@ -118,7 +127,7 @@ export async function agentLook(leader, id) {
 const mailAgent = async (d, r, by = null) => (d.send ? await d.send(mailFor('agent', { name: r.name, team: r.team, pass: r.pass }, {}, { to: r.email, token: r.link, stop: r.stop, site: d.site, fn: d.fn, leader: r.leader, reply: await replyTo(d, r.person_id, by) })).catch(() => false) : false)
 async function makeAgent(d, leader, b) {
   if (typeof b.on !== 'boolean') return no('Unknown action')
-  if (!b.on) { const x = await leader.rpc('recruit_agent_look', { p_id: b.id }); return yes(await d.admin('recruit_from_agent', { p_person: x.person_id, p_by: leader.id })) }
+  if (!b.on) return yes(await d.admin('recruit_from_agent', { p_person: b.id, p_by: leader.id }))   // checks who's asking itself: someone who joined from an invite has no portal to look at (P1278)
   const { missing } = await agentLook(leader, b.id)
   if (missing.length) return no(`Not yet. Still to do: ${missing.slice(0, 3).map(m => m.label).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}`, 'missing')
   const r = await d.admin('recruit_to_agent', { p_person: b.id, p_by: leader.id, p_cents: Number.isInteger(b.cents) ? b.cents : null })
@@ -169,7 +178,7 @@ export async function handle(d, b, ip) {
     await d.admin(sent ? 'team_path_sent' : 'recruit_mail_failed', { p_person: m.person_id })
     return yes({ ok: true, sent, email: m.email })
   }
-  if (!['file_new', 'file_done', 'file', 'back_file', 'lead_file_new', 'lead_file_done', 'next_file_new', 'next_file_done', 'delete'].includes(action)) return no('Unknown action')
+  if (!['file_new', 'file_done', 'file', 'back_file', 'lead_file_new', 'lead_file_done', 'next_file_new', 'next_file_done', 'delete', 'not_licensed'].includes(action)) return no('Unknown action')
   const me = await d.user()
   if (!me) return no('Sign in again', 'sign_in_again', 401)
   if (await d.over('recruit-path-file', me.id, 120, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
@@ -186,6 +195,12 @@ export async function handle(d, b, ip) {
     try { await d.account.remove(me.id) } catch { try { await d.account.remove(me.id) } catch (e) { d.log(`delete login: ${e?.message}`) } }
     for (const id of gone?.also || []) try { await d.account.remove(id) } catch (e) { d.log(`delete other login: ${e?.message}`) }   // P1264: two portals became one, and this was the other's
     return yes({ ok: true })
+  }
+  if (action === 'not_licensed') {
+    if (b.confirm !== true) return no('Confirm it first')
+    const email = await d.account.email(me.id)
+    const x = await d.admin('licensed_not_yet', { p_user: me.id })   // says no after the first week, or once they have leads, sales or a plan
+    return yes({ ok: true, at: x?.at, code: await d.account.code(email) })
   }
   if (action === 'next_file_new') {   // P1245: an agent's receipt for the step they're on
     const ext = TYPES[b.type]
