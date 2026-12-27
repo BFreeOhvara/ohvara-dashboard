@@ -211,7 +211,7 @@ export default function Signup() {
       {asks && <LicensedQuestion value={licensed} onPick={v => { setLicensed(v); if (bad === 'licensed') setError(null) }} error={bad === 'licensed'} />}
       <div className="sx-two">
         <AuField first label="First name" icon={User} name="given-name" autoComplete="given-name" autoCapitalize="words"
-          autoFocus={!phone} value={form.first}
+          autoFocus={!phone && !asks} value={form.first}
           onChange={e => { setForm(f => ({ ...f, first: e.target.value })); clearRate() }}
           placeholder="First name" error={bad === 'name'} />
         <AuField first label="Last name" icon={User} name="family-name" autoComplete="family-name" autoCapitalize="words"

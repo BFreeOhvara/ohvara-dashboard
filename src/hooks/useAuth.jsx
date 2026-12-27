@@ -345,8 +345,8 @@ export function AuthProvider({ children }) {
       authData = data
     }
 
-    // Check if account is deactivated before allowing the session through
-    const { data: profileData } = await supabase
+    // Check if account is deactivated before allowing the session through. P1278: a recruit's sign-in can't read a table; their own page says it.
+    const { data: profileData } = isRecruitToken(authData.session?.access_token) ? { data: null } : await supabase
       .from('profiles')
       .select('is_active')
       .eq('id', authData.user.id)

@@ -18,10 +18,12 @@ export function TakeInvite({ token, team, phone, session, onOther, onOff }) {
     if (r.role === 'agent') return api.open()
     nav('/recruit', { replace: true })
   }
+  // Ticked before Google: it goes along every time, because nothing is saved until everything's there.
+  const ticked = () => (termsAgreedHere() ? { terms: TERMS_VERSION } : null)
   const missing = r => ({ name: !!r.need_name, phone: !!r.need_phone, terms: !!r.need_terms })
   const send = async body => {
     let r
-    try { r = await api.take(token, body) } catch (e) { if (['portal', 'gone', 'off', 'email'].includes(e.code)) return setStop(e); throw e }
+    try { r = await api.take(token, { ...ticked(), ...body }) } catch (e) { if (['portal', 'gone', 'off', 'email'].includes(e.code)) return setStop(e); throw e }
     if (r.role) return done(r)
     setNeed(missing(r))
     throw new Error('Fill in what’s missing, then try again.')
@@ -30,7 +32,7 @@ export function TakeInvite({ token, team, phone, session, onOther, onOff }) {
     if (once.current) return
     once.current = true
     const held = heldLicensed()
-    api.take(token, { ...(held === null ? null : { licensed: held }), ...(termsAgreedHere() ? { terms: TERMS_VERSION } : null) }).then(r => (r.role ? done(r) : setNeed(missing(r))), setStop)
+    api.take(token, { ...(held === null ? null : { licensed: held }), ...ticked() }).then(r => (r.role ? done(r) : setNeed(missing(r))), setStop)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
   }, [])
   useEffect(() => { if (stop?.code === 'off') onOff() }, [stop, onOff])
