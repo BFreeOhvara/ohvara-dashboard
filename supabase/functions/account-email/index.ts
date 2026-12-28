@@ -90,8 +90,9 @@ Deno.serve(async req => {
       // working whether or not signup_source is on the database yet.
       let mayReset = !p?.email_confirm_pending
       if (p?.email_confirm_pending) {
-        const { data: s } = await db.from('profiles').select('signup_source').eq('id', p.id).maybeSingle()
-        mayReset = s?.signup_source === 'self'
+        // P1278: a recruit too, from a text invite or a team link: whoever has that inbox can open their portal from the confirm link anyway
+        const { data: s } = await db.from('profiles').select('signup_source, role').eq('id', p.id).maybeSingle()
+        mayReset = s?.signup_source === 'self' || s?.role === 'recruit'
       }
       if (p && mayReset && p.is_active !== false && !email.endsWith('@ohvara.internal')) {
         // Supabase's own recovery mail (its sender, its per-address limits), as before.
@@ -118,7 +119,7 @@ Deno.serve(async req => {
       const portal = async (id: string, again: boolean) => {
         try {
           const me = again ? null : await caller(req)
-          const session = me?.id === id ? passwordSession((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')) : null
+          const session = me?.id === id ? passwordSession((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), body.here) : null
           const { data, error } = await db.rpc('licensed_confirm', { p_user: id, p_session: session, p_again: again })
           if (error) throw error
           return typeof data?.open === 'string' ? { open: data.open } : null

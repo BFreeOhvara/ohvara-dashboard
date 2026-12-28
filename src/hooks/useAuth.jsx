@@ -7,6 +7,7 @@ import { isNativeApp } from '../lib/native'
 import { SERVER_DOWN } from '../lib/serverDown'
 import { switchAccount } from '../lib/accountScope.js'
 import { fetchBotCheck } from '../lib/signupStatus'
+import { forgetHere, markHere } from '../lib/licensed1278'
 import {
   SESSION_LIMITS, LIMIT_KEYS, ACTIVITY_EVENTS, limitsApply, limitBroken, mustWait, ensureStamps, markLogin,
   noteActivity, clearStamps, safeReturnPath,
@@ -359,6 +360,7 @@ export function AuthProvider({ children }) {
     // P970 — a real login starts the 7-day clock (and the idle one).
     const st = stampStore()
     if (st) markLogin(st, authData.user.id, Date.now())
+    markHere(authData.user.id)   // P1278
   }
 
   async function signOut() {
@@ -367,6 +369,7 @@ export function AuthProvider({ children }) {
     await stopPush()
     const st = stampStore()
     if (st) clearStamps(st)
+    forgetHere()
     await supabase.auth.signOut()
   }
 

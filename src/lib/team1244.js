@@ -58,24 +58,30 @@ export function teamPeople({ agents = [], roster = null, rows = [], leaders = []
   }
 }
 
+// P1278: the email they sign in with, or the one their leader has. open = they made that account themselves and haven't confirmed the email yet.
+const mailOf = p => { const l = p.row?.licensed, email = l?.email || p.row?.path_link?.email || p.row?.email || p.agent?.email || null; return { email: email && String(email).toLowerCase(), open: !!l?.email && l.sure === false } }
 // Who this might also be. Asked on one of the two rows: the one with less behind it (no account, or the shorter name). two = each has a portal.
+// waits = a leader said it's one person, and it's done once that email is confirmed: then both rows say so. to = the row that link goes to.
 function sameAs(p, people) {
   if (!p.row || p.agent) return []
   const no = new Set(p.row.not_same || [])
   const mine = [...new Set([p.name, ...(p.row.aliases || []), ...p.numbers.flatMap(n => [n.wa_name, n.real_name])].map(words).filter(Boolean))]
   return people.map(q => {
     if (q === p || no.has(q.id) || no.has(q.agent?.agent_id) || q.row?.not_same?.includes(p.id) || (!q.row && !q.agent)) return null
+    const here = mailOf(p), there = mailOf(q)
+    if (p.row.licensed?.join === q.id) return { id: q.id, name: q.name, waits: here.email, to: p.id }
+    if (q.row?.licensed?.join === p.id) return { id: q.id, name: q.name, waits: there.email, to: q.id }
     const both = !q.agent // neither has an account: ask on one of them only
     const theirs = words(q.name)
     const why = phonesOf(p).some(a => phonesOf(q).some(b => samePhone(a, b))) ? 'Same phone number'
       : p.row.email && p.row.email.toLowerCase() === q.row?.email?.toLowerCase() ? 'Same email'
         : p.row.npn && p.row.npn === q.row?.npn ? 'Same NPN'
           : mine.includes(theirs) ? 'Same name' : null
-    const two = !!p.row.path_link && !!q.row?.path_link
-    if (why) return both && String(p.id) < String(q.id) ? null : { id: q.id, name: q.name, why, ...(two ? { two } : null) }
+    const more = { here, there, ...(p.row.path_link && q.row?.path_link ? { two: true } : null) }
+    if (why) return both && String(p.id) < String(q.id) ? null : { id: q.id, name: q.name, why, ...more }
     const one = mine.find(m => !m.includes(' ') && m.length > 2 && theirs.includes(' ') && theirs.split(' ').includes(m))
-    return one && !words(p.name).includes(' ') ? { id: q.id, name: q.name, why: 'The names look alike', ...(two ? { two } : null) } : null
-  }).filter(Boolean).slice(0, 3)
+    return one && !words(p.name).includes(' ') ? { id: q.id, name: q.name, why: 'The names look alike', ...more } : null
+  }).filter(Boolean).sort((x, y) => !!y.waits - !!x.waits).slice(0, 3)
 }
 
 export const splitPeople = people => { const o = { new: [], lic: [] }; for (const p of people) o[p.view].push(p); return o }

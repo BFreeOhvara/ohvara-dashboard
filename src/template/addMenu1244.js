@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { FileUp, Mail, QrCode, UserPlus } from 'lucide-react'
 import { useNote } from './kit'
 
-// Saves, reads again and says so. Shared by the Agents list, a person's page and the Add sheets.
+// Saves, reads again and says so. Shared by the Agents list, a person's page and the Add sheets. done = the words, or what gives them once it's saved.
 export function useRun(reload, real) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const run = async (fn, done) => {
     setBusy(true)
-    try { await fn(); await reload(); if (done) note(`${done}${real ? '' : '. Sample only'}`); return true } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(false) }
+    try { await fn(); await reload(); const word = typeof done === 'function' ? done() : done; if (word) note(`${word}${real ? '' : '. Sample only'}`); return true } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); return false } finally { setBusy(false) }
   }
   return { busy, run }
 }

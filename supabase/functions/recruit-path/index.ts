@@ -45,7 +45,7 @@ Deno.serve(async req => {
         const auth = req.headers.get('Authorization') ?? ''
         const db = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
         const jwt = auth.replace(/^Bearer\s+/i, ''), { data: { user } } = await db.auth.getUser(jwt)
-        return user ? { id: user.id, rpc: rpcOf(db), session: passwordSession(jwt) } : null
+        return user ? { id: user.id, rpc: rpcOf(db), session: passwordSession(jwt, body.here) } : null
       },
       // deno-lint-ignore no-explicit-any
       send: RESEND && ADDR ? async (m: any) => {

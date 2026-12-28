@@ -3,7 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { handle } from '../supabase/functions/recruit-path/core.js'
-import { CHOICES, QUESTION, forgetLicensed, heldLicensed, holdLicensed, inviteIn, licensedApi, saidWord, sure } from './lib/licensed1278.js'
+import { CHOICES, QUESTION, forgetHere, forgetLicensed, heldLicensed, holdLicensed, inviteIn, licensedApi, markHere, saidWord, sure, typedHere } from './lib/licensed1278.js'
+import { linkApi } from './lib/recruitApi1246.js'
+import { teamPeople } from './lib/team1244.js'
 import { helpFor } from './template/helpFaq.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
@@ -100,12 +102,37 @@ test('P1278: Create account and an agent invite ask first, say it back once, and
 
 test('P1278: a portal that waits for a confirmed email: opened from the inbox, it asks for a new password anywhere but where they signed up', () => {
   const mail = read('../supabase/functions/account-email/index.ts').replace(/\r/g, '')
-  assert.match(mail, /const session = me\?\.id === id \? passwordSession\(/)                                   // only a sign-in to that same account counts
+  assert.match(mail, /const session = me\?\.id === id \? passwordSession\([^;]*, body\.here\) : null/)            // only a sign-in to that same account counts, with its password, typed there
+  assert.match(mail, /signup_source === 'self' \|\| s\?\.role === 'recruit'/)                                      // "Forgot password" isn't a dead end for them
   assert.match(mail, /return json\(\{ ok: true, \.\.\.\(await portal\(row\.user_id, false\)\) \}\)/)
   assert.match(mail, /catch \(err\) \{ console\.error\('\[account-email\] licensed_confirm:'[^}]*return null \}/)      // trouble there never stops a confirm
   assert.match(read('./pages/ConfirmEmail.jsx'), /data\?\.open\) \{ nav\(`\/path#\$\{data\.open\}`, \{ replace: true \}\)/)   // that page asks before it opens
   const portal = read('./pages/RecruitPortal.jsx'); assert.match(portal, /open=\{pass \|\| \(!!d\.me\.new_pass && !later\)\}/); assert.match(portal, /\{api\.password && <Password/)   // never with a leader looking
   const wait = read('./pages/NotLicensed.jsx'); assert.match(wait, /const out = me\.mailed \|\| sent/); assert.match(wait, /'Email me the link'/)
+})
+test('P1278: a link that signs a browser in doesn\u2019t make it theirs: only the password typed there does', async () => {
+  const kept = new Map(); globalThis.localStorage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }
+  let who = 'mine'; const sent = [], db = { auth: { getSession: async () => ({ data: { session: who ? { user: { id: who } } : null } }), verifyOtp: async () => ({}) }, functions: { invoke: async (fn, { body }) => { sent.push(body); return { data: { ok: true, state: 'in', code: 'c' } } } } }
+  const enter = async () => { await linkApi(db).enter(T); return sent.at(-1).here }, take = async () => { await licensedApi(db).take('tok', {}); return sent.at(-1).here }
+  assert.deepEqual([await typedHere(db), await enter(), await take()], [null, undefined, undefined])          // signed in, but not with a password typed here
+  markHere('mine'); assert.deepEqual([await enter(), await take()], [true, true])
+  who = 'planted'; assert.deepEqual([await enter(), await take()], [undefined, undefined]); who = null; assert.equal(await enter(), undefined)
+  who = 'mine'; forgetHere(); assert.equal(await enter(), undefined); delete globalThis.localStorage; assert.equal(await typedHere(db), null)
+  const auth = read('./hooks/useAuth.jsx').replace(/\r/g, '')
+  assert.match(auth, /markLogin\(st, authData\.user\.id, Date\.now\(\)\)\n {4}markHere\(authData\.user\.id\)/); assert.match(auth, /forgetHere\(\)\n {4}await supabase\.auth\.signOut\(\)/); assert.equal(auth.match(/markHere\(/g).length, 1)
+  assert.match(read('./pages/ConfirmEmail.jsx'), /action: 'confirm', token, \.\.\.\(await typedHere\(supabase\)\)/)
+})
+test('P1278: "Same person?" shows who signs in with which email, and waits for the one nobody confirmed', () => {
+  const row = (id, x) => ({ id, name: 'Vera Listed', step: 'studying', step_at: '2026-12-01', sender_keys: [], aliases: [], dates: {}, done: {}, ...x })
+  const page = (a, b) => teamPeople({ rows: [row('p1', a), row('p2', b)] }).flatMap(p => p.same.map(q => [p.id, q]))
+  const hers = { phone: '+12145550777', email: 'Vera@example.com' }, his = { phone: '+12145550777', path_link: { email: 'other@example.net' }, licensed: { said: false, email: 'other@example.net', sure: false } }
+  const [[on, q], ...more] = page(hers, his); assert.equal(more.length, 0); assert.equal(q.why, 'Same phone number')
+  assert.deepEqual([on, q.here, q.there, !!q.two], ['p2', { email: 'other@example.net', open: true }, { email: 'vera@example.com', open: false }, false])
+  assert.equal(page({ ...hers, path_link: { email: 'vera@example.com' } }, his)[0][1].two, true)
+  // it waits: both rows say so, and the link goes to the one with that account
+  assert.deepEqual(page(hers, { ...his, licensed: { ...his.licensed, join: 'p1' } }), [['p1', { id: 'p2', name: 'Vera Listed', waits: 'other@example.net', to: 'p2' }], ['p2', { id: 'p1', name: 'Vera Listed', waits: 'other@example.net', to: 'p2' }]].sort((x, y) => x[0].localeCompare(y[0])))
+  const list = read('./template/Agents1244.jsx'), card = read('./template/Person1244.jsx')
+  assert.match(list, /if \(r\?\.waits\) to = r/); assert.match(list, /tr\.api\.portal\.send\(to\.id\)/); assert.match(card, /if \(q\.waits\) return/); assert.match(card, /They sign in with \$\{p\.licensed\.email\}/)
 })
 test('P1278: what only works while the question is on for their team isn\u2019t offered when it\u2019s off', () => {
   assert.match(read('./template/RecruitParts1246.jsx'), /if \(!me\.can_say \|\| hasNpn\(me\)/)

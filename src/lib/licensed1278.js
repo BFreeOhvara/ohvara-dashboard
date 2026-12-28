@@ -20,6 +20,15 @@ export function heldLicensed() {
 }
 export function forgetLicensed() { try { localStorage.removeItem(KEY) } catch { /* blocked */ } }
 
+// The account whose password was typed in this browser (useAuth.signIn). A link can sign a browser in to an account somebody else made, so being signed in
+// doesn't say whose browser this is: a confirm link, a leader's link and an invite tell the server when it's really them.
+const HERE = 'ohvara-here'
+export function markHere(id) { try { localStorage.setItem(HERE, id) } catch { /* blocked: they pick a new password from the email */ } }
+export function forgetHere() { try { localStorage.removeItem(HERE) } catch { /* blocked */ } }
+export async function typedHere(db) {
+  try { const id = localStorage.getItem(HERE); return !!id && (await db.auth.getSession())?.data?.session?.user?.id === id ? { here: true } : null } catch { return null }
+}
+
 const WAIT = 'That didn’t go through. Check your signal and try again.'
 const fail = (message, code) => Object.assign(new Error(message || WAIT), { code: code || null })
 export async function call(db, fn, body) {
@@ -31,7 +40,7 @@ export async function call(db, fn, body) {
 }
 export const licensedApi = db => ({
   // On an invite or a team link, with the account they're signed in to. Without an answer it only says what's missing.
-  take: (token, body = {}) => call(db, 'claim-invite', { action: 'claim_oauth', token, ...body }),
+  take: async (token, body = {}) => call(db, 'claim-invite', { action: 'claim_oauth', token, ...body, ...(await typedHere(db)) }),
   answer: body => call(db, 'claim-invite', { action: 'answer', ...body }),
   // The call: ours makes the application and answers its private link; the calendar (recruit-call) is the one on saintimperialgroup.com.
   book: (state, last) => call(db, 'claim-invite', { action: 'book', state, last }).then(r => r.book),

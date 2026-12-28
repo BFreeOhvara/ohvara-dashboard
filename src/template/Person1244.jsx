@@ -155,9 +155,9 @@ function CheckStep({ p, first, busy, change }) {
 // opens once their email is shown to be theirs.
 function SaidLicensed({ p, first, portal, api, busy, run }) {
   const [sure, setSure] = useState(false), has = p.path === 'licensed', said = saidWord(p)
-  if (portal && p.licensed.wait) return <div className="t44-card" data-said-licensed="wait"><p><b>{said || 'Getting licensed'}</b><small>{first} made an account and hasn’t confirmed their email yet. Their portal opens when they do.</small></p></div>
+  if (portal && p.licensed.wait) return <div className="t44-card" data-said-licensed="wait"><p><b>{said || 'Getting licensed'}</b><small>{first} made an account{p.licensed.email ? ` with ${p.licensed.email}` : ''} and hasn’t confirmed that email yet. Their portal opens when they do.</small></p></div>
   if (portal && (!p.path_link || p.npn || (!has && stepIndex(p.step) >= stepIndex('npn')))) return null
-  const w = !portal ? { t: said, s: `When they joined${p.licensed.at ? `, ${dayDate(p.licensed.at)}` : ''}. If that’s wrong, move ${first} to the recruit portal.`, fix: 'Not licensed yet', q: `Make ${first} a recruit?`, a: `${first} is signed out, and the next sign-in opens the recruit portal.`, yes: 'Make a recruit', done: `${first} is a recruit now`, go: () => api.agent(p.id, false) }
+  const w = !portal ? { t: said, s: `When they joined${p.licensed.at ? `, ${dayDate(p.licensed.at)}` : ''}. If that’s wrong, move ${first} to the recruit portal.`, fix: 'Not licensed yet', q: `Make ${first} a recruit?`, a: `${first} is signed out, and the next sign-in opens the recruit portal.${p.licensed.email ? ` They sign in with ${p.licensed.email}.` : ''}`, yes: 'Make a recruit', done: `${first} is a recruit now`, go: () => api.agent(p.id, false) }
     : has ? { t: said || 'Already has a license', s: 'So no course and no test. Contracts are next.', fix: 'Not licensed yet', q: `${first} isn’t licensed yet, right?`, a: 'The course and the state test come back.', yes: 'Right, not yet', done: `${first}’s course is back`, go: () => api.licensed(p.id, false) }
       : { t: said || 'Getting licensed', s: `If ${first} already has a license, the course and the test go away.`, fix: 'Already licensed', q: `${first} is licensed, right?`, a: 'The course and the test go away, and contracts are next.', yes: 'Yes, licensed', done: `${first} goes straight to contracts`, go: () => api.licensed(p.id, true) }
   return (
@@ -169,11 +169,24 @@ function SaidLicensed({ p, first, portal, api, busy, run }) {
     </div>
   )
 }
+// P1278: anyone can type somebody's name and cell when they make an account, so both emails are here to tell two people apart. waits = the leader said yes, and
+// it's done once that email is confirmed. An email nobody confirmed never keeps the portal when the other one is.
+const mailWord = (who, m) => (m?.email ? ` ${who} ${m.email}${m.open ? ', not confirmed yet' : ''}.` : '')
 function SamePerson({ first, q, busy, onAnswer }) {
-  const [sure, setSure] = useState(false)
+  const [sure, setSure] = useState(false), { here, there } = q, open = here?.open !== there?.open && (here.open ? here : there)
+  if (q.waits) return (
+    <div className="t44-card" data-same={q.id} data-same-waits>
+      <p><b>Same person as {q.name}</b><small>They’re one row once {first} opens the link we sent to {q.waits}.</small></p>
+      <div className="t44-two"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer('again')} data-same-again>Send it again</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></div>
+    </div>
+  )
+  const mails = here?.email !== there?.email ? `${mailWord('This one’s email is', here)}${mailWord('The other one’s is', there)}` : ''
+  const portals = open && q.two ? ` They each have a portal. The sign-in with ${(open === here ? there : here).email || 'the other email'} stays, with the answers and files from both, because ${open.email} was never confirmed.`
+    : open ? ` ${open.email} isn’t confirmed yet, so we may send a link there first.`
+      : q.two ? ' They each have a portal: the one used last stays, with the answers and files from both.' : ''
   return (
     <div className="t44-card" data-same={q.id}>
-      <p><b>{sure ? `Join them into one?` : `Same person as ${q.name}?`}</b><small>{sure ? `${first}’s deals and history move to ${q.name}.${q.two ? ' They each have a portal: the one used last stays, with the answers and files from both.' : ''} This can’t be split again.` : `${q.why}.`}</small></p>
+      <p><b>{sure ? `Join them into one?` : `Same person as ${q.name}?`}</b><small>{sure ? `${first}’s deals and history move to ${q.name}.${portals} This can’t be split again.` : `${q.why}.${mails}`}</small></p>
       <div className="t44-two">{sure
         ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer(true)} data-same-join>Join them</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Back</button></>
         : <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => setSure(true)} data-same-yes><Users size={15} aria-hidden="true" />Same person</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></>}</div>

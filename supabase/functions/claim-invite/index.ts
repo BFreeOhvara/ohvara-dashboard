@@ -544,7 +544,7 @@ Deno.serve(async (req) => {
       try {
         const r = await answerInvite(licensedDeps(adminClient), user.id, {
           team_id: invite.team?.id ?? null, by: invite.created_by, invite_id: invite.id, link_id: null, phone: invite.channel === 'sms' ? usPhone(invite.invited_phone) : null,
-          session: passwordSession(jwt),
+          session: passwordSession(jwt, body.here),
           join: () => applyInvite(adminClient, invite, user.id, null),
         }, body)
         return json(r.body, r.status)

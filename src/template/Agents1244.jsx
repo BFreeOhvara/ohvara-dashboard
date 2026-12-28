@@ -71,7 +71,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   const athena = useAthena().data
   const marks = asks.on ? asks.marks : athena?.unconfirmed || {}
   const reload = () => Promise.all([tr.on && tr.reload(), roster?.load?.(), onChange?.()])
-  const { busy, run } = useRun(reload, real)
+  const { busy, run } = useRun(reload, real), note = useNote()
   const d = tr.data
   const steps = tr.on && !!d
   const people = given || teamPeople({ rows: steps ? tr.rows : [], leaders: d?.leaders, period })
@@ -107,11 +107,17 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
     change: (id, c, done) => run(() => tr.api.change(id, c), done),
     waName: (key, name) => run(() => api.waName(key, name), `Saved. Discord shows ${name.trim().split(' ')[0]} within a minute`),
     waLink: (key, id, done) => run(() => api.waLink(key, id), done),
-    // Joining: a number goes to the account it belongs to; two people without one become one row.
+    // Joining: a number goes to the account it belongs to; two people without one become one row. P1278: one of them made an account and hasn't confirmed its
+    // email yet = the two become one when they open the link we send there (yes = 'again': only that link).
     same: async (p, q, yes) => {
       const other = findOne(people, q.id)
-      const ok = await run(() => tr.api.same(p.id, q.id, yes), yes ? `One row now: ${q.name}` : `Two people: ${p.name} and ${q.name}`)
-      if (ok && yes) setOpen(other?.id || q.id)
+      let to = yes === 'again' ? { id: q.to, email: q.waits } : null, sent = false
+      const ok = await run(async () => {
+        if (!to) { const r = await tr.api.same(p.id, q.id, yes); if (r?.waits) to = r }
+        if (to) sent = await tr.api.portal.send(to.id).then(r => r?.sent !== false, () => false)
+      }, () => (to ? sent && `Link sent to ${to.email}. Once it’s opened, they’re one row` : yes ? `One row now: ${q.name}` : `Two people: ${p.name} and ${q.name}`))
+      if (ok && to && !sent) note.bad(`The email to ${to.email} didn’t go out. Tap Send it again in a minute.`)
+      if (ok && yes && !to) setOpen(other?.id || q.id)
     },
     remove: act ? a => { setOpen(null); act.remove(a) } : null,
     lead: act ? (a, on) => { setOpen(null); act.lead(a, on) } : null,

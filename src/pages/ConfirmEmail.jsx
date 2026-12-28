@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { AuthPage } from '../components/auth/AuthShell'
 import { SUPPORT_EMAIL } from '../components/auth/authUtils'
+import { typedHere } from '../lib/licensed1278'
 
 // Prompt 781 — /confirm-email?t=<token>, the link in the "Confirm your email"
 // mail a text-invite account gets. Works signed in or out; once it's done the
@@ -25,7 +26,7 @@ export default function ConfirmEmail() {
     let cancelled = false
     ;(async () => {
       if (!token) { setState('invalid'); return }
-      const { data, error } = await supabase.functions.invoke('account-email', { body: { action: 'confirm', token } })
+      const { data, error } = await supabase.functions.invoke('account-email', { body: { action: 'confirm', token, ...(await typedHere(supabase)) } })
       if (cancelled) return
       if (!error && data?.open) { nav(`/path#${data.open}`, { replace: true }); return }
       if (!error && data?.ok) { setState('done'); refreshProfile?.(); return }

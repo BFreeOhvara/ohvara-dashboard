@@ -89,10 +89,11 @@ test('someone else used it first, or something is missing: the database says so,
 })
 test('which sign-in it is: only one made with the password counts', () => {
   const jwt = (p: unknown) => `h.${Buffer.from(JSON.stringify(p)).toString('base64url')}.s`, how = (...m: string[]) => m.map(method => ({ method, timestamp: 1 }))
-  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: how('password'), name: 'José ✓' })), 'S1')
-  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: ['password', 'totp'] })), 'S1')
-  for (const p of [{ session_id: 'S1', amr: how('oauth') }, { session_id: 'S1', amr: how('oauth', 'password') }, { session_id: 'S1', amr: how('otp') }, { session_id: 'S1' }, { amr: how('password') }]) assert.equal(passwordSession(jwt(p)), null)
-  for (const t of ['', 'x', 'a.b.c', 'sb_publishable_x']) assert.equal(passwordSession(t), null)
+  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: how('password'), name: 'José ✓' }), true), 'S1')
+  assert.equal(passwordSession(jwt({ session_id: 'S1', amr: ['password', 'totp'] }), true), 'S1')
+  for (const here of [undefined, null, false, 'true', 1]) assert.equal(passwordSession(jwt({ session_id: 'S1', amr: how('password') }), here), null)   // that password wasn't typed in this browser
+  for (const p of [{ session_id: 'S1', amr: how('oauth') }, { session_id: 'S1', amr: how('oauth', 'password') }, { session_id: 'S1', amr: how('otp') }, { session_id: 'S1' }, { amr: how('password') }]) assert.equal(passwordSession(jwt(p), true), null)
+  for (const t of ['', 'x', 'a.b.c', 'sb_publishable_x']) assert.equal(passwordSession(t, true), null)
 })
 
 test('without an invite: the answer, and the team they came from', async () => {

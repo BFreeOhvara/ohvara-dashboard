@@ -4,6 +4,7 @@
 //   theirPortal a leader has it open: the same page; the steps that are the leader's go through the Tracker
 //   portalApi   the leader's buttons on the Agents page
 import { PATH } from './path1234.js'
+import { typedHere } from './licensed1278.js'
 
 const WAIT = 'That didn’t go through. Check your signal and try again.'
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -33,7 +34,7 @@ export const linkApi = db => ({
   look: t => call(db, { action: 'look', t }),
   // One tap: the link is used up here, and this browser is signed in.
   async enter(t) {
-    const r = await call(db, { action: 'enter', t })
+    const r = await call(db, { action: 'enter', t, ...(await typedHere(db)) })
     if (r.state !== 'in') return false
     const { error } = await db.auth.verifyOtp({ token_hash: r.code, type: 'email' })
     if (error) throw fail('That didn’t go through. Ask for a new link below.', 'used')
