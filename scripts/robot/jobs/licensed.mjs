@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { emailFor } from '../lib.mjs'
 import { Size, boss, go, inDays, kept, must, phone, read, shows, sleep, step, text, until, use, words } from './kit.mjs'
 
-const JOIN = { fn: ['claim-invite:check', 'claim-invite:claim'], auth: ['signin'] }, FIX = { rpc: ['recruit_fill'] }, NOT_YET = { fn: ['recruit-path:not_licensed'] }
+const JOIN = { fn: ['claim-invite:check', 'claim-invite:claim'], auth: ['signin'] }, FIX = { rpc: ['recruit_fill'] }, NOT_YET = { fn: ['recruit-path:not_licensed'], auth: ['verify', 'logout'] }   // that closes every sign-in, and a new one opens the recruit portal
+const PORTAL = /set this up for you|is your leader/   // their first look at it, or the page after
 const cap = s => s[0].toUpperCase() + s.slice(1)
 // Its own word every time: these people make their account on the page, so a second go can't use the first one's email.
 let n = 0
@@ -56,7 +57,7 @@ const joinno = { area: 'recruits', does: 'joins a team from an invite, not licen
   const lead = await boss(ctx), inv = await invite(ctx, lead, word('no', wide)); let who
   const joined = await use(ctx, 'joinno', null, { wide, allow: [JOIN], path: inv.path, who: 'someone invited' }, page => step(page, 'joined as not licensed yet', async () => {
     await shows(page, '[data-licensed-ask]', 'it never asked if they\'re licensed')
-    await join(page, inv, false); await until(page, 'the recruit portal never opened', async () => /\/recruit/.test(page.url()) && /is your leader/.test(await text(page)), 40e3)
+    await join(page, inv, false); await until(page, 'the recruit portal never opened', async () => /\/recruit/.test(page.url()) && PORTAL.test(await text(page)), 40e3)
     const p = await kept('their account', () => account(ctx, inv.email), p => p.role === 'recruit'); must(!await onTeam(ctx, p.id), 'they\'re on the team as an agent already')
     const rows = await row(ctx, inv.email); must(rows.length === 1 && rows[0].team_id === ctx.team && !rows[0].agent_id, `they're on the list ${rows.length} times`); who = rows[0].id
   }))
@@ -72,7 +73,7 @@ const wrongpick = { area: 'recruits', does: 'as a new agent, says in Settings th
   await use(ctx, 'wrongpick', who, { wide, allow: [NOT_YET], path: '/settings' }, page => step(page, 'said in Settings that they aren\'t licensed yet', async () => {
     await shows(page, '[data-not-yet]', 'Settings doesn\'t have "Not licensed yet?"'); await page.locator('[data-not-yet] button').first().click()
     await shows(page, '[data-not-yet-yes]', 'it never asked them to confirm'); await page.locator('[data-not-yet-yes]').click()
-    await until(page, 'the recruit portal never opened', async () => /\/recruit/.test(page.url()) && /is your leader/.test(await text(page)), 40e3)
+    await until(page, 'the recruit portal never opened', async () => /\/recruit/.test(page.url()) && PORTAL.test(await text(page)), 40e3)
     await kept('what they are now', () => account(ctx, who.email), p => p.role === 'recruit'); must(!await onTeam(ctx, who.id), 'they\'re still on the team as an agent')
     const rows = await row(ctx, who.email); must(rows.length === 1, `they're on the list ${rows.length} times`)
     await go(page, '/agent/leads'); must(!/\/agent\/leads/.test(page.url()), 'the agent portal still opens')

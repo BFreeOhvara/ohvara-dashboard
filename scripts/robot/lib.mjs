@@ -307,6 +307,8 @@ async function guard(route, { page, lists, calls, dist, uid }) {
       return await route.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] || 'application/octet-stream' })
     }
     const no = lists ? refuse({ method, url, body: method === 'GET' ? '' : req.postData() || '' }, lists, calls, uid) : new URL(url).host === DB_HOST || /^(data|blob):|fonts\.(googleapis|gstatic)\.com/.test(url) ? '' : `${method} ${new URL(url).host}`
+    // P1278: the page built for the copy has no key for the bot check, and the copy's server takes anything. A window that makes an account and signs in is told the check is off.
+    if (!no && lists?.auth.includes('signin') && /\/v1\/self-signup$/.test(new URL(url).pathname) && /"status"/.test(req.postData() || '')) { if (!await passes(page, req)) return; const a = await route.fetch(); return await route.fulfill({ response: a, json: { ...await a.json(), bot_check: false } }) }
     if (!no) return new URL(url).host !== DB_HOST || await passes(page, req) ? await route.continue() : undefined
     const open_ = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' }, h = { ...open_, 'x-robot': 'blocked' }
     if (no.startsWith('no such ')) return await route.fulfill({ status: 404, headers: open_, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: `There is ${no}` }) })   // counts as a failed request
