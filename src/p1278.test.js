@@ -162,3 +162,9 @@ test('P1278: Help says where to fix a wrong pick, to the one who can', () => {
   assert.ok(ids({ known: true, leader: true, house: true, portal: true }).includes('wrongpick') && !ids({ known: true, leader: true, house: true }).includes('wrongpick'))
   assert.ok(ids({ known: true }).includes('notyet') && !ids({ known: true, leader: true }).includes('notyet'))
 })
+
+test('P1278: Create account sends people to "/" twice, and the second time still goes on to their portal', () => {
+  const app = read('./App.jsx'), home = app.slice(app.indexOf('function RoleRedirect'), app.indexOf('export default function App'))
+  assert.match(home, /const \{ key \} = useLocation\(\)/); assert.match(home, /<Navigate key=\{key\} to=\{ROLE_HOME\[profile\?\.role\] \|\| '\/login'\} replace \/>/)
+  assert.match(app, /ROLE_HOME = \{ agent: '\/agent', fulfillment: '\/fulfillment', admin: '\/admin', recruit: '\/recruit' \}/)
+})

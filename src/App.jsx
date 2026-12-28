@@ -59,7 +59,7 @@ function BookToSubmit() {
 // P1153 — every address of the old agent and Fulfillment portals. The role's shell (ShellSwap) owns every page it
 // draws, so this only answers what the shell doesn't own: signed out → sign in, another role → its home (ProtectedRoute),
 // the role itself → its shell's home. It never draws an old page. No profile (it couldn't be read) → sign in, as at /.
-const ROLE_HOME = { agent: '/agent', fulfillment: '/fulfillment' }
+const ROLE_HOME = { agent: '/agent', fulfillment: '/fulfillment', admin: '/admin', recruit: '/recruit' }
 function OldPortalGone({ role }) {
   return <ProtectedRoute allowedRoles={[role]}><ToRoleHome role={role} /></ProtectedRoute>
 }
@@ -79,6 +79,7 @@ function MpToProtect() {
 
 function RoleRedirect() {
   const { profile, loading } = useAuth()
+  const { key } = useLocation()
   // Prompt 323 investigation — this is the installed PWA's start_url ('/'),
   // so every cold launch hits this loading branch first. It used to render
   // nothing at all here (unlike ProtectedRoute's matching branch, which
@@ -86,12 +87,9 @@ function RoleRedirect() {
   // to resolve, on the one route guaranteed to run on every app open.
   // P1020: the loading screen (shows only past 300 ms).
   if (loading) return <Loader />
-  if (!profile) return <Navigate to="/login" replace />
-  if (profile.role === 'agent') return <Navigate to="/agent" replace />
-  if (profile.role === 'admin') return <Navigate to="/admin" replace />
-  if (profile.role === 'fulfillment') return <Navigate to="/fulfillment" replace />
-  if (profile.role === 'recruit') return <Navigate to="/recruit" replace />
-  return <Navigate to="/login" replace />
+  // P1278: Create account sends people here twice (when they're signed in, and when signing in is done). The second one could arrive while the first was
+  // already on its way to the portal, and the page stayed here, blank. A new visit has a new key, so it sets off again.
+  return <Navigate key={key} to={ROLE_HOME[profile?.role] || '/login'} replace />
 }
 
 export default function App() {
