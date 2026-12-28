@@ -8115,6 +8115,7 @@ const HELP = [
 	{
 		id: "portal",
 		group: "recruit",
+		her: true,
 		when: (c) => c.leader && c.house && c.portal,
 		q: "What is a recruit’s portal?",
 		words: "recruit portal my path link send email again replace link file upload steps getting licensed page",
@@ -8131,6 +8132,7 @@ const HELP = [
 	{
 		id: "wrongpick",
 		group: "recruit",
+		her: true,
 		when: (c) => c.leader && c.house && c.portal,
 		q: "What if someone said they’re licensed and they’re not?",
 		words: "picked wrong said licensed not licensed yet mistake move to recruit portal make a recruit already licensed unlicensed change",
@@ -8260,6 +8262,8 @@ const faqFor = (f) => {
 		leads: !!f?.products?.leads,
 		serve: !!f?.products?.servicing,
 		leader: !!f?.team,
+		house: !!f?.team,
+		portal: !!f?.portal,
 		member: !!f?.on_team
 	};
 	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));

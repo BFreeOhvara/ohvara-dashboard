@@ -114,6 +114,7 @@ export async function deskOf({ me, db, admin, log, now, page = null, text = '', 
   f.retention = ['team', 'own'].includes(keeps) ? keeps : null
   f.handbook = handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
+  f.portal = !!T?.paths   // P1278: their team has the recruit portal (team_tracker only sends `paths` where it's on)
   const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.

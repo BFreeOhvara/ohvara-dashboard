@@ -6,7 +6,7 @@ import { handle } from '../supabase/functions/recruit-path/core.js'
 import { CHOICES, QUESTION, forgetHere, forgetLicensed, heldLicensed, holdLicensed, inviteIn, licensedApi, markHere, saidWord, sure, typedHere } from './lib/licensed1278.js'
 import { linkApi } from './lib/recruitApi1246.js'
 import { teamPeople } from './lib/team1244.js'
-import { helpFor } from './template/helpFaq.js'
+import { faqFor, helpFor } from './template/helpFaq.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const T = 'b'.repeat(64), ID = '00000000-0000-4000-8000-000000000002'
@@ -167,4 +167,11 @@ test('P1278: Create account sends people to "/" twice, and the second time still
   const app = read('./App.jsx'), home = app.slice(app.indexOf('function RoleRedirect'), app.indexOf('export default function App'))
   assert.match(home, /const \{ key \} = useLocation\(\)/); assert.match(home, /<Navigate key=\{key\} to=\{ROLE_HOME\[profile\?\.role\] \|\| '\/login'\} replace \/>/)
   assert.match(app, /ROLE_HOME = \{ agent: '\/agent', fulfillment: '\/fulfillment', admin: '\/admin', recruit: '\/recruit' \}/)
+})
+
+test('P1278: a leader’s Athena knows who gets the recruit portal and how a wrong answer is fixed, only where the portal is on', () => {
+  const her = f => faqFor(f).map(([q, a]) => `${q} ${a}`).join('\n'), lead = { products: {}, team: { id: 't' } }
+  assert.match(her({ ...lead, portal: true }), /isn’t licensed yet gets it by themselves/); assert.match(her({ ...lead, portal: true }), /tap Not licensed yet\. Their agent portal closes/)
+  for (const f of [lead, { products: {}, on_team: true, portal: true }, { products: {} }]) assert.doesNotMatch(her(f), /A recruit’s own page|Their agent portal closes/)
+  assert.match(read('../supabase/functions/athena/core.js'), /f\.portal = !!T\?\.paths/)
 })
