@@ -3,6 +3,7 @@
 // Every group message is one of: read (it opened, words or not), locked (it arrived but couldn't be opened), system (joins,
 // renames). Counts and times only, never who or what. Saved in the bot state 'wa_heard', so a restart doesn't forget.
 import { rpc } from './services.js'
+import { alert } from './deals.js'
 
 const LOCKED = 2                                   // Baileys: messageStubType CIPHERTEXT
 const secs = m => Number(m?.messageTimestamp?.low ?? m?.messageTimestamp ?? 0)
@@ -15,7 +16,8 @@ export function hearingOf(msg) {
   return msg?.message ? 'read' : 'system'
 }
 
-export const heard = { at: 0, locked: 0, locked_at: 0, why: {}, any_at: 0, log: {}, group: null }
+// jid / from: the chat we listen to and since when (a new chat starts its own 24 hours). told: the silence already reported.
+export const heard = { at: 0, locked: 0, locked_at: 0, why: {}, any_at: 0, log: {}, group: null, jid: null, from: 0, told: 0 }
 export const heardHealth = () => ({ group_heard_at: iso(heard.at), locked_since_then: heard.locked, locked_at: iso(heard.locked_at), locked_why: heard.why,
   any_chat_at: iso(heard.any_at), whatsapp_log: heard.log, group_facts: heard.group })
 
@@ -39,7 +41,7 @@ function save(now) {
   if (timer) return
   timer = setTimeout(() => {
     timer = null; savedAt = Date.now()
-    rpc('team_bot_state_put', { p_key: 'wa_heard', p_value: { at: heard.at, locked: heard.locked, locked_at: heard.locked_at, why: heard.why } }).catch(() => {})
+    rpc('team_bot_state_put', { p_key: 'wa_heard', p_value: { at: heard.at, locked: heard.locked, locked_at: heard.locked_at, why: heard.why, jid: heard.jid, from: heard.from, told: heard.told } }).catch(() => {})
   }, Math.max(1000, 15000 - (now - savedAt)))
   timer.unref?.()
 }
@@ -47,6 +49,7 @@ export async function loadHeard() {
   const st = await rpc('team_bot_state_get', { p_key: 'wa_heard' }).catch(() => null)
   const at = Number(st?.at) || Number((await rpc('team_bot_state_get', { p_key: 'wa_cursor' }).catch(() => null))?.at) || 0
   if (at > heard.at) Object.assign(heard, { at, locked: Number(st?.locked) || 0, locked_at: Number(st?.locked_at) || 0, why: st?.why || {} })
+  Object.assign(heard, { jid: st?.jid || null, from: Number(st?.from) || 0, told: Number(st?.told) || 0 })
 }
 
 // The library's own warnings, counted by their words (the only trace of a message it couldn't open or a key it couldn't send).
@@ -60,13 +63,36 @@ export const countingLog = { write(line) {
   } catch { /* not a log line */ }
 } }
 
-// What WhatsApp says about the group itself. Counts only.
-export async function groupFacts(sock, jid) {
-  try {
-    const g = await sock.groupMetadata(jid)
-    const me = [sock.user?.id, sock.user?.lid].filter(Boolean).map(j => j.split('@')[0].split(':')[0])
-    const mine = g.participants.find(p => [p.id, p.lid, p.jid, p.phoneNumber].some(j => j && me.includes(j.split('@')[0].split(':')[0])))
-    heard.group = { people: g.participants.length, bot_in_it: !!mine, bot_admin: !!mine?.admin, ids: g.addressingMode || null, only_admins_post: !!g.announce,
-      disappearing: g.ephemeralDuration || 0, community: !!(g.isCommunity || g.linkedParent) }
-  } catch (e) { heard.group = { error: plain(e.message) } }
+// What WhatsApp says about the group itself, from the list we already asked for (asking per group hits its rate limit).
+export function groupFacts(g) {
+  heard.group = g ? { people: g.participants?.length ?? null, ids: g.addressingMode || null, only_admins_post: !!g.announce, in_community: !!g.linkedParent } : null
+}
+
+// Which chat we listen to now (whatsapp.js pickGroup).
+export function listeningTo(jid, now = Date.now()) {
+  if (!jid || jid === heard.jid) return
+  Object.assign(heard, { jid, from: now }); save(now)
+}
+
+// ── The alarm: WhatsApp says open, but nobody has been heard for 24 hours of weekdays. Weekend hours don't count (nobody
+// sells on Sunday), and it only speaks up on a weekday between 9 AM and 9 PM Central. Once per silence.
+const HOUR = 3600000
+const ct = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(ms).map(x => [x.type, x.value])); return { weekend: /Sat|Sun/.test(p.weekday), hour: Number(p.hour) } }
+export function quietHours(since, now) {
+  let n = 0
+  for (let t = since; t + HOUR <= now && n < 24; t += HOUR) if (!ct(t).weekend) n++
+  return n
+}
+export function quietTooLong({ since, told = 0, now = Date.now() }) {
+  if (!since || told === since) return false
+  const { weekend, hour } = ct(now)
+  return !weekend && hour >= 9 && hour < 21 && quietHours(since, now) >= 24
+}
+export async function checkHearing({ open, name, now = Date.now(), tell = alert }) {
+  const since = Math.max(heard.at, heard.from)
+  if (!open || !quietTooLong({ since, told: heard.told, now })) return false
+  heard.told = since; save(now)
+  const when = heard.at ? `since ${new Date(heard.at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} Central` : 'yet'
+  await tell('whatsapp_quiet', `Deal bot: WhatsApp is connected, but I haven't heard anyone in "${name}" ${when}.${heard.locked ? ` ${heard.locked} messages arrived locked.` : ''} If someone posted a deal since then, I missed it: tell Brayden, and post it again.`)
+  return true
 }
