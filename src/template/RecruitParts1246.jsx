@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, Copy, FileText, Lock, Phone, Plus, Trash2, Upload, X } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, FileText, Lock, Mail, Phone, Plus, Trash2, Upload, X } from 'lucide-react'
 import { Avatar, Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { BottomSheet } from './m/AppKit'
@@ -7,11 +7,14 @@ import { usePhone } from './m/phone'
 import { STATE_OPTIONS, timeOptions } from './selectOptions'
 import { dayList } from './days1244.js'
 import { ago } from '../lib/team1120'
-import { dayDate } from '../lib/tracker1223.js'
-import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, lastMonths, lastWord, listItem, liveSessions, messageReady, oldContracts, releaseWord } from '../lib/path1234.js'
+import { dayDate, stepIndex } from '../lib/tracker1223.js'
+import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, hasNpn, lastMonths, lastWord, listItem, liveSessions, messageReady, oldContracts, releaseWord } from '../lib/path1234.js'
 import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, todayWords, twoWeeks } from '../lib/plan1246.js'
+import { sure } from '../lib/licensed1278.js'
 import { filledBy, useRecruit } from './recruitCtx1246.js'
 import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
+import { doneForThem } from '../lib/forms1239.js'
+import { DoneForYou, SentForYou, TheirForms } from './RecruitForms1239'
 import './recruit1246.css'
 
 // P1246 — what the desktop and the phone build of the recruit portal share: the one thing to do, a step, the questions and
@@ -35,6 +38,7 @@ export function Now() {
   // P1245: what the email or the leader's list is waiting on goes first, unless it's the very thing the page already asks.
   const ask = !c.by && c.own?.ask, same = ask && c.t.kind === 'result' && ask.kind === 'result'
   return <>{!c.by && c.own?.last && <div className="r46-undo"><OwnSaved said={c.own.last.said} onUndo={() => c.save({ own_undo: c.own.last.key }, 'Put back')} /></div>}
+    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}
     {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : <Today />}</>
 }
 function Today() {
@@ -63,7 +67,25 @@ function Today() {
   if (t.kind === 'out') return <One title="This portal is closed" line={`If you want to come back, message ${me.leader}.`} kind="out" />
   // Any other step.
   const over = { info: ['Tell us about you', 'Three short questions. You only do this once.'], course_exam: ['Take the course exam', 'It’s in your XCEL course. Save the certificate when you pass.'], course_start: ['Start the course', 'It opens in a new tab. Come back here when you’re in.'] }[n.key]
-  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={[w.late, n.ask].filter(Boolean).join(' ')} kind={n.key}><Act item={n} hero /><Src s={n.src} /></One>
+  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={[w.late, n.ask].filter(Boolean).join(' ')} kind={n.key}><Act item={n} hero /><Src s={n.src} />{!me.dates.course_start && <HaveIt />}</One>
+}
+// P1278: they made this account from an invite and their email isn't confirmed yet. It never stops them.
+function ConfirmMail({ to, send }) {
+  const note = useNote(), [sent, setSent] = useState(false)
+  const go = async () => { try { await send(); setSent(true) } catch (e) { note.bad(e.message) } }
+  return <p className="r46-mail" data-confirm-mail><Mail size={17} aria-hidden="true" /><span>Confirm your email. We sent a link to <b>{to}</b>.</span><button type="button" className="r46-text" disabled={sent} onClick={go}>{sent ? 'Sent' : 'Send it again'}</button></p>
+}
+// P1278: "I already have my license", easy to find until the course starts (after that it's in My info): no course, straight to contracts. And back, until
+// there's an NPN. Their leader can do the same from here. can_say = the question is on for their team.
+function HaveIt() {
+  const { me, by, save } = useRecruit(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
+  const has = me.path === 'licensed', f = firstName(me.name), w = sure(!has)
+  if (!me.can_say || hasNpn(me) || (me.covered || []).includes('npn') || (!has && stepIndex(me.step) >= stepIndex('npn'))) return null
+  const go = async () => { setBusy(true); const ok = await save({ licensed: !has }, has ? 'Saved. The course is back.' : 'Saved. No course, straight to contracts.'); setBusy(false); if (ok) setOpen(false) }
+  return <><button type="button" className="r46-text" onClick={() => setOpen(true)} data-have-license={has ? 'no' : 'yes'}>{has ? by ? `${f} isn’t licensed yet` : 'I’m not licensed yet' : by ? `${f} already has a license` : 'I already have my license'}</button>
+    <Sheet open={open} onClose={() => !busy && setOpen(false)} title={by ? has ? `${f} isn’t licensed yet, right?` : `${f} is licensed, right?` : w.title}
+      footer={<><button type="button" className="r46-soft" disabled={busy} onClick={() => setOpen(false)}>Go back</button><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={go} data-have-license-yes>{by ? has ? 'Right, not yet' : 'Yes, licensed' : w.go}</button></>}>
+      <p className="r46-q">{has ? 'The course and the state test come back as the next steps.' : by ? `${f} skips the course and the test, and goes straight to the carrier contracts.` : 'You skip the course and the test, and go straight to your carrier contracts.'}</p></Sheet></>
 }
 // Small rows under the one thing: what can be done today too, or while somebody else has it. Each opens its step.
 function Also({ list, waiting, word = 'Start' }) {
@@ -100,6 +122,8 @@ export function Act({ item, hero }) {
   if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what="sign this" />
   if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
   if (item.who === 'leader') return <p className="r46-calm">{c.me.leader} does this one.</p>
+  const ours = !c.by && doneForThem(c.me, item.tk, c.rules) // P1239: they said yes, so we send it
+  if (ours) return <><DoneForYou ours={ours} hero={hero} /><button type="button" className={alt} onClick={() => setAsking(item)} data-step-done={item.key}>I sent it myself</button><Ask item={asking} onClose={() => setAsking(null)} /></>
   if (item.recs) return <Recs hero={hero} />
   if (item.key === 'exam_passed') return <p className="r46-calm">After the test, Today asks how it went.</p>
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
@@ -156,7 +180,7 @@ export function Step({ i }) {
   return <li className={`r46-step is-${i.state}${early ? ' is-early' : ''}`} data-step={i.key} aria-current={i.state === 'now' ? 'step' : undefined}>
     <i className="r46-dot" aria-hidden="true">{i.state === 'done' && <Check size={13} />}</i>
     <div><b>{i.label}</b>
-      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}</small>
+      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}<SentForYou tk={i.tk} /></small>
         : <><p>{i.key === 'chapters' ? `${chaptersDone(me.course)} of ${CHAPTERS} done. ${i.does}` : i.does}{i.ask ? ` ${i.ask}` : ''}</p>{i.code && open && <p>Code: <b>{i.code}</b></p>}</>}
       {i.state !== 'done' && <Src s={i.src} />}{open && <div className="r46-acts"><Act item={i} /></div>}{i.key === 'cleared' && messageReady(me, c.rules) && <GroupMessage p={me} />}</div>
     {i.state !== 'done' && <em>{early ? 'You can start now' : i.state === 'now' ? 'You’re here' : 'Later'}</em>}
@@ -169,8 +193,9 @@ export function Group({ g, onNext, next }) {
   return <div className="r46-group" data-group={g.key}>
     <h2>{g.ask}</h2>{g.sub && <p className="r46-q">{g.sub}</p>}
     {g.f && <div className="r46-fields">{g.f.map(([k, label, auto]) => <Saved key={k} k={k} label={label} auto={auto} />)}</div>}
+    {g.key === 'work' && <HaveIt />}
     {g.key === 'before' && <Before key={me.before?.at || 'new'} />}
-    {g.key === 'share' && <Share />}
+    {g.key === 'share' && <Share />}{g.key === 'forms' && <TheirForms />}
     {g.key === 'files' && <><ul className="r46-files">{me.files.map(f => <li key={f.id}><FileText size={18} aria-hidden="true" /><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>{c.openFile && <button type="button" className="r46-mini" onClick={() => c.openFile(f)}>Open</button>}</li>)}</ul>{c.addFile && <NewFile onAdd={c.addFile} />}</>}
     {g.key === 'remind' && <div className="r46-remind"><p>One email at 7 PM, only on days you haven’t checked in.</p><button type="button" className="tp-btn ov-ghost" onClick={() => c.save({ reminders: me.reminders === false }, me.reminders === false ? 'Reminders are on' : 'Reminders are off')}>{me.reminders === false ? 'Turn them on' : 'Turn them off'}</button></div>}
     {next && <button type="button" className="tp-primary fx-accent r46-next" onClick={onNext}>Next: {next.label.toLowerCase()}</button>}
@@ -246,7 +271,8 @@ export function DeleteMe({ open, onClose, team, leader, other, onDelete }) {
   const go = async () => { setBusy(true); setErr(''); try { await onDelete('DELETE') } catch (e) { setErr(e.message); setBusy(false) } }
   return <Sheet open={open} onClose={close} title="Delete my account" sub="This can’t be undone."
     footer={<><button type="button" className="r46-soft" disabled={busy} onClick={close}>Keep my account</button><button type="button" className="r46-del" disabled={busy || v.trim() !== 'DELETE'} onClick={go} data-delete-yes><Trash2 size={16} aria-hidden="true" />{busy ? 'Deleting…' : 'Delete my account'}</button></>}>
-    <div className="r46-gone" data-delete-me={other ? 'other' : 'all'}>{other ? <><div><b>What goes away</b><ul><li>This sign-in and every link we emailed it</li>{leader && <li>What you filled in, answered and added with it</li>}</ul></div>
+    <div className="r46-gone" data-delete-me={other === 'new' ? 'new' : other ? 'other' : 'all'}>{other === 'new' ? <div><b>What goes away</b><ul><li>Your sign-in, name, phone and email</li><li>The call you booked, if you booked one</li></ul></div>   /* P1278: they never had a portal */
+      : other ? <><div><b>What goes away</b><ul><li>This sign-in and every link we emailed it</li>{leader && <li>What you filled in, answered and added with it</li>}</ul></div>
       <div><b>What stays</b><ul><li>{leader ? 'Your portal, with everything from your other email' : 'Your portal, if you have one with another email'}</li></ul></div>
       <p className="r46-q">To delete that too, sign in with your other email and delete your account there.</p></>
       : <><div><b>What goes away</b><ul><li>Your sign-in and every link we emailed you</li><li>Your phone, email, address and NPN</li><li>Your steps, chapters, check-ins and dates</li><li>Your files, and any your leader added for you</li><li>What you told us about your last agency</li></ul></div>

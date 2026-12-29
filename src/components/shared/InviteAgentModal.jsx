@@ -4,6 +4,7 @@ import { X, MessageCircle, Mail, Phone, Lock, UserPlus, CheckCircle2 } from 'luc
 import { useStretchPill } from '../../hooks/useStretchPill'
 import { useInviteStatus, useSendAgentInvite } from '../../hooks/useProfiles'
 import { formatPhoneInput } from '../../lib/policyFormat'
+import { TheyTellUs } from './TheyTellUs'
 
 // Invite an agent (Prompt 731) — opened from the account menu, agents only.
 // The agent picks Text message or Email, types the number or address and
@@ -96,6 +97,7 @@ export function InviteAgentModal({ onClose }) {
             <div>
               <h2 id="invite-title" className="ov-invite-title">Invite an agent</h2>
               <p className="ov-invite-sub">We send them a personal link to sign up for Ohvara. It only works for the number or email you enter.</p>
+              <TheyTellUs className="ov-invite-sub" />
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="ov-invite-x">
               <X size={18} strokeWidth={2} />

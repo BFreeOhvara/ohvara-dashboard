@@ -67,6 +67,8 @@ const HELD = 'ohvara-oauth-error'
 export function takeOauthError() {
   try { const v = sessionStorage.getItem(HELD); sessionStorage.removeItem(HELD); return v || '' } catch { return '' }
 }
+// P1278: signed straight back out on purpose: /login says why when it opens.
+export function leaveOauthError(text) { try { sessionStorage.setItem(HELD, text) } catch { /* storage blocked */ } }
 function holdOauthError(text) {
   try { sessionStorage.setItem(HELD, text) } catch { /* storage blocked */ }
   window.dispatchEvent(new CustomEvent(OAUTH_ERROR_EVENT, { detail: text }))
@@ -104,12 +106,12 @@ export async function acceptTerms() {
 
 // P1162: Google / Apple from an invite. /join keeps the invite's token here before leaving; whichever page the sign-in
 // comes back to (/login on the web) sends them back to /join?t=… to take the invite as the new account. One hour.
+// P1278: signIn = they went to Sign in from an invite (they have an account already), not to Google / Apple for a new one.
 const INVITE = 'ohvara-invite-oauth'
-export function holdInviteToken(token) { try { localStorage.setItem(INVITE, JSON.stringify({ token, at: Date.now() })) } catch { /* blocked */ } }
-export function pendingInviteToken() {
-  try {
-    const v = JSON.parse(localStorage.getItem(INVITE) || 'null')
-    return v?.token && Date.now() - v.at < 60 * 60e3 ? String(v.token) : ''
-  } catch { return '' }
+export function holdInviteToken(token, signIn = false) { try { localStorage.setItem(INVITE, JSON.stringify({ token, at: Date.now(), ...(signIn ? { signIn: true } : null) })) } catch { /* blocked */ } }
+const held = () => {
+  try { const v = JSON.parse(localStorage.getItem(INVITE) || 'null'); return v?.token && Date.now() - v.at < 60 * 60e3 ? v : null } catch { return null }
 }
+export function pendingInviteToken() { const v = held(); return v ? String(v.token) : '' }
+export const inviteFromSignIn = () => held()?.signIn === true
 export function forgetInviteToken() { try { localStorage.removeItem(INVITE) } catch { /* blocked */ } }

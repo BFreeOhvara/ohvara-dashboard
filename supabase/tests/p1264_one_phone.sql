@@ -71,6 +71,9 @@ insert into public.team_tracker_news (team_id, person_id, kind, step) values (pg
 insert into public.activity_log (at, ref, kind, vis, team_id, who, what, person_id) select now(), 'p1264:1', 'tracker_step', 'team', pg_temp.t(), 'Chris Bell', 'x', pg_temp.p('02');
 insert into public.door_asks (team_id, key, name, options, person_id, status) values (pg_temp.t(), 'chris bell', 'Chris Bell', array[pg_temp.p('01'), pg_temp.p('02')], pg_temp.p('02'), 'answered');
 insert into public.save_policies (team_id, person_id, key, carrier, cls, cls_on, also) values (pg_temp.t(), pg_temp.p('02'), 'k1', 'Americo', 'ok', current_date, array[pg_temp.p('01')]);
+insert into public.form_oks (person_id, form, v, words) values (pg_temp.p('02'), 'vtr', 1, 'yes');
+insert into public.form_facts (person_id, key, v) values (pg_temp.p('02'), 'dialpad', 'Yes');
+insert into public.form_jobs (team_id, person_id, form, practice, v, answers, hash) values (pg_temp.t(), pg_temp.p('02'), 'orientation', true, 1, '[]', 'h');
 create temp table before as select pg_temp.rows() v;
 select is((select array_agg(t order by t) from points where coalesce(((select v from before) ->> t)::int, 0) = 0), null, 'a every table that points at a person has a sample row here (a new table? add one, and handle it in team_people_merge)');
 select is((select array_agg(t order by t) from points where position(t in pg_get_functiondef('public.team_people_merge(uuid,uuid,boolean)'::regprocedure)) = 0), null, 'a and team_people_merge handles every one of them');
@@ -88,7 +91,7 @@ create function pg_temp.names(id uuid) returns text language plpgsql as $$ decla
 select is((select string_agg(x, ' ' order by x) from unnest(string_to_array(pg_temp.names(pg_temp.p('02')), ' ')) x where x <> 'team_people' and x not in (select t from points)), 'athena_messages door_runs notifications pay_people team_ai_calls team_ai_messages', 'a and six more only name them');
 select pg_temp.sync();
 select is(pg_temp.list(), 'Chris Bell[*] Zoe Other[]', 'a the same person added twice is one row, by itself');
-select is(pg_temp.rows() - 'team_people', (select v from before), 'a not one row lost, in any of the 14 tables');
+select is(pg_temp.rows() - 'team_people', (select v from before), 'a not one row lost, in any of the 17 tables');
 select is((select person_id from public.recruit_links where hash = repeat('a', 64)), pg_temp.p('01'), 'a the link they were sent opens the row that stayed');
 select is((select ask_key || (ask ->> 'person_id') from public.team_ai_asks where person_id = pg_temp.p('01') and ask_key like '%|exam:1'), pg_temp.p('01') || '|exam:1' || pg_temp.p('01'), 'a Athena''s question is about the row that stayed, so she never asks it twice');
 select is((select ask_key from public.team_ai_actions where id = pg_temp.u('ac')), pg_temp.p('01') || '|exam:1', 'a and Undo still finds what was done about it');

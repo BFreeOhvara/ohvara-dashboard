@@ -18,7 +18,7 @@ const FILES = { Certificate: { id: 'f1', kind: 'Certificate', at: at(3) }, Test:
 const INFO = { first: 'Marcus', last: 'Dunn', email: 'marcus.dunn.vtr@example.com', phone: '(512) 555-0142', street: '418 Pecan St', city: 'Austin', state: 'Texas', zip: '78702', npn: '', past: '', start: '' }
 const base = {
   id: 'me', name: 'Marcus Dunn', leader: 'Casey Rivers', leader_phone: '(512) 555-0170', team: 'Saint Imperial Group', st: 'TX', info: INFO,
-  fingerprints: true, files: [], checkins: [], agreed_at: at(4), path_link: { sent_at: at(6), opened_at: at(6), mailed: true, email: 'marcus.dunn@example.com' },
+  can_say: true, fingerprints: true, files: [], checkins: [], agreed_at: at(4), path_link: { sent_at: at(6), opened_at: at(6), mailed: true, email: 'marcus.dunn@example.com' },
 }
 const DONE12 = run(12, 1)
 

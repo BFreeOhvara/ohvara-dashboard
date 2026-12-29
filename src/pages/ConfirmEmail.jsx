@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2, MailCheck, Clock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { AuthPage } from '../components/auth/AuthShell'
 import { SUPPORT_EMAIL } from '../components/auth/authUtils'
+import { typedHere } from '../lib/licensed1278'
 
 // Prompt 781 — /confirm-email?t=<token>, the link in the "Confirm your email"
 // mail a text-invite account gets. Works signed in or out; once it's done the
 // portal banner goes and Forgot password can mail this address.
+// P1278: a recruit portal can be waiting for this. Tapped where they signed up, it opens there. Tapped anywhere else, the answer brings a one-time link
+// to it, and that page asks before it opens (pages/PathLink.jsx).
 function Story() {
   return <h1 className="sx-h1">Confirm your<br /><span className="sx-grad">email.</span></h1>
 }
 
 export default function ConfirmEmail() {
   const [search] = useSearchParams()
-  const token = search.get('t') || ''
+  const token = search.get('t') || '', nav = useNavigate()
   const { session, refreshProfile } = useAuth()
   const [state, setState] = useState('working') // working | done | used | expired | invalid
 
@@ -23,8 +26,9 @@ export default function ConfirmEmail() {
     let cancelled = false
     ;(async () => {
       if (!token) { setState('invalid'); return }
-      const { data, error } = await supabase.functions.invoke('account-email', { body: { action: 'confirm', token } })
+      const { data, error } = await supabase.functions.invoke('account-email', { body: { action: 'confirm', token, ...(await typedHere(supabase)) } })
       if (cancelled) return
+      if (!error && data?.open) { nav(`/path#${data.open}`, { replace: true }); return }
       if (!error && data?.ok) { setState('done'); refreshProfile?.(); return }
       let reason = 'invalid'
       try { reason = (await error?.context?.json())?.error || reason } catch { /* keep */ }

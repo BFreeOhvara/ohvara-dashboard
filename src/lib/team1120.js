@@ -178,6 +178,20 @@ export const teamApi = db => ({
       undo: id => rpc(db, 'door_run_undo', { p_run: id }),
       refresh: team => invoke(db, 'eterna-door', { action: 'refresh', team }),
     },
+    // P1239: forms fill themselves (migration p1239_forms, forms-door). Leaders check and send; admins have the switch and the bot's key.
+    forms: {
+      do: (id, form, what, p = {}) => rpc(db, 'forms_do', { p_person: id, p_form: form, p_do: what, p }),
+      pic: job => invoke(db, 'recruit-path', { action: 'form_pic', id: job }).then(d => d.url),
+      wake: () => invoke(db, 'recruit-path', { action: 'forms_wake' }),
+    },
+    formsAdmin: {
+      home: () => rpc(db, 'forms_admin'),
+      set: (team, on) => rpc(db, 'forms_set', { p_team: team, p_on: on === true }),
+      keyNew: team => rpc(db, 'forms_key_new', { p_team: team }),
+      keyOff: team => rpc(db, 'forms_key_off', { p_team: team }),
+      auto: (team, form, on) => rpc(db, 'forms_auto', { p_team: team, p_form: form, p_on: on === true }),
+      hook: (team, url, key) => rpc(db, 'forms_hook_set', { p_team: team, p_url: url, p_key: key }),
+    },
     // P1229: what Athena knows about the team's agency (migration 393). Admins, except mine and answer: a leader's own team.
     book: {
       home: () => rpc(db, 'handbook_admin'),

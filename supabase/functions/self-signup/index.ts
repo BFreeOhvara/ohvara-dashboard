@@ -4,8 +4,8 @@
 // Deployed with verify_jwt DISABLED (the signed-out page calls it):
 //   supabase functions deploy self-signup --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
-//   { action: 'status' } → { open } — so the signed-out page can hide itself
-//   { action: 'signup', full_name, email, phone, password, agree_terms } → { ok: true },
+//   { action: 'status' } → { open, bot_check, ask_licensed } — so the signed-out page can hide itself, and knows if it asks
+//   { action: 'signup', full_name, email, phone, password, agree_terms, licensed } → { ok: true },
 //     the same answer whether or not the email already has an account
 //     | 403 closed | 400 a field is wrong | 429 too many tries | 500 { error }
 //
@@ -37,6 +37,11 @@ const deps: Deps = {
     const { data, error } = await db.from('app_settings').select('self_signup_open').eq('id', 1).maybeSingle()
     if (error) throw new Error(error.code ?? 'settings_read_failed')
     return data?.self_signup_open === true
+  },
+  async askLicensed() {
+    const { data, error } = await db.rpc('licensed_ask_on', { p_team: null, p_by: null })
+    if (error) throw new Error(error.code ?? 'licensed_ask_on_failed')
+    return data === true
   },
   // Salted sha-256; the same salt covers the IP and the email. Only hashes are stored.
   hash: value => hashIp(value),

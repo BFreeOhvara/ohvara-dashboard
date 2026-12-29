@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, FileCheck2, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
 import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
@@ -12,6 +12,7 @@ import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } fr
 import { licensingOf, viewOf } from '../lib/team1230'
 import { countPeople, filterPeople, findOne, neediest, splitPeople, teamPeople, viewSteps } from '../lib/team1244.js'
 import { dayOfCourse } from '../lib/path1234.js'
+import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
 import { useAthena } from './useAthena1224'
 import { useTrackerAsks } from './useTrackerAsks1233'
@@ -29,6 +30,7 @@ import { SAMPLE_PAY_ADMIN } from './paySample1243.js'
 import { PAY_ADMIN } from '../hooks/payReal1243'
 import { isStale, whenWord } from '../lib/door1237.js'
 import { TeamSaving } from './Saving1240'
+import { FormsDrawer, FormsNeed } from './Forms1239'
 import { addItems, useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -69,7 +71,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   const athena = useAthena().data
   const marks = asks.on ? asks.marks : athena?.unconfirmed || {}
   const reload = () => Promise.all([tr.on && tr.reload(), roster?.load?.(), onChange?.()])
-  const { busy, run } = useRun(reload, real)
+  const { busy, run } = useRun(reload, real), note = useNote()
   const d = tr.data
   const steps = tr.on && !!d
   const people = given || teamPeople({ rows: steps ? tr.rows : [], leaders: d?.leaders, period })
@@ -105,11 +107,17 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
     change: (id, c, done) => run(() => tr.api.change(id, c), done),
     waName: (key, name) => run(() => api.waName(key, name), `Saved. Discord shows ${name.trim().split(' ')[0]} within a minute`),
     waLink: (key, id, done) => run(() => api.waLink(key, id), done),
-    // Joining: a number goes to the account it belongs to; two people without one become one row.
+    // Joining: a number goes to the account it belongs to; two people without one become one row. P1278: one of them made an account and hasn't confirmed its
+    // email yet = the two become one when they open the link we send there (yes = 'again': only that link).
     same: async (p, q, yes) => {
       const other = findOne(people, q.id)
-      const ok = await run(() => tr.api.same(p.id, q.id, yes), yes ? `One row now: ${q.name}` : `Two people: ${p.name} and ${q.name}`)
-      if (ok && yes) setOpen(other?.id || q.id)
+      let to = yes === 'again' ? { id: q.to, email: q.waits } : null, sent = false
+      const ok = await run(async () => {
+        if (!to) { const r = await tr.api.same(p.id, q.id, yes); if (r?.waits) to = r }
+        if (to) sent = await tr.api.portal.send(to.id).then(r => r?.sent !== false, () => false)
+      }, () => (to ? sent && `Link sent to ${to.email}. Once it’s opened, they’re one row` : yes ? `One row now: ${q.name}` : `Two people: ${p.name} and ${q.name}`))
+      if (ok && to && !sent) note.bad(`The email to ${to.email} didn’t go out. Tap Send it again in a minute.`)
+      if (ok && yes && !to) setOpen(other?.id || q.id)
     },
     remove: act ? a => { setOpen(null); act.remove(a) } : null,
     lead: act ? (a, on) => { setOpen(null); act.lead(a, on) } : null,
@@ -120,6 +128,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
       {steps && !admin && <HandbookAsk api={tr.api?.book} />}
+      {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
       {steps && !admin && <TeamSaving />}
       <div className="fx-tile t30t-card">
         {(steps || admin) && <div className="t30t-top">
@@ -174,7 +183,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
         {!isOld && age}
       </div>
 
-      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={who} d={d} rules={rules} asks={steps ? asks : null} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} onClose={() => setOpen(null)} />}</Part>
+      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} onClose={() => setOpen(null)} />}</Part>
     </section>
   )
 }
@@ -195,7 +204,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says “${r.says[0].word}”` : null
   const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
-  const small = [p.agent?.you && 'You', step, view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
+  const small = [p.agent?.you && 'You', step, saidWord(r), view === 'all' && !p.leader && !p.agent?.you && 'Agent'].filter(Boolean).join(' · ')
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
     x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
     !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
@@ -255,7 +264,7 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
   const d = tr.data
   const close = () => setSheet(null)
   const rules = withRules(d?.rules)
-  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For agents ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
+  const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For anyone ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
   return <>
     {ll?.link?.leader ? <LeaderLinkSheet ll={ll} real={real} open={sheet === 'link'} onClose={close} onAdd={() => setSheet('add')}>{join}</LeaderLinkSheet>
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
@@ -276,10 +285,11 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
 }
 
 // The gear's rows for a team whose people have steps.
-export const GearRows = ({ onPick, eterna = false, book = false }) => (
+export const GearRows = ({ onPick, eterna = false, book = false, forms = false }) => (
   <ul className="t44-gear">
     {eterna && <li><button type="button" onClick={() => onPick('eterna')} data-gear="eterna"><CloudDownload size={19} aria-hidden="true" /><span className="tp-grow"><b>Eterna updates</b><small>The bot that keeps this list current</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {eterna && <li><button type="button" onClick={() => onPick('pay')} data-gear="pay"><CircleDollarSign size={19} aria-hidden="true" /><span className="tp-grow"><b>Pay page</b><small>What agents’ deals should pay, and who has it</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
+    {forms && <li><button type="button" onClick={() => onPick('forms')} data-gear="forms"><FileCheck2 size={19} aria-hidden="true" /><span className="tp-grow"><b>Forms that fill themselves</b><small>The bot that fills in new agents’ forms</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {book && <li><button type="button" onClick={() => onPick('book')} data-gear="book"><BookOpen size={19} aria-hidden="true" /><span className="tp-grow"><b>What Athena knows</b><small>Her answers about the team’s agency</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
     <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
@@ -293,10 +303,11 @@ export function AdminAgents({ tr, phone = false }) {
   const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete(asked); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   return <>
     <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
-    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} book={!!tr.api?.book} /></Drawer>
+    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} book={!!tr.api?.book} forms={!!tr.api?.formsAdmin} /></Drawer>
     {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} />}
     {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
     {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={tr.real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={() => setSheet(null)} />}
+    {tr.api?.formsAdmin && <FormsDrawer open={sheet === 'forms'} api={tr.api.formsAdmin} onClose={() => { setSheet(null); tr.reload() }} />}
     <AgentSheets sheet={sheet} setSheet={setSheet} tr={tr} real={tr.real} admin />
   </>
 }

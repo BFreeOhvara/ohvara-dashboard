@@ -65,9 +65,14 @@ const deps: Deps = {
   async emailHasAccount(email) {
     // profiles.email mirrors auth.users.email (handle_new_user); case-insensitive exact match.
     // P1017: a deleted account never holds its email (its row is anonymised; the login is soft-deleted).
-    const { data, error } = await db.from('profiles').select('id').ilike('email', likeEscape(email)).is('deleted_at', null).limit(1)
+    const { data, error } = await db.from('profiles').select('id, role').ilike('email', likeEscape(email)).is('deleted_at', null).limit(1)
     if (error) throw error
-    return (data?.length ?? 0) > 0
+    const who = data?.[0]
+    if (who?.role !== 'recruit') return !!who
+    // P1278: they made an account before they were licensed and have no portal yet. An invite is how they get one: they open it on the account they have.
+    const { data: portal, error: portalError } = await db.from('team_path').select('person_id').eq('user_id', who.id).limit(1)
+    if (portalError) throw portalError
+    return (portal?.length ?? 0) > 0
   },
   async expireLive(createdBy, dest, at) {
     const { error } = await db.from('rep_invites').update({ expires_at: at })

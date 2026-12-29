@@ -41,6 +41,7 @@ import './p934.css'
 import { useMessagesToggle } from '../template/msgToggle'
 import { UnmatchedAlert, RouteLeadDrawer } from './screens/Unmatched913'
 import { DeskBell } from '../components/notifications/DeskBell'
+import { TheyTellUs } from '../components/shared/TheyTellUs'
 import { useBell } from '../hooks/useBell'
 import '@fontsource/urbanist/500.css'
 import '@fontsource/urbanist/600.css'
@@ -65,7 +66,7 @@ function BellDrawer({ open, onClose, onRoute }) {
 // switch, so the label says exactly what it does. Settings › People opens it with the role switch (Add someone).
 const ROLE_TITLE = { agent: 'Invite an agent', fulfillment: 'Invite a VA', admin: 'Invite an admin' }
 const ROLE_SUB = {
-  agent: 'They get a link to set a password and land on the agent side.',
+  agent: 'They get a link to set a password and make their account.',
   fulfillment: 'They get a link to set a password and land on the Fulfillment side.',
   admin: 'They get a link to set a password and land on the admin side, with every page and permission you have.',
 }
@@ -106,6 +107,7 @@ export function AddSomeone({ open, onClose, role: fixed = null }) {
       </div>
       {via !== 'link' && <Field label={via === 'email' ? 'Email' : 'Mobile number'}><input type={via === 'email' ? 'email' : 'tel'} value={to} onChange={e => setTo(e.target.value)} placeholder={via === 'email' ? 'name@example.com' : '(555) 555-0100'} /></Field>}
       {via !== 'link' && toErr && <small role="alert" style={{ color: 'var(--sh-coral)' }}>{toErr}</small>}
+      {r === 'agent' && <TheyTellUs real={real} />}
       <p className="tp-sub">{r === 'admin' ? 'An admin can do everything you can, except invite another admin. The link works once and lasts 7 days.' : r === 'agent' ? 'Most agents sign up and pay on their own; an invited agent shows on Setup once they’ve paid.' : 'The link works once and lasts 7 days.'}</p>
     </Drawer>
   )

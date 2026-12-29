@@ -22,7 +22,7 @@ export const TYPE_KIND = {
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
   tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved', tracker_day: 'moved', my_step: 'todo', my_step_nudge: 'todo',
-  team_news: 'message',
+  team_news: 'message', team_new: 'moved', // P1278: someone new joined, a Team Leader's only (the server's list has it)
   idea_question: 'message', idea_news: 'moved', ideas_waiting: 'todo',   // P1238
 }
 export const kindOf = type => TYPE_KIND[type] || 'todo'

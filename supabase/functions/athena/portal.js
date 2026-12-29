@@ -8045,8 +8045,8 @@ const HELP = [
 		group: "team",
 		when: (c) => c.leader,
 		q: "How do I add someone to my team?",
-		words: "add invite agent person recruit sign up link qr code join email text by hand",
-		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account.", c.house ? "My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for agents ready for their own account. Add by hand is for typing them in yourself." : "Anyone who signs up from your Sign-up link is on your team right away.")
+		words: "add invite agent person recruit sign up link qr code join email text by hand licensed unlicensed not licensed",
+		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account. They tell us if they’re licensed, and get the right portal.", c.house ? "My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for anyone ready for their own account, and asks the same. Add by hand is for typing them in yourself." : "Anyone licensed who signs up from your Sign-up link is on your team right away. If someone isn’t licensed yet, we help them get it and tell you.")
 	},
 	{
 		id: "listen",
@@ -8115,10 +8115,11 @@ const HELP = [
 	{
 		id: "portal",
 		group: "recruit",
+		her: true,
 		when: (c) => c.leader && c.house && c.portal,
 		q: "What is a recruit’s portal?",
 		words: "recruit portal my path link send email again replace link file upload steps getting licensed page",
-		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share."
+		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. Someone who joins from your invite and isn’t licensed yet gets it by themselves. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share."
 	},
 	{
 		id: "makeagent",
@@ -8127,6 +8128,15 @@ const HELP = [
 		q: "How do I turn a recruit into an agent?",
 		words: "make an agent recruit into agent account youre in link password finished onboarding ready calls",
 		a: "Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password."
+	},
+	{
+		id: "wrongpick",
+		group: "recruit",
+		her: true,
+		when: (c) => c.leader && c.house && c.portal,
+		q: "What if someone said they’re licensed and they’re not?",
+		words: "picked wrong said licensed not licensed yet mistake move to recruit portal make a recruit already licensed unlicensed change",
+		a: "Open them from the Agents list and tap Not licensed yet. Their agent portal closes and the recruit portal opens, with the same sign-in. It works until they have leads, sales or a plan. The other way around, tap Already licensed: no course, straight to contracts."
 	},
 	{
 		id: "athena",
@@ -8208,6 +8218,15 @@ const HELP = [
 		a: "Open Messages. Ohvara Support is at the top."
 	},
 	{
+		id: "notyet",
+		group: "account",
+		her: true,
+		when: (c) => !c.leader,
+		q: "What if I’m not licensed yet?",
+		words: "not licensed yet unlicensed no license picked wrong said licensed by mistake get my license course exam test",
+		a: "Settings has Not licensed yet in your first week, while you have no leads or sales. Tap it and we move you to the portal that helps you get your license, with the same sign-in. After that, ask your Team Leader or Ohvara Support."
+	},
+	{
 		id: "password",
 		group: "account",
 		q: "How do I change my password?",
@@ -8243,6 +8262,8 @@ const faqFor = (f) => {
 		leads: !!f?.products?.leads,
 		serve: !!f?.products?.servicing,
 		leader: !!f?.team,
+		house: !!f?.team,
+		portal: !!f?.portal,
 		member: !!f?.on_team
 	};
 	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));

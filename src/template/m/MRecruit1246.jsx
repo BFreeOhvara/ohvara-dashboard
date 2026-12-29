@@ -3,6 +3,7 @@ import { Check, ChevronRight, ListChecks, Sun as Today_, UserRound, Users } from
 import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
 import { planRules, streakOf } from '../../lib/plan1246.js'
 import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
+import { FormsNudge } from '../RecruitForms1239'
 import { TABS, groupDone, groupWord, groupsOf, useRecruit } from '../recruitCtx1246.js'
 import { Lately, LeadBar } from '../Recruit1246'
 import { useTheme } from '../../hooks/useTheme'
@@ -36,7 +37,7 @@ const Card = ({ children, className = '' }) => <section className={`r46-card ${c
 function TodayPage() {
   const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me), run = streakOf(me)
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
-  return <><Top title="Today" sub={run > 1 ? `${run} days in a row` : c.where} /><Now />
+  return <><Top title="Today" sub={run > 1 ? `${run} days in a row` : c.where} /><Now /><FormsNudge />
     <H side={t.view.step ? `${t.view.step.n} of ${t.view.step.of}` : 'All done'}>Your steps</H><Card><Line onPick={k => c.go('steps', k)} />{t.view.step && <p className="r46-here">You’re on <b>{t.view.step.label}</b></p>}</Card>
     <div className="r46-gap" /><Card><LeaderCard /></Card>
     {studying ? <><H side={`${chaptersDone(me.course)} of ${CHAPTERS} chapters`}>{r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}</H><Card><Days /></Card></> : <><H>Done so far</H><Card><Lately /></Card></>}</>

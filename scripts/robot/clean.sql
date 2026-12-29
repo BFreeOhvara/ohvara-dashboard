@@ -59,6 +59,8 @@ begin
   update policies set assigned_fulfillment_id = null where assigned_fulfillment_id = any (i.who) and not id = any (i.p);   -- the database can hand another robot's client to this run's VA
   delete from policies where id = any (i.p); delete from leads where id = any (i.l); delete from team_people where id = any (i.folks); delete from auth.users where id = any (i.who);
   delete from pending_signups where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);
+  delete from rep_invites where invited_email like 'robot.%@notices.ohvara.com' and split_part(invited_email, '.', 2) = any (i.runs);
+  delete from team_applications where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);   -- and the call it booked
   delete from copy.caught where to_whom ~ 'robot\.\w+\.\w+@notices\.ohvara\.com';
 
   -- for whoever adds a job: does any table still hold one of them?

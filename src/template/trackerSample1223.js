@@ -1,5 +1,6 @@
 // P1223 — sample people for the Agent Tracker (made up, 555 numbers), one per situation a Team Leader meets. In memory.
 import { doorOn, sampleDoorFor, SAMPLE_DOOR } from './doorSample1237.js'
+import { SAMPLE_FORMS_ADMIN, formsOn, sampleForms, sampleFormsApi } from './formsSample1239.js'
 import { SAMPLE_BOOK } from './handbookSample1229.js'
 import { RECRUITS46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
@@ -27,7 +28,7 @@ const PEOPLE = [
   ['t6', 'Curtis Yates', 'exam', 6, null, { course_pct: 100, course: courseOf([19, 18, 17, 16, 14, 13, 12, 11, 10, 9, 8, 7]), dates: { course_start: day(-20), exam_at: day(-1, '14:00') } }],
   ['t7', 'Imani Brooks', 'contracting', 9, 's-own', { npn: '20010007', program: 'Limitless', states: LEAD_STATES.slice(0, 11), dates: { eterna_at: day(-9), npn_at: day(-11) }, carriers: car(['Americo', 'Completed', 6], ['Ethos', 'Sent to Producer', 8], ['Foresters', 'Sent to Carrier', 4]) }],
   ['t8', 'Derek Lawson', 'selling', 40, 's-marcus', { npn: '20010008', program: 'Spark', states: LEAD_STATES.slice(0, 12), carriers: FULL, dates: { live_at: day(-38) }, stats: { close: 9, calls: 54, m3: 80 }, sales: { week: { ap: 1140, deals: 1 }, month: { ap: 4260, deals: 4 }, last: back(1) } }],
-  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { sent_at: back(4), opened_at: back(0) }, agreed_at: back(4), info: { first: 'Jasmine', last: 'Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
+  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { licensed: { said: false, at: back(4), how: 'invite', email: 'jasmine.whitmore.vtr@example.com', sure: true }, course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { sent_at: back(4), opened_at: back(0) }, agreed_at: back(4), info: { first: 'Jasmine', last: 'Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
   ['t10', 'Peter Nolan', 'exam', 3, 's-marcus', { course_pct: 100, course: courseOf([8, 7, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1]), dates: { course_start: day(-9), exam_at: day(8, '10:30') } }],
   ['t11', 'Sofia Ramirez', 'passed', 1, 's-own', { dates: { course_start: day(-16), exam_at: day(-1, '09:00'), exam_result: 'passed', fingerprints_at: day(3) }, done: mark(['exam_passed', 'fingerprints_booked'], 1) }],
   ['t12', 'Terrence Hall', 'npn', 5, null, { dates: { npn_applied_at: day(-5), license_at: day(-5) }, done: mark(['fingerprints_done'], 3) }],
@@ -45,7 +46,7 @@ const PEOPLE = [
   ['a5', 'Eli Park', 'studying', 5, null, { agent_id: 's-eli', guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
   ['a6', 'Fay Moss', 'contracting', 6, 's-marcus', { agent_id: 's-fay', npn: '20010106', program: 'Limitless', states: LEAD_STATES.slice(0, 12), dates: { eterna_at: day(-6), npn_at: day(-9) }, carriers: car(['Americo', 'Completed', 4], ['Corebridge', 'Sent to Carrier', 3], ['Foresters', 'Sent to Producer', 5]) }],
   ['a7', 'Gus Hale', 'exam', 2, 's-own', { agent_id: 's-gus', course_pct: 100, course: courseOf([10, 9, 8, 7, 7, 6, 5, 5, 4, 3, 3, 2]), dates: { course_start: day(-11), exam_at: day(4, '13:00') } }],
-  ['a8', 'Hana Ito', 'studying', 2, null, { agent_id: 's-hana', guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
+  ['a8', 'Hana Ito', 'contracting', 2, null, { agent_id: 's-hana', licensed: { said: true, at: back(2), how: 'invite', email: 'hana.ito@example.com', sure: true }, guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
   ['w1', 'Patrick Page', 'selling', 44, 's-marcus', { sender_keys: ['+15125550902'], phone: '+15125550902', npn: '20010111', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL, sales: { week: { ap: 2400, deals: 1 }, month: { ap: 4414, deals: 2 }, last: back(0.1) } }],
   ['w2', 'Selena Le', 'selling', 30, null, { sender_keys: ['+15125550903'], phone: '+15125550903', npn: '20010112', carriers: FULL, sales: { week: { ap: 4883, deals: 2 }, month: { ap: 4883, deals: 2 }, last: back(0.2) } }],
   ['w3', 'Renee 🌸', 'selling', 18, null, { sender_keys: ['+15125550906'], phone: '+15125550906', confirmed_at: null, confirmed_by: null, log: [], sales: { week: { ap: 0, deals: 0 }, month: { ap: 1440, deals: 1 }, last: back(8) } }],
@@ -67,13 +68,13 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
+      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
         sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
         imported_at: x.carriers ? back(3) : null, portal: !x.agent_id, ...(doorOn() ? sampleDoorFor(id, step, x) : null),
-      })).concat(marcus || []),
+      })).map(sampleForms).concat(marcus || []),
     }
   }
   return store
@@ -84,6 +85,7 @@ const meName = () => LEADERS[0].name
 export const SAMPLE_TRACKER = {
   // P1237: ?eterna=on shows the Agents page with Eterna updating it
   door: SAMPLE_DOOR,
+  ...(formsOn ? { forms: sampleFormsApi(id => get().people.find(p => p.id === id), (id, p) => putPerson(id, p)), formsAdmin: SAMPLE_FORMS_ADMIN } : null), // P1239: ?forms=1
   book: SAMPLE_BOOK,
   async doorAsk(id) { await wait(); const x = get().door; if (x) put({ door: { ...x, asks: x.asks.filter(a => a.id !== id) } }) },
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file
@@ -131,6 +133,8 @@ export const SAMPLE_TRACKER = {
     async agentLook() { await wait(); const w = new URLSearchParams(globalThis.location?.search).get('pays'); return { missing: [], dialer: w ? { cents: 10900, payer_name: 'Nate', mine: w === '1', paid_to: null } : null } },
     async agent(id, on) { await wait(); put({ people: get().people.map(p => (p.id === id ? { ...p, agent_now: on, agent_pass: false } : p)) }); return { ok: true, sent: true } },
     async agentMail() { await wait(); return { ok: true, sent: true } },
+    // P1278: "I already have my license", both ways
+    async licensed(id, yes) { await wait(); const at = new Date().toISOString(), step = yes ? 'contracting' : 'studying'; put({ people: get().people.map(p => (p.id === id ? { ...p, path: yes ? 'licensed' : null, step, step_at: at, step_dates: { ...p.step_dates, [step]: at }, licensed: { ...p.licensed, said: yes, at, how: 'leader' } } : p)) }) },
   },
   // P1234: nothing is emailed from the sample
   path: {

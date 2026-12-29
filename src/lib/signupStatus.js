@@ -17,10 +17,10 @@ let cached = null // { at, promise } — one in-flight ask is shared by Login, /
 async function ask() {
   try {
     const { data, error } = await supabase.functions.invoke('self-signup', { body: { action: 'status' } })
-    if (error) return { open: false, botCheck: null }
-    return { open: data?.open === true, botCheck: typeof data?.bot_check === 'boolean' ? data.bot_check : null }
+    if (error) return { open: false, botCheck: null, askLicensed: false }
+    return { open: data?.open === true, botCheck: typeof data?.bot_check === 'boolean' ? data.bot_check : null, askLicensed: data?.ask_licensed === true }
   } catch {
-    return { open: false, botCheck: null }
+    return { open: false, botCheck: null, askLicensed: false }
   }
 }
 
@@ -38,15 +38,16 @@ export function fetchBotCheck() {
   return fetchStatus().then(s => s.botCheck)
 }
 
-// null = still asking, true = open, false = closed / unknown / phone app.
-export function useSignupOpen() {
-  const native = isNativeApp()
-  const [open, setOpen] = useState(native ? false : null)
+// null = still asking. open: true = open, false = closed / unknown / phone app. P1278: askLicensed = Create account and the invites ask "Are you licensed?".
+// inApp: the phone app asks too (the invite windows, for that one line).
+export function useSignup(inApp = false) {
+  const native = isNativeApp() && !inApp
+  const [now, setNow] = useState(native ? { open: false, askLicensed: false } : null)
   useEffect(() => {
     if (native) return
     let cancelled = false
-    fetchSignupOpen().then(v => { if (!cancelled) setOpen(v) })
+    fetchStatus().then(v => { if (!cancelled) setNow(v) })
     return () => { cancelled = true }
   }, [native])
-  return open
+  return now
 }

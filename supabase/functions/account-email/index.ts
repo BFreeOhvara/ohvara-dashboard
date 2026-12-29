@@ -12,7 +12,10 @@
 //     A self-signup account still waiting on its link does get it: the mail
 //     only reaches the real inbox owner, so a stranger who registers someone
 //     else's email can't lock that person out.
-//   { action: 'confirm', token }             → { ok: true } | { error } — the /confirm-email link
+//   { action: 'confirm', token }             → { ok: true, open? } | { error } — the /confirm-email link
+//     P1278: a recruit portal can wait for this (licensed_confirm). In the browser they signed up in, it opens there. Anywhere else, open = a one-time
+//     link to it, where they pick a password: whoever has the inbox may not be whoever made the account. The same link gives another one until they
+//     have, because some mail programs open links first.
 //   { action: 'resend' } + Authorization     → { ok: true } | { error } — the banner's "Send again"
 //   { action: 'verify_password', password } + Authorization → { ok } — P1007: Settings' "current password"
 //     check. Supabase's bot check refuses a browser sign-in without a Turnstile token; the service key
@@ -23,6 +26,7 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { sendConfirmEmail, sha256Hex, appUrl } from '../_shared/confirmEmail.ts'
 import { limitIp } from '../_shared/ipLimit.ts'
 import { overLimit } from '../_shared/rateHit.ts'
+import { passwordSession } from '../_shared/signedIn.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -86,8 +90,9 @@ Deno.serve(async req => {
       // working whether or not signup_source is on the database yet.
       let mayReset = !p?.email_confirm_pending
       if (p?.email_confirm_pending) {
-        const { data: s } = await db.from('profiles').select('signup_source').eq('id', p.id).maybeSingle()
-        mayReset = s?.signup_source === 'self'
+        // P1278: a recruit too, from a text invite or a team link: whoever has that inbox can open their portal from the confirm link anyway
+        const { data: s } = await db.from('profiles').select('signup_source, role').eq('id', p.id).maybeSingle()
+        mayReset = s?.signup_source === 'self' || s?.role === 'recruit'
       }
       if (p && mayReset && p.is_active !== false && !email.endsWith('@ohvara.internal')) {
         // Supabase's own recovery mail (its sender, its per-address limits), as before.
@@ -110,21 +115,37 @@ Deno.serve(async req => {
       const { data: row } = await db.from('email_confirm_tokens')
         .update({ used_at: now }).eq('token_hash', hash).is('used_at', null).gt('expires_at', now)
         .select('user_id').maybeSingle()
+      // P1278: trouble here never stops a confirm
+      const portal = async (id: string, again: boolean) => {
+        try {
+          const me = again ? null : await caller(req)
+          const session = me?.id === id ? passwordSession((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), body.here) : null
+          const { data, error } = await db.rpc('licensed_confirm', { p_user: id, p_session: session, p_again: again })
+          if (error) throw error
+          return typeof data?.open === 'string' ? { open: data.open } : null
+        } catch (err) { console.error('[account-email] licensed_confirm:', (err as Error)?.message ?? 'error'); return null }
+      }
       if (!row) {
-        const { data: seen } = await db.from('email_confirm_tokens').select('used_at').eq('token_hash', hash).maybeSingle()
+        const { data: seen } = await db.from('email_confirm_tokens').select('user_id, used_at, expires_at').eq('token_hash', hash).maybeSingle()
+        const again = seen?.used_at && seen.expires_at > now ? await portal(seen.user_id, true) : null
+        if (again) return json({ ok: true, ...again })
         return json({ error: seen?.used_at ? 'used' : seen ? 'expired' : 'invalid' }, 400)
       }
       const { error } = await db.from('profiles').update({ email_confirm_pending: false }).eq('id', row.user_id)
       if (error) throw error
-      return json({ ok: true })
+      return json({ ok: true, ...(await portal(row.user_id, false)) })
     }
 
     if (body.action === 'resend') {
       const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
       const { data: u } = await db.auth.getUser(jwt)
       if (!u?.user?.email) return json({ error: 'Unauthorized' }, 401)
-      const { data: p } = await db.from('profiles').select('email_confirm_pending').eq('id', u.user.id).maybeSingle()
-      if (!p?.email_confirm_pending) return json({ ok: true, already: true })
+      const { data: p } = await db.from('profiles').select('email_confirm_pending, role').eq('id', u.user.id).maybeSingle()
+      if (!p?.email_confirm_pending) {
+        // P1278: tapped on another device before, or on an invite that never asked. Their portal can still wait for it.
+        const { data: l } = p?.role === 'recruit' ? await db.from('licensed_answers').select('own, proven').eq('user_id', u.user.id).maybeSingle() : { data: null }
+        if (!l?.own || l.proven) return json({ ok: true, already: true })
+      }
       const since = new Date(Date.now() - 3600e3).toISOString()
       const { count } = await db.from('email_confirm_tokens').select('token_hash', { count: 'exact', head: true })
         .eq('user_id', u.user.id).gte('created_at', since)

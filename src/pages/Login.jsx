@@ -16,6 +16,7 @@ import { Captcha } from '../components/auth/Captcha'
 import { isCaptchaError } from '../lib/captchaGate'
 import { TermsLine } from '../components/auth/TermsLine'
 import { parseAuthReturn, oauthErrorText, needsTerms, acceptTerms, OAUTH_ERROR_EVENT, takeOauthError, termsAgreedHere, APP_NO_ACCOUNT, pendingInviteToken } from '../lib/oauth'
+import { forgetLicensed } from '../lib/licensed1278'
 import { SERVER_DOWN, isServerDown } from '../lib/serverDown'
 import { SignInFrame } from '../components/auth/SignInFrame'
 import { LIMIT_KEYS, limitNote, safeReturnPath } from '../lib/sessionLimits'
@@ -406,7 +407,8 @@ export default function Login() {
           : loading && session ? 'Signing in…'
           : phone ? 'Sign in' : <>Sign in<ArrowRight size={17} strokeWidth={2.4} /></>}
       </button>
-      <SocialButtons phone={phone} onError={setError} />
+      {/* P1278: signing in, not joining: an answer left from Create account isn't theirs to reuse */}
+      <SocialButtons phone={phone} onError={setError} beforeStart={forgetLicensed} />
       {isNativeApp() ? null : phone ? (
         <p className="pa-alt">New to Ohvara? <Link to="/signup">Create account</Link></p>
       ) : (
