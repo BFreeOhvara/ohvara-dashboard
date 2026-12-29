@@ -214,7 +214,7 @@ insert into r select 'h3', public.call_sheet_sold(pg_temp.s(13), '{"ap": 300, "c
 select is((select v->>'lead_id' from r where k = 'h3'), null, 'h3 a client buying again: no second lead');
 select is((select sale_ap from public.policies where id = (select (v->>'policy_id')::uuid from r where k = 'h3')), 300::numeric, 'h4 the new policy carries the AP');
 select pg_temp.as_owner();
-select is((select count(*)::int from public.team_sales_all('b1241000-0000-4000-8000-000000000001')), 6, 'h5 six sales, six counted');
+select is((select count(*)::int from public.team_sales_all('b1241000-0000-4000-8000-000000000001')), 4, 'h5 six sales, four counted: two still wait on the carrier (P1282)');
 
 -- ── i. wrong number, and no servicing on a self sign-up ──
 select pg_temp.be('b');
