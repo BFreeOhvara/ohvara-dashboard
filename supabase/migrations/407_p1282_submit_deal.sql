@@ -536,21 +536,22 @@ begin
   return jsonb_strip_nulls(jsonb_build_object('do', 'post', 'deal', a.deal_id, 'jid', t.wa_group, 'wa_id', p_new, 'text', deal_wa_text(d), 'tell', to_jsonb(nullif(tell, '{}'))));
 end; $$;
 
--- How it went. 'ok'; 'no' = it surely never left (WhatsApp wasn't connected): it waits again; 'refused' = WhatsApp said no; anything else = nobody knows.
-create or replace function public.deal_wa_done(p_deal uuid, p_did text, p_how text, p_said text default null) returns void
+-- How it went → the state it's in now. 'ok'; 'no' = it surely never left (WhatsApp wasn't connected): it waits again; 'refused' = WhatsApp said no; anything else = nobody knows.
+create or replace function public.deal_wa_done(p_deal uuid, p_did text, p_how text, p_said text default null) returns text
 language plpgsql security definer set search_path = public as $$
 declare a deal_wa;
 begin
   select * into a from deal_wa where deal_id = p_deal for update;
-  if a.deal_id is null then return; end if;
+  if a.deal_id is null then return null; end if;
   if p_did = 'post' then
     if p_how = 'ok' and a.state in ('sending', 'unsure') then update deal_wa set state = 'sent', why = null, doing = null, tries = 0, sent_at = coalesce(claimed_at, now()), updated_at = now() where deal_id = p_deal;
-    elsif a.state <> 'sending' then return;
+    elsif a.state <> 'sending' then return a.state;
     elsif p_how = 'no' and a.tries < 20 then update deal_wa set state = 'waiting', doing = null, wa_id = null, claimed_at = null, tries = tries + 1, updated_at = now() where deal_id = p_deal;
     elsif p_how in ('no', 'refused') then update deal_wa set state = 'skipped', why = 'failed', doing = null, updated_at = now() where deal_id = p_deal;
     else update deal_wa set state = 'unsure', doing = null, updated_at = now() where deal_id = p_deal; end if;
   elsif p_did = 'edit' then update deal_wa set doing = null, said = case when p_how = 'ok' then coalesce(p_said, said) else said end, tries = case when p_how = 'ok' then 0 else tries end, updated_at = now() where deal_id = p_deal;
   elsif p_did = 'delete' then update deal_wa set doing = null, state = case when p_how = 'ok' then 'deleted' else state end, updated_at = now() where deal_id = p_deal; end if;
+  return (select state from deal_wa where deal_id = p_deal);
 end; $$;
 
 -- 8. Once an hour: reminders, tips, and what's kept --------------------------------------------------------------------------------------

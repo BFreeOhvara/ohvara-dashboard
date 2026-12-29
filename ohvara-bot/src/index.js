@@ -10,6 +10,7 @@ import { health, sweep, retireOldBoard } from './deals.js'
 import { loadAliases } from './carriers.js'
 import { nameHealth } from './names.js'
 import { heardHealth } from './hearing.js'
+import { postDeals, ownGroupTest } from './dealPosts.js'
 
 const PORT = Number(process.env.PORT || 8080)
 const QR_KEY = (process.env.QR_KEY || '').trim()
@@ -41,6 +42,8 @@ await startDiscordBot().catch(e => console.error('discord bot', e.message))
 await retireOldBoard().catch(e => console.error('retire old board', e.message))   // P1199: once
 await sweep()
 setInterval(sweep, 60 * 1000)
+setInterval(() => postDeals(wa), 15 * 1000)          // P1282: deals submitted in Ohvara, into the group
+setInterval(() => ownGroupTest(wa), 60 * 1000)        // P1282: once, when the bot state asks for it
 setInterval(checkQuiet, 10 * 60 * 1000)              // P1282: connected but hearing nobody
 setInterval(() => checkHistory(wa), 60 * 1000)      // P1227: once, when the bot state asks for it
 
