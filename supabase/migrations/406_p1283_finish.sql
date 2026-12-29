@@ -40,7 +40,8 @@ create or replace function public.door_for(p_team uuid) returns jsonb language s
   with o as (select a.id ask, a.name nm, x.id, x.name from door_asks a cross join lateral (
       select p.id, p.name from team_people p where p.id = any (a.options) and p.out is null
       union all select f.id, f.full_name from profiles f where f.id = any (a.who) and coalesce(f.is_active, true) and exists (select 1 from agent_team_members m where m.agent_id = f.id and m.team_id = p_team)) x
-    where a.team_id = p_team and a.status = 'open')
+    where a.team_id = p_team and a.status = 'open'
+      and not (a.npn is null and exists (select 1 from door_asks z where z.team_id = a.team_id and z.key = a.key and z.status = 'open' and z.npn is not null)))   -- the same name with and without its license number is one question
   select case when d.is_on then jsonb_build_object('stopped', d.stopped is not null, 'asks', coalesce((select jsonb_agg(z.j order by z.nm) from (select o.nm, jsonb_build_object('id', o.ask, 'name', o.nm, 'options', jsonb_agg(jsonb_build_object('id', o.id, 'name', o.name) order by o.name)) j
       from o group by o.ask, o.nm) z), '[]'::jsonb)) end from door_teams d where d.team_id = p_team
 $function$;
@@ -90,7 +91,7 @@ CREATE OR REPLACE FUNCTION public.door_ask_answer(p_ask uuid, p_person uuid)
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare tid uuid := team_tracker_scope(); a door_asks; k text; v jsonb; who text; me uuid := p_person;
+declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person;
 begin
   perform pg_advisory_xact_lock(hashtext('team_people:' || tid));   -- P1264
   select * into a from door_asks where id = p_ask and team_id = tid for update;
@@ -108,6 +109,13 @@ begin
   select full_name into who from profiles where id = auth.uid();
   perform pg_advisory_xact_lock(hashtext('team_people:' || tid));
   update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = a.id;
+  -- P1283: one part of Eterna has the license number, another only the name. The same name is asked once and settled once.
+  for b in select * from door_asks where team_id = tid and key = a.key and status = 'open' and (npn is null or a.npn is null) for update loop
+    a.rows := b.rows || a.rows;
+    update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = b.id;
+    if p_person is null then insert into door_others (team_id, key, npn, name) values (tid, b.key, coalesce(b.npn, ''), b.name) on conflict do nothing;
+    else delete from door_others where team_id = tid and key = b.key and npn = coalesce(b.npn, ''); end if;
+  end loop;
   if p_person is null then
     insert into door_others (team_id, key, npn, name) values (tid, a.key, coalesce(a.npn, ''), a.name) on conflict do nothing;
   else

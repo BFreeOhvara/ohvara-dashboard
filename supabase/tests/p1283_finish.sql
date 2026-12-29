@@ -40,7 +40,10 @@ select is((public.door_take('b1283000-0000-4000-8000-000000000001', 'onboarding'
 insert into public.door_others (team_id, key, npn, name) values ('b1283000-0000-4000-8000-000000000001', 'leander leader', '20012345', 'Leander Leader');
 select is(public.door_for('b1283000-0000-4000-8000-000000000001') #>> '{asks,0,options,0,name}', 'Lee Leader', 'a3 the question offers him');
 select is((select count(*)::int from public.team_people where team_id = 'b1283000-0000-4000-8000-000000000001' and name ilike 'lee%'), 0, 'a4 nobody joined by a guess');
-create function pg_temp.ask() returns uuid language sql security definer as $$ select id from public.door_asks where key = 'leander leader' $$;
+-- the policies only have his name, no license number: still one question, and one answer settles both
+insert into public.door_asks (team_id, key, name, npn, who) values ('b1283000-0000-4000-8000-000000000001', 'leander leader', 'Leander Leader', null, '{a1283000-0000-4000-8000-00000000000a}');
+select is(jsonb_array_length(public.door_for('b1283000-0000-4000-8000-000000000001') -> 'asks'), 1, 'a4b the same name without its number isn’t asked twice');
+create function pg_temp.ask() returns uuid language sql security definer as $$ select id from public.door_asks where key = 'leander leader' and npn is not null $$;
 select pg_temp.as_user('0b');
 select throws_ok($$ select public.door_ask_answer(pg_temp.ask(), 'a1283000-0000-4000-8000-00000000000a') $$, '42501', null, 'a5 a plain agent can’t answer');
 select pg_temp.as_user('0c');
@@ -48,7 +51,7 @@ select throws_ok($$ select public.door_ask_answer(pg_temp.ask(), 'a1283000-0000-
 select lives_ok($$ select public.door_ask_answer(pg_temp.ask(), 'a1283000-0000-4000-8000-00000000000a') $$, 'a7 a co-leader says it’s him');
 select pg_temp.as_owner();
 select is((select jsonb_build_array(name, step, npn, eterna ->> 'status') from public.team_people where agent_id = 'a1283000-0000-4000-8000-00000000000a'), '["Lee Leader","selling","20012345","Approved"]'::jsonb, 'a8 he has a row now, with what Eterna said');
-select is((select a.person_id = p.id from public.door_asks a join public.team_people p on p.agent_id = 'a1283000-0000-4000-8000-00000000000a' where a.key = 'leander leader'), true, 'a9 remembered for the next read');
+select is((select count(*)::int from public.door_asks a join public.team_people p on p.agent_id = 'a1283000-0000-4000-8000-00000000000a' and a.person_id = p.id and a.status = 'answered' where a.key = 'leander leader'), 2, 'a9 remembered for the next read');
 select is((select count(*)::int from public.door_others where key = 'leander leader'), 0, 'a10 and off the “not here” list');
 select is(public.door_ctx('b1283000-0000-4000-8000-000000000001', 'onboarding', 'run-2') -> 'team', '[]'::jsonb, 'a11 nobody left to offer');
 select public.team_people_sync('b1283000-0000-4000-8000-000000000001');
