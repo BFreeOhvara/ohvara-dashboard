@@ -1,4 +1,4 @@
--- 407_undo.sql — takes 407_p1282_submit_deal.sql back out. Every function it changed is put back as it was on live on Dec 29, 2026.
+-- 408_undo.sql — takes 408_p1282_submit_deal.sql back out. Every function it changed is put back as it was on live on Dec 29, 2026.
 -- Deals already submitted stay as what they made: the lead marked Sold, the client, the Discord card. Only the list of deals and the
 -- WhatsApp list go. A deal still waiting on the carrier would then count, so those come down first.
 begin;

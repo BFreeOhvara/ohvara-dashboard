@@ -1,5 +1,5 @@
 // P1282 — deals submitted in Ohvara, posted in the team's WhatsApp group. The only thing this bot ever writes there.
-// The database holds the list and every rule (deal_wa_next in 407_p1282_submit_deal.sql): once per deal, 20 seconds apart,
+// The database holds the list and every rule (deal_wa_next in 408_p1282_submit_deal.sql): once per deal, 20 seconds apart,
 // 60 a day, 12 hours late at most, never one somebody already typed, and only in the group whose id is saved with the switch.
 // This file sends what it's handed, waits for WhatsApp to say it arrived, and reports back. Not sure if it arrived = it says
 // so and it's never sent again. The message's id is saved before it's sent, so a restart in the middle can't send twice.

@@ -1,4 +1,4 @@
--- p1282_submit_deal — pgTAP checks for 407_p1282_submit_deal.sql: who gets the form, one deal per tap, who it joins, waiting counts
+-- p1282_submit_deal — pgTAP checks for 408_p1282_submit_deal.sql: who gets the form, one deal per tap, who it joins, waiting counts
 -- nowhere, taking it back, typed and submitted being one deal, and the bot's WhatsApp list never sending twice.
 --
 -- RUN: `npm run test:sql -- supabase/tests/p1282_submit_deal.sql` (PGlite, in memory). Never against live.

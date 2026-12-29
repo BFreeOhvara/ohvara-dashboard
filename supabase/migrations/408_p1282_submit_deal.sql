@@ -1,4 +1,4 @@
--- 407_p1282_submit_deal.sql — P1282: Submit a deal. One short form for any sale; the deal bot posts it in Discord and WhatsApp.
+-- 408_p1282_submit_deal.sql — P1282: Submit a deal. One short form for any sale; the deal bot posts it in Discord and WhatsApp.
 --
 --   * deals: one row per submitted deal, with an id made on the phone or computer, so a double tap or a bad connection is one deal.
 --   * A tapped lead is marked Sold and gets a client. Anyone else is a new client who carries the AP. Same name alone never joins two people.
