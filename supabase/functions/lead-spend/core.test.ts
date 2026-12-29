@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { handle, outcomeOf, runCharges, words, cardOf, suffixOf, productOf, type Charge, type Store } from './core.ts'
 import { StripeError, type Stripe } from '../_shared/fulfillmentPayouts.ts'
+import { stripeStandIn } from '../_shared/stripeStandIn.ts'
 
 const AGENT = 'a8840000-0000-4000-8000-00000000000a'
 
@@ -774,4 +775,53 @@ test('cron (P1160): an expired window is re-read once; unpaid → cancelled', as
   const b = await r.json()
   assert.equal(b.windows.cancelled, 1)
   assert.equal(w.row().status, 'cancelled')
+})
+
+// ── P1272: whoever pays it deleted their account ─────────────────────────────────────────────────────────────────────
+const goneCharge = (over: Partial<Charge> = {}) => charge({ id: 'g1', gone: true, kind: 'dialer_month', key: 'dialer:a:2026-12-29', amount_cents: 14900, ...over })
+const pays = (status: string, over: any = {}) => ({ id: 'pi_g', customer: 'cus_a', status, created: 1, metadata: { charge_id: 'g1' }, ...over })
+
+test('P1272: a charge for somebody gone never makes a payment, whatever Stripe has', async () => {
+  for (const c of [goneCharge(), goneCharge({ stripe_pi: 'pi_g', recheck: true }), goneCharge({ customer: null })]) {
+    for (const status of ['succeeded', 'processing', 'requires_action', 'requires_payment_method', 'canceled']) {
+      const w = world([{ ...c }]), x = stripeStandIn({ payments: [pays(status)], cards: [{ id: 'pm_1', customer: 'cus_a' }] })
+      await runCharges(w.store, x.stripe, 'sk_test_x')
+      assert.ok(!x.calls.some(q => q === 'POST payment_intents' || q.startsWith('GET customers/')), `${status}: ${x.calls}`)
+    }
+  }
+})
+
+test('P1272: one that was on its way: through → paid; still going → read again next run; waiting → cancelled at Stripe, then here', async () => {
+  for (const by of [{ stripe_pi: 'pi_g', recheck: true }, { stripe_pi: null }]) {   // known by its id, or only by our mark on it
+    const run = async (status: string) => {
+      const w = world([goneCharge(by)]), x = stripeStandIn({ payments: [pays('succeeded', { id: 'pi_other', metadata: { charge_id: 'someone-else' } }), pays(status)] })
+      const r: any = await runCharges(w.store, x.stripe, 'sk_test_x')
+      return { res: w.results(), left: r.results[0].result.left, pi: x.w.payments![1].status }
+    }
+    assert.deepEqual(await run('succeeded'), { res: [{ p_id: 'g1', p_status: 'paid', p_pi: 'pi_g', p_failure: null }], left: undefined, pi: 'succeeded' })
+    assert.deepEqual(await run('processing'), { res: [], left: 'g1', pi: 'processing' })
+    for (const s of ['requires_action', 'requires_payment_method']) {
+      assert.deepEqual(await run(s), { res: [{ p_id: 'g1', p_status: 'failed', p_pi: 'pi_g', p_failure: 'Account deleted' }], left: undefined, pi: 'canceled' })
+    }
+  }
+})
+
+test('P1272: never made at Stripe → cancelled here; Stripe down → left for the next run, nothing written', async () => {
+  const w = world([goneCharge()]), x = stripeStandIn({})
+  await runCharges(w.store, x.stripe, 'sk_test_x')
+  assert.deepEqual(w.results(), [{ p_id: 'g1', p_status: 'failed', p_pi: null, p_failure: 'Account deleted' }])
+  const lost = world([goneCharge({ stripe_pi: 'pi_nowhere', recheck: true })])
+  await runCharges(lost.store, x.stripe, 'sk_test_x')
+  assert.equal(lost.results()[0].p_status, 'failed')
+  const w2 = world([goneCharge()]), down = stripeStandIn({ before: () => { throw new TypeError('fetch failed') } })
+  const r: any = await runCharges(w2.store, down.stripe, 'sk_test_x')
+  assert.equal(r.results[0].result.left, 'g1')
+  assert.deepEqual(w2.results(), [])
+})
+
+test('P1272: everybody else is charged exactly as before (gone: false)', async () => {
+  const w = world([charge({ gone: false })]), s = withCard({ id: 'pi_1', status: 'succeeded' })
+  await runCharges(w.store, s.stripe, 'sk_test_x')
+  assert.deepEqual(s.calls.map(c => `${c.method} ${c.path}`), ['GET customers/cus_a', 'POST payment_intents'])
+  assert.equal(w.results()[0].p_status, 'paid')
 })

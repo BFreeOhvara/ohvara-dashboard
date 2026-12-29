@@ -79,6 +79,7 @@
 //   agent-billing's webhook (payment_intent.succeeded, metadata pay_here) uses the same payFinish.
 
 import { type Stripe, StripeError } from '../_shared/fulfillmentPayouts.ts'
+import { endPayment } from '../_shared/stopCharges.ts'
 
 export type Charge = {
   id: string; agent_id: string; key: string
@@ -86,6 +87,7 @@ export type Charge = {
   team_id?: string | null; payer_id?: string | null
   attempts: number; stripe_pi: string | null; week_start: string; note: string | null; customer: string | null; recheck: boolean
   status?: string; pay_here?: boolean
+  gone?: boolean   // P1272: whoever pays it deleted their account (407)
   for_day?: string | null; spend_cents?: number | null; fee_cents?: number | null
   note?: string | null; tier_to?: string | null
   setup_cents?: number | null; plan_cents?: number | null; extra_cents?: number | null
@@ -176,7 +178,31 @@ export async function fundsLandOn(stripe: Stripe, pi: any): Promise<string | nul
   } catch { return null }
 }
 
+// P1272: whoever pays this deleted their account, so no payment is ever made for it. One that was on its way when they
+// did is looked up: gone through -> recorded (the database tells an admin); still on its way -> read again next run;
+// anything else -> cancelled at Stripe, and the database turns 'failed' into 'cancelled' without a word to anyone.
+async function endGone(store: Store, stripe: Stripe, c: Charge) {
+  try {
+    let pi: any = null
+    try {
+      if (c.stripe_pi) pi = await stripe('GET', `payment_intents/${c.stripe_pi}`)
+      // The answer never reached us: Stripe has it under this charge's id, if it was made at all.
+      else if (c.customer) pi = ((await stripe('GET', 'payment_intents', { customer: c.customer, limit: 100 }))?.data ?? []).find((p: any) => p?.metadata?.charge_id === c.id) ?? null
+    } catch (e) {
+      if (!(e instanceof StripeError && (e.status === 404 || e.code === 'resource_missing'))) throw e
+    }
+    const was = pi ? await endPayment(stripe, pi) : 'canceled'
+    if (was === 'processing') return { left: c.id, gone: true }
+    const status = was === 'succeeded' ? 'paid' : 'failed'
+    const r = await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: status, p_pi: pi?.id ?? c.stripe_pi ?? null, p_failure: status === 'paid' ? null : 'Account deleted' })
+    return { ...(r || {}), status: r?.status ?? status, gone: true, pi: pi?.id ?? null }
+  } catch (e) {
+    return { left: c.id, gone: true, error: String((e as Error)?.message || e) }
+  }
+}
+
 async function chargeOne(store: Store, stripe: Stripe, c: Charge, liveOk = false) {
+  if (c.gone) return endGone(store, stripe, c)
   let pi: any = null
   try {
     if (c.recheck && c.stripe_pi) {

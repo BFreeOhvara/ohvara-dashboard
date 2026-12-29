@@ -6,6 +6,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { batches, handle, stripeCancel, type Deps, type Me } from './core.ts'
+import { stopCharges } from '../_shared/stopCharges.ts'
+import { stripeStandIn, type World } from '../_shared/stripeStandIn.ts'
 
 const UID = '11111111-1111-4111-8111-111111111111'
 
@@ -16,10 +18,13 @@ function deps(me: Partial<Me> | null, over: Partial<Deps> = {}) {
     async profile() {
       return me === null ? null : {
         id: UID, role: 'agent', is_demo: false, billing_exempt: false, billing_status: 'active',
-        stripe_subscription_id: 'sub_1', deleted_at: null, ...me,
+        stripe_subscription_id: 'sub_1', stripe_customer_id: 'cus_1', deleted_at: null, ...me,
       }
     },
     stripeReady: true,
+    // Off unless a test says so: everything above the P1272 tests is today's way, unchanged.
+    async stops() { return false },
+    async stopCharges() { log.push('stop'); return { plans: 0, cards: 0, payments: 0 } },
     async cancelSubscription(id) { log.push(`stripe:${id}`); return 'cancelled' },
     async also() { return [] },
     async files() { return [] },
@@ -181,4 +186,133 @@ test('stripeCancel: DELETE now; missing or already-cancelled counts as gone', as
   assert.equal(await stripeCancel('k', 's', mk(404, { error: { code: 'resource_missing' } })), 'gone')
   assert.equal(await stripeCancel('k', 's', mk(400, { error: { message: 'This subscription is already canceled.' } })), 'gone')
   await assert.rejects(stripeCancel('k', 's', mk(500, { error: { type: 'api_error' } })))
+})
+
+// ── P1272: nobody is charged after they delete ──────────────────────────────────────────────────────────────────────
+// The switch on (407), run against the stand-in Stripe: what's left there is what could still be charged.
+const now = () => Math.floor(Date.now() / 1000)
+function live(me: Partial<Me>, w: World, over: Partial<Deps> = {}) {
+  const x = stripeStandIn(w)
+  const { d, log } = deps(me, {
+    async stops() { return true },
+    async stopCharges(at) { log.push('stop'); return stopCharges(x.stripe, at) },
+    ...over,
+  })
+  const left = () => ({
+    plans: (w.subscriptions ?? []).filter(s => !['canceled', 'incomplete_expired'].includes(s.status)).length + (w.schedules ?? []).filter(s => ['not_started', 'active'].includes(s.status)).length,
+    cards: (w.cards ?? []).filter(c => c.customer).length,
+    waiting: (w.payments ?? []).filter(p => /^requires_/.test(p.status)).length,
+  })
+  return { d, log, x, left }
+}
+const NOTHING = { plans: 0, cards: 0, waiting: 0 }
+const cus = 'cus_1'
+const DONE = [`data:${UID}`, 'stop', `photo:${UID}`, `login:${UID}`]
+// Each way somebody pays us, as Stripe holds it. Only the old plan is a Stripe subscription: the rest are our own timers
+// charging the saved card, so for them the card is what has to come off.
+const PLANS: [string, Partial<Me>, () => World][] = [
+  ['the old monthly plan', { stripe_subscription_id: 'sub_1' }, () => ({ subscriptions: [{ id: 'sub_1', customer: cus, status: 'active' }], cards: [{ id: 'pm_1', customer: cus }] })],
+  ['the old plan, changing to a smaller one next month', { stripe_subscription_id: 'sub_1' }, () => ({ subscriptions: [{ id: 'sub_1', customer: cus, status: 'active' }], schedules: [{ id: 'sched_1', customer: cus, status: 'active', subscription: 'sub_1' }], cards: [{ id: 'pm_1', customer: cus }] })],
+  ['the old plan, behind on it', { stripe_subscription_id: 'sub_1', billing_status: 'past_due' }, () => ({ subscriptions: [{ id: 'sub_1', customer: cus, status: 'past_due' }], cards: [{ id: 'pm_1', customer: cus }] })],
+  ['the Dialer', { stripe_subscription_id: null, billing_status: 'none' }, () => ({ cards: [{ id: 'pm_1', customer: cus }], payments: [{ id: 'pi_1', customer: cus, status: 'succeeded', created: now() - 86400 }] })],
+  ['fresh leads, the card declined last night', { stripe_subscription_id: null }, () => ({ cards: [{ id: 'pm_1', customer: cus }], payments: [{ id: 'pi_1', customer: cus, status: 'requires_payment_method', created: now() - 40000 }] })],
+  ['a team they run', { stripe_subscription_id: null, billing_status: 'none' }, () => ({ cards: [{ id: 'pm_1', customer: cus }, { id: 'pm_2', customer: cus }] })],
+  ['a sign-up window left open', { stripe_subscription_id: null, billing_status: 'none' }, () => ({ payments: [{ id: 'pi_1', customer: cus, status: 'requires_payment_method', created: now() - 60 }] })],
+  ['a plan on an account we made free later', { billing_exempt: true, stripe_subscription_id: 'sub_1' }, () => ({ subscriptions: [{ id: 'sub_1', customer: cus, status: 'active' }], cards: [{ id: 'pm_1', customer: cus }] })],
+]
+
+test('P1272: whatever they pay for, nothing is left at Stripe to charge before their data goes', async () => {
+  for (const [what, me, w] of PLANS) {
+    const t = live(me, w())
+    let atData: any = null
+    const wipe = t.d.deleteData
+    t.d.deleteData = async id => { atData = t.left(); return wipe(id) }
+    const res = await handle(req({ confirm: 'DELETE' }), t.d)
+    assert.equal(res.status, 200, what)
+    assert.deepEqual(atData, NOTHING, what)
+    assert.deepEqual(t.log, ['stop', ...DONE], what)
+    assert.equal((await res.json()).plan, w().subscriptions ? 'cancelled' : 'none', what)
+    assert.deepEqual(t.x.billed, [], what)
+  }
+})
+
+test('P1272: no plan and no card means no call to Stripe at all, even with Stripe not set up', async () => {
+  for (const role of ['agent', 'fulfillment']) {
+    const t = live({ role, stripe_customer_id: null, stripe_subscription_id: null, billing_status: 'none' }, {}, { stripeReady: false })
+    assert.equal((await handle(req({ confirm: 'DELETE' }), t.d)).status, 200)
+    assert.deepEqual(t.log, [`data:${UID}`, `photo:${UID}`, `login:${UID}`])
+    assert.deepEqual(t.x.calls, [])
+  }
+})
+
+test('P1272: Stripe failing at any single call means nothing is deleted, it says so, and trying again works', async () => {
+  for (const [what, me, w] of PLANS) {
+    const clean = live(me, w())
+    await stopCharges(clean.x.stripe, { customer: cus, subscription: me.stripe_subscription_id ?? null })
+    const calls = [...clean.x.calls]
+    for (let n = 1; n <= calls.length; n++) {
+      let down = true
+      const t = live(me, { ...w(), before: c => { if (down && c.n === n) throw new TypeError('fetch failed') } })
+      const res = await handle(req({ confirm: 'DELETE' }), t.d)
+      assert.equal(res.status, 502, `${what}, call ${n}: ${calls[n - 1]}`)
+      assert.match((await res.json()).error, /^Couldn’t stop your charges, so nothing was deleted\. Try again in a minute\.$/)
+      assert.deepEqual(t.log, ['stop'], `${what}, call ${n}: nothing after it ran`)
+      down = false
+      assert.equal((await handle(req({ confirm: 'DELETE' }), t.d)).status, 200)
+      assert.deepEqual(t.left(), NOTHING, `${what}, second try`)
+    }
+  }
+})
+
+test('P1272: no Stripe key, or not knowing whether it’s on for them: nothing is deleted', async () => {
+  const off = live({}, {}, { stripeReady: false })
+  const res = await handle(req({ confirm: 'DELETE' }), off.d)
+  assert.equal(res.status, 503)
+  assert.match((await res.json()).error, /nothing was deleted/)
+  assert.deepEqual(off.log, [])
+  const lost = live({}, {}, { async stops() { throw new Error('down') } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), lost.d)).status, 502)
+  assert.deepEqual(lost.log, [])
+})
+
+test('P1272: a payment that started between Stripe and the delete is stopped by the look after it', async () => {
+  const w: World = { cards: [{ id: 'pm_1', customer: cus }], payments: [] }
+  const t = live({ stripe_subscription_id: null }, w)
+  const wipe = t.d.deleteData
+  t.d.deleteData = async id => { w.cards!.push({ id: 'pm_new', customer: cus }); w.payments!.push({ id: 'pi_new', customer: cus, status: 'requires_action', created: now() }); return wipe(id) }
+  assert.equal((await handle(req({ confirm: 'DELETE' }), t.d)).status, 200)
+  assert.deepEqual(t.left(), NOTHING)
+  // Stripe going down for that look changes nothing for them: the database already refuses every new charge.
+  let gone = false
+  const u = live({ stripe_subscription_id: null }, { cards: [{ id: 'pm_1', customer: cus }], before: () => { if (gone) throw new TypeError('fetch failed') } })
+  const wipe2 = u.d.deleteData
+  u.d.deleteData = async id => { gone = true; return wipe2(id) }
+  assert.equal((await handle(req({ confirm: 'DELETE' }), u.d)).status, 200)
+  assert.deepEqual(u.log, ['stop', ...DONE])
+})
+
+test('P1272: charges stopped but the delete itself failed: it says which half is done', async () => {
+  for (const over of [{ async files() { throw new Error('down') } }, { async deleteData() { throw new Error('db') } }] as Partial<Deps>[]) {
+    const t = live({ stripe_subscription_id: null }, { cards: [{ id: 'pm_1', customer: cus }] }, over)
+    const res = await handle(req({ confirm: 'DELETE' }), t.d)
+    assert.ok(res.status >= 500)
+    assert.equal((await res.json()).error, 'Your charges are stopped, but your account isn’t deleted yet. Try again in a minute.')
+    assert.ok(!t.log.some(l => l.startsWith('login:')))
+  }
+})
+
+test('P1272: the last admin is refused before anything at Stripe is touched; any other admin’s card goes after', async () => {
+  const last = live({ role: 'admin', stripe_subscription_id: null }, { cards: [{ id: 'pm_1', customer: cus }] }, { async deleteData() { throw new Error('This is the last admin, so it can\'t be deleted') } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), last.d)).status, 409)
+  assert.deepEqual([last.log, last.left().cards], [[], 1])
+  const other = live({ role: 'admin', stripe_subscription_id: null }, { cards: [{ id: 'pm_1', customer: cus }] })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), other.d)).status, 200)
+  assert.deepEqual([other.log, other.left().cards], [DONE, 0])
+})
+
+test('P1272: the switch off is today’s way: the card stays and only the plan ends', async () => {
+  const t = live({}, { subscriptions: [{ id: 'sub_1', customer: cus, status: 'active' }], cards: [{ id: 'pm_1', customer: cus }] }, { async stops() { return false } })
+  assert.equal((await handle(req({ confirm: 'DELETE' }), t.d)).status, 200)
+  assert.deepEqual(t.log, ['stripe:sub_1', `data:${UID}`, `photo:${UID}`, `login:${UID}`])
+  assert.deepEqual(t.x.calls, [])
 })

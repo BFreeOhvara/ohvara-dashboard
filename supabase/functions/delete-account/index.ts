@@ -6,9 +6,13 @@
 //
 // Secrets: STRIPE_SECRET_KEY (already set for agent-billing).
 import { createClient } from 'npm:@supabase/supabase-js'
+import { stripeClient } from '../_shared/fulfillmentPayouts.ts'
+import { stopCharges } from '../_shared/stopCharges.ts'
 import { batches, handle, stripeCancel } from './core.ts'
 
 const KEY = Deno.env.get('STRIPE_SECRET_KEY')
+// One slow answer from Stripe never leaves them waiting: after 20 seconds it counts as not reached.
+const stripe = KEY ? stripeClient(KEY, (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(20_000) })) : null
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
 Deno.serve(req => handle(req, {
@@ -18,12 +22,19 @@ Deno.serve(req => handle(req, {
   },
   async profile(id) {
     const { data } = await admin.from('profiles')
-      .select('id, role, is_demo, is_owner, billing_exempt, billing_status, stripe_subscription_id, deleted_at')
+      .select('id, role, is_demo, is_owner, billing_exempt, billing_status, stripe_subscription_id, stripe_customer_id, deleted_at')
       .eq('id', id).maybeSingle()
     return data
   },
   stripeReady: !!KEY,
   cancelSubscription: subId => stripeCancel(KEY!, subId),
+  async stops(id) {
+    const { data, error } = await admin.rpc('account_stop_on', { p_uid: id })
+    if (error?.code === 'PGRST202') return false   // 407 isn't in the database (or was taken back out): the way it was
+    if (error) throw new Error(error.message)
+    return data === true
+  },
+  stopCharges: at => stopCharges(stripe!, at),
   async also(id) {
     const { data, error } = await admin.rpc('account_also', { p_uid: id })
     if (error) throw new Error(error.message)

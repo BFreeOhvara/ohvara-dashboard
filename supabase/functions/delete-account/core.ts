@@ -2,14 +2,18 @@
 // Fulfillment, from the app or the website. Admins can't delete themselves
 // here. Order matters:
 //   1. an agent's Stripe plan is cancelled now (if Stripe can't be reached,
-//      nothing is deleted: never leave someone billed with no account);
+//      nothing is deleted: never leave someone billed with no account).
+//      P1272, for whoever account_stop_on (407) says: everything there that
+//      could still charge them stops, whatever they pay for (stopCharges);
 //   2. P1260: the files they gave us leave storage (recruit files, license
 //      photos, bug screenshots, their photo). First, because the rows that say
 //      where they are go in the next step. If they can't be removed, nothing
 //      else is;
 //   3. account_delete() (migration 279) and its clean-up (397) remove their
 //      personal data and messages, anonymise the profile, keep pay / call
-//      records, and tell the admins (bell + email);
+//      records, and tell the admins (bell + email). 407 ends their Dialer and
+//      the team they run in the same step. Then Stripe once more: a payment
+//      can have started in between;
 //   4. their profile photo is removed from storage (for anyone step 2 is
 //      still off for);
 //   5. the login is deleted (soft: the auth row stays, scrambled, so records
@@ -18,6 +22,8 @@
 //      it goes with them.
 // What's deleted vs kept: brain/Account Deletion.md (vault).
 
+import type { AtStripe, Stopped } from '../_shared/stopCharges.ts'
+
 export type Me = {
   id: string
   role: string
@@ -25,6 +31,7 @@ export type Me = {
   billing_exempt: boolean | null
   billing_status: string | null
   stripe_subscription_id: string | null
+  stripe_customer_id: string | null
   deleted_at: string | null
   // P1017: the owner's account is never deleted from here (an admin who isn't the owner may delete theirs).
   is_owner?: boolean | null
@@ -38,6 +45,10 @@ export interface Deps {
   // 'cancelled' | 'gone' (already ended / not found); throws when Stripe fails.
   cancelSubscription(subId: string): Promise<'cancelled' | 'gone'>
   stripeReady: boolean
+  // P1272: is "nothing is charged after a delete" on for them (407's switch, or the test team)?
+  stops(id: string): Promise<boolean>
+  // Throws when Stripe can't be reached or something there is still running.
+  stopCharges(at: AtStripe): Promise<Stopped>
   // P1264: the other sign-in of the same person. Asked before anything goes.
   also(id: string): Promise<string[]>
   files(id: string): Promise<File[]>
@@ -75,9 +86,29 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (me.role === 'admin' && me.is_owner) return json({ error: 'The owner account can’t be deleted.' }, 403)
   if (me.role !== 'agent' && me.role !== 'fulfillment' && me.role !== 'admin') return json({ error: 'This account can’t be deleted from here.' }, 403)
 
-  // 1. Stripe first (agents only; sample and comped accounts were never billed).
+  // 1. Stripe first.
   let plan: 'none' | 'cancelled' | 'gone' = 'none'
-  const billed = me.role === 'agent' && !me.is_demo && !me.billing_exempt && me.billing_status !== 'exempt'
+  let on: boolean
+  try { on = await deps.stops(uid) } catch (e) {
+    console.error('[delete-account] stops:', (e as Error).message)
+    return json({ error: 'Couldn’t delete your account. Try again in a minute.' }, 502)
+  }
+  // P1272: everything they could still be charged for. An admin pays for nothing, and the last one is only refused in
+  // step 3, so theirs waits for the pass after it.
+  const at: AtStripe = { customer: me.stripe_customer_id, subscription: me.stripe_subscription_id }
+  const theirs = on && !!(at.customer || at.subscription)
+  let stopped: Stopped | null = null
+  if (theirs && me.role !== 'admin') {
+    if (!deps.stripeReady) return json({ error: 'Billing can’t be reached right now, so nothing was deleted. Try again later.' }, 503)
+    try { stopped = await deps.stopCharges(at) } catch (e) {
+      console.error('[delete-account] stop charges:', (e as Error).message)
+      return json({ error: 'Couldn’t stop your charges, so nothing was deleted. Try again in a minute.' }, 502)
+    }
+    if (stopped.plans) plan = 'cancelled'
+  }
+  const stuck = stopped ? 'Your charges are stopped, but your account isn’t deleted yet. Try again in a minute.' : 'Couldn’t delete your account. Try again in a minute.'
+  // The way it was (agents only; sample and comped accounts were never billed).
+  const billed = !on && me.role === 'agent' && !me.is_demo && !me.billing_exempt && me.billing_status !== 'exempt'
   if (billed && me.stripe_subscription_id && LIVE.includes(me.billing_status || '')) {
     if (!deps.stripeReady) return json({ error: 'Billing can’t be reached right now, so nothing was deleted. Try again later.' }, 503)
     try {
@@ -96,7 +127,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (files.length) await deps.removeFiles(files)
   } catch (e) {
     console.error('[delete-account] files:', (e as Error).message)
-    return json({ error: 'Couldn’t delete your account. Try again in a minute.', plan }, 502)
+    return json({ error: stuck, plan }, 502)
   }
 
   // 3. The data.
@@ -108,7 +139,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     console.error('[delete-account] account_delete failed:', msg)
     // P1017: account_delete refuses the last active admin (someone has to be able to run Ohvara).
     if (/last admin/i.test(msg)) return json({ error: 'You’re the last admin, so this account can’t be deleted.', plan }, 409)
-    return json({ error: 'Couldn’t delete your account. Try again in a minute.', plan }, 500)
+    return json({ error: stuck, plan }, 500)
+  }
+  if (theirs && deps.stripeReady) {
+    try { await deps.stopCharges(at) } catch (e) { console.error('[delete-account] stop charges, after:', (e as Error).message) }
   }
 
   // 4–5. Photo and login. The profile is already anonymous and switched off,
