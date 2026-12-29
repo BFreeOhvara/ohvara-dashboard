@@ -9,6 +9,7 @@ import { targetOf } from '../../lib/deedstoneCall'
 import { usd } from '../motion'
 import { useApp, SubPage, BottomSheet, CallButton, rise } from './AppKit'
 import { AppLinkSheet } from './MClients'
+import { AddPhone } from '../SubmitDeal1282'
 import { useThreadList } from './AMessages'
 import { StageChecklist } from '../Stages911'
 import { threadIdFor, sendLocal } from './threadStore'
@@ -89,6 +90,7 @@ export function AClient({ id }) {
         <small>{[c.city, c.state].filter(Boolean).join(', ') || 'Client'}{c.submitted ? ` · client since ${c.submitted}` : ''}</small>
         <p className="ma-hero-sub">{sub}</p>
       </div>
+      {!closed && !c.client_phone && <AddPhone client={c.id} className="ma-btn is-solid is-tall sd-wide" />}
 
       {due && (
         <div className="ma-glass ma-pad ma-ask ma-rise" style={rise(1)}>
