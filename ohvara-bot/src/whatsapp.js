@@ -7,11 +7,12 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import makeWASocket, { proto, useMultiFileAuthState as loadAuth, DisconnectReason, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys'
 import pino from 'pino'
-import { readMessage, senderKey, isDirectChat } from './pure.js'
+import { readMessage, senderKey, isDirectChat, chooseGroup, groupLine } from './pure.js'
 import { handle, health, alert, unreadEdit } from './deals.js'
 import { makeEditKeys } from './edits.js'
 import { rpc } from './services.js'
 import { nameFromDM } from './names.js'
+import { hear, loadHeard, countingLog, groupFacts } from './hearing.js'
 
 const AUTH_DIR = process.env.WA_AUTH_DIR || './wa-auth'
 const GROUP_JID = (process.env.WA_GROUP_JID || '').trim()
@@ -36,25 +37,28 @@ async function saveCursor(at) {
   await rpc('team_bot_state_put', { p_key: 'wa_cursor', p_value: { at } }).catch(() => {})
 }
 
-// The group to read: WA_GROUP_JID if set, else the group named WA_GROUP_NAME (exact, then any name containing it:
-// "Saint Imperial" finds "Saint Imperial Group").
+// The group to read (pure.js chooseGroup): WA_GROUP_JID, else the one saved in the bot state 'wa_group', else by name. A
+// WhatsApp community has the same name as the chat inside it but nobody writes there, so it's never picked (P1282: from
+// Dec 23 the bot sat in the community's shell and heard nothing).
 async function pickGroup(sock) {
   try {
     const list = Object.values(await sock.groupFetchAllParticipating())
-    const g = list.find(x => x.id === GROUP_JID) || list.find(x => (x.subject || '').trim().toLowerCase() === GROUP_NAME) ||
-      list.find(x => (x.subject || '').toLowerCase().includes(GROUP_NAME))
+    const saved = await rpc('team_bot_state_get', { p_key: 'wa_group' }).catch(() => null)
+    const g = chooseGroup(list, { jid: GROUP_JID || saved?.jid || '', name: GROUP_NAME })
     wa.group = g?.id || null; wa.groupName = g?.subject || null
     if (health.whatsapp === 'open' || health.whatsapp === 'open_no_group') health.whatsapp = g ? 'open' : 'open_no_group'
     console.log(g ? `WhatsApp: reading "${g.subject}"` : `WhatsApp: not in a group named "${GROUP_NAME}" yet (groups: ${list.length})`)
+    await rpc('team_bot_state_put', { p_key: 'wa_groups', p_value: { at: new Date().toISOString(), reading: wa.group, list: list.map(groupLine) } }).catch(() => {})
+    if (g) await groupFacts(sock, g.id)
   } catch (e) { console.error('group list', e.message) }
 }
 
 export async function startWhatsApp() {
-  if (!cursor) await loadCursor()
+  if (!cursor) { await loadCursor(); await loadHeard() }
   const { state, saveCreds } = await loadAuth(AUTH_DIR)
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }))
   const sock = makeWASocket({
-    version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.ubuntu('Chrome'),
+    version, auth: state, logger: pino({ level: 'warn' }, countingLog), browser: Browsers.ubuntu('Chrome'),
     markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: h => h?.syncType === ON_DEMAND,   // P1227: only history the bot itself asked for (history.js)
     getMessage: async () => undefined,
   })
@@ -95,6 +99,7 @@ export async function startWhatsApp() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const msg of messages || []) {
       learnLid(msg.key)
+      hear(msg, !!wa.group && msg.key?.remoteJid === wa.group)
       if (isDirectChat(msg.key?.remoteJid)) { await direct(sock, msg, type); continue }
       if (!wa.group || msg.key?.remoteJid !== wa.group) continue
       let item = readMessage(msg)

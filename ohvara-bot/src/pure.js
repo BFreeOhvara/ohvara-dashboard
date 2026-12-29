@@ -193,3 +193,16 @@ export function makeLimiter({ perChat = 3, chatWindow = 60 * 60 * 1000, perMinut
 
 // Is this Baileys message a one-to-one chat with a person (not a group, status, channel or broadcast)?
 export const isDirectChat = jid => /@(s\.whatsapp\.net|lid)$/.test(String(jid || ''))
+
+// ── P1282: which WhatsApp group ─────────────────────────────────────────────────────────────────────────────────────
+// What we keep about a group the bot is in: its id, name, size and kind. Never who is in it.
+export const groupLine = g => ({ jid: g.id, name: g.subject || null, people: g.participants?.length ?? g.size ?? null, made: Number(g.creation) || null,
+  kind: g.isCommunity ? 'community' : g.isCommunityAnnounce ? 'announcements' : g.linkedParent ? 'group in a community' : 'group' })
+// By id when we know it (then only that one, never a guess by name). By name: a chat people can write in, the exact name
+// first, then the most people.
+export function chooseGroup(list, { jid = '', name = '' } = {}) {
+  if (jid) return list.find(g => g.id === jid) || null
+  const want = name.trim().toLowerCase(); const nm = g => String(g.subject || '').trim().toLowerCase()
+  const rank = g => (nm(g) === want ? 1e6 : 0) - (g.isCommunityAnnounce ? 1e7 : 0) + (g.participants?.length || g.size || 0)
+  return list.filter(g => !g.isCommunity && want && nm(g).includes(want)).sort((a, b) => rank(b) - rank(a))[0] || null
+}

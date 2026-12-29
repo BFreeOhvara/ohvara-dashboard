@@ -29,7 +29,7 @@ const edited = (s, id = 'P1', key = {}) => ({
 
 test('a sealed edit opens, whichever way WhatsApp wrote the ids', () => {
   for (const [from, by] of [[LID, LID], [PN, PN], [PN, LID], [LID, PN]]) {
-    const secret = randomBytes(32); const k = makeEditKeys()
+    const secret = randomBytes(32); const k = makeEditKeys({ now: () => T * 1000 + 5000 })
     k.remember(posted(secret))
     const m = edited(seal({ secret, id: 'P1', from, by, text: '$1192 insta WL\n01/01\nInbound' }))
     const it = readMessage(m)
@@ -39,17 +39,17 @@ test('a sealed edit opens, whichever way WhatsApp wrote the ids', () => {
   }
 })
 test('an edit that can\'t be opened, or is about another message, is reported, never guessed', () => {
-  const secret = randomBytes(32); const k = makeEditKeys()
+  const secret = randomBytes(32); const k = makeEditKeys({ now: () => T * 1000 + 5000 })
   const m = edited(seal({ secret, id: 'P1', from: LID, by: LID, text: 'x $5' }))
   assert.equal(k.open(readMessage(m), m.key).kind, 'unreadable', 'original never seen')
   k.remember(posted(randomBytes(32)))
   assert.equal(k.open(readMessage(m), m.key).kind, 'unreadable', 'wrong secret')
-  const k2 = makeEditKeys(); k2.remember(posted(secret))
+  const k2 = makeEditKeys({ now: () => T * 1000 + 5000 }); k2.remember(posted(secret))
   const other = edited(seal({ secret, id: 'P1', from: LID, by: LID, text: 'x $5', target: 'P9' }))
   assert.equal(k2.open(readMessage(other), other.key).kind, 'unreadable')
 })
 test('only the poster can edit their post', () => {
-  const k = makeEditKeys(); k.remember(posted(randomBytes(32)))
+  const k = makeEditKeys({ now: () => T * 1000 + 5000 }); k.remember(posted(randomBytes(32)))
   assert.equal(k.sameAuthor('P1', { participant: LID }), true)
   assert.equal(k.sameAuthor('P1', { participant: '111@lid', participantPn: '15125559999@s.whatsapp.net' }), false)
   assert.equal(k.sameAuthor('unknown', { participant: '111@lid' }), true)
