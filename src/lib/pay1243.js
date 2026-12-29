@@ -84,9 +84,11 @@ export function asksOf(d) {
 }
 export const outsOf = d => (d?.items || []).filter(i => live(i) && isOut(i)).sort((a, b) => String(b.on).localeCompare(String(a.on)))
 export const unsureOf = d => (d?.items || []).filter(i => live(i) && own(i) && i.how === 'unsure' && ['carrier', 'big', 'rate', 'ap', 'nocar'].includes(i.no))
-// P1283: when most of what's still open is with carriers we can't estimate yet, the page says which ones once, at the top. null = no need.
+// P1283: when most of what's still open is with carriers we can't estimate yet, the page says which ones once, at the top. With no deal
+// at all yet it says it too: that's somebody's first look. null = no need.
 export function coverOf(d) {
   const open = (d?.items || []).filter(i => live(i) && own(i) && !isOut(i) && i.how !== 'paid'), no = open.filter(i => i.how === 'unsure' && i.no === 'carrier'), ok = (d?.fit || []).filter(f => f.ok).map(f => f.carrier)
+  if (!(d?.items || []).length && ok.length) { const rest = d.fit.filter(f => !f.ok).map(f => f.carrier); return rest.length ? { n: 0, of: 0, have: ok, coming: rest } : null }
   if (no.length < 2 || no.length * 2 <= open.length) return null
   const n = {}; for (const i of no) if (i.carrier) n[i.carrier] = (n[i.carrier] || 0) + 1
   return { n: no.length, of: open.length, have: ok, coming: Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)) }
