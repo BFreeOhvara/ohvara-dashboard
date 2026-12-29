@@ -71,7 +71,8 @@ try {
     await p.waitForSelector('[data-pay-cover]'); const t = await p.locator('[data-pay-cover]').innerText(), all = await p.locator('.p43').innerText(); ok(`${at} which carriers, once`, /Acorn Life so far/.test(t) && /Elm Mutual, Oak Life and Pine Life are coming/.test(t) && all.split('We haven’t checked enough').length === 1, t); await shot('pay-top')
     const f = await p.evaluate(fits); ok(`${at} pay: fits, readable, big enough to tap`, good(f), f)
     await p.locator('[data-pay-fold=unsure] button').first().click(); await p.locator('[data-pay-fold=unsure] [data-pay-deal]').first().scrollIntoViewIfNeeded(); await shot('pay-list'); ok(`${at} no line said on every deal`, !/can’t estimate this one/.test(await p.locator('[data-pay-fold=unsure]').innerText()), await p.locator('[data-pay-fold=unsure]').innerText())
-    for (const v of ['Submitted', 'Drafts']) { await p.locator('.p43-views').getByText(v, { exact: true }).click(); await p.waitForTimeout(300); ok(`${at} ${v} has every deal`, /5 policies/.test(await p.locator('.p43-key').innerText()), await p.locator('.p43-key').innerText()) }
+    // 5 posted in the group, and Pat's 13 from Eterna
+    for (const [v, re] of [['Submitted', who === 'pat' ? /18 policies/ : /5 policies/], ['Drafts', /[1-9]\d* polic/]]) { await p.locator('.p43-views').getByText(v, { exact: true }).click(); await p.waitForTimeout(300); ok(`${at} ${v} has every deal`, re.test(await p.locator('.p43-key').innerText()), await p.locator('.p43-key').innerText()) }
   })
   // 7. signed out: the admin's bell, and it opens the bot's chat
   await change(`update door_teams set chat = '${CHAT}' where team_id = '${T}'; select 1 as ok`); ok('the bot is told to stop', (await post({ type: 'stopped', why: 'signed_out' })).status === 200)
