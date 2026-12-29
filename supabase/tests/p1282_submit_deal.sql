@@ -242,5 +242,29 @@ select is((select (x ->> 'you') from jsonb_array_elements(public.my_team_place()
 select is(public.my_team_place() ? 'wins', false, 'i8 without the feed');
 select pg_temp.be('e');
 select is(public.my_team_place(), null, 'i9 no team, no card');
+-- ── j. Add a phone; the form off again ──
+select pg_temp.own();
+update public.deals set created_at = created_at - interval '2 hours';   -- past the hour's limit
+select pg_temp.be('b');
+insert into r select 'j', public.deal_submit(pg_temp.d(40), pg_temp.f('{"first": "Nora", "last": "Nophone", "ap": "410"}'));
+select pg_temp.own();
+select is((select client_phone from public.policies where id = (select policy_id from public.deals where id = pg_temp.d(40))), null, 'j1 no phone is fine');
+select pg_temp.be('b');
+select matches(public.deal_change(pg_temp.d(40), pg_temp.f('{"first": "Nora", "last": "Nophone", "ap": "410", "phone": "(512) 555-0240"}')) ->> 'phone', '5125550240$', 'j2 the phone added later is on the deal');
+select pg_temp.own();
+select matches((select client_phone from public.policies where id = (select policy_id from public.deals where id = pg_temp.d(40))), '5125550240$', 'j3 and on the client');
+select pg_temp.lead(8, 'b', 'Has Number', '+15125550208'), pg_temp.lead(9, 'b', 'No Number', null);
+select pg_temp.be('b');
+select public.deal_submit(pg_temp.d(41), pg_temp.f('{"first": "Has", "last": "Number", "ap": "420", "lead_id": "1ead0000-0000-4000-8000-000000000008"}'));
+select public.deal_submit(pg_temp.d(42), pg_temp.f('{"first": "No", "last": "Number", "ap": "430", "lead_id": "1ead0000-0000-4000-8000-000000000009"}'));
+select public.deal_change(pg_temp.d(41), pg_temp.f('{"first": "Has", "last": "Number", "ap": "420", "phone": "(512) 555-0299"}'));
+select public.deal_change(pg_temp.d(42), pg_temp.f('{"first": "No", "last": "Number", "ap": "430", "phone": "(512) 555-0209"}'));
+select pg_temp.own();
+select is((select phone from public.leads where id::text like '1ead%8'), '+15125550208', 'j4 a number a lead already has is never changed from here');
+select matches((select phone from public.leads where id::text like '1ead%9'), '5125550209$', 'j5 a lead without one gets it');
+update public.deal_teams set form_on = false where team_id = 'b1282000-0000-4000-8000-000000000001';
+select pg_temp.be('b');
+select is(public.my_team_place(), null, 'j6 the leaderboard card goes off with the form');
+select is((public.my_deals() ->> 'on'), 'false', 'j7 and so does the form');
 select * from finish();
 rollback;

@@ -32,6 +32,7 @@ import { isNativeApp } from '../lib/native'
 import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
 import { CallSheets } from './CallSheet1241'
+import { DealHost } from './SubmitDeal1282'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 import { ServicingGate } from './Products955'
@@ -92,6 +93,8 @@ export default function AgentShell({ account }) {
           <TransferAlert />
           {/* P1241: the call sheet, open beside any page while they're on the phone */}
           <CallSheets />
+          {/* P1282: Submit a deal, the one form every button opens */}
+          <DealHost />
           </DeedstoneCallProvider>
         </NoteProvider>
       </DataProvider>

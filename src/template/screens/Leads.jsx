@@ -7,6 +7,7 @@ import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
 import { SheetButton, SheetTools } from '../CallSheet1241'
 import { stageChip, OutcomeDrawer, OutcomePrompt, NoShowUndo } from '../LeadOutcome'
 import { ResultRibbon } from '../ResultRibbon'
+import { AddPhone, DealButton } from '../SubmitDeal1282'
 import { RecordDrawer, Block } from '../Record'
 import { SpendSliders } from '../PlanBuilder'
 import { LANES, laneOf } from '../stages'
@@ -98,7 +99,7 @@ function LeadCard({ l, i, onResult, onGrab, showType = false }) {
 
 // P898: the number with copy (CallOrCopy.jsx, shared with the client drawer). P1190 (Brayden, Dec 16): Call is back on
 // a desktop too (P929 took it off): it rings the agent's verified cell, then connects the lead (DeedstoneCall.jsx).
-const CallOrCopy = ({ lead, closed }) => <CallOr phone={lead.phone} target={targetOf('lead', lead)} closed={closed} />
+const CallOrCopy = ({ lead, closed }) => <><CallOr phone={lead.phone} target={targetOf('lead', lead)} closed={closed} />{!lead.phone && <AddPhone lead={lead.id} />}</>
 
 // P1029: a lead's messages look like a phone's text thread. Only the texts, as chat bubbles: ours on the right with our
 // avatar (Ohvara: we never show a staff member's own name, so the avatar is the only mark and the name is never printed),
@@ -271,6 +272,7 @@ export default function Leads() {
           items={tabs.map(([key, name]) => ({ key, label: name, count: counts[key] }))} />
         <span className="tp-grow" />
         <SheetTools />
+        <DealButton className="tp-primary fx-accent sm sd-lead" />
         {/* P952/P1100: bring a list of old leads; we text them (Reactivate.jsx) */}
         {/* P1155: Import leads on All leads too, now that the empty page has no banner */}
         <Pair>

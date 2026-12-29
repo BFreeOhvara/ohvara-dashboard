@@ -23,6 +23,9 @@ import { AddLeadsCard } from '../Products955'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamNews, PastNews } from '../Announce1242'
 import { NextStep } from '../Own1245'
+import { DealCard } from '../SubmitDeal1282'
+import { BoardCard } from '../Board1282'
+import { useDeals } from '../useDeals1282'
 import { useProducts, useNavKeys } from '../useProducts'
 import { useApp, useMark, CallButton, Ini, rise } from './AppKit'
 import { ResultRibbon } from '../ResultRibbon'
@@ -161,6 +164,7 @@ export default function AHome() {
   // P991: delivered this week and its pace against how much of the week has passed.
   const { dl, pace } = useDeliveredPace()
   const cmp = useCampaign()
+  const deals = useDeals()
   const prot = clients.filter(c => statusOf(c) === 'protected').length
   const hour = Math.floor(now / 60)
   const first = next ? next.who.split(' ')[0] : ''
@@ -184,7 +188,9 @@ export default function AHome() {
 
       <NextStep phone />{/* P1245: one question or one next step */}
       <SavingLine phone />{/* P1240 */}
+      <DealCard phone />{/* P1282: Submit a deal, and what's waiting for approval */}
       <TeamNews phone />{/* P1242: the team's announcement until it's read or ends */}
+      <BoardCard phone />{/* P1282: the top 3 and their place */}
 
       {next
         ? (
@@ -251,7 +257,7 @@ export default function AHome() {
       {cmp.mode === 'loading'
         ? <div className="ma-week ma-rise" data-mode="loading" aria-busy="true" aria-label="Loading" />
         : cmp.mode === 'none'
-        ? <StartCard phone className="ma-rise" />
+        ? deals.on && (leads.length > 0 || deals.all.length > 0) ? null : <StartCard phone className="ma-rise" />
         : (
           <div className="ma-week ma-rise" style={rise(4)} data-mode={cmp.mode}>
             {cmp.fresh

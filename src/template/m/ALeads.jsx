@@ -6,6 +6,7 @@ import { whenBoth, theirTime } from './zoneTime'
 import { CantMakeIt } from '../screens/Calendar'
 import { useNote } from '../kit'
 import { NoShowUndo } from '../LeadOutcome'
+import { AddPhone, DealButton } from '../SubmitDeal1282'
 import { FeedbackDrawer } from '../Talk'
 import { agentStatusOf, knownFacts, leadMessages, resultsFor, resultsLocked, lockedWhy, isLiveCall, liveAt, liveCalls, notInterestedLine } from '../agentView'
 import { agentCallTask, atLabel, clockNow, timeLabel } from '../leadLifecycle'
@@ -96,6 +97,7 @@ export default function ALeads() {
         {tab === 'all' && has('leads') && <button type="button" className="ma-chip ma-press" aria-label="Change your daily lead spend" onClick={() => setSpend(true)}><span className="tp-money">{money(dailyTotal(bill.spend))}</span>/day</button>}
         </Pair>
       </div>
+      <DealButton className="ma-btn is-solid is-tall ma-press sd-wide" />
       <SheetTools phone />
 
       <FitTabs className="ma-seg ma-ltabs ma-rise" label="Leads" innerRef={ltabs} value={tab} onChange={pickTab}
@@ -239,6 +241,7 @@ function LeadScreen({ id }) {
   const foot = closed ? null : <>
     <SheetButton lead={lead} className="ma-btn is-white is-tall ma-press" />
     <CallButton className="ma-btn is-solid is-grow is-tall" phone={lead.rawPhone || lead.phone} to={targetOf('lead', lead)} label={`Call ${first}`} />
+    {!lead.rawPhone && !lead.phone && <AddPhone lead={lead.id} className="ma-btn is-solid is-grow is-tall" />}
     {canPick && <button type="button" className="ma-btn is-white is-grow is-tall ma-press" onClick={() => app.markLead(lead)}>How did it go?</button>}
   </>
   return (

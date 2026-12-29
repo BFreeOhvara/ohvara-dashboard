@@ -133,7 +133,7 @@ create or replace function public.deal_json(d deals) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', d.id, 'status', d.status, 'first', d.first, 'last', d.last, 'phone', d.phone, 'ap', d.ap, 'carrier', d.carrier, 'product', d.product,
            'policy_number', d.policy_number, 'draft', d.draft_date, 'at', d.at, 'lead_id', d.lead_id, 'policy_id', d.policy_id, 'created_at', d.created_at,
-           'to_service', d.policy_id is null and d.status <> 'taken_back' and deal_serves(d.agent_id),
+           'to_service', d.policy_id is null and d.status <> 'taken_back' and deal_serves(d.agent_id) and not exists (select 1 from leads l where l.id = d.lead_id and l.client_policy_id is not null),
            'discord', (select case when w.id is null then 'off' when d.status = 'waiting' then 'waiting' when w.discord_state = 'posted' then 'posted'
                                    when exists (select 1 from team_wins o where o.twin = w.id and o.deleted_at is null) then 'typed' when w.discord_state = 'pending' then 'posting' else 'off' end
                          from (select 1) one left join team_wins w on w.id = d.win_id and w.deleted_at is null),
@@ -316,6 +316,12 @@ begin
   update team_wins set ap = d.ap, carrier = d.carrier, product = d.product, draft_date = d.draft_date, discord_name = null, updated_at = now() where id = d.win_id and deleted_at is null;
   update team_wins set ap = d.ap, carrier = d.carrier, product = coalesce(d.product, product), draft_date = d.draft_date, discord_name = null, updated_at = now() where twin = d.win_id and deleted_at is null;
   if d.lead_id is not null then update leads set sale_ap = d.ap, sale_carrier = d.carrier, sale_product = d.product, sale_ap_at = now() where id = d.lead_id and outcome = 'sold'; end if;
+  if d.made_lead then update leads set contact_name = left(d.first || ' ' || d.last, 120), phone = d.phone where id = d.lead_id and from_sheet; end if;
+  -- "Add a phone": somebody who had none gets it; a number they already have is never changed from here
+  if d.phone is not null then
+    update leads set phone = d.phone where id = d.lead_id and nullif(btrim(phone), '') is null;
+    update policies set client_phone = d.phone where id = d.policy_id and nullif(btrim(client_phone), '') is null;
+  end if;
   if d.policy_id is not null then
     update policies set carrier_name = d.carrier, policy_number = coalesce(d.policy_number, policy_number), sale_ap = case when d.lead_id is null then d.ap end, sale_product = case when d.lead_id is null then d.product end where id = d.policy_id;
     if d.made_policy then update policies set client_first_name = d.first, client_last_name = d.last, client_phone = d.phone, draft_day = extract(day from d.draft_date)::int where id = d.policy_id; end if;
@@ -361,7 +367,7 @@ begin
   if tid is null then return jsonb_build_object('on', false, 'deals', '[]'::jsonb, 'sheets', '[]'::jsonb); end if;
   return jsonb_build_object('on', true, 'name', (select full_name from profiles where id = me), 'servicing', deal_serves(me),
     'discord', tid = team_bot_team(null), 'whatsapp', coalesce((select wa_on from deal_teams where team_id = tid), false),
-    'deals', coalesce((select jsonb_agg(deal_json(d) order by d.created_at desc) from deals d where d.agent_id = me and d.status <> 'taken_back' and d.first is not null and (d.status = 'waiting' or d.created_at > now() - interval '30 days')), '[]'::jsonb),
+    'deals', coalesce((select jsonb_agg(deal_json(d) order by d.created_at desc) from deals d where d.agent_id = me and d.status <> 'taken_back' and d.first is not null and (d.status = 'waiting' or d.created_at > now() - interval '90 days')), '[]'::jsonb),
     -- sold on a call sheet and still waiting on the carrier: the same list, the same button
     'sheets', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'sheet', true, 'status', 'waiting', 'first', split_part(s.info ->> 'name', ' ', 1), 'last', btrim(substr(s.info ->> 'name', length(split_part(s.info ->> 'name', ' ', 1)) + 1)),
                  'ap', s.sale -> 'ap', 'carrier', s.sale ->> 'carrier', 'draft', s.sale ->> 'draft', 'created_at', s.done_at) order by s.done_at desc)
@@ -374,7 +380,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare p jsonb;
 begin
   if auth.uid() is null then raise exception 'Sign in first' using errcode = '42501'; end if;
-  if agent_team_of(auth.uid()) is null then return null; end if;
+  if agent_team_of(auth.uid()) is null or deal_team(auth.uid()) is null then return null; end if;      -- the card comes on with the team's form
   begin p := team_member_page(); exception when insufficient_privilege or raise_exception then return null; end;
   return p - 'wins' - 'trend';
 end; $$;

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Zap, LayoutGrid, TrendingUp, Sparkles, History, ChevronRight, CircleHelp } from 'lucide-react'
 import { rank, addRecent } from '../../lib/finder.js'
 import { useCallSheets } from '../useCallSheet1241'
+import { useDeals } from '../useDeals1282'
 import { suggestions } from '../findIndex.js'
 import { useAgentIndex } from '../useAgentFind'
 import { useHelpOn } from '../useHelp1255'
@@ -27,9 +28,10 @@ function List({ q, setQ, answers }) {
   const key = `ov-find-recent:agent:${account?.id || 'sample'}`
   const [recent, setRecent] = useState(() => readRecent(key))
   // What a row does on the phone: the phone's own screens for Import and Help, the theme, sign out; else its address.
-  const sheets = useCallSheets()
+  const sheets = useCallSheets(), deals = useDeals()
   const acts = {
     ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
+    ...(deals.on ? { deal: () => deals.store.open(), deals: () => deals.store.showList(true) } : null),
     import: () => app.openSub('import'),
     help: e => app.openSub('help', e?.ask ? { ask: e.ask } : {}),
     ...(useHelpOn() ? { book: () => app.open(`${paths.calendar()}?book=1`) } : null), // P1255: it was missing from the phone's search

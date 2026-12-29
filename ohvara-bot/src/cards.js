@@ -64,7 +64,7 @@ export function infoBody({ submit = false } = {}) {
     'Name · AP · Draft date · Carrier',
     '',
     '**Posting your deal**',
-    submit ? 'Open Ohvara and tap **Submit a deal**. It takes about 15 seconds. We post it here and in WhatsApp for you, and it counts right away.\n<https://app.ohvara.com/agent?deals=new>\nNo Ohvara account yet? Post it in the team WhatsApp and the bot reads it.'
+    submit ? 'Open Ohvara and tap **Submit a deal**. It takes about 15 seconds. We post it here and in WhatsApp for you, and it counts right away.\n<https://portal.ohvara.com/agent?deals=new>\nNo Ohvara account yet? Post it in the team WhatsApp and the bot reads it.'
       : 'Post it in the team WhatsApp any way you like. The bot reads it. Anything you leave out just shows blank on your card.',
     '',
     '**Only approved deals**',

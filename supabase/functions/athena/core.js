@@ -119,6 +119,7 @@ export async function deskOf({ me, db, admin, log, now, page = null, text = '', 
   desk.page = pageOf(desk, page)
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
   f.pay = page?.pay === true   // P1243: their Pay page is on. Only decides what she offers: my_pay itself answers for the person signed in, or not at all
+  f.deals = page?.deals === true   // P1282: Submit a deal is on for them. She fills it in, they submit it
   f.sheets = page?.sheets === true; desk.sheet = f.sheets && /^[0-9a-f-]{36}$/.test(page?.sheet || '') ? page.sheet : null
   desk.trackerFacts = T
   // Whose number is on the opt-out list: anyone this message is about, and anyone she might offer to call next.
@@ -183,7 +184,7 @@ export async function converse(desk, system, call, { model = MODEL, better = HAN
   return { text: heShe(desk, words, used), usage, used, failed }
 }
 // What the screen gets: her cards, then buttons to pages.
-export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { type: 'which', rows: c.rows } : c)), ...(desk.goes.size ? [{ type: 'go', links: [...desk.goes].map(k => ({ to: k, label: PAGES[k] || desk.people.find(p => p.ref === k)?.name || 'Open' })) }] : [])]
+export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { type: 'which', rows: c.rows } : c)), ...(desk.goes.size ? [{ type: 'go', links: [...desk.goes].map(k => ({ to: k, label: k.startsWith('deal:') ? 'the deal, filled in' : PAGES[k] || desk.people.find(p => p.ref === k)?.name || 'Open' })) }] : [])]
 
 async function sayIt(body, c) {
   const { me, db, admin, call, log, now } = c; const text = String(body.text || '').trim()

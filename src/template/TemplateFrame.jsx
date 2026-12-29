@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { WarmAgent } from './WarmAgent'
 import { useCallSheets } from './useCallSheet1241'
+import { useDeals } from './useDeals1282'
 import {
   Home, PhoneIncoming, PhoneOutgoing, CalendarDays, Users, History, CreditCard, Settings, Search, Bell, Plus, Sun, Moon, MessageSquare,
   PhoneCall, Radio, ChevronRight, LogOut, ShieldCheck, FileUp, TriangleAlert, Wallet, CalendarCheck, Clock3,
@@ -35,7 +36,7 @@ import { hoursOf } from './campaignWeek1166.js'
 import { roleLabel, canInvite } from './roleLabel1166'
 import { useReactivation } from './data'
 import { openHot, useShowsDialer, useShowsOutreach } from './leadsTabs1147'
-import { UsersRound } from 'lucide-react'
+import { UsersRound, BadgeDollarSign } from 'lucide-react'
 import { ReportBug } from './ReportBug'
 import { avatarHue } from './avatarHue'
 import { useDataBody } from './useDataBody'
@@ -340,6 +341,8 @@ function CreateMenu({ open, onClose, at, pick, items }) {
       <button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
       <section className="fx-menu fx-cmenu" role="menu" aria-label="Add" style={at || undefined}>
         <p className="fx-cmenu-h">Add</p>
+        {/* P1282: a sale, from anywhere */}
+        {items.includes('deal') && <button type="button" role="menuitem" className="fx-mrow" data-row="deal" onClick={() => pick('deal')}>{row(BadgeDollarSign, 'Submit a deal', 'A sale you closed')}</button>}
         {items.includes('lead') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('addlead')}>{row(UserPlus, 'Add a lead', 'One person, by hand. We text them for you')}</button>}
         {items.includes('import') && <button type="button" role="menuitem" className="fx-mrow" onClick={() => pick('import')}>{row(Upload, 'Import leads', 'A list from a file or a sheet')}</button>}
         {/* P1166: Team Leaders and agency owners only: the Team page's invite form, from here */}
@@ -468,7 +471,8 @@ export default function TemplateFrame() {
   // P1107: the + offers only what this agent's plan includes; none, no +.
   const { serve, has } = useProducts()
   // P1166: Team Leaders and agency owners also get Invite an agent.
-  const creates = [...createItems({ serve }), ...(canInvite(teamTab) ? ['invite'] : [])]
+  const deals = useDeals()
+  const creates = [...(deals.on ? ['deal'] : []), ...createItems({ serve }), ...(canInvite(teamTab) ? ['invite'] : [])]
   const stats = useHeadStats(layout)
   // P911/P914: the top-right Messages icon shows selected while Messages is open; a second click goes back to Overview
   // with the same page swap as a nav tab.
@@ -548,6 +552,7 @@ export default function TemplateFrame() {
     ...(canInvite(teamTab) ? { invite: () => setPanel('invite') } : null),
     book: () => setPanel('book'),
     ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
+    ...(deals.on ? { deal: () => deals.store.open(), deals: () => deals.store.showList(true) } : null),
     live: () => { setLiveAt(null); setPanel('live') },
     theme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     app: () => setPanel('app'),
@@ -658,7 +663,7 @@ export default function TemplateFrame() {
       {panel === 'search' && <AgentFind onClose={close} theme={theme} acts={findActs} />}
       <BellDrawer open={panel === 'bell'} onClose={close} />
       <BookCall open={panel === 'book'} onClose={close} />
-      {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={setPanel} items={creates} />}
+      {creates.length > 0 && <CreateMenu open={panel === 'create'} onClose={close} at={menuAt} pick={k => { if (k === 'deal') { close(); deals.store.open() } else setPanel(k) }} items={creates} />}
       <LiveSwitchMenu open={panel === 'live'} onClose={close} at={liveAt} />
       <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />
       {canInvite(teamTab) && <InviteAgentDrawer open={panel === 'invite'} onClose={close} />}
