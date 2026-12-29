@@ -398,7 +398,7 @@ function nextStep(d) {
 	if (n.wait > 0) return {
 		say: `${n.wait === 1 ? "An update is" : `${n.wait} updates are`} waiting for a Save.`,
 		label: "Open Eterna updates",
-		to: "/admin/agents?tab=tracker&eterna=1"
+		to: "/admin/agents?eterna=1&tab=tracker"
 	};
 	if (n.stopped) return n.chat ? {
 		say: "Eterna signed the bot out or it stopped.",
@@ -407,7 +407,7 @@ function nextStep(d) {
 	} : {
 		say: "The Eterna bot stopped.",
 		label: "Open Eterna updates",
-		to: "/admin/agents?tab=tracker&eterna=1"
+		to: "/admin/agents?eterna=1&tab=tracker"
 	};
 	return null;
 }

@@ -31,8 +31,8 @@ const per = (d, p, k) => percent(k, p[k], counted(d) ? p.k?.[COUNT[k]] ?? 0 : nu
 // P1283: for an admin only (the server sends `next` to nobody else): what this page is waiting for. null = nothing to do.
 export function nextStep(d) {
   const n = d?.next; if (!n) return null
-  if (n.wait > 0) return { say: `${n.wait === 1 ? 'An update is' : `${n.wait} updates are`} waiting for a Save.`, label: 'Open Eterna updates', to: '/admin/agents?tab=tracker&eterna=1' }
-  if (n.stopped) return n.chat ? { say: 'Eterna signed the bot out or it stopped.', label: 'Open the bot in Grok', out: n.chat } : { say: 'The Eterna bot stopped.', label: 'Open Eterna updates', to: '/admin/agents?tab=tracker&eterna=1' }
+  if (n.wait > 0) return { say: `${n.wait === 1 ? 'An update is' : `${n.wait} updates are`} waiting for a Save.`, label: 'Open Eterna updates', to: '/admin/agents?eterna=1&tab=tracker' }
+  if (n.stopped) return n.chat ? { say: 'Eterna signed the bot out or it stopped.', label: 'Open the bot in Grok', out: n.chat } : { say: 'The Eterna bot stopped.', label: 'Open Eterna updates', to: '/admin/agents?eterna=1&tab=tracker' }
   return null
 }
 

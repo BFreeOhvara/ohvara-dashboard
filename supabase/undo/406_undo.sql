@@ -1,6 +1,9 @@
--- Undo 406_p1283_finish: the functions as they were on Dec 29, 2026. The two columns stay (nothing reads them); questions about leaders still open are closed.
+-- Undo 406_p1283_finish: the functions as they were on Dec 29, 2026, and everything it added taken out again. Questions about a leader still open are closed;
+-- a row a leader's yes made on the Agents page stays (somebody said it's them). Answers already given stay too.
 delete from public.door_asks where status = 'open' and options = '{}';
-update public.notification_types set fires = false where type = 'eterna_stop';
+update public.notifications set type = 'eterna_door', link = '/admin/agents?tab=tracker&eterna=1' where type = 'eterna_stop';
+update public.notification_emails set type = 'eterna_door', link = '/admin/agents?tab=tracker&eterna=1' where type = 'eterna_stop';
+delete from public.notification_types where type = 'eterna_stop';
 CREATE OR REPLACE FUNCTION public.door_ctx(p_team uuid, p_kind text, p_run text)
  RETURNS jsonb
  LANGUAGE sql
@@ -150,3 +153,5 @@ declare tid uuid := team_tracker_scope();
 begin return retention_json(tid, p_month) || jsonb_build_object('me', auth.uid()); end; $function$;
 
 drop function if exists public.door_idea_bot(text);
+alter table public.door_asks drop column if exists who;
+alter table public.door_teams drop column if exists chat;
