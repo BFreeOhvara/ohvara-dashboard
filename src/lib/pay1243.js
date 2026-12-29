@@ -84,6 +84,14 @@ export function asksOf(d) {
 }
 export const outsOf = d => (d?.items || []).filter(i => live(i) && isOut(i)).sort((a, b) => String(b.on).localeCompare(String(a.on)))
 export const unsureOf = d => (d?.items || []).filter(i => live(i) && own(i) && i.how === 'unsure' && ['carrier', 'big', 'rate', 'ap', 'nocar'].includes(i.no))
+// P1283: when most of what's still open is with carriers we can't estimate yet, the page says which ones once, at the top. null = no need.
+export function coverOf(d) {
+  const open = (d?.items || []).filter(i => live(i) && own(i) && !isOut(i) && i.how !== 'paid'), no = open.filter(i => i.how === 'unsure' && i.no === 'carrier'), ok = (d?.fit || []).filter(f => f.ok).map(f => f.carrier)
+  if (no.length < 2 || no.length * 2 <= open.length) return null
+  const n = {}; for (const i of no) if (i.carrier) n[i.carrier] = (n[i.carrier] || 0) + 1
+  return { n: no.length, of: open.length, have: ok, coming: Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)) }
+}
+export const listOf = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`)
 export const twiceOf = d => (d?.items || []).filter(i => i.state === 'twice')
 // "Mutual of Omaha · 100% on 10 real payments"
 export const fitWord = f => (f.n ? `${pctWord(f.close)} close on ${f.n} real ${f.n === 1 ? 'payment' : 'payments'}` : 'No real payments checked yet')

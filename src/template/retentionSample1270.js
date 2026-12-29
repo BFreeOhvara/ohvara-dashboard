@@ -1,8 +1,8 @@
-// P1270 — made-up retention numbers for the sample portal. ?retention=on (or stale, empty, one, big) turns them on; nothing is saved.
+// P1270 — made-up retention numbers for the sample portal. ?retention=on (or stale, empty, one, big, unread: on but policies never saved, unread-admin) turns them on; nothing is saved.
 import { stepMonth } from '../lib/retention1270.js'
 const day = n => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA')
 const now = () => day(0).slice(0, 7)
-export const retentionSample = () => { const v = new URLSearchParams(globalThis.location?.search || '').get('retention'); return ['on', 'stale', 'empty', 'one', 'big'].includes(v) ? v : '' }
+export const retentionSample = () => { const v = new URLSearchParams(globalThis.location?.search || '').get('retention'); return ['on', 'stale', 'empty', 'one', 'big', 'unread', 'unread-admin'].includes(v) ? v : '' }
 const K = (n, x = {}) => ({ n, n30: Math.max(0, n - 4), n3: Math.max(0, n - 12), all: n + 5, wait: 3, wait_ap: 2700, old: 0, old_ap: 0, ...x })
 const P = (id, name, d30, m3, rcb, k, saved = [0, 0], x = {}) => ({ id, name, agent: null, gone: false, d30, m3, rcb, k, saved: { n: saved[0], ap: saved[1] }, ...x })
 const NAMES = ['Alma Reyes', 'Bo Whitaker', 'Cy Okafor', 'Dina Marsh', 'Eli Santos', 'Fern Doyle', 'Gil Navarro', 'Hana Brooks', 'Ivo Lang', 'Jade Pruitt', 'Kai Mercer', 'Lola Finch']
@@ -20,6 +20,7 @@ function make(month, mine) {
   const m = month && month < now() ? month : now(), read = at => ({ policies: at, calls: at, list: true }), at = new Date(Date.now() - (kind === 'stale' ? 3.2 * 86400000 : 5 * 3600000)).toISOString()
   const d = { on: true, month: m, from: stepMonth(now(), -2), today: day(0), one: false, me: 's-own', goals, read: read(at), held: false, left: '2 policies left out: the agent isn’t on the Agents page', people: people(), items: m === now() ? items() : items().filter(x => x.state === 'risk' || x.ap > 800) }
   if (kind === 'empty') return { ...d, people: [], items: [], left: '', read: read(null) }
+  if (kind.startsWith('unread')) { const z = K(0, { all: 0, wait: 0, wait_ap: 0 }); return { ...d, items: [], left: '', held: true, read: { policies: null, calls: at, list: true }, people: d.people.map(p => ({ ...p, d30: null, m3: null, rcb: null, k: z, saved: { n: 0, ap: 0 } })), ...(kind === 'unread-admin' ? { next: { stopped: true, chat: null, wait: 2 } } : null), ...(mine ? { one: true, people: [] } : null) } }
   if (kind === 'one') return { ...d, left: '', people: [P('a3', 'Cara Lin', 100, null, 0, K(1, { n30: 1, n3: 0, all: 1, wait: 0, wait_ap: 0 }), [0, 0], { agent: 's-cara' })], items: [] }
   if (kind === 'big') d.people = [...d.people, ...Array.from({ length: 53 }, (_, i) => P(`b${i}`, `${NAMES[i % 12].split(' ')[0]} ${NAMES[(i * 5 + 3) % 12].split(' ')[1]}`, 80 + (i % 20), 68 + (i % 30), i % 16, K(4 + i), [i % 4, (i % 4) * 700]))]
   return mine ? { ...d, one: true, left: '', people: d.people.filter(p => p.id === 'a2'), items: d.items.filter(x => x.person === 'a2') } : d

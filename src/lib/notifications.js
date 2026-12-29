@@ -91,6 +91,10 @@ export function whereWords(r) {
 // Only app paths are followed.
 export const safeLink = link => (typeof link === 'string' && link.startsWith('/') && !link.startsWith('//') ? link : null)
 
+// P1283: the one address outside Ohvara an alert may open: a Grok bot's own chat ("Sign the Eterna bot in again").
+// supabase/functions/notify-email and notify-push check the same pattern.
+export const outLink = link => (typeof link === 'string' && /^https:\/\/grok\.com\/bot\/[0-9a-f-]{36}$/.test(link) ? link : null)
+
 // Older rows were written with the old portal's addresses; this sends them to today's pages.
 export function appLink(link, role) {
   const l = safeLink(link)
@@ -138,7 +142,7 @@ export function timeLabel(iso, now = new Date()) {
 export function toItem(n, role, now = new Date()) {
   return {
     id: n.id, type: n.type, kind: kindOf(n.type), title: n.title || n.message || 'Notification', what: (n.detail || '').replace(' on the Tracker.', '.'), // P1244: rows saved before the Tracker became Agents
-    time: timeLabel(n.created_at, now), group: dayOf(n.created_at, now).toLowerCase(), to: appLink(n.link, role),
+    time: timeLabel(n.created_at, now), group: dayOf(n.created_at, now).toLowerCase(), to: appLink(n.link, role) || outLink(n.link),
     unread: !n.read, needs: !!n.needs_action, at: n.created_at,
   }
 }

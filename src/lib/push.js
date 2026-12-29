@@ -6,9 +6,10 @@
 // bell and email (Ohvara Notifications Plan).
 import { App } from '@capacitor/app'
 import { supabase } from './supabase'
-import { isNativeApp, nativePlatform } from './native'
+import { isNativeApp, nativePlatform, openExternal } from './native'
 import { loadAppConfig } from './appConfig'
 import { pushAction, transferLink } from './liveTransfer'
+import { outLink } from './notifications'
 
 const TOKEN_KEY = 'ohvara-push-token'
 let listening = false
@@ -99,6 +100,7 @@ export async function startPush({ onOpen, ask = true }) {
       if (t) { toAlert(t); return }
       const link = a?.notification?.data?.link
       if (link && link.startsWith('/')) onOpen?.(link)
+      else if (outLink(link)) openExternal(link)
     })
     // The app is open when a check arrives: show it at once (realtime would too, a moment later).
     await PushNotifications.addListener('pushNotificationReceived', n => {

@@ -6,7 +6,7 @@ import { Select } from './Select'
 import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
 import { monthGrid, trimGrid } from './m/appModel'
-import { asksOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, fitWord, LEVELS, longDay, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, shiftMonth, slow, tile, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whyOf } from '../lib/pay1243.js'
+import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, fitWord, LEVELS, listOf, longDay, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, shiftMonth, slow, tile, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whyOf } from '../lib/pay1243.js'
 import { thisMonth, usePay, usePayLook } from './usePay1243'
 import './pay1243.css'
 
@@ -40,7 +40,7 @@ export default function PayPage({ phone = false, look = null }) {
   if (!d) return s.error ? <PageError onRetry={reload} sub={look && s.said ? s.error : null} /> : s.loading ? <LogoWait size="page" onRetry={reload} /> : <div className="tp-page fx-page"><Empty title="The Pay page isn’t on for you yet" sub="It opens one team at a time." /></div>
   const go = by => { setMonth(m => shiftMonth(m, by)); setDay(null) }
   const howBtn = <button type="button" className="tp-btn ov-ghost p43-how" onClick={() => setHow(true)} data-pay-how><SlidersHorizontal size={15} aria-hidden="true" />How this works</button>
-  const readOnly = !!look, tools = { d, api, act, busy, readOnly }, list = lost ? null : d, asks = asksOf(list), outs = outsOf(list), unsure = unsureOf(list), twice = twiceOf(list), other = month !== firstOf(d.today), far = farMonth(month, d.today)
+  const readOnly = !!look, list = lost ? null : d, cover = coverOf(list), tools = { d, api, act, busy, readOnly, cover }, asks = asksOf(list), outs = outsOf(list), unsure = unsureOf(list), twice = twiceOf(list), other = month !== firstOf(d.today), far = farMonth(month, d.today)
   return (
     <div className={`tp-page fx-page p43${phone ? ' is-phone' : ''}${phone || look ? ' is-narrow' : ''}`} data-pay={view} data-month={month} aria-busy={!cur || undefined}>
       <section className="fx-tile p43-top">
@@ -52,6 +52,7 @@ export default function PayPage({ phone = false, look = null }) {
           {!phone && howBtn}
         </div>
         {lost ? <div className="p43-lost" role="alert"><p><b>We couldn’t load {monthWord(month)}.</b> Check your connection and try again.</p><button type="button" className="tp-primary fx-accent" onClick={reload}>Try again</button></div> : <Total d={d} month={month} on={!!cur} />}
+        {cover && <Cover c={cover} />}
         <p className="p43-foot"><Lock size={14} aria-hidden="true" />{readOnly ? 'They can see that you opened this.' : 'Nobody on your team can see this page.'} Eterna and the carriers pay {readOnly ? 'them' : 'you'}, not Ohvara.</p>
         {phone && howBtn}
       </section>
@@ -63,7 +64,7 @@ export default function PayPage({ phone = false, look = null }) {
         </section>
         <aside className="p43-side">
           {asks.length > 0 && !readOnly && <Asks asks={asks} tools={tools} />}
-          {unsure.length > 0 && <Fold title={`We can’t estimate ${deals(unsure.length)} yet`} open={asks.length === 0} name="unsure">{unsure.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
+          {unsure.length > 0 && <Fold title={`We can’t estimate ${deals(unsure.length)} yet`} open={asks.length === 0 && !cover} name="unsure">{unsure.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {outs.length > 0 && <Fold title={`Dropped out (${outs.length})`} open name="out">{outs.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {twice.length > 0 && !readOnly && <Fold title={`Left out, counted twice (${twice.length})`} name="twice">{twice.map(i => <div key={i.key} className="p43-deal"><div className="p43-row"><p><b>{nameOf(i)}</b><small>{factsOf(i)}</small></p></div><button type="button" className="p43-change" disabled={busy} onClick={() => act(m => api.mark(i.key, { state: 'fine' }, m), 'Back on your list')}>Put it back</button></div>)}</Fold>}
         </aside>
@@ -72,6 +73,12 @@ export default function PayPage({ phone = false, look = null }) {
       <How open={how} onClose={closeHow} {...tools} phone={phone} />
     </div>
   )
+}
+
+// P1283: said once, instead of the same line on every deal.
+const some = l => listOf(l.length > 6 ? [...l.slice(0, 5), `${l.length - 5} more`] : l)
+function Cover({ c }) {
+  return <p className="p43-cover" data-pay-cover={c.n}><b>{c.have.length ? `We can estimate ${listOf(c.have)} so far.` : 'We can’t estimate any carrier yet.'}</b> {some(c.coming)} {c.coming.length === 1 ? 'is' : 'are'} coming. A carrier opens once 3 real payments from it match our math. Submitted, Drafts and Paid work for all of them.</p>
 }
 
 function Total({ d, month, on }) {
@@ -122,16 +129,16 @@ function PaidRow({ p, d, api, act, busy, readOnly }) {
 }
 
 // One deal: what it should pay, why, when. What it needs from them is right there; anything else is behind Change something.
-function Deal({ i, d, api, act, busy, readOnly, view = 'pay' }) {
-  const [more, setMore] = useState(false), [tool, setTool] = useState(null), no = noOf(i, d.fit), out = i.how === 'out', done = i.how === 'paid', share = i.kind === 'override', when = !out && !done && whenOf(i, d)
+function Deal({ i, d, api, act, busy, readOnly, cover, view = 'pay' }) {
+  const [more, setMore] = useState(false), [tool, setTool] = useState(null), quiet = !!cover && i.no === 'carrier' && i.how === 'unsure', no = noOf(i, d.fit), out = i.how === 'out', done = i.how === 'paid', share = i.kind === 'override', when = !out && !done && whenOf(i, d)
   const mark = (p, said) => act(m => api.mark(i.key, p, m), said).then(ok => { if (ok) { setTool(null); setMore(false) } }), flip = t => setTool(x => (x === t ? null : t))
-  const n = view === 'sold' || view === 'draft' ? <b className="tp-money p43-n">{i.ap ? whole(i.ap) : '—'}<em>AP</em></b> : i.how === 'paid' ? <Chip tone="green">Paid</Chip> : out ? <b className="tp-money p43-n is-gone">{i.est ? money(i.est.net) : ''}</b> : i.est ? <b className="tp-money p43-n">{money(i.amt ?? i.est.net)}<em>estimate</em></b> : null
+  const n = view === 'sold' || view === 'draft' ? <b className="tp-money p43-n">{i.ap ? whole(i.ap) : '—'}<em>AP</em></b> : i.how === 'paid' ? <Chip tone="green">Paid</Chip> : out ? <b className="tp-money p43-n is-gone">{i.est ? money(i.est.net) : ''}</b> : i.est ? <b className="tp-money p43-n">{money(i.amt ?? i.est.net)}<em>estimate</em></b> : quiet ? <b className="tp-money p43-n is-none" aria-label="No estimate yet">—</b> : null
   const can = !readOnly && !done, late = slow(i, d), askProduct = i.no === 'product', askDraft = !i.draft && !!i.est, owes = d.me.owe > 0 || i.owed > 0 || d.real?.balance < 0
   return (
     <div className={`p43-deal${out ? ' is-out' : ''}`} data-pay-deal={i.key} data-how={i.how}>
       <div className="p43-row"><p><b>{nameOf(i)}</b><small>{factsOf(i)}</small></p>{n}</div>
       {out ? <p className="p43-why"><strong>{outWord(i, d.today)}.</strong>{i.eterna && i.word ? ` Eterna says “${i.word}”.` : ''} {i.est ? 'Not counted any more.' : ''}</p>
-        : no ? <p className="p43-why"><strong>{no[0]}{no[0].endsWith('?') ? '' : '.'}</strong> {no[1]}</p> : done && !i.est ? <p className="p43-why">This one paid.</p> : <p className="p43-why">{whyOf(i)}.{i.owed ? ` ${money(i.owed)} goes to what you owe Eterna first.` : ''}{i.est?.checked === false ? ' We haven’t checked this product against a real payment.' : ''}{i.state === 'risk' ? ' They missed a payment.' : ''}</p>}
+        : quiet ? null : no ? <p className="p43-why"><strong>{no[0]}{no[0].endsWith('?') ? '' : '.'}</strong> {no[1]}</p> : done && !i.est ? <p className="p43-why">This one paid.</p> : <p className="p43-why">{whyOf(i)}.{i.owed ? ` ${money(i.owed)} goes to what you owe Eterna first.` : ''}{i.est?.checked === false ? ' We haven’t checked this product against a real payment.' : ''}{i.state === 'risk' ? ' They missed a payment.' : ''}</p>}
       {when && (!no || !i.draft) && <p className="p43-when">{when}{i.eterna && i.word && i.how !== 'paid' ? ` Eterna says “${i.word}”.` : ''}</p>}
       {/* a leader's own share of a teammate's deal: only whether it came in */}
       {can && !out && share && i.est && <div className="p43-acts"><button type="button" className={late ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={busy} aria-expanded={tool === 'paid'} onClick={() => flip('paid')}>It paid</button></div>}

@@ -36,7 +36,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
     <Drawer open={open} onClose={close} title="Eterna updates" sub={d ? (d.on ? (seen ? `Last one ${whenWord(seen[1])}` : 'On. Nothing has come in yet') : 'Off') : ''}>
       {err && !all ? <PageError part onRetry={load} /> : !d ? <LogoWait h={200} onRetry={load} /> : <div className="t23-p e37" data-eterna-admin={d.team}>
         {all.length > 1 && <Select label="Team" value={d.team} search={false} onChange={t => { setTeam(t); setKey(null); setMore(null) }} options={all.map(t => ({ value: t.team, label: t.name }))} />}
-        {d.stopped && <p className="e37-stop" role="alert">{d.stopped}</p>}
+        {d.stopped && <p className="e37-stop" role="alert">{d.stopped}{d.chat && <> <a href={d.chat} target="_blank" rel="noopener noreferrer">Open the bot in Grok</a></>}</p>}
         <div className="t23-rule"><span className="tp-grow"><b>Let Eterna update the Agents page</b><small>The bot only reads Eterna. The first {OKS} updates of each kind wait for you, then it saves by itself.</small></span>
           <Switch on={d.on} onChange={v => !busy && go(() => api.set(d.team, v), v ? 'On' : 'Off')} label="Let Eterna update the Agents page" /></div>
         {d.on && <div className="t23-rule" data-eterna-saving={d.saving ? 'on' : 'off'}><span className="tp-grow"><b>Policies that need saving</b><small>Agents see their pending, missed and lapsed policies, then their leader does. Clients come in as a first name and one letter. After you change this, copy the bot’s instructions again.</small></span>
@@ -103,7 +103,7 @@ export function EternaAsk({ asks, busy, onAnswer }) {
   if (!a) return null
   return (
     <div className="t44-card e37-ask" data-eterna-ask={a.id}>
-      <p><b>Eterna has “{a.name}”. Is that one of yours?</b><small>{asks.length > 1 ? `${asks.length} names to check. ` : ''}We’ll remember it.</small></p>
+      <p><b>Eterna has “{a.name}”. Is that one of yours?</b><small>{asks.length > 1 ? `${asks.length} names to check. ` : ''}We’ll remember it. If you say yes, their numbers and policies count after Eterna’s next read.</small></p>
       <div className="e37-acts">{a.options.map(o => <button key={o.id} type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, o)}>It’s {o.name}</button>)}
         <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, null)} data-eterna-nobody>Someone else</button></div>
     </div>

@@ -58,3 +58,5 @@ button.p43-day.is-soft { --c: var(--ov-hi); background: none; border-style: dash
 .p43-howto > section > .p43-plain { margin-top: 8px; } .p43-howto .fx-sel { margin-bottom: 4px; }
 /* somebody's page, inside the drawer */
 .tp-sheet .p43 { padding: 0; } .tp-sheet .p43-cols { grid-template-columns: minmax(0, 1fr); } .tp-sheet .p43.is-phone .p43-total { grid-template-columns: minmax(0, 1fr); }
+/* P1283: which carriers have numbers, said once */
+.p43-cover { margin: 0; padding: 12px 14px; border: 1px solid var(--ov-line); border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--ov-mid); } .p43-cover b { font-weight: 650; color: var(--ov-hi); } .p43-n.is-none { color: var(--ov-mid); }

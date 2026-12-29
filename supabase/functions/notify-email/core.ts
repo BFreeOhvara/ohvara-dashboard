@@ -26,7 +26,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 
 // Same card as the pay emails (_shared/fulfillmentPayouts.ts), one button.
 export function buildMail(d: Due, appUrl: string): Mail {
-  const url = `${appUrl}${d.link && d.link.startsWith('/') ? d.link : '/'}`
+  // P1283: the only outside address an alert opens is a Grok bot's own chat (src/lib/notifications.js outLink)
+  const bot = !!d.link && /^https:\/\/grok\.com\/bot\/[0-9a-f-]{36}$/.test(d.link)
+  const url = bot ? d.link! : `${appUrl}${d.link && d.link.startsWith('/') ? d.link : '/'}`
   const paras = d.body.split('\n').map(l => l.trim()).filter(Boolean)
   const body = paras.map((l, i) => `<p style="margin:${i ? '8px' : '0'} 0 0">${esc(l)}</p>`).join('')
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"></head>` +
@@ -35,7 +37,7 @@ export function buildMail(d: Due, appUrl: string): Mail {
     `<table role="presentation" width="100%" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #D8E6E3">` +
     `<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700">${esc(d.subject)}</td></tr>` +
     `<tr><td style="padding:0 28px 24px;font-size:15px;line-height:1.55">${body}` +
-    `<p style="margin:20px 0 0"><a href="${esc(url)}" style="color:#00806F;font-weight:700">Open the portal</a></p>` +
+    `<p style="margin:20px 0 0"><a href="${esc(url)}" style="color:#00806F;font-weight:700">${bot ? 'Open the bot in Grok' : 'Open the portal'}</a></p>` +
     `<p style="margin:16px 0 0;font-size:12px;color:#4F7F78">Turn these emails on or off in Settings → Notifications.</p>` +
     `</td></tr></table></td></tr></table></body></html>`
   const text = `${d.subject}\n\n${paras.join('\n')}\n\n${url}\n\nTurn these emails on or off in Settings → Notifications.`

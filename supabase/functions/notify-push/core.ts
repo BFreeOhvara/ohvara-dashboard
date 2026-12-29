@@ -51,11 +51,14 @@ export const URGENT_TYPES = new Set([
   'transfer_missed', 'billing_charge_failed', 'client_payment_failed', 'va_save_call', 'billing_payment_problem',
 ])
 
+// P1283: the only outside address an alert opens (src/lib/notifications.js outLink).
+const BOT_CHAT = /^https:\/\/grok\.com\/bot\/[0-9a-f-]{36}$/
+
 export function message(d: Due): Msg {
   return {
     title: d.title,
     body: (d.body || '').slice(0, 300),
-    link: d.link && d.link.startsWith('/') ? d.link : '/',
+    link: d.link && (d.link.startsWith('/') || BOT_CHAT.test(d.link)) ? d.link : '/',
     badge: Math.max(0, d.badge | 0),
     type: d.type,
     ...(URGENT_TYPES.has(d.type) ? { timeSensitive: true } : {}),

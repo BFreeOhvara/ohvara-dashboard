@@ -68,7 +68,7 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      ...(doorOn() ? { door: { stopped: false, asks: [{ id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
+      ...(doorOn() ? { door: { stopped: false, asks: [...(/[?&]eterna=lead/.test(globalThis.location?.search || '') ? [{ id: 'da0', name: 'Marcuss Webb', options: [{ id: 's-own', name: 'Marcus Webb' }] }] : []), { id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,

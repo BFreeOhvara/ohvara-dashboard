@@ -144,7 +144,7 @@ const news = await sql(`select profile_id, title, detail from notifications wher
 ok('f12 leaders hear at most once a week, agents never', news.length >= 1 && news.every(x => x.profile_id === U.nate) && new Set(news.map(x => x.title + x.detail)).size === news.length, news); console.log('    bell:', news.map(x => x.title))
 
 // g. it stops, or goes quiet
-const bells = async () => (await sql(`select count(*)::int c from notifications where type = 'eterna_door' and profile_id = $1 and (title like '%stopped%' or title like '%over a day%')`, [U.admin]))[0].c
+const bells = async () => (await sql(`select count(*)::int c from notifications where type in ('eterna_door', 'eterna_stop') and profile_id = $1 and (title like '%stopped%' or title like '%bot in again%' or title like '%over a day%')`, [U.admin]))[0].c
 await send({ type: 'stopped', why: 'signed_out' }); await send({ type: 'stopped', why: 'signed_out' })
 ok('g1 one alert', (await bells()) === 1 && (await state()).stopped.includes('signed the bot out')); day = '2027-01-03'
 await sql(`update door_teams set last = '{}'`); await A('2027-01-03', 12, 1, { run: 'c' })

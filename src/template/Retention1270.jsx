@@ -8,7 +8,7 @@ import { paths } from './paths'
 import { whenWord } from '../lib/door1237.js'
 import { shortDate } from '../lib/tracker1223.js'
 import { dollars, many, policies } from '../lib/saving1240.js'
-import { counted, goalWord, inMonth, isNow, KEYS, leftOut, monthWord, NAMES, NOTHING, pointWord, readAge, retentionView, stepMonth } from '../lib/retention1270.js'
+import { counted, goalWord, inMonth, isNow, KEYS, leftOut, monthWord, NAMES, nextStep, NOTHING, pointWord, readAge, retentionView, stepMonth } from '../lib/retention1270.js'
 import { useTeamSaving } from './useSaving1240'
 import { useRetention, useRetentionOn } from './useRetention1270'
 import { Line, TeamRow } from './Saving1240'
@@ -24,11 +24,16 @@ const FIRST = 20
 const ap = x => `${dollars(x.ap)} AP`
 const HEADS = ['Agent', 'About to fall off', 'Fell off', '30 days', '3 months', 'Charged back', 'Saved']
 
+const HELD = ' A newer update is waiting for a check.'
+function Next({ d }) {
+  const x = nextStep(d)
+  return x && <p className="r70-read r70-next" data-next>{x.say} {x.out ? <a href={x.out} target="_blank" rel="noopener noreferrer">{x.label}</a> : <Link to={x.to}>{x.label}</Link>}</p>
+}
 function Read({ d }) {
   const age = readAge(d)
-  if (!age.at) return <p className="r70-read" data-read="never">{NOTHING}. The numbers show here once it’s read.</p>
+  if (!age.at) return <p className="r70-read" data-read="never">{NOTHING}. The numbers show here once it’s read.{d.held && HELD}</p>
   return <p className={`r70-read${age.late ? ' is-late' : ''}`} data-read={age.late ? 'late' : 'ok'} role={age.late ? 'status' : undefined}>
-    {age.late ? <><b>Eterna was last read {age.days > 1 ? `${many(age.days, 'day')} ago` : 'over a day ago'}</b>, {whenWord(age.at)}. These numbers may be behind.</> : `Eterna was last read ${whenWord(age.at)}.`}{d.held && ' A newer update is waiting for a check.'}</p>
+    {age.late ? <><b>Eterna was last read {age.days > 1 ? `${many(age.days, 'day')} ago` : 'over a day ago'}</b>, {whenWord(age.at)}. These numbers may be behind.</> : `Eterna was last read ${whenWord(age.at)}.`}{d.held && HELD}</p>
 }
 const Tile = ({ k, label, big, small, low, money, unread }) => <div data-kpi={k} className={low ? 'is-low' : ''}><dt>{label}</dt><dd className="tm-mono">{unread ? '—' : big}</dd><small>{unread ? NOTHING : money ? <><span className="tp-money">{dollars(money.ap)}</span> AP</> : small}</small></div>
 // One percent in a row: the number, and the goal under it only when it's missed.
@@ -40,31 +45,32 @@ export default function Retention({ phone = false }) {
   const r = useRetention({ month }), d = r.data
   if (!d) return <section className="fx-tile t59-sec" data-tab="retention">{r.error ? <PageError part onRetry={r.reload} /> : r.loading ? <LogoWait h={320} onRetry={r.reload} /> : <Empty title="Retention is off for this team" sub="Nothing else changes." />}</section>
   const v = retentionView(d), now = isNow(d), rows = full ? v.rows : v.rows.slice(0, FIRST), sel = v.rows.find(p => p.id === who) || null
+  const bare = !counted(d) && !v.rows.length   // P1283: policies never read and nobody has a number: one line, never a list of zeros
   const turn = by => { const m = stepMonth(d.month, by); setMonth(m >= String(d.today).slice(0, 7) ? null : m) }
   return (
     <section className={`r70${phone ? ' is-phone' : ''}`} aria-label="Retention" data-tab="retention" data-month={d.month} aria-busy={r.turning}>
       <div className="fx-tile r70-top">
         <header className="r70-h"><div><h2>Retention</h2><p>Who’s keeping their policies, and who needs help.</p></div>
           <div className="r70-tools">
-            <div className="r70-month" role="group" aria-label="Month"><button type="button" onClick={() => turn(-1)} disabled={d.month <= d.from || r.turning} aria-label="Month before"><ChevronLeft size={18} aria-hidden="true" /></button><b aria-live="polite">{monthWord(d.month)}</b><button type="button" onClick={() => turn(1)} disabled={now || r.turning} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button></div>
+            {!bare && <div className="r70-month" role="group" aria-label="Month"><button type="button" onClick={() => turn(-1)} disabled={d.month <= d.from || r.turning} aria-label="Month before"><ChevronLeft size={18} aria-hidden="true" /></button><b aria-live="polite">{monthWord(d.month)}</b><button type="button" onClick={() => turn(1)} disabled={now || r.turning} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button></div>}
             <button type="button" className="tp-btn ov-ghost r70-goals" onClick={() => setGoals(true)} data-goals-open><Target size={15} aria-hidden="true" />Goals</button></div></header>
-        <dl className="t23-kpis r70-kpis">
+        {!bare && <dl className="t23-kpis r70-kpis">
           <Tile k="risk" label="About to fall off" big={v.risk.n} money={v.risk} low={v.risk.n > 0} unread={!counted(d)} />
           <Tile k="off" label={`Fell off ${inMonth(d)}`} big={v.off.n} money={v.off} unread={!counted(d)} />
           <Tile k="saved" label={`Saved ${inMonth(d)}`} big={v.saved.n} money={v.saved} unread={!counted(d)} />
           <Tile k="m3" label="Still active at 3 months" big={v.m3.kind === 'few' ? 'Too few' : v.m3.text} low={v.m3.ok === false} small={v.m3.kind === 'none' ? v.m3.why : v.m3.kind === 'few' ? `${policies(v.m3.n)} so far` : `${goalWord('m3', d.goals.m3)}${v.m3.n ? `, from ${policies(v.m3.n)}` : ''}`} />
-        </dl>
-        <Read d={d} />
+        </dl>}
+        <Read d={d} /><Next d={d} />
       </div>
 
-      <div className="fx-tile r70-card">
+      {!bare && <div className="fx-tile r70-card">
         <header className="r70-ch"><h3>By agent</h3><p>Who needs help first. Tap someone to see their policies.</p></header>
         {!v.rows.length ? <Empty title={readAge(d).at ? 'No policies yet' : NOTHING} sub={readAge(d).at ? 'Agents show here once Eterna has a policy for them.' : 'Agents show here after the first update.'} /> : <>
           {!phone && <div className="r70-r is-h" aria-hidden="true">{HEADS.map(h => <span key={h}>{h}</span>)}<i /></div>}
           <ul className="t30-rows r70-rows">{rows.map(p => <Row key={p.id} p={p} d={d} phone={phone} onOpen={() => setWho(p.id)} />)}</ul>
           {rows.length < v.rows.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {v.rows.length} agents</button>}</>}
-        {v.none.length > 0 && <div className="r70-none"><button type="button" className="t23-fold" aria-expanded={none} onClick={() => setNone(o => !o)} data-none={v.none.length}>{NOTHING} ({v.none.length})<ChevronDown size={14} aria-hidden="true" /></button>{none && <p>{v.none.map(p => p.name).join(', ')}</p>}</div>}
-      </div>
+        {counted(d) && v.none.length > 0 && <div className="r70-none"><button type="button" className="t23-fold" aria-expanded={none} onClick={() => setNone(o => !o)} data-none={v.none.length}>{NOTHING} ({v.none.length})<ChevronDown size={14} aria-hidden="true" /></button>{none && <p>{v.none.map(p => p.name).join(', ')}</p>}</div>}
+      </div>}
 
       <Carriers list={v.carriers} d={d} phone={phone} />
 

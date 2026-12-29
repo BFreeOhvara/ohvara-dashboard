@@ -49,9 +49,9 @@ test('who it is: license number, phone, email, then name; two maybes are asked; 
   assert.deepEqual(whoIs(row('Jon Smith', { npn: '20019999' }), P).ask, ['1'], 'the same name with another license number')
   assert.deepEqual(whoIs(row('Mia Cole'), P, [{ key: 'mia cole', npn: '20018888', person_id: null }]).ask, ['3'], 'a namesake who isn’t ours')
 })
-test('two rows for one person are asked, never guessed; nobody new is added', () => {
-  const p = planDrop({ type: 'contracting', day: D, got: 3, total: null, rows: [row('Mia Cole', { cars: [] }), row('Mia Cole', { cars: [] }), row('New Person', { cars: [] })] }, { people: P })
-  assert.deepEqual([p.items.length, p.asks.length, p.others.length], [0, 2, 1])
+test('two license numbers under one name are asked, never guessed; nobody new is added', () => {
+  const p = planDrop({ type: 'contracting', day: D, got: 3, total: null, rows: [row('Mia Cole', { npn: '20010008', cars: [] }), row('Mia Cole', { npn: '20010009', cars: [] }), row('New Person', { cars: [] })] }, { people: P })
+  assert.deepEqual([p.items.length, p.asks.length, p.others.length, p.twice], [0, 2, 1, 0])
 })
 test('an odd run says why; a small normal one doesn’t', () => {
   const base = { type: 'contracting', day: D, got: 1, total: null, rows: [row('Mia Cole', { cars: [] })] }

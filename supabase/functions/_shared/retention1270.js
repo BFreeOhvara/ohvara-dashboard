@@ -392,6 +392,25 @@ function percent(k, v, n, goal) {
 	};
 }
 const per = (d, p, k) => percent(k, p[k], counted(d) ? p.k?.[COUNT[k]] ?? 0 : null, d.goals?.[k]);
+function nextStep(d) {
+	const n = d?.next;
+	if (!n) return null;
+	if (n.wait > 0) return {
+		say: `${n.wait === 1 ? "An update is" : `${n.wait} updates are`} waiting for a Save.`,
+		label: "Open Eterna updates",
+		to: "/admin/agents?tab=tracker&eterna=1"
+	};
+	if (n.stopped) return n.chat ? {
+		say: "Eterna signed the bot out or it stopped.",
+		label: "Open the bot in Grok",
+		out: n.chat
+	} : {
+		say: "The Eterna bot stopped.",
+		label: "Open Eterna updates",
+		to: "/admin/agents?tab=tracker&eterna=1"
+	};
+	return null;
+}
 function retentionView(d) {
 	if (!d) return null;
 	const items = d.items || [], of = (id, state) => items.filter((x) => x.person === id && x.state === state);
@@ -503,7 +522,7 @@ const stepMonth = (m, by) => {
 	return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`;
 };
 function readAge(d, now = Date.now()) {
-	const at = [d.read?.list && d.read?.policies, d.read?.calls].filter(Boolean).map(Date.parse), oldest = at.length ? Math.min(...at) : null;
+	const t = d.read?.list ? d.read.policies : d.read?.calls, oldest = t ? Date.parse(t) : null;
 	const hours = oldest == null ? null : (now - oldest) / 36e5;
 	return {
 		at: oldest == null ? null : new Date(oldest).toISOString(),
@@ -561,4 +580,4 @@ function retentionFacts(d, { most = 15, now = Date.now(), when = (iso) => shortD
 }
 
 //#endregion
-export { FEW, KEYS, NAMES, NOTHING, RETENTION_RULE, byCarrier, counted, goalWord, inMonth, isNow, leftOut, meets, monthWord, percent, pointWord, readAge, retentionFacts, retentionView, stepMonth, teamPercent };
+export { FEW, KEYS, NAMES, NOTHING, RETENTION_RULE, byCarrier, counted, goalWord, inMonth, isNow, leftOut, meets, monthWord, nextStep, percent, pointWord, readAge, retentionFacts, retentionView, stepMonth, teamPercent };

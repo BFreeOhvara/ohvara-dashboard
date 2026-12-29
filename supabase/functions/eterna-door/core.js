@@ -52,7 +52,9 @@ export async function handle(deps, { auth, raw, ip }) {
   if (type === 'stopped') return say(200, await deps.rpc('door_stop', { p_team: t.team, p_why: String(body.why || '').slice(0, 20) }))
   if (type === 'ideas') {
     const r = readIdeas(body)
-    return r.error ? say(r.status, { error: r.error }) : say(200, await deps.rpc('door_ideas', { p_team: t.team, p: r.ideas }))
+    if (r.error) return say(r.status, { error: r.error })
+    const out = await deps.rpc('door_ideas', { p_team: t.team, p: r.ideas })
+    return out.error ? say(429, { error: out.error }) : say(200, out) // P1283: too many in a day says so, it isn't a 500
   }
   if (type === 'documents') return documents(deps, t.team, readDocs(body, leaks))
   const drop = readDrop(body, t.day)
@@ -64,6 +66,8 @@ export async function handle(deps, { auth, raw, ip }) {
   if (ctx.again) return say(200, { ok: true, result: `already had this ${KINDS[drop.type].toLowerCase()} run, nothing changed` })
   const plan = pol ? planPolicies(drop, { ...ctx, known: pol.known }) : planDrop(drop, ctx)
   // P1240: a policy whose agent isn't on the Agents page (a leader's own can be one) is said, never quietly dropped
-  const notes = plan.strangers ? [...drop.notes, `${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the agent isn’t on the Agents page`] : drop.notes
+  const notes = [...drop.notes]
+  if (plan.strangers) notes.push(`${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the agent isn’t on the Agents page`)
+  if (plan.twice) notes.push(`${plan.twice} ${plan.twice === 1 ? 'row was' : 'rows were'} for somebody already in it, so ${plan.twice === 1 ? 'it was' : 'they were'} put together`) // P1283
   return say(200, await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...plan, got: drop.got, notes } }))
 }

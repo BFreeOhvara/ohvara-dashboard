@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import { Drawer } from '../../template/kit'
 import { useBell } from '../../hooks/useBell'
+import { openExternal } from '../../lib/native'
+import { outLink } from '../../lib/notifications'
 import './bell1023.css'
 
 // P1023 — the desktop bell for agent, VA and admin: only notifications (to-dos stay on Home), Today / Yesterday /
@@ -25,7 +27,7 @@ export function DeskBell({ role, open, onClose, emptyLine, extra = null, asks = 
   const navigate = useNavigate()
   const pick = it => {
     if (it.unread) markRead([it.id])
-    if (it.to) { onClose(); navigate(it.to) }
+    if (it.to) { onClose(); if (outLink(it.to)) openExternal(it.to); else navigate(it.to) }
   }
   const footer = <button type="button" className="tp-btn ov-ghost" onClick={() => markRead(null)} disabled={!unread}><CheckCheck size={16} aria-hidden="true" />Mark all read</button>
   return (

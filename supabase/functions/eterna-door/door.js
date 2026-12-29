@@ -557,12 +557,15 @@ function planPolicies(drop, ctx) {
 			name: r.agent,
 			npn: r.npn
 		}, people, ctx.answers);
-		if (m.ask) {
+		const close = m.id || m.by === "told" || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx);
+		if (m.ask || close.length) {
+			if (close.length && !m.ask) strangers++;
 			if (!asks.some((a) => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({
 				key: nameKey(r.agent),
 				name: r.agent,
 				npn: r.npn,
-				options: m.ask.slice(0, 6),
+				options: (m.ask || []).slice(0, 6),
+				who: close,
 				row: null
 			});
 			continue;
@@ -1005,7 +1008,10 @@ function whoIs(row, people, answers = []) {
 	if (told) return told.person_id && people.some((p) => p.id === told.person_id) ? {
 		id: told.person_id,
 		by: "told"
-	} : { id: null };
+	} : {
+		id: null,
+		by: "told"
+	};
 	const m = matchRow({
 		name: row.name,
 		npn: row.npn
@@ -1016,6 +1022,71 @@ function whoIs(row, people, answers = []) {
 		by: "name"
 	} : m;
 }
+const stepNo = (o) => !o?.status ? -2 : o.status === "Invalid" ? -1 : ONBOARD_WORDS.indexOf(o.status);
+const CAR_ORDER = [
+	"N/A",
+	"Discarded",
+	"Not Started",
+	"Sent to Producer",
+	"Sent to Carrier",
+	"Partial",
+	"Rejected",
+	"Completed"
+];
+const later = (a, b) => String(a || "").localeCompare(String(b || ""));
+const newest = (r) => (r.cars || []).reduce((t, c) => later(c.at, t) > 0 ? c.at : t, "");
+const top = (l, cmp) => l.reduce((a, b) => cmp(b, a) > 0 ? b : a);
+function together(type, list) {
+	if (list.length === 1) return list[0];
+	const win = type === "onboarding" ? top(list, (a, b) => stepNo(a.onb) - stepNo(b.onb) || later(a.onb?.at, b.onb?.at)) : type === "calls" ? top(list, (a, b) => (a.calls?.calls ?? -1) - (b.calls?.calls ?? -1) || (a.calls?.subs ?? -1) - (b.calls?.subs ?? -1)) : top(list, (a, b) => later(newest(a), newest(b)));
+	const out = { ...win }, order = [win, ...list.filter((r) => r !== win)], fill = (k) => {
+		for (const r of order) if (out[k] == null && r[k] != null) out[k] = r[k];
+	};
+	for (const k of [
+		"npn",
+		"email",
+		"phone"
+	]) fill(k);
+	if (type === "contracting") {
+		fill("states");
+		fill("program");
+		const by = /* @__PURE__ */ new Map();
+		for (const c of order.flatMap((r) => r.cars || [])) {
+			const o = by.get(c.name);
+			if (!o || (later(c.at, o.at) || CAR_ORDER.indexOf(c.status) - CAR_ORDER.indexOf(o.status)) > 0) by.set(c.name, c);
+		}
+		out.cars = [...by.values()];
+	}
+	out.also = [...new Set(order.flatMap((r) => [r.name, ...r.also || []]))].filter((n) => n !== win.name);
+	return out;
+}
+function tidyRows(type, rows) {
+	const groups = [], has = (g, r) => g.some((x) => nameKey(x.name) === nameKey(r.name)), clash = (g, r) => r.email && g.some((x) => x.email) && !g.some((x) => x.email === r.email);
+	for (const r of rows.filter((r) => r.npn)) {
+		const g = groups.find((x) => x[0].npn === r.npn);
+		if (g) g.push(r);
+		else groups.push([r]);
+	}
+	for (const r of rows.filter((r) => !r.npn)) {
+		const near = groups.filter((g) => has(g, r));
+		if (near.length === 1 && !clash(near[0], r)) near[0].push(r);
+		else groups.push([r]);
+	}
+	return groups.sort((a, b) => rows.indexOf(a[0]) - rows.indexOf(b[0])).map((g) => together(type, g));
+}
+function shortFor(a, b) {
+	const x = nameKey(a).split(" "), y = nameKey(b).split(" ");
+	if (x.length < 2 || y.length < 2 || x[x.length - 1] !== y[y.length - 1]) return false;
+	const [s, l] = x[0].length <= y[0].length ? [x[0], y[0]] : [y[0], x[0]];
+	return s.length >= 2 && l.startsWith(s);
+}
+const closeTo = (name, ctx) => (ctx.team || []).filter((p) => shortFor(p.name, name)).map((p) => p.id).slice(0, 4);
+const strong = (m) => [
+	"npn",
+	"phone",
+	"email",
+	"told"
+].includes(m.by);
 const isLead = (c) => c?.src === "leader";
 function changesOf(type, row, p, day) {
 	const words = [];
@@ -1071,23 +1142,48 @@ function changesOf(type, row, p, day) {
 }
 function planDrop(drop, ctx) {
 	const people = ctx.people || [], lead = new Set((ctx.leaders || []).map(nameKey));
-	const who = drop.rows.map((r) => whoIs(r, people, ctx.answers));
+	const find = (r) => {
+		const l = [r.name, ...r.also || []].map((name) => whoIs({
+			...r,
+			name
+		}, people, ctx.answers));
+		return l.find((m) => m.id) || l.find((m) => m.by === "told") || l.find((m) => m.ask) || l[0];
+	};
+	let rows = tidyRows(drop.type, drop.rows), who = rows.map(find);
+	const sure = {};
+	who.forEach((m, i) => {
+		if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i);
+	});
+	for (const l of Object.values(sure).filter((x) => x.length > 1)) {
+		if (new Set(l.map((i) => rows[i].npn).filter(Boolean)).size > 1) {
+			for (const i of l) who[i] = { ask: [who[i].id] };
+			continue;
+		}
+		rows[l[0]] = together(drop.type, l.map((i) => rows[i]));
+		for (const i of l.slice(1)) rows[i] = who[i] = null;
+	}
+	rows = rows.filter(Boolean);
+	who = who.filter(Boolean);
+	const twice = drop.rows.length - rows.length;
 	const hits = {};
 	who.forEach((m) => {
 		if (m.id) hits[m.id] = (hits[m.id] || 0) + 1;
 	});
 	const items = [], asks = [], others = [], found = [];
 	let same = 0, moved = 0, seen = 0;
-	drop.rows.forEach((row, i) => {
+	rows.forEach((row, i) => {
 		const m = who[i];
 		const keep = { ...row };
 		delete keep.phone;
-		if (m.ask || m.id && hits[m.id] > 1 && m.by === "name") {
+		delete keep.also;
+		const close = m.id || m.by === "told" || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx);
+		if (m.ask || close.length || m.id && hits[m.id] > 1 && m.by === "name") {
 			asks.push({
 				key: nameKey(row.name),
 				name: row.name,
 				npn: row.npn,
-				options: (m.ask || [m.id]).slice(0, 6),
+				options: (m.ask || [m.id]).filter(Boolean).slice(0, 6),
+				who: close,
 				row: keep
 			});
 			return;
@@ -1126,7 +1222,8 @@ function planDrop(drop, ctx) {
 		others,
 		found: [...new Set(found)],
 		same,
-		odd
+		odd,
+		twice
 	};
 }
 function readIdeas(b) {
@@ -1162,4 +1259,4 @@ function whenWord(at, now = /* @__PURE__ */ new Date()) {
 const isStale = (at, now = Date.now()) => now - Date.parse(at) > 26 * 36e5;
 
 //#endregion
-export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, changesOf, compareAsk, dayOf, isStale, leaks, nameKey, nameOf, no, npnOf, planDrop, planPolicies, readDocs, readDrop, readIdeas, readParts, whenWord, whoIs };
+export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, changesOf, closeTo, compareAsk, dayOf, isStale, leaks, nameKey, nameOf, no, npnOf, planDrop, planPolicies, readDocs, readDrop, readIdeas, readParts, shortFor, stepNo, tidyRows, whenWord, whoIs };

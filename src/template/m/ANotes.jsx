@@ -4,7 +4,8 @@ import { ActivityView } from '../Activity1231'
 import { useApp, SubPage, Toggle, rise } from './AppKit'
 import { NOTE_KIND, groupByDay } from './appModel'
 import { useBell, useNotifPrefs } from '../../hooks/useBell'
-import { whereWords } from '../../lib/notifications'
+import { openExternal } from '../../lib/native'
+import { outLink, whereWords } from '../../lib/notifications'
 import { CheckInTime } from '../TrackerAsks1233'
 import { useBellAsks } from '../useBellAsks1233'
 import { useTrackerAsks } from '../useTrackerAsks1233'
@@ -37,7 +38,7 @@ export function PhoneBell({ role, emptyLine, children = null, asks = null }) {
   const { items: own, unread, markRead } = useBell(role, !!asks)
   const items = asks?.rows.length ? [...own, ...asks.rows].sort((a, b) => new Date(b.at) - new Date(a.at)) : own
   const groups = groupByDay(items)
-  const tap = it => { if (it.unread) markRead([it.id]); if (it.to) app.open(it.to) }
+  const tap = it => { if (it.unread) markRead([it.id]); if (outLink(it.to)) openExternal(it.to); else if (it.to) app.open(it.to) }
   const markAll = <button type="button" className="ma-textbtn ma-press" onClick={() => markRead(null)} disabled={!unread}><CheckCheck size={18} aria-hidden="true" />Mark all read</button>
   return (
     <SubPage className="is-notif" arrowRight big title="Notifications" line={[asks?.count && `${asks.count} ${asks.count === 1 ? 'needs' : 'need'} an answer`, unread && `${unread} new`].filter(Boolean).join(' · ') || 'You’re all caught up'} close="Close notifications" left={markAll}>

@@ -28,6 +28,14 @@ export function percent(k, v, n, goal) {
 }
 const per = (d, p, k) => percent(k, p[k], counted(d) ? p.k?.[COUNT[k]] ?? 0 : null, d.goals?.[k])
 
+// P1283: for an admin only (the server sends `next` to nobody else): what this page is waiting for. null = nothing to do.
+export function nextStep(d) {
+  const n = d?.next; if (!n) return null
+  if (n.wait > 0) return { say: `${n.wait === 1 ? 'An update is' : `${n.wait} updates are`} waiting for a Save.`, label: 'Open Eterna updates', to: '/admin/agents?tab=tracker&eterna=1' }
+  if (n.stopped) return n.chat ? { say: 'Eterna signed the bot out or it stopped.', label: 'Open the bot in Grok', out: n.chat } : { say: 'The Eterna bot stopped.', label: 'Open Eterna updates', to: '/admin/agents?tab=tracker&eterna=1' }
+  return null
+}
+
 // Everything the screen shows. Rows: who needs help first. none: people Eterna says nothing about.
 export function retentionView(d) {
   if (!d) return null
@@ -73,9 +81,9 @@ export const monthWord = m => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0,
 export const isNow = d => d.month === String(d.today).slice(0, 7)
 export const inMonth = d => (isNow(d) ? 'this month' : `in ${monthWord(d.month)}`)
 export const stepMonth = (m, by) => { const i = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}` }
-// How old what we show is. Eterna is read every morning, so past 26 hours it's late.
+// How old what we show is: the policies, where they're read (P1283: fresh calls never make old policies look new). Eterna is read every morning, so past 26 hours it's late.
 export function readAge(d, now = Date.now()) {
-  const at = [d.read?.list && d.read?.policies, d.read?.calls].filter(Boolean).map(Date.parse), oldest = at.length ? Math.min(...at) : null
+  const t = d.read?.list ? d.read.policies : d.read?.calls, oldest = t ? Date.parse(t) : null
   const hours = oldest == null ? null : (now - oldest) / 3600000
   return { at: oldest == null ? null : new Date(oldest).toISOString(), late: hours != null && hours > 26, days: hours == null ? null : Math.floor(hours / 24) }
 }

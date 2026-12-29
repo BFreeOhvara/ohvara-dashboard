@@ -1,5 +1,5 @@
 // P1243 — a made-up month for the sample portal. ?pay=on turns it on, ?pay=new is somebody who hasn't set it up, ?pay=lead a Team Leader
-// with overrides, ?pay=real one with Eterna's real numbers. Every name, amount and rate is made up: this page and this repo are public. Nothing is saved.
+// with overrides, ?pay=few most deals with carriers we have no numbers for (P1283), ?pay=real one with Eterna's real numbers. Every name, amount and rate is made up: this page and this repo are public. Nothing is saved.
 const Q = () => new URLSearchParams(globalThis.location?.search || '').get('pay')
 let kept = null
 export const payOn = () => { const q = Q(); if (q) kept = q; return kept || 'off' }
@@ -20,9 +20,10 @@ const seed = () => [
   { key: 'd9', first: 'Kay', last1: 'D', carrier: 'Mutual of Omaha', product: 'Living Plan Graded', ap: 810, sold: day(-22), draft: day(-19) },
   { key: 'd10', first: 'Sam', last1: 'O', carrier: 'Foresters', product: 'Plain Whole Life', ap: 640, sold: TODAY() },
 ]
+const few = () => seed().map((x, i) => (i % 5 === 3 ? x : { ...x, carrier: ['Ethos', 'Fidelity Life', 'Americo'][i % 3], product: undefined, paidOn: undefined, paid: undefined }))
 const team = [{ id: 't1', name: 'Ben Cole', deals: [{ key: 'o1', who: 'Ben C.', carrier: 'Ethos', ap: 1500, sold: day(-3), draft: day(1) }] }, { id: 't2', name: 'Cara Lin', deals: [{ key: 'o2', who: 'Cara L.', carrier: 'Mutual of Omaha', ap: 980, sold: day(-6), draft: day(-1) }] }, { id: 't3', name: 'Dev Shah', deals: [] }]
 let S = null
-const start = () => { const m = payOn(), set = m !== 'new', lead = m === 'lead'; return { mode: m, deals: seed(), looks: [], me: { set, levels: set ? [{ from: '2000-01-01', level: 80, program: lead ? 'SparkX' : 'Limitless' }] : [], how: 'advance', owe: 0, over: lead ? { t1: 1, t2: 2 } : {} }, yes: m === 'real' } }
+const start = () => { const m = payOn(), set = m !== 'new', lead = m === 'lead'; return { mode: m, deals: m === 'few' ? few() : seed(), looks: [], me: { set, levels: set ? [{ from: '2000-01-01', level: 80, program: lead ? 'SparkX' : 'Limitless' }] : [], how: 'advance', owe: 0, over: lead ? { t1: 1, t2: 2 } : {} }, yes: m === 'real' } }
 const state = () => { if (!S || S.mode !== payOn()) S = start(); return S }
 const guess = (pct, ap, how, ofAp) => { const adv = how === 'monthly' ? 100 / 12 : 75, gross = r2(ofAp ? ap * pct / 100 : ap * pct / 100 * adv / 100), hold = r2(gross * 0.1); return { pct, adv: r2(adv), hold_pct: 10, gross, hold, net: r2(gross - hold), ...(ofAp ? { of: 'ap' } : { how, level: 0, checked: true }) } }
 function month(m) {

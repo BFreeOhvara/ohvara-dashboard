@@ -9,9 +9,9 @@ import { useAuth } from '../../hooks/useAuth'
 import { useStretchPill } from '../../hooks/useStretchPill'
 import { useNotificationFeed, useMoneyBanner, useMarkRead } from '../../hooks/useNotifications'
 import { usePushSettings } from '../../hooks/useAccount'
-import { isNativeApp } from '../../lib/native'
+import { isNativeApp, openExternal } from '../../lib/native'
 import { GetAppModal } from '../layout/GetAppModal'
-import { lookOf, groupByDay, shownFor, needsYou, timeLabel, safeLink } from '../../lib/notifications'
+import { lookOf, groupByDay, shownFor, needsYou, outLink, timeLabel, safeLink } from '../../lib/notifications'
 
 // Prompt 767 — the notifications bell and panel, the same for every role
 // (contents differ). Mockups: media/notifications/panel.dc.html, on-page and
@@ -87,8 +87,9 @@ export function NotificationBell({ profileId, full = false }) {
 
   const go = link => {
     setOpen(false)
-    const to = safeLink(link)
+    const to = safeLink(link), out = outLink(link)
     if (to) navigate(to)
+    else if (out) openExternal(out)
   }
 
   return (

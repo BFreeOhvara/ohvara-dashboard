@@ -1,7 +1,7 @@
 // P1240 — the Eterna door's fourth kind: policies. The one place a client's name may come in, and only as a first name and one
 // letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
 // be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
-import { dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
+import { closeTo, dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
 
 export const MAX_POLICIES = 1500
 export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
@@ -104,7 +104,8 @@ export function planPolicies(drop, ctx) {
   const lead = new Set((ctx.leaders || []).map(nameKey))
   for (const r of drop.rows) {
     const m = whoIs({ name: r.agent, npn: r.npn }, people, ctx.answers)
-    if (m.ask) { if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: m.ask.slice(0, 6), row: null }); continue }
+    const close = m.id || m.by === 'told' || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx) // P1283: short for a leader's name
+    if (m.ask || close.length) { if (close.length && !m.ask) strangers++; if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: (m.ask || []).slice(0, 6), who: close, row: null }); continue }
     if (!m.id) { strangers++; if (!lead.has(nameKey(r.agent)) && !others.some(o => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, status: null }); continue }
     found.push(m.id)
     let old = r.num ? byKey.get(policyKey(r.num)) : null

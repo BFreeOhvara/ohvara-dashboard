@@ -40,3 +40,4 @@ button.r70-r { cursor: pointer; } button.r70-r:hover { background: color-mix(in 
 .r70.is-phone .t23-fold { min-height: 44px; } .r70.is-phone .r70-r > svg { grid-column: 3; grid-row: 1; } .r70.is-phone .r70-t :is(th, td) { padding-inline: 6px; } .r70.is-phone .r70-t td small { display: block; margin: 0; }
 @media (max-width: 767.98px) { .t23-kpis.r70-six { grid-template-columns: repeat(2, minmax(0, 1fr)); } .r70-three dd { font-size: 17px; } .t23-kpis.r70-three > div { padding: 10px; } }
 @media (min-width: 768px) and (max-width: 1099.98px) { .r70-r { grid-template-columns: minmax(150px, 1.5fr) repeat(6, minmax(62px, 1fr)) 18px; gap: 8px; } }
+:is(.r70-next, .e37-stop) a { font-weight: 650; color: var(--ov-hi); text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 4px 0; } .r70-next { font-size: 14px; }
