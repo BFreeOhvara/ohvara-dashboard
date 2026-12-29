@@ -9,6 +9,7 @@ import { startDiscordBot } from './discordBot.js'
 import { health, sweep, retireOldBoard } from './deals.js'
 import { loadAliases } from './carriers.js'
 import { nameHealth } from './names.js'
+import { heardHealth } from './hearing.js'
 
 const PORT = Number(process.env.PORT || 8080)
 const QR_KEY = (process.env.QR_KEY || '').trim()
@@ -21,7 +22,7 @@ createServer(async (req, res) => {
   if (url.pathname === '/health') {
     const ok = health.whatsapp === 'open' && Date.now() - Date.parse(health.last_sweep_at || 0) < 10 * 60 * 1000
     res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    return res.end(JSON.stringify({ ok, started, group: wa.groupName, ...health, name_chats: nameHealth }))
+    return res.end(JSON.stringify({ ok, started, group: wa.groupName, ...health, hearing: heardHealth(), name_chats: nameHealth }))
   }
   if (url.pathname === '/qr') {
     if (!QR_KEY || url.searchParams.get('key') !== QR_KEY) { res.writeHead(404); return res.end() }

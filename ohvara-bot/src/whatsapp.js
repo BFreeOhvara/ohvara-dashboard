@@ -12,6 +12,7 @@ import { handle, health, alert, unreadEdit } from './deals.js'
 import { makeEditKeys } from './edits.js'
 import { rpc } from './services.js'
 import { nameFromDM } from './names.js'
+import { hear, loadHeard, countingLog, groupFacts } from './hearing.js'
 
 const AUTH_DIR = process.env.WA_AUTH_DIR || './wa-auth'
 const GROUP_JID = (process.env.WA_GROUP_JID || '').trim()
@@ -46,15 +47,16 @@ async function pickGroup(sock) {
     wa.group = g?.id || null; wa.groupName = g?.subject || null
     if (health.whatsapp === 'open' || health.whatsapp === 'open_no_group') health.whatsapp = g ? 'open' : 'open_no_group'
     console.log(g ? `WhatsApp: reading "${g.subject}"` : `WhatsApp: not in a group named "${GROUP_NAME}" yet (groups: ${list.length})`)
+    if (g) await groupFacts(sock, g.id)
   } catch (e) { console.error('group list', e.message) }
 }
 
 export async function startWhatsApp() {
-  if (!cursor) await loadCursor()
+  if (!cursor) { await loadCursor(); await loadHeard() }
   const { state, saveCreds } = await loadAuth(AUTH_DIR)
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }))
   const sock = makeWASocket({
-    version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.ubuntu('Chrome'),
+    version, auth: state, logger: pino({ level: 'warn' }, countingLog), browser: Browsers.ubuntu('Chrome'),
     markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: h => h?.syncType === ON_DEMAND,   // P1227: only history the bot itself asked for (history.js)
     getMessage: async () => undefined,
   })
@@ -95,6 +97,7 @@ export async function startWhatsApp() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const msg of messages || []) {
       learnLid(msg.key)
+      hear(msg, !!wa.group && msg.key?.remoteJid === wa.group)
       if (isDirectChat(msg.key?.remoteJid)) { await direct(sock, msg, type); continue }
       if (!wa.group || msg.key?.remoteJid !== wa.group) continue
       let item = readMessage(msg)
