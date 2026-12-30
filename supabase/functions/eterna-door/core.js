@@ -1,6 +1,6 @@
 // P1237 — the Eterna door's one job: check the key, read the drop, save or hold it. No database client and no Deno in here, so the
 // tests run the very same code. What may come in is in door.js (packed from src/lib/door1237.js).
-import { KINDS, MAX_BYTES, answerAsk, compareAsk, dayOf, leaks, planDrop, planPolicies, readAnswer, readDocs, readDrop, readIdeas, readParts, readRates, readReply } from './door.js'
+import { KINDS, MAX_BYTES, answerAsk, compareAsk, dayOf, leaks, onlyOnce, planDrop, planPolicies, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply } from './door.js'
 
 export const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('')
 const say = (status, body) => ({ status, body })
@@ -47,6 +47,27 @@ async function answer(deps, t, a) {
   return give({ ...p, micros: ai?.micros ?? 0 })
 }
 
+// P1284. What Eterna paid. The bot asks whose pages to read ("payments"), then sends one page at a time ("slips") and the balances once. Only
+// people Ohvara names, only onto their own Pay page. What isn't theirs is refused in payDoor1243.js; Off is checked again where it's saved.
+const PAYS = ['payments', 'slips', 'balances'], PAY_OFF = 'Payments are off in Ohvara for this team. Nothing was kept. Skip that part.'
+async function payments(deps, t, type, body) {
+  const who = await deps.rpc('pay_ask', { p_team: t.team }); if (!who?.on) return say(409, { error: PAY_OFF })
+  const people = onlyOnce(who.people)
+  if (type === 'payments') {
+    const read = people.filter(p => p.read).map(p => ({ agent: p.name, range: p.all ? 'All time' : 'Last 60 days', ...(p.owner ? { page: 'yours' } : {}) }))
+    return say(200, { ok: true, result: read.length ? 'read these' : 'nobody to read today', read })
+  }
+  const r = readPay(body, t.day, people); if (r.error) return say(r.status, { error: r.error }); if (r.note) return say(200, { ok: true, result: r.note })
+  // a line's own mark holds a policy number, so only its hash is kept
+  const slips = await Promise.all(r.slips.map(async s => ({ ...s, same: (await sha256(`${s.agent}|${s.same}`)).slice(0, 40) })))
+  // the same part again changes nothing; the same part with other lines in it takes its place
+  const run = [r.run, r.agent || 'balances', r.part || 1, (await sha256(JSON.stringify([slips, r.balances, r.total ?? null, r.range ?? null]))).slice(0, 8)].join(':')
+  try {
+    const out = await deps.rpc('pay_take', { p_team: t.team, p_run: run, p: { ...r, slips } })
+    return say(out.error ? 400 : 200, out)
+  } catch (e) { if (e?.code === 'P0001') return say(409, { error: PAY_OFF }); throw e }
+}
+
 // deps: { rpc(fn, args), over(bucket, key, max, seconds), admin(jwt) → is this an Ohvara admin?, wake(url, key, what) → did Grok take it?, ask(body) → { text, micros } }
 export async function handle(deps, { auth, raw, ip }) {
   const token = String(auth || '').replace(/^Bearer\s+/i, '').trim()
@@ -67,11 +88,12 @@ export async function handle(deps, { auth, raw, ip }) {
     // a wrong key learns nothing, and only gets so many tries
     return await deps.over('eterna-door-bad', ip, 20, 3600) ? say(429, { error: 'Too many tries. Wait an hour.' }) : say(401, { error: 'That key doesn’t work. Ask for a new one in Ohvara.' })
   }
-  if (await deps.over(t.gather ? 'eterna-door-first' : 'eterna-door', t.team, t.gather ? 600 : 120, 3600)) return say(429, { error: 'Too many drops this hour. Wait and send once.' })
+  const type = String(body?.type || '').trim().toLowerCase(), pays = PAYS.includes(type)   // P1284: a page a person, so payments have their own count
+  if (await deps.over(pays ? 'eterna-door-pay' : t.gather ? 'eterna-door-first' : 'eterna-door', t.team, pays ? 400 : t.gather ? 600 : 120, 3600)) return say(429, { error: 'Too many drops this hour. Wait and send once.' })
   if (!t.on) return say(409, { error: 'Eterna updates are off in Ohvara. Nothing was kept.' })
   if (!body || typeof body !== 'object') return say(400, { error: `That isn’t JSON. ${HOW}` })
 
-  const type = String(body.type || '').trim().toLowerCase()
+  if (pays) return payments(deps, t, type, body)
   if (type === 'stopped') {
     if (/academy/i.test(String(body.why || ''))) return say(200, await deps.rpc('door_academy', { p_team: t.team, p_out: true }))   // its own sign-in: everything else goes on
     const r = await deps.rpc('door_stop', { p_team: t.team, p_why: String(body.why || '').slice(0, 20) })

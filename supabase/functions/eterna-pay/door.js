@@ -242,6 +242,41 @@ function isoDate(v) {
 //#endregion
 //#region src/lib/trackerImport1223.js
 const BOM = new RegExp("^" + String.fromCharCode(65279));
+function readCells(text) {
+	const s = String(text || "").replace(BOM, "");
+	const sep = s.slice(0, s.search(/\r?\n|$/)).includes("	") ? "	" : ",";
+	const rows = [];
+	let row = [];
+	let cell = "";
+	let quoted = false;
+	const push = () => {
+		row.push(cell.trim());
+		cell = "";
+	};
+	for (let i = 0; i < s.length; i++) {
+		const c = s[i];
+		if (quoted) {
+			if (c === "\"") if (s[i + 1] === "\"") {
+				cell += "\"";
+				i++;
+			} else quoted = false;
+			else cell += c;
+			continue;
+		}
+		if (c === "\"" && cell.trim() === "") {
+			cell = "";
+			quoted = true;
+		} else if (c === sep) push();
+		else if (c === "\n") {
+			push();
+			rows.push(row);
+			row = [];
+		} else if (c !== "\r") cell += c;
+	}
+	push();
+	rows.push(row);
+	return rows.filter((r) => r.some(Boolean));
+}
 const CODES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
 const NAMES = "Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware District_of_Columbia Florida Georgia Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada New_Hampshire New_Jersey New_Mexico New_York North_Carolina North_Dakota Ohio Oklahoma Oregon Pennsylvania Rhode_Island South_Carolina South_Dakota Tennessee Texas Utah Vermont Virginia Washington West_Virginia Wisconsin Wyoming".toLowerCase().split(" ").map((s) => s.replaceAll("_", " "));
 const cleanName = (v) => String(v || "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
@@ -300,7 +335,8 @@ const COLS$1 = {
 		"nextdraftdate",
 		"firstdraft",
 		"firstdraftdate"
-	]
+	],
+	prod: ["product", "productname"]
 };
 const KNOWN = new Set(Object.values(COLS$1).flat());
 const WORDS = Object.entries({
@@ -364,7 +400,7 @@ const no = (error, status = 400) => ({
 //#endregion
 //#region src/lib/payDoor1243.js
 const MAX_LINES = 3e3;
-const key = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const key = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9%]/g, "");
 const text = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
 const COLS = {
 	at: [
@@ -394,7 +430,17 @@ const COLS = {
 		"commission",
 		"amount"
 	],
-	reserve: ["reservechange", "reserve"]
+	reserve: ["reservechange", "reserve"],
+	rate: [
+		"product%",
+		"productpercent",
+		"productpct"
+	],
+	split: [
+		"split%",
+		"split",
+		"splitpercent"
+	]
 };
 const BAL = {
 	agent: ["agent", "agentname"],
@@ -418,6 +464,11 @@ const entryOf = (...w) => {
 	return /charge ?back|\brcb\b|revers|clawback/.test(s) ? "chargeback" : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? "payout" : /as earned|earned|trail|monthly|renewal/.test(s) ? "monthly" : /advance/.test(s) ? "advance" : "other";
 };
 const safeNum = (s) => /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null;
+const share = (v) => {
+	const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text(v)), n = m ? Number(m[1]) : NaN;
+	return n >= 0 && n <= 300 ? n : null;
+};
+const onlyOnce = (people) => people.filter((p) => nameKey(p.name) && people.filter((x) => nameKey(x.name) === nameKey(p.name)).length === 1);
 function whose(name, npn, people) {
 	const by = npn && people.filter((p) => p.npn === npn);
 	if (by?.length === 1) return by[0];
@@ -445,11 +496,19 @@ const cells = (raw) => {
 	}
 	return out;
 };
+const count = (v, most) => Number.isInteger(v) && v >= 0 && v <= most ? v : null;
 function readPay(b, day, people) {
 	if (!b || typeof b !== "object" || Array.isArray(b)) return no("Send one JSON object with type, run and rows.");
 	const type = text(b.type).toLowerCase(), run = text(b.run);
-	if (!["slips", "balances"].includes(type)) return no("type is who, slips, balances or stopped.");
+	if (!["slips", "balances"].includes(type)) return no("type is payments, slips or balances.");
 	if (!/^[\w:.-]{4,40}$/.test(run)) return no("run is a name for this run, 4 to 40 letters, numbers or dashes, like 2026-12-28-1230. Use a new one each time.");
+	if (b.rows == null && typeof b.csv === "string") {
+		const [head = [], ...body] = readCells(b.csv);
+		b = {
+			...b,
+			rows: body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])))
+		};
+	}
 	if (!Array.isArray(b.rows) || b.rows.some((r) => !r || typeof r !== "object" || Array.isArray(r))) return no("rows is a list, one object per line, with Eterna’s own column names.");
 	if (b.rows.length > 3e3) return no(`At most ${MAX_LINES} lines in one message.`, 413);
 	if (type === "slips") {
@@ -460,15 +519,18 @@ function readPay(b, day, people) {
 			balances: [],
 			got: b.rows.length,
 			left_out: b.rows.length,
-			note: "That person hasn’t said yes in Ohvara, so nothing was kept. Read only the names Ohvara gave you."
+			note: "That person isn’t on the list Ohvara gave you, so nothing was kept. Read only those names."
 		};
+		const range = /all/i.test(text(b.range)) ? "all" : "last", parts = Math.max(1, count(b.parts, 50) || 1), part = Math.max(1, count(b.part, 50) || 1);
+		if (p.all && range !== "all") return no("Ohvara needs all time for that person this once. Set the dates to All time and send every line, with \"range\": \"All time\".");
+		if (part > parts) return no("part is more than parts.");
 		const rows = cells(b.rows);
 		if (rows.error) return rows;
 		const them = new Set([p.name, ...p.aliases || []].map(ends).filter(Boolean)), slips = [], seen = {};
 		let left = 0;
 		for (const r of rows) {
 			const at = dayOf(get(r, COLS.at), day), entry = entryOf(get(r, COLS.entry), get(r, COLS.how)), paid = amount(get(r, COLS.paid)), writer = get(r, COLS.writer);
-			if (!at || paid == null || at < `${Number(day.slice(0, 4)) - 2}${day.slice(4)}`) {
+			if (!at || paid == null) {
 				left++;
 				continue;
 			}
@@ -497,13 +559,20 @@ function readPay(b, day, people) {
 					num,
 					prod: get(r, COLS.prod).slice(0, 160).replace(/[^\p{L}\d &'’.+/()*,-]/gu, "") || null,
 					ap: amount(get(r, COLS.ap)),
-					gross
+					gross,
+					rate: share(get(r, COLS.rate)),
+					split: share(get(r, COLS.split))
 				} : {}
 			});
 		}
 		if (rows.length && !slips.length) return no("No line had both Processed At and Commission Change. Use Eterna’s own column names.");
 		return {
-			run: `${run}:${p.id}`,
+			run,
+			agent: p.id,
+			range,
+			total: count(b.total, 1e5),
+			part,
+			parts,
 			slips,
 			balances: [],
 			got: rows.length,
@@ -528,7 +597,7 @@ function readPay(b, day, people) {
 		});
 	}
 	return {
-		run: `${run}:balances`,
+		run,
 		slips: [],
 		balances,
 		got: rows.length,
@@ -537,4 +606,4 @@ function readPay(b, day, people) {
 }
 
 //#endregion
-export { MAX_LINES, amount, entryOf, readPay, whose };
+export { MAX_LINES, amount, entryOf, onlyOnce, readPay, whose };

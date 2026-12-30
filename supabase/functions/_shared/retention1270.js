@@ -296,7 +296,8 @@ const COLS = {
 		"nextdraftdate",
 		"firstdraft",
 		"firstdraftdate"
-	]
+	],
+	prod: ["product", "productname"]
 };
 const KNOWN = new Set(Object.values(COLS).flat());
 const WORDS = Object.entries({
