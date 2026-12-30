@@ -1,6 +1,7 @@
 import { daysSince, shortDate, toDate } from './tracker1223.js'
 import { eternaWord } from './doorPolicies1240.js'
 import { dollars, lostOf } from './saving1240.js'
+import { looksLike } from './names1289.js'
 
 // P1289 — everybody in Eterna, on the Agents page. e = team_tracker()'s `eterna` (migration 414), null where Eterna updates are off.
 // The people in it came in by themselves and quietly: they're never in teamPeople(), so no count, status, filter, off-track number or team
@@ -61,29 +62,20 @@ export function standsOf(p) {
 export const stageWord = p => (p.sold || p.step === 'selling' ? 'Selling' : p.only ? 'Onboarding' : 'Contracting')
 export const carriersWord = p => (p.sent ? `${p.sent} of ${num(p.done) + p.sent} contracts waiting` : p.done ? `${p.done} ${p.done === 1 ? 'contract' : 'contracts'} done` : null)
 
-// Alike enough for a question, never for more: the same last name, and first names that can be one ("Mike" and "Michael", "Bob" and "Robert"), never only the same
-// first letter ("Maria" and "Miguel"). Eterna often has the middle name too, and people sign up with their short name.
-const SHORT = ['bob bobby rob robert roberto', 'bill billy will william guillermo memo', 'dick rick rich richard', 'tony anthony antonio', 'ted ned edward theodore eduardo lalo', 'peggy meg margaret', 'hank henry enrique kike quique', 'jim jimmy james', 'jack john', 'tom tommy thomas', 'jerry gerald gerardo', 'betty elizabeth',
-  'kathy cathy katherine catherine', 'pepe jose', 'paco pancho frank francisco', 'chuy jesus', 'nacho ignacio', 'beto alberto roberto humberto', 'chuck charles', 'sandy alexandra'].map(l => l.split(' '))
-export function looksLike(a, b) {
-  const cut = n => { const w = words(n).split(' ').filter(Boolean); if (w.length > 2 && /^(jr|sr|ii|iii|iv)$/.test(w[w.length - 1])) w.pop(); return w }
-  const x = cut(a), y = cut(b); if (x.length < 2 || y.length < 2) return false
-  const [f, g] = [x[0], y[0]], [l, m] = [x[x.length - 1], y[y.length - 1]]
-  if (l !== m) return f === g && (x.slice(1).includes(m) || y.slice(1).includes(l))   // "Ana Lopez" and "Ana Lopez-Garcia"
-  const [p, q] = [x.slice(1, -1), y.slice(1, -1)]; if (p.length && q.length && !p.some(v => q.some(w => v.startsWith(w) || w.startsWith(v)))) return false   // "Ana B Lopez" and "Ana C Lopez" are two people
-  return f === g || (f.length < 2 || g.length < 2 ? f[0] === g[0] : f.slice(0, 2) === g.slice(0, 2)) || (Math.min(f.length, g.length) > 2 && (f.includes(g) || g.includes(f))) || SHORT.some(s => s.includes(f) && s.includes(g))
-}
 // "Same person?" for somebody on the team and somebody who came in from Eterna. The name alone never joins them (P1284): a leader says.
 // people: the team's own list. Somebody a leader follows already is on it under Eterna's name for them, and they can sign up under another (e.known).
 export function sameInEterna(p, e, people = []) {
   const known = new Set(e?.known || []), ours = known.has(p.row?.id) ? [] : people.filter(q => q.row && q !== p && !q.agent && known.has(q.row.id)).map(q => ({ ...q.row, ours: true }))
   if (!p.row || !(e?.people?.length || ours.length)) return []
-  const called = [p.name, p.row.name, ...(p.row.aliases || [])].filter(Boolean), mine = new Set(called.map(words).filter(Boolean)), no = new Set(p.row.not_same || [])
+  const called = [p.name, p.row.name, ...(p.row.aliases || [])].filter(Boolean), mine = new Set(called.map(words).filter(Boolean)), no = new Set(p.row.not_same || []), open = new Set(e?.open || [])
   const mails = [p.row.email, p.row.licensed?.email, p.row.path_link?.email, p.agent?.email].filter(Boolean).map(m => String(m).toLowerCase())
   return [...(e.people || []), ...ours].map(q => {
     if (no.has(q.id) || (q.not_same || []).some(x => x === p.id || x === p.row.id || x === p.row.agent_id)) return null
     if (p.row.npn && q.npn && p.row.npn !== q.npn) return null // two license numbers are two people
-    const why = p.row.npn && p.row.npn === q.npn ? 'Same license number' : q.email && mails.includes(String(q.email).toLowerCase()) ? 'Same email' : mine.has(words(q.name)) ? 'Same name' : called.some(n => looksLike(n, q.name)) ? 'The names look alike' : null
+    const same = mine.has(words(q.name)), near = same || called.some(n => looksLike(n, q.name)), num = p.row.npn && p.row.npn === q.npn, mail = q.email && mails.includes(String(q.email).toLowerCase())
+    // anybody can type a number or an email: what a leader should look at before they say yes comes with it
+    const but = num || mail ? [!num && open.has(p.row.id) && 'not confirmed yet', !near && 'another name'].filter(Boolean).join(' and ') : ''
+    const why = num || mail ? `Same ${num ? 'license number' : 'email'}${but ? `, but ${but}` : ''}` : same ? 'Same name' : near ? 'The names look alike' : null
     return why && !(q.ours && why !== 'The names look alike') && { id: q.id, name: q.name, why, eterna: { end: q.npn ? String(q.npn).slice(-4) : null, email: q.email || null, ...subOf(e, q.id, 'all') } }
   }).filter(Boolean)
 }

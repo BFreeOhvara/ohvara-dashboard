@@ -49,7 +49,9 @@ test('dates: never the future, never nonsense', () => { assert.equal(dayOf('12/2
 const P = [{ id: '1', name: 'Jon Smith', npn: '20010001', phone: '+15125550101', carriers: [] }, { id: '2', name: 'John Smith', email: 'j@x.com', carriers: [] }, { id: '3', name: 'Mia Cole', carriers: [] }]
 const row = (name, x) => ({ name, npn: null, phone: null, email: null, ...x })
 test('who it is: license number, phone, email, then name; two maybes are asked; an answer is kept', () => {
-  assert.equal(whoIs(row('Somebody Else', { npn: '20010001' }), P).id, '1'); assert.equal(whoIs(row('Jonny Smith', { phone: '5125550101' }), P).id, '1'); assert.equal(whoIs(row('J Smith', { email: 'j@x.com' }), P).id, '2')
+  assert.equal(whoIs(row('Jonathan A Smith', { npn: '20010001' }), P).id, '1'); assert.equal(whoIs(row('Jonny Smith', { phone: '5125550101' }), P).id, '1'); assert.equal(whoIs(row('John Smithson', { email: 'j@x.com' }), P).id, '2')
+  // P1289: a number written here with another name on it, and an email with only an initial, are asked once
+  assert.deepEqual(whoIs(row('Somebody Else', { npn: '20010001' }), P).ask, ['1']); assert.deepEqual(whoIs(row('J Smith', { email: 'j@x.com' }), P).ask, ['2'])
   assert.deepEqual(whoIs(row('J Smith'), P).ask, ['1', '2']); assert.equal(whoIs(row('J Smith'), P, [{ key: 'j smith', npn: null, person_id: '2' }]).id, '2')
   assert.deepEqual(whoIs(row('J Smith'), P, [{ key: 'j smith', npn: null, person_id: null }]), { fresh: true }, 'P1289: none of them, so it’s somebody new')
   assert.deepEqual(whoIs(row('Jon Smith', { npn: '20019999' }), P).ask, ['1'], 'the same name with another license number')

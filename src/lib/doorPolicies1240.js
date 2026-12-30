@@ -2,7 +2,7 @@
 // letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
 // be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
 // P1284: and the product, for the agent's own Pay page. P1289: it's on the policy too, for the leaders of that team, on the person's own page.
-import { dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, tidyRows } from './door1237.js'
+import { dayOf, leaks, keyOf, nameKey, nameOf, NEVER, no, npnOf, tidyRows } from './door1237.js'
 import { freshOf, keysOf, tagOf, tooMany, whoAll } from './doorPeople1289.js'
 import { accountOn, bossIn, isOwner, isTheirs } from './payWho1284.js'
 
@@ -111,16 +111,29 @@ export function planPolicies(drop, ctx) {
   const isBoss = r => !!boss && isOwner(boss, { name: r.agent, npn: r.npn })
   // everybody who wrote one, each once
   const agents = tidyRows('policies', drop.rows.filter(r => !isBoss(r)).map(r => ({ name: r.agent, npn: r.npn }))), whos = whoAll(agents, ctx)
-  const agentOf = r => { const l = agents.map((a, i) => i).filter(i => (r.npn ? agents[i].npn === r.npn : keysOf(agents[i]).includes(nameKey(r.agent)))); return l.length > 1 ? l.find(i => !agents[i].npn) ?? l[0] : l[0] }
+  const byName = new Map(), byNum = new Map(); agents.forEach((a, i) => { if (a.npn) byNum.set(a.npn, i); for (const k of keysOf(a)) if (!byName.has(k) || (agents[byName.get(k)].npn && !a.npn)) byName.set(k, i) })
+  const agentOf = r => (r.npn ? byNum.get(r.npn) : byName.get(keyOf(r.agent)))
+  // A policy Ohvara has is somebody's already. A name nobody knows on one of those is that person under another spelling, or it went to somebody new: a leader is asked
+  const here = new Set(people.map(p => p.id)), kept = r => { const k = r.num ? byKey.get(policyKey(r.num)) : null; return k && here.has(k.p) ? k : null }, had1 = new Map()
+  for (const r of drop.rows) { const i = isBoss(r) ? null : agentOf(r), k = i == null || !whos[i].fresh ? null : kept(r); if (k) had1.set(i, (had1.get(i) || new Set()).add(k.p)) }
+  for (const [i, l] of had1) if (!(ctx.answers || []).some(a => keysOf(agents[i]).includes(a.key) && (a.npn || null) === (agents[i].npn || null))) whos[i] = { ask: [...l].slice(0, 6), who: [] }
   for (const r of drop.rows) {
     const row = { name: r.agent, npn: r.npn }
     if (isBoss(r)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
-    const i = agentOf(r), m = whos[i], acct = accountOn(row, ctx), k0 = { key: nameKey(r.agent), name: r.agent, npn: r.npn }
+    const i = agentOf(r), m = whos[i], acct = accountOn(row, ctx), k0 = { key: keyOf(r.agent), name: r.agent, npn: r.npn }
     if (acct && !acct.person && !m.id) { alone(acct, r); continue }
-    if (m.ask || m.no) { if (m.ask) strangers++; else unsure++; const l = m.ask ? asks : others; if (!l.some(a => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? { ...k0, options: m.ask, who: m.who || [], row: null, ...(m.again ? { again: true } : {}) } : { ...k0, status: null }); continue }
-    if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc))
-    const pid = m.id || fresh.get(i).id
-    found.push(pid); tags[pid] = tagOf(agents[i], people.find(p => p.id === pid))
+    let pid
+    if (m.ask || m.no) {
+      const l = m.ask ? asks : others; if (!l.some(a => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? { ...k0, options: m.ask, who: m.who || [], row: null, ...(m.again ? { again: true } : {}) } : { ...k0, status: null })
+      // until a leader says who that is, a policy that's here stays with who has it and is read like any other: a missed payment is on their list, and it isn't gone from Eterna
+      const k = kept(r) || known.find(k => !used.has(k.id) && k.key.startsWith('~') && here.has(k.p) && (m.ask || []).includes(k.p) && same(r, k))
+      if (!k) { if (m.ask) strangers++; else unsure++; continue }
+      pid = k.p
+    } else {
+      if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc))
+      pid = m.id || fresh.get(i).id
+      found.push(pid); tags[pid] = tagOf(agents[i], people.find(p => p.id === pid))
+    }
     let old = r.num ? byKey.get(policyKey(r.num)) : null
     if (!old) old = known.find(k => !used.has(k.id) && k.p === pid && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
     const k = r.num ? policyKey(r.num) : old?.key || `~${pid}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()

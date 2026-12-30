@@ -21,7 +21,11 @@ export const ONBOARD_WORDS = ['Deferred Agents', 'Pending Agent Action', 'Awaiti
 
 const key = h => String(h ?? '').toLowerCase().replace(/[^a-z0-9%]/g, '')
 const digits = v => String(v ?? '').replace(/\D/g, '')
-export const nameKey = v => cleanName(v).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim()
+// Remembered: one read compares the same few hundred names thousands of times.
+const remember = f => { const m = new Map(); return v => { let k = m.get(v); if (k === undefined) { k = f(v); if (m.size > 5000) m.clear(); m.set(v, k) } return k } }
+export const nameKey = /* @__PURE__ */ remember(v => cleanName(v).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim())
+// P1289: a name with a word that has no a-z letters in it ("李 小龙", "Иван Smith") goes by how it's written, so it's still somebody, and never two people at once.
+export const keyOf = /* @__PURE__ */ remember(v => { const k = nameKey(v), w = cleanName(v); return k && !w.split(' ').some(x => /\p{L}/u.test(x) && !/[a-z]/i.test(x.normalize('NFD'))) ? k : (w || String(v || '').trim()).toLowerCase().slice(0, 120) })
 const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim() : '')
 
 // ── Refused outright: the whole drop, nothing kept. Named by its heading, never its value. ─────────────────────────
@@ -171,7 +175,7 @@ function together(type, list) {
 }
 // Same license number = the same person. No number: the same name, unless that name has two numbers here or the emails differ. Those stay apart and are asked about.
 export function tidyRows(type, rows) {
-  const groups = [], has = (g, r) => g.some(x => nameKey(x.name) === nameKey(r.name)), clash = (g, r) => r.email && g.some(x => x.email) && !g.some(x => x.email === r.email)
+  const groups = [], has = (g, r) => g.some(x => keyOf(x.name) === keyOf(r.name)), clash = (g, r) => r.email && g.some(x => x.email) && !g.some(x => x.email === r.email)
   for (const r of rows.filter(r => r.npn)) { const g = groups.find(x => x[0].npn === r.npn); if (g) g.push(r); else groups.push([r]) }
   for (const r of rows.filter(r => !r.npn)) { const near = groups.filter(g => has(g, r)); if (near.length === 1 && !clash(near[0], r)) near[0].push(r); else groups.push([r]) }
   return groups.sort((a, b) => rows.indexOf(a[0]) - rows.indexOf(b[0])).map(g => together(type, g))
@@ -234,7 +238,7 @@ export function planDrop(drop, ctx) {
   const twice = drop.rows.length - all + (n0 - rows.length), full = drop.total != null && drop.got > 0 && drop.got >= drop.total
   const items = [], asks = [], others = [], found = [], tags = {}; let same = 0, moved = 0, seen = 0, fresh = 0
   rows.forEach((row, i) => {
-    const m = who[i], keep = keepOf(row), k = { key: nameKey(row.name), name: row.name, npn: row.npn }
+    const m = who[i], keep = keepOf(row), k = { key: keyOf(row.name), name: row.name, npn: row.npn }
     if (m.ask) { asks.push({ ...k, options: m.ask, who: m.who || [], row: keep, ...(m.again ? { again: true } : {}) }); return }
     // P1289: everybody on Contracting comes in, and everybody Eterna is onboarding. Never an Invalid one, and never from the calls alone.
     if (!m.id && (m.no || !(type === 'contracting' || (type === 'onboarding' && row.onb?.status !== 'Invalid')))) { others.push({ ...k, status: row.onb?.status || null }); return }
@@ -243,8 +247,12 @@ export function planDrop(drop, ctx) {
       items.push({ p: n.id, new: n, name: row.name, words: ['New from Eterna', ...changesOf(type, { ...row, npn: null, email: null }, { carriers: [] }, drop.day).words].slice(0, 14), row: keep }); return
     }
     const p = people.find(x => x.id === m.id)
+    // Only Policies or the calls had them so far, by name alone. Contracting has everybody with their license number, so it goes first: this waits until it came in whole since.
+    const last = p.seen?.policies || p.seen?.calls
+    if (type === 'onboarding' && m.by === 'eterna' && row.npn && !p.npn && last && !p.seen.contracting && !p.seen.onboarding && !(ctx.whole?.contracting > last)) { others.push({ ...k, status: row.onb?.status || null }); return }
     found.push(p.id); tags[p.id] = tagOf(row, p)
-    if (p.out === 'left') { same++; return }
+    // Somebody a leader took off the team stays off. Only their license number is kept, so two people with one name aren't mixed up.
+    if (p.out === 'left') { if (row.npn && !p.npn) items.push({ p: p.id, name: p.name, words: ['License number added'], row: { name: row.name, npn: row.npn } }); else same++; return }
     const c = changesOf(type, row, p, drop.day)
     moved += c.moved; seen += c.seen
     if (c.words.length) items.push({ p: p.id, name: p.name, words: c.words.slice(0, 14), row: keep }); else same++
