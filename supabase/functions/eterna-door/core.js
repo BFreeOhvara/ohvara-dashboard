@@ -59,7 +59,7 @@ async function payments(deps, t, type, body) {
   }
   const r = readPay(body, t.day, people); if (r.error) return say(r.status, { error: r.error }); if (r.note) return say(200, { ok: true, result: r.note })
   // a line's own mark holds a policy number, so only its hash is kept
-  const slips = await Promise.all(r.slips.map(async s => ({ ...s, same: (await sha256(`${s.agent}|${s.same}`)).slice(0, 40) })))
+  const slips = await Promise.all(r.slips.map(async s => ({ ...s, same: (await sha256(`${r.agent}|${s.same}`)).slice(0, 40) })))
   // the same part again changes nothing; the same part with other lines in it takes its place
   const run = [r.run, r.agent || 'balances', r.part || 1, (await sha256(JSON.stringify([slips, r.balances, r.total ?? null, r.range ?? null]))).slice(0, 8)].join(':')
   try {

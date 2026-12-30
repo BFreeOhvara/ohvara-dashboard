@@ -6,6 +6,7 @@ import { CARRIERS } from './tracker1223.js'
 import { cleanName, matchRow, readCells, statesIn } from './trackerImport1223.js'
 import { isoDate } from './bookImport.js'
 import { readPolicies } from './doorPolicies1240.js'
+import { isOwner, ownerIn, ownerNames, whoIn } from './payWho1284.js'
 export { planPolicies } from './doorPolicies1240.js'
 export { answerAsk, compareAsk, linkOf, readAnswer, readDocs, readParts, readRates, readReply } from './handbookDoor1229.js'
 export { onlyOnce, readPay } from './payDoor1243.js' // P1284: what Eterna paid comes through this door too
@@ -24,7 +25,7 @@ const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).re
 // ── Refused outright: the whole drop, nothing kept. Named by its heading, never its value. ─────────────────────────
 export const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/
 // ── Left out: the column is never read. Pay, clients and policies aren't ours to keep. ──────────────────────────────
-// P1284: all but one. Commission Tier is lifted out first, for that agent's own Pay page: see TIER.
+// P1284: all but one. Commission Tier is lifted out first, for that agent's own Pay page: see TIER. "You" marks the person the bot is signed in as.
 const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb(?!%$|percent$|pct$)/
 const TIER = 'commissiontier'
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/
@@ -50,7 +51,7 @@ export const nameOf = v => {
 export const npnOf = v => { const d = digits(v); return /^\d{4,8}$|^\d{10}$/.test(d) ? d : null }
 
 // "100", "100%" and "Tier 100" are 100. Not one of Pay's levels (50 to 145, by 5): nothing.
-export const levelOf = v => { const m = /^\D*(\d{2,3})\D*$/.exec(text(v)), n = m ? Number(m[1]) : 0; return n >= 50 && n <= 145 && n % 5 === 0 ? n : null }
+export const levelOf = v => { const m = /^\D*(\d{2,3})(?:\.0+)?\D*$/.exec(text(v)), n = m ? Number(m[1]) : 0; return n >= 50 && n <= 145 && n % 5 === 0 ? n : null }
 // Eterna's Program Type, the way Pay says it.
 export const programOf = v => ({ limitless: 'Limitless', spark: 'Spark', 'spark+': 'Spark+', sparkplus: 'Spark+', sparkx: 'SparkX' })[text(v).toLowerCase().replace(/[\s_-]+/g, '')] || null
 
@@ -114,6 +115,7 @@ export function readDrop(b, day) {
       const k = key(h)
       if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, '')}” is private. Never send that column.`, 422)
       if (type === 'contracting' && k === TIER) { o[TIER] = levelOf(v); continue }
+      if (type === 'contracting' && k === 'you') { if (v === true || /^(y|yes|true|1)$/i.test(text(v))) o.you = true; continue }
       if (SKIP.test(k)) { left.add(k); continue }
       if (leaks(text(v))) return no('Refused, nothing was kept: a cell looks like a Social Security, card or bank number.', 422)
       heads.add(k); o[k] = v
@@ -129,7 +131,7 @@ export function readDrop(b, day) {
     const { odd: o, ...x } = READ[type](r, day)
     for (const k of o) odd[k] = (odd[k] || 0) + 1
     const email = first(r, ['email', 'emailaddress']).toLowerCase(), phone = digits(first(r, ['phone', 'phonenumber', 'cell'])).slice(-10)
-    rows.push({ name, npn: npnOf(first(r, ['npn', 'agentnpn'])) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null, phone: phone.length === 10 ? phone : null, ...x, ...(r[TIER] ? { tier: r[TIER] } : {}) })
+    rows.push({ name, npn: npnOf(first(r, ['npn', 'agentnpn'])) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null, phone: phone.length === 10 ? phone : null, ...x, ...(r[TIER] ? { tier: r[TIER] } : {}), ...(r.you === true ? { you: true } : {}) })
   }
   const notes = []
   if (bad) notes.push(`${bad} ${bad === 1 ? 'row' : 'rows'} skipped: no name we could read`)
@@ -175,6 +177,7 @@ function together(type, list) {
     out.cars = [...by.values()]
     const tiers = [...new Set(order.map(r => r.tier).filter(Boolean))]; delete out.tier   // P1284: two different ones say nothing
     if (tiers.length > 1 || order.some(r => r.clash)) out.clash = true; else if (tiers.length) out.tier = tiers[0]
+    if (order.some(r => r.you)) out.you = true
   }
   out.also = [...new Set(order.flatMap(r => [r.name, ...(r.also || [])]))].filter(n => n !== win.name)
   return out
@@ -194,13 +197,6 @@ export function shortFor(a, b) {
 }
 // People on the team who have no row on the Agents page (a leader can be one): ctx.team, [{ id, name }].
 export const closeTo = (name, ctx) => (ctx.team || []).filter(p => shortFor(p.name, name)).map(p => p.id).slice(0, 4)
-// P1284: somebody who has Pay and no row on the Agents page (the owner, or a leader). Their license number and last name, or their whole name: never a maybe.
-const lastOf = v => nameKey(v).split(' ').pop()
-export function accountOf(row, list = []) {
-  const by = row.npn ? list.filter(p => p.npn && npnOf(p.npn) === row.npn && lastOf(p.name) === lastOf(row.name)) : []
-  const hit = by.length ? by : list.filter(p => nameKey(p.name) === nameKey(row.name) && !(row.npn && npnOf(p.npn) && npnOf(p.npn) !== row.npn))
-  return hit.length === 1 ? hit[0] : null
-}
 const strong = m => ['npn', 'phone', 'email', 'told'].includes(m.by)
 
 const isLead = c => c?.src === 'leader'
@@ -239,11 +235,11 @@ export function planDrop(drop, ctx) {
   const people = ctx.people || [], lead = new Set((ctx.leaders || []).map(nameKey))
   // by any of the names it came under: somebody of ours first, then a leader's "not ours", then a maybe
   const find = r => { const l = [r.name, ...(r.also || [])].map(name => whoIs({ ...r, name }, people, ctx.answers)); return l.find(m => m.id) || l.find(m => m.by === 'told') || l.find(m => m.ask) || l[0] }
-  // P1284: pay is what goes to Pay and never into the run. The owner is nobody's teammate: their row is in no list, question or count here.
-  const team = ctx.pay?.people || [], levels = [], mine = [], tell = (w, row) => { if (drop.type === 'contracting') levels.push({ ...w, name: row.name, level: row.tier || null, program: programOf(row.program) }) }
-  let rows = tidyRows(drop.type, drop.rows); const all = rows.length
-  rows = rows.filter(row => { const o = accountOf(row, team.filter(p => p.owner)); if (o) { tell({ a: o.id, npn: row.npn }, row); mine.push(...[row.name, ...(row.also || [])].map(nameKey)) } return !o })
+  // P1284: the owner is nobody's teammate: their row is in no list, question or count here. What a page says for Pay is kept apart (page), and never goes into the run
+  const tidy = tidyRows(drop.type, drop.rows), all = tidy.length, boss = ownerIn(ctx)
+  let rows = tidy.filter(row => !boss || !isOwner(boss, row))
   let who = rows.map(find)
+  const page = [...tidy.filter(row => !rows.includes(row)).map(row => ({ row, id: null })), ...rows.map((row, i) => ({ row, id: who[i].id || null }))]
   // the same person under two spellings, each surely them: put together too. Two license numbers for one person: asked.
   const sure = {}, n0 = rows.length
   who.forEach((m, i) => { if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i) })
@@ -258,12 +254,12 @@ export function planDrop(drop, ctx) {
   const items = [], asks = [], others = [], found = []; let same = 0, moved = 0, seen = 0
   rows.forEach((row, i) => {
     const m = who[i]
-    const keep = { ...row }; delete keep.phone; delete keep.also; delete keep.tier; delete keep.clash
+    const keep = { ...row }; delete keep.phone; delete keep.also; delete keep.tier; delete keep.clash; delete keep.you
     const close = m.id || m.by === 'told' || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx)
     if (m.ask || close.length || (m.id && hits[m.id] > 1 && m.by === 'name')) { asks.push({ key: nameKey(row.name), name: row.name, npn: row.npn, options: (m.ask || [m.id]).filter(Boolean).slice(0, 6), who: close, row: keep }); return }
-    if (!m.id) { const a = accountOf(row, team.filter(p => !p.owner)); if (a) tell({ a: a.id, npn: row.npn }, row); if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
+    if (!m.id) { if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
     const p = people.find(x => x.id === m.id)
-    found.push(p.id); tell({ p: p.id }, row)
+    found.push(p.id)
     if (p.out) { same++; return }
     const c = changesOf(drop.type, row, p, drop.day)
     moved += c.moved; seen += c.seen
@@ -274,9 +270,7 @@ export function planDrop(drop, ctx) {
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.`
       : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.`
         : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : null
-  // one row, one account: two rows that could be the same account say nothing
-  const once = levels.filter(x => !x.a || levels.filter(y => y.a === x.a).length === 1)
-  return { items, asks, others, found: [...new Set(found)], same, odd, twice, ...(ctx.pay ? { pay: { levels: once, gone: mine } } : {}) }
+  return { items, asks, others, found: [...new Set(found)], same, odd, twice, ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx) } } : {}) }
 }
 
 // ── Ideas and problems Grok noticed. They go on the same list as Athena's, marked "from Grok", for Raven to read. ───────

@@ -2,7 +2,8 @@
 // letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
 // be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
 // P1284: and the product, for the agent's own Pay page alone. It's never in a run, on Retention or in front of anybody else.
-import { accountOf, closeTo, dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
+import { closeTo, dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
+import { accountOn, isOwner, isTheirs, ownerIn } from './payWho1284.js'
 
 export const MAX_POLICIES = 1500
 export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
@@ -103,28 +104,31 @@ export function planPolicies(drop, ctx) {
   const people = ctx.people || [], known = ctx.known || [], byKey = new Map(known.map(k => [k.key, k]))
   const mine = new Map(), asks = [], others = [], found = [], used = new Set(); let moved = 0, seenOld = 0, strangers = 0
   const lead = new Set((ctx.leaders || []).map(nameKey))
-  // P1284: what goes to Pay and never into the run: every policy's product, and the policies of somebody who has Pay and no row on the Agents page
-  const team = ctx.pay?.people || [], products = [], own = [], ownGone = new Set()
-  const alone = (a, r) => { const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase(); if (own.some(x => x.a === a.id && x.key === k)) return; const x = { ...r, a: a.id, key: k }; delete x.agent; delete x.npn; delete x.st; own.push(x) }
+  // P1284: what goes to Pay and never into the run, only for an account that is surely that agent: a policy's product, and the policies of somebody without a row on
+  // the Agents page (the owner, or a leader)
+  const boss = ownerIn(ctx), products = [], own = [], ownGone = new Set()
+  const alone = (a, r) => { const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase(); if (own.some(x => x.a === a.id && x.key === k)) return; const x = { ...r, a: a.id, t: a.tie.id, key: k }; delete x.agent; delete x.npn; delete x.st; own.push(x) }
   for (const r of drop.rows) {
-    const boss = accountOf({ name: r.agent, npn: r.npn }, team.filter(p => p.owner)); if (boss) { alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
-    const m = whoIs({ name: r.agent, npn: r.npn }, people, ctx.answers)
+    const row = { name: r.agent, npn: r.npn }
+    if (boss && isOwner(boss, row)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
+    const m = whoIs(row, people, ctx.answers), acct = accountOn(row, ctx)
+    if (acct && !acct.person && !m.id) { alone(acct, r); continue }
     const close = m.id || m.by === 'told' || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx) // P1283: short for a leader's name
     if (m.ask || close.length) { if (close.length && !m.ask) strangers++; if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: (m.ask || []).slice(0, 6), who: close, row: null }); continue }
-    const a = m.id ? null : accountOf({ name: r.agent, npn: r.npn }, team.filter(p => !p.owner)); if (a) { alone(a, r); continue }
     if (!m.id) { strangers++; if (!lead.has(nameKey(r.agent)) && !others.some(o => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, status: null }); continue }
     found.push(m.id)
     let old = r.num ? byKey.get(policyKey(r.num)) : null
     if (!old) old = known.find(k => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
     const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()
     const had = mine.get(k)
-    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id } else had.also.push(m.id) } continue }
+    const a = acct?.person === m.id ? acct : null
+    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id; had.a = a } else had.also.push(m.id) } continue }
     if (old) used.add(old.id)
-    mine.set(k, { k, p: m.id, r, old, also: [] })
+    mine.set(k, { k, p: m.id, a, r, old, also: [] })
   }
   const items = []
-  for (const { k, p, r, old, also } of mine.values()) {
-    if (r.prod) products.push({ p, k, prod: r.prod })
+  for (const { k, p, a, r, old, also } of mine.values()) {
+    if (r.prod && a) products.push({ a: a.id, t: a.tie.id, k, prod: r.prod })
     const cls = r.cls === 'unknown' ? old?.cls || 'unknown' : r.cls, words = [], who = `${clientWord(r)}, ${r.car}`
     if (old) { seenOld++; if (old.cls !== cls) moved++ }
     if (!old) words.push(`${who}: ${r.word || 'no status'}`)

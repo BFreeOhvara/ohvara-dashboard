@@ -21,6 +21,7 @@ For each one: portal.goeterna.com/commissions/agent-profile, find them, View Tra
 - More than 500 lines: send them in parts, 500 in each, with the same run and total, and "part": 1, "parts": 3.
 Then the list on portal.goeterna.com/commissions/agent-profile, one time, for the people you read:
 {"type":"balances","run":"2026-12-28-0800","rows":[{"Agent":"Jane Sample","Commission Balance":"$0.00","Reserve Balance":"$412.50","Carrier Debt":"$0.00"}]}
+If one of those names is on that page twice, open neither: leave that person out of both messages and tell me at the end.
 `
 // P1229: only for a team whose handbook is on. The bot is the one who knows the agency: Athena asks it what her notes don't have.
 const QUESTIONS = `
@@ -87,7 +88,7 @@ ${documents ? QUESTIONS + '\nTHE NUMBERED PARTS\n' : ''}Send ${policies ? 'four'
 1. CONTRACTING: agent.goeterna.com/contracting, set to All Downlines, every page
 {"type":"contracting","run":"2026-12-28-0800","total":58,"rows":[{"Agent Name":"Jane Sample",${pay ? '"Agent NPN":"20012345",' : ''}"Program Type":"Spark",${pay ? '"Commission Tier":"100",' : ''}"Licensed States":"TX, FL","TransAmerica":"Completed","TransAmerica Date":"12/20/2026","Mutual of Omaha":"Sent to Carrier","Ethos":"N/A"}]}
 Send all 13 carriers that have a word in them. If a cell also has a date, send it as "<carrier> Date".
-${pay ? 'If you aren’t on that list yourself, add one row for the person you’re signed in as, with only Agent Name, Agent NPN, Program Type and Commission Tier.\n' : ''}
+${pay ? 'Put "You":"yes" on the row of the person you’re signed in as, and on no other. If that person isn’t on the list, add one row for them, with only Agent Name, Agent NPN, Program Type, Commission Tier and "You":"yes".\n' : ''}
 2. ONBOARDING: agent.goeterna.com/my-requests, the Onboarding Invites tab
 {"type":"onboarding","run":"2026-12-28-0800","total":75,"rows":[{"Agent Name":"Jane Sample","NPN":"20012345","Email":"jane@example.com","Status":"Awaiting Appointments","Days in Status":4,"Last Updated":"12/24/2026"}]}
 
