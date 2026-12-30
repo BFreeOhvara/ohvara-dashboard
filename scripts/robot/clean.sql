@@ -61,6 +61,7 @@ begin
   delete from pending_signups where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);
   delete from rep_invites where invited_email like 'robot.%@notices.ohvara.com' and split_part(invited_email, '.', 2) = any (i.runs);
   delete from team_applications where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);   -- and the call it booked
+  delete from pay_rates where source = 'robot'; delete from pay_rules where source = 'robot'; delete from pay_carriers where note = 'robot';   -- P1284: the made-up comp grid the Pay job brings
   delete from copy.caught where to_whom ~ 'robot\.\w+\.\w+@notices\.ohvara\.com';
 
   -- for whoever adds a job: does any table still hold one of them?
