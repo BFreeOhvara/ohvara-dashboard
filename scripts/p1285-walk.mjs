@@ -57,7 +57,7 @@ if (part === 'back') {
     delete from team_people_log where at >= ${q(was.at)} and person_id in (${keep}); update team_people p set ${PEOPLE.map(c => `${c} = x.${c}`).join(', ')} from jsonb_populate_recordset(null::team_people, ${J(was.team_people)}) x where p.id = x.id;
     update agent_team_members m set role = x.role from jsonb_populate_recordset(null::agent_team_members, ${J(was.members)}) x where m.team_id = ${M} and m.agent_id = x.agent_id and m.role <> x.role;
     insert into agent_team_members select x.* from jsonb_populate_recordset(null::agent_team_members, ${J(was.members)}) x where not exists (select 1 from agent_team_members m where m.agent_id = x.agent_id); delete from team_join_links where team_id = ${M}; insert into team_join_links select * from jsonb_populate_recordset(null::team_join_links, ${J(was.team_join_links)});
-    delete from pay_looks where at >= ${q(was.at)} and why like 'Walk %'; delete from notifications where created_at >= ${q(was.at)} and recipient_id in (select id from profiles where email in ('full@ohvara.internal', 'leader@ohvara.internal', 'agent3@example.com') or full_name = 'Emery Stone'); delete from whats_new_visits where admin_id = ${who('admin@ohvara.internal')};
+    delete from pay_looks where at >= ${q(was.at)} and why like 'Walk %'; delete from notifications where created_at >= ${q(was.at)} and profile_id in (select id from profiles where email in ('full@ohvara.internal', 'leader@ohvara.internal', 'agent3@example.com') or full_name = 'Emery Stone'); delete from whats_new_visits where admin_id = ${who('admin@ohvara.internal')};
     ${SWITCHES.map(t => `delete from ${t} where team_id = ${M}; insert into ${t} select * from jsonb_populate_recordset(null::${t}, ${J(was[t])});`).join('\n    ')} select 1 as ok`)
   const left = (await change(`select (select count(*) from team_people where team_id = ${M})::int people, (select count(*) from save_policies where team_id = ${M})::int policies, (select count(*) from team_wins where team_id = ${M})::int wins, (select count(*) from team_applications where team_id = ${M})::int recruits, (select count(*) from agent_team_members where team_id = ${M})::int members`))[0]
   const right = left.people === was.team_people.length && !left.policies && !left.wins && left.members === was.members.length
@@ -99,6 +99,8 @@ const there = async (p, tab) => { await p.waitForFunction(t => { const e = docum
 const sideways = p => p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.right <= innerWidth + 1.5 || getComputedStyle(e).position === 'fixed') return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true }).slice(0, 4).map(e => `${e.tagName}.${String(e.className).slice(0, 50)}`))
 const lines = t => t.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
 const apart = (a, c) => { const left = lines(a), only = []; for (const x of lines(c)) { const i = left.indexOf(x); if (i < 0) only.push(x); else left.splice(i, 1) } return { leader: left, admin: only } }
+// what a leader has of their own there: their name tag, their call hours, their own sign-up link, and the filter for recruits they handle
+const OWN = /^(You|Your call hours|Anyone handling|Mine|.*\(you\)|Everyone who applied on .*)$/i
 const differ = (a, c, at = '') => a && c && typeof a === 'object' && typeof c === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(c)])].flatMap(x => differ(a[x], c[x], Array.isArray(a) ? `${at}[]` : `${at}.${x}`)) : a === c ? [] : [`${at}: ${JSON.stringify(a)?.slice(0, 70)} / ${JSON.stringify(c)?.slice(0, 70)}`]
 
 const PARTS = {
@@ -120,7 +122,7 @@ const PARTS = {
         }
       })
       for (const [tab] of TABS) { const l = got.leader[tab], m = got.admin[tab]; if (!l || !m) continue
-        const d = apart(l.tab, m.tab); ok(`${tab} at ${W}: the same as the leader's`, !d.leader.length && !d.admin.length, d)
+        const d = apart(l.tab, m.tab), more = d.leader.filter(x => !OWN.test(x)), his = d.admin.filter(x => !OWN.test(x)); ok(`${tab} at ${W}: the same as the leader's`, !more.length && !his.length, { leader: more, admin: his }); if (d.leader.length) console.log(`  ${tab} ${W}: only the leader's own:`, [...new Set(d.leader)].join(' / '))
         ok(`${tab} at ${W}: nothing sideways`, !m.over.length, m.over); ok(`${tab} at ${W}: the numbers above it`, l.top === m.top, [l.top, m.top]); console.log(`  ${tab} ${W}: ${lines(m.tab).length} lines, top: ${lines(m.top).slice(0, 8).join(' · ')}`) }
     }
   },
@@ -140,7 +142,7 @@ const PARTS = {
         const before = calls.filter(c => c[1] === 'pay_look').length; await d.locator('[data-person-pay-ask]').click(); await d.locator('.p43-ask input').fill('no'); ok('Pay: two letters are not a reason', await d.locator('.p43-ask button').isDisabled())
         await d.locator('.p43-ask input').fill(`Walk ${W}: they asked about a number`); ok('Pay: nothing was read before the reason', calls.filter(c => c[1] === 'pay_look').length === before)
         await d.locator('.p43-ask button').click(); const pay = p.locator('[role=dialog]').last(); await pay.getByText(/They can see that you opened it/).waitFor(); await still(p); await shot('pay')
-        const [l] = await change(`select (select count(*) from pay_looks where agent_id = ${q(felix)} and at > now() - interval '40 minutes' and why like 'Walk %')::int looks, (select count(*) from notifications where recipient_id = ${q(felix)} and created_at > now() - interval '40 minutes' and (title || ' ' || coalesce(body, '')) ilike '%pay%')::int told`); ok('Pay: the look is written down and Felix is told', l.looks > 0 && l.told > 0, l)
+        const [l] = await change(`select (select count(*) from pay_looks where agent_id = ${q(felix)} and at > now() - interval '40 minutes' and why like 'Walk %')::int looks, (select count(*) from notifications where profile_id = ${q(felix)} and created_at > now() - interval '40 minutes' and concat_ws(' ', title, message, detail) ilike '%pay%')::int told`); ok('Pay: the look is written down and Felix is told', l.looks > 0 && l.told > 0, l)
       })
       if (!got.leader || !got.admin) continue
       const d = apart(got.leader, got.admin); ok(`${name} at ${W}: he sees all a leader sees`, !d.leader.filter(x => !/^(You|.*\(you\)|.* stay theirs\.)$/.test(x)).length, d.leader); console.log(`  ${name} ${W}: only he has:`, d.admin.join(' / ').slice(0, 700))
