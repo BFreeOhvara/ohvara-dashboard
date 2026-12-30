@@ -3,10 +3,12 @@
 // when a run is odd enough to hold. supabase/functions/eterna-door/door.js is packed from it (npm run sync:athena).
 // Everything that arrives is data. Nothing in it is ever run, followed or shown as anything but text.
 import { CARRIERS } from './tracker1223.js'
-import { cleanName, matchRow, readCells, statesIn } from './trackerImport1223.js'
+import { cleanName, readCells, statesIn } from './trackerImport1223.js'
 import { isoDate } from './bookImport.js'
 import { readPolicies } from './doorPolicies1240.js'
-import { isOwner, ownerIn, ownerNames, whoIn } from './payWho1284.js'
+import { bossIn, isOwner, ownerNames, whoIn } from './payWho1284.js'
+import { freshOf, joinsOf, tagOf, tooMany, whoAll } from './doorPeople1289.js'
+export { whoIs } from './doorPeople1289.js'
 export { planPolicies } from './doorPolicies1240.js'
 export { answerAsk, compareAsk, linkOf, readAnswer, readDocs, readParts, readRates, readReply } from './handbookDoor1229.js'
 export { onlyOnce, readPay } from './payDoor1243.js' // P1284: what Eterna paid comes through this door too
@@ -141,22 +143,7 @@ export function readDrop(b, day) {
   return { type, run, day, rows, got: raw.length, total, notes }
 }
 
-// ── Who a row is about: license number, phone, email, then name (the same name rules as the file upload). ────────────
-// answers: what a leader said about a name before, { key, npn, person_id | null }. null = nobody of ours.
-export function whoIs(row, people, answers = []) {
-  for (const [k, same] of [['npn', p => p.npn === row.npn], ['phone', p => digits(p.phone).slice(-10) === row.phone], ['email', p => String(p.email || '').toLowerCase() === row.email]]) {
-    if (!row[k]) continue
-    const hit = people.filter(same)
-    if (hit.length === 1) return { id: hit[0].id, by: k }
-    if (hit.length > 1) return { ask: hit.map(p => p.id) }
-  }
-  const told = answers.filter(a => a.key === nameKey(row.name) && (a.npn || null) === (row.npn || null))[0]
-  if (told) return told.person_id && people.some(p => p.id === told.person_id) ? { id: told.person_id, by: 'told' } : { id: null, by: 'told' }
-  const m = matchRow({ name: row.name, npn: row.npn }, people)
-  // the same name is also somebody a leader said isn't ours, and this row has no license number to tell them apart
-  if (m.id && !row.npn && answers.some(a => a.key === nameKey(row.name) && !a.person_id)) return { ask: [m.id] }
-  return m.id ? { ...m, by: 'name' } : m
-}
+// ── Who a row is about, and who is new: doorPeople1289.js ─────────────────────────────────────────────────────────────────
 
 // ── P1283: Eterna lists some people twice. Put together before anything else looks at them, so the last row never wins by luck. ──
 // The one written order of Eterna's steps is ONBOARD_WORDS; Invalid only counts when there's nothing else.
@@ -195,9 +182,6 @@ export function shortFor(a, b) {
   const [s, l] = x[0].length <= y[0].length ? [x[0], y[0]] : [y[0], x[0]]
   return s.length >= 2 && l.startsWith(s)
 }
-// People on the team who have no row on the Agents page (a leader can be one): ctx.team, [{ id, name }].
-export const closeTo = (name, ctx) => (ctx.team || []).filter(p => shortFor(p.name, name)).map(p => p.id).slice(0, 4)
-const strong = m => ['npn', 'phone', 'email', 'told'].includes(m.by)
 
 const isLead = c => c?.src === 'leader'
 // What one row would change, in words, against how the person is now. moved / seen: statuses, for the odd-run check.
@@ -222,6 +206,7 @@ export function changesOf(type, row, p, day) {
   } else if (type === 'onboarding' && row.onb) {
     if (p.eterna?.status) { seen++; if (p.eterna.status !== row.onb.status) moved++ }
     if (p.eterna?.status !== row.onb.status) words.push(`Onboarding: ${row.onb.status}${p.eterna?.status ? ` (was ${p.eterna.status})` : ''}`)
+    else if (row.onb.at && !p.eterna.at) words.push('Onboarding: since when')   // P1289: somebody who came in before the date did
   } else if (type === 'calls' && row.calls) {
     const c = row.calls
     words.push([c.calls != null && `${c.calls} calls this month`, c.close != null && `closes ${c.close}%`, c.ap_call != null && `$${Math.round(c.ap_call)} AP a call`, c.hours != null && `${c.hours} hours a week`, c.d30 != null && `${c.d30}% at 30 days`, c.m3 != null && `${c.m3}% at 3 months`, c.rcb != null && `${c.rcb}% charged back`].filter(Boolean).join(', ') || 'Numbers')
@@ -229,39 +214,38 @@ export function changesOf(type, row, p, day) {
   return { words, moved, seen }
 }
 
-// The whole run: items to save, names to ask about, people who aren't ours, and why it should wait (odd), if it should.
-// ctx: { people, answers, leaders: [names], team: people on the team without a row, last: [person ids the last run of this kind was about] }
+// What a row keeps in a run: how we knew them, and what's for Pay alone, stay out of it.
+const keepOf = row => { const k = { ...row }; for (const x of ['phone', 'also', 'tier', 'clash', 'you']) delete k[x]; return k }
+// The whole run: items to save (new = somebody who comes in with it), names to ask about, people who stay out (others), and why it should wait (odd), if it should.
+// ctx: { people, answers, team: accounts on the team without a row, last: [person ids the last run of this kind was about], id: makes one, for the tests }
+// tags: what this run proved about each person. full: the whole page came, so somebody who isn't on it is gone. joins: two rows that turned out to be one person.
 export function planDrop(drop, ctx) {
-  const people = ctx.people || [], lead = new Set((ctx.leaders || []).map(nameKey))
-  // by any of the names it came under: somebody of ours first, then a leader's "not ours", then a maybe
-  const find = r => { const l = [r.name, ...(r.also || [])].map(name => whoIs({ ...r, name }, people, ctx.answers)); return l.find(m => m.id) || l.find(m => m.by === 'told') || l.find(m => m.ask) || l[0] }
+  const people = ctx.people || [], type = drop.type
   // P1284: the owner is nobody's teammate: their row is in no list, question or count here. What a page says for Pay is kept apart (page), and never goes into the run
-  const tidy = tidyRows(drop.type, drop.rows), all = tidy.length, boss = ownerIn(ctx)
+  const tidy = tidyRows(type, drop.rows), all = tidy.length, boss = bossIn(ctx)
   let rows = tidy.filter(row => !boss || !isOwner(boss, row))
-  let who = rows.map(find)
+  let who = whoAll(rows, ctx)
   const page = [...tidy.filter(row => !rows.includes(row)).map(row => ({ row, id: null })), ...rows.map((row, i) => ({ row, id: who[i].id || null }))]
-  // the same person under two spellings, each surely them: put together too. Two license numbers for one person: asked.
+  // the same person under two spellings, each surely them: put together too
   const sure = {}, n0 = rows.length
-  who.forEach((m, i) => { if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i) })
-  for (const l of Object.values(sure).filter(x => x.length > 1)) {
-    if (new Set(l.map(i => rows[i].npn).filter(Boolean)).size > 1) { for (const i of l) who[i] = { ask: [who[i].id] }; continue }
-    rows[l[0]] = together(drop.type, l.map(i => rows[i])); for (const i of l.slice(1)) rows[i] = who[i] = null
-  }
+  who.forEach((m, i) => { if (m.id) (sure[m.id] = sure[m.id] || []).push(i) })
+  for (const l of Object.values(sure).filter(x => x.length > 1)) { rows[l[0]] = together(type, l.map(i => rows[i])); for (const i of l.slice(1)) rows[i] = who[i] = null }
   rows = rows.filter(Boolean); who = who.filter(Boolean)
-  const twice = drop.rows.length - all + (n0 - rows.length)
-  const hits = {}
-  who.forEach(m => { if (m.id) hits[m.id] = (hits[m.id] || 0) + 1 })
-  const items = [], asks = [], others = [], found = []; let same = 0, moved = 0, seen = 0
+  const twice = drop.rows.length - all + (n0 - rows.length), full = drop.total != null && drop.got > 0 && drop.got >= drop.total
+  const items = [], asks = [], others = [], found = [], tags = {}; let same = 0, moved = 0, seen = 0, fresh = 0
   rows.forEach((row, i) => {
-    const m = who[i]
-    const keep = { ...row }; delete keep.phone; delete keep.also; delete keep.tier; delete keep.clash; delete keep.you
-    const close = m.id || m.by === 'told' || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx)
-    if (m.ask || close.length || (m.id && hits[m.id] > 1 && m.by === 'name')) { asks.push({ key: nameKey(row.name), name: row.name, npn: row.npn, options: (m.ask || [m.id]).filter(Boolean).slice(0, 6), who: close, row: keep }); return }
-    if (!m.id) { if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
+    const m = who[i], keep = keepOf(row), k = { key: nameKey(row.name), name: row.name, npn: row.npn }
+    if (m.ask) { asks.push({ ...k, options: m.ask, who: m.who || [], row: keep }); return }
+    // P1289: everybody on Contracting comes in, and everybody Eterna is onboarding. Never an Invalid one, and never from the calls alone.
+    if (!m.id && (m.no || !(type === 'contracting' || (type === 'onboarding' && row.onb?.status !== 'Invalid')))) { others.push({ ...k, status: row.onb?.status || null }); return }
+    if (!m.id) {
+      const n = freshOf(row, ctx, m.acc); fresh++; found.push(n.id); tags[n.id] = tagOf(row)
+      items.push({ p: n.id, new: n, name: row.name, words: ['New from Eterna', ...changesOf(type, { ...row, npn: null, email: null }, { carriers: [] }, drop.day).words].slice(0, 14), row: keep }); return
+    }
     const p = people.find(x => x.id === m.id)
-    found.push(p.id)
-    if (p.out) { same++; return }
-    const c = changesOf(drop.type, row, p, drop.day)
+    found.push(p.id); tags[p.id] = tagOf(row, p)
+    if (p.out === 'left') { same++; return }
+    const c = changesOf(type, row, p, drop.day)
     moved += c.moved; seen += c.seen
     if (c.words.length) items.push({ p: p.id, name: p.name, words: c.words.slice(0, 14), row: keep }); else same++
   })
@@ -269,8 +253,8 @@ export function planDrop(drop, ctx) {
   const odd = !drop.got ? 'It sent no rows.'
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.`
       : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.`
-        : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : null
-  return { items, asks, others, found: [...new Set(found)], same, odd, twice, ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx) } } : {}) }
+        : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : tooMany(fresh, type, ctx)
+  return { items, asks, others, found: [...new Set(found)], same, odd, twice, fresh, tags, full, ...(type === 'contracting' && full ? { joins: joinsOf(rows, who, ctx) } : {}), ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx) } } : {}) }
 }
 
 // ── Ideas and problems Grok noticed. They go on the same list as Athena's, marked "from Grok", for Raven to read. ───────

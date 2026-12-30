@@ -100,7 +100,7 @@ export function parseFile(text) {
 }
 
 // ── Matching: NPN, then the full name. Anything less than sure is asked. ───────────────────────────────────────────
-function near(a, b) {
+export function near(a, b) {
   const x = nameKey(a).split(' '); const y = nameKey(b).split(' ')
   if (!x[0] || !y[0]) return false
   const [fx, lx, fy, ly] = [x[0], x[x.length - 1], y[0], y[y.length - 1]]

@@ -441,7 +441,7 @@ function retentionView(d) {
 	const add = (k, f) => all.reduce((t, p) => t + (Number(f(p.k || {})) || 0), 0);
 	return {
 		rows,
-		none: all.filter((p) => empty(p) && !p.gone),
+		none: all.filter((p) => empty(p) && !p.gone && !p.quiet),
 		risk: sum(items.filter((x) => x.state === "risk")),
 		off: sum(items.filter((x) => x.state === "off")),
 		saved: {

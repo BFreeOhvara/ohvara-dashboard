@@ -146,8 +146,9 @@ test('nothing of Eterna’s is in this repo', () => {
 // Not even as an example: on Dec 25 four real amounts were in the samples and tests. Checked on a PC that has the private notes.
 const NOTES = new URL('../../obsidian-mind/brain/ohvara/saint-imperial/', import.meta.url)
 const cents = t => (t.replace(/(\d),(?=\d{3})/g, '$1').match(/(?<![\d.])\d{2,6}\.\d{2}(?!\d)/g) || []).filter(n => !n.endsWith('.00'))
+// (the bot’s instructions in there are our own text: the amounts in their examples are made up)
 test('no amount somebody was really paid is in the pay files', { skip: !existsSync(NOTES) && 'the private notes aren’t on this computer' }, () => {
-  const real = new Set(['', 'eterna-pay/'].flatMap(d => readdirSync(new URL(d, NOTES)).filter(f => /\.(md|csv)$/.test(f)).flatMap(f => cents(readFileSync(new URL(d + f, NOTES), 'utf8'))))); assert.ok(real.size > 20)
+  const real = new Set(['', 'eterna-pay/'].flatMap(d => readdirSync(new URL(d, NOTES)).filter(f => /\.(md|csv)$/.test(f) && !/Instructions/.test(f)).flatMap(f => cents(readFileSync(new URL(d + f, NOTES), 'utf8'))))); assert.ok(real.size > 20)
   const files = globSync(['{src,scripts,supabase}/**/*{1243,1284}*', 'supabase/functions/eterna-door/*', 'src/lib/doorText1237.js', 'supabase/functions/athena/*.js']); assert.ok(files.length > 15, String(files.length))
   for (const f of files) assert.deepEqual(cents(readFileSync(f, 'utf8')).filter(n => real.has(n)), [], f)
 })

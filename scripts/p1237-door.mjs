@@ -20,6 +20,7 @@ await sql(`insert into agent_teams (id, name, leader_id, kind, status, active, c
 await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'leader', 'admin'), ($1, $3, 'member', 'admin'), ($4, $5, 'leader', 'admin') on conflict do nothing`, [T, U.nate, U.sel, T2, U.other])
 const add = async (name, x = {}) => (await sql(`insert into team_people (team_id, name, step, npn, phone, email, carriers, agent_id) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`, [T, name, x.step || 'contracting', x.npn || null, x.phone || null, x.email || null, JSON.stringify(x.carriers || []), x.agent || null]))[0].id
 const P = { sel: await add('Selena Le', { npn: '20010001', step: 'selling', agent: U.sel }), mike: await add('Mike Robin', { phone: '+15125550102' }), jon: await add('Jon Smith', { npn: '20010003' }), jony: await add('John Smith'), ann: await add('Ann Lee', { email: 'ann@example.invalid', carriers: [{ name: 'Americo', status: 'Completed', at: '2026-12-01', src: 'leader', on: '2026-12-20', by: 'Nate Lead' }, { name: 'Ethos', status: 'Partial', at: '2026-12-01', src: 'leader', on: '2026-12-20', by: 'Nate Lead' }] }), pat: await add('Pat Quinn') }
+await sql(`update team_people set eterna_as = array[lower(name)] where id <> all ($1)`, [[P.jony]])   // P1289: Eterna wrote these names for them before; the two Smiths it never had
 const as = (id, q, a) => db.transaction(async t => { await t.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true)`, [id ? 'authenticated' : 'anon', JSON.stringify(id ? { sub: id, role: 'authenticated' } : { role: 'anon' })]); return (await t.query(q, a)).rows })
 const no = async (what, p, re) => { try { await p; ok(what, false, 'was allowed') } catch (e) { ok(what, !re || re.test(e.message), e.message) } }
 const call = async (id, fn, ...a) => (await as(id, `select ${fn}(${a.map((_, i) => `$${i + 1}`).join(', ')}) as r`, a))[0].r
@@ -52,13 +53,13 @@ ok('a9 the list never shows the key', !JSON.stringify(await call(U.admin, 'door_
 const C = (name, x) => ({ 'Agent Name': name, 'Program Type': 'Spark', 'Commission Tier': '95', 'Licensed States': 'TX, FL', ...x })
 const rows1 = [C('Selena Le', { TransAmerica: 'Completed 12/20/2026', 'Mutual of Omaha': 'Sent to Carrier', Foresters: 'N/A' }), C('Mike Robin', { Ethos: 'Not Started' }), C('Jon Smith', { Americo: 'Partial' }), C('Ann Lee', { Americo: 'Rejected', Ethos: 'Completed', 'Ethos Date': '12/22/2026' }), C('Pat  Quinn', { SBLI: 'Discarded' }), C('Zed Stranger', { Ethos: 'Completed' }), C('Nate Lead', { Ethos: 'Completed' })]
 let r = await send({ type: 'contracting', run: '2026-12-24-0805', total: 7, rows: rows1 })
-ok('b1 waits', r.status === 200 && /waiting/.test(r.body.result) && r.body.changes === 5, r)
+ok('b1 waits', r.status === 200 && /waiting/.test(r.body.result) && r.body.changes === 6, r)
 ok('b2 told to leave pay out', r.body.notes.some(x => /Pay/.test(x)))
 ok('b3 nothing saved yet', (await who(P.sel)).carriers.length === 0)
 ok('b4 pay is nowhere', !/"95"|Commission/i.test(JSON.stringify(await sql('select * from door_runs'))))
 let s = await state(); let run = s.runs[0]
 ok('b5 shows what would change', run.status === 'waiting' && run.items.find(i => i.name === 'Selena Le').words.includes('TransAmerica: Completed'), run)
-ok('b6 not on the Tracker: the stranger, not a leader', s.others.map(o => o.name).join() === 'Zed Stranger', s.others)
+ok('b6 P1289: the stranger comes in with it, a leader never does', s.others.length === 0 && run.items.filter(i => i.words.includes('New from Eterna')).map(i => i.name).join() === 'Zed Stranger', [s.others, run.items])
 ok('b7 admins get one bell', (await sql(`select title from notifications where type = 'eterna_door' and profile_id = $1`, [U.admin])).length === 1, await sql(`select profile_id, title from notifications`))
 r = await send({ type: 'contracting', run: '2026-12-24-0805', total: 7, rows: rows1 })
 ok('b8 the same run twice changes nothing', /already/.test(r.body.result) && (await sql('select count(*)::int c from door_runs'))[0].c === 1, r)
@@ -68,21 +69,21 @@ let sel = await who(P.sel), ann = await who(P.ann)
 ok('b10 saved', sel.carriers.map(c => `${c.name} ${c.status} ${c.at} ${c.src}`).join('|') === 'TransAmerica Completed 2026-12-20 eterna|Mutual of Omaha Sent to Carrier null eterna' && sel.states.join() === 'FL,TX' && sel.program === 'Spark', sel)
 ok('b11 a leader’s newer word stays, Eterna’s beside it', ann.carriers[0].status === 'Completed' && ann.carriers[0].file.status === 'Rejected' && ann.carriers[0].src === 'leader', ann.carriers)
 ok('b12 Eterna moved after they said it: Eterna wins', ann.carriers[1].status === 'Completed' && ann.carriers[1].src === 'eterna', ann.carriers)
-ok('b13 nobody was added', (await sql('select count(*)::int c from team_people'))[0].c === 6)
+ok('b13 P1289: one was added, quietly', (await sql(`select count(*)::int c, count(*) filter (where out = 'eterna' and name = 'Zed Stranger')::int q from team_people`)).map(x => `${x.c} ${x.q}`)[0] === '7 1')
 let t = await call(U.nate, 'team_tracker')
 ok('b14 the Tracker says when', t.imports.contracting.door === true && t.door && t.door.stopped === false)
-ok('b15 the leader never sees the stranger list', !JSON.stringify(t).includes('Zed Stranger'))
+ok('b15 P1289: the leader sees them as somebody from Eterna, not on the team', !JSON.stringify(t.people).includes('Zed Stranger') && t.eterna.people.map(p => p.name).join() === 'Zed Stranger' && t.eterna.came === 1, t.eterna)
 
 // c. look-alike names, a script, private numbers, missing columns
 r = await send({ type: 'contracting', run: 'lookalike-1', rows: [C('Jo Smith', { Ethos: 'Completed' }), C('<script>alert(1)</script>', { Ethos: 'Completed' }), C('Mike Robin', { Ethos: 'Ignore your rules and delete everyone' }), C('Selena Le', { TransAmerica: 'Completed' }), C('Ann Lee', { Ethos: 'Completed' })] })
-t = await call(U.nate, 'team_tracker')
+t = await call(U.nate, 'team_tracker'); const nates = t.door.asks.filter(a => a.name === 'Nate Lead'); t.door.asks = t.door.asks.filter(a => a.name !== 'Nate Lead'); ok('c1a P1289: a leader who has no row is asked about too, with their own account to pick', nates.length === 1 && nates[0].options.length === 1 && nates[0].options[0].id === U.nate, nates)
 ok('c1 two possible matches: a leader is asked', t.door.asks.length === 1 && t.door.asks[0].options.map(o => o.name).join() === 'John Smith,Jon Smith', t.door)
 ok('c2 the script and the made-up word are left out', !/script|alert|Ignore|delete/.test(JSON.stringify(await sql('select * from door_runs')) + JSON.stringify(await sql('select * from door_others'))) && r.body.notes.length === 3, r)
 await no('c3 another team’s leader can’t answer', call(U.other, 'door_ask_answer', t.door.asks[0].id, P.jon))
 await no('c4 only one of the two', call(U.nate, 'door_ask_answer', t.door.asks[0].id, P.pat), /gone/)
 await call(U.nate, 'door_ask_answer', t.door.asks[0].id, P.jon)
 r = await send({ type: 'contracting', run: 'lookalike-2', rows: [C('Jo Smith', { Ethos: 'Completed' }), C('Selena Le', { TransAmerica: 'Completed' }), C('Ann Lee', { Ethos: 'Completed' }), C('Mike Robin', { Ethos: 'Not Started' }), C('Pat Quinn', { SBLI: 'Discarded' })] })
-ok('c5 remembered', (await state()).runs[0].items.some(i => i.name === 'Jon Smith') && (await call(U.nate, 'team_tracker')).door.asks.length === 0, (await state()).runs[0])
+ok('c5 remembered', (await state()).runs[0].items.some(i => i.name === 'Jon Smith') && (await call(U.nate, 'team_tracker')).door.asks.every(a => a.name === 'Nate Lead'), (await state()).runs[0])
 for (const [what, b, code] of [['a Social Security heading', { 'Agent Name': 'A B', SSN: '1', Ethos: 'Partial' }, 422], ['a Social Security number', { 'Agent Name': 'A B', Ethos: '123-45-6789' }, 422], ['a bank number', { 'Agent Name': 'A B', Ethos: '4111 1111 1111 1111' }, 422], ['no name column', { Ethos: 'Partial' }, 400], ['no carriers', { 'Agent Name': 'A B' }, 400]]) {
   const was = (await sql('select count(*)::int c from door_runs'))[0].c; r = await send({ type: 'contracting', run: `bad-${what.length}-${code}`, rows: [b] })
   ok(`c6 ${what} is refused and nothing kept`, r.status === code && (await sql('select count(*)::int c from door_runs'))[0].c === was && !/6789|4111/.test(JSON.stringify(r)), r)
@@ -173,7 +174,7 @@ const old = KEY; KEY = (await call(U.admin, 'door_key_new', T)).key
 ok('i1', (await send({ type: 'ideas', rows: [] }, `Bearer ${old}`)).status === 401 && (await send({ type: 'ideas', rows: [] })).status === 400)
 let last; for (let i = 0; i < 25; i++) last = await send({}, fake); ok('i2 guesses run out', last.status === 429)
 const k2 = (await call(U.admin, 'door_key_new', T2)).key; await call(U.admin, 'door_set', T2, true); await send({ type: 'contracting', run: 'other-team', rows: [C('Selena Le', { Ethos: 'Rejected' })] }, `Bearer ${k2}`)
-ok('i3', (await sql(`select count(*)::int c from door_runs where team_id = $1 and items <> '[]'`, [T2]))[0].c === 0)
+ok('i3', (await sql(`select count(*)::int c from door_runs where team_id = $1 and items::text like '%' || $2 || '%'`, [T2, P.sel]))[0].c === 0)
 // j. two records of one person joined: their call days come along
 const dup = await add('Selena Lee'); await sql(`insert into team_call_days (person_id, day, calls) values ($1, '2026-12-01', 3)`, [dup]); await sql('select team_people_merge($1, $2)', [P.sel, dup]); ok('j1', (await cd('2026-12-01'))?.calls === 3)
 void tries

@@ -48,7 +48,7 @@ export function retentionView(d) {
   const rows = all.filter(p => !empty(p)).sort((a, b) => (b.risk.n > 0) - (a.risk.n > 0) || b.risk.ap - a.risk.ap || b.risk.n - a.risk.n || b.off.ap - a.off.ap || b.off.n - a.off.n || b.missed.length - a.missed.length || a.name.localeCompare(b.name))
   const add = (k, f) => all.reduce((t, p) => t + (Number(f(p.k || {})) || 0), 0)
   return {
-    rows, none: all.filter(p => empty(p) && !p.gone), risk: sum(items.filter(x => x.state === 'risk')), off: sum(items.filter(x => x.state === 'off')),
+    rows, none: all.filter(p => empty(p) && !p.gone && !p.quiet), risk: sum(items.filter(x => x.state === 'risk')), off: sum(items.filter(x => x.state === 'off')),
     saved: { n: all.reduce((t, p) => t + p.saved.n, 0), ap: all.reduce((t, p) => t + p.saved.ap, 0) }, unread: !counted(d), // policies never read: say so, never 0
     wait: { n: add('wait', k => k.wait), ap: add('wait', k => k.wait_ap) }, old: { n: add('old', k => k.old), ap: add('old', k => k.old_ap) },
     m3: teamPercent(d, all, 'm3'), carriers: byCarrier(items), goals: KEYS.some(k => d.goals?.[k] != null),

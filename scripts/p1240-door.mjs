@@ -23,6 +23,7 @@ await sql(`insert into agent_team_members (team_id, agent_id, role, how) values 
 await sql(`delete from team_people where team_id = $1`, [T])
 const add = async (name, x = {}) => (await sql(`insert into team_people (team_id, name, step, npn, agent_id, states, out) values ($1, $2, 'selling', $3, $4, $5, $6) returning id`, [T, name, x.npn || null, x.agent || null, x.states || null, x.out || null]))[0].id
 const P = { sel: await add('Selena Le', { npn: '20010001', agent: U.sel, states: ['TX'] }), ben: await add('Ben Cole', { agent: U.ben, states: ['TX', 'FL'] }), cara: await add('Cara Lin', { agent: U.cara, states: ['OH'] }), gus: await add('Gus Gone', { agent: U.gone, out: 'left' }), pat: await add('Pat Quinn'), jon: await add('Jon Smith'), jony: await add('John Smith') }
+await sql(`update team_people set eterna_as = array[lower(name)] where id <> all ($1)`, [[P.jon, P.jony]])   // P1289: Eterna wrote these names for them before; the two Smiths it never had
 await sql(`insert into agent_licenses (profile_id, state) values ($1, 'GA')`, [U.cara])
 const as = (u, q, a) => db.transaction(async t => { await t.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true)`, [u ? 'authenticated' : 'anon', JSON.stringify(u ? { sub: u, role: 'authenticated' } : { role: 'anon' })]); return (await t.query(q, a)).rows })
 const no = async (what, p, re) => { try { await p; ok(what, false, 'was allowed') } catch (e) { ok(what, !re || re.test(e.message), e.message) } }
@@ -58,14 +59,14 @@ ok('a7 the server’s own stay the server’s', (await sql(`select string_agg(pr
 const first = [R('AM100', 'GOMEZ, MARIA ELENA', 'Selena Le (NPN 20010001)', 'Lapsed'), R('AM101', 'Tom Reed', 'Selena Le', 'UW IN PROCESS', { AP: '900' }), R('AM102', 'Ann Fox', 'Ben Cole', 'EFF PAID'), R('AM103', 'Lee Day', 'Gus Gone', 'Payment missed'), R('AM104', 'Joy Hill', 'Pat Quinn', 'UW DECLINED'),
   R('AM105', 'Sam Oak', 'Jo Smith', 'UW IN PROCESS'), R('AM106', 'Zoe Elm', 'Zed Stranger', 'Lapsed'), R('AM107', 'Ed Ash', 'Ben Cole', 'Brand new word'), R('AM108', 'Old Lapse', 'Ben Cole', 'Lapsed', { 'STATUS DATE': back(200) })]
 r = await send(first)
-ok('b1 the first one waits', /waiting/.test(r.body.result) && r.body.changes === 7, r)
+ok('b1 the first one waits', /waiting/.test(r.body.result) && r.body.changes === 8, r)
 ok('b2 the word it doesn’t know is named', r.body.notes.some(x => /Brand new word/.test(x)), r.body.notes)
 ok('b2b one whose agent isn’t on the page is said', r.body.notes.some(x => /1 policy left out/.test(x)), r.body.notes)
 let run = (await state()).runs[0]
 ok('b3 the admin sees a first name and a letter', run.items.some(i => i.words[0] === 'Maria G., Americo: Lapsed') && run.kind === 'policies', run)
 ok('b4 no last name and no face amount anywhere', !/gomez|100,000|maria e/i.test(JSON.stringify(await sql('select * from door_runs'))), await sql('select items from door_runs'))
 ok('b5 nothing saved yet', (await sql('select count(*)::int c from save_policies'))[0].c === 0)
-ok('b6 the bell says policies', (await bells('eterna_door', U.admin))[0]?.title === 'Eterna is ready to update 7 policies', await bells('eterna_door', U.admin))
+ok('b6 the bell says policies', (await bells('eterna_door', U.admin))[0]?.title === 'Eterna is ready to update 8 policies', await bells('eterna_door', U.admin))
 await okRun()
 let m = await call(U.sel, 'save_mine')
 ok('b7 the agent sees theirs, worst first', m.items.map(x => `${x.first} ${x.last1} ${x.cls}`).join('|') === 'Maria G lapsed|Tom R underwriting', m)
@@ -178,7 +179,7 @@ const three = [...two.slice(0, -1), R('AM301', 'Ivy Moss', 'Ben Cole', 'UW IN PR
 ok('h2 its number came later: the same policy', (await sql(`select count(*)::int c from save_policies where first = 'Ivy'`))[0].c === 1 && (await pol('AM301')).cls === 'underwriting')
 const less = three.filter(x => x['POLICY #'] !== 'AM300'); await send(less); if ((await state()).runs[0].status === 'waiting') await okRun(); b = await call(U.ben, 'save_mine'); ok('h3 off the page: said, not closed', it('AM300').gone === today, it('AM300'))
 ok('h4 a look-alike name is asked, never guessed', (await call(U.nate, 'team_tracker')).door.asks.some(x => x.name === 'Jo Smith') && !(await pol('AM105')))
-ok('h5 a stranger’s policy isn’t kept', !(await pol('AM106')) && (await state()).others.some(o => o.name === 'Zed Stranger'))
+const zed = (await sql(`select * from team_people where name = 'Zed Stranger'`))[0]; ok('h5 P1289: a stranger comes in with their policy, quietly, and it’s on nobody’s list', zed?.out === 'eterna' && (await pol('AM106'))?.person_id === zed.id && (await state()).others.length === 0 && !JSON.stringify(await call(U.nate, 'save_team')).includes('Zed'), [zed, await pol('AM106')])
 r = await send(less.slice(0, 3), { total: 40 }); ok('h6 not every page: held', /held/.test(r.body.result) && /40 policies and only 3/.test(r.body.result), r); await okRun(false)
 
 // i. the days are settings

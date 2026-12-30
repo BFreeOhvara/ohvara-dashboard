@@ -8091,6 +8091,22 @@ const HELP = [
 		a: "Policies your agents wrote that are pending, declined, missed a payment or lapsed. They’re one line at the top of the Agents list. The agent tries first. After a few days without a fix you pick: they keep trying, or a teammate licensed in that state takes it."
 	},
 	{
+		id: "eternapeople",
+		group: "team",
+		when: (c) => c.leader && c.saving,
+		q: "Who are the people from Eterna on my list?",
+		words: "eterna people came in more from eterna who are these follow them quiet gone from eterna everybody downline contracting not on the team",
+		a: "Everyone under you in Eterna, with their contracts and policies. Nobody got a message about it, and they don’t count on your team. They’re under Licensed, below your own people, and Find looks at all of them. Tap one, then Follow them, to see if they’re on track and when a policy needs saving. If they sign up with their Eterna email or license number, they get that same row."
+	},
+	{
+		id: "submitted",
+		group: "team",
+		when: (c) => c.leader && c.saving,
+		q: "What is Submitted in Eterna?",
+		words: "submitted eterna policies ap this month last month all time production different number leaderboard doesn’t match",
+		a: "Every policy Eterna has for your people, by the day it was sent in, whatever happened to it since. Tap By person to see whose they are. The Leaderboard is a different number: it counts deals from Ohvara and WhatsApp."
+	},
+	{
 		id: "retention",
 		group: "team",
 		when: (c) => c.leader && c.retention === "team",

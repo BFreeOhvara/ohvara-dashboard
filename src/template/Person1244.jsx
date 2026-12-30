@@ -19,6 +19,7 @@ import { TheirPortal } from './RecruitLead1246'
 import { PersonOwn } from './Own1245'
 import { Part } from './Part1234'
 import { EternaCalls } from './Eterna1237'
+import { InEterna } from './EternaPeople1289'
 import { PersonSaving } from './Saving1240'
 import { PersonForms } from './Forms1239'
 import { dayList } from './days1244.js'
@@ -99,6 +100,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
   </section>)
   const cars = part('carriers', () => (row?.carriers?.length > 0 || row?.eterna) && <Carriers p={row} rules={rules} />)
+  const eterna = part('Eterna', () => row && d?.eterna && api?.eterna && <InEterna key={`e${row.id}`} row={row} e={d.eterna} api={api} busy={busy} onUndo={() => act.quiet(who)} />) // P1289
 
   return (
     <Drawer open={!!who} onClose={onClose} title={who.name} sub={sub} footer={foot}>
@@ -116,7 +118,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, saving] : lic ? [saving, money, calls, needs, cars, path] : [course, needs, path, cars, money, calls, saving]}
+        {portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, eterna, saving] : lic ? [saving, money, eterna, calls, needs, cars, path] : [course, needs, path, cars, money, calls, eterna, saving]}
 
         {portal && told}
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
@@ -182,6 +184,15 @@ function SamePerson({ first, q, busy, onAnswer }) {
       <div className="t44-two"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer('again')} data-same-again>Send it again</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></div>
     </div>
   )
+  // P1289: q is somebody who came in from Eterna. What Eterna has for them goes on this row, which stays.
+  if (q.eterna) { const x = q.eterna, bits = [x.end && `license number ending ${x.end}`, x.email, x.n > 0 && `${x.n} ${x.n === 1 ? 'policy' : 'policies'}`].filter(Boolean); return (
+    <div className="t44-card" data-same={q.id} data-same-eterna>
+      <p><b>{sure ? 'Join them into one?' : `Is this ${q.name} in Eterna?`}</b><small>{sure ? `What Eterna has for ${q.name} goes on ${first}’s row. This can’t be split again.` : `${q.why}.${bits.length ? ` In Eterna: ${bits.join(', ')}.` : ''}`}</small></p>
+      <div className="t44-two">{sure
+        ? <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onAnswer(true)} data-same-join>Join them</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Back</button></>
+        : <><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => setSure(true)} data-same-yes><Users size={15} aria-hidden="true" />Same person</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(false)} data-same-no>Two people</button></>}</div>
+    </div>
+  ) }
   const mails = here?.email !== there?.email ? `${mailWord('This one’s email is', here)}${mailWord('The other one’s is', there)}` : ''
   const portals = open && q.two ? ` They each have a portal. The sign-in with ${(open === here ? there : here).email || 'the other email'} stays, with the answers and files from both, because ${open.email} was never confirmed.`
     : open ? ` ${open.email} isn’t confirmed yet, so we may send a link there first.`
@@ -257,7 +268,7 @@ function Numbers({ who, d, rules }) {
   )
 }
 
-function Carriers({ p, rules }) {
+export function Carriers({ p, rules }) {
   const waiting = waitingCarriers(p, rules)
   const done = p.carriers.filter(c => carrierState(c, rules) === 'done')
   const turned = p.carriers.filter(c => c.status === 'Rejected')

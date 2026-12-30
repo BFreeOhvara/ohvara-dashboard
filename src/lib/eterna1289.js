@@ -1,0 +1,80 @@
+import { daysSince, shortDate } from './tracker1223.js'
+import { eternaWord } from './doorPolicies1240.js'
+import { dollars, lostOf } from './saving1240.js'
+
+// P1289 — everybody in Eterna, on the Agents page. e = team_tracker()'s `eterna` (migration 414), null where Eterna updates are off.
+// The people in it came in by themselves and quietly: they're never in teamPeople(), so no count, status, filter, off-track number or team
+// size has them. They have their own rows here until a leader taps Follow them, or they sign up.
+
+export const SUB_PERIODS = [['month', 'This month'], ['last', 'Last month'], ['all', 'All time']]
+const AT = { month: 0, last: 2, all: 4 }
+export const RECENT = 60 // days: sold or moved a step since then = on the page when it opens; the rest sit behind one closed line
+const num = v => Number(v) || 0
+const words = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Policies Eterna has by the day they were submitted, whatever became of them since. One person's, and the team's.
+export const subOf = (e, id, k) => { const s = e?.subs?.[id], i = AT[k]; return { n: num(s?.[i]), ap: num(s?.[i + 1]) } }
+export const sumOf = (e, k) => ({ n: num(e?.sums?.[k]?.[0]), ap: num(e?.sums?.[k]?.[1]) })
+export const hasSubs = e => !!e?.list && !!e.sums
+export const policiesWord = n => `${n} ${n === 1 ? 'policy' : 'policies'}`
+export const subWord = s => (s?.n ? `${policiesWord(s.n)} in Eterna, ${dollars(s.ap)}` : null)
+export const statesWord = (program, states) => [program && `Program: ${program}`, states?.length > 0 && `${states.length} ${states.length === 1 ? 'state' : 'states'}: ${states.join(', ')}`].filter(Boolean)
+
+// Everyone who submitted in that time, the most AP first. It adds up to the team's number. gone = they left the team; id is null where there's no page to open.
+export function submittedBy(e, k, people, left = []) {
+  const name = new Map([...left.map(p => [p.id, { name: p.name, gone: true }]), ...(e?.people || []).map(p => [p.id, { name: p.name, quiet: true }]), ...people.filter(p => p.row).map(p => [p.row.id, { name: p.name, open: p.id, hue: p.agent?.agent_id || p.row.agent_id }])])
+  return Object.keys(e?.subs || {}).map(id => { const w = name.get(id) || { name: 'Someone who left', gone: true }; return { id, ...w, open: w.gone ? null : w.open || id, ...subOf(e, id, k) } })
+    .filter(r => r.n > 0).sort((a, b) => b.ap - a.ap || b.n - a.n || String(a.name).localeCompare(String(b.name)))
+}
+
+// near = sold or moved a step in the last 60 days, the latest first; more = everybody else, then who's gone from Eterna.
+export function quietLists(e, now = e?.today ? new Date(`${e.today}T12:00:00`) : new Date()) {
+  const near = [], more = []
+  for (const p of e?.people || []) (!p.gone && p.moved && daysSince(p.moved, now) <= RECENT ? near : more).push(p)
+  const by = (a, b) => String(a.name).localeCompare(String(b.name)) || String(a.npn || '').localeCompare(String(b.npn || ''))
+  return { near: near.sort((a, b) => String(b.moved).localeCompare(String(a.moved)) || by(a, b)), more: more.sort((a, b) => !!a.gone - !!b.gone || by(a, b)) }
+}
+export const quietOne = (e, id) => (id && e?.people?.find(p => p.id === id)) || null
+// Find looks at everybody: a name, a license number or an email.
+export function findQuiet(e, q) {
+  const s = String(q || '').trim().toLowerCase(), w = words(q), d = s.replace(/\D/g, '')
+  if (!s) return []
+  const { near, more } = quietLists(e)
+  return [...near, ...more].filter(p => String(p.name).toLowerCase().includes(s) || (w && words(p.name).includes(w)) || String(p.email || '').toLowerCase().includes(s) || (d.length >= 3 && d === s && String(p.npn || '').includes(d)))
+}
+
+// Where they stand, in words, and the line under it.
+const DONE = ['Approved', 'Onboarding Complete']
+export function standsOf(p) {
+  const cars = carriersWord(p), open = p.status && !DONE.includes(p.status) ? p.status : null
+  if (p.gone) return { word: 'Gone from Eterna', small: `Since ${shortDate(p.gone)}` }
+  if (p.status === 'Invalid') return { word: 'Invalid in Eterna', small: p.sold ? `Last sold ${shortDate(p.sold)}` : p.at ? `Since ${shortDate(p.at)}` : cars }
+  if (p.sold) return { word: `Last sold ${shortDate(p.sold)}`, small: open || cars }
+  if (p.status) return { word: p.status, small: p.at ? `Since ${shortDate(p.at)}` : cars }
+  return { word: p.done || p.sent ? 'Has contracts' : 'In Eterna', small: cars }
+}
+export const stageWord = p => (p.sold || p.step === 'selling' ? 'Selling' : p.only ? 'Onboarding' : 'Contracting')
+export const carriersWord = p => (p.sent ? `${p.sent} of ${num(p.done) + p.sent} contracts waiting` : p.done ? `${p.done} ${p.done === 1 ? 'contract' : 'contracts'} done` : null)
+
+// "Same person?" for somebody on the team and somebody who came in from Eterna. The name alone never joins them (P1284): a leader says.
+export function sameInEterna(p, e) {
+  if (!p.row || !e?.people?.length) return []
+  const mine = new Set([p.name, p.row.name, ...(p.row.aliases || [])].map(words).filter(Boolean)), no = new Set(p.row.not_same || [])
+  const mails = [p.row.email, p.row.licensed?.email, p.row.path_link?.email, p.agent?.email].filter(Boolean).map(m => String(m).toLowerCase())
+  return e.people.map(q => {
+    if (no.has(q.id) || (q.not_same || []).some(x => x === p.id || x === p.row.id || x === p.row.agent_id)) return null
+    if (p.row.npn && q.npn && p.row.npn !== q.npn) return null // two license numbers are two people
+    const why = p.row.npn && p.row.npn === q.npn ? 'Same license number' : q.email && mails.includes(String(q.email).toLowerCase()) ? 'Same email' : mine.has(words(q.name)) ? 'Same name' : null
+    return why && { id: q.id, name: q.name, why, eterna: { end: q.npn ? String(q.npn).slice(-4) : null, email: q.email || null, ...subOf(e, q.id, 'all') } }
+  }).filter(Boolean)
+}
+
+// A policy's state in plain words, and its colour. A word we don't know shows as Eterna writes it.
+export function policyState(x) {
+  const lost = lostOf(x), say = {
+    ok: ['Paid', 'green'], approved: [/processing/i.test(x.word || '') ? 'Payment processing' : 'Approved', 'mute'], pending: ['Pending', 'mute'],
+    underwriting: eternaWord(x.word)?.act ? ['Action needed', 'warn'] : ['In underwriting', 'mute'], declined: ['Declined', 'rose'], missed: ['Payment missed', 'warn'],
+    lapsed: [lost === 'chargeback' ? 'Charged back' : lost ? 'Cancelled' : 'Lapsed', 'rose'],
+  }[x.cls]
+  return say ? { word: say[0], tone: say[1] } : { word: x.word || 'Not sure', tone: 'mute' }
+}

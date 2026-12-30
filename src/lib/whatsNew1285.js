@@ -11,6 +11,7 @@
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
+  { id: 'eterna-all', at: '2026-12-30T16:45-06:00', has: 'eterna', to: '/team?agency=house&tab=agents&eterna=on', name: 'Everybody in Eterna', text: 'Everyone there is on the Agents list, with their contracts, every policy and what they submitted.' },
   { id: 'pay-eterna', at: '2026-12-30T04:30-06:00', has: 'pay', to: '/pay?pay=real', name: 'Pay fills itself', text: 'Comp levels, products and payments come from Eterna, and nearly every carrier has a number now.' },
   { id: 'ask-eterna', at: '2026-12-29T21:10-06:00', has: 'handbook', to: '/?a1235=h-ask', name: 'Athena asks Eterna', text: 'When it isn’t in her notes, she asks, and the answer comes back in the same chat with the page it’s from.' },
   { id: 'charges', at: '2026-12-29T18:32-06:00', has: 'charges', to: '/settings?set=account', see: 'Delete', name: 'No charges after a delete', text: 'Deleting an account stops every charge first, and says so before they do it.' },

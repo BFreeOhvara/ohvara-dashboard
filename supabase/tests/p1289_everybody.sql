@@ -1,0 +1,110 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+-- P1289: everybody Eterna has is on the Agents page, quietly. Lee owns Saint Imperial (house), Ross co-leads, Ben is a member. Oscar owns Rivera Agency. Ada is
+-- the admin who owns the Eterna sign-in. The whole way from Eterna's pages to the page is scripts/p1289-door.mjs; this is who may do what, and who's who.
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, now(),
+       jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email'), 'role', 'agent'), jsonb_build_object('full_name', u.name), now(), now()
+  from (values ('a1289000-0000-4000-8000-00000000000a'::uuid, 'p1289_lee@example.invalid', 'Lee Leader'), ('a1289000-0000-4000-8000-00000000000c'::uuid, 'p1289_ross@example.invalid', 'Ross Colead'),
+               ('a1289000-0000-4000-8000-00000000000b'::uuid, 'p1289_ben@example.invalid', 'Ben Agent'), ('a1289000-0000-4000-8000-00000000000e'::uuid, 'p1289_oscar@example.invalid', 'Oscar Owner'),
+               ('a1289000-0000-4000-8000-0000000000ad'::uuid, 'p1289_ada@example.invalid', 'Ada Admin'), ('a1289000-0000-4000-8000-000000000011'::uuid, 'p1289_mail@example.invalid', 'Quinn Married'), ('a1289000-0000-4000-8000-000000000014'::uuid, 'p1289_both@example.invalid', 'Somebody Else'),
+               ('a1289000-0000-4000-8000-000000000012'::uuid, 'p1289_num@example.invalid', 'Nell Number'), ('a1289000-0000-4000-8000-000000000013'::uuid, 'p1289_name@example.invalid', 'Nora Name')) u(id, email, name);
+update public.profiles set role = 'agent', is_active = true, is_demo = false, timezone = 'America/Chicago', billing_status = 'none' where id::text like 'a1289000-%';
+update public.profiles set is_owner = false where is_owner;
+update public.profiles set role = 'admin', is_owner = true, npn = '20019000' where id = 'a1289000-0000-4000-8000-0000000000ad';
+create function pg_temp.as_user(p text) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub', 'a1289000-0000-4000-8000-0000000000' || p, 'role', 'authenticated')::text, true), set_config('role', 'authenticated', true); $$;
+create function pg_temp.as_owner() returns void language sql as $$ select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true); $$;
+insert into public.dialer_settings (id) values (true) on conflict do nothing;
+insert into public.agent_team_settings (id) values (true) on conflict do nothing;
+insert into public.agent_teams (id, name, leader_id, created_by, kind, status, active, created_at) values
+  ('b1289000-0000-4000-8000-000000000001', 'Saint Imperial', 'a1289000-0000-4000-8000-00000000000a', 'a1289000-0000-4000-8000-00000000000a', 'house', 'active', true, now() - interval '2 years'),
+  ('b1289000-0000-4000-8000-000000000002', 'Rivera Agency', 'a1289000-0000-4000-8000-00000000000e', 'a1289000-0000-4000-8000-00000000000e', 'agency', 'active', true, now());
+update public.agent_teams set created_at = now(), active = false where kind = 'house' and id <> 'b1289000-0000-4000-8000-000000000001';
+select public.agent_team_put('a1289000-0000-4000-8000-00000000000a', 'b1289000-0000-4000-8000-000000000001', 'leader', 'a1289000-0000-4000-8000-00000000000a');
+select public.agent_team_put('a1289000-0000-4000-8000-00000000000c', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a');
+select public.agent_team_put('a1289000-0000-4000-8000-00000000000b', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a');
+select public.agent_team_put('a1289000-0000-4000-8000-00000000000e', 'b1289000-0000-4000-8000-000000000002', 'leader', 'a1289000-0000-4000-8000-00000000000e');
+select pg_temp.as_user('0a');
+select public.team_leader_set('a1289000-0000-4000-8000-00000000000c', true);
+select pg_temp.as_owner();
+insert into public.door_teams (team_id, is_on, oks) values ('b1289000-0000-4000-8000-000000000001', true, '{"contracting":3,"onboarding":3,"calls":3,"policies":3}');
+insert into public.save_teams (team_id, is_on) values ('b1289000-0000-4000-8000-000000000001', true);
+select public.team_people_sync('b1289000-0000-4000-8000-000000000001');   -- the members have their rows already
+create function pg_temp.row_of(p text) returns public.team_people language sql security definer as $$ select * from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = p order by created_at limit 1 $$;
+create function pg_temp.of_acc(a uuid) returns uuid language sql security definer as $$ select id from public.team_people where agent_id = a $$;
+create function pg_temp.opens() returns int language sql security definer as $$ select count(*)::int from public.save_policies s join public.save_teams t using (team_id) where public.save_open(s, t) $$;
+create function pg_temp.untold() returns int language sql security definer as $$ select count(*)::int from public.save_policies where team_id = 'b1289000-0000-4000-8000-000000000001' and told_at is null $$;
+create function pg_temp.came(p jsonb, k text default 'contracting', n uuid[] default '{}', x uuid[] default '{}') returns uuid language sql security definer as $$ select public.eterna_add('b1289000-0000-4000-8000-000000000001', jsonb_build_object('id', gen_random_uuid()) || p, k, now(), case k when 'policies' then 'selling' else 'contracting' end, n, x) $$;
+
+-- a. who may run what
+select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('door_owner', 'eterna_may_be', 'eterna_on', 'eterna_turned', 'eterna_add', 'door_new', 'door_which', 'door_someone', 'eterna_tags', 'eterna_subs', 'eterna_people_json', 'eterna_person', 'eterna_set', 'eterna_line_seen')
+   and has_function_privilege('authenticated', p.oid, 'execute')), 'eterna_line_seen, eterna_person, eterna_set', 'a1 signed in: only the three the page uses');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'eterna\_%' or p.proname in ('door_owner', 'door_new', 'door_which', 'door_someone')) and has_function_privilege('anon', p.oid, 'execute')), 0, 'a2 signed out: none'); select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'eterna\_%' or p.proname in ('door_owner', 'door_new', 'door_which', 'door_someone')) and coalesce(p.proconfig::text, '') !~ 'search_path'), 0, 'a3 each with a fixed search path');
+
+-- b. one row each: by number, by email, by the name Eterna itself writes. Never by a name somebody has in Ohvara
+select isnt(pg_temp.came('{"name":"Quinn Quiet","npn":"20019001","email":"P1289_Mail@example.invalid","as":["quinn quiet"]}'), null, 'b1 somebody new');
+select is((pg_temp.row_of('Quinn Quiet')).out, 'eterna', 'b2 quietly');
+select is(pg_temp.came('{"name":"Quinn Q. Quiet","npn":"20019001","as":["quinn q quiet"]}', 'onboarding'), (pg_temp.row_of('Quinn Quiet')).id, 'b3 the same license number is the same person');
+select is(pg_temp.came('{"name":"Quinn Quiet","as":["quinn quiet"]}', 'policies'), (pg_temp.row_of('Quinn Quiet')).id, 'b4 so is the name Eterna writes for them');
+select isnt(pg_temp.came('{"name":"Quinn Quiet","npn":"20019002","as":["quinn quiet"]}'), (pg_temp.row_of('Quinn Quiet')).id, 'b5 the same name with another number is somebody else');
+select isnt(pg_temp.came('{"name":"Ben Agent","npn":"20019003","as":["ben agent"]}'), (select id from public.team_people where agent_id = 'a1289000-0000-4000-8000-00000000000b'), 'b6 a name somebody has in Ohvara proves nothing');
+select is((select count(*)::int from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = 'Ben Agent'), 2, 'b7 so there are two, and the page asks');
+select is(pg_temp.came('{"name":"  "}'), null, 'b8 nobody without a name'); select is(pg_temp.came('{"name":"Kim Couple","npn":"20019006","email":"p1289_both@example.invalid","as":["kim couple"]}'), (pg_temp.row_of('Kim Couple')).id, 'b8b Kim shares an email with somebody');
+select is(pg_temp.came('{"name":"Nell Number","npn":"20019004","as":["nell number"]}'), (pg_temp.row_of('Nell Number')).id, 'b9 Nell, by her number'); select is(pg_temp.came('{"name":"Nora Name","npn":"20019005","as":["nora name"]}'), (pg_temp.row_of('Nora Name')).id, 'b10 Nora');
+insert into public.save_policies (team_id, key, person_id, first, last1, carrier, product, word, cls, cls_on, sold_on, ap, open_on)
+  select 'b1289000-0000-4000-8000-000000000001', 'P1289-' || i, (pg_temp.row_of('Quinn Quiet')).id, 'Client', 'A', 'Americo', 'Eagle Premier', 'EFF MISSED', 'missed', public.door_today(), public.door_today() - (i * 40), 1000, public.door_today() from generate_series(0, 2) i;
+
+-- c. the page: they're apart from the team, and only its leaders see them
+select pg_temp.as_user('0a');
+create temp table page as select public.team_tracker() j;
+select is(jsonb_path_exists((select j from page), '$.people[*] ? (@.name == "Quinn Quiet")'), false, 'c1 not in the team’s list');
+select is((select jsonb_array_length(j #> '{eterna,people}') from page), 6, 'c2 all six are in Eterna’s own list');
+select is((select j #> '{eterna,sums,all}' from page), '[3, 3000]'::jsonb, 'c3 what they submitted counts for the team');
+select is((select j #> '{eterna,sums,month}' ->> 0 from page), '1', 'c4 this month is this month’s');
+select is(jsonb_array_length(public.eterna_person((pg_temp.row_of('Quinn Quiet')).id) -> 'policies'), 3, 'c5 one person’s policies');
+select is(public.eterna_person((pg_temp.row_of('Quinn Quiet')).id) #>> '{policies,0,product}', 'Eagle Premier', 'c6 with the product');
+select is(pg_temp.opens(), 0, 'c7 none of it needs saving, for anybody');
+select pg_temp.as_user('0b'); create temp table q as select (pg_temp.row_of('Quinn Quiet')).id;
+select throws_ok('select public.team_tracker()', null, null, 'c8 a member can’t open the list'); select throws_ok('select public.eterna_person((select id from q))', null, null, 'c9 nor one of them'); select throws_ok('select public.eterna_set((select id from q), ''follow'')', null, null, 'c10 nor follow them');
+select pg_temp.as_user('0e'); select throws_ok('select public.eterna_person((select id from q))', null, null, 'c11 another team’s owner can’t'); select throws_ok('select public.eterna_set((select id from q), ''off'')', null, null, 'c12 nor take them off'); select throws_ok('select public.eterna_line_seen()', null, null, 'c13 nor close the line');
+
+-- d. Follow them, its undo, and off the list
+select pg_temp.as_user('0c');
+select is(public.eterna_set((select id from q), 'follow') ->> 'ok', 'true', 'd1 a co-leader follows them'); select is((pg_temp.row_of('Quinn Quiet')).out, null, 'd2 on the list');
+select is(public.team_tracker() #> '{eterna,fresh}', jsonb_build_array((select id from q)), 'd3 the page can still undo it'); select is(public.eterna_set((select id from q), 'follow') ->> 'ok', 'true', 'd4 twice is the same as once');
+select is(pg_temp.opens(), 3, 'd5 now their policies need saving'); select is(pg_temp.untold(), 0, 'd6 and tomorrow’s morning notice skips what was open already');
+select is(public.eterna_set((select id from q), 'quiet') ->> 'ok', 'true', 'd7 undo'); select is((pg_temp.row_of('Quinn Quiet')).out, 'eterna', 'd8 quiet again');
+select is(public.eterna_set((select id from q), 'off') ->> 'ok', 'true', 'd9 off the list'); select is((pg_temp.row_of('Quinn Quiet')).out, 'left', 'd10 off'); select throws_ok('select public.eterna_set((select id from q), ''follow'')', null, null, 'd11 somebody who’s off isn’t followed by a late tap');
+select is(public.eterna_set((select id from q), 'quiet') ->> 'ok', 'true', 'd12 that can be undone too'); select throws_ok('select public.eterna_set((select id from q), ''delete'')', null, null, 'd13 nothing else is an answer');
+select pg_temp.as_owner(); update public.team_people set out = null, followed_at = now() - interval '2 days' where id = (select id from q); select pg_temp.as_user('0c');
+select throws_ok('select public.eterna_set((select id from q), ''quiet'')', null, null, 'd14 two days later it can’t'); select pg_temp.as_owner(); update public.team_people set out = 'eterna', followed_at = null where id = (select id from q);
+
+-- e. signing up later: by their email in Eterna or their license number. Never the name alone (P1284)
+select public.agent_team_put('a1289000-0000-4000-8000-000000000011', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a'); select public.team_people_sync('b1289000-0000-4000-8000-000000000001');
+select is((select id from public.team_people where agent_id = 'a1289000-0000-4000-8000-000000000011'), (select id from q), 'e1 the email Eterna has and their first name: their own row, with a new last name too'); select is((select out from public.team_people where id = (select id from q)), null, 'e2 and it isn’t quiet any more');
+select is((select count(*)::int from public.save_policies where person_id = (select id from q)), 3, 'e3 with everything on it');
+select public.agent_team_put('a1289000-0000-4000-8000-000000000014', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a'); select public.team_people_sync('b1289000-0000-4000-8000-000000000001');
+select is((pg_temp.row_of('Kim Couple')).out, 'eterna', 'e3b two people can share an email: another first name is asked, not joined'); select is((pg_temp.row_of('Somebody Else')).out, null, 'e3c and whoever signed up has a row of their own');
+update public.profiles set npn = '20019004' where id = 'a1289000-0000-4000-8000-000000000012'; select public.agent_team_put('a1289000-0000-4000-8000-000000000012', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a'); select public.team_people_sync('b1289000-0000-4000-8000-000000000001');
+select is((select count(*)::int from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = 'Nell Number'), 1, 'e4 the license number: one row');
+select public.agent_team_put('a1289000-0000-4000-8000-000000000013', 'b1289000-0000-4000-8000-000000000001', 'admin', 'a1289000-0000-4000-8000-00000000000a'); select public.team_people_sync('b1289000-0000-4000-8000-000000000001');
+select is((select string_agg(coalesce(out, 'in'), ',' order by out nulls first) from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = 'Nora Name'), 'in,eterna', 'e5 only the name: two rows, never joined by itself');
+select pg_temp.as_user('0a'); select is(public.team_people_same((pg_temp.row_of('Nora Name')).id, pg_temp.of_acc('a1289000-0000-4000-8000-000000000013'), true) is not null, true, 'e6 a leader says it’s one person'); select pg_temp.as_owner();
+select is((select string_agg(coalesce(out, 'in') || coalesce(npn, ''), ',') from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = 'Nora Name'), 'in20019005', 'e7 one row, with the number');
+
+-- f. gone from Eterna, and back
+select public.eterna_tags('b1289000-0000-4000-8000-000000000001', 'contracting', '{"full":true}'); select is((select count(*)::int from public.team_people where eterna_gone is not null and team_id = 'b1289000-0000-4000-8000-000000000001'), 0, 'f1 one page without them proves nothing');
+update public.team_people set eterna_seen = '{"contracting":"2026-01-01T00:00:00Z"}' where name = 'Ben Agent' and out = 'eterna'; select public.eterna_tags('b1289000-0000-4000-8000-000000000001', 'onboarding', '{"full":true}');
+select is((select eterna_gone from public.team_people where name = 'Ben Agent' and out = 'eterna'), public.door_today(), 'f2 neither page has them: gone, and still there'); select public.eterna_tags('b1289000-0000-4000-8000-000000000001', 'contracting', jsonb_build_object('full', true, 'tags', jsonb_build_object((select id from public.team_people where name = 'Ben Agent' and out = 'eterna'), '{"as":["ben agent"],"npn":true}'::jsonb)));
+select is((select eterna_gone from public.team_people where name = 'Ben Agent' and out = 'eterna'), null, 'f3 back the day Eterna has them again');
+
+-- g. the owner of the sign-in is nobody's teammate; the line is read once each; nobody was told anything
+select is(public.door_owner('b1289000-0000-4000-8000-000000000001') ->> 'npn', '20019000', 'g1 the owner is known'); select is(public.door_owner('b1289000-0000-4000-8000-000000000002'), null, 'g2 not for another team');
+update public.door_teams set came = jsonb_build_object('at', now(), 'seen', '[]'::jsonb) where team_id = 'b1289000-0000-4000-8000-000000000001'; select pg_temp.as_user('0a'); select ok((public.team_tracker() #>> '{eterna,came}')::int >= 5, 'g3 the line has how many came in'); select public.eterna_line_seen(); select is(public.team_tracker() #>> '{eterna,came}', null, 'g4 closed: gone for them');
+select pg_temp.as_user('0c'); select ok((public.team_tracker() #>> '{eterna,came}')::int >= 5, 'g5 the other leader still has it'); select pg_temp.as_owner();
+update public.save_policies set moved_at = now() - interval '9 days', told_at = null where team_id = 'b1289000-0000-4000-8000-000000000001'; update public.team_people set out = 'eterna' where id = (select id from q); select public.save_daily();
+select is((select count(*)::int from public.notifications where concat(title, ' ', detail, ' ', message) ~ 'Quinn|Quiet|Kim Couple'), 0, 'g6 the morning run tells nobody about somebody quiet');
+select * from finish();
+rollback;

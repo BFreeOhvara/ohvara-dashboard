@@ -121,9 +121,11 @@ export async function handle(deps, { auth, raw, ip }) {
   const ctx = await deps.rpc('door_ctx', { p_team: t.team, p_kind: drop.type, p_run: drop.run })
   if (ctx.again) return say(200, { ok: true, result: `already had this ${KINDS[drop.type].toLowerCase()} run, nothing changed` })
   const plan = pol ? planPolicies(drop, { ...ctx, known: pol.known }) : planDrop(drop, ctx)
-  // P1240: a policy whose agent isn't on the Agents page (a leader's own can be one) is said, never quietly dropped
+  // P1289: everybody in Eterna comes in, so a policy is only left out while a leader hasn't said whose it is. That's said, never quietly dropped
   const notes = [...drop.notes]
-  if (plan.strangers) notes.push(`${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the agent isn’t on the Agents page`)
+  if (plan.strangers) notes.push(`${plan.strangers} ${plan.strangers === 1 ? 'policy' : 'policies'} left out: the Agents page asks whose ${plan.strangers === 1 ? 'it is' : 'they are'}`)
+  if (plan.unsure) notes.push(`${plan.unsure} ${plan.unsure === 1 ? 'policy' : 'policies'} left out: two people have that name in Eterna, and a leader wasn’t sure whose ${plan.unsure === 1 ? 'it is' : 'they are'}`)
+  if (plan.fresh) notes.push(`${plan.fresh} new from Eterna`)
   if (plan.twice) notes.push(`${plan.twice} ${plan.twice === 1 ? 'row was' : 'rows were'} for somebody already in it, so ${plan.twice === 1 ? 'it was' : 'they were'} put together`) // P1283
   const took = await deps.rpc('door_take', { p_team: t.team, p_kind: drop.type, p_run: drop.run, p_day: drop.day, p: { ...plan, got: drop.got, notes } })
   if (!pol) await quiet(deps.rpc('handbook_fresh', { p_door: t.team }))   // P1229: somebody asked Athena for the newest numbers

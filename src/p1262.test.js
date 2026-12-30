@@ -8,7 +8,7 @@ import { lostOf, splitMine, splitTeam, wordsFor } from './lib/saving1240.js'
 
 const WORDS = { 'UW IN PROCESS': 'underwriting', 'UW APPROVED': 'approved', 'UW DECLINED': 'declined', 'UW LAPSED': 'lapsed', 'UW ACTION NEEDED': 'underwriting', 'PAYMENT PROCESSING': 'approved', 'EFF PAID': 'ok', 'EFF CANCELLED': 'lapsed', 'EFF RCB': 'lapsed' }
 const T = ['Action', 'Conservation', 'Chargeback'], TAGS = ['', ...T, ...T.flatMap(a => T.filter(b => b !== a).map(b => `${a} ${b}`)), T.join(' ')]
-const D = '2026-12-25', people = [{ id: 'a', name: 'Ana Ruiz' }]
+const D = '2026-12-25', people = [{ id: 'a', name: 'Ana Ruiz', as: ['ana ruiz'] }]
 const drop = words => readDrop({ type: 'policies', run: 'run-1', rows: words.map((w, i) => ({ STATUS: w, 'POLICY #': `AM${100 + i}`, 'CLIENT NAME': 'Maria G', AGENT: 'Ana Ruiz', CARRIER: 'Americo', ST: 'TX', AP: '$1,200.00' })) }, D)
 const every = Object.entries(WORDS).flatMap(([w, c]) => TAGS.flatMap(t => [`${w} ${t}`, `${w}\n${t}`, `${w}${t}`, `${t} ${w}`].flatMap(x => [x, x.toUpperCase(), x.toLowerCase()].map(y => [y, c, w]))))
 

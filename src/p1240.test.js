@@ -22,15 +22,15 @@ test('a client is a first name and one letter, whichever way round it comes', ()
 })
 test('only the named columns are kept; private ones refuse the lot', () => {
   const d = drop([R({ PRODUCT: 'Term', FACE: '$100,000', Address: '1 Main St' })]); assert.ok(!/100,000|Main/.test(JSON.stringify(d.rows))); assert.match(d.notes.join(), /left out/)
-  // P1284: the product comes in for the agent's own Pay page and is in nothing else a run holds. Pay off: it's in nothing at all
-  const people = [{ id: 'a', name: d.rows[0].agent }], acc = tie => ({ id: 'u', name: d.rows[0].agent, npn: null, mail: 'u@x.invalid', person: 'a', tie }), plan = tie => planPolicies(d, { people, pay: { people: [acc(tie)], others: [] } })
-  const off = planPolicies(d, { people }), on = plan({ id: 't', npn: null, names: [d.rows[0].agent], clear: true }), asked = plan(null); assert.doesNotMatch(JSON.stringify(off), /Term|"prod"/); assert.deepEqual(on.pay.products, [{ a: 'u', t: 't', k: on.items[0].row.key, prod: 'Term' }]); assert.deepEqual(asked.pay.products, [], 'the same name alone isn’t enough'); for (const x of [on, asked]) assert.doesNotMatch(JSON.stringify({ ...x, pay: 0 }), /Term|"prod"/)
+  // P1284: the product comes in for the agent's own Pay page. P1289: and on the policy, for that team's leaders. It's in nothing else a run holds
+  const people = [{ id: 'a', name: d.rows[0].agent, as: [d.rows[0].agent.toLowerCase()] }], acc = tie => ({ id: 'u', name: d.rows[0].agent, npn: null, mail: 'u@x.invalid', person: 'a', tie }), plan = tie => planPolicies(d, { people, pay: { people: [acc(tie)], others: [] } })
+  const off = planPolicies(d, { people }), on = plan({ id: 't', npn: null, names: [d.rows[0].agent], clear: true }), asked = plan(null); assert.equal(off.items[0].row.prod, 'Term'); assert.equal(off.pay, undefined); assert.deepEqual(on.pay.products, [{ a: 'u', t: 't', k: on.items[0].row.key, prod: 'Term' }]); assert.deepEqual(asked.pay.products, [], 'the same name alone isn’t enough'); for (const x of [off, on, asked]) assert.doesNotMatch(JSON.stringify({ ...x, pay: 0, items: x.items.map(i => ({ ...i, row: { ...i.row, prod: 0 } })) }), /Term/)
   for (const x of [{ SSN: '1' }, { DOB: '1/1/50' }, { 'Bank account': '1' }, { PRODUCT: '123-45-6789' }, { 'POLICY #': '123-45-6789' }, { 'POLICY #': '4111 1111 1111 1111' }]) assert.equal(drop([R(x)]).status, 422, JSON.stringify(x))
   assert.equal(drop([R({ 'POLICY #': '1234567890123' })]).rows.length, 1, 'a long policy number is fine')
   assert.match(drop([{ AGENT: 'A B' }]).error, /Missing/); assert.equal(drop(Array(1501).fill(R())).status, 413)
 })
 test('no number yet, then a number: one policy; the same number under two agents: one owner', () => {
-  const people = [{ id: 'a', name: 'Ana Ruiz' }, { id: 'b', name: 'Ben Cole' }]
+  const people = [{ id: 'a', name: 'Ana Ruiz', as: ['ana ruiz'] }, { id: 'b', name: 'Ben Cole', as: ['ben cole'] }]
   const one = planPolicies(drop([R({ 'POLICY #': '' })]), { people }); assert.match(one.items[0].row.key, /^~a\|americo/)
   const known = [{ id: 'k', key: one.items[0].row.key, p: 'a', word: 'Lapsed', cls: 'lapsed', first: 'Maria', last1: 'G', car: 'Americo', ap: 1200 }]
   const two = planPolicies(drop([R()]), { people, known }); assert.equal(two.items[0].row.id, 'k'); assert.equal(two.items[0].row.key, 'AM100')

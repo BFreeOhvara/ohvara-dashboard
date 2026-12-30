@@ -1,9 +1,10 @@
 // P1240 — the Eterna door's fourth kind: policies. The one place a client's name may come in, and only as a first name and one
 // letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
 // be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
-// P1284: and the product, for the agent's own Pay page alone. It's never in a run, on Retention or in front of anybody else.
-import { closeTo, dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
-import { accountOn, isOwner, isTheirs, ownerIn } from './payWho1284.js'
+// P1284: and the product, for the agent's own Pay page. P1289: it's on the policy too, for the leaders of that team, on the person's own page.
+import { dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, tidyRows } from './door1237.js'
+import { freshOf, keysOf, tagOf, tooMany, whoAll } from './doorPeople1289.js'
+import { accountOn, bossIn, isOwner, isTheirs } from './payWho1284.js'
 
 export const MAX_POLICIES = 1500
 export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
@@ -98,33 +99,36 @@ export function readPolicies(b, day, run) {
 
 const same = (r, k) => (k.car || '').toLowerCase() === r.car.toLowerCase() && (k.first || '').toLowerCase() === (r.first || '').toLowerCase() && (k.last1 || '') === (r.last1 || '') && Math.abs((k.ap ?? 0) - (r.ap ?? 0)) < 1
 export const clientWord = x => (x.first ? `${x.first}${x.last1 ? ` ${x.last1}.` : ''}` : 'A client')
-// ctx.known: what Ohvara has now, [{ id, key, p, word, cls, first, last1, car, ap, draft, st, gone }]. A policy goes by its number;
-// one that had no number yet is found again by its agent, carrier, client and AP.
+// ctx.known: what Ohvara has now, [{ id, key, p, word, cls, first, last1, car, ap, draft, st, prod, gone }]. A policy goes by its number;
+// one that had no number yet is found again by its agent, carrier, client and AP. P1289: an agent nobody has comes in with their policies.
 export function planPolicies(drop, ctx) {
   const people = ctx.people || [], known = ctx.known || [], byKey = new Map(known.map(k => [k.key, k]))
-  const mine = new Map(), asks = [], others = [], found = [], used = new Set(); let moved = 0, seenOld = 0, strangers = 0
-  const lead = new Set((ctx.leaders || []).map(nameKey))
-  // P1284: what goes to Pay and never into the run, only for an account that is surely that agent: a policy's product, and the policies of somebody without a row on
-  // the Agents page (the owner, or a leader)
-  const boss = ownerIn(ctx), products = [], own = [], ownGone = new Set()
+  const mine = new Map(), asks = [], others = [], found = [], tags = {}, used = new Set(), fresh = new Map(); let moved = 0, seenOld = 0, strangers = 0, unsure = 0
+  // P1284: what goes to Pay and never into the run, only for an account that is surely that agent: the policies of somebody without a row on
+  // the Agents page (the owner, or a leader), and each policy's product for their own page
+  const boss = bossIn(ctx), products = [], own = [], ownGone = new Set()
   const alone = (a, r) => { const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase(); if (own.some(x => x.a === a.id && x.key === k)) return; const x = { ...r, a: a.id, t: a.tie.id, key: k }; delete x.agent; delete x.npn; delete x.st; own.push(x) }
+  const isBoss = r => !!boss && isOwner(boss, { name: r.agent, npn: r.npn })
+  // everybody who wrote one, each once
+  const agents = tidyRows('policies', drop.rows.filter(r => !isBoss(r)).map(r => ({ name: r.agent, npn: r.npn }))), whos = whoAll(agents, ctx)
+  const agentOf = r => { const l = agents.map((a, i) => i).filter(i => (r.npn ? agents[i].npn === r.npn : keysOf(agents[i]).includes(nameKey(r.agent)))); return l.length > 1 ? l.find(i => !agents[i].npn) ?? l[0] : l[0] }
   for (const r of drop.rows) {
     const row = { name: r.agent, npn: r.npn }
-    if (boss && isOwner(boss, row)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
-    const m = whoIs(row, people, ctx.answers), acct = accountOn(row, ctx)
+    if (isBoss(r)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
+    const i = agentOf(r), m = whos[i], acct = accountOn(row, ctx), k0 = { key: nameKey(r.agent), name: r.agent, npn: r.npn }
     if (acct && !acct.person && !m.id) { alone(acct, r); continue }
-    const close = m.id || m.by === 'told' || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx) // P1283: short for a leader's name
-    if (m.ask || close.length) { if (close.length && !m.ask) strangers++; if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: (m.ask || []).slice(0, 6), who: close, row: null }); continue }
-    if (!m.id) { strangers++; if (!lead.has(nameKey(r.agent)) && !others.some(o => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, status: null }); continue }
-    found.push(m.id)
+    if (m.ask || m.no) { if (m.ask) strangers++; else unsure++; const l = m.ask ? asks : others; if (!l.some(a => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? { ...k0, options: m.ask, who: m.who || [], row: null } : { ...k0, status: null }); continue }
+    if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc))
+    const pid = m.id || fresh.get(i).id
+    found.push(pid); tags[pid] = tagOf(agents[i], people.find(p => p.id === pid))
     let old = r.num ? byKey.get(policyKey(r.num)) : null
-    if (!old) old = known.find(k => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
-    const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()
+    if (!old) old = known.find(k => !used.has(k.id) && k.p === pid && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
+    const k = r.num ? policyKey(r.num) : old?.key || `~${pid}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()
     const had = mine.get(k)
-    const a = acct?.person === m.id ? acct : null
-    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id; had.a = a } else had.also.push(m.id) } continue }
+    const a = m.id && acct?.person === m.id ? acct : null
+    if (had) { if (had.p !== pid) { if (had.old?.p === pid) { had.also.push(had.p); had.p = pid; had.a = a } else had.also.push(pid) } continue }
     if (old) used.add(old.id)
-    mine.set(k, { k, p: m.id, a, r, old, also: [] })
+    mine.set(k, { k, p: pid, a, r, old, also: [] })
   }
   const items = []
   for (const { k, p, a, r, old, also } of mine.values()) {
@@ -135,15 +139,18 @@ export function planPolicies(drop, ctx) {
     else if (old.word !== r.word) words.push(`${who}: ${r.word || 'no status'} (was ${old.word || 'blank'})`)
     else if (old.p !== p) words.push(`${who}: now theirs`)
     else if (old.gone) words.push(`${who}: showing again`)
-    else if (old.key !== k || (r.draft && r.draft !== old.draft) || (r.ap != null && r.ap !== old.ap) || (r.st && r.st !== old.st) || (also.length && !also.every(a => (old.also || []).includes(a)))) words.push(`${who}: details`)
+    else if (old.key !== k || (r.draft && r.draft !== old.draft) || (r.ap != null && r.ap !== old.ap) || (r.st && r.st !== old.st) || (r.prod && r.prod !== old.prod) || (also.length && !also.every(a => (old.also || []).includes(a)))) words.push(`${who}: details`)
     if (!words.length) continue
-    const row = { ...r, cls, key: k, id: old?.id || null, also: [...new Set(also)] }; delete row.agent; delete row.npn; delete row.prod
-    items.push({ p, name: people.find(x => x.id === p)?.name || '', words, row })
+    const row = { ...r, cls, key: k, id: old?.id || null, also: [...new Set(also)] }; delete row.agent; delete row.npn; if (!row.prod) delete row.prod
+    const isNew = [...fresh.values()].find(n => n.id === p), first = isNew && !items.some(x => x.p === p)   // they come in with their first policy
+    items.push({ p, ...(first ? { new: isNew } : {}), name: isNew ? isNew.name : people.find(x => x.id === p)?.name || '', words, row })
   }
+  // somebody new whose every policy turned out to be somebody else's doesn't come in for it
+  const came = [...fresh.values()].filter(n => items.some(x => x.p === n.id)); for (const n of fresh.values()) if (!came.includes(n)) { delete tags[n.id]; for (const x of items) x.row.also = x.row.also.filter(v => v !== n.id) }
   const seen = [...new Set([...mine.values()].flatMap(x => [x.k, x.old?.key]).filter(Boolean))], open = known.filter(k => !k.gone), gone = open.filter(k => !seen.includes(k.key)).length
   const odd = !drop.got ? 'It sent no rows.'
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} policies and only ${drop.got} came in.`
       : open.length >= 4 && gone * 2 >= open.length ? `${gone} of the ${open.length} policies from last time are missing.`
-        : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : null
-  return { items, asks, others, found: [...new Set(found)], seen, same: mine.size - items.length, strangers, odd, ...(ctx.pay ? { pay: { products, own, gone: [...ownGone] } } : {}) }
+        : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : tooMany(came.length, 'policies', ctx)
+  return { items, asks, others, found: [...new Set(found)].filter(id => tags[id]), seen, same: mine.size - items.length, strangers, unsure, odd, fresh: came.length, tags, full: drop.total != null && drop.got > 0 && drop.got >= drop.total, ...(ctx.pay ? { pay: { products, own, gone: [...ownGone] } } : {}) }
 }

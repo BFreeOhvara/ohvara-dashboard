@@ -218,7 +218,7 @@ select is(pg_temp.list(), 'Rob Smith[] Robert Smith[a]', 'f only the phone, and 
 select pg_temp.clear(); select pg_temp.add('01', 'Jane Doe', '+12145550151', 'jane@example.com'); select pg_temp.portal('01', 'jane@example.com'); update public.team_people set out = 'left', out_at = now() - interval '9 days' where id = pg_temp.p('01'); select pg_temp.agent('c1', 'Jane Doe', '+12145550151', 'jane@example.com'); select pg_temp.sync();
 select is(pg_temp.list() || (select coalesce(out, ' and back') from public.team_people where id = pg_temp.p('01')), 'Jane Doe[a*] and back', 'f a portal nobody opened yet doesn''t keep her account off her row, and joining the team brings her back');
 select pg_temp.clear(); select pg_temp.add('01', 'Robert Smith'); select pg_temp.agent('c1', 'Robert Smith', '+12145550100'); select pg_temp.sync();
-select is(pg_temp.list(), 'Robert Smith[a]', 'f the very same full name still joins on its own');
+select is(pg_temp.list(), 'Robert Smith[] Robert Smith[a]', 'f P1289: the very same full name and nothing else: a leader is asked, it never joins on its own');
 select pg_temp.clear(); select pg_temp.add('01', '🔥'); select pg_temp.agent('c1', 'Иван Петров'); select pg_temp.sync();
 
 select is((select count(*)::int from public.team_people where team_id = pg_temp.t() and name <> 'Olive Keeperson'), 2, 'f an emoji and a name in another alphabet aren''t the same name');

@@ -57,7 +57,7 @@ const DECISIONS = [
   ['gone', 'pending_signups invite_oauth_holds'],
   ['kept: "don’t text me" has to be honoured for good', 'sms_opt_outs'],
   ['kept: a scrambled code nobody can read back', 'signup_attempts'],
-  ['kept: Eterna’s own list of people who aren’t on Ohvara, for admins. If Eterna still lists someone who deleted, they show here again; it clears 30 days after Eterna drops them', 'door_others'],
+  ['kept: the few Eterna has that aren’t on the Agents page (Invalid ones, or somebody only on the calls list), for admins. It clears 30 days after Eterna drops them. Somebody who deleted and is still in Eterna comes in again as a quiet row there, with only what Eterna has (P1289)', 'door_others'],
   ['kept: the old sales pipeline, empty since July', 'appointments batch_assignments closer_rotation no_answer_queue'],
 ]
 export const DECIDED = {}

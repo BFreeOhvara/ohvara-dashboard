@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Target } from 'lucide-react'
 import { Avatar, Chip, Drawer, Empty, Switch, useNote } from './kit'
 import { LogoWait } from '../components/shared/Loader'
@@ -87,7 +87,7 @@ export default function Retention({ phone = false }) {
 
 function Row({ p, d, phone, onOpen }) {
   const say = `${p.name}${p.you ? ', you' : ''}. ${policies(p.risk.n)} about to fall off, ${dollars(p.risk.ap)} AP. ${p.off.n} fell off ${inMonth(d)}. ${KEYS.map(k => `${NAMES[k]}: ${p.pct[k].kind === 'none' ? p.pct[k].why : p.pct[k].text}${p.pct[k].ok === false ? ', misses the goal' : ''}`).join('. ')}. ${p.saved.n} saved.`
-  const name = <span className="t30-p"><Avatar name={p.name} id={p.agent || p.id} /><span><b>{p.name}</b>{p.you ? <Chip tone="blue">You</Chip> : p.gone ? <Chip tone="mute">Left the team</Chip> : null}</span></span>
+  const name = <span className="t30-p"><Avatar name={p.name} id={p.agent || p.id} /><span><b>{p.name}</b>{p.you ? <Chip tone="blue">You</Chip> : p.gone ? <Chip tone="mute">Left the team</Chip> : p.quiet ? <Chip tone="mute">From Eterna</Chip> : null}</span></span>
   return (
     <li><button type="button" className="r70-r" onClick={onOpen} data-person={p.id} data-risk={p.risk.n} aria-label={say}>
       {name}
@@ -118,10 +118,14 @@ function Carriers({ list, d, phone }) {
 
 // One agent's policies. Where P1240's list has it, its row and its buttons; the rest is a line to read.
 function Person({ p, d, onClose, onMoved }) {
+  const loc = useLocation(), q = new URLSearchParams(loc.search)
   if (!p) return <Drawer open={false} onClose={onClose} title="" />
   return (
     <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : counted(d) ? 'Nothing about to fall off' : 'No policies from Eterna yet'}>
-      <div className="t23-p r70-person" data-retention-person={p.id}><Policies p={p} d={d} onMoved={onMoved} /></div>
+      <div className="t23-p r70-person" data-retention-person={p.id}>
+        {/* P1289: they came in from Eterna, so their policies are here to read and ring nobody */}
+        {p.quiet && (q.set('tab', /^\/(preview\/)?admin/.test(loc.pathname) ? 'tracker' : 'agents'), q.set('person', p.id), <p className="r70-read" data-quiet>They came in from Eterna, so nobody gets told about these. <Link to={`${loc.pathname}?${q}`}>Follow them on the Agents page</Link></p>)}
+        <Policies p={p} d={d} onMoved={onMoved} /></div>
     </Drawer>
   )
 }

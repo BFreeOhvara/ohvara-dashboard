@@ -29,6 +29,8 @@ export function isOwner(p, row) {
   return (!!row.npn && npnOf(p.npn) === row.npn) || anyFits([p.name, ...(p.tie?.names || [])], row)
 }
 export const ownerIn = ctx => (ctx.pay?.people || []).find(p => p.owner) || null
+// P1289: also where Pay is off, or they don't write business: never somebody who comes in from Eterna.
+export const bossIn = ctx => ownerIn(ctx) || ctx.owner || null
 // A page that shows names alone (policies): the one account it can only be, or nobody.
 export function accountOn(row, ctx) { const hit = (ctx.pay?.people || []).filter(p => !p.owner && isTheirs(p, row)); return hit.length === 1 ? hit[0] : null }
 
@@ -42,12 +44,14 @@ export function whoIn(drop, page, ctx) {
     out.push({ a: p.id, ...(p.tie ? { t: p.tie.id } : {}), key: row.npn || nk, nk, ...(names.length ? { name: names[0], also: names.slice(1, 6) } : {}), npn: row.npn || null, ...(full ? { level: row.tier || null, program: programOf(row.program) } : {}), ...x })
   }
   // Somebody else in Eterna with that name too: a page of names is then never theirs. No is only said after a look at a whole page; anything unclear is left open
-  const twin = (names, npn, row) => {
+  // others: [name, license number, whose account it is]. P1289: everybody in Eterna is on the Agents page now, so their own line there isn't somebody else
+  const twin = (me, names, npn, row) => {
     const same = v => names.some(n => fits(n, v)), here = drop.rows.filter(r => same(r.name))
-    const others = new Set([...here.map(r => r.npn), ...(ctx.pay.others || []).filter(([k]) => same(k)).map(([, n]) => n)].filter(n => n && n !== npn))
+    const others = new Set([...here.map(r => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => a !== me && same(k)).map(([, n]) => n)].filter(n => n && n !== npn))
     if (npn ? others.size : others.size > 1) return true
-    // a leader said that name isn't one of ours: then it's somebody else, unless the whole page has that name once and this is it
-    if (!(full && row && here.every(r => all(row).includes(r.name))) && (ctx.answers || []).some(a => !a.person_id && same(a.key) && (!npn || a.npn !== npn))) return true
+    // a leader said that name isn't theirs: then it's somebody else, unless the whole page has that name once and this is it
+    const line = team.find(p => p.id === me)?.person
+    if (!(full && row && here.every(r => all(row).includes(r.name))) && (ctx.answers || []).some(a => (!a.person_id || a.person_id !== line) && same(a.key) && (!npn || a.npn !== npn))) return true
     return full && !others.size && (here.length < 2 || here.every(r => r.npn)) ? false : null
   }
   const boss = [], open = [], mine = new Map()
@@ -59,10 +63,10 @@ export function whoIn(drop, page, ctx) {
   const pick = (p, rows) => rows.find(r => r.npn && r.npn === p.tie?.npn) || (rows.length === 1 ? rows[0] : null)
   if (owner) {
     const row = owner.tie ? pick(owner, boss) : boss.filter(r => r.you).length === 1 ? boss.find(r => r.you) : boss.length === 1 ? boss[0] : null
-    if (row && (full || owner.tie)) say(owner, row, { twin: twin([...all(row), ...(owner.tie?.names || [])], row.npn || owner.tie?.npn, row), ...(owner.tie ? {} : { how: row.you ? 'you' : 'name' }) })
+    if (row && (full || owner.tie)) say(owner, row, { twin: twin(owner.id, [...all(row), ...(owner.tie?.names || [])], row.npn || owner.tie?.npn, row), ...(owner.tie ? {} : { how: row.you ? 'you' : 'name' }) })
   }
   for (const p of team.filter(q => !q.owner && q.tie)) {
-    const row = pick(p, mine.get(p) || []), t = twin([...(p.tie.names || []), ...(row ? all(row) : [])], p.tie.npn || row?.npn, row)
+    const row = pick(p, mine.get(p) || []), t = twin(p.id, [...(p.tie.names || []), ...(row ? all(row) : [])], p.tie.npn || row?.npn, row)
     if (row) say(p, row, { twin: t }); else if (t != null) out.push({ a: p.id, t: p.tie.id, twin: t })
   }
   const free = team.filter(p => !p.owner && !p.tie)
@@ -70,10 +74,10 @@ export function whoIn(drop, page, ctx) {
     // the email on Eterna's own row: only their line has it, and only that account signs in with it
     if (!full) {
       const hit = row.email ? free.filter(p => p.mail === row.email) : []
-      if (hit.length === 1 && open.filter(x => x.row.email === row.email).length === 1) say(hit[0], row, { twin: twin(all(row), row.npn), ...(all(row).some(n => near(hit[0].name, n)) || (row.npn && npnOf(hit[0].npn) === row.npn) ? { how: 'email' } : {}) })
+      if (hit.length === 1 && open.filter(x => x.row.email === row.email).length === 1) say(hit[0], row, { twin: twin(hit[0].id, all(row), row.npn), ...(all(row).some(n => near(hit[0].name, n)) || (row.npn && npnOf(hit[0].npn) === row.npn) ? { how: 'email' } : {}) })
       continue
     }
-    for (const p of free.filter(q => (id && q.person === id) || (row.npn && npnOf(q.npn) === row.npn) || anyFits([q.name], row)).slice(0, 4)) say(p, row, { twin: twin(all(row), row.npn, row) })
+    for (const p of free.filter(q => (id && q.person === id) || (row.npn && npnOf(q.npn) === row.npn) || anyFits([q.name], row)).slice(0, 4)) say(p, row, { twin: twin(p.id, all(row), row.npn, row) })
   }
   return out
 }

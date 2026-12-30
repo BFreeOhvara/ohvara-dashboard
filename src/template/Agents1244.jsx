@@ -11,6 +11,7 @@ import { ap, leaderWord, liveOf } from '../lib/team1120'
 import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } from '../lib/tracker1223.js'
 import { licensingOf, viewOf } from '../lib/team1230'
 import { countPeople, filterPeople, findOne, neediest, splitPeople, viewSteps } from '../lib/team1244.js'
+import { findQuiet, hasSubs, quietLists, quietOne, sameInEterna, subOf, subWord } from '../lib/eterna1289.js'
 import { dayOfCourse } from '../lib/path1234.js'
 import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
@@ -23,6 +24,8 @@ import TrackerImport from './TrackerImport1223'
 import AddPerson from './AddPerson1223'
 import { Rules, Training } from './Tracker1223'
 import Person from './Person1244'
+import EternaPerson from './EternaPerson1289'
+import { CameLine, QuietLists, QuietRow, SubCell, SubmittedCard } from './EternaPeople1289'
 import { Part } from './Part1234'
 import { EternaAsk, EternaDrawer } from './Eterna1237'
 import { HandbookAsk, HandbookDrawer } from './Handbook1229'
@@ -67,6 +70,8 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const [filters, setFilters] = useState(false) // phone: step and leader
   const [missing, setMissing] = useState(false) // only the numbers without a name
   const [picked, setPicked] = useState(null)
+  const [sub, setSub] = useState('month') // P1289: the time "Submitted in Eterna" shows, on the card and on the rows
+  const [more, setMore] = useState(false) // "38 more from Eterna"
   const [link, setLink] = useState(asked) // a new link while someone's page is open shows the linked person
   if (link !== asked) { setLink(asked); if (asked) setPicked(null) }
   const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
@@ -82,8 +87,10 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const split = splitPeople(people)
   const openId = picked || asked
   const who = findOne(people, openId)
+  // P1289: everybody Eterna has. e.people came in by themselves: they have their own rows below the team's, and count nowhere.
+  const e = steps ? d.eterna || null : null, subs = hasSubs(e), quiet = quietLists(e), them = who ? null : quietOne(e, openId)
   // a link to one person opens on their view, without changing what he picked
-  const view = !steps ? 'all' : viewPick || (asked && who?.view) || neediest(split)
+  const view = !steps ? 'all' : viewPick || (asked && (who?.view || (them && 'lic'))) || neediest(split)
   const setOpen = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   const set = p => setF(x => ({ ...x, ...p }))
   const pickView = k => { setView(k); keepView(k); setFull(false); setF(x => ({ ...x, status: 'all', step: 'all' })) }
@@ -94,7 +101,8 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const counts = countPeople(list)
   const from = only && !finding ? nameless : people
   const groups = !steps ? [['all', 'Agents', filterPeople(from, f)]] : VIEWS.map(([k, label]) => [k, label, filterPeople(from.filter(p => p.view === k), f)]).filter(([k, , l]) => (finding ? l.length : k === view))
-  const found = groups.reduce((n, [, , l]) => n + l.length, 0)
+  const inEterna = finding ? findQuiet(e, f.q) : []
+  const found = groups.reduce((n, [, , l]) => n + l.length, 0) + inEterna.length
   const at = d?.imports?.contracting?.at, old = at ? daysSince(at) : null, auto = d?.imports?.contracting?.door, isOld = old > rules.stale_import || (auto && isStale(at))
   const age = steps && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at && auto ? <>Eterna, updated {whenWord(at)}{isOld && <b className="t23-old"> · over a day old</b>}</> : at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
   const filtered = f.status !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.q || only
@@ -102,6 +110,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />
     <Select className="t23-f" label="Leader" value={f.leader} onChange={leader => set({ leader })} options={[{ value: 'all', label: 'All leaders' }, ...(d.leaders || []).map(l => ({ value: l.id, label: l.id === d.me ? `${l.name} (you)` : l.name })), { value: 'none', label: 'Nobody yet' }]} />
   </>
+  const bare = view === 'lic' && !finding && !filtered && quiet.near.length + quiet.more.length > 0 // the Eterna people show under the team, never inside a filter
   const accounts = people.filter(p => p.agent).length
   const does = {
     change: (id, c, done) => run(() => tr.api.change(id, c), done),
@@ -110,6 +119,8 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     // Joining: a number goes to the account it belongs to; two people without one become one row. P1278: one of them made an account and hasn't confirmed its
     // email yet = the two become one when they open the link we send there (yes = 'again': only that link).
     same: async (p, q, yes) => {
+      // P1289: what Eterna has goes onto the row of the person on the team, never the other way round
+      if (q.eterna) { await run(() => tr.api.same(q.id, p.row.id, yes === true), yes ? `One row now: ${p.name}` : `Two people: ${p.name} and ${q.name}`); return }
       const other = findOne(people, q.id)
       let to = yes === 'again' ? { id: q.to, email: q.waits } : null, sent = false
       const ok = await run(async () => {
@@ -121,15 +132,23 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     },
     remove: act ? a => { setOpen(null); act.remove(a) } : null,
     lead: act ? (a, on) => { setOpen(null); act.lead(a, on) } : null,
+    // P1289: somebody from Eterna is on the team's list from now on, or stays off it
+    follow: q => run(() => tr.api.eterna.set(q.id, 'follow'), `You follow ${firstOf(q.name)} now`),
+    off: async q => { if (await run(() => tr.api.eterna.set(q.id, 'off'), `${firstOf(q.name)} is off the list`)) setOpen(null) },
+    quiet: p => run(() => tr.api.eterna.set(p.row.id, 'quiet'), `${firstOf(p.name)} is back under Eterna`),
   }
+  const shown = who && e && { ...who, same: [...who.same, ...sameInEterna(who, e)].slice(0, 3) }
+  const came = async show => { if (show) { pickView('lic'); setF(NONE); setMore(true) } await run(() => tr.api.eterna.seen()) }
 
   return (
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
-      {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
+      {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => { let r = null; return run(async () => { r = await tr.api.doorAsk(a.id, o?.id || null) }, () => (o ? `Got it. ${a.name} is ${o.name}` : r?.new ? `Got it. ${a.name} has their own row now` : a.which ? 'Got it. We left it out' : 'Got it. Not one of yours')) }} />}
       {steps && !admin && <HandbookAsk api={tr.api?.book} />}
       {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
+      {e?.came > 0 && tr.api?.eterna && <CameLine n={e.came} busy={busy} onShow={() => came(true)} onClose={() => came(false)} />}
       {steps && <TeamSaving />}
+      {subs && <SubmittedCard e={e} people={people} left={(d.people || []).filter(p => p.out)} period={sub} onPeriod={setSub} onOpen={setOpen} />}
       <div className="fx-tile t30t-card">
         {steps && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
@@ -162,25 +181,28 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
         {view === 'new' && !finding && <GroupStuck people={d?.people} rules={rules} />}
 
         {people.length === 0 ? <Empty title="Nobody here yet" sub="Tap Add to bring your first person on." />
-          : found === 0 ? (list.length === 0 && !finding ? <Empty title={view === 'new' ? 'Nobody is getting licensed' : 'Nobody is licensed yet'} sub={view === 'new' ? 'New people show here by themselves, or tap Add.' : 'People move here by themselves once their NPN and fingerprints are done.'} />
+          : found === 0 && !bare ? (list.length === 0 && !finding ? <Empty title={view === 'new' ? 'Nobody is getting licensed' : 'Nobody is licensed yet'} sub={view === 'new' ? 'New people show here by themselves, or tap Add.' : 'People move here by themselves once their NPN and fingerprints are done.'} />
             : <Empty title="Nobody matches" sub="Clear the search or filters to see everyone." />)
             : groups.map(([k, label, all]) => {
               const rows = full || finding ? all : all.slice(0, FIRST)
               return (
                 <div key={k} data-view-list={k}>
                   {finding && steps && <h3 className="t30t-gh">{label}<span className="tm-mono">{all.length}</span></h3>}
-                  {!phone && <div className={`t30t-r is-h is-${k}`} aria-hidden="true"><span>Person</span>{k !== 'all' && <span>Where it stands</span>}{HEADS[k].map(h => <span key={h}>{h}</span>)}<i /></div>}
-                  <ul className="t30-rows t23-list30">{rows.map(p => <Row key={p.id} p={p} view={k} rules={rules} house={house} phone={phone} pw={pw} mark={p.row && !p.leader && marks[p.row.id]} onOpen={() => setOpen(p.id)} />)}</ul>
+                  {!phone && <div className={`t30t-r is-h is-${k}${subs && k === 'lic' ? ' has-sub' : ''}`} aria-hidden="true"><span>Person</span>{k !== 'all' && <span>Where it stands</span>}{HEADS[k].map(h => <span key={h}>{h}</span>)}{subs && k === 'lic' && <span>In Eterna</span>}<i /></div>}
+                  <ul className="t30-rows t23-list30">{rows.map(p => <Row key={p.id} p={p} view={k} rules={rules} house={house} phone={phone} pw={pw} mark={p.row && !p.leader && marks[p.row.id]} sub={subs && k === 'lic' ? subOf(e, p.row?.id, sub) : null} gone={!!e?.gone?.[p.row?.id]} twin={!!e && !p.same.length && sameInEterna(p, e).length > 0} onOpen={() => setOpen(p.id)} />)}</ul>
                   {rows.length < all.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {all.length} people</button>}
                 </div>
               )
             })}
+        {inEterna.length > 0 && <div data-view-list="eterna"><h3 className="t30t-gh">From Eterna<span className="tm-mono">{inEterna.length}</span></h3><ul className="t30-rows t23-list30">{inEterna.slice(0, FIRST).map(p => <QuietRow key={p.id} p={p} e={e} period={sub} phone={phone} onOpen={() => setOpen(p.id)} />)}</ul></div>}
+        {bare && <QuietLists near={quiet.near} more={quiet.more} open={more} onToggle={() => setMore(o => !o)} e={e} period={sub} phone={phone} onOpen={setOpen} first={FIRST} />}
         {filtered && found > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => { setF(NONE); setMissing(false) }}>Show everyone</button>}
-        {people.length > 0 && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}.</p>}
+        {people.length > 0 && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}{subs ? ', from Ohvara and WhatsApp' : ''}.</p>}
         {!isOld && age}
       </div>
 
-      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} extra={extra} onClose={() => setOpen(null)} />}</Part>
+      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={shown || who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} extra={extra} onClose={() => setOpen(null)} />}</Part>
+      {e && <Part name="person from Eterna" of={them?.id}>{() => <EternaPerson q={them} e={e} rules={rules} api={tr.api} busy={busy} act={does} at={d.imports?.agent360?.door ? d.imports.agent360.at : null} onClose={() => setOpen(null)} />}</Part>}
     </section>
   )
 }
@@ -188,7 +210,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
 const Now = ({ a }) => (a ? <span className={`t30-now is-${a.status}`} data-live={a.status}><i aria-hidden="true" />{liveOf(a.status).word}</span> : <span className="t30-now is-none" title="No portal account">—</span>)
 
 // Who, where it stands and why, then the view's own facts. A Team Leader has a tag and their numbers, never a status.
-function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
+function Row({ p, view, rules, house, phone, pw, mark, sub = null, gone = false, twin = false, onOpen }) {
   const r = p.leader ? null : p.row
   const lead = p.leader ? leaderWord(p.agent || { leader: true }, house) : null
   const step = !r ? (p.needsName ? 'WhatsApp number' : p.agent ? '' : 'WhatsApp only') : view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
@@ -197,7 +219,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const x = view === 'new' && r ? licensingOf(r, rules) : null
   const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
   const close = p.row?.stats?.close
-  const tag = p.same.length ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : null
+  const tag = p.same.length || twin ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check this' : mark ? (mark === true ? 'Unconfirmed' : mark) : gone ? 'Gone from Eterna' : null
   const says = r?.says?.length && !p.guess ? `${firstOf(p.name)} says “${r.says[0].word}”` : null
   const reason = p.guess && r ? 'Nobody has confirmed their step' : says && r.status === 'on' ? says : p.reason
   const chapter = r?.course && r.step === 'studying'
@@ -205,11 +227,11 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
     x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
     !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
-    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`, p.row?.calls?.week?.calls != null && `${plural(p.row.calls.week.calls, 'call')} this week`]
+    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`, p.row?.calls?.week?.calls != null && `${plural(p.row.calls.week.calls, 'call')} this week`, subWord(sub)]
   return (
     <li>
-      <button type="button" className={`t30t-r is-${view}`} onClick={onOpen} data-person={p.id} data-status={p.status} {...(p.agent ? { 'data-agent': p.agent.agent_id } : p.numbers[0] ? { 'data-sender': p.numbers[0].sender_key } : null)}
-        aria-label={`${p.name}${lead ? `, ${lead}` : ''}${step ? `, ${step}` : ''}. ${r ? `${STATUS[p.status].word}: ${reason}` : ''}${tag ? `. ${tag}` : ''}${view === 'new' ? '' : `. ${ap(p.ap)} AP, ${plural(p.sales, 'sale')} ${pw}`}`}>
+      <button type="button" className={`t30t-r is-${view}${sub ? ' has-sub' : ''}`} onClick={onOpen} data-person={p.id} data-status={p.status} {...(p.agent ? { 'data-agent': p.agent.agent_id } : p.numbers[0] ? { 'data-sender': p.numbers[0].sender_key } : null)}
+        aria-label={`${p.name}${lead ? `, ${lead}` : ''}${step ? `, ${step}` : ''}. ${r ? `${STATUS[p.status].word}: ${reason}` : ''}${tag ? `. ${tag}` : ''}${view === 'new' ? '' : `. ${ap(p.ap)} AP, ${plural(p.sales, 'sale')} ${pw}`}${sub?.n ? `. Submitted ${subWord(sub)}` : ''}`}>
         <span className="t30-p"><Avatar name={p.name} id={p.agent?.agent_id || p.row?.agent_id || p.id} />
           <span><b>{p.name}</b>{lead && <Chip tone="blue">{lead === 'Owner' ? 'Owner' : 'Leader'}</Chip>}{(small || tag) && <small>{small}{tag && <em className="t23-quiet">{small && ' · '}{tag}</em>}</small>}</span></span>
         {view !== 'all' && (p.leader ? (phone ? null : <span className="t44-none">—</span>)
@@ -222,7 +244,7 @@ function Row({ p, view, rules, house, phone, pw, mark, onOpen }) {
             <span>{x?.exam || '—'}</span><span className={x?.over ? 'is-bad' : x?.soon ? 'is-soon' : ''}>{x?.cutoff || '—'}{chapter && <small>{dayOfCourse(r, rules)}</small>}</span></>
             : <><Now a={p.agent} />
               {view === 'all' ? <span className="tm-mono">{p.appts ?? '—'}</span> : <><span className={wait ? '' : 't44-none'}>{wait ? `${wait} waiting` : '—'}</span><span className={`tm-mono${close == null ? ' t44-none' : ''}`}>{close != null ? `${close}%` : '—'}{p.row?.calls?.week?.calls != null && <small>{plural(p.row.calls.week.calls, 'call')} this week</small>}</span></>}
-              <span className="tm-mono">{p.sales}</span><span className="t30-ap tp-money">{ap(p.ap)}</span></>}
+              <span className="tm-mono">{p.sales}</span><span className="t30-ap tp-money">{ap(p.ap)}</span>{sub && <SubCell s={sub} />}</>}
         <ChevronRight size={16} aria-hidden="true" className="t23-go" />
       </button>
     </li>

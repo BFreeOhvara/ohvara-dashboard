@@ -7,6 +7,7 @@ import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker
 import { mergeCarriers } from '../lib/trackerImport1223.js'
 import { courseOf } from './pathSample1234.js'
 import { crowd, crowdSize, onlyNew } from './crowd1230.js'
+import { sampleEterna, sampleEternaApi, sampleSame } from './eternaSample1289.js'
 
 const pad = n => String(n).padStart(2, '0')
 const day = (n, t = '') => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${t && `T${t}`}` }
@@ -68,7 +69,7 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      ...(doorOn() ? { door: { stopped: false, asks: [...(/[?&]eterna=lead/.test(globalThis.location?.search || '') ? [{ id: 'da0', name: 'Marcuss Webb', options: [{ id: 's-own', name: 'Marcus Webb' }] }] : []), { id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
+      ...(doorOn() ? { door: { stopped: false, asks: [...(/[?&]eterna=lead/.test(globalThis.location?.search || '') ? [{ id: 'da0', name: 'Marcuss Webb', options: [{ id: 's-own', name: 'Marcus Webb' }] }] : []), { id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park' }] }, { id: 'da2', name: 'Abel Ashby', which: true, pages: ['policies'], options: [{ id: 'et0', name: 'Abel Ashby', end: '1000' }, { id: 'et21', name: 'Abel Ashby', end: '1021' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
       people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
@@ -87,11 +88,13 @@ export const SAMPLE_TRACKER = {
   door: SAMPLE_DOOR,
   ...(formsOn ? { forms: sampleFormsApi(id => get().people.find(p => p.id === id), (id, p) => putPerson(id, p)), formsAdmin: SAMPLE_FORMS_ADMIN } : null), // P1239: ?forms=1
   book: SAMPLE_BOOK,
-  async doorAsk(id) { await wait(); const x = get().door; if (x) put({ door: { ...x, asks: x.asks.filter(a => a.id !== id) } }) },
+  async doorAsk(id, person) { await wait(); const x = get().door, a = x?.asks.find(q => q.id === id); if (x) put({ door: { ...x, asks: x.asks.filter(q => q.id !== id) } }); return { ok: true, new: !person && !a?.which } },
+  // P1289: the people Eterna has who came in by themselves
+  ...(doorOn() ? { eterna: sampleEternaApi({ changed: () => put({}), join: p => put({ people: [...get().people, { id: p.id, name: p.name, npn: p.npn, email: p.email, program: p.program, states: p.st, step: p.step, step_at: back(0), step_dates: {}, dates: {}, done: {}, training: [], carriers: p.carriers, stats: p.stats, sales: p.sold ? { week: { ap: 0, deals: 0 }, month: { ap: 0, deals: 0 }, last: p.sold, from: 'eterna' } : null, handler: null, handler_name: null, confirmed_at: back(0), confirmed_by: meName(), out: null, log: [{ at: back(0), by: meName(), kind: 'note', text: 'Follows them now' }] }] }), out: id => put({ people: get().people.filter(p => p.id !== id) }) }) } : null),
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file
   xcel: { changed: [{ name: 'Tasha Greene', how: 'Matched by email', from: 'Chapter 5', to: 'Chapter 6' }, { name: 'Owen Pratt', how: 'Matched by name', from: 'Chapter 8', to: 'Chapter 9' }], same: 2, lost: [{ name: 'J. Whitmore', email: 'jw.agent@example.com' }] },
   async load() {
-    const d = get()
+    const d = doorOn() ? { ...get(), eterna: sampleEterna() } : get()
     if (crowdSize() == null) return d
     return { ...d, people: crowdIds(crowd(onlyNew() ? d.people.filter(p => stepIndex(p.step) < stepIndex('contracting')) : d.people, crowdSize(), 'id'), crowdSize()) }
   },
@@ -99,6 +102,7 @@ export const SAMPLE_TRACKER = {
   // P1244: "Same person?" yes = one row (the one with the account, or the older one, keeps everything); no = never asked again.
   async same(id, other, yes) {
     await wait()
+    if (doorOn() && sampleSame(id, other, yes)) return put({})
     const { people } = get(), a = people.find(p => p.id === id), b = people.find(p => p.id === other || p.agent_id === other)
     if (!a) throw new Error('That person is already joined')
     if (!yes) return put({ people: people.map(p => (p.id === id ? { ...p, not_same: [...(p.not_same || []), b?.id || other] } : p)) })

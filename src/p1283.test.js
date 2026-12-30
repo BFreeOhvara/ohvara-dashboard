@@ -2,7 +2,7 @@
 // where the "sign the bot in again" alert may go. The database half: supabase/tests/p1283_finish.sql
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeTo, planDrop, shortFor, tidyRows } from './lib/door1237.js'
+import { planDrop, shortFor, tidyRows, whoIs } from './lib/door1237.js'
 import { planPolicies } from './lib/doorPolicies1240.js'
 import { coverOf, listOf } from './lib/pay1243.js'
 import { nextStep, readAge, retentionFacts } from './lib/retention1270.js'
@@ -10,7 +10,7 @@ import { outLink, safeLink, toItem } from './lib/notifications.js'
 import { handle } from '../supabase/functions/eterna-door/core.js'
 
 const D = '2026-12-29', row = (name, x) => ({ name, npn: null, phone: null, email: null, ...x }), onb = (name, status, at, x) => row(name, { onb: status ? { status, at } : null, ...x })
-const P = [{ id: '1', name: 'Pat Page', npn: '20010001', carriers: [], eterna: null }, { id: '2', name: 'Tia Macias', carriers: [] }]
+const P = [{ id: '1', name: 'Pat Page', npn: '20010001', carriers: [], eterna: null }, { id: '2', name: 'Tia Macias', carriers: [], as: ['tia macias'] }]
 const plan = (type, rows, x) => planDrop({ type, day: D, got: rows.length, total: null, rows }, { people: P, ...x })
 
 test('onboarding: the furthest real step wins, Invalid only when there’s nothing else, in any order', () => {
@@ -39,14 +39,14 @@ test('never put together by a guess: other emails stay apart, two numbers for on
   assert.equal(tidyRows('calls', [row('A B', { email: 'a@x.co' }), row('A B', { email: 'b@x.co' })]).length, 2)
   assert.equal(tidyRows('calls', [row('A B', { npn: '20010001' }), row('A B', { npn: '20010002' }), row('A B')]).length, 3)
   const p = planDrop({ type: 'onboarding', day: D, got: 2, total: null, rows: [onb('Pat Page', 'Approved', null, { npn: '20010001' }), onb('Pat Paige', 'Invalid', null, { npn: '20019999', email: 'p@x.co' })] }, { people: [{ ...P[0], email: 'p@x.co' }] })
-  assert.deepEqual([p.items.length, p.asks.length], [0, 2])
+  assert.deepEqual([p.items.map(i => i.p), p.asks.map(a => [a.npn, a.options])], [['1'], [['20019999', ['1']]]], 'P1289: the row with their own number is them, the other one is asked')
 })
-test('a name short for a leader’s is asked with the leader in it; their exact name and anybody else isn’t', () => {
+test('a name short for a leader’s is asked with the leader in it, and so is their exact name while they have no row; anybody else comes in (P1289)', () => {
   assert.ok(shortFor('Roos Sainval', 'Roosens Sainval')); assert.ok(shortFor('Roosens M Sainval', 'Roos Sainval')); assert.ok(!shortFor('Roos Sainval', 'Rosa Sainval')); assert.ok(!shortFor('Roos Sainval', 'Roosens Smith')); assert.ok(!shortFor('Tyje Christmas', 'Tyje Elias')); assert.ok(!shortFor('R Sainval', 'Roos Sainval'))
-  const x = { team: [{ id: 'L1', name: 'Roos Sainval' }, { id: 'L2', name: 'Nate Hester' }], leaders: ['Roos Sainval', 'Nate Hester'] }
-  assert.deepEqual(closeTo('Roosens Sainval', x), ['L1'])
-  const p = plan('onboarding', [onb('Roosens Sainval', 'Approved', null), onb('Nate Hester', 'Approved', null), onb('Zed Zed', 'Approved', null)], x)
-  assert.deepEqual([p.asks.map(a => [a.name, a.options, a.who]), p.others.map(o => o.name)], [[['Roosens Sainval', [], ['L1']]], ['Zed Zed']])
+  const x = { team: [{ id: 'L1', name: 'Roos Sainval' }, { id: 'L2', name: 'Nate Hester' }] }
+  const p = plan('onboarding', [onb('Roosens Sainval', 'Approved', null), onb('Nate Hester', 'Approved', null), onb('Zed Zed', 'Approved', null), onb('Ivy Gone', 'Invalid', null)], x)
+  assert.deepEqual([p.asks.map(a => [a.name, a.options, a.who]), p.others.map(o => o.name), p.items.map(i => i.new?.name)], [[['Roosens Sainval', [], ['L1']], ['Nate Hester', [], ['L2']]], ['Ivy Gone'], ['Zed Zed']])
+  assert.deepEqual(whoIs(onb('Nate Hester', 'Approved', null, { npn: '20010077' }), P, [], { team: [{ id: 'L2', name: 'Nate Hester', npn: '20010077' }] }), { acc: 'L2' }, 'the same license number: their own row starts, nobody is asked')
   assert.equal(plan('onboarding', [onb('Roosens Sainval', 'Approved', null)], { ...x, answers: [{ key: 'roosens sainval', npn: null, person_id: null }] }).asks.length, 0, 'a leader said no once')
   const r = { agent: 'Roosens Sainval', npn: null, num: 'A100', first: 'Ann', last1: 'B', car: 'Ethos', word: 'PENDING', cls: 'pending' }, q = planPolicies({ day: D, got: 2, total: null, rows: [r, { ...r, num: 'A101' }] }, { people: P, known: [], ...x })
   assert.deepEqual([q.asks.length, q.asks[0].who, q.strangers, q.items.length, q.others.length], [1, ['L1'], 2, 0, 0])

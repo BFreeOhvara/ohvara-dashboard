@@ -320,16 +320,6 @@ function near$1(a, b) {
 	if (lx === ly) return fx[0] === fy[0];
 	return fx === fy && (lx[0] === ly[0] || x.includes(ly) || y.includes(lx));
 }
-function matchRow(row, people) {
-	if (row.npn) {
-		const hit = people.filter((p) => p.npn === row.npn);
-		if (hit.length === 1) return { id: hit[0].id };
-	}
-	const same = people.filter((p) => [p.name, ...p.aliases || []].some((n) => nameKey$1(n) === nameKey$1(row.name)));
-	if (same.length === 1 && !(row.npn && same[0].npn && row.npn !== same[0].npn)) return { id: same[0].id };
-	const maybe = same.length ? same : people.filter((p) => near$1(p.name, row.name));
-	return maybe.length ? { ask: maybe.map((p) => p.id) } : { id: null };
-}
 
 //#endregion
 //#region src/lib/payWho1284.js
@@ -361,6 +351,7 @@ function isOwner(p, row) {
 	return !!row.npn && npnOf(p.npn) === row.npn || anyFits([p.name, ...p.tie?.names || []], row);
 }
 const ownerIn = (ctx) => (ctx.pay?.people || []).find((p) => p.owner) || null;
+const bossIn = (ctx) => ownerIn(ctx) || ctx.owner || null;
 function accountOn(row, ctx) {
 	const hit = (ctx.pay?.people || []).filter((p) => !p.owner && isTheirs(p, row));
 	return hit.length === 1 ? hit[0] : null;
@@ -387,11 +378,12 @@ function whoIn(drop, page, ctx) {
 			...x
 		});
 	};
-	const twin = (names, npn, row) => {
+	const twin = (me, names, npn, row) => {
 		const same = (v) => names.some((n) => fits(n, v)), here = drop.rows.filter((r) => same(r.name));
-		const others = new Set([...here.map((r) => r.npn), ...(ctx.pay.others || []).filter(([k]) => same(k)).map(([, n]) => n)].filter((n) => n && n !== npn));
+		const others = new Set([...here.map((r) => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => a !== me && same(k)).map(([, n]) => n)].filter((n) => n && n !== npn));
 		if (npn ? others.size : others.size > 1) return true;
-		if (!(full && row && here.every((r) => all(row).includes(r.name))) && (ctx.answers || []).some((a) => !a.person_id && same(a.key) && (!npn || a.npn !== npn))) return true;
+		const line = team.find((p) => p.id === me)?.person;
+		if (!(full && row && here.every((r) => all(row).includes(r.name))) && (ctx.answers || []).some((a) => (!a.person_id || a.person_id !== line) && same(a.key) && (!npn || a.npn !== npn))) return true;
 		return full && !others.size && (here.length < 2 || here.every((r) => r.npn)) ? false : null;
 	};
 	const boss = [], open = [], mine = /* @__PURE__ */ new Map();
@@ -408,12 +400,12 @@ function whoIn(drop, page, ctx) {
 	if (owner) {
 		const row = owner.tie ? pick(owner, boss) : boss.filter((r) => r.you).length === 1 ? boss.find((r) => r.you) : boss.length === 1 ? boss[0] : null;
 		if (row && (full || owner.tie)) say(owner, row, {
-			twin: twin([...all(row), ...owner.tie?.names || []], row.npn || owner.tie?.npn, row),
+			twin: twin(owner.id, [...all(row), ...owner.tie?.names || []], row.npn || owner.tie?.npn, row),
 			...owner.tie ? {} : { how: row.you ? "you" : "name" }
 		});
 	}
 	for (const p of team.filter((q) => !q.owner && q.tie)) {
-		const row = pick(p, mine.get(p) || []), t = twin([...p.tie.names || [], ...row ? all(row) : []], p.tie.npn || row?.npn, row);
+		const row = pick(p, mine.get(p) || []), t = twin(p.id, [...p.tie.names || [], ...row ? all(row) : []], p.tie.npn || row?.npn, row);
 		if (row) say(p, row, { twin: t });
 		else if (t != null) out.push({
 			a: p.id,
@@ -426,12 +418,12 @@ function whoIn(drop, page, ctx) {
 		if (!full) {
 			const hit = row.email ? free.filter((p) => p.mail === row.email) : [];
 			if (hit.length === 1 && open.filter((x) => x.row.email === row.email).length === 1) say(hit[0], row, {
-				twin: twin(all(row), row.npn),
+				twin: twin(hit[0].id, all(row), row.npn),
 				...all(row).some((n) => near(hit[0].name, n)) || row.npn && npnOf(hit[0].npn) === row.npn ? { how: "email" } : {}
 			});
 			continue;
 		}
-		for (const p of free.filter((q) => id && q.person === id || row.npn && npnOf(q.npn) === row.npn || anyFits([q.name], row)).slice(0, 4)) say(p, row, { twin: twin(all(row), row.npn, row) });
+		for (const p of free.filter((q) => id && q.person === id || row.npn && npnOf(q.npn) === row.npn || anyFits([q.name], row)).slice(0, 4)) say(p, row, { twin: twin(p.id, all(row), row.npn, row) });
 	}
 	return out;
 }
@@ -439,6 +431,116 @@ const ownerNames = (page, ctx) => {
 	const o = ownerIn(ctx);
 	return o ? [...new Set(page.filter((x) => isOwner(o, x.row)).flatMap((x) => all(x.row).map(nameKey)))] : [];
 };
+
+//#endregion
+//#region src/lib/doorPeople1289.js
+const digits$1 = (v) => String(v ?? "").replace(/\D/g, ""), mail = (v) => String(v || "").trim().toLowerCase();
+const namesOf = (row) => [...new Set([row.name, ...row.also || []])];
+const keysOf = (row) => [...new Set(namesOf(row).map(nameKey).filter(Boolean))];
+const apart = (p, row) => !!(p.npn && row.npn && p.npn !== row.npn);
+const here = (l) => l.some((p) => p.out !== "left") ? l.filter((p) => p.out !== "left") : l;
+const ids = (l) => l.map((p) => p.id), called = (p) => [p.name, ...p.aliases || []];
+const alike = (p, row) => (p.as || []).some((k) => keysOf(row).includes(k)) || called(p).some((n) => namesOf(row).some((m) => near(n, m)));
+function proven(row, ctx) {
+	const people = ctx.people || [], keys = keysOf(row), told = (ctx.answers || []).find((a) => keys.includes(a.key) && (a.npn || null) === (row.npn || null));
+	const said = told?.person_id && people.some((p) => p.id === told.person_id) ? {
+		id: told.person_id,
+		by: "told"
+	} : null;
+	if (row.npn) {
+		const l = here(people.filter((p) => p.npn === row.npn));
+		if (l.length) return l.length === 1 ? {
+			id: l[0].id,
+			by: "npn"
+		} : said || (told ? { no: true } : { ask: ids(l) });
+	}
+	for (const [k, is] of [["phone", (p) => digits$1(p.phone).slice(-10) === row.phone], ["email", (p) => mail(p.email) === row.email]]) {
+		const l = row[k] ? here(people.filter(is)) : [], fit = l.filter((p) => !apart(p, row) && alike(p, row));
+		if (!l.length) continue;
+		return fit.length === 1 ? {
+			id: fit[0].id,
+			by: k
+		} : said || (told ? { [fit.length ? "no" : "fresh"]: true } : { ask: ids(fit.length ? fit : l) });
+	}
+	if (said) return said;
+	const own = here(people.filter((p) => (p.as || []).some((k) => keys.includes(k)) && !apart(p, row)));
+	if (told) {
+		const rest = own.filter((p) => !(told.not || []).includes(p.id));
+		return rest.length === 1 ? {
+			id: rest[0].id,
+			by: "eterna"
+		} : own.length > 1 ? { no: true } : { fresh: true };
+	}
+	return !own.length ? null : own.length === 1 ? {
+		id: own[0].id,
+		by: "eterna"
+	} : { ask: ids(own) };
+}
+function maybe(row, ctx, taken) {
+	const names = namesOf(row), keys = keysOf(row), team = ctx.team || [];
+	const pay = (ctx.pay?.people || []).filter((p) => !p.owner && isTheirs(p, row)).map((p) => p.id);
+	const sure = team.filter((a) => pay.includes(a.id) || (row.npn && a.npn === row.npn || row.email && a.mail === row.email) && names.some((n) => near(a.name, n)));
+	if (sure.length === 1) return { acc: sure[0].id };
+	const free = (ctx.people || []).filter((p) => !taken.has(p.id) && !(apart(p, row) && p.seen?.npn));
+	const same = free.filter((p) => called(p).some((n) => keys.includes(nameKey(n)))), like = same.length ? same : free.filter((p) => called(p).some((n) => names.some((m) => (p.as || []).length ? shortFor(n, m) : near$1(n, m))));
+	const who = team.filter((a) => names.some((n) => nameKey(a.name) === nameKey(n) || shortFor(a.name, n)));
+	return like.length || who.length ? {
+		ask: ids(like).slice(0, 6),
+		who: ids(who).slice(0, 4)
+	} : { fresh: true };
+}
+function whoAll(all, ctx) {
+	const many = (k) => new Set(all.map((r) => r[k]).filter((v, i, l) => v && l.indexOf(v) !== i)), emails = many("email"), phones = many("phone");
+	const rows = all.map((r) => emails.has(r.email) || phones.has(r.phone) ? {
+		...r,
+		email: emails.has(r.email) ? null : r.email,
+		phone: phones.has(r.phone) ? null : r.phone
+	} : r);
+	const got = rows.map((r) => proven(r, ctx)), taken = new Set(got.filter((m) => m?.id).map((m) => m.id)), out = got.map((m, i) => m || maybe(rows[i], ctx, taken));
+	const by = {};
+	out.forEach((m, i) => {
+		if (m.id && m.by !== "told") (by[m.id] = by[m.id] || []).push(i);
+	});
+	for (const [id, l] of Object.entries(by).filter((x) => x[1].length > 1)) {
+		const two = new Set(l.map((i) => rows[i].npn).filter(Boolean)).size > 1, again = (i) => out[i].by === "eterna" && l.some((j) => j !== i && keysOf(rows[j]).some((k) => keysOf(rows[i]).includes(k)));
+		for (const i of l.filter((i) => two || again(i))) out[i] = {
+			ask: [id],
+			who: []
+		};
+	}
+	return out;
+}
+const whoIs = (row, people, answers = [], more = {}) => whoAll([row], {
+	people,
+	answers,
+	...more
+})[0];
+const freshOf = (row, ctx, acc = null) => ({
+	id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(),
+	name: row.name,
+	npn: row.npn || null,
+	email: row.email && !(ctx.people || []).some((p) => mail(p.email) === row.email) ? row.email : null,
+	as: keysOf(row),
+	...acc ? { acc } : {}
+});
+const tagOf = (row, p) => ({
+	as: keysOf(row),
+	...row.npn && (!p?.npn || p.npn === row.npn) ? { npn: true } : {}
+});
+function tooMany(n, type, ctx) {
+	const known = (ctx.people || []).filter((p) => p.seen?.[type]).length;
+	return known > 9 && n > Math.max(10, known / 4) ? `${n} people nobody has seen before came in at once.` : null;
+}
+function joinsOf(rows, who, ctx) {
+	const taken = new Set(who.filter((m) => m.id).map((m) => m.id)), out = [];
+	rows.forEach((row, i) => {
+		const m = who[i], keys = keysOf(row);
+		if (!m.id || !row.npn || m.by === "eterna" || rows.some((r, j) => j !== i && keysOf(r).some((k) => keys.includes(k)))) return;
+		const l = (ctx.people || []).filter((p) => p.id !== m.id && !p.npn && (p.as || []).some((k) => keys.includes(k)));
+		if (l.length === 1 && l[0].out === "eterna" && l[0].seen?.contracting && !taken.has(l[0].id)) out.push([m.id, l[0].id]);
+	});
+	return out;
+}
 
 //#endregion
 //#region src/lib/doorPolicies1240.js
@@ -660,10 +762,9 @@ const same = (r, k) => (k.car || "").toLowerCase() === r.car.toLowerCase() && (k
 const clientWord = (x) => x.first ? `${x.first}${x.last1 ? ` ${x.last1}.` : ""}` : "A client";
 function planPolicies(drop, ctx) {
 	const people = ctx.people || [], known = ctx.known || [], byKey = new Map(known.map((k) => [k.key, k]));
-	const mine = /* @__PURE__ */ new Map(), asks = [], others = [], found = [], used = /* @__PURE__ */ new Set();
-	let moved = 0, seenOld = 0, strangers = 0;
-	const lead = new Set((ctx.leaders || []).map(nameKey));
-	const boss = ownerIn(ctx), products = [], own = [], ownGone = /* @__PURE__ */ new Set();
+	const mine = /* @__PURE__ */ new Map(), asks = [], others = [], found = [], tags = {}, used = /* @__PURE__ */ new Set(), fresh = /* @__PURE__ */ new Map();
+	let moved = 0, seenOld = 0, strangers = 0, unsure = 0;
+	const boss = bossIn(ctx), products = [], own = [], ownGone = /* @__PURE__ */ new Set();
 	const alone = (a, r) => {
 		const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ""}|${r.ap ?? ""}`.toLowerCase();
 		if (own.some((x) => x.a === a.id && x.key === k)) return;
@@ -678,62 +779,73 @@ function planPolicies(drop, ctx) {
 		delete x.st;
 		own.push(x);
 	};
+	const isBoss = (r) => !!boss && isOwner(boss, {
+		name: r.agent,
+		npn: r.npn
+	});
+	const agents = tidyRows("policies", drop.rows.filter((r) => !isBoss(r)).map((r) => ({
+		name: r.agent,
+		npn: r.npn
+	}))), whos = whoAll(agents, ctx);
+	const agentOf = (r) => {
+		const l = agents.map((a, i) => i).filter((i) => r.npn ? agents[i].npn === r.npn : keysOf(agents[i]).includes(nameKey(r.agent)));
+		return l.length > 1 ? l.find((i) => !agents[i].npn) ?? l[0] : l[0];
+	};
 	for (const r of drop.rows) {
 		const row = {
 			name: r.agent,
 			npn: r.npn
 		};
-		if (boss && isOwner(boss, row)) {
+		if (isBoss(r)) {
 			if (isTheirs(boss, row)) alone(boss, r);
 			ownGone.add(nameKey(r.agent));
 			continue;
 		}
-		const m = whoIs(row, people, ctx.answers), acct = accountOn(row, ctx);
+		const i = agentOf(r), m = whos[i], acct = accountOn(row, ctx), k0 = {
+			key: nameKey(r.agent),
+			name: r.agent,
+			npn: r.npn
+		};
 		if (acct && !acct.person && !m.id) {
 			alone(acct, r);
 			continue;
 		}
-		const close = m.id || m.by === "told" || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx);
-		if (m.ask || close.length) {
-			if (close.length && !m.ask) strangers++;
-			if (!asks.some((a) => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({
-				key: nameKey(r.agent),
-				name: r.agent,
-				npn: r.npn,
-				options: (m.ask || []).slice(0, 6),
-				who: close,
+		if (m.ask || m.no) {
+			if (m.ask) strangers++;
+			else unsure++;
+			const l = m.ask ? asks : others;
+			if (!l.some((a) => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? {
+				...k0,
+				options: m.ask,
+				who: m.who || [],
 				row: null
-			});
-			continue;
-		}
-		if (!m.id) {
-			strangers++;
-			if (!lead.has(nameKey(r.agent)) && !others.some((o) => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({
-				key: nameKey(r.agent),
-				name: r.agent,
-				npn: r.npn,
+			} : {
+				...k0,
 				status: null
 			});
 			continue;
 		}
-		found.push(m.id);
+		if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc));
+		const pid = m.id || fresh.get(i).id;
+		found.push(pid);
+		tags[pid] = tagOf(agents[i], people.find((p) => p.id === pid));
 		let old = r.num ? byKey.get(policyKey(r.num)) : null;
-		if (!old) old = known.find((k) => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith("~")) && same(r, k)) || null;
-		const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ""}|${r.ap ?? ""}`.toLowerCase();
+		if (!old) old = known.find((k) => !used.has(k.id) && k.p === pid && (!r.num || k.key.startsWith("~")) && same(r, k)) || null;
+		const k = r.num ? policyKey(r.num) : old?.key || `~${pid}|${r.car}|${r.first}|${r.last1 || ""}|${r.ap ?? ""}`.toLowerCase();
 		const had = mine.get(k);
-		const a = acct?.person === m.id ? acct : null;
+		const a = m.id && acct?.person === m.id ? acct : null;
 		if (had) {
-			if (had.p !== m.id) if (had.old?.p === m.id) {
+			if (had.p !== pid) if (had.old?.p === pid) {
 				had.also.push(had.p);
-				had.p = m.id;
+				had.p = pid;
 				had.a = a;
-			} else had.also.push(m.id);
+			} else had.also.push(pid);
 			continue;
 		}
 		if (old) used.add(old.id);
 		mine.set(k, {
 			k,
-			p: m.id,
+			p: pid,
 			a,
 			r,
 			old,
@@ -757,7 +869,7 @@ function planPolicies(drop, ctx) {
 		else if (old.word !== r.word) words.push(`${who}: ${r.word || "no status"} (was ${old.word || "blank"})`);
 		else if (old.p !== p) words.push(`${who}: now theirs`);
 		else if (old.gone) words.push(`${who}: showing again`);
-		else if (old.key !== k || r.draft && r.draft !== old.draft || r.ap != null && r.ap !== old.ap || r.st && r.st !== old.st || also.length && !also.every((a) => (old.also || []).includes(a))) words.push(`${who}: details`);
+		else if (old.key !== k || r.draft && r.draft !== old.draft || r.ap != null && r.ap !== old.ap || r.st && r.st !== old.st || r.prod && r.prod !== old.prod || also.length && !also.every((a) => (old.also || []).includes(a))) words.push(`${who}: details`);
 		if (!words.length) continue;
 		const row = {
 			...r,
@@ -768,25 +880,36 @@ function planPolicies(drop, ctx) {
 		};
 		delete row.agent;
 		delete row.npn;
-		delete row.prod;
+		if (!row.prod) delete row.prod;
+		const isNew = [...fresh.values()].find((n) => n.id === p), first = isNew && !items.some((x) => x.p === p);
 		items.push({
 			p,
-			name: people.find((x) => x.id === p)?.name || "",
+			...first ? { new: isNew } : {},
+			name: isNew ? isNew.name : people.find((x) => x.id === p)?.name || "",
 			words,
 			row
 		});
 	}
+	const came = [...fresh.values()].filter((n) => items.some((x) => x.p === n.id));
+	for (const n of fresh.values()) if (!came.includes(n)) {
+		delete tags[n.id];
+		for (const x of items) x.row.also = x.row.also.filter((v) => v !== n.id);
+	}
 	const seen = [...new Set([...mine.values()].flatMap((x) => [x.k, x.old?.key]).filter(Boolean))], open = known.filter((k) => !k.gone), gone = open.filter((k) => !seen.includes(k.key)).length;
-	const odd = !drop.got ? "It sent no rows." : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} policies and only ${drop.got} came in.` : open.length >= 4 && gone * 2 >= open.length ? `${gone} of the ${open.length} policies from last time are missing.` : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : null;
+	const odd = !drop.got ? "It sent no rows." : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} policies and only ${drop.got} came in.` : open.length >= 4 && gone * 2 >= open.length ? `${gone} of the ${open.length} policies from last time are missing.` : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : tooMany(came.length, "policies", ctx);
 	return {
 		items,
 		asks,
 		others,
-		found: [...new Set(found)],
+		found: [...new Set(found)].filter((id) => tags[id]),
 		seen,
 		same: mine.size - items.length,
 		strangers,
+		unsure,
 		odd,
+		fresh: came.length,
+		tags,
+		full: drop.total != null && drop.got > 0 && drop.got >= drop.total,
 		...ctx.pay ? { pay: {
 			products,
 			own,
@@ -1543,38 +1666,6 @@ function readDrop(b, day) {
 		notes
 	};
 }
-function whoIs(row, people, answers = []) {
-	for (const [k, same] of [
-		["npn", (p) => p.npn === row.npn],
-		["phone", (p) => digits(p.phone).slice(-10) === row.phone],
-		["email", (p) => String(p.email || "").toLowerCase() === row.email]
-	]) {
-		if (!row[k]) continue;
-		const hit = people.filter(same);
-		if (hit.length === 1) return {
-			id: hit[0].id,
-			by: k
-		};
-		if (hit.length > 1) return { ask: hit.map((p) => p.id) };
-	}
-	const told = answers.filter((a) => a.key === nameKey(row.name) && (a.npn || null) === (row.npn || null))[0];
-	if (told) return told.person_id && people.some((p) => p.id === told.person_id) ? {
-		id: told.person_id,
-		by: "told"
-	} : {
-		id: null,
-		by: "told"
-	};
-	const m = matchRow({
-		name: row.name,
-		npn: row.npn
-	}, people);
-	if (m.id && !row.npn && answers.some((a) => a.key === nameKey(row.name) && !a.person_id)) return { ask: [m.id] };
-	return m.id ? {
-		...m,
-		by: "name"
-	} : m;
-}
 const stepNo = (o) => !o?.status ? -2 : o.status === "Invalid" ? -1 : ONBOARD_WORDS.indexOf(o.status);
 const CAR_ORDER = [
 	"N/A",
@@ -1638,13 +1729,6 @@ function shortFor(a, b) {
 	const [s, l] = x[0].length <= y[0].length ? [x[0], y[0]] : [y[0], x[0]];
 	return s.length >= 2 && l.startsWith(s);
 }
-const closeTo = (name, ctx) => (ctx.team || []).filter((p) => shortFor(p.name, name)).map((p) => p.id).slice(0, 4);
-const strong = (m) => [
-	"npn",
-	"phone",
-	"email",
-	"told"
-].includes(m.by);
 const isLead = (c) => c?.src === "leader";
 function changesOf(type, row, p, day) {
 	const words = [];
@@ -1680,6 +1764,7 @@ function changesOf(type, row, p, day) {
 			if (p.eterna.status !== row.onb.status) moved++;
 		}
 		if (p.eterna?.status !== row.onb.status) words.push(`Onboarding: ${row.onb.status}${p.eterna?.status ? ` (was ${p.eterna.status})` : ""}`);
+		else if (row.onb.at && !p.eterna.at) words.push("Onboarding: since when");
 	} else if (type === "calls" && row.calls) {
 		const c = row.calls;
 		words.push([
@@ -1698,18 +1783,22 @@ function changesOf(type, row, p, day) {
 		seen
 	};
 }
+const keepOf = (row) => {
+	const k = { ...row };
+	for (const x of [
+		"phone",
+		"also",
+		"tier",
+		"clash",
+		"you"
+	]) delete k[x];
+	return k;
+};
 function planDrop(drop, ctx) {
-	const people = ctx.people || [], lead = new Set((ctx.leaders || []).map(nameKey));
-	const find = (r) => {
-		const l = [r.name, ...r.also || []].map((name) => whoIs({
-			...r,
-			name
-		}, people, ctx.answers));
-		return l.find((m) => m.id) || l.find((m) => m.by === "told") || l.find((m) => m.ask) || l[0];
-	};
-	const tidy = tidyRows(drop.type, drop.rows), all = tidy.length, boss = ownerIn(ctx);
+	const people = ctx.people || [], type = drop.type;
+	const tidy = tidyRows(type, drop.rows), all = tidy.length, boss = bossIn(ctx);
 	let rows = tidy.filter((row) => !boss || !isOwner(boss, row));
-	let who = rows.map(find);
+	let who = whoAll(rows, ctx);
 	const page = [...tidy.filter((row) => !rows.includes(row)).map((row) => ({
 		row,
 		id: null
@@ -1719,61 +1808,65 @@ function planDrop(drop, ctx) {
 	}))];
 	const sure = {}, n0 = rows.length;
 	who.forEach((m, i) => {
-		if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i);
+		if (m.id) (sure[m.id] = sure[m.id] || []).push(i);
 	});
 	for (const l of Object.values(sure).filter((x) => x.length > 1)) {
-		if (new Set(l.map((i) => rows[i].npn).filter(Boolean)).size > 1) {
-			for (const i of l) who[i] = { ask: [who[i].id] };
-			continue;
-		}
-		rows[l[0]] = together(drop.type, l.map((i) => rows[i]));
+		rows[l[0]] = together(type, l.map((i) => rows[i]));
 		for (const i of l.slice(1)) rows[i] = who[i] = null;
 	}
 	rows = rows.filter(Boolean);
 	who = who.filter(Boolean);
-	const twice = drop.rows.length - all + (n0 - rows.length);
-	const hits = {};
-	who.forEach((m) => {
-		if (m.id) hits[m.id] = (hits[m.id] || 0) + 1;
-	});
-	const items = [], asks = [], others = [], found = [];
-	let same = 0, moved = 0, seen = 0;
+	const twice = drop.rows.length - all + (n0 - rows.length), full = drop.total != null && drop.got > 0 && drop.got >= drop.total;
+	const items = [], asks = [], others = [], found = [], tags = {};
+	let same = 0, moved = 0, seen = 0, fresh = 0;
 	rows.forEach((row, i) => {
-		const m = who[i];
-		const keep = { ...row };
-		delete keep.phone;
-		delete keep.also;
-		delete keep.tier;
-		delete keep.clash;
-		delete keep.you;
-		const close = m.id || m.by === "told" || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx);
-		if (m.ask || close.length || m.id && hits[m.id] > 1 && m.by === "name") {
+		const m = who[i], keep = keepOf(row), k = {
+			key: nameKey(row.name),
+			name: row.name,
+			npn: row.npn
+		};
+		if (m.ask) {
 			asks.push({
-				key: nameKey(row.name),
-				name: row.name,
-				npn: row.npn,
-				options: (m.ask || [m.id]).filter(Boolean).slice(0, 6),
-				who: close,
+				...k,
+				options: m.ask,
+				who: m.who || [],
 				row: keep
 			});
 			return;
 		}
-		if (!m.id) {
-			if (!lead.has(nameKey(row.name))) others.push({
-				key: nameKey(row.name),
-				name: row.name,
-				npn: row.npn,
+		if (!m.id && (m.no || !(type === "contracting" || type === "onboarding" && row.onb?.status !== "Invalid"))) {
+			others.push({
+				...k,
 				status: row.onb?.status || null
+			});
+			return;
+		}
+		if (!m.id) {
+			const n = freshOf(row, ctx, m.acc);
+			fresh++;
+			found.push(n.id);
+			tags[n.id] = tagOf(row);
+			items.push({
+				p: n.id,
+				new: n,
+				name: row.name,
+				words: ["New from Eterna", ...changesOf(type, {
+					...row,
+					npn: null,
+					email: null
+				}, { carriers: [] }, drop.day).words].slice(0, 14),
+				row: keep
 			});
 			return;
 		}
 		const p = people.find((x) => x.id === m.id);
 		found.push(p.id);
-		if (p.out) {
+		tags[p.id] = tagOf(row, p);
+		if (p.out === "left") {
 			same++;
 			return;
 		}
-		const c = changesOf(drop.type, row, p, drop.day);
+		const c = changesOf(type, row, p, drop.day);
 		moved += c.moved;
 		seen += c.seen;
 		if (c.words.length) items.push({
@@ -1785,7 +1878,7 @@ function planDrop(drop, ctx) {
 		else same++;
 	});
 	const last = ctx.last || [], gone = last.filter((id) => !found.includes(id) && !asks.some((a) => a.options.includes(id))).length;
-	const odd = !drop.got ? "It sent no rows." : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.` : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.` : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : null;
+	const odd = !drop.got ? "It sent no rows." : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.` : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.` : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : tooMany(fresh, type, ctx);
 	return {
 		items,
 		asks,
@@ -1794,6 +1887,10 @@ function planDrop(drop, ctx) {
 		same,
 		odd,
 		twice,
+		fresh,
+		tags,
+		full,
+		...type === "contracting" && full ? { joins: joinsOf(rows, who, ctx) } : {},
 		...ctx.pay ? { pay: {
 			who: whoIn(drop, page, ctx),
 			gone: ownerNames(page, ctx)
@@ -1833,4 +1930,4 @@ function whenWord(at, now = /* @__PURE__ */ new Date()) {
 const isStale = (at, now = Date.now()) => now - Date.parse(at) > 26 * 36e5;
 
 //#endregion
-export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, closeTo, compareAsk, dayOf, isStale, leaks, levelOf, linkOf, nameKey, nameOf, no, npnOf, onlyOnce, planDrop, planPolicies, programOf, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };
+export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, compareAsk, dayOf, isStale, leaks, levelOf, linkOf, nameKey, nameOf, no, npnOf, onlyOnce, planDrop, planPolicies, programOf, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };

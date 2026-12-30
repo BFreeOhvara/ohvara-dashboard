@@ -34,7 +34,7 @@ insert into public.team_people (id, team_id, agent_id, name, step, stats) values
 -- Lee is a leader with no row on the Agents page (the sync skips leaders). Eterna knows him as "Leander Leader".
 delete from public.team_people where team_id = 'b1283000-0000-4000-8000-000000000001' and agent_id = 'a1283000-0000-4000-8000-00000000000a';
 insert into public.door_teams (team_id, is_on, oks) values ('b1283000-0000-4000-8000-000000000001', true, '{"onboarding":3}');
-select is(public.door_ctx('b1283000-0000-4000-8000-000000000001', 'onboarding', 'run-1') -> 'team', '[{"id":"a1283000-0000-4000-8000-00000000000a","name":"Lee Leader"}]'::jsonb, 'a1 only the one with no row is offered');
+select is(public.door_ctx('b1283000-0000-4000-8000-000000000001', 'onboarding', 'run-1') -> 'team', '[{"id":"a1283000-0000-4000-8000-00000000000a","name":"Lee Leader","npn":null,"mail":null}]'::jsonb, 'a1 only the one with no row is offered (P1289: with their number and proven email)');
 select is((public.door_take('b1283000-0000-4000-8000-000000000001', 'onboarding', 'run-1', public.door_today(), jsonb_build_object('items', '[]'::jsonb, 'found', '[]'::jsonb, 'got', 1, 'others', '[]'::jsonb,
   'asks', jsonb_build_array(jsonb_build_object('key', 'leander leader', 'name', 'Leander Leader', 'npn', '20012345', 'options', '[]'::jsonb, 'who', '["a1283000-0000-4000-8000-00000000000a"]'::jsonb, 'row', jsonb_build_object('name', 'Leander Leader', 'npn', '20012345', 'onb', jsonb_build_object('status', 'Approved', 'at', null)))))) ->> 'ok'), 'true', 'a2 taken');
 insert into public.door_others (team_id, key, npn, name) values ('b1283000-0000-4000-8000-000000000001', 'leander leader', '20012345', 'Leander Leader');

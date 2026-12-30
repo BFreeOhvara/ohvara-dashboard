@@ -49,19 +49,19 @@ test('dates: never the future, never nonsense', () => { assert.equal(dayOf('12/2
 const P = [{ id: '1', name: 'Jon Smith', npn: '20010001', phone: '+15125550101', carriers: [] }, { id: '2', name: 'John Smith', email: 'j@x.com', carriers: [] }, { id: '3', name: 'Mia Cole', carriers: [] }]
 const row = (name, x) => ({ name, npn: null, phone: null, email: null, ...x })
 test('who it is: license number, phone, email, then name; two maybes are asked; an answer is kept', () => {
-  assert.equal(whoIs(row('Somebody Else', { npn: '20010001' }), P).id, '1'); assert.equal(whoIs(row('X Y', { phone: '5125550101' }), P).id, '1'); assert.equal(whoIs(row('X Y', { email: 'j@x.com' }), P).id, '2')
+  assert.equal(whoIs(row('Somebody Else', { npn: '20010001' }), P).id, '1'); assert.equal(whoIs(row('Jonny Smith', { phone: '5125550101' }), P).id, '1'); assert.equal(whoIs(row('J Smith', { email: 'j@x.com' }), P).id, '2')
   assert.deepEqual(whoIs(row('J Smith'), P).ask, ['1', '2']); assert.equal(whoIs(row('J Smith'), P, [{ key: 'j smith', npn: null, person_id: '2' }]).id, '2')
-  assert.equal(whoIs(row('J Smith'), P, [{ key: 'j smith', npn: null, person_id: null }]).id, null)
+  assert.deepEqual(whoIs(row('J Smith'), P, [{ key: 'j smith', npn: null, person_id: null }]), { fresh: true }, 'P1289: none of them, so it’s somebody new')
   assert.deepEqual(whoIs(row('Jon Smith', { npn: '20019999' }), P).ask, ['1'], 'the same name with another license number')
   assert.deepEqual(whoIs(row('Mia Cole'), P, [{ key: 'mia cole', npn: '20018888', person_id: null }]).ask, ['3'], 'a namesake who isn’t ours')
 })
-test('two license numbers under one name are asked, never guessed; nobody new is added', () => {
+test('two license numbers under one name are asked, never guessed; somebody new comes in by themselves (P1289)', () => {
   const p = planDrop({ type: 'contracting', day: D, got: 3, total: null, rows: [row('Mia Cole', { npn: '20010008', cars: [] }), row('Mia Cole', { npn: '20010009', cars: [] }), row('New Person', { cars: [] })] }, { people: P })
-  assert.deepEqual([p.items.length, p.asks.length, p.others.length, p.twice], [0, 2, 1, 0])
+  assert.deepEqual([p.items.length, p.asks.length, p.others.length, p.twice], [1, 2, 0, 0]); assert.deepEqual([p.items[0].new.name, p.items[0].p === p.items[0].new.id, p.items[0].words[0]], ['New Person', true, 'New from Eterna'])
 })
 test('an odd run says why; a small normal one doesn’t', () => {
   const base = { type: 'contracting', day: D, got: 1, total: null, rows: [row('Mia Cole', { cars: [] })] }
-  assert.equal(planDrop(base, { people: P, last: ['3'] }).odd, null); assert.match(planDrop({ ...base, got: 0, rows: [] }, { people: P }).odd, /no rows/)
+  assert.equal(planDrop(base, { people: P.map(p => ({ ...p, as: [p.name.toLowerCase()] })), last: ['3'] }).odd, null); assert.match(planDrop({ ...base, got: 0, rows: [] }, { people: P }).odd, /no rows/)
   assert.match(planDrop({ ...base, total: 2 }, { people: P }).odd, /2 people and only 1/); assert.match(planDrop(base, { people: P, last: ['1', '2', '3'] }).odd, /2 of the 3/)
 })
 test('what a leader said is never quietly replaced', () => {

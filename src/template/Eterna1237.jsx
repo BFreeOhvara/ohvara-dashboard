@@ -37,7 +37,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
       {err && !all ? <PageError part onRetry={load} /> : !d ? <LogoWait h={200} onRetry={load} /> : <div className="t23-p e37" data-eterna-admin={d.team}>
         {all.length > 1 && <Select label="Team" value={d.team} search={false} onChange={t => { setTeam(t); setKey(null); setMore(null) }} options={all.map(t => ({ value: t.team, label: t.name }))} />}
         {d.stopped && <p className="e37-stop" role="alert">{d.stopped}{d.chat && <> <a href={d.chat} target="_blank" rel="noopener noreferrer">Open the bot in Grok</a></>}</p>}
-        <div className="t23-rule"><span className="tp-grow"><b>Let Eterna update the Agents page</b><small>The bot only reads Eterna. The first {OKS} updates of each kind wait for you, then it saves by itself.</small></span>
+        <div className="t23-rule"><span className="tp-grow"><b>Let Eterna update the Agents page</b><small>The bot only reads Eterna. The first {OKS} updates of each kind wait for you, then it saves by itself. Everybody Eterna has comes in quietly: no email, no text, no alert.</small></span>
           <Switch on={d.on} onChange={v => !busy && go(() => api.set(d.team, v), v ? 'On' : 'Off')} label="Let Eterna update the Agents page" /></div>
         {d.on && <div className="t23-rule" data-eterna-saving={d.saving ? 'on' : 'off'}><span className="tp-grow"><b>Policies that need saving</b><small>Agents see their pending, missed and lapsed policies, then their leader does. Clients come in as a first name and one letter. After you change this, copy the bot’s instructions again.</small></span>
           <Switch on={!!d.saving} onChange={v => !busy && go(() => api.saving(d.team, v), v ? 'On' : 'Off')} label="Policies that need saving" /></div>}
@@ -70,7 +70,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
             {r.undo && (sure === r.id ? <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go(async () => { const x = await api.undo(r.id); setAll(x.teams); return x }, x => (x.kept ? `Undone. ${people(x.kept, r.kind)} changed since, so that stayed` : 'Undone'), true)}>Yes, undo</button>
               : <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => setSure(r.id)} data-eterna-undo><RotateCcw size={13} aria-hidden="true" />Undo</button>)}</li>)}</ul></Fold>}
         {d.others.length > 0 && <Fold label={`Not on the Agents page (${d.others.length})`} open={more === 'others'} onToggle={() => fold('others')}>
-          <p className="t23-src">Your Eterna sign-in sees people outside this team. Only admins see this list.</p>
+          <p className="t23-src">Eterna marked them Invalid, only has calls for them, or a leader wasn’t sure who it is. Everybody else it has is on the Agents page.</p>
           <ul className="t23-small" data-eterna-others>{d.others.map(o => <li key={`${o.name}${o.npn}`}><span className="tp-grow">{o.name}</span><small>{o.status || (o.npn ? `NPN ${o.npn}` : '')}</small></li>)}</ul></Fold>}
         <Fold label={`Refresh button ${d.hook ? 'is set up' : 'needs the bot’s webhook'}`} open={more === 'hook'} onToggle={() => fold('hook')}>
           <form className="e37-hook" onSubmit={async e => { e.preventDefault(); if (await go(() => api.hook(d.team, hook.url, hook.key), 'Saved')) setHook({ url: '', key: '' }) }}>
@@ -98,15 +98,18 @@ function Run({ r, busy, more, onMore, sure, left, onSave, onSkip }) {
 }
 const Fold = ({ label, open, onToggle, children }) => <section className="t23-sec"><button type="button" className="t23-fold" aria-expanded={open} onClick={onToggle}>{label}<ChevronDown size={14} aria-hidden="true" /></button>{open && children}</section>
 
-// Leaders: a name in Eterna that could be one of theirs. One card at a time.
+// Leaders: a name in Eterna that could be somebody they have. One card at a time. P1289: "Someone else" gets their own row, from Eterna. a.which =
+// two people here have that very name in Eterna, so it asks which of them, and "Not sure" leaves it out.
 export function EternaAsk({ asks, busy, onAnswer }) {
   const a = asks?.[0]
   if (!a) return null
+  const left = asks.length > 1 ? `${asks.length} names to check. ` : ''
   return (
-    <div className="t44-card e37-ask" data-eterna-ask={a.id}>
-      <p><b>Eterna has “{a.name}”. Is that one of yours?</b><small>{asks.length > 1 ? `${asks.length} names to check. ` : ''}We’ll remember it. If you say yes, their numbers and policies count after Eterna’s next read.</small></p>
-      <div className="e37-acts">{a.options.map(o => <button key={o.id} type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, o)}>It’s {o.name}</button>)}
-        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, null)} data-eterna-nobody>Someone else</button></div>
+    <div className="t44-card e37-ask" data-eterna-ask={a.id} data-which={a.which ? '' : undefined}>
+      <p><b>{a.which ? `Two people are called “${a.name}” in Eterna. Which one is it?` : `Eterna has “${a.name}”. Is that one of yours?`}</b>
+        <small>{left}{a.which ? `Eterna’s ${a.pages?.length === 1 && a.pages[0] === 'calls' ? 'calls' : 'policies'} only have the name. We’ll remember it, and it counts after Eterna’s next read.` : 'We’ll remember it. If you say yes, their numbers and policies count after Eterna’s next read. If it’s someone else, they get their own row.'}</small></p>
+      <div className="e37-acts">{a.options.map(o => <button key={o.id} type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, o)}>{a.which ? o.name : `It’s ${o.name}`}{(a.which || a.options.some(x => x !== o && x.name === o.name)) && o.end ? `, license ending ${o.end}` : ''}{o.left ? ' (left the team)' : ''}</button>)}
+        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, null)} data-eterna-nobody>{a.which ? 'Not sure' : 'Someone else'}</button></div>
     </div>
   )
 }
