@@ -13,6 +13,9 @@
 alter table public.pay_people add column if not exists eterna jsonb;             -- what Eterna shows: { level, program, since, on }
 alter table public.pay_people add column if not exists eterna_no integer;        -- the level they said no to
 alter table public.pay_people add column if not exists real_off timestamptz;     -- they turned Eterna's payments off. An empty real_at isn't enough: it's also empty before the first read
+-- taken out once and put back in: its undo leaves who turned them off as a mark that's on no deal, so nobody's come back by themselves
+update public.pay_people p set real_off = k.updated_at from public.pay_marks k where k.agent_id = p.agent_id and k.key = 's:00000000-0000-0000-0000-000000000000' and k.fine_of = 'real_off' and p.real_off is null;
+delete from public.pay_marks where key = 's:00000000-0000-0000-0000-000000000000' and fine_of = 'real_off';
 alter table public.pay_people add column if not exists read_on date;             -- the last day their payments were read
 alter table public.pay_people drop constraint if exists pay_people_eterna_check;
 alter table public.pay_people add constraint pay_people_eterna_check check (eterna is null or jsonb_typeof(eterna) = 'object');

@@ -897,7 +897,10 @@ drop index if exists public.pay_rates_flat;
 drop function if exists public.pay_hold(uuid, jsonb), public.pay_unhold(uuid), public.pay_apply(uuid), public.pay_unapply(uuid), public.pay_ask(uuid), public.pay_real_ok(uuid), public.pay_door(uuid), public.pay_bot(uuid), public.pay_fit_slips(), public.pay_match(text, text, text, text, date), public.pay_flat(text), public.pay_plain(text), public.pay_person(uuid, uuid), public.pay_who(uuid), public.pay_is_owner(uuid), public.pay_untie(uuid),
   public.pay_ran(uuid), public.pay_tell(uuid, text, text, text), public.pay_level_in(uuid, date, integer, text), public.pay_tie_yes(uuid, text, uuid, uuid), public.pay_tie_in(uuid, jsonb), public.pay_spellings(text[], jsonb), public.pay_readable(uuid), public.pay_said(uuid, uuid, text, text, text), public.pay_who_set(uuid, boolean);
 drop table if exists public.pay_held, public.pay_products, public.pay_policies, public.pay_names, public.pay_ties;
-alter table public.pay_people drop constraint if exists pay_people_eterna_check, drop column if exists eterna, drop column if exists eterna_no, drop column if exists read_on;   -- real_off stays: who turned Eterna's payments off is never forgotten
+alter table public.pay_people drop constraint if exists pay_people_eterna_check, drop column if exists eterna, drop column if exists eterna_no, drop column if exists read_on;
+-- who turned Eterna's payments off is never forgotten: a mark that's on no deal, which 413 reads when it's put in again
+insert into public.pay_marks (agent_id, key, fine_of, updated_at) select agent_id, 's:00000000-0000-0000-0000-000000000000', 'real_off', real_off from public.pay_people where real_off is not null on conflict (agent_id, key) do update set fine_of = 'real_off', updated_at = excluded.updated_at;
+alter table public.pay_people drop column if exists real_off;
 alter table public.pay_carriers drop column if exists self;
 alter table public.pay_fit drop constraint if exists pay_fit_fails_check, drop column if exists fails;
 alter table public.pay_teams drop column if exists real_seen;
