@@ -2,7 +2,7 @@
 -- or put it in supabase/migrations. Run once, by hand, with the service role (typed leads and
 -- inbound_events can only be written by it: 173 leads_typed_insert_service_only, 180 select-only grants).
 --
--- Adds exactly one inbound for the test agent (username testagent11): a booked-appointment lead named
+-- Adds exactly one inbound for the test team's leader (Casey Rivers, since P1288): a booked-appointment lead named
 -- 'TEST Inbound (crew)', a fictional 555 number, no email, and ONE completed 'came_in' event.
 -- No text, call or automation is started: it writes two rows and nothing else (no assign_lead, no
 -- lead-workflow-sms call; sms_live / voice_live stay as they are). Safe to re-run: it skips if the
@@ -12,7 +12,7 @@
 -- (inbound_events rows go with it: on delete cascade.)
 
 with agent as (
-  select id from public.profiles where username = 'testagent11' and role = 'agent'
+  select id from public.profiles where id = '7e570000-0000-4000-8000-000000000002' and role = 'agent'
 ), new_lead as (
   insert into public.leads
     (business_name, contact_name, phone, state, lead_type, lead_source, assigned_rep_id, delivered_at, qualifier_answers)

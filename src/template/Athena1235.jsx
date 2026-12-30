@@ -52,10 +52,10 @@ function Panel({ a, acts: given, go }) {
   const [text, setText] = useState(''); const [sent, setSent] = useState(null); const [busy, setBusy] = useState(null); const [hint, setHint] = useState(null)
   const root = useRef(null); const box = useRef(null); const log = useRef(null)
   const sheets = useCallSheets(); const { on: sheetsOn, open: sheetOpen, store: sheetStore } = sheets
-  const { on: dealsOn, store: dealStore } = useDeals() // P1282: she fills the deal in, they submit it
+  const { on: dealsOn, store: dealStore, team: dealTeam } = useDeals() // P1282: she fills the deal in, they submit it
   const acts = useMemo(() => ({ ...given, ...(sheetsOn ? { openSheet: id => sheetStore.open({ id }) } : null), ...(dealsOn ? { deal: () => dealStore.open(), deals: () => dealStore.showList(true), openDeal: fill => dealStore.open({ fill }) } : null) }), [given, sheetsOn, sheetStore, dealsOn, dealStore])
   const payOn = usePayOn()
-  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(payOn ? { pay: true } : {}), ...(dealsOn ? { deals: true } : {}), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, payOn, dealsOn, sheetsOn, sheetOpen])
+  const page = useMemo(() => ({ ...pageNow(loc.pathname, loc.search), ...(payOn ? { pay: true } : {}), ...(dealsOn ? { deals: true, ...(dealTeam === false ? { alone: true } : {}) } : {}), ...(sheetsOn ? { sheets: true, ...(sheetOpen ? { sheet: sheetOpen } : {}) } : {}) }), [loc.pathname, loc.search, payOn, dealsOn, dealTeam, sheetsOn, sheetOpen])
   const sees = page.key === 'lead' ? leads?.find(l => l.id === page.id) : page.key === 'client' ? clients?.find(c => c.id === page.id) : null
   const seesName = sees ? [sees.first_name || sees.client_first_name, sees.last_name || sees.client_last_name].filter(Boolean).join(' ') : ''
   const talk = useTalk35(a, { page, note, onEnd: reload })

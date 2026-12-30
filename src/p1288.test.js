@@ -3,12 +3,18 @@
 // back one of the database functions without its first line.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { world, NOW, TZ } from '../scripts/athenaWorld1235.mjs'
 import { withHandbook } from '../scripts/athenaHandbook1229.mjs'
 import { handle, deskOf } from '../supabase/functions/athena/core.js'
-import { toolsFor, runTool, LOOKS } from '../supabase/functions/athena/tools.js'
+import { toolsFor, runTool, LOOKS, LOOK_ONLY as HERS } from '../supabase/functions/athena/tools.js'
 import { BROKE as BROKE_ } from '../supabase/functions/_shared/athenaRun1224.js'
+import { resolveMode, canPreviewReal } from './lib/dataMode.js'
+import { isTestProfile } from './lib/testAccounts.js'
+import { statusLine } from './lib/deals1282.js'
+import { faqFor } from '../supabase/functions/athena/portal.js'
+import { LOOK_ONLY, leaves, lookFetch, lookNo, looksReal, onLookNo, setLooking } from './lib/onlyLooks1288.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const FN = new URL('../supabase/functions/', import.meta.url), MIG = new URL('../supabase/migrations/', import.meta.url)
@@ -57,8 +63,9 @@ const load = async () => {
 const post = (headers, body) => new Request('http://x/', { method: 'POST', headers, body: JSON.stringify(body) })
 
 test('the wrapper: refused with the sentence, looks go through, everybody else as before', async () => {
-  const { lookOnly, LOOK_ONLY, personOf } = await load()
-  assert.equal(LOOK_ONLY, 'This is real information, so nothing is saved from here.')
+  const { lookOnly, LOOK_ONLY: said, personOf } = await load()
+  assert.equal(said, LOOK_ONLY); assert.equal(HERS, LOOK_ONLY); assert.equal(LOOK_ONLY, 'This is real information, so nothing is saved from here.')
+  assert.ok(read('../supabase/migrations/414_p1288_ghost.sql').includes(`raise exception '${LOOK_ONLY}'`), 'the database says the same')
   let ran = 0, asked = 0
   const h = async req => { ran++; return Response.json({ got: (await req.json()).action }) }
   const q = yes => async () => { asked++; return { data: { ghost: yes }, error: null } }
@@ -162,4 +169,51 @@ test('a later migration that writes one of these functions again keeps its first
       assert.match(m[4], GUARD, `${f}: ${m[1]} lost "declare ghost_ boolean := public.ghost_guard();"`)
     }
   }
+})
+
+// ── the app ──
+const GHOST = { id: ID, role: 'agent', is_test: true, is_demo: true, ghost: true }, OPEN = { ...GHOST, ghost_real_at: '2026-12-31T00:00:00Z' }
+test('real or sample: it picks once its real side is open; a made-up account never does', () => {
+  assert.equal(resolveMode({ profile: GHOST }), 'sample'); assert.equal(resolveMode({ profile: { ...GHOST, data_view: 'real' }, view: 'real' }), 'sample', 'not before a new password was set'); assert.equal(canPreviewReal(GHOST), false)
+  assert.equal(resolveMode({ profile: OPEN }), 'real'); assert.equal(resolveMode({ profile: { ...OPEN, data_view: 'sample' } }), 'sample'); assert.equal(resolveMode({ profile: { ...OPEN, data_view: 'sample' }, view: 'real' }), 'real'); assert.equal(canPreviewReal(OPEN), true)
+  assert.deepEqual([isTestProfile(GHOST), isTestProfile(OPEN)], [true, false])
+  const made = { ...OPEN, ghost: false }   // App Review and the other test accounts
+  assert.deepEqual([resolveMode({ profile: made, view: 'real' }), canPreviewReal(made), isTestProfile(made)], ['sample', false, true])
+  assert.deepEqual([resolveMode({ profile: { role: 'agent', data_view: 'sample' } }), canPreviewReal({ role: 'agent' })], ['real', false], 'an agent has no such switch')
+  assert.deepEqual([resolveMode({ profile: { ...OPEN, role: 'admin' } }), looksReal({ ...OPEN, role: 'admin' }), looksReal({ ...OPEN, deleted_at: 'x' }), looksReal(null)], ['sample', false, false, false], 'only ever an agent')
+})
+test('a refusal shows one sentence, whatever the server called it, and only for that account', async () => {
+  const say = (status, body, o = {}) => ({ url: 'https://x/rest/v1/rpc/team_page', ...o, res: () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }) })
+  const NO = [say(403, { code: '42501', hint: 'ghost', message: LOOK_ONLY }), say(405, { code: '25006', message: 'cannot execute UPDATE in a read-only transaction' }), say(403, { error: LOOK_ONLY, code: 'ghost' }, { url: 'https://x/functions/v1/team-ai' }),
+    say(400, { statusCode: '403', message: 'new row violates row-level security policy' }, { url: 'https://x/storage/v1/object/recruit-files/a.png', method: 'POST' })]
+  const YES = [say(403, { code: '42501', message: 'Only a Team Leader can open that' }), say(400, { code: 'P0001', message: 'Pick a day' }), say(500, 'oops'), say(401, { code: 'PGRST301', message: 'JWT expired' }), say(404, { message: 'not found' }, { url: 'https://x/storage/v1/object/a.png' })]
+  let told = 0; const off = onLookNo(() => { told++ })
+  const go = async x => { const r = await lookFetch(async () => x.res())(x.url, { method: x.method || 'POST' }); return [r.status, await r.text()] }
+  for (const x of [...NO, ...YES]) assert.deepEqual(await go(x), [x.res().status, await x.res().text()], 'everybody else gets the server\'s own answer')
+  assert.equal(told, 0)
+  setLooking(true)
+  for (const x of NO) { const [s, t] = await go(x); assert.equal(s, 403); assert.equal(JSON.parse(t).message, LOOK_ONLY); assert.equal(JSON.parse(t).error, LOOK_ONLY) }
+  assert.equal(told, NO.length)
+  for (const x of YES) assert.deepEqual(await go(x), [x.res().status, await x.res().text()])
+  assert.equal(told, NO.length, 'another refusal keeps its own words')
+  await go({ ...NO[0], url: 'https://x/rest/v1/rpc/presence_ping' }); assert.equal(told, NO.length, 'nobody tapped anything: no note')
+  setLooking(false); lookNo(); assert.equal(told, NO.length); off()
+})
+test('links to Phone, Messages, Mail and WhatsApp stop; links inside Ohvara and to a page don\'t', () => {
+  for (const h of ['tel:+15125550100', 'sms:+15125550100?&body=hi', ' MAILTO:a@example.com', 'https://wa.me/?text=hi', 'https://api.whatsapp.com/send?phone=1', 'whatsapp://send', 'facetime:x']) assert.ok(leaves(h), h)
+  for (const h of ['/team', '#x', 'https://ohvara.com', 'https://goeterna.com/telephone', 'https://notwa.me/x', '', null, 'https://example.com/?u=tel:1']) assert.ok(!leaves(h), String(h))
+})
+test('the switch is in both menus, the note is one place, and every call to the server goes through it', () => {
+  assert.match(read('./template/TemplateFrame.jsx'), /<ViewToggle \/>/); assert.match(read('./template/m/MMore.jsx'), /<ViewToggle phone \/>/); assert.match(read('./template/AgentShell.jsx'), /<OnlyLooks real=\{real\} \/>/)
+  assert.match(read('./lib/supabase.js'), /guardedFetch\(lookFetch\(/); assert.match(read('./template/kit.jsx'), /onLookNo\(/)
+})
+
+// ── the same for everybody ──
+test('an agent with no team has Submit a deal, and nothing there speaks of a team', () => {
+  const d = (discord, whatsapp, x = {}) => ({ status: 'approved', discord, whatsapp, ...x })
+  assert.equal(statusLine(d('off', 'off'), false), 'Saved. It’s with your sales'); assert.equal(statusLine(d('off', 'off')), 'Saved. It counts on your team’s leaderboard')
+  assert.equal(statusLine(d('off', 'off', { status: 'waiting' }), false), 'Saved. It counts once it’s approved')
+  const help = c => faqFor(c).find(([q]) => q === 'How do I submit a deal?')[1]
+  const f = { name: 'Dana', products: { leads: true }, deals: true }
+  assert.doesNotMatch(help({ ...f, alone: true }), /team|leaderboard/); assert.match(help({ ...f, alone: true }), /Your deals/); assert.match(help({ ...f, on_team: true }), /leaderboard/)
 })

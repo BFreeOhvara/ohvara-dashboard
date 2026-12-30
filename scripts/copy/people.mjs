@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { change, q } from './db.mjs'
 
 export const TEAM = 'bd8e5c95-dbef-46df-bc48-4bafbb1ce654', AGENCY = 'c0c0c0c0-0000-4000-8000-0000000000a1'
-// The people a test can sign in as. The first two carry the same ids as live's made-up accounts, so a script works on both.
+// The people a test can sign in as. The second carries the same id as live's Casey, so a script works on both.
 export const CAST = [
   ['3f2b2df7-40b1-4921-80e2-09981c819642', 'test.agent@ohvara.internal', 'Test Agent', 'agent', { test: true, demo: true }],   // leads CC Test Agency, sees sample info
   ['7e570000-0000-4000-8000-000000000002', 'test-leader-2@ohvara.internal', 'Casey Rivers', 'agent', { demo: true }],            // leads it too, sees the real pages
@@ -14,6 +14,7 @@ export const CAST = [
   ['c0c0c0c0-0000-4000-8000-000000000010', 'leader@ohvara.internal', 'Lena Marsh', 'agent', {}],                               // leads Maple Street, an everyday paying-style team
   ['c0c0c0c0-0000-4000-8000-000000000011', 'full@ohvara.internal', 'Felix Ward', 'agent', {}],                                 // lots of leads and clients
   ['c0c0c0c0-0000-4000-8000-000000000012', 'empty@ohvara.internal', 'Emery Stone', 'agent', {}],                               // nothing yet
+  ['c0c0c0c0-0000-4000-8000-000000000013', 'looks@ohvara.internal', 'Sky Monroe', 'agent', { test: true, demo: true, looks: true }], // only looks (P1288): reads Maple Street the way its Team Leader does, and saves nothing
 ]
 export const RECRUIT = 'recruit@ohvara.internal'   // Marcus Dunn on CC Test Agency, made together with that team because his account hangs on it
 
@@ -57,5 +58,5 @@ export async function fill({ rows = settings(), agents = 30, leads = 40, clients
   await change(`do $$ declare r record; begin for r in select c.relname t, a.attname c from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and pg_get_serial_sequence(format('public.%I', c.relname), a.attname) is not null loop execute format('select setval(pg_get_serial_sequence(%L, %L), greatest((select max(%I) from public.%I), 1))', 'public.' || quote_ident(r.t), r.c, r.c, r.t); end loop; end $$;`)
   await change(readFileSync(new URL('./people.sql', import.meta.url), 'utf8') + `
     select copy.person(x.id, x.email, x.name, x.role, x.test, x.demo) from jsonb_to_recordset(${q(JSON.stringify(CAST.map(([id, email, name, role, f]) => ({ id, email, name, role, test: !!f.test, demo: !!f.demo }))))}::jsonb) as x(id uuid, email text, name text, role text, test boolean, demo boolean);`)
-  await change(`select copy.test_team('${TEAM}'); select copy.agency('${AGENCY}', ${agents}, ${leads}, ${clients}); update copy.about set filled_at = now();`)
+  await change(`select copy.test_team('${TEAM}'); select copy.agency('${AGENCY}', ${agents}, ${leads}, ${clients}); ${CAST.filter(c => c[4].looks).map(c => `select copy.looks('${c[0]}');`).join(' ')} update copy.about set filled_at = now();`)
 }

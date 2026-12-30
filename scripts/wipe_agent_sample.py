@@ -38,7 +38,7 @@ import re
 import sys
 
 # Same id as seed_agent_sample.py (copied: that file imports this one).
-TEST_AGENT = '3f2b2df7-40b1-4921-80e2-09981c819642'
+TEST_AGENT = '7e570000-0000-4000-8000-000000000002'  # P1288: Casey Rivers, who leads the test team
 # Every delete here is filtered on is_sample AND the test agent, except
 # NOTIFICATION_DELETES (keyed on the test agent's sample policy ids).
 SAMPLE_DELETES = ['lead_sms_replies', 'help_calls', 'leads', 'policies']

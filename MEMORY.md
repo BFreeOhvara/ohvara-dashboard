@@ -13,12 +13,14 @@
 - **Supabase URL:** `https://jjextitmbptoaolacocs.supabase.co`
 
 ## Active Accounts
-| Username | Password | Role | Full Name |
-|----------|----------|------|-----------|
-| brayden11 | Ohvara2026! | admin | Brayden |
-| nate44 | Nate2026! | closer | Nate |
-| jordan22 | Jordan2026! | closer | Jordan |
-| apex11 | Apex2026! | rep | Test Rep |
+Passwords are never written down here.
+
+| Username | Role | Full Name |
+|----------|------|-----------|
+| brayden11 | admin | Brayden |
+| nate44 | closer | Nate |
+| jordan22 | closer | Jordan |
+| apex11 | rep | Test Rep |
 
 ## Edge Functions Deployed
 1. `admin-create-user` — creates auth user + profile (admin JWT required)

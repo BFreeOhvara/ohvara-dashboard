@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   eterna (she has their agency's notes, P1229), ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
+//   eterna (she has their agency's notes, P1229), ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal), alone (Submit a deal, with no team: P1288) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -57,7 +57,7 @@ export const HELP = [
     a: c => `Open Settings, then ${c.phone ? 'Calls and calendar, then ' : ''}Carrier emails. Add your carriers, follow the steps for Gmail or Outlook, then send a test. After that we catch missed payments for you. We only get the emails you forward, and we never ask for your email password.` },
   { id: 'deal', group: 'day', her: true, when: c => c.deals, q: 'How do I submit a deal?', words: 'submit deal sale sold post whatsapp discord leaderboard ap annual premium win approved waiting carrier',
     a: c => say(`Tap Submit a deal on ${homeName(c)} or Leads. Start typing the name and tap the right person, or just type somebody new. Add the AP, the carrier and the first draft date, then Submit.`,
-      typeof c.deals === 'string' ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : 'It counts on your team’s leaderboard right away.') },
+      typeof c.deals === 'string' ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : c.alone ? 'It’s with your sales right away, and under Your deals.' : 'It counts on your team’s leaderboard right away.') },
   { id: 'dealwait', group: 'day', her: true, when: c => c.deals, q: 'What if the carrier hasn’t approved it yet?', words: 'deal waiting approval approved carrier pending counts leaderboard change wrong take back delete undo deal',
     a: c => `Submit it and pick Waiting on the carrier. It sits under Waiting for approval on ${homeName(c)}, and counts nowhere until you tap It’s approved. To change a deal or take it back, tap Your deals.` },
   { id: 'submit', group: 'clients', when: c => c.serve, q: 'How do I submit a policy?', words: 'submit policy application app sale sold send in',
@@ -165,7 +165,7 @@ export const helpEntries = list => list.map(h => ({ id: `h-${h.id}`, kind: 'help
 // What Athena is told, from her facts (athena_facts): the everyday ones, right for what this person has.
 export const faqFor = f => {
   // athena_facts only names a team for a leader of our own one. f.portal: that team has the recruit portal (athena/core.js).
-  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, member: !!f?.on_team, deals: !!f?.deals }
+  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, member: !!f?.on_team, deals: !!f?.deals, alone: !!f?.alone }
   const mine = new Set(HELP.filter(h => h.her).map(h => h.id))
   return helpFor(c).filter(h => mine.has(h.id)).map(h => [h.q, h.a])
 }

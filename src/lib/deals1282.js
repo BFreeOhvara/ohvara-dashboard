@@ -46,15 +46,17 @@ export const money = v => { const n = Number(v) || 0; return `$${n.toLocaleStrin
 // What the bot says in WhatsApp (the server's deal_wa_text writes the real one; this is the sample's).
 export const waText = (d, agent) => ['🎉 New deal', agent, `${money(d.ap)} AP`, `Drafts ${dayWords(d.draft)}`, d.carrier, 'Submitted in Ohvara'].join('\n')
 
+// P1288: an agent with no team has the form too (my_deals says team: false). There's no leaderboard then, only their own sales.
+export const countsWhere = team => (team === false ? 'It’s with your sales' : 'It counts on your team’s leaderboard')
 // Where it is, only what's true. d = deal_json; keep = not sent yet, waiting for internet.
-export function statusLine(d) {
+export function statusLine(d, team = true) {
   if (d.keep) return d.error ? 'Not sent. Open it and fix it' : 'No internet. It’s kept here and sends by itself'
   const D = d.discord; const W = d.whatsapp
   if (d.status === 'taken_back') return 'Taken back'
   if (d.status === 'waiting') return D === 'waiting' || W === 'waiting' ? 'Saved. It posts once it’s approved' : 'Saved. It counts once it’s approved'
   if (W === 'typed' || D === 'typed') return 'You already posted this one in WhatsApp, so it isn’t posted twice'
   const inD = D === 'posted'; const goingD = D === 'posting'
-  if (!inD && !goingD) return 'Saved. It counts on your team’s leaderboard'
+  if (!inD && !goingD) return `Saved. ${countsWhere(team)}`
   const at = inD ? 'Posted to Discord' : 'Posting to Discord'
   if (W === 'posted') return inD ? 'Posted to Discord and WhatsApp' : 'Posted to WhatsApp. Discord is next'
   if (W === 'posting') return inD ? 'Posted to Discord. WhatsApp is next' : 'Posting to Discord and WhatsApp'
@@ -67,7 +69,7 @@ export function statusLine(d) {
 export const moving = d => !!d && !d.keep && d.status === 'approved' && (d.discord === 'posting' || d.whatsapp === 'posting' || d.whatsapp === 'later')
 
 const KEEP = 'ov-deals:'
-const NONE = { on: false, ready: false, name: '', servicing: false, discord: false, whatsapp: false, deals: [], sheets: [] }
+const NONE = { on: false, ready: false, team: true, name: '', servicing: false, discord: false, whatsapp: false, deals: [], sheets: [] }
 
 export function createDeals({ api, storage = null, user = 'me', retry = 5000, online = () => true }) {
   let st = { ...NONE, kept: [], open: null, list: false }

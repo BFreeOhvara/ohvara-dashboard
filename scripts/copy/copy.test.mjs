@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { CORNER } from './build.mjs'
 import { COPY, LIVE, onlyOnCopy, refOf, rowsIn, sql } from './db.mjs'
 import { column, statements } from './ddl.mjs'
-import { NO_AGENT, plainAgent, seesSample, WHO } from './look.mjs'
+import { NO_AGENT, plainAgent, seesSample, WHO, allowed } from './look.mjs'
 import { compare, flat, shorter } from './same.mjs'
 import { madeUp } from './people.mjs'
 import { wanted } from './switches.mjs'
@@ -117,9 +117,11 @@ test('finds a real phone number or email however it is written, and nothing in i
 })
 // P1271: the look signed in Casey as the leader, and she only ever sees sample info
 test('the one look at live: the leader sees real pages, and a leader is never passed off as an agent', () => {
-  const p = (id, x) => ({ id, role: 'agent', is_demo: true, is_test: false, is_active: true, deleted_at: null, ...x }), casey = p('7e570000-0000-4000-8000-000000000002', { is_test: true }), test_ = p('3f2b2df7-40b1-4921-80e2-09981c819642'), leads = [casey.id, test_.id]
-  assert.equal(WHO.leader.id, test_.id); assert.equal(seesSample(casey), true); assert.equal(seesSample(test_), false)
-  assert.equal(plainAgent([casey, test_], leads), null); assert.match(NO_AGENT, /no made-up plain agent/)
-  assert.equal(plainAgent([casey, test_, p('a')], leads).id, 'a')
+  const p = (id, x) => ({ id, role: 'agent', is_demo: true, is_test: false, is_active: true, deleted_at: null, ...x }), casey = p('7e570000-0000-4000-8000-000000000002'), made = p('b', { is_test: true }), leads = [casey.id]
+  assert.equal(WHO.leader.id, casey.id); assert.equal(seesSample(casey), false); assert.equal(seesSample(made), true)
+  assert.equal(plainAgent([casey, made], leads), null); assert.match(NO_AGENT, /no made-up plain agent/)
+  assert.equal(plainAgent([casey, made, p('a')], leads).id, 'a')
+  // P1288: a look-only account is nobody's test account, however it's marked
+  const looks = p('g', { is_test: true, ghost: true, ghost_real_at: '2026-12-31T00:00:00Z' }); assert.deepEqual([allowed(looks), allowed(casey), allowed(null), allowed(p('r', { is_demo: false }))], [false, true, false, false]); assert.equal(plainAgent([looks], []), null)
   for (const x of [{ is_test: true }, { is_demo: false }, { is_active: false }, { deleted_at: '2026-12-01' }, { role: 'fulfillment' }]) assert.equal(plainAgent([p('a', x)], leads), null, JSON.stringify(x))   // not made up = a real person: never
 })

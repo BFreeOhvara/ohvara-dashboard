@@ -129,6 +129,7 @@ export async function deskOf({ me, db, admin, wake, log, now, page = null, text 
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
   f.pay = page?.pay === true   // P1243: their Pay page is on. Only decides what she offers: my_pay itself answers for the person signed in, or not at all
   f.deals = page?.deals === true   // P1282: Submit a deal is on for them. She fills it in, they submit it
+  f.alone = f.deals && page?.alone === true   // P1288: with no team, so no leaderboard and nothing posted
   f.sheets = page?.sheets === true; desk.sheet = f.sheets && /^[0-9a-f-]{36}$/.test(page?.sheet || '') ? page.sheet : null
   desk.trackerFacts = T
   if (f.ghost) desk.missed = true   // P1288: a question she has no answer to stays with her

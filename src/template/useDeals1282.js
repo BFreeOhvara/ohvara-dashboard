@@ -11,7 +11,7 @@ import { useAccount } from './kit'
 import { sampleDeals } from './dealsSample1282'
 import { sampleMemberPage, useTeamTab } from './useTeamPage'
 
-const OFF = { on: false, ready: false, deals: [], sheets: [], kept: [], open: null, list: false }
+const OFF = { on: false, ready: false, team: true, deals: [], sheets: [], kept: [], open: null, list: false }
 const NONE = { get: () => OFF, sub: () => () => {} }
 export function useDeals() {
   const real = useDataSource() === 'real'
