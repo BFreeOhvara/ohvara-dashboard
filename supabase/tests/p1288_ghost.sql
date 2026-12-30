@@ -167,6 +167,34 @@ select is(public.agent_team_led_by(pg_temp.id('ee')), null, 'e4 when a job or so
 select is((select count(*)::int from public.notifications n where to_jsonb(n)::text ~* 'gus ghost|a1288000-0000-4000-8000-0000000000ee'), 0, 'e5 and nobody got an alert because of it');
 select is((select seen_at from public.agent_presence where agent_id = pg_temp.id('ee')), now(), 'e6 being there leaves no mark of who''s online');
 
+-- Every function and every table somebody signed in can ask, as each kind of person. A new list that has it fails here. Each call is taken back before the next
+create function pg_temp.nowhere(p text) returns text language plpgsql as $f$
+declare f record; a text[]; ty text; q text; r text; hits text[] := '{}'; me constant text := 'Gus Ghost|p1288_gus|' || pg_temp.id('ee');
+begin
+  for f in select x.proname, x.pronargs n, x.pronargdefaults d, string_to_array(x.proargtypes::text, ' ')::oid[] ty from pg_proc x where x.pronamespace = 'public'::regnamespace and x.prokind = 'f'
+             and x.prorettype not in ('trigger'::regtype, 'void'::regtype, 'event_trigger'::regtype) and has_function_privilege('authenticated', x.oid, 'execute') loop
+    for filled in 0..1 loop
+      if (filled = 0 and f.n > f.d) or (filled = 1 and f.n = 0) then continue; end if;
+      a := '{}';
+      if filled = 1 then for i in 1..f.n loop ty := format_type(f.ty[i], null);
+        a := a || case when ty = 'uuid' then quote_literal('b1288000-0000-4000-8000-000000000001') || '::uuid' when ty = 'jsonb' then '''{}''::jsonb' when ty in ('integer', 'bigint', 'smallint', 'numeric') then '40::' || ty
+          when ty = 'date' then '(current_date - 7)' when ty like 'timestamp%' then '(now() - interval ''7 days'')::' || ty when ty = 'boolean' then 'false' else 'null::' || ty end; end loop; end if;
+      q := format('select string_agg(x::text, E''\n'') from (select * from public.%I(%s) limit 3000) x', f.proname, array_to_string(a, ', ')); r := null;
+      begin perform pg_temp.be(p); execute q into r; raise exception 'back' using errcode = 'P0B0B'; exception when sqlstate 'P0B0B' then null; when others then r := null; end;
+      perform pg_temp.own(), set_config('ohvara.ghost_saves', '', true);
+      if r ~ me then hits := hits || f.proname::text; end if;
+    end loop;
+  end loop;
+  for f in select c.oid, c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and c.relname <> 'admin_audit_log' and has_any_column_privilege('authenticated', c.oid, 'select') loop
+    select format('select string_agg(x::text, '','') from (select %s from public.%I) x', string_agg(quote_ident(attname), ', '), f.relname) into q from pg_attribute where attrelid = f.oid and attnum > 0 and not attisdropped and has_column_privilege('authenticated', attrelid, attnum, 'select');
+    r := null; begin perform pg_temp.be(p); execute q into r; exception when others then r := null; end; perform pg_temp.own();
+    if r ~ me then hits := hits || ('table ' || f.relname); end if;
+  end loop;
+  return nullif(array_to_string(array(select distinct unnest(hits) order by 1), ', '), '');
+end $f$;
+select is(pg_temp.nowhere(u), null, 'e-' || who || ' has it in no answer and no table') from (values ('0a', 'the leader'), ('0c', 'a co-leader'), ('0b', 'an agent'), ('0f', 'another team''s leader'), ('fa', 'a VA'), ('aa', 'an admin'), ('ad', 'the owner')) x(u, who);
+select is(pg_temp.nowhere('ee') is not null, true, 'e-itself does find itself, so the check can see');
+
 -- f. everything that writes has the guard -----------------------------------------------------------------------------------------------
 -- From the database itself: every function people can call that writes, sends or asks somebody, or that calls one that does. A new one
 -- without the guard fails here. Two short lists stay open, each with why.
