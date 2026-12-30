@@ -21,7 +21,9 @@ test('a client is a first name and one letter, whichever way round it comes', ()
   assert.ok(!/gomez|elena/i.test(JSON.stringify(drop([R()]))))
 })
 test('only the named columns are kept; private ones refuse the lot', () => {
-  const d = drop([R({ PRODUCT: 'Term', FACE: '$100,000', Address: '1 Main St' })]); assert.ok(!/Term|100,000|Main/.test(JSON.stringify(d.rows))); assert.match(d.notes.join(), /left out/)
+  const d = drop([R({ PRODUCT: 'Term', FACE: '$100,000', Address: '1 Main St' })]); assert.ok(!/100,000|Main/.test(JSON.stringify(d.rows))); assert.match(d.notes.join(), /left out/)
+  // P1284: the product comes in for the agent's own Pay page and is in nothing else a run holds. Pay off: it's in nothing at all
+  const people = [{ id: 'a', name: d.rows[0].agent }], off = planPolicies(d, { people }), on = planPolicies(d, { people, pay: { people: [] } }); assert.doesNotMatch(JSON.stringify(off), /Term|"prod"/); assert.deepEqual(on.pay.products.map(x => [x.p, x.prod]), [['a', 'Term']]); assert.doesNotMatch(JSON.stringify({ ...on, pay: 0 }), /Term|"prod"/)
   for (const x of [{ SSN: '1' }, { DOB: '1/1/50' }, { 'Bank account': '1' }, { PRODUCT: '123-45-6789' }, { 'POLICY #': '123-45-6789' }, { 'POLICY #': '4111 1111 1111 1111' }]) assert.equal(drop([R(x)]).status, 422, JSON.stringify(x))
   assert.equal(drop([R({ 'POLICY #': '1234567890123' })]).rows.length, 1, 'a long policy number is fine')
   assert.match(drop([{ AGENT: 'A B' }]).error, /Missing/); assert.equal(drop(Array(1501).fill(R())).status, 413)

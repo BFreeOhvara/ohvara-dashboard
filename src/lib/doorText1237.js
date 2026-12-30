@@ -92,7 +92,7 @@ ${pay ? 'If you arenâ€™t on that list yourself, add one row for the person youâ€
 {"type":"onboarding","run":"2026-12-28-0800","total":75,"rows":[{"Agent Name":"Jane Sample","NPN":"20012345","Email":"jane@example.com","Status":"Awaiting Appointments","Days in Status":4,"Last Updated":"12/24/2026"}]}
 
 3. CALLS: portal.goeterna.com/agent-360, Writing Agents. Use Export CSV if it has Inbound calls
-{"type":"calls","run":"2026-12-28-0800","total":8,"rows":[{"Agent":"Jane Sample","Inbound calls":42,"Closing %":"12%","AP/Call":"$41.50","Hrs/wk":22,"Subs":5,"30-D Persist.":"92%","3-Mo Persist.":"81%","RCB %":"4%"}]}
+{"type":"calls","run":"2026-12-28-0800","total":8,"rows":[{"Agent":"Jane Sample","Inbound calls":42,"Closing %":"12%","AP/Call":"$42.00","Hrs/wk":22,"Subs":5,"30-D Persist.":"92%","3-Mo Persist.":"81%","RCB %":"4%"}]}
 RCB % is the percent only. Never send RCB AP or any other dollar amount about chargebacks.
 ${policies ? POLICIES(pay) : ''}${payments ? PAYMENTS(policies ? 5 : 4) : ''}${documents ? DOCUMENTS((policies ? 5 : 4) + (payments ? 1 : 0)) + GRID((policies ? 6 : 5) + (payments ? 1 : 0)) : ''}
 IF YOU HAVE TO STOP

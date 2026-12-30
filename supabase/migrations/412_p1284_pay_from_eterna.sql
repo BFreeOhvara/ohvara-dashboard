@@ -306,7 +306,7 @@ begin
     acc := array_append(acc, i);
   end loop;
   items := to_jsonb(acc);
-  return jsonb_build_object('on', true, 'month', m0, 'today', now_, 'leader', lead, 'owner', own_,
+  return jsonb_build_object('on', true, 'month', m0, 'today', now_, 'leader', lead, 'owner', own_, 'any', items <> '[]'::jsonb or paid <> '[]'::jsonb,   -- any: they have a deal or a payment at all, this month or before
     'me', jsonb_strip_nulls(jsonb_build_object('set', jsonb_array_length(me.levels) > 0, 'levels', me.levels, 'now', cur, 'how', me.how, 'owe', case when real and bal.agent_id is not null then coalesce(me.owe, 0) else owes end, 'owe_on', owe_day, 'over', me.over,
       -- what Eterna shows, and if they should be asked about it: only when they picked another one, and once for each new one
       'eterna', case when me.eterna ? 'level' then jsonb_build_object('level', (me.eterna ->> 'level')::int, 'program', me.eterna ->> 'program', 'since', me.eterna ->> 'since') end,
@@ -391,7 +391,7 @@ end $do$;
 create or replace function public.pay_forget(p uuid) returns void language plpgsql security definer set search_path = public as $$
 declare had boolean := exists (select 1 from pay_slips where agent_id = p and kind = 'own');
 begin
-  update pay_people set real_at = null, read_on = null, updated_at = now() where agent_id = p; delete from pay_slips where agent_id = p; delete from pay_balances where agent_id = p;
+  update pay_people set real_at = null, read_on = null, updated_at = now() where agent_id = p; delete from pay_slips where agent_id = p; delete from pay_balances where agent_id = p; delete from pay_runs where agent_id = p;
   if had then perform pay_fit_run(); end if;   -- what they paid isn't part of the check anymore
 end $$;
 create or replace function public.pay_erase(p uuid) returns void language plpgsql security definer set search_path = public as $$

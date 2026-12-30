@@ -25,9 +25,9 @@ const HINT = { policy_number: 'number' }
 const afterSale = (...reload) => { reload.forEach(f => f?.()) }
 
 // ── ways in ──
-export function DealButton({ className = 'tp-primary fx-accent', label = 'Submit a deal' }) {
+export function DealButton({ className = 'tp-primary fx-accent', label = 'Submit a deal', done = null }) {
   const { on, store } = useDeals()
-  return on ? <button type="button" className={`sd-open ${className}`} onClick={() => store.open()} data-submit-deal><Plus size={17} aria-hidden="true" />{label}</button> : null
+  return on ? <button type="button" className={`sd-open ${className}`} onClick={() => store.open({}, done)} data-submit-deal><Plus size={17} aria-hidden="true" />{label}</button> : null
 }
 // A person from a deal with no phone: no Call button, this instead. It opens that deal, or nothing when there isn't one.
 export function AddPhone({ lead = null, client = null, className = 'tp-btn ov-ghost' }) {

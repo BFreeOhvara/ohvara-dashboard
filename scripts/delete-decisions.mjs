@@ -14,7 +14,7 @@ const DECISIONS = [
   ['gone', 'notifications notification_emails notification_pushes push_devices'],
   ['gone', 'account_devices app_arrival agent_intro_seen email_confirm_tokens agent_presence va_presence training_progress va_training_video agent_upgrade_nudge agent_setup_ticks rep_credentials'],
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
-  ['gone', 'pay_people pay_marks pay_slips pay_balances handbook_asks handbook_live_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
+  ['gone', 'pay_people pay_marks pay_slips pay_balances pay_products pay_policies pay_runs handbook_asks handbook_live_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
   ['gone', 'deals'],   // the deals they submitted, with the client's name (P1282): they clear themselves. What the team's leaderboard counted stays with nobody's client on it
   ['gone', 'owner_test_setup owner_test_runs'],   // an admin's one-tap tests (P1279), with their own cell: they clear themselves
   ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests va_day_off_requests'],
@@ -34,6 +34,7 @@ const DECISIONS = [
   ['name off: their cell comes off the call; the call stays', 'deedstone_agent_lines deedstone_calls deedstone_numbers'],
   ['name off: card and bank names; what was paid stays', 'agent_billing_plans reactivation_cards fulfillment_payout_accounts lead_spend_charges'],
   ['name off: an ad campaign is named for its agent. Ours loses it; Meta’s own copy keeps it', 'ghl_campaign_agents meta_ads_log'],
+  ['name off: what a run of the Eterna bot brought for somebody’s Pay. Theirs comes out of it (P1284)', 'pay_held'],
   ['name off: who opened a Pay page. Looks at theirs are gone; a look they took at someone else’s says "Deleted user"', 'pay_looks'],
   ['name off: who imported a list, and Eterna’s row about them', 'team_tracker_settings door_asks door_runs'],
   ['name off: a client they took on to save goes back to the leader', 'save_policies save_log'],
