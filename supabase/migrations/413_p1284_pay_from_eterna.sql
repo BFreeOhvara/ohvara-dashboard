@@ -9,6 +9,8 @@
 -- Agents page can be typed or joined by others, so they only ever make a question for an admin.
 -- No rate, no limit and no product name is in this file: the repo is public. They go straight into the database.
 
+set local lock_timeout = '4s';   -- a table somebody is using: stop, with nothing changed, before the portal has to wait behind this
+
 -- 1. Room for it ---------------------------------------------------------------------------------------------------------------------------------
 alter table public.pay_people add column if not exists eterna jsonb;             -- what Eterna shows: { level, program, since, on }
 alter table public.pay_people add column if not exists eterna_no integer;        -- the level they said no to

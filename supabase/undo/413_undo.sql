@@ -1,6 +1,7 @@
 -- Undo for 413 (P1284). Puts every changed function back exactly as it was, and takes the new tables, columns and limits away. Levels that came from Eterna stay as
 -- picked ones, so nobody's page goes empty. Eterna's payments, products and the owner's own policies go: the bot can bring them again.
 begin;
+set local lock_timeout = '4s';   -- a table somebody is using: stop, with nothing changed, before the portal has to wait behind this
 update public.pay_people set levels = (select coalesce(jsonb_agg(l - 'by' - 'seen'), '[]') from jsonb_array_elements(levels) l) where levels::text ~ '"(by|seen)"';
 delete from public.pay_slips where true; delete from public.pay_balances where true; update public.pay_people set real_at = null where real_at is not null;
 delete from public.pay_rules where kind = 'limit';
