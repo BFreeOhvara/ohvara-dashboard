@@ -19,7 +19,7 @@ export function stopLines(s) {
 
 // The admin's list. x: one client from admin_clients_alone().
 export const aloneTitle = items => (items.length === 1 ? `${nameOf(items[0])} needs an agent` : `${items.length} clients need an agent`)
-export const aloneSub = items => `Between two policies, and their agent is gone${items.every(x => x.test) ? ' · Test team' : ''}`
+export const aloneSub = items => `Between two policies${items.every(x => x.test) ? ' · Test team' : ''}`
 // Once the old one may go: who makes that call.
 export const nextFor = x => (x.state !== 'ok' ? null
   : x.ours ? 'Our team makes the call to cancel it.'

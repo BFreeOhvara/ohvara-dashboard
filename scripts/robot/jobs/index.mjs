@@ -7,5 +7,6 @@ import { jobs as athena } from './athena.mjs'
 import { jobs as saves } from './saves.mjs'
 import { jobs as va } from './va.mjs'
 import { jobs as owner } from './owner.mjs'
+import { jobs as admin } from './admin.mjs'
 
-export const jobs = { ...recruits, ...licensed, ...leads, ...policies, ...saves, ...va, ...owner, ...athena }
+export const jobs = { ...recruits, ...licensed, ...leads, ...policies, ...saves, ...va, ...owner, ...admin, ...athena }

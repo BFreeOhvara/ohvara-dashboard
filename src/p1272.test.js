@@ -35,7 +35,7 @@ test('the to-do: one row for all of them, right after leads, and none when every
   assert.deepEqual(rows([]).map(r => r.kind), ['lead', 'notice'])
   assert.deepEqual(rows([x(), x({ client: 'c2' })]).map(r => r.kind), ['lead', 'alone', 'notice'])
   const [, one] = rows([x()])
-  assert.deepEqual([one.title, one.sub, one.action, one.to], ['Clara Cole needs an agent', 'Between two policies, and their agent is gone', 'Look', '/admin/overview?alone=1'])
+  assert.deepEqual([one.title, one.sub, one.action, one.to], ['Clara Cole needs an agent', 'Between two policies', 'Look', '/admin/overview?alone=1'])
   assert.equal(aloneTitle([x(), x(), x()]), '3 clients need an agent')
 })
 test('made-up clients of the test team say so', () => {

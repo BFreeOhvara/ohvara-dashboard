@@ -24,7 +24,7 @@ function Client({ x, agents, busy, give }) {
           <small>Their agent left {shortDate(x.gone)}{x.phone && <> · <a href={telOf(x.phone)}>{formatPhone(x.phone)}</a></>}</small></p>
       </div>
       {next && <p className="o50-next">{next}</p>}
-      <div className="o50-acts"><button type="button" className={open ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} aria-expanded={open} disabled={busy} onClick={() => setOpen(o => !o)} data-alone-open>{open ? 'Not now' : 'Give to an agent'}</button></div>
+      <div className="o50-acts"><button type="button" className={open ? 'o50-more' : 'tp-primary fx-accent'} aria-expanded={open} disabled={busy} onClick={() => setOpen(o => !o)} data-alone-open>{open ? 'Not now' : 'Give to an agent'}</button></div>
       {open && <div className="a72-pick" role="group" aria-label={`Who gets ${nameOf(x)}?`}>
         {all.length > 8 && <input type="search" className="tp-input" value={find} onChange={e => setFind(e.target.value)} placeholder="Find an agent" aria-label="Find an agent" />}
         {list.length > 0 && <ul>{list.map(a => <li key={a.id}><button type="button" disabled={busy} onClick={() => give(x, a)} data-alone-agent={a.id}><b>{a.name}</b>{a.team && <small>{a.team}</small>}</button></li>)}</ul>}

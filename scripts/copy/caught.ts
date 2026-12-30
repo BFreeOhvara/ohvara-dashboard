@@ -38,8 +38,16 @@ function hold(u: URL, method: string, b: Record<string, any>): Held {
     return { kind, to: b.To, said: b.Body ?? `${method} ${p}`, status: 201, answer: { sid: ({ text: 'SM', call: 'CA' } as any)[kind] ? ({ text: 'SM', call: 'CA' } as any)[kind] + hex(32) : 'PN' + hex(32), status: /VerificationCheck/.test(p) ? (b.Code === '000000' ? 'approved' : 'pending') : /Verif/.test(p) ? 'pending' : 'queued', to: b.To, from: b.From ?? from, body: b.Body, phone_number: b.PhoneNumber, error_code: null } }
   }
   if (h === 'api.stripe.com') {
+    // P1272: a made-up customer whose id starts with cus_down can't be reached; one that starts with cus_card has one card saved and one plan running.
+    const who = String(b.customer ?? u.searchParams.get('customer') ?? /cus_[a-z0-9]+/i.exec(p)?.[0] ?? ''), said = `${method} ${p}`, card = { id: 'pm_copycard', object: 'payment_method', type: 'card', customer: who, card: { brand: 'visa', last4: '4242' } }
+    if (who.startsWith('cus_down')) return { kind: 'charge', to: who, said, status: 503, answer: { error: { type: 'api_error', message: 'The copy made Stripe answer like it was down' } } }
+    if (who.startsWith('cus_card') && method === 'GET') {
+      if (/\/payment_methods$/.test(p)) return { kind: 'charge', to: who, said, answer: { object: 'list', data: [card], has_more: false } }
+      if (/\/subscriptions$/.test(p)) return { kind: 'charge', to: who, said, answer: { object: 'list', data: [{ id: 'sub_copyplan', object: 'subscription', status: 'active', customer: who }], has_more: false } }
+      if (p === `/v1/customers/${who}`) return { kind: 'charge', to: who, said, answer: { id: who, object: 'customer', invoice_settings: { default_payment_method: card } } }
+    }
     const [what, id] = p.replace('/v1/', '').replace('checkout/', '').split('/'), made = /_/.test(id ?? '') ? id : `${({ customers: 'cus', payment_intents: 'pi', setup_intents: 'seti', subscriptions: 'sub', invoices: 'in', prices: 'price', products: 'prod', transfers: 'tr', accounts: 'acct', sessions: 'cs', refunds: 're', payment_methods: 'pm' } as any)[what] ?? 'obj'}_copy${hex(16)}`
-    return { kind: 'charge', to: b.customer, said: `${method} ${p}${b.amount ? ` $${(+b.amount / 100).toFixed(2)}` : ''}`, answer: { ...b, id: made, object: what?.replace(/s$/, ''), livemode: false, status: 'succeeded', url: 'https://copy.example.com/pay', client_secret: `${made}_secret_copy`, data: [], has_more: false, available: [{ amount: 100000, currency: 'usd' }], pending: [{ amount: 0, currency: 'usd' }] } }
+    return { kind: 'charge', to: who || undefined, said: `${said}${b.amount ? ` $${(+b.amount / 100).toFixed(2)}` : ''}`, answer: { ...b, id: made, object: what?.replace(/s$/, ''), livemode: false, status: 'succeeded', url: 'https://copy.example.com/pay', client_secret: `${made}_secret_copy`, data: [], has_more: false, available: [{ amount: 100000, currency: 'usd' }], pending: [{ amount: 0, currency: 'usd' }] } }
   }
   if (h === 'api.retellai.com') return { kind: /create-(phone|web)-call/.test(p) ? 'call' : 'other', to: b.to_number, said: `${method} ${p}`, answer: method === 'GET' ? [] : { call_id: `call_${hex(24)}`, call_status: 'registered', access_token: 'copy', llm_id: 'llm_copy', agent_id: 'agent_copy' } }
   if (h === 'api.anthropic.com') return { kind: 'AI', said: `${method} ${p}`, status: 401, answer: { type: 'error', error: { type: 'authentication_error', message: 'No AI key on the test copy' } } }

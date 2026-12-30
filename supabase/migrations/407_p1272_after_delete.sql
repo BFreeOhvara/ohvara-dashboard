@@ -261,7 +261,7 @@ begin
   return jsonb_build_object('today', old_policy_day(), 'items', coalesce(v, '[]'::jsonb), 'agents', case when v is null then '[]'::jsonb else coalesce((
     select jsonb_agg(jsonb_build_object('id', p.id, 'name', coalesce(nullif(btrim(p.full_name), ''), 'Agent'), 'team', t.name, 'team_id', t.id, 'test', account_is_test(p.id)) order by p.full_name)
       from profiles p left join agent_team_members m on m.agent_id = p.id left join agent_teams t on t.id = m.team_id
-     where p.role::text = 'agent' and p.is_active and p.deleted_at is null and not coalesce(p.is_demo, false) and call_sheet_is_on(p.id)), '[]'::jsonb) end);
+     where p.role::text = 'agent' and p.is_active and p.deleted_at is null and (not coalesce(p.is_demo, false) or account_is_test(p.id)) and call_sheet_is_on(p.id)), '[]'::jsonb) end);
 end; $$;
 
 -- Give the job to an agent. Only the job: they see the client's name, phone and the two policies, and get the bells. p_agent null = take it back.

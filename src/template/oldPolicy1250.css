@@ -7,6 +7,7 @@
 .o50 p { margin: 0; }
 .o50-top { display: flex; align-items: flex-start; gap: 10px; }
 .o50-top > svg { flex: none; margin-top: 1px; color: var(--ov-warn); } .o50.is-ok .o50-top > svg { color: var(--ov-up); } .o50.is-bad .o50-top > svg { color: var(--sh-coral); } .o50.is-quiet .o50-top > svg { color: var(--ov-mid); }
+.o50-top small a { color: var(--ov-hi); font-weight: 600; text-underline-offset: 2px; white-space: nowrap; } /* P1272: a phone number stays in one piece */
 .o50-top p { min-width: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .o50-top b { display: block; font-size: 15.5px; font-weight: 650; } .o50-top span { display: block; } .o50-top small { display: block; margin-top: 2px; font-size: 13px; color: var(--ov-mid); }
 .o50-top .o50-who { margin: 0; font-size: 14px; font-weight: 600; color: var(--ov-hi); }
