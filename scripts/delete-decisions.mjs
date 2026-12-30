@@ -16,7 +16,7 @@ const DECISIONS = [
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
   ['gone', 'pay_people pay_marks pay_slips pay_balances handbook_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
   ['gone', 'owner_test_setup owner_test_runs'],   // an admin's one-tap tests (P1279), with their own cell: they clear themselves
-  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets old_policies recruit_hours leader_links agent_team_requests va_day_off_requests'],
+  ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests va_day_off_requests'],
 
   // ── the row stays, who it was doesn't ──
   ['name off: name, email, phone, photo, license number and every setting. The code in their ad link (DS- and four letters) stays, so an old ad never reaches someone new', 'profiles'],
@@ -36,6 +36,7 @@ const DECISIONS = [
   ['name off: who opened a Pay page. Looks at theirs are gone; a look they took at someone else’s says "Deleted user"', 'pay_looks'],
   ['name off: who imported a list, and Eterna’s row about them', 'team_tracker_settings door_asks door_runs'],
   ['name off: a client they took on to save goes back to the leader', 'save_policies save_log'],
+  ['name off: a client between two policies keeps the "don’t cancel the old one yet", and an admin gives them another agent (P1272). One with no client behind it goes, and so does one our team finished', 'old_policies'],
   ['name off: the team stays, with everyone on it. An agency’s license number goes unless it’s a different one from theirs', 'agent_teams'],
   ['name off: permanent records. Who did what and when stays; a deleted person’s name and contact details are the only thing that can come off', 'policy_events admin_audit_log'],
 

@@ -194,8 +194,8 @@ async function endGone(store: Store, stripe: Stripe, c: Charge) {
     const was = pi ? await endPayment(stripe, pi) : 'canceled'
     if (was === 'processing') return { left: c.id, gone: true }
     const status = was === 'succeeded' ? 'paid' : 'failed'
-    const r = await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: status, p_pi: pi?.id ?? c.stripe_pi ?? null, p_failure: status === 'paid' ? null : 'Account deleted' })
-    return { ...(r || {}), status: r?.status ?? status, gone: true, pi: pi?.id ?? null }
+    const said = await store.rpc('lead_spend_charge_result', { p_id: c.id, p_status: status, p_pi: pi?.id ?? c.stripe_pi ?? null, p_failure: status === 'paid' ? null : 'Account deleted' })
+    return { ...(said || {}), status: said?.status ?? status, gone: true, pi: pi?.id ?? null }
   } catch (e) {
     return { left: c.id, gone: true, error: String((e as Error)?.message || e) }
   }

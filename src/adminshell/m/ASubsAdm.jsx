@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Search, X, Clock3, CalendarOff, CreditCard, UserPlus, ListChecks, Users, BarChart3, Bug } from 'lucide-react'
+import { Search, X, Clock3, CalendarOff, CreditCard, UserPlus, ListChecks, Users, BarChart3, Bug, ShieldAlert } from 'lucide-react'
 import { useAdmAgents, useAdmVas, useAdmLeads, useAdmClients, useAdmActions, useAdmDay } from '../data'
 import { useNote } from '../../template/kit'
 import { useApp, SubPage, BottomSheet, Ini, Row, rise } from '../../template/m/AppKit'
@@ -7,6 +7,8 @@ import { useNoAutoKeyboard } from '../../template/m/useKeyboard'
 import { PhoneBell } from '../../template/m/ANotes'
 import { RECENT, useRecent } from './admStore'
 import { useNeeds } from './useAdm'
+import { ap } from '../paths'
+import { aloneSub, aloneTitle } from '../../lib/afterDelete1272.js'
 import { searchAll, takingLeads, money, toWatch, flagOf, statusLine, leadStage, leadWhen, LEAD_TONE, LEAD_WORD } from './admModel'
 
 // P986 — the admin app's small shared screens and pieces: Notifications (from the left), Search (agents, VAs, leads
@@ -77,6 +79,7 @@ function SearchSuggest({ onPick }) {
           <div className="ma-h2 am-sh2"><h2>Needs you</h2><span className="am-count">{needs.length}</span></div>
           <div className="ma-glass ma-list">
             {needs.map(it => {
+              if (it.kind === 'alone') return <Row key={it.key} onClick={() => app.open(`${ap('overview')}?alone=1`)} lead={<Sym tone="coral" Icon={ShieldAlert} />} title={aloneTitle(it.items)} sub={aloneSub(it.items)} />
               if (it.kind === 'dayoff') return <Row key={it.key} onClick={() => app.openSub('va', { t: it.r.va_id })} lead={<Sym tone="butter" Icon={CalendarOff} />} title={`${it.r.va} asked for a day off`} sub={`Nov ${it.r.date}${it.r.reason ? ` · ${it.r.reason}` : ''}`} />
               if (it.kind === 'failed') return <Row key={it.key} onClick={() => app.openSub('agent', { t: it.a.id })} lead={<Sym tone="coral" Icon={CreditCard} />} title={`${it.a.name}’s card failed`} sub={`${it.a.billing.failed.what} · ${money(it.a.billing.failed.amount)}`} />
               const n = it.leads.length

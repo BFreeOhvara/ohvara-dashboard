@@ -3,6 +3,7 @@ import { useAdmDay, useAdmThreads, useAdmSource, ownerFor } from '../data'
 import { useIsOwner } from '../owner'
 import { useAccount } from '../../template/kit'
 import { useApp } from '../../template/m/AppKit'
+import { useAlone } from '../useAlone1272'
 import { useLater, useAdmChats, admChats } from './admStore'
 
 // P986 — what several admin app screens share: the Needs you list (Home's cards and the Home tab's red count), the
@@ -10,14 +11,16 @@ import { useLater, useAdmChats, admChats } from './admStore'
 export function useNeeds() {
   const { data: day } = useAdmDay()
   const later = useLater()
+  const { items: alone } = useAlone()
   return useMemo(() => {
     const items = [
+      ...(alone.length ? [{ key: 'alone', kind: 'alone', items: alone }] : []), // P1272: clients whose agent is gone. No Later: it goes once they have one
       ...day.requests.map(r => ({ key: `off-${r.id}`, kind: 'dayoff', r })),
       ...day.failed.map(a => ({ key: `fail-${a.id}`, kind: 'failed', a })),
       ...(day.unassigned.length ? [{ key: `un-${day.unassigned.map(l => l.id).join('.')}`, kind: 'unassigned', leads: day.unassigned }] : []),
     ].filter(i => !later.includes(i.key))
     return items
-  }, [day, later])
+  }, [day, later, alone])
 }
 
 // P1099: the owner (profiles.is_owner) on real data; the sample owner on sample data. Null for any other admin.

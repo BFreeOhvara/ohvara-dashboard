@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { X, Trash2, Loader2 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
-import { useDeleteAccount } from '../../hooks/useAccount'
+import { useDeleteAccount, useDeleteStops } from '../../hooks/useAccount'
+import { stopLines } from '../../lib/afterDelete1272.js'
 
 // Prompt 775 — Delete my account, in the app and on the website (Apple
 // guideline 5.1.1(v)). Type DELETE, press the button; the delete-account
@@ -12,6 +13,8 @@ import { useDeleteAccount } from '../../hooks/useAccount'
 // forms, call recordings for their retention time) under an anonymous id.
 // What's deleted vs kept: brain/Account Deletion.md in the vault.
 // P1017: admins may delete their own account too, except the owner (and the server refuses the last admin).
+// P1272: where it's on, an agent sees what stops: every charge, their Dialer, the team they run (stopLines). The server stops it all
+// at Stripe first; if it can't, nothing is deleted and its words say so.
 // After a delete the email is free again: Create account, Google, Apple or an invite all start a fresh account.
 
 const KEPT = {
@@ -29,6 +32,8 @@ export function DeleteAccountDialog({ onClose }) {
   // P1017: only the owner's account can't be deleted here.
   const admin = profile?.role === 'admin' && profile?.is_owner === true
   const ready = text.trim() === 'DELETE' && !del.isPending
+  const stops = useDeleteStops(profile?.role === 'agent' ? profile.id : null)
+  const lines = stopLines(stops.data)
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !del.isPending) onClose() }
@@ -73,8 +78,10 @@ export function DeleteAccountDialog({ onClose }) {
 
           {!admin && (
             <>
-              {KEPT[profile?.role] && (
-                <div className="ov-note ov-invite-note"><p style={{ margin: 0 }}>{KEPT[profile.role]}</p></div>
+              {!stops.isLoading && KEPT[profile?.role] && (
+                <div className="ov-note ov-invite-note">
+                  {lines ? <ul className="ov-invite-list" data-delete-stops>{lines.map(l => <li key={l}>{l}</li>)}</ul> : <p style={{ margin: 0 }}>{KEPT[profile.role]}</p>}
+                </div>
               )}
               <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span className="ov-invite-label">Type DELETE to confirm</span>

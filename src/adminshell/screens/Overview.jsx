@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, CalendarDays, CreditCard, PhoneCall, Radio, Megaphone, MapPin, Shuffle, Rocket, CalendarOff, PhoneIncoming, Headset, Landmark, Users, RotateCcw, Mail } from 'lucide-react'
+import { Check, CalendarDays, CreditCard, PhoneCall, Radio, Megaphone, MapPin, Shuffle, Rocket, CalendarOff, PhoneIncoming, Headset, Landmark, Users, RotateCcw, Mail, ShieldAlert } from 'lucide-react'
 import { useAdmDay, useAdmMoney, useAdmAgents, useAdmDesk, useAdmCosts, useAdmSetup, useAdmRota, useAdmVas, useAdmSource, useAdmSettings, SHIFT_MIN, dateText } from '../data'
 import { useAdmReactivation, pausedLists } from '../reactivation952'
 import { Avatar } from '../../template/kit'
@@ -13,6 +13,8 @@ import { LiveClock } from '../../template/Clock'
 import { adminTodos, shortCover } from '../todos'
 import { useAdmNotices, noticeWhy } from '../notices1027'
 import { NoticeDrawer } from '../NoticeDrawer1027'
+import { useAlone } from '../useAlone1272'
+import { AloneDrawer } from '../Alone1272'
 import { useStateChanges, openChanges, diffWords, dayWords, doneStateChange } from '../../template/adStates'
 import Chart from '../../template/Chart'
 import AreaTrend from '../../template/AreaTrend'
@@ -27,7 +29,7 @@ import '../p964.css'
 // P906: "transferred" reads Live calls; no missed transfers (a missed one bounces back and is booked).
 // P914: "Needs you" is To-dos: a clean list of real admin jobs (todos.js), each with one action; what fits shows, the
 // rest wait behind "Show all" (never cut off). Empty: All caught up.
-const TODO_ICON = { notice: Mail, lead: Shuffle, card: CreditCard, launch: Rocket, cover: CalendarOff, ad: Megaphone, states: MapPin, reactivation: RotateCcw }
+const TODO_ICON = { alone: ShieldAlert, notice: Mail, lead: Shuffle, card: CreditCard, launch: Rocket, cover: CalendarOff, ad: Megaphone, states: MapPin, reactivation: RotateCcw }
 const money = usd()
 const cents = usd(true)
 const REV_SERIES = [{ key: 'plans', label: 'Plan fees', color: 'var(--ox-1)' }, { key: 'fee', label: 'Booking desk', color: 'var(--ox-3)' }, { key: 'setup', label: 'Setup fees', color: 'var(--ox-4)' }]
@@ -93,6 +95,8 @@ export default function Overview() {
   const react = useAdmReactivation(src)
   // P1027: forwarded carrier notices waiting for an admin (Needs a look).
   const notices = useAdmNotices(src)
+  // P1272: clients between two policies whose agent deleted their account.
+  const alone = useAlone()
   const [params, setParams] = useSearchParams()
   const openNotice = notices.list.find(n => n.id === params.get('notice')) || null
   // P1017: real mode lists only real agents' changes (never the sample Dana, or a save made on a sample page).
@@ -100,7 +104,7 @@ export default function Overview() {
     onDone: () => doneStateChange(c.id, new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) }))
   const todos = adminTodos({
     unassigned: day.unassigned, pipeline, failed: day.failed, cover, ads: day.real ? [] : adAlerts(), states, react: pausedLists(react),
-    notices: notices.list.map(n => ({ ...n, whyText: noticeWhy(n.why) })),
+    notices: notices.list.map(n => ({ ...n, whyText: noticeWhy(n.why) })), alone: alone.items,
     ap, money, dayText: dateText, agentName: id => agents.find(a => a.id === id)?.name || 'An agent',
   })
   const onShift = day.onShift.map(v => ({ ...v, calls: desk.filter(c => c.va_id === v.id) }))
@@ -188,6 +192,7 @@ export default function Overview() {
           ))}
         </ul>
       </Tile>
+      <AloneDrawer alone={alone} />
       <NoticeDrawer n={openNotice} match={notices.match} dismiss={notices.dismiss}
         onClose={() => { const p = new URLSearchParams(params); p.delete('notice'); setParams(p, { replace: true }) }} />
     </div>

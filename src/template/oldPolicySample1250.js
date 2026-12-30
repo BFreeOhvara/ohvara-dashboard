@@ -9,7 +9,7 @@ const card = (id, first, last, x = {}) => ({ id, sheet: null, client: null, main
 let items = [
   card('o1', 'Rosa', 'Marin', { state: 'ok', issued: day(6), paid: day(2), said: 'eterna' }), card('o2', 'Gloria', 'Santos', { client: 'sample-client-1', old_num: 'GL771204', car: 'Harborline Life' }),
   card('o3', 'Tom', 'Bell', { state: 'bad', bad: 'declined', bad_on: day(1), old_car: 'Gerber Life', old_num: null, line: null }), card('o4', 'Denise', 'Walker', { client: 'sample-client-4', state: 'ok', ours: true, issued: day(5), paid: day(1), old_car: 'Colonial Penn', old_num: 'CP-20991', car: 'Harborline Life' }),
-  card('o5', 'Luis', 'Ortega', { client: 'sample-client-2', state: 'done', issued: day(20), paid: day(14), done: day(9), done_by: 'vas' }), card('o6', 'Ann', 'Price', { issued: day(1) }),
+  card('o5', 'Luis', 'Ortega', { client: 'sample-client-2', state: 'done', issued: day(20), paid: day(14), done: day(9), done_by: 'vas' }), card('o6', 'Ann', 'Price', { issued: day(1) }), card('o7', 'Clara', 'Cole', { given: true, phone: '5125550142', issued: day(4) }),
 ]
 const fromSheets = () => {
   for (const s of Object.values(sampleSheets().get().sheets || {})) {

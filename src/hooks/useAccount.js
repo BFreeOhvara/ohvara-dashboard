@@ -19,6 +19,14 @@ export function useDeleteAccount() {
   })
 }
 
+// P1272: what a delete stops for this agent (my_delete_stops). Null where it isn't on, or it can't say: the window then says what it always did.
+export function useDeleteStops(agentId) {
+  return useQuery({
+    queryKey: ['delete-stops', agentId], enabled: !!agentId, retry: false, staleTime: 0,
+    queryFn: async () => { const { data, error } = await supabase.rpc('my_delete_stops'); return error ? null : data ?? null },
+  })
+}
+
 const PUSH = ['push', 'settings']
 
 export function usePushSettings(profileId) {

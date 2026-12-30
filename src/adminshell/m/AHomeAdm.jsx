@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Bell, Search, ChevronRight, CalendarOff, CreditCard, UserPlus, Radio, PhoneCall } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Bell, Search, ChevronRight, CalendarOff, CreditCard, UserPlus, Radio, PhoneCall, ShieldAlert } from 'lucide-react'
 import { useAdmDay, useAdmDesk, useAdmPeriod, useAdmMoney, useAdmAgents, useAdmActions, useAdmSource, useAdmSettings, useAdmCosts, PERIODS, periodSpan } from '../data'
 import { PhoneClock } from '../../template/m/zone'
 import { minuteOf } from '../../lib/callSlots'
@@ -14,6 +15,9 @@ import { PRICES } from '../../lib/priceBook.js'
 import { useNeeds, useOwnerMe } from './useAdm'
 import { LATER } from './admStore'
 import { AssignSheet } from './ASubsAdm'
+import { useAlone } from '../useAlone1272'
+import { AloneSheet } from '../Alone1272'
+import { aloneSub, aloneTitle } from '../../lib/afterDelete1272.js'
 import { useMessageTo } from './useAdm'
 import FitTabs from '../../template/m/FitTabs'
 
@@ -145,10 +149,20 @@ function NeedsYou() {
   const src = useAdmSource()
   const msg = useMessageTo()
   const [assign, setAssign] = useState(null)
+  const alone = useAlone()
+  const [, setParams] = useSearchParams()
   return (
     <div className="ma-needs am-needs ma-rise" style={rise(2)}>
       <div className="ma-h2"><h2>Needs you</h2>{items.length > 0 && <span>{items.length}</span>}</div>
       {items.map(it => {
+        if (it.kind === 'alone') {
+          return (
+            <div key={it.key} className="ma-need is-coral">
+              <div className="ma-need-top"><span className="ma-need-ic" aria-hidden="true"><ShieldAlert size={19} /></span><span className="ma-grow"><b>{aloneTitle(it.items)}</b><small>{aloneSub(it.items)}</small></span></div>
+              <div className="ma-need-btns"><button type="button" className="ma-nb is-main ma-press" onClick={() => setParams({ alone: '1' }, { replace: true })}>Look</button></div>
+            </div>
+          )
+        }
         if (it.kind === 'dayoff') {
           const r = it.r
           return (
@@ -187,6 +201,7 @@ function NeedsYou() {
       })}
       {!items.length && <AllClear phone line="Approvals, setup steps and anything else waiting on you." />}
       <AssignSheet leads={assign} onClose={() => setAssign(null)} />
+      <AloneSheet alone={alone} />
     </div>
   )
 }

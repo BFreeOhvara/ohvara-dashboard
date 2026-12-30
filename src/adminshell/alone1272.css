@@ -1,0 +1,15 @@
+/* P1272: clients who need an agent. The card is P1250's (.o50); this adds the pick-an-agent list, the test-team mark and the "given" line. Tokens only. */
+.a72-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.a72-none { margin: 0; padding: 10px 0 4px; font-size: 14.5px; line-height: 1.45; color: var(--ov-mid); }
+.a72-test { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--ov-stub); color: var(--ov-mid); font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.a72-list .o50-top a { color: var(--ov-hi); font-weight: 600; text-underline-offset: 2px; white-space: nowrap; }
+.a72-pick { display: grid; gap: 8px; padding-top: 11px; border-top: 1px solid var(--ov-line); }
+.a72-pick ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+.a72-pick button { width: 100%; min-height: 48px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 8px; padding: 7px 14px; border: 1px solid var(--ov-line); border-radius: 14px; background: color-mix(in srgb, var(--ov-hi) 5%, transparent); color: var(--ov-hi); font: inherit; text-align: left; cursor: pointer; }
+.a72-pick button b { font-size: 14.5px; font-weight: 600; } .a72-pick button small { font-size: 13px; color: var(--ov-mid); }
+.a72-pick button:hover { border-color: var(--ov-hi); } .a72-pick button:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 2px; } .a72-pick button:disabled { opacity: .6; cursor: default; }
+.a72-pick .tp-input { width: 100%; min-height: 44px; }
+.o50.a72-given { flex-direction: row; align-items: center; gap: 10px; } .a72-given > svg { flex: none; color: var(--ov-up); }
+.a72-given p { flex: 1 1 auto; min-width: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; } .a72-given b { display: block; font-size: 15.5px; font-weight: 650; }
+.a72-given .tp-btn { flex: none; min-height: 42px; }
+@media (max-width: 767.98px) { .a72-pick .tp-input { font-size: 16px; } .a72-given .tp-btn { min-height: 44px; } }

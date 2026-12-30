@@ -5,7 +5,7 @@ import { Field, useNote } from './kit'
 import { CarrierSelect } from './CarrierSelect'
 import { useServicingOpen } from './useServicingOpen'
 import { paths } from './paths'
-import { telOf } from './phoneMask'
+import { formatPhone, telOf } from './phoneMask'
 import { callWords, forClient, forSheet, lineOf, nameOf, oldOf, split, wordsFor } from '../lib/oldPolicy1250.js'
 import { useOldPolicies } from './useOldPolicy1250'
 import './oldPolicy1250.css'
@@ -35,7 +35,10 @@ function Card({ x, today, busy, act, named = false }) {
   return (
     <div className={`o50 is-${w.tone}`} data-old={x.state} data-old-id={x.id}>
       <div className="o50-top"><Icon size={19} aria-hidden="true" />
-        <p>{named && <small className="o50-who">{nameOf(x)}</small>}<b>{w.title}</b>{w.sub && <span>{w.sub}</span>}{oldOf(x) && <small>{oldOf(x)}</small>}</p>
+        <p>{named && <small className="o50-who">{nameOf(x)}</small>}
+          {/* P1272: an admin gave them this client. They only have this job, not the client's record, so the phone number is here. */}
+          {x.given && <small data-old-given>Their agent left, so this one is yours now.{x.phone && <> <a href={telOf(x.phone)}>{formatPhone(x.phone)}</a></>}</small>}
+          <b>{w.title}</b>{w.sub && <span>{w.sub}</span>}{oldOf(x) && <small>{oldOf(x)}</small>}</p>
       </div>
 
       {x.state === 'ok' && !x.submit && <p className="o50-next" data-old-next={x.ours ? 'ours' : 'mine'}>{x.couldnt && 'Our team couldn’t finish this one. '}{callWords(x, when)}

@@ -1842,6 +1842,7 @@ aside { --bg-surface:#192C4F; --bg-elevated:#153761; --bg-muted:#1E4475; --accen
 .ov-input.ov-invite-field { height: 50px; }
 .ov-note.ov-invite-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; color: var(--ov-mute); }
 .ov-invite-note p { margin: 0; font-size: 13px; line-height: 1.5; }
+.ov-invite-list { margin: 0; padding: 0 0 0 16px; display: grid; gap: 4px; font-size: 13px; line-height: 1.5; list-style: disc; }
 .ov-invite-error { margin: 0; font-size: 13px; line-height: 1.5; color: var(--danger); }
 .ov-invite-ok { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--ov-up-tint); border: 1px solid rgba(74,222,128,0.28); }
 [data-theme="light"] .ov-invite-ok { border-color: rgba(10,107,51,0.25); }
