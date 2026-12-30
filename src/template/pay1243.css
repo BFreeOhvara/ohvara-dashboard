@@ -66,6 +66,7 @@ button.p43-day.is-soft { --c: var(--ov-hi); background: none; border-style: dash
 /* what came in from Eterna by itself, each with its way out */
 .p43-from { display: flex; flex-wrap: wrap; gap: 0 28px; } .p43-from > p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ov-mid); } .p43-from .p43-change, .p43-howto p > .p43-change { margin-top: 0; }
 .p43-from > .p43-real { flex: 1 1 100%; flex-wrap: wrap; margin: 4px 0 2px; } .p43-real dd.is-back { color: var(--sh-coral, var(--danger)); }
+.p84-asked { scroll-margin: 112px; }
 .p43-sure { flex: 1 1 100%; margin: 4px 0 8px; padding: 12px 14px; border: 1px solid var(--ov-line); border-radius: 14px; } .p43-sure > p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ov-mid); }
 :is(.p43, .p43-howto, .p43-list):focus, :is(.p43, .p43-howto, .p43-list) [tabindex="-1"]:focus { outline: none; }
 .p43-first { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0; } .p43-first > p { margin: 0; font-size: 15px; color: var(--ov-hi); } .p43-first > .tp-primary { min-height: 44px; padding: 0 18px; }
