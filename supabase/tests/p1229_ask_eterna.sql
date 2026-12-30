@@ -137,6 +137,11 @@ update public.handbook_live set at = now() - interval '4 minutes' where status =
 insert into v select 'x', id, null from public.handbook_live;
 select is(public.handbook_answer(pg_temp.three(), (select id from v where k = 'x'), '{"found":true}') ->> 'error', 'Ohvara doesn’t know that question. Ask for the questions again.', 'd1 only the bot it was for');
 select ok((select o ->> 'question' = 'What is the dress code for the office?' and o ->> 'agency' = 'Acme' and o ->> 'open' = 'true' from public.handbook_todo_one(pg_temp.one(), (select id from v where k = 'x')) o), 'd2 the door looks the question up');
+insert into public.handbook_docs (team_id, title, link) values (pg_temp.one(), 'Zed Calendar', 'https://acme.example/cal'), (pg_temp.one(), 'Hours & booking', 'https://acme.example/cal/'), (pg_temp.one(), 'Zed Office', 'https://acme.example/z');
+select is(array[public.handbook_page(pg_temp.one(), 'zed calendar.', null), public.handbook_page(pg_temp.one(), 'Zed Calendar (Hours, Hours & booking)', 'https://acme.example/cal?x=1#top'), public.handbook_page(pg_temp.one(), 'Zed Calendar (Members tab)', 'https://acme.example/cal'), public.handbook_page(pg_temp.one(), 'Zed Office (door)', 'https://acme.example/other'), public.handbook_page(pg_temp.three(), 'Zed Calendar', 'https://acme.example/cal')],
+  array['Zed Calendar', 'Hours & booking', 'Zed Calendar', null, null], 'd2b the page on the list: same name, else the longest name at the same address, else nothing');
+select is(public.handbook_todo_one(pg_temp.one(), (select id from v where k = 'x'), '', 'Zed Calendar (Hours & booking)', 'https://acme.example/cal') ->> 'page', 'Hours & booking', 'd2c the door hears its name');
+delete from public.handbook_docs where title in ('Zed Calendar', 'Hours & booking', 'Zed Office');
 select is(public.handbook_answer(pg_temp.one(), (select id from v where k = 'x'), '{"found":true,"answer":"No shorts in the office. A polo is fine.","words":"Dress: polo, no shorts.","page":"Office page","link":"https://acme.example/office","dated":"2026-12-15","leaders":false,"note":{"title":"Dress code","topic":"Office","body":"No shorts in the office. A polo is fine.","also":"clothes"},"micros":900}') ->> 'told', '3', 'd3 three people hear it');
 select ok(pg_temp.said(pg_temp.ag()) = 'You asked: “What is the dress code for the office?” No shorts in the office. A polo is fine.', 'd4 in the chat, with their question');
 select is((select cards -> 0 -> 'from' -> 0 from public.athena_messages where agent_id = pg_temp.ag() order by at desc limit 1), jsonb_build_object('page', 'Office page', 'date', '2026-12-15', 'read', (now() at time zone 'America/Chicago')::date, 'link', 'https://acme.example/office'), 'd5 with its page and date');
@@ -275,8 +280,9 @@ select is(public.handbook_propose(pg_temp.one(), 'Manual', 'm4', '[{"title":"E f
 select is((select why from public.handbook_changes where title = 'E five' and team_id = pg_temp.one() and status = 'waiting'), 'The State Guide says 5.', 'i18 with what the other one says');
 select is((select count(*)::int from public.handbook_changes where title = 'C three' and status = 'waiting'), 0, 'i19 what waited before from this document is replaced');
 select lives_ok($$ select public.handbook_propose(pg_temp.one(), 'Reimbursement form', 'f1', '[]') $$, 'i20 a form without a date');
-select is((select read_on from public.handbook_docs where title = 'Reimbursement form'), current_date, 'i21 read today');
-update public.handbook_docs set read_on = current_date - 31 where title = 'Reimbursement form';
+select is((select read_on from public.handbook_docs where title = 'Reimbursement form'), public.door_today(), 'i21 read today');
+update public.handbook_docs set read_on = public.door_today() - 31 where title = 'Reimbursement form';
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname like 'handbook\_%' and prosrc like '%current_date%'), 0, 'i21b the day here, never the database''s own: at 6 PM that is already tomorrow');
 select is(public.handbook_list(pg_temp.one(), '[{"title":"Reimbursement form","kind":"form"}]') -> 'send' ? 'Reimbursement form', true, 'i22 no date: read again after 30 days');
 select throws_ok($$ select public.handbook_propose(pg_temp.one(), 'Never listed', 'z', '[]') $$, 'P0001', null, 'i23 a document that wasn’t on the list');
 select ok((select o ->> 'known' = 'true' and jsonb_array_length(o -> 'sections') = 5 and (o -> 'others')::text ~ 'State Guide' from public.handbook_from(pg_temp.one(), 'Manual', 'x', 'how many states and which form') o), 'i24 the door sees what other documents say about the same');

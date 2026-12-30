@@ -14,7 +14,7 @@ Ohvara's assistant asks you what she doesn't know about Eterna. First thing in e
 {"type":"questions"}
 The answer has "questions", each with an "id" and a "question". Look every one up: your own notes tell you which page, then open that page, so the words and the date are today's. Be quick, somebody is waiting.
 Found it:
-{"type":"answer","id":"0f8fad5b-d9cb-469f-a165-70867728950e","found":true,"answer":"One to three plain sentences.","words":"The lines on the page it comes from, copied as they are.","page":"Name of the page or document","link":"https://portal.goeterna.com/example","updated":"Dec 15, 2026","leaders":false}
+{"type":"answer","id":"0f8fad5b-d9cb-469f-a165-70867728950e","found":true,"answer":"One to three plain sentences.","words":"The lines on the page it comes from, copied as they are.","page":"Its title, exactly as in your documents list","link":"https://portal.goeterna.com/example","updated":"Dec 15, 2026","leaders":false}
 Not there:
 {"type":"answer","id":"0f8fad5b-d9cb-469f-a165-70867728950e","found":false}
 - No page, no answer. Then send "found": false. Never guess, and never answer from what you know about insurance.
@@ -41,7 +41,7 @@ const GRID = n => `
 ${n}. THE COMP GRID: on Monday, after the documents
 Read the whole comp grid: every carrier, every product, every level. Compare it with the one in your own notes and send only the rates that changed:
 {"type":"rates","day":"2026-12-28","total":200,"rows":[{"carrier":"Name of the carrier","product":"Name of the product","type":"IUL","level":"100","pct":"90"}]}
-"day" is the day the page says the new rates start, or today. "total" is how many products it has. A product that's gone: {"carrier":"Name of the carrier","product":"Name of the product","gone":true}. Nothing changed: send it with "rows": [].
+"day" is the day the page says the new rates start, or today. "total" is how many products it has. A product that's gone: {"carrier":"Name of the carrier","product":"Name of the product","gone":true}. A dash is no rate: leave it out. Nothing changed: send it with "rows": [].
 Then put the new ones in your own notes. This is the only place you ever send a rate, and never what one person is on or earns.
 `
 const RUNS = policies => `

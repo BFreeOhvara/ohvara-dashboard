@@ -8165,6 +8165,14 @@ const HELP = [
 		a: (c) => `Tap the owl ${c.phone ? "at the bottom of the screen" : "at the top right"}. Ask about your leads, clients or day, or tell her what to do, like add a note, remind you, book a call or mark a result. Anything that reaches someone else waits for your tap. She never takes payments or deletes anything.`
 	},
 	{
+		id: "athenaeterna",
+		group: "athena",
+		when: (c) => c.athena === "all" && c.eterna,
+		q: "Can I ask Athena about Eterna?",
+		words: "athena eterna question how does it work carrier form comp grid rate product level office academy",
+		a: (c) => `Yes. Ask her how something at Eterna works, or what a product pays at ${c.leader ? "any" : "your"} level. If she has to check with Eterna first, the answer comes a little later in the same chat, and in the bell.`
+	},
+	{
 		id: "athenaundo",
 		group: "athena",
 		when: (c) => c.athena === "all",

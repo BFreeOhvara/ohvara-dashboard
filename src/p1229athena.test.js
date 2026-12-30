@@ -23,6 +23,10 @@ test('who gets which tool: the bot’s only where one reads the agency, their ow
   assert.deepEqual(n({ live: true, numbers: true, leads: true }), ['comp_grid', 'eterna_refresh', 'handbook_ask', 'handbook_change', 'handbook_look', 'handbook_missing', 'my_eterna'])
   assert.ok(!toolsFor({}).some(t => /handbook|comp_grid|eterna/.test(t.name)))
 })
+test('a name both have: she looks in the notes before she says she doesn’t know it', async () => {
+  const text = async w => { const call = ai('Hi.'); await say(w, 'hey', call); return JSON.stringify(call.seen[0].system) }
+  assert.match(await text(lead()), /A name both have \(Dialer, .*handbook_look before you say you don’t have it/); assert.doesNotMatch(await text(world()), /A name both have/)
+})
 test('not in there: it goes to the bot, she says exactly that, and the bot’s address and key reach nobody', async () => {
   const w = lead(); const call = ai([LOOK], [ASK], `Let me find that out for you. ${LINE}`); const m = await say(w, 'is there a dress code', call)
   assert.deepEqual(w.asks, [Q]); assert.deepEqual(w.woke, [['https://bot.example/hook', 'secret-hook-key', 'questions']]); assert.ok(m.text.endsWith(LINE)); assert.deepEqual(w.missed, [])
@@ -33,6 +37,14 @@ test('she forgets the words, or to ask at all: the code sees to both', async () 
   w = lead(); let call = ai([LOOK], 'Acme’s docs don’t say. I’d ask Dana.', [ASK], LINE); assert.equal((await say(w, 'is there a dress code', call)).text, LINE); assert.match(JSON.stringify(call.seen.at(-2).messages.at(-1)), /CHECK: You said it isn’t in there, but you didn’t ask/)
   w = lead(); assert.equal((await say(w, 'is there a dress code for new agents?', ai([LOOK], 'Acme doesn’t say.', 'Acme doesn’t say.'))).text, LINE); assert.deepEqual(w.asks, ['is there a dress code for new agents?'])
   w = lead(); w.bot = () => ({ refused: 'shape' }); assert.equal((await say(w, 'dress code tho', ai([LOOK], 'Acme’s docs don’t say. I’d ask Dana.', 'Acme’s docs don’t say. I’d ask Dana.'))).text, 'Acme’s docs don’t say. I’d ask Dana.'); assert.deepEqual(w.missed, ['dress code tho'])
+})
+test('she has the answer, and the part itself says its page doesn’t tell the rest: that’s no question for the bot', async () => {
+  const part = { title: 'Disputing a charge', topic: 'Pay', leaders: false, from: 'Purchases', last_checked: '2026-12-19', body: 'Acme looks at it and gets back to you. The page doesn’t say who decides or how long the review takes. A refund usually shows within 5–10 business days.' }
+  const look = ['handbook_look', { titles: ['Disputing a charge'], words: '' }]; const FROM = '\nFROM: Disputing a charge'; const go = async (a, ...more) => { const w = lead({ sections: [part] }); return [(await say(w, go.q, ai([look], a, ...more))).text, w.asks.length] }; go.q = 'how long does a refund take'
+  const half = 'A refund usually shows within 5–10 business days, but the docs don’t say how long the review before that takes.'; assert.deepEqual(await go(half + FROM), [half, 0])
+  assert.deepEqual(await go(`Acme’s docs don’t say how long the review takes.${FROM}`, [ASK], LINE), [LINE, 1])                       // the very thing they asked: it goes
+  assert.equal((await go(`A refund shows within 5–10 business days, but the docs don’t say which card it goes to.${FROM}`, [ASK], LINE))[1], 1)   // the part never said that isn’t there: it goes
+  go.q = 'how long does acme take to review a disputed charge'; assert.equal((await go(half + FROM, [ASK], LINE))[1], 1)                       // with a number next to it, but the review is what they asked: it goes
 })
 test('no wake-up, signed out, enough for today, nobody knows: what she’s told to say', async () => {
   const go = async (bot, up = true) => { const w = lead(); w.up = up; w.bot = () => bot; const d = await deskFor(w); return [await runTool(d, ...ASK), w, d] }

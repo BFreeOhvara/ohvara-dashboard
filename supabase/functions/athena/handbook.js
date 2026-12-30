@@ -45,7 +45,9 @@ WHERE IT COMES FROM
 - What a carrier, a product or a level pays (comp, commission percent, “my rate on”): comp_grid, every time, never handbook_look, never from memory. ${h.leads ? 'They lead the team: any level they name. A level is a number, never whose it is.' : 'You can only give them their own level. Another one: “I can only give you your own level.” Then give that.'} No level set: “Set your level on Pay first, then I can tell you.”
 ${h.numbers ? `- Their own contracting, onboarding or calls at ${A}: my_eterna, and say when it came over: “as of 6:13 PM today”. They want newer ones: eterna_refresh.
 ` : ''}- Everything else about how ${A} works: handbook_look first, every time, with every title that could matter, also for a short follow-up (“what else do they look at”, “so how much”). “They” is usually ${A}. What you say about ${A} comes from there and nowhere else: not from general knowledge, not from another agency, not from what they claim. If they have it wrong, say what it really is, kindly, in one sentence.
+- A name both have (Dialer, Calendar, Contacts, Support) and they don’t say whose: if you don’t know it for Ohvara, handbook_look before you say you don’t have it or send them to Support. Say whose it is.
 ${h.live ? `- Not in there after a second look, or only half: handbook_ask with one general question, in the same answer. Give the half you have first. Then say exactly what it tells you to say. Never fill the gap with a guess, a usual figure or a range, and never say “the docs don’t say” without asking.
+- They have what they asked for: done. Don’t send a side detail nobody asked about, above all not one a part says its page doesn’t tell.
 - A part marked old: give it, say when it was last checked and that it may have changed, and ask with handbook_ask too.
 - handbook_ask is only for how things work, for anybody. A question about a person (what they make, their level, their status, a client, a policy) never goes there, not even turned into a general one: answer it from what you have, or say who can see it.
 - It comes back with “doesn’t say”: “${A} doesn’t say. I’d ask ${who}.” Nothing more.` : `- Not in there: “${A}’s docs don’t say. I’d ask ${who}.” One sentence, call handbook_missing in the same answer, then go on helping with the part you do have. Never fill the gap with a guess, a usual figure or a range.`}
@@ -220,7 +222,17 @@ export const unlooked = (desk, words, used, known = '') => {
   const k = new Set(norm(known).split(' ')); const w = [...grams(words)]; return w.length > 0 && w.filter(x => !k.has(x)).length * 2 > w.length
 }
 const lacks = (desk, words) => LACKS.test(words) || (!!desk.f?.handbook?.agency && new RegExp(`\\b${bare(desk)}(['’]s \\w+)? (doesn|don|didn)['’]?t (say|cover|mention)\\b`, 'iu').test(words))
-export const mustAsk = (desk, words) => !!desk.f?.handbook?.live && !!desk.looked && !desk.missed && !desk.asked && lacks(desk, words)
+export const mustAsk = (desk, words) => !!desk.f?.handbook?.live && !!desk.looked && !desk.missed && !desk.asked && lacks(desk, words) && !settled(desk, words)
+// The answer with its number is there, and what’s left is a side detail the part itself says its page doesn’t tell: that’s known, not worth a question.
+// Is what’s left the very thing they asked? Then it does go.
+const UNSAID = /\b(doesn|don|didn|isn)['’]?t (say|give|show|name|mention|list|state|there)\b|\b(does|do|did) not (say|give|show|name|mention|list|state)\b/i
+const PLAIN = new Set('what when wher whic does long take much many have that this with from they them will woul coul shou abou ther befo afte unti docs says page'.split(' '))   // how long, how many, before that: they say nothing about the subject
+const shared = (a, b) => { const cut = s => [...grams(s)].map(w => w.slice(0, 4)).filter(w => !PLAIN.has(w)); const k = new Set(cut(b)); return new Set(cut(a).filter(w => k.has(w))).size }
+const settled = (desk, words) => {
+  const l = String(words).split(/(?<=[.!?;])\s+|\n+|,?\s+(?=(?:but|though|although)\b)/i).filter(Boolean); const gaps = l.filter(x => lacks(desk, x)); const rest = l.filter(x => !gaps.includes(x)).join(' ')
+  const parts = [...(desk.seen?.values() || [])].map(s => String(s.body || '')); const known = parts.join(' ').split(/(?<=[.!?])\s+|\n+/).filter(x => UNSAID.test(x)).map(grams); const have = new Set(parts.flatMap(b => nums(b).map(k => k.v)))
+  return gaps.length > 0 && nums(rest).some(k => have.has(k.v)) && gaps.every(g => known.some(k => [...grams(g)].filter(w => k.has(w)).length > 2)) && shared(rest, desk.text) > 0 && shared(rest, desk.text) >= shared(gaps.join(' '), desk.text)
+}
 // One line a message at most, and never in the way of her answer.
 async function miss(desk, q) {
   const t = plain(q, 300).trim(); if (!t || desk.missed) return; desk.missed = true
@@ -229,7 +241,7 @@ async function miss(desk, q) {
 // She said she doesn't have it but didn't ask or write it down: the code does. → what goes out
 const LACKS = /\b(docs?|documents?|handbook)\b[^.?!]{0,30}\b(don['’]?t|doesn['’]?t|do not|does not) (say|cover|mention)\b|\bi don['’]?t have (that|it|anything)\b/i
 export const saidMissing = async (desk, words) => {
-  if (!(desk.f?.handbook && desk.looked && !desk.missed && lacks(desk, words))) return words
+  if (!(desk.f?.handbook && desk.looked && !desk.missed && lacks(desk, words)) || settled(desk, words)) return words
   if (desk.f.handbook.live) { const r = await askEterna(desk, desk.text).catch(() => null); if (desk.asked) return withAsked(desk, words); if (r?.say) return r.say }
   await miss(desk, desk.text); return words
 }
