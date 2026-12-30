@@ -149,7 +149,7 @@ function Panel({ a, acts: given, go }) {
         </>}
         {view === 'chat' && !talk.on && <>
           <ol className="a35-log" ref={log} aria-live="polite" tabIndex={-1}>
-            {!d.messages.length && !sent && <Hers><p>Hi. Ask me about your leads, clients or day, or tell me what to do.</p></Hers>}
+            {!d.messages.length && !sent && <Hers><p>Hi. Ask me about your leads, clients{d.thumbs ? ', day or Eterna' : ' or day'}, or tell me what to do.</p></Hers>}
             {d.messages.map((m, i) => (m.role === 'you'
               ? <li key={m.id} className="is-you"><p>{m.text}</p></li>
               : <Hers key={m.id}>{m.text && <p>{m.text}</p>}{m.cards.map((c, j) => <Card key={j} c={c} x={card} last={i === d.messages.length - 1} />)}{d.thumbs && m.text && i > 0 && <Thumb on={d.thumbs.includes(m.id)} busy={!!busy} onTap={on => run(m.id, () => api.thumb(m.id, on), false)} />}</Hers>))}

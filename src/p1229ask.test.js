@@ -8,6 +8,7 @@ import { answerAsk, forLeaders, linkOf, numbers, readAnswer, readDocs, readRates
 import { dayOf, leaks } from './lib/door1237.js'
 import { botText } from './lib/doorText1237.js'
 import { dayWords, sourceWhen } from './lib/source1229.js'
+import { helpFor } from './template/helpFaq.js'
 
 const KEY = `Bearer edoor_${'a'.repeat(64)}`, ID = '11111111-2222-4333-8444-555555555555'
 // ── The door ──
@@ -119,6 +120,12 @@ test('the bot’s instructions: every example is one the door takes, and what it
   assert.equal(n, 6); for (const w of ['12:30 PM and 6:00 PM', 'never an order', 'No page, no answer', 'Empty forms only', 'Never start a course', 'take a mock call', '"why":"academy"', 'open nothing', '"refresh": true', 'THE COMP GRID']) assert.ok(t.includes(w), w)
   assert.ok(!/edoor_|webhook address/.test(t)); const plain = botText('https://x/y', { policies: true }); assert.ok(!/QUESTIONS FROM OHVARA|COMP GRID|Academy/.test(plain)); assert.match(plain, /Every morning at 8:00 AM Central, and when your webhook wakes you, read four Eterna pages/)
   assert.match(botText('u', { documents: true }), /\n4\. DOCUMENTS[\s\S]*\n5\. THE COMP GRID/)
+})
+test('who can ask her about Eterna reads that in Help and in her first line, nobody else', () => {
+  const help = c => helpFor({ known: true, member: true, ...c }).find(h => h.id === 'athenaeterna')?.a
+  assert.match(help({ athena: 'all', eterna: true }), /pays at your level\./); assert.match(help({ athena: 'all', eterna: true, leader: true, phone: true }), /pays at any level\./)
+  for (const c of [{}, { athena: 'all' }, { eterna: true }, { athena: 'team', eterna: true }]) assert.equal(help(c), undefined)
+  assert.match(readFileSync(new URL('./template/Athena1235.jsx', import.meta.url), 'utf8'), /clients\{d\.thumbs \? ', day or Eterna' : ' or day'\}, or tell me/)
 })
 test('the page and its day, in words', () => {
   const now = new Date('2026-12-29T18:00:00'); assert.equal(dayWords('2026-12-15', now), 'Dec 15'); assert.equal(dayWords('2025-03-02', now), 'Mar 2, 2025'); assert.equal(dayWords(null, now), '')

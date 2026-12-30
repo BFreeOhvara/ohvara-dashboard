@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
+//   eterna (she has their agency's notes, P1229), ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -118,6 +118,8 @@ export const HELP = [
   // ── Athena ──
   { id: 'athena', group: 'athena', when: c => c.athena === 'all', q: 'What can Athena do?', words: 'athena ai assistant owl chat bot help me ask',
     a: c => `Tap the owl ${c.phone ? 'at the bottom of the screen' : 'at the top right'}. Ask about your leads, clients or day, or tell her what to do, like add a note, remind you, book a call or mark a result. Anything that reaches someone else waits for your tap. She never takes payments or deletes anything.` },
+  { id: 'athenaeterna', group: 'athena', when: c => c.athena === 'all' && c.eterna, q: 'Can I ask Athena about Eterna?', words: 'athena eterna question how does it work carrier form comp grid rate product level office academy',
+    a: c => `Yes. Ask her how something at Eterna works, or what a product pays at ${c.leader ? 'any' : 'your'} level. If she has to check with Eterna first, the answer comes a little later in the same chat, and in the bell.` },
   { id: 'athenaundo', group: 'athena', when: c => c.athena === 'all', q: 'Can I undo what Athena did?', words: 'athena undo mistake wrong change back what she did activity',
     a: 'Yes, for most things. Tap Undo on the card in your chat with her, within a day. Everything she did is in your Activity. She writes texts and emails for you, but you’re the one who sends them.' },
   { id: 'athenateam', group: 'athena', when: c => c.athena === 'team', q: 'What can Athena do?', words: 'athena ai assistant owl chat bot tracker agents list recruit',

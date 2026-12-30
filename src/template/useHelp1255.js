@@ -42,9 +42,9 @@ export function useHelp(phone = false) {
   const own = useMyStep().on, asks = useTrackerAsks()
   const { on: newsOn, recruits } = news
   const house = kind === 'house', athena = her ? 'all' : teamAthena ? 'team' : null
-  const ideas = her && !!herData?.ideas, theirs = !!asks.home?.own
-  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, athena, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
-    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, athena, ideas, saving, old, pay, retention, theirs, own])
+  const ideas = her && !!herData?.ideas, eterna = her && !!herData?.thumbs, theirs = !!asks.home?.own
+  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
+    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, athena, eterna, ideas, saving, old, pay, retention, theirs, own])
   return { on, list }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].
