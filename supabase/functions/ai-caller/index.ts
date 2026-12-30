@@ -198,6 +198,12 @@ const store: Store = {
 // ── P926: Retell setup and admin test calls (cron secret only; CC runs them through fulfillment_cron_post) ──────
 const E164 = /^\+1[2-9]\d{9}$/
 const SCENARIOS: Record<string, 'yes' | 'no' | 'none' | null> = { booked: null, transfer: 'yes', agent_no: 'no', not_now: null, no_answer: null }
+// Whose sample lead a test call is: the made-up team's leader, whoever that is. Never a real agent.
+async function testLead(): Promise<{ id: string }> {
+  const { data: t } = await admin.from('agent_teams').select('leader_id').eq('is_test', true).eq('active', true).limit(1).maybeSingle()
+  if (!t?.leader_id) throw Object.assign(new Error('no test team'), { status: 400 })
+  return { id: t.leader_id }
+}
 async function retellAction(action: string, body: any, d: { store: Store; provider: Provider; env: any }) {
   const f = fetch as unknown as Parameters<typeof retell>[2]
   const key = env('RETELL_API_KEY')
@@ -252,14 +258,13 @@ async function retellAction(action: string, body: any, d: { store: Store; provid
     }
     case 'retell_call': return retellCall(f, key, String(body?.provider_call_id ?? ''))
     case 'test_call': {
-      // Dials ONLY the number given here, as a sample lead of the Test Agent. ai_caller_live is not read or changed.
+      // Dials ONLY the number given here, as a sample lead of the made-up team's leader. ai_caller_live is not read or changed.
       const to = String(body?.to ?? ''), scenario = String(body?.scenario ?? '')
       if (!E164.test(to)) throw Object.assign(new Error('to must be +1XXXXXXXXXX'), { status: 400 })
       if (!(scenario in SCENARIOS)) throw Object.assign(new Error(`scenario: ${Object.keys(SCENARIOS).join(' | ')}`), { status: 400 })
       const transferTo = body?.transfer_to ? String(body.transfer_to) : null
       if (transferTo && !E164.test(transferTo)) throw Object.assign(new Error('transfer_to must be +1XXXXXXXXXX'), { status: 400 })
-      const { data: ag } = await admin.from('profiles').select('id').eq('full_name', 'Test Agent').eq('is_test', true).maybeSingle()
-      if (!ag) throw Object.assign(new Error('no Test Agent'), { status: 400 })
+      const ag = await testLead()
       // The same answers the Kinward form (submit-mp-lead) collects, so the AI confirms them (P940).
       // P976: voice hope | mark picks the voice; none = the next in the split.
       const voice = ['hope', 'mark'].includes(String(body?.voice)) ? String(body.voice) : null
@@ -279,12 +284,11 @@ async function retellAction(action: string, body: any, d: { store: Store; provid
     }
     case 'retell_chat': {
       // P940: Retell's own chat (no phone): the live LLM and prompt with our real functions, on a sample lead of the
-      // Test Agent. The transcript goes on that test call's row (pg_net stops reading replies after 5 s).
+      // made-up team's leader. The transcript goes on that test call's row (pg_net stops reading replies after 5 s).
       const scenario = String(body?.scenario ?? ''), turns = (Array.isArray(body?.turns) ? body.turns : []).map(String).slice(0, 16)
       if (!(scenario in SCENARIOS)) throw Object.assign(new Error(`scenario: ${Object.keys(SCENARIOS).join(' | ')}`), { status: 400 })
       if (!env('RETELL_LLM_ID')) throw Object.assign(new Error('RETELL_LLM_ID not set'), { status: 400 })
-      const { data: ag } = await admin.from('profiles').select('id').eq('full_name', 'Test Agent').eq('is_test', true).maybeSingle()
-      if (!ag) throw Object.assign(new Error('no Test Agent'), { status: 400 })
+      const ag = await testLead()
       const transferTo = body?.transfer_to && E164.test(String(body.transfer_to)) ? String(body.transfer_to) : null
       const qa = { tz: 'America/Chicago', age_band: '45-54', homeowner: true, mortgage_balance_band: '200-300k', smoker: false, test: { check: SCENARIOS[scenario], transferTo, scenario, chat: true } }
       const { data: lead, error: le } = await admin.from('leads').insert({ business_name: 'P926 test call', contact_name: `Brayden (chat ${scenario.replace('_', ' ')})`,

@@ -111,5 +111,11 @@ select is(pg_temp.ask('02', 'select public.my_deals() ->> ''on'''), 'false', 'f4
 select is((select string_agg(p.proname, ',') from pg_proc p where p.proname in ('team_start_with', 'team_started', 'eterna_start_with', 'eterna_started', 'agent_on_own', 'deal_ok', 'agent_started', 'same_for_all_now')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), null, 'g1 the new functions are the server''s own');
 
+-- h. "You moved up to #1" never goes to a made-up account, and one never keeps it from a real agent ------------------------------------------------------
+update public.profiles set leaderboard_rank1_notified_month = null where id::text like 'a1289000-%';
+insert into public.policies (agent_id, client_first_name, client_last_name, carrier_name, status, monthly_premium, policy_sold_date)
+select pg_temp.id(x.w), 'Wanda', 'Client', 'Aetna', 'Submitted', x.y / 12, current_date from (values ('05', 900000), ('07', 1200)) x(w, y);
+select is((select string_agg(right(id::text, 2), ',') from public.profiles where leaderboard_rank1_notified_month is not null and id::text like 'a1289000-%'), '07', 'h1 the real agent hears it, the test account with more doesn''t');
+
 select * from finish();
 rollback;

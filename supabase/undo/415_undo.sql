@@ -12,15 +12,16 @@ do $$
 declare f record; r record; d text; n int;
 begin
   create temp table p1288 on commit drop as select * from (values
-    ('public.admin_whats_new(text)', '''charges'', coalesce(s.delete_stops_charges, false)));', '''charges'', coalesce(s.delete_stops_charges, false), ''same'', s.same_for_all, ''athena'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from athena_teams z where z.team_id = t.id and z.is_on)), ''deals'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from deal_teams z where z.team_id = t.id and z.form_on))));', 1),
-    ('public.deal_json(deals)', 'case when d.draft_date is not null then deal_wa_text(d) end', 'case when d.draft_date is not null and d.team_id is not null then deal_wa_text(d) end', 2),
-    ('public.deal_tick()', 'and deal_team(d.agent_id) is not null limit 200', 'and deal_ok(d.agent_id) limit 200', 3),
-    ('public.my_deals()', 'jsonb_build_object(''on'', true, ''name'',', 'jsonb_build_object(''on'', true, ''team'', tid is not null, ''name'',', 4),
-    ('public.my_deals()', 'if tid is null then return', 'if not deal_ok(me) then return', 5),
-    ('public.deal_me()', 'if deal_team(auth.uid()) is null then', 'if not deal_ok(auth.uid()) then', 6),
-    ('public.athena_team_set(uuid,boolean)', 'where id = p_team and kind = ''house'' and active)', 'where id = p_team and active)', 7),
-    ('public.athena_home()', 'if not coalesce(a.is_on, false) then return', 'if not coalesce(a.is_on, false) or (a.solo and is_locked_self_signup()) then return', 8),
-    ('public.athena_me()', 'not coalesce(a.is_on, false) or not exists (', 'not coalesce(a.is_on, false) or (a.solo and is_locked_self_signup()) or not exists (', 9)
+    ('public.recompute_leaderboard_rank()', 'where agent_id <> ''3f2b2df7-40b1-4921-80e2-09981c819642''', 'where not exists (select 1 from profiles t where t.id = policies.agent_id and (t.is_test or t.is_demo))', 1),
+    ('public.admin_whats_new(text)', '''charges'', coalesce(s.delete_stops_charges, false)));', '''charges'', coalesce(s.delete_stops_charges, false), ''same'', s.same_for_all, ''athena'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from athena_teams z where z.team_id = t.id and z.is_on)), ''deals'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from deal_teams z where z.team_id = t.id and z.form_on))));', 2),
+    ('public.deal_json(deals)', 'case when d.draft_date is not null then deal_wa_text(d) end', 'case when d.draft_date is not null and d.team_id is not null then deal_wa_text(d) end', 3),
+    ('public.deal_tick()', 'and deal_team(d.agent_id) is not null limit 200', 'and deal_ok(d.agent_id) limit 200', 4),
+    ('public.my_deals()', 'jsonb_build_object(''on'', true, ''name'',', 'jsonb_build_object(''on'', true, ''team'', tid is not null, ''name'',', 5),
+    ('public.my_deals()', 'if tid is null then return', 'if not deal_ok(me) then return', 6),
+    ('public.deal_me()', 'if deal_team(auth.uid()) is null then', 'if not deal_ok(auth.uid()) then', 7),
+    ('public.athena_team_set(uuid,boolean)', 'where id = p_team and kind = ''house'' and active)', 'where id = p_team and active)', 8),
+    ('public.athena_home()', 'if not coalesce(a.is_on, false) then return', 'if not coalesce(a.is_on, false) or (a.solo and is_locked_self_signup()) then return', 9),
+    ('public.athena_me()', 'not coalesce(a.is_on, false) or not exists (', 'not coalesce(a.is_on, false) or (a.solo and is_locked_self_signup()) or not exists (', 10)
   ) x(fn, was, now, k);
   for f in select fn from p1288 group by fn order by min(k) loop
     d := pg_get_functiondef(to_regprocedure(f.fn));

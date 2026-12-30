@@ -132,7 +132,8 @@ begin
     ('public.my_deals()', 'jsonb_build_object(''on'', true, ''name'',', 'jsonb_build_object(''on'', true, ''team'', tid is not null, ''name'',', 6),
     ('public.deal_tick()', 'and deal_team(d.agent_id) is not null limit 200', 'and deal_ok(d.agent_id) limit 200', 7),
     ('public.deal_json(deals)', 'case when d.draft_date is not null then deal_wa_text(d) end', 'case when d.draft_date is not null and d.team_id is not null then deal_wa_text(d) end', 8),
-    ('public.admin_whats_new(text)', '''charges'', coalesce(s.delete_stops_charges, false)));', '''charges'', coalesce(s.delete_stops_charges, false), ''same'', s.same_for_all, ''athena'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from athena_teams z where z.team_id = t.id and z.is_on)), ''deals'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from deal_teams z where z.team_id = t.id and z.form_on))));', 9)
+    ('public.admin_whats_new(text)', '''charges'', coalesce(s.delete_stops_charges, false)));', '''charges'', coalesce(s.delete_stops_charges, false), ''same'', s.same_for_all, ''athena'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from athena_teams z where z.team_id = t.id and z.is_on)), ''deals'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from deal_teams z where z.team_id = t.id and z.form_on))));', 9),
+    ('public.recompute_leaderboard_rank()', 'where agent_id <> ''3f2b2df7-40b1-4921-80e2-09981c819642''', 'where not exists (select 1 from profiles t where t.id = policies.agent_id and (t.is_test or t.is_demo))', 10)
   ) x(fn, was, now, k);
   for f in select fn from p1288 group by fn order by min(k) loop
     d := pg_get_functiondef(to_regprocedure(f.fn));
