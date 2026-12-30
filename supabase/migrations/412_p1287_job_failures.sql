@@ -10,13 +10,14 @@ comment on table public.job_failures is 'Timer runs that failed, kept 2 days (P1
 comment on table public.job_failures_place is 'Where notify_job_failures() reads on from: the lowest run that had not finished yet (P1287). No row: it reads the whole history once.';
 
 -- Every run from our place on. waiting: not finished, and younger than a day. A run that never got a start time is as old as the next one that did.
+-- (Counting back from the newest, each row is looked at once. The other way round it took over 2 minutes on 111,000 rows.)
 -- A run cut off by a restart has no end time: it counts from when we see it, and on the very first read from when it started.
 create or replace function public.job_runs_new(p_now timestamptz default now())
 returns table (runid bigint, jobid bigint, failed boolean, waiting boolean, finished timestamptz, message text)
 language sql stable security definer set search_path = public, cron set plan_cache_mode = force_custom_plan as $$
   with p as (select (select next_runid from public.job_failures_place) at)
   select d.runid, d.jobid, d.status = 'failed' and d.start_time is not null,
-         d.status not in ('failed', 'succeeded') and coalesce(d.start_time, min(d.start_time) over (order by d.runid rows between current row and unbounded following), p_now) > p_now - interval '1 day',
+         d.status not in ('failed', 'succeeded') and coalesce(d.start_time, min(d.start_time) over (order by d.runid desc rows unbounded preceding), p_now) > p_now - interval '1 day',
          coalesce(d.end_time, case when (select at from p) is null then d.start_time end, p_now), left(d.return_message, 140)
     from cron.job_run_details d where d.runid >= coalesce((select at from p), 0) $$;
 
