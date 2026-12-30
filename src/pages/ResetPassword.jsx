@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Lock, Loader2, Check, KeyRound, Link2Off } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { AuthPage, PasswordField, AuAlert } from '../components/auth/AuthShell'
+import { LINK_KEY, openLink } from '../lib/lookLink1288'
 
 // Password-reset landing page (Prompt 282) — Supabase's recovery email links
 // here with a recovery session already in the URL hash (supabase-js picks it
@@ -16,13 +17,22 @@ function Story() {
 }
 
 export default function ResetPassword() {
-  const { session, loading } = useAuth()
+  const { session, profile, loading } = useAuth()
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm]   = useState('')
   const [error, setError]       = useState('')
   const [saving, setSaving]     = useState(false)
   const [done, setDone]         = useState(false)
+  // P1288: a look-only account's own email links here with ?k=… . Its link gives one sign-in, and never falls back on somebody else who is signed in here.
+  const [k] = useState(() => new URLSearchParams(window.location.search).get(LINK_KEY))
+  const [link, setLink] = useState(k ? 'opening' : '') // opening | ready | gone | again
+  useEffect(() => {
+    if (!k) return undefined
+    let here = true
+    openLink(supabase, k).then(r => { if (r === 'ready') window.history.replaceState(null, '', '/reset-password'); if (here) setLink(r) })
+    return () => { here = false }
+  }, [k])
 
   async function handleSubmit(e) {
     e?.preventDefault()
@@ -44,7 +54,7 @@ export default function ResetPassword() {
   return (
     <AuthPage left={<Story />}>
       <section className="sx-card" aria-label="Reset your password">
-        {loading ? (
+        {loading || link === 'opening' ? (
           <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center', color: 'var(--sx-teal-hi)' }}>
             <Loader2 size={24} className="animate-spin" aria-label="Loading" />
           </div>
@@ -55,7 +65,14 @@ export default function ResetPassword() {
             <p className="sx-card-sub">You’re signed in with your new password.</p>
             <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={() => navigate('/', { replace: true })}>Go to the portal</button>
           </>
-        ) : !session ? (
+        ) : link === 'again' ? (
+          <>
+            <span className="sx-big-ico sx-big-ico--warn"><Link2Off size={24} strokeWidth={2} /></span>
+            <h2>That didn’t open</h2>
+            <p className="sx-card-sub" style={{ marginTop: 8 }}>Your link still works. Check your internet and try again.</p>
+            <button type="button" className="sx-btn" style={{ marginTop: 20 }} onClick={() => window.location.reload()}>Try again</button>
+          </>
+        ) : !session || link === 'gone' ? (
           <>
             <span className="sx-big-ico sx-big-ico--warn"><Link2Off size={24} strokeWidth={2} /></span>
             <h2>This reset link isn’t valid</h2>
@@ -66,7 +83,7 @@ export default function ResetPassword() {
           <form onSubmit={handleSubmit} noValidate>
             <span className="sx-big-ico sx-big-ico--ok"><KeyRound size={24} strokeWidth={2} /></span>
             <h2>Choose a new password</h2>
-            <p className="sx-card-sub">8 or more characters.</p>
+            <p className="sx-card-sub">{link === 'ready' && profile?.username ? `For ${profile.username}. ` : ''}8 or more characters.</p>
             {error && <AuAlert>{error}</AuAlert>}
             <PasswordField first label="New password" icon={Lock} name="new-password" autoComplete="new-password"
               value={password} onChange={e => setPassword(e.target.value)} placeholder="Make a password" autoFocus error={!!error} />

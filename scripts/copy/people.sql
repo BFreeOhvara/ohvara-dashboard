@@ -21,6 +21,7 @@ begin
   update auth.users set encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf', 4)) where id = p;
   update ghost_keys set armed_at = now() - interval '1 minute' where profile_id = p;
   update profiles set ghost_real_at = now() where id = p;
+  insert into athena_people (agent_id, is_on) values (p, true) on conflict (agent_id) do update set is_on = true, solo = false, team_id = null;
 end $$;
 
 -- 555-01xx in thirty area codes: three thousand numbers nobody has
