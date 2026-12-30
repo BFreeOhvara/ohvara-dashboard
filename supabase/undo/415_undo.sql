@@ -1,8 +1,9 @@
--- Undo for 415 (P1288): new teams and agents with no team start with nothing on again, as before. A team keeps the switches it has now.
+-- Undo for 415 (P1288): new teams and agents with no team start with nothing on again, as before. What same_for_all_now() turned on is off again;
+-- a team that started since keeps the switches it has now.
 begin;
 set local lock_timeout = '4s';
 
-update public.app_settings set delete_stops_charges = false where id = 1;
+update public.app_settings set delete_stops_charges = false where id = 1 and exists (select 1 from public.same_added where tbl = 'app_settings');
 drop trigger if exists team_started on public.agent_teams;
 drop trigger if exists eterna_started on public.door_teams;
 drop trigger if exists agent_started on public.profiles;
@@ -52,7 +53,14 @@ end; $$;
 
 -- an agent with no team: her chats stay, she is off
 update public.athena_people set is_on = false, updated_at = now() where solo and is_on;
-delete from public.athena_teams a using public.agent_teams t where t.id = a.team_id and t.is_test;
+delete from public.athena_people where agent_id in (select key from public.same_added where tbl = 'athena_people') and solo;
+do $$ declare r record; begin
+  for r in select distinct tbl from public.same_added where tbl not in ('athena_people', 'app_settings') loop
+    execute format('delete from public.%I where team_id in (select key from public.same_added where tbl = %L)', r.tbl, r.tbl);
+  end loop;
+end $$;
+drop function if exists public.same_for_all_now();
+drop table if exists public.same_added;
 drop function if exists public.team_started();
 drop function if exists public.team_start_with(uuid);
 drop function if exists public.eterna_started();

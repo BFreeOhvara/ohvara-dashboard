@@ -148,9 +148,31 @@ begin
   drop table p1288;
 end $$;
 
--- 5. Everybody who is here already: only what's missing ---------------------------------------------------------------------------------------
-select public.team_start_with(t.id) from public.agent_teams t where t.active;
-select public.eterna_start_with(d.team_id) from public.door_teams d join public.agent_teams t on t.id = d.team_id and t.active where d.is_on;
-insert into public.athena_people (agent_id, is_on, solo) select p.id, true, true from public.profiles p where public.agent_on_own(p.id) on conflict do nothing;
--- deleting an account stops every charge first, for everyone (P1272 had it on for the test team)
-update public.app_settings set delete_stops_charges = true where id = 1 and not delete_stops_charges;
+-- 5. Everybody who is here already: only what's missing. This file only adds the way to do it; once it is in, run by hand, once:
+--      select public.same_for_all_now();
+-- It writes down what it turned on, so the undo can turn off exactly that.
+create table if not exists public.same_added (tbl text not null, key uuid not null, at timestamptz not null default now(), primary key (tbl, key));
+alter table public.same_added enable row level security;
+revoke all on public.same_added from public, anon, authenticated;
+
+create or replace function public.same_for_all_now() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare tabs text[] := array['athena_teams', 'deal_teams', 'team_news_settings', 'team_ai', 'idea_teams', 'team_tracker_settings', 'handbook_teams', 'retention_teams', 'save_teams', 'pay_teams'];
+  t text; ids jsonb; had jsonb := '{}'; one uuid := '00000000-0000-4000-8000-000000000001';
+begin
+  foreach t in array tabs loop
+    execute format('select coalesce(jsonb_agg(team_id), ''[]'') from %I', t) into ids; had := had || jsonb_build_object(t, ids);
+  end loop;
+  perform team_start_with(x.id) from agent_teams x where x.active;
+  perform eterna_start_with(d.team_id) from door_teams d join agent_teams x on x.id = d.team_id and x.active where d.is_on;
+  foreach t in array tabs loop
+    execute format('insert into same_added (tbl, key) select %L, team_id from %I where not ($1 -> %L) ? team_id::text on conflict do nothing', t, t, t) using had;
+  end loop;
+  with a as (insert into athena_people (agent_id, is_on, solo) select p.id, true, true from profiles p where agent_on_own(p.id) on conflict do nothing returning agent_id)
+  insert into same_added (tbl, key) select 'athena_people', agent_id from a on conflict do nothing;
+  -- deleting an account stops every charge first, for everyone (P1272 had it on for the test team)
+  update app_settings set delete_stops_charges = true where id = 1 and not delete_stops_charges;
+  if found then insert into same_added (tbl, key) values ('app_settings', one) on conflict do nothing; end if;
+  return (select coalesce(jsonb_object_agg(tbl, n), '{}') from (select tbl, count(*) n from same_added group by 1) q);
+end $$;
+revoke all on function public.same_for_all_now() from public, anon, authenticated, service_role;

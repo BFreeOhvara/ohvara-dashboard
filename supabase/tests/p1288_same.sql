@@ -3,17 +3,24 @@ create extension if not exists pgtap with schema extensions;
 select no_plan();
 
 -- P1288: the same switches for everybody. Ona has no team, Pia made her own account and hasn't paid, Lou will lead a new team, Gus an agency,
--- Tia is a test account, Ada is an admin.
+-- Tia is a test account, Oscar has led a team for years, Ada is an admin.
 create function pg_temp.id(x text) returns uuid language sql immutable as $$ select ('a1289000-0000-4000-8000-0000000000' || x)::uuid $$;
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', pg_temp.id(u.x), 'authenticated', 'authenticated', 'p1288s_' || u.x || '@example.invalid',
        jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email'), 'role', 'agent'), jsonb_build_object('full_name', u.name), now(), now()
-  from (values ('01', 'Ona Alone'), ('02', 'Pia Selfmade'), ('03', 'Lou Leader'), ('04', 'Gus Agency'), ('05', 'Tia Test'), ('06', 'Mel Member'), ('ad', 'Ada Admin')) u(x, name);
+  from (values ('01', 'Ona Alone'), ('02', 'Pia Selfmade'), ('03', 'Lou Leader'), ('04', 'Gus Agency'), ('05', 'Tia Test'), ('06', 'Mel Member'), ('07', 'Oscar Old'), ('ad', 'Ada Admin')) u(x, name);
 update public.profiles set role = 'agent', is_active = true, is_demo = false, timezone = 'America/Chicago', signup_source = 'invite' where id::text like 'a1289000-%';
 update public.profiles set signup_source = 'self', billing_status = 'none', billing_exempt = false where id = pg_temp.id('02');
 update public.profiles set is_test = true where id = pg_temp.id('05');
 update public.profiles set role = 'admin' where id = pg_temp.id('ad');
 insert into public.agent_team_settings (id) values (true) on conflict do nothing;
+-- Old House was here before, with one switch turned off by hand and Eterna not connected
+update public.app_settings set same_for_all = false, delete_stops_charges = false where id = 1; update public.agent_teams set active = false;
+insert into public.agent_teams (id, name, leader_id, kind) values ('b1289000-0000-4000-8000-000000000001', 'Old House', pg_temp.id('07'), 'house');
+insert into public.team_news_settings (team_id, is_on) values ('b1289000-0000-4000-8000-000000000001', false) on conflict (team_id) do update set is_on = false;
+delete from public.athena_people where agent_id::text like 'a1289000-%';
+update public.app_settings set same_for_all = true where id = 1;
+create temp table was as select public.same_for_all_now() j;
 create function pg_temp.ask(who text, q text) returns text language plpgsql as $$ declare r text; begin
   perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id(who), 'role', 'authenticated')::text, true), set_config('role', 'authenticated', true);
   begin execute q into r; exception when others then r := 'NO ' || sqlerrm; end;
@@ -25,6 +32,12 @@ create function pg_temp.on_(t uuid) returns text language sql as $$
     case when (select is_on from public.handbook_teams where team_id = t) then 'handbook' end, case when (select is_on from public.retention_teams where team_id = t) then 'retention' end,
     case when (select is_on from public.save_teams where team_id = t) then 'saving' end, case when (select is_on and real_on from public.pay_teams where team_id = t) then 'pay' end,
     case when (select call_sheets_on from public.agent_teams where id = t) then 'SHEET' end, case when exists (select 1 from public.form_teams where team_id = t) then 'FORMS' end, case when (select wa_on from public.deal_teams where team_id = t) then 'WHATSAPP' end) $$;
+
+-- 0. everybody who was here already, once --------------------------------------------------------------------------------------------------
+select is(pg_temp.on_('b1289000-0000-4000-8000-000000000001'), 'athena,deals,leads,ideas,path,own', '01 a team that was here gets what was missing, and what it had off stays off');
+select is((select jsonb_build_array(is_on, solo) from public.athena_people where agent_id = pg_temp.id('01')), '[true, true]', '02 so does an agent with no team');
+select is((select string_agg(tbl, ',' order by tbl) from public.same_added where key in ('b1289000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001')), 'app_settings,athena_teams,deal_teams,idea_teams,team_ai,team_tracker_settings', '03 and it wrote down exactly what it turned on');
+select is(public.same_for_all_now(), (select j from was), '04 a second time does nothing');
 
 -- a. a new team starts with what Saint Imperial has ------------------------------------------------------------------------------------------
 select ok(pg_temp.ask('ad', format('select public.admin_team_leader_set(%L, true, ''Lou House'')::text', pg_temp.id('03'))) not like 'NO %', 'a1 an admin makes Lou a Team Leader');
@@ -95,7 +108,7 @@ select is(pg_temp.on_('b1289000-0000-4000-8000-000000000009'), '', 'f3 switched 
 select is(pg_temp.ask('02', 'select public.my_deals() ->> ''on'''), 'false', 'f4 and an agent with no team has no form');
 
 -- g. nobody can call the parts ---------------------------------------------------------------------------------------------------------------------------
-select is((select string_agg(p.proname, ',') from pg_proc p where p.proname in ('team_start_with', 'team_started', 'eterna_start_with', 'eterna_started', 'agent_on_own', 'deal_ok', 'agent_started')
+select is((select string_agg(p.proname, ',') from pg_proc p where p.proname in ('team_start_with', 'team_started', 'eterna_start_with', 'eterna_started', 'agent_on_own', 'deal_ok', 'agent_started', 'same_for_all_now')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), null, 'g1 the new functions are the server''s own');
 
 select * from finish();
