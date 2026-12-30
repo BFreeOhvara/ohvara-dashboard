@@ -185,7 +185,7 @@ function adminFake(led: { team?: string | null; owner?: { id: string; full_name:
   const { d, touched } = fake(admin2, false)
   const seen = { row: {} as Record<string, unknown>, mail: '', counted: [] as string[], ended: [] as string[] }
   d.teamRunBy = async id => (id === admin2.id ? (led.team === undefined ? 'ours' : led.team) : null)
-  d.teamLeader = async id => (id === 'ours' ? (led.owner === undefined ? { id: 'nate', full_name: 'Nate Leader' } : led.owner) : null)
+  d.teamLeader = async id => (id === 'ours' ? (led.owner === undefined ? { id: 'omar', full_name: 'Omar Leader' } : led.owner) : null)
   d.countSent = async by => { seen.counted.push(by); return 0 }
   d.expireLive = async by => { seen.ended.push(by) }
   d.insertInvite = async r => { seen.row = r; return 'inv' }
@@ -197,15 +197,15 @@ test('P1285: an admin’s team invite goes out from the team’s owner, and keep
   const { d, seen } = adminFake()
   assert.deepEqual(await handle(d, 'jwt', { action: 'status', team: true }), { status: 200, body: { email: true, sms: false, team: true } })
   assert.deepEqual(await handle(d, 'jwt', { ...send, team: true }), { status: 200, body: { ok: true } })
-  assert.equal(seen.row.created_by, 'nate')
+  assert.equal(seen.row.created_by, 'omar')
   assert.equal(seen.row.sent_by, admin2.id)
   assert.equal(seen.row.team_id, 'ours')
   assert.equal(seen.row.role, 'agent')
-  assert.ok(seen.mail.includes('Nate invited you to join Ohvara as an agent on their team (team prices)'))
+  assert.ok(seen.mail.includes('Omar invited you to join Ohvara as an agent on their team (team prices)'))
   assert.ok(!seen.mail.includes('Jordan'))
   // the owner's daily limit and one-live-link rule, the same as when they send it
-  assert.deepEqual(seen.counted, ['nate', 'nate'])
-  assert.deepEqual(seen.ended, ['nate'])
+  assert.deepEqual(seen.counted, ['omar', 'omar'])
+  assert.deepEqual(seen.ended, ['omar'])
 })
 
 test('P1285: an admin with no team of ours, or a team nobody leads, sends nothing', async () => {
@@ -247,7 +247,7 @@ function appFake(caller: Caller, opts: { status?: string; hasAccount?: boolean; 
     async application(id: string) { return id === APP_ID ? { id, team_id: 'si', first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com', phone: '+14695550134', status } : null },
     async decideApplication(_id: string, s: string) { if (status !== 'pending') return false; status = s; log.push(['decide', s]); return true },
     async settleApplication(_id: string, inv: string | null) { if (!inv) status = 'pending'; log.push(['settle', inv]) },
-    async teamLeader() { return { id: 'nate', full_name: 'Nate Leader' } },
+    async teamLeader() { return { id: 'omar', full_name: 'Omar Leader' } },
     async insertInvite(row: unknown) { log.push(['insert', row]); return 'inv1' },
     async deleteInvite(id: string) { log.push(['delete', id]) },
     fetch: (async () => new Response('{}', { status: opts.sendOk === false ? 500 : 200 })) as typeof fetch,
@@ -260,7 +260,7 @@ test('application: an admin approves → team invite from the Team Leader with n
   const f = appFake({ ...agent, role: 'admin' })
   assert.deepEqual(await handle(f.d, 'jwt', ask(true)), { status: 200, body: { ok: true } })
   const ins = f.log.find(x => (x as unknown[])[0] === 'insert') as [string, Record<string, unknown>]
-  assert.equal(ins[1].created_by, 'nate')
+  assert.equal(ins[1].created_by, 'omar')
   assert.equal(ins[1].team_id, 'si')
   assert.equal(ins[1].invited_email, 'jane@example.com')
   assert.deepEqual(ins[1].prefill, { first: 'Jane', last: 'Doe', phone: '+14695550134' })

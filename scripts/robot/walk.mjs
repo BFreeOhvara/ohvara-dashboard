@@ -454,6 +454,7 @@ async function work(ctx, va) {
 async function desk(ctx, admin) {
   const { db } = ctx, agent = 'c0c0c0c0-0000-4000-8000-000000000011', first = async (table, col) => good(await db.from(table).select('id').eq(col, agent).order('id').limit(1).single(), `one of ${table}`).id, who = await ctx.person('full')
   const bug = good(await db.from('bug_reports').insert({ reporter_id: who.id, description: 'Robot test: the page is blue', page_url: `${HOME}/agent` }).select('id').single(), 'bug report').id
+  good(await db.from('retention_teams').upsert({ team_id: good(await db.rpc('agent_team_ours'), 'our team'), is_on: true }, { onConflict: 'team_id' }), 'Retention, on for our team as it is on live')
   return Object.assign(admin, { agent, va: 'c0c0c0c0-0000-4000-8000-000000000002', lead: await first('leads', 'assigned_rep_id'), client: await first('policies', 'agent_id'), bug })
 }
 
