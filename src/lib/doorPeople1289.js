@@ -11,8 +11,9 @@ export const namesOf = row => [...new Set([row.name, ...(row.also || [])])]
 export const keysOf = row => [...new Set(namesOf(row).map(nameKey).filter(Boolean))]
 // Two license numbers are two people. Only a number Eterna itself has for them is sure: one somebody typed in Ohvara can be wrong, so then it's asked.
 const apart = (p, row) => !!(p.npn && row.npn && p.npn !== row.npn)
-// Somebody a leader took off the team stays off: they only count when it's nobody else.
-const here = l => (l.some(p => p.out !== 'left') ? l.filter(p => p.out !== 'left') : l)
+// Somebody a leader took off the team stays off: they only count when it's nobody else on it. Two license numbers are two people, so then they still can be the one a
+// page means that has the name alone.
+const here = l => l.filter(p => p.out !== 'left' || !l.some(q => q.out !== 'left' && !(p.npn && q.npn && p.npn !== q.npn)))
 const ids = l => l.map(p => p.id), called = p => [p.name, ...(p.aliases || [])]
 // A leader's own email can stand on a recruit's line in Eterna, and a couple can share a phone: with a name that isn't alike it's a question.
 const alike = (p, row) => (p.as || []).some(k => keysOf(row).includes(k)) || called(p).some(n => namesOf(row).some(m => akin(n, m)))
@@ -27,10 +28,14 @@ function proven(row, ctx) {
     const l = row[k] ? here(people.filter(is)) : [], fit = l.filter(p => !apart(p, row) && alike(p, row)); if (!l.length) continue
     return fit.length === 1 ? { id: fit[0].id, by: k } : said || (told ? { [fit.length ? 'no' : 'fresh']: true } : { ask: ids(fit.length ? fit : l) })
   }
-  if (said) return said
   const own = here(people.filter(p => (p.as || []).some(k => keys.includes(k)) && !apart(p, row)))
-  // "Someone else": whoever came in since then is them. "Not sure", where two have that name: they're left out
-  if (told) { const rest = own.filter(p => !(told.not || []).includes(p.id)); return rest.length === 1 ? { id: rest[0].id, by: 'eterna' } : own.length > 1 ? { no: true } : { fresh: true } }
+  if (told) {
+    // An answer is about the people there were. Somebody Eterna has under that very name since then: the name alone is asked once more (again), a license number isn't.
+    const later = own.filter(p => !(told.of || []).includes(p.id) && p.id !== told.person_id)
+    if (told.unsure) return own.length === 1 ? { id: own[0].id, by: 'eterna' } : later.length ? { ask: ids(own), again: true } : { no: true }   // "Not sure" which of two: left out
+    if (said) return row.npn || !later.length ? said : { ask: [said.id, ...ids(later)], again: true }
+    return later.length === 1 ? { id: later[0].id, by: 'eterna' } : later.length ? { ask: ids(later), again: true } : { fresh: true }   // "Someone else": whoever came in since is them
+  }
   return !own.length ? null : own.length === 1 ? { id: own[0].id, by: 'eterna' } : { ask: ids(own) }
 }
 // An account on the team that isn't on the Agents page yet (a leader can be one), and people in Ohvara who could be this one: only a leader knows.

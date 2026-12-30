@@ -16,6 +16,7 @@ alter table public.team_people add column if not exists eterna_seen jsonb not nu
 alter table public.team_people add column if not exists eterna_new timestamptz;                          -- they came in by themselves
 alter table public.team_people add column if not exists eterna_gone date;                                -- Eterna's own lists don't have them any more
 alter table public.team_people add column if not exists followed_at timestamptz;                         -- a leader follows them, or they signed up
+alter table public.door_asks add column if not exists unsure boolean not null default false;             -- the leader said "Not sure" which of two people with that name it is
 alter table public.save_policies add column if not exists product text;                                  -- for that team's leaders, on the person's own page
 alter table public.save_policies drop constraint if exists save_policies_product_check;
 alter table public.save_policies add constraint save_policies_product_check check (char_length(product) <= 160);
@@ -28,6 +29,11 @@ create index if not exists team_people_npn on public.team_people (team_id, npn) 
 create or replace function public.eterna_may_be(p public.team_people, p_email text, p_npn text) returns boolean language sql stable set search_path to 'public' as $$
   select p.out is distinct from 'eterna' or coalesce(case when p.npn is not null and nullif(p_npn, '') is not null then p.npn = p_npn
     else lower(p.email) = lower(p_email) and not exists (select 1 from team_people z where z.team_id = p.team_id and z.id <> p.id and z.out = 'eterna' and lower(z.email) = lower(p_email)) end, false) $$;
+-- "Mike Stone" signs up with the license number of Eterna's "Michael Stone": the number and the last name are enough, or the number and the email. team_people_match wants
+-- first names that begin alike, which is right for a phone two people share, and wrong for a license number.
+create or replace function public.eterna_same(p public.team_people, q public.team_people) returns boolean language sql stable set search_path to 'public' as $$
+  select coalesce(p.out = 'eterna' and p.npn = q.npn and team_people_match(p, q) <> 'no' and (lower(p.email) = lower(q.email)
+    or not team_names_apart(array[p.name], array[q.name]) and team_name_whole(p.name) and team_name_whole(q.name)), false) $$;
 -- The owner is nobody's teammate, also where Pay is off: never somebody who comes in from Eterna.
 create or replace function public.door_owner(p_team uuid) returns jsonb language sql stable security definer set search_path to 'public' as $$
   select jsonb_build_object('id', f.id, 'name', btrim(f.full_name), 'npn', nullif(btrim(f.npn), ''), 'owner', true) from profiles f
@@ -61,8 +67,9 @@ begin
   -- they came in since this run was read: their number, their email, or the name Eterna has for them, when it's one person
   if pid is null and num is not null then select id into pid from team_people where team_id = p_team and npn = num and id <> all (p_not) order by out is distinct from 'left' desc, created_at, id limit 1; end if;
   if pid is null then
-    select (array_agg(id))[1] into pid from (select id, dense_rank() over (order by (out is distinct from 'left') desc) r from team_people
-      where team_id = p_team and id <> all (p_new || p_not) and (npn is null or num is null or npn = num) and (lower(email) = em or eterna_as && keys and (email is null or em is null or lower(email) = em))) x where r = 1 having count(*) = 1;
+    with c as (select id, out, npn from team_people where team_id = p_team and id <> all (p_new || p_not) and (npn is null or num is null or npn = num) and (lower(email) = em or eterna_as && keys and (email is null or em is null or lower(email) = em)))
+    select (array_agg(id))[1] into pid from c x   -- somebody taken off the team only counts when it's nobody else on it; two license numbers are two people
+     where out is distinct from 'left' or not exists (select 1 from c y where y.out is distinct from 'left' and (x.npn is null or y.npn is null or x.npn = y.npn)) having count(*) = 1;
   end if;
   if pid is not null then
     update team_people q set eterna_as = array(select distinct v from unnest(q.eterna_as || keys) v), eterna_seen = q.eterna_seen || case when q.npn is distinct from num and q.npn is not null then seen - 'npn' else seen end, npn = coalesce(q.npn, num), eterna_gone = null where q.id = pid;
@@ -137,14 +144,16 @@ begin
 end $$;
 
 -- 4. What the page shows ------------------------------------------------------------------------------------------------------------------------
--- What each person submitted in Eterna: by the day it was sold there, whatever became of it. A policy Eterna took off its list still counts, unless the same one is there under another number.
+-- A policy Eterna took off its list, and the same one is there under another number: one policy, so it counts and shows once.
+create or replace function public.eterna_twice(s public.save_policies) returns boolean language sql stable set search_path to 'public' as $$
+  select s.gone_on is not null and exists (select 1 from save_policies z where z.person_id = s.person_id and z.id <> s.id and z.gone_on is null and lower(z.carrier) = lower(s.carrier) and lower(coalesce(z.first, '')) = lower(coalesce(s.first, ''))
+                                              and coalesce(z.last1, '') = coalesce(s.last1, '') and abs(coalesce(z.sold_on, s.sold_on) - coalesce(s.sold_on, z.sold_on)) <= 7) $$;
+-- What each person submitted in Eterna: by the day it was sold there, whatever became of it. A policy Eterna took off its list still counts.
 create or replace function public.eterna_subs(p_team uuid) returns table (person uuid, m_n int, m_ap numeric, l_n int, l_ap numeric, a_n int, a_ap numeric, last_on date) language sql stable security definer set search_path to 'public' as $$
   with t as (select date_trunc('month', door_today())::date m)
   select s.person_id, count(*) filter (where s.sold_on >= t.m)::int, coalesce(sum(s.ap) filter (where s.sold_on >= t.m), 0), count(*) filter (where s.sold_on >= (t.m - interval '1 month') and s.sold_on < t.m)::int, coalesce(sum(s.ap) filter (where s.sold_on >= (t.m - interval '1 month') and s.sold_on < t.m), 0),
          count(*)::int, coalesce(sum(s.ap), 0), max(s.sold_on)
-    from save_policies s cross join t where s.team_id = p_team
-     and (s.gone_on is null or not exists (select 1 from save_policies z where z.person_id = s.person_id and z.id <> s.id and z.gone_on is null and lower(z.carrier) = lower(s.carrier) and lower(coalesce(z.first, '')) = lower(coalesce(s.first, ''))
-                                             and coalesce(z.last1, '') = coalesce(s.last1, '') and abs(coalesce(z.sold_on, s.sold_on) - coalesce(s.sold_on, z.sold_on)) <= 7))
+    from save_policies s cross join t where s.team_id = p_team and (s.gone_on is null or not eterna_twice(s))
    group by s.person_id $$;
 create or replace function public.eterna_people_json(p_team uuid) returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare d door_teams; r jsonb; me uuid := auth.uid();
@@ -162,11 +171,13 @@ begin
     'gone', coalesce((select jsonb_object_agg(id, eterna_gone) from team_people where team_id = p_team and out is null and eterna_gone is not null), '{}'::jsonb),
     -- followed since yesterday, and nothing else ties them to the team yet: a leader can still undo it
     'fresh', coalesce((select jsonb_agg(p.id) from team_people p where p.team_id = p_team and p.out is null and p.eterna_new is not null and p.followed_at > now() - interval '1 day' and p.agent_id is null and p.application_id is null and not exists (select 1 from team_path w where w.person_id = p.id)), '[]'::jsonb),
+    -- on the team's list because a leader follows them, and they haven't signed up: when somebody does under a name like theirs, the page asks
+    'known', coalesce((select jsonb_agg(p.id) from team_people p where p.team_id = p_team and p.out is null and p.eterna_new is not null and p.agent_id is null and p.application_id is null), '[]'::jsonb),
     -- how many came in with the first read, once, until each leader closes it
     'came', case when d.came is not null and not coalesce(d.came -> 'seen' ? me::text, false) and (d.came ->> 'at')::timestamptz > now() - interval '30 days' then
         nullif((select count(*) from team_people where team_id = p_team and eterna_new between (d.came ->> 'at')::timestamptz - interval '1 minute' and (d.came ->> 'at')::timestamptz + interval '2 days'), 0) end,
     'people', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', q.id, 'name', q.name, 'npn', q.npn, 'email', q.email, 'step', q.step, 'program', q.program, 'states', cardinality(q.states), 'done', (select count(*) from jsonb_array_elements(q.carriers) c where c ->> 'status' = 'Completed'),
-          'sent', (select count(*) from jsonb_array_elements(q.carriers) c where c ->> 'status' <> 'Completed'), 'status', q.eterna ->> 'status', 'at', q.eterna ->> 'at', 'moved', q.moved_on, 'sold', q.last_on, 'gone', q.eterna_gone, 'only', case when not q.eterna_seen ? 'contracting' and q.last_on is null then true end,
+          'sent', (select count(*) from jsonb_array_elements(q.carriers) c where c ->> 'status' in ('Sent to Producer', 'Sent to Carrier')), 'part', (select jsonb_agg(c ->> 'name') from jsonb_array_elements(q.carriers) c where c ->> 'status' = 'Partial'), 'status', q.eterna ->> 'status', 'at', q.eterna ->> 'at', 'moved', q.moved_on, 'sold', q.last_on, 'gone', q.eterna_gone, 'only', case when not q.eterna_seen ? 'contracting' and q.last_on is null then true end,
           'not_same', case when cardinality(q.not_same) > 0 then to_jsonb(q.not_same) end, 'close', q.stats -> 'close', 'm3', q.stats -> 'm3')) order by q.name, q.id) from q), '[]'::jsonb)) into r;
   return r;
 end $$;
@@ -177,7 +188,7 @@ begin
   select * into p from team_people where id = p_id and team_id = tid;
   if p.id is null then raise exception 'That person is gone' using errcode = 'P0001'; end if;
   return jsonb_build_object('id', p.id, 'quiet', p.out = 'eterna', 'carriers', p.carriers, 'states', to_jsonb(p.states), 'program', p.program, 'stats', p.stats, 'eterna', p.eterna, 'calls', door_calls_json(p.id), 'npn', p.npn, 'email', p.email, 'gone', p.eterna_gone, 'since', p.eterna_new,
-    'policies', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', s.id, 'first', s.first, 'last1', s.last1, 'carrier', s.carrier, 'product', s.product, 'word', s.word, 'cls', s.cls, 'ap', s.ap, 'sold', s.sold_on, 'since', s.cls_on, 'draft', s.draft_on, 'gone', s.gone_on)) order by s.sold_on desc nulls last, s.id) from save_policies s where s.person_id = p.id), '[]'::jsonb),
+    'policies', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', s.id, 'first', s.first, 'last1', s.last1, 'carrier', s.carrier, 'product', s.product, 'word', s.word, 'cls', s.cls, 'ap', s.ap, 'sold', s.sold_on, 'since', s.cls_on, 'draft', s.draft_on, 'gone', s.gone_on)) order by s.sold_on desc nulls last, s.id) from save_policies s where s.person_id = p.id and (s.gone_on is null or not eterna_twice(s))), '[]'::jsonb),
     'log', case when p.out = 'eterna' then coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'by', l.by_name, 'text', l.text) order by l.id desc) from (select * from team_people_log where person_id = p.id order by id desc limit 20) l), '[]'::jsonb) end);
 end $$;
 -- follow: they're on the team's list like everybody else from now on. off: they stay off. quiet: undo of either.
@@ -224,7 +235,7 @@ create or replace function public.door_for(p_team uuid) returns jsonb language s
       'options', jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', o.id, 'name', o.name, 'left', case when o.gone then true end, 'end', right(o.npn, 4))) order by o.gone, o.name, o.npn))) j
       from o group by o.ask, o.nm, o.which, o.pages) z), '[]'::jsonb)) end from door_teams d where d.team_id = p_team $$;
 create or replace function public.door_ask_answer(p_ask uuid, p_person uuid) returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person; ids uuid[];
+declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person; ids uuid[]; two boolean; nobody boolean;
 begin
   perform pg_advisory_xact_lock(hashtext('team_people:' || tid));   -- P1264
   select * into a from door_asks where id = p_ask and team_id = tid for update;
@@ -242,12 +253,15 @@ begin
   select full_name into who from profiles where id = auth.uid();
   if p_person = any (a.who) then perform pay_said(tid, p_person, a.key, a.name, a.npn); end if;   -- P1284: an admin picked the account, so Pay knows it too
   -- P1283: one part of Eterna has the license number, another only the name. The same name is asked once and settled once.
-  ids := array[a.id];
-  for b in select * from door_asks where team_id = tid and key = a.key and status = 'open' and id <> a.id and (npn is null or a.npn is null) for update loop
+  -- P1289: two license numbers under one name are two people. Then the name alone stays a question of its own: which of them.
+  select count(distinct n) > 1 into two from (select npn n from door_asks where team_id = tid and key = a.key union all select npn from team_people where team_id = tid and a.key = any (eterna_as)) x where n is not null;
+  nobody := p_person is null and door_which(a); ids := array[a.id];
+  for b in select * from door_asks where team_id = tid and key = a.key and status = 'open' and id <> a.id and (npn is null or a.npn is null) and not two for update loop
     a.rows := b.rows || a.rows; a.npn := coalesce(a.npn, b.npn); ids := ids || b.id;
   end loop;
   if p_person is null then me := door_someone(a); end if;   -- P1289: nobody who's here, so it's somebody new
-  update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = any (ids);
+  update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}', unsure = nobody where id = any (ids);
+  if two and a.npn is not null and me is not null then update door_asks z set options = array_remove(z.options, me) || me, who = array_remove(z.who, p_person) where z.team_id = tid and z.key = a.key and z.npn is null and z.status = 'open'; end if;
   if me is null then
     insert into door_others (team_id, key, npn, name) select tid, z.key, coalesce(z.npn, ''), z.name from door_asks z where z.id = any (ids) on conflict do nothing;
   else
@@ -271,10 +285,13 @@ begin
   for r in select * from (values
     -- the door: who's here, with the names Eterna has for them, and which accounts have no row yet
     (1, 'public.door_ctx(uuid, text, text)', $a$'eterna', eterna, 'out', out)) from team_people$a$, $b$'eterna', eterna, 'as', to_jsonb(eterna_as), 'seen', eterna_seen, 'out', out)) from team_people$b$, 1),
-    (2, 'public.door_ctx(uuid, text, text)', $a$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id)) from door_asks$a$, $b$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id) || case when person_id is null then jsonb_build_object('not', to_jsonb(options)) else '{}'::jsonb end) from door_asks$b$, 1),
+    (2, 'public.door_ctx(uuid, text, text)', $a$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id)) from door_asks$a$, $b$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id) || jsonb_build_object('of', to_jsonb(options)) || case when unsure then '{"unsure":true}'::jsonb else '{}'::jsonb end) from door_asks$b$, 1),
     (3, 'public.door_ctx(uuid, text, text)', $a$jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name)) from agent_team_members$a$, $b$jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name, 'npn', nullif(btrim(p.npn), ''), 'mail', (select lower(u.email) from auth.users u where u.id = p.id and u.email_confirmed_at is not null))) from agent_team_members$b$, 1),
     (44, 'public.door_ctx(uuid, text, text)', $a$    'leaders', coalesce((select$a$, $b$    'owner', door_owner(p_team),   -- P1289
     'leaders', coalesce((select$b$, 1),
+    -- somebody else has that very name in Eterna since a leader said who it is, so it's asked once more
+    (47, 'public.door_take(uuid, text, text, date, jsonb)', $a$rows = a.rows || excluded.rows, at = now() where a.status = 'open';$a$, $b$rows = case when a.status = 'open' then a.rows else '{}'::jsonb end || excluded.rows, at = now(), status = 'open', person_id = null, by_id = null, answered_at = null, unsure = false
+        where a.status = 'open' or coalesce((x ->> 'again')::boolean, false);$b$, 1),
     (4, 'public.door_take(uuid, text, text, date, jsonb)', $a$    update door_teams set last = last || jsonb_build_object(p_kind, now()), stopped = null$a$, $b$    perform eterna_tags(p_team, p_kind, p);   -- P1289
     update door_teams set last = last || jsonb_build_object(p_kind, now()), stopped = null$b$, 1),
     -- whoever comes in with a run has their row before anything is saved on it
@@ -298,7 +315,11 @@ begin$b$, 1),
     -- undo of a run: whoever came in with it goes too, unless somebody follows them or another page has them as well
     (11, 'public.door_run_undo(uuid)', $a$    if r.kind = 'policies' then kept := kept + save_undo(x, r.id)::int; continue; end if;$a$, $b$    if x ? 'new' then continue; end if;   -- P1289
     if r.kind = 'policies' then kept := kept + save_undo(x, r.id)::int; continue; end if;$b$, 1),
-    (12, 'public.door_run_undo(uuid)', $a$  ik := case r.kind when 'calls'$a$, $b$  delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
+    (12, 'public.door_run_undo(uuid)', $a$  ik := case r.kind when 'calls'$a$, $b$  if r.kind = 'policies' then   -- P1289: they were only selling because of what just went
+    update team_people q set step = 'contracting', step_at = coalesce((q.step_dates ->> 'contracting')::timestamptz, q.eterna_new, q.step_at), step_dates = (q.step_dates - 'selling') || jsonb_build_object('contracting', coalesce(q.step_dates -> 'contracting', to_jsonb(coalesce(q.eterna_new, q.step_at))))
+     where q.team_id = r.team_id and q.out = 'eterna' and q.step = 'selling' and not exists (select 1 from save_policies s where s.person_id = q.id);
+  end if;
+  delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
      and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn'));
   update team_people set eterna_gone = null where team_id = r.team_id and eterna_gone >= r.day; update door_teams set whole = whole - r.kind where team_id = r.team_id;
   ik := case r.kind when 'calls'$b$, 1),
@@ -336,15 +357,18 @@ begin$b$, 1),
       select count(*), min(p.id::text)::uuid into n, pid from team_people p where p.team_id = p_team and p.agent_id is null and team_name_same(p.name, r.nm) and not r.agent_id = any (p.not_same);
       if n <> 1 or not exists (select 1 from team_people p where p.id = pid and team_people_match(p, nu) in ('sure', 'maybe') and licensed_may_join(p, nu)) then pid := null; end if;
     end if;$a$, $b$or exists (select 1 from team_path w where w.person_id = p.id and w.email = lower(r.email)) or p.npn = r.npn)
-       and team_people_match(p, nu) = 'sure' and eterna_may_be(p, r.email, r.npn) order by p.npn = r.npn desc nulls last, lower(p.email) = lower(r.email) desc nulls last, p.out is null desc, p.created_at limit 1;$b$, 1),
-    (28, 'public.team_people_sync(uuid)', $a$  -- c. WhatsApp numbers with a name or a deal$a$, $b$  -- P1289: they were on the team first and typed their license number later, and that number is somebody's who came in from Eterna
-  update team_people p set npn = btrim(f.npn), updated_at = now() from profiles f where p.team_id = p_team and f.id = p.agent_id and p.npn is null and btrim(f.npn) <> '' and exists (select 1 from team_people q where q.team_id = p_team and q.out = 'eterna' and q.npn = btrim(f.npn));
+       and (team_people_match(p, nu) = 'sure' or eterna_same(p, nu)) and eterna_may_be(p, r.email, r.npn) order by p.npn = r.npn desc nulls last, lower(p.email) = lower(r.email) desc nulls last, p.out is null desc, p.created_at limit 1;$b$, 1),
+    (28, 'public.team_people_sync(uuid)', $a$  -- c. WhatsApp numbers with a name or a deal$a$, $b$  -- P1289: they were on the team first and typed their license number later, and that number is on a row nobody signed up for (from Eterna, or added by a leader)
+  update team_people p set npn = btrim(f.npn), updated_at = now() from profiles f where p.team_id = p_team and f.id = p.agent_id and p.npn is null and btrim(f.npn) <> ''
+     and exists (select 1 from team_people q where q.team_id = p_team and q.id <> p.id and q.agent_id is null and q.out is distinct from 'left' and q.npn = btrim(f.npn));
   -- c. WhatsApp numbers with a name or a deal$b$, 1),
     (29, 'public.team_people_sync(uuid)', $a$where p.team_id = p_team and p.agent_id is null and team_name_same(p.name, r.real_name);$a$, $b$where p.team_id = p_team and p.agent_id is null and p.out is distinct from 'eterna' and team_name_same(p.name, r.real_name);$b$, 1),
     (30, 'public.team_people_sync(uuid)', $a$where p.team_id = p_team and p.id <> cur.id and team_name_same(p.name, r.real_name)$a$, $b$where p.team_id = p_team and p.id <> cur.id and p.out is distinct from 'eterna' and team_name_same(p.name, r.real_name)$b$, 1),
     (31, 'public.team_people_sync(uuid)', $a$row_number() over (order by p.agent_id is not null desc, p.application_id is not null desc, p.created_at,$a$, $b$row_number() over (order by p.agent_id is not null desc, p.application_id is not null desc, p.out is null desc, p.created_at,$b$, 1),
     (32, 'public.team_people_sync(uuid)', $a$from team_people p where p.team_id = p_team and p.out is null),$a$, $b$from team_people p where p.team_id = p_team and p.out is distinct from 'left'),$b$, 1),
-    (33, 'public.team_people_sync(uuid)', $a$and team_people_match(cur, oth) = 'sure' then perform team_people_merge$a$, $b$and team_people_match(cur, oth) = 'sure' and eterna_may_be(cur, oth.email, oth.npn) and eterna_may_be(oth, cur.email, cur.npn) then perform team_people_merge$b$, 1),
+    (33, 'public.team_people_sync(uuid)', $a$and team_people_match(cur, oth) = 'sure' then perform team_people_merge$a$, $b$and (team_people_match(cur, oth) = 'sure' or eterna_same(cur, oth) or eterna_same(oth, cur)) and eterna_may_be(cur, oth.email, oth.npn) and eterna_may_be(oth, cur.email, cur.npn) then perform team_people_merge$b$, 1),
+    (46, 'public.team_people_sync(uuid)', $a$or (u <> '' and v <> '' and (starts_with(u, v) or starts_with(v, u)))) order by z.x, z.y loop$a$, $b$or (u <> '' and v <> '' and (starts_with(u, v) or starts_with(v, u))))
+               or exists (select 1 from team_people q join team_people w on w.npn = q.npn where q.id = z.keep and w.id = z.drop_ and 'eterna' in (q.out, w.out)) order by z.x, z.y loop$b$, 1),
     -- two rows that are one: what Eterna has goes along. Followed when either was, and off when either was taken off
     (34, 'public.team_people_merge(uuid, uuid, boolean)', $a$  update save_policies set person_id = k.id where person_id = d.id;$a$, $b$  if k.out = 'eterna' and d.out is null then perform eterna_on(k.id); elsif d.out = 'eterna' and k.out is null then perform eterna_on(d.id); end if;   -- P1289
   update save_policies set person_id = k.id where person_id = d.id;$b$, 1),
@@ -411,7 +435,7 @@ end $do$;
 do $do$
 declare f regprocedure;
 begin
-  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('door_owner', 'eterna_may_be', 'eterna_on', 'eterna_turned', 'eterna_add', 'door_new', 'door_which', 'door_someone', 'eterna_tags', 'eterna_subs', 'eterna_people_json', 'eterna_person', 'eterna_set', 'eterna_line_seen') loop
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('door_owner', 'eterna_may_be', 'eterna_same', 'eterna_on', 'eterna_turned', 'eterna_add', 'door_new', 'door_which', 'door_someone', 'eterna_twice', 'eterna_tags', 'eterna_subs', 'eterna_people_json', 'eterna_person', 'eterna_set', 'eterna_line_seen') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
   grant execute on function public.eterna_person(uuid), public.eterna_set(uuid, text), public.eterna_line_seen() to authenticated;   -- each checks that it's a leader of that team

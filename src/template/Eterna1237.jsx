@@ -109,7 +109,7 @@ export function EternaAsk({ asks, busy, onAnswer }) {
       <p><b>{a.which ? `Two people are called “${a.name}” in Eterna. Which one is it?` : `Eterna has “${a.name}”. Is that one of yours?`}</b>
         <small>{left}{a.which ? `Eterna’s ${a.pages?.length === 1 && a.pages[0] === 'calls' ? 'calls' : 'policies'} only have the name. We’ll remember it, and it counts after Eterna’s next read.` : 'We’ll remember it. If you say yes, their numbers and policies count after Eterna’s next read. If it’s someone else, they get their own row.'}</small></p>
       <div className="e37-acts">{a.options.map(o => <button key={o.id} type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, o)}>{a.which ? o.name : `It’s ${o.name}`}{(a.which || a.options.some(x => x !== o && x.name === o.name)) && o.end ? `, license ending ${o.end}` : ''}{o.left ? ' (left the team)' : ''}</button>)}
-        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, null)} data-eterna-nobody>{a.which ? 'Not sure' : 'Someone else'}</button></div>
+        <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onAnswer(a, null)} data-eterna-nobody>{a.which ? 'Not sure, leave it out' : 'Someone else'}</button></div>
     </div>
   )
 }

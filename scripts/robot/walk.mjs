@@ -35,6 +35,7 @@ const TEAMS = p => [
   [`/agent/team?tab=agents&person=${p.sent}`, 'a person who was sent a portal and has not agreed to share', PANEL], [`/agent/team?tab=agents&person=${p.blank}`, 'a person with nothing filled in', PANEL],
   [`/agent/team?tab=agents&person=${p.far}`, 'a person who is far along', PANEL],
   [`/agent/team?tab=agents&person=${p.early}`, 'a person who ticked chapters before saying the course started', PANEL],
+  [`/agent/team?tab=agents&person=${p.eterna}`, 'somebody who came in from Eterna', '[data-quiet-person] [data-policy]'],
   ...['sent', 'far'].flatMap(k => ['today', 'steps', 'info', 'team'].map(t => [`/recruits/${p[k]}/${t}`, `${k === 'far' ? 'the portal of someone far along' : 'the portal of someone who has not agreed'}, ${t}`, `[data-recruit="${t}"]`])),
 ]
 const RECRUIT = [['/recruit/today', 'Today'], ['/recruit/steps', 'My steps'], ...words('start course test license join train calls', '/recruit/steps/', 'My steps'), ['/recruit/info', 'My info'], ...words('name live reach work share files remind', '/recruit/info/', 'My info'), ['/recruit/team', 'My team']]
@@ -416,7 +417,7 @@ const ago = n => new Date(Date.now() - n * 864e5).toISOString(), day = n => ago(
 // and one who ticked chapters with no course start date.
 export async function people(ctx) {
   const { run, db } = ctx, bare = as => make(run, 'recruit', { as, account: false })
-  const [{ person: sent }, blank, far, early] = await Promise.all([ctx.person('recruit'), bare('blank'), bare('far'), bare('early')])
+  const [{ person: sent }, blank, far, early, eterna] = await Promise.all([ctx.person('recruit'), bare('blank'), bare('far'), bare('early'), bare('eterna')])
   const token = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join(''), chapters = n => Array.from({ length: n }, (_, i) => ({ n: i + 1, end: day(Math.max(0, 4 - Math.floor(i / 3))) }))
   const page = (who, more) => db.from('team_path').insert({ person_id: who.person, team_id: TEAM, email: who.email, token: token(), made_by: TEST_AGENT, reminders: false, hello_at: ago(20), opened_at: ago(1), ...more })
   const done = Object.fromEntries(['course_start', 'exam_booked', 'fingerprints_booked', 'exam_passed', 'license', 'fingerprints_done', 'npn_issued', 'eterna'].map(k => [k, { at: ago(1), by: 'Robot' }]))
@@ -424,7 +425,10 @@ export async function people(ctx) {
   good(await db.from('team_people').update({ done, npn: '20010046', states: ['TX', 'OK'], dates: { course_start: day(4) } }).eq('id', far.person).eq('team_id', TEAM), 'far along')
   good(await page(far, { info: { first: 'Robot', last: 'Far', street: '1 Test St', city: 'Austin', state: 'TX', zip: '78701', npn: '20010046' }, agreed_at: ago(2), agreed_words: 'Robot test', course: { at: ago(3), final: 'passed', list: chapters(12) } }), 'far along page')
   good(await page(early, { course: { at: ago(1), list: chapters(3) } }), 'early page')
-  return { sent, blank: blank.person, far: far.person, early: early.person }
+  // P1289: the way the door adds somebody who's only in Eterna: set aside, with what they sold
+  good(await db.from('team_people').update({ out: 'eterna', eterna_new: ago(1), step: 'selling', program: 'Limitless', states: ['TX'] }).eq('id', eterna.person).eq('team_id', TEAM), 'from Eterna')
+  good(await db.from('save_policies').insert({ team_id: TEAM, person_id: eterna.person, key: `RBW${run.id}`.toUpperCase(), num: `RB-W-${run.id}`, first: 'Robot Uma', last1: 'K', carrier: 'Americo', product: 'Robot Term', st: 'TX', ap: 1440, word: 'Active', cls: 'ok', cls_on: day(3), sold_on: day(9), times: 0, worst: 0 }), 'their policy')
+  return { sent, blank: blank.person, far: far.person, early: early.person, eterna: eterna.person }
 }
 // Policies the full agent must save, so Clients and the leader's Agents page have some.
 async function saving({ db, track }, who) {

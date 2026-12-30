@@ -27,8 +27,11 @@ async function walk(W, theme, shots) {
   await fits('the page'); await shot('page'); await shot('page-full', { fullPage: true })
   // 2. the team's number is the people's number
   for (const [k, label] of [['last', 'Last month'], ['all', 'All time'], ['month', 'This month']]) {
-    await p.locator('.e89-card header').getByRole('radio', { name: label }).click(); await p.waitForSelector(`[data-submitted=${k}]`)
-    const t = await p.evaluate(() => { const x = document.querySelector('[data-submitted]').dataset; return { n: +x.n, ap: +x.ap, text: document.querySelector('.e89-sum').innerText } })
+    // a phone picks the time inside; the closed line then says which
+    if (phone) { await p.locator('[data-submitted-open]').click(); await p.locator('[data-submitted-list]').getByRole('radio', { name: label }).click(); await p.waitForSelector(`[data-submitted=${k}]`); await p.keyboard.press('Escape'); await p.waitForSelector('[data-submitted-list]', { state: 'detached' }) }
+    else { await p.locator('.e89-card header').getByRole('radio', { name: label }).click(); await p.waitForSelector(`[data-submitted=${k}]`) }
+    const t = await p.evaluate(() => { const x = document.querySelector('[data-submitted]').dataset; return { n: +x.n, ap: +x.ap, text: document.querySelector('.e89-sum, .e89-line').innerText, head: document.querySelector('.t30t-r.is-h.has-sub')?.innerText || '', facts: [...document.querySelectorAll('[data-view-list=eterna] .t30t-facts')].map(e => e.innerText) } })
+    ok(`${at} ${k}: the rows say which time their number is from`, phone ? t.text.includes(label) && t.facts.filter(x => x.includes('in Eterna')).every(x => x.includes(`in Eterna ${label.toLowerCase()}`)) : t.head.toLowerCase().includes(`in eterna, ${label.toLowerCase()}`), t)
     await p.locator('[data-submitted-open]').click(); await p.waitForSelector('[data-submitted-list]')
     const l = await p.evaluate(() => [...document.querySelectorAll('[data-by]')].map(e => ({ n: +e.dataset.n, ap: +e.dataset.ap })))
     ok(`${at} ${k}: the people add up to the team`, l.length > 3 && l.reduce((s, x) => s + x.n, 0) === t.n && l.reduce((s, x) => s + x.ap, 0) === t.ap && t.text.includes(t.ap.toLocaleString('en-US')), { t, l: l.length }); ok(`${at} ${k}: most AP first`, l.every((x, i) => !i || x.ap <= l[i - 1].ap))
@@ -36,12 +39,18 @@ async function walk(W, theme, shots) {
     await p.keyboard.press('Escape'); await p.waitForSelector('[data-submitted-list]', { state: 'detached' })
   }
   if (!phone) { const g = await p.evaluate(() => { const cols = r => [...r.children].slice(0, 8).map(e => Math.round(e.getBoundingClientRect().left)); const h = document.querySelector('.t30t-r.is-h.has-sub'), a = document.querySelector('[data-view-list=lic] button.has-sub'), q = document.querySelector('[data-view-list=eterna] button.has-sub'); return { h: cols(h), a: cols(a), q: cols(q) } }); ok(`${at} the columns line up under their heads`, g.h.length === 8 && JSON.stringify(g.h) === JSON.stringify(g.a) && JSON.stringify(g.h) === JSON.stringify(g.q), g) }
+  // a contract that was turned down or never sent isn't waiting; a day in another year says the year; the Eterna column is on the screen
+  const said = await p.evaluate(() => ({ t: [...document.querySelectorAll('[data-quiet]')].map(e => e.innerText).join('\n'), sub: (r => r && { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth })(document.querySelector('[data-view-list=lic] .has-sub:not(.is-h) .e89-cell')?.getBoundingClientRect()) }))
+  ok(`${at} the In Eterna column is on the screen`, phone ? !said.sub : said.sub && said.sub.r <= said.sub.w && said.sub.l > 0, said.sub)
   // 3. Find looks at everybody, a filter at nobody from Eterna
   const find = p.locator('.t30t-find input'); await find.fill('ashby'); await p.waitForFunction(() => document.querySelectorAll('[data-quiet]').length > 0 && !document.querySelector('[data-more]'))
   ok(`${at} Find finds both people called the same`, await p.locator('[data-quiet]').filter({ hasText: 'Abel Ashby' }).count() === 2)
   await find.fill('20091030'); await p.waitForFunction(() => document.querySelectorAll('[data-quiet]').length === 1); ok(`${at} Find by license number`, true)
   await find.fill('zzzz'); await p.waitForSelector('.tp-empty'); await find.fill(''); await p.waitForSelector('[data-more]')
   await p.locator('[data-count=off]').click(); await p.waitForFunction(() => !document.querySelector('[data-more]')); ok(`${at} a filter leaves them out`, await p.locator('[data-quiet]').count() === 0); await p.locator('[data-count=off]').click(); await p.waitForSelector('[data-more]')
+  // "See them" goes there: the list is on the screen and the keyboard is in it
+  await p.evaluate(() => scrollTo(0, 0))
+  if (shots || W === 320) { await p.locator('[data-came-show]').click(); await p.waitForSelector('[data-came]', { state: 'detached' }); await p.waitForFunction(() => { const r = document.querySelector('[data-eterna-lists]').getBoundingClientRect(); return document.activeElement?.matches('[data-eterna-lists]') && r.top < innerHeight * .5 && r.top > -40 }, null, { timeout: 5000 }).then(() => ok(`${at} See them goes to them`, true), async () => ok(`${at} See them goes to them`, false, await p.evaluate(() => ({ top: document.querySelector('[data-eterna-lists]').getBoundingClientRect().top, a: document.activeElement?.className })))); ok(`${at} See them opens everybody`, await p.locator('[data-more]').getAttribute('aria-expanded') === 'true'); await p.waitForTimeout(500); await shot('see-them'); await p.locator('[data-more]').click() }
   // 4. the closed line
   await p.locator('[data-more]').click(); await p.waitForFunction(() => document.querySelectorAll('[data-view-list=more] [data-quiet]').length > 20)
   ok(`${at} open, it has everybody else`, await p.locator('[data-view-list=more] [data-quiet]').count() === Number(o.more)); ok(`${at} who's gone is last, and says so`, (await p.locator('[data-view-list=more] li').last().innerText()).includes('Gone from Eterna')); await p.locator('[data-view-list=more]').scrollIntoViewIfNeeded(); await shot('more')
@@ -61,9 +70,12 @@ async function walk(W, theme, shots) {
   await eli.click(); await p.waitForSelector('[data-same-eterna]'); await p.waitForTimeout(260); await shot('same'); await p.locator('[data-same-yes]').click(); await p.locator('[data-same-join]').click(); await p.waitForSelector('[data-same-eterna]', { state: 'detached' }); ok(`${at} one row now`, await p.locator('[data-who=a5]').count() === 1); await p.keyboard.press('Escape')
   // 8. the questions, and the line that shows once
   await p.waitForSelector('[data-who]', { state: 'detached' }); await p.locator('[data-eterna-ask=da1] [data-eterna-nobody]').click(); await p.waitForSelector('[data-eterna-ask=da2]'); const ask = await p.locator('[data-eterna-ask=da2]').innerText(); ok(`${at} two with one name: which one, by license number`, /Which one is it/.test(ask) && /license ending 1000/.test(ask) && /Not sure/.test(ask), ask); await fits('the question'); await shot('which')
-  await p.locator('[data-came-close]').click(); await p.waitForSelector('[data-came]', { state: 'detached' }); ok(`${at} the line is gone once it's closed`, true)
+  if (await p.locator('[data-came-close]').count()) { await p.locator('[data-came-close]').click(); await p.waitForSelector('[data-came]', { state: 'detached' }) } ok(`${at} the line is gone once it's read`, await p.locator('[data-came]').count() === 0)
   // 9. a link to one of them
   await p.goto(`${base}/template/team?agency=house&tab=agents&eterna=on&person=et30`); await p.waitForSelector('[data-quiet-person=et30]'); ok(`${at} a link opens them`, true)
+  // Mutual of Omaha's Partial is done and Foresters' isn't; Rejected and Not Started are neither
+  const cars = async id => { await p.goto(`${base}/template/team?agency=house&tab=agents&eterna=on&person=${id}`); await p.waitForSelector(`[data-quiet-person=${id}] .t23-cars`); const t = await p.locator(`[data-quiet-person=${id}]`).innerText(); await p.keyboard.press('Escape'); await p.waitForSelector('[data-quiet-person]', { state: 'detached' }); await p.locator('[data-view-tab=lic]').click(); await p.waitForSelector('[data-more]'); if (await p.locator('[data-more]').getAttribute('aria-expanded') === 'false') await p.locator('[data-more]').click(); return { t, row: await p.locator(`[data-quiet][data-person=${id}]`).innerText() } }
+  for (const id of ['et24', 'et25', 'et26']) { const c1 = await cars(id), w = (c1.t.match(/Waiting/g) || []).length, d = (c1.t.match(/\nDone/g) || []).length, m = c1.row.match(/(\d+) of (\d+) contracts? waiting/), dn = c1.row.match(/(\d+) contracts? done/); ok(`${at} ${id}: the row counts what their page shows`, m ? +m[1] === w && +m[2] === w + d : !w && +dn?.[1] === d, { w, d, row: c1.row }) }
   // 10. readable: words against what's behind them
   await p.keyboard.press('Escape'); await p.waitForSelector('[data-quiet-person]', { state: 'detached' })
   ok(`${at} no errors`, !errs.length, errs.slice(0, 3)); await c.close()

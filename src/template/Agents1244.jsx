@@ -11,7 +11,7 @@ import { ap, leaderWord, liveOf } from '../lib/team1120'
 import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } from '../lib/tracker1223.js'
 import { licensingOf, viewOf } from '../lib/team1230'
 import { countPeople, filterPeople, findOne, neediest, splitPeople, viewSteps } from '../lib/team1244.js'
-import { findQuiet, hasSubs, quietLists, quietOne, sameInEterna, subOf, subWord } from '../lib/eterna1289.js'
+import { findQuiet, hasSubs, quietLists, quietOne, readEterna, sameInEterna, subOf, subWord, whenOf } from '../lib/eterna1289.js'
 import { dayOfCourse } from '../lib/path1234.js'
 import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
@@ -72,6 +72,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const [picked, setPicked] = useState(null)
   const [sub, setSub] = useState('month') // P1289: the time "Submitted in Eterna" shows, on the card and on the rows
   const [more, setMore] = useState(false) // "38 more from Eterna"
+  const lists = useRef(null) // where the people from Eterna begin
   const [link, setLink] = useState(asked) // a new link while someone's page is open shows the linked person
   if (link !== asked) { setLink(asked); if (asked) setPicked(null) }
   const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
@@ -88,7 +89,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const openId = picked || asked
   const who = findOne(people, openId)
   // P1289: everybody Eterna has. e.people came in by themselves: they have their own rows below the team's, and count nowhere.
-  const e = steps ? d.eterna || null : null, subs = hasSubs(e), quiet = quietLists(e), them = who ? null : quietOne(e, openId)
+  const e = steps ? readEterna(d.eterna, rules) : null, subs = hasSubs(e), quiet = quietLists(e), them = who ? null : quietOne(e, openId)
   // a link to one person opens on their view, without changing what he picked
   const view = !steps ? 'all' : viewPick || (asked && (who?.view || (them && 'lic'))) || neediest(split)
   const setOpen = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
@@ -137,8 +138,12 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     off: async q => { if (await run(() => tr.api.eterna.set(q.id, 'off'), `${firstOf(q.name)} is off the list`)) setOpen(null) },
     quiet: p => run(() => tr.api.eterna.set(p.row.id, 'quiet'), `${firstOf(p.name)} is back under Eterna`),
   }
-  const shown = who && e && { ...who, same: [...who.same, ...sameInEterna(who, e)].slice(0, 3) }
-  const came = async show => { if (show) { pickView('lic'); setF(NONE); setMore(true) } await run(() => tr.api.eterna.seen()) }
+  const shown = who && e && { ...who, same: [...who.same, ...sameInEterna(who, e, people)].slice(0, 3) }
+  const came = async show => {
+    if (show) { pickView('lic'); setF(NONE); setMore(true) }
+    await run(() => tr.api.eterna.seen())
+    if (show) setTimeout(() => { lists.current?.scrollIntoView({ block: 'start', behavior: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); lists.current?.focus({ preventScroll: true }) }, 60) // the line is gone by now, so the page has moved
+  }
 
   return (
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
@@ -148,7 +153,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
       {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
       {e?.came > 0 && tr.api?.eterna && <CameLine n={e.came} busy={busy} onShow={() => came(true)} onClose={() => came(false)} />}
       {steps && <TeamSaving />}
-      {subs && <SubmittedCard e={e} people={people} left={(d.people || []).filter(p => p.out)} period={sub} onPeriod={setSub} onOpen={setOpen} />}
+      {subs && <SubmittedCard e={e} people={people} left={(d.people || []).filter(p => p.out)} period={sub} onPeriod={setSub} onOpen={setOpen} phone={phone} />}
       <div className="fx-tile t30t-card">
         {steps && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
@@ -188,14 +193,15 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
               return (
                 <div key={k} data-view-list={k}>
                   {finding && steps && <h3 className="t30t-gh">{label}<span className="tm-mono">{all.length}</span></h3>}
-                  {!phone && <div className={`t30t-r is-h is-${k}${subs && k === 'lic' ? ' has-sub' : ''}`} aria-hidden="true"><span>Person</span>{k !== 'all' && <span>Where it stands</span>}{HEADS[k].map(h => <span key={h}>{h}</span>)}{subs && k === 'lic' && <span>In Eterna</span>}<i /></div>}
-                  <ul className="t30-rows t23-list30">{rows.map(p => <Row key={p.id} p={p} view={k} rules={rules} house={house} phone={phone} pw={pw} mark={p.row && !p.leader && marks[p.row.id]} sub={subs && k === 'lic' ? subOf(e, p.row?.id, sub) : null} gone={!!e?.gone?.[p.row?.id]} twin={!!e && !p.same.length && sameInEterna(p, e).length > 0} onOpen={() => setOpen(p.id)} />)}</ul>
+                  {!phone && <div className={`t30t-r is-h is-${k}${subs && k === 'lic' ? ' has-sub' : ''}`} aria-hidden="true"><span>Person</span>{k !== 'all' && <span>Where it stands</span>}{HEADS[k].map(h => <span key={h}>{h}</span>)}{subs && k === 'lic' && <span>In Eterna, {whenOf(sub)}</span>}<i /></div>}
+                  <ul className="t30-rows t23-list30">{rows.map(p => <Row key={p.id} p={p} view={k} rules={rules} house={house} phone={phone} pw={pw} mark={p.row && !p.leader && marks[p.row.id]} sub={subs && k === 'lic' ? { ...subOf(e, p.row?.id, sub), k: sub } : null} gone={!!e?.gone?.[p.row?.id]} twin={!!e && !p.same.length && sameInEterna(p, e, people).length > 0} onOpen={() => setOpen(p.id)} />)}</ul>
                   {rows.length < all.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {all.length} people</button>}
                 </div>
               )
             })}
-        {inEterna.length > 0 && <div data-view-list="eterna"><h3 className="t30t-gh">From Eterna<span className="tm-mono">{inEterna.length}</span></h3><ul className="t30-rows t23-list30">{inEterna.slice(0, FIRST).map(p => <QuietRow key={p.id} p={p} e={e} period={sub} phone={phone} onOpen={() => setOpen(p.id)} />)}</ul></div>}
-        {bare && <QuietLists near={quiet.near} more={quiet.more} open={more} onToggle={() => setMore(o => !o)} e={e} period={sub} phone={phone} onOpen={setOpen} first={FIRST} />}
+        {inEterna.length > 0 && <div data-view-list="eterna"><h3 className="t30t-gh">From Eterna<span className="tm-mono">{inEterna.length}</span></h3><ul className="t30-rows t23-list30">{(full ? inEterna : inEterna.slice(0, FIRST)).map(p => <QuietRow key={p.id} p={p} e={e} period={sub} phone={phone} onOpen={() => setOpen(p.id)} />)}</ul>
+          {!full && inEterna.length > FIRST && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {inEterna.length} people</button>}</div>}
+        {bare && <QuietLists near={quiet.near} more={quiet.more} open={more} onToggle={() => setMore(o => !o)} e={e} period={sub} phone={phone} onOpen={setOpen} first={FIRST} at={lists} />}
         {filtered && found > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => { setF(NONE); setMissing(false) }}>Show everyone</button>}
         {people.length > 0 && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}{subs ? ', from Ohvara and WhatsApp' : ''}.</p>}
         {!isOld && age}
@@ -227,11 +233,11 @@ function Row({ p, view, rules, house, phone, pw, mark, sub = null, gone = false,
   const facts = !phone ? null : view === 'new' ? (x ? [chapter ? dayOfCourse(r, rules) : x.course != null && `Course ${x.course}%`,
     x.exam !== 'Not yet' && !r.reason.startsWith(x.exam) && (/^(Passed|Retake|Not|No)/.test(x.exam) ? x.exam.replace('Not booked', 'Exam not booked').replace('No date', 'No exam date') : `Exam ${x.exam}`),
     !['Done', 'Booked'].includes(x.cutoff) && <b key="c" className={x.over ? 'is-bad' : ''}>{x.cutoff.replace(' over', ' past cutoff').replace(' left', ' to cutoff')}</b>] : [])
-    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`, p.row?.calls?.week?.calls != null && `${plural(p.row.calls.week.calls, 'call')} this week`, subWord(sub)]
+    : [p.agent && <Now key="n" a={p.agent} />, `${plural(p.sales, 'sale')}`, view === 'all' && plural(p.appts || 0, 'appt'), wait > 0 && `${plural(wait, 'carrier')} waiting`, close != null && `closes ${close}%`, p.row?.calls?.week?.calls != null && `${plural(p.row.calls.week.calls, 'call')} this week`, subWord(sub, sub?.k)]
   return (
     <li>
       <button type="button" className={`t30t-r is-${view}${sub ? ' has-sub' : ''}`} onClick={onOpen} data-person={p.id} data-status={p.status} {...(p.agent ? { 'data-agent': p.agent.agent_id } : p.numbers[0] ? { 'data-sender': p.numbers[0].sender_key } : null)}
-        aria-label={`${p.name}${lead ? `, ${lead}` : ''}${step ? `, ${step}` : ''}. ${r ? `${STATUS[p.status].word}: ${reason}` : ''}${tag ? `. ${tag}` : ''}${view === 'new' ? '' : `. ${ap(p.ap)} AP, ${plural(p.sales, 'sale')} ${pw}`}${sub?.n ? `. Submitted ${subWord(sub)}` : ''}`}>
+        aria-label={`${p.name}${lead ? `, ${lead}` : ''}${step ? `, ${step}` : ''}. ${r ? `${STATUS[p.status].word}: ${reason}` : ''}${tag ? `. ${tag}` : ''}${view === 'new' ? '' : `. ${ap(p.ap)} AP, ${plural(p.sales, 'sale')} ${pw}`}${sub?.n ? `. Submitted ${subWord(sub, sub.k)}` : ''}`}>
         <span className="t30-p"><Avatar name={p.name} id={p.agent?.agent_id || p.row?.agent_id || p.id} />
           <span><b>{p.name}</b>{lead && <Chip tone="blue">{lead === 'Owner' ? 'Owner' : 'Leader'}</Chip>}{(small || tag) && <small>{small}{tag && <em className="t23-quiet">{small && ' · '}{tag}</em>}</small>}</span></span>
         {view !== 'all' && (p.leader ? (phone ? null : <span className="t44-none">—</span>)

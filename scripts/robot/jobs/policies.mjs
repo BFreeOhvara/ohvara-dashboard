@@ -1,4 +1,5 @@
 // P1248: policies that need saving, and when an old policy is safe to cancel.
+import { nameFor } from '../lib.mjs'
 import { SHEET, Size, addClient, boss, dayOf, go, gone, inDays, kept, must, phone, pick, read, sheet, sheetNow, shows, step, until, use } from './kit.mjs'
 
 // ── policies that need saving ── they come from Eterna through a door, so the robot writes its own the way the door does.
@@ -176,4 +177,34 @@ const oldpolicyours = { area: 'clients', does: 'the same with Servicing: our tea
   })
 } }
 
-export const jobs = { saving, savingpick, oldpolicy, oldpolicyours }
+// ── somebody who came in from Eterna by themselves (P1289) ── set aside until a leader follows them, so the robot writes the row the way the door does.
+const eternapeople = { area: 'team', does: 'as a leader, finds somebody who came in from Eterna, reads what they sold, follows them, takes that back, and takes them off the list', async run(ctx, wide) {
+  const S = Size(wide).toLowerCase(), lead = await boss(ctx), name = nameFor(ctx.run, `eterna${S}`), on = dayOf(new Date())
+  const who = ctx.track('team_people', (await read(ctx.db.from('team_people').insert({ team_id: ctx.team, name, step: 'selling', out: 'eterna', eterna_new: new Date().toISOString(), program: 'Limitless', states: ['TX'] }).select('id').single(), 'their row')).id)
+  await read(ctx.db.from('save_policies').insert({ team_id: ctx.team, person_id: who, key: `RBE${ctx.run.id}${S}`.toUpperCase(), num: `RB-E-${S}`, first: 'Robot Uma', last1: 'K', carrier: 'Americo', product: 'Robot Term', st: 'TX', ap: 1440, word: 'Active', cls: 'ok', cls_on: on, sold_on: on, times: 0, worst: 0 }).select('id').single(), 'their policy')
+  const row = () => read(ctx.db.from('team_people').select('out').eq('id', who).single(), 'their row'), told = () => read(ctx.db.from('notifications').select('id').ilike('title', `%${name}%`), 'alerts')
+  await use(ctx, 'eternapeople', lead, { wide, allow: [{ rpc: ['eterna_set'] }], path: '/agent/team?tab=agents' }, async page => {
+    const one = page.locator(`[data-quiet-person="${who}"]`)
+    await step(page, 'looked for somebody who came in from Eterna', async () => {
+      await shows(page, '[data-tab="agents"]', 'the Agents tab never showed'); await page.locator('[data-tab="agents"] input[type="search"]').first().fill(name)
+      await shows(page, `[data-person="${who}"][data-quiet]`, 'search doesn\'t find them'); await page.locator(`[data-person="${who}"]`).first().click()
+      await shows(page, `[data-quiet-person="${who}"] [data-policy]`, 'their policy isn\'t on their page')
+      const said = (await one.innerText()).replace(/\s+/g, ' '); must(/\$1,440/.test(said) && /Americo, Robot Term/.test(said), 'their page has no $1,440 and no product')
+    })
+    await step(page, 'followed them', async () => {
+      await one.locator('[data-follow-them]').click(); await kept('that a leader follows them', row, r => r.out === null)
+      await shows(page, '[data-followed]', 'it never said that you follow them now')
+    })
+    await step(page, 'took that back', async () => {
+      await page.locator('[data-follow-undo]').click(); await kept('that nobody follows them', row, r => r.out === 'eterna')
+      await shows(page, `[data-quiet-person="${who}"]`, 'their page didn\'t go back')
+    })
+    await step(page, 'took them off the list', async () => {
+      await one.locator('[data-off-ask]').click(); await one.locator('[data-off-yes]').click(); await kept('that they\'re off the list', row, r => r.out === 'left')
+      await gone(page, `[data-person="${who}"]`, 'they\'re still on the list')
+    })
+    must(!(await told()).length, 'somebody got an alert about them')
+  })
+} }
+
+export const jobs = { saving, savingpick, oldpolicy, oldpolicyours, eternapeople }

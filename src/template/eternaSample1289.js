@@ -21,7 +21,7 @@ function make(count) {
     const status = kind === 'onboards' ? ['Awaiting Appointments', 'DocuSign Sent to Agent', 'Apps Submitted to Carriers', 'Awaiting Carrier Questions'][i - 9] : kind === 'invalid' ? 'Invalid' : kind === 'old' ? 'Pending Agent Action' : null
     const pol = book(id, i + 1, days), at = status ? iso(kind === 'onboards' ? 6 + i : 120) : null
     return { id, name, npn: kind === 'onboards' && i % 2 ? null : `2009${String(1000 + i)}`, email: i % 4 === 1 ? null : `${name.toLowerCase().replace(' ', '.')}${i}@example.com`, step: days.length ? 'selling' : 'contracting', program: 'Spark', at, status,
-      done, sent, sold: pol.length ? pol[0].sold : null, gone: kind === 'gone' ? iso(1) : null, only: kind === 'onboards' || kind === 'invalid' || kind === 'old' || undefined, close: kind === 'sells' ? 9 + (i * 5) % 17 : null, m3: kind === 'sells' ? 70 + (i * 7) % 25 : null, pol,
+      done, sent, part: i === 24 ? ['Mutual of Omaha'] : i === 25 ? ['Foresters'] : undefined, no: kind === 'contracts' && i % 4 === 2 ? 2 : 0, sold: pol.length ? pol[0].sold : null, gone: kind === 'gone' ? iso(1) : null, only: kind === 'onboards' || kind === 'invalid' || kind === 'old' || undefined, close: kind === 'sells' ? 9 + (i * 5) % 17 : null, m3: kind === 'sells' ? 70 + (i * 7) % 25 : null, pol,
       moved: kind === 'invalid' ? null : [pol[0]?.sold, at].filter(Boolean).sort().at(-1) || null, st: kind === 'onboards' ? null : STATES.slice(0, 5 + (i % 10)) }
   })
   const team = { t3: spread(3, 3, 15, 20), t8: spread(1, 6, 1, 9), t15: spread(0, 14, 0, 6), t16: spread(2, 4, 2, 13), a2: spread(1, 7, 0, 10), a3: spread(2, 4, 2, 16), a4: spread(4, 11, 0, 7), w1: spread(3, 3, 0, 12) }
@@ -36,10 +36,10 @@ export function sampleEterna() {
   const s = get(), subs = Object.fromEntries([...s.list.map(p => [p.id, p.pol]), ...Object.entries(s.team)].filter(([, l]) => l.length).map(([id, l]) => [id, sums(l)]))
   const all = Object.values(subs).reduce((t, x) => t.map((v, i) => v + x[i]), [0, 0, 0, 0, 0, 0])
   return { today: iso(0), list: true, read: new Date(Date.now() - 2 * 3600000).toISOString(), sums: { month: all.slice(0, 2), last: all.slice(2, 4), all: all.slice(4) }, off: { month: 0, last: 0, all: 0 }, subs, gone: s.gone, fresh: s.fresh, came: s.came,
-    people: s.list.map(({ st, ...p }) => { delete p.pol; return { ...p, states: st?.length || 0 } }) }
+    people: s.list.map(({ st, no, pol, ...p }) => { const cars = carsOf({ ...p, no }), of = (...w) => cars.filter(c => w.includes(c.status)).length; return { ...p, done: of('Completed'), sent: of('Sent to Producer', 'Sent to Carrier'), states: st?.length || 0, sold: pol[0]?.sold || null } }) }
 }
 const wait = () => new Promise(r => setTimeout(r, 200))
-const carsOf = p => (p ? CARS.slice(0, Math.min(8, p.done + p.sent)).map((name, i) => ({ name, status: i < p.sent ? 'Sent to Carrier' : 'Completed', at: iso(9 + i) })) : []), statsOf = p => (p?.close != null ? { close: p.close, m3: p.m3 } : null)
+const carsOf = p => { if (!p) return []; const l = CARS.filter(n => !p.part?.includes(n)).slice(0, Math.min(8, p.done + p.sent + p.no)); return [...l.map((name, i) => ({ name, status: i < p.sent ? (i % 2 ? 'Sent to Producer' : 'Sent to Carrier') : i < p.sent + p.no ? (i % 2 ? 'Not Started' : 'Rejected') : 'Completed', at: iso(9 + i) })), ...(p.part || []).map(name => ({ name, status: 'Partial', at: iso(12) }))] }, statsOf = p => (p?.close != null ? { close: p.close, m3: p.m3 } : null)
 // changed() draws the page again; join(p) puts somebody on the team's list, out(id) takes them back.
 export const sampleEternaApi = ({ changed, join, out }) => ({
   async person(id) {

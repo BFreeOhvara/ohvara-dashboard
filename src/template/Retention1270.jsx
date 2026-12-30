@@ -50,7 +50,7 @@ export default function Retention({ phone = false }) {
   return (
     <section className={`r70${phone ? ' is-phone' : ''}`} aria-label="Retention" data-tab="retention" data-month={d.month} aria-busy={r.turning}>
       <div className="fx-tile r70-top">
-        <header className="r70-h"><div><h2>Retention</h2><p>Who’s keeping their policies, and who needs help.</p></div>
+        <header className="r70-h"><div><h2>Retention</h2><p>Who’s keeping their policies, and who needs help.{v.rows.some(p => p.quiet) && ' It counts everybody in Eterna, also people you don’t follow yet.'}</p></div>
           <div className="r70-tools">
             {!bare && <div className="r70-month" role="group" aria-label="Month"><button type="button" onClick={() => turn(-1)} disabled={d.month <= d.from || r.turning} aria-label="Month before"><ChevronLeft size={18} aria-hidden="true" /></button><b aria-live="polite">{monthWord(d.month)}</b><button type="button" onClick={() => turn(1)} disabled={now || r.turning} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button></div>}
             <button type="button" className="tp-btn ov-ghost r70-goals" onClick={() => setGoals(true)} data-goals-open><Target size={15} aria-hidden="true" />Goals</button></div></header>

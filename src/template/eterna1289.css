@@ -12,6 +12,10 @@
 .e89-sum { width: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 26px; min-height: 48px; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 13.5px; text-align: left; color: var(--ov-mid); cursor: pointer; }
 .e89-sum:disabled { cursor: default; } .e89-sum:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 2px; border-radius: 10px; }
 .e89-sum b { font-size: 24px; font-weight: 700; color: var(--ov-hi); }
+.fx-tile.e89-card.is-line { padding: 0; }
+.e89-line { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 9px 12px 9px 16px; border: 0; border-radius: inherit; background: none; font: inherit; text-align: left; color: var(--ov-hi); cursor: pointer; }
+.e89-line:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: -2px; } .e89-line small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--ov-mid); } .e89-line > b { font-size: 18px; font-weight: 700; } .e89-line svg { flex: none; color: var(--ov-mute); }
+.e89-at { scroll-margin-top: 84px; outline: none; }
 .e89-go { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; align-self: center; font-size: 13px; font-weight: 600; color: var(--ov-hi); }
 
 .e89-by { list-style: none; margin: 0; padding: 0; }
@@ -25,6 +29,9 @@
 .t44 .t30t-r .e89-cell b { font-size: 14.5px; font-weight: 600; color: var(--ov-hi); } .t30t-r .e89-cell small { white-space: nowrap; }
 .t44 .is-quiet .t30t-why > span { font-weight: 450; color: var(--ov-mid); }
 @media (max-width: 1180px) { .t44:not(.is-phone) .t30t-r.has-sub { min-width: 940px; } }
+/* a tablet: Now and Close rate give way, they're on the person's page too */
+@media (max-width: 1000px) { .t44:not(.is-phone) .t30t-r.is-lic.has-sub { min-width: 0; grid-template-columns: minmax(130px, 1.4fr) minmax(130px, 1.4fr) minmax(66px, .6fr) minmax(40px, .3fr) minmax(74px, .6fr) minmax(88px, .8fr) 18px; }
+  .t44:not(.is-phone) .t30t-r.is-lic.has-sub > :nth-child(3), .t44:not(.is-phone) .t30t-r.is-lic.has-sub > :nth-child(5) { display: none; } }
 
 .e89-gh { flex-wrap: wrap; align-items: baseline; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ov-line); } .e89-gh small { flex: 1 1 100%; font-size: 12.5px; font-weight: 400; color: var(--ov-mute); }
 .e89-more { margin: 6px 6px 0; padding-top: 6px; border-top: 1px solid var(--ov-line); } .e89-more > .t23-fold { min-height: 44px; font-size: 14px; } .e89-more .t30-rows { margin-inline: -6px; }
@@ -34,4 +41,4 @@
 .e89-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
 .e89-in { gap: 6px; } .e89-in .tp-chip, .e89-quiet + p .tp-chip { margin-right: 6px; } .e89-in .t23-src, .e89-fresh { overflow-wrap: anywhere; }
 .e89-fresh { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-@media (max-width: 767.98px) { .e89-card .tp-seg { width: 100%; } .e89-sum { gap: 2px 20px; } .e89-sum b { font-size: 22px; } .fx-tile.e89-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; padding: 12px 8px 12px 16px; } .e89-came .e89-x { grid-area: 1 / 2; align-self: start; margin-top: -6px; } .e89-came .fx-pillbtn { grid-area: 2 / 1; justify-self: start; min-height: 44px; } }
+@media (max-width: 767.98px) { .fx-tile.e89-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; padding: 12px 8px 12px 16px; } .e89-came .e89-x { grid-area: 1 / 2; align-self: start; margin-top: -6px; } .e89-came .fx-pillbtn { grid-area: 2 / 1; justify-self: start; min-height: 44px; } }

@@ -438,7 +438,7 @@ const digits$1 = (v) => String(v ?? "").replace(/\D/g, ""), mail = (v) => String
 const namesOf = (row) => [...new Set([row.name, ...row.also || []])];
 const keysOf = (row) => [...new Set(namesOf(row).map(nameKey).filter(Boolean))];
 const apart = (p, row) => !!(p.npn && row.npn && p.npn !== row.npn);
-const here = (l) => l.some((p) => p.out !== "left") ? l.filter((p) => p.out !== "left") : l;
+const here = (l) => l.filter((p) => p.out !== "left" || !l.some((q) => q.out !== "left" && !(p.npn && q.npn && p.npn !== q.npn)));
 const ids = (l) => l.map((p) => p.id), called = (p) => [p.name, ...p.aliases || []];
 const alike = (p, row) => (p.as || []).some((k) => keysOf(row).includes(k)) || called(p).some((n) => namesOf(row).some((m) => near(n, m)));
 function proven(row, ctx) {
@@ -462,14 +462,27 @@ function proven(row, ctx) {
 			by: k
 		} : said || (told ? { [fit.length ? "no" : "fresh"]: true } : { ask: ids(fit.length ? fit : l) });
 	}
-	if (said) return said;
 	const own = here(people.filter((p) => (p.as || []).some((k) => keys.includes(k)) && !apart(p, row)));
 	if (told) {
-		const rest = own.filter((p) => !(told.not || []).includes(p.id));
-		return rest.length === 1 ? {
-			id: rest[0].id,
+		const later = own.filter((p) => !(told.of || []).includes(p.id) && p.id !== told.person_id);
+		if (told.unsure) return own.length === 1 ? {
+			id: own[0].id,
 			by: "eterna"
-		} : own.length > 1 ? { no: true } : { fresh: true };
+		} : later.length ? {
+			ask: ids(own),
+			again: true
+		} : { no: true };
+		if (said) return row.npn || !later.length ? said : {
+			ask: [said.id, ...ids(later)],
+			again: true
+		};
+		return later.length === 1 ? {
+			id: later[0].id,
+			by: "eterna"
+		} : later.length ? {
+			ask: ids(later),
+			again: true
+		} : { fresh: true };
 	}
 	return !own.length ? null : own.length === 1 ? {
 		id: own[0].id,
@@ -818,7 +831,8 @@ function planPolicies(drop, ctx) {
 				...k0,
 				options: m.ask,
 				who: m.who || [],
-				row: null
+				row: null,
+				...m.again ? { again: true } : {}
 			} : {
 				...k0,
 				status: null
@@ -1830,7 +1844,8 @@ function planDrop(drop, ctx) {
 				...k,
 				options: m.ask,
 				who: m.who || [],
-				row: keep
+				row: keep,
+				...m.again ? { again: true } : {}
 			});
 			return;
 		}

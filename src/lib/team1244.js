@@ -14,6 +14,8 @@ const phonesOf = p => [p.row?.phone, ...p.numbers.map(w => w.sender_key)]
 const words = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 const num = v => Number(v) || 0
 const ORDER = { off: 0, watch: 1, none: 2, on: 3, lead: 4 }
+// P1289: nothing from them in Ohvara or WhatsApp yet, so the last sale is Eterna's. It says so, next to $0 in Ohvara.
+const saidOf = row => (row?.sales?.from === 'eterna' ? row.reason?.replace(/^Last deal/, 'Last sold in Eterna') : row?.reason)
 
 // agents = team_page agents (with live status); roster = team_wa_roster rows or null; rows = the Tracker's rows (nobody
 // who left); leaders = [{ id }]. → people, sorted: who needs a look first, Team Leaders last. Nobody who deleted their account (P1260).
@@ -50,7 +52,7 @@ export function teamPeople({ agents = [], roster = null, rows = [], leaders = []
     return {
       id: row?.id || agent?.agent_id || `wa:${w.sender_key}`, name: agent?.name || row?.name || w.name, row, agent, numbers, leader, needsName, step,
       view: leader ? 'lic' : row ? viewOf(row) : sold ? 'lic' : 'new',
-      status: leader ? 'lead' : row?.status || 'none', reason: leader ? '' : row?.reason || (needsName ? 'Add a name to track them' : 'Nothing known yet'), weight: row?.weight || 0,
+      status: leader ? 'lead' : row?.status || 'none', reason: leader ? '' : saidOf(row) || (needsName ? 'Add a name to track them' : 'Nothing known yet'), weight: row?.weight || 0,
       guess: !leader && !!(row ? row.guess : !sold), // a starting step nobody has confirmed
       ap: num(agent?.[period]?.ap) + sum('ap') + num(kept?.ap), sales, appts: agent ? num(agent[period]?.appointments) : null,
       call: agent?.status === 'call',

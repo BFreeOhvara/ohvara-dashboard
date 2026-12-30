@@ -117,7 +117,7 @@ export function planPolicies(drop, ctx) {
     if (isBoss(r)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
     const i = agentOf(r), m = whos[i], acct = accountOn(row, ctx), k0 = { key: nameKey(r.agent), name: r.agent, npn: r.npn }
     if (acct && !acct.person && !m.id) { alone(acct, r); continue }
-    if (m.ask || m.no) { if (m.ask) strangers++; else unsure++; const l = m.ask ? asks : others; if (!l.some(a => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? { ...k0, options: m.ask, who: m.who || [], row: null } : { ...k0, status: null }); continue }
+    if (m.ask || m.no) { if (m.ask) strangers++; else unsure++; const l = m.ask ? asks : others; if (!l.some(a => a.key === k0.key && a.npn === r.npn)) l.push(m.ask ? { ...k0, options: m.ask, who: m.who || [], row: null, ...(m.again ? { again: true } : {}) } : { ...k0, status: null }); continue }
     if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc))
     const pid = m.id || fresh.get(i).id
     found.push(pid); tags[pid] = tagOf(agents[i], people.find(p => p.id === pid))

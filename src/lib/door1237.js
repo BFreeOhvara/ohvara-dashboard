@@ -235,7 +235,7 @@ export function planDrop(drop, ctx) {
   const items = [], asks = [], others = [], found = [], tags = {}; let same = 0, moved = 0, seen = 0, fresh = 0
   rows.forEach((row, i) => {
     const m = who[i], keep = keepOf(row), k = { key: nameKey(row.name), name: row.name, npn: row.npn }
-    if (m.ask) { asks.push({ ...k, options: m.ask, who: m.who || [], row: keep }); return }
+    if (m.ask) { asks.push({ ...k, options: m.ask, who: m.who || [], row: keep, ...(m.again ? { again: true } : {}) }); return }
     // P1289: everybody on Contracting comes in, and everybody Eterna is onboarding. Never an Invalid one, and never from the calls alone.
     if (!m.id && (m.no || !(type === 'contracting' || (type === 'onboarding' && row.onb?.status !== 'Invalid')))) { others.push({ ...k, status: row.onb?.status || null }); return }
     if (!m.id) {

@@ -66,6 +66,15 @@ select is((select j #> '{eterna,sums,month}' ->> 0 from page), '1', 'c4 this mon
 select is(jsonb_array_length(public.eterna_person((pg_temp.row_of('Quinn Quiet')).id) -> 'policies'), 3, 'c5 one person’s policies');
 select is(public.eterna_person((pg_temp.row_of('Quinn Quiet')).id) #>> '{policies,0,product}', 'Eagle Premier', 'c6 with the product');
 select is(pg_temp.opens(), 0, 'c7 none of it needs saving, for anybody');
+-- the numbers mean what they say: only a contract that's out counts as waiting, and a policy Eterna gave another number is one policy
+select pg_temp.as_owner(); savepoint nums;
+update public.team_people set carriers = '[{"name":"Americo","status":"Completed"},{"name":"Foresters","status":"Sent to Producer"},{"name":"Aetna","status":"Sent to Carrier"},{"name":"Ethos","status":"Rejected"},{"name":"Corebridge","status":"Not Started"},{"name":"TransAmerica","status":"Discarded"},{"name":"North American","status":"N/A"},{"name":"Mutual of Omaha","status":"Partial"}]' where id = (pg_temp.row_of('Quinn Quiet')).id;
+insert into public.save_policies (team_id, key, person_id, first, last1, carrier, product, word, cls, cls_on, sold_on, ap, open_on, gone_on) select team_id, 'P1289-old', person_id, first, last1, carrier, product, word, cls, cls_on, sold_on, ap, open_on, public.door_today() from public.save_policies where key = 'P1289-1';
+select pg_temp.as_user('0a'); create temp table page2 as select x from jsonb_array_elements(public.team_tracker() #> '{eterna,people}') x where x ->> 'id' = (pg_temp.row_of('Quinn Quiet')).id::text;
+select is((select x ->> 'done' from page2), '1', 'c7b done is Completed'); select is((select x ->> 'sent' from page2), '2', 'c7c waiting is only what was sent: never Rejected, Not Started, Discarded or N/A'); select is((select x -> 'part' from page2), '["Mutual of Omaha"]'::jsonb, 'c7d Partial is told apart, the team’s own rule says what it counts as');
+select is(public.team_tracker() #> '{eterna,sums,all}', '[3, 3000]'::jsonb, 'c7e a policy with a new number still counts once'); select is(jsonb_array_length(public.eterna_person((pg_temp.row_of('Quinn Quiet')).id) -> 'policies'), 3, 'c7f and shows once');
+select pg_temp.as_owner(); update public.save_policies set first = 'Other' where key = 'P1289-old'; select pg_temp.as_user('0a'); select is(public.team_tracker() #> '{eterna,sums,all}', '[4, 4000]'::jsonb, 'c7g another client’s policy that’s gone still counts: they submitted it');
+select pg_temp.as_owner(); rollback to nums;
 select pg_temp.as_user('0b'); create temp table q as select (pg_temp.row_of('Quinn Quiet')).id;
 select throws_ok('select public.team_tracker()', null, null, 'c8 a member can’t open the list'); select throws_ok('select public.eterna_person((select id from q))', null, null, 'c9 nor one of them'); select throws_ok('select public.eterna_set((select id from q), ''follow'')', null, null, 'c10 nor follow them');
 select pg_temp.as_user('0e'); select throws_ok('select public.eterna_person((select id from q))', null, null, 'c11 another team’s owner can’t'); select throws_ok('select public.eterna_set((select id from q), ''off'')', null, null, 'c12 nor take them off'); select throws_ok('select public.eterna_line_seen()', null, null, 'c13 nor close the line');
@@ -106,5 +115,15 @@ update public.door_teams set came = jsonb_build_object('at', now(), 'seen', '[]'
 select pg_temp.as_user('0c'); select ok((public.team_tracker() #>> '{eterna,came}')::int >= 5, 'g5 the other leader still has it'); select pg_temp.as_owner();
 update public.save_policies set moved_at = now() - interval '9 days', told_at = null where team_id = 'b1289000-0000-4000-8000-000000000001'; update public.team_people set out = 'eterna' where id = (select id from q); select public.save_daily();
 select is((select count(*)::int from public.notifications where concat(title, ' ', detail, ' ', message) ~ 'Quinn|Quiet|Kim Couple'), 0, 'g6 the morning run tells nobody about somebody quiet');
+
+-- h. two people with one name, and what says only the name: a question of its own, never settled along with somebody's number
+create temp table max1 as select pg_temp.came('{"name":"Max Twin","npn":"20019101","as":["max twin"]}') id;
+insert into public.door_asks (id, team_id, key, npn, name, options, rows) values ('e1289000-0000-4000-8000-000000000001', 'b1289000-0000-4000-8000-000000000001', 'max twin', '20019102', 'Max Twin', array[(select id from max1)], '{"contracting":{"day":"2026-12-29","row":{"name":"Max Twin"}}}'),
+  ('e1289000-0000-4000-8000-000000000002', 'b1289000-0000-4000-8000-000000000001', 'max twin', null, 'Max Twin', array[(select id from max1)], '{"policies":{"day":"2026-12-29","row":{}}}');
+select pg_temp.as_user('0a'); select is(public.door_ask_answer('e1289000-0000-4000-8000-000000000001', null) ->> 'new', 'true', 'h1 the other number is somebody new'); select pg_temp.as_owner();
+select is((select count(*)::int from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = 'Max Twin'), 2, 'h2 two people, one name');
+select is((select status from public.door_asks where id = 'e1289000-0000-4000-8000-000000000002'), 'open', 'h3 the name alone is still open'); select is((select cardinality(options) from public.door_asks where id = 'e1289000-0000-4000-8000-000000000002'), 2, 'h4 and both of them are answers to it');
+select pg_temp.as_user('0a'); select is(public.team_tracker() #>> '{door,asks,0,which}', 'true', 'h5 the page asks which one'); select is(public.door_ask_answer('e1289000-0000-4000-8000-000000000002', null) ->> 'new', 'false', 'h6 not sure: nobody new'); select pg_temp.as_owner();
+select is((select unsure from public.door_asks where id = 'e1289000-0000-4000-8000-000000000002'), true, 'h7 kept as not sure, so somebody else with that name brings it back'); select is((select unsure from public.door_asks where id = 'e1289000-0000-4000-8000-000000000001'), false, 'h8 the other one was a real answer');
 select * from finish();
 rollback;
