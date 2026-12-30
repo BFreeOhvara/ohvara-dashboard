@@ -62,8 +62,11 @@ test('closing it is remembered by its newest row, and opening it forgets that', 
 })
 test('a row opens under /template and keeps the way back; only an admin address is a way back', () => {
   assert.equal(readLook(), null)
-  assert.equal(startLook('/admin/agents?tab=ours', WHATS_NEW[0]), `/template${WHATS_NEW[0].to}`)
-  assert.deepEqual(readLook(), { back: '/admin/agents?tab=ours', name: WHATS_NEW[0].name, see: WHATS_NEW[0].see })
+  // one that's further down its page, and one that isn't
+  for (const r of [WHATS_NEW.find(x => x.see), WHATS_NEW.find(x => !x.see)]) {
+    assert.equal(startLook('/admin/agents?tab=ours', r), `/template${r.to}`)
+    const { see, ...rest } = readLook(); assert.deepEqual(rest, { back: '/admin/agents?tab=ours', name: r.name }); assert.equal(see || '', r.see || '')
+  }
   endLook(); assert.equal(readLook(), null)
   for (const back of ['https://example.com/admin', '//example.com/admin', '/administrator', '/agent/team', 'javascript:alert(1)', '']) { sessionStorage.setItem('ohvara-look', JSON.stringify({ back, name: 'x' })); assert.equal(readLook(), null, back) }
   for (const back of ['/admin', '/admin/agents', '/preview/admin/agents?tab=ours']) { sessionStorage.setItem('ohvara-look', JSON.stringify({ back, name: 'x' })); assert.equal(readLook()?.back, back) }
