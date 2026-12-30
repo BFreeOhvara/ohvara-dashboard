@@ -44,8 +44,8 @@ const VA_DESK = v => [...VA(v), [`/fulfillment/calendar/${v.client}`, 'a booked 
 const VA_PHONE = v => [...VA(v), ['/fulfillment/more', 'Me'], ...words('notif search settings profile pay training help clients', '/fulfillment/more?s=', 'Me'), [`/fulfillment/more?s=client&c=${v.client}`, 'a client', 'text=Robot Kit'],
   ...named('/fulfillment/more?s=settings&t=', TITLE, { account: 'Account', alerts: 'Notifications', shifts: 'Shifts', pay: 'Pay details', privacy: 'Privacy and security', zone: 'Time zone' })]
 // The admin sees everyone on the copy, so the pages of one person, lead and client are those of the copy's own made-up people.
-const BOSS = a => [['/admin', 'Overview'], ['/admin?alone=1', 'Clients who need an agent'], ['/admin/agents', 'Agents'], [`/admin/agents/${a.agent}`, 'an agent', 'text=Felix'], ['/admin/fulfillment', 'Fulfillment'], [`/admin/fulfillment/${a.va}`, 'a VA', 'text=Val'], ['/admin/inbounds', 'Leads'], [`/admin/inbounds/${a.lead}`, 'a lead'],
-  ['/admin/pipeline', 'Clients'], [`/admin/pipeline/${a.client}`, 'a client'], ['/admin/setup', 'Setup'], ['/admin/billing', 'Revenue'], ['/admin/messages', 'Messages'], ['/admin/settings', 'Settings'], ['/admin/bugs', 'Bug reports'], ['/admin/compliance', 'Compliance'], ['/admin/activity', 'Activity'], ['/admin/tests', 'Tests that need you', 'text=Tests that need you']]
+const BOSS = a => [['/admin', 'Overview'], ['/admin?alone=1', 'Clients who need an agent'], ['/admin/agents', 'Agents'], ['/admin/fulfillment', 'Fulfillment'], [`/admin/fulfillment/${a.va}`, 'a VA', 'text=Val'], ['/admin/inbounds', 'Leads'], [`/admin/inbounds/${a.lead}`, 'a lead'],
+  ['/admin/pipeline', 'Clients'], [`/admin/pipeline/${a.client}`, 'a client'], ['/admin/setup', 'Setup'], ['/admin/billing', 'Revenue'], ['/admin/messages', 'Messages'], ['/admin/settings', 'Settings'], ['/admin/bugs', 'Bug reports'], ['/admin/compliance', 'Compliance'], ['/admin/activity', 'Activity'], ['/admin/tests', 'Tests that need you', 'text=Tap I’m ready. Ohvara does the rest']]
 // P1285: Our team on Agents is the Team Leaders' own page, so its tabs are looked at here too, and one person's page with what only the admin has on it.
 const OURS = a => [...[['board', 'Leaderboard'], ['retention', 'Retention'], ['recruit', 'Recruiting']].map(([k, name]) => [`/admin/agents?tab=${k}`, `Agents, Our team, ${name}`, `[data-tab="${k}"]`]),
   [`/admin/agents?person=${a.agent}`, 'someone on Our team', ['text=Felix', '[role="dialog"] h3:text-is("Ohvara account")']], ...words('agencies solo', '/admin/agents?tab=', 'Agents')]
@@ -450,7 +450,8 @@ async function work(ctx, va) {
   ]).then(all => all.forEach((r, i) => good(r, `VA work ${i + 1}`)))
   return Object.assign(va, { client: kit })
 }
-// What the admin opens: Felix and Val, the copy's own made-up people, one lead and one client of Felix's, and a bug report a robot sent.
+// What the admin opens: Felix and Val, the copy's own made-up people, one lead and one client of Felix's, and a bug report a robot sent. P1285: everybody the
+// admin can see on the copy is on our team, and opens inside Our team (OURS), so nobody is opened on a page of their own.
 async function desk(ctx, admin) {
   const { db } = ctx, agent = 'c0c0c0c0-0000-4000-8000-000000000011', first = async (table, col) => good(await db.from(table).select('id').eq(col, agent).order('id').limit(1).single(), `one of ${table}`).id, who = await ctx.person('full')
   const bug = good(await db.from('bug_reports').insert({ reporter_id: who.id, description: 'Robot test: the page is blue', page_url: `${HOME}/agent` }).select('id').single(), 'bug report').id
