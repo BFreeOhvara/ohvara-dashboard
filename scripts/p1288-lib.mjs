@@ -30,10 +30,10 @@ export function serve(DIST, PORT) {
   const s = createServer((q, r) => { let f = join(DIST, new URL(q.url, WEB).pathname); if (!extname(f) || !existsSync(f)) f = join(DIST, 'index.html'); r.writeHead(200, { 'Content-Type': TYPE[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)) }).listen(PORT)
   return { WEB, stop: () => s.close() }
 }
-export async function open(b, WEB, w, W, theme, path) {
+export async function open(b, WEB, w, W, theme, path, before) {
   const phone = W < 768, c = await b.newContext({ viewport: { width: W, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, colorScheme: theme, timezoneId: 'America/Chicago', permissions: ['clipboard-read', 'clipboard-write'] })
   await c.addInitScript(([a, v, t]) => { if (top === window && !localStorage.getItem(a)) { localStorage.setItem('ohvara-keep-signed-in', '1'); localStorage.setItem(a, v) } localStorage.setItem('theme', t); localStorage.setItem('ohvara-theme', t) }, [`sb-${new URL(k.url).hostname.split('.')[0]}-auth-token`, JSON.stringify(S[w]), theme])
-  const p = await c.newPage(); p.setDefaultTimeout(30000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.asked = []
+  await before?.(c); const p = await c.newPage(); p.setDefaultTimeout(30000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.asked = []
   const ours = r => /\/(rest|functions)\/v1\//.test(r.url()) && !/presence_ping|agents_live|team_live|client_error_log/.test(r.url()); p.open_ = 0; p.on('request', r => { if (ours(r)) p.open_++ }); for (const e of ['requestfinished', 'requestfailed']) p.on(e, r => { if (ours(r)) p.open_-- })
   p.on('response', async r => { const u = r.url(); if (!/\/(rest|functions|storage|auth)\/v1\//.test(u) || r.request().method() === 'OPTIONS') return; const x = { m: r.request().method(), u: u.split('/v1/')[1].split('?')[0], s: r.status() }; if (x.s >= 400) x.t = (await r.text().catch(() => '')).slice(0, 220); p.asked.push(x) })
   await p.goto(WEB + path); return p
