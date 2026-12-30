@@ -96,6 +96,12 @@ async function open(who, W, theme, path, look) {
 const still = async p => { for (let was = '', same = 0, i = 0; same < 3 && i < 60; i++) { await p.waitForTimeout(400); const now = await p.evaluate(() => document.body.innerText); same = now === was ? same + 1 : 0; was = now } }
 // the tab is there and nothing in it is still on its way
 const there = async (p, tab) => { await p.waitForFunction(t => { const e = document.querySelector(`[data-tab="${t}"]`); return e && !/(^|\n)Loading($|\n)/.test(e.innerText) && !e.querySelector('[data-logo-wait], .lw, .fx-soft') && e.innerText.length > 20 }, tab, { timeout: 40000 }); await still(p) }
+// a tab of the page: the one that's on can't be tapped, and on the phone the ones that don't fit are behind More
+const tapTab = async (p, name) => {
+  const it = p.locator('[role=tab]:not([data-ft-more])').filter({ hasText: new RegExp(`^${name}`) }).last(); if (await it.count()) { if (await it.getAttribute('aria-selected') !== 'true') await it.click(); return }
+  const more = p.locator('[data-ft-more]').last(); if ((await more.innerText()).startsWith(name)) return
+  await more.click(); await p.locator('.ft-sheet li button').filter({ hasText: new RegExp(`^${name}`) }).click(); await p.locator('.ft-sheet').waitFor({ state: 'detached' })
+}
 const sideways = p => p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.right <= innerWidth + 1.5 || getComputedStyle(e).position === 'fixed') return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true }).slice(0, 4).map(e => `${e.tagName}.${String(e.className).slice(0, 50)}`))
 const lines = t => t.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
 const apart = (a, c) => { const left = lines(a), only = []; for (const x of lines(c)) { const i = left.indexOf(x); if (i < 0) only.push(x); else left.splice(i, 1) } return { leader: left, admin: only } }
@@ -117,7 +123,7 @@ const PARTS = {
       const got = { leader: {}, admin: {} }
       for (const [who, path] of [['leader', '/agent/team'], ['admin', '/admin/agents?tab=agents']]) await open(who, W, W === 390 ? 'dark' : 'light', path, async (p, shot) => {
         for (const [tab, name] of TABS) {
-          await p.waitForSelector('[data-tab]'); const it = p.locator('[role=tab]').filter({ hasText: new RegExp(`^${name}`) }).last(); if (await it.getAttribute('aria-selected') !== 'true') await it.click()   // the one that's on can't be tapped
+          await p.waitForSelector('[data-tab]'); await tapTab(p, name)
           await there(p, tab); got[who][tab] = { tab: await p.locator(`[data-tab="${tab}"]`).first().innerText(), top: await p.locator('[data-team-stats]').first().innerText().catch(() => 'none'), over: await sideways(p) }; await shot(`tab-${tab}`, { fullPage: true })
         }
       })
