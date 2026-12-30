@@ -11,8 +11,6 @@ begin
   end loop;
 end $do$;
 alter table public.handbook_sections alter column checked set default door_today();
-update handbook_sections set checked = door_today() where checked > door_today();
-update handbook_docs set read_on = door_today() where read_on > door_today();
 
 -- The page somebody means: the same name, or a page at the same address whose name is in there. The longest name wins. Nothing sure: null.
 create or replace function public.handbook_page(p_door uuid, p_page text, p_link text) returns text
@@ -34,6 +32,3 @@ begin
 end; $$;
 revoke all on function public.handbook_page(uuid, text, text), public.handbook_todo_one(uuid, uuid, text, text, text) from public, anon, authenticated;
 grant execute on function public.handbook_page(uuid, text, text), public.handbook_todo_one(uuid, uuid, text, text, text) to service_role;
--- The notes from the first answers get the name on the list too. A name that's on it already stays.
-update handbook_sections s set source = z.name from (select id, handbook_page(handbook_door(team_id), source, link) name from handbook_sections where source is not null) z
- where z.id = s.id and z.name is not null and z.name <> s.source and not exists (select 1 from handbook_docs d where d.team_id = handbook_door(s.team_id) and lower(d.title) = lower(s.source));

@@ -1,4 +1,4 @@
--- Undo for 411 (P1229, second part). Run whole, after the eterna-door function is put back. The notes keep the names of their pages.
+-- Undo for 411 (P1229, second part). Run whole, after the eterna-door function is put back.
 begin;
 do $do$
 declare f record;
