@@ -1,5 +1,5 @@
 -- P1284. Pay fills itself from what Eterna already has: the whole comp grid, each agent's comp level, the product on a policy, and what Eterna paid.
--- Add-only. Undo: supabase/undo/412_undo.sql
+-- Add-only. Undo: supabase/undo/413_undo.sql
 --
 -- What stays true: only pay_* functions name a pay table, nobody has rights on one, and nothing here is ever on the Agents page, in Retention, in
 -- Discord, in an alert, in a log or in door_runs. The door hands levels and products over next to its rows; they wait in pay_held, never in the run.

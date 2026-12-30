@@ -1,5 +1,5 @@
 // P1243 — the Pay page's words and calendar, pure (node --test reads it). The numbers come from my_pay (394_p1243_pay.sql,
-// 412_p1284_pay_from_eterna.sql), which works out every estimate; nothing here does pay math, it only adds up what a day already has.
+// 413_p1284_pay_from_eterna.sql), which works out every estimate; nothing here does pay math, it only adds up what a day already has.
 // `d` is my_pay's answer for one month.
 export const VIEWS = [{ key: 'sold', label: 'Submitted' }, { key: 'draft', label: 'Drafts' }, { key: 'pay', label: 'Estimated pay', short: 'Estimated' }, { key: 'paid', label: 'Paid' }]
 export const LEVELS = Array.from({ length: 20 }, (_, i) => 50 + i * 5)

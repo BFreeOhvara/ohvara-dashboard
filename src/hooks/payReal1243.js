@@ -1,4 +1,4 @@
-// P1243, P1284 — the Pay page on the real database (394_p1243_pay.sql, 412_p1284_pay_from_eterna.sql). Every call answers for the person signed in, never for somebody else;
+// P1243, P1284 — the Pay page on the real database (394_p1243_pay.sql, 413_p1284_pay_from_eterna.sql). Every call answers for the person signed in, never for somebody else;
 // an admin's look goes through pay_look, which writes it down first.
 import { supabase } from '../lib/supabase'
 

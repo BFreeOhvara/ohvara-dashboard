@@ -1,5 +1,5 @@
 // P1243 — the Pay page end to end on a throwaway Ohvara in memory: the real migrations, made-up people, a made-up grid. Nothing touches
-// live. Ends by undoing 412 (P1284) and 394 and checking nothing is left.   node scripts/p1243-pay.mjs
+// live. Ends by undoing 413 (P1284) and 394 and checking nothing is left.   node scripts/p1243-pay.mjs
 import { readFileSync } from 'node:fs'
 import { EXTENSIONS, PGlite, SUPABASE_STANDIN, replay } from './run-sql-tests.mjs'
 
@@ -242,7 +242,7 @@ ok('j2 exactly these can be called', open.map(x => `${x.rolname}:${x.proname}`).
 ok('j3 everybody else’s functions keep their rights', (await sql(`select has_function_privilege('authenticated', 'my_payment_intake_address()', 'execute') y`))[0].y)
 
 // ── undo ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-await db.exec(readFileSync('supabase/undo/412_undo.sql', 'utf8')); await db.exec(readFileSync('supabase/undo/394_undo.sql', 'utf8')); const later = `'my_pay_grid', 'pay_grid_answer', 'pay_grid_undo', 'pay_grid_take', 'pay_grid_apply', 'pay_grid_ask', 'pay_grid_drops'`   // P1229 made these, so its own undo takes them
+await db.exec(readFileSync('supabase/undo/413_undo.sql', 'utf8')); await db.exec(readFileSync('supabase/undo/394_undo.sql', 'utf8')); const later = `'my_pay_grid', 'pay_grid_answer', 'pay_grid_undo', 'pay_grid_take', 'pay_grid_apply', 'pay_grid_ask', 'pay_grid_drops'`   // P1229 made these, so its own undo takes them
 const left = await sql(`select relname x from pg_class where relname ~ '^pay_' and relname !~ '^pay_grid_' and relkind = 'r' and relnamespace = 'public'::regnamespace union all select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(pay_|my_pay$|my_pay_)' and proname not in (${later})`); ok('u1 undo: no table, function or trigger left', left.length === 0, left)
 const after = (await sql(`select p.oid::regprocedure::text f from pg_proc p where p.pronamespace = 'public'::regnamespace`)).map(x => x.f); ok('u2 and nothing else went', fnsBefore.every(f => after.includes(f)) && after.length === fnsBefore.length, fnsBefore.filter(f => !after.includes(f)))
 console.log(`${n - bad}/${n}`); process.exit(bad ? 1 : 0)
