@@ -1,6 +1,6 @@
 // P1248: asking Athena something and giving her an idea. Until the copy has an AI key, only the AI's own words pretend (standin.mjs): what she
 // would say is written here in each job's "brain". The page, the sign-in, her code, the cards, the taps and the database are the real ones.
-import { Size, addClient, boss, kept, must, no, read, sleep, small, step, until, use, worker } from './kit.mjs'
+import { Size, addClient, boss, kept, must, no, read, shows, sleep, small, step, until, use, worker } from './kit.mjs'
 import { realAI, standIn } from '../standin.mjs'
 
 const TALKS = 10   // messages to the real AI in one run; each is about a tenth of a cent. She may spend 20 cents on one robot (lib.mjs)
@@ -86,4 +86,31 @@ const idea = { area: 'athena', does: "gives Athena an idea as a Team Leader, tap
 } }
 const ideasOf = async (ctx, who) => (await read(ctx.db.from('idea_people').select('words, ideas(id, title, status)').eq('agent_id', who.id), 'ideas')).map(p => ({ ...p.ideas, words: p.words }))
 
-export const jobs = { athena, idea }
+// P1229: what her notes don't have goes to the bot that knows the agency, and its answer comes back in the same chat with its page. The robot plays
+// that bot, with the two calls its door makes. An admin then finds it on "What Eterna Watcher knows". Everything it added is taken off again.
+const COLOR = ['copper', 'velvet', 'granite', 'walnut', 'saffron', 'cobalt'], BEAST = ['otter', 'heron', 'badger', 'lantern', 'anchor', 'pebble'], any = l => l[Math.floor(Math.random() * l.length)]
+const bot = { area: 'athena', does: 'asks Athena something her notes don\'t have, gets the bot\'s answer in the chat, and finds it as an admin', async run(ctx, wide) {
+  const who = await boss(ctx), admin = await ctx.fresh('admin'), thing = `${any(COLOR)} ${any(BEAST)}`, q = `Where does a leader find the ${thing} form?`, src = `Robot ${thing} page`, call = (fn, a) => read(ctx.db.rpc(fn, a), "the bot's side")
+  const wipe = () => ctx.sql(`delete from handbook_live where question = '${q}'; delete from handbook_sections where source = '${src}'; delete from handbook_changes where doc = '${src}'; delete from handbook_questions where question = '${q}'`)
+  await wipe()
+  try {
+    await use(ctx, 'bot', who, { wide, allow: [{ fn: ['athena:say'] }], path: '/agent' }, async page => {
+      await wake(ctx, page, ({ seen: [looked, sent] }) => !looked ? ['handbook_look', { titles: [], words: `the ${thing} form` }] : !sent ? ['handbook_ask', { question: q }] : sent.say_exactly || `That didn’t go out. ${sent.error || ''}`)
+      await step(page, 'asked Athena something her notes don\'t have', async () => {
+        const m = await say(ctx, page, who, `where do i find the ${thing} form`); must(/^Good question\. I’m (checking|asking)/.test(m.text), `she didn't say she's asking: "${m.text.slice(0, 160)}"`)
+      })
+      await step(page, 'got the answer the bot sent', async () => {
+        const mine = (await call('handbook_todo', { p_door: ctx.team })).questions.find(x => x.question === q); must(mine, 'the question never got to the bot\'s list')
+        const r = await call('handbook_answer', { p_door: ctx.team, p_id: mine.id, p: { found: true, answer: `It’s under Forms, the ${thing} one.`, words: `Forms: ${thing}`, page: src, updated: 'Dec 15, 2026', dated: '2026-12-15', leaders: true, note: { title: `The ${thing} form`, topic: 'Forms', body: `It’s under Forms, the ${thing} one.` } } })
+        must(r.told === 1, `the answer went to ${r.told} people, not to the one who asked`)
+        await until(page, 'the answer never showed in the chat by itself', async () => { const t = flat(await page.locator(CHAT).innerText()); return t.includes(`under Forms, the ${thing} one`) && t.includes(`${src}, updated Dec 15`) }, 40e3)
+      })
+    })
+    await use(ctx, 'bot', admin, { wide, path: '/admin/agents?tab=tracker&handbook=1' }, async page => step(page, 'looked at What Eterna Watcher knows', async () => {
+      await shows(page, '[data-handbook-facts]', 'how much it has read isn\'t there'); await page.locator('[data-handbook-notes]').click(); await page.locator('[data-handbook-admin] input[type=search]').fill(thing)
+      await until(page, 'the new note isn\'t there, or without its page', async () => /under Forms[\s\S]*updated Dec 15/.test(await page.locator('[data-handbook-admin]').innerText())); await shows(page, '[data-handbook-undo]', 'there\'s no Undo on a note the bot added')
+    }))
+  } finally { await wipe() }
+} }
+
+export const jobs = { athena, idea, bot }

@@ -101,7 +101,7 @@ export const teamApi = db => ({
     mine: (month = null) => rpc(db, 'retention_mine', { p_month: month ? `${month}-01` : null }),
     goals: g => rpc(db, 'retention_goals_set', { p_d30: g.d30, p_m3: g.m3, p_rcb: g.rcb }),
   },
-  // P1285: what's new on Admin › Agents › Our team (migration 409): which teams have each thing, from the real switches, and the last visit.
+  // P1285: what's new on Admin › Agents › Our team (migration 410): which teams have each thing, from the real switches, and the last visit.
   whatsNew: { load: () => rpc(db, 'admin_whats_new', { p_tz: zone() }), seen: () => rpc(db, 'admin_whats_new_seen', { p_tz: zone() }) },
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
@@ -201,6 +201,9 @@ export const teamApi = db => ({
       save: (team, p) => rpc(db, 'handbook_section_save', { p_team: team, p }),
       drop: id => rpc(db, 'handbook_question_drop', { p_question: id }),
       answer: (id, save) => rpc(db, 'handbook_change_answer', { p_change: id, p_save: save === true }),
+      undo: id => rpc(db, 'handbook_undo', { p_was: id }),
+      grid: (id, yes) => rpc(db, 'pay_grid_answer', { p_run: id, p_yes: yes === true }), // the comp grid: more than a few rates changed at once
+      gridUndo: id => rpc(db, 'pay_grid_undo', { p_run: id }),
       mine: () => rpc(db, 'handbook_for_leader'),
     },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),

@@ -4,13 +4,14 @@
 //   id    a short word, never used twice (what he closed is remembered by it)
 //   at    when it went live, Central time
 //   has   who has it. Never typed in as a name: 'everyone', 'vas' (our VAs), or the name of its switch. The server reads the switch itself
-//         (admin_whats_new, migration 409: ours, sheet, pay, retention, saving, deals, eterna, forms, handbook, ideas, athena, asks, path, own,
+//         (admin_whats_new, migration 410: ours, sheet, pay, retention, saving, deals, eterna, forms, handbook, ideas, athena, asks, path, own,
 //         news, licensed, delete, charges), so the row is right by itself when a switch changes. A new switch gets its line there first.
 //   to    the page that shows it with sample information, as an address under /template
 //   see   only when it's further down that page: the words it starts with there. The page brings it into view (template/LookBack1285.jsx)
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
+  { id: 'ask-eterna', at: '2026-12-29T21:10-06:00', has: 'handbook', to: '/?a1235=h-ask', name: 'Athena asks Eterna', text: 'When it isn’t in her notes, she asks, and the answer comes back in the same chat with the page it’s from.' },
   { id: 'charges', at: '2026-12-29T18:32-06:00', has: 'charges', to: '/settings?set=account', see: 'Delete', name: 'No charges after a delete', text: 'Deleting an account stops every charge first, and says so before they do it.' },
   { id: 'deals', at: '2026-12-29T18:09-06:00', has: 'deals', to: '/?deals=new', name: 'Submit a deal', text: 'Agents send in a sale with one short form, and it counts on the leaderboard right away.' },
   { id: 'athena', at: '2026-12-29T17:46-06:00', has: 'athena', to: '/?a1235=day', name: 'Athena for every agent', text: 'She finds their leads, books calls and saves results when they ask. New agents have her from day one.' },

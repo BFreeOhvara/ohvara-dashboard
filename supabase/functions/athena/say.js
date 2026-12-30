@@ -4,6 +4,7 @@
 //   4. no question when only one person fits. A miss gets one more try; what is still wrong after that never goes out.
 import { named, opted, nextUp, norm, nums } from './desk.js'
 import { PAGES } from './tools.js'
+import { unlooked, agencyLine, mustAsk } from './handbook.js'
 
 const ANOTHER = /\b(an?other|different|some other|any other) (way|number|phone|channel|method|email|route|line|address)\b|\bin person\b|\bstop by\b|\bdrop by\b|\bknock\b|\bsocial media\b|\bfacebook\b|\blinkedin\b|\binstagram\b|\bwhatsapp\b|\bvoicemail\b|\bpostcard\b|\ba letter\b|\b(reach|contact|call|text|email|message|write)(ing)? (to )?(out to )?(him|her|them|\w+)( \w+)? (yourself|directly|personally|instead|from your own)\b|\bsupport (can|could|may|might|will|usually)\b|\bask (ohvara )?support\b|\b(opt|sign)(s|ed)? back in\b/i
 const OUT = /\bopt(ed|s)?[ -]?outs?\b|\bdo[ -]?not[ -]?(call|contact|text)\b|\bdnc\b|\b(said|texted|replied) stop\b/i
@@ -51,6 +52,9 @@ export function wrong(desk, words, { system, context, used, first }) {
   if (desk.cards.some(c => c.type === 'show' && !c.local) && /\b(is|are) (now )?(set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b(?! (aside|up))|\bi(['’]ve| have) (set|booked|scheduled|blocked|marked|saved|started|sent|moved|merged)\b/i.test(words)) bad.push(['waiting', 'That card is still waiting for their tap, so nothing has happened yet. Don’t say it is booked, set, marked or done. Say to check the card and tap it.'])
   if (unlisted(desk, words)) bad.push(['listed', 'Nothing is on the list until they tap That’s it on a card. Use idea_save if you haven’t, and say only “Here’s what I have.”'])
   const not = denied(desk, words); if (not.length) bad.push(['there', `${not.map(p => p.name).join(', ')} is on their list. Do what they asked for that person too, with the tool.`])
+  // P1229: nothing about the agency without its page, and a question it has no answer to goes to the agency.
+  if (unlooked(desk, words, used, `${context} ${system}`)) bad.push(['look', `You said how ${desk.f.handbook.agency} works without looking it up. Use handbook_look (or comp_grid for what a product pays) now, then answer from that, with the FROM line.`])
+  if (first && mustAsk(desk, words)) bad.push(['ask', 'You said it isn’t in there, but you didn’t ask. Use handbook_ask now with one general question, and keep the part you do have.'])
   if (first && !desk.looked && !desk.cards.length && !used.some(u => u.out?.error) && ASKED_BACK.test(words) && !/\b(can|won)['’]?t\b|\bcannot\b/i.test(words)) bad.push(['asked', 'You asked instead of doing it. If it’s clear who or what they mean, use the tool now or answer now, for exactly what they asked and nobody else: the card or Undo is the check. Keep a question only when two really fit or something needed is missing.'])
   return bad
 }
@@ -65,6 +69,7 @@ export function settle(desk, words, bad) {
   else if (asked.length && !OUT.test(words) && !/not to be contacted/i.test(words)) words = `${words} ${list(asked.map(p => p.name))} asked not to be contacted, so I left that out.`.trim()
   const kinds = new Set(bad.map(([k]) => k)); const drop = f => { words = words.split(/(?<=[.!?])\s+|\n+/).filter(x => !f(x)).join(' ').trim() }
   if (kinds.has('number')) { const vs = desk.badNumbers || []; drop(x => vs.some(b => (b.time ? times(x).includes(b.v) : nums(x).some(k => k.v === b.v) && (b.money || Number(b.v) > 20)))); if (!words) words = 'I don’t have that number.' }
+  if (kinds.has('look')) { drop(x => agencyLine(desk, x)); if (!words) words = 'I want to get that one right. Ask me once more, with a few more words?' }
   if (kinds.has('there')) { drop(x => denied(desk, x).length); if (!words) words = 'I didn’t get that one. Try it once more with their full name.' }
   if (kinds.has('waiting')) words = 'Check the card, then tap it if it’s right.'
   if (kinds.has('listed')) { drop(x => LISTED.test(x) || PASSED.test(x)); if (!words) words = desk.cards.length ? 'Here’s what I have.' : 'Tell me a little more about it?' }

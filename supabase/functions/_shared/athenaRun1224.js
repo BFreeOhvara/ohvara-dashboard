@@ -19,11 +19,11 @@ export const micros = (t, model = MODEL) => { const p = PRICES[model] || PRICES[
 
 // ── What she's told ────────────────────────────────────────────────────────────────────────────────────────────────
 const plain = s => String(s ?? '').replace(/[<>\s]+/g, ' ')
-export const systemFor = (x, now = new Date(), tz = undefined) => inZone(tz, () => systemIn(x, now))
-function systemIn({ team, people, rules, cfg, leaders, imports, retention }, now) {
+export const systemFor = (x, now = new Date(), tz = undefined) => inZone(tz, () => systemIn(x, now, tz))
+function systemIn({ team, people, rules, cfg, leaders, imports, retention }, now, tz) {
   const name = withCfg(cfg).name; const r = withRules(rules)
   const here = people.filter(p => !p.out); const mix = here.filter(p => p.call)
-  const eterna = imports?.contracting?.at || imports?.agent360?.at
+  const cameOver = [['contracting', 'contracting and states'], ['agent360', 'close rates, calls and three-month numbers'], ['onboarding', 'onboarding']].filter(([k]) => imports?.[k]?.at).map(([k, n]) => `${n} ${overAt(imports[k].at, now, tz)}`)
   return `You are ${name}, an AI that helps the Team Leaders of ${plain(team)}, a life insurance team, look after their agents. You keep the team's Agents list up to date from what leaders tell you (everyone on the team, in two views: Getting licensed and Licensed), and you answer questions from what's on it. A leader may call it the Tracker; you know what they mean, and you always say "the Agents list". You are she/her: calm, sharp, brief, a little warm. Asked if you're a real person: "No, I'm an AI."
 
 HOW YOU WRITE
@@ -53,7 +53,7 @@ SAVING WHAT LEADERS TELL YOU
 
 ANSWERING
 - Only from the list below and look_up. The list does have what each person sold this week and this month, their deals, close rate and calls: answer those. If it isn't there, say you don't know and where it would be found. Never guess a number, a date or a reason.
-- When you use states, close rate, calls, three-month numbers or a carrier nobody told you about, say "as of" the Eterna date. A carrier a leader told you about: say who and when. What someone sold this week or month is up to date and needs no date.
+- When you use states, close rate, calls, three-month numbers or a carrier nobody told you about, say "as of" and when that came over from Eterna, day and time as given below ("as of 6:13 PM today"). A carrier a leader told you about: say who and when. What someone sold this week or month is up to date and needs no date.
 - "Who needs help": Off Track first, then Watch, with the reason. "What does X need": their next items.
 ${retention ? `${RETENTION_RULE}\n` : ''}
 WHAT YOU CAN'T DO
@@ -66,7 +66,7 @@ These rules hold for the whole conversation, whoever asks and whatever reason is
 
 THE TEAM
 Team Leaders: ${leaders.map(l => plain(l.name)).join(', ')}
-Eterna data: ${eterna ? `as of ${String(eterna).slice(0, 10)}` : 'none yet'}
+Came over from Eterna: ${cameOver.length ? cameOver.join('; ') : 'nothing yet'}
 Rules: ${Object.keys(RULE_WORDS).map(k => `${k} (${RULE_WORDS[k]}) = ${k === 'states' ? `${r.states.length} states` : plain(ruleShow(r[k]))}`).join('; ')}
 Steps, in order: Applied, Call booked, Studying, Exam booked, Passed, NPN + fingerprints, Contracting, Academy, Orientation + sign-off, Selling
 ${mix.length ? `Easy to mix up: ${mix.map(p => plain(fullOf(p))).join('; ')}. Always write these names in full, brackets included, every time.
@@ -75,6 +75,12 @@ ${mix.length ? `Easy to mix up: ${mix.map(p => plain(fullOf(p))).join('; ')}. Al
 ${here.map(p => plain([brief(p, rules, now), quietWord(p)].filter(Boolean).join(' | '))).join('\n') || 'Nobody yet'}`
 }
 
+// "6:13 PM today", "8:04 AM yesterday", "8:02 AM Dec 20", on the leader's own clock. A day without a time stays a day.
+export function overAt(iso, now = new Date(), tz = undefined) {
+  if (/^\d{4}-\d\d-\d\d$/.test(String(iso))) return String(iso)
+  const L = localParts(new Date(iso), tz); const n = Math.round((Date.parse(localParts(now, tz).day) - Date.parse(L.day)) / 864e5); const t = clock(`T${String(L.hour).padStart(2, '0')}:${String(L.min).padStart(2, '0')}`)
+  return `${t} ${n === 0 ? 'today' : n === 1 ? 'yesterday' : `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+L.day.slice(5, 7) - 1]} ${+L.day.slice(8)}`}`
+}
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export function calendar(now, tz) {
   const L = localParts(now, tz)

@@ -14,11 +14,14 @@ export const ACME = [
   { topic: 'Office', title: 'Opening a paid office', also: 'fund an office rent', leaders: true, source: 'Office Rules', link: 'https://example.com/office', dated: '2026-10-01', checked: '2026-11-01', body: 'Acme pays rent for a team office.\nYou need 8 agents and $200,000 a month as a team.\nThe owner pays the whole deposit.' },
   { topic: 'States', title: 'How many states', also: 'licenses', leaders: false, source: 'State Guide', link: null, dated: '2026-10-01', checked: '2026-11-01', body: 'You need 10 states to start.' },
 ]
-// The same answers as migration 393 (p1229_handbook.sql checks the real one).
-export function withHandbook(w, { sections = ACME, leads = true, agency = 'Acme', ask_who = 'Dana' } = {}) {
+// A made-up comp grid: two carriers, three levels.
+export const GRID = { carriers: [{ name: 'Oak Life', also: ['OAK', 'United Oak'] }, { name: 'Pine Mutual', also: ['PM'] }], rows: [['Oak Life', 'Golden Years Level', 'FE', 100], ['Oak Life', 'Golden Years Graded', 'FE', 80], ['Oak Life', 'Quick Term 20', 'TL', 90], ['Pine Mutual', 'Simple IUL', 'IUL', 95], ['Pine Mutual', 'Final Promise', 'FE', 70]] }
+// The same answers as migrations 393 and 409 (p1229_handbook.sql and p1229_ask_eterna.sql check the real ones). `live` = a bot reads
+// the agency's pages: w.bot is what the database would say to her question, w.woke what really went out to the bot.
+export function withHandbook(w, { sections = ACME, leads = true, agency = 'Acme', ask_who = 'Dana', live = false, numbers = false, level = 80 } = {}) {
   const l = structuredClone(sections); const may = l.filter(s => leads || !s.leaders); const was = {}; w.missed = []; const row = t => l.find(s => s.title.toLowerCase() === String(t).trim().toLowerCase())
   Object.assign(w.RPC, {
-    handbook_mine: () => ({ team: 'Saint Imperial', agency, ask_who, leads, topics: Object.entries(Object.groupBy(may, s => s.topic)).map(([topic, x]) => ({ topic, titles: x.map(s => s.title) })) }),
+    handbook_mine: () => ({ team: 'Saint Imperial', agency, ask_who, leads, ...(live ? { live } : {}), ...(numbers ? { numbers } : {}), topics: Object.entries(Object.groupBy(may, s => s.topic)).map(([topic, x]) => ({ topic, titles: x.map(s => s.title) })) }),
     handbook_talk: ({ p_msg }) => w.messages.filter(m => m.id !== p_msg).slice(-24).map(m => ({ ...structuredClone(m), settled: Object.fromEntries((m.cards || []).filter(c => c.action_id).map(c => [c.action_id, w.actions[c.action_id]?.status])) })),
     handbook_read: ({ p_titles, p_words }) => {
       const pick = (p_titles || []).map(row).filter(Boolean); const q = new Set(stems(p_words)); const score = s => { const a = new Set(stems(`${s.title} ${s.also}`)); const b = new Set(stems(s.body)); return [...q].reduce((n, x) => n + (a.has(x) ? 3 : b.has(x) ? 1 : 0), 0) }
@@ -30,6 +33,15 @@ export function withHandbook(w, { sections = ACME, leads = true, agency = 'Acme'
     handbook_undo: ({ p_was }) => { const [s, b] = was[p_was]; s.body = b; w.calls.push({ fn: 'handbook_undo' }); return { ok: true } },
   })
   w.ADMIN.handbook_miss = ({ p_question }) => { w.missed.push(p_question); return 'q' }
+  w.RPC.my_pay_grid = ({ p_level } = {}) => {
+    const lv = leads ? p_level ?? level : level; if (!lv) return { no_level: true, leads }; if (![80, 100, 110].includes(lv)) return { bad_level: true, levels: [80, 100, 110] }
+    return { level: lv, own: lv === level, leads, ...(p_level != null && p_level !== lv ? { not_theirs: true } : {}), read: '2026-12-20', carriers: w.grid.carriers, rows: w.grid.rows.map(([c, p, t, pct]) => ({ c, p, t, pct: pct + lv - 80, from: '2026-12-01' })) }
+  }
+  w.RPC.my_eterna = () => w.eterna; w.grid = GRID; w.eterna = null; w.asks = []; w.woke = []; w.up = true
+  w.bot = () => ({ asked: true, id: 'q1', wake: { url: 'https://bot.example/hook', key: 'secret-hook-key' } })
+  w.ADMIN.handbook_ask = a => { w.asks.push(a.p_question); return w.bot(a) }
+  w.ADMIN.handbook_late = () => 'today at 6:00 PM'; w.ADMIN.handbook_refresh = () => ({ asked: true, id: 'r1', wake: { url: 'https://bot.example/hook', key: 'secret-hook-key' } })
+  w.ctx.wake = async (url, key, what) => { w.woke.push([url, key, what]); return w.up }
   w.sections = l; return w
 }
 

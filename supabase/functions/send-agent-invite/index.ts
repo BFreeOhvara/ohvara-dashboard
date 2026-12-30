@@ -95,7 +95,7 @@ const deps: Deps = {
     if (error) throw error
     return (data as string | null) ?? null
   },
-  // P1285: an admin runs our own team too (migration 409).
+  // P1285: an admin runs our own team too (migration 410).
   async teamRunBy(userId) {
     const { data, error } = await db.rpc('team_run_by', { p_user: userId })
     if (error) throw error

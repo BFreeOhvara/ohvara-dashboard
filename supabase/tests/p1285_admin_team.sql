@@ -1,4 +1,4 @@
--- p1285_admin_team — an admin sees and can do what our own team's leaders can (409_p1285_admin_team), and What's new reads the real switches.
+-- p1285_admin_team — an admin sees and can do what our own team's leaders can (410_p1285_admin_team), and What's new reads the real switches.
 -- RUN: `npm run test:sql -- supabase/tests/p1285_admin_team.sql` (PGlite, in memory). Never against live.
 begin;
 create extension if not exists pgtap with schema extensions;

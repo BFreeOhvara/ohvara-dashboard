@@ -14,7 +14,7 @@ const DECISIONS = [
   ['gone', 'notifications notification_emails notification_pushes push_devices'],
   ['gone', 'account_devices app_arrival agent_intro_seen email_confirm_tokens agent_presence va_presence training_progress va_training_video agent_upgrade_nudge agent_setup_ticks rep_credentials'],
   ['gone', 'agent_licenses licence_reviews agent_carrier_appointments agent_monthly_goals payment_intake_addresses payment_intake_emails agent_sms_senders'],
-  ['gone', 'pay_people pay_marks pay_slips pay_balances handbook_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
+  ['gone', 'pay_people pay_marks pay_slips pay_balances handbook_asks handbook_live_asks'],                                                                         // their Pay page (P1243) and what they asked the handbook (P1229) clear themselves. A question stays on the team’s list, with nobody on it
   ['gone', 'deals'],   // the deals they submitted, with the client's name (P1282): they clear themselves. What the team's leaderboard counted stays with nobody's client on it
   ['gone', 'owner_test_setup owner_test_runs'],   // an admin's one-tap tests (P1279), with their own cell: they clear themselves
   ['gone', 'agent_working_hours agent_blocked_days agent_calendar_calls closer_followups call_sheets recruit_hours leader_links agent_team_requests va_day_off_requests'],
@@ -51,7 +51,7 @@ const DECISIONS = [
   ['kept: the team they were on, so its sales totals don’t move', 'agent_team_members agent_team_log team_join_links team_conversations'],
   ['kept: hours worked, for pay', 'va_shifts presence_log'],
   ['kept: only when an admin last looked at What’s new (P1285)', 'whats_new_visits'],
-  ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings athena_teams idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas handbook_teams handbook_sections handbook_was handbook_changes pay_teams retention_teams form_teams'],
+  ['kept: only an id, of who last changed a setting', 'pay_grid_runs ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings athena_teams idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas handbook_teams handbook_sections handbook_was handbook_changes pay_teams retention_teams form_teams'],
   // these have no link the test can see; they're here so the list is whole
   ['gone', 'pending_signups invite_oauth_holds'],
   ['kept: "don’t text me" has to be honoured for good', 'sms_opt_outs'],

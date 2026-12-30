@@ -12,6 +12,7 @@ import { usePortalAgain } from '../hooks/athenaReal1235'
 import { closeAthena35, openAthena35, useAthena35, useAthena35Ui, useTalk35 } from './useAthena35'
 import { pageNow, wayTo } from '../lib/athenaPage1235'
 import { whenWord } from '../lib/athena1224.js'
+import { sourceWhen } from '../lib/source1229.js'
 import Ideas from './TeamIdeas1238'
 import { notForAthena } from '../lib/callSheetGuard1241.js'
 import { useCallSheets } from './useCallSheet1241'
@@ -80,6 +81,11 @@ function Panel({ a, acts: given, go }) {
     if (t == null) setText(''); setHint(null); setSent(v)
     if (!await run('say', () => api.say(v, page, pick)) && t == null) setText(v)
   }
+
+  // P1229: an answer from the agency lands while she's open or closed: read the chat when she opens, and now and then while one is on its way.
+  const quiet = useRef(true); useEffect(() => { quiet.current = !busy }, [busy])
+  useEffect(() => { reload() }, [reload])
+  useEffect(() => { if (!d.asking || !a.real || talk.on) return undefined; const i = setInterval(() => { if (quiet.current && !document.hidden) reload() }, 12000); return () => clearInterval(i) }, [d.asking, a.real, talk.on, reload])
 
   // While talking, a page she opens or a theme she sets comes in as a card: done once, only if it is new.
   const seen = useRef(null)
@@ -171,6 +177,8 @@ function Card({ c, x, last }) {
   const { d, busy, open, say, run, api, note, change, phone } = x
   const st = d.actions[c.action_id]; const undo = () => run(c.action_id, () => (c.team ? api.teamUndo : api.undo)(c.action_id))
   const undoBtn = <button type="button" disabled={!!busy} onClick={undo} data-undo><RotateCcw size={14} aria-hidden="true" />Undo</button>
+  // P1229: the page the answer rests on and that page's own date, under every answer about their agency
+  if (c.type === 'book') return c.from?.length ? <ul className="a35-from" aria-label="Where this is from" data-from>{c.from.map(f => <li key={f.page}>{f.link ? <a href={f.link} target="_blank" rel="noreferrer">{f.page}</a> : f.page}{sourceWhen(f) && `, ${sourceWhen(f)}`}</li>)}</ul> : null
   if (c.type === 'theme') return <p className="a35-done"><Check size={16} aria-hidden="true" /><span>{c.theme === 'dark' ? 'Dark mode' : 'Light mode'}</span></p>
   if (c.type === 'done') return (
     <p className={`a35-done${st?.status === 'undone' ? ' is-undone' : ''}`} data-card="done"><Check size={16} aria-hidden="true" />

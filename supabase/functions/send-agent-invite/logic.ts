@@ -47,7 +47,7 @@ export type Deps = {
   }): Promise<string>
   // P1120: the active team this agent leads (agent_team_led_by), else null.
   teamLedBy(userId: string): Promise<string | null>
-  // P1285: for an admin, our own team (team_run_by, migration 409), else null.
+  // P1285: for an admin, our own team (team_run_by, migration 410), else null.
   teamRunBy?(userId: string): Promise<string | null>
   deleteInvite(id: string): Promise<void>
   // P1164: Saint Imperial page applications (migration 327). Optional so older fakes still fit.

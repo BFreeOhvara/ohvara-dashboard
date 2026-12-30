@@ -6,12 +6,17 @@
 //   POST, Authorization: Bearer edoor_...
 //     { type: 'contracting' | 'onboarding' | 'calls' | 'policies', run, total?, rows: [{ Eterna's own column names }] }  (or csv: the export's text)
 //     { type: 'stopped', why: 'signed_out' | 'page_changed' | 'other' }
-//     { type: 'documents', rows: [{ title, updated, text? }] }   the list first, then the words of the ones it asks for, one at a time (P1229)
+//     { type: 'documents', rows: [{ title, updated, kind?, link?, text? }] }   the list first, then the words of the ones it asks for, one at a time (P1229)
+//     { type: 'questions' }   what Ohvara wants to know, and whether somebody asked for the newest numbers (P1229)
+//     { type: 'answer', id, found, answer, words, page, link, updated, leaders }   one answer with its page (P1229)
+//     { type: 'rates', day, total, rows: [{ carrier, product, type, level, pct }] }   the comp grid, only what changed (P1229)
 //     { type: 'ideas', rows: [{ title, saw, where?, why?, fix? }] }
 //   POST from the portal, signed in as an admin: { action: 'refresh', team }  wakes the bot through its routine's webhook.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle } from './core.js'
 import { overLimit } from '../_shared/rateHit.ts'
+import { wake } from '../_shared/wake1229.ts'
+import { NO_USAGE, addUsage, micros } from '../_shared/athenaRun1224.js'
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const SITES = [/^https:\/\/portal\.ohvara\.com$/, /^https:\/\/ohvara-dashboard[\w-]*\.vercel\.app$/, /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
@@ -25,17 +30,13 @@ const deps = {
     const { data } = await db.from('profiles').select('role, is_active').eq('id', user.id).maybeSingle()
     return data?.role === 'admin' && data?.is_active !== false
   },
-  ask: async (body: unknown) => {
+  ask: async (body: { model: string }) => {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(110000), headers: { 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY') ?? '', 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) })
     if (!r.ok) throw Object.assign(new Error('ai'), { code: `ai ${r.status}` })
-    const j = await r.json(); return j.stop_reason === 'end_turn' ? (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('') : ''
+    const j = await r.json(); const text = j.stop_reason === 'end_turn' ? (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('') : ''
+    return { text, micros: micros(addUsage(NO_USAGE, j.usage), body.model) }
   },
-  wake: async (url: string, key: string) => {
-    try {
-      const r = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Ohvara', do: 'refresh' }) })
-      return r.status === 200
-    } catch { return false }
-  },
+  wake,
 }
 
 Deno.serve(async req => {

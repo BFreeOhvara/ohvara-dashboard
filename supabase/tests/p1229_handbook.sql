@@ -109,7 +109,7 @@ select is(public.handbook_read('{}', 'how long does a release take') -> 'section
 select lives_ok($$ select public.handbook_thumb('a1229000-0000-4000-8000-000000000002', false) $$, 'd15 take the thumb back');
 select is(public.handbook_thumbs(), '[]'::jsonb, 'd16 gone');
 
--- e. the agency's own documents: list, then words, then an OK
+-- e. the agency's own documents: list, then words. They save by themselves (409); a part a leader changed by hand waits for a person
 select pg_temp.as_owner();
 update public.handbook_sections set source = 'State Guide', checked = '2026-01-01' where title = 'How many states';
 select is(public.handbook_list('b1229000-0000-4000-8000-000000000001', '[{"title":"State Guide","updated":"Dec 1"},{"title":"Dress Code","updated":"Dec 2"}]') -> 'send', '["Dress Code", "State Guide"]'::jsonb, 'e1 new documents: send both');
@@ -120,19 +120,25 @@ select is(public.handbook_list('b1229000-0000-4000-8000-000000000001', '[{"title
 select is(public.handbook_list('b1229000-0000-4000-8000-000000000001', '[{"title":"State Guide","updated":"Dec 9"}]') -> 'send' ->> 0, 'Dress Code', 'e6 still the one we never got');
 select ok(public.handbook_list('b1229000-0000-4000-8000-000000000001', '[{"title":"State Guide","updated":"Dec 9"}]') -> 'send' ? 'State Guide', 'e7 a new date asks again');
 select pg_temp.as_user('f1229000-0000-4000-8000-00000000000b');
-select is(public.handbook_read(array['How many states'], '') -> 'sections' -> 0 ->> 'body', 'You need 10 states to start.', 'e8 she says the old one until someone taps OK');
+select is(public.handbook_read(array['How many states'], '') -> 'sections' -> 0 ->> 'body', 'You need 10 states to start.', 'e8 a leader wrote that part: she says the old one until someone taps Save');
 select is(public.handbook_for_leader(), null, 'e9 an agent isn’t asked');
 select pg_temp.as_user('f1229000-0000-4000-8000-00000000000a');
-select is(jsonb_array_length(public.handbook_for_leader()), 2, 'e10 the leader is');
+select is(jsonb_array_length(public.handbook_for_leader()), 1, 'e10 the leader is, about that one');
 insert into v select 'c' || row_number() over (order by c ->> 'title'), (c ->> 'id')::uuid, c ->> 'title' from jsonb_array_elements(public.handbook_for_leader()) c;
 select pg_temp.as_user('f1229000-0000-4000-8000-00000000000c');
 select throws_ok($$ select public.handbook_change_answer((select id from v where k = 'c1'), true) $$, '42501', null, 'e11 another team’s leader can’t');
 select pg_temp.as_user('f1229000-0000-4000-8000-00000000000a');
 select lives_ok($$ select public.handbook_change_answer((select id from v where t = 'How many states'), true) $$, 'e12 OK');
 select is(public.handbook_read(array['How many states'], '') -> 'sections' -> 0 ->> 'body', 'You need 15 states to start.', 'e13 now she says it');
-select lives_ok($$ select public.handbook_change_answer((select id from v where t = 'State fees'), false) $$, 'e14 skip the other');
-select ok(public.handbook_mine()::text !~ 'State fees', 'e15 and it never came');
-select throws_ok($$ select public.handbook_change_answer((select id from v where t = 'State fees'), true) $$, 'P0001', null, 'e16 answered once');
+select throws_ok($$ select public.handbook_change_answer((select id from v where t = 'How many states'), true) $$, 'P0001', null, 'e14 answered once');
+select is(public.handbook_read(array['State fees'], '') -> 'sections' -> 0 ->> 'body', 'About $50 each.', 'e15 the new part saved by itself');
+select pg_temp.as_owner();
+insert into v select 'w9', w.id, null from public.handbook_was w join public.handbook_sections s on s.id = w.section_id where s.title = 'State fees';
+select pg_temp.as_user('f1229000-0000-4000-8000-00000000000c');
+select throws_ok($$ select public.handbook_undo((select id from v where k = 'w9')) $$, '42501', null, 'e16 another team’s leader can’t take it back');
+select pg_temp.as_user('f1229000-0000-4000-8000-00000000000a');
+select lives_ok($$ select public.handbook_undo((select id from v where k = 'w9')) $$, 'e17 Undo');
+select ok(public.handbook_mine()::text !~ 'State fees', 'e18 and it’s gone again');
 
 -- f. the weekly note, deleting an account, and turning it off
 select pg_temp.as_owner();
