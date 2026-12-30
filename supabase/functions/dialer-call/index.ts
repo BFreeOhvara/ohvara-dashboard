@@ -8,6 +8,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { twilioClient } from '../_shared/twilio.ts'
 import { callAction, Refusal, type CallStore } from '../_shared/dialer.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SID = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
@@ -92,7 +93,7 @@ async function nextUpFor(jwt: string, agent: string) {
   return { name, state: h.next_state, at: h.next_open, called_today: called(pick) }
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -113,4 +114,4 @@ Deno.serve(async req => {
     console.error('dialer-call', (e as Error).message)
     return json({ error: 'Something went wrong. Try again.' }, 500)
   }
-})
+}, b => ['pending', 'next_up'].includes(b?.action)))

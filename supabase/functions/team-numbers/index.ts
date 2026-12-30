@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { twilioClient } from '../_shared/twilio.ts'
 import { handle, Refused, type Hub, type Store } from './logic.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
@@ -65,7 +66,7 @@ const store: Store = {
   },
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   let body: unknown
   try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
@@ -79,4 +80,4 @@ Deno.serve(async req => {
     console.error('[team-numbers]', e instanceof Error ? e.message : String(e))
     return json({ error: 'Something went wrong. Try again.' }, 500)
   }
-})
+}, b => ['status'].includes(b?.action)))

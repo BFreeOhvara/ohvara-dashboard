@@ -16,6 +16,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { clientIp, handle, Limiter, MP_LEAD_TYPE, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,7 +49,7 @@ const deps: Deps = {
   log: m => console.error('[submit-mp-lead]', m),
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   let body: unknown
@@ -66,4 +67,4 @@ Deno.serve(async req => {
     console.error('[submit-mp-lead]', err instanceof Error ? err.message : String(err))
     return json({ error: 'Something went wrong. Try again.' }, 500)
   }
-})
+}))

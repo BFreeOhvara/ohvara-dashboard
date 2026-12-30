@@ -13,6 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { configure, handle } from './core.ts'
 import { handleConnectEvent, stripeClient, type ConnectStore } from '../_shared/fulfillmentPayouts.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const KEY = Deno.env.get('STRIPE_SECRET_KEY')
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -62,4 +63,4 @@ configure({
   onConnectEvent: KEY ? event => handleConnectEvent(payouts, stripeClient(KEY), event, APP_URL) : undefined,
 })
 
-Deno.serve(req => handle(req, admin))
+Deno.serve(lookOnly(req => handle(req, admin), b => ['inbound_get', 'overview'].includes(b?.action)))

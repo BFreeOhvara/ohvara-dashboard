@@ -18,6 +18,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isLockedSelfSignup } from '../_shared/portalAccess.ts'
 import { handle, type Channel, type Deps } from './logic.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -133,7 +134,7 @@ const deps: Deps = {
   log: m => console.error('[send-agent-invite]', m),
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   let body: Record<string, unknown>
   try { body = await req.json() } catch { return json({ error: 'Invalid request body' }, 400) }
@@ -146,4 +147,4 @@ Deno.serve(async req => {
     console.error('[send-agent-invite]', err instanceof Error ? err.message : String(err))
     return json({ error: "Couldn't send that. Try again." }, 500)
   }
-})
+}, b => ['status'].includes(b?.action)))

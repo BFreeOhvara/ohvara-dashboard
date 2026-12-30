@@ -26,6 +26,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
 import { sendDue, type Deps, type Row } from './core.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -106,7 +107,7 @@ async function senderStatus() {
   }
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   const bearer = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -130,4 +131,4 @@ Deno.serve(async req => {
     console.error('[recovery-sms]', msg)
     return json({ error: msg }, 500)
   }
-})
+}))
