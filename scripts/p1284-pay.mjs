@@ -84,6 +84,10 @@ rid = (await lastRun()).id; await call(U.hal, 'door_run_undo', rid).then(() => 0
 await send('contracting', first.map(x => (x['Agent Name'] === NAME.ana ? { ...x, 'Commission Tier': '140' } : x)))
 for (const [t, w] of [['83', 'not one of Pay’s'], ['Level 2 of 100', 'two numbers'], ['N/A', 'words'], ['', 'empty']]) { await send('contracting', first.map(x => (x['Agent Name'] === NAME.ana ? { ...x, 'Commission Tier': t } : x))); ok(`b22 a tier that’s ${w}: nothing changes`, (await items(U.ana)).me.now.level === 140) }
 
+// the owner's account has no license number: the one Eterna shows next to his name is kept, so when his name is written another way it's still him
+const npnOf = async v => { await sql('alter table profiles disable trigger user'); await sql('update profiles set npn = $2 where id = $1', [U.bo, v]); await sql('alter table profiles enable trigger user') }, boAs = async name => { const r = await send('contracting', first.map(x => (x['Agent Name'] === NAME.bo ? { ...x, 'Agent Name': name } : x))); if (/waiting|held/.test(r.body.result)) await okRun(); return (await sql('select eterna from pay_people where agent_id = $1', [U.bo]))[0].eterna }
+await npnOf(null); let e = await boAs(NAME.bo); ok('b22c his number is kept from Eterna', e.npn === NPN.bo && e.name === NAME.bo, e); e = await boAs('Bo B. Owner'); ok('b22d a longer name with the same number is still him, and on no list', e.name === 'Bo B. Owner' && !/B\. Owner/.test(JSON.stringify([await sql('select name from door_others'), await sql('select name from door_asks'), await sql('select items from door_runs')])), e); ok('b22e and his number shows to nobody', !JSON.stringify([await items(U.bo), await call(U.hal, 'pay_admin'), await call(U.hal, 'door_admin')]).includes(NPN.bo)); await boAs(NAME.bo); await npnOf(NPN.bo)
+
 // they picked one themselves
 d = await call(U.cy, 'my_pay_set', { level: 100, program: 'Spark' }); ok('b23 picked by hand', d.me.now.level === 100 && !d.me.now.by && !d.me.ask)
 const cy = async t => { const r = await send('contracting', [...first, C('cy', t)]); if (/waiting|held/.test(r.body.result)) await okRun(); return r }

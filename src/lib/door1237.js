@@ -242,7 +242,7 @@ export function planDrop(drop, ctx) {
   // P1284: pay is what goes to Pay and never into the run. The owner is nobody's teammate: their row is in no list, question or count here.
   const team = ctx.pay?.people || [], levels = [], mine = [], tell = (w, row) => { if (drop.type === 'contracting') levels.push({ ...w, name: row.name, level: row.tier || null, program: programOf(row.program) }) }
   let rows = tidyRows(drop.type, drop.rows); const all = rows.length
-  rows = rows.filter(row => { const o = accountOf(row, team.filter(p => p.owner)); if (o) { tell({ a: o.id }, row); mine.push(...[row.name, ...(row.also || [])].map(nameKey)) } return !o })
+  rows = rows.filter(row => { const o = accountOf(row, team.filter(p => p.owner)); if (o) { tell({ a: o.id, npn: row.npn }, row); mine.push(...[row.name, ...(row.also || [])].map(nameKey)) } return !o })
   let who = rows.map(find)
   // the same person under two spellings, each surely them: put together too. Two license numbers for one person: asked.
   const sure = {}, n0 = rows.length
@@ -261,7 +261,7 @@ export function planDrop(drop, ctx) {
     const keep = { ...row }; delete keep.phone; delete keep.also; delete keep.tier; delete keep.clash
     const close = m.id || m.by === 'told' || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx)
     if (m.ask || close.length || (m.id && hits[m.id] > 1 && m.by === 'name')) { asks.push({ key: nameKey(row.name), name: row.name, npn: row.npn, options: (m.ask || [m.id]).filter(Boolean).slice(0, 6), who: close, row: keep }); return }
-    if (!m.id) { const a = accountOf(row, team.filter(p => !p.owner)); if (a) tell({ a: a.id }, row); if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
+    if (!m.id) { const a = accountOf(row, team.filter(p => !p.owner)); if (a) tell({ a: a.id, npn: row.npn }, row); if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
     const p = people.find(x => x.id === m.id)
     found.push(p.id); tell({ p: p.id }, row)
     if (p.out) { same++; return }

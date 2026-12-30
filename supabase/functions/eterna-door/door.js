@@ -1617,7 +1617,10 @@ function planDrop(drop, ctx) {
 	rows = rows.filter((row) => {
 		const o = accountOf(row, team.filter((p) => p.owner));
 		if (o) {
-			tell({ a: o.id }, row);
+			tell({
+				a: o.id,
+				npn: row.npn
+			}, row);
 			mine.push(...[row.name, ...row.also || []].map(nameKey));
 		}
 		return !o;
@@ -1665,7 +1668,10 @@ function planDrop(drop, ctx) {
 		}
 		if (!m.id) {
 			const a = accountOf(row, team.filter((p) => !p.owner));
-			if (a) tell({ a: a.id }, row);
+			if (a) tell({
+				a: a.id,
+				npn: row.npn
+			}, row);
 			if (!lead.has(nameKey(row.name))) others.push({
 				key: nameKey(row.name),
 				name: row.name,

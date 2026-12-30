@@ -68,7 +68,7 @@ create or replace function public.pay_who(p_team uuid) returns table (id uuid, n
 language sql stable security definer set search_path = public as $$
   with w as (select m.agent_id, false own from agent_team_members m where m.team_id = p_team and pay_team_of(m.agent_id) = p_team
              union select f.id, true from profiles f where f.is_owner and pay_is_owner(f.id) and pay_team_of(f.id) = p_team)
-  select f.id, btrim(f.full_name), nullif(btrim(f.npn), ''), (select q.id from team_people q where q.team_id = p_team and q.agent_id = f.id and not w.own order by q.out is not null, q.created_at limit 1), w.own, x.eterna ->> 'name', x.real_off, x.real_at, x.read_on
+  select f.id, btrim(f.full_name), coalesce(nullif(btrim(f.npn), ''), x.eterna ->> 'npn'), (select q.id from team_people q where q.team_id = p_team and q.agent_id = f.id and not w.own order by q.out is not null, q.created_at limit 1), w.own, x.eterna ->> 'name', x.real_off, x.real_at, x.read_on
     from w join profiles f on f.id = w.agent_id left join pay_people x on x.agent_id = f.id $$;
 -- For the bot's door: accounts a row in Eterna can only belong to by license number or whole name, because they have no row on the Agents page.
 create or replace function public.pay_door(p_team uuid) returns jsonb language sql stable security definer set search_path = public as $$
@@ -449,7 +449,7 @@ begin
   with w as materialized (select * from pay_who(r.team_id))
   select r.id, r.team_id,
     (select coalesce(jsonb_agg(z.j order by z.id), '[]') from (   -- one account, one level: two different ones say nothing
-      select w.id, jsonb_strip_nulls(jsonb_build_object('a', w.id, 'name', case when count(distinct x ->> 'name') = 1 then left(min(x ->> 'name'), 120) end, 'program', case when count(distinct x ->> 'program') = 1 and min(x ->> 'program') in ('Limitless', 'Spark', 'Spark+', 'SparkX') then min(x ->> 'program') end,
+      select w.id, jsonb_strip_nulls(jsonb_build_object('a', w.id, 'name', case when count(distinct x ->> 'name') = 1 then left(min(x ->> 'name'), 120) end, 'npn', case when count(distinct x ->> 'npn') = 1 and min(x ->> 'npn') ~ '^[0-9]{4,10}$' then min(x ->> 'npn') end, 'program', case when count(distinct x ->> 'program') = 1 and min(x ->> 'program') in ('Limitless', 'Spark', 'Spark+', 'SparkX') then min(x ->> 'program') end,
                'level', case when count(distinct x ->> 'level') = 1 and door_num(jsonb_build_object('l', min((x ->> 'level')::numeric)), 'l', 50, 145) % 5 = 0 then min((x ->> 'level')::numeric)::int end)) j
         from jsonb_array_elements(coalesce(p -> 'levels', '[]'::jsonb)) x left join team_people q on q.id::text = x ->> 'p' and q.team_id = r.team_id
              join w on not w.owner and w.id = q.agent_id or w.person is null and w.id::text = x ->> 'a' group by w.id) z),
@@ -471,7 +471,7 @@ begin
     select * into pp from pay_people where agent_id = (x ->> 'a')::uuid for update; add_ := null; lv := (x ->> 'level')::int; pg := x ->> 'program';
     if (pp.eterna ->> 'on')::date > r.day then continue; end if;   -- a newer read was saved before this one
     o := jsonb_build_object('t', 'level', 'a', x -> 'a', 'b', jsonb_build_object('levels', pp.levels, 'eterna', pp.eterna));
-    pp.eterna := jsonb_strip_nulls(jsonb_build_object('name', coalesce(x ->> 'name', pp.eterna ->> 'name'), 'level', coalesce(lv, (pp.eterna ->> 'level')::int), 'program', coalesce(pg, pp.eterna ->> 'program'),
+    pp.eterna := jsonb_strip_nulls(jsonb_build_object('name', coalesce(x ->> 'name', pp.eterna ->> 'name'), 'npn', coalesce(x ->> 'npn', pp.eterna ->> 'npn'), 'level', coalesce(lv, (pp.eterna ->> 'level')::int), 'program', coalesce(pg, pp.eterna ->> 'program'),
                    'since', case when lv is not null and lv is distinct from (pp.eterna ->> 'level')::int then d else pp.eterna ->> 'since' end, 'on', d));
     if lv is not null then
       cur := pay_level_on(pp.levels, door_today());
