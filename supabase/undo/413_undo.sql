@@ -382,6 +382,13 @@ CREATE OR REPLACE FUNCTION public.pay_left_team()
  SET search_path TO 'public'
 AS $function$
 begin if tg_op = 'DELETE' or new.team_id is distinct from old.team_id or new.agent_id is distinct from old.agent_id then perform pay_forget(old.agent_id); end if; return null; end $function$;
+CREATE OR REPLACE FUNCTION public.pay_account_gone()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin perform pay_erase(new.id); delete from pay_looks where agent_id = new.id; return null; end $function$;
 CREATE OR REPLACE FUNCTION public.my_pay_real(p_yes boolean, p_month date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -517,6 +524,49 @@ begin
     update door_teams set oks = oks || jsonb_build_object(r.kind, coalesce((oks ->> r.kind)::int, 0) + 1), last = last || jsonb_build_object(r.kind, greatest(r.at, (last ->> r.kind)::timestamptz)) where team_id = r.team_id;
   else update door_runs set status = 'skipped', settled_at = now(), settled_by = auth.uid(), items = '[]' where id = r.id; end if;
   return door_admin();
+end; $function$;
+CREATE OR REPLACE FUNCTION public.door_ask_answer(p_ask uuid, p_person uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person;
+begin
+  perform pg_advisory_xact_lock(hashtext('team_people:' || tid));   -- P1264
+  select * into a from door_asks where id = p_ask and team_id = tid for update;
+  if a.id is null or a.status <> 'open' then raise exception 'Someone already answered that' using errcode = 'P0001'; end if;
+  if p_person is not null and p_person = any (a.who) then
+    -- P1283: on the team in Ohvara but not on the Agents page. Their row starts now, so what Eterna says about them has a place.
+    select id into me from team_people where team_id = tid and agent_id = p_person and out is null order by created_at limit 1;
+    if me is null then
+      insert into team_people (team_id, agent_id, name, phone, email, npn, step, step_at, step_dates, confirmed_at, confirmed_by)
+      select tid, p.id, left(btrim(p.full_name), 120), p.phone, p.email, coalesce(nullif(btrim(p.npn), ''), a.npn), 'selling', m.joined_at, jsonb_build_object('selling', m.joined_at), now(), (select full_name from profiles where id = auth.uid())
+        from profiles p join agent_team_members m on m.agent_id = p.id and m.team_id = tid where p.id = p_person and coalesce(p.is_active, true) returning id into me;
+    end if;
+    if me is null then raise exception 'That person is gone' using errcode = 'P0001'; end if;
+  elsif p_person is not null and not (p_person = any (a.options) and exists (select 1 from team_people where id = p_person and team_id = tid and out is null)) then raise exception 'That person is gone' using errcode = 'P0001'; end if;
+  select full_name into who from profiles where id = auth.uid();
+  perform pg_advisory_xact_lock(hashtext('team_people:' || tid));
+  update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = a.id;
+  -- P1283: one part of Eterna has the license number, another only the name. The same name is asked once and settled once.
+  for b in select * from door_asks where team_id = tid and key = a.key and status = 'open' and (npn is null or a.npn is null) for update loop
+    a.rows := b.rows || a.rows;
+    update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = b.id;
+    if p_person is null then insert into door_others (team_id, key, npn, name) values (tid, b.key, coalesce(b.npn, ''), b.name) on conflict do nothing;
+    else delete from door_others where team_id = tid and key = b.key and npn = coalesce(b.npn, ''); end if;
+  end loop;
+  if p_person is null then
+    insert into door_others (team_id, key, npn, name) values (tid, a.key, coalesce(a.npn, ''), a.name) on conflict do nothing;
+  else
+    delete from door_others where team_id = tid and key = a.key and npn = coalesce(a.npn, '');
+    perform team_people_say(me, auth.uid(), who, 'note', 'Is ' || a.name || ' in Eterna');
+    -- what Eterna said about that name, saved now (only a kind that already saves by itself; the rest comes with the next OK)
+    for k, v in select * from jsonb_each(a.rows) loop
+      if k in ('contracting', 'onboarding', 'calls') and coalesce((select (oks ->> k)::int from door_teams where team_id = tid), 0) >= 3 then perform door_apply(tid, k, (v ->> 'day')::date, me, v -> 'row', jsonb_build_array('From Eterna'), null); end if;
+    end loop;
+  end if;
+  return jsonb_build_object('ok', true);
 end; $function$;
 CREATE OR REPLACE FUNCTION public.door_ctx(p_team uuid, p_kind text, p_run text)
  RETURNS jsonb
@@ -843,15 +893,17 @@ AS $function$
     from w where not exists (select 1 from pair where pair.wid = w.id)
 $function$;
 grant execute on function public.pay_open(text), public.pay_stop(uuid, text) to service_role; grant execute on function public.pay_key_new(uuid) to authenticated;
-drop function if exists public.pay_hold(uuid, jsonb), public.pay_unhold(uuid), public.pay_apply(uuid), public.pay_unapply(uuid), public.pay_ask(uuid), public.pay_real_ok(uuid), public.pay_door(uuid), public.pay_bot(uuid), public.pay_fit_slips(), public.pay_match(text, text, text, text, date), public.pay_flat(text), public.pay_plain(text), public.pay_person(uuid, uuid), public.pay_who(uuid), public.pay_is_owner(uuid);
-drop table if exists public.pay_held, public.pay_products, public.pay_policies, public.pay_names;
-alter table public.pay_people drop constraint if exists pay_people_eterna_check, drop column if exists eterna, drop column if exists eterna_no, drop column if exists real_off, drop column if exists read_on;
+drop index if exists public.pay_rates_flat;
+drop function if exists public.pay_hold(uuid, jsonb), public.pay_unhold(uuid), public.pay_apply(uuid), public.pay_unapply(uuid), public.pay_ask(uuid), public.pay_real_ok(uuid), public.pay_door(uuid), public.pay_bot(uuid), public.pay_fit_slips(), public.pay_match(text, text, text, text, date), public.pay_flat(text), public.pay_plain(text), public.pay_person(uuid, uuid), public.pay_who(uuid), public.pay_is_owner(uuid), public.pay_untie(uuid),
+  public.pay_ran(uuid), public.pay_tell(uuid, text, text, text), public.pay_level_in(uuid, date, integer, text), public.pay_tie_yes(uuid, text, uuid, uuid), public.pay_tie_in(uuid, jsonb), public.pay_spellings(text[], jsonb), public.pay_readable(uuid), public.pay_said(uuid, uuid, text, text, text), public.pay_who_set(uuid, boolean);
+drop table if exists public.pay_held, public.pay_products, public.pay_policies, public.pay_names, public.pay_ties;
+alter table public.pay_people drop constraint if exists pay_people_eterna_check, drop column if exists eterna, drop column if exists eterna_no, drop column if exists read_on;   -- real_off stays: who turned Eterna's payments off is never forgotten
 alter table public.pay_carriers drop column if exists self;
 alter table public.pay_fit drop constraint if exists pay_fit_fails_check, drop column if exists fails;
 alter table public.pay_teams drop column if exists real_seen;
 alter table public.pay_slips drop constraint if exists pay_slips_rate_check, drop column if exists rate, drop column if exists split;
-drop index if exists public.pay_runs_of; alter table public.pay_runs drop column if exists of_run, drop column if exists agent_id, drop column if exists part;
-drop index if exists public.pay_rates_product;
+drop index if exists public.pay_runs_of; alter table public.pay_runs drop column if exists of_run, drop column if exists agent_id, drop column if exists part, drop column if exists wait, drop column if exists sure;
+drop index if exists public.pay_rates_flat;
 alter table public.pay_rules drop constraint if exists pay_rules_kind_check, drop constraint if exists pay_rules_val_check;
 alter table public.pay_rules add constraint pay_rules_kind_check check (kind in ('advance', 'reserve', 'lag', 'bank', 'override')), add constraint pay_rules_val_check check (val between 0 and 1000);
 alter table public.deals drop constraint if exists deals_product_check; alter table public.deals add constraint deals_product_check check (length(product) <= 60);

@@ -16,6 +16,8 @@ const never = await look(await make(f => f >= FILE)), db = await make(f => f > F
 const read = f => readFileSync(f, 'utf8').replace(/\r/g, ''), up = read(`supabase/migrations/${FILE}`), undo = read('supabase/undo/413_undo.sql')
 const on = await look(db); await db.exec(undo); const off = await look(db)
 await db.exec(up); await db.exec(up); const again = await look(db); await db.exec(undo); const off2 = await look(db)
-const left = diff(never, off), left2 = diff(never, off2), twice = diff(on, again), changed = diff(never, on)
+// one column stays on purpose: who turned Eterna's payments off is never forgotten
+const KEPT = 'column pay_people.real_off', less = l => l.filter(k => k !== KEPT)
+const left = less(diff(never, off)), left2 = less(diff(never, off2)), twice = diff(on, again), changed = diff(never, on)
 console.log(`413 changes ${changed.length} things. After its undo ${left.length} differ, after in, in again and out ${left2.length} differ, and running it twice changes ${twice.length} more.`, [...left, ...left2, ...twice].slice(0, 20).join('\n'))
 process.exit(left.length + left2.length + twice.length || !changed.length ? 1 : 0)
