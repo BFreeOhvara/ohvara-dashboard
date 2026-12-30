@@ -3,13 +3,14 @@
 // Health: GET /health (JSON; 503 until WhatsApp is open), GET /alive (200 while the process runs). QR to log WhatsApp in: GET /qr?key=<QR_KEY> (only while it's waiting for a scan).
 import { createServer } from 'node:http'
 import QRCode from 'qrcode'
-import { startWhatsApp, wa } from './whatsapp.js'
+import { startWhatsApp, wa, checkQuiet } from './whatsapp.js'
 import { checkHistory } from './history.js'
 import { startDiscordBot } from './discordBot.js'
 import { health, sweep, retireOldBoard } from './deals.js'
 import { loadAliases } from './carriers.js'
 import { nameHealth } from './names.js'
 import { heardHealth } from './hearing.js'
+import { postDeals, ownGroupTest } from './dealPosts.js'
 
 const PORT = Number(process.env.PORT || 8080)
 const QR_KEY = (process.env.QR_KEY || '').trim()
@@ -41,6 +42,9 @@ await startDiscordBot().catch(e => console.error('discord bot', e.message))
 await retireOldBoard().catch(e => console.error('retire old board', e.message))   // P1199: once
 await sweep()
 setInterval(sweep, 60 * 1000)
+setInterval(() => postDeals(wa), 15 * 1000)          // P1282: deals submitted in Ohvara, into the group
+setInterval(() => ownGroupTest(wa), 60 * 1000)        // P1282: once, when the bot state asks for it
+setInterval(checkQuiet, 10 * 60 * 1000)              // P1282: connected but hearing nobody
 setInterval(() => checkHistory(wa), 60 * 1000)      // P1227: once, when the bot state asks for it
 
 process.on('unhandledRejection', e => console.error('unhandled', e?.message || e))

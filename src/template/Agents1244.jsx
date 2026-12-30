@@ -18,6 +18,7 @@ import { useAthena } from './useAthena1224'
 import { useTrackerAsks } from './useTrackerAsks1233'
 import { LeaderCallAsks, LeaderLinkSheet } from './LeaderLink1225'
 import TeamJoinLink from './TeamJoinLink1184'
+import { WaOnly } from './WaOnly1282'
 import TrackerImport from './TrackerImport1223'
 import AddPerson from './AddPerson1223'
 import { Rules, Training } from './Tracker1223'
@@ -161,6 +162,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
 
         {nameless.length > 0 && <p className="t30-need" data-missing={nameless.length}><span><b className="tm-mono">{nameless.length}</b> still {nameless.length === 1 ? 'needs' : 'need'} a name.</span>
           <button type="button" aria-pressed={only} onClick={() => setMissing(m => !m)}>{only ? 'Show everyone' : 'Show them'}</button></p>}
+        {!admin && <WaOnly people={people} api={api} />}
         {roster?.err && <p className="tp-sub">The WhatsApp people didn’t load: {roster.err}</p>}
         {view === 'new' && !finding && <GroupStuck people={d?.people} rules={rules} />}
 

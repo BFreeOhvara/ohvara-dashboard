@@ -80,7 +80,7 @@ test('chart rows by week, and a quiet card until there is activity', () => {
 
 test('Overview: Get started instead of an empty chart; no lead spend chip without Fresh leads', () => {
   const o = read('./template/screens/Overview.jsx')
-  assert.match(o, /cmp\.mode === 'none'\s*\n\s*\? <StartCard/)
+  assert.match(o, /cmp\.mode === 'none'\s*\n\s*\? dealsLead \? .*: <StartCard/) // P1282: Submit a deal takes its place once they have a lead or a deal
   assert.match(o, /<ModeSwitch value=\{view\}/)
   const c = read('./template/Campaign1166.jsx')
   assert.match(c, /Upload your first list/)

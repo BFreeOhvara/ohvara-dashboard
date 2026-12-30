@@ -55,8 +55,13 @@ export const HELP = [
       c.serveOpen ? 'With Servicing, our team does it for you.' : 'Servicing, where our team does it for you, is coming soon.') },
   { id: 'emails', group: 'clients', when: c => c.serve, q: 'How do I connect my carrier emails?', words: 'carrier emails forward forwarding gmail outlook missed payment lapse notices connect inbox',
     a: c => `Open Settings, then ${c.phone ? 'Calls and calendar, then ' : ''}Carrier emails. Add your carriers, follow the steps for Gmail or Outlook, then send a test. After that we catch missed payments for you. We only get the emails you forward, and we never ask for your email password.` },
+  { id: 'deal', group: 'day', her: true, when: c => c.deals, q: 'How do I submit a deal?', words: 'submit deal sale sold post whatsapp discord leaderboard ap annual premium win approved waiting carrier',
+    a: c => say(`Tap Submit a deal on ${homeName(c)} or Leads. Start typing the name and tap the right person, or just type somebody new. Add the AP, the carrier and the first draft date, then Submit.`,
+      typeof c.deals === 'string' ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : 'It counts on your team’s leaderboard right away.') },
+  { id: 'dealwait', group: 'day', her: true, when: c => c.deals, q: 'What if the carrier hasn’t approved it yet?', words: 'deal waiting approval approved carrier pending counts leaderboard change wrong take back delete undo deal',
+    a: c => `Submit it and pick Waiting on the carrier. It sits under Waiting for approval on ${homeName(c)}, and counts nowhere until you tap It’s approved. To change a deal or take it back, tap Your deals.` },
   { id: 'submit', group: 'clients', when: c => c.serve, q: 'How do I submit a policy?', words: 'submit policy application app sale sold send in',
-    a: c => `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? 'on Account' : 'on Clients'}.` },
+    a: c => c.deals ? `Submit the deal first, then tap Add the servicing details. Or tap Submit a policy ${c.phone ? 'on Account' : 'on Clients'}.` : `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? 'on Account' : 'on Clients'}.` },
   { id: 'saving', group: 'clients', when: c => c.saving && !c.leader, q: 'What does Needs saving mean?', words: 'needs saving policy pending declined missed payment lapsed lapse save retention eterna',
     a: c => say('The policy is pending, declined, missed a payment or lapsed. They’re on Clients. Call the client, then tap Fixed, Working on it or Can’t reach.', 'It leaves the list by itself once it’s fixed. If you can’t get to it, your Team Leader may offer it to a teammate.', c.serve ? 'Our team makes some of these calls for you.' : '') },
   { id: 'oldpolicy', group: 'clients', when: c => c.old, q: 'When can my client cancel their old policy?', words: 'old policy replace replacing replacement cancel dont cancel yet ok to cancel existing coverage',
@@ -158,7 +163,7 @@ export const helpEntries = list => list.map(h => ({ id: `h-${h.id}`, kind: 'help
 // What Athena is told, from her facts (athena_facts): the everyday ones, right for what this person has.
 export const faqFor = f => {
   // athena_facts only names a team for a leader of our own one. f.portal: that team has the recruit portal (athena/core.js).
-  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, member: !!f?.on_team }
+  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, member: !!f?.on_team, deals: !!f?.deals }
   const mine = new Set(HELP.filter(h => h.her).map(h => h.id))
   return helpFor(c).filter(h => mine.has(h.id)).map(h => [h.q, h.a])
 }

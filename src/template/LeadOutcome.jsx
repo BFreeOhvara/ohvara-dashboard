@@ -14,6 +14,7 @@ import { laneOf } from './stages'
 import { leadText } from './leadTexts'
 import { SaleFields } from './Sale1169'
 import { apWords, blankSale, saleOf } from './saleAp1169.js'
+import { useDeals } from './useDeals1282'
 import './result898.css'
 import './result1215.css'
 
@@ -98,6 +99,12 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const oneTapNo = !!lead && start === 'not_interested' && allowed.includes('not_interested')
   const markNo = (extra = {}) => { moveLead(lead.id, 'not_interested', { niAt: clockNow(), ...extra }); note(`${lead.first_name} ${lead.last_name} marked not interested`); onClose() }
   useEffect(() => { if (oneTapNo) markNo() }, [oneTapNo]) // eslint-disable-line react-hooks/exhaustive-deps
+  // P1282: where the team has it on, Sold is the Submit a deal form with this lead filled in. It marks them Sold itself. A call
+  // that must get its result keeps this sheet open behind it until the deal is in.
+  const deals = useDeals()
+  const toDeal = () => { const must = !!dialer?.locked; deals.store.open({ lead }, () => { onSaved?.('sold'); if (must) onClose() }); if (!must) onClose() }
+  const soldNow = !!lead && deals.on && start === 'sold' && allowed.includes('sold')
+  useEffect(() => { if (soldNow) toDeal() }, [soldNow]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sold, setSold] = useState(false)
   // Focus follows the slide: the back arrow on step 2, the picked card on step 1.
   const stepped = useRef(false)
@@ -106,7 +113,7 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
     const t = setTimeout(() => (how ? backRef.current?.closest('.tp-sheet')?.querySelector('.tp-back') : listRef.current?.querySelector(`[data-result="${pane}"]`))?.focus(), 30)
     return () => clearTimeout(t)
   }, [how]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!lead || oneTapNo) return null
+  if (!lead || oneTapNo || soldNow) return null
   const name = `${lead.first_name} ${lead.last_name}`
   const live = isLiveCall(lead) || !!lead.hot
   const unset = noHours(settings?.week) // P1274: no hours saved: any time from 8 AM to 8 PM their time
@@ -120,6 +127,7 @@ export function OutcomePrompt({ lead, start = null, onClose, onSaved, dialer = n
   const saleOk = !!saleOf(sale)
   const pick = k => {
     if (k === 'no_answer' && call) { call.onNoAnswer?.(); onClose(); return }
+    if (k === 'sold' && deals.on) { toDeal(); return }
     setPane(k); setHow(k)
   }
   const back = () => setHow(null)

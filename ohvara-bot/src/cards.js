@@ -52,18 +52,20 @@ export const cardBody = (w, { silent = false } = {}) => ({ content: '', embeds: 
 
 // ── The pinned info post at the top of #🎉-wins ─────────────────────────────────────────────────────────────────────
 export const INFO_TITLE = '🎉 Wins'
-export function infoBody() {
+// submit (P1282): the team submits deals in Ohvara now, and the bot posts them here and in WhatsApp.
+export function infoBody({ submit = false } = {}) {
   const description = [
     'Every approved deal on the team lands here on its own. Nobody types in this channel.',
     '',
     '**Where they come from**',
-    'Deals posted in the team WhatsApp, and deals marked Sold in the Ohvara portal.',
+    submit ? 'Deals submitted in Ohvara, and deals typed in the team WhatsApp.' : 'Deals posted in the team WhatsApp, and deals marked Sold in the Ohvara portal.',
     '',
     '**What each card shows**',
     'Name · AP · Draft date · Carrier',
     '',
     '**Posting your deal**',
-    'Post it in the team WhatsApp any way you like. The bot reads it. Anything you leave out just shows blank on your card.',
+    submit ? 'Open Ohvara and tap **Submit a deal**. It takes about 15 seconds. We post it here and in WhatsApp for you, and it counts right away.\n<https://portal.ohvara.com/agent?deals=new>\nNo Ohvara account yet? Post it in the team WhatsApp and the bot reads it.'
+      : 'Post it in the team WhatsApp any way you like. The bot reads it. Anything you leave out just shows blank on your card.',
     '',
     '**Only approved deals**',
     'Underwriting, pending and submitted deals wait until they\'re approved.',

@@ -17,6 +17,7 @@ const NEAR = { 'p-leads-hot': () => `${paths.leads()}?tab=hot`, 'p-texts': () =>
 export function wayTo(key, index, acts = {}) {
   const [kind, id] = String(key).split(/:(.*)/)
   if (kind === 'sheet') return { act: () => acts.openSheet?.(id) }   // P1241: the call sheet she filled in
+  if (kind === 'deal') { let fill = {}; try { fill = JSON.parse(id) } catch { /* an empty form */ } return acts.openDeal ? { act: () => acts.openDeal(fill) } : { to: paths.home() } }   // P1282: the deal she heard, filled in
   if (kind === 'lead') return { to: paths.lead(id) }
   if (kind === 'client') return { to: paths.client(id) }
   if (kind === 'path') return { to: /^\/agent(?=[/?]|$)/.test(id) ? id : paths.home() }   // P1238: "Your idea is live" opens it

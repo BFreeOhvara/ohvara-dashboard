@@ -13,7 +13,7 @@ import './pay1243.css'
 // P1243 (Quincy's idea) — what each deal should pay and when. One number a day in four views; tap a day for its policies. Everything
 // that isn't in the bank says "estimate". Eterna and the carriers pay the agent, Ohvara never does, and nobody else can open this page.
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const EMPTY = { sold: 'Deals you post in WhatsApp or mark Sold show up here.', draft: 'No first drafts this month.', pay: 'Nothing is due this month.', paid: 'Nothing marked paid this month.' }
+const EMPTY = { sold: 'Deals you submit show up here, and so do the ones posted in WhatsApp.', draft: 'No first drafts this month.', pay: 'Nothing is due this month.', paid: 'Nothing marked paid this month.' }
 const STEPS = { 1: 'you brought them in', 2: 'one step further down' }
 const okMonth = m => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? `${m}-01` : null)
 

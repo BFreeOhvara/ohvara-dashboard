@@ -57,6 +57,10 @@ export const SHEET = { name: 'call_sheet', description: 'Fill in the call sheet,
     call_for: pickOf(['cash_out', 'surrender', 'new_quote', 'beneficiary', 'death_claim', 'payment', 'cancel', 'questions', 'other', ''], 'Why they called. beneficiary = change it. payment = a payment problem. Or ""'), replacing: pickOf(['yes', 'no', ''], 'Is an old policy being replaced? Or ""'), old_carrier: str('The old policy’s carrier, or ""'), old_number: str('The old policy’s number, or ""'), old_plan: pickOf(['cancel', 'keep', 'undecided', ''], 'What happens to the old policy, or ""'), effective: str('When the new policy starts, YYYY-MM-DD, or ""'),
     ended: pickOf(['no', 'helped', 'think', 'spouse', 'price', 'compare', 'covered', 'busy', 'call_dropped', 'no_fit', 'other', ''], 'Only once the call is over without a sale. no = not interested. helped = got their answer. spouse = talk it over first. busy = bad time. Or ""'), back: str('The day to call them back, YYYY-MM-DD, or ""') },
     ['name', 'phone', 'email', 'address', 'city', 'state', 'zip', 'dob', 'birth_place', 'job', 'income', 'budget', 'draft_day', 'ben_name', 'ben_rel', 'ben_dob', 'lead_type', 'source', 'call_for', 'replacing', 'old_carrier', 'old_number', 'old_plan', 'effective', 'ended', 'back']) }
+const DEAL_PRODUCTS = ['Term life', 'Whole life', 'Final expense', 'IUL', 'Mortgage protection', 'Annuity', 'Other']
+// P1282: a sale they closed. She only fills in the form; they check it and tap Submit. It never holds health, a birth date, a Social Security or bank number.
+export const DEAL = { name: 'submit_deal', description: 'Fill in the Submit a deal form for a sale they closed, any sale: a lead, a client or somebody new. A button under your answer opens the form with what you filled in; they check it and submit it there. Nothing is sent or saved until they do, so never say the deal is in. Use it whenever they say they sold somebody or closed a deal. Give only what they said and leave the rest out: the form asks for what is missing.',
+  input_schema: obj({ first: str('First name, or ""'), last: str('Last name, or ""'), phone: str('10 digits, or ""'), ap: str('The yearly premium in dollars, digits only. If they gave a monthly number, times 12. Or ""'), carrier: str('The carrier, or ""'), product: str('The product as they said it, or ""'), approved: pickOf(['yes', 'waiting', ''], 'yes = the carrier approved it. waiting = not yet. "" if they didn’t say'), draft: str('First draft date, YYYY-MM-DD, or ""') }, ['first', 'last', 'phone', 'ap', 'carrier', 'product', 'approved', 'draft']) }
 const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'address', city: 'city', state: 'state', zip: 'ZIP', dob: 'birth date', birth_place: 'birth place', job: 'job', income: 'income', budget: 'budget', draft_day: 'draft day', ben_name: 'beneficiary', ben_rel: 'beneficiary relationship', ben_dob: 'beneficiary birth date', lead_type: 'lead type', source: 'lead source', call_for: 'reason for the call', replacing: 'replacing an old policy', old_carrier: 'old carrier', old_number: 'old policy number', old_plan: 'what happens to the old policy', effective: 'effective date', ended: 'how it ended', back: 'call back day' }
 // Team Leaders also get the Tracker's own tools, as they are today (saves with Undo, big changes wait for a tap).
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
@@ -69,7 +73,7 @@ const forPay = (f, t) => {
   if (t.name !== 'numbers' || !f.pay) return t
   return { ...t, description: `${t.description} pay: what their own deals should pay and when, what was paid, their comp level, and why a deal has no number.`, input_schema: { ...t.input_schema, properties: { about: { ...t.input_schema.properties.about, enum: [...t.input_schema.properties.about.enum, 'pay'] } } } }
 }
-export const toolsFor = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
+export const toolsFor = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -225,7 +229,7 @@ const RUN = {
   },
   book: async (desk, x) => { if (!saidWhen(desk)) return no('They gave no day or time, and it isn’t yours to pick. Nothing was done. Ask when.'); const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : await out(desk, w.p) ? outNo(desk, w.p) : show(desk, 'book', { ref: w.p.ref, at: x.at, label: x.label }) },
   free_up: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'free', { ref: w.p.ref }) },
-  mark_result: async (desk, x) => { const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'result', { ...x, ref: w.p.ref }) },
+  mark_result: async (desk, x) => { if (desk.f.deals && x.result === 'sold') return no('A sale goes on the deal form. Nothing was done yet: use submit_deal with what they told you.'); const w = pin(desk, x.name, x.said, p => p.kind !== 'team'); return w.error ? w : show(desk, 'result', { ...x, ref: w.p.ref }) },
   campaign: async (desk, x) => show(desk, { start: 'start_campaign', mode: 'campaign_mode', merge: 'merge_campaigns' }[x.do], x),
   start_calling: async desk => show(desk, 'dialer', {}),
   schedule: async (desk, x) => show(desk, { hours: 'hours', block_day: 'day_off', live_transfers: 'live' }[x.do], x),
@@ -236,6 +240,16 @@ const RUN = {
   invite_agent: async (desk, x) => show(desk, 'invite', x),
   idea_save: async (desk, x) => show(desk, 'idea', x), ...ideaRun(done),
   handbook_change: async (desk, x) => show(desk, 'handbook', x), ...handbookRun,
+  submit_deal: async (desk, x) => {
+    if (!desk.f.deals) return no('Submit a deal isn’t on for them.')
+    const v = Object.fromEntries(Object.entries(x).map(([k, s]) => [k, plain(s, 80).trim()]).filter(([, s]) => s))
+    if (Object.entries(v).some(([k, s]) => !['phone', 'ap', 'draft'].includes(k) && privateNumber(s))) return no('That has a Social Security, license or bank number in it. It never goes in Ohvara. Nothing was filled in.')
+    const ap = Number(String(v.ap || '').replace(/[$,\s]/g, '')); const phone = String(v.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
+    const fill = { first: v.first, last: v.last, phone: phone.length === 10 ? phone : undefined, ap: ap > 0 && ap < 1e6 ? ap : undefined, carrier: v.carrier, product: DEAL_PRODUCTS.find(p => p.toLowerCase() === String(v.product || '').toLowerCase()), approved: v.approved === 'yes' ? true : v.approved === 'waiting' ? false : undefined, draft: /^\d{4}-\d\d-\d\d$/.test(v.draft || '') ? v.draft : undefined }
+    for (const k of [...desk.goes]) if (k.startsWith('deal:')) desk.goes.delete(k)
+    desk.goes.add(`deal:${JSON.stringify(fill)}`)
+    return { ok: true, link_under_your_answer: 'the deal, filled in', filled_in: Object.keys(JSON.parse(JSON.stringify(fill))), next: 'Tell them to open it below, check it and submit it there. It isn’t submitted yet.' }
+  },
   call_sheet: async (desk, x) => {
     const info = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v, 200)]).filter(([, v]) => v))
     if (Object.entries(info).some(([k, v]) => k !== 'phone' && privateNumber(v))) return no('That has a Social Security, license or bank number in it. Nothing was saved. Those are asked for inside the carrier’s app.')

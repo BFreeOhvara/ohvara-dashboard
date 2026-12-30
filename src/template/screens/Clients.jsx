@@ -11,6 +11,7 @@ import { FirstRun } from '../DataState'
 import { AddClients } from '../AddClients891'
 import { FilterPills } from '../FilterPills'
 import { CallOrCopy } from '../CallOrCopy'
+import { AddPhone } from '../SubmitDeal1282'
 import { targetOf } from '../../lib/deedstoneCall'
 import { useAnswer, useLapse, useTeamMessage, noTeam, noTeamLine } from '../clientSaves'
 import { useCheckSettings, todayFor } from '../checkSettings'
@@ -183,7 +184,7 @@ function ClientDrawer({ id, onClose, today, settings, onLapsed }) {
         {tag && <p className="ck-req-hero"><Wrench size={13} aria-hidden="true" />{tag}</p>}
       </>}
       actions={<>
-        <CallOrCopy phone={c.client_phone} target={targetOf('client', c)} closed={st === 'closed'} /> {/* P1190: Call on a desktop too */}
+        <CallOrCopy phone={c.client_phone} target={targetOf('client', c)} closed={st === 'closed'} />{!c.client_phone && <AddPhone client={c.id} />} {/* P1190: Call on a desktop too */}
         <span className="tp-grow" />
         {st !== 'closed' && <button type="button" className="tp-btn ov-ghost" onClick={() => setAppLink(true)}><Send size={14} aria-hidden="true" />Send app link</button>}
         {st !== 'closed' && !c.fixing && !due && onLapsed && <button type="button" className="tp-btn ov-ghost" onClick={() => onLapsed(c)}>Lapsed</button>}

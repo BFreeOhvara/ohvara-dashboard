@@ -1,5 +1,6 @@
 // P1188 — the WhatsApp side. Logs in as the bot's own number (Brayden scans the QR once) and reads the Saint Imperial
-// group. It never posts in the group: no messages, no reactions, no read receipts, no "online".
+// group. No reactions, no read receipts, no "online", and it never answers anyone there. P1282: the one thing it writes in
+// the group is a deal somebody submitted in Ohvara (dealPosts.js), only once Brayden's switch for that is on.
 // P1192: it also reads one-to-one chats an agent starts with the bot, and replies there only (names.js: "My name is
 // John Smith" → saved against their number). Never messages anyone first; rate-limited; quiet in a chat where a person
 // answered from the bot phone in the last 12 hours.
@@ -12,7 +13,7 @@ import { handle, health, alert, unreadEdit } from './deals.js'
 import { makeEditKeys } from './edits.js'
 import { rpc } from './services.js'
 import { nameFromDM } from './names.js'
-import { hear, loadHeard, countingLog, groupFacts } from './hearing.js'
+import { hear, heard, loadHeard, countingLog, groupFacts, listeningTo, checkHearing } from './hearing.js'
 
 const AUTH_DIR = process.env.WA_AUTH_DIR || './wa-auth'
 const GROUP_JID = (process.env.WA_GROUP_JID || '').trim()
@@ -25,6 +26,8 @@ const ON_DEMAND = proto.HistorySync.HistorySyncType.ON_DEMAND
 let cursor = 0                                  // newest message time handled (ms); older re-sends are skipped
 let tries = 0
 let warnedLogout = false
+let warnedBlocked = false
+let warnedNoGroup = false
 
 async function loadCursor() {
   const st = await rpc('team_bot_state_get', { p_key: 'wa_cursor' }).catch(() => null)
@@ -49,9 +52,17 @@ async function pickGroup(sock) {
     if (health.whatsapp === 'open' || health.whatsapp === 'open_no_group') health.whatsapp = g ? 'open' : 'open_no_group'
     console.log(g ? `WhatsApp: reading "${g.subject}"` : `WhatsApp: not in a group named "${GROUP_NAME}" yet (groups: ${list.length})`)
     await rpc('team_bot_state_put', { p_key: 'wa_groups', p_value: { at: new Date().toISOString(), reading: wa.group, list: list.map(groupLine) } }).catch(() => {})
-    if (g) await groupFacts(sock, g.id)
+    groupFacts(g); listeningTo(wa.group)
+    // P1282: it was reading a group and isn't in it any more
+    if (g) warnedNoGroup = false
+    else if (!warnedNoGroup && (saved?.jid || heard.jid)) {
+      warnedNoGroup = true
+      await alert('whatsapp_no_group', 'Deal bot: I\'m not in the team WhatsApp group any more, so typed deals aren\'t read and nothing is posted there. Deals submitted in Ohvara still count and still go to Discord. Add my number back to the group.')
+    }
   } catch (e) { console.error('group list', e.message) }
 }
+
+export const checkQuiet = () => checkHearing({ open: health.whatsapp === 'open', name: wa.groupName }).catch(e => console.error('hearing', e.message))
 
 export async function startWhatsApp() {
   if (!cursor) { await loadCursor(); await loadHeard() }
@@ -69,7 +80,7 @@ export async function startWhatsApp() {
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) { wa.qr = qr; health.whatsapp = 'scan_qr'; console.log('WhatsApp: scan the QR at /qr') }
     if (connection === 'open') {
-      wa.qr = null; tries = 0; warnedLogout = false; health.whatsapp = 'open'
+      wa.qr = null; tries = 0; warnedLogout = false; warnedBlocked = false; health.whatsapp = 'open'
       await pickGroup(sock)
       wa.openAt = Date.now()
     }
@@ -84,6 +95,14 @@ export async function startWhatsApp() {
         }
         rmSync(AUTH_DIR, { recursive: true, force: true })      // start clean so a new QR shows
         setTimeout(startWhatsApp, 5000)
+      } else if (code === DisconnectReason.forbidden) {
+        // P1282: WhatsApp blocked the number. Everything else keeps running; look again every 30 minutes, not every minute.
+        health.whatsapp = 'blocked'
+        if (!warnedBlocked) {
+          warnedBlocked = true
+          await alert('whatsapp_blocked', 'Deal bot: WhatsApp blocked my number. Deals typed in the group are NOT being read, and nothing is posted there. Deals submitted in Ohvara still count and still go to Discord. Brayden: open WhatsApp on the bot phone and see what it says.')
+        }
+        setTimeout(startWhatsApp, 30 * 60 * 1000)
       } else {
         health.whatsapp = 'reconnecting'
         tries++

@@ -1,5 +1,6 @@
 // P1248: call sheets, the quick log, booking a call and marking a result.
 import { SHEET, Size, addClient, addLead, go, gone, inDays, kept, leadNow, must, near, no, phone, pick, read, sheet, sheetNow, shows, small, step, until, use, words, worker } from './kit.mjs'
+import { sql } from '../lib.mjs'
 
 const typed = p => p.slice(2)   // +15125550101 -> 5125550101
 
@@ -179,4 +180,30 @@ const resultnohours = { area: 'leads', does: 'marks a lead Follow up as a new ag
   await use(ctx, 'resultnohours', who, { wide, allow: [MARK], path: `/agent/inbounds/${lead}` }, page => step(page, 'marked a lead Follow up with no working hours set', () => markFollowUp(ctx, page, lead)))
 } }
 
-export const jobs = { sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }
+// P1282: a sale with no phone, waiting on the carrier, then approved: counted only then, once, on the leaderboard and as one client.
+const deal = { area: 'leads', does: 'submits a deal that waits on the carrier, then says it\'s approved', async run(ctx, wide) {
+  const who = await worker(ctx), last = `Deal${Size(wide)}${Date.now() % 1e4}`, ap = 2000 + Date.now() % 7000   // its own number, so it's found again among their other sales
+  await sql(`insert into deal_teams (team_id, form_on, form_at) select agent_team_of('${who.id}'), true, now() on conflict (team_id) do update set form_on = true, form_at = coalesce(deal_teams.form_at, now())`)
+  await use(ctx, 'deal', who, { wide, allow: [{ rpc: ['deal_submit', 'deal_approved'] }], path: '/agent' }, async page => {
+    const mine = () => read(ctx.db.from('deals').select('id, status, lead_id, policy_id').eq('agent_id', who.id).eq('last', last), 'deals')
+    const sales = () => sql(`select ap from team_sales_all(agent_team_of('${who.id}')) where agent = '${who.id}' and ap = ${ap}`)
+    await step(page, 'submitted a deal that waits on the carrier', async () => {
+      await page.locator('[data-submit-deal]:visible').first().click()
+      await page.locator('[data-deal="first"]').fill('Robot'); await page.locator('[data-deal="last"]').fill(last); await page.locator('[data-deal="ap"]').fill(String(ap))
+      await pick(page, page.locator('.sd .tp-field', { hasText: 'Carrier' }).locator('button').first(), 'Transamerica', 'Transamerica')
+      await page.locator('.sd-seg').getByText('Waiting on the carrier').click(); await page.locator('[data-deal-send]').click()
+      await shows(page, '[data-deal-sent="waiting"]', 'it never said the deal was saved')
+      const [d] = await kept('the deal', mine, r => r.length === 1); must(d.status === 'waiting' && !(await sales()).length, 'a deal that waits on the carrier already counts')
+    })
+    await step(page, 'said the carrier approved it', async () => {
+      await page.waitForTimeout(700); await page.locator('[data-deal-done]').click()
+      const w = page.locator('[data-deal-card] [data-waiting]', { hasText: last }); await w.locator('[data-its-approved]').click(); await w.locator('[data-draft-now]').click(); await w.locator('[data-approve-save]').click()
+      await shows(page, '[data-deal-sent="approved"]', 'it never said the deal counts')
+      const [d] = await kept('the approved deal', mine, r => r.length === 1 && r[0].status === 'approved'); must(d.policy_id || d.lead_id, 'the approved deal belongs to nobody on their lists')
+      const counted = await sales(); must(counted.length === 1, `the team's sales have it ${counted.length} times, not once`)
+    })
+    await step(page, 'opened Your deals after a refresh', async () => { await go(page, '/agent'); await page.locator('[data-my-deals]:visible').click(); await until(page, 'the approved deal isn\'t in Your deals', () => page.locator('[data-deal-row="approved"]', { hasText: last }).isVisible(), 12e3) })
+  })
+} }
+
+export const jobs = { deal, sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }

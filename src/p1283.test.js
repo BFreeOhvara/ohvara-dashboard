@@ -61,6 +61,8 @@ test('Pay: said once when most of what’s open can’t be estimated, and not ot
   const i = (carrier, x) => ({ kind: 'own', state: 'pending', how: 'unsure', no: 'carrier', carrier, ...x }), ok = { kind: 'own', state: 'pending', how: 'expected', carrier: 'Birch' }, fit = [{ carrier: 'Birch', ok: true }, { carrier: 'Cedar', ok: false }]
   assert.deepEqual(coverOf({ fit, items: [i('Elm'), i('Cedar'), i('Cedar'), ok, i('Oak', { how: 'out' }), i('Oak', { kind: 'override' })] }), { n: 3, of: 4, have: ['Birch'], coming: ['Cedar', 'Elm'] })
   assert.equal(coverOf({ fit, items: [i('Cedar'), i('Cedar'), ok, ok] }), null); assert.equal(coverOf({ fit, items: [i('Cedar')] }), null); assert.equal(coverOf(null), null)
+  // no deal yet: the first look still says which carriers have numbers
+  assert.deepEqual(coverOf({ fit, items: [] }), { n: 0, of: 0, have: fit.filter(f => f.ok).map(f => f.carrier), coming: fit.filter(f => !f.ok).map(f => f.carrier) }); assert.equal(coverOf({ fit: [], items: [] }), null)
   assert.deepEqual([listOf(['A']), listOf(['A', 'B']), listOf(['A', 'B', 'C'])], ['A', 'A and B', 'A, B and C'])
 })
 test('an alert may open a Grok bot’s chat and nothing else outside', () => {

@@ -25,7 +25,10 @@ export default function MemberTeam({ phone = false }) {
   const page = useTeamMemberPage()
   const loc = useLocation()
   const raw = new URLSearchParams(loc.search).get('period')
-  const [period, setPeriod] = useState(PERIODS.some(([k]) => k === raw) ? raw : 'week')
+  // P1282: this week, or this month while nobody has a sale this week (it says so). A tab they tap, or a link, wins.
+  const [asked, setPeriod] = useState(PERIODS.some(([k]) => k === raw) ? raw : null)
+  const quiet = !!page.data && ![...(page.data.agents || []), ...(page.data.senders || [])].some(a => Number(a.week?.ap) > 0)
+  const period = asked || (quiet ? 'month' : 'week')
 
   if (page.loading) return <div className="tp-page fx-page"><LogoWait size="page" onRetry={page.refresh} /></div>
   if (!page.data && isHiccup(page.error)) return <PageError onRetry={page.refresh} />
@@ -83,7 +86,7 @@ export default function MemberTeam({ phone = false }) {
       <MyRetention />
       <div className="t83-grid">
         <section className="fx-tile t59-sec t59-board" aria-labelledby="t83-board-h" data-tab="board">
-          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-board-h">Leaderboard</h2><p>AP {pw}.</p></span></header>
+          <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-board-h">Leaderboard</h2><p>AP {pw}.{!asked && quiet ? ' Nobody has a sale this week yet.' : ''}</p></span></header>
           {board.length === 0 ? <Empty title="Nobody yet" sub="Agents show here once they join." /> : <>
             <div className={`t69-podium is-${stand.stand.length}`} data-podium={stand.stand.length}>
               {stand.stand.map(a => (
@@ -109,7 +112,7 @@ export default function MemberTeam({ phone = false }) {
 
         <section className="fx-tile t59-sec t83-wins" aria-labelledby="t83-wins-h" data-tab="wins">
           <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-wins-h">Team wins</h2><p>Sales on your team, last 30 days.</p></span></header>
-          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're marked Sold or posted in the team WhatsApp." /> : (
+          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're submitted, marked Sold or posted in the team WhatsApp." /> : (
             <ul className="tp-list t83-feed">{wins.map((w, i) => (
               <li key={`${w.agent_id}-${w.at}-${i}`} className={w.agent_id === me?.agent_id ? 'is-you' : undefined} data-win>
                 <span className="t83-win-ic" aria-hidden="true"><PartyPopper size={15} /></span>

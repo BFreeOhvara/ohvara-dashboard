@@ -4,6 +4,8 @@
 import { useMemo } from 'react'
 import { agentIndex, teamAnswers } from './findIndex.js'
 import { useCallSheets } from './useCallSheet1241'
+import { useDeals } from './useDeals1282'
+import { placesOf } from '../lib/deals1282.js'
 import { useNavKeys, useProducts } from './useProducts'
 import { useTeamTab, useTeamPage } from './useTeamPage'
 import { canInvite } from './roleLabel1166'
@@ -23,10 +25,11 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const servicingSoon = !useServicingOpen() // P1011: Add servicing shows Coming soon while it's closed
   const invite = canInvite(teamTab)
   const { on: sheets } = useCallSheets()
+  const dl = useDeals(), deals = dl.on && (placesOf(dl) || true)
   const pay = usePayOn()
   const retention = useRetentionOn(teamTab.kind === 'house').data === 'team' // P1270
   const { on, list } = useHelp(phone) // P1255: Help's answers, only the ones this person sees in Help
-  return useMemo(() => [...agentIndex({ nav, has, serve, sheets, pay, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention }), ...(on ? helpEntries(list) : [])], [on, list, sheets, pay, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention])
+  return useMemo(() => [...agentIndex({ nav, has, serve, sheets, deals, pay, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention }), ...(on ? helpEntries(list) : [])], [on, list, deals, sheets, pay, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

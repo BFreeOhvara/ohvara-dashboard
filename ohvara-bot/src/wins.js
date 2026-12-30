@@ -191,6 +191,21 @@ export async function clearAlertPosts(client) {
   return n
 }
 
+// ── 5. P1282: the pinned post says "Submit a deal" (once, bot state 'p1282_wins_post' = { go: true }) ─────────────────
+export async function pinnedWords(client) {
+  const key = 'p1282_wins_post'
+  const st = (await rpc('team_bot_state_get', { p_key: key })) || {}
+  if (!st.go || st.done_at) return null
+  try {
+    const ch = await channelOf(env('DISCORD_WINS_WEBHOOK'))
+    const ours = (await client.rest.get(`/channels/${ch}/pins`)).filter(isInfoPost)
+    if (ours.length !== 1) throw new Error(`${ours.length} pinned posts with that title`)
+    await discord.editWin(ours[0].id, infoBody({ submit: true }))
+    const now = await client.rest.get(`/channels/${ch}/messages/${ours[0].id}`)
+    await rpc('team_bot_state_put', { p_key: key, p_value: { ...st, done_at: iso(Date.now()), id: ours[0].id, says: now.embeds?.[0]?.description } })
+  } catch (e) { await rpc('team_bot_state_put', { p_key: key, p_value: { ...st, go: false, error: String(e.message).slice(0, 300) } }); throw e }
+}
+
 // ── The tick (every 2 min from discordBot.js) ───────────────────────────────────────────────────────────────────────
 let busy = false
 export async function winsTick(client) {
@@ -199,6 +214,7 @@ export async function winsTick(client) {
   try {
     const cleared = await clearAlertPosts(client).catch(e => { note(e, 'alert clean-up'); return null })
     if (cleared != null) console.log(`P1205: took down ${cleared} name-alert posts`)
+    await pinnedWords(client).catch(e => note(e, 'p1282 pinned post'))
     let st = await get()
     if (!st.test || (st.test.v || 1) < TEST_V) {
       if (st.test?.id && !st.test.deleted_at) await discord.leadersDelete(st.test.id)

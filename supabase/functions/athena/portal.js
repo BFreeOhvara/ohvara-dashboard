@@ -7959,12 +7959,30 @@ const HELP = [
 		a: (c) => `Open Settings, then ${c.phone ? "Calls and calendar, then " : ""}Carrier emails. Add your carriers, follow the steps for Gmail or Outlook, then send a test. After that we catch missed payments for you. We only get the emails you forward, and we never ask for your email password.`
 	},
 	{
+		id: "deal",
+		group: "day",
+		her: true,
+		when: (c) => c.deals,
+		q: "How do I submit a deal?",
+		words: "submit deal sale sold post whatsapp discord leaderboard ap annual premium win approved waiting carrier",
+		a: (c) => say(`Tap Submit a deal on ${homeName(c)} or Leads. Start typing the name and tap the right person, or just type somebody new. Add the AP, the carrier and the first draft date, then Submit.`, typeof c.deals === "string" ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : "It counts on your team’s leaderboard right away.")
+	},
+	{
+		id: "dealwait",
+		group: "day",
+		her: true,
+		when: (c) => c.deals,
+		q: "What if the carrier hasn’t approved it yet?",
+		words: "deal waiting approval approved carrier pending counts leaderboard change wrong take back delete undo deal",
+		a: (c) => `Submit it and pick Waiting on the carrier. It sits under Waiting for approval on ${homeName(c)}, and counts nowhere until you tap It’s approved. To change a deal or take it back, tap Your deals.`
+	},
+	{
 		id: "submit",
 		group: "clients",
 		when: (c) => c.serve,
 		q: "How do I submit a policy?",
 		words: "submit policy application app sale sold send in",
-		a: (c) => `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? "on Account" : "on Clients"}.`
+		a: (c) => c.deals ? `Submit the deal first, then tap Add the servicing details. Or tap Submit a policy ${c.phone ? "on Account" : "on Clients"}.` : `Mark the lead Sold and we ask for the policy. Or tap Submit a policy ${c.phone ? "on Account" : "on Clients"}.`
 	},
 	{
 		id: "saving",
@@ -8264,7 +8282,8 @@ const faqFor = (f) => {
 		leader: !!f?.team,
 		house: !!f?.team,
 		portal: !!f?.portal,
-		member: !!f?.on_team
+		member: !!f?.on_team,
+		deals: !!f?.deals
 	};
 	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));
 	return helpFor(c).filter((h) => mine.has(h.id)).map((h) => [h.q, h.a]);

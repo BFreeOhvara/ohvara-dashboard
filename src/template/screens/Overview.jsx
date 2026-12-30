@@ -35,6 +35,9 @@ import Chart from '../Chart'
 import { Select } from '../Select'
 import { CampaignBody, ModeSwitch, StartCard } from '../Campaign1166'
 import { useCampaign } from '../useCampaign1166'
+import { DealCard } from '../SubmitDeal1282'
+import { BoardCard } from '../Board1282'
+import { useDeals } from '../useDeals1282'
 
 // P841: a little more page. Next up is the second colour-filled tile (the Booked blue); under the pair, a This week
 // strip of the working week's calls (leads blue, clients yellow, as on Calendar); under Needs you, a Lead mix tile
@@ -205,11 +208,14 @@ export default function Overview() {
   // P955: the setup steps are the Leads setup: only with Leads. Without it, one small Add Leads card.
   const { has, serve } = useProducts()
   const cmp = useCampaign()
+  const deals = useDeals(); const dealsLead = deals.on && cmp.mode === 'none' && (leads.length > 0 || deals.all.length > 0)
   const [pick, setView] = useState('fresh')
   const view = cmp.mode === 'dialer' ? 'dialer' : cmp.mode === 'both' ? pick : 'fresh'
 
   return (
     <>{/* P1245: one question or one next step, above the grid (every spot in it is named); gone when there's nothing to do */}<NextStep />
+    {/* P1282: Submit a deal and the leaderboard. In Get started's place once they have a lead or a deal, else on top */}
+    {deals.on && !dealsLead && <div className="sd-top"><DealCard /><BoardCard /></div>}
     <div className="tp-page fx-page fx-ovl">
       {/* P1242: the team's announcement, one card on top until it's read or ends */}
       <SavingLine />{/* P1240 */}
@@ -223,7 +229,7 @@ export default function Overview() {
         {cmp.mode === 'loading'
           ? <section className="fx-tile fx-ovl-hero is-loading" style={{ '--i': 0 }} aria-label="Loading" aria-busy="true" data-mode="loading" />
           : cmp.mode === 'none'
-          ? <StartCard i={0} className="fx-ovl-hero" />
+          ? dealsLead ? <div className="fx-ovl-hero sd-hero" data-mode="deals"><DealCard /><BoardCard /></div> : <StartCard i={0} className="fx-ovl-hero" />
           : (
             <Tile className="fx-ovl-hero" i={0} data-mode={cmp.mode} data-view={view}
               title={view === 'fresh' && cmp.mode === 'fresh' ? 'Delivered this week' : 'This week'}
