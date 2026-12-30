@@ -294,15 +294,15 @@ export const GearRows = ({ onPick, eterna = false, book = false, forms = false }
 )
 
 // P1285: what only an admin's gear opens on our team's page: Eterna's bot, the Pay page, the forms bot and what Athena knows. The bell opens
-// two of them by their address (?eterna=1, ?handbook=1).
+// three of them by their address (?eterna=1, ?handbook=1, ?pay=1).
 export function AdminSheets({ sheet: picked, setSheet, tr, real }) {
-  const loc = useLocation(), nav = useNavigate(), q0 = new URLSearchParams(loc.search), asked = ['eterna', 'handbook'].find(k => q0.get(k) === '1')
-  const sheet = picked || (asked === 'eterna' ? 'eterna' : asked === 'handbook' ? 'book' : null)
+  const loc = useLocation(), nav = useNavigate(), q0 = new URLSearchParams(loc.search), asked = ['eterna', 'handbook', 'pay'].find(k => q0.get(k) === '1')
+  const sheet = picked || (asked === 'handbook' ? 'book' : asked || null)
   const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete(asked); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   return <>
     {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} onEterna={tr.api?.door ? () => { shut(); setSheet('eterna') } : undefined} />}
     {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
-    {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={() => setSheet(null)} />}
+    {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={shut} />}
     {tr.api?.formsAdmin && <FormsDrawer open={sheet === 'forms'} api={tr.api.formsAdmin} onClose={() => { setSheet(null); tr.reload() }} />}
   </>
 }

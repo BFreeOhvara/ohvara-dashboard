@@ -10,6 +10,9 @@
 //     { type: 'questions' }   what Ohvara wants to know, and whether somebody asked for the newest numbers (P1229)
 //     { type: 'answer', id, found, answer, words, page, link, updated, leaders }   one answer with its page (P1229)
 //     { type: 'rates', day, total, rows: [{ carrier, product, type, level, pct }] }   the comp grid, only what changed (P1229)
+//     { type: 'payments' }   whose payments to read, and how far back (P1284)
+//     { type: 'slips', run, agent, range, total, part?, parts?, rows }   one person's Transactions page (P1284)
+//     { type: 'balances', run, rows }   the Agent Balances list, once (P1284)
 //     { type: 'ideas', rows: [{ title, saw, where?, why?, fix? }] }
 //   POST from the portal, signed in as an admin: { action: 'refresh', team }  wakes the bot through its routine's webhook.
 import { createClient } from 'npm:@supabase/supabase-js'

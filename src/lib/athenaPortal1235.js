@@ -8,4 +8,4 @@ export { zonedTimeToUtcIso } from './timezones.js'
 export { statusOf as listStatus, REMOVED_LABEL, REMOVED_ORDER, leadTypeLabel, peopleWords } from './reactivation.js'
 export { CARRIER_CATALOG } from './carriers/catalog.js'
 export { faqFor } from '../template/helpFaq.js'
-export { nameOf as payName, noOf as payNo, outWord as payOut, whyOf as payWhy } from './pay1243.js' // P1243
+export { GRID_WORD as PAY_GRID, SEES_WHAT as PAY_SEES, isGrid as payGrid, nameOf as payName, noOf as payNo, outWord as payOut, selfOf as paySelf, selfWord as paySelfWord, topWord as payTop, whoOf as payWho, whyOf as payWhy } from './pay1243.js' // P1243

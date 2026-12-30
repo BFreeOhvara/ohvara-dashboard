@@ -24,6 +24,7 @@ export const ADM = {
   compliance: '/admin/compliance',
   activity: '/admin/activity', // P1231: everyone's Activity
   tests: '/admin/tests', // P1279: Tests that need you
+  pay: '/admin/pay', // P1284: the owner's own Pay page
 }
 // Old admin addresses that now land on a page of the shell (Users is a Settings section, Payouts a Billing tab).
 // P936: Training, Wording to approve and Carrier playbook left the rail; their addresses land on Overview.
@@ -114,7 +115,7 @@ export const ADM_TABS = [
   ['overview', 'Overview'], ['agents', 'Agents'], ['team', 'Fulfillment'], ['leads', 'Leads'], ['clients', 'Clients'], ['setup', 'Setup'], ['billing', 'Revenue'],
 ]
 // Every page's short name (tabs, the phone bar, search), including the rail-only pages.
-export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance', activity: 'Activity', tests: 'Tests that need you', teams: 'Agent teams', ads: 'Ads', creatives: 'Creatives' }
+export const ADM_LABELS = { ...Object.fromEntries(ADM_TABS), messages: 'Messages', settings: 'Settings', bugs: 'Bug reports', numbers: 'Kinward numbers', compliance: 'Compliance', activity: 'Activity', tests: 'Tests that need you', teams: 'Agent teams', ads: 'Ads', creatives: 'Creatives', pay: 'Pay' }
 
 const TITLES = {
   overview: 'Overview', agents: 'Agents', setup: 'Setup', team: 'Fulfillment team',
@@ -124,6 +125,7 @@ const TITLES = {
   compliance: 'Compliance',
   activity: 'Activity',
   tests: 'Tests that need you',
+  pay: 'Pay',
   teams: 'Agent teams',
   ads: 'Ads', creatives: 'Creatives',
 }

@@ -6,11 +6,13 @@ import { CARRIERS } from './tracker1223.js'
 import { cleanName, matchRow, readCells, statesIn } from './trackerImport1223.js'
 import { isoDate } from './bookImport.js'
 import { readPolicies } from './doorPolicies1240.js'
+import { isOwner, ownerIn, ownerNames, whoIn } from './payWho1284.js'
 export { planPolicies } from './doorPolicies1240.js'
 export { answerAsk, compareAsk, linkOf, readAnswer, readDocs, readParts, readRates, readReply } from './handbookDoor1229.js'
+export { onlyOnce, readPay } from './payDoor1243.js' // P1284: what Eterna paid comes through this door too
 
 export const KINDS = { contracting: 'Contracting', onboarding: 'Onboarding', calls: 'Calls', policies: 'Policies' }
-export const MAX_BYTES = 400000, MAX_ROWS = 500, OKS = 3
+export const MAX_BYTES = 600000, MAX_ROWS = 500, OKS = 3
 export const CARRIER_WORDS = ['Not Started', 'Sent to Producer', 'Sent to Carrier', 'Partial', 'Completed', 'Rejected', 'Discarded', 'N/A']
 export const ONBOARD_WORDS = ['Deferred Agents', 'Pending Agent Action', 'Awaiting Common Questions', 'Awaiting Appointments', 'Awaiting Carrier Questions', 'Awaiting Financial Info', 'DocuSign Generating',
   'DocuSign Sent to Agent', 'DocuSign Failed', 'DocuSign Signed', 'Apps Submitted to Carriers', 'Pending Admin Review', 'Agent Creation Failed', 'Needs Agent Correction', 'Approved', 'Onboarding Complete', 'Invalid']
@@ -23,7 +25,9 @@ const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).re
 // ── Refused outright: the whole drop, nothing kept. Named by its heading, never its value. ─────────────────────────
 export const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/
 // ── Left out: the column is never read. Pay, clients and policies aren't ours to keep. ──────────────────────────────
+// P1284: all but one. Commission Tier is lifted out first, for that agent's own Pay page: see TIER. "You" marks the person the bot is signed in as.
 const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb(?!%$|percent$|pct$)/
+const TIER = 'commissiontier'
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/
 const LONG = /(?:\d[ -]?){13,}/   // a card or bank number
 export const leaks = v => SSN.test(v) || LONG.test(v)
@@ -45,6 +49,11 @@ export const nameOf = v => {
 }
 // 9 digits is a Social Security number, not an NPN
 export const npnOf = v => { const d = digits(v); return /^\d{4,8}$|^\d{10}$/.test(d) ? d : null }
+
+// "100", "100%" and "Tier 100" are 100. Not one of Pay's levels (50 to 145, by 5): nothing.
+export const levelOf = v => { const m = /^\D*(\d{2,3})(?:\.0+)?\D*$/.exec(text(v)), n = m ? Number(m[1]) : 0; return n >= 50 && n <= 145 && n % 5 === 0 ? n : null }
+// Eterna's Program Type, the way Pay says it.
+export const programOf = v => ({ limitless: 'Limitless', spark: 'Spark', 'spark+': 'Spark+', sparkplus: 'Spark+', sparkx: 'SparkX' })[text(v).toLowerCase().replace(/[\s_-]+/g, '')] || null
 
 const first = (r, ks) => { for (const k of ks) if (text(r[k])) return text(r[k]); return '' }
 const NAME = ['agentname', 'agent', 'agentnamewithnpn', 'name']
@@ -105,6 +114,8 @@ export function readDrop(b, day) {
     for (const [h, v] of Object.entries(r)) {
       const k = key(h)
       if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, '')}” is private. Never send that column.`, 422)
+      if (type === 'contracting' && k === TIER) { o[TIER] = levelOf(v); continue }
+      if (type === 'contracting' && k === 'you') { if (v === true || /^(y|yes|true|1)$/i.test(text(v))) o.you = true; continue }
       if (SKIP.test(k)) { left.add(k); continue }
       if (leaks(text(v))) return no('Refused, nothing was kept: a cell looks like a Social Security, card or bank number.', 422)
       heads.add(k); o[k] = v
@@ -120,7 +131,7 @@ export function readDrop(b, day) {
     const { odd: o, ...x } = READ[type](r, day)
     for (const k of o) odd[k] = (odd[k] || 0) + 1
     const email = first(r, ['email', 'emailaddress']).toLowerCase(), phone = digits(first(r, ['phone', 'phonenumber', 'cell'])).slice(-10)
-    rows.push({ name, npn: npnOf(first(r, ['npn', 'agentnpn'])) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null, phone: phone.length === 10 ? phone : null, ...x })
+    rows.push({ name, npn: npnOf(first(r, ['npn', 'agentnpn'])) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null, phone: phone.length === 10 ? phone : null, ...x, ...(r[TIER] ? { tier: r[TIER] } : {}), ...(r.you === true ? { you: true } : {}) })
   }
   const notes = []
   if (bad) notes.push(`${bad} ${bad === 1 ? 'row' : 'rows'} skipped: no name we could read`)
@@ -164,6 +175,9 @@ function together(type, list) {
     fill('states'); fill('program'); const by = new Map()
     for (const c of order.flatMap(r => r.cars || [])) { const o = by.get(c.name); if (!o || (later(c.at, o.at) || CAR_ORDER.indexOf(c.status) - CAR_ORDER.indexOf(o.status)) > 0) by.set(c.name, c) }
     out.cars = [...by.values()]
+    const tiers = [...new Set(order.map(r => r.tier).filter(Boolean))]; delete out.tier   // P1284: two different ones say nothing
+    if (tiers.length > 1 || order.some(r => r.clash)) out.clash = true; else if (tiers.length) out.tier = tiers[0]
+    if (order.some(r => r.you)) out.you = true
   }
   out.also = [...new Set(order.flatMap(r => [r.name, ...(r.also || [])]))].filter(n => n !== win.name)
   return out
@@ -221,22 +235,26 @@ export function planDrop(drop, ctx) {
   const people = ctx.people || [], lead = new Set((ctx.leaders || []).map(nameKey))
   // by any of the names it came under: somebody of ours first, then a leader's "not ours", then a maybe
   const find = r => { const l = [r.name, ...(r.also || [])].map(name => whoIs({ ...r, name }, people, ctx.answers)); return l.find(m => m.id) || l.find(m => m.by === 'told') || l.find(m => m.ask) || l[0] }
-  let rows = tidyRows(drop.type, drop.rows), who = rows.map(find)
+  // P1284: the owner is nobody's teammate: their row is in no list, question or count here. What a page says for Pay is kept apart (page), and never goes into the run
+  const tidy = tidyRows(drop.type, drop.rows), all = tidy.length, boss = ownerIn(ctx)
+  let rows = tidy.filter(row => !boss || !isOwner(boss, row))
+  let who = rows.map(find)
+  const page = [...tidy.filter(row => !rows.includes(row)).map(row => ({ row, id: null })), ...rows.map((row, i) => ({ row, id: who[i].id || null }))]
   // the same person under two spellings, each surely them: put together too. Two license numbers for one person: asked.
-  const sure = {}
+  const sure = {}, n0 = rows.length
   who.forEach((m, i) => { if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i) })
   for (const l of Object.values(sure).filter(x => x.length > 1)) {
     if (new Set(l.map(i => rows[i].npn).filter(Boolean)).size > 1) { for (const i of l) who[i] = { ask: [who[i].id] }; continue }
     rows[l[0]] = together(drop.type, l.map(i => rows[i])); for (const i of l.slice(1)) rows[i] = who[i] = null
   }
   rows = rows.filter(Boolean); who = who.filter(Boolean)
-  const twice = drop.rows.length - rows.length
+  const twice = drop.rows.length - all + (n0 - rows.length)
   const hits = {}
   who.forEach(m => { if (m.id) hits[m.id] = (hits[m.id] || 0) + 1 })
   const items = [], asks = [], others = [], found = []; let same = 0, moved = 0, seen = 0
   rows.forEach((row, i) => {
     const m = who[i]
-    const keep = { ...row }; delete keep.phone; delete keep.also
+    const keep = { ...row }; delete keep.phone; delete keep.also; delete keep.tier; delete keep.clash; delete keep.you
     const close = m.id || m.by === 'told' || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx)
     if (m.ask || close.length || (m.id && hits[m.id] > 1 && m.by === 'name')) { asks.push({ key: nameKey(row.name), name: row.name, npn: row.npn, options: (m.ask || [m.id]).filter(Boolean).slice(0, 6), who: close, row: keep }); return }
     if (!m.id) { if (!lead.has(nameKey(row.name))) others.push({ key: nameKey(row.name), name: row.name, npn: row.npn, status: row.onb?.status || null }); return }
@@ -252,7 +270,7 @@ export function planDrop(drop, ctx) {
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.`
       : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.`
         : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : null
-  return { items, asks, others, found: [...new Set(found)], same, odd, twice }
+  return { items, asks, others, found: [...new Set(found)], same, odd, twice, ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx) } } : {}) }
 }
 
 // ── Ideas and problems Grok noticed. They go on the same list as Athena's, marked "from Grok", for Raven to read. ───────

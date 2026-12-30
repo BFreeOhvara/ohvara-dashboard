@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ChevronRight, FlaskConical, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp, History } from 'lucide-react'
+import { ChevronRight, FlaskConical, Moon, UserPlus, Bot, Search, SlidersHorizontal, MessageCircle, Image as ImageIcon, Check, Settings2, Bug, Wallet, CircleDollarSign, Tags, BarChart3, Users, ListChecks, Pencil, User, Bell, Shield, Lock, Smartphone, Rocket, PhoneCall, Scale, CircleHelp, History } from 'lucide-react'
 import { useThemePref } from '../../hooks/useTheme'
 import { useOptionalAuth } from '../../hooks/authContext'
 import { supabase } from '../../lib/supabase'
@@ -25,6 +25,7 @@ import {
   appOf, pageOf, callSplit,
 } from './admModel'
 import { useOwnerMe, useAdmName } from './useAdm'
+import { useMyPayOn } from '../useMyPay1284'
 import { useMyPayoutBank, useOwnerPayouts, useOwnerLine } from '../payoutBank'
 import { TestTeam } from '../TestTeam1224'
 import { AssignSheet } from './ASubsAdm'
@@ -43,7 +44,7 @@ const shortPay = p => String(p || '').replace(/^(\w{3}), \w{3} (\d+)$/, '$1 $2')
 const Sym = ({ tone, Icon }) => <span className={`ma-sym is-${tone}`}><Icon size={16} aria-hidden="true" /></span>
 
 export default function AYou() {
-  const app = useApp()
+  const app = useApp(), payOn = useMyPayOn()      // P1284: the owner's own Pay page
   const me = useOwnerMe()
   const { data: day } = useAdmDay()
   const { data: agents } = useAdmAgents()
@@ -107,6 +108,7 @@ export default function AYou() {
           <span className="ma-grow"><b>Dark mode</b><small>{theme === 'dark' ? 'On' : 'Off'}</small></span>
           <Toggle on={theme === 'dark'} label="Dark mode" onChange={v => setTheme(v ? 'dark' : 'light')} />
         </div>
+        {payOn && <Row onClick={() => app.openSub('pay')} lead={<Sym tone="sage" Icon={CircleDollarSign} />} title="Pay" sub="What your deals should pay, and when" />}
         <Row onClick={() => app.openSub('payouts')} lead={<Sym tone="sage" Icon={Wallet} />} title="Payouts" sub="Your payout, VA pay, the bank" />
         <Row onClick={() => app.openSub('plans')} lead={<Sym tone="sky" Icon={Tags} />} title="Plans and prices" sub="View only" />
         <Row onClick={() => setAddVa(true)} lead={<Sym tone="sage" Icon={UserPlus} />} title="Add someone" sub="Invite an agent, a VA or (owner only) an admin" />

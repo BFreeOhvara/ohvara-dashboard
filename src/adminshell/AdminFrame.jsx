@@ -28,6 +28,7 @@ import {
 } from './data'
 import MoreBelow from '../template/MoreBelow'
 import { ap, ADM_TABS, ADM_LABELS, admPageOf, admTitleOf } from './paths'
+import { useMyPayOn } from './useMyPay1284'
 import { STAGE_WORD } from './words'
 import '../template/glass.css'
 import '../template/flow.css'
@@ -163,7 +164,7 @@ function Help({ open, onClose, onBug }) {
 function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   const account = useAccount()
   const note = useNote()
-  const owner = useIsOwner()
+  const owner = useIsOwner(), pay = useMyPayOn()
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -176,7 +177,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp }) {
   // P1166 (Brayden, Dec 12): every role's menu in one order: name + role · Dark mode · (Billing = Revenue) · Get the phone
   // app · Help · Settings · Sign out. Admin's own rows (the phone/desktop view, Messages) sit above Get the phone app;
   // Settings is always right above Sign out.
-  const links = [['billing', 'Revenue', Landmark], ['messages', 'Messages', MessageSquare]]
+  const links = [['billing', 'Revenue', Landmark], ...(pay ? [['pay', 'Pay', CircleDollarSign]] : []), ['messages', 'Messages', MessageSquare]] // Pay: the owner's own (P1284)
   const go = ([k, label, Icon]) => <Link key={k} to={ap(k)} className="fx-mrow" data-row={label} onClick={onClose}><Icon size={17} aria-hidden="true" /><b className="tp-grow">{label}</b><ChevronRight size={15} aria-hidden="true" /></Link>
   return (
     <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation">

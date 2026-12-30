@@ -11,6 +11,7 @@ import Settings from './screens/Settings'
 import { BugsPage, CompliancePage } from './screens/Work934'
 import { ActivityPage } from './Activity1231'
 import { TestsPage } from './Tests1279'
+import { MyPayPage } from './MyPay1284'
 import { AdsPage } from './screens/Ads1119'
 import { ADM_OLD, ADM_GONE as GONE, PREVIEW_BASE, admRoutes, ap } from './paths'
 
@@ -19,7 +20,7 @@ import { ADM_OLD, ADM_GONE as GONE, PREVIEW_BASE, admRoutes, ap } from './paths'
 // Old addresses land on their new home: Users is a Settings section, Payouts a Billing tab, More is Settings.
 // P1129: pages that became a tab of another page land on that tab (the left rail got shorter).
 const toTab = (key, tab) => function ToTab() { return <Navigate to={`${ap(key)}?tab=${tab}`} replace /> }
-const SCREENS = { overview: Overview, agents: Agents, setup: Setup, team: Team, leads: Leads, clients: Clients, billing: Billing, messages: Messages, settings: Settings, bugs: BugsPage, numbers: toTab('team', 'bank'), compliance: CompliancePage, activity: ActivityPage, tests: TestsPage, teams: toTab('agents', 'teams'), ads: AdsPage, creatives: toTab('ads', 'creatives') }
+const SCREENS = { overview: Overview, agents: Agents, setup: Setup, team: Team, leads: Leads, clients: Clients, billing: Billing, messages: Messages, settings: Settings, bugs: BugsPage, numbers: toTab('team', 'bank'), compliance: CompliancePage, activity: ActivityPage, pay: MyPayPage, tests: TestsPage, teams: toTab('agents', 'teams'), ads: AdsPage, creatives: toTab('ads', 'creatives') }
 
 export function admRouteEls({ preview, wrap = el => el }) {
   const b = preview ? PREVIEW_BASE : ''

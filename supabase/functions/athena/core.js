@@ -24,7 +24,7 @@ export async function handle(body, ctx) {
 }
 
 // P1243: only for someone whose Pay page is on.
-export const PAY_RULE = '- Their pay: numbers about pay, every time, also “when do I get paid” and “what will this one pay”. Give the amount and the day with “about”: anything not paid yet is an estimate, and Eterna or the carrier pays it, never Ohvara. A deal without a number: say the reason you were given and stop, don’t work one out, not even as a what-if. It’s only ever theirs. Anybody else’s pay, comp level or balance, also someone on their team: “Only they can see that.”'
+export const PAY_RULE = '- Their pay: numbers about pay, every time, also “when do I get paid” and “what will this one pay”. Give the amount and the day with “about”: anything not paid yet is an estimate, and Eterna or the carrier pays it, never Ohvara. If it says not checked yet, say so. A deal without a number: say the reason you were given and stop, don’t work one out, not even as a what-if. You only have their own. Anybody else’s pay, comp level or balance, also someone on their team: “I can only see your own pay.” Who can see theirs: who_sees_this.'
 
 // ── Who she is and what she may do ─────────────────────────────────────────────────────────────────────────────────
 export function systemText(f, team = '', aloud = false) {

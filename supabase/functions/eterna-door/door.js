@@ -306,7 +306,7 @@ function statesIn(text) {
 }
 const cleanName = (v) => String(v || "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
 const nameKey$1 = (v) => cleanName(v).toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
-function near(a, b) {
+function near$1(a, b) {
 	const x = nameKey$1(a).split(" ");
 	const y = nameKey$1(b).split(" ");
 	if (!x[0] || !y[0]) return false;
@@ -327,16 +327,125 @@ function matchRow(row, people) {
 	}
 	const same = people.filter((p) => [p.name, ...p.aliases || []].some((n) => nameKey$1(n) === nameKey$1(row.name)));
 	if (same.length === 1 && !(row.npn && same[0].npn && row.npn !== same[0].npn)) return { id: same[0].id };
-	const maybe = same.length ? same : people.filter((p) => near(p.name, row.name));
+	const maybe = same.length ? same : people.filter((p) => near$1(p.name, row.name));
 	return maybe.length ? { ask: maybe.map((p) => p.id) } : { id: null };
 }
 
 //#endregion
+//#region src/lib/payWho1284.js
+const words = (v) => {
+	const w = nameKey(nameOf(v) || v).split(" ").filter(Boolean);
+	return {
+		w,
+		tail: w.length > 2 && /^(jr|sr|ii|iii|iv)$/.test(w[w.length - 1]) ? w.pop() : ""
+	};
+};
+const last = (w) => w[w.length - 1];
+function fits(a, b) {
+	const x = words(a), y = words(b), m = x.w.slice(1, -1), n = y.w.slice(1, -1);
+	if (!x.w.length || !y.w.length || x.tail && y.tail && x.tail !== y.tail) return false;
+	if (x.w.join(" ") === y.w.join(" ")) return true;
+	if (x.w.length < 2 || y.w.length < 2 || x.w[0] !== y.w[0] || last(x.w) !== last(y.w)) return false;
+	return !m.length || !n.length || m.length === n.length && m.every((v, i) => v.startsWith(n[i]) || n[i].startsWith(v));
+}
+function near(a, b) {
+	const x = words(a).w, y = words(b).w;
+	if (!x.length || !y.length) return false;
+	return last(x) === last(y) || x[0].length > 1 && y[0].length > 1 && (x[0].startsWith(y[0]) || y[0].startsWith(x[0]));
+}
+const all = (row) => [row.name, ...row.also || []];
+const anyFits = (names, row) => names.some((n) => all(row).some((r) => fits(n, r)));
+const isTheirs = (p, row) => !!p.tie && (p.tie.npn && row.npn ? p.tie.npn === row.npn : !!p.tie.clear && anyFits(p.tie.names || [], row));
+function isOwner(p, row) {
+	if (p.tie?.npn && row.npn) return p.tie.npn === row.npn;
+	return !!row.npn && npnOf(p.npn) === row.npn || anyFits([p.name, ...p.tie?.names || []], row);
+}
+const ownerIn = (ctx) => (ctx.pay?.people || []).find((p) => p.owner) || null;
+function accountOn(row, ctx) {
+	const hit = (ctx.pay?.people || []).filter((p) => !p.owner && isTheirs(p, row));
+	return hit.length === 1 ? hit[0] : null;
+}
+function whoIn(drop, page, ctx) {
+	const full = drop.type === "contracting", team = ctx.pay?.people || [], owner = ownerIn(ctx), out = [];
+	if (!full && drop.type !== "onboarding") return out;
+	const say = (p, row, x = {}) => {
+		const nk = `~${nameKey(row.name)}`, names = p.tie ? all(row).filter((n) => (p.tie.names || []).some((o) => near(o, n))) : all(row);
+		out.push({
+			a: p.id,
+			...p.tie ? { t: p.tie.id } : {},
+			key: row.npn || nk,
+			nk,
+			...names.length ? {
+				name: names[0],
+				also: names.slice(1, 6)
+			} : {},
+			npn: row.npn || null,
+			...full ? {
+				level: row.tier || null,
+				program: programOf(row.program)
+			} : {},
+			...x
+		});
+	};
+	const twin = (names, npn, row) => {
+		const same = (v) => names.some((n) => fits(n, v)), here = drop.rows.filter((r) => same(r.name));
+		const others = new Set([...here.map((r) => r.npn), ...(ctx.pay.others || []).filter(([k]) => same(k)).map(([, n]) => n)].filter((n) => n && n !== npn));
+		if (npn ? others.size : others.size > 1) return true;
+		if (!(full && row && here.every((r) => all(row).includes(r.name))) && (ctx.answers || []).some((a) => !a.person_id && same(a.key) && (!npn || a.npn !== npn))) return true;
+		return full && !others.size && (here.length < 2 || here.every((r) => r.npn)) ? false : null;
+	};
+	const boss = [], open = [], mine = /* @__PURE__ */ new Map();
+	for (const x of page) {
+		if (owner && isOwner(owner, x.row)) {
+			boss.push(x.row);
+			continue;
+		}
+		const t = team.filter((p) => !p.owner && isTheirs(p, x.row));
+		if (t.length === 1) mine.set(t[0], [...mine.get(t[0]) || [], x.row]);
+		else if (!t.length) open.push(x);
+	}
+	const pick = (p, rows) => rows.find((r) => r.npn && r.npn === p.tie?.npn) || (rows.length === 1 ? rows[0] : null);
+	if (owner) {
+		const row = owner.tie ? pick(owner, boss) : boss.filter((r) => r.you).length === 1 ? boss.find((r) => r.you) : boss.length === 1 ? boss[0] : null;
+		if (row && (full || owner.tie)) say(owner, row, {
+			twin: twin([...all(row), ...owner.tie?.names || []], row.npn || owner.tie?.npn, row),
+			...owner.tie ? {} : { how: row.you ? "you" : "name" }
+		});
+	}
+	for (const p of team.filter((q) => !q.owner && q.tie)) {
+		const row = pick(p, mine.get(p) || []), t = twin([...p.tie.names || [], ...row ? all(row) : []], p.tie.npn || row?.npn, row);
+		if (row) say(p, row, { twin: t });
+		else if (t != null) out.push({
+			a: p.id,
+			t: p.tie.id,
+			twin: t
+		});
+	}
+	const free = team.filter((p) => !p.owner && !p.tie);
+	for (const { row, id } of open) {
+		if (!full) {
+			const hit = row.email ? free.filter((p) => p.mail === row.email) : [];
+			if (hit.length === 1 && open.filter((x) => x.row.email === row.email).length === 1) say(hit[0], row, {
+				twin: twin(all(row), row.npn),
+				...all(row).some((n) => near(hit[0].name, n)) || row.npn && npnOf(hit[0].npn) === row.npn ? { how: "email" } : {}
+			});
+			continue;
+		}
+		for (const p of free.filter((q) => id && q.person === id || row.npn && npnOf(q.npn) === row.npn || anyFits([q.name], row)).slice(0, 4)) say(p, row, { twin: twin(all(row), row.npn, row) });
+	}
+	return out;
+}
+const ownerNames = (page, ctx) => {
+	const o = ownerIn(ctx);
+	return o ? [...new Set(page.filter((x) => isOwner(o, x.row)).flatMap((x) => all(x.row).map(nameKey)))] : [];
+};
+
+//#endregion
 //#region src/lib/doorPolicies1240.js
 const MAX_POLICIES = 1500;
-const key$1 = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const text$2 = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
-const COLS = {
+const key$2 = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const text$3 = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
+const COLS$1 = {
 	word: ["status", "policystatus"],
 	num: [
 		"policy",
@@ -387,11 +496,12 @@ const COLS = {
 		"nextdraftdate",
 		"firstdraft",
 		"firstdraftdate"
-	]
+	],
+	prod: ["product", "productname"]
 };
-const KNOWN = new Set(Object.values(COLS).flat());
-const get = (r, k) => {
-	for (const c of COLS[k]) if (text$2(r[c])) return text$2(r[c]);
+const KNOWN = new Set(Object.values(COLS$1).flat());
+const get$1 = (r, k) => {
+	for (const c of COLS$1[k]) if (text$3(r[c])) return text$3(r[c]);
 	return "";
 };
 const WORDS = Object.entries({
@@ -417,23 +527,23 @@ const WORDS = Object.entries({
 		cls: "lapsed",
 		lost: "chargeback"
 	}
-}).map(([w, v]) => [key$1(w), v]), TAGS = [
+}).map(([w, v]) => [key$2(w), v]), TAGS = [
 	"action",
 	"conservation",
 	"chargeback"
 ];
 function eternaWord(word) {
-	let k = key$1(word);
+	let k = key$2(word);
 	const tag = () => TAGS.find((t) => k.startsWith(t));
 	for (let t = tag(); t; t = tag()) k = k.slice(t.length);
 	const hit = WORDS.find(([w]) => k.startsWith(w));
 	if (!hit) return null;
 	k = k.slice(hit[0].length);
 	for (let t = tag(); t; t = tag()) k = k.slice(t.length);
-	return !k || text$2(word).length >= 40 && TAGS.some((t) => t.startsWith(k)) ? hit[1] : null;
+	return !k || text$3(word).length >= 40 && TAGS.some((t) => t.startsWith(k)) ? hit[1] : null;
 }
 function clsOf(word) {
-	const w = text$2(word).toLowerCase(), own = eternaWord(word);
+	const w = text$3(word).toLowerCase(), own = eternaWord(word);
 	if (own) return own.cls;
 	if (!w) return "unknown";
 	if (/pending lapse|lapse (pending|notice|warning)|grace|\bnsf\b|insufficient|past due|overdue|unpaid|at risk|miss(ed)? .*(pay|premium|draft)|(pay|draft|premium).*(fail|declin|reject|return|miss|due)|returned (pay|draft|premium)/.test(w)) return "missed";
@@ -481,9 +591,9 @@ function readPolicies(b, day, run) {
 	for (const r of raw) {
 		const o = {};
 		for (const [h, v] of Object.entries(r)) {
-			const k = key$1(h);
-			if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text$2(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, "")}” is private. Never send that column.`, 422);
-			if (COLS.num.includes(k) ? badNumber(text$2(v)) : leaks(text$2(v))) return no("Refused, nothing was kept: a cell looks like a Social Security, card or bank number.", 422);
+			const k = key$2(h);
+			if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text$3(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, "")}” is private. Never send that column.`, 422);
+			if (COLS$1.num.includes(k) ? badNumber(text$3(v)) : leaks(text$3(v))) return no("Refused, nothing was kept: a cell looks like a Social Security, card or bank number.", 422);
 			if (!KNOWN.has(k)) {
 				extra = true;
 				continue;
@@ -493,7 +603,7 @@ function readPolicies(b, day, run) {
 		}
 		rows0.push(o);
 	}
-	const has = (k) => COLS[k].some((c) => heads.has(c));
+	const has = (k) => COLS$1[k].some((c) => heads.has(c));
 	const missing = raw.length ? [
 		!has("agent") && "Agent",
 		!has("word") && "Status",
@@ -504,30 +614,31 @@ function readPolicies(b, day, run) {
 	const rows = [], odd = {};
 	let bad = 0;
 	for (const r of rows0) {
-		const cell = get(r, "agent"), name = nameOf(cell), car = get(r, "car").slice(0, 60).replace(/[^\p{L}\d &'’.+/-]/gu, ""), c = clientOf(get(r, "client"));
-		const num = /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(get(r, "num")) && /\d/.test(get(r, "num")) ? get(r, "num") : null;
+		const cell = get$1(r, "agent"), name = nameOf(cell), car = get$1(r, "car").slice(0, 60).replace(/[^\p{L}\d &'’.+/-]/gu, ""), c = clientOf(get$1(r, "client"));
+		const num = /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(get$1(r, "num")) && /\d/.test(get$1(r, "num")) ? get$1(r, "num") : null;
 		if (!name || !car || !num && !c.first) {
 			bad++;
 			continue;
 		}
-		const at = get(r, "word"), w = eternaWord(at) ? at.replace(/^((?:(?:action|conservation|chargeback) ?)+)(.+)$/i, "$2 $1").trim() : at, word = w.replace(/[^\p{L}\d &/-]/gu, "").slice(0, 40), cls = clsOf(w);
+		const at = get$1(r, "word"), w = eternaWord(at) ? at.replace(/^((?:(?:action|conservation|chargeback) ?)+)(.+)$/i, "$2 $1").trim() : at, word = w.replace(/[^\p{L}\d &/-]/gu, "").slice(0, 40), cls = clsOf(w);
 		if (cls === "unknown") odd[word || "blank"] = (odd[word || "blank"] || 0) + 1;
-		const m = /-?\d+(\.\d+)?/.exec(get(r, "ap").replace(/,/g, "")), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1e6 ? Math.round(Number(m[0]) * 100) / 100 : null;
-		const st = get(r, "st").toUpperCase(), draft = dayOf(get(r, "draft"));
+		const m = /-?\d+(\.\d+)?/.exec(get$1(r, "ap").replace(/,/g, "")), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1e6 ? Math.round(Number(m[0]) * 100) / 100 : null;
+		const st = get$1(r, "st").toUpperCase(), draft = dayOf(get$1(r, "draft"));
 		rows.push({
 			agent: name,
-			npn: npnOf(get(r, "npn")) || npnOf((/\d{4,}/.exec(cell) || [""])[0]),
+			npn: npnOf(get$1(r, "npn")) || npnOf((/\d{4,}/.exec(cell) || [""])[0]),
 			num,
 			first: c.first,
 			last1: c.last1,
 			car,
 			word,
 			cls,
-			at: dayOf(get(r, "at"), day),
-			rep: dayOf(get(r, "rep"), day),
+			at: dayOf(get$1(r, "at"), day),
+			rep: dayOf(get$1(r, "rep"), day),
 			draft,
 			ap,
-			st: /^[A-Z]{2}$/.test(st) ? st : null
+			st: /^[A-Z]{2}$/.test(st) ? st : null,
+			prod: get$1(r, "prod").slice(0, 160).replace(/[^\p{L}\d &'’.+/()*,-]/gu, "").trim() || null
 		});
 	}
 	const notes = [];
@@ -552,11 +663,36 @@ function planPolicies(drop, ctx) {
 	const mine = /* @__PURE__ */ new Map(), asks = [], others = [], found = [], used = /* @__PURE__ */ new Set();
 	let moved = 0, seenOld = 0, strangers = 0;
 	const lead = new Set((ctx.leaders || []).map(nameKey));
+	const boss = ownerIn(ctx), products = [], own = [], ownGone = /* @__PURE__ */ new Set();
+	const alone = (a, r) => {
+		const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ""}|${r.ap ?? ""}`.toLowerCase();
+		if (own.some((x) => x.a === a.id && x.key === k)) return;
+		const x = {
+			...r,
+			a: a.id,
+			t: a.tie.id,
+			key: k
+		};
+		delete x.agent;
+		delete x.npn;
+		delete x.st;
+		own.push(x);
+	};
 	for (const r of drop.rows) {
-		const m = whoIs({
+		const row = {
 			name: r.agent,
 			npn: r.npn
-		}, people, ctx.answers);
+		};
+		if (boss && isOwner(boss, row)) {
+			if (isTheirs(boss, row)) alone(boss, r);
+			ownGone.add(nameKey(r.agent));
+			continue;
+		}
+		const m = whoIs(row, people, ctx.answers), acct = accountOn(row, ctx);
+		if (acct && !acct.person && !m.id) {
+			alone(acct, r);
+			continue;
+		}
 		const close = m.id || m.by === "told" || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx);
 		if (m.ask || close.length) {
 			if (close.length && !m.ask) strangers++;
@@ -585,10 +721,12 @@ function planPolicies(drop, ctx) {
 		if (!old) old = known.find((k) => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith("~")) && same(r, k)) || null;
 		const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ""}|${r.ap ?? ""}`.toLowerCase();
 		const had = mine.get(k);
+		const a = acct?.person === m.id ? acct : null;
 		if (had) {
 			if (had.p !== m.id) if (had.old?.p === m.id) {
 				had.also.push(had.p);
 				had.p = m.id;
+				had.a = a;
 			} else had.also.push(m.id);
 			continue;
 		}
@@ -596,13 +734,20 @@ function planPolicies(drop, ctx) {
 		mine.set(k, {
 			k,
 			p: m.id,
+			a,
 			r,
 			old,
 			also: []
 		});
 	}
 	const items = [];
-	for (const { k, p, r, old, also } of mine.values()) {
+	for (const { k, p, a, r, old, also } of mine.values()) {
+		if (r.prod && a) products.push({
+			a: a.id,
+			t: a.tie.id,
+			k,
+			prod: r.prod
+		});
 		const cls = r.cls === "unknown" ? old?.cls || "unknown" : r.cls, words = [], who = `${clientWord(r)}, ${r.car}`;
 		if (old) {
 			seenOld++;
@@ -623,6 +768,7 @@ function planPolicies(drop, ctx) {
 		};
 		delete row.agent;
 		delete row.npn;
+		delete row.prod;
 		items.push({
 			p,
 			name: people.find((x) => x.id === p)?.name || "",
@@ -640,7 +786,12 @@ function planPolicies(drop, ctx) {
 		seen,
 		same: mine.size - items.length,
 		strangers,
-		odd
+		odd,
+		...ctx.pay ? { pay: {
+			products,
+			own,
+			gone: [...ownGone]
+		} } : {}
 	};
 }
 
@@ -652,8 +803,8 @@ const WORDS_MAX = 8e3;
 const RATES_MAX = 4500;
 const DOC_MODEL = "claude-sonnet-5-6";
 const GRID = 80;
-const text$1 = (v, n) => String(v ?? "").normalize("NFC").replace(/[^\P{C}\n]/gu, " ").trim().slice(0, n);
-const line = (v, n) => text$1(v, n).replace(/\s+/g, " ");
+const text$2 = (v, n) => String(v ?? "").normalize("NFC").replace(/[^\P{C}\n]/gu, " ").trim().slice(0, n);
+const line = (v, n) => text$2(v, n).replace(/\s+/g, " ");
 const no$1 = (error, status = 400) => ({
 	error,
 	status
@@ -681,7 +832,7 @@ function readDocs(b, leaks) {
 	const l = rows.map((r) => ({
 		title: line(r?.title ?? r?.Title, 160),
 		updated: line(r?.updated ?? r?.Updated, 40) || null,
-		words: text$1(r?.text ?? r?.Text, 60001),
+		words: text$2(r?.text ?? r?.Text, 60001),
 		...r?.kind ? { kind: KIND(r.kind) } : {},
 		...linkOf(r?.link) ? { link: linkOf(r.link) } : {}
 	})).filter((r) => r.title);
@@ -772,7 +923,7 @@ function readParts(answer, doc, had, leaks) {
 		items: j.parts.slice(0, 30).map((p) => ({
 			title: line(p?.title, 120),
 			topic: line(p?.topic, 60),
-			body: text$1(p?.body, 2500),
+			body: text$2(p?.body, 2500),
 			also: line(p?.also, 400),
 			leaders: p?.leaders,
 			clash: line(p?.clash, 300)
@@ -805,7 +956,7 @@ function readAnswer(b, leaks, dayOf, today) {
 		id,
 		found: true,
 		answer: line(b.answer, 1200),
-		words: text$1(b.words, WORDS_MAX),
+		words: text$2(b.words, WORDS_MAX),
 		page: line(b.page, 160),
 		link: linkOf(b.link),
 		updated: line(b.updated, 40) || null,
@@ -847,7 +998,7 @@ function readReply(out, question, a, had, leaks) {
 	const n = j.note && {
 		title: line(j.note.title, 120),
 		topic: line(j.note.topic, 60),
-		body: text$1(j.note.body, 2500),
+		body: text$2(j.note.body, 2500),
 		also: line(j.note.also, 400)
 	};
 	const old = n && was.get(n.title.toLowerCase());
@@ -894,6 +1045,210 @@ function readRates(b, leaks) {
 }
 
 //#endregion
+//#region src/lib/payDoor1243.js
+const MAX_LINES = 3e3;
+const key$1 = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9%]/g, "");
+const text$1 = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
+const COLS = {
+	at: [
+		"processedat",
+		"processed",
+		"date"
+	],
+	entry: [
+		"entrytype",
+		"entry",
+		"type"
+	],
+	num: [
+		"policy",
+		"policynumber",
+		"policyno"
+	],
+	writer: ["writingagent"],
+	car: ["carrier"],
+	prod: ["product"],
+	how: ["paymenttype"],
+	kind: ["commissiontype"],
+	ap: ["annualpremium", "ap"],
+	gross: ["grossamount", "gross"],
+	paid: [
+		"commissionchange",
+		"commission",
+		"amount"
+	],
+	reserve: ["reservechange", "reserve"],
+	rate: [
+		"product%",
+		"productpercent",
+		"productpct"
+	],
+	split: [
+		"split%",
+		"split",
+		"splitpercent"
+	]
+};
+const BAL = {
+	agent: ["agent", "agentname"],
+	balance: ["commissionbalance", "balance"],
+	reserve: ["reserve", "reservebalance"],
+	debt: ["carrierdebt", "debt"]
+};
+const get = (r, cols) => {
+	for (const c of cols) if (text$1(r[c])) return text$1(r[c]);
+	return "";
+};
+const amount = (v) => {
+	const s = text$1(v).replace(/[$,\s]/g, "").replace(/[−–—]/g, "-"), m = /^(\()?([-+])?(\d+(?:\.\d+)?)(-)?\)?$/.exec(s);
+	if (!m) return null;
+	const n = Math.round(Number(m[3]) * 100) / 100;
+	return n > 1e6 ? null : n && (m[1] || m[2] === "-" || m[4]) ? -n : n;
+};
+const entryOf = (...w) => {
+	const s = w.join(" ").toLowerCase();
+	return /charge ?back|\brcb\b|revers|clawback/.test(s) ? "chargeback" : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? "payout" : /renew|trail|bonus|adjust/.test(s) ? "other" : /earned|monthly/.test(s) ? "monthly" : /advance|initial|first.?year/.test(s) ? "advance" : "other";
+};
+const safeNum = (s) => /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null;
+const share = (v) => {
+	const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text$1(v)), n = m ? Number(m[1]) : NaN;
+	return n >= 0 && n <= 300 ? n : null;
+};
+const names = (p) => [p.name, ...p.aliases || []].filter((n) => nameKey(n));
+const onlyOnce = (people) => people.filter((p) => names(p).length && !people.some((x) => x !== p && names(p).some((a) => names(x).some((b) => fits(a, b)))));
+function whose(name, people) {
+	const hit = nameKey(name) ? people.filter((p) => names(p).some((a) => fits(a, name))) : [];
+	return hit.length === 1 ? hit[0] : null;
+}
+const cells = (raw) => {
+	const out = [];
+	for (const r of raw) {
+		const o = {};
+		for (const [h, v] of Object.entries(r)) {
+			const k = key$1(h);
+			if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text$1(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, "")}” is private. Never send that column.`, 422);
+			if (/client|insured|customer/.test(k)) continue;
+			if (!COLS.num.includes(k) && leaks(text$1(v))) return no("Refused, nothing was kept: a cell looks like a Social Security, card or bank number.", 422);
+			o[k] = v;
+		}
+		out.push(o);
+	}
+	return out;
+};
+const count = (v, most) => {
+	const n = typeof v === "string" && /^\s*\d{1,7}\s*$/.test(v) ? Number(v) : v;
+	return Number.isInteger(n) && n >= 0 && n <= most ? n : null;
+};
+function readPay(b, day, people) {
+	if (!b || typeof b !== "object" || Array.isArray(b)) return no("Send one JSON object with type, run and rows.");
+	const type = text$1(b.type).toLowerCase(), run = text$1(b.run);
+	if (!["slips", "balances"].includes(type)) return no("type is payments, slips or balances.");
+	if (!/^[\w:.-]{4,40}$/.test(run)) return no("run is a name for this run, 4 to 40 letters, numbers or dashes, like 2026-12-28-1230. Use a new one each time.");
+	if (b.rows == null && typeof b.csv === "string") {
+		const [head = [], ...body] = readCells(b.csv);
+		b = {
+			...b,
+			rows: body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])))
+		};
+	}
+	if (!Array.isArray(b.rows) || b.rows.some((r) => !r || typeof r !== "object" || Array.isArray(r))) return no("rows is a list, one object per line, with Eterna’s own column names.");
+	if (b.rows.length > 3e3) return no(`At most ${MAX_LINES} lines in one message.`, 413);
+	if (type === "slips") {
+		const p = whose(b.agent, people);
+		if (!p) return {
+			run: `${run}:none`,
+			slips: [],
+			balances: [],
+			got: b.rows.length,
+			left_out: b.rows.length,
+			note: "That person isn’t on the list Ohvara gave you, so nothing was kept. Read only those names."
+		};
+		const range = /all/i.test(text$1(b.range)) ? "all" : "last", parts = Math.max(1, count(b.parts, 50) || 1), part = Math.max(1, count(b.part, 50) || 1);
+		if (p.all && range !== "all") return no("Ohvara needs all time for that person this once. Set the dates to All time and send every line, with \"range\": \"All time\".");
+		if (part > parts) return no("part is more than parts.");
+		const rows = cells(b.rows);
+		if (rows.error) return rows;
+		const has = (cols) => rows.some((r) => cols.some((c) => c in r));
+		if (rows.length && !(has(COLS.writer) && has(COLS.kind))) return no("Missing Writing Agent or Commission Type, so nobody can tell whose page this is. Nothing was kept. Use Eterna’s own column names.");
+		const slips = [];
+		let left = 0, sure = false;
+		for (const r of rows) {
+			const at = dayOf(get(r, COLS.at), day), entry = entryOf(get(r, COLS.entry), get(r, COLS.how)), paid = amount(get(r, COLS.paid)), writer = get(r, COLS.writer), type = get(r, COLS.kind);
+			const mine = !!writer && names(p).some((n) => fits(n, writer)), own = /^(own|personal|direct|writing)\b/i.test(type), over = !own && /overrid|\bgen\b|\bpts?\b/i.test(type);
+			if (writer && !mine && (own || !type) && entry !== "payout") return no("Refused, nothing was kept: a line on that page that isn’t an override was written by somebody else, so it isn’t the page of the person you named. Open the right person and send it again.", 422);
+			if (!at || paid == null) {
+				left++;
+				continue;
+			}
+			const kind = entry === "payout" ? "other" : own || mine && !over ? "own" : over ? "override" : "other";
+			if (kind === "own" && mine) sure = true;
+			const num = safeNum(get(r, COLS.num)), car = get(r, COLS.car).slice(0, 60).replace(/[^\p{L}\d &'’.+/()-]/gu, ""), gross = amount(get(r, COLS.gross)), reserve = amount(get(r, COLS.reserve));
+			slips.push({
+				same: [
+					at,
+					get(r, COLS.num).replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
+					gross,
+					paid,
+					reserve
+				].join("|"),
+				day: at,
+				kind,
+				entry,
+				car: car || null,
+				paid,
+				reserve,
+				...kind === "own" ? {
+					num,
+					prod: get(r, COLS.prod).slice(0, 160).replace(/[^\p{L}\d &'’.+/()*,-]/gu, "") || null,
+					ap: amount(get(r, COLS.ap)),
+					gross,
+					rate: share(get(r, COLS.rate)),
+					split: share(get(r, COLS.split))
+				} : {}
+			});
+		}
+		if (rows.length && !slips.length) return no("No line had both Processed At and Commission Change. Use Eterna’s own column names.");
+		return {
+			run,
+			agent: p.id,
+			range,
+			total: count(b.total, 1e5),
+			part,
+			parts,
+			slips,
+			sure,
+			balances: [],
+			got: rows.length,
+			left_out: left
+		};
+	}
+	const rows = cells(b.rows);
+	if (rows.error) return rows;
+	const balances = [];
+	let left = 0;
+	for (const r of rows) {
+		const p = whose(get(r, BAL.agent), people), balance = amount(get(r, BAL.balance));
+		if (!(!!p && rows.filter((x) => names(p).some((n) => fits(n, get(x, BAL.agent)))).length === 1) || balance == null) {
+			left++;
+			continue;
+		}
+		balances.push({
+			agent: p.id,
+			balance,
+			reserve: amount(get(r, BAL.reserve)),
+			debt: amount(get(r, BAL.debt))
+		});
+	}
+	return {
+		run,
+		slips: [],
+		balances,
+		got: rows.length,
+		left_out: left
+	};
+}
+
+//#endregion
 //#region src/lib/door1237.js
 const KINDS = {
 	contracting: "Contracting",
@@ -901,7 +1256,7 @@ const KINDS = {
 	calls: "Calls",
 	policies: "Policies"
 };
-const MAX_BYTES = 4e5;
+const MAX_BYTES = 6e5;
 const MAX_ROWS = 500;
 const OKS = 3;
 const CARRIER_WORDS = [
@@ -939,6 +1294,7 @@ const nameKey = (v) => cleanName(v).toLowerCase().normalize("NFD").replace(/[^a-
 const text = (v) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "";
 const NEVER = /^ssn|ssn$|socialsec|routing|bankacc|bankname|accountnumber|cardnumber|dateofbirth|^dob$|birthdate|password|passcode|onetimecode|taxid/;
 const SKIP = /commission|^comp$|complevel|^tier|balance|debt|reserve|client|policy|writingnumber|notes?$|editrequest|^rcb(?!%$|percent$|pct$)/;
+const TIER = "commissiontier";
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/;
 const LONG = /(?:\d[ -]?){13,}/;
 const leaks = (v) => SSN.test(v) || LONG.test(v);
@@ -972,6 +1328,17 @@ const npnOf = (v) => {
 	const d = digits(v);
 	return /^\d{4,8}$|^\d{10}$/.test(d) ? d : null;
 };
+const levelOf = (v) => {
+	const m = /^\D*(\d{2,3})(?:\.0+)?\D*$/.exec(text(v)), n = m ? Number(m[1]) : 0;
+	return n >= 50 && n <= 145 && n % 5 === 0 ? n : null;
+};
+const programOf = (v) => ({
+	limitless: "Limitless",
+	spark: "Spark",
+	"spark+": "Spark+",
+	sparkplus: "Spark+",
+	sparkx: "SparkX"
+})[text(v).toLowerCase().replace(/[\s_-]+/g, "")] || null;
 const first = (r, ks) => {
 	for (const k of ks) if (text(r[k])) return text(r[k]);
 	return "";
@@ -1116,6 +1483,14 @@ function readDrop(b, day) {
 		for (const [h, v] of Object.entries(r)) {
 			const k = key(h);
 			if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, "")}” is private. Never send that column.`, 422);
+			if (type === "contracting" && k === TIER) {
+				o[TIER] = levelOf(v);
+				continue;
+			}
+			if (type === "contracting" && k === "you") {
+				if (v === true || /^(y|yes|true|1)$/i.test(text(v))) o.you = true;
+				continue;
+			}
 			if (SKIP.test(k)) {
 				left.add(k);
 				continue;
@@ -1148,7 +1523,9 @@ function readDrop(b, day) {
 			npn: npnOf(first(r, ["npn", "agentnpn"])) || npnOf((/\d{4,}/.exec(cell) || [""])[0]),
 			email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null,
 			phone: phone.length === 10 ? phone : null,
-			...x
+			...x,
+			...r[TIER] ? { tier: r[TIER] } : {},
+			...r.you === true ? { you: true } : {}
 		});
 	}
 	const notes = [];
@@ -1232,6 +1609,11 @@ function together(type, list) {
 			if (!o || (later(c.at, o.at) || CAR_ORDER.indexOf(c.status) - CAR_ORDER.indexOf(o.status)) > 0) by.set(c.name, c);
 		}
 		out.cars = [...by.values()];
+		const tiers = [...new Set(order.map((r) => r.tier).filter(Boolean))];
+		delete out.tier;
+		if (tiers.length > 1 || order.some((r) => r.clash)) out.clash = true;
+		else if (tiers.length) out.tier = tiers[0];
+		if (order.some((r) => r.you)) out.you = true;
 	}
 	out.also = [...new Set(order.flatMap((r) => [r.name, ...r.also || []]))].filter((n) => n !== win.name);
 	return out;
@@ -1325,8 +1707,17 @@ function planDrop(drop, ctx) {
 		}, people, ctx.answers));
 		return l.find((m) => m.id) || l.find((m) => m.by === "told") || l.find((m) => m.ask) || l[0];
 	};
-	let rows = tidyRows(drop.type, drop.rows), who = rows.map(find);
-	const sure = {};
+	const tidy = tidyRows(drop.type, drop.rows), all = tidy.length, boss = ownerIn(ctx);
+	let rows = tidy.filter((row) => !boss || !isOwner(boss, row));
+	let who = rows.map(find);
+	const page = [...tidy.filter((row) => !rows.includes(row)).map((row) => ({
+		row,
+		id: null
+	})), ...rows.map((row, i) => ({
+		row,
+		id: who[i].id || null
+	}))];
+	const sure = {}, n0 = rows.length;
 	who.forEach((m, i) => {
 		if (m.id && strong(m)) (sure[m.id] = sure[m.id] || []).push(i);
 	});
@@ -1340,7 +1731,7 @@ function planDrop(drop, ctx) {
 	}
 	rows = rows.filter(Boolean);
 	who = who.filter(Boolean);
-	const twice = drop.rows.length - rows.length;
+	const twice = drop.rows.length - all + (n0 - rows.length);
 	const hits = {};
 	who.forEach((m) => {
 		if (m.id) hits[m.id] = (hits[m.id] || 0) + 1;
@@ -1352,6 +1743,9 @@ function planDrop(drop, ctx) {
 		const keep = { ...row };
 		delete keep.phone;
 		delete keep.also;
+		delete keep.tier;
+		delete keep.clash;
+		delete keep.you;
 		const close = m.id || m.by === "told" || lead.has(nameKey(row.name)) ? [] : closeTo(row.name, ctx);
 		if (m.ask || close.length || m.id && hits[m.id] > 1 && m.by === "name") {
 			asks.push({
@@ -1399,7 +1793,11 @@ function planDrop(drop, ctx) {
 		found: [...new Set(found)],
 		same,
 		odd,
-		twice
+		twice,
+		...ctx.pay ? { pay: {
+			who: whoIn(drop, page, ctx),
+			gone: ownerNames(page, ctx)
+		} } : {}
 	};
 }
 function readIdeas(b) {
@@ -1435,4 +1833,4 @@ function whenWord(at, now = /* @__PURE__ */ new Date()) {
 const isStale = (at, now = Date.now()) => now - Date.parse(at) > 26 * 36e5;
 
 //#endregion
-export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, closeTo, compareAsk, dayOf, isStale, leaks, linkOf, nameKey, nameOf, no, npnOf, planDrop, planPolicies, readAnswer, readDocs, readDrop, readIdeas, readParts, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };
+export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, closeTo, compareAsk, dayOf, isStale, leaks, levelOf, linkOf, nameKey, nameOf, no, npnOf, onlyOnce, planDrop, planPolicies, programOf, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };

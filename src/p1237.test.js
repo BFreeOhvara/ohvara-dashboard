@@ -30,8 +30,14 @@ test('calls: the page’s column names and the export’s', () => {
 })
 test('private things are refused, pay is left out, and a phone, a date or a business name isn’t mistaken for them', () => {
   for (const r of [{ SSN: 'x' }, { 'Social Security #': '' }, { 'Bank account': '1' }, { Ethos: '123 45 6789' }, { Ethos: '4111111111111111' }]) assert.equal(drop('contracting', [{ 'Agent Name': 'A B', Ethos: 'Partial', ...r }]).status, 422, JSON.stringify(r))
-  const fine = drop('contracting', [{ 'Agent Name': 'A B', Ethos: 'Partial', Phone: '+1 (512) 555-0102', 'Business name': 'x', 'Last Updated': '2026-12-24 08:05', 'Commission Tier': '95' }])
+  const fine = drop('contracting', [{ 'Agent Name': 'A B', Ethos: 'Partial', Phone: '+1 (512) 555-0102', 'Business name': 'x', 'Last Updated': '2026-12-24 08:05', 'Commission Tier': '95', Comp: '80%', 'Commission Balance': '$5.00' }])
   assert.equal(fine.rows[0].phone, '5125550102'); assert.match(fine.notes.join(), /Pay/)
+  // P1284: the comp level goes to that agent's own Pay and is in nothing else a run holds: not to save, not to ask, not in the history. Pay off: it's in nothing at all.
+  // And only to an account: one that's settled gets it, one that only has the same name is a question for an admin
+  const people = [{ id: 'a', name: 'A B' }], acc = x => ({ id: 'u', name: 'A B', npn: null, mail: 'u@x.invalid', person: 'a', tie: null, ...x }), plan = list => planDrop(fine, { people, pay: { people: list, others: [] } })
+  const off = planDrop(fine, { people }), nobody = plan([]), asked = plan([acc()]), sure = plan([acc({ tie: { id: 't', npn: null, names: ['A B'], clear: true } })])
+  assert.doesNotMatch(JSON.stringify(off), /95|tier/i); for (const x of [nobody, asked, sure]) assert.doesNotMatch(JSON.stringify({ ...x, pay: 0 }), /95|tier/i)
+  assert.deepEqual(nobody.pay.who, []); assert.deepEqual(asked.pay.who.map(w => [w.a, w.t, w.how, w.level]), [['u', undefined, undefined, 95]]); assert.deepEqual(sure.pay.who.map(w => [w.a, w.t, w.level]), [['u', 't', 95]])
   assert.equal(one('contracting', { 'Agent Name': 'A B', NPN: '123456789', Ethos: 'Partial' }).npn, null, 'nine digits is a Social Security number')
 })
 test('no run name, too many rows, the wrong shape', () => {

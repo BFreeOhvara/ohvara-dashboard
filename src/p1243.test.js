@@ -5,9 +5,8 @@ import assert from 'node:assert/strict'
 import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs'
 import { asksOf, daysOf, dayWord, farMonth, fitWord, money, monthWord, nameOf, noOf, outsOf, paidWord, shiftMonth, tile, totalOf, unsureOf, whenOf, whyOf } from './lib/pay1243.js'
 import { amount, entryOf, readPay, whose } from './lib/payDoor1243.js'
-import { payText } from './lib/payText1243.js'
-import { handle, sha256 } from '../supabase/functions/eterna-pay/core.js'
-import { packPayDoor, PAY_DOOR } from '../scripts/sync-athena.mjs'
+import { botText } from './lib/doorText1237.js'
+import { handle, sha256 } from '../supabase/functions/eterna-door/core.js'
 import { pay } from '../supabase/functions/athena/figures.js'
 import { toolsFor, runTool } from '../supabase/functions/athena/tools.js'
 import { systemText } from '../supabase/functions/athena/core.js'
@@ -18,10 +17,10 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replaceAll('
 const est = (net, x = {}) => ({ pct: 80, adv: 75, how: 'advance', hold_pct: 10, gross: net + 60, hold: 60, net, checked: true, ...x })
 const deal = (key, x) => ({ key, kind: 'own', state: 'pending', carrier: 'Acorn Life', product: 'Level', ap: 1000, sold: '2026-12-10', draft: '2026-12-14', slip: '2026-12-16', pay: '2026-12-17', how: 'expected', est: est(540), amt: 540, ...x })
 const D = {
-  on: true, month: '2026-12-01', today: '2026-12-15', me: { set: true, now: { level: 80, program: 'Limitless' } }, timing: { days: 2, sure: true }, fit: [{ carrier: 'Acorn Life', ok: true, n: 9, close: 99.6 }, { carrier: 'Birch', ok: false, n: 4, close: 61, note: 'Real payments came in lower.' }], looks: [],
+  on: true, month: '2026-12-01', today: '2026-12-15', me: { set: true, now: { level: 80, program: 'Limitless' } }, timing: { days: 2, sure: true }, fit: [{ carrier: 'Acorn Life', ok: true, n: 9, close: 99.6 }, { carrier: 'Birch', ok: false, n: 4, close: 61, fails: 'less', grid: true }], looks: [],
   sums: { paid: 300, expected: 1080, late: 1, unsure: 1 },
   items: [deal('a', { first: 'Rosa', last1: 'M' }), deal('b', { first: 'Al', last1: 'B' }), deal('c', { how: 'late', pay: '2026-12-03', first: 'Kay' }), deal('d', { how: 'out', state: 'declined', on: '2026-12-12', word: 'UW DECLINED', eterna: true }), deal('e', { how: 'unsure', no: 'product', product: undefined, est: undefined, amt: undefined, said: 'whole life thing' }),
-    deal('f', { how: 'unsure', no: 'carrier', carrier: 'Birch', est: undefined, amt: undefined }), deal('g', { state: 'twice' }), deal('o', { kind: 'override', who: 'Ben C.', est: { pct: 8, of: 'ap', hold_pct: 5, gross: 80, hold: 4, net: 76 }, amt: 76, pay: '2026-12-21', product: undefined }), deal('h', { how: 'paid', first: 'Tom' })],
+    deal('f', { how: 'unsure', no: 'less', carrier: 'Birch', est: undefined, amt: undefined }), deal('g', { state: 'twice' }), deal('o', { kind: 'override', who: 'Ben C.', est: { pct: 8, of: 'ap', hold_pct: 5, gross: 80, hold: 4, net: 76 }, amt: 76, pay: '2026-12-21', product: undefined }), deal('h', { how: 'paid', first: 'Tom' })],
   paid: [{ id: 'h', key: 'h', on: '2026-12-08', amt: 700, kind: 'own', entry: 'advance', carrier: 'Acorn Life', ap: 1000, first: 'Tom', by: 'me', said: 540 }, { id: 'x', on: '2026-12-08', slip: '2026-12-07', amt: -400, kind: 'own', entry: 'chargeback', carrier: 'Acorn Life', by: 'eterna' }],
 }
 
@@ -40,7 +39,7 @@ test('the reason under every number', () => {
   assert.match(whenOf(D.items[0], D), /First draft Dec 14\. It should land about Dec 17, the next working day after Eterna’s slip\.$/); assert.match(whenOf(D.items[0], { ...D, timing: { sure: false } }), /best guess/)
 })
 test('no number: the words the prompt asked for, with the reason', () => {
-  assert.equal(noOf(D.items[5], D.fit)[0], 'We can’t estimate this one yet'); assert.equal(noOf(D.items[5], D.fit)[1], 'Real payments came in lower.'); assert.match(noOf(D.items[4], D.fit)[1], /whole life thing/); assert.equal(noOf(D.items[0], D.fit), null)
+  assert.deepEqual(noOf(D.items[5]), ['No number on this one', 'Eterna has paid less than its own grid on these, so we don’t guess.']); assert.match(noOf(D.items[4])[1], /whole life thing/); assert.equal(noOf(D.items[0]), null)
 })
 test('asks only what changes something, late ones first', () => { assert.deepEqual(asksOf(D).map(a => [a.i.key, a.ask]), [['c', 'late'], ['e', 'product']]) })
 test('small words', () => {
@@ -48,43 +47,63 @@ test('small words', () => {
   assert.equal(dayWord('2027-01-04', '2026-12-25'), 'Jan 4, 2027'); assert.equal(fitWord(D.fit[0]), '99.6% close on 9 real payments'); assert.equal(paidWord(D.paid[1], D.today), 'Eterna took this back · Eterna’s slip Dec 7'); assert.match(paidWord(D.paid[0], D.today), /You said it paid · we’d said \$540\.00/)
 })
 
-// ── the pay door ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── what Eterna paid, through the Eterna door (P1284: one door, one key) ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PPL = [{ id: 'u1', name: 'Ana Agent', aliases: ['Ana Maria Agent'], npn: '1055001' }], TODAY = '2026-12-25'
-const row = (x = {}) => ({ 'Processed At': '12/16/2026 4:10 PM', 'Entry Type': 'Advance', 'Policy #': 'AM1234567', 'Writing Agent': 'Ana Agent', Carrier: 'Acorn', Product: 'Level (50-80)', Client: 'Rosa Marin', 'Annual Premium': '$1,200.00', 'Gross Amount': '$720.00', 'Commission Change': '$648.00', 'Reserve Change': '$72.00', ...x })
-const drop = (rows, x = {}) => readPay({ type: 'slips', run: '2026-12-25-1230', agent: 'Ana Agent', rows, ...x }, TODAY, PPL)
-test('the packed pay door is up to date', async () => assert.equal(readFileSync(PAY_DOOR, 'utf8').replaceAll('\r', ''), await packPayDoor(), 'run: npm run sync:athena'))
-test('money the way Eterna writes it', () => { assert.equal(amount('$1,240.15'), 1240.15); assert.equal(amount('(318.45)'), -318.45); assert.equal(amount('-$318.45'), -318.45); assert.equal(amount('$0.00'), 0); assert.equal(amount('n/a'), null); assert.equal(amount('12/16'), null); assert.equal(entryOf('RCB'), 'chargeback'); assert.equal(entryOf('As Earned'), 'monthly'); assert.equal(entryOf('Bank payout'), 'payout'); assert.equal(entryOf('Advance'), 'advance') })
+const row = (x = {}) => ({ 'Processed At': '12/16/2026 4:10 PM', 'Entry Type': 'Advance', 'Policy #': 'AM1234567', 'Writing Agent': 'Ana Agent', 'Commission Type': 'Personal', Carrier: 'Acorn', Product: 'Level (50-80)', Client: 'Rosa Marin', 'Annual Premium': '$1,200.00', 'Gross Amount': '$720.00', 'Commission Change': '$648.00', 'Reserve Change': '$72.00', ...x })
+const drop = (rows, x = {}) => readPay({ type: 'slips', run: '2026-12-25-0800', agent: 'Ana Agent', range: 'Last 60 days', total: rows.length, rows, ...x }, TODAY, PPL)
+test('money the way Eterna writes it', () => { assert.equal(amount('$1,240.15'), 1240.15); assert.equal(amount('(318.45)'), -318.45); assert.equal(amount('-$318.45'), -318.45); assert.equal(amount('$0.00'), 0); assert.equal(amount('n/a'), null); assert.equal(amount('12/16'), null); assert.equal(entryOf('RCB'), 'chargeback'); assert.equal(entryOf('As Earned'), 'monthly'); assert.equal(entryOf('Bank payout'), 'payout'); assert.equal(entryOf('Advance'), 'advance'); for (const w of ['Renewal', 'Trail', 'Bonus', 'Adjustment']) assert.equal(entryOf(w), 'other', w); assert.equal(entryOf('Initial'), 'advance'); assert.equal(amount('450.00-'), -450); assert.equal(amount('−450.00'), -450); assert.equal(amount('–'), null) })
 test('one line: kept, and never the client', () => {
-  const r = drop([row()]); assert.deepEqual({ ...r.slips[0], same: 0 }, { agent: 'u1', same: 0, day: '2026-12-16', kind: 'own', entry: 'advance', car: 'Acorn', paid: 648, reserve: 72, num: 'AM1234567', prod: 'Level (50-80)', ap: 1200, gross: 720 }); assert.doesNotMatch(JSON.stringify(r), /Rosa|Marin/)
+  const r = drop([row()]); assert.equal(r.agent, 'u1'); assert.equal(r.sure, true); assert.deepEqual({ ...r.slips[0], same: 0 }, { same: 0, day: '2026-12-16', kind: 'own', entry: 'advance', car: 'Acorn', paid: 648, reserve: 72, num: 'AM1234567', prod: 'Level (50-80)', ap: 1200, gross: 720, rate: null, split: null }); assert.doesNotMatch(JSON.stringify(r), /Rosa|Marin/)
+  const s = drop([row({ 'Product %': '90%', 'Split %': '50.00 %' })]).slips[0]; assert.deepEqual([s.prod, s.rate, s.split], ['Level (50-80)', 90, 50], '“Product” and “Product %” are two columns')
 })
 test('an override keeps the carrier and the amount, nothing that gives away somebody’s level', () => {
-  for (const x of [{ 'Writing Agent': 'Ben Mate' }, { 'Commission Type': 'Override 15 pts' }]) { const s = drop([row(x)]).slips[0]; assert.equal(s.kind, 'override'); assert.deepEqual(Object.keys(s).sort(), ['agent', 'car', 'day', 'entry', 'kind', 'paid', 'reserve', 'same']) }
+  for (const x of [{ 'Writing Agent': 'Ben Mate', 'Commission Type': 'Override Gen 1' }, { 'Commission Type': 'Override 15 pts' }]) { const r = drop([row(x)]), s = r.slips[0]; assert.equal(s.kind, 'override'); assert.equal(r.sure, false, 'and it doesn’t say whose page it is'); assert.deepEqual(Object.keys(s).sort(), ['car', 'day', 'entry', 'kind', 'paid', 'reserve', 'same']) }
 })
-test('somebody who didn’t say yes: nothing is looked at', () => { const r = drop([row()], { agent: 'Ben Mate' }); assert.equal(r.slips.length, 0); assert.match(r.note, /hasn’t said yes/); assert.equal(whose('Ana Maria Agent', null, PPL).id, 'u1'); assert.equal(whose('Ana', null, PPL), null); assert.equal(whose('X', '1055001', PPL).id, 'u1') })
+test('somebody who isn’t on Ohvara’s list: nothing is looked at', () => { const r = drop([row()], { agent: 'Ben Mate' }); assert.equal(r.slips.length, 0); assert.match(r.note, /isn’t on the list/); assert.equal(whose('Ana Maria Agent', PPL).id, 'u1'); for (const n of ['Ana', 'Ana Marsh', '', null]) assert.equal(whose(n, PPL), null, String(n)) })
 test('private numbers refuse the whole message', () => { assert.equal(drop([row({ SSN: '1' })]).status, 422); assert.equal(drop([row(), row({ Product: '123-45-6789' })]).status, 422); assert.equal(drop([row({ 'Bank Account': '1' })]).status, 422) })
-test('two equal lines stay two, the same page tomorrow adds nothing', () => { const a = drop([row(), row()]).slips.map(s => s.same), b = drop([row(), row()]).slips.map(s => s.same); assert.notEqual(a[0], a[1]); assert.deepEqual(a, b) })
+test('two equal lines have one mark: they’re counted where they’re saved, so a line that came in twice shows', () => { const r = drop([row(), row()]); assert.equal(r.slips.length, 2); assert.equal(r.slips[0].same, r.slips[1].same) })
 test('lines it can’t read are counted, not guessed', () => { assert.equal(drop([row(), row({ 'Commission Change': 'soon' })]).left_out, 1); assert.equal(drop([row({ 'Processed At': 'x' })]).status, 400); assert.equal(drop('x').status, 400); assert.equal(readPay({ type: 'contracting', run: 'abcd', rows: [] }, TODAY, PPL).status, 400) })
-test('balances: only the people who said yes', () => { const r = readPay({ type: 'balances', run: '2026-12-25-1230', rows: [{ Agent: 'Ana Agent', 'Commission Balance': '($50.00)', Reserve: '$412.50', 'Carrier Debt': '$0.00' }, { Agent: 'Ben Mate', 'Commission Balance': '$9.00' }] }, TODAY, PPL); assert.deepEqual(r.balances, [{ agent: 'u1', balance: -50, reserve: 412.50, debt: 0 }]); assert.equal(r.left_out, 1) })
-test('the key, the switch, and only a hash of the line is kept', async () => {
-  const key = `epay_${'a'.repeat(64)}`, h = await sha256(key), calls = []; let on = true
-  const deps = { over: async () => false, rpc: async (fn, a) => { calls.push([fn, a]); return fn === 'pay_open' ? (a.p_hash === h ? { team: 't', on, day: TODAY, people: PPL } : null) : { ok: true, result: 'saved' } } }
-  const send = (body, auth = `Bearer ${key}`) => handle(deps, { auth, raw: JSON.stringify(body), ip: '1' })
-  assert.equal((await send({ type: 'who' }, 'Bearer nope')).status, 401); assert.equal((await send({ type: 'who' }, `Bearer edoor_${'a'.repeat(64)}`)).status, 401); assert.deepEqual((await send({ type: 'who' })).body.read, ['Ana Agent'])
-  await send({ type: 'slips', run: 'run-1', agent: 'Ana Agent', rows: [row()] }); const t = calls.at(-1); assert.equal(t[0], 'pay_take'); assert.match(t[1].p_run, /^run-1:u1:[0-9a-f]{8}$/); assert.match(t[1].p.slips[0].same, /^[0-9a-f]{40}$/); assert.doesNotMatch(JSON.stringify(t), /Rosa/)
-  on = false; const n = calls.length; assert.equal((await send({ type: 'slips', run: 'run-2', agent: 'Ana Agent', rows: [row()] })).status, 409); assert.equal(calls.length, n + 1)
+test('balances: only the people on the list', () => { const r = readPay({ type: 'balances', run: '2026-12-25-0800', rows: [{ Agent: 'Ana Agent', 'Commission Balance': '($50.00)', Reserve: '$412.50', 'Carrier Debt': '$0.00' }, { Agent: 'Ben Mate', 'Commission Balance': '$9.00' }] }, TODAY, PPL); assert.deepEqual(r.balances, [{ agent: 'u1', balance: -50, reserve: 412.50, debt: 0 }]); assert.equal(r.left_out, 1)
+  const two = readPay({ type: 'balances', run: '2026-12-25-0801', rows: [{ Agent: 'Ana Agent', 'Commission Balance': '$1.00' }, { Agent: 'Agent, Ana', 'Commission Balance': '$2.00' }] }, TODAY, PPL); assert.deepEqual([two.balances.length, two.left_out], [0, 2], 'on the list twice: it could be either of the two') })
+const KEY = `edoor_${'a'.repeat(64)}`
+const door = async (who = { on: true, people: [{ id: 'u1', name: 'Ana Agent', all: false, read: true }] }) => {
+  const h = await sha256(KEY), calls = [], over = [], deps = { over: async (...a) => { over.push(a); return false }, rpc: async (fn, a) => { calls.push([fn, a]); return fn === 'door_open' ? (a.p_hash === h ? { team: 't', on: true, day: TODAY } : null) : fn === 'pay_ask' ? who : { ok: true, result: 'saved' } } }
+  return { calls, over, send: (body, auth = `Bearer ${KEY}`) => handle(deps, { auth, raw: JSON.stringify(body), ip: '1' }) }
+}
+test('the bot’s one key, the switch, and only a hash of the line is kept', async () => {
+  const d = await door(); assert.equal((await d.send({ type: 'payments' }, 'Bearer nope')).status, 401); assert.equal((await d.send({ type: 'payments' }, `Bearer epay_${'a'.repeat(64)}`)).status, 401)
+  assert.deepEqual((await d.send({ type: 'payments' })).body.read, [{ agent: 'Ana Agent', range: 'Last 60 days' }]); assert.equal(d.over.at(-1)[0], 'eterna-door-pay', 'a page a person: its own count, so payments never use up the Agents page’s')
+  await d.send({ type: 'slips', run: 'run-1', agent: 'Ana Agent', range: 'Last 60 days', total: 1, rows: [row()] }); const t = d.calls.at(-1); assert.equal(t[0], 'pay_take'); assert.match(t[1].p_run, /^run-1:u1:1:[0-9a-f]{8}$/); assert.match(t[1].p.slips[0].same, /^[0-9a-f]{40}$/); assert.doesNotMatch(JSON.stringify(t), /Rosa/); assert.deepEqual([t[1].p.agent, t[1].p.range, t[1].p.total, t[1].p.run], ['u1', 'last', 1, 'run-1'])
+  const off = await door({ on: false, people: [] }); for (const type of ['payments', 'slips', 'balances']) assert.equal((await off.send({ type, run: 'run-2', agent: 'Ana Agent', rows: [row()] })).status, 409, type); assert.ok(!off.calls.some(c => c[0] === 'pay_take'))
+})
+test('whose to read: only today’s, the owner’s own page is said, and two of one name are neither', async () => {
+  const d = await door({ on: true, people: [{ id: '1', name: 'Bo Owner', owner: true, all: true, read: true }, { id: '2', name: 'Sam Same', read: true }, { id: '3', name: 'sam  same', read: true }, { id: '4', name: 'Done Today', read: false }, { id: '5', name: '', read: true }] })
+  assert.deepEqual((await d.send({ type: 'payments' })).body.read, [{ agent: 'Bo Owner', range: 'All time', page: 'yours' }]); const r = await d.send({ type: 'slips', run: 'run-1', agent: 'Sam Same', range: 'All time', total: 1, rows: [row({ 'Writing Agent': 'Sam Same' })] }); assert.match(r.body.result, /isn’t on the list/); assert.ok(!d.calls.some(c => c[0] === 'pay_take'))
+  assert.equal((await d.send({ type: 'slips', run: 'run-1', agent: 'Bo Owner', range: 'Last 60 days', total: 0, rows: [] })).status, 400, 'the first time it has to be all time')
 })
 test('a page that isn’t theirs is refused whole; a middle name is still them', () => {
   const r = drop([row(), row({ 'Writing Agent': 'Ben Mate', 'Commission Type': 'Own' })]); assert.equal(r.status, 422); assert.match(r.error, /somebody else/); assert.equal(r.slips, undefined)
-  assert.equal(drop([row({ 'Writing Agent': 'Ana Q. Agent' })]).slips[0].kind, 'own'); assert.equal(drop([row({ 'Writing Agent': 'Ben Mate', 'Commission Type': 'Override' })]).slips[0].kind, 'override'); assert.equal(drop([row({ 'Commission Type': 'General' })]).slips[0].kind, 'own')
+  for (const t of ['Personal', '']) assert.equal(drop([row({ 'Writing Agent': 'Ben Mate', 'Commission Type': t })]).status, 422, t || 'no type')
+  for (const w of ['Ana Q. Agent', 'Agent, Ana', 'ANA  AGENT', 'Ana Agent Jr.', 'Ána Agent']) { const r = drop([row({ 'Writing Agent': w })]); assert.equal(r.slips?.[0].kind, 'own', w); assert.equal(r.sure, true, w) }
+  assert.equal(drop([row({ 'Writing Agent': 'Ben Mate', 'Commission Type': 'Override' })]).slips[0].kind, 'override'); assert.equal(drop([row({ 'Commission Type': 'General' })]).slips[0].kind, 'own')
+  for (const k of ['Writing Agent', 'Commission Type']) { const x = row(); delete x[k]; const r = drop([x]); assert.equal(r.status, 400, k); assert.match(r.error, /nobody can tell whose page/) }
 })
 test('one line is one, however the day, the time and the number are written', () => {
   const same = o => drop([row(o)]).slips[0].same, a = same(); for (const o of [{ 'Processed At': row()['Processed At'].replace(/ .*/, '') }, { 'Policy #': row()['Policy #'].toLowerCase() }, { 'Policy #': `${row()['Policy #'].slice(0, 2)}-${row()['Policy #'].slice(2)}` }]) assert.equal(same(o), a, JSON.stringify(o)); assert.notEqual(same({ 'Commission Change': '$1.00' }), a)
 })
 test('a long page in two parts under one run name: both are kept, and either part again changes nothing', async () => {
-  const runs = [], deps = { over: async () => false, rpc: async (fn, a) => { if (fn === 'pay_take') runs.push(a.p_run); return fn === 'pay_open' ? { team: 't', on: true, day: TODAY, people: PPL } : { ok: true } } }, send = rows => handle(deps, { auth: `Bearer epay_${'a'.repeat(64)}`, raw: JSON.stringify({ type: 'slips', run: 'x'.repeat(40), agent: 'Ana Agent', rows }), ip: '1' })
-  await send([row()]); await send([row({ 'Policy #': 'ZZ99' })]); await send([row()]); assert.notEqual(runs[0], runs[1]); assert.equal(runs[0], runs[2]); assert.ok(runs[0].length + 34 <= 100, 'fits with a real id')
+  const d = await door(), run = 'x'.repeat(40), send = (rows, part) => d.send({ type: 'slips', run, agent: 'Ana Agent', range: 'Last 60 days', total: 2, part, parts: 2, rows })
+  await send([row()], 1); await send([row({ 'Policy #': 'ZZ99' })], 2); await send([row()], 1); const runs = d.calls.filter(c => c[0] === 'pay_take').map(c => c[1].p_run); assert.notEqual(runs[0], runs[1]); assert.equal(runs[0], runs[2]); assert.ok(runs[0].length + 34 <= 100, 'fits with a real id'); assert.equal((await send([row()], 3)).status, 400)
 })
-test('the bot’s instructions: read only, its own key, asks whose, never a client', () => { const t = payText('https://x/functions/v1/eterna-pay'); assert.match(t, /OHVARA_PAY_KEY/); assert.doesNotMatch(t, /OHVARA_DOOR_KEY|epay_/); assert.match(t, /"type":"who"/); assert.match(t, /Leave the Client column out/) })
+test('the bot’s instructions: comp level, product and payments only where Pay is on, and every other “never send” stays', () => {
+  const all = { policies: true, documents: true }, off = botText('https://x/y', all), on = botText('https://x/y', { ...all, pay: true, payments: true }), half = botText('https://x/y', { ...all, pay: true })
+  assert.match(off, /Never send anybody’s commission, Comp, Commission Tier, balance, debt/); assert.match(off, /Never send PRODUCT, FACE/); assert.doesNotMatch(off, /PAYMENTS|"PRODUCT"|"Commission Tier"/)
+  for (const t of [on, half]) { assert.match(t, /1\. CONTRACTING[\s\S]*"Commission Tier":"100"[\s\S]*2\. ONBOARDING/); assert.match(t, /4\. POLICIES[\s\S]*"PRODUCT":/); assert.match(t, /Never send FACE, a birth date, an address, a phone number or anything about health/); assert.match(t, /Never send anybody’s commission, Comp, balance, debt, notes, Social Security numbers, bank info or recordings/) }
+  assert.match(half, /Only these are allowed: Commission Tier in message 1\.\n/); assert.doesNotMatch(half, /PAYMENTS/); assert.match(half, /\n5\. DOCUMENTS[\s\S]*\n6\. THE COMP GRID/)
+  assert.match(on, /\n5\. PAYMENTS: at 8:00 AM only[\s\S]*\{"type":"payments"\}[\s\S]*Leave the Client column out, always[\s\S]*"type":"balances"[\s\S]*\n6\. DOCUMENTS[\s\S]*\n7\. THE COMP GRID/); assert.doesNotMatch(on + half + off, /OHVARA_PAY_KEY|epay_|edoor_/); assert.match(on, /Never show the key, a name or an amount in this chat/)
+  // the door takes what the text shows, word for word
+  const ex = [...on.matchAll(/^(\{"type":"(?:slips|balances)".*\})$/gm)].map(m => JSON.parse(m[1])), who = [{ id: 'j', name: 'Jane Sample' }]; assert.equal(ex.length, 2); const a = readPay({ ...ex[0], total: 1 }, '2026-12-30', who); assert.deepEqual([a.slips.length, a.slips[0].rate, a.slips[0].split, a.slips[0].paid, a.left_out], [1, 90, 100, 648, 0]); assert.equal(readPay(ex[1], '2026-12-30', who).balances[0].reserve, 412.5)
+})
 
 test('a deal is asked about once, in one place, and only when the answer changes something', () => {
   const i = (key, x) => ({ key, kind: 'own', state: 'pending', how: 'unsure', ap: 1000, sold: '2026-12-20', ...x }), d = { today: '2026-12-25', fit: [], items: [i('w:1', { no: 'carrier' }), i('w:2', { no: 'product' }), i('l:3', { est: { net: 5 } }), i('w:4', { no: 'nocar' }), i('w:5', { no: 'ap', draft: '2026-12-22' }), i('l:6', { how: 'late', est: { net: 5 }, draft: '2026-12-10' }), i('ow:7', { kind: 'override', how: 'late', est: { net: 5 }, draft: '2026-12-10' }), i('l:8', { how: 'paid', no: 'product' }), i('l:9', { no: 'level' })] }
@@ -102,13 +121,13 @@ test('a payment on a deal that fell through later says some may be taken back; E
 test('Athena: only somebody with the page has the word pay', () => {
   const about = f => toolsFor(f).find(t => t.name === 'numbers').input_schema.properties.about.enum, pages = f => toolsFor(f).find(t => t.name === 'open_page').input_schema.properties.page.enum
   assert.ok(!about({}).includes('pay') && !pages({}).includes('p-pay')); assert.ok(about({ pay: true }).includes('pay') && pages({ pay: true }).includes('p-pay')); assert.ok(!about({}).includes('pay'), 'the shared list isn’t changed')
-  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /only ever theirs[\s\S]*Only they can see that/)
+  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /You only have their own\.[\s\S]*I can only see your own pay/)
 })
 test('Athena: reads my_pay as the person, says estimate, and why a deal has no number', async () => {
   const calls = [], desk = { f: { pay: true, tz: 'America/Chicago' }, db: { rpc: async (fn, a) => { calls.push([fn, a]); return { ...D, month: a?.p_month || D.month } } }, history: [], text: 'when do i get paid' }
   const r = await runTool(desk, 'numbers', { about: 'pay' }); assert.deepEqual(calls.map(c => c[0]), ['my_pay', 'my_pay']); assert.equal(calls[1][1].p_month, '2027-01-01')
-  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*80% comp/); assert.match(r.no_number.join(), /Real payments came in lower/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
-  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Only them/); assert.match(r.eterna_balance, /^not here/)
+  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*80% comp/); assert.match(r.no_number.join(), /paid less than its own grid/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
+  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Them and their Team Leaders\. They see their comp level, .* not their balance or reserve\. If somebody at Ohvara/); assert.match(r.eterna_balance, /^not here/)
 })
 
 // ── plugged in, and only for them ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,6 +148,6 @@ const NOTES = new URL('../../obsidian-mind/brain/ohvara/saint-imperial/', import
 const cents = t => (t.replace(/(\d),(?=\d{3})/g, '$1').match(/(?<![\d.])\d{2,6}\.\d{2}(?!\d)/g) || []).filter(n => !n.endsWith('.00'))
 test('no amount somebody was really paid is in the pay files', { skip: !existsSync(NOTES) && 'the private notes aren’t on this computer' }, () => {
   const real = new Set(['', 'eterna-pay/'].flatMap(d => readdirSync(new URL(d, NOTES)).filter(f => /\.(md|csv)$/.test(f)).flatMap(f => cents(readFileSync(new URL(d + f, NOTES), 'utf8'))))); assert.ok(real.size > 20)
-  const files = globSync(['{src,scripts,supabase}/**/*1243*', 'supabase/functions/eterna-pay/*', 'supabase/functions/athena/*.js']); assert.ok(files.length > 15, String(files.length))
+  const files = globSync(['{src,scripts,supabase}/**/*{1243,1284}*', 'supabase/functions/eterna-door/*', 'src/lib/doorText1237.js', 'supabase/functions/athena/*.js']); assert.ok(files.length > 15, String(files.length))
   for (const f of files) assert.deepEqual(cents(readFileSync(f, 'utf8')).filter(n => real.has(n)), [], f)
 })

@@ -17,6 +17,8 @@ import { matchPeople } from './leadLifecycle'
 import { formatPhone } from './phoneMask'
 import { paths } from './paths'
 import { dealOf, useDeals, useTeamPlace } from './useDeals1282'
+import { useCarrierProducts, usePay } from './usePay1243'
+import { sameCarrier } from '../lib/pay1243.js'
 import './sale1169.css'
 import './submitDeal1282.css'
 
@@ -25,9 +27,9 @@ const HINT = { policy_number: 'number' }
 const afterSale = (...reload) => { reload.forEach(f => f?.()) }
 
 // ── ways in ──
-export function DealButton({ className = 'tp-primary fx-accent', label = 'Submit a deal' }) {
+export function DealButton({ className = 'tp-primary fx-accent', label = 'Submit a deal', done = null }) {
   const { on, store } = useDeals()
-  return on ? <button type="button" className={`sd-open ${className}`} onClick={() => store.open()} data-submit-deal><Plus size={17} aria-hidden="true" />{label}</button> : null
+  return on ? <button type="button" className={`sd-open ${className}`} onClick={() => store.open({}, done)} data-submit-deal><Plus size={17} aria-hidden="true" />{label}</button> : null
 }
 // A person from a deal with no phone: no Call button, this instead. It opens that deal, or nothing when there isn't one.
 export function AddPhone({ lead = null, client = null, className = 'tp-btn ov-ghost' }) {
@@ -76,6 +78,15 @@ function Form({ open, deals }) {
   const [f, setF] = useState(() => startOf(open)); const [bad, setBad] = useState(old?.error ? ['all', old.error] : null)
   const [typed, setTyped] = useState(null); const [active, setActive] = useState(-1); const [ask, setAsk] = useState(null)
   const [more, setMore] = useState(!!(f.product || f.number)); const [busy, setBusy] = useState(false); const [back, setBack] = useState(false)
+  // P1284: with Pay on, the carrier's real products (names only), so the deal gets its number right away. One that isn't on the list, from the
+  // carrier before or from Athena, stays empty; a saved deal keeps the one it has. While the list is on its way nothing else is offered: what
+  // they'd pick from the everyday list would be gone a moment later.
+  const real_ = useCarrierProducts(f.carrier); const soon = real_ === undefined; const named = soon || !!real_?.length
+  const fit = usePay().data?.fit; const guesses = !fit?.some(x => x.fails && sameCarrier(x.carrier, f.carrier))   // one we don't estimate: no promise
+  const keep = edit && old.product && (old.carrier || '') === f.carrier ? old.product : null
+  const listed = soon ? [] : named ? real_ : PRODUCT_CHOICES
+  const products = [...(keep && !listed.includes(keep) ? [keep] : []), ...listed]
+  const product = products.includes(f.product) ? f.product : ''
   const going = useRef(false); const box = useRef(null)
   const set = k => v => { setF(x => ({ ...x, [k]: v, ...(k === 'first' || k === 'last' || k === 'phone' ? { isNew: false } : {}) })); setBad(null); setAsk(null); if (k === 'first' || k === 'last') setTyped('name'); if (k === 'phone') setTyped('phone'); setActive(-1) }
   const query = edit || f.person || !typed ? '' : typed === 'phone' ? f.phone : `${f.first} ${f.last}`.trim()
@@ -89,7 +100,7 @@ function Form({ open, deals }) {
   }
   const go = async (isNew = f.isNew, person = f.person) => {
     if (going.current) return
-    const x = { ...f, isNew, person }
+    const x = { ...f, product, isNew, person }
     const why = wrong(x, { edit }); if (why) { show(...why); return }
     // The same name alone never joins two people: they say which one, or somebody new.
     const same = edit ? [] : sameName(x, matchPeople(`${x.first} ${x.last}`.trim(), leads, clients, 6, chipWords))
@@ -145,10 +156,11 @@ function Form({ open, deals }) {
         {!edit && <div className={`tp-field${err('approved') ? ' is-bad' : ''}`}><span>Is it approved?</span>
           <Seg label="Is it approved?" role="radiogroup" className="sd-seg" options={[{ key: 'yes', label: 'Approved' }, { key: 'no', label: 'Waiting on the carrier' }]} value={f.approved == null ? null : f.approved ? 'yes' : 'no'} onChange={v => set('approved')(v === 'yes')} /></div>}
         {(f.approved || waits) && <Draft value={f.draft} onChange={set('draft')} bad={err('draft')} label={waits ? 'First draft date, if you know it' : 'First draft date'} />}
-        {more ? <div className="sd-two">
-          <div className="tp-field"><span>Product</span><Select label="Product" placeholder="Pick a product" value={f.product} onChange={set('product')} options={PRODUCT_CHOICES} search={false} /></div>
+        {named && <div className="tp-field" data-deal-products={soon ? 'soon' : real_.length}><span>Product, optional</span><Select label="Product" placeholder={soon ? 'One moment' : 'Pick the product'} disabled={soon} value={product} onChange={set('product')} options={products} />{guesses && <small>With it, Pay knows what this one should pay.</small>}</div>}
+        {more ? <div className={named ? undefined : 'sd-two'}>
+          {!named && <div className="tp-field"><span>Product</span><Select label="Product" placeholder="Pick a product" value={product} onChange={set('product')} options={products} search={false} /></div>}
           <Field label="Policy number"><input className="tp-input" value={f.number} onChange={e => set('number')(e.target.value)} autoComplete="off" aria-invalid={err('number')} data-deal="number" /></Field>
-        </div> : <button type="button" className="sd-more" onClick={() => setMore(true)} data-deal-more><Plus size={15} aria-hidden="true" />Add more: product, policy number</button>}
+        </div> : <button type="button" className="sd-more" onClick={() => setMore(true)} data-deal-more><Plus size={15} aria-hidden="true" />{named ? 'Add the policy number' : 'Add more: product, policy number'}</button>}
         {ask && <div className="sd-ask" role="group" aria-label="Is it one of these?" data-deal-ask>
           <b>{ask.length > 1 ? `You have ${ask.length} people named ${f.first} ${f.last}. Which one?` : `Is this the ${f.first} ${f.last} you already have?`}</b>
           <People matches={ask} active={-1} onPick={m => { pick(m) }} />

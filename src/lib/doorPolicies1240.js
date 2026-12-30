@@ -1,7 +1,9 @@
 // P1240 — the Eterna door's fourth kind: policies. The one place a client's name may come in, and only as a first name and one
 // letter. Read here: policy number, client, carrier, status, status date, draft date, AP, writing agent, and the state (nobody can
 // be offered a client in a state they aren't licensed in without it). Every other column is dropped unread. Packed with door1237.js.
+// P1284: and the product, for the agent's own Pay page alone. It's never in a run, on Retention or in front of anybody else.
 import { closeTo, dayOf, leaks, nameKey, nameOf, NEVER, no, npnOf, whoIs } from './door1237.js'
+import { accountOn, isOwner, isTheirs, ownerIn } from './payWho1284.js'
 
 export const MAX_POLICIES = 1500
 export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
@@ -9,7 +11,7 @@ const key = h => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const text = v => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim() : '')
 const COLS = { word: ['status', 'policystatus'], num: ['policy', 'policynumber', 'policyno', 'policynum'], client: ['clientname', 'client', 'insured', 'insuredname'], agent: ['agent', 'agentname', 'writingagent', 'agentnamewithnpn'],
   npn: ['npn', 'agentnpn'], car: ['carrier', 'carriername'], st: ['st', 'state', 'clientstate'], ap: ['ap', 'annualpremium', 'annualizedpremium'], rep: ['reported', 'reportedon', 'datereported', 'solddate', 'submitted'],
-  at: ['statusdate', 'statusupdated', 'statuschanged', 'statussince'], draft: ['draftdate', 'nextdraft', 'nextdraftdate', 'firstdraft', 'firstdraftdate'] }
+  at: ['statusdate', 'statusupdated', 'statuschanged', 'statussince'], draft: ['draftdate', 'nextdraft', 'nextdraftdate', 'firstdraft', 'firstdraftdate'], prod: ['product', 'productname'] }
 const KNOWN = new Set(Object.values(COLS).flat())
 const get = (r, k) => { for (const c of COLS[k]) if (text(r[c])) return text(r[c]); return '' }
 
@@ -84,7 +86,7 @@ export function readPolicies(b, day, run) {
     if (cls === 'unknown') odd[word || 'blank'] = (odd[word || 'blank'] || 0) + 1
     const m = /-?\d+(\.\d+)?/.exec(get(r, 'ap').replace(/,/g, '')), ap = m && Number(m[0]) >= 0 && Number(m[0]) <= 1000000 ? Math.round(Number(m[0]) * 100) / 100 : null
     const st = get(r, 'st').toUpperCase(), draft = dayOf(get(r, 'draft'))
-    rows.push({ agent: name, npn: npnOf(get(r, 'npn')) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), num, first: c.first, last1: c.last1, car, word, cls, at: dayOf(get(r, 'at'), day), rep: dayOf(get(r, 'rep'), day), draft, ap, st: /^[A-Z]{2}$/.test(st) ? st : null })
+    rows.push({ agent: name, npn: npnOf(get(r, 'npn')) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), num, first: c.first, last1: c.last1, car, word, cls, at: dayOf(get(r, 'at'), day), rep: dayOf(get(r, 'rep'), day), draft, ap, st: /^[A-Z]{2}$/.test(st) ? st : null, prod: get(r, 'prod').slice(0, 160).replace(/[^\p{L}\d &'’.+/()*,-]/gu, '').trim() || null })
   }
   const notes = []
   if (bad) notes.push(`${bad} ${bad === 1 ? 'row' : 'rows'} skipped: no agent, carrier or policy we could read`)
@@ -102,8 +104,15 @@ export function planPolicies(drop, ctx) {
   const people = ctx.people || [], known = ctx.known || [], byKey = new Map(known.map(k => [k.key, k]))
   const mine = new Map(), asks = [], others = [], found = [], used = new Set(); let moved = 0, seenOld = 0, strangers = 0
   const lead = new Set((ctx.leaders || []).map(nameKey))
+  // P1284: what goes to Pay and never into the run, only for an account that is surely that agent: a policy's product, and the policies of somebody without a row on
+  // the Agents page (the owner, or a leader)
+  const boss = ownerIn(ctx), products = [], own = [], ownGone = new Set()
+  const alone = (a, r) => { const k = r.num ? policyKey(r.num) : `~${a.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase(); if (own.some(x => x.a === a.id && x.key === k)) return; const x = { ...r, a: a.id, t: a.tie.id, key: k }; delete x.agent; delete x.npn; delete x.st; own.push(x) }
   for (const r of drop.rows) {
-    const m = whoIs({ name: r.agent, npn: r.npn }, people, ctx.answers)
+    const row = { name: r.agent, npn: r.npn }
+    if (boss && isOwner(boss, row)) { if (isTheirs(boss, row)) alone(boss, r); ownGone.add(nameKey(r.agent)); continue }
+    const m = whoIs(row, people, ctx.answers), acct = accountOn(row, ctx)
+    if (acct && !acct.person && !m.id) { alone(acct, r); continue }
     const close = m.id || m.by === 'told' || lead.has(nameKey(r.agent)) ? [] : closeTo(r.agent, ctx) // P1283: short for a leader's name
     if (m.ask || close.length) { if (close.length && !m.ask) strangers++; if (!asks.some(a => a.key === nameKey(r.agent) && a.npn === r.npn)) asks.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, options: (m.ask || []).slice(0, 6), who: close, row: null }); continue }
     if (!m.id) { strangers++; if (!lead.has(nameKey(r.agent)) && !others.some(o => o.key === nameKey(r.agent) && o.npn === r.npn)) others.push({ key: nameKey(r.agent), name: r.agent, npn: r.npn, status: null }); continue }
@@ -112,12 +121,14 @@ export function planPolicies(drop, ctx) {
     if (!old) old = known.find(k => !used.has(k.id) && k.p === m.id && (!r.num || k.key.startsWith('~')) && same(r, k)) || null
     const k = r.num ? policyKey(r.num) : old?.key || `~${m.id}|${r.car}|${r.first}|${r.last1 || ''}|${r.ap ?? ''}`.toLowerCase()
     const had = mine.get(k)
-    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id } else had.also.push(m.id) } continue }
+    const a = acct?.person === m.id ? acct : null
+    if (had) { if (had.p !== m.id) { if (had.old?.p === m.id) { had.also.push(had.p); had.p = m.id; had.a = a } else had.also.push(m.id) } continue }
     if (old) used.add(old.id)
-    mine.set(k, { k, p: m.id, r, old, also: [] })
+    mine.set(k, { k, p: m.id, a, r, old, also: [] })
   }
   const items = []
-  for (const { k, p, r, old, also } of mine.values()) {
+  for (const { k, p, a, r, old, also } of mine.values()) {
+    if (r.prod && a) products.push({ a: a.id, t: a.tie.id, k, prod: r.prod })
     const cls = r.cls === 'unknown' ? old?.cls || 'unknown' : r.cls, words = [], who = `${clientWord(r)}, ${r.car}`
     if (old) { seenOld++; if (old.cls !== cls) moved++ }
     if (!old) words.push(`${who}: ${r.word || 'no status'}`)
@@ -126,7 +137,7 @@ export function planPolicies(drop, ctx) {
     else if (old.gone) words.push(`${who}: showing again`)
     else if (old.key !== k || (r.draft && r.draft !== old.draft) || (r.ap != null && r.ap !== old.ap) || (r.st && r.st !== old.st) || (also.length && !also.every(a => (old.also || []).includes(a)))) words.push(`${who}: details`)
     if (!words.length) continue
-    const row = { ...r, cls, key: k, id: old?.id || null, also: [...new Set(also)] }; delete row.agent; delete row.npn
+    const row = { ...r, cls, key: k, id: old?.id || null, also: [...new Set(also)] }; delete row.agent; delete row.npn; delete row.prod
     items.push({ p, name: people.find(x => x.id === p)?.name || '', words, row })
   }
   const seen = [...new Set([...mine.values()].flatMap(x => [x.k, x.old?.key]).filter(Boolean))], open = known.filter(k => !k.gone), gone = open.filter(k => !seen.includes(k.key)).length
@@ -134,5 +145,5 @@ export function planPolicies(drop, ctx) {
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} policies and only ${drop.got} came in.`
       : open.length >= 4 && gone * 2 >= open.length ? `${gone} of the ${open.length} policies from last time are missing.`
         : moved >= 6 && moved * 2 > seenOld ? `${moved} of ${seenOld} statuses changed at once.` : null
-  return { items, asks, others, found: [...new Set(found)], seen, same: mine.size - items.length, strangers, odd }
+  return { items, asks, others, found: [...new Set(found)], seen, same: mine.size - items.length, strangers, odd, ...(ctx.pay ? { pay: { products, own, gone: [...ownGone] } } : {}) }
 }
