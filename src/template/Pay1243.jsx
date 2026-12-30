@@ -8,7 +8,7 @@ import { PageError } from '../components/shared/PageError'
 import { monthGrid, trimGrid } from './m/appModel'
 import { whyNot } from '../lib/saveWords.js'
 import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, GRID_WORD, inMonth, isGrid, LEVELS, listOf, longDay, mathWord, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, SEES, SEES_LEVEL, SEES_THEM, SEES_WHAT, selfOf, selfWord, shiftMonth, slow, standOf, standWord, tile, topWord, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whoOf, whyOf } from '../lib/pay1243.js'
-import { Kept } from './Kept1284'
+import { Asked, Kept } from './Kept1284'
 import { DealButton } from './SubmitDeal1282'
 import { useDeals } from './useDeals1282'
 import { thisMonth, usePay, usePayLook } from './usePay1243'
@@ -107,7 +107,7 @@ function From({ d, api, act, busy, readOnly, onLevel }) {
 }
 // Turning them off erases them, so it's asked first, from both places it can be tapped.
 function RealOff({ api, act, busy, back, onDone }) {
-  return <div className="p43-sure" role="group" tabIndex={-1} data-next aria-label="Turn off your payments from Eterna"><p>This erases your payments, balance and reserve from Ohvara. Eterna still has them. {back}</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => act(m => api.real(false, m), 'Off, and erased').then(onDone)} data-pay-real-off-yes>Turn it off</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={onDone} data-pay-real-keep>Keep it on</button></div></div>
+  return <Asked className="p43-sure" label="Turn off your payments from Eterna"><p>This erases your payments, balance and reserve from Ohvara. Eterna still has them. {back}</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => act(m => api.real(false, m), 'Off, and erased').then(onDone)} data-pay-real-off-yes>Turn it off</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={onDone} data-pay-real-keep>Keep it on</button></div></Asked>
 }
 // Eterna shows another level than the one they picked. Asked once for each new one.
 function LevelAsk({ d, api, act, busy }) {
@@ -273,7 +273,7 @@ function How({ open, onClose, d, api, act, busy, readOnly, phone }) {
           {real.yes && <p>{real.here && real.at ? `Last read ${new Date(real.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'Nothing has come in yet.'}</p>}</section>}
         <section data-pay-looks={d.looks.length}><h3>Who can see this</h3><p>{(readOnly ? SEES_THEM : SEES_WHAT)[whoOf(d)]} It’s never in Activity.{d.owner ? '' : ` If somebody at Ohvara opens it to help ${readOnly ? 'them' : 'you'}, they have to say why, and it’s listed here.`}</p>
           {d.owner ? null : d.looks.length ? <ul className="p43-plain">{d.looks.map(l => <li key={l.at}><b>{l.by || 'Ohvara'}</b>, {new Date(l.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {l.why}</li>)}</ul> : <p className="p43-none">Nobody at Ohvara has opened it.</p>}</section>
-        {!readOnly && me.set && <section><h3>Start over</h3>{sure ? <div role="group" tabIndex={-1} data-next aria-label="Erase my pay info"><p>This erases your level and what you said about your deals{real.open && real.yes ? ', and your payments from Eterna, which stay off until you turn them on' : ''}. Your deals stay.</p><div className="p43-acts"><button type="button" className="tp-btn ov-ghost tp-danger" disabled={busy} onClick={() => act(m => api.erase(m), 'Erased').then(ok => ok && close())} data-pay-erase>Yes, erase it</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div></div> : <button type="button" className="p43-change" onClick={() => setSure(true)} data-next>Erase my pay info</button>}</section>}
+        {!readOnly && me.set && <section><h3>Start over</h3>{sure ? <Asked label="Erase my pay info"><p>This erases your level and what you said about your deals{real.open && real.yes ? ', and your payments from Eterna, which stay off until you turn them on' : ''}. Your deals stay.</p><div className="p43-acts"><button type="button" className="tp-btn ov-ghost tp-danger" disabled={busy} onClick={() => act(m => api.erase(m), 'Erased').then(ok => ok && close())} data-pay-erase>Yes, erase it</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div></Asked> : <button type="button" className="p43-change" onClick={() => setSure(true)} data-next>Erase my pay info</button>}</section>}
         {phone && <span className="p43-end" aria-hidden="true" />}
       </Kept>
     </Drawer>

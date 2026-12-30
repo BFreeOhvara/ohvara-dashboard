@@ -7,7 +7,7 @@ import { PageError } from '../components/shared/PageError'
 import { whenWord } from '../lib/door1237.js'
 import { whyNot } from '../lib/saveWords.js'
 import { dayWord, deals, fitWord, listOf, standOf, whole } from '../lib/pay1243.js'
-import { Kept } from './Kept1284'
+import { Asked, Kept } from './Kept1284'
 import PayPage from './Pay1243'
 import './pay1243.css'
 
@@ -48,7 +48,7 @@ export function PayAdminDrawer({ open, api, onClose }) {
 
         <section data-pay-real={d.real ? 'on' : 'off'}><h3>Payments from Eterna</h3>
           <Rule title="Bring in agents’ payments" sub="Once a day, for everybody the bot finds in Eterna. Each agent can turn theirs off on their own page."><Switch label="Bring in agents’ payments" on={d.real} onChange={v => !busy && (all.owner ? (v ? go(() => api.real(d.team, true), 'On. They come with the next read') : setSure('real')) : note.bad('Only the owner can do that'))} /></Rule>
-          {sure === 'real' && <div role="group" tabIndex={-1} data-next aria-label="Turn off agents’ payments"><p>This erases every payment, balance and reserve that came in. Eterna still has them.</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => go(() => api.real(d.team, false), 'Off, and erased')} data-pay-real-off>Yes, turn it off</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(null)}>Keep it on</button></div></div>}
+          {sure === 'real' && <Asked label="Turn off agents’ payments"><p>This erases every payment, balance and reserve that came in. Eterna still has them.</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => go(() => api.real(d.team, false), 'Off, and erased')} data-pay-real-off>Yes, turn it off</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(null)}>Keep it on</button></div></Asked>}
           {d.real && <>
             {!d.seen && d.yes.length > 0 && <div className="p43-sure" data-pay-first-look><p><b>The first payments came in. Nobody on the team sees theirs yet.</b> {deals(d.sums.lines, 'line', 'lines')} for {deals(d.yes.length, 'agent', 'agents')}. {d.sums.people ? `For ${d.sums.ok} of ${d.sums.people}, they add up to the balance and reserve Eterna shows.` : 'Eterna’s balances aren’t in yet, so they can’t be compared.'}</p>
               {all.owner ? <div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => go(() => api.realOk(d.team), 'On. Each agent sees their own now')} data-pay-show>Show each agent theirs</button></div> : <p>Only the owner can show them.</p>}</div>}
@@ -76,7 +76,7 @@ function Who({ list, busy, onSay }) {
         <div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onSay(x, true)} data-pay-tie-yes>Same person</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => onSay(x, false)} data-pay-tie-no>Not them</button></div></div>)}
       {yes.length > 0 && <><button type="button" className="p43-fold is-head" aria-expanded={open} onClick={() => setOpen(o => !o)} data-pay-matched={yes.length}>Matched ({yes.length})<ChevronDown size={16} aria-hidden="true" /></button>
         {open && <div className="p43-list">{yes.map(x => <div key={x.id} className="p43-deal" data-pay-tie={x.id}><div className="p43-row"><p><b>{x.agent}</b><small>{x.name === x.agent ? 'Same name in Eterna' : `${x.name} in Eterna`}, {SURE[x.how] || 'matched'}.{x.twin ? ' Somebody else there has that name too, so no payments come in: a payments page only has names on it.' : ''}</small></p></div>
-          {undo === x.id ? <div role="group" tabIndex={-1} data-next aria-label={`Take ${x.agent}’s match back`}><p className="p43-why">This takes everything from Eterna off their Pay page: their level, products and payments.</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => { setUndo(null); onSay(x, false) }} data-pay-tie-undo>Yes, it isn’t them</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setUndo(null)}>Keep it</button></div></div>
+          {undo === x.id ? <Asked label={`Take ${x.agent}’s match back`}><p className="p43-why">This takes everything from Eterna off their Pay page: their level, products and payments.</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => { setUndo(null); onSay(x, false) }} data-pay-tie-undo>Yes, it isn’t them</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setUndo(null)}>Keep it</button></div></Asked>
             : <button type="button" className="p43-change" onClick={() => setUndo(x.id)} data-pay-tie-back data-next>It isn’t them</button>}</div>)}</div>}</>}
     </section>
   )

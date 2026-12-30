@@ -31,3 +31,9 @@ export function Kept(props) {
   }, [])
   return <div {...props} ref={box} />
 }
+// A question that came up after a tap. It takes the keyboard itself, never one of its buttons, and comes into view: under a switch nothing went away.
+export function Asked({ label, ...props }) {
+  const box = useRef(null)
+  useEffect(() => { box.current.focus({ preventScroll: true }); box.current.scrollIntoView({ block: 'nearest' }) }, [])
+  return <div {...props} role="group" tabIndex={-1} aria-label={label} ref={box} />
+}
