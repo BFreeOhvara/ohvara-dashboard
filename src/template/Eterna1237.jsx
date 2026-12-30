@@ -65,7 +65,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
         </section>
 
         {past.length > 0 && <Fold label={`Earlier updates (${past.length})`} open={more === 'past'} onToggle={() => fold('past')}>
-          <ul className="t23-imp">{past.map(r => <li key={r.id} data-run={r.status}><span className="tp-grow"><b>{KINDS[r.kind]}, {whenWord(r.at)}</b><small>{r.n ? `${people(r.n, r.kind)} changed` : r.status === 'saved' ? 'Nothing new' : `${r.got} rows`}{r.notes.map(n => ` · ${n}`).join('')}</small></span>
+          <ul className="t23-imp">{past.map(r => <li key={r.id} data-run={r.status}><span className="tp-grow"><b>{KINDS[r.kind]}, {whenWord(r.at)}</b><small>{r.n ? `${people(r.n, r.kind)} changed` : r.status === 'saved' ? r.undo ? 'Only Pay changed' : 'Nothing new' : `${r.got} rows`}{r.notes.map(n => ` · ${n}`).join('')}</small></span>
             <Chip tone={ST[r.status][0]}>{ST[r.status][1]}</Chip>
             {r.undo && (sure === r.id ? <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go(async () => { const x = await api.undo(r.id); setAll(x.teams); return x }, x => (x.kept ? `Undone. ${people(x.kept, r.kind)} changed since, so that stayed` : 'Undone'), true)}>Yes, undo</button>
               : <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => setSure(r.id)} data-eterna-undo><RotateCcw size={13} aria-hidden="true" />Undo</button>)}</li>)}</ul></Fold>}

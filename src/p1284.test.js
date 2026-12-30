@@ -4,7 +4,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { asksOf, coverOf, daysOf, GRID_WORD, noOf, SEES, SEES_LEVEL, SEES_WHAT, selfOf, selfWord, standOf, standWord, topWord, unsureOf, whenOf, whoOf } from './lib/pay1243.js'
+import { asksOf, coverOf, daysOf, GRID_WORD, mathWord, nameOf, noOf, paidWord, sameCarrier, SEES, SEES_LEVEL, SEES_WHAT, selfOf, SEES_THEM, selfWord, standOf, standWord, topWord, unsureOf, whenOf, whoOf } from './lib/pay1243.js'
+import { accountOn, fits, isOwner, isTheirs, near, whoIn } from './lib/payWho1284.js'
 import { pay } from '../supabase/functions/athena/figures.js'
 import { runTool } from '../supabase/functions/athena/tools.js'
 import { helpFor } from './template/helpFaq.js'
@@ -34,7 +35,7 @@ test('no number, and why, in the prompt’s words', () => {
   const no = (n, x) => noOf(deal('x', { how: 'unsure', est: undefined, amt: undefined, no: n, ...x }))
   assert.deepEqual(no('less'), ['No number on this one', 'Eterna has paid less than its own grid on these, so we don’t guess.']); assert.match(no('carrier', { carrier: 'Oak' })[1], /^Oak isn’t in Eterna’s comp grid/); assert.match(no('rate')[1], /at your level/)
   const two = no('product', { product: undefined, said: 'Family', said_by: 'eterna', choices: ['Family A', 'Family B'] }); assert.equal(two[0], 'Which product is it?'); assert.match(two[1], /^Eterna calls it “Family”, and that fits more than one/); assert.match(no('product', { product: undefined, said: 'fam', choices: ['a', 'b'] })[1], /^You called it/)
-  assert.deepEqual(unsureOf(D(['less', 'more', 'carrier', 'rate', 'ap', 'nocar', 'product', 'level'].map((n, i) => deal(`k${i}`, { how: 'unsure', no: n })))).map(i => i.no), ['less', 'more', 'carrier', 'rate', 'ap', 'nocar'])
+  assert.deepEqual(unsureOf(D(['less', 'more', 'carrier', 'rate', 'ap', 'nocar', 'shared', 'product', 'level'].map((n, i) => deal(`k${i}`, { how: 'unsure', no: n })))).map(i => i.no), ['less', 'more', 'carrier', 'rate', 'ap', 'nocar', 'shared']); assert.match(no('shared')[1], /don’t know your part/)
 })
 test('how each carrier stands', () => {
   assert.deepEqual(FIT.map(standOf), ['checked', 'fails', 'grid', 'self', 'none']); assert.match(standWord(FIT[0]), /^Checked\. 99\.6% close on 9 real payments/); assert.match(standWord(FIT[1]), /paid less than its own grid/); assert.match(standWord(FIT[2]), /not checked yet\. 97% close on 2 real payments so far/)
@@ -68,3 +69,48 @@ test('the owner’s own page: its own address on both sizes, in search only when
   const has = pay => adminIndex({ owner: true, pay }).some(e => e.to === '/admin/pay'); assert.ok(has(true)); assert.ok(!has(false)); assert.ok(!has(undefined))
   assert.match(read('./adminshell/useMyPay1284.js'), /usePay\(thisMonth\(\), owner, src\)/, 'another admin is never asked')
 })
+test('whatever is missing on a deal, the page has words for it', () => {
+  let n = 0; for (const how of ['expected', 'late', 'unsure', 'out', 'self', 'paid']) for (const draft of [undefined, '2026-12-01', '2026-12-20']) for (const pay of [undefined, '2026-12-03', '2026-12-24']) for (const no of [undefined, 'level', 'product', 'ap', 'rate', 'nocar', 'less', 'shared', 'override']) for (const e of [undefined, est(5)]) for (const them of [false, true]) {
+    const i = deal('m', { how, draft, pay, no, est: e, product: undefined, self: undefined }), d = D([i]), w = [whenOf(i, d, them), ...(noOf(i, them) || []), nameOf(i, them)].filter(x => x != null); n++; for (const x of w) assert.doesNotMatch(x, /undefined|NaN|null/, JSON.stringify(i))
+  }
+  assert.equal(n, 1944)
+})
+test('an admin who helps reads about them, not to them', () => {
+  const t = k => noOf(deal('x', { how: 'unsure', no: k, said: 'fam', choices: ['a', 'b'] }), true).join(' '); for (const k of ['nocar', 'ap', 'level', 'product', 'less', 'more', 'shared', 'carrier', 'rate', 'override']) assert.doesNotMatch(t(k), /\byou(r|rs)?\b|\bAdd\b|\b[Pp]ick\b/i, k)
+  const m = d => mathWord(D([], d), true); for (const w of [whenOf(deal('x', { draft: undefined }), D([]), true), paidWord({ by: 'me', held: 5, on: '2026-12-01', amt: 1 }, '2026-12-15', true), nameOf(deal('o', { kind: 'override', who: 'Ben C.' }), true), standWord(FIT[3], true), SEES_THEM.member, SEES_THEM.leader, m({})]) assert.doesNotMatch(w, /\byou\b|\byour\b/i, w)
+})
+test('the math: paid month by month, nothing is said about up front', () => {
+  assert.match(mathWord(D([])), /the part of the year Eterna pays up front \(\$2,000 at most on one policy\)/); const m = mathWord(D([], { me: { how: 'monthly' } })); assert.match(m, /one month at a time/); assert.doesNotMatch(m, /up front|\$/)
+})
+test('one carrier, written longer or shorter', () => {
+  assert.ok(sameCarrier('Fidelity Life', 'Fidelity Life Association')); assert.ok(sameCarrier('F&G', 'f & g')); assert.ok(!sameCarrier('Foresters', 'Fidelity Life')); assert.ok(!sameCarrier('', 'Foresters')); assert.ok(!sameCarrier(null, undefined))
+})
+
+// ── who somebody is in Eterna: never by a name, or a number that's typed in Ohvara ─────────────────────────────────────────────────────────────
+test('one name, written another way; and two people who only look like one', () => {
+  for (const [a, b] of [['Cy Hand', 'Hand, Cy'], ['Cy Hand', 'CY  HAND'], ['Cy Hand', 'Cy M Hand'], ['Cy M Hand', 'Cy Marcus Hand'], ['Cy Hand', 'Cy Hand Jr.'], ['Ána Luz', 'Ana Luz']]) { assert.ok(fits(a, b), `${a} = ${b}`); assert.ok(fits(b, a), `${b} = ${a}`) }
+  for (const [a, b] of [['Cy A Hand', 'Cy B Hand'], ['Cy Hand Jr', 'Cy Hand Sr'], ['Cy Hand', 'Cynthia Hand'], ['Cy Hand', 'Cy Handler'], ['Cy', 'Cy Hand'], ['', ''], ['-', 'Cy Hand']]) assert.ok(!fits(a, b), `${a} ≠ ${b}`)
+  assert.ok(near('Ann Lee', 'Annabel Marsh')); assert.ok(near('Ann Lee', 'Bo Lee')); assert.ok(!near('Ann Lee', 'Bo Marsh'))
+})
+const acc = (id, name, x = {}) => ({ id, name, npn: null, mail: `${id}@x.invalid`, person: null, tie: null, ...x }), tie = (npn, names, clear = true) => ({ id: `t-${npn || names[0]}`, npn, names, clear }), line = (name, npn, x = {}) => ({ name, npn, also: [], ...x })
+const ctx = (people, others = []) => ({ answers: [], pay: { on: true, people, others } }), on = (type, rows, c) => whoIn({ type, rows }, rows.map(row => ({ row, id: row.id })), c)
+test('settled only by the email on Eterna’s own row; everything else is a question', () => {
+  const ann = acc('ann', 'Ann Lee', { npn: '10000001' })
+  let r = on('contracting', [line('Ann Lee', '10000001', { tier: 95, program: 'Spark' })], ctx([ann])); assert.equal(r.length, 1); assert.equal(r[0].how, undefined, 'her name and the number she typed: asked'); assert.equal(r[0].level, 95)
+  r = on('onboarding', [line('Ann Lee', '10000001', { email: 'ann@x.invalid' })], ctx([ann])); assert.equal(r[0].how, 'email'); r = on('onboarding', [line('Ann Lee', '10000001', { email: 'other@x.invalid' })], ctx([ann])); assert.deepEqual(r, [], 'another email says nothing')
+  r = on('onboarding', [line('Olga Recruit', '10000009', { email: 'ann@x.invalid' })], ctx([acc('ann', 'Ann Lee')])); assert.equal(r[0].how, undefined, 'a leader’s own email on a recruit’s row: asked')
+  r = on('onboarding', [line('Ann Lee', '10000001', { email: 'ann@x.invalid' }), line('Ann Marsh', '10000002', { email: 'ann@x.invalid' })], ctx([ann])); assert.ok(r.every(x => !x.how), 'one email on two rows settles nothing')
+})
+test('once it’s settled: by number, or by name when nobody else in Eterna has it', () => {
+  const ann = acc('ann', 'Zed Renamed', { tie: tie('10000001', ['Ann Lee']) }); assert.ok(isTheirs(ann, line('Ann Lee', '10000001'))); assert.ok(isTheirs(ann, line('Lee, Ann'))); assert.ok(!isTheirs(ann, line('Zed Renamed'), 'the name in Ohvara counts for nothing')); assert.ok(!isTheirs(ann, line('Ann Lee', '10000002'))); assert.ok(!isTheirs({ ...ann, tie: tie('10000001', ['Ann Lee'], false) }, line('Ann Lee')))
+  assert.ok(!isTheirs(acc('x', 'Ann Lee'), line('Ann Lee')), 'no answer yet, so nobody'); assert.equal(accountOn(line('Ann Lee'), ctx([ann]))?.id, 'ann')
+  let r = on('contracting', [line('Ann Lee', '10000001'), line('Ann Lee', '10000002')], ctx([ann])); assert.equal(r.find(x => x.a === 'ann').twin, true, 'two numbers under her name'); r = on('contracting', [line('Ann Lee', '10000001')], ctx([ann])); assert.equal(r[0].twin, false); assert.equal(on('contracting', [line('Ann Lee', '10000001')], ctx([ann], [['ann lee', '10000003']]))[0].twin, true)
+  assert.equal(on('onboarding', [line('Ann Lee', '10000001', { email: 'ann@x.invalid' })], ctx([ann]))[0].twin, null, 'only a whole contracting page can say there’s nobody else')
+})
+test('the owner is nobody’s teammate, and is known as the one the bot is signed in as', () => {
+  const bo = acc('bo', 'Bo Owner', { owner: true, npn: '10000005' }), rows = [line('Bo Owner', '10000005', { you: true, tier: 125 }), line('Ann Lee', '10000001')]; assert.ok(isOwner(bo, rows[0])); assert.ok(!isOwner(bo, rows[1])); const r = on('contracting', rows, ctx([bo, acc('ann', 'Ann Lee')])); assert.equal(r.find(x => x.a === 'bo').how, 'you'); assert.equal(accountOn(rows[0], ctx([{ ...bo, tie: tie('10000005', ['Bo Owner']) }])), null)
+})
+test('a question that erases is asked first, in both places, and nothing on it works while it saves', () => {
+  const s = read('./template/Pay1243.jsx'), a = read('./template/PayAdmin1243.jsx'); assert.match(s, /api\.real\(true, m\)[^\n]*: setOff\(true\)/); assert.equal((s.match(/api\.real\(false/g) || []).length, 1); for (const [f, n] of [[s, 2], [a, 2]]) { const keep = [...f.matchAll(/>Keep it( on)?<\/button>/g)].map(m => f.slice(f.lastIndexOf('<button', m.index), m.index)); assert.ok(keep.length >= n); for (const b of keep) assert.match(b, /disabled=\{busy\}/) }
+})
+test('an answer that didn’t come says so in plain words', () => { for (const f of ['./template/Pay1243.jsx', './template/PayAdmin1243.jsx']) { assert.match(read(f), /note\.bad\(whyNot\(e\)\)/); assert.doesNotMatch(read(f), /note\.bad\(e\.message\)/) } })

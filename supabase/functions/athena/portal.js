@@ -8210,7 +8210,7 @@ const HELP = [
 		when: (c) => c.pay,
 		q: "Why is there no number on one of my deals?",
 		words: "cant estimate no number question mark carrier pay commission missing wrong not checked yet comp grid",
-		a: "The numbers come from Eterna’s comp grid. A deal has none when we don’t know the product yet, when the grid doesn’t have it, or when Eterna has paid less than its own grid with that carrier. “Not checked yet” means we haven’t seen enough real payments from that carrier. Tap How this works on Pay to see each one."
+		a: "The numbers come from Eterna’s comp grid. A deal has none when we don’t know the product yet, when the grid doesn’t have it, or when Eterna has paid less than its own grid with that carrier. “Not checked yet” means real payments from that carrier haven’t confirmed it yet. Tap How this works on Pay to see each one."
 	},
 	{
 		id: "paywho",
@@ -8330,7 +8330,7 @@ const whole = (n) => `${n < 0 ? "-" : ""}$${Math.round(Math.abs(Number(n) || 0))
 const pctWord = (n) => `${Number(Number(n).toFixed(1))}%`;
 const live = (i) => i.state !== "twice";
 const isGrid = (i) => !!i.est?.grid;
-const nameOf = (i) => i.kind === "override" ? i.who ? `Your override on ${i.who}` : "Override" : i.first ? `${i.first}${i.last1 ? ` ${i.last1}.` : ""}` : i.carrier || "A deal";
+const nameOf = (i, them) => i.kind === "override" ? i.who ? `${them ? "Their" : "Your"} override on ${i.who}` : "Override" : i.first ? `${i.first}${i.last1 ? ` ${i.last1}.` : ""}` : i.carrier || "A deal";
 function whyOf(i) {
 	const e = i.est;
 	if (!e) return null;
@@ -8341,17 +8341,18 @@ function whyOf(i) {
 }
 const posted = (i) => /^o?w:/.test(i.key || "");
 const NO = {
-	nocar: (i) => posted(i) ? ["Which carrier is it?", "The WhatsApp post didn’t say."] : ["Which carrier is it?", "Add it on the lead, then it’s worked out here."],
-	ap: (i) => ["No AP on this one", posted(i) ? "The WhatsApp post didn’t say." : i.eterna ? "Eterna doesn’t show it yet." : "Add the AP on the lead, then it’s worked out here."],
-	level: () => ["Add your comp level", "Then this one is worked out."],
-	product: (i) => ["Which product is it?", i.choices ? `${i.said_by === "eterna" ? "Eterna calls it" : "You called it"} “${i.said}”, and that fits more than one. Pick yours once.` : !i.said ? "Pick it once and it’s worked out." : i.said_by === "eterna" ? `Eterna calls it “${i.said}”, and its comp grid has another name for it. Pick it once and it’s worked out.` : `You called it “${i.said}”. Pick it from the list and it’s worked out.`],
+	nocar: (i, them) => [them ? "No carrier yet" : "Which carrier is it?", posted(i) ? "The WhatsApp post didn’t say." : them ? "It isn’t on the lead." : "Add it on the lead, then it’s worked out here."],
+	ap: (i, them) => ["No AP on this one", posted(i) ? "The WhatsApp post didn’t say." : i.eterna ? "Eterna doesn’t show it yet." : them ? "It isn’t on the lead." : "Add the AP on the lead, then it’s worked out here."],
+	level: (i, them) => them ? ["No comp level yet", "They haven’t picked one, and none came from Eterna."] : ["Add your comp level", "Then this one is worked out."],
+	product: (i, them) => them ? ["No product yet", !i.said ? "They haven’t picked it." : `${i.said_by === "eterna" ? "Eterna calls it" : "They called it"} “${i.said}”${i.choices ? ", and that fits more than one" : ""}. They haven’t picked it yet.`] : ["Which product is it?", i.choices ? `${i.said_by === "eterna" ? "Eterna calls it" : "You called it"} “${i.said}”, and that fits more than one. Pick yours once.` : !i.said ? "Pick it once and it’s worked out." : i.said_by === "eterna" ? `Eterna calls it “${i.said}”, and its comp grid has another name for it. Pick it once and it’s worked out.` : `You called it “${i.said}”. Pick it from the list and it’s worked out.`],
 	less: () => ["No number on this one", "Eterna has paid less than its own grid on these, so we don’t guess."],
 	more: () => ["No number on this one", "Eterna has paid more than its own grid on these, so we don’t guess."],
+	shared: (i, them) => ["No number on this one", `Another agent is on it too, and we don’t know ${them ? "their" : "your"} part.`],
 	carrier: (i) => ["No number on this one", `${i.carrier || "That carrier"} isn’t in Eterna’s comp grid.`],
-	rate: () => ["No number on this one", "That product isn’t in Eterna’s comp grid at your level."],
+	rate: (i, them) => ["No number on this one", `That product isn’t in Eterna’s comp grid at ${them ? "their" : "your"} level.`],
 	override: () => ["We can’t estimate this one", "This override is the gap between two comp levels, so it isn’t worked out here."]
 };
-const noOf = (i) => i.no && i.how !== "paid" ? (NO[i.no] || NO.carrier)(i) : null;
+const noOf = (i, them) => i.no && i.how !== "paid" ? (NO[i.no] || NO.carrier)(i, them) : null;
 const GRID_WORD = "From Eterna’s comp grid, not checked yet";
 const topWord = (i) => i.est?.top ? `Eterna pays ${whole(i.est.gross)} at most up front on one policy.` : null;
 const selfWord = (i, them) => `About ${whole(i.self.year)} for the year. ${i.carrier} pays ${them ? "them" : "you"} itself, so we don’t know when.`;

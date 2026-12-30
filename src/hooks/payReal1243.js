@@ -17,5 +17,6 @@ export const PAY_ADMIN = {
   set: (team, on) => run('pay_set', { p_team: team, p_on: on }),
   real: (team, on) => run('pay_real_set', { p_team: team, p_on: on }),
   realOk: team => run('pay_real_ok', { p_team: team }),               // the first payments were looked at: everybody sees their own
+  who: (tie, yes) => run('pay_who_set', { p_tie: tie, p_yes: yes }),   // is this account that person in Eterna?
   look: (agent, why, m) => run('pay_look', { p_agent: agent, p_why: why, p_month: m }),
 }

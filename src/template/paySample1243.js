@@ -70,8 +70,9 @@ function month(m) {
 }
 const edit = (key, f) => { S = { ...state(), deals: state().deals.map(x => (x.key === key ? f(x) : x)) } }
 // The admin's side of it (PayAdmin1243.jsx).
-const T = { test: false, on: false, real: false, seen: false, last: null, set: 0, auto: 0, off: 0, yes: [], sums: { people: 0, ok: 0, lines: 0 }, members: [], runs: [] }
-let A = { owner: true, teams: [{ ...T, team: 'si', name: 'Saint Imperial', on: true, real: true, last: new Date(Date.now() - 3 * 3600000).toISOString(), set: 4, auto: 3, off: 1, yes: ['Ben Cole', 'Dana Whitfield'], sums: { people: 2, ok: 2, lines: 41 }, members: [{ id: 'm1', name: 'Dana Whitfield' }, { id: 'm2', name: 'Ben Cole' }], runs: [{ at: new Date(Date.now() - 3 * 3600000).toISOString(), people: 2, rows: 41, fresh: 41, left_out: 0 }] },
+const T = { test: false, on: false, real: false, seen: false, last: null, set: 0, auto: 0, off: 0, yes: [], sums: { people: 0, ok: 0, lines: 0 }, members: [], runs: [], who: [] }
+let A = { owner: true, teams: [{ ...T, team: 'si', name: 'Saint Imperial', on: true, real: true, last: new Date(Date.now() - 3 * 3600000).toISOString(), set: 4, auto: 3, off: 1, yes: ['Ben Cole', 'Dana Whitfield'], sums: { people: 2, ok: 2, lines: 41 }, members: [{ id: 'm1', name: 'Dana Whitfield' }, { id: 'm2', name: 'Ben Cole' }], runs: [{ at: new Date(Date.now() - 3 * 3600000).toISOString(), people: 2, rows: 41, fresh: 41, left_out: 0 }],
+    who: [{ id: 'w1', status: 'ask', agent: 'Cara Lin', email: 'cara@sample.invalid', name: 'Caroline Lin', last4: '4471' }, { id: 'w2', status: 'ask', agent: 'Dev Shah', email: 'dev@sample.invalid', name: 'Dev Shah', last4: '1802', same: true, twin: true }, { id: 'w3', status: 'yes', agent: 'Ben Cole', email: 'ben@sample.invalid', name: 'Ben Cole', last4: '2208', how: 'email' }, { id: 'w4', status: 'yes', agent: 'Dana Whitfield', email: 'dana@sample.invalid', name: 'Dana R Whitfield', last4: '9030', how: 'admin' }] },
   { ...T, team: 'tt', name: 'CC Test Agency', test: true, on: true, set: 2, members: [{ id: 'm1', name: 'Dana Whitfield' }, { id: 'm2', name: 'Ben Cole' }] }],
   fit: FIT.map(f => ({ ...f, fails: f.fails || null, self: !!f.self, need: 3, most: f.ok ? 2400 : null, rates: Object.keys(GRID[f.carrier] || {}).length, products: [] })), grids: [{ from: '2026-01-01', source: 'Made up for the sample', products: 15 }],
   rules: [{ carrier: '*', product: null, kind: 'advance', val: 75, from: '2026-01-01', source: 'Made up for the sample' }, { carrier: '*', product: null, kind: 'limit', val: LIMIT, from: '2026-01-01', source: 'Made up for the sample' }, { carrier: '*', product: null, kind: 'reserve', val: 10, from: '2026-01-01', source: 'Made up for the sample' }, { carrier: '*', product: 'SparkX', kind: 'override', val: 8, from: '2026-01-01', source: 'Made up for the sample' }] }
@@ -79,6 +80,7 @@ const team1 = (id, f) => { A = { ...A, teams: A.teams.map(t => (t.team === id ? 
 export const SAMPLE_PAY_ADMIN = {
   home: async () => { await wait(); return A }, set: async (id, on) => { await wait(); return team1(id, () => ({ on })) },
   real: async (id, on) => { await wait(); return team1(id, () => ({ real: on, seen: false, last: null, yes: [], runs: [], sums: T.sums })) },
+  who: async (id, yes) => { await wait(); const t = A.teams.find(x => x.who.some(w => w.id === id)); return team1(t.team, () => ({ who: yes ? t.who.map(w => (w.id === id ? { ...w, status: 'yes', how: 'admin' } : w)) : t.who.filter(w => w.id !== id) })) },
   realOk: async id => { await wait(); return team1(id, () => ({ seen: true })) },
   look: async (id, why, m) => { await wait(); const s = state(); if (!s.looks.some(l => l.why === why)) S = { ...s, looks: [{ by: 'You', why, at: new Date().toISOString() }, ...s.looks] }; return { ...month(m || `${TODAY().slice(0, 7)}-01`), look: 'Dana Whitfield' } },
 }
