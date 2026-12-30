@@ -4,7 +4,7 @@
 // yet, ?pay=real their payments came in, ?pay=owe the balance is below zero, ?pay=owner the owner's own page (Admin). Every name, amount and rate is
 // made up: this page and this repo are public. Nothing is saved.
 const Q = () => new URLSearchParams(globalThis.location?.search || '').get('pay')
-let kept = null
+let kept = Q()                                    // from the first page on: the phone changes its address before anything here asks
 export const payOn = () => { const q = Q(); if (q) kept = q; return kept || 'off' }
 const iso = d => d.toISOString().slice(0, 10), TODAY = () => new Date().toLocaleDateString('en-CA'), plus = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return iso(x) }
 const work = (d, n) => { let x = d, k = 0; const off = y => [0, 6].includes(new Date(`${y}T12:00:00Z`).getUTCDay()); while (off(x)) x = plus(x, 1); while (k < n) { x = plus(x, 1); if (!off(x)) k++ } return x }
