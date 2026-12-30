@@ -112,7 +112,7 @@ export default function MemberTeam({ phone = false }) {
 
         <section className="fx-tile t59-sec t83-wins" aria-labelledby="t83-wins-h" data-tab="wins">
           <header className="fx-tile-h"><span className="tp-grow"><h2 id="t83-wins-h">Team wins</h2><p>Sales on your team, last 30 days.</p></span></header>
-          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're marked Sold or posted in the team WhatsApp." /> : (
+          {wins.length === 0 ? <Empty title="No wins yet" sub="The team's sales show here the moment they're submitted, marked Sold or posted in the team WhatsApp." /> : (
             <ul className="tp-list t83-feed">{wins.map((w, i) => (
               <li key={`${w.agent_id}-${w.at}-${i}`} className={w.agent_id === me?.agent_id ? 'is-you' : undefined} data-win>
                 <span className="t83-win-ic" aria-hidden="true"><PartyPopper size={15} /></span>

@@ -74,7 +74,7 @@ export default function TeamWins({ wins = [], senders = [], linked = [], agents 
     <section className="fx-tile t59-sec t83-wins t88-wins" aria-labelledby="t88-wins-h" data-tab="wins">
       <header className="fx-tile-h"><span className="tp-grow"><h2 id="t88-wins-h">Team wins</h2>
         <p>Last 30 days, from Ohvara and the team WhatsApp. A deal in both counts once.</p></span></header>
-      {wins.length === 0 ? <Empty title="No wins yet" sub="Deals show here when they're marked Sold or posted in the team WhatsApp." /> : (
+      {wins.length === 0 ? <Empty title="No wins yet" sub="Deals show here when they're submitted, marked Sold or posted in the team WhatsApp." /> : (
         <ul className="tp-list t83-feed">{wins.map((w, i) => {
           const from = winFrom(w)
           const canDelete = !!w.win_id && (w.sources || []).includes('whatsapp')
