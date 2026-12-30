@@ -73,7 +73,11 @@ const forPay = (f, t) => {
   if (t.name !== 'numbers' || !f.pay) return t
   return { ...t, description: `${t.description} pay: what their own deals should pay and when, what was paid, their comp level, their balance and reserve at Eterna, and why a deal has no number.`, input_schema: { ...t.input_schema, properties: { about: { ...t.input_schema.properties.about, enum: [...t.input_schema.properties.about.enum, 'pay'] } } } }
 }
-export const toolsFor = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
+// P1288: an account that only looks (profiles.ghost) has the tools that read, and its own light or dark and alerts. The rest answers with one sentence.
+export const LOOK_ONLY = 'This is real information, so nothing is saved from here.'
+export const LOOKS = ['find_people', 'look_up', 'numbers', 'open_page', 'preference', 'handbook_look', 'work_out', 'comp_grid', 'my_eterna', 'team_now', 'retention', 'tracker_look_up']
+export const toolsFor = f => (f.ghost ? everyTool(f).filter(t => LOOKS.includes(t.name)) : everyTool(f))
+const everyTool = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -272,6 +276,7 @@ const RUN = {
 
 export async function runTool(desk, name, input) {
   try {
+    if (desk.f.ghost && !LOOKS.includes(name)) return no(`Say exactly this, and nothing else about it: “${LOOK_ONLY}” Nothing was done.`)
     if (name.startsWith('tracker_')) {
       const n = name.slice(8); if (!desk.tracker || !TRACK.includes(n)) return no('Only Team Leaders can use the Agents list.')
       const f = fit(TRACKER.find(t => t.name === n).input_schema, input); if (f.bad) return no(`${f.bad}. Nothing was done. Fix it and try again.`)

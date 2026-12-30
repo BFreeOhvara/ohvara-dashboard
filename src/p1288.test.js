@@ -4,6 +4,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { world, NOW, TZ } from '../scripts/athenaWorld1235.mjs'
+import { withHandbook } from '../scripts/athenaHandbook1229.mjs'
+import { handle, deskOf } from '../supabase/functions/athena/core.js'
+import { toolsFor, runTool, LOOKS } from '../supabase/functions/athena/tools.js'
+import { BROKE as BROKE_ } from '../supabase/functions/_shared/athenaRun1224.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const FN = new URL('../supabase/functions/', import.meta.url), MIG = new URL('../supabase/migrations/', import.meta.url)
@@ -89,6 +94,57 @@ test('no answer from the database is never a yes: the handler doesn\'t run', asy
   let k = 0
   assert.equal(await looksOnly(ID, async () => (k++ ? { data: { ghost: false }, error: null } : { data: null, error: { code: '57014' } })), false, 'the second try counts')
   assert.equal(await looksOnly(ID, async () => ({ data: null, error: { code: '42703' } })), false, 'a database from before 414 has nobody like that')
+})
+
+// ── Athena ──
+const ai = (...rounds) => { let k = 0; const f = async body => { f.seen.push(structuredClone(body)); const r = rounds[k++] ?? 'Done.'; return { stop_reason: typeof r === 'string' ? 'end_turn' : 'tool_use', usage: { input_tokens: 1000, output_tokens: 50 }, content: typeof r === 'string' ? [{ type: 'text', text: r }] : [r].map(([name, input], i) => ({ type: 'tool_use', id: `t${k}${i}`, name, input })) } }; f.seen = []; return f }
+const looker = () => { const w = withHandbook(world({ tracker: true }), { live: true, numbers: true }); w.facts.ghost = true; return w }
+const say = async (w, text, call) => { await handle({ action: 'say', text, tz: TZ, page: { key: 'p-team', deals: true, sheets: true } }, { ...w.ctx, now: NOW, call }); return w.last() }
+
+test('Athena: she answers it with the tools that read, and has no others', () => {
+  const f = { ghost: true, team: { tracker: true }, ideas: true, sheets: true, deals: true, retention: 'team', pay: true, handbook: { agency: 'Acme', topics: [], live: true, numbers: true, leads: true } }
+  assert.deepEqual(toolsFor(f).map(t => t.name).sort(), [...LOOKS].sort())
+  const all = toolsFor({ ...f, ghost: false }).map(t => t.name)
+  assert.ok(LOOKS.every(n => all.includes(n)), 'every one of them is still a tool she has')
+  // the other ones, by name: a new tool shows up here, and whoever adds it says which kind it is
+  assert.deepEqual(all.filter(n => !LOOKS.includes(n)).sort(), ['add_note', 'ask_team', 'book', 'call_sheet', 'campaign', 'draft_message', 'eterna_refresh', 'free_up', 'handbook_ask', 'handbook_change', 'handbook_missing', 'idea_add', 'idea_save',
+    'invite_agent', 'mark_result', 'report_bug', 'schedule', 'start_calling', 'submit_deal', 'todo', 'tracker_add_person', 'tracker_change_rule', 'tracker_remove_person', 'tracker_update_person'])
+})
+test('Athena: every tool that does something is refused with the sentence, before it runs', async () => {
+  const w = looker(), d = await deskOf({ ...w.ctx, now: NOW, text: 'note on denise carter: call her at 5', msg: 'm' }), before = JSON.stringify([w.calls, w.log, w.actions, w.asks, w.missed, w.woke])
+  for (const n of ['add_note', 'todo', 'book', 'draft_message', 'handbook_ask', 'handbook_missing', 'eterna_refresh', 'handbook_change', 'idea_save', 'report_bug', 'ask_team', 'invite_agent', 'submit_deal', 'call_sheet', 'tracker_update_person', 'tracker_add_person', 'made_up'])
+    assert.match((await runTool(d, n, {})).error, /^Say exactly this, .*“This is real information, so nothing is saved from here\.” Nothing was done\.$/, n)
+  assert.equal(JSON.stringify([w.calls, w.log, w.actions, w.asks, w.missed, w.woke]), before); assert.deepEqual(d.cards, [])
+})
+test('Athena: she reads the Agents list for it, and leaves nothing in the list\'s own log', async () => {
+  const w = looker(), desk = text => deskOf({ ...w.ctx, now: NOW, text, msg: 'm' }), first = p => p.name.split(' ')[0], l = (await desk('hey')).trackerFacts.people
+  const one = l.find(p => p.name.includes(' ') && l.filter(q => first(q) === first(p)).length === 1), d = await desk(`tell me about ${one.name}`)
+  const r = await runTool(d, 'tracker_look_up', { name: one.name, said: one.name })
+  assert.ok(!r.error, JSON.stringify(r)); assert.equal(d.trackerOpen, undefined); assert.ok(!w.calls.some(c => c.fn === 'team_ai_say'))
+})
+test('Athena: a question nobody has an answer to stays with her: no bot, no leader, no list', async () => {
+  const Q = 'is there a dress code for new agents?', look = ['handbook_look', { titles: [], words: 'dress code' }]
+  let w = looker(), call = ai(look, 'Acme’s docs don’t say. I’d ask Dana.'), m = await say(w, Q, call)
+  assert.equal(m.text, 'Acme’s docs don’t say. I’d ask Dana.'); assert.deepEqual([w.asks, w.missed, w.woke], [[], [], []])
+  const sys = call.seen[0].system[0].text
+  assert.ok(sys.trimEnd().endsWith('those you do change.') && sys.includes('THIS SIGN-IN ONLY LOOKS'), 'its rule goes last')
+  assert.doesNotMatch(sys, /call handbook_missing in the same answer|handbook_ask with one general question|SAVING WHAT LEADERS TELL YOU|it saves small changes at once/)
+  assert.doesNotMatch(JSON.stringify(call.seen.at(-1).messages.at(-1)), /handbook_missing|handbook_ask/)
+  // the same question from a leader does go out: nothing changed for them
+  w = looker(); delete w.facts.ghost; await say(w, Q, ai(look, ['handbook_ask', { question: Q.replace(/^i/, 'I') }], 'ok')); assert.equal(w.asks.length, 1)
+})
+test('Athena: she breaks twice in a row on it, and nobody gets an alert', async () => {
+  const go = async w => { const told = [], admin = w.ctx.admin, ctx = { ...w.ctx, admin: (fn, a) => { if (fn === 'route_notify_admins') { told.push(a); return null } return admin(fn, a) }, recent: async () => ({ all: [{ text: BROKE_ }, { text: BROKE_ }], mine: [{ text: BROKE_ }, { text: BROKE_ }] }), log: () => {}, now: NOW, call: async () => { throw new Error('claude 500 down') } }; await handle({ action: 'say', text: 'hey', tz: TZ, page: {} }, ctx); return told.length }
+  const w = looker(); delete w.facts.ghost
+  assert.deepEqual([await go(looker()), await go(w)], [0, 1])
+})
+test('Athena: a tap on a card does nothing for it', async () => {
+  const w = looker(); delete w.facts.ghost
+  await say(w, 'book lena tomorrow at 2', ai(['book', { name: 'Lena Fox', said: 'lena', at: '2026-11-03T14:00', label: '' }], 'Check it and tap Book it.'))
+  const card = w.last().cards.find(c => c.action_id); assert.ok(card, 'there is a card to tap')
+  w.facts.ghost = true; const n = w.calls.length
+  await assert.rejects(handle({ action: 'tap', id: card.action_id, yes: true }, { ...w.ctx, now: NOW }), /nothing is saved from here/)
+  assert.ok(!w.calls.slice(n).some(c => /book|appointment/.test(c.fn)))
 })
 
 // ── the database, from here on ──

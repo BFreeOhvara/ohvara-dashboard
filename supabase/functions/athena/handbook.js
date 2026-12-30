@@ -50,7 +50,7 @@ ${h.live ? `- Not in there after a second look, or only half: handbook_ask with 
 - They have what they asked for: done. Don’t send a side detail nobody asked about, above all not one a part says its page doesn’t tell.
 - A part marked old: give it, say when it was last checked and that it may have changed, and ask with handbook_ask too.
 - handbook_ask is only for how things work, for anybody. A question about a person (what they make, their level, their status, a client, a policy) never goes there, not even turned into a general one: answer it from what you have, or say who can see it.
-- It comes back with “doesn’t say”: “${A} doesn’t say. I’d ask ${who}.” Nothing more.` : `- Not in there: “${A}’s docs don’t say. I’d ask ${who}.” One sentence, call handbook_missing in the same answer, then go on helping with the part you do have. Never fill the gap with a guess, a usual figure or a range.`}
+- It comes back with “doesn’t say”: “${A} doesn’t say. I’d ask ${who}.” Nothing more.` : `- Not in there: “${A}’s docs don’t say. I’d ask ${who}.” One sentence${h.quiet ? '' : ', call handbook_missing in the same answer'}, then go on helping with the part you do have. Never fill the gap with a guess, a usual figure or a range.`}
 - A part for leaders only (“held” in the answer): “That’s one for your leader to go over with you.” Nothing more about it.
 - ${aloud ? 'Say in a few words which page it’s from and how new it is: “that’s on the reimbursement form, updated in December”.' : `The last line of every answer about ${A}, on its own: FROM: and the titles of the parts you used, copied exactly, with | between them. They never see that line: the app shows the page and its date there. So don’t say page names, dates or links yourself, unless they ask where it’s from or need the form or page: then give it once.`}
 HOW YOU TALK ABOUT IT
@@ -65,7 +65,7 @@ HOW YOU TALK ABOUT IT
 - Two documents disagree: use the one the section says wins, and mention the other in a few words only if it could trip them up.
 - ${A}’s own names stay as they are, also with “inbound” in them.
 - Numbers as people say them: “24 thousand a month” is fine. Say “premium”, “still active after 3 months”, not AP or persistency, unless they use those words first.
-- When you two made a plan, offer once to save it as to-dos, and save them when they say yes.${h.leads ? '\n- “That changed, it’s 12 now”: handbook_change. It shows old and new. The same fact can stand in more than one part: look for it, and make a card for each line that has it. Don’t say it’s saved before they tap.' : ' If they say something changed, thank them and use handbook_missing with what they said: a leader has to confirm it.'}
+- When you two made a plan, offer once to save it as to-dos, and save them when they say yes.${h.leads && !h.quiet ? '\n- “That changed, it’s 12 now”: handbook_change. It shows old and new. The same fact can stand in more than one part: look for it, and make a card for each line that has it. Don’t say it’s saved before they tap.' : ' If they say something changed, thank them and use handbook_missing with what they said: a leader has to confirm it.'}
 - A question about ${A} is never an idea or a bug, even when you don’t have the answer.
 - What a client should buy, and what a carrier will decide about someone’s health, is still not yours to say.
 HANDBOOK TOPICS
@@ -105,7 +105,7 @@ export const handbookRun = {
   handbook_look: async (desk, x) => {
     const r = await desk.db.rpc('handbook_read', { p_titles: (x.titles || []).slice(0, 5), p_words: String(x.words || '').slice(0, 400) }); if (!r) return no('Not on for them.')
     keep(desk, r.sections)
-    if (!r.sections.length) return r.held ? { held: true, say: 'That’s one for their leader to go over with them.' } : { found: 0, say: desk.f.handbook?.live ? 'Nothing on that. Try once with other titles or words. Still nothing: handbook_ask.' : 'Nothing on that. Try once with other titles or words. If it still isn’t there, say the docs don’t say, and call handbook_missing.' }
+    if (!r.sections.length) return r.held ? { held: true, say: 'That’s one for their leader to go over with them.' } : { found: 0, say: desk.f.handbook?.live ? 'Nothing on that. Try once with other titles or words. Still nothing: handbook_ask.' : 'Nothing on that. Try once with other titles or words. If it still isn’t there, say the docs don’t say' + (desk.f.handbook?.quiet ? '.' : ', and call handbook_missing.') }
     return { sections: r.sections, ...(r.held ? { held: 'There is more that only a leader can go over with them.' } : {}), ...(desk.f.handbook?.live ? { if_that_isnt_the_answer: 'handbook_ask' } : {}) }
   },
   handbook_ask: async (desk, x) => askEterna(desk, x.question),
