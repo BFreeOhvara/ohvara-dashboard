@@ -89,8 +89,9 @@ const bridgeUrl = (env: AgentEnv, event: string, id: string) => `${env.helpUrl}?
 
 export async function actAgent(store: AgentStore, twilio: Twilio, env: AgentEnv, userId: string, body: any) {
   const role = await store.role(userId)
-  if (role !== 'agent') refuse('Only agents can call through Kinward.', 403, 'not_agent')
   const action = body?.action
+  // P1285: an admin runs our own team too: Listen, Whisper and Join on its calls (team_coach_check says which), and nothing else here.
+  if (role !== 'agent' && !(role === 'admin' && action === 'team_coach')) refuse('Only agents can call through Kinward.', 403, 'not_agent')
   if (!AGENT_ACTIONS.includes(action)) refuse('Unknown action', 400)
   if (action === 'team_voicemail') return teamVoicemail(store, env, userId, body)
   if (!(await store.voiceLive())) refuse('Calling through Kinward isn\'t on yet.', 409, 'voice_off')

@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { handle as callHandle, type Store as CallStore } from './core.ts'
-import { actAgent, AGENT_WORDS, codeTwiml, type AgentStore, type AgentCallRow, type Begin } from './agentCall.ts'
+import { actAgent, AGENT_ACTIONS, AGENT_WORDS, codeTwiml, type AgentStore, type AgentCallRow, type Begin } from './agentCall.ts'
 import { actLine, type Line, type LineStore } from './lines.ts'
 import { twilioSignature } from '../_shared/twilio.ts'
 import { handle as help, type Store as HelpStore, type RouteStore, type HelpCall } from '../help-voice/core.ts'
@@ -68,6 +68,23 @@ test('Call: the agent\'s phone rings first, from their Kinward number, and help-
   assert.equal(p.StatusCallback, `${HURL}?event=ds_agent_leg&dc=${CALL}`)
   assert.ok(!('Record' in p), 'no recording (Q51)')
   assert.deepEqual(w.log.at(-1), ['save', CALL, { agent_call_sid: 'CAagent' }])
+})
+
+// ── P1285: an admin on our own team's calls ──
+test('Coaching: an admin switches to Listen, Whisper or Join on our team\'s calls, and does nothing else here', async () => {
+  const w = agentWorld({ role: 'admin' }), asked: any[] = [], coach = (mode: string, sid = 'CAadmin') => ({ action: 'team_coach', call_id: CALL, mode, call_sid: sid })
+  const line: any = async (method: string, path: string, params?: any) => { w.calls.push({ method, path, params }); return { status: 200, data: method === 'GET' ? { conferences: [{ sid: 'CF1' }] } : {} } }
+  w.store.coachCheck = async (u: string, c: string) => { asked.push([u, c]); return { ok: true, conference: 'team-1', agent_call_sid: 'CAagent' } as any }
+  for (const [mode, want] of [['listen', { Muted: 'true', Coaching: 'false' }], ['whisper', { Muted: 'false', Coaching: 'true', CallSidToCoach: 'CAagent' }], ['join', { Muted: 'false', Coaching: 'false' }]] as const) {
+    assert.deepEqual(await actAgent(w.store, line, ENV, AGENT, coach(mode)), { ok: true, mode })
+    assert.equal(w.calls.at(-1)!.path, '/Conferences/CF1/Participants/CAadmin.json'); assert.deepEqual(w.calls.at(-1)!.params, want)
+    assert.deepEqual(w.log.at(-1), ['save', CALL, { coach_id: AGENT, coach_call_sid: 'CAadmin', coach_mode: mode }], 'saved as the admin')
+  }
+  assert.deepEqual(asked, [[AGENT, CALL], [AGENT, CALL], [AGENT, CALL]], 'the database says whether the call is ours, every time')
+  w.store.coachCheck = async () => ({ ok: false, reason: 'not_leader' }) as any
+  const n = w.calls.length; assert.equal((await refused(actAgent(w.store, line, ENV, AGENT, coach('join')))).status, 403); assert.equal(w.calls.length, n, 'another team\'s call is never touched')
+  for (const action of AGENT_ACTIONS.filter(a => a !== 'team_coach')) assert.equal((await refused(actAgent(w.store, line, ENV, AGENT, { action, lead_id: LEAD, call_id: CALL, phone: '2145550100' }))).code, 'not_agent', action)
+  assert.equal((await refused(actAgent(agentWorld({ role: 'fulfillment' }).store, line, ENV, AGENT, coach('listen')))).code, 'not_agent', 'a VA still can\'t')
 })
 
 test('Call: refusals — not an agent, switch off, pre-dial reasons in the agent\'s words with when it can go', async () => {

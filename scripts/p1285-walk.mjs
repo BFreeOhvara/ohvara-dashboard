@@ -1,6 +1,6 @@
 // P1285 — on the test copy: Admin › Agents › Our team next to a Team Leader's own Team page. Maple Street is our team there (agent_team_ours()),
 // with the same switches ours has on live, and made-up people, policies, deals and recruits. A test team can't stand in: the database keeps it a test team.
-//   npm run copy -- busy "P1285" ; npm run copy -- keep supabase/migrations/<n>_p1285_admin_team.sql ; npm run copy -- functions send-agent-invite ; npm run copy -- portal
+//   npm run copy -- busy "P1285" ; npm run copy -- keep supabase/migrations/<n>_p1285_admin_team.sql ; npm run copy -- functions send-agent-invite fulfillment-call ; npm run copy -- portal
 //   node scripts/p1285-walk.mjs set <folder>            fills Maple Street and turns its switches on; what was there is kept in <folder>/was.json
 //   node scripts/p1285-walk.mjs in <folder>             signs the made-up people in
 //   node scripts/p1285-walk.mjs <server|tabs|people|acts|news|shut> <folder>     each on its own, a minute or less
@@ -207,6 +207,9 @@ const PARTS = {
     for (const w of ['agent', 'va', 'nobody']) for (const [f, a] of TEAM_) { const r = await ask(w, f, a); ok(`${w} gets nothing from ${f}`, !!r.no || r.ok == null || (Array.isArray(r.ok) && !r.ok.length), JSON.stringify(r).slice(0, 200)) }
     for (const w of ['leader', 'agent', 'va']) await open(w, 1280, 'light', '/admin/agents', async p => { await still(p); ok(`${w} opening Admin › Agents lands somewhere else`, !/^\/admin/.test(new URL(p.url()).pathname) && !await p.locator('[data-whats-new-flip], .ac85').count(), p.url()) })
     await open('agent', 1280, 'light', '/agent/team', async p => { await still(p); ok('an agent has none of it on their Team page', !await p.locator('[data-whats-new-flip], [data-add-open], [data-leader-acts], [data-account]').count()) })
+    // listening in on a call of ours: he gets as far as "which call"; a VA is stopped before that
+    const coach = async w => { const r = await fetch(`${k.url}/functions/v1/fulfillment-call`, { method: 'POST', headers: { apikey: k.anon, Authorization: `Bearer ${S[w].access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'team_coach', call_id: '00000000-0000-4000-8000-000000000000', mode: 'join', call_sid: 'CA0' }) }); return { status: r.status, ...(await r.json().catch(() => ({}))) } }
+    const [boss, va] = await Promise.all([coach('admin'), coach('va')]); console.log('  switching a call to Join: admin', JSON.stringify(boss), '· VA', JSON.stringify(va)); ok('the admin gets past the first door for a call', boss.code !== 'not_agent' && boss.status < 500, boss); ok('a VA doesn’t', va.code === 'not_agent', va)
     ok('nobody’s page asked for his list', !calls.some(([w, f]) => w !== 'admin' && /admin_whats_new/.test(f)), calls.filter(([w, f]) => w !== 'admin' && /admin_whats_new/.test(f)))
   },
 }
