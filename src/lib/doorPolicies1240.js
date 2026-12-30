@@ -5,6 +5,7 @@
 import { dayOf, leaks, keyOf, nameKey, nameOf, NEVER, no, npnOf, tidyRows } from './door1237.js'
 import { freshOf, keysOf, tagOf, tooMany, whoAll } from './doorPeople1289.js'
 import { accountOn, bossIn, isOwner, isTheirs } from './payWho1284.js'
+import { isGone } from './personName.js'
 
 export const MAX_POLICIES = 1500
 export const RANK = { lapsed: 6, missed: 5, declined: 4, approved: 3, underwriting: 2, pending: 1 }
@@ -113,9 +114,11 @@ export function planPolicies(drop, ctx) {
   const agents = tidyRows('policies', drop.rows.filter(r => !isBoss(r)).map(r => ({ name: r.agent, npn: r.npn }))), whos = whoAll(agents, ctx)
   const byName = new Map(), byNum = new Map(); agents.forEach((a, i) => { if (a.npn) byNum.set(a.npn, i); for (const k of keysOf(a)) if (!byName.has(k) || (agents[byName.get(k)].npn && !a.npn)) byName.set(k, i) })
   const agentOf = r => (r.npn ? byNum.get(r.npn) : byName.get(keyOf(r.agent)))
-  // A policy Ohvara has is somebody's already. A name nobody knows on one of those is that person under another spelling, or it went to somebody new: a leader is asked
+  // A policy Ohvara has is somebody's already. A name nobody knows on one of those is that person under another spelling, or it went to somebody new: a leader is asked.
+  // Never about somebody who deleted their account: whoever Eterna shows now has it
+  const left = new Set(people.filter(p => p.out === 'left' && isGone(p)).map(p => p.id))
   const here = new Set(people.map(p => p.id)), kept = r => { const k = r.num ? byKey.get(policyKey(r.num)) : null; return k && here.has(k.p) ? k : null }, had1 = new Map()
-  for (const r of drop.rows) { const i = isBoss(r) ? null : agentOf(r), k = i == null || !whos[i].fresh ? null : kept(r); if (k) had1.set(i, (had1.get(i) || new Set()).add(k.p)) }
+  for (const r of drop.rows) { const i = isBoss(r) ? null : agentOf(r), k = i == null || !whos[i].fresh ? null : kept(r); if (k && !left.has(k.p)) had1.set(i, (had1.get(i) || new Set()).add(k.p)) }
   for (const [i, l] of had1) if (!(ctx.answers || []).some(a => keysOf(agents[i]).includes(a.key) && (a.npn || null) === (agents[i].npn || null))) whos[i] = { ask: [...l].slice(0, 6), who: [] }
   for (const r of drop.rows) {
     const row = { name: r.agent, npn: r.npn }
@@ -130,7 +133,7 @@ export function planPolicies(drop, ctx) {
       if (!k) { if (m.ask) strangers++; else unsure++; continue }
       pid = k.p
     } else {
-      if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc))
+      if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m))
       pid = m.id || fresh.get(i).id
       found.push(pid); tags[pid] = tagOf(agents[i], people.find(p => p.id === pid))
     }

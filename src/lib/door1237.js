@@ -243,7 +243,7 @@ export function planDrop(drop, ctx) {
     // P1289: everybody on Contracting comes in, and everybody Eterna is onboarding. Never an Invalid one, and never from the calls alone.
     if (!m.id && (m.no || !(type === 'contracting' || (type === 'onboarding' && row.onb?.status !== 'Invalid')))) { others.push({ ...k, status: row.onb?.status || null }); return }
     if (!m.id) {
-      const n = freshOf(row, ctx, m.acc); fresh++; found.push(n.id); tags[n.id] = tagOf(row)
+      const n = freshOf(row, ctx, m); fresh++; found.push(n.id); tags[n.id] = tagOf(row)
       items.push({ p: n.id, new: n, name: row.name, words: ['New from Eterna', ...changesOf(type, { ...row, npn: null, email: null }, { carriers: [] }, drop.day).words].slice(0, 14), row: keep }); return
     }
     const p = people.find(x => x.id === m.id)

@@ -618,6 +618,10 @@ const knows = (p, row) => (p.as || []).some((k) => keysOf(row).includes(k));
 const named = (p, row) => called(p).some((n) => keysOf(row).includes(keyOf(n)));
 const alike = (f, p, row) => knows(p, row) || named(p, row) || called(p).some((n) => namesOf(row).some((m) => f(n, m)));
 const sameHand = (p, row) => alike(sameFirst, p, row), sameNumber = (p, row) => alike((n, m) => Math.min(wordsIn(n), wordsIn(m)) < 2 ? sameFirst(n, m) : looksLike(n, m), p, row);
+const elseOf = (told) => ({
+	fresh: true,
+	...told.of?.length ? { not: told.of } : {}
+});
 function proven(row, ctx) {
 	const people = ctx.people || [], keys = keysOf(row), told = (ctx.answers || []).find((a) => keys.includes(a.key) && (a.npn || null) === (row.npn || null));
 	const said = told?.person_id && people.some((p) => p.id === told.person_id) ? {
@@ -643,7 +647,7 @@ function proven(row, ctx) {
 		return hit.length === 1 ? {
 			id: hit[0].id,
 			by: k
-		} : said || (told ? { [fit.length ? "no" : "fresh"]: true } : { ask: ids(fit.length ? fit : l) });
+		} : said || (told ? fit.length ? { no: true } : elseOf(told) : { ask: ids(fit.length ? fit : l) });
 	}
 	const open = row.npn || !own.length ? [] : (ctx.open || []).filter((a) => a.npn && keys.includes(a.key) && !own.some((p) => p.npn === a.npn)), asked = open.flatMap((a) => a.of || []), who = once(open.flatMap((a) => a.who || [])), more = who.length ? { who } : {};
 	const rival = row.npn || !own.length ? [] : people.filter((p) => !own.includes(p) && (asked.includes(p.id) || p.out !== "left" && !(p.as || []).length && named(p, row))), may = [...own, ...rival], alone = may.length === 1 && !open.length;
@@ -669,7 +673,7 @@ function proven(row, ctx) {
 			ask: ids(may),
 			...more,
 			again: true
-		} : { fresh: true };
+		} : elseOf(told);
 	}
 	return !own.length ? null : alone ? {
 		id: own[0].id,
@@ -725,13 +729,14 @@ const whoIs = (row, people, answers = [], more = {}) => whoAll([row], {
 	answers,
 	...more
 })[0];
-const freshOf = (row, ctx, acc = null) => ({
+const freshOf = (row, ctx, m = {}) => ({
 	id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(),
 	name: row.name,
 	npn: row.npn || null,
 	email: row.email && !(ctx.people || []).some((p) => mail(p.email) === row.email) ? row.email : null,
 	as: keysOf(row),
-	...acc ? { acc } : {}
+	...m.acc ? { acc: m.acc } : {},
+	...m.not?.length ? { not: m.not } : {}
 });
 const tagOf = (row, p) => ({
 	as: keysOf(row),
@@ -747,10 +752,15 @@ function joinsOf(rows, who, ctx) {
 		const m = who[i], keys = keysOf(row);
 		if (!m.id || !row.npn || m.by === "eterna" || rows.some((r, j) => j !== i && keysOf(r).some((k) => keys.includes(k)))) return;
 		const l = (ctx.people || []).filter((p) => p.id !== m.id && !p.npn && (p.as || []).some((k) => keys.includes(k)));
-		if (l.length === 1 && l[0].out === "eterna" && (l[0].seen?.contracting || l[0].seen?.policies) && !taken.has(l[0].id)) out.push([m.id, l[0].id]);
+		if (l.length === 1 && l[0].out === "eterna" && (l[0].seen?.contracting || l[0].seen?.policies) && !taken.has(l[0].id) && !(ctx.answers || []).some((a) => keys.includes(a.key) && (a.of || []).includes(l[0].id) && (a.of.includes(m.id) || a.npn === row.npn && a.person_id !== l[0].id))) out.push([m.id, l[0].id]);
 	});
 	return out;
 }
+
+//#endregion
+//#region src/lib/personName.js
+const GONE = "Deleted user";
+const isGone = (p) => p?.name === GONE;
 
 //#endregion
 //#region src/lib/doorPolicies1240.js
@@ -1003,13 +1013,14 @@ function planPolicies(drop, ctx) {
 		for (const k of keysOf(a)) if (!byName.has(k) || agents[byName.get(k)].npn && !a.npn) byName.set(k, i);
 	});
 	const agentOf = (r) => r.npn ? byNum.get(r.npn) : byName.get(keyOf(r.agent));
+	const left = new Set(people.filter((p) => p.out === "left" && isGone(p)).map((p) => p.id));
 	const here = new Set(people.map((p) => p.id)), kept = (r) => {
 		const k = r.num ? byKey.get(policyKey(r.num)) : null;
 		return k && here.has(k.p) ? k : null;
 	}, had1 = /* @__PURE__ */ new Map();
 	for (const r of drop.rows) {
 		const i = isBoss(r) ? null : agentOf(r), k = i == null || !whos[i].fresh ? null : kept(r);
-		if (k) had1.set(i, (had1.get(i) || /* @__PURE__ */ new Set()).add(k.p));
+		if (k && !left.has(k.p)) had1.set(i, (had1.get(i) || /* @__PURE__ */ new Set()).add(k.p));
 	}
 	for (const [i, l] of had1) if (!(ctx.answers || []).some((a) => keysOf(agents[i]).includes(a.key) && (a.npn || null) === (agents[i].npn || null))) whos[i] = {
 		ask: [...l].slice(0, 6),
@@ -1055,7 +1066,7 @@ function planPolicies(drop, ctx) {
 			}
 			pid = k.p;
 		} else {
-			if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m.acc));
+			if (!m.id && !fresh.has(i)) fresh.set(i, freshOf(agents[i], ctx, m));
 			pid = m.id || fresh.get(i).id;
 			found.push(pid);
 			tags[pid] = tagOf(agents[i], people.find((p) => p.id === pid));
@@ -2090,7 +2101,7 @@ function planDrop(drop, ctx) {
 			return;
 		}
 		if (!m.id) {
-			const n = freshOf(row, ctx, m.acc);
+			const n = freshOf(row, ctx, m);
 			fresh++;
 			found.push(n.id);
 			tags[n.id] = tagOf(row);

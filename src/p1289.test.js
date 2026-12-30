@@ -32,7 +32,8 @@ test('onboarding: everybody but the Invalid ones; the calls page alone brings no
 test('the same name in Ohvara proves nothing: asked once, and the answer stands in every later read', () => {
   const people = [{ id: 'o', name: 'Ada Moss', carriers: [] }], rows = [con('Ada Moss', { npn: '20010001' })], a = plan('contracting', rows, { people }); assert.deepEqual([a.items.length, a.asks[0].options], [0, ['o']])
   const yes = { answers: [{ key: 'ada moss', npn: '20010001', person_id: 'o' }] }; assert.deepEqual(whoIs(rows[0], people, yes.answers), { id: 'o', by: 'told' })
-  const no = [{ key: 'ada moss', npn: '20010001', person_id: null, of: ['o'] }]; assert.deepEqual(whoIs(rows[0], people, no), { fresh: true })
+  const no = [{ key: 'ada moss', npn: '20010001', person_id: null, of: ['o'] }]; assert.deepEqual(whoIs(rows[0], people, no), { fresh: true, not: ['o'] })
+  assert.deepEqual(plan('contracting', rows, { people, answers: no }).items[0].new.not, ['o'], 'and the database is told it’s none of those')
   // "Someone else" is somebody new, and the next read knows them
   const two = [...people, { id: 'x', name: 'Ada Moss', npn: '20010001', as: ['ada moss'], out: 'eterna' }]; assert.equal(whoIs(rows[0], two, no).id, 'x'); assert.equal(whoIs(con('Ada Moss'), two, [{ key: 'ada moss', npn: null, person_id: null, of: ['o'] }]).id, 'x')
 })
@@ -72,6 +73,8 @@ test('Contracting without numbers first, with numbers later: one person, not two
   // Onboarding had the number, Contracting didn't yet: two rows that turn out to be one
   const both = [{ id: 'w', name: 'Ada Moss', npn: '20010001', as: ['ada m'], out: 'eterna', seen: { onboarding: D, npn: true } }, { id: 'q', name: 'Ada Moss', as: ['ada moss'], out: 'eterna', seen: { contracting: D } }]
   assert.deepEqual(joinsOf(rows, whoAll(rows, { people: both }), { people: both }), [['w', 'q']]); assert.deepEqual(joinsOf([...rows, con('Ada Moss', { npn: '20010002' })], whoAll([...rows, con('Ada Moss', { npn: '20010002' })], { people: both }), { people: both }), [], 'two of that name on the page: nobody is put together')
+  // a leader said about that license number that it isn't them, or was asked which of the two it is
+  for (const [a, n] of [[{ npn: '20010001', person_id: null, of: ['q'] }, 0], [{ npn: null, person_id: 'q', of: ['q', 'w'] }, 0], [{ npn: null, person_id: null, of: ['z'] }, 1], [{ npn: '20010009', person_id: null, of: ['q'] }, 1]]) { const c = { people: both, answers: [{ key: 'ada moss', ...a }] }; assert.equal(joinsOf(rows, whoAll(rows, c), c).length, n, JSON.stringify(a)) }
 })
 test('policies: the agent comes in with them, once; a name two people have is asked, and nothing of it is lost quietly', () => {
   const R = (agent, num, x) => ({ STATUS: 'UW APPROVED', 'POLICY #': num, 'CLIENT NAME': 'Maria G', AGENT: agent, CARRIER: 'Americo', ST: 'TX', AP: '$1,200.00', REPORTED: '12/10/2026', PRODUCT: 'Term 20', ...x })
@@ -90,7 +93,7 @@ test('a license number somebody only typed needs the name with it; the one Etern
   assert.deepEqual(whoIs(bea, [typed('Bea Cole'), { ...own, npn: null, seen: {} }]), { ask: ['a', 'b'] }, 'only typed, and Eterna has somebody under that very name already')
   // typed by somebody for themselves: a question, also with the very same name. Anybody with the sign-up link can type both
   assert.deepEqual(whoIs(bea, [{ ...typed('Bea Cole'), typed: true }]), { ask: ['a'] }); assert.deepEqual(whoIs(bea, [{ ...typed('Bea Cole'), typed: true }], [{ key: 'bea cole', npn: '20010003', person_id: 'a', of: ['a'] }]), { id: 'a', by: 'told' })
-  assert.deepEqual(whoIs(bea, [{ ...typed('Bea Cole'), typed: true }], [{ key: 'bea cole', npn: '20010003', person_id: null, of: ['a'] }]), { fresh: true })
+  assert.deepEqual(whoIs(bea, [{ ...typed('Bea Cole'), typed: true }], [{ key: 'bea cole', npn: '20010003', person_id: null, of: ['a'] }]), { fresh: true, not: ['a'] })
   // "Someone else": they come in by themselves, with that number
   const p = plan('contracting', [bea], { people: [typed('Ana Agent')], answers: [{ key: 'bea cole', npn: '20010003', person_id: null, of: ['a'] }] }); assert.deepEqual([p.fresh, p.items[0].new.npn], [1, '20010003'])
 })
@@ -124,6 +127,9 @@ test('a policy that’s here stays with who has it while a leader is asked: read
   const none = pol([R('Ana Agent', '', LAPSED)], { people: [{ id: 'a', name: 'Ana Agent' }], known: [{ ...known[0], key: '~a|x' }] }); assert.deepEqual([none.items[0]?.row.id, none.seen.includes('~a|x')], ['k1', true])
   // "Someone else": it's theirs now
   const no = pol([R('Ana Married', 'A100')], { people: [ana], known, answers: [{ key: 'ana married', npn: null, person_id: null, of: ['a'] }] }); assert.deepEqual([no.fresh, no.asks.length, no.items[0].words[0]], [1, 0, 'Maria G., Americo: now theirs'])
+  // whoever had it deleted their account: that row is never a question. Whoever Eterna shows comes in with it, and while somebody with a name like it is asked about, it isn't gone
+  const left = { id: 'a', name: 'Deleted user', out: 'left', as: [], seen: {} }, back = pol([R('Ana Agent', 'A100')], { people: [left], known }); assert.deepEqual([back.fresh, back.asks.length, back.items.map(i => [i.new?.name, i.words[0]])], [1, 0, [['Ana Agent', 'Maria G., Americo: now theirs']]])
+  const near = pol([R('Ana Q Agent', 'A100', LAPSED)], { people: [left, { id: 'c', name: 'Ana Agent' }], known }); assert.deepEqual([near.asks.map(a => a.options), near.items.map(i => [i.p, i.row.cls]), near.seen], [[['c']], [['a', 'lapsed']], [policyKey('A100')]])
 })
 test('a name without a-z letters is a name: they come in, and their policies find them', () => {
   assert.deepEqual(['José O’Neil', 'Иван Smith', 'Пётр Smith', '李 小龙', 'ANA  LOPEZ (NPN 1)', 'Łukasz Nowak', '', null].map(keyOf), ['jose oneil', 'иван smith', 'пётр smith', '李 小龙', 'ana lopez', 'ukasz nowak', '', ''])

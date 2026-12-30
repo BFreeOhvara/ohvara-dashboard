@@ -3,6 +3,7 @@
 // and again, and a leader answers what they're asked, truthfully. Every policy's AP says whose it is, so a mix-up can't hide.
 // Some have another name on Policies than on Contracting, some type a license number nobody checked or haven't confirmed their email, and somebody with the sign-up link
 // types an agent's name with that agent's number or email.
+// Some delete their account again, and Eterna still has them.
 // Never: two people on one row, a second row for somebody a number or an email proves, a policy lost, doubled or on somebody else, gone while Eterna shows it, or moved off its own row, the same question
 // twice with nobody new, anything of Eterna's on the page of somebody who only typed a name and a number, a question, message or note about somebody nobody follows, somebody back who was taken off. In memory only, never live.
 //   node scripts/p1289-fuzz.mjs [seed] [seconds]       several at once: a different seed each
@@ -11,7 +12,7 @@ import { handle } from '../supabase/functions/eterna-door/core.js'
 import { keyOf } from '../src/lib/door1237.js'
 import { sameInEterna } from '../src/lib/eterna1289.js'
 import { teamPeople } from '../src/lib/team1244.js'
-import { U, call, day, db, deps, sql, today, us } from './p1284-kit.mjs'
+import { U, as, call, day, db, deps, sql, today, us } from './p1284-kit.mjs'
 
 const [SEED, SECS, ONE] = [Number(process.argv[2] || 1), Number(process.argv[3] || 40), process.argv[4]]
 let state = 0; const rnd = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -22,10 +23,11 @@ const oops = {}, many = {}, note = (what, where) => { many[what] = (many[what] |
 const LOOK = ['notifications', 'team_ai_asks', 'team_own_asks', 'team_tracker_news', 'team_path', 'recruit_links', 'recruit_checkins'], WORDS = ['notifications']
 const cols = (await sql(`select table_name t from information_schema.columns where table_schema = 'public' and column_name = 'person_id' and udt_name = 'uuid' and table_name in (select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace)`)).map(x => x.t)
 const MAY = ['save_policies', 'team_people_log', 'save_log', 'door_asks', 'door_calls', 'team_call_days']   // what Eterna says about them, and where it came from
-let teams = 0, reads = 0, steps = 0, asked = 0, signs = 0, undone = 0, joined = 0
+let teams = 0, reads = 0, steps = 0, asked = 0, signs = 0, undone = 0, joined = 0, deleted = 0
+await sql('insert into app_settings default values on conflict do nothing').catch(() => 0); await sql('update app_settings set delete_clears_all = true')   // as on live
 
 async function world(w) {
-  state = SEED * 100003 + w * 7919; const T = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-000000000001`, L = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000000ff`, uid = i => `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000001${hex(i, 2)}`, tag = `${SEED}.${w}`
+  state = SEED * 100003 + w * 7919; const T = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-000000000001`, L = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000000ff`, uid = i => `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000001${hex(i + 32 * (P[i]?.dels || 0), 2)}`, tag = `${SEED}.${w}`
   const say = (...a) => { if (ONE) console.log(...a) }, P = [], truth = new Map(), AP = new Map(), fakes = new Map(), told = new Map(); let ap = 200 + (w % 7), run = 0, answers = 0, saidAt = 0
   const keys = p => [p.en, p.pn || p.en].map(keyOf)
   const user = async (id, email, name, npn, { sure = true, checked = false } = {}) => { await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, email_confirmed_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '{"provider":"email","role":"agent"}', $3, now(), now(), case when $4 then now() end)`, [id, email, JSON.stringify({ full_name: name }), sure]); await sql(`alter table profiles disable trigger user`); await sql(`update profiles set role = 'agent', is_active = true, is_demo = false, full_name = $2, npn = $3, npn_status = $4 where id = $1`, [id, name, npn || null, checked ? 'verified' : 'unchecked']); await sql(`alter table profiles enable trigger user`) }
@@ -81,7 +83,7 @@ async function world(w) {
   async function check(at) {
     const t = await call(L, 'team_tracker'), e = t.eterna, rows = await people(), pl = await pols(), asks = await sql(`select * from door_asks where team_id = $1 and status = 'open'`, [T])
     for (const r of rows) {
-      const e = evidence(r, pl); if (e.size > 1) { note('two people on one row', `${tag} ${at}: ${r.name} is ${[...e].join('+')}`); say('   !!', r.name, r.id, [...e]) }
+      const e = evidence(r, pl); if (e.size > 1 && [...e].some(i => P[i]?.away && P[i].twin && e.has(P[i].twin.i))) { const k = '(two under one name, one of them gone from Eterna: nobody can tell)'; many[k] = (many[k] || 0) + 1 } else if (e.size > 1) { note('two people on one row', `${tag} ${at}: ${r.name} is ${[...e].join('+')}`); say('   !!', r.name, r.id, [...e]) }
       if (e.size === 1) truth.set(r.id, [...e][0])
       if (!truth.has(r.id)) { const l = P.filter(p => r.eterna_as.some(k => keys(p).includes(k)) && (!r.email || p.mail === r.email)); if (l.length === 1) truth.set(r.id, l[0].i) }
       if (r.out === 'eterna' && (r.agent_id || r.application_id || r.out_at)) note('somebody quiet who isn’t', `${tag} ${at}: ${r.name}`)
@@ -121,7 +123,8 @@ async function world(w) {
     if (type === 'policies') {   // every policy is here once and on its own agent, or a leader is still being asked, or wasn't sure
       const pl = await pols(), now = new Set((await people()).map(r => r.id)), hid = new Set((await people()).filter(r => r.out === 'left').map(r => r.id)), wait = new Set((await sql(`select key from door_asks where team_id = $1 and (status = 'open' or person_id is null)`, [T])).map(x => x.key)); saidAt = answers
       for (const p of P) if (p.pol && !p.away) for (const x of p.pols || []) { const l = pl.filter(z => z.ap === x.ap); const was = own.get(x.ap); if (l[0]?.gone_on) { note('a policy on the page is gone here', `${tag}: ${p.en} ${x.num}`); say('   !! gone', p.en, x.num) } if (quietly && l[0] && was && was !== l[0].person_id && now.has(was) && truth.get(was) === p.i && !hid.has(was)) { note('a policy moved off its own row', `${tag}: ${p.en} ${x.num}`); say('   !! moved', p.en, x.num) }
-        if (!l.length && !wait.has(keyOf(p.pn || p.en))) { note('a policy got lost', `${tag}: ${p.en} ${x.num}`); say('   !! lost', p.en, x.num) } }
+        if (!l.length && !wait.has(keyOf(p.pn || p.en)) && !/^held/.test(r.body.result)) {   // (what a held one would have asked comes with the next read)
+          note('a policy got lost', `${tag}: ${p.en} ${x.num}`); say('   !! lost', p.en, x.num) } }
     }
     for (const a of await sql(`select key, coalesce(npn, '') npn from door_asks where team_id = $1 and status = 'open'`, [T])) { const k = `${a.key}|${a.npn}`, was = told.get(k), like = (await people()).filter(r => r.eterna_as.includes(a.key) || keyOf(r.name) === a.key).map(r => r.id); if (was && like.every(id => was.has(id))) { note('the same question again, with nobody new', `${tag} ${type}: ${k}`); say('   !! asked again', k) } }
     if (again && r.body.result === 'saved' && chance(0.3)) {   // (one that was held says who's gone with the next read)
@@ -158,8 +161,19 @@ async function world(w) {
       if (p.open && chance(0.5)) { await sql('update auth.users set email_confirmed_at = now() where id = $1', [p.acc]); p.open = false; say(`  ${p.en} confirms their email`); await check('after confirming an email') }
       else { p.checked = chance(0.5); await sql(`alter table profiles disable trigger user`); await sql('update profiles set npn = $2, npn_status = $3 where id = $1', [p.acc, p.npn, p.checked ? 'verified' : 'unchecked']); await sql(`alter table profiles enable trigger user`); say(`  ${p.en} types their number${p.checked ? ', and it’s checked' : ''}`); await check('after typing a number') }
     }
-    else if (k < 0.72 && known.length) { const r = pick(known); await call(L, 'eterna_set', r.id, 'follow'); say(`  follow ${r.name}`); await check('after following'); if (chance(0.3)) { await call(L, 'eterna_set', r.id, 'quiet').catch(e => { if (!/undone/.test(e.message)) throw e }); say('  undo'); await check('after unfollowing') } }
-    else if (k < 0.8 && known.length) { const r = pick(known), p = P[truth.get(r.id)]; await call(L, 'eterna_set', r.id, 'off'); p.off = r.id; say(`  off ${r.name}`); await check('after taking off') }
+    else if (k < 0.66 && P.some(x => x.acc)) {   // they delete their account. Eterna may still have them: then they're one more person from Eterna, with the next read
+      const p = pick(P.filter(x => x.acc)), rows0 = await people(), mine = rows0.filter(r => r.agent_id === p.acc), pl0 = await pols()
+      // a line with nobody's account on it that's theirs too goes as well (P1260). One with the same email and a name in other letters can: it comes in again
+      const may = new Set(rows0.filter(r => !r.agent_id && (truth.get(r.id) === p.i || (r.email && p.mail === r.email && /[^\0-\u024f]/.test(p.nm + r.name)))).map(r => r.id)), rest = l => JSON.stringify(l.filter(r => !may.has(r.id) && !mine.some(m => m.id === r.id)).map(({ updated_at, ...r }) => r))
+      await as(undefined, 'select account_delete($1)', [p.acc]); await sql(`update auth.users set email = 'gone-' || id, deleted_at = now() where id = $1`, [p.acc]); deleted++; say(`  ${p.en} deletes their account`)
+      const now = await people(); for (const m of mine) { const r = now.find(x => x.id === m.id); if (r && (r.out !== 'left' || r.npn || r.email || r.phone || r.eterna_as.length || Object.keys(r.eterna_seen).length || r.eterna_new || r.eterna_gone || r.stats || r.carriers.length || r.states || r.program || r.name !== 'Deleted user')) { note('something of Eterna’s stayed on a deleted row', `${tag}: ${JSON.stringify(r).slice(0, 300)}`); say('   !! stayed', JSON.stringify(r)) } }
+      if (rest(rows0) !== rest(now)) { note('somebody else’s row changed when an account was deleted', `${tag}: ${p.en}`); say('   !! before', rest(rows0), '\n   !! after ', rest(now)) } if ((await pols()).length !== pl0.length) note('a policy went away with an account', `${tag}: ${p.en}`)
+      p.acc = null; p.dels = (p.dels || 0) + 1; p.open = p.checked = false; p.how = p.had = null; saidAt = -1; for (const k of [...told.keys()]) if (keys(p).includes(k.split('|')[0])) told.delete(k)   // what a leader said about them went too
+      const off = (await sql(`select a.name from door_asks a, team_people q where a.team_id = $1 and a.status = 'open' and q.id = any (a.options) and q.out = 'left' and q.name = 'Deleted user'`, [T])); if (off.length) note('a question offers somebody who deleted their account', `${tag}: ${off[0].name}`)
+      await check('after deleting an account'); if (p.twin) await read('contracting')   // (every morning starts with Contracting)
+    }
+    else if (k < 0.74 && known.length) { const r = pick(known); await call(L, 'eterna_set', r.id, 'follow'); say(`  follow ${r.name}`); await check('after following'); if (chance(0.3)) { await call(L, 'eterna_set', r.id, 'quiet').catch(e => { if (!/undone/.test(e.message)) throw e }); say('  undo'); await check('after unfollowing') } }
+    else if (k < 0.81 && known.length) { const r = pick(known), p = P[truth.get(r.id)]; await call(L, 'eterna_set', r.id, 'off'); p.off = r.id; say(`  off ${r.name}`); await check('after taking off') }
     else if (k < 0.88) {   // the leader puts two rows that are one person together
       const p = P.find(x => s.rows.filter(r => truth.get(r.id) === x.i).length > 1); if (!p) continue; const [a, b] = s.rows.filter(r => truth.get(r.id) === p.i).sort(() => rnd() - 0.5); joined++; await call(L, 'team_people_same', a.id, b.id, true).then(() => say(`  same person: ${a.name} + ${b.name}`), e => { if (!/already|gone/.test(e.message)) note(`Same person fails: ${e.message}`, tag) }); if (p.off && [a.id, b.id].includes(p.off)) p.off = null; await check('after Same person')
     } else { const p = pick(P); const what = pick(['away', 'back', 'number', 'sells', 'spelling']); if (what === 'away') p.away = true; else if (what === 'back') P.forEach(x => { x.away = false }); else if (what === 'number') p.noCon = p.noOnb = false; else if (what === 'sells' && !p.twin?.pol) { p.pol = true; sells(p) } else if (what === 'spelling' && !p.twin && !p.noCon) { const v = p.en === p.nm ? `${p.f} R ${p.l}` : p.nm; if (!P.some(x => x !== p && keys(x).includes(keyOf(v)))) p.en = v } say(`  Eterna: ${p.en} ${what}`) }
@@ -169,6 +183,6 @@ async function world(w) {
 
 const T0 = Date.now()
 if (ONE) await world(Number(ONE)); else for (let w = 1; Date.now() - T0 < SECS * 1000; w++) { teams++; try { await world(w) } catch (e) { note(`it stopped: ${e.message}`.slice(0, 200), `${SEED}.${w}`); await db.exec('rollback').catch(() => {}) } }
-console.log(`seed ${SEED}: ${teams} agencies, ${reads} reads, ${steps} steps, ${asked} answers, ${signs} sign-ups, ${joined} "Same person", ${undone} undone, ${((Date.now() - T0) / 1000).toFixed(0)} s`)
+console.log(`seed ${SEED}: ${teams} agencies, ${reads} reads, ${steps} steps, ${asked} answers, ${signs} sign-ups, ${joined} "Same person", ${undone} undone, ${deleted} deleted, ${((Date.now() - T0) / 1000).toFixed(0)} s`)
 for (const [k, v] of Object.entries(many).sort((a, b) => b[1] - a[1])) console.log(`  ${k.startsWith('(') ? '    ' : 'BAD '} ${v} x ${k}${oops[k] ? `\n        ${oops[k].join('\n        ')}` : ''}`)
 process.exit(Object.keys(oops).some(k => !k.startsWith('(')) ? 1 : 0); void today

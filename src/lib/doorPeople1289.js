@@ -26,6 +26,7 @@ const named = (p, row) => called(p).some(n => keysOf(row).includes(keyOf(n)))
 const alike = (f, p, row) => knows(p, row) || named(p, row) || called(p).some(n => namesOf(row).some(m => f(n, m)))
 const sameHand = (p, row) => alike(sameFirst, p, row), sameNumber = (p, row) => alike((n, m) => (Math.min(wordsIn(n), wordsIn(m)) < 2 ? sameFirst(n, m) : looksLike(n, m)), p, row)
 
+const elseOf = told => ({ fresh: true, ...(told.of?.length ? { not: told.of } : {}) })   // somebody new, and none of those the leader was asked about
 // What can be proven. null = nothing here says who it is.
 function proven(row, ctx) {
   const people = ctx.people || [], keys = keysOf(row), told = (ctx.answers || []).find(a => keys.includes(a.key) && (a.npn || null) === (row.npn || null))
@@ -43,7 +44,7 @@ function proven(row, ctx) {
   for (const [k, is] of [['phone', p => digits(p.phone).slice(-10) === row.phone], ['email', p => mail(p.email) === row.email]]) {
     const l = row[k] ? here(people.filter(is)) : [], fit = l.filter(p => !apart(p, row) && sameHand(p, row)), has = fit.filter(p => knows(p, row)); if (!l.length) continue
     const hit = has.length === 1 ? has : fit
-    return hit.length === 1 ? { id: hit[0].id, by: k } : said || (told ? { [fit.length ? 'no' : 'fresh']: true } : { ask: ids(fit.length ? fit : l) })
+    return hit.length === 1 ? { id: hit[0].id, by: k } : said || (told ? (fit.length ? { no: true } : elseOf(told)) : { ask: ids(fit.length ? fit : l) })
   }
   // The name alone, and it can mean somebody else too: a question is open about another license number under that very name (so there are two of them in Eterna, whoever the
   // other one turns out to be), or somebody here has it and Eterna never named them
@@ -54,7 +55,7 @@ function proven(row, ctx) {
     const later = l => l.filter(p => !(told.of || []).includes(p.id) && p.id !== told.person_id)
     if (told.unsure) return alone ? { id: own[0].id, by: 'eterna' } : later(may).length ? { ask: ids(may), ...more, again: true } : { no: true }   // "Not sure" which of two: left out
     if (said) return row.npn || !later(may).length ? said : { ask: once([said.id, ...ids(may)]), ...more, again: true }
-    return later(may).length === 1 && later(own).length === 1 ? { id: later(own)[0].id, by: 'eterna' } : later(may).length ? { ask: ids(may), ...more, again: true } : { fresh: true }   // "Someone else": whoever came in since is them
+    return later(may).length === 1 && later(own).length === 1 ? { id: later(own)[0].id, by: 'eterna' } : later(may).length ? { ask: ids(may), ...more, again: true } : elseOf(told)   // "Someone else": whoever came in since is them, never one of those the leader was asked about
   }
   return !own.length ? null : alone ? { id: own[0].id, by: 'eterna' } : { ask: ids(may), ...more }
 }
@@ -89,20 +90,20 @@ export function whoAll(all, ctx) {
 export const whoIs = (row, people, answers = [], more = {}) => whoAll([row], { people, answers, ...more })[0]
 
 // Somebody new. Their id is made here, so everything else in the run can say it already; the database uses it, or the person who came in meanwhile.
-// An email somebody else here has isn't theirs.
-export const freshOf = (row, ctx, acc = null) => ({ id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(), name: row.name, npn: row.npn || null, email: row.email && !(ctx.people || []).some(p => mail(p.email) === row.email) ? row.email : null, as: keysOf(row), ...(acc ? { acc } : {}) })
+// An email somebody else here has isn't theirs. not: a leader said it's none of these, so the database doesn't take them for one of those either.
+export const freshOf = (row, ctx, m = {}) => ({ id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(), name: row.name, npn: row.npn || null, email: row.email && !(ctx.people || []).some(p => mail(p.email) === row.email) ? row.email : null, as: keysOf(row), ...(m.acc ? { acc: m.acc } : {}), ...(m.not?.length ? { not: m.not } : {}) })
 // What a run proved about somebody: the names Eterna has for them, and their license number there. (It counts as Eterna's own once it's the one on their row.)
 export const tagOf = (row, p) => ({ as: keysOf(row), ...(row.npn && (!p?.npn || p.npn === row.npn) ? { npn: row.npn } : {}) })
 // More new people at once than a team grows in a day, on a page that was read before: somebody looks first. The first read brings everybody.
 export function tooMany(n, type, ctx) { const known = (ctx.people || []).filter(p => p.seen?.[type]).length; return known > 9 && n > Math.max(10, known / 4) ? `${n} people nobody has seen before came in at once.` : null }
 // Contracting with their number on it, and somebody who came in before under that very name and without a number (from a page that has names alone, or from Contracting
-// before it had numbers): one person. [stays, joins]
+// before it had numbers): one person. Not when a leader was asked about that name and said they aren't the same. [stays, joins]
 export function joinsOf(rows, who, ctx) {
   const taken = new Set(who.filter(m => m.id).map(m => m.id)), out = []
   rows.forEach((row, i) => {
     const m = who[i], keys = keysOf(row); if (!m.id || !row.npn || m.by === 'eterna' || rows.some((r, j) => j !== i && keysOf(r).some(k => keys.includes(k)))) return
     const l = (ctx.people || []).filter(p => p.id !== m.id && !p.npn && (p.as || []).some(k => keys.includes(k)))
-    if (l.length === 1 && l[0].out === 'eterna' && (l[0].seen?.contracting || l[0].seen?.policies) && !taken.has(l[0].id)) out.push([m.id, l[0].id])
+    if (l.length === 1 && l[0].out === 'eterna' && (l[0].seen?.contracting || l[0].seen?.policies) && !taken.has(l[0].id) && !(ctx.answers || []).some(a => keys.includes(a.key) && (a.of || []).includes(l[0].id) && (a.of.includes(m.id) || (a.npn === row.npn && a.person_id !== l[0].id)))) out.push([m.id, l[0].id])
   })
   return out
 }

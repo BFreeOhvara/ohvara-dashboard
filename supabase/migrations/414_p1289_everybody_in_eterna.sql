@@ -64,7 +64,7 @@ create trigger eterna_turned before update of out on public.team_people for each
 -- 3. Somebody new comes in ------------------------------------------------------------------------------------------------------------------------
 create or replace function public.eterna_add(p_team uuid, p jsonb, p_kind text, p_at timestamptz, p_step text default 'contracting', p_new uuid[] default '{}', p_not uuid[] default '{}') returns uuid language plpgsql security definer set search_path to 'public' as $$
 -- One quiet row, or the row they have by now. p: { id, name, npn, email, as, acc }, acc = an account on the team that has no row yet and is surely this one.
--- p_new: came in with this very read, which keeps two people with one name apart. p_not: a leader just said it isn't them, or that very read has them as somebody else.
+-- p_new: came in with this very read, which keeps two people with one name apart. p_not: a leader said it isn't them, or that very read has them as somebody else.
 -- What an account only typed (a number nobody checked, an email it didn't confirm) never puts Eterna's own row on it: that's asked.
 declare num text := case when p ->> 'npn' ~ '^\d{4,8}$|^\d{10}$' then p ->> 'npn' end; em text := case when p ->> 'email' ~ '^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,20}$' then left(lower(p ->> 'email'), 200) end;
         keys text[] := array(select left(v, 120) from jsonb_array_elements_text(case when jsonb_typeof(p -> 'as') = 'array' then p -> 'as' else '[]'::jsonb end) v where v <> '' limit 8);
@@ -107,7 +107,7 @@ begin
   select * into r from door_runs where id = p_run;
   for x in select i -> 'new' from jsonb_array_elements(r.items) i where jsonb_typeof(i -> 'new') = 'object' limit 500 loop
     a := x ->> 'id'; if exists (select 1 from team_people where id = a::uuid) then continue; end if;
-    b := eterna_add(r.team_id, x, r.kind, r.at, case when r.kind = 'policies' then 'selling' else 'contracting' end, made, coalesce(r.found, '{}'));
+    b := eterna_add(r.team_id, x, r.kind, r.at, case when r.kind = 'policies' then 'selling' else 'contracting' end, made, coalesce(r.found, '{}') || array(select v::uuid from jsonb_array_elements_text(case when jsonb_typeof(x -> 'not') = 'array' then x -> 'not' else '[]'::jsonb end) v));
     if b is null then continue; end if;
     if b::text = a then made := made || b; came := came || jsonb_build_array(jsonb_build_object('p', b, 'new', true));
     else update door_runs q set items = replace(q.items::text, a, b::text)::jsonb, found = array_replace(q.found, a::uuid, b), seen = array(select replace(v, a, b::text) from unnest(q.seen) with ordinality z(v, i) order by i) where q.id = p_run; end if;
@@ -385,6 +385,13 @@ begin$b$, 1),
       if n <> 1 or not exists (select 1 from team_people p where p.id = pid and team_people_match(p, nu) in ('sure', 'maybe') and licensed_may_join(p, nu)) then pid := null; end if;
     end if;$a$, $b$or exists (select 1 from team_path w where w.person_id = p.id and w.email = lower(r.email)) or p.npn = r.npn)
        and (team_people_match(p, nu) = 'sure' or eterna_same(p, nu)) and eterna_may_be(p, nu) order by p.npn = r.npn desc nulls last, lower(p.email) = lower(r.email) desc nulls last, p.out is null desc, p.created_at limit 1;$b$, 1),
+    -- a leader's own line with their phone, while what they sent in has another phone and was joined by the email: surely them too, and not by the name
+    (57, 'public.team_people_sync(uuid)', $a$out_at = case when out_at >= r.joined_at then out_at end, updated_at = now() where id = pid;$a$, $b$out_at = case when out_at >= r.joined_at then out_at end, updated_at = now() where id = pid;
+      for oth in select p.* from team_people p where p.team_id = p_team and p.id <> pid and p.agent_id is null and p.out is null and licensed_may_join(p, nu)   -- P1289
+                    and (lower(p.email) = lower(r.email) or sms_e164(p.phone) = sms_e164(r.phone)) and team_people_match(p, nu) = 'sure' and eterna_may_be(p, nu) order by p.created_at loop
+        select * into cur from team_people p where p.id = pid;
+        if team_people_match(cur, oth) in ('sure', 'maybe') and eterna_may_be(cur, oth) and eterna_may_be(oth, cur) then perform team_people_merge(cur.id, oth.id); end if;
+      end loop;$b$, 1),
     (28, 'public.team_people_sync(uuid)', $a$  -- c. WhatsApp numbers with a name or a deal$a$, $b$  -- P1289: they were on the team first and typed their license number later, and that number is on a row nobody signed up for (from Eterna, or added by a leader)
   update team_people p set npn = btrim(f.npn), updated_at = now() from profiles f where p.team_id = p_team and f.id = p.agent_id and p.npn is null and btrim(f.npn) <> ''
      and exists (select 1 from team_people q where q.team_id = p_team and q.id <> p.id and q.agent_id is null and q.out is distinct from 'left' and q.npn = btrim(f.npn));
@@ -421,6 +428,10 @@ begin$b$, 1),
     (40, 'public.team_tracker()', $a$'door', door_for(tid)) ||$a$, $b$'door', door_for(tid), 'eterna', eterna_people_json(tid)) ||$b$, 1),
     (41, 'public.pay_door(uuid)', $a$jsonb_agg(jsonb_build_array(o.key, o.npn) order by o.key, o.npn) from door_others o where o.team_id = p_team and o.npn <> '')$a$, $b$jsonb_agg(jsonb_build_array(o.key, o.npn, o.a) order by o.key, o.npn) from (select key, npn, null::uuid a from door_others where team_id = p_team and npn <> '' union select v, q.npn, q.agent_id from team_people q, unnest(q.eterna_as) v where q.team_id = p_team and q.npn is not null and (q.eterna_gone is null or q.eterna_gone > door_today() - 30)) o)$b$, 1),
     (42, 'public.account_clear_person(uuid, profiles, boolean)', $a$carriers = '[]', stats = null, eterna = null,$a$, $b$carriers = '[]', stats = null, eterna = null, eterna_as = '{}', eterna_seen = '{}', eterna_new = null, eterna_gone = null, followed_at = null,$b$, 1),
+    -- two people with one name in Eterna, and a leader said it's this one: then it isn't the other one, and whoever comes in under that name next is them again
+    (58, 'public.account_clear_person(uuid, profiles, boolean)', $a$  delete from door_asks where person_id = p.id or (status = 'open' and p.id = any(options));$a$, $b$  update door_asks a set person_id = null, unsure = false, rows = '{}' where a.person_id = p.id and a.status = 'answered' and a.npn is null and a.key = any (p.eterna_as)   -- P1289
+     and exists (select 1 from team_people q where q.team_id = p.team_id and q.id <> p.id and q.id = any (a.options) and a.key = any (q.eterna_as));
+  delete from door_asks where person_id = p.id or (status = 'open' and p.id = any(options));$b$, 1),
     -- Activity: what one read of Eterna brought is one line. Somebody nobody follows yet is in it only the day they come in
     (43, 'public.activity_take(text, jsonb, jsonb)', $a$    if k = 'import' then
       select count(*) filter (where z.text like 'Updated%')$a$, $b$    if k = 'import' and n ->> 'by_name' = 'Eterna' then
