@@ -71,7 +71,7 @@ const forPay = (f, t) => {
   const hide = [...(f.pay ? [] : ['p-pay']), ...(f.retention === 'team' ? [] : ['p-team-retention'])]
   if (t.name === 'open_page') return !hide.length ? t : { ...t, input_schema: { ...t.input_schema, properties: { ...t.input_schema.properties, page: { ...t.input_schema.properties.page, enum: t.input_schema.properties.page.enum.filter(k => !hide.includes(k)) } } } }
   if (t.name !== 'numbers' || !f.pay) return t
-  return { ...t, description: `${t.description} pay: what their own deals should pay and when, what was paid, their comp level, and why a deal has no number.`, input_schema: { ...t.input_schema, properties: { about: { ...t.input_schema.properties.about, enum: [...t.input_schema.properties.about.enum, 'pay'] } } } }
+  return { ...t, description: `${t.description} pay: what their own deals should pay and when, what was paid, their comp level, their balance and reserve at Eterna, and why a deal has no number.`, input_schema: { ...t.input_schema, properties: { about: { ...t.input_schema.properties.about, enum: [...t.input_schema.properties.about.enum, 'pay'] } } } }
 }
 export const toolsFor = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
@@ -244,8 +244,10 @@ const RUN = {
     if (!desk.f.deals) return no('Submit a deal isn’t on for them.')
     const v = Object.fromEntries(Object.entries(x).map(([k, s]) => [k, plain(s, 80).trim()]).filter(([, s]) => s))
     if (Object.entries(v).some(([k, s]) => !['phone', 'ap', 'draft'].includes(k) && privateNumber(s))) return no('That has a Social Security, license or bank number in it. It never goes in Ohvara. Nothing was filled in.')
+    // P1284: with Pay on, the carrier's real products from Eterna's grid (names only). One that isn't on that list stays empty: they pick it on the form.
+    const real = desk.f.pay && v.carrier && v.product ? await desk.db.rpc('my_pay_products', { p_carrier: v.carrier }).catch(() => null) : null; const flat = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '')
     const ap = Number(String(v.ap || '').replace(/[$,\s]/g, '')); const phone = String(v.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
-    const fill = { first: v.first, last: v.last, phone: phone.length === 10 ? phone : undefined, ap: ap > 0 && ap < 1e6 ? ap : undefined, carrier: v.carrier, product: DEAL_PRODUCTS.find(p => p.toLowerCase() === String(v.product || '').toLowerCase()), approved: v.approved === 'yes' ? true : v.approved === 'waiting' ? false : undefined, draft: /^\d{4}-\d\d-\d\d$/.test(v.draft || '') ? v.draft : undefined }
+    const fill = { first: v.first, last: v.last, phone: phone.length === 10 ? phone : undefined, ap: ap > 0 && ap < 1e6 ? ap : undefined, carrier: v.carrier, product: (real?.length ? real : DEAL_PRODUCTS).find(p => flat(p) === flat(v.product || '')), approved: v.approved === 'yes' ? true : v.approved === 'waiting' ? false : undefined, draft: /^\d{4}-\d\d-\d\d$/.test(v.draft || '') ? v.draft : undefined }
     for (const k of [...desk.goes]) if (k.startsWith('deal:')) desk.goes.delete(k)
     desk.goes.add(`deal:${JSON.stringify(fill)}`)
     return { ok: true, link_under_your_answer: 'the deal, filled in', filled_in: Object.keys(JSON.parse(JSON.stringify(fill))), next: 'Tell them to open it below, check it and submit it there. It isn’t submitted yet.' }

@@ -57,12 +57,12 @@ test('Retention: how old it is goes by the policies, and only an admin gets a ne
   assert.match(retentionFacts(d).eterna_last_read, /^never/); assert.equal(nextStep(d), null); assert.equal(nextStep({ next: { wait: 0, stopped: false } }), null)
   assert.match(nextStep({ next: { wait: 2, stopped: true } }).say, /^2 updates are waiting/); assert.equal(nextStep({ next: { wait: 0, stopped: true, chat: 'x' } }).out, 'x')
 })
-test('Pay: said once when most of what’s open can’t be estimated, and not otherwise', () => {
-  const i = (carrier, x) => ({ kind: 'own', state: 'pending', how: 'unsure', no: 'carrier', carrier, ...x }), ok = { kind: 'own', state: 'pending', how: 'expected', carrier: 'Birch' }, fit = [{ carrier: 'Birch', ok: true }, { carrier: 'Cedar', ok: false }]
-  assert.deepEqual(coverOf({ fit, items: [i('Elm'), i('Cedar'), i('Cedar'), ok, i('Oak', { how: 'out' }), i('Oak', { kind: 'override' })] }), { n: 3, of: 4, have: ['Birch'], coming: ['Cedar', 'Elm'] })
-  assert.equal(coverOf({ fit, items: [i('Cedar'), i('Cedar'), ok, ok] }), null); assert.equal(coverOf({ fit, items: [i('Cedar')] }), null); assert.equal(coverOf(null), null)
-  // no deal yet: the first look still says which carriers have numbers
-  assert.deepEqual(coverOf({ fit, items: [] }), { n: 0, of: 0, have: fit.filter(f => f.ok).map(f => f.carrier), coming: fit.filter(f => !f.ok).map(f => f.carrier) }); assert.equal(coverOf({ fit: [], items: [] }), null)
+test('Pay: where the numbers come from is said once, while something open isn’t checked or there is no deal yet (P1284)', () => {
+  const i = (carrier, x) => ({ kind: 'own', state: 'pending', how: 'expected', carrier, est: { net: 5, grid: true }, ...x }), ok = i('Birch', { est: { net: 5, checked: true } }), fit = [{ carrier: 'Birch', ok: true, grid: true }, { carrier: 'Cedar', ok: false, grid: true }]
+  assert.deepEqual(coverOf({ fit, any: true, items: [i('Cedar'), ok] }), { have: ['Birch'] })
+  for (const items of [[ok], [i('Cedar', { how: 'out' })], [i('Cedar', { how: 'paid' })], [i('Cedar', { kind: 'override' })], [i('Cedar', { state: 'twice' })], []]) assert.equal(coverOf({ fit, any: true, items }), null)
+  // no deal yet: the first look still says it
+  assert.deepEqual(coverOf({ fit, any: false, items: [] }), { have: ['Birch'] }); assert.equal(coverOf({ fit: [], any: false, items: [] }), null); assert.equal(coverOf(null), null)
   assert.deepEqual([listOf(['A']), listOf(['A', 'B']), listOf(['A', 'B', 'C'])], ['A', 'A and B', 'A, B and C'])
 })
 test('an alert may open a Grok bot’s chat and nothing else outside', () => {

@@ -8202,15 +8202,15 @@ const HELP = [
 		when: (c) => c.pay,
 		q: "When do my deals pay, and how much?",
 		words: "pay commission commissions get paid payday when how much estimate estimated money calendar slip advance reserve comp level",
-		a: (c) => `Open Pay${c.phone ? " on Account" : " at the top"}. Each day has one number: what you submitted, first drafts, estimated pay, or what was paid. Tap a day for its policies. It needs your comp level and each deal’s product. Anything not paid yet is an estimate. Eterna and the carriers pay you, not Ohvara.`
+		a: (c) => `Open Pay${c.phone ? " on Account" : " at the top"}. Each day has one number: what you submitted, first drafts, estimated pay, or what was paid. Tap a day for its policies. It needs your comp level and each deal’s product. If your team connects Eterna, both come in by themselves, and so do your payments. You can change your level or turn the payments off on Pay. Anything not paid yet is an estimate. Eterna and the carriers pay you, not Ohvara.`
 	},
 	{
 		id: "payno",
 		group: "money",
 		when: (c) => c.pay,
 		q: "Why is there no number on one of my deals?",
-		words: "cant estimate no number question mark carrier pay commission missing wrong",
-		a: "We only put a number on a carrier when our math comes within 95% of real payments. If we haven’t checked enough of them, or they don’t match, Pay says so instead. Tap How this works on Pay to see each carrier."
+		words: "cant estimate no number question mark carrier pay commission missing wrong not checked yet comp grid",
+		a: "The numbers come from Eterna’s comp grid. A deal has none when we don’t know the product yet, when the grid doesn’t have it, or when Eterna has paid less than its own grid with that carrier. “Not checked yet” means we haven’t seen enough real payments from that carrier. Tap How this works on Pay to see each one."
 	},
 	{
 		id: "paywho",
@@ -8218,7 +8218,7 @@ const HELP = [
 		when: (c) => c.pay,
 		q: "Who can see my pay?",
 		words: "who can see pay private privacy comp level leader team commission",
-		a: "Only you. Not your Team Leader and not your team. If somebody at Ohvara opens it to help you, they have to say why, and you see that on Pay, under How this works."
+		a: (c) => `${c.leader ? "Only you. Nobody on your team, and no other Team Leader." : c.member ? "You and your Team Leaders. They see your comp level, deals, products and payments, not your balance or reserve." : "Only you."} If somebody at Ohvara opens it to help you, they have to say why, and you see that on Pay, under How this works.`
 	},
 	{
 		id: "charged",
@@ -8326,7 +8326,10 @@ const dayWord = (iso, today) => {
 	const { y, m, d } = at(iso);
 	return iso === today ? "today" : `${MON[m - 1].slice(0, 3)} ${d}${today && y !== at(today).y ? `, ${y}` : ""}`;
 };
+const whole = (n) => `${n < 0 ? "-" : ""}$${Math.round(Math.abs(Number(n) || 0)).toLocaleString("en-US")}`;
 const pctWord = (n) => `${Number(Number(n).toFixed(1))}%`;
+const live = (i) => i.state !== "twice";
+const isGrid = (i) => !!i.est?.grid;
 const nameOf = (i) => i.kind === "override" ? i.who ? `Your override on ${i.who}` : "Override" : i.first ? `${i.first}${i.last1 ? ` ${i.last1}.` : ""}` : i.carrier || "A deal";
 function whyOf(i) {
 	const e = i.est;
@@ -8341,13 +8344,17 @@ const NO = {
 	nocar: (i) => posted(i) ? ["Which carrier is it?", "The WhatsApp post didn’t say."] : ["Which carrier is it?", "Add it on the lead, then it’s worked out here."],
 	ap: (i) => ["No AP on this one", posted(i) ? "The WhatsApp post didn’t say." : i.eterna ? "Eterna doesn’t show it yet." : "Add the AP on the lead, then it’s worked out here."],
 	level: () => ["Add your comp level", "Then this one is worked out."],
-	product: (i) => ["Which product is it?", i.said ? `You called it “${i.said}”. Pick it from the list and it’s worked out.` : "Pick it once and it’s worked out."],
-	carrier: (i, fit) => ["We can’t estimate this one yet", fit?.note || `We haven’t checked enough real ${i.carrier || ""} payments.`.replace("  ", " ")],
-	big: () => ["We can’t estimate this one yet", "It’s bigger than any we’ve checked, and Eterna stops paying up front at a limit."],
-	rate: () => ["We can’t estimate this one yet", "That product isn’t in Eterna’s grid at your comp level."],
-	override: () => ["We can’t estimate this one", "This override is the gap between two comp levels, and we don’t show anybody’s level."]
+	product: (i) => ["Which product is it?", i.choices ? `${i.said_by === "eterna" ? "Eterna calls it" : "You called it"} “${i.said}”, and that fits more than one. Pick yours once.` : !i.said ? "Pick it once and it’s worked out." : i.said_by === "eterna" ? `Eterna calls it “${i.said}”, and its comp grid has another name for it. Pick it once and it’s worked out.` : `You called it “${i.said}”. Pick it from the list and it’s worked out.`],
+	less: () => ["No number on this one", "Eterna has paid less than its own grid on these, so we don’t guess."],
+	more: () => ["No number on this one", "Eterna has paid more than its own grid on these, so we don’t guess."],
+	carrier: (i) => ["No number on this one", `${i.carrier || "That carrier"} isn’t in Eterna’s comp grid.`],
+	rate: () => ["No number on this one", "That product isn’t in Eterna’s comp grid at your level."],
+	override: () => ["We can’t estimate this one", "This override is the gap between two comp levels, so it isn’t worked out here."]
 };
-const noOf = (i, fits = []) => i.no && i.how !== "paid" ? (NO[i.no] || NO.carrier)(i, fits.find((f) => f.carrier === i.carrier)) : null;
+const noOf = (i) => i.no && i.how !== "paid" ? (NO[i.no] || NO.carrier)(i) : null;
+const GRID_WORD = "From Eterna’s comp grid, not checked yet";
+const topWord = (i) => i.est?.top ? `Eterna pays ${whole(i.est.gross)} at most up front on one policy.` : null;
+const selfWord = (i, them) => `About ${whole(i.self.year)} for the year. ${i.carrier} pays ${them ? "them" : "you"} itself, so we don’t know when.`;
 const BAD = {
 	declined: "Declined",
 	canceled: "Canceled",
@@ -8355,6 +8362,13 @@ const BAD = {
 	back: "Charged back"
 };
 const outWord = (i, today) => `${BAD[i.state] || "Fell through"}${i.on ? ` ${dayWord(i.on, today)}` : ""}`;
+const selfOf = (d) => (d?.items || []).filter((i) => live(i) && i.how === "self");
+const whoOf = (d) => d?.owner ? "owner" : d?.leader ? "leader" : "member";
+const SEES_WHAT = {
+	member: "You and your Team Leaders. They see your comp level, deals, products and payments, not your balance or reserve.",
+	leader: "Only you. Nobody on your team, and no other Team Leader.",
+	owner: "Only you."
+};
 
 //#endregion
-export { CARRIER_CATALOG, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, nameOf as payName, noOf as payNo, outWord as payOut, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };
+export { CARRIER_CATALOG, GRID_WORD as PAY_GRID, SEES_WHAT as PAY_SEES, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, isGrid as payGrid, nameOf as payName, noOf as payNo, outWord as payOut, selfOf as paySelf, selfWord as paySelfWord, topWord as payTop, whoOf as payWho, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };

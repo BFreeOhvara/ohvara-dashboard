@@ -17,10 +17,10 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replaceAll('
 const est = (net, x = {}) => ({ pct: 80, adv: 75, how: 'advance', hold_pct: 10, gross: net + 60, hold: 60, net, checked: true, ...x })
 const deal = (key, x) => ({ key, kind: 'own', state: 'pending', carrier: 'Acorn Life', product: 'Level', ap: 1000, sold: '2026-12-10', draft: '2026-12-14', slip: '2026-12-16', pay: '2026-12-17', how: 'expected', est: est(540), amt: 540, ...x })
 const D = {
-  on: true, month: '2026-12-01', today: '2026-12-15', me: { set: true, now: { level: 80, program: 'Limitless' } }, timing: { days: 2, sure: true }, fit: [{ carrier: 'Acorn Life', ok: true, n: 9, close: 99.6 }, { carrier: 'Birch', ok: false, n: 4, close: 61, note: 'Real payments came in lower.' }], looks: [],
+  on: true, month: '2026-12-01', today: '2026-12-15', me: { set: true, now: { level: 80, program: 'Limitless' } }, timing: { days: 2, sure: true }, fit: [{ carrier: 'Acorn Life', ok: true, n: 9, close: 99.6 }, { carrier: 'Birch', ok: false, n: 4, close: 61, fails: 'less', grid: true }], looks: [],
   sums: { paid: 300, expected: 1080, late: 1, unsure: 1 },
   items: [deal('a', { first: 'Rosa', last1: 'M' }), deal('b', { first: 'Al', last1: 'B' }), deal('c', { how: 'late', pay: '2026-12-03', first: 'Kay' }), deal('d', { how: 'out', state: 'declined', on: '2026-12-12', word: 'UW DECLINED', eterna: true }), deal('e', { how: 'unsure', no: 'product', product: undefined, est: undefined, amt: undefined, said: 'whole life thing' }),
-    deal('f', { how: 'unsure', no: 'carrier', carrier: 'Birch', est: undefined, amt: undefined }), deal('g', { state: 'twice' }), deal('o', { kind: 'override', who: 'Ben C.', est: { pct: 8, of: 'ap', hold_pct: 5, gross: 80, hold: 4, net: 76 }, amt: 76, pay: '2026-12-21', product: undefined }), deal('h', { how: 'paid', first: 'Tom' })],
+    deal('f', { how: 'unsure', no: 'less', carrier: 'Birch', est: undefined, amt: undefined }), deal('g', { state: 'twice' }), deal('o', { kind: 'override', who: 'Ben C.', est: { pct: 8, of: 'ap', hold_pct: 5, gross: 80, hold: 4, net: 76 }, amt: 76, pay: '2026-12-21', product: undefined }), deal('h', { how: 'paid', first: 'Tom' })],
   paid: [{ id: 'h', key: 'h', on: '2026-12-08', amt: 700, kind: 'own', entry: 'advance', carrier: 'Acorn Life', ap: 1000, first: 'Tom', by: 'me', said: 540 }, { id: 'x', on: '2026-12-08', slip: '2026-12-07', amt: -400, kind: 'own', entry: 'chargeback', carrier: 'Acorn Life', by: 'eterna' }],
 }
 
@@ -39,7 +39,7 @@ test('the reason under every number', () => {
   assert.match(whenOf(D.items[0], D), /First draft Dec 14\. It should land about Dec 17, the next working day after Eterna’s slip\.$/); assert.match(whenOf(D.items[0], { ...D, timing: { sure: false } }), /best guess/)
 })
 test('no number: the words the prompt asked for, with the reason', () => {
-  assert.equal(noOf(D.items[5], D.fit)[0], 'We can’t estimate this one yet'); assert.equal(noOf(D.items[5], D.fit)[1], 'Real payments came in lower.'); assert.match(noOf(D.items[4], D.fit)[1], /whole life thing/); assert.equal(noOf(D.items[0], D.fit), null)
+  assert.deepEqual(noOf(D.items[5]), ['No number on this one', 'Eterna has paid less than its own grid on these, so we don’t guess.']); assert.match(noOf(D.items[4])[1], /whole life thing/); assert.equal(noOf(D.items[0]), null)
 })
 test('asks only what changes something, late ones first', () => { assert.deepEqual(asksOf(D).map(a => [a.i.key, a.ask]), [['c', 'late'], ['e', 'product']]) })
 test('small words', () => {
@@ -117,13 +117,13 @@ test('a payment on a deal that fell through later says some may be taken back; E
 test('Athena: only somebody with the page has the word pay', () => {
   const about = f => toolsFor(f).find(t => t.name === 'numbers').input_schema.properties.about.enum, pages = f => toolsFor(f).find(t => t.name === 'open_page').input_schema.properties.page.enum
   assert.ok(!about({}).includes('pay') && !pages({}).includes('p-pay')); assert.ok(about({ pay: true }).includes('pay') && pages({ pay: true }).includes('p-pay')); assert.ok(!about({}).includes('pay'), 'the shared list isn’t changed')
-  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /only ever theirs[\s\S]*Only they can see that/)
+  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /You only have their own\.[\s\S]*I can only see your own pay/)
 })
 test('Athena: reads my_pay as the person, says estimate, and why a deal has no number', async () => {
   const calls = [], desk = { f: { pay: true, tz: 'America/Chicago' }, db: { rpc: async (fn, a) => { calls.push([fn, a]); return { ...D, month: a?.p_month || D.month } } }, history: [], text: 'when do i get paid' }
   const r = await runTool(desk, 'numbers', { about: 'pay' }); assert.deepEqual(calls.map(c => c[0]), ['my_pay', 'my_pay']); assert.equal(calls[1][1].p_month, '2027-01-01')
-  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*80% comp/); assert.match(r.no_number.join(), /Real payments came in lower/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
-  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Only them/); assert.match(r.eterna_balance, /^not here/)
+  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*80% comp/); assert.match(r.no_number.join(), /paid less than its own grid/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
+  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Them and their Team Leaders\. They see their comp level, .* not their balance or reserve\. If somebody at Ohvara/); assert.match(r.eterna_balance, /^not here/)
 })
 
 // ── plugged in, and only for them ──────────────────────────────────────────────────────────────────────────────────────────────
