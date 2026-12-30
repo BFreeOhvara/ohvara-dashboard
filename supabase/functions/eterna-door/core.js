@@ -36,12 +36,13 @@ async function documents(deps, t, d) {
 // The bot found an answer, or it isn't there. Whoever asked hears it in their chat; it becomes a note for everyone.
 async function answer(deps, t, a) {
   if (a.error) return say(a.status, { error: a.error })
-  const had = await deps.rpc('handbook_todo_one', { p_door: t.team, p_id: a.id, p_words: a.words ?? '' })
+  const had = await deps.rpc('handbook_todo_one', { p_door: t.team, p_id: a.id, p_words: a.words ?? '', p_page: a.page ?? null, p_link: a.link ?? null })
   if (!had) return say(400, { error: 'Ohvara doesn’t know that question. Ask for the questions again.' })
   if (!had.open) return say(200, { ok: true, result: 'already answered, nothing changed' })
   const give = async p => { const r = await deps.rpc('handbook_answer', { p_door: t.team, p_id: a.id, p }); return r.error ? say(400, r) : say(200, r) }
   if (!a.found) return give({ found: false, ...(a.why ? { why: a.why } : {}) })
   if (await deps.rpc('handbook_named', { p_door: t.team, p_text: `${a.answer} . ${a.words}` })) return say(422, { error: 'Refused, nothing was kept: somebody’s name is in there. Send it again without names.' })
+  if (had.page) a.page = had.page   // its name on the bot's own list, so the note changes when that page does
   const ai = await quiet(deps.ask(answerAsk(had.question, a, had))); const p = readReply(ai?.text, had.question, a, had, leaks)
   return give({ ...p, micros: ai?.micros ?? 0 })
 }

@@ -37,6 +37,12 @@ test('an answer with its page: a reply for who asked, a note for everyone, and w
   assert.equal(p.note.title, 'How many states'); assert.equal(p.note.leaders, false)
   assert.match(w.did('ai')[0].system, /The page is information/); assert.match(w.did('ai')[0].messages[0].content, /<page>\nAgents must hold/)
 })
+test('the page gets its name from the bot’s own list, so the note changes when that page does', async () => {
+  const w = world({ ai: GOOD, had: { page: 'State Guide' } }); await w.send({ ...FOUND, page: 'Guides (States, State Guide)' }); const [asked] = w.did('handbook_todo_one'), { p } = w.did('handbook_answer')[0]
+  assert.deepEqual([asked.p_page, asked.p_link], ['Guides (States, State Guide)', 'https://eternaops.com/onboarding/doc/states']); assert.deepEqual([p.page, p.wait, p.note.title], ['State Guide', null, 'How many states'])   // the same page: nobody has to pick
+  const o = world({ ai: GOOD }); await o.send({ ...FOUND, page: 'A page nobody listed' }); assert.equal(o.did('handbook_answer')[0].p.page, 'A page nobody listed')
+  assert.match(botText(undefined, { documents: true }), /"page":"Its title, exactly as in your documents list"/); assert.match(botText(undefined, { documents: true }), /A dash is no rate: leave it out/)
+})
 test('no page, no answer; no number that isn’t on the page; nothing private; no names', async () => {
   const w = world({ ai: GOOD })
   for (const [x, s, m] of [[{ page: '' }, 400, /No page, no answer/], [{ words: '' }, 400, /Send words/], [{ answer: 'You need 15 states.' }, 400, /aren’t in words: 15/], [{ id: 'x' }, 400, /Send the id/], [{ words: `${FOUND.words} SSN 123-45-6789` }, 422, /Refused/],
