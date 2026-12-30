@@ -109,6 +109,11 @@ insert into public.pay_carriers (name, also) values ('Acme Life', '{AL}'), ('Bet
 insert into public.pay_rates (carrier, product, type, level, pct, from_day, source) values ('Beta Mutual', 'Term Shield', 'TL', 145, 1, '2020-01-01', 'Made-up grid');
 select is(public.handbook_refuse(pg_temp.ag(), pg_temp.one(), g.q, g.t), g.want, 'b' || g.n || ' ' || left(g.q, 70)) from g order by g.n;
 select is(public.handbook_refuse(pg_temp.ag(), pg_temp.one(), 'What is the rule on ' || w || '?', ''), 'name', 'b-n ' || w) from unnest(array['Marcus', 'marcus', 'Webb', 'Quincy', 'Boone', 'Okafor']) w;
+-- somebody is called Test Agent or Casey Early: those are ordinary words too, a real name still isn't
+insert into public.team_people (team_id, name) values (pg_temp.one(), 'Test Agent'), (pg_temp.one(), 'Robot Leader'), (pg_temp.one(), 'Casey Early');
+select is(public.handbook_refuse(pg_temp.ag(), pg_temp.one(), w.q, w.t), w.want, 'b-t ' || w.q) from (values ('Does an agent need a new background check to add a state?', 'does my agent need a new background check', null), ('What does a Team Leader get for a new Agent?', 'what does a leader get', null),
+  ('How long does an agent have to pass the licensing test?', 'how long till the test', null), ('Can an agent join a class early?', 'can they join early', null), ('What is the rule on Casey?', '', 'name'), ('What is the rule on casey?', '', 'name')) w(q, t, want);
+delete from public.team_people where team_id = pg_temp.one() and name in ('Test Agent', 'Robot Leader', 'Casey Early');
 
 -- c. asking: once, for everybody who wants to know
 select is(public.handbook_ask(pg_temp.ag(), 'What did wes make last month?', 'what did wes make last month'), '{"refused": "person"}'::jsonb, 'c1 somebody’s pay is refused');
