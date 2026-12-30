@@ -21,6 +21,7 @@ import AYou, { AUnassigned, AAi, ALeadsAll, ALeadAdm, AClientsAll, AClientAdm, A
 import { ANotif, ASearch } from './ASubsAdm'
 import { AActivityAdm } from '../Activity1231'
 import { ATestsAdm } from '../Tests1279'
+import { AMyPay } from '../MyPay1284'
 import { ADeedstone, ACompliance, ATickets, ATicket } from './APages'
 import { AHelpAdm } from './AHelpAdm'
 import { AAudit } from './AAudit'
@@ -74,6 +75,7 @@ function SubScreen({ route }) {
     case 'compliance': return <ACompliance />
     case 'activity': return <AActivityAdm />
     case 'tests': return <ATestsAdm />
+    case 'pay': return <AMyPay />
     case 'help': return <AHelpAdm />
     case 'audit': return <AAudit />
     default: return null

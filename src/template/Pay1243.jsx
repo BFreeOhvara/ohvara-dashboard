@@ -6,7 +6,7 @@ import { Select } from './Select'
 import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
 import { monthGrid, trimGrid } from './m/appModel'
-import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, GRID_WORD, isGrid, LEVELS, listOf, longDay, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, SEES, selfOf, selfWord, shiftMonth, slow, standOf, standWord, tile, topWord, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whoOf, whyOf } from '../lib/pay1243.js'
+import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, GRID_WORD, isGrid, LEVELS, listOf, longDay, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, SEES, SEES_LEVEL, SEES_WHAT, selfOf, selfWord, shiftMonth, slow, standOf, standWord, tile, topWord, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whoOf, whyOf } from '../lib/pay1243.js'
 import { DealButton } from './SubmitDeal1282'
 import { useDeals } from './useDeals1282'
 import { thisMonth, usePay, usePayLook } from './usePay1243'
@@ -22,15 +22,16 @@ const EMPTY = { sold: 'Deals you submit show up here, and so do the ones posted 
 const STEPS = { 1: 'you brought them in', 2: 'one step further down' }
 const okMonth = m => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? `${m}-01` : null)
 
-export default function PayPage({ phone = false, look = null }) {
+// src: 'real' | 'sample' where the page isn't inside the agent's own portal (the owner's, in Admin).
+export default function PayPage({ phone = false, look = null, src = null }) {
   const [params, setParams] = useSearchParams()
   const [month, setMonth] = useState(() => (look ? thisMonth() : okMonth(params.get('month')) || thisMonth())), [view, setView] = useState(() => (VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'pay'))
   const [day, setDay] = useState(null), [howOn, setHow] = useState(false), [held, setHeld] = useState(null), how = howOn || (!look && params.get('open') === 'how')
-  const mine = usePay(month, !look), theirs = usePayLook(look, month), s = look ? theirs : mine
+  const mine = usePay(month, !look, src), theirs = usePayLook(look, month), s = look ? theirs : mine
   const cur = s.data?.month === month ? s.data : null, lost = !cur && !!s.error
   if (cur && held !== cur) setHeld(cur)              // the frame stays while another month loads
   const d = cur || held
-  const note = useNote(), [busy, setBusy] = useState(false)
+  const note = useNote(), [busy, setBusy] = useState(false), canSubmit = useDeals().on
   const { put, api, reload } = s, shown = useRef(null)
   useEffect(() => { shown.current = { month, reload } })
   if (day && cur && !daysOf(cur, view)[day]) setDay(null)   // nothing left on that day: closed for good, not until something lands there again
@@ -46,6 +47,7 @@ export default function PayPage({ phone = false, look = null }) {
   const go = by => { setMonth(m => shiftMonth(m, by)); setDay(null) }
   const howBtn = <button type="button" className="tp-btn ov-ghost p43-how" onClick={() => setHow(true)} data-pay-how><SlidersHorizontal size={15} aria-hidden="true" />How this works</button>
   const readOnly = !!look, list = lost ? null : d, cover = coverOf(list), tools = { d, api, act, busy, readOnly }, asks = asksOf(list), outs = outsOf(list), unsure = unsureOf(list), itself = selfOf(list), twice = twiceOf(list), other = month !== firstOf(d.today), far = farMonth(month, d.today)
+  const first = cur?.any === false && !readOnly && !cur.owner && canSubmit      // nothing at all yet, and a button that changes it
   return (
     <div className={`tp-page fx-page p43${phone ? ' is-phone' : ''}${phone || look ? ' is-narrow' : ''}`} data-pay={view} data-month={month} aria-busy={!cur || undefined}>
       <section className="fx-tile p43-top">
@@ -67,8 +69,8 @@ export default function PayPage({ phone = false, look = null }) {
       <div className="p43-cols">
         <section className="fx-tile p43-cal" aria-label={`${VIEWS.find(v => v.key === view).label}, ${monthWord(month)}`}>
           <Seg label="What the calendar shows" className="p43-views" value={view} onChange={v => { setView(v); setDay(null) }} options={VIEWS.map(v => ({ key: v.key, label: (phone && v.short) || v.label }))} />
-          <Month d={cur} lost={lost} monthly={d.me.how === 'monthly'} today={d.today} month={month} view={view} day={day} onDay={setDay} narrow={phone || !!look} />
-          {cur && cur.any === false && !readOnly && !cur.owner && <First done={reload} />}
+          <Month d={cur} lost={lost} monthly={d.me.how === 'monthly'} today={d.today} month={month} view={view} day={day} onDay={setDay} narrow={phone || !!look} quiet={first} />
+          {first && <div className="p43-first" data-pay-first><p>{NONE}</p><DealButton done={reload} /></div>}
         </section>
         <aside className="p43-side">
           {asks.length > 0 && !readOnly && <Asks asks={asks} tools={tools} />}
@@ -86,7 +88,7 @@ export default function PayPage({ phone = false, look = null }) {
 
 // Said once, instead of the same line on every deal.
 function Cover({ c }) {
-  return <p className="p43-cover" data-pay-cover={c.have.length}><b>The numbers come from Eterna’s comp grid.</b> {c.have.length ? `${listOf(c.have)} ${c.have.length === 1 ? 'is' : 'are'} checked against real payments. The rest say “not checked yet” until 3 real payments match.` : 'They say “not checked yet” until 3 real payments from that carrier match.'}</p>
+  return <p className="p43-cover" data-pay-cover={c.have.length}><b>The numbers come from Eterna’s comp grid.</b> {c.have.length ? `${listOf(c.have)} ${c.have.length === 1 ? 'is' : 'are'} checked against real payments. The rest say “not checked yet”.` : 'They say “not checked yet” until real payments match.'}</p>
 }
 // What came in from Eterna by itself, each with its way out.
 function From({ d, api, act, busy, readOnly, onLevel }) {
@@ -94,8 +96,8 @@ function From({ d, api, act, busy, readOnly, onLevel }) {
   if (readOnly || (!now && !on)) return null
   return (
     <div className="p43-from" data-pay-from>
-      {now && <p data-pay-level-line={now.by || 'me'}>Comp level {now.level}, {now.by === 'eterna' ? 'from Eterna' : 'picked by you'}. <button type="button" className="p43-change" onClick={onLevel}>Change</button></p>}
-      {on && <p data-pay-real-line={real.here ? 'here' : 'soon'}>{real.here ? 'Your payments come from Eterna.' : 'Your payments will come from Eterna.'} {!off && <button type="button" className="p43-change" onClick={() => setOff(true)} data-pay-real-off>Turn off</button>}</p>}
+      {now && <p data-pay-level-line={now.by || 'me'}><span>Comp level {now.level}, {now.by === 'eterna' ? 'from Eterna' : 'picked by you'}.</span> <button type="button" className="p43-change" onClick={onLevel}>Change</button></p>}
+      {on && <p data-pay-real-line={real.here ? 'here' : 'soon'}><span>{real.here ? 'Your payments come from Eterna.' : 'Your payments will come from Eterna.'}</span> {!off && <button type="button" className="p43-change" onClick={() => setOff(true)} data-pay-real-off>Turn off</button>}</p>}
       {on && off && <div className="p43-sure" role="group" aria-label="Turn off your payments from Eterna"><p>This erases your payments, balance and reserve from Ohvara. Eterna still has them. Turn it back on in How this works.</p><div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => act(m => api.real(false, m), 'Off, and erased').then(() => setOff(false))} data-pay-real-off-yes>Turn it off</button><button type="button" className="tp-btn ov-ghost" onClick={() => setOff(false)}>Keep it on</button></div></div>}
       {real.here && real.balance != null && <dl className="p43-real">{[['Balance', real.balance], ['Reserve', real.reserve], ['You owe carriers', real.debt || null]].filter(([, n]) => n != null).map(([k, n]) => <div key={k}><dt>{k}</dt><dd className={`tp-money${n < 0 ? ' is-back' : ''}`}>{money(n)}</dd></div>)}</dl>}
     </div>
@@ -106,10 +108,6 @@ function LevelAsk({ d, api, act, busy }) {
   const { now, eterna } = d.me
   return <section className="fx-tile p43-box p43-setup" aria-labelledby="p43-lvl" data-pay-level-ask={eterna.level}><h3 id="p43-lvl">Eterna shows a different comp level now. Use it?</h3><p>You picked {now?.level}. Eterna shows {eterna.level}. If you use it, it follows Eterna from now on, and older deals keep the one they had.</p>
     <div className="p43-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => act(m => api.set({ follow: true }, m), `Using ${eterna.level}`)} data-pay-follow="yes">Use Eterna’s</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act(m => api.set({ follow: false }, m), `Keeping ${now?.level}`)} data-pay-follow="no">Keep mine</button></div></section>
-}
-// Nothing at all yet: says why, on whichever view is open, with the button that changes it. Submit a deal off for the team = the line above stays.
-function First({ done }) {
-  return useDeals().on ? <div className="p43-first" data-pay-first><p>{NONE}</p><DealButton done={done} /></div> : null
 }
 
 function Total({ d, month, on }) {
@@ -130,7 +128,7 @@ function Total({ d, month, on }) {
   )
 }
 
-function Month({ d, lost, monthly, today, month, view, day, onDay, narrow }) {
+function Month({ d, lost, monthly, today, month, view, day, onDay, narrow, quiet }) {
   const cells = useMemo(() => trimGrid(monthGrid(Number(month.slice(0, 4)), Number(month.slice(5, 7)))), [month]), days = useMemo(() => daysOf(d, view), [d, view]), t = totalOf(d, view, month)
   const word = { sold: 'AP submitted', draft: 'AP drafting', pay: 'estimated', paid: 'paid' }[view]
   return <>
@@ -143,7 +141,7 @@ function Month({ d, lost, monthly, today, month, view, day, onDay, narrow }) {
         return <button key={c.iso} type="button" className={cls} data-day={c.iso} aria-label={`${longDay(c.iso)}: ${x.soft ? `${deals(x.rows.length)}, no number yet` : `${money(x.n)} ${word}${x.grid ? ', not checked yet' : ''}, ${deals(x.rows.length)}`}`} aria-haspopup="dialog" onClick={() => onDay(c.iso)}><span>{c.n}</span><b className="tp-money">{x.soft ? '?' : tile(x.n, narrow)}</b></button>
       })}
     </div>
-    <p className="p43-key">{!d ? lost ? 'That month didn’t load.' : 'Loading that month' : t.count ? view === 'pay' ? 'Every number here is an estimate. Tap a day to see its policies.' : <><b className="tp-money">{view === 'paid' ? money(t.n) : whole(t.n)}</b> {word} in {monthWord(month).split(' ')[0]}, {view === 'paid' ? deals(t.count, 'payment', 'payments') : deals(t.count)}. Tap a day to see them.</> : view === 'pay' && monthly ? 'You’re paid month by month. We only work out each policy’s first month for now.' : d.any === false && d.owner ? 'Your deals show up here when Eterna shows them.' : EMPTY[view]}</p>
+    {!quiet && <p className="p43-key">{!d ? lost ? 'That month didn’t load.' : 'Loading that month' : t.count ? view === 'pay' ? 'Every number here is an estimate. Tap a day to see its policies.' : <><b className="tp-money">{view === 'paid' ? money(t.n) : whole(t.n)}</b> {word} in {monthWord(month).split(' ')[0]}, {view === 'paid' ? deals(t.count, 'payment', 'payments') : deals(t.count)}. Tap a day to see them.</> : view === 'pay' && monthly ? 'You’re paid month by month. We only work out each policy’s first month for now.' : d.any === false && d.owner ? 'Your deals show up here when Eterna shows them.' : EMPTY[view]}</p>}
   </>
 }
 
@@ -171,7 +169,7 @@ function Deal({ i, d, api, act, busy, readOnly, view = 'pay' }) {
       <div className="p43-row"><p><b>{nameOf(i)}</b><small>{factsOf(i)}</small></p>{n}</div>
       {out ? <p className="p43-why"><strong>{outWord(i, d.today)}.</strong>{i.eterna && i.word ? ` Eterna says “${i.word}”.` : ''} {i.est ? 'Not counted any more.' : ''}</p>
         : itself && i.self ? <p className="p43-why" data-pay-self>{selfWord(i, readOnly)}</p> : no ? <p className="p43-why"><strong>{no[0]}{no[0].endsWith('?') ? '' : '.'}</strong> {no[1]}</p> : done && !i.est ? <p className="p43-why">This one paid.</p> : <p className="p43-why">{whyOf(i)}.{i.est?.top ? ` ${topWord(i)}` : ''}{i.owed ? ` ${money(i.owed)} goes to what you owe Eterna first.` : ''}{!grid && i.est?.checked === false ? ' We haven’t checked this product against a real payment.' : ''}{i.state === 'risk' ? ' They missed a payment.' : ''}</p>}
-      {grid && !out && !done && <p className="p43-gridword" data-pay-grid>{GRID_WORD}</p>}
+      {grid && !out && !done && <p className="p43-gridword" data-pay-grid><CircleDashed size={14} aria-hidden="true" />{GRID_WORD}</p>}
       {when && (!no || !i.draft) && <p className="p43-when">{when}{i.eterna && i.word && i.how !== 'paid' ? ` Eterna says “${i.word}”.` : ''}</p>}
       {/* a leader's own share of a teammate's deal: only whether it came in */}
       {can && !out && share && i.est && <div className="p43-acts"><button type="button" className={late ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} disabled={busy} aria-expanded={tool === 'paid'} onClick={() => flip('paid')}>It paid</button></div>}
@@ -230,7 +228,7 @@ function Fold({ title, open: first = false, name, children }) {
 
 // ── Their level, and how the numbers are made ───────────────────────────────────────────────────────────────────────────────────
 function Setup({ d, api, act, busy }) {
-  return <section className="fx-tile p43-box p43-setup" aria-labelledby="p43-setup" data-pay-setup><h3 id="p43-setup">What’s your comp level?</h3><p>It’s on your Eterna home page, next to Comp. {whoOf(d) === 'member' ? 'You and your Team Leaders can see it here.' : 'Only you can see it here.'}</p>
+  return <section className="fx-tile p43-box p43-setup" aria-labelledby="p43-setup" data-pay-setup><h3 id="p43-setup">What’s your comp level?</h3><p>It’s on your Eterna home page, next to Comp. {SEES_LEVEL[whoOf(d)]}</p>
     <LevelForm busy={busy} onSave={v => act(m => api.set(v, m), 'Saved. Your estimates are in')} /></section>
 }
 function LevelForm({ now, today, busy, onSave }) {
@@ -257,14 +255,14 @@ function How({ open, onClose, d, api, act, busy, readOnly, phone }) {
           {!(real.yes && real.balance != null) && <form className="p43-form" onSubmit={e => { e.preventDefault(); if (owe !== null && oweN >= 0) set({ owe: oweN }, 'Saved').then(ok => ok && setOwe(null)) }}><Field label="What you owe Eterna right now" hint="A balance below zero is paid off before anything lands."><input className="tp-input tm-mono" inputMode="decimal" value={owe ?? String(me.owe || 0)} onChange={e => setOwe(e.target.value)} aria-label="What you owe Eterna right now" data-pay-owe /></Field>{owe !== null && oweN !== Number(me.owe || 0) && <button type="submit" className="tp-primary fx-accent" disabled={busy || !(oweN >= 0)}>Save</button>}</form>}</section>}
         <section><h3>The math</h3><p>Your AP, times the comp your level gets on that product, times the part of the year Eterna pays up front{d.timing?.limit ? ` (${whole(d.timing.limit)} at most on one policy)` : ''}, less what goes to your reserve. It should land the next working day after Eterna’s slip{d.timing?.days != null ? `, which comes about ${deals(d.timing.days, 'working day', 'working days')} after the first draft` : ''}.{d.timing?.sure ? '' : ' That timing is our best guess for now.'}</p></section>
         {!readOnly && d.leader && d.people && <section data-pay-over><h3>Your overrides</h3>
-          {gens.length ? <p>Whose deals pay you, and how did they come in? Only your share shows here.</p> : <p>On {me.now?.program && me.now.program !== 'Not sure' ? me.now.program : 'most programs'}, an override is the gap between two comp levels. We don’t work those out. The ones Eterna paid you are in Paid.</p>}
+          {gens.length ? <p>Whose deals pay you, and how did they come in? Only your share shows here.</p> : <p>On {me.now?.program && me.now.program !== 'Not sure' ? me.now.program : 'most programs'}, an override is the gap between two comp levels. We don’t work those out.{real.here ? ' The ones Eterna paid you are in Paid.' : ''}</p>}
           {gens.length > 0 && (d.people.length ? <div className="p43-people">{d.people.map(p => <div key={p.id} className="p43-person"><span>{p.name}</span><Select label={`How ${p.name} came in`} value={String(over[p.id] || '')} search={false} disabled={busy} placeholder="No override" onChange={g => step(p.id, g)} options={[{ value: '', label: 'No override' }, ...gens.map(g => ({ value: String(g.gen), label: `${g.pct}%, ${STEPS[g.gen] || `${g.gen} steps down`}` }))]} /></div>)}</div> : <p>Nobody on your team has posted a deal yet.</p>)}</section>}
         <section><h3>How close we come</h3><p>Every number starts from Eterna’s comp grid. We run the same math on real Eterna payments, with no names. Once 3 from a carrier come within 95%, it’s checked. If they come out more than 10% off, we don’t show a number.</p>
           <ul className="p43-fit">{d.fit.map(f => { const k = standOf(f), Icon = { checked: Check, grid: CircleDashed, self: Landmark }[k] || CircleX; return <li key={f.carrier} data-fit={k}><Icon size={16} aria-hidden="true" /><span><b>{f.carrier}</b><small>{standWord(f)}.</small></span></li> })}</ul></section>
         {real.open && !readOnly && <section data-pay-real={real.yes ? 'yes' : 'no'}><h3>Your payments from Eterna</h3>
           <Rule title="Bring in my payments" sub={`Once a day we read your payments, balance and reserve in Eterna and show them here.${whoOf(d) === 'member' ? ' Your Team Leaders don’t see your balance or reserve.' : ''} Turn this off and they’re erased.`}><Switch label="Bring in my payments" on={!!real.yes} onChange={v => !busy && act(m => api.real(v, m), v ? 'On. They come with the next read' : 'Off, and erased')} /></Rule>
           {real.yes && <p>{real.here && real.at ? `Last read ${new Date(real.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'Nothing has come in yet.'}</p>}</section>}
-        <section data-pay-looks={d.looks.length}><h3>Who can see this</h3><p>{whoOf(d) === 'member' ? 'You and your Team Leaders. They see your comp level, deals, products and payments, not your balance or reserve.' : 'Only you. Not your team, and no other Team Leader.'} It’s never in Activity.{d.owner ? '' : ' If somebody at Ohvara opens it to help you, they have to say why, and it’s listed here.'}</p>
+        <section data-pay-looks={d.looks.length}><h3>Who can see this</h3><p>{SEES_WHAT[whoOf(d)]} It’s never in Activity.{d.owner ? '' : ' If somebody at Ohvara opens it to help you, they have to say why, and it’s listed here.'}</p>
           {d.owner ? null : d.looks.length ? <ul className="p43-plain">{d.looks.map(l => <li key={l.at}><b>{l.by || 'Ohvara'}</b>, {new Date(l.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {l.why}</li>)}</ul> : <p className="p43-none">Nobody at Ohvara has opened it.</p>}</section>
         {!readOnly && me.set && <section><h3>Start over</h3>{sure ? <><p>This erases your level and what you said about your deals{real.open && real.yes ? ', and your payments from Eterna, which stay off until you turn them on' : ''}. Your deals stay.</p><div className="p43-acts"><button type="button" className="tp-btn ov-ghost tp-danger" disabled={busy} onClick={() => act(m => api.erase(m), 'Erased').then(ok => ok && close())} data-pay-erase>Yes, erase it</button><button type="button" className="tp-btn ov-ghost" onClick={() => setSure(false)}>Keep it</button></div></> : <button type="button" className="p43-change" onClick={() => setSure(true)}>Erase my pay info</button>}</section>}
         {phone && <span className="p43-end" aria-hidden="true" />}

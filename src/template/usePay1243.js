@@ -27,7 +27,7 @@ export const usePayOn = () => !!usePay().data
 // P1284: what a carrier really sells, names only, for Submit a deal. null = Pay is off for them, or that carrier isn't in Eterna's grid, so the
 // everyday list stays. undefined = on its way.
 export function useCarrierProducts(carrier) {
-  const { data, api, real } = usePay(), on = !!data && !!carrier
+  const { data, loading, api, real } = usePay(), on = !!data && !!carrier
   const r = useKept(`pay-products-${real ? '' : 'sample-'}${carrier || ''}`, () => api.products(carrier), on)
-  return !on || r.error ? null : r.loading ? undefined : r.data?.length ? r.data : null
+  return !carrier || r.error ? null : loading || (on && r.loading) ? undefined : r.data?.length ? r.data : null
 }

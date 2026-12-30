@@ -110,8 +110,10 @@ export const fitWord = f => (f.n ? `${pctWord(f.close)} close on ${f.n} real ${f
 export const standOf = f => (f.self ? 'self' : f.ok ? 'checked' : f.fails ? 'fails' : f.grid ? 'grid' : 'none')
 export const standWord = f => ({ checked: () => `Checked. ${fitWord(f)}`, fails: () => `Eterna has paid ${f.fails} than its own grid on these, so we don’t guess. ${fitWord(f)}`, self: () => 'It pays you itself, so a deal shows the year, not a pay day',
   grid: () => `${GRID_WORD}${f.n ? `. ${fitWord(f)} so far` : ''}`, none: () => 'Not in Eterna’s comp grid' })[standOf(f)]()
-// Who can see this page, in one breath (P1284: it's said before a leader can). `kind`: 'member' | 'alone' (a Team Leader, the owner).
-export const whoOf = d => (d?.owner || d?.leader ? 'alone' : 'member')
-export const SEES = { member: 'You and your Team Leaders can see this page. They don’t see your balance or reserve.', alone: 'Only you can see this page.' }
+// Who can see this page, said from the first day (P1284), before a leader really can. A Team Leader never sees another one's, and nobody opens the owner's.
+export const whoOf = d => (d?.owner ? 'owner' : d?.leader ? 'leader' : 'member')
+export const SEES = { member: 'You and your Team Leaders can see this page. They don’t see your balance or reserve.', leader: 'Nobody on your team can see this page.', owner: 'Only you can see this page.' }
+export const SEES_LEVEL = { member: 'You and your Team Leaders can see it here.', leader: 'Nobody on your team can see it here.', owner: 'Only you can see it here.' }
+export const SEES_WHAT = { member: 'You and your Team Leaders. They see your comp level, deals, products and payments, not your balance or reserve.', leader: 'Only you. Nobody on your team, and no other Team Leader.', owner: 'Only you.' }
 export const paidWord = (p, today) => [p.entry === 'chargeback' ? 'Eterna took this back' : p.entry === 'monthly' ? 'One month' : null, p.by === 'me' ? 'You said it paid' : p.slip ? `Eterna’s slip ${dayWord(p.slip, today)}` : null,
   Number(p.held) > 0 ? `${money(p.held)} went to your reserve` : null, p.said && p.entry !== 'chargeback' ? `we’d said ${money(p.said)}` : null, p.fell && p.entry !== 'chargeback' ? `${outWord(p.fell, today)}, so Eterna may take some of it back` : null].filter(Boolean).join(' · ')

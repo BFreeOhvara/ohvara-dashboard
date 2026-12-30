@@ -1,4 +1,4 @@
-// P1243 — the Pay page on the real database (394_p1243_pay.sql). Every call answers for the person signed in, never for somebody else;
+// P1243, P1284 — the Pay page on the real database (394_p1243_pay.sql, 412_p1284_pay_from_eterna.sql). Every call answers for the person signed in, never for somebody else;
 // an admin's look goes through pay_look, which writes it down first.
 import { supabase } from '../lib/supabase'
 
@@ -16,6 +16,6 @@ export const PAY_ADMIN = {
   home: () => run('pay_admin').catch(e => { if (missing(e)) return null; throw e }),
   set: (team, on) => run('pay_set', { p_team: team, p_on: on }),
   real: (team, on) => run('pay_real_set', { p_team: team, p_on: on }),
-  keyNew: team => run('pay_key_new', { p_team: team }),
+  realOk: team => run('pay_real_ok', { p_team: team }),               // the first payments were looked at: everybody sees their own
   look: (agent, why, m) => run('pay_look', { p_agent: agent, p_why: why, p_month: m }),
 }

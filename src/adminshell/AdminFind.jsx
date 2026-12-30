@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import Palette from '../template/Palette'
 import { adminIndex, adminAnswers } from './findAdmin.js'
 import { useIsOwner } from './owner'
+import { useMyPayOn } from './useMyPay1284'
 import { useAccount } from '../template/kit'
 import { usd } from '../template/motion'
 import { useAdmDay, useAdmMoney, useAdmPeriod } from './data'
@@ -11,12 +12,12 @@ import { useAdmDay, useAdmMoney, useAdmPeriod } from './data'
 const money = usd()
 
 export default function AdminFind({ onClose, acts, rows, theme }) {
-  const owner = useIsOwner()
+  const owner = useIsOwner(), pay = useMyPayOn()
   const account = useAccount()
   const { data: day } = useAdmDay()
   const { data: m } = useAdmMoney()
   const { data: wk } = useAdmPeriod('week')
-  const index = useMemo(() => adminIndex({ owner, theme }), [owner, theme])
+  const index = useMemo(() => adminIndex({ owner, theme, pay }), [owner, theme, pay])
   const answers = useMemo(() => adminAnswers({
     revenue: m?.total, profit: wk?.profit, sold: day?.week?.sold, leadsIn: day?.week?.in,
     unmatched: day?.unassigned?.length || 0, failed: m?.failed?.length,
