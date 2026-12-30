@@ -1,5 +1,6 @@
-// P1272: what only an admin does. A client whose agent deleted their account between two policies gets another agent.
+// What only an admin does. P1272: a client whose agent deleted their account between two policies gets another agent.
 import { Size, addClient, dayOf, kept, must, read, shows, step, until, use, worker } from './kit.mjs'
+import { nameFor } from '../lib.mjs'
 
 const alone = { area: 'admin', does: 'gives a client between two policies to another agent, after theirs deleted their account', async run(ctx, wide) {
   const S = Size(wide), left = await ctx.fresh('empty', { as: `left${S.toLowerCase()}` }), next = await worker(ctx), admin = await ctx.fresh('admin'), issued = dayOf(Date.now() - 3 * 864e5)
@@ -30,4 +31,36 @@ const alone = { area: 'admin', does: 'gives a client between two policies to ano
   }))
 } }
 
-export const jobs = { alone }
+// P1285: Our team on Agents is the Team Leaders' own page. What the admin does there is saved as the admin, and a leader of that team sees it.
+const ours = { area: 'admin', does: 'on Our team, adds somebody and writes a note about them; a leader of that team sees both. Then opens a row of What\'s new and comes back', async run(ctx, wide) {
+  const db = ctx.db, admin = await ctx.fresh('admin'), team = await read(db.rpc('agent_team_ours'), 'our team'), word = wide < 768 ? 'oursphone' : 'oursdesk', name = nameFor(ctx.run, word), note = `Met at the fair, ${ctx.run.id}`
+  const lead = await ctx.fresh('leader', { as: `lead${word}` })
+  await read(db.rpc('agent_team_put', { p_agent: lead.id, p_team: team, p_how: 'admin', p_by: admin.id }), 'our team'); await read(db.from('agent_team_members').update({ role: 'leader' }).eq('agent_id', lead.id).eq('team_id', team), 'leader')
+  const row = () => read(db.from('team_people').select('id, team_id, team_people_log(by_id, kind, text)').eq('name', name).maybeSingle(), 'the person'), find = page => page.locator('[data-tab="agents"] input[type="search"]').first()
+  let who
+  const done = await use(ctx, 'ours', admin, { wide, allow: [{ rpc: ['team_tracker_add', 'team_tracker_change'] }], path: '/admin/agents' }, async page => {
+    await step(page, 'added somebody to our team by hand', async () => {
+      await shows(page, '[data-tab="agents"]', 'our team\'s list never showed'); await page.locator('[data-add-open]').first().click(); await page.locator('[data-add="add"]').click()
+      const box = page.locator('[role="dialog"]').last(); await box.getByLabel('Name').fill(name); await box.locator('.tp-primary').last().click()
+      who = await kept('the person on our team', row, r => r.team_id === team)
+    })
+    await step(page, 'wrote a note about them', async () => {
+      await find(page).fill(name); await page.locator(`[data-person="${who.id}"]`).first().click()
+      const box = page.locator(`[data-tracker-person="${who.id}"]`); await box.getByLabel(`Add a note about ${name}`).fill(note); await box.locator('.t23-note button').click()
+      await kept('the note, with the admin\'s name on it', row, r => r.team_people_log.some(l => l.text === note && l.by_id === admin.id))
+      await page.keyboard.press('Escape')
+    })
+    await step(page, 'opened a row of What\'s new and came back', async () => {
+      const flip = page.locator('[data-whats-new-flip]'); await shows(page, '[data-whats-new-flip]', 'What\'s new isn\'t there'); if (await flip.getAttribute('aria-expanded') !== 'true') await flip.click()
+      await page.locator('[data-new-row]').first().click(); await shows(page, '[data-look-back] a', 'the sample page has no way back')
+      await page.locator('[data-look-back] a').click(); await shows(page, '[data-tab="agents"]', 'it didn\'t come back to our team')
+    })
+  })
+  if (done) await use(ctx, 'ours', lead, { wide, path: '/agent/team?tab=agents' }, async page => step(page, 'looked for the person the admin added', async () => {
+    await shows(page, '[data-tab="agents"]', 'the leader\'s list never showed'); await find(page).fill(name); await shows(page, `[data-person="${who.id}"]`, 'they aren\'t on the leader\'s list')
+    await page.locator(`[data-person="${who.id}"]`).first().click(); const box = page.locator(`[data-tracker-person="${who.id}"]`); await box.locator('.t23-log summary').click()
+    await until(page, 'the note the admin wrote isn\'t there', async () => (await box.innerText()).includes(note))
+  }))
+} }
+
+export const jobs = { alone, ours }
