@@ -1,4 +1,5 @@
 begin;
+update public.app_settings set same_for_all = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 

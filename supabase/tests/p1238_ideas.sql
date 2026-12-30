@@ -2,6 +2,7 @@
 -- reaches a leader, and Raven's functions refuse a leader, an agent and anyone signed out.
 -- RUN: node scripts/run-sql-tests.mjs supabase/tests/p1238_ideas.sql   (local PGlite only, rolled back)
 begin;
+update public.app_settings set same_for_all = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)

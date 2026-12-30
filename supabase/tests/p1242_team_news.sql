@@ -1,4 +1,5 @@
 begin;
+update public.app_settings set same_for_all = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select plan(59);
 -- P1242: announcements, contests, interview questions. Lee owns Saint Imperial (house), Ross co-leads, Ben and Cara are members.

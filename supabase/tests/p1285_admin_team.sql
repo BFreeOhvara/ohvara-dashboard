@@ -1,6 +1,7 @@
 -- p1285_admin_team — an admin sees and can do what our own team's leaders can (410_p1285_admin_team), and What's new reads the real switches.
 -- RUN: `npm run test:sql -- supabase/tests/p1285_admin_team.sql` (PGlite, in memory). Never against live.
 begin;
+update public.app_settings set same_for_all = false, delete_stops_charges = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
