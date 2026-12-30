@@ -69,7 +69,7 @@ if (part === 'back') {
 let n = 0, bad = 0
 const ok = (w, p, m) => { n++; if (!p) { bad++; console.log('BAD ', w, m === undefined ? '' : JSON.stringify(m).slice(0, 1100)) } }
 const WHO = { admin: 'admin@ohvara.internal', leader: 'leader@ohvara.internal', agent: 'full@ohvara.internal', va: 'va@ohvara.internal' }
-const NEED = { server: ['admin', 'leader'], tabs: ['admin', 'leader'], people: ['admin', 'leader'], acts: ['admin', 'leader'], news: ['admin'], shut: ['admin', 'leader', 'agent', 'va'], looks: ['admin'] }[part]
+const NEED = { server: ['admin', 'leader'], tabs: ['admin', 'leader'], people: ['admin', 'leader', 'agent'], acts: ['admin', 'leader'], news: ['admin'], shut: ['admin', 'leader', 'agent', 'va'], looks: ['admin'] }[part]
 // signed in once for all the parts (they run side by side, and a second link for the same person ends the first); good for an hour
 const SEATS = join(OUT, 'seats.json')
 if (part === 'in') { writeFileSync(SEATS, JSON.stringify(Object.fromEntries(await Promise.all(Object.entries(WHO).map(async ([w, e]) => [w, await signIn(e)]))))); console.log('signed in'); process.exit(0) }
@@ -99,8 +99,10 @@ const there = async (p, tab) => { await p.waitForFunction(t => { const e = docum
 // a tab of the page: the one that's on can't be tapped, and on the phone the ones that don't fit are behind More
 const tapTab = async (p, name) => {
   const it = p.locator('[role=tab]:not([data-ft-more])').filter({ hasText: new RegExp(`^${name}`) }).last(); if (await it.count()) { if (await it.getAttribute('aria-selected') !== 'true') await it.click(); return }
-  const more = p.locator('[data-ft-more]').last(); if ((await more.innerText()).startsWith(name)) return
-  await more.click(); await p.locator('.ft-sheet li button').filter({ hasText: new RegExp(`^${name}`) }).click(); await p.locator('.ft-sheet').waitFor({ state: 'detached' })
+  const all = p.locator('[data-ft-more]'), n = await all.count()   // his page has another one lower down, for his own filters
+  for (let k = 0; k < n; k++) if ((await all.nth(k).innerText()).startsWith(name)) return
+  for (let k = 0; k < n; k++) { await all.nth(k).click(); await p.locator('.ft-sheet li button').first().waitFor(); const it_ = p.locator('.ft-sheet li button').filter({ hasText: new RegExp(`^${name}`) }), here = await it_.count(); if (here) await it_.click(); else await p.keyboard.press('Escape'); await p.locator('.ft-sheet').waitFor({ state: 'detached' }); if (here) return }
+  throw new Error(`no ${name} tab`)
 }
 const sideways = p => p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.right <= innerWidth + 1.5 || getComputedStyle(e).position === 'fixed') return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true }).slice(0, 4).map(e => `${e.tagName}.${String(e.className).slice(0, 50)}`))
 const lines = t => t.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
@@ -123,8 +125,8 @@ const PARTS = {
       const got = { leader: {}, admin: {} }
       for (const [who, path] of [['leader', '/agent/team'], ['admin', '/admin/agents?tab=agents']]) await open(who, W, W === 390 ? 'dark' : 'light', path, async (p, shot) => {
         for (const [tab, name] of TABS) {
-          await p.waitForSelector('[data-tab]'); await tapTab(p, name)
-          await there(p, tab); got[who][tab] = { tab: await p.locator(`[data-tab="${tab}"]`).first().innerText(), top: await p.locator('[data-team-stats]').first().innerText().catch(() => 'none'), over: await sideways(p) }; await shot(`tab-${tab}`, { fullPage: true })
+          await p.waitForSelector('[data-tab]:not([data-tab="none"])'); await tapTab(p, name)
+          await there(p, tab); got[who][tab] = { tab: await p.locator(`[data-tab="${tab}"]`).first().innerText(), top: await p.evaluate(() => document.querySelector('[data-team-stats]')?.innerText || 'none'), over: await sideways(p) }; await shot(`tab-${tab}`, { fullPage: true })
         }
       })
       for (const [tab] of TABS) { const l = got.leader[tab], m = got.admin[tab]; if (!l || !m) continue
@@ -135,7 +137,7 @@ const PARTS = {
   // One person, everything: somebody with no Ohvara account, one with everything, one who left. All a leader sees, plus what only he has.
   async people() {
     const ids = Object.fromEntries((await change(`select name, id from team_people where team_id = ${M} and name in ('Felix Ward', 'Walk Nora Noacct', 'Walk Lou Leftus')`)).map(x => [x.name, x.id])), felix = (await change(`select id from profiles where email = 'full@ohvara.internal'`))[0].id
-    for (const W of SIZES) for (const [name, what] of [['Walk Nora Noacct', 'none'], ['Felix Ward', 'all'], ['Walk Lou Leftus', 'left']]) {
+    for (const W of SIZES) for (const [name, what] of [['Walk Nora Noacct', 'none'], ['Felix Ward', 'all'], ['Walk Lou Leftus', 'left']].filter(x => !process.env.ONE || x[1] === process.env.ONE)) {
       const got = {}
       for (const [who, path] of [['leader', '/agent/team'], ['admin', '/admin/agents']]) await open(who, W, W === 390 ? 'light' : 'dark', `${path}?tab=agents&person=${ids[name]}`, async (p, shot) => {
         await there(p, 'agents'); const d = p.locator(`[data-tracker-person="${ids[name]}"]`); await d.waitFor(); await still(p)
@@ -148,10 +150,12 @@ const PARTS = {
         const before = calls.filter(c => c[1] === 'pay_look').length; await d.locator('[data-person-pay-ask]').click(); await d.locator('.p43-ask input').fill('no'); ok('Pay: two letters are not a reason', await d.locator('.p43-ask button').isDisabled())
         await d.locator('.p43-ask input').fill(`Walk ${W}: they asked about a number`); ok('Pay: nothing was read before the reason', calls.filter(c => c[1] === 'pay_look').length === before)
         await d.locator('.p43-ask button').click(); const pay = p.locator('[role=dialog]').last(); await pay.getByText(/They can see that you opened it/).waitFor(); await still(p); await shot('pay')
-        const [l] = await change(`select (select count(*) from pay_looks where agent_id = ${q(felix)} and at > now() - interval '40 minutes' and why like 'Walk %')::int looks, (select count(*) from notifications where profile_id = ${q(felix)} and created_at > now() - interval '40 minutes' and concat_ws(' ', title, message, detail) ilike '%pay%')::int told`); ok('Pay: the look is written down and Felix is told', l.looks > 0 && l.told > 0, l)
+        const mine = await ask('agent', 'my_pay', { p_month: null }), look = (mine.ok?.looks || []).find(x => x.why === `Walk ${W}: they asked about a number`); ok('Pay: Felix sees on his own page who looked, when and why', look?.by === 'Ada Admin' && Date.now() - new Date(look.at) < 18e5, mine.no || (mine.ok?.looks || []).slice(0, 2))
       })
       if (!got.leader || !got.admin) continue
-      const d = apart(got.leader, got.admin); ok(`${name} at ${W}: he sees all a leader sees`, !d.leader.filter(x => !/^(You|.*\(you\)|.* stay theirs\.)$/.test(x)).length, d.leader); console.log(`  ${name} ${W}: only he has:`, d.admin.join(' / ').slice(0, 700))
+      const d = apart(got.leader, got.admin), SHORT = /^(Policies that need saving|\d+ polic(y|ies), \$[\d,]+ AP at risk\.|.* hasn’t touched it in \d+ days?|And \d+ more on the Agents page\.)$/, risk = /(\d+) polic(?:y|ies), \$([\d,]+) AP at risk/.exec(got.leader), num = x => Number(x.replace(/,/g, ''))
+      if (risk) { const part = got.admin.slice(got.admin.indexOf('Keeping their policies')), his = [...part.matchAll(/\((\d+)\)\s*\n\s*\$([\d,]+) AP/g)]; const got_ = [his.reduce((t, x) => t + num(x[1]), 0), his.reduce((t, x) => t + num(x[2]), 0)]; ok(`${name} at ${W}: the same policies to save, and the same money`, got_[0] === num(risk[1]) && Math.abs(got_[1] - num(risk[2])) <= his.length, { leader: risk.slice(1, 3), his: his.map(x => x.slice(1, 3)) }); console.log(`  ${name} ${W}: to save: leader ${risk[1]} for $${risk[2]}, his ${got_[0]} for $${got_[1]}`) }
+      ok(`${name} at ${W}: he sees all a leader sees`, !d.leader.filter(x => !/^(You|.*\(you\)|.* stay theirs\.)$/.test(x) && !SHORT.test(x)).length, d.leader); console.log(`  ${name} ${W}: only he has:`, d.admin.join(' / ').slice(0, 700))
       ok(`${name} at ${W}: no health answers, call sheet notes or private links`, !/health|medication|diabet|tobacco|\/r\/|\/sign\/|token=/i.test(got.admin), got.admin.match(/.*(health|medication|diabet|tobacco|\/r\/|\/sign\/|token=).*/i)?.[0])
     }
   },
@@ -205,7 +209,7 @@ const PARTS = {
     const FN = [['admin_whats_new', {}], ['admin_whats_new_seen', {}], ['pay_look', { p_agent: '00000000-0000-4000-8000-000000000000', p_why: 'because' }], ['admin_agent_overview', {}]], TEAM_ = [['team_page', {}], ['team_live', {}], ['team_live_calls', {}], ['team_invites', {}], ['team_join_link', {}], ['team_wa_roster', {}], ['team_recruits', {}], ['team_tracker', {}], ['save_team', {}], ['retention_team', {}]]
     for (const w of ['leader', 'agent', 'va', 'nobody']) for (const [f, a] of FN) { const r = await ask(w, f, a); ok(`${w} can't call ${f}`, !!r.no && !/statement timeout/.test(r.no), r) }
     for (const w of ['agent', 'va', 'nobody']) for (const [f, a] of TEAM_) { const r = await ask(w, f, a); ok(`${w} gets nothing from ${f}`, !!r.no || r.ok == null || (Array.isArray(r.ok) && !r.ok.length), JSON.stringify(r).slice(0, 200)) }
-    for (const w of ['leader', 'agent', 'va']) await open(w, 1280, 'light', '/admin/agents', async p => { await still(p); ok(`${w} opening Admin › Agents lands somewhere else`, !/^\/admin/.test(new URL(p.url()).pathname) && !await p.locator('[data-whats-new-flip], .ac85').count(), p.url()) })
+    for (const w of ['leader', 'agent', 'va']) await open(w, 1280, 'light', '/admin/agents', async p => { await p.waitForURL(u => !/^\/admin/.test(u.pathname), { timeout: 12000 }).catch(() => {}); await still(p); ok(`${w} opening Admin › Agents lands somewhere else`, !/^\/admin/.test(new URL(p.url()).pathname) && !await p.locator('[data-whats-new-flip], .ac85').count(), p.url()) })
     await open('agent', 1280, 'light', '/agent/team', async p => { await still(p); ok('an agent has none of it on their Team page', !await p.locator('[data-whats-new-flip], [data-add-open], [data-leader-acts], [data-account]').count()) })
     // listening in on a call of ours: he gets as far as "which call"; a VA is stopped before that
     const coach = async w => { const r = await fetch(`${k.url}/functions/v1/fulfillment-call`, { method: 'POST', headers: { apikey: k.anon, Authorization: `Bearer ${S[w].access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'team_coach', call_id: '00000000-0000-4000-8000-000000000000', mode: 'join', call_sid: 'CA0' }) }); return { status: r.status, ...(await r.json().catch(() => ({}))) } }

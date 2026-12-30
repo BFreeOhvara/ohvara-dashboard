@@ -37,7 +37,7 @@ export default function AAgents() {
   const { data: invites } = useAdmInvites()
   const { data: idle = [] } = useAdmIdleSignups()
   const { resendInvite, cancelInvite } = useAdmActions()
-  const { data: teams } = useAdmTeams()
+  const { data: teams, ready } = useAdmTeams()
   // P1156: every agent, paid or not (Solo until they're on a team); the ones with nothing on carry a tag.
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   // P1145: Our team · Agencies · Solo agents, as on the desktop. The pills and search work inside the tab.
@@ -89,7 +89,7 @@ export default function AAgents() {
     <div className="ma-tabpage">
       <div className="ma-top ma-rise"><span className="ma-grow"><h1>Agents</h1><small>{agents.length} agents · <span className="tp-money">{money(dailySpend(agents))}</span> a day in lead spend</small></span></div>
       <FitTabs className="ma-seg am-seg ma-rise" label="Agents" style={rise(0)} value={tab} onChange={setTab}
-        items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: split.counts[key], className: 'is-sky' }))} />
+        items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: ready ? split.counts[key] : null, className: 'is-sky' }))} />
       {tab === 'ours' && <><div className="tp am-ours"><OurTeam phone account={accountOf} /></div><div className="ma-h2 am-own"><h2>Plans and billing</h2></div></>}
       <label className="va-find ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input ref={input} type="search" inputMode="search" enterKeyHint="search" placeholder="Find by name, email, phone or city" aria-label="Find an agent" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       <PillBar options={pills} value={filter} onChange={setFilter} label="Show agents" style={rise(0)} />

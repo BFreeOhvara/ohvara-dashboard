@@ -405,9 +405,9 @@ export default function Agents() {
   const tab = splitTabOf(sp.get('tab'))
   const { data: agents } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
-  const { data: teams } = useAdmTeams()
+  const { data: teams, ready } = useAdmTeams()   // no counts before the teams are in: everybody would be a solo agent for a moment
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
-  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: ready ? counts[key] : null }))} />
   return <AgentsList tab={tab} tabs={tabs} split={split} />
 }
