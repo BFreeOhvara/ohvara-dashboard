@@ -34,8 +34,9 @@ const STATE_LINK = { exam_booked: examLink, fingerprints_booked: printsLink }
 const stateLink = (p, j) => { const x = STATE_LINK[j.key](stateCode(p)); return { ...x, hint: x.hint || j.hint } }
 
 // who = one of teamPeople()'s. d = the steps' data (rules, leaders, imports) or null. act = { change, same, waLink, waName,
-// remove, lead }, each saves and reads again. listen = the page's Listen, null where there are no live calls (Admin).
-export default function Person({ who, d, rules, asks, reload, from, busy, api, run, act, listen, house = true, real, onClose }) {
+// remove, lead }, each saves and reads again. listen = the page's Listen. extra = { keeps(who), account(who) }: what only Brayden's page
+// has (P1285): how they're keeping their policies, and their Ohvara account with their pay behind a reason. Null for a leader.
+export default function Person({ who, d, rules, asks, reload, from, busy, api, run, act, listen, house = true, real, extra = null, onClose }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date
   const [more, setMore] = useState(null)
   const [last, setLast] = useState(null)
@@ -66,7 +67,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
   const lic = who.view === 'lic'
   const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
   const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
-  const saving = part('policies that need saving', () => row && <PersonSaving person={row.id} />)
+  const saving = part('policies that need saving', () => (extra?.keeps ? extra.keeps(who, row && <PersonSaving person={row.id} />) : row && <PersonSaving person={row.id} />))
   const calls = part('calls', () => row?.calls && <EternaCalls c={row.calls} goal={rules.close_goal} at={d?.imports?.agent360?.door ? d.imports.agent360.at : null} />)
   const course = part('course', () => p && p.course && p.step === 'studying' && <CourseSection key={`c${p.id}`} p={p} rules={rules} />)
   const needs = part('what they need next', () => p && !portal && <section className="t23-sec" aria-labelledby="t23-needs">
@@ -130,7 +131,8 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
         {part('notes', () => row && <Notes key={`n${row.id}`} p={row} busy={busy} change={change} />)}
         {part('Team WhatsApp', () => numbers.length > 0 && !who.needsName && <WaPart who={who} act={act} busy={busy} />)}
         {!portal && p?.agent_now && !!api?.portal && their}
-        <Role a={a} first={first} busy={busy} act={act} />
+        {extra?.account && a && part('their Ohvara account', () => extra.account(who))}
+        {extra && leads(a) && act.lead ? <section className="t23-sec" aria-labelledby="t85-on"><h3 id="t85-on">On the team</h3><Role a={a} first={first} busy={busy} act={act} /></section> : <Role a={a} first={first} busy={busy} act={act} />}
         {p && (!a || portal) && <LeftTeam key={p.id} portal={portal} first={first} busy={busy} onLeft={async () => { if (await change({ out: 'left' }, `${first} is off the list`)) onClose() }} />}
       </div>
     </Drawer>
@@ -315,9 +317,10 @@ function WaPart({ who, act, busy }) {
   )
 }
 
+const leads = a => { const can = leaderActions(a); return !!a && (can.make || can.unmake || can.remove) }
 function Role({ a, first, busy, act }) {
   const can = leaderActions(a)
-  if (!a || !(can.make || can.unmake || can.remove) || !act.lead) return a ? <p className="tp-sub">Their leads, clients, billing and settings stay theirs.</p> : null
+  if (!leads(a) || !act.lead) return a ? <p className="tp-sub">Their leads, clients, billing and settings stay theirs.</p> : null
   return <>
     <div className="t87-acts" data-leader-acts>
       {can.make && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => act.lead(a, true)} data-make-leader><ShieldCheck size={15} aria-hidden="true" />Make Team Leader</button>}

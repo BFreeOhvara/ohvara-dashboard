@@ -101,6 +101,8 @@ export const teamApi = db => ({
     mine: (month = null) => rpc(db, 'retention_mine', { p_month: month ? `${month}-01` : null }),
     goals: g => rpc(db, 'retention_goals_set', { p_d30: g.d30, p_m3: g.m3, p_rcb: g.rcb }),
   },
+  // P1285: what's new on Admin › Agents › Our team (migration 409): which teams have each thing, from the real switches, and the last visit.
+  whatsNew: { load: () => rpc(db, 'admin_whats_new', { p_tz: zone() }), seen: () => rpc(db, 'admin_whats_new_seen', { p_tz: zone() }) },
   cancelRequest: () => rpc(db, 'team_request_cancel'),
   requests: () => rpc(db, 'team_requests'),
   decide: (id, approve) => rpc(db, 'team_decide', { p_request: id, p_approve: approve }),
@@ -418,7 +420,7 @@ export function teamTabFor(q) {
   if (q === 'board' || q === 'leaderboard') return { tab: 'board' }
   if (q === 'billing' || q === 'pays') return { tab: 'pays' }
   if (q === 'retention') return { tab: 'retention' }
-  if (q === 'recruiting' || q === 'recruit' || q === 'applications') return { tab: 'recruit' }
+  if (q === 'recruiting' || q === 'recruit' || q === 'applications' || q === 'ours') return { tab: 'recruit' } // ours: an admin's bell about an application or a recruit call (P1285)
   if (q === 'invite') return { tab: 'agents', open: 'invite' }
   if (q === 'live' || q === 'settings') return { tab: 'agents', open: 'settings' }
   return { tab: 'agents' }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, MessageCircle, AlertTriangle, CreditCard, Search, X, Mail, Smartphone, Send } from 'lucide-react'
 import { useAdmAgents, useAdmIdleSignups, useAdmClients, useAdmLeads, useAdmAudit, useAdmDay, useAdmSource, useAdmInvites, useAdmActions, PLANS, chargeFor } from '../data'
 import { chipsText, planLineOf, planPriceOf, hasLeads } from '../products955'
@@ -11,20 +11,27 @@ import { money, flagOf, statusLine, dailySpend, agentGroups, buysOf, buysLeads }
 import { useMessageTo } from './useAdm'
 import PillBar from '../../template/m/PillBar'
 import { useAdmTeams } from '../teams1145'
-import { splitAgents, ownerPays, SPLIT_TABS, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
-import { AdminAgents } from '../../template/Agents1244'
-import { useAdminTracker } from '../useAdminTracker1223'
+import { splitAgents, splitTabOf, ownerPays, SPLIT_TABS, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
+import OurTeam from '../OurTeam1285'
+import Account from '../Account1285'
+import { ap } from '../paths'
 import { lineText } from '../../lib/agency1131'
 import FitTabs from '../../template/m/FitTabs'
+import { LogoWait } from '../../components/shared/Loader'
 
 // P986 — Agents: "7 agents · $X a day in lead spend", the list grouped Need you (orange cards) and Doing fine. An agent
 // opens from the right: who they are and what they buy, a flag banner if anything's wrong, their numbers, billing (view
 // only: plan and price changes are done on the desktop), access (read only), recent activity, Message and Call.
 // P1002: Find an agent (name, email, phone or city), the desktop's filter pills (All · Take transfers · Booking only ·
 // Past due · Leads paused · Signed up, not paying, each with its count) and Invites out (Resend, Cancel).
+// P1285: Our team starts with the Team Leaders' own Team page (OurTeam1285.jsx); somebody on it opens on their one page there.
+const onOurs = (split, id) => !!split.ours.main && [split.ours.main.leader, ...split.ours.main.agents].some(a => a?.id === id)
 export default function AAgents() {
   const app = useApp()
+  const nav = useNavigate()
   const note = useNote()
+  const msg = useMessageTo()
+  const real = useAdmSource() === 'real'
   const { data: agents } = useAdmAgents()
   const { data: day } = useAdmDay()
   const { data: invites } = useAdmInvites()
@@ -35,11 +42,15 @@ export default function AAgents() {
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   // P1145: Our team · Agencies · Solo agents, as on the desktop. The pills and search work inside the tab.
   const [tab, setTab] = useState('ours')
-  // P1237: a bell row links to one tab (?tab=tracker), as on the computer
-  const asked = new URLSearchParams(useLocation().search).get('tab')
+  // P1237: a bell row links to one tab, as on the computer (Steps, Recruiting and one person are all on Our team)
+  const sp = new URLSearchParams(useLocation().search), asked = sp.get('tab') || (sp.get('person') ? 'ours' : null)
   const [was, setWas] = useState(null)
-  if (was !== asked) { setWas(asked); if (asked) setTab(asked) }
-  const tr = useAdminTracker() // P1223: a fourth tab, our team's steps (P1244: the Agents list)
+  if (was !== asked) { setWas(asked); if (asked) setTab(splitTabOf(asked)) }
+  const openAgent = a => (real && onOurs(split, a.id) ? nav(`${ap('agents')}?person=${a.id}`) : app.openSub('agent', { t: a.id }))
+  const accountOf = who => <Account key={who.id} who={who} actions={a => <>
+    <button type="button" className="tp-btn ov-ghost" onClick={() => msg(a, 'Agent')}><MessageCircle size={16} aria-hidden="true" />Message</button>
+    <CallButton phone={a.phone} className="tp-btn ov-ghost" label="Call" />
+  </>} />
   const [picked, setFilter] = useState(null) // P1015: null = nothing chosen = every agent (no All pill)
   const [q, setQ] = useState('')
   const input = useRef(null)
@@ -78,9 +89,8 @@ export default function AAgents() {
     <div className="ma-tabpage">
       <div className="ma-top ma-rise"><span className="ma-grow"><h1>Agents</h1><small>{agents.length} agents · <span className="tp-money">{money(dailySpend(agents))}</span> a day in lead spend</small></span></div>
       <FitTabs className="ma-seg am-seg ma-rise" label="Agents" style={rise(0)} value={tab} onChange={setTab}
-        items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: split.counts[key], className: 'is-sky' })),
-          ...(tr.on ? [{ key: 'tracker', label: 'Steps', count: tr.counts.off || null, attn: tr.counts.off > 0, className: 'is-sky' }] : [])]} />
-      {tab === 'tracker' ? <div className="tp"><AdminAgents tr={tr} phone /></div> : <>
+        items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: split.counts[key], className: 'is-sky' }))} />
+      {tab === 'ours' && <><div className="tp am-ours"><OurTeam phone account={accountOf} /></div><div className="ma-h2 am-own"><h2>Plans and billing</h2></div></>}
       <label className="va-find ma-rise" style={rise(0)}><Search size={18} aria-hidden="true" /><input ref={input} type="search" inputMode="search" enterKeyHint="search" placeholder="Find by name, email, phone or city" aria-label="Find an agent" value={q} onChange={e => setQ(e.target.value)} />{q && <button type="button" className="ma-ib" aria-label="Clear" onClick={() => setQ('')}><X size={18} aria-hidden="true" /></button>}</label>
       <PillBar options={pills} value={filter} onChange={setFilter} label="Show agents" style={rise(0)} />
       {groups.map((g, gi) => (
@@ -92,7 +102,7 @@ export default function AAgents() {
             ? g.items.map(a => {
               const f = flagOf(a)
               return (
-                <button key={a.id} type="button" className="ma-row am-needrow is-apricot ma-press" onClick={() => app.openSub('agent', { t: a.id })}>
+                <button key={a.id} type="button" className="ma-row am-needrow is-apricot ma-press" onClick={() => openAgent(a)}>
                   <Ini person name={a.name} size={44} />
                   <span className="ma-grow"><b>{a.name}</b><small>{planLineOf(a, PLANS).label}{buysLeads(a) ? <> · <span className="tp-money">{money(a.spend)}</span> a day</> : ''}</small><small className="am-flagline">{f.title}</small></span>
                   <ChevronRight size={18} aria-hidden="true" />
@@ -102,7 +112,7 @@ export default function AAgents() {
             : g.items.length > 0 && (
               <div className="ma-glass ma-list">
                 {g.items.map(a => (
-                  <button key={a.id} type="button" className="ma-row" onClick={() => app.openSub('agent', { t: a.id })}>
+                  <button key={a.id} type="button" className="ma-row" onClick={() => openAgent(a)}>
                     <Ini person name={a.name} size={44} />
                     <span className="ma-grow"><b>{a.name}{g.leadId === a.id && <em className="am-lead">{g.leadWord}</em>}</b>{a.idle ? <small className="am-nothing">{IDLE_WORD}</small> : <small>{planLineOf(a, PLANS).label}{buysLeads(a) ? <> · <span className="tp-money">{money(a.spend)}</span> a day</> : ''}</small>}<small>{a.idle ? `Signed up ${a.joined || 'recently'}` : statusLine(a)}</small></span>
                     <ChevronRight size={18} className="ma-chev" aria-hidden="true" />
@@ -112,7 +122,7 @@ export default function AAgents() {
             )}
         </div>
       ))}
-      {!groups.length && <p className="ma-empty is-glass ma-rise">{n ? 'No agent matches that.' : filter ? 'No agent in this view.' : tab === 'ours' ? 'No team of ours yet. Set our Team Leader on the desktop (Agents › Our team › Prices and team tools).' : tab === 'agencies' ? 'No agencies yet.' : 'No solo agents.'}</p>}
+      {!groups.length && <p className="ma-empty is-glass ma-rise">{n ? 'No agent matches that.' : filter ? 'No agent in this view.' : tab === 'ours' ? 'Set our Team Leader on the computer, under Prices and team tools.' : tab === 'agencies' ? 'No agencies yet.' : 'No solo agents.'}</p>}
       {out.length > 0 && (
         <section className="ma-rise" aria-label="Invites out">
           <div className="ma-h2"><h2>Invites out</h2><span>Not signed up yet</span></div>
@@ -128,12 +138,21 @@ export default function AAgents() {
           </div>
         </section>
       )}
-      </>}
     </div>
   )
 }
 
+// P1285: somebody on our team has one page, on Our team. Everyone else (agencies, solo agents, and the sample's own agents) has this one.
 export function AAgent({ id }) {
+  const real = useAdmSource() === 'real'
+  const { data: agents } = useAdmAgents()
+  const { data: idle = [] } = useAdmIdleSignups()
+  const { data: teams, ready, error } = useAdmTeams()
+  if (real && !ready && !error) return <SubPage title="Agent"><LogoWait h={260} /></SubPage>
+  if (real && onOurs(splitAgents(withIdle(agents, idle), teams.teams, teams.members), id)) return <Navigate to={`${ap('agents')}?person=${id}`} replace />
+  return <AgentPage id={id} />
+}
+function AgentPage({ id }) {
   const { data: listed } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
   const agents = [...listed, ...idle] // P999: a "Signed up, not paying" row opens here too

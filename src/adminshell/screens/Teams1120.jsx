@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { RotateCcw, Crown, UserMinus } from 'lucide-react'
 import { isHiccup } from '../../lib/keep.js'
 import { useKept } from '../../hooks/useKept'
@@ -10,11 +10,7 @@ import { useAdmSource } from '../data'
 import { Avatar, Chip, Drawer, Empty, Field, Switch, useNote } from '../../template/kit'
 import { MAIN_NAME } from '../split1145'
 import { Select } from '../../template/Select'
-import { Applications } from '../../template/Team1120'
 import { SAMPLE_TEAM_API } from '../../template/useTeamPage'
-import Recruiting from '../../template/Recruiting1210'
-import { useRecruits } from '../../template/useRecruits1210'
-import { useRecruitCallsWith, SAMPLE_RECRUIT_API } from '../../template/recruitCalls1211'
 import WaTeam from '../../template/WaTeam1210'
 import '../../template/team1120.css'
 
@@ -27,38 +23,17 @@ const PRICE_FIELDS = [
   ['setup_fee_cents', 'Setup fee (0 = waived)'], ['servicing_cents', 'Servicing, a month'], ['servicing_step_cents', 'Servicing, each extra 100 clients (only with a cap)'],
 ]
 
-// P1164 / P1232: everyone with an open application to join our team, from saintimperialgroup.com or their Ohvara account
-// (the one-tap request is gone). Every Team Leader sees them in Recruiting; an admin can answer here too. Real data only.
-export function JoinRequests() {
-  const src = useAdmSource()
-  const [apps, setApps] = useState(0)
-  const load = useCallback(() => api.applications().then(r => setApps(r?.length || 0), () => {}), [])
-  useEffect(() => { if (src === 'real') load() }, [src, load])
-  if (src !== 'real' || !apps) return null
-  return (
-    <section className="fx-tile adm-group adm-joinreq" aria-labelledby="adm-joinreq-h" data-join-requests>
-      <header className="fx-tile-h"><span className="tp-grow"><h2 id="adm-joinreq-h">Applications to join us</h2><p>From saintimperialgroup.com and Ohvara accounts. Our Team Leaders see them in Recruiting</p></span><Chip tone="warn">{apps}</Chip></header>
-      <Applications api={api} admin onDecided={load} />
-    </section>
-  )
-}
-
-// P1210: Brayden sees what our Team Leaders see: the WhatsApp team (everyone posting deals, account or not, and who
-// still needs a name) and Recruiting (applications from saintimperialgroup.com and Ohvara accounts, stages, who's handling it).
-// P1211: the admin sees the calls (and which are unclaimed) but doesn't take them: leaders decide.
-const ADMIN_SAMPLE_CALLS = { ...SAMPLE_RECRUIT_API, async recruitCalls() { return { ...(await SAMPLE_RECRUIT_API.recruitCalls()), me: 'admin', admin: true, leader: false } } }
-export function OurTeamTracking() {
+// P1210: the WhatsApp team (everyone posting deals, account or not, and who still needs a name). P1285: Recruiting and applications are in the
+// Team Leaders’ own page above it (OurTeam1285.jsx); this list opens by hand and reads nothing until then.
+export function TeamOnWhatsApp() {
   const real = useAdmSource() === 'real'
-  const tapi = real ? api : SAMPLE_TEAM_API
-  const rec = useRecruits(tapi, true)
-  const rcalls = useRecruitCallsWith(real ? api : ADMIN_SAMPLE_CALLS, real, true) // P1211: calls + Unclaimed warnings
-  return <>
-    <WaTeam api={tapi} real={real} />
-    <details className="fx-tile adm-tools-d" data-admin-recruiting>
-      <summary>Recruiting{rec.badge ? ` · ${rec.badge} new` : ''}</summary>
-      <Recruiting api={tapi} rec={rec} real={real} calls={rcalls} />
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="fx-tile adm-tools-d adm-wa" onToggle={e => setOpen(e.currentTarget.open)} data-admin-wa>
+      <summary>WhatsApp team</summary>
+      {open && <WaTeam api={real ? api : SAMPLE_TEAM_API} real={real} />}
     </details>
-  </>
+  )
 }
 
 export function AgentTeams() {

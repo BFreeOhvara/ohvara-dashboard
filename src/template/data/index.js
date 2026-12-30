@@ -2,7 +2,7 @@ import { useSyncExternalStore, useMemo, createContext, useContext, createElement
 import { instantOf, clockOf, dateOf, zoneOf } from '../../lib/callSlots.js'
 import { checkLists, CHECK_DEFAULTS, withEmailCover } from '../../lib/clientCheck.js'
 import { seedEvents, applyMove, rebookLead, closeCallTask, whenLabel, needsYouNow, forYourInfo, addMin, STAGES, SAMPLE_NOW, aiRebookAt } from '../leadLifecycle.js'
-import { canMove, clientCards, unsubmittedSales, followUpPick, agentStatusOf } from '../agentView.js'
+import { canMove, clientCards, hasDraftDay, unsubmittedSales, followUpPick, agentStatusOf } from '../agentView.js'
 import { wallOf } from '../../lib/agentReal.js'
 import { openPay, sampleCard } from '../../lib/payHere.js'
 import { leadText, SENDER } from '../leadTexts.js'
@@ -297,6 +297,8 @@ const SAMPLE_NONE = param('products') === 'none'
 const SAMPLE_PICKED = (() => { if (SAMPLE_NONE) return []; const v = param('products'); const p = v ? norm(v.split(/[\s,+]+/)) : []; return p.length ? p : ['leads', 'reactivation'] })()
 const SAMPLE_LEADS = SAMPLE_PICKED.includes('leads')
 const SAMPLE_MONTHLY = SAMPLE_LEADS || SAMPLE_PICKED.includes('servicing')
+// P1285: ?draft=missing = one sold client with no draft day yet, still on Clients the way a real one is (P1274). What's new opens it.
+const NO_DAY = param('draft') === 'missing'
 // The sample's past charges for what it bought: no lead spend or Growth plan without Leads, Servicing's plan with it.
 const chargesFor = rows => rows.filter(c => (SAMPLE_LEADS || !['lead', 'plan'].includes(c.kind)) && (SAMPLE_MONTHLY || c.kind !== 'setup') && (SAMPLE_PICKED.includes('reactivation') || !String(c.kind).startsWith('reactivation')))
   .concat(!SAMPLE_LEADS && SAMPLE_PICKED.includes('servicing') ? [{ id: 'ch-sv', at: 'Sun, Nov 1', label: 'Servicing, November', kind: 'plan', amount: 499, status: 'paid' }] : [])
@@ -304,7 +306,7 @@ const seed = {
   // P955: no clients without Leads or Servicing (the reactivation-only sample), so its nav shows what it would.
   // P1114b: ?products=none = a brand-new agent: no leads or appointments yet, so every page shows its empty state.
   // P1220: live transfers only come from Fresh leads, so a sample without Leads has none.
-  leads: SAMPLE_NONE ? [] : SAMPLE_LEADS ? seedLeads : seedLeads.filter(l => l.kind !== 'live_call'), clients: SAMPLE_MONTHLY ? seedClients : [], threads: seedThreads, activity: seedActivity,
+  leads: SAMPLE_NONE ? [] : SAMPLE_LEADS ? seedLeads : seedLeads.filter(l => l.kind !== 'live_call'), clients: !SAMPLE_MONTHLY ? [] : NO_DAY ? seedClients.map(c => (c.id === 'sample-client-3' ? { ...c, draft_day: null } : c)) : seedClients, threads: seedThreads, activity: seedActivity,
   appointments: SAMPLE_NONE ? [] : SAMPLE_MONTHLY ? seedAppointments : seedAppointments.filter(a => a.kind !== 'client'),
   tasks: { t1: false, t2: false, t3: false },
   // P878: Talk to someone requests (N-I-01), feedback on the team (N-F-43), blocked days (N-C-38), setup progress (N-H-05).
@@ -427,7 +429,7 @@ function useLeadSample(id) { const s = useStore(); return ok(s.leads.find(l => l
 // P918: Clients shows clients with a draft date only (agentView.js clientCards), worked out once per store change.
 let clientsMemo = { clients: null, leads: null, out: [] }
 const clientsOf = s => {
-  if (clientsMemo.clients !== s.clients || clientsMemo.leads !== s.leads) clientsMemo = { clients: s.clients, leads: s.leads, out: withEmailCover(clientCards(s.clients), { carriers: SAMPLE_CONNECTED }) }
+  if (clientsMemo.clients !== s.clients || clientsMemo.leads !== s.leads) clientsMemo = { clients: s.clients, leads: s.leads, out: withEmailCover(clientCards(s.clients), { carriers: SAMPLE_CONNECTED }).concat(NO_DAY ? s.clients.filter(c => !hasDraftDay(c)) : []) }
   return clientsMemo.out
 }
 function useClientsSample() { const s = useStore(); return ok(clientsOf(s)) }
@@ -873,6 +875,9 @@ export function DataProvider({ impl, children }) { return createElement(ImplCtx.
 const useImpl = () => useContext(ImplCtx)
 // 'sample' or 'real': screens use it only to pick the right empty-state words.
 export const useDataSource = () => useImpl().source
+// P1285: Admin › Agents › Our team is the leaders' own Team page. Null everywhere else; there it's what our team has on ({ deals }).
+export const useAdminTeam = () => useImpl().admin || null
+export const adminTeamData = (real, admin) => (real ? { source: 'real', admin } : { ...SAMPLE, admin })
 export function useWeek() { const w = useImpl().useWeek(); return useMemo(() => weekTools(w), [w]) }
 // The clock the lifecycle rules read: the sample clock (Mon, Nov 2, 2:14 PM) or the agent's real wall clock.
 export const useNow = () => { const i = useImpl(); return i.useNow ? i.useNow() : i.now }

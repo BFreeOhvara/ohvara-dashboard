@@ -1,0 +1,9 @@
+/* P1285 — the Ohvara account part of a person's page in Our team. */
+.ac85-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ac85 .fx-facts { margin: 0; }
+.ac85 .fx-facts dd { overflow-wrap: anywhere; }
+.ac85-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ac85-acts > :is(a, button) { flex: 1 1 auto; justify-content: center; min-height: 44px; text-decoration: none; white-space: nowrap; }
+.ac85 .t23-fold { min-height: 44px; }
+.ac85-more { display: grid; gap: 12px; }
+@media (max-width: 767px) { .ac85 .fx-facts { gap: 14px; } .ac85 .fx-facts dt { font-size: 13px; } .ac85 .fx-facts dd { font-size: 15px; } }

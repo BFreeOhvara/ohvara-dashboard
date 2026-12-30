@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, FileCheck2, GraduationCap, ListChecks, Search, Settings, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, FileCheck2, GraduationCap, ListChecks, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
 import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
@@ -10,7 +10,7 @@ import { BottomSheet } from './m/AppKit'
 import { ap, leaderWord, liveOf } from '../lib/team1120'
 import { STATUS, stepWord, daysSince, shortDate, waitingCarriers, withRules } from '../lib/tracker1223.js'
 import { licensingOf, viewOf } from '../lib/team1230'
-import { countPeople, filterPeople, findOne, neediest, splitPeople, teamPeople, viewSteps } from '../lib/team1244.js'
+import { countPeople, filterPeople, findOne, neediest, splitPeople, viewSteps } from '../lib/team1244.js'
 import { dayOfCourse } from '../lib/path1234.js'
 import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
@@ -32,7 +32,7 @@ import { PAY_ADMIN } from '../hooks/payReal1243'
 import { isStale, whenWord } from '../lib/door1237.js'
 import { TeamSaving } from './Saving1240'
 import { FormsDrawer, FormsNeed } from './Forms1239'
-import { addItems, useRun } from './addMenu1244'
+import { useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
 import './tracker1223.css'
@@ -42,7 +42,7 @@ import './agents1244.css'
 // P1244 (Brayden, Dec 23) — "It should just be an agents page, and you would see unlicensed and licensed, and they would
 // automatically be tracked." One list of everyone on the team in two views, Getting licensed and Licensed; each person is
 // in one of them, once, and moves across by themselves. A row opens the one page about that person (Person1244.jsx).
-// It replaces the Agents list (P1230) and the Tracker tab (P1223); Admin › Agents › Steps is the same list.
+// It replaces the Agents list (P1230) and the Tracker tab (P1223); Admin › Agents › Our team is the same page (P1285).
 const VIEWS = [['new', 'Getting licensed'], ['lic', 'Licensed']]
 const COUNTS = ['off', 'watch', 'on']
 const HEADS = { new: ['Course', 'Exam', 'Cutoff'], lic: ['Now', 'Carriers', 'Close rate', 'Sales', 'AP'], all: ['Now', 'Appointments', 'Sales', 'AP'] }
@@ -56,11 +56,12 @@ const KEY = 'ohvara-team-view'
 const lastView = () => { try { const v = localStorage.getItem(KEY); return VIEWS.some(([k]) => k === v) ? v : null } catch { return null } }
 const keepView = v => { try { localStorage.setItem(KEY, v) } catch { /* private window: it opens on the needy one again */ } }
 
-// people = teamPeople() from the Team page (Admin has only the steps). tr = useTracker(): the steps. When a team has none (an agency), or they didn't load, it's one plain list of the agents.
-export default function Agents({ people: given, roster = null, tr, period = 'month', pw = 'this month', house = true, api, ll, listen, act, onChange, onSheet, admin = false, real = false, phone = false }) {
+// people = teamPeople() from the Team page. tr = useTracker(): the steps. When a team has none (an agency), or they didn't load, it's one plain list of the agents.
+// admin = Brayden on our team (P1285); extra = the parts of a person's page only he has.
+export default function Agents({ people, roster = null, tr, pw = 'this month', house = true, api, ll, listen, act, onChange, admin = false, extra = null, real = false, phone = false }) {
   const loc = useLocation(), nav = useNavigate()
   const asked = new URLSearchParams(loc.search).get('person')
-  const [viewPick, setView] = useState(() => (admin ? null : lastView()))
+  const [viewPick, setView] = useState(lastView)
   const [f, setF] = useState(NONE)
   const [full, setFull] = useState(false)
   const [filters, setFilters] = useState(false) // phone: step and leader
@@ -75,9 +76,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   const { busy, run } = useRun(reload, real), note = useNote()
   const d = tr.data
   const steps = tr.on && !!d
-  const people = given || teamPeople({ rows: steps ? tr.rows : [], leaders: d?.leaders, period })
   if (tr.on && !d && !tr.error) return <section className="fx-tile t59-sec" data-tab="agents"><LogoWait h={260} onRetry={tr.reload} /></section>
-  if (admin && !d) return <section className="fx-tile t59-sec" data-tab="agents"><PageError part onRetry={tr.reload} /></section>
 
   const rules = withRules(d?.rules)
   const split = splitPeople(people)
@@ -87,7 +86,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
   const view = !steps ? 'all' : viewPick || (asked && who?.view) || neediest(split)
   const setOpen = id => { setPicked(id); if (!id && asked) { const q = new URLSearchParams(loc.search); q.delete('person'); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   const set = p => setF(x => ({ ...x, ...p }))
-  const pickView = k => { setView(k); if (!admin) keepView(k); setFull(false); setF(x => ({ ...x, status: 'all', step: 'all' })) }
+  const pickView = k => { setView(k); keepView(k); setFull(false); setF(x => ({ ...x, status: 'all', step: 'all' })) }
   const list = steps ? split[view] : people
   const nameless = list.filter(p => p.needsName)
   const only = missing && nameless.length > 0
@@ -130,18 +129,14 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => run(() => tr.api.doorAsk(a.id, o?.id || null), o ? `Got it. ${a.name} is ${o.name}` : 'Got it. Not one of yours')} />}
       {steps && !admin && <HandbookAsk api={tr.api?.book} />}
       {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
-      {steps && !admin && <TeamSaving />}
+      {steps && <TeamSaving />}
       <div className="fx-tile t30t-card">
-        {(steps || admin) && <div className="t30t-top">
+        {steps && <div className="t30t-top">
           <div className="t30t-sw" role="tablist" aria-label="Agents">{VIEWS.map(([k, label]) => {
             const n = split[k].length, off = countPeople(split[k]).off
             return <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => pickView(k)} data-view-tab={k}>
               <b>{label}</b><span>{n} {n === 1 ? 'person' : 'people'}{off > 0 && <> · <em>{off} off track</em></>}</span></button>
           })}</div>
-          {admin && <div className="t65-acts">
-            <button type="button" className="t65-gear" onClick={() => onSheet('gear')} aria-label="Team settings" title="Team settings"><Settings size={18} aria-hidden="true" /></button>
-            <AddButton phone={phone} onPick={onSheet} items={addItems({ steps, file: true, xcel: !!tr.api?.xcel })} />
-          </div>}
         </div>}
         {tr.on && tr.error && !d && <p className="t30-need" role="alert"><span>Their steps didn’t load, so this is just the list.</span><button type="button" onClick={tr.reload}>Try again</button></p>}
         {isOld && age}
@@ -162,7 +157,7 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
 
         {nameless.length > 0 && <p className="t30-need" data-missing={nameless.length}><span><b className="tm-mono">{nameless.length}</b> still {nameless.length === 1 ? 'needs' : 'need'} a name.</span>
           <button type="button" aria-pressed={only} onClick={() => setMissing(m => !m)}>{only ? 'Show everyone' : 'Show them'}</button></p>}
-        {!admin && <WaOnly people={people} api={api} />}
+        <WaOnly people={people} api={api} />
         {roster?.err && <p className="tp-sub">The WhatsApp people didn’t load: {roster.err}</p>}
         {view === 'new' && !finding && <GroupStuck people={d?.people} rules={rules} />}
 
@@ -181,11 +176,11 @@ export default function Agents({ people: given, roster = null, tr, period = 'mon
               )
             })}
         {filtered && found > 0 && <button type="button" className="fx-pillbtn t23-clear" onClick={() => { setF(NONE); setMissing(false) }}>Show everyone</button>}
-        {people.length > 0 && !admin && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}.</p>}
+        {people.length > 0 && <p className="t30-foot">{plural(people.length, 'person').replace('persons', 'people')}, {accounts} with a portal account. Sales and AP are {pw}.</p>}
         {!isOld && age}
       </div>
 
-      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} onClose={() => setOpen(null)} />}</Part>
+      <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} extra={extra} onClose={() => setOpen(null)} />}</Part>
     </section>
   )
 }
@@ -298,18 +293,16 @@ export const GearRows = ({ onPick, eterna = false, book = false, forms = false }
   </ul>
 )
 
-// Admin › Agents › Steps: the same list for our own team, and the only place a file is brought in.
-export function AdminAgents({ tr, phone = false }) {
-  const loc = useLocation(), nav = useNavigate(), q0 = new URLSearchParams(loc.search), asked = ['eterna', 'handbook'].find(k => q0.get(k) === '1') // the bell opens it
-  const [pick, setSheet] = useState(null), sheet = pick || (asked === 'eterna' && tr.api?.door ? 'eterna' : asked === 'handbook' && tr.api?.book ? 'book' : null)
+// P1285: what only an admin's gear opens on our team's page: Eterna's bot, the Pay page, the forms bot and what Athena knows. The bell opens
+// two of them by their address (?eterna=1, ?handbook=1).
+export function AdminSheets({ sheet: picked, setSheet, tr, real }) {
+  const loc = useLocation(), nav = useNavigate(), q0 = new URLSearchParams(loc.search), asked = ['eterna', 'handbook'].find(k => q0.get(k) === '1')
+  const sheet = picked || (asked === 'eterna' ? 'eterna' : asked === 'handbook' ? 'book' : null)
   const shut = () => { setSheet(null); if (asked) { const q = new URLSearchParams(loc.search); q.delete(asked); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) } }
   return <>
-    <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
-    <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} book={!!tr.api?.book} forms={!!tr.api?.formsAdmin} /></Drawer>
     {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} />}
     {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
-    {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={tr.real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={() => setSheet(null)} />}
+    {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={() => setSheet(null)} />}
     {tr.api?.formsAdmin && <FormsDrawer open={sheet === 'forms'} api={tr.api.formsAdmin} onClose={() => { setSheet(null); tr.reload() }} />}
-    <AgentSheets sheet={sheet} setSheet={setSheet} tr={tr} real={tr.real} admin />
   </>
 }

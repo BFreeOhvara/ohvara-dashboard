@@ -40,11 +40,15 @@ export type Deps = {
     token: string; role: InviteRole; created_by: string; expires_at: string
     channel: Channel; invited_email: string | null; invited_phone: string | null
     team_id?: string | null
+    // P1285: the admin who pressed Send, when the invite goes out from the team's owner. Only written then.
+    sent_by?: string
     // P1164: an approved application's name and phone, filled in on /join.
     prefill?: { first: string; last: string; phone: string } | null
   }): Promise<string>
   // P1120: the active team this agent leads (agent_team_led_by), else null.
   teamLedBy(userId: string): Promise<string | null>
+  // P1285: for an admin, our own team (team_run_by, migration 409), else null.
+  teamRunBy?(userId: string): Promise<string | null>
   deleteInvite(id: string): Promise<void>
   // P1164: Saint Imperial page applications (migration 327). Optional so older fakes still fit.
   application?(id: string): Promise<Application | null>
@@ -81,6 +85,7 @@ export const MSG = {
   hasAccount: 'That person already has an account.',
   ownerOnly: 'Only the owner can invite an admin.',
   leaderOnly: 'Only a Team Leader can invite to a team.',
+  noLeader: 'That team has no Team Leader right now.',
   failed: "Couldn't send that. Try again.",
   appGone: 'That application is gone.',
   appDecided: 'Someone already answered that application.',
@@ -230,7 +235,9 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   }
 
   // P1120: a Team Leader's invite puts the new account on their team (team prices). Only for their own active team.
-  const teamId = body.team === true && role === 'agent' && !isAdmin ? await deps.teamLedBy(caller.id) : null
+  // P1285: an admin can do it too, for our own team only.
+  const teamId = body.team !== true || role !== 'agent' ? null
+    : isAdmin ? (await deps.teamRunBy?.(caller.id)) ?? null : await deps.teamLedBy(caller.id)
   if (body.action === 'status') {
     const st = await status(deps)
     return { status: 200, body: body.team === true ? { ...st, team: !!teamId } : st }
@@ -242,6 +249,11 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   // and text senders (the inviter's name goes in the subject line). 'status'
   // stays open, it sends nothing and the invite form needs it to show this.
   if (await deps.lockedSelfSignup(caller.id)) return { status: 403, body: { error: LOCKED_MESSAGE } }
+
+  // P1285: /join puts someone on the team of whoever the invite is from, so an admin's goes out from the team's owner, the
+  // way an approved application does. sent_by keeps who pressed Send.
+  const from = isAdmin && teamId ? await deps.teamLeader?.(teamId) : caller
+  if (!from) return { status: 409, body: { error: MSG.noLeader } }
 
   const channel = body.channel
   if (channel !== 'email' && channel !== 'sms') return { status: 400, body: { error: 'Pick text or email' } }
@@ -262,29 +274,30 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   const now = deps.now()
   const since = new Date(now.getTime() - DAY_MS).toISOString()
   const dest: { channel: Channel; to: string } = { channel, to }
-  if ((await deps.countSent(caller.id, since)) >= (teamId ? TEAM_DAILY_LIMIT : DAILY_LIMIT)) return { status: 429, body: { error: MSG.tooMany } }
-  if ((await deps.countSent(caller.id, since, dest)) >= PER_DEST_LIMIT) return { status: 429, body: { error: MSG.tooMany } }
+  if ((await deps.countSent(from.id, since)) >= (teamId ? TEAM_DAILY_LIMIT : DAILY_LIMIT)) return { status: 429, body: { error: MSG.tooMany } }
+  if ((await deps.countSent(from.id, since, dest)) >= PER_DEST_LIMIT) return { status: 429, body: { error: MSG.tooMany } }
 
   // Reveals that an address is registered; accepted (agents invite people they know).
   if (channel === 'email' && (await deps.emailHasAccount(to))) return { status: 409, body: { error: MSG.hasAccount } }
 
   // Supersede: the destination keeps one live link. The older rows are expired,
   // not deleted, so they still count toward the limits above.
-  await deps.expireLive(caller.id, dest, now.toISOString())
+  await deps.expireLive(from.id, dest, now.toISOString())
 
   const token = makeToken(deps.randomBytes(12))
   const id = await deps.insertInvite({
-    token, role, created_by: caller.id,
+    token, role, created_by: from.id,
     expires_at: new Date(now.getTime() + WEEK_MS).toISOString(),
     channel, invited_email: channel === 'email' ? to : null, invited_phone: channel === 'sms' ? to : null,
     ...(teamId ? { team_id: teamId } : {}),
+    ...(teamId && isAdmin ? { sent_by: caller.id } : {}),
   })
 
   const appUrl = (deps.env.appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')
   // Prompt 781 — /join?t=<token>; texts use the short /j/<token> (same page).
   const link = `${appUrl}/join?t=${token}`
   const shortLink = `${appUrl.replace(/^https?:\/\//, '')}/j/${token}`
-  const ok = await deliver(deps, channel, to, firstName(caller.full_name), link, appUrl, role, shortLink, !!teamId)
+  const ok = await deliver(deps, channel, to, firstName(from.full_name), link, appUrl, role, shortLink, !!teamId)
   if (!ok) {
     // Never leave a live token that nobody received.
     await deps.deleteInvite(id)
@@ -316,7 +329,7 @@ export async function handleApplication(deps: Deps, caller: Caller, body: Record
   if (!EMAIL_RE.test(to)) return { status: 400, body: { error: MSG.badEmail } }
   if (await deps.emailHasAccount(to)) return { status: 409, body: { error: MSG.appHasAccount } }
   const leader = asLeader ? { id: caller.id, full_name: caller.full_name } : await deps.teamLeader(app.team_id)
-  if (!leader) return { status: 409, body: { error: 'That team has no Team Leader right now.' } }
+  if (!leader) return { status: 409, body: { error: MSG.noLeader } }
   if (!(await deps.decideApplication(id, 'invited', caller.id))) return { status: 409, body: { error: MSG.appDecided } }
 
   const now = deps.now()
@@ -328,6 +341,7 @@ export async function handleApplication(deps: Deps, caller: Caller, body: Record
     inviteId = await deps.insertInvite({
       token, role: 'agent', created_by: leader.id, expires_at: new Date(now.getTime() + WEEK_MS).toISOString(),
       channel: 'email', invited_email: to, invited_phone: null, team_id: app.team_id,
+      ...(asLeader ? {} : { sent_by: caller.id }), // P1285
       prefill: { first: app.first_name, last: app.last_name, phone: app.phone },
     })
     const appUrl = (deps.env.appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')

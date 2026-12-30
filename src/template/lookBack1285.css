@@ -1,0 +1,29 @@
+/* P1285 — the way back to Our team, one line on top of a sample page opened from What's new. It stays there while the page scrolls, and the
+   page starts under it: nothing on the page is covered, and pages that fill the screen give it the line's height. */
+html:has(.l85) { --l85: 44px; }
+.l85 { position: sticky; top: 0; z-index: 41; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--l85); padding: 0 20px; background: var(--sh-surface); border-bottom: 1px solid var(--ov-line); }
+.l85 a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ov-hi); text-decoration: none; }
+.l85 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.l85 a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+.l85 a svg { flex: none; }
+.l85 small { font-size: 12.5px; color: var(--ov-mid); white-space: nowrap; }
+html:has(.l85) :is(.fx.tp-app, .fx.r46-gate, .tp-solo) { min-height: calc(100vh - var(--l85)); }
+html:has(.l85) .fx .fx-top { top: calc(var(--l85) + 14px); }
+html:has(.l85) :is(.tp-agenda, .tp-kinds, .tp-setnav) { top: calc(var(--l85) + 16px); }
+@media (min-width: 1000px) and (min-height: 620px) {
+  html:has(.l85) .fx.tp-app:is(.is-messages, .is-settings, .is-activity:has(.fx-actgrid), .fs.is-queue, .fs.is-servicing) { height: calc(100vh - var(--l85)); }
+  html:has(.l85) .fx.tp-app.is-leads { height: calc(100vh - var(--l85) + var(--lc-live-h, 0px)); }
+}
+/* Phone: the line takes the strip under the clock, and the app starts below it. */
+@media (max-width: 767px) {
+  html:has(.l85) { --l85: calc(44px + env(safe-area-inset-top, 0px)); }
+  .l85 { padding: env(safe-area-inset-top, 0px) 16px 0; }
+  .l85 a { font-size: 15px; }
+  .l85 small { font-size: 13.5px; }
+  html:has(.l85) :is(.ma, .ma-layer-r, .ma-layer-l) { --ma-top: 0px; top: var(--l85); }
+  html:has(.l85) .tp-solo { padding-top: 20px; }
+}
+/* What the row was about, ringed for a moment when the page opens on it. */
+.l85-see { outline: 2px solid var(--accent); outline-offset: 4px; animation: l85-see 2.6s ease both; }
+@keyframes l85-see { 0%, 65% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .l85-see { animation: none; } }

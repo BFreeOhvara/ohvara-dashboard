@@ -29,7 +29,7 @@ test('Overview says Delivered, capital D', () => {
 })
 
 test('the desktop More page redirects to Overview, and the avatar menu has no More item', () => {
-  assert.match(read('src/template/screens/More.jsx'), /<Navigate to=\{paths\.home\(\)\} replace \/>/)
+  assert.match(read('src/template/screens/More.jsx'), /<Navigate to=\{`\$\{paths\.home\(\)\}\$\{useLocation\(\)\.search\}`\} replace \/>/) // P1285: ?app=1 goes along
   const f = read('src/template/TemplateFrame.jsx')
   assert.doesNotMatch(f, /paths\.more/)
   for (const w of ['Billing', 'Settings', 'Activity', 'Help', 'Get the phone app', 'Sign out']) assert.ok(f.includes(w), w)

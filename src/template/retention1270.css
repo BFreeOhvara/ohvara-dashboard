@@ -25,6 +25,7 @@ button.r70-r { cursor: pointer; } button.r70-r:hover { background: color-mix(in 
 .r70-t :is(th, td) { padding: 10px 8px; text-align: right; font-weight: 500; } .r70-t :is(th, td):first-child { text-align: left; } .r70-t thead th { padding-block: 2px 6px; font-size: 12.5px; color: var(--ov-mute); vertical-align: bottom; } .r70-t tbody th { font-weight: 600; overflow-wrap: anywhere; }
 .r70-t tbody tr { border-top: 1px solid color-mix(in srgb, var(--ov-line) 70%, transparent); } .r70-t td small { margin-left: 8px; font-size: 12.5px; color: var(--ov-mute); }
 .r70-notes { margin: 0; padding: 0 8px; list-style: none; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--ov-mid); }
+.t23-sec h4 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); }
 .r70-person > p { margin: 0; } .r70-person .t23-kpis dt { min-height: 2.7em; line-height: 1.35; }
 .r70-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 0; } .r70-goal + .r70-goal { border-top: 1px solid var(--ov-line); }
 .t23-p.r70-gform { gap: 0; } .r70-gform > .tp-primary { align-self: flex-start; min-height: 44px; margin-top: 14px; }

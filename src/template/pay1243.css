@@ -56,6 +56,7 @@ button.p43-day.is-soft { --c: var(--ov-hi); background: none; border-style: dash
 .p43-secret { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 10px; padding: 13px 14px; border: 1px solid var(--ov-line); border-radius: 14px; } .p43-secret code { font-size: 13px; overflow-wrap: anywhere; color: var(--ov-hi); user-select: all; } .p43-secret small { font-size: 13px; color: var(--ov-mid); }
 .p43-secret > .tp-primary, .p43-acts > * > svg { flex: none; } .p43-secret > .tp-primary, .p43-acts > :is(.tp-primary, .tp-btn), .p43-form > .tp-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; } .p43-fit li > .tp-chip { flex: none; }
 .p43-howto > section > .p43-plain { margin-top: 8px; } .p43-howto .fx-sel { margin-bottom: 4px; }
+.p43-look { align-self: flex-start; min-height: 44px; } .p43-form.p43-ask { margin-top: 0; } .p43-ask > p { flex: 1 1 100%; margin: 0; font-size: 14px; line-height: 1.45; color: var(--ov-mid); } .p43-ask > .tp-input { flex: 1 1 220px; min-width: 0; min-height: 44px; }
 /* somebody's page, inside the drawer */
 .tp-sheet .p43 { padding: 0; } .tp-sheet .p43-cols { grid-template-columns: minmax(0, 1fr); } .tp-sheet .p43.is-phone .p43-total { grid-template-columns: minmax(0, 1fr); }
 /* P1283: which carriers have numbers, said once */

@@ -13,7 +13,7 @@ import { adminCharges } from '../lib/leadSpend'
 export function WarmAdmin() {
   const meta = useAdmMeta()
   useWarmTabs(!!meta && !meta.isLoading && !meta.error, on => warmKept([
-    ['adm-teams', TEAM.admin], ['adm-agencies', AGENCY.admin], ['adm-pool', loadPool], ['adm-pods', loadPods],
+    ['adm-teams', TEAM.admin], ['whats-new', TEAM.whatsNew.load], ['adm-agencies', AGENCY.admin], ['adm-pool', loadPool], ['adm-pods', loadPods],
     ['adm-number-bank', loadBank], ['adm-ads', ADS.load], ['adm-charges', () => adminCharges(supabase, 40).then(r => r || [])],
   ], on))
   return null

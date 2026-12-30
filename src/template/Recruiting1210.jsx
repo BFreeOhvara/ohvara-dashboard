@@ -21,7 +21,8 @@ const FILTER_STAGES = [['open', 'Open'], ...STAGES.filter(([k]) => k !== 'not_fi
 
 // P1211: `calls` (useRecruitCalls) adds each applicant's booked call (open it to Accept / Request), "Needs a time" for
 // those who didn't book, and the leader's recruiting hours.
-export default function Recruiting({ api, rec, real, phone = false, calls = null, ll = null, portal = null }) {
+// P1285: an admin reads and works the same list, but takes no recruit call (P1211), so nothing is ever "theirs".
+export default function Recruiting({ api, rec, real, phone = false, calls = null, ll = null, portal = null, admin = false }) {
   const note = useNote()
   const [stage, setStage] = useState('open')
   const [path, setPath] = useState('all')
@@ -46,7 +47,7 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
   return (
     <section className="fx-tile t59-sec t1210" aria-labelledby="t1210-h" data-tab="recruit">
       <header className="fx-tile-h"><span className="tp-grow"><h2 id="t1210-h">Recruiting</h2>
-        <p>Everyone who applied on saintimperialgroup.com or from their Ohvara account. Every Team Leader sees the same list and gets a ping for each new one. People who use your own link ping only you.</p></span>
+        <p>Everyone who applied on saintimperialgroup.com or from their Ohvara account. Every Team Leader sees the same list and gets a ping for each new one. {admin ? 'People who use a leader’s own link ping only that leader.' : 'People who use your own link ping only you.'}</p></span>
         {calls?.data?.leader && <span className="rc11-head"><button type="button" className="fx-pillbtn" data-rc-hours onClick={() => setHours(true)}><Settings2 size={14} aria-hidden="true" />Your call hours</button></span>}</header>
       {ll && <LeaderCallAsks ll={ll} real={real} onDone={() => Promise.all([rec.reload(), calls?.reload?.()])} />}
 
@@ -57,8 +58,8 @@ export default function Recruiting({ api, rec, real, phone = false, calls = null
           options={[{ value: 'all', label: 'All paths' }, ...PATHS.map(([value, label]) => ({ value, label }))]} />
         <Select className="t1210-f" label="Source" value={source} onChange={setSource}
           options={[{ value: 'all', label: 'All sources' }, ...sourceOptions(apps).map(k => ({ value: k, label: k === 'website' ? 'Website (direct)' : k }))]} />
-        <Select className="t1210-f" label="Handling" value={who} onChange={setWho}
-          options={[{ value: 'all', label: 'Anyone handling' }, { value: 'me', label: 'Mine' }]} />
+        {!admin && <Select className="t1210-f" label="Handling" value={who} onChange={setWho}
+          options={[{ value: 'all', label: 'Anyone handling' }, { value: 'me', label: 'Mine' }]} />}
       </div>
 
       {apps.length === 0 ? <Empty title="No applications yet" sub="When someone applies on saintimperialgroup.com or from their Ohvara account, they show up here, and every Team Leader gets a ping." />

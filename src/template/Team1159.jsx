@@ -26,7 +26,7 @@ import { useRetentionOn } from './useRetention1270'
 import { useRecruits } from './useRecruits1210'
 import { useRecruitCalls } from './recruitCalls1211'
 import { useRoster } from './useRoster1210'
-import Agents, { AddButton, AgentSheets, GearRows } from './Agents1244'
+import Agents, { AddButton, AdminSheets, AgentSheets, GearRows } from './Agents1244'
 import { addItems } from './addMenu1244'
 import TeamStats from './TeamStats1230'
 import { useTracker } from './useTracker1223'
@@ -79,6 +79,16 @@ function LeaderTeam({ phone }) {
     return <div className="tp-page fx-page"><section className="fx-tile fx-panel"><Empty title="Team Leaders only" sub={page.error || 'This page is for the person who runs a team.'} /></section></div>
   }
   return <TeamBody page={page} phone={phone} />
+}
+
+// P1285 — the same page for Brayden, on Admin › Agents › Our team (adminshell/OurTeam1285.jsx). What a leader can do he can do, saved as
+// him; what is one leader's own (their link, their call hours, Athena) or the owner's bill isn't on it. extra = the parts of a person's page
+// that are only his. Never a second version: what leaders get later is his by itself.
+export function AdminTeam({ phone = false, extra = null }) {
+  const page = useTeamPage()
+  if (page.data) return <TeamBody page={page} phone={phone} admin extra={extra} />
+  return <section className="fx-tile t59-sec" data-tab="none">{page.loading ? <LogoWait h={320} onRetry={page.refresh} />
+    : isHiccup(page.error) ? <PageError part onRetry={page.refresh} /> : <Empty title="No team of ours yet" sub="Pick our Team Leader under Prices and team tools." />}</section>
 }
 
 // Each agent's live status, every few seconds while the page is open (and visible).
@@ -142,7 +152,7 @@ function useListen(page, reread) {
   return { on, busy, start, stop }
 }
 
-function TeamBody({ page, phone }) {
+function TeamBody({ page, phone, admin = false, extra = null }) {
   const { data: d, api, refresh, agency } = page
   const note = useNote()
   const loc = useLocation()
@@ -168,7 +178,8 @@ function TeamBody({ page, phone }) {
   const house = d.team.kind === 'house'
   const owner = isOwnerView(d)
   const tr = useTracker(api, house) // everyone's steps (house team's leaders only)
-  const ll = useLeaderLink(tr.on ? tr.api : null) // P1225: my own sign-up link, and calls to cancel or keep
+  const mine = useLeaderLink(tr.on ? tr.api : null) // P1225: my own sign-up link, and calls to cancel or keep
+  const ll = admin && mine.link ? { ...mine, link: { ...mine.link, leader: false, asks: [] } } : mine
   const keeps = useRetentionOn(house) // P1270: who keeps their policies
   const tabs = teamTabsFor(owner, house, keeps.data === 'team')
   // P1210: applications from saintimperialgroup.com (house team only); loaded here so the tab's badge shows at once.
@@ -197,7 +208,7 @@ function TeamBody({ page, phone }) {
   const doRemove = async () => {
     const who = remove
     setRemove(null); setBusy(true)
-    try { await agency.api.remove(who.agent_id); await Promise.all([refresh(), agency.refresh()]); note(page.real ? `${who.name} is off your team` : `${who.name} is off your team. Sample only`) } catch (e) { note.bad(e.message) }
+    try { await agency.api.remove(who.agent_id); await Promise.all([refresh(), agency.refresh()]); note(`${who.name} is off ${admin ? 'the' : 'your'} team${page.real ? '' : '. Sample only'}`) } catch (e) { note.bad(e.message) }
     setBusy(false)
   }
   const doLead = async () => {
@@ -212,17 +223,18 @@ function TeamBody({ page, phone }) {
     setBusy(false)
   }
   const leadFirst = lead?.a.name.split(' ')[0] || ''
+  const ownerName = admin ? (d.agents || []).find(a => a.owner)?.name.split(' ')[0] : null // an admin's invite goes out from whoever owns the team
 
   return (
     <div className={`tp-page fx-page tm-page t59 t65${phone ? ' is-phone' : ''}`}>
       <header className="t30-top" data-team-kind={d.team.kind}>
         <h2 id="t59-name">{d.team.name}</h2>
-        <p>{people.length} {people.length === 1 ? 'person' : 'people'}{house ? ' · our team, no team fee' : owner ? ' · your agency' : ' · agency'}{house || !owner ? ' · you’re a Team Leader' : ' · you’re the owner'}{status && <> · <Chip tone={status[0]}>{status[1]}</Chip></>}</p>
+        <p>{people.length} {people.length === 1 ? 'person' : 'people'}{house ? ' · our team, no team fee' : owner ? ' · your agency' : ' · agency'}{admin ? '' : house || !owner ? ' · you’re a Team Leader' : ' · you’re the owner'}{status && <> · <Chip tone={status[0]}>{status[1]}</Chip></>}</p>
         <div className="t65-acts">
           <button type="button" className="t65-gear" onClick={() => setDrawer('settings')} aria-label="Team settings" title="Team settings" data-settings-open>
             <Settings size={18} aria-hidden="true" />
           </button>
-          <AddButton phone={phone} waiting={invites?.length || 0} onPick={setDrawer} items={addItems({ steps: tr.on && !!tr.data, invite: true, waiting: invites?.length, xcel: !!tr.api?.xcel })} />
+          <AddButton phone={phone} waiting={invites?.length || 0} onPick={setDrawer} items={addItems({ steps: tr.on && !!tr.data, invite: true, waiting: invites?.length, file: admin, xcel: !!tr.api?.xcel })} />
         </div>
       </header>
 
@@ -239,7 +251,7 @@ function TeamBody({ page, phone }) {
       <PillTabs label="Team" className="fx-ptabs t65-tabs" itemClass="fx-ptab" value={tab} onChange={setTab}
         items={tabs.map(([key, label]) => ({ key, label: phone && key === 'pays' ? 'Pays for' : label, ...(key === 'agents' && off ? { count: off, title: `${off} Off Track`, attn: true } : null), ...(key === 'recruit' && rec.badge ? { count: rec.badge, title: `${rec.badge} new`, attn: true } : null) }))} />
 
-      {tab === 'agents' && <Agents people={people} roster={roster} tr={tr} period={period} pw={pw} house={house} api={api} ll={ll} listen={listen} real={page.real} phone={phone} onChange={refresh} onSheet={setDrawer}
+      {tab === 'agents' && <Agents people={people} roster={roster} tr={tr} pw={pw} house={house} api={api} ll={ll} listen={listen} real={page.real} phone={phone} onChange={refresh} admin={admin} extra={extra}
         act={{ remove: setRemove, lead: (a, on) => setLead({ a, on }) }} />}
 
       {tab === 'board' && (
@@ -275,7 +287,7 @@ function TeamBody({ page, phone }) {
 
       {tab === 'retention' && <Retention phone={phone} />}
 
-      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} ll={ll} portal={tr.data?.paths ? tr.api?.portal : null} />}
+      {tab === 'recruit' && house && <Recruiting api={api} rec={rec} real={page.real} phone={phone} calls={rcalls} ll={ll} portal={tr.data?.paths ? tr.api?.portal : null} admin={admin} />}
 
       {tab === 'pays' && (
         <section className="fx-tile t59-sec" aria-labelledby="t59-pays-h" data-tab="pays">
@@ -286,6 +298,7 @@ function TeamBody({ page, phone }) {
 
       <Drawer open={drawer === 'invite'} onClose={() => setDrawer(null)} title="Invite by email or text" sub="They get a link to join the team">
         <div className="t65-drawer" data-invite-drawer>
+          {admin && ownerName && <p className="tp-sub" data-invite-from>It says {ownerName} invited them, the same as when {ownerName} sends one.</p>}
           <Invite api={api} agency={!house} onSent={loadInvites} />
           <Pending invites={invites} api={api} reload={loadInvites} />
         </div>
@@ -295,10 +308,11 @@ function TeamBody({ page, phone }) {
         <div className="t65-drawer" data-settings-drawer>
           <h3 className="tm-h3">Team calling</h3>
           <LiveCalls api={api} />
-          {tr.on && tr.data && <GearRows onPick={setDrawer} />}
+          {tr.on && tr.data && <GearRows onPick={setDrawer} eterna={admin && !!tr.api?.door} book={admin && !!tr.api?.book} forms={admin && !!tr.api?.formsAdmin} />}
         </div>
       </Drawer>
-      <AgentSheets sheet={drawer} setSheet={setDrawer} tr={tr} ll={ll} api={api} real={page.real} />
+      <AgentSheets sheet={drawer} setSheet={setDrawer} tr={tr} ll={ll} api={api} real={page.real} admin={admin} />
+      {admin && <AdminSheets sheet={drawer} setSheet={setDrawer} tr={tr} real={page.real} />}
 
       <Drawer open={!!remove} onClose={() => setRemove(null)} center title={`Remove ${remove?.name}?`} sub={house ? 'They go back to public prices' : 'They come off your bill from now'}
         footer={<><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={doRemove} data-confirm-remove>Remove from team</button><button type="button" className="tp-btn ov-ghost" onClick={() => setRemove(null)}>Keep</button></>}>
@@ -308,7 +322,7 @@ function TeamBody({ page, phone }) {
       {/* P1187: make / remove a Team Leader. */}
       <Drawer open={!!lead} onClose={() => setLead(null)} center
         title={lead?.on ? `Make ${leadFirst} a Team Leader?` : `Remove ${leadFirst} as a Team Leader?`}
-        sub={lead?.on ? 'Same tools as you' : 'They stay on the team'}
+        sub={lead?.on ? (admin ? 'Same tools as the other leaders' : 'Same tools as you') : 'They stay on the team'}
         footer={<><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={doLead} data-confirm-lead={lead?.on ? 'on' : 'off'}>{lead?.on ? 'Make Team Leader' : 'Remove as leader'}</button><button type="button" className="tp-btn ov-ghost" onClick={() => setLead(null)}>Cancel</button></>}>
         <p className="tp-sub" data-lead-text>{lead?.on
           ? `${leadFirst} will be able to invite people, make other Team Leaders, see everyone’s stats and remove people. ${owner ? 'What the team pays for stays with you.' : 'What the team pays for stays with the owner.'} We’ll let ${leadFirst} know.`

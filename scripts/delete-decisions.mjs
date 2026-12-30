@@ -50,6 +50,7 @@ const DECISIONS = [
   ['kept: ads and lead settings. States, budgets and hours; the ads need them to stay switched off', 'agent_campaign_control agent_coverage agent_duty agent_launch agent_lead_pause agent_lead_pause_log agent_lead_product agent_lead_settings agent_lead_split agent_lead_split_log agent_targeting_states creative_runs meta_campaigns meta_swaps ghl_control_log number_list_plans number_suggestions transfer_readiness'],
   ['kept: the team they were on, so its sales totals don’t move', 'agent_team_members agent_team_log team_join_links team_conversations'],
   ['kept: hours worked, for pay', 'va_shifts presence_log'],
+  ['kept: only when an admin last looked at What’s new (P1285)', 'whats_new_visits'],
   ['kept: only an id, of who last changed a setting', 'ai_caller_settings billing_price_book billing_settings carrier_playbook carrier_playbook_log carrier_review carriers coverage_types doc_templates door_teams ghl_settings hold_line_settings athena_teams idea_teams lead_split_rules reactivation_settings save_teams sms_engine_settings state_call_rules team_ai team_news_settings training_videos upload_lead_types deedstone_number_vas handbook_teams handbook_sections handbook_was handbook_changes pay_teams retention_teams form_teams'],
   // these have no link the test can see; they're here so the list is whole
   ['gone', 'pending_signups invite_oauth_holds'],

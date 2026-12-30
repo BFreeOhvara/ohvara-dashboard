@@ -24,7 +24,7 @@ export function useAthena() {
   const real = useDataSource() === 'real'
   const tab = useTeamTab()
   const next = useAthena35() // P1235: once the new one is on for this leader, she does the Tracker too and this one steps aside
-  const leads = tab.show && tab.kind === 'house' && next.ready && !next.on
+  const leads = tab.show && !tab.admin && tab.kind === 'house' && next.ready && !next.on // P1285: she's a leader's own assistant
   const api = leads ? (real ? TEAM.athena : SAMPLE_ATHENA) : null
   const s = useStore()
   const key = api ? (real ? 'real' : 'sample') : null

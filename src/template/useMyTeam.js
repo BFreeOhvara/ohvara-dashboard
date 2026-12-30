@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { TEAM } from '../hooks/teamReal'
 import { useKept } from '../hooks/useKept'
-import { useDataSource } from './data'
+import { useAdminTeam, useDataSource } from './data'
 
 const settle = (p, set, empty) => p.then(set, () => set(empty))
 
 export function useMyTeam() {
-  const real = useDataSource() === 'real'
+  const admin = useAdminTeam(), real = useDataSource() === 'real' && !admin // P1285: an admin is on no team
   // P1236: one shared answer (a dozen places ask), kept for this user, so the Team tab never waits on it again.
   const { data, loading, reload } = useKept('my-team', TEAM.mine, real)
   return { data, loading, refresh: reload }

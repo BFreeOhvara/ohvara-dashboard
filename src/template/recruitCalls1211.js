@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { useDataSource } from './data'
+import { useAdminTeam, useDataSource } from './data'
 import { apiKey } from '../lib/keep.js'
 import { useKept } from '../hooks/useKept'
 import { TEAM } from '../hooks/teamReal'
@@ -67,6 +67,9 @@ export const SAMPLE_RECRUIT_API = {
   async recruitHoursSave(week, tz) { await wait(); put({ hours: { week, tz } }); return { ok: true } },
 }
 
+// P1285: an admin sees the calls and never takes one (the server says leader: false too).
+const ADMIN_SAMPLE_CALLS = { ...SAMPLE_RECRUIT_API, async recruitCalls() { return { ...(await SAMPLE_RECRUIT_API.recruitCalls()), me: 'admin', admin: true, leader: false } } }
+
 // Who has the layer: a Team Leader of our house team (Saint Imperial). Admins see calls on Recruiting, not here.
 export function useIsHouseLeader() {
   const t = useTeamTab()
@@ -75,8 +78,8 @@ export function useIsHouseLeader() {
 
 // The calls, loaded when `on`, and again every minute and when the page comes back (so a new booking shows up).
 export function useRecruitCalls(on = true) {
-  const real = useDataSource() === 'real'
-  return useRecruitCallsWith(real ? TEAM : SAMPLE_RECRUIT_API, real, on)
+  const real = useDataSource() === 'real', admin = useAdminTeam()
+  return useRecruitCallsWith(real ? TEAM : admin ? ADMIN_SAMPLE_CALLS : SAMPLE_RECRUIT_API, real, on)
 }
 // The same with the API handed in (admin shell: its own data source switch).
 export function useRecruitCallsWith(api, real, on = true) {

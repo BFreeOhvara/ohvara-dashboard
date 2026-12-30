@@ -118,25 +118,39 @@ function Carriers({ list, d, phone }) {
 
 // One agent's policies. Where P1240's list has it, its row and its buttons; the rest is a line to read.
 function Person({ p, d, onClose, onMoved }) {
-  const s = useTeamSaving(!!p), [busy, act] = useAct(s.put, s.reload), [on, setOn] = useState(null), h = useId()
-  const go = async (f, said) => { const ok = await act(f, said); if (ok) onMoved(); return ok }
   if (!p) return <Drawer open={false} onClose={onClose} title="" />
+  return (
+    <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : counted(d) ? 'Nothing about to fall off' : 'No policies from Eterna yet'}>
+      <div className="t23-p r70-person" data-retention-person={p.id}><Policies p={p} d={d} onMoved={onMoved} /></div>
+    </Drawer>
+  )
+}
+// P1285: the same, on their own page (Brayden's Our team). saving = what that page shows when there's no Retention for them.
+export function PersonKeeps({ who, saving }) {
+  const on = useRetentionOn().data === 'team', r = useRetention({ on }), d = r.data, v = d && retentionView(d)
+  const p = v?.rows.find(x => (who.row && x.id === who.row.id) || (who.agent && x.agent === who.agent.agent_id))
+  if (!on || !v || (!p && who.view !== 'lic')) return saving || null
+  return (
+    <section className="t23-sec r70-person" aria-labelledby="r70-keeps" data-person-keeps={p ? p.id : ''}><h3 id="r70-keeps">Keeping their policies</h3>
+      {p ? <Policies p={p} d={d} onMoved={r.reload} deep /> : <><p className="r70-read">{NOTHING} about their policies.</p>{saving}</>}</section>
+  )
+}
+function Policies({ p, d, onMoved, deep = false }) {
+  const s = useTeamSaving(), [busy, act] = useAct(s.put, s.reload), [on, setOn] = useState(null), h = useId(), H = deep ? 'h4' : 'h3'
+  const go = async (f, said) => { const ok = await act(f, said); if (ok) onMoved(); return ok }
   const live = new Map((s.data?.items || []).filter(x => x.person === p.id).map(x => [x.id, x])), shown = new Set([...p.risk.list, ...p.off.list].map(x => x.id)), rest = [...live.values()].filter(x => !shown.has(x.id))
   const item = x => (live.has(x.id) ? <TeamRow key={x.id} x={live.get(x.id)} open={on === x.id} onOpen={() => setOn(o => (o === x.id ? null : x.id))} busy={busy} go={go} api={s.api} extra={x.state === 'off' ? pointWord(x) : null} />
     : <li key={x.id} data-retention-item={x.id}><Line x={x} todo={x.closed === 'gone' ? 'Marked gone for good.' : x.closed === 'stop' ? 'They asked not to be called.' : null} sub={[x.state === 'off' && pointWord(x), x.gone && `Eterna stopped showing it ${shortDate(x.gone)}`].filter(Boolean).join(' · ')} /></li>)
-  const group = (k, title, list, sum) => list.length > 0 && <section className="t23-sec" aria-labelledby={`${h}${k}`} data-retention-group={k}><h3 id={`${h}${k}`}>{title} ({list.length})</h3>{sum && <p className="t23-src">{ap(sum)}</p>}<ul className="s40-list">{list}</ul></section>
-  return (
-    <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : counted(d) ? 'Nothing about to fall off' : 'No policies from Eterna yet'}>
-      <div className="t23-p r70-person" data-retention-person={p.id}>
-        <dl className="t23-kpis r70-three">{KEYS.map(k => { const x = p.pct[k]; return <Tile key={k} k={k} label={NAMES[k]} big={x.text} low={x.ok === false} small={x.kind === 'pct' ? goalWord(k, d.goals[k]) : x.why} /> })}</dl>
-        {group('risk', 'About to fall off', p.risk.list.map(item), p.risk)}
-        {group('off', `Fell off ${inMonth(d)}`, p.off.list.map(item), p.off)}
-        {group('rest', 'Also on the saving list', rest.map(item))}
-        {counted(d) && !shown.size && !rest.length && <Empty title="All good here" sub={`Nothing fell off ${inMonth(d)} and nothing needs saving.`} />}
-        {p.saved.n > 0 && <p><Chip tone="green">{`${p.saved.n} saved ${inMonth(d)}, ${ap(p.saved)}`}</Chip></p>}
-      </div>
-    </Drawer>
-  )
+  const group = (k, title, list, sum) => list.length > 0 && <section className="t23-sec" aria-labelledby={`${h}${k}`} data-retention-group={k}><H id={`${h}${k}`}>{title} ({list.length})</H>{sum && <p className="t23-src">{ap(sum)}</p>}<ul className="s40-list">{list}</ul></section>
+  const good = `Nothing fell off ${inMonth(d)} and nothing needs saving.`
+  return <>
+    <dl className="t23-kpis r70-three">{KEYS.map(k => { const x = p.pct[k]; return <Tile key={k} k={k} label={NAMES[k]} big={x.text} low={x.ok === false} small={x.kind === 'pct' ? goalWord(k, d.goals[k]) : x.why} /> })}</dl>
+    {group('risk', 'About to fall off', p.risk.list.map(item), p.risk)}
+    {group('off', `Fell off ${inMonth(d)}`, p.off.list.map(item), p.off)}
+    {group('rest', 'Also on the saving list', rest.map(item))}
+    {counted(d) && !shown.size && !rest.length && (deep ? <p className="r70-read">{good}</p> : <Empty title="All good here" sub={good} />)}
+    {p.saved.n > 0 && <p><Chip tone="green">{`${p.saved.n} saved ${inMonth(d)}, ${ap(p.saved)}`}</Chip></p>}
+  </>
 }
 
 const ASK = { d30: ['30-day persistency', 'Policies still active after 30 days, at least'], m3: ['3-month persistency', 'Policies still active after 3 months, at least'], rcb: ['Rapid chargebacks', 'Policies charged back early, under'] }

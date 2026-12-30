@@ -34,7 +34,7 @@ after(async () => { if (root) await act(async () => root.unmount()); await vite?
 const DB = () => ({ me: 'l1', leaders: [{ id: 'l1', name: 'Tess Leader' }], rules: {}, imports: {}, people: [{ id: 'p1', name: 'Kay Test', step: 'studying', step_at: '2026-12-20T15:00:00Z', email: 'saved@example.invalid', phone: null, dates: {}, done: {}, carriers: null, training: [], log: null, sales: null, stats: null, npn: null, out: null, blocker: null }] })
 // Opens the list the way the Agents page does, then taps the person.
 async function open(paths, people, send) {
-  const { buildRows, countRows } = await vite.ssrLoadModule('/src/lib/tracker1223.js')
+  const { buildRows, countRows } = await vite.ssrLoadModule('/src/lib/tracker1223.js'), { teamPeople } = await vite.ssrLoadModule('/src/lib/team1244.js')
   const { createRoot } = await import('react-dom/client')
   const { NoteProvider } = await vite.ssrLoadModule('/src/template/kit.jsx')
   const data = withPaths({ ...DB(), ...(people && { people }), paths })
@@ -43,7 +43,7 @@ async function open(paths, people, send) {
   const tr = { on: true, data, rows, counts: countRows(rows), error: null, reload: async () => { loads++ }, api: { change: async () => {}, portal: { send: send || (async (id, email, o) => { sent.push([id, email, o.replace]); return { sent: true, email } }), copy: async id => { sent.push([id, 'copy']); return 'https://x.invalid/path#1' } } } }
   const el = document.getElementById('root'); if (root) await act(async () => root.unmount())
   root = createRoot(el, { onCaughtError: () => {} })
-  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(NoteProvider, null, React.createElement(Agents, { tr, real: true, house: true })))))
+  await act(async () => root.render(React.createElement(Router, { initialEntries: ['/agent/team?tab=agents'] }, React.createElement(NoteProvider, null, React.createElement(Agents, { people: teamPeople({ rows, leaders: data.leaders, period: 'month' }), tr, real: true, house: true })))))
   await act(async () => document.querySelector('[data-person="p1"]').click())
   return document.querySelector('[data-tracker-person="p1"]')
 }

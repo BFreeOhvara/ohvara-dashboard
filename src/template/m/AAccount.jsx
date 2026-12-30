@@ -47,7 +47,7 @@ export default function AAccount() {
   const svcOpen = useServicingOpen() // P1179: without Servicing the Clients row says so, no counts
   const [theme, setTheme] = useTheme()
   const money = usd()
-  const [panel, setPanel] = useState(null)
+  const [panel, setPanel] = useState(() => (new URLSearchParams(window.location.search).get('app') ? 'app' : null)) // P1285: /more?app=1
   const leads = has('leads')
   const clientsTab = tabsFromNav(navKeys).includes('clients')
   const states = s.licence ? asPick(s.licence).states : []

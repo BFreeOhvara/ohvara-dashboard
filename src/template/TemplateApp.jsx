@@ -29,6 +29,7 @@ import { ME } from './ful/data'
 import { DeedstoneCallProvider } from './DeedstoneCall'
 import { CallSheets } from './CallSheet1241'
 import { DealHost } from './SubmitDeal1282'
+import LookBack from './LookBack1285'
 // P908: the phone screens load last so the desktop CSS order stays as it was.
 import MOverview from './m/MOverview'
 import MLeads from './m/MLeads'
@@ -56,6 +57,7 @@ export default function TemplateApp() {
     <QueryClientProvider client={previewQueries}>
     <BrowserRouter basename="/template">
       <NoteProvider>
+        <LookBack />
         <DeedstoneCallProvider>
         <Routes>
           <Route path="signup" element={<Signup />} />

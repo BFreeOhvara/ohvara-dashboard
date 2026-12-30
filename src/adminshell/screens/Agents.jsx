@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown, Search, MapPin, MessageSquare, PhoneIncoming, BookUser, Radio, ShieldOff, ShieldCheck, Send, X, Mail, Smartphone } from 'lucide-react'
-import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, PLANS, chargeFor } from '../data'
+import { useAdmAgents, useAdmIdleSignups, useAdmLeads, useAdmInvites, useAdmActions, useAdmCosts, useAdmSettings, useAdmSource, PLANS, chargeFor } from '../data'
 import { Avatar, Chip, Drawer, Empty, PillTabs, Seg, Switch, useNote } from '../../template/kit'
-import { AgentTeams, JoinRequests, OurTeamTracking } from './Teams1120'
-import { AdminAgents } from '../../template/Agents1244'
-import { useAdminTracker } from '../useAdminTracker1223'
+import { AgentTeams, TeamOnWhatsApp } from './Teams1120'
+import OurTeam from '../OurTeam1285'
+import Account from '../Account1285'
 import { AdminAgencies } from './Agencies1131'
 import { useAdmTeams } from '../teams1145'
 import { splitAgents, ownerPays, SPLIT_TABS, splitTabOf, MAIN_NAME, withIdle, IDLE_WORD } from '../split1145'
@@ -142,20 +142,18 @@ function PlanBudget({ a }) {
   )
 }
 
+const agentLinks = a => <>
+  <Link to={`${ap('messages')}?to=${a.id}`} className="tp-primary fx-accent"><MessageSquare size={16} />Message</Link>
+  <Link to={`${ap('leads')}?agent=${a.id}`} className="tp-btn ov-ghost"><PhoneIncoming size={15} />Their leads</Link>
+  <Link to={`${ap('clients')}?agent=${a.id}`} className="tp-btn ov-ghost"><BookUser size={15} />Their clients</Link>
+</>
 function AgentDrawer({ id, onClose }) {
   const { data: listed } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
   const agents = [...listed, ...idle] // P999: a "Signed up, not paying" row opens here too
-  const signins = useSignins(listed.map(x => x.id)) // P1172
-  const { data: leads } = useAdmLeads()
-  const { setAgentActive, setServicing, setAccess, setRole } = useAdmActions()
-  const note = useNote()
-  const navigate = useNavigate()
-  const [ask, setAsk] = useState(null)
   const a = agents.find(x => x.id === id)
   if (!a) return <RecordDrawer label="Not found" kicker="Agents" onClose={onClose} hero={<h2>No agent here</h2>}><p className="fx-calm">This agent is not on the list any more.</p></RecordDrawer>
   const [billWord, billTone] = BILL_WORD[a.billing.status]
-  const mine = leads.filter(l => l.agent_id === a.id).slice(-6).reverse()
   const tone = a.billing.status === 'past_due' ? 'warn' : a.active ? 'green' : 'blue'
   const withLeads = hasLeads(a)
   return (
@@ -166,11 +164,25 @@ function AgentDrawer({ id, onClose }) {
         <p><MapPin size={13} aria-hidden="true" />{a.city}, {a.state} · licensed in {a.states.join(', ')}</p>
         <div className="fx-hero-bot"><b className="fx-hero-big tp-num">{a.phone}</b><Avatar name={a.name} tone={tone} /></div>
       </>}
-      actions={<>
-        <Link to={`${ap('messages')}?to=${a.id}`} className="tp-primary fx-accent"><MessageSquare size={16} />Message</Link>
-        <Link to={`${ap('leads')}?agent=${a.id}`} className="tp-btn ov-ghost"><PhoneIncoming size={15} />Their leads</Link>
-        <Link to={`${ap('clients')}?agent=${a.id}`} className="tp-btn ov-ghost"><BookUser size={15} />Their clients</Link>
-      </>}>
+      actions={agentLinks(a)}>
+      <AgentBlocks a={a} />
+    </RecordDrawer>
+  )
+}
+
+// Everything he can see and change on an agent's account: in their drawer here, and under "Plan, access and leads" on their page in Our team (P1285).
+function AgentBlocks({ a }) {
+  const { data: listed } = useAdmAgents()
+  const signins = useSignins(listed.map(x => x.id)) // P1172
+  const { data: leads } = useAdmLeads()
+  const { setAgentActive, setServicing, setAccess, setRole } = useAdmActions()
+  const note = useNote()
+  const navigate = useNavigate()
+  const [ask, setAsk] = useState(null)
+  const mine = leads.filter(l => l.agent_id === a.id).slice(-6).reverse()
+  const withLeads = hasLeads(a)
+  return (
+    <>
       {withLeads && <Block title="Live transfers" sub="On means live calls can ring this agent while they are on duty.">
         <div className="fx-form-row fx-form-sw"><div className="tp-grow"><b>{a.active ? 'Active for transfers' : 'Booking only'}</b><p className="tp-sub">{a.onDuty ? 'On duty right now' : 'Not on duty right now'}</p></div>
           <Switch on={a.active} label="Active for transfers" onChange={v => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }} /></div>
@@ -204,9 +216,10 @@ function AgentDrawer({ id, onClose }) {
         footer={<><button type="button" className="tp-primary fx-accent" onClick={() => { setRole(a.id, 'fulfillment'); note(`${a.name} is Fulfillment now`); setAsk(null); navigate(ap('team', a.id)) }}>Change the role</button><button type="button" className="tp-btn ov-ghost" onClick={() => setAsk(null)}>Keep as agent</button></>}>
         <p className="tp-mid">{a.clients ? `${a.name} has ${a.clients} open clients. They stay on the books but need a new agent.` : 'They have no open clients.'} Their leads stop.</p>
       </Drawer>
-    </RecordDrawer>
+    </>
   )
 }
+const accountOf = who => <Account key={who.id} who={who} actions={agentLinks} more={a => <AgentBlocks a={a} />} />
 
 // P1172: devices this week + forced sign-outs; several forced sign-outs in a week = possible sharing.
 function SigninsLine({ si }) {
@@ -278,7 +291,8 @@ function AgentsList({ tab, tabs, split }) {
   const navigate = useNavigate()
   const { search } = useLocation()
   const { data: invites } = useAdmInvites()
-  const { data: teams } = useAdmTeams()
+  const { data: teams, ready, error } = useAdmTeams()
+  const real = useAdmSource() === 'real'
   const { data: everyone } = useAdmAgents()
   const signins = useSignins(everyone.map(a => a.id)) // P1172
   const { setAgentActive, resendInvite, cancelInvite } = useAdmActions()
@@ -300,7 +314,9 @@ function AgentsList({ tab, tabs, split }) {
   const order = (x, y) => (sort === 'name' ? x.name.localeCompare(y.name) : sort === 'spend' ? y.spend - x.spend : (y.week[sort] - x.week[sort]) || x.name.localeCompare(y.name))
   const filtering = !!n || show !== 'all'
   const out = invites.filter(i => i.role === 'agent')
-  const to = aid => `${ap('agents', aid)}${search}`
+  // P1285: somebody on our team opens on their one page (the leaders' list); everyone else in the drawer here. The sample's two lists aren't the same people.
+  const main = split.ours.main, onOurs = new Set(real && main ? [main.leader, ...main.agents].filter(Boolean).map(a => a.id) : [])
+  const to = aid => (onOurs.has(aid) ? `${ap('agents')}?person=${aid}` : `${ap('agents', aid)}${search}`)
   const openAgent = aid => navigate(to(aid))
   const onActive = (a, v) => { setAgentActive(a.id, v); note(v ? `${a.name} takes live transfers` : `${a.name} is booking only`) }
   const row = (a, i, lead) => <AgentRow key={a.id} a={a} i={i} lead={lead} to={to} onOpen={openAgent} onActive={onActive} si={signinLine(signins[a.id])} />
@@ -308,14 +324,12 @@ function AgentsList({ tab, tabs, split }) {
 
   let body
   if (tab === 'ours') {
-    const { main, subs } = split.ours
-    body = <><JoinRequests />{!main && !subs.length
-      ? <section className="fx-tile adm-group"><Empty title="No team of ours yet" sub="Pick our Team Leader and add Saint Imperial's agents in Prices and team tools below." /></section>
-      : <>
-        {main && <Group {...g} i={0} title={main.team.name || MAIN_NAME} sub={`${main.leader ? `Team Leader ${main.leader.name} · ` : ''}${nAgents(main.count)}${subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'sub-team' : 'sub-teams'} below` : ''}`} leader={main.leader} leadWord="Team Leader" list={main.agents} />}
-        {subs.length > 0 && <h3 className="adm-group-sec">Sub-teams inside {main?.team.name || MAIN_NAME}</h3>}
-        {subs.map((s, k) => <Group key={s.team.id} {...g} i={k + 1} title={s.team.name} sub={`Sub-team · led by ${s.leader?.name || 'its leader'} · ${nAgents(s.count)}`} leader={s.leader} leadWord="Leader" list={s.agents} />)}
-      </>}<OurTeamTracking /></>
+    const { subs } = split.ours
+    body = <>
+      {main && <Group {...g} i={0} title={main.team.name || MAIN_NAME} sub={`${main.leader ? `Team Leader ${main.leader.name} · ` : ''}${nAgents(main.count)}${subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'sub-team' : 'sub-teams'} below` : ''}`} leader={main.leader} leadWord="Team Leader" list={main.agents} />}
+      {subs.length > 0 && <h3 className="adm-group-sec">Sub-teams inside {main?.team.name || MAIN_NAME}</h3>}
+      {subs.map((s, k) => <Group key={s.team.id} {...g} i={k + 1} title={s.team.name} sub={`Sub-team · led by ${s.leader?.name || 'its leader'} · ${nAgents(s.count)}`} leader={s.leader} leadWord="Leader" list={s.agents} />)}
+    </>
   } else if (tab === 'agencies') {
     body = !split.agencies.length
       ? <section className="fx-tile adm-group"><Empty title="No agencies yet" sub="An agent starts one from Billing (Build your own team) and pays $299 a month." /></section>
@@ -338,6 +352,8 @@ function AgentsList({ tab, tabs, split }) {
   return (
     <div className="tp-page fx-page adm-agents-page">
       {tabs}
+      {/* P1285: on Our team, what the Team Leaders see comes first, then what only he has: plans, budgets and billing. */}
+      {tab === 'ours' && <><OurTeam account={accountOf} /><h2 className="adm-group-sec adm-own-h">Plans, budgets and billing</h2></>}
       <div className="fx-tools">
         <label className="fx-find"><Search size={16} aria-hidden="true" /><input aria-label="Find an agent" placeholder="Find by name, email, phone or city" value={q} onChange={e => setQ(e.target.value)} /></label>
         <Seg label="Show" value={show} onChange={setShow} options={[
@@ -360,6 +376,7 @@ function AgentsList({ tab, tabs, split }) {
           <div className="fx-form">{tab === 'ours' ? <AgentTeams /> : <AdminAgencies />}</div>
         </details>
       )}
+      {tab === 'ours' && <TeamOnWhatsApp />}
 
       {out.length > 0 && (
         <section className="fx-tile adm-invites" style={{ '--i': 1 }} aria-label="Invites out">
@@ -374,7 +391,7 @@ function AgentsList({ tab, tabs, split }) {
         </section>
       )}
 
-      {id && <AgentDrawer id={id} onClose={() => navigate(`${ap('agents')}${search}`)} />}
+      {id && (onOurs.has(id) ? <Navigate to={to(id)} replace /> : (!real || ready || error) && <AgentDrawer id={id} onClose={() => navigate(`${ap('agents')}${search}`)} />)}
     </div>
   )
 }
@@ -382,16 +399,15 @@ function AgentsList({ tab, tabs, split }) {
 // P1145 (Brayden, Dec 9): the business as it's split — Our team (Saint Imperial and its sub-teams) · Agencies (other
 // people's teams) · Solo agents (on no team). Replaces P1129/P1131's Agents · Teams · Agencies; the team and agency
 // tools (leaders, prices, pause/remove) sit under each tab's "Prices and tools". Each tab shows its head count.
+// P1285: Our team is the Team Leaders' own Team page (OurTeam1285.jsx), so Steps, Recruiting and Retention are in there.
 export default function Agents() {
   const [sp, setSp] = useSearchParams()
-  const tr = useAdminTracker() // P1223
-  const tab = tr.on && sp.get('tab') === 'tracker' ? 'tracker' : splitTabOf(sp.get('tab'))
+  const tab = splitTabOf(sp.get('tab'))
   const { data: agents } = useAdmAgents()
   const { data: idle = [] } = useAdmIdleSignups()
   const { data: teams } = useAdmTeams()
   const split = splitAgents(withIdle(agents, idle), teams.teams, teams.members)
   const counts = { ours: split.counts.ours, agencies: split.counts.agencies, solo: split.counts.solo }
-  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={[...SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] })), ...(tr.on ? [{ key: 'tracker', label: 'Steps', ...(tr.counts.off ? { count: tr.counts.off, title: `${tr.counts.off} Off Track` } : null) }] : [])]} />
-  if (tab === 'tracker') return <div className="tp-page fx-page adm-agents-page">{tabs}<AdminAgents tr={tr} /></div>
+  const tabs = <PillTabs label="Agents" className="fx-ptabs adm-pagetabs" itemClass="fx-ptab" value={tab} onChange={t => setSp(t === 'ours' ? {} : { tab: t }, { replace: true })} items={SPLIT_TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
   return <AgentsList tab={tab} tabs={tabs} split={split} />
 }

@@ -5,7 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AGENCY } from '../hooks/agencyReal'
 import { useKept } from '../hooks/useKept'
-import { useDataSource } from './data'
+import { useAdminTeam, useDataSource } from './data'
 import { sampleAgency, SAMPLE_SPONSORS, SAMPLE_TEAM_PAYS } from './agencySample'
 import { openCard, openPay, sampleCard } from '../lib/payHere.js'
 import { AGENCY_PRICES } from '../lib/agency1131'
@@ -29,10 +29,10 @@ const sampleState = () => {
   return sample
 }
 const setSample = patch => { sample = { ...sampleState(), ...patch }; emit() }
-const sampleData = () => {
-  const s = sampleState()
-  if (s.state === 'member') return { ...sampleAgency('none'), member: true }
-  const d = sampleAgency(s.state, s.sponsors.filter(x => x.status !== 'ended'))
+const sampleData = (as = null) => {
+  const s = sampleState(), state = as || s.state
+  if (state === 'member') return { ...sampleAgency('none'), member: true }
+  const d = sampleAgency(state, s.sponsors.filter(x => x.status !== 'ended'))
   if (d.roster) d.roster = d.roster.filter(r => !s.removed.includes(r.agent_id))
   return d
 }
@@ -69,11 +69,11 @@ export const SAMPLE_AGENCY_API = {
 }
 
 export function useAgency() {
-  const real = useDataSource() === 'real'
+  const real = useDataSource() === 'real', admin = !!useAdminTeam() // P1285: an admin has no agency of their own; the sample is always our team
   const snap = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sample, () => sample)
-  const { data, loading, error, reload: refresh } = useKept('my-agency', AGENCY.mine, real)
+  const { data, loading, error, reload: refresh } = useKept('my-agency', AGENCY.mine, real && !admin)
   const api = real ? AGENCY : SAMPLE_AGENCY_API
-  if (!real) { void snap; return { data: sampleData(), loading: false, refresh, api, real } }
+  if (!real) { void snap; return { data: sampleData(admin ? 'house' : null), loading: false, refresh, api, real } }
   return { data, loading, error, refresh, api, real }
 }
 

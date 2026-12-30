@@ -7,7 +7,8 @@
 //
 //   { action: 'status' }                    → { email, sms } — which channels can send
 //   { action: 'send', channel, to, role?, team? } → { ok: true } (nothing else, ever); role: admin only (P762);
-//                                             team: true = a Team Leader's invite onto their team (P1120)
+//                                             team: true = a Team Leader's invite onto their team (P1120), or an
+//                                             admin's onto our own team, sent from its owner (P1285)
 //                                             role 'admin' only from the owner (P1004)
 //
 // Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL on a Resend-verified domain).
@@ -91,6 +92,12 @@ const deps: Deps = {
   },
   async teamLedBy(userId) {
     const { data, error } = await db.rpc('agent_team_led_by', { p_user: userId })
+    if (error) throw error
+    return (data as string | null) ?? null
+  },
+  // P1285: an admin runs our own team too (migration 409).
+  async teamRunBy(userId) {
+    const { data, error } = await db.rpc('team_run_by', { p_user: userId })
     if (error) throw error
     return (data as string | null) ?? null
   },

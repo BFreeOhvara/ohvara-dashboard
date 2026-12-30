@@ -62,4 +62,19 @@ export function PayAdminDrawer({ open, api, onClose }) {
     </Drawer>
   )
 }
+// P1285: one person's Pay page from their own page on Our team. It stays shut the same way: say why first, then they see your name and why.
+export function PersonPay({ id, name, api }) {
+  const [why, setWhy] = useState(null), [look, setLook] = useState(null), first = name.split(' ')[0]
+  return (
+    <section className="t23-sec" aria-labelledby="p43-theirs" data-person-pay={id}><h3 id="p43-theirs">Pay</h3>
+      {why == null ? <button type="button" className="tp-btn ov-ghost p43-look" onClick={() => setWhy('')} data-person-pay-ask><Eye size={15} aria-hidden="true" />Open {first}’s Pay page</button>
+        : <form className="p43-form p43-ask" onSubmit={e => { e.preventDefault(); if (why.trim().length >= 4) setLook({ id, name, why: why.trim(), load: api.look }) }}>
+          <p>Say why first. {first} sees your name and your reason.</p>
+          <input className="tp-input" autoFocus value={why} maxLength={200} onChange={e => setWhy(e.target.value)} placeholder="They asked about a number" aria-label={`Why you’re opening ${first}’s Pay page`} />
+          <button type="submit" className="tp-primary fx-accent" disabled={why.trim().length < 4}><Eye size={15} aria-hidden="true" />Open it</button>
+        </form>}
+      <Drawer open={!!look} onClose={() => { setLook(null); setWhy(null) }} title={`${name}’s Pay page`} sub="They can see that you opened it, and why">{look && <PayPage phone look={look} />}</Drawer>
+    </section>
+  )
+}
 const Rule = ({ title, sub, children }) => <div className="p43-rule"><span><b>{title}</b><small>{sub}</small></span>{children}</div>

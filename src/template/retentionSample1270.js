@@ -2,7 +2,8 @@
 import { stepMonth } from '../lib/retention1270.js'
 const day = n => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA')
 const now = () => day(0).slice(0, 7)
-export const retentionSample = () => { const v = new URLSearchParams(globalThis.location?.search || '').get('retention'); return ['on', 'stale', 'empty', 'one', 'big', 'unread', 'unread-admin'].includes(v) ? v : '' }
+// The sample admin's Our team has it on by itself (P1285); on the other sample pages it's the address that says so.
+export const retentionSample = () => { const l = globalThis.location, v = new URLSearchParams(l?.search || '').get('retention'); return ['on', 'stale', 'empty', 'one', 'big', 'unread', 'unread-admin'].includes(v) ? v : /^\/preview\/admin/.test(l?.pathname || '') ? 'on' : '' }
 const K = (n, x = {}) => ({ n, n30: Math.max(0, n - 4), n3: Math.max(0, n - 12), all: n + 5, wait: 3, wait_ap: 2700, old: 0, old_ap: 0, ...x })
 const P = (id, name, d30, m3, rcb, k, saved = [0, 0], x = {}) => ({ id, name, agent: null, gone: false, d30, m3, rcb, k, saved: { n: saved[0], ap: saved[1] }, ...x })
 const NAMES = ['Alma Reyes', 'Bo Whitaker', 'Cy Okafor', 'Dina Marsh', 'Eli Santos', 'Fern Doyle', 'Gil Navarro', 'Hana Brooks', 'Ivo Lang', 'Jade Pruitt', 'Kai Mercer', 'Lola Finch']

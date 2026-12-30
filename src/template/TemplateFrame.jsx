@@ -447,6 +447,8 @@ function useHeadStats(page) {
   }[page] || []
 }
 
+const panelOf = search => { const q = new URLSearchParams(search); return q.get('bell') ? 'bell' : q.get('app') ? 'app' : q.get('s') === 'help' ? 'help' : null }
+
 export default function TemplateFrame() {
   const { pathname } = useLocation()
   const outlet = useOutlet()
@@ -492,15 +494,15 @@ export default function TemplateFrame() {
   const needs = new Set([...needList.now.filter(n => n.kind === 'lead').map(n => n.ref), ...liveCalls(allLeads).map(l => l.id)]).size
   const asks = useTrackerAsks()
   const bell = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count
-  // P1233: the daily alert opens the bell (?bell=1)
+  // P1233: the daily alert opens the bell (?bell=1). P1285: ?s=help opens Help and ?app=1 Get the phone app, the same addresses as on a phone.
   const goTo = useNavigate()
-  const byLink = new URLSearchParams(loc.search).get('bell') ? loc.key : null
+  const linked = panelOf(loc.search), byLink = linked ? loc.key : null
   const [rung, setRung] = useState(null)
-  if (byLink && rung !== byLink) { setRung(byLink); setPanel('bell') }
+  if (byLink && rung !== byLink) { setRung(byLink); setPanel(linked) }
   useEffect(() => {
+    if (!panelOf(loc.search)) return
     const q = new URLSearchParams(loc.search)
-    if (!q.get('bell')) return
-    q.delete('bell'); goTo(`${loc.pathname}?${q}`, { replace: true, state: loc.state })
+    q.delete('bell'); q.delete('app'); q.delete('s'); goTo(`${loc.pathname}?${q}`, { replace: true, state: loc.state })
   }, [loc, goTo])
   const close = useCallback(() => { setPanel(null); setHelpAsk(null) }, [])
   const open = which => e => { wig.onClick(e); setPanel(which) }

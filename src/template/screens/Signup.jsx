@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SETTINGS } from '../../lib/priceBook.js'
+import { CHOICES, QUESTION } from '../../lib/licensed1278.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, MailCheck, MessageSquareText } from 'lucide-react'
 import { useSampleSignup } from '../data'
@@ -9,8 +10,8 @@ import { PhoneInput } from '../PhoneInput'
 import { phoneComplete, formatPhone } from '../phoneMask'
 import '../p878.css'
 
-// P878 — sign-up (N-H-02, N-H-31): are you a licensed agent first (no: a plain stop, no account); then name, email,
-// mobile and password; then a code to the email and one to the mobile. P914: no pilot; every agent pays from day one.
+// P878 — sign-up (N-H-02, N-H-31): "Are you licensed?" first, in the real page's words (P1278, P1285: not yet = the recruit's own page); then name,
+// email, mobile and password; then a code to the email and one to the mobile. P914: no pilot; every agent pays from day one.
 // Sample only: no account is made and no code is sent (any 6 digits pass).
 const okCode = c => /^\d{6}$/.test(c)
 
@@ -45,12 +46,12 @@ export default function Signup() {
       <div className="tp-solo-in">
         <div className="tp-brand"><span className="tp-logo">O</span>Ohvara</div>
         <section className="ov-card tp-card tp-stack">
-          <div><h1 className="tp-h2" style={{ fontSize: 26 }}>Create your account</h1><p className="tp-sub">For licensed life insurance agents. Setup takes about 15 minutes.</p></div>
-          <div className="lc-q"><b>Are you a licensed life insurance agent?</b>
-            <Seg role="radiogroup" label="Are you a licensed life insurance agent?" value={licensed} onChange={v => { setLicensed(v); setStep('details') }} options={[{ key: 'yes', label: 'Yes' }, { key: 'no', label: 'Not yet' }]} />
+          <div><h1 className="tp-h2" style={{ fontSize: 26 }}>Create your account</h1><p className="tp-sub">Licensed? Your portal opens right away. Not yet? We’ll help you get your license.</p></div>
+          <div className="lc-q"><b>{QUESTION}</b>
+            <Seg role="radiogroup" label={QUESTION} value={licensed} onChange={v => { setLicensed(v); setStep('details') }} options={CHOICES.map(c => ({ key: c.yes ? 'yes' : 'no', label: c.title }))} />
           </div>
           {licensed === 'no' && (
-            <div className="wz-stop" role="status"><b>Ohvara is for licensed agents</b><p className="tp-sub">You need an active life insurance licence before you can sign up. Once you have one, come back and it takes about 15 minutes to get set up.</p></div>
+            <div className="wz-stop" role="status"><b>We’ll help you get it</b><p className="tp-sub">You get your own page with every step to your license, and your leader’s number.</p><Link to={paths.recruit('first')} className="tp-primary fx-accent" style={{ marginTop: 12 }}>See that page</Link></div>
           )}
           {licensed === 'yes' && step === 'details' && (
             <form className="tp-stack" onSubmit={submit} noValidate>

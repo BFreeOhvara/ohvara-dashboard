@@ -5,7 +5,7 @@ import { crowd, crowdSize } from './crowd1230.js'
 import { useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
 import { useKept } from '../hooks/useKept'
-import { useDataSource } from './data'
+import { useAdminTeam, useDataSource } from './data'
 import { useAccount } from './kit'
 import { useMyTeam } from './useMyTeam'
 import { useAgency } from './useAgency'
@@ -147,10 +147,14 @@ export const SAMPLE_TEAM_API = {
 // Who sees the Team tab. show = they lead it (Team Leader of our team, or owner of an agency that's on): every leader
 // tool keys off show. P1183: member = on a team (any agent, leaders too); visible = the tab shows (show or member).
 // Sample: ?agency=house (our Team Leader) or an agency that's on; ?teammember=house|agency = a member of one.
+// P1285: an admin on Admin › Agents › Our team leads our team there (the server's team_run_by says the same), and is on no team.
+const ADMIN_TAB = { show: true, kind: 'house', member: false, visible: true, loading: false, admin: true }
 export function useTeamTab() {
   const real = useDataSource() === 'real'
+  const admin = useAdminTeam()
   const { data: mine, loading } = useMyTeam()
   const { data: a } = useAgency()
+  if (admin) return ADMIN_TAB
   if (real) {
     const show = showsTeamTab(mine)
     const member = isTeamMember(mine)
@@ -315,6 +319,7 @@ export function useTeamPage() {
   const real = useDataSource() === 'real'
   const account = useAccount()
   const agency = useAgency()
+  const admin = !!useAdminTeam() // P1285: Admin › Agents › Our team. Nobody on the list is them.
   const snap = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sample, () => sample)
   const kept = useKept('team-page', TEAM.page, real)
   const refresh = kept.reload
@@ -325,15 +330,15 @@ export function useTeamPage() {
   // P1169: ?team=N shows the first N people (1 to 5 for the podium checks).
   const only = Number(new URLSearchParams(window.location.search).get('team'))
   // P1187: ?teamrole=leader = a Team Leader who isn't the owner (the owner is Marcus; you're Dev).
-  const coLead = new URLSearchParams(window.location.search).get('teamrole') === 'leader'
+  const coLead = !admin && new URLSearchParams(window.location.search).get('teamrole') === 'leader'
   const lead = state().leaders
   const data = t ? {
     team: { id: t.id, name: t.name, kind: t.kind === 'house' ? 'house' : 'agency', status: t.status },
     role: t.kind === 'house' ? 'leader' : 'owner',
-    owner: !coLead,
+    owner: !coLead && !admin,
     agents: [
       ...(a.roster || []).map(r => r.owner
-        ? row(r.agent_id, coLead ? 'Marcus Taylor' : (account?.name || 'You'), { leader: true, owner: true, you: !coLead, joined_at: r.joined_at })
+        ? row(r.agent_id, coLead || admin ? 'Marcus Taylor' : (account?.name || 'You'), { leader: true, owner: true, you: !coLead && !admin, joined_at: r.joined_at })
         : row(r.agent_id, coLead && r.agent_id === 's-dev' ? (account?.name || 'You') : r.name,
           { leader: !!lead[r.agent_id] || (coLead && r.agent_id === 's-dev'), owner: false, you: coLead && r.agent_id === 's-dev', joined_at: r.joined_at })),
       ...state().joined.map(j => ({ ...j, leader: !!lead[j.agent_id] })),

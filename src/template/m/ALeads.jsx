@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Upload, PhoneForwarded, Lock, ChevronRight, MessageSquareWarning, StickyNote, CalendarX, Search, X } from 'lucide-react'
 import { useSampleLeads, useSampleLead, useSampleActions, useSampleBilling, useSampleAppointments, useDataSource, useSampleSettings, useReactivation } from '../data'
@@ -228,6 +228,9 @@ function LeadScreen({ id }) {
   const name = nameOf(lead)
   const first = lead.first_name
   const canPick = resultsFor(lead, now).length > 0
+  // P1285: ?outcome=1 opens the result cards, the same address as on the computer (screens/Leads.jsx).
+  const [params, setParams] = useSearchParams(), asked = params.get('outcome') === '1', markLead = app.markLead
+  useEffect(() => { if (!asked) return; setParams({}, { replace: true }); if (canPick) markLead(lead) }, [asked, canPick, lead, markLead, setParams])
   // P1107: why there's nothing to mark yet (booked, time not reached) or ever (final), shown where the button would be.
   const why = lockedWhy(lead, now)
   const task = agentCallTask(lead)

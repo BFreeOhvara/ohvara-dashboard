@@ -2,7 +2,7 @@
 // button, and the server refuses them anyway. Pictures and the look check use athenaScenes1235.js (?a1235=<scene>).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ATHENA35, loadVoice } from '../hooks/athenaReal1235'
-import { useDataSource } from './data'
+import { useAdminTeam, useDataSource } from './data'
 import { sceneApi, sceneName } from './athenaScenes1235'
 
 const shared = first => { let v = first; const subs = new Set(); return { get: () => v, put: p => { v = { ...v, ...p }; subs.forEach(f => f()) }, sub: f => { subs.add(f); return () => subs.delete(f) } } }
@@ -15,7 +15,8 @@ export const useAthena35Ui = () => useShared(ui)
 
 export function useAthena35() {
   const real = useDataSource() === 'real'; const scene = real ? null : sceneName()   // scripted chats only ever show on the sample portal
-  const api = scene ? sceneApi(scene) : real ? ATHENA35 : null
+  const admin = useAdminTeam()
+  const api = admin ? null : scene ? sceneApi(scene) : real ? ATHENA35 : null
   const key = api ? (scene ? 'scene' : 'real') : null
   const s = useShared(store)
   // Off, not set up yet, or no connection: no button, nothing said.
