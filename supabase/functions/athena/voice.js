@@ -47,7 +47,7 @@ export async function talk(body, { me, db, admin, api, log, now }) {
     const desk = await deskOf({ me, db, admin, log, now, page: body.page, voice: {} }); const first = plain(desk.f.name, 40).split(' ')[0]
     const secs = Math.floor(Math.min(MAX_MIN, o.micros_left / (CENTS_PER_MIN * 1e4)) * 60)
     const r = await api('POST', '/v2/create-web-call', { agent_id: o.line.agent_id, metadata: { athena_call: o.id }, agent_override: {
-      retell_llm: { general_prompt: `${systemText(desk.f)}${TALK}\n\n${contextText(desk)}`, begin_message: `Hey ${first}.`, start_speaker: 'agent' },
+      retell_llm: { general_prompt: `${systemText(desk.f, '', true)}${TALK}\n\n${contextText(desk)}`, begin_message: `Hey ${first}.`, start_speaker: 'agent' },
       agent: { max_call_duration_ms: Math.max(60, secs) * 1000, boosted_keywords: [...new Set(desk.people.slice(0, 200).flatMap(p => p.name.split(' ')).filter(w => w.length > 2))].slice(0, 100) } } })
     made = r.call_id; await admin('athena_call_done', { p_call: o.id, p: { live: true, provider_id: made } })
     return { ok: true, id: o.id, token: r.access_token }
@@ -56,7 +56,7 @@ export async function talk(body, { me, db, admin, api, log, now }) {
 
 // The voice company calling back: a tool she used, or the end of a call (the price comes with call_analyzed).
 // index.ts has already checked the voice company's own signature on it.
-export async function hook(body, { admin, api, log, now = new Date() }) {
+export async function hook(body, { admin, api, wake, log, now = new Date() }) {
   const id = body?.call?.metadata?.athena_call; if (!id) return { ok: true }
   const c = await admin('athena_call_get', { p_call: id }); const theirs = body.call.call_id
   if (!c || !theirs || (c.provider_id && c.provider_id !== theirs)) return { error: 'That call isn’t known.' }
@@ -66,7 +66,7 @@ export async function hook(body, { admin, api, log, now = new Date() }) {
   try {
     if (c.status !== 'live' || !c.on) { await end(api, theirs, log); return { error: 'The call is over. Say bye and call end_call.' } }
     const turns = turnsOf(body.call); const at = turns.findLastIndex(t => t.role === 'you'); const text = turns[at]?.text || ''
-    const desk = await deskOf({ me: c.agent_id, db: asCall(admin, id), admin, log, now, page: c.page, text, history: turns.slice(Math.max(0, at - 10), Math.max(0, at)), voice: { count: c.waiting || 0 } })
+    const desk = await deskOf({ me: c.agent_id, db: asCall(admin, id), admin, wake, log, now, page: c.page, text, history: turns.slice(Math.max(0, at - 10), Math.max(0, at)), voice: { count: c.waiting || 0 } })
     const out = await runTool(desk, body.name, body.args || {})
     const cards = [...cardsOf(desk), ...(desk.open ? [{ type: 'open', to: desk.open }] : [])]
     if (cards.length) await admin('athena_post', { p: { agent_id: c.agent_id, text: '', cards } })

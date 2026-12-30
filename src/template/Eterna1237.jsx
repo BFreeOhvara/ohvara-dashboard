@@ -49,7 +49,7 @@ export function EternaDrawer({ open, api, onClose, onMoved }) {
           onSave={() => (r.status === 'odd' && sure !== r.id ? setSure(r.id) : go(() => api.answer(r.id, true), `${KINDS[r.kind]} saved`, true))} onSkip={() => go(() => api.answer(r.id, false), 'Skipped. Nothing changed')} />)}
         {d.on && !ask.length && seen && <p className="t23-src">Nothing is waiting for you.</p>}
         {d.on && d.hook && <div><button type="button" className="tp-btn ov-ghost" disabled={busy || d.left < 1} onClick={() => go(async () => { await api.refresh(d.team); return api.home() }, 'The bot is on its way. Give it a few minutes')} data-eterna-refresh><RefreshCw size={15} aria-hidden="true" />Refresh from Eterna</button>
-          <p className="t23-src">{d.left < 1 ? 'That’s 3 today. It comes by itself in the morning.' : `${d.left} left today.`}</p></div>}
+          <p className="t23-src">{d.left < 1 ? 'That’s 3 today. It comes by itself three times on a weekday, once on a weekend day.' : `${d.left} left today.`}</p></div>}
 
         <section className="t23-sec" aria-labelledby="e37-key"><h3 id="e37-key">The bot’s key</h3>
           {key ? <div className="e37-key" data-eterna-key><code className="tm-mono">{key}</code>

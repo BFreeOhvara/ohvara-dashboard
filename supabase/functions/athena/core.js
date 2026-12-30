@@ -9,7 +9,7 @@ import { sent, runTool, out, PAGES } from './tools.js'
 import { RETENTION_RULE } from '../_shared/retention1270.js'
 import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
-import { handbookRules, noHandbook, saidMissing, onBook, BOOK, HANDBOOK_MODEL } from './handbook.js'
+import { handbookRules, noHandbook, saidMissing, onBook, withAsked, cutFrom, pagesOf, samePages, BOOK, HANDBOOK_MODEL } from './handbook.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
 import { trackerOwn } from '../_shared/own1245.js'
@@ -27,7 +27,7 @@ export async function handle(body, ctx) {
 export const PAY_RULE = '- Their pay: numbers about pay, every time, also “when do I get paid” and “what will this one pay”. Give the amount and the day with “about”: anything not paid yet is an estimate, and Eterna or the carrier pays it, never Ohvara. A deal without a number: say the reason you were given and stop, don’t work one out, not even as a what-if. It’s only ever theirs. Anybody else’s pay, comp level or balance, also someone on their team: “Only they can see that.”'
 
 // ── Who she is and what she may do ─────────────────────────────────────────────────────────────────────────────────
-export function systemText(f, team = '') {
+export function systemText(f, team = '', aloud = false) {
   const lead = !!f.team
   return `You are Athena, an AI inside Ohvara, the portal a life insurance agent runs their business in: leads, clients, calendar, a Dialer and text campaigns. You help one person, on whatever page they are on: you answer from their own real data, and you do things for them with your tools. You are she/her: calm, sharp, brief, a little warm. Asked if you're a real person: "No, I'm an AI."
 
@@ -65,7 +65,7 @@ HOW OHVARA WORKS
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
 ${faqFor(f).map(([q, a]) => `- ${q} ${a}`).join('\n')}
-${f.retention ? `${RETENTION_RULE}\n` : ''}${f.pay ? `${PAY_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team) : ''}${team}`
+${f.retention ? `${RETENTION_RULE}\n` : ''}${f.pay ? `${PAY_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team, aloud) : ''}${team}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.
 export function trackerText(t, cfg, now, tz) {
@@ -104,7 +104,7 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 }
 
 // The desk she works at for one message or one thing said on a call.
-export async function deskOf({ me, db, admin, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
+export async function deskOf({ me, db, admin, wake, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
   const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
   // A leader's own team's ideas, or null: not on for them. Never in the way of everything else she does.
   const [T, ideas, handbook, talk, keeps] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker').then(t => trackerOwn(t, now)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null,
@@ -115,7 +115,7 @@ export async function deskOf({ me, db, admin, log, now, page = null, text = '', 
   f.handbook = handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
   f.portal = !!T?.paths   // P1278: their team has the recruit portal (team_tracker only sends `paths` where it's on)
-  const desk = { f, ideas, me, db, admin, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
+  const desk = { f, ideas, me, db, admin, wake, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
   f.pay = page?.pay === true   // P1243: their Pay page is on. Only decides what she offers: my_pay itself answers for the person signed in, or not at all
@@ -156,12 +156,12 @@ const tidy = (s, keep = false) => { const t = String(s || '').replace(/\*\*|__|^
 export async function converse(desk, system, call, { model = MODEL, better = HANDBOOK_MODEL, effort = EFFORT, rounds = 7, bill = null } = {}) {
   const messages = [{ role: 'user', content: [{ type: 'text', text: contextText(desk) }, { type: 'text', text: `${plain(desk.f.name, 80) || 'They'} just typed this to you. Answer it:\n${desk.text}` }] }]
   const tools = sent(desk.f)
-  let usage = NO_USAGE; let words = ''; let failed = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
+  let usage = NO_USAGE; let words = ''; let failed = null; let from = null; const used = []; const context = messages[0].content[0].text; let checked = false; let bad = []
   for (let n = 0; n < rounds; n++) {
     let r; if (better && onBook(desk)) model = better   // P1229: a talk about the agency
     try { r = await call({ model, max_tokens: 3000, output_config: { effort }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], tools, messages }) } catch (e) { failed = e; words = desk.cards.length ? `${BROKE}, so I stopped part way. What’s shown here is all that happened.` : TROUBLE; break }
     usage = addUsage(usage, r.usage); await bill?.(addUsage(NO_USAGE, r.usage), model)
-    const said = tidy((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'), !!desk.looked)
+    const cut = cutFrom((r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n')); const said = tidy(cut.words, !!desk.looked); if (said) from = cut.from
     if (r.stop_reason === 'refusal') { words = 'I can’t help with that one.'; break }
     if (said || checked) words = said
     const todo = (r.content || []).filter(c => c.type === 'tool_use'); if (r.stop_reason === 'max_tokens') { if (todo.length || !words) words = 'That was too much at once, so I stopped. Ask me for one part of it.'; break }
@@ -180,31 +180,36 @@ export async function converse(desk, system, call, { model = MODEL, better = HAN
   const asked = desk.cards.some(c => c.type === 'which')
   if (asked && !words.includes('?')) words = `${words} Which one?`.trim()
   if (!words && !desk.cards.length && !desk.open && !desk.goes.size) words = 'I didn’t catch that. Say it another way?'
-  if (!failed) words = settle(desk, words, bad)
-  return { text: heShe(desk, words, used), usage, used, failed }
+  if (!failed) words = withAsked(desk, settle(desk, words, bad))
+  return { text: heShe(desk, words, used), from, usage, used, failed }
 }
 // What the screen gets: her cards, then buttons to pages.
 export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { type: 'which', rows: c.rows } : c)), ...(desk.goes.size ? [{ type: 'go', links: [...desk.goes].map(k => ({ to: k, label: k.startsWith('deal:') ? 'the deal, filled in' : PAGES[k] || desk.people.find(p => p.ref === k)?.name || 'Open' })) }] : [])]
 
 async function sayIt(body, c) {
-  const { me, db, admin, call, log, now } = c; const text = String(body.text || '').trim()
+  const { me, db, admin, wake, call, log, now } = c; const text = String(body.text || '').trim()
   const keep = notForAthena(text, body.page); if (keep) throw sayErr(keep)   // before anything is stored or sent to the AI
   const s = await db.rpc('athena_say', { p_text: text })   // on, under the cap, not a runaway day
   let desk; let r = { text: TROUBLE, failed: true }; let why = null
   // Each answer's cost is written down as it comes, so nothing that goes wrong later can lose it.
   const bill = (u, model = MODEL) => (micros(u, model) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model, tokens: u, micros: micros(u, model) } } }) : null)
   try {
-    desk = await deskOf({ me, db, admin, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
+    desk = await deskOf({ me, db, admin, wake, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
     const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz) : ''
     r = await converse(desk, systemText(desk.f, team), call, { bill })
-    if (!r.failed) await saidMissing(desk, r.text)
+    if (!r.failed) r.text = await saidMissing(desk, r.text)
     if (r.failed) { why = r.failed; log('[athena] say', why.raw || why.message) }
   } catch (e) { why = e; log('[athena] say setup', e?.raw || e?.message) }
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
-  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? [...cardsOf(desk), ...(desk.looked && !r.failed ? [BOOK] : [])] : []} })
+  await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? [...cardsOf(desk), ...(r.failed ? [] : bookOf(desk, r))] : []} })
   if (r.failed) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
+}
+// P1229: the pages her answer rests on.
+function bookOf(desk, r) {
+  if (desk.looked) { const from = pagesOf(desk, r.text, r.from); return [{ ...BOOK, ...(from.length ? { from } : {}) }] }
+  const from = r.used?.length ? [] : samePages(desk, r.text); return from.length ? [{ ...BOOK, again: true, from }] : []
 }
 // Two failed answers in a row, this person's last two or anybody's, and the admins hear about it: one alert an hour at most.
 export const broke = m => String(m?.text || '').startsWith(BROKE)

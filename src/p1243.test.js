@@ -121,7 +121,7 @@ test('it never reads as money Ohvara owes, and everything not paid says estimate
 test('no colours of its own', () => assert.doesNotMatch(read('./template/pay1243.css'), /#[0-9a-f]{3,8}\b|rgba?\(/i))
 // Eterna's grid, rules and payments go straight into the database. This repo is public.
 test('nothing of Eterna’s is in this repo', () => {
-  for (const f of readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter(f => Number(f.slice(0, 3)) >= 394)) assert.doesNotMatch(read(`../supabase/migrations/${f}`), /insert into (public\.)?pay_(rates|rules|proof|carriers)\b/i, f)
+  for (const f of readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter(f => Number(f.slice(0, 3)) >= 394)) assert.doesNotMatch(read(`../supabase/migrations/${f}`), /insert into (public\.)?pay_(rates|rules|proof|carriers)\b[^;]*\bvalues\b/i, f)   // P1229: a function may save rates the door was given; a file never carries one
 })
 
 // Not even as an example: on Dec 25 four real amounts were in the samples and tests. Checked on a PC that has the private notes.

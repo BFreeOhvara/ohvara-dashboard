@@ -292,7 +292,7 @@ export const GearRows = ({ onPick, eterna = false, book = false, forms = false }
     {eterna && <li><button type="button" onClick={() => onPick('eterna')} data-gear="eterna"><CloudDownload size={19} aria-hidden="true" /><span className="tp-grow"><b>Eterna updates</b><small>The bot that keeps this list current</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {eterna && <li><button type="button" onClick={() => onPick('pay')} data-gear="pay"><CircleDollarSign size={19} aria-hidden="true" /><span className="tp-grow"><b>Pay page</b><small>What agents’ deals should pay, and who has it</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {forms && <li><button type="button" onClick={() => onPick('forms')} data-gear="forms"><FileCheck2 size={19} aria-hidden="true" /><span className="tp-grow"><b>Forms that fill themselves</b><small>The bot that fills in new agents’ forms</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
-    {book && <li><button type="button" onClick={() => onPick('book')} data-gear="book"><BookOpen size={19} aria-hidden="true" /><span className="tp-grow"><b>What Athena knows</b><small>Her answers about the team’s agency</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
+    {book && <li><button type="button" onClick={() => onPick('book')} data-gear="book"><BookOpen size={19} aria-hidden="true" /><span className="tp-grow"><b>What Eterna Watcher knows</b><small>Where Athena’s answers about Eterna come from</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
     <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
   </ul>
@@ -306,7 +306,7 @@ export function AdminAgents({ tr, phone = false }) {
   return <>
     <Agents tr={tr} real={tr.real} phone={phone} admin onSheet={setSheet} />
     <Drawer open={sheet === 'gear'} onClose={() => setSheet(null)} title="Team settings"><GearRows onPick={setSheet} eterna={!!tr.api?.door} book={!!tr.api?.book} forms={!!tr.api?.formsAdmin} /></Drawer>
-    {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} />}
+    {tr.api?.book && <HandbookDrawer open={sheet === 'book'} api={tr.api.book} onClose={shut} onEterna={tr.api?.door ? () => { shut(); setSheet('eterna') } : undefined} />}
     {tr.api?.door && <EternaDrawer open={sheet === 'eterna'} api={tr.api.door} onClose={shut} onMoved={tr.reload} />}
     {tr.api?.door && <PayAdminDrawer open={sheet === 'pay'} api={tr.real ? PAY_ADMIN : SAMPLE_PAY_ADMIN} onClose={() => setSheet(null)} />}
     {tr.api?.formsAdmin && <FormsDrawer open={sheet === 'forms'} api={tr.api.formsAdmin} onClose={() => { setSheet(null); tr.reload() }} />}

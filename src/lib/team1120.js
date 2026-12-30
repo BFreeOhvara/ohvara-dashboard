@@ -199,6 +199,9 @@ export const teamApi = db => ({
       save: (team, p) => rpc(db, 'handbook_section_save', { p_team: team, p }),
       drop: id => rpc(db, 'handbook_question_drop', { p_question: id }),
       answer: (id, save) => rpc(db, 'handbook_change_answer', { p_change: id, p_save: save === true }),
+      undo: id => rpc(db, 'handbook_undo', { p_was: id }),
+      grid: (id, yes) => rpc(db, 'pay_grid_answer', { p_run: id, p_yes: yes === true }), // the comp grid: more than a few rates changed at once
+      gridUndo: id => rpc(db, 'pay_grid_undo', { p_run: id }),
       mine: () => rpc(db, 'handbook_for_leader'),
     },
     importSave: (kind, items) => rpc(db, 'team_tracker_import', { p_kind: kind, p_items: items.map(x => ({ id: x.id || null, name: x.row.name, patch: x.patch })) }),

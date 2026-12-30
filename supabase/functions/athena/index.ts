@@ -14,6 +14,7 @@
 // portal's buttons call. The service role only stores her words, cards and cost, takes a note back off, and checks opt-outs.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isCron } from '../_shared/cronAuth.ts'
+import { wake } from '../_shared/wake1229.ts'
 import { handle } from './core.js'
 import { talk, hook, hangUp, setup, signed } from './voice.js'
 import { clean } from './desk.js'
@@ -63,7 +64,7 @@ Deno.serve(async req => {
     if (q.has('k')) {
       if (!HOOK || !sameKey(q.get('k')!, HOOK)) return json({ error: 'Not allowed' }, 401)
       if (!await signed(raw, req.headers.get('x-retell-signature'), SIGN)) { console.error('[athena] voice signature did not match'); return json({ error: 'Not allowed' }, 401) }
-      return json(await hook(body, { admin, api: voice, log }))
+      return json(await hook(body, { admin, api: voice, wake, log }))
     }
     if (body?.action === 'line') {
       if (!await isCron(req, service)) return json({ error: 'Not allowed' }, 401)
@@ -83,7 +84,7 @@ Deno.serve(async req => {
     const insert = async (table: string, row: Record<string, unknown>) => { const { error } = await mine.from(table).insert(row); if (error) throw refuse(error) }
     // Her newest answers, everyone's: only read after one of them failed, to see if it's the second in a row.
     const recent = async () => { const q = () => service.from('athena_messages').select('agent_id, text').eq('role', 'athena').order('at', { ascending: false }).limit(2); const [all, his] = await Promise.all([q(), q().eq('agent_id', user.id)]); if (all.error || his.error) throw all.error || his.error; return { all: all.data, mine: his.data } }
-    const ctx = { me: user.id, db: { rpc: rpcOf(mine), fn, insert }, admin, recent, call, api: voice, log, now: new Date() }
+    const ctx = { me: user.id, db: { rpc: rpcOf(mine), fn, insert }, admin, recent, call, api: voice, wake, log, now: new Date() }
     if (body?.action === 'talk') return json(await talk(body, ctx))
     if (body?.action === 'hang_up') return json(await hangUp(body, ctx))
     return json(await handle(body, ctx))
