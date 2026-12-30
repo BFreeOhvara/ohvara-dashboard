@@ -23,6 +23,10 @@ test('who gets which tool: the bot’s only where one reads the agency, their ow
   assert.deepEqual(n({ live: true, numbers: true, leads: true }), ['comp_grid', 'eterna_refresh', 'handbook_ask', 'handbook_change', 'handbook_look', 'handbook_missing', 'my_eterna'])
   assert.ok(!toolsFor({}).some(t => /handbook|comp_grid|eterna/.test(t.name)))
 })
+test('a name both have: she looks in the notes before she says she doesn’t know it', async () => {
+  const text = async w => { const call = ai('Hi.'); await say(w, 'hey', call); return JSON.stringify(call.seen[0].system) }
+  assert.match(await text(lead()), /A name both have \(Dialer, .*handbook_look before you say you don’t have it/); assert.doesNotMatch(await text(world()), /A name both have/)
+})
 test('not in there: it goes to the bot, she says exactly that, and the bot’s address and key reach nobody', async () => {
   const w = lead(); const call = ai([LOOK], [ASK], `Let me find that out for you. ${LINE}`); const m = await say(w, 'is there a dress code', call)
   assert.deepEqual(w.asks, [Q]); assert.deepEqual(w.woke, [['https://bot.example/hook', 'secret-hook-key', 'questions']]); assert.ok(m.text.endsWith(LINE)); assert.deepEqual(w.missed, [])
