@@ -104,6 +104,8 @@ export async function checkHistory(wa, { wait = 60000, settleMs = 60000 } = {}) 
     // start from the newest group message seen, else the newest saved deal (that one itself then can't be checked)
     const newest = Object.entries(saved).sort((a, b) => Date.parse(b[1].wins[0].posted_at) - Date.parse(a[1].wins[0].posted_at))[0]
     let anchor = wa.last || (newest && { key: { remoteJid: wa.group, fromMe: false, id: newest[0] }, at: Date.parse(newest[1].wins[0].posted_at) })
+    // P1282: history only goes back from a message we hold. wait = look back from the next one heard in the group, not from the last saved deal.
+    if (job.wait && !wa.last) return
     const all = new Map(); let pages = 0
     while (anchor && pages < MAX_PAGES && anchor.at > since) {
       const got = (await page(wa, anchor, wait)).filter(m => m.key.id && !all.has(m.key.id))

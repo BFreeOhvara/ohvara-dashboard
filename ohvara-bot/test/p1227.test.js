@@ -251,6 +251,8 @@ test('history check: lists differences, never-saved and deleted posts; changes n
     sock: { fetchMessageHistory: async (n, key, at) => { asked.push([key.id, at]); const p = old.filter(x => x.messageTimestamp * 1000 < at); setTimeout(() => wa.onHistory(p), 1) } } }
   health.whatsapp = 'open'; db.state.p1227_history = { go: true }
   const before = JSON.stringify(db.wins)
+  // P1282: told to wait, it starts at the next message heard in the group
+  db.state.p1227_history = { go: true, wait: true }; await checkHistory({ ...wa, last: null }, { wait: 50 }); assert.ok(!db.state.p1227_history.done_at)
   await checkHistory(wa, { wait: 50 })
   const r = db.state.p1227_history
   assert.equal(JSON.stringify(db.wins), before, 'no deal changed'); assert.ok(r.done_at)
