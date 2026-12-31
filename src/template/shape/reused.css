@@ -5,7 +5,7 @@
 html[data-look='new'] .nw .nw-pay .p43-cols { display: flex; flex-direction: column; align-items: stretch; }
 html[data-look='new'] .nw .nw-pay .p43 { gap: var(--nw-gap); }
 html[data-look='new'] .nw .nw-pay :is(.p43-top, .p43-cal, .p43-box) { border-radius: 22px; }
-.nw-day { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 0; }
+.nw-day { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; }
 .nw-day .nw-row-t a:hover { color: var(--nl-ink); text-decoration: underline; text-underline-offset: 3px; }
 .nw-day > .tp-money { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
 

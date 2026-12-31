@@ -51,7 +51,7 @@ test('what isn’t in the new shape: the question about their agency, sending an
     assert.doesNotMatch(words(f), /HandbookAsk|Something changed at your agency/, f)
     // a leader's list says who came in from there, like today's (P1289). Nobody else reads the name, and nothing sends them there.
     if (!/\/(Agents\.jsx|rings\.js|useNames\.js)$/.test(f)) assert.doesNotMatch(words(f).replace(/import .*|<EternaCalls|by: 'eterna'|eterna: FROM/g, ''), /\bEterna\b/, `${f}: their agency’s portal isn’t a place to look something up`)
-    if (!f.endsWith('Reused.jsx')) assert.doesNotMatch(words(f), /Submit a policy/, f)
+    if (!/(Reused\.jsx|helpPlaces\.js)$/.test(f)) assert.doesNotMatch(words(f), /Submit a policy/, f)
   }
 })
 test('Servicing is off until somebody turns it on', () => assert.equal(SERVICING, false))

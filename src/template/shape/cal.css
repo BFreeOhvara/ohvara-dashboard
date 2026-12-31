@@ -8,12 +8,12 @@
 .nw-week-h .is-today { color: var(--nl-ink); } .nw-week-h .is-today b { padding: 2px 8px; border-radius: 8px; font-weight: 600; color: var(--nl-blue-btn-ink); background: var(--nl-blue); }
 .nw-week-h button:focus-visible { outline: 2px solid var(--nl-blue); outline-offset: -3px; border-radius: 8px; }
 .nw-week-b { display: grid; grid-template-columns: 64px repeat(var(--days), minmax(0, 1fr)); background: repeating-linear-gradient(var(--nl-hair) 0 1px, transparent 1px 64px); background-position: 0 -1px; }
-.nw-week-t { position: relative; } .nw-week-t span { position: absolute; right: 12px; padding-top: 5px; font-family: var(--nl-mono); font-size: 12px; line-height: 16px; color: var(--nl-ink-3); }
+.nw-week-t { position: relative; } .nw-week-t span { position: absolute; right: 12px; padding-top: 4px; font-family: var(--nl-mono); font-size: 12px; line-height: 16px; color: var(--nl-ink-3); }
 .nw-week-d { position: relative; border-left: 1px solid var(--nl-hair); } .nw-week-d.is-blocked { background: repeating-linear-gradient(135deg, var(--nl-quiet) 0 6px, transparent 6px 12px); }
-.nw-box { position: absolute; display: block; padding: 4px 9px 4px 12px; border-radius: 9px; overflow: hidden; text-align: left; cursor: pointer; color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: var(--nl-lift); transition: border-color .15s; }
+.nw-box { position: absolute; display: block; padding: 4px 8px 4px 12px; border-radius: 9px; overflow: hidden; text-align: left; cursor: pointer; color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: var(--nl-lift); transition: border-color .15s; }
 .nw-box::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--b); } .nw-box small { color: var(--nl-ink-2); }
 .nw-box b { display: block; overflow-wrap: normal; word-break: normal; font-size: 13px; font-weight: 500; line-height: 17px; } .nw-box small { display: block; font-family: var(--nl-mono); font-size: 11.5px; line-height: 15px; letter-spacing: -.03em; white-space: nowrap; }
-.nw-box.is-slim { padding: 4px 4px 4px 9px; } .nw-box.is-slim b { letter-spacing: -.02em; } .nw-box.is-slim small { font-size: 11px; letter-spacing: -.06em; }
+.nw-box.is-slim { padding: 4px 4px 4px 8px; } .nw-box.is-slim b { letter-spacing: -.02em; } .nw-box.is-slim small { font-size: 11px; letter-spacing: -.06em; }
 .nw-box:hover { border-color: var(--nl-acc); } .nw-box:focus-visible { outline: 2px solid var(--nl-ink); outline-offset: 1px; }
 .nw-box.is-over { background: var(--nl-soft); box-shadow: none; } .nw-box.is-over b { font-weight: 400; color: var(--nl-ink-2); }
 .nw-box > i { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--nl-bad); }
@@ -21,7 +21,7 @@
 .tp-dot.training { background: var(--nl-gray); }
 /* the phone's five days */
 .nw-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.nw-strip button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 8px; border-radius: 14px; background: var(--nl-card); border: 1px solid var(--nl-line); color: var(--nl-ink-2); }
+.nw-strip button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 8px; border-radius: 14px; background: var(--nl-card); border: 1px solid var(--nl-line); color: var(--nl-ink-2); }
 .nw-strip small { font-size: 13px; } .nw-strip b { font-size: 19px; font-weight: 500; line-height: 24px; color: var(--nl-ink); } .nw-strip .is-today small { color: var(--nl-ink); font-weight: 500; }
 .nw-strip span { display: flex; gap: 3px; height: 6px; } .nw-strip i { width: 6px; height: 6px; border-radius: 50%; background: var(--b); }
 .nw-strip [aria-pressed='true'] { background: var(--nl-blue); border-color: transparent; } .nw-strip [aria-pressed='true'] :is(b, small) { color: var(--nl-blue-btn-ink); } .nw-strip [aria-pressed='true'] i { background: var(--nl-blue-btn-ink); }
@@ -29,7 +29,7 @@
 /* Trainings, as a list */
 .nw-train .nw-row { min-height: 72px; } .nw-train .nw-row-t small + small { color: var(--nl-ink-3); }
 .nw-train .nw-row-t p { margin-top: 2px; max-width: 68ch; font-size: 14px; line-height: 19px; color: var(--nl-ink-2); }
-.nw-date { flex: none; width: 52px; padding: 7px 0; border-radius: 10px; text-align: center; background: var(--nl-quiet); font-size: 18px; font-weight: 500; line-height: 20px; color: var(--nl-ink); } .nw-date small { display: block; font-family: var(--nl-mono); font-size: 11.5px; font-weight: 400; line-height: 14px; color: var(--nl-ink-2); }
+.nw-date { flex: none; width: 52px; padding: 8px 0; border-radius: 10px; text-align: center; background: var(--nl-quiet); font-size: 18px; font-weight: 500; line-height: 20px; color: var(--nl-ink); } .nw-date small { display: block; font-family: var(--nl-mono); font-size: 11.5px; font-weight: 400; line-height: 14px; color: var(--nl-ink-2); }
 @media (max-width: 1399.98px) { .nw-cal .nw-two { grid-template-columns: minmax(0, 1fr); } .nw-cal .nw-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767.98px) {
   .nw-cal .nw-side { display: flex; }
@@ -38,9 +38,9 @@
 /* The month */
 .nw-month-n { display: inline-flex; gap: 6px; }
 .nw-month-h, .nw-month-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .nw-month-h { margin-bottom: 6px; font-size: 13px; color: var(--nl-ink-2); } .nw-month-h span { padding-left: 10px; }
-.nw-month-g button { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 96px; padding: 7px 8px; border-radius: 11px; text-align: left; color: var(--nl-ink); border: 1px solid var(--nl-hair); transition: border-color .15s; }
+.nw-month-g button { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 96px; padding: 8px 8px; border-radius: 11px; text-align: left; color: var(--nl-ink); border: 1px solid var(--nl-hair); transition: border-color .15s; }
 .nw-month-g button:hover:not(:disabled) { border-color: var(--nl-acc); } .nw-month-g button:focus-visible { outline: 2px solid var(--nl-acc); outline-offset: 1px; } .nw-month-g .is-out { opacity: .4; border-color: transparent; }
-.nw-month-g button > b { align-self: flex-start; min-width: 24px; padding: 0 5px; border-radius: 7px; font-size: 14px; font-weight: 500; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; } .nw-month-g .is-today > b { color: var(--nl-on); background: var(--nl-acc); }
+.nw-month-g button > b { align-self: flex-start; min-width: 24px; padding: 0 4px; border-radius: 7px; font-size: 14px; font-weight: 500; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; } .nw-month-g .is-today > b { color: var(--nl-on); background: var(--nl-acc); }
 .nw-month-g [aria-pressed='true'] { border-color: var(--nl-acc); background: var(--nl-tint); }
-.nw-month-g button > span { display: block; padding-left: 9px; font-size: 13px; line-height: 17px; overflow-wrap: anywhere; border-left: 3px solid var(--b); } .nw-month-g small { padding-left: 12px; font-size: 12.5px; color: var(--nl-ink-2); } .nw-month-g button > i { display: none; }
-@media (max-width: 767.98px) { .nw-month-h, .nw-month-g { gap: 3px; } .nw-month-h span { padding: 0; text-align: center; } .nw-month-g button { min-height: 54px; padding: 5px 2px; align-items: center; } .nw-month-g button > b { align-self: center; } .nw-month-g button > :is(span, small) { display: none; } .nw-month-g button > i { display: flex; gap: 3px; } .nw-month-g button > i > i { width: 6px; height: 6px; border-radius: 50%; background: var(--b); } }
+.nw-month-g button > span { display: block; padding-left: 8px; font-size: 13px; line-height: 17px; overflow-wrap: anywhere; border-left: 3px solid var(--b); } .nw-month-g small { padding-left: 12px; font-size: 12.5px; color: var(--nl-ink-2); } .nw-month-g button > i { display: none; }
+@media (max-width: 767.98px) { .nw-month-h, .nw-month-g { gap: 3px; } .nw-month-h span { padding: 0; text-align: center; } .nw-month-g button { min-height: 54px; padding: 4px 2px; align-items: center; } .nw-month-g button > b { align-self: center; } .nw-month-g button > :is(span, small) { display: none; } .nw-month-g button > i { display: flex; gap: 3px; } .nw-month-g button > i > i { width: 6px; height: 6px; border-radius: 50%; background: var(--b); } }

@@ -60,7 +60,7 @@ html[data-look='new'] .nw.tp-app { display: grid; grid-template-columns: var(--n
 .nw-mine { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
 .nw-ib { position: relative; width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--nl-top-ink); background: var(--nl-top); transition: background-color .15s; }
 .nw-ib:is(:hover, .active, [aria-expanded='true']) { background: var(--nl-top-2); }
-html[data-look='new'] .nw .nw-ib .fx-badge { position: absolute; top: -4px; right: -5px; left: auto; min-width: 19px; height: 19px; padding-inline: 5px; border-radius: 10px; font-family: var(--nl-mono); font-size: 11px; font-weight: 600; color: var(--nl-white); background: var(--nl-shell-m); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html[data-look='new'] .nw .nw-ib .fx-badge { position: absolute; top: -4px; right: -5px; left: auto; min-width: 19px; height: 19px; padding-inline: 4px; border-radius: 10px; font-family: var(--nl-mono); font-size: 11px; font-weight: 600; color: var(--nl-white); background: var(--nl-shell-m); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-look='new'] .nw .nw-me { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 600; color: var(--nl-white); background: var(--nl-shell-m); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 .nw-deal { display: inline-flex; align-items: center; gap: 8px; height: 40px; margin-left: 4px; padding: 0 18px 0 14px; border-radius: 12px; font-size: 14.5px; font-weight: 600; white-space: nowrap; color: var(--nl-white-ink); background: var(--nl-white); box-shadow: 0 8px 20px -12px rgba(0, 10, 30, .6); transition: background-color .15s; }
 .nw-deal:hover { background: var(--nl-white-2); }
@@ -149,12 +149,12 @@ html[data-look='new'] .nw .nw-one.nw-one.nw-one { position: relative; color: var
 .nw-deep > *:hover { background: var(--nl-soft-2); }
 .nw-deep > *:focus-visible { outline: 2px solid var(--nl-acc); outline-offset: 2px; }
 .nw-deep svg { flex: none; color: var(--nl-ink-2); } .nw-deep > * > svg:first-child { color: var(--nl-accink); }
-.nw-deep span { flex: 1; min-width: 0; } .nw-deep b { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; line-height: 20px; }
+.nw-deep span { flex: 1; min-width: 0; } .nw-deep b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; line-height: 20px; }
 .nw-deep small { display: block; font-size: 13.5px; line-height: 18px; color: var(--nl-ink-2); text-wrap: pretty; }
 
 /* A row: who, what about them, when, and one button */
 .nw-rows > * + * { border-top: 1px solid var(--nl-hair); }
-.nw-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 0; }
+.nw-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
 .nw-row .tp-av, .nw-dotav { width: 36px; height: 36px; flex: none; font-size: 12px; }
 html[data-look='new'] .tp .tp-av.tp-av.tp-av.tp-av { font-weight: 600; box-shadow: none; }
 html[data-look='new'] .tp :is(.tp-av.tp-av.tp-av.tp-av[class], .fx-av.nw-av.nw-av) { color: var(--nl-accink); background: var(--nl-tint); }
@@ -181,14 +181,14 @@ html[data-look='new'] .tp .tp-av.tp-av.tp-av.tp-av:is(.nl-red, .nl-green) { posi
 .nw-ring { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--nl-accink); white-space: nowrap; }
 
 /* A label: the word with its dot, on nothing */
-html[data-look='new'] .tp .tp-chip.tp-chip.tp-chip { gap: 7px; height: auto; min-height: 20px; padding: 0; border-radius: 0; border: 0; box-shadow: none; font-size: 13px; font-weight: 500; color: var(--nl-ink-2); background: none; }
+html[data-look='new'] .tp .tp-chip.tp-chip.tp-chip { gap: 8px; height: auto; min-height: 20px; padding: 0; border-radius: 0; border: 0; box-shadow: none; font-size: 13px; font-weight: 500; color: var(--nl-ink-2); background: none; }
 html[data-look='new'] .tp .tp-chip.tp-chip.tp-chip i { display: none; }
 html[data-look='new'] .tp .tp-chip.tp-chip.tp-chip::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--b, var(--nl-dot)); }
 html[data-look='new'] .tp .tp-chip.is-rose, html[data-look='new'] .tp .tp-chip.is-red { --b: var(--nl-bad); } html[data-look='new'] .tp .tp-chip:is(.is-green, .is-up) { --b: var(--nl-good); } html[data-look='new'] .tp .tp-chip.is-blue { --b: var(--nl-acc); }
 
 /* Tabs and small switches: one rounded box, the picked one is a card in it */
 html[data-look='new'] .tp .nw-tabs { display: inline-flex; gap: 2px; min-width: 0; max-width: 100%; align-self: flex-start; padding: 4px; border-radius: 12px; background: var(--nl-soft); border: 0; }
-html[data-look='new'] .tp .nw-tabs :is(.nw-tabi, .fx-pt) { display: inline-flex; align-items: center; gap: 7px; height: 34px; min-height: 34px; padding: 0 16px; border: 0; border-radius: 9px; font-size: 14.5px; font-weight: 500; color: var(--nl-ink-2); background: none; white-space: nowrap; }
+html[data-look='new'] .tp .nw-tabs :is(.nw-tabi, .fx-pt) { display: inline-flex; align-items: center; gap: 8px; height: 34px; min-height: 34px; padding: 0 16px; border: 0; border-radius: 9px; font-size: 14.5px; font-weight: 500; color: var(--nl-ink-2); background: none; white-space: nowrap; }
 html[data-look='new'] .tp .nw-tabs :is(.nw-tabi, .fx-pt):hover { color: var(--nl-ink); }
 html[data-look='new'] .tp .fx-pt.fx-pt.is-on.is-on { --sp-fill: var(--nl-pick); color: var(--nl-ink); background: var(--nl-pick); box-shadow: 0 1px 3px rgba(0, 10, 30, .16); opacity: 1; font-weight: 600; }
 html[data-look='new'] .tp .fx-pt.fx-pt.is-on.is-on :is(b, small, svg) { color: inherit; }
@@ -258,7 +258,7 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 14.5px; font-weight: 500;
   .nw-stats, .nw-three { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .nw-three > :first-child, .nw-stats:not(.is-4) > :first-child:not(.is-half) { grid-column: 1 / -1; }
   .nw-stats:not(.is-4) > :last-child:nth-child(odd):not(:first-child):not(:nth-child(3)) { grid-column: 1 / -1; }
-  .nw-st-b { padding: 15px 16px 14px; } .nw-st-go { padding: 0 12px 0 16px; }
+  .nw-st-b { padding: 16px 16px 14px; } .nw-st-go { padding: 0 12px 0 16px; }
   .nw-st .nw-fig { font-size: 27px; line-height: 33px; }
   .nw-quick { gap: 4px 22px; } .nw-quick a { min-height: 40px; }
   .nw-grid.is-3 { grid-template-columns: minmax(0, 1fr); }
@@ -272,7 +272,7 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 14.5px; font-weight: 500;
   .nw [data-tip]::after { display: none !important; }
 
   .nw-bar { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--nl-panel); border-top: 1px solid var(--nl-line); }
-  .nw-bt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 54px; border-radius: 14px; font-size: 12.5px; font-weight: 500; line-height: 1; color: var(--nl-ink-2); text-decoration: none; }
+  .nw-bt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 54px; border-radius: 14px; font-size: 12.5px; font-weight: 500; line-height: 1; color: var(--nl-ink-2); text-decoration: none; }
   .nw-bt.is-on { color: var(--nl-accink); background: var(--nl-tint); font-weight: 600; }
   .nw-bt:focus-visible { outline-color: var(--nl-acc); }
   .nw-bt .nw-dot { position: absolute; top: 7px; left: calc(50% + 9px); }
@@ -299,3 +299,12 @@ html[data-look='new'] .tp-sheet.is-center { border-radius: 22px; }
 /* What a borrowed panel still filled with a color: a plain round with the icon in the color it means. */
 html[data-look='new'] .fx-allclear-ic.fx-allclear-ic { color: var(--nl-good); background: var(--nl-soft); box-shadow: none; }
 html[data-look='new'] .nb-ic.nb-ic.is-coral { color: var(--nl-bad); background: var(--nl-soft); }
+html[data-look='new'] body :is(.sp-effects.sp-effects > h3, .e89-sum.e89-sum > b, .is-now.is-now > span, .tp-grow.tp-grow > .tp-money.tp-money) { font-weight: 600; }
+/* The hint in an empty box is gray and readable, and a box in a box has one ring. */
+html[data-look='new'] body :is(input, textarea)::placeholder { color: var(--nl-ink-2); opacity: 1; }
+html[data-look='new'] body .sl-ap input[data-ap-input] { font-family: var(--font-ui); font-weight: 500; outline: none; font-variant-numeric: tabular-nums; }
+/* Yes and no in the bell: plain buttons, the icon says which is which. */
+html[data-look='new'] body .tn-two > .tn-btn.tn-btn { color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: none; }
+html[data-look='new'] body .tn-two > .tn-btn.is-good svg { color: var(--nl-good); } html[data-look='new'] body .tn-two > .tn-btn.is-bad svg { color: var(--nl-bad); }
+/* On a phone these lists come up from the bottom, so the page behind them goes darker, like behind any sheet. */
+@media (max-width: 767.98px) { html[data-look='new'] body .fx-layer:has(.nw-menu, .fx-menu) .fx-scrim.is-clear { background: var(--ov-scrim); } }

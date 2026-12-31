@@ -65,7 +65,7 @@ html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
   html[data-look='new'] .nw .p43-real > div { padding: 16px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
   html[data-look='new'] .nw .p43-arrow { width: 44px; height: 44px; } html[data-look='new'] .tp .p43-change { min-height: 44px; }
   html[data-look='new'] .nw .p43 .p43-cal { padding: 14px 10px; } html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 4px; } html[data-look='new'] .nw .p43-dow span { text-align: center; padding: 0 0 4px; }
-  html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 7px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
+  html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 8px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
   html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 4px 16px 8px; } html[data-look='new'] .nw .p86-row { padding: 12px 0; }
 }
 /* the month first, then every day; what the numbers come from is under it */

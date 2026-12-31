@@ -14,7 +14,7 @@ html[data-look='new'] .nw .an42.is-phone { margin-bottom: 0; }
 .nw-bars-c { position: relative; flex: 1; display: flex; align-items: flex-end; }
 .nw-bars i { display: block; width: 100%; border-radius: 9px 9px 5px 5px; background: var(--nl-soft-2); transform-origin: bottom; transition: background-color .15s; }
 .nw-bars .is-at i { background: var(--nl-tint-2); } .nw-bars .is-now { color: var(--nl-ink); font-weight: 600; } .nw-bars .is-now i { background: var(--nl-acc); }
-.nw-bars em { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 26px); transform: translateX(-50%); padding: 5px 10px; border-radius: 9px; font-style: normal; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--nl-ink); background: var(--nl-pop); border: 1px solid var(--nl-line); box-shadow: var(--nl-lift-2); pointer-events: none; }
+.nw-bars em { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 26px); transform: translateX(-50%); padding: 4px 10px; border-radius: 9px; font-style: normal; font-size: 13.5px; font-weight: 500; white-space: nowrap; color: var(--nl-ink); background: var(--nl-pop); border: 1px solid var(--nl-line); box-shadow: var(--nl-lift-2); pointer-events: none; }
 .nw-bars > span:last-child em { left: auto; right: 0; transform: none; } .nw-bars > span:first-child em { left: 0; transform: none; }
 
 /* The way to the first sale */
@@ -40,7 +40,7 @@ html[data-look='new'] .tp .nw-row.is-done .tp-av.tp-av.tp-av.tp-av { color: var(
 .nw-leadcard { display: flex; flex-direction: column; gap: 2px; }
 .nw-leadcard .nw-seg { align-self: flex-start; margin-bottom: 8px; }
 .nw-leg { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 10px 0 6px -8px; }
-.nw-leg a { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; color: var(--nl-ink-2); }
+.nw-leg a { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; color: var(--nl-ink-2); }
 .nw-leg a:hover { color: var(--nl-ink); background: var(--nl-quiet); }
 .nw-leg .nw-d { width: 8px; height: 8px; }
 .nw-leg b { font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
@@ -56,7 +56,7 @@ html[data-look='new'] .tp .nw-row.is-done .tp-av.tp-av.tp-av.tp-av { color: var(
 .nw-worked .is-end { fill: var(--nl-card); stroke: var(--b); stroke-width: 2.2; }
 .nw-tipbox { position: absolute; top: 4px; width: 168px; display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: var(--nl-ink-2); background: var(--nl-pop); border: 1px solid var(--nl-line); box-shadow: var(--nl-fill-shadow); pointer-events: none; }
 .nw-tipbox b { font-weight: 500; color: var(--nl-ink); }
-.nw-tipbox span { display: flex; align-items: center; gap: 7px; }
+.nw-tipbox span { display: flex; align-items: center; gap: 8px; }
 .nw-tipbox .nw-d { width: 8px; height: 8px; }
 .nw-tipbox i:last-child { margin-left: auto; font-family: var(--nl-mono); font-style: normal; color: var(--nl-ink); }
 .nw-chart { display: grid; gap: 10px; margin-top: 12px; }

@@ -25,7 +25,7 @@ html[data-look='new'] .nw .nw-filter .nw-b.is-on { background: var(--nl-quiet-ho
 .nw-rnow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; font-size: 13px; color: var(--nl-ink-2); }
 html[data-look='new'] .nw .nw-rnow .nw-b { height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; }
 .nw-person > .nw-cover ~ .nw-rnow button { pointer-events: auto; }
-.nw-live { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 13px; color: var(--nl-ink-2); }
+.nw-live { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--nl-ink-2); }
 .nw-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--nl-green); } .nw-live.is-available i { opacity: .55; }
 .nw-ap { text-align: right; }
 .nw-to { justify-self: end; flex: none; color: var(--nl-ink-3); }
