@@ -24,7 +24,7 @@ html[data-look='new'] .nw .nw-card.nw-conv { display: flex; flex-direction: colu
 .nw-conv-h p { font-size: 13px; color: var(--nl-ink-2); }
 .nw-conv-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 20px; }
 .nw-conv-b > .tp-bub:not(.me) { align-self: flex-start; }
-.nw-conv-b .tp-bub small { font-size: 12px; color: var(--nl-ink-2); }
+.nw-conv-b .tp-bub small { font-size: 12px; color: var(--nl-ink-2); } .nw-conv-b .tp-bub.me small { color: var(--nl-ink); }
 .nw-conv-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--nl-hair); }
 .nw-conv-f .tp-input { flex: 1; min-width: 0; min-height: 40px; }
 
@@ -118,3 +118,5 @@ html[data-look='new'] .fx-pal kbd { color: var(--nl-ink-2, var(--ov-mid)); }
 @media (max-width: 767.98px) { html[data-look='new'] .cw-card [aria-label^='Line shown'], html[data-look='new'] .nw-leadcard [aria-label^='Line shown'] { min-height: 40px; } }
 /* P1298 — one blue card on Billing: the month's bill. The week is a plain one beside it. */
 html[data-look='new'] .nw .nw-bill .b48-week.is-fill.is-fill { --cf: var(--nl-card); --cf-2: var(--nl-card); --ci: var(--nl-ink); --ov-hi: var(--nl-ink); --ov-mid: var(--nl-ink-2); --ov-mute: var(--nl-ink-2); --ov-lo: var(--nl-ink-2); color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); }
+/* Discard and Save changes stay at the bottom while they write: on a solid bar, so nothing shows through. */
+@media (max-width: 767.98px) { html[data-look='new'] .nw .fx-form-f { bottom: 10px; z-index: 2; padding: 10px; border: 1px solid var(--nl-line); border-radius: 15px; background: var(--nl-pop); box-shadow: var(--nl-lift); } }

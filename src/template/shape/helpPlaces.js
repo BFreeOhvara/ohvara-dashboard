@@ -10,9 +10,9 @@ export const MOVED = {
   sheet: [['Open Leads and tap New call.', 'Open Outreach and tap New call.'], ['is under Call sheets.', 'is in the Call log on Outreach.']],
   quick: [['In Leads, tap Quick log,', 'On Outreach, open the Call log, tap Quick log,']],
   sales: [[/In Leads, under All leads, (then|in) Sold\./, 'On Leads, as a list, with Sold picked.']],
-  deal: [[/Tap Submit a deal on (Home|Overview) or Leads\./, 'Tap Submit a deal at the top of any page.']],
+  deal: [[/Tap Submit a deal on (Home|Overview) or Leads\./, 'Tap Submit a deal on Overview, under Sold this week, or on Clients.']],
   dealwait: [[/It sits under Waiting for approval on (Home|Overview), and counts nowhere until you tap It’s approved\. To change a deal or take it back, tap Your deals\./, 'It waits on Clients, under Not in force yet, and counts nowhere until you open it and tap It’s approved. To change a deal or take it back, open that client.']],
-  submit: [[/Or tap Submit a policy (on Account|on Clients)\./, 'Or tap Submit a deal at the top of any page.']],
+  submit: [[/Or tap Submit a policy (on Account|on Clients)\./, 'Or tap Submit a deal on Clients.']],
   member: [['Open Account, then Team.', 'Open Menu, then Team.'], ['Open Team at the top.', 'Open Team.']],
   agents: [['Open Account, then Team, then Agents.', 'Open Menu, then Team. Agents comes first.'], ['Open Team, then Agents.', 'Open Team. Agents comes first.']],
   add: [['On the Team page, tap Add.', 'On Team, tap Add somebody.']],
@@ -24,8 +24,8 @@ export const MOVED = {
   myretention: [['Open Team and look under Your policies.', 'Open Clients and tap How well your policies hold up, the last line.']],
   athena: [['at the bottom of the screen', 'at the top right']],
   pay: [[/Open Pay( on Account| at the top)\./, 'Open Pay.']],
-  cancel: [['open Leads, then Outreach, then Calls. Cancel is at the bottom.', 'tap your picture, then Billing. Cancel is there.'], ['open Billing, tap Products, card and charges,', 'open Billing']],
-  app: [['Tap Get the phone app on the left side of the page', 'Tap your picture at the top right, then Get the app,']],
+  cancel: [['open Leads, then Outreach, then Calls. Cancel is at the bottom.', 'tap your name at the bottom of the menu, then Billing. Cancel is there.'], ['open Billing, tap Products, card and charges,', 'open Billing']],
+  app: [['Tap Get the phone app on the left side of the page', 'Tap your name at the bottom of the menu, then Get the app,']],
 }
-const EVERY = [[/\bon Home\b/g, 'on Overview'], [/\b([Oo])pen (Settings|Billing)\b/g, '$1pen $2 under your picture']]
+const EVERY = [[/\bon Home\b/g, 'on Overview'], [/\b([Oo])pen Settings\b/g, '$1pen Settings in the menu'], [/\b([Oo])pen Billing\b/g, '$1pen Billing under your name in the menu']]
 export const inNewPlaces = list => list.map(h => ({ ...h, a: [...(MOVED[h.id] || []), ...EVERY].reduce((a, [from, to]) => a.replace(from, to), h.a) }))

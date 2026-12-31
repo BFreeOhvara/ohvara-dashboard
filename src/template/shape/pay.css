@@ -7,7 +7,7 @@ html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { display: grid; grid-te
 html[data-look='new'] .nw .p43-top > * { grid-column: 1 / -1; }
 html[data-look='new'] .nw .p43-nav h2 { font-family: var(--font-display); font-size: 18px; font-weight: 500; min-width: 8.6em; }
 html[data-look='new'] .nw .p43-arrow { width: 36px; height: 36px; border-radius: 10px; border-color: var(--nl-quiet-line); background: var(--nl-quiet); }
-html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-content: start; min-height: 176px; padding: 20px; border-radius: 16px; color: var(--nl-on); background: var(--nl-one); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
+html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-content: start; min-height: 176px; padding: 20px; border-radius: 18px; color: var(--nl-on); background: var(--nl-one); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
 html[data-look='new'] .nw .p43-top:not(:has(.p43-real)) .p43-total { grid-column: 1 / -1; min-height: 0; }
 html[data-look='new'] .nw .p43-total :is(small, dt, dd, em, b, .p43-more) { color: var(--nl-on); }
 html[data-look='new'] .nw .p43-total .p43-sum { flex-direction: column-reverse; gap: 8px; grid-column: 1 / -1; }
@@ -20,15 +20,14 @@ html[data-look='new'] .nw .p43-total dl { grid-column: 1 / -1; order: 4; }
 html[data-look='new'] .nw .p43-total dd { font-family: var(--nl-mono); font-size: 15px; font-weight: 500; }
 html[data-look='new'] .nw .p43-total dt em { border-color: currentColor; }
 html[data-look='new'] .nw .p43-total .p43-more { order: 5; font-size: 13.5px; }
-/* balance, reserve, what they owe: a card each beside it; their lines go under the cards */
+/* balance, reserve, what they owe: a line each on one card beside it; what they mean goes under the cards */
 html[data-look='new'] .nw .p43-from:has(.p43-real) { display: contents; }
 html[data-look='new'] .nw .p43-from > :is(p, .p43-sure) { grid-column: 1 / -1; margin: 0; }
 html[data-look='new'] .nw .p43-from > p + p { margin-top: -12px; }
-html[data-look='new'] .nw .p43-real { grid-column: 2 / -1; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
-html[data-look='new'] .nw .p43-real > div { padding: 20px; border-radius: 16px; color: var(--nl-fill-ink); background: var(--nl-card); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
-html[data-look='new'] .nw .p43-real :is(dt, dd, dd.is-back) { color: var(--nl-fill-ink); }
-html[data-look='new'] .nw .p43-real dt { font-size: 15px; font-weight: 500; }
-html[data-look='new'] .nw .p43-real dd { margin-top: 10px; font-family: var(--font-display); font-size: 26px; font-weight: 500; line-height: 32px; font-variant-numeric: tabular-nums; }
+html[data-look='new'] .nw .p43-real { grid-column: 2 / -1; grid-row: 2; display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 0; margin: 0; padding: 8px 22px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: inset 0 1px 0 var(--nl-hl), var(--nl-lift); }
+html[data-look='new'] .nw .p43-real > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; } html[data-look='new'] .nw .p43-real > div + div { border-top: 1px solid var(--nl-hair); }
+html[data-look='new'] .nw .p43-real dt { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
+html[data-look='new'] .nw .p43-real dd { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--nl-ink); font-variant-numeric: tabular-nums; } html[data-look='new'] .nw .p43-real dd.is-back { color: var(--nl-bad); }
 html[data-look='new'] .nw .p43-cover { padding: 0; border: 0; border-radius: 0; font-size: 13.5px; } html[data-look='new'] .nw .p43-cover b { font-weight: 500; }
 html[data-look='new'] .nw .p43-foot { padding: 0; border: 0; margin-top: -8px; }
 html[data-look='new'] .nw .p43-lost, html[data-look='new'] .nw .p43-first { padding: 20px; border-radius: 16px; background: var(--nl-card); border: 1px solid var(--nl-line); }
@@ -40,7 +39,7 @@ html[data-look='new'] .nw .p43-day { height: 76px; padding: 8px 10px; border-rad
 html[data-look='new'] .nw .p43-day > span { font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
 html[data-look='new'] .nw .p43-day > b { font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
 html[data-look='new'] .nw .p43-day.is-today > span { border-radius: 6px; background: var(--nl-ink); color: var(--nl-solid); }
-html[data-look='new'] .nw .p43-day.is-away { opacity: 1; border-color: transparent; }
+html[data-look='new'] .tp .p43-day.p43-day.is-away { opacity: 1; border-color: transparent; } html[data-look='new'] .tp .p43-day.is-away > span { color: var(--nl-ink-3); }
 html[data-look='new'] .nw button.p43-day { border: 1px solid var(--nl-line); color: var(--nl-ink); background: var(--nl-card); box-shadow: var(--nl-lift); }
 html[data-look='new'] .nw button.p43-day:not(.is-soft) > b { color: var(--nl-ink); }
 html[data-look='new'] .nw .p43-grid button.p43-day:is(.is-late, .is-back) > b { color: var(--nl-bad); }
@@ -61,8 +60,8 @@ html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
 @media (max-width: 1279.98px) { .nw-pay .nw-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767.98px) {
   html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  html[data-look='new'] .nw .p43-total, html[data-look='new'] .nw .p43-real { grid-column: 1 / -1; grid-row: auto; min-height: 0; } html[data-look='new'] .nw .p43-real { gap: 10px; }
-  html[data-look='new'] .nw .p43-real > div { padding: 16px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
+  html[data-look='new'] .nw .p43-total, html[data-look='new'] .nw .p43-real { grid-column: 1 / -1; grid-row: auto; min-height: 0; padding-inline: 18px; }
+  html[data-look='new'] .nw .p43-real > div { min-height: 54px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
   html[data-look='new'] .nw .p43-arrow { width: 44px; height: 44px; } html[data-look='new'] .tp .p43-change { min-height: 44px; }
   html[data-look='new'] .nw .p43 .p43-cal { padding: 14px 10px; } html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 4px; } html[data-look='new'] .nw .p43-dow span { text-align: center; padding: 0 0 4px; }
   html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 8px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
