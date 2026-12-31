@@ -1,30 +1,33 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
 import { PillTabs } from '../kit'
 import { usePhone } from '../m/phone'
-import { RollTitle, useExit } from '../motion'
+import { useExit } from '../motion'
 
-// P1293 — the few pieces every page of the new version is made of. Rules they hold for the page: one title, one blue button at most (main),
-// everything else quiet (Btn), one row of tabs (Tabs).
+// P1293 — the few pieces every page of the new version is made of. Rules they hold for the page: one title, one white button at most (main),
+// everything else quiet (Btn), one row of tabs (Tabs). Start calling, on the bar, is the only blue one.
 
-// One page. main = the one blue button. On a phone the lit tab up top already says the page, so its title only shows on pages with no tab.
-export function Page({ title, sub = null, tools = null, main = null, back = null, tabbed = true, className = '', children }) {
+// One page: its name with one more fact in gray (n), what it does on the right, then what's on it. main = the one white button. On a phone the
+// bar on top says the name, so a page off the menu shows its name only to screen readers.
+export function Page({ title, n = null, sub = null, tools = null, main = null, back = null, tabbed = true, className = '', children }) {
   const phone = usePhone(), bare = phone && tabbed && !back
   return (
     <div className={`nw-page ${className}`}>
-      {(!bare || tools || main) && (
-        <header className={`nw-head${bare ? ' is-bare' : ''}`}>
-          {back && <Link to={back.to} className="nw-back" aria-label={`Back to ${back.label}`}><ChevronLeft size={18} aria-hidden="true" /><span>{back.label}</span></Link>}
-          {bare ? <h1 className="sr-only">{title}</h1> : <div className="nw-title"><RollTitle lines={title} />{sub && <p>{sub}</p>}</div>}
-          {(tools || main) && <div className="nw-tools">{tools}{main}</div>}
-        </header>
-      )}
-      {bare && !tools && !main && <h1 className="sr-only">{title}</h1>}
+      <header className={`nw-head${bare ? ' is-bare' : ''}${bare && !tools && !main && !n && !sub ? ' is-none' : ''}`}>
+        <div className="nw-title"><h1 className={bare ? 'sr-only' : 'nw-h1'}>{title}{n && <> <span>{n}</span></>}</h1>{bare && n && <p className="nw-h-n" aria-hidden="true">{n}</p>}{sub && <p>{sub}</p>}</div>
+        {(tools || main) && <div className="nw-tools">{tools}{main}</div>}
+      </header>
       {children}
     </div>
   )
+}
+
+// A number, filled with what it means. to / onClick = it opens what's behind it.
+export function Stat({ color, title, fig, small, to = null, onClick = null, className = '', children = null, ...rest }) {
+  const cls = `nl-fill nl-${color} nw-st ${className}`, inner = <><span className="nw-st-l">{title}</span><span className="nw-fig">{fig}</span><span className="nw-mini">{small}</span>{children}</>
+  if (to) return <Link to={to} className={cls} {...rest}>{inner}</Link>
+  return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{inner}</button> : <section className={cls} aria-label={title} {...rest}>{inner}</section>
 }
 
 export const Card = ({ title, aside = null, sub = null, className = '', children, ...rest }) => (
@@ -34,7 +37,7 @@ export const Card = ({ title, aside = null, sub = null, className = '', children
   </section>
 )
 
-// A quiet button, or the page's one blue one.
+// A quiet button, or (blue) the one the page or the panel is for: white, dark in light mode.
 export function Btn({ blue = false, icon: Icon, children, to, className = '', ...rest }) {
   const cls = `${blue ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} nw-b ${className}`, inner = <>{Icon && <Icon size={16} aria-hidden="true" />}{children}</>
   return to ? <Link to={to} className={cls} {...rest}>{inner}</Link> : <button type="button" className={cls} {...rest}>{inner}</button>
@@ -70,7 +73,7 @@ export function Menu({ open, onClose, at, label, head = null, rows, className = 
         {head}
         {rows.filter(Boolean).map(r => {
           if (r.line) return <i key={r.key} className="fx-mline" />
-          const Icon = r.icon, inner = <><Icon size={17} aria-hidden="true" /><span className="tp-grow"><b>{r.label}</b>{r.sub && <small>{r.sub}</small>}</span></>, cls = `fx-mrow${r.danger ? ' is-danger' : ''}`
+          const Icon = r.icon, inner = <><Icon size={18} aria-hidden="true" /><span className="tp-grow"><b>{r.label}</b>{r.sub && <small>{r.sub}</small>}</span></>, cls = `fx-mrow${r.danger ? ' is-danger' : ''}`
           return r.to ? <Link key={r.key} to={r.to} role="menuitem" className={cls} data-row={r.key} onClick={onClose}>{inner}</Link>
             : <button key={r.key} type="button" role="menuitem" className={cls} data-row={r.key} onClick={() => { onClose(); r.onClick() }}>{inner}</button>
         })}

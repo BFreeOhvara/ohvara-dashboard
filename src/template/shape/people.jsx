@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ClipboardCheck, Phone } from 'lucide-react'
-import { Avatar, Chip } from '../kit'
 import { DeedstoneCallButton } from '../DeedstoneCall'
 import { ResultRibbon } from '../ResultRibbon'
 import { resultsFor } from '../agentView'
 import { clockNow } from '../leadLifecycle'
 import { usePhone } from '../m/phone'
+import { Av, Tag } from './bits'
 import { Btn } from './ui'
 
 // P1293 — one person, one line, the same on Overview, Leads and Clients: who, what about them, when, and one quiet action. The whole line
@@ -15,13 +15,15 @@ export function Row({ to, onOpen, name, tone, line, chip = null, when = null, op
   return (
     <li className={`nw-row ${className}`} ref={at} {...rest}>
       {to ? <Link to={to} className="nw-cover" aria-label={open} /> : onOpen && <button type="button" className="nw-cover tp-bare" aria-label={open} onClick={onOpen} />}
-      <Avatar name={name} tone={tone} />
-      <span className="nw-row-t"><b>{name}{chip && <Chip tone={chip[0]}>{chip[1]}</Chip>}</b>{(line || when) && <small>{when && <i className="nw-in-when">{when}{line ? ' · ' : ''}</i>}{line}</small>}</span>
+      <Av name={name} color={tone} />
+      <span className="nw-row-t"><b>{name}{chip && <Tag color={chip[0]}>{chip[1]}</Tag>}</b>{(line || when) && <small>{when && <i className="nw-in-when">{when}{line ? ' · ' : ''}</i>}{line}</small>}</span>
       <span className="nw-row-e">{when && <span className="nw-when">{when}</span>}{children}</span>
       {below}
     </li>
   )
 }
+// Somebody calling right now: the little wave and the word.
+export const Ringing = () => <span className="nw-ring"><span className="nw-wave" aria-hidden="true">{[4, 8, 13, 7, 11, 14, 6, 10, 4].map((h, i) => <i key={i} style={{ '--h': `${h}px`, '--i': i }} />)}</span>ringing</span>
 export const Group = ({ title, n = null, children, aside = null, ...rest }) => (
   <section className="nw-group" aria-label={title} {...rest}><h3 className="nw-kick">{title}{n != null && <b>{n}</b>}{aside}</h3><ul className="nw-rows">{children}</ul></section>
 )
@@ -39,7 +41,7 @@ export function Asking({ r, w, blue = false, line = r.line }) {
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc) }
   }, [on])
   const answers = keys.length > 0 && <ResultRibbon items={keys} label={`How did it go with ${r.name}?`} onPick={k => { setOn(false); w.mark(r.lead, k) }} className="nw-how" />
-  const person = { to: `/leads/${r.id}`, name: r.name, tone: 'blue', line, 'data-kind': 'result' }
+  const person = { to: `/leads/${r.id}`, name: r.name, tone: 'result', line, 'data-kind': 'result' }
   if (phone) return <Row {...person} className={answers ? 'is-asking' : ''} below={answers} />
   const click = () => { if (!answers) { w.mark(r.lead); return } clearTimeout(timer.current); setOn(true); setTimeout(() => row.current?.querySelector('.rb-seg')?.focus(), 0) }
   return (

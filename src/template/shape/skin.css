@@ -1,0 +1,63 @@
+/* P1296 — the new look's colors, and nothing else. The only place in this folder with a color in it. All of it sits under html[data-look='new'],
+   which only the sample sets (look.js), so no real portal and no other look can see it. --nl-* are ours; the --sh-* below are the shell's own
+   colors with new values, so every screen we reuse (a lead's panel, the Dialer, Settings, a recruit's pages) gets the same look by itself.
+   One color, one meaning: red = needs you now or hot, blue = booked or expected, yellow = follow up or waiting, green = sold, paid or good,
+   orange = off track, not interested or an old policy, gray = no show or done, purple = recruiting. */
+html[data-look='new'] {
+  --nl-out: #0c0d0e; --nl-panel: #161719; --nl-card: #1f2123; --nl-pop: #232527; --nl-round: #1b1c1e;
+  --nl-line: rgba(255, 255, 255, .085); --nl-hair: rgba(255, 255, 255, .075); --nl-hl: rgba(255, 255, 255, .09);
+  --nl-ink: #f2f3ee; --nl-ink-2: #b9bdb8; --nl-ink-3: #a0a6a1; --nl-title-2: #7e8380;
+  --nl-quiet: rgba(255, 255, 255, .07); --nl-quiet-hover: rgba(255, 255, 255, .12); --nl-quiet-line: rgba(255, 255, 255, .09); --nl-field: #1b1c1e;
+  --nl-btn: #ffffff; --nl-btn-ink: #14181a; --nl-btn-hover: #e9ebe6;
+  --nl-blue-btn: linear-gradient(#6a9de0, #5487cd); --nl-blue-btn-hover: linear-gradient(#78a8e6, #5f92d6); --nl-blue-btn-ink: #0c1420;
+  /* the bright ones: circles, dots, bars and lines. Dark words on them */
+  --nl-red: #e0604c; --nl-blue: #5b8fd4; --nl-yellow: #dbb84b; --nl-green: #6db33f; --nl-orange: #d4904a; --nl-gray: #a9ada6; --nl-purple: #a493e6; --nl-on: #14181a;
+  /* the fills: number cards, people cards, labels, calls on the calendar. White words on them */
+  --nl-red-1: #a34f43; --nl-blue-1: #4a6f9f; --nl-yellow-1: #84732f; --nl-green-1: #587f38; --nl-orange-1: #a26337; --nl-gray-1: #5b615d; --nl-purple-1: #6b5aa6;
+  --nl-red-2: #6c342d; --nl-blue-2: #34506f; --nl-yellow-2: #5f5424; --nl-green-2: #3b5727; --nl-orange-2: #70452a; --nl-gray-2: #434845; --nl-purple-2: #483d72;
+  --nl-fill-ink: #ffffff; --nl-fill-ink-2: #ffffff; --nl-fill-line: rgba(255, 255, 255, .14); --nl-fill-hl: rgba(255, 255, 255, .16); --nl-fill-shadow: 0 12px 24px -16px rgba(0, 0, 0, .7);
+  --nl-white: #ffffff; --nl-white-2: #e9ebe6; --nl-white-ink: #14181a; --nl-tag: rgba(255, 255, 255, .92); --nl-tag-ink: #14181a;
+  --nl-good: #8fd35f; --nl-bad: #ff9d8a;
+  --nl-paper-1: #f1ead9; --nl-paper-2: #e2d8c1; --nl-paper-3: #c9bda3; --nl-paper-back: #6f6a5e; --nl-paper-ink: #23302d; --nl-paper-ink-2: #5c564a; --nl-paper-line: #a79d88; --nl-paper-mark: #0f8f7c; --nl-paper-sign: #1f3f7a;
+}
+html[data-look='new'][data-theme='light'] {
+  --nl-out: #eceeeb; --nl-panel: #f7f8f6; --nl-card: #ffffff; --nl-pop: #ffffff; --nl-round: #ffffff;
+  --nl-line: rgba(20, 24, 26, .1); --nl-hair: rgba(20, 24, 26, .085); --nl-hl: rgba(255, 255, 255, .9);
+  --nl-ink: #14181a; --nl-ink-2: #454b48; --nl-ink-3: #5a605c; --nl-title-2: #6c726e;
+  --nl-quiet: rgba(20, 24, 26, .06); --nl-quiet-hover: rgba(20, 24, 26, .11); --nl-quiet-line: rgba(20, 24, 26, .1); --nl-field: #ffffff;
+  --nl-btn: #14181a; --nl-btn-ink: #ffffff; --nl-btn-hover: #2b3134;
+  --nl-red: #dd6a59; --nl-blue: #5f93dc; --nl-yellow: #c9a436; --nl-green: #6fae45; --nl-orange: #dc9450; --nl-gray: #a3aaa5; --nl-purple: #a99ce6;
+  --nl-red-1: #e27a6a; --nl-blue-1: #6b9ce0; --nl-yellow-1: #d2af45; --nl-green-1: #7cb854; --nl-orange-1: #e09e5f; --nl-gray-1: #aeb4b0; --nl-purple-1: #b3a7ea;
+  --nl-red-2: #dd6a59; --nl-blue-2: #5f93dc; --nl-yellow-2: #c9a436; --nl-green-2: #6fae45; --nl-orange-2: #dc9450; --nl-gray-2: #a3aaa5; --nl-purple-2: #a99ce6;
+  --nl-fill-ink: #14181a; --nl-fill-ink-2: #14181a; --nl-fill-line: rgba(20, 24, 26, .1); --nl-fill-hl: rgba(255, 255, 255, .35); --nl-fill-shadow: 0 12px 22px -18px rgba(20, 24, 26, .4);
+  --nl-good: #3b6a1e; --nl-bad: #9e3f2e;
+}
+/* What each color fills. .is-red … on anything says which one it is. */
+html[data-look='new'] :is(.nl-red, .nl-blue, .nl-yellow, .nl-green, .nl-orange, .nl-gray, .nl-purple) { --f: linear-gradient(160deg, var(--f1), var(--f2)); }
+html[data-look='new'] .nl-red { --b: var(--nl-red); --f1: var(--nl-red-1); --f2: var(--nl-red-2); }
+html[data-look='new'] .nl-blue { --b: var(--nl-blue); --f1: var(--nl-blue-1); --f2: var(--nl-blue-2); }
+html[data-look='new'] .nl-yellow { --b: var(--nl-yellow); --f1: var(--nl-yellow-1); --f2: var(--nl-yellow-2); }
+html[data-look='new'] .nl-green { --b: var(--nl-green); --f1: var(--nl-green-1); --f2: var(--nl-green-2); }
+html[data-look='new'] .nl-orange { --b: var(--nl-orange); --f1: var(--nl-orange-1); --f2: var(--nl-orange-2); }
+html[data-look='new'] .nl-gray { --b: var(--nl-gray); --f1: var(--nl-gray-1); --f2: var(--nl-gray-2); }
+html[data-look='new'] .nl-purple { --b: var(--nl-purple); --f1: var(--nl-purple-1); --f2: var(--nl-purple-2); }
+
+/* The shell's own colors, with the new values --------------------------------------------------------------------------------------- */
+html[data-look='new'], html[data-look='new'][data-theme='light'] {
+  --sh-ink: var(--nl-ink); --sh-ink-2: var(--nl-ink-2); --sh-ink-3: var(--nl-ink-2); --sh-ink-4: var(--nl-ink-3); --sh-ink-5: var(--nl-ink-3);
+  --sh-base: var(--nl-out); --sh-deep: var(--nl-out); --sh-surface: var(--nl-pop); --sh-card: var(--nl-card); --sh-edge: var(--nl-line); --sh-line: var(--nl-hair); --sh-hl: transparent;
+  --sh-glass-panel: var(--nl-card); --sh-glass-panel-deep: var(--nl-card); --sh-glass-edge: var(--nl-line); --sh-glass-hl: transparent; --sh-glass-blur: none; --sh-deep-panel: var(--nl-card); --sh-deep-ink: var(--nl-ink);
+  --sh-bd-image: none; --sh-bd-dim: transparent; --sh-glow: 0;
+  --sh-f-sky: var(--nl-blue); --sh-f-butter: var(--nl-yellow); --sh-f-sage: var(--nl-green); --sh-f-apricot: var(--nl-orange); --sh-f-coral: var(--nl-red); --sh-f-stone: var(--nl-gray); --sh-f-lilac: var(--nl-purple);
+  --sh-fi-sky: var(--nl-on); --sh-fi-butter: var(--nl-on); --sh-fi-sage: var(--nl-on); --sh-fi-apricot: var(--nl-on); --sh-fi-coral: var(--nl-on); --sh-fi-stone: var(--nl-on); --sh-fi-lilac: var(--nl-on);
+  --sh-cf-sky: var(--nl-blue-1); --sh-cf-butter: var(--nl-yellow-1); --sh-cf-sage: var(--nl-green-1); --sh-cf-apricot: var(--nl-orange-1); --sh-cf-coral: var(--nl-red-1); --sh-cf-stone: var(--nl-gray-1); --sh-cf-lilac: var(--nl-purple-1);
+  --sh-ci: var(--nl-fill-ink); --sh-card-edge: var(--nl-fill-line); --sh-card-hl: var(--nl-fill-hl);
+  --sh-acc: var(--nl-blue); --sh-acc-hover: color-mix(in srgb, var(--nl-blue) 88%, white); --sh-on-accent: var(--nl-blue-btn-ink); --sh-acc-line: var(--nl-blue);
+  --sh-sel: var(--nl-quiet-hover); --sh-on-sel: var(--nl-ink); --sh-sel-edge: transparent; --sh-count: var(--nl-blue); --sh-count-ink: var(--nl-blue-btn-ink);
+}
+html[data-look='new'] {
+  --sh-sky: #8db8ee; --sh-butter: #e6cb6c; --sh-sage: #8fd35f; --sh-apricot: #eaae73; --sh-coral: #ff9d8a; --sh-stone: #b9bdb8; --sh-lilac: #c1b4f3; --sh-scrim: rgba(6, 7, 8, .62); --sh-glass-hi: #f2f3ee;
+}
+html[data-look='new'][data-theme='light'] {
+  --sh-sky: #2c5c98; --sh-butter: #6a5310; --sh-sage: #3b6a1e; --sh-apricot: #804a17; --sh-coral: #9e3f2e; --sh-stone: #565b57; --sh-lilac: #533d8f; --sh-scrim: rgba(20, 24, 26, .34); --sh-glass-hi: #ffffff;
+}

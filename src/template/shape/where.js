@@ -10,6 +10,18 @@ export const TABS = [
   { key: 'pay', to: '/pay', label: 'Pay' },
   { key: 'team', to: '/team', label: 'Team', leader: true },
 ]
+// P1296 — what each page is called on the bar on top, and which line of the left menu is lit.
+const NAMES = { overview: 'Overview', leads: 'Leads', clients: 'Clients', client: 'Clients', calendar: 'Calendar', pay: 'Pay', messages: 'Messages', activity: 'Activity', calls: 'Call log', carriers: 'Carriers', billing: 'Billing', settings: 'Settings', submit: 'Clients' }
+const TEAM_NAMES = { agents: 'Agents', recruit: 'Recruiting', board: 'Leaderboard' }
+export const LIVE = '/leads?live=1', TRAINING = '/calendar?show=training'
+export function lineOf(path, search = '', leader = false) {
+  const p = pageOf(path), q = new URLSearchParams(search)
+  if (p === 'team') return leader ? teamPlace(search).tab : 'board'
+  if (p === 'leads' && q.get('live') === '1') return 'live'
+  if (p === 'calendar' && q.get('show') === 'training') return 'training'
+  return p === 'client' || p === 'submit' ? 'clients' : p
+}
+export const nameOf = (path, search, leader) => { const l = lineOf(path, search, leader); return TEAM_NAMES[l] || { live: 'Live transfers', training: 'Training' }[l] || NAMES[l] || 'Overview' }
 export const pageOf = path => {
   const p = path.length > 1 ? path.replace(/\/$/, '') : path
   if (p === '/') return 'overview'
@@ -27,7 +39,7 @@ export const LEAD_TABS = [
 export function leadsPlace(search) {
   const q = new URLSearchParams(search), t = q.get('tab'), show = q.get('show')
   const out = t === 'outreach'
-  return { tab: LEAD_TABS.some(x => x.key === t) ? t : 'all', call: q.get('call') === '1' || (out && show === 'calls'), lists: out && show !== 'calls', list: q.get('list'), add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), board: q.get('view') === 'board', find: q.get('q') || '' }
+  return { tab: LEAD_TABS.some(x => x.key === t) ? t : 'all', call: q.get('call') === '1' || (out && show === 'calls'), lists: out && show !== 'calls', list: q.get('list'), add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), live: q.get('live') === '1', spend: q.get('spend') === '1', board: q.get('view') === 'board' || (q.get('view') !== 'list' && !LEAD_TABS.some(x => x.key === t)), find: q.get('q') || '' }
 }
 export const CALL = '/leads?tab=outreach&show=calls'          // today's Dialer address, so nothing that points at it changes
 export const LISTS = '/leads?tab=outreach&show=all'

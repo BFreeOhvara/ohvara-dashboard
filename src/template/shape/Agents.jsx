@@ -75,7 +75,7 @@ function Person({ p, rules, listen, mark, gone, twin, onOpen }) {
       <Avatar name={p.name} id={a?.agent_id || r?.agent_id || p.id} />
       <span className="nw-row-t"><b>{p.name}{tag ? <Chip tone="warn">{tag}</Chip> : gone && <Chip tone="mute">Gone from Eterna</Chip>}</b>{step && <small>{step}</small>}</span>
       <span className={`nw-why is-${p.status}`}>{why}</span>
-      <span className="nw-rt">{on ? <span className={`nw-live is-${a.status}`}><i aria-hidden="true" />{liveOf(a.status).word}</span> : course}
+      <span className="nw-rnow">{on ? <span className={`nw-live is-${a.status}`}><i aria-hidden="true" />{liveOf(a.status).word}</span> : course}
         {a?.call?.can_listen && (mine ? <Btn icon={Square} onClick={() => listen.stop()}>Stop</Btn> : <Btn icon={Ear} disabled={listen.busy} onClick={() => listen.start(a)} aria-label={`Listen to ${p.name}`}>Listen</Btn>)}</span>
       <span className="nw-ap tp-money">{p.view === 'lic' || p.ap > 0 ? ap(p.ap) : ''}</span>
       <ChevronRight size={17} aria-hidden="true" className="nw-to" />
@@ -92,7 +92,7 @@ function Theirs({ p, e, phone, onOpen }) {
       <Avatar name={p.name} id={p.id} />
       <span className="nw-row-t"><b>{p.name}</b><small>{[stageWord(p), phone && cars].filter(Boolean).join(' · ')}</small></span>
       <span className="nw-why">{why}</span>
-      <span className="nw-rt">{!phone && cars}</span>
+      <span className="nw-rnow">{!phone && cars}</span>
       <span className="nw-ap tp-money">{s.n > 0 ? ap(s.ap) : ''}</span>
       <ChevronRight size={17} aria-hidden="true" className="nw-to" />
     </li>
