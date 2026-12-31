@@ -114,6 +114,9 @@ test('a name alone that can mean somebody else too is asked, never guessed', () 
   assert.deepEqual(whoIs(seven, [known], [], { open: both }), { ask: ['q'] }); assert.equal(whoIs(seven, [known]).id, 'q', 'with no question open the name Eterna wrote is enough')
   assert.deepEqual(whoIs(seven, [known, { id: 't', name: 'Ann Vance' }], [], { open: [{ ...both[1], of: ['t'] }] }), { ask: ['q', 't'] }, 'whoever was asked about stays in it')
   assert.deepEqual(whoIs(seven, [known, { id: 't', name: 'Ann Vance', npn: '26005803', seen: { npn: true } }], [], { open: [{ ...both[1], of: ['t'] }] }), { ask: ['q'] }, 'but not with another license number')
+  // somebody Invalid stays out, and has the same name and a number of their own: Policies says only the name, so it's asked. Not when nobody here has a number yet: that can be them
+  assert.deepEqual(whoIs(sam, [two], [], { others: [{ key: 'sam same', npn: '20010019' }] }), { ask: ['t'] }); assert.equal(whoIs(sam, [two], [], { others: [{ key: 'sam same', npn: two.npn }, { key: 'sam other', npn: '20010019' }] }).id, 't')
+  assert.equal(whoIs(sam, [{ ...two, npn: null }], [], { others: [{ key: 'sam same', npn: '20010019' }] }).id, 't'); assert.deepEqual(whoIs(sam, [two], [{ key: 'sam same', npn: null, person_id: 't', of: ['t'] }], { others: [{ key: 'sam same', npn: '20010019' }] }), { id: 't', by: 'told' }, 'asked once')
   assert.deepEqual(whoIs(sam, [two, kin], [{ key: 'sam same', npn: null, person_id: 't', of: ['t', 'o'] }], { open }), { id: 't', by: 'told' }, 'said once, with both to choose from: it stands')
   // three with one name: whoever is picked, the same read asks nothing again
   const l = ['a', 'b', 'c'].map((k, i) => ({ id: k, name: 'Mia Cole', npn: `2001002${i}`, as: ['mia cole'], out: 'eterna', seen: { npn: true } })), first = whoIs(row('Mia Cole'), l); assert.deepEqual(first, { ask: ['a', 'b', 'c'] })

@@ -198,5 +198,6 @@ insert into public.team_people (id, team_id, name, step, out, eterna_as, eterna_
 insert into public.door_runs (id, team_id, kind, run, day, status, at, items, before) values ('e1289000-0000-4000-8000-000000000083', 'b1289000-0000-4000-8000-000000000001', 'contracting', 'p1289-two', current_date, 'saved', now() + interval '1 minute', '[]', '[{"p":"e1289000-0000-4000-8000-000000000082","new":true}]');
 select pg_temp.as_user('ad'); select public.door_run_undo('e1289000-0000-4000-8000-000000000083'); select pg_temp.as_owner();
 select is((select jsonb_agg(jsonb_build_array(right(id::text, 2), eterna_as)) from public.team_people where id in ('e1289000-0000-4000-8000-000000000081', 'e1289000-0000-4000-8000-000000000082')), '[["81", ["joss d"]]]', 'm1 who came in with it is gone, and that name doesn’t mean the other one by itself');
+select is((select jsonb_agg(jsonb_build_array(key, npn, name)) from public.door_others where npn = '20019482'), '[["joss double jr", "20019482", "Joss Double Jr"]]', 'm2 they’re in Eterna and not here again, and that’s where it says so');
 select * from finish();
 rollback;

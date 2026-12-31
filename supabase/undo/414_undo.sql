@@ -21,6 +21,7 @@ begin
                     (select jsonb_build_object('week', '{"ap":0,"deals":0}'::jsonb, 'month', '{"ap":0,"deals":0}'::jsonb, 'last', (max(z.sold_on) + time '12:00') at time zone 'America/Chicago', 'from', 'eterna') from save_policies z where z.person_id = p.id having max(z.sold_on) is not null) end,$b$, $a$'deals', s.mo_n), 'last', s.last_at) end,$a$),
     (6, 'public.door_ctx(uuid, text, text)', $b$    'owner', door_owner(p_team), 'whole', (select w.whole from door_teams w where w.team_id = p_team),   -- P1289
     'open', coalesce((select jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'of', to_jsonb(options), 'who', to_jsonb(who))) from door_asks where team_id = p_team and status = 'open'), '[]'::jsonb),
+    'others', coalesce((select jsonb_agg(jsonb_build_object('key', o.key, 'npn', o.npn)) from door_others o where o.team_id = p_team and o.npn <> '' and exists (select 1 from team_people t where t.team_id = p_team and o.key = any (t.eterna_as) and t.npn <> o.npn)), '[]'::jsonb),
     'leaders', coalesce((select$b$, $a$    'leaders', coalesce((select$a$),
     (7, 'public.activity_take(text, jsonb, jsonb)', $b$    if k = 'import' and n ->> 'by_name' = 'Eterna' then
       select count(distinct z.person_id) filter (where p.out is null and z.text <> 'Added from Eterna'), count(distinct z.person_id) filter (where z.text = 'Added from Eterna') into num, num2
@@ -44,7 +45,9 @@ begin
      where q.team_id = r.team_id and q.out = 'eterna' and q.step = 'selling' and not exists (select 1 from save_policies s where s.person_id = q.id);
   end if;
   with left_ as (delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
-     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn')) returning q.id, q.eterna_as)
+     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn')) returning q.id, q.name, q.npn, q.eterna_as),
+  -- back on the list of who's in Eterna and not here, which also remembers that there are two people with one name
+  out_ as (insert into door_others (team_id, key, npn, name) select distinct on (u.v, coalesce(l.npn, '')) r.team_id, u.v, coalesce(l.npn, ''), left(l.name, 120) from left_ l cross join unnest(l.eterna_as) u(v) order by u.v, coalesce(l.npn, '') on conflict do nothing)
   -- one of two people with the same name went: the name alone doesn't say it's the other one, so that's asked until Eterna has both again
   update team_people o set eterna_as = array(select v from unnest(o.eterna_as) v where v <> all (array(select unnest(eterna_as) from left_))) where o.team_id = r.team_id and o.id <> all (array(select id from left_)) and exists (select 1 from left_ l where l.eterna_as && o.eterna_as);
   update team_people set eterna_gone = null where team_id = r.team_id and eterna_gone >= r.day; update door_teams set whole = whole - r.kind where team_id = r.team_id;

@@ -47,8 +47,9 @@ function proven(row, ctx) {
     return hit.length === 1 ? { id: hit[0].id, by: k } : said || (told ? (fit.length ? { no: true } : elseOf(told)) : { ask: ids(fit.length ? fit : l) })
   }
   // The name alone, and it can mean somebody else too: a question is open about another license number under that very name (so there are two of them in Eterna, whoever the
-  // other one turns out to be), or somebody here has it and Eterna never named them. This page can have only one of the two with their number, and doesn't settle it either
-  const open = !own.length ? [] : (ctx.open || []).filter(a => a.npn && keys.includes(a.key) && !own.some(p => p.npn === a.npn)), asked = open.flatMap(a => a.of || []), who = once(open.flatMap(a => a.who || [])), more = who.length ? { who } : {}
+  // other one turns out to be), or somebody here has it and Eterna never named them, or somebody who stays out (Invalid) has it with their own number.
+  // A page can have only one of the two with their number, and doesn't settle it either
+  const open = !own.length ? [] : [...(ctx.open || []), ...(own.every(p => p.npn) ? ctx.others || [] : [])].filter(a => a.npn && keys.includes(a.key) && !own.some(p => p.npn === a.npn)), asked = open.flatMap(a => a.of || []), who = once(open.flatMap(a => a.who || [])), more = who.length ? { who } : {}
   const rival = !own.length ? [] : people.filter(p => !own.includes(p) && !apart(p, row) && (asked.includes(p.id) || (!row.npn && p.out !== 'left' && !(p.as || []).length && named(p, row)))), may = [...own, ...rival], alone = may.length === 1 && !open.length
   if (told) {
     // An answer is about the people there were. Somebody Eterna has under that very name since then: the name alone is asked once more (again), a license number isn't.
