@@ -3,8 +3,8 @@
 --
 -- After it nobody comes in from Eterna by themselves any more, and the page's data, the questions, Pay's check for two people with one name and Activity are what they were.
 -- Nothing is deleted: whoever came in stays, set aside. No list, count, alert or search of the team has them (the few lines in save_open, save_json, retention_json,
--- team_people_json, team_paths_json, team_people_found, team_people_sync, team_people_merge, team_tracker_import, leader_link_apply, licensed_place, account_name_alone and account_clear_person that keep
--- it so stay as well), and running 414 again brings everything back. Somebody a leader followed or who signed up by then is on the team, and stays on it.
+-- team_people_json, team_paths_json, team_people_found, team_people_sync, team_people_merge, team_people_news, team_tracker_import, leader_link_apply, licensed_place, account_people,
+-- account_name_alone and account_clear_person that keep it so stay as well), and running 414 again brings everything back. Somebody a leader followed or who signed up by then is on the team, and stays on it.
 begin;
 set local lock_timeout = '4s';
 do $do$
@@ -43,8 +43,10 @@ begin
     update team_people q set step = 'contracting', step_at = coalesce((q.step_dates ->> 'contracting')::timestamptz, q.eterna_new, q.step_at), step_dates = (q.step_dates - 'selling') || jsonb_build_object('contracting', coalesce(q.step_dates -> 'contracting', to_jsonb(coalesce(q.eterna_new, q.step_at))))
      where q.team_id = r.team_id and q.out = 'eterna' and q.step = 'selling' and not exists (select 1 from save_policies s where s.person_id = q.id);
   end if;
-  delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
-     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn'));
+  with left_ as (delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
+     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn')) returning q.id, q.eterna_as)
+  -- one of two people with the same name went: the name alone doesn't say it's the other one, so that's asked until Eterna has both again
+  update team_people o set eterna_as = array(select v from unnest(o.eterna_as) v where v <> all (array(select unnest(eterna_as) from left_))) where o.team_id = r.team_id and o.id <> all (array(select id from left_)) and exists (select 1 from left_ l where l.eterna_as && o.eterna_as);
   update team_people set eterna_gone = null where team_id = r.team_id and eterna_gone >= r.day; update door_teams set whole = whole - r.kind where team_id = r.team_id;
   ik := case r.kind when 'calls'$b$, $a$  ik := case r.kind when 'calls'$a$),
     (17, 'public.door_run_undo(uuid)', $b$    if x ? 'new' then continue; end if;   -- P1289

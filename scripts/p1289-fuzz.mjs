@@ -12,7 +12,7 @@ import { handle } from '../supabase/functions/eterna-door/core.js'
 import { keyOf } from '../src/lib/door1237.js'
 import { sameInEterna } from '../src/lib/eterna1289.js'
 import { teamPeople } from '../src/lib/team1244.js'
-import { U, as, call, day, db, deps, sql, today, us } from './p1284-kit.mjs'
+import { U, as, call, day, db, deps, likeLive, sql, today, us } from './p1284-kit.mjs'
 
 const [SEED, SECS, ONE] = [Number(process.argv[2] || 1), Number(process.argv[3] || 40), process.argv[4]]
 let state = 0; const rnd = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -32,7 +32,7 @@ async function world(w) {
   const keys = p => [p.en, p.pn || p.en].map(keyOf)
   const user = async (id, email, name, npn, { sure = true, checked = false } = {}) => { await sql(`insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, email_confirmed_at) values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '{"provider":"email","role":"agent"}', $3, now(), now(), case when $4 then now() end)`, [id, email, JSON.stringify({ full_name: name }), sure]); await sql(`alter table profiles disable trigger user`); await sql(`update profiles set role = 'agent', is_active = true, is_demo = false, full_name = $2, npn = $3, npn_status = $4 where id = $1`, [id, name, npn || null, checked ? 'verified' : 'unchecked']); await sql(`alter table profiles enable trigger user`) }
   await user(L, `lead${tag}@x.example`, 'Olive Keeperson'); await sql(`insert into agent_teams (id, name, leader_id, kind, status, active, created_at) values ($1, $2, $3, 'house', 'active', true, now())`, [T, `Crew ${tag}`, L]); await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'leader', 'admin')`, [T, L])
-  await sql(`insert into save_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true`, [T]); await sql(`insert into retention_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true`, [T])
+  await likeLive(T)   // every switch Saint Imperial has on
   await call(U.hal, 'door_set', T, true); const KEY = (await call(U.hal, 'door_key_new', T)).key; await sql(`update door_teams set oks = '{"contracting":3,"onboarding":3,"calls":3,"policies":3}' where team_id = $1`, [T])
 
   // ── who there is, and how Eterna and Ohvara each write them ──
@@ -51,17 +51,18 @@ async function world(w) {
   for (const p of P) if (!p.con && !p.onb && !p.cal && !p.pol) p.con = true
   for (const p of P) if (p.pn && P.some(x => x !== p && keys(x).includes(keyOf(p.pn)))) p.pn = undefined   // (two agents under one name on Policies: nothing there says which)
   const sayP = p => `${p.i} "${p.en}"${p.nm !== p.en ? ` (${p.nm})` : ''} ${p.npn}${p.twin ? ` twin of ${p.twin.i}` : ''}${p.pair ? ` couple with ${p.pair.i}` : ''}${p.bad ? ' INVALID' : ''} ${['con', 'onb', 'cal', 'pol'].filter(k => p[k]).join('+')}${p.noCon ? ' no-number-on-con' : ''}${p.noOnb ? ' no-number-on-onb' : ''}${p.pn ? ` on Policies "${p.pn}"` : ''}`
-  const nameOf = p => (chance(0.15) ? p.nm.toLowerCase() : chance(0.1) ? `${p.f} ${p.l} Sr`.replace(' Sr', '') : p.nm)
+  const joins = async id => { await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'member', 'link')`, [T, id]); await sql(`insert into agent_team_log (team_id, agent_id, what) values ($1, $2, 'joined')`, [T, id]) }
+  const nameOf = p => (chance(0.08) && !p.twin && !P.some(x => x !== p && x.f[0] === p.f[0]) ? `${p.f} Newlast` : chance(0.15) ? p.nm.toLowerCase() : chance(0.1) ? `${p.f} ${p.l} Sr`.replace(' Sr', '') : p.nm)
   for (const p of P) {   // who a leader has already
     const k = rnd(); if (k > 0.45) continue
     const npn = chance(0.5) ? p.npn : null, mail = chance(0.4) ? p.mail : null, how = { sure: chance(0.8), checked: chance(0.4) }
     if (k < 0.2) { const id = (await sql(`insert into team_people (team_id, name, step, npn, email) values ($1, $2, 'selling', $3, $4) returning id`, [T, nameOf(p), npn, mail]))[0].id; truth.set(id, p.i); p.had = id; p.how = 'row' }
     else if (k < 0.27) { const id = (await sql(`insert into team_people (team_id, name, step, npn, email, out, out_at) values ($1, $2, 'selling', $3, $4, 'left', now() - interval '20 days') returning id`, [T, nameOf(p), npn, mail]))[0].id; truth.set(id, p.i); p.had = id; p.how = 'left'; p.left = id }
-    else { p.acc = uid(p.i); const by = chance(0.5) && !P.some(x => x.acc && x !== p && x.mail === p.mail) ? p.mail : `own${tag}.${p.i}@x.example`; p.open = !how.sure; p.checked = how.checked && !!npn; await user(p.acc, by, nameOf(p), npn, how); await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'member', 'link')`, [T, p.acc]); p.how = 'acc' }
+    else { p.acc = uid(p.i); const by = chance(0.5) && !P.some(x => x.acc && x !== p && x.mail === p.mail) ? p.mail : `own${tag}.${p.i}@x.example`; p.open = !how.sure; p.checked = how.checked && !!npn; await user(p.acc, by, nameOf(p), npn, how); await joins(p.acc); p.how = 'acc' }
   }
   // somebody with the sign-up link, who types an agent's name with that agent's number, or with their email
   const fake = async () => { const p = pick(P.filter(x => !x.acc && !['row', 'left'].includes(x.how))); if (!p || fakes.size > 2) return;   // (somebody a leader wrote down themselves before Eterna: older rules)
-    const id = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000002${hex(fakes.size, 2)}`, mail = chance(0.5) && !P.some(x => x.acc && x.mail === p.mail) && ![...fakes.values()].includes(p); fakes.set(id, p); await user(id, mail ? p.mail : `fake${tag}.${fakes.size}@x.example`, pick([p.nm, p.en, 'Zed Stranger']), mail && chance(0.5) ? null : p.npn, { sure: !mail }); await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'member', 'link')`, [T, id]); say(`  somebody who isn't ${p.en} signs up as them${mail ? ' with their email, not confirmed' : ''}`) }
+    const id = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000002${hex(fakes.size, 2)}`, mail = chance(0.5) && !P.some(x => x.acc && x.mail === p.mail) && ![...fakes.values()].includes(p); fakes.set(id, p); await user(id, mail ? p.mail : `fake${tag}.${fakes.size}@x.example`, pick([p.nm, p.en, 'Zed Stranger']), mail && chance(0.5) ? null : p.npn, { sure: !mail }); await joins(id); say(`  somebody who isn't ${p.en} signs up as them${mail ? ' with their email, not confirmed' : ''}`) }
   if (chance(0.3)) await fake()
   for (const p of P) say(`  ${sayP(p)}${p.how ? ` [${p.how}${p.acc ? `, account` : ''}]` : ''}`)
 
@@ -153,7 +154,7 @@ async function world(w) {
     const k = rnd(), quiet = s.rows.filter(r => r.out === 'eterna'), known = quiet.filter(r => truth.has(r.id))
     if (k < 0.4) await read(pick(['contracting', 'onboarding', 'calls', 'policies', 'policies']))
     else if (k < 0.55) {   // somebody signs up
-      const p = pick(P.filter(x => !x.acc && !x.twin)); if (!p) continue; p.acc = uid(p.i); signs++; const byMail = chance(0.5) && !P.some(x => x.acc && x !== p && x.mail === p.mail) && ![...fakes.values()].some(x => x.mail === p.mail), num = chance(0.5) ? p.npn : null, how = { sure: chance(0.7), checked: !!num && chance(0.4) }; p.open = !how.sure; p.checked = how.checked; await user(p.acc, byMail ? p.mail : `own${tag}.${p.i}@x.example`, nameOf(p), num, how); await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'member', 'link')`, [T, p.acc])
+      const p = pick(P.filter(x => !x.acc && !x.twin)); if (!p) continue; p.acc = uid(p.i); signs++; const byMail = chance(0.5) && !P.some(x => x.acc && x !== p && x.mail === p.mail) && ![...fakes.values()].some(x => x.mail === p.mail), num = chance(0.5) ? p.npn : null, how = { sure: chance(0.7), checked: !!num && chance(0.4) }; p.open = !how.sure; p.checked = how.checked; await user(p.acc, byMail ? p.mail : `own${tag}.${p.i}@x.example`, nameOf(p), num, how); await joins(p.acc)
       say(`  ${p.en} signs up${byMail ? ' with their Eterna email' : ''}${num ? ` and their number${how.checked ? ', checked' : ''}` : ''}${how.sure ? '' : ' (email not confirmed)'}`); const c = await check('after a sign-up'), mine = c?.rows.filter(r => truth.get(r.id) === p.i && r.out !== 'left') || [], on = c?.rows.find(r => r.agent_id === p.acc)
       if (!on) note('somebody who signed up has no row', `${tag} ${p.en}`); else if (mine.length > 1 && how.checked && mine.filter(r => r.npn === num).length > 1) note('signed up with their number, and still two rows', `${tag} ${p.en}`)
     } else if (k < 0.62) {   // their number is typed, or checked; their email is confirmed
@@ -175,7 +176,7 @@ async function world(w) {
     else if (k < 0.74 && known.length) { const r = pick(known); await call(L, 'eterna_set', r.id, 'follow'); say(`  follow ${r.name}`); await check('after following'); if (chance(0.3)) { await call(L, 'eterna_set', r.id, 'quiet').catch(e => { if (!/undone/.test(e.message)) throw e }); say('  undo'); await check('after unfollowing') } }
     else if (k < 0.81 && known.length) { const r = pick(known), p = P[truth.get(r.id)]; await call(L, 'eterna_set', r.id, 'off'); p.off = r.id; say(`  off ${r.name}`); await check('after taking off') }
     else if (k < 0.88) {   // the leader puts two rows that are one person together
-      const p = P.find(x => s.rows.filter(r => truth.get(r.id) === x.i).length > 1); if (!p) continue; const [a, b] = s.rows.filter(r => truth.get(r.id) === p.i).sort(() => rnd() - 0.5); joined++; await call(L, 'team_people_same', a.id, b.id, true).then(() => say(`  same person: ${a.name} + ${b.name}`), e => { if (!/already|gone/.test(e.message)) note(`Same person fails: ${e.message}`, tag) }); if (p.off && [a.id, b.id].includes(p.off)) p.off = null; await check('after Same person')
+      const theirs = x => s.rows.filter(r => truth.get(r.id) === x.i && r.name !== 'Deleted user'), p = P.find(x => theirs(x).length > 1); if (!p) continue; const [a, b] = theirs(p).sort(() => rnd() - 0.5); joined++; await call(L, 'team_people_same', a.id, b.id, true).then(() => say(`  same person: ${a.name} + ${b.name}`), e => { if (!/already|gone/.test(e.message)) note(`Same person fails: ${e.message}`, tag) }); if (p.off && [a.id, b.id].includes(p.off)) p.off = null; await check('after Same person')
     } else { const p = pick(P); const what = pick(['away', 'back', 'number', 'sells', 'spelling']); if (what === 'away') p.away = true; else if (what === 'back') P.forEach(x => { x.away = false }); else if (what === 'number') p.noCon = p.noOnb = false; else if (what === 'sells' && !p.twin?.pol) { p.pol = true; sells(p) } else if (what === 'spelling' && !p.twin && !p.noCon) { const v = p.en === p.nm ? `${p.f} R ${p.l}` : p.nm; if (!P.some(x => x !== p && keys(x).includes(keyOf(v)))) p.en = v } say(`  Eterna: ${p.en} ${what}`) }
   }
   for (const k of ['contracting', 'onboarding', 'policies']) await read(k, { again: false })

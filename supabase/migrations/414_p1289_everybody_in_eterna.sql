@@ -53,13 +53,22 @@ create or replace function public.door_owner(p_team uuid) returns jsonb language
 create or replace function public.eterna_on(p_person uuid) returns void language sql security definer set search_path to 'public' as $$
   update save_policies set moved_at = now(), told_at = now(), decide_at = now() where person_id = p_person and open_on is not null and closed_on is null $$;
 create or replace function public.eterna_turned() returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare nm text;
 begin
-  new.followed_at := coalesce(new.followed_at, now());
-  if coalesce(current_setting('ohvara.ask', true), '') <> 'joined' then perform eterna_on(new.id); end if;   -- two rows becoming one: team_people_merge did it, for the quiet one alone
+  if old.out = 'eterna' and new.out is null then
+    new.followed_at := coalesce(new.followed_at, now());
+    if coalesce(current_setting('ohvara.ask', true), '') <> 'joined' then perform eterna_on(new.id); end if;   -- two rows becoming one: team_people_merge did it, for the quiet one alone
+  end if;
+  -- Their account is on it now, so it goes by their own name. What Eterna writes for them stays in eterna_as. Somebody who deletes their account takes what's under their name with them (P1260).
+  if old.eterna_new is not null and old.agent_id is null and new.agent_id is not null then
+    select left(btrim(full_name), 120) into nm from profiles where id = new.agent_id;
+    if coalesce(nm, '') <> '' and nm <> new.name then new.aliases := array(select distinct v from unnest(new.aliases || new.name) v where not team_name_same(v, nm)); new.name := nm; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists eterna_turned on public.team_people;
-create trigger eterna_turned before update of out on public.team_people for each row when (old.out = 'eterna' and new.out is null) execute function public.eterna_turned();
+create trigger eterna_turned before update of out, agent_id on public.team_people for each row
+  when (old.out = 'eterna' and new.out is null or old.eterna_new is not null and old.agent_id is null and new.agent_id is not null) execute function public.eterna_turned();
 
 -- 3. Somebody new comes in ------------------------------------------------------------------------------------------------------------------------
 create or replace function public.eterna_add(p_team uuid, p jsonb, p_kind text, p_at timestamptz, p_step text default 'contracting', p_new uuid[] default '{}', p_not uuid[] default '{}') returns uuid language plpgsql security definer set search_path to 'public' as $$
@@ -228,6 +237,7 @@ begin
     if p.eterna_new is null or p.agent_id is not null or p.application_id is not null or exists (select 1 from team_path where person_id = p.id) or p.out is null and p.followed_at < now() - interval '1 day' then raise exception 'That can’t be undone any more' using errcode = 'P0001'; end if;
     if p.out is distinct from 'eterna' then
       update team_people set out = 'eterna', out_at = null, followed_at = null, updated_at = now() where id = p.id;
+      delete from team_ai_asks where person_id = p.id; delete from team_tracker_news where person_id = p.id;   -- nobody is asked or told about them any more
       perform team_people_say(p.id, me, who, 'note', 'Undone');
     end if;
   else raise exception 'Nothing to change' using errcode = 'P0001'; end if;
@@ -346,8 +356,10 @@ begin$b$, 1),
     update team_people q set step = 'contracting', step_at = coalesce((q.step_dates ->> 'contracting')::timestamptz, q.eterna_new, q.step_at), step_dates = (q.step_dates - 'selling') || jsonb_build_object('contracting', coalesce(q.step_dates -> 'contracting', to_jsonb(coalesce(q.eterna_new, q.step_at))))
      where q.team_id = r.team_id and q.out = 'eterna' and q.step = 'selling' and not exists (select 1 from save_policies s where s.person_id = q.id);
   end if;
-  delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
-     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn'));
+  with left_ as (delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
+     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn')) returning q.id, q.eterna_as)
+  -- one of two people with the same name went: the name alone doesn't say it's the other one, so that's asked until Eterna has both again
+  update team_people o set eterna_as = array(select v from unnest(o.eterna_as) v where v <> all (array(select unnest(eterna_as) from left_))) where o.team_id = r.team_id and o.id <> all (array(select id from left_)) and exists (select 1 from left_ l where l.eterna_as && o.eterna_as);
   update team_people set eterna_gone = null where team_id = r.team_id and eterna_gone >= r.day; update door_teams set whole = whole - r.kind where team_id = r.team_id;
   ik := case r.kind when 'calls'$b$, 1),
     -- a policy's product, for that team's leaders
@@ -429,6 +441,10 @@ begin$b$, 1),
     (41, 'public.pay_door(uuid)', $a$jsonb_agg(jsonb_build_array(o.key, o.npn) order by o.key, o.npn) from door_others o where o.team_id = p_team and o.npn <> '')$a$, $b$jsonb_agg(jsonb_build_array(o.key, o.npn, o.a) order by o.key, o.npn) from (select key, npn, null::uuid a from door_others where team_id = p_team and npn <> '' union select v, q.npn, q.agent_id from team_people q, unnest(q.eterna_as) v where q.team_id = p_team and q.npn is not null and (q.eterna_gone is null or q.eterna_gone > door_today() - 30)) o)$b$, 1),
     (42, 'public.account_clear_person(uuid, profiles, boolean)', $a$carriers = '[]', stats = null, eterna = null,$a$, $b$carriers = '[]', stats = null, eterna = null, eterna_as = '{}', eterna_seen = '{}', eterna_new = null, eterna_gone = null, followed_at = null,$b$, 1),
     -- two people with one name in Eterna, and a leader said it's this one: then it isn't the other one, and whoever comes in under that name next is them again
+    -- on the team's list, or off it again: no step anybody made, so the leaders' bell says nothing
+    (59, 'public.team_people_news()', $a$  if coalesce(current_setting('ohvara.ask', true), '') <> '' or not tracker_notes_on(new.team_id) then return null; end if;$a$, $b$  if coalesce(current_setting('ohvara.ask', true), '') <> '' or old.out = 'eterna' or new.out = 'eterna' or not tracker_notes_on(new.team_id) then return null; end if;$b$, 1),
+    -- what Eterna says is only ever on a row together with an account when that was proven, or a leader said so
+    (60, 'public.account_people(profiles)', $a$when lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells) or p.npn = checked or p.created_at >= coalesce($a$, $b$when p.eterna_seen <> '{}' or lower(p.email) = any(ems) or sms_e164(p.phone) = any(cells) or p.npn = checked or p.created_at >= coalesce($b$, 1),
     (58, 'public.account_clear_person(uuid, profiles, boolean)', $a$  delete from door_asks where person_id = p.id or (status = 'open' and p.id = any(options));$a$, $b$  update door_asks a set person_id = null, unsure = false, rows = '{}' where a.person_id = p.id and a.status = 'answered' and a.npn is null and a.key = any (p.eterna_as)   -- P1289
      and exists (select 1 from team_people q where q.team_id = p.team_id and q.id <> p.id and q.id = any (a.options) and a.key = any (q.eterna_as));
   delete from door_asks where person_id = p.id or (status = 'open' and p.id = any(options));$b$, 1),

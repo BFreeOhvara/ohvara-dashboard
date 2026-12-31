@@ -3,7 +3,7 @@ import { L, R, ok, sql, id, U, NAME, mail, NPN, T, add, P, as, call, no, today, 
 
 // ── a. Pay off for the team: a tier is dropped and nobody is told ─────────────────────────────────────────────────────────────────────────────
 let r = await send('contracting', [C('ana', '135')]); ok('a1 Pay is off: the run is read as before, and the tier is nowhere', r.status === 200 && (await sql('select count(*)::int c from pay_held'))[0].c === 0 && (await outside('135')).length === 0, [r, await outside('135')]); await okRun(false)
-await sql(`insert into pay_teams (team_id, is_on) values ($1, true)`, [T])
+await sql(`insert into pay_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true`, [T])
 
 // ── b. the level comes in by itself ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const first = [C('ana', '135'), C('ben', '', {}), C('lia', '110', { 'Program Type': 'SparkX' }), C('bo', '125', { 'Program Type': 'Spark+', You: 'yes' }), C('Zed Stranger', '95'), C('Gus Noaccount', '70'), C('dot', '80'), C('dot', '85', { 'Agent Name': 'Dorothy Twin' }), C('Sam Same', '100'), C('nate', '115')]

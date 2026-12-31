@@ -1,6 +1,6 @@
 // P1289 — everybody in Eterna is in Ohvara: the whole way through, with 60 made-up agents. The real migrations and the real door code, in memory. Run: node scripts/p1289-door.mjs
 // Nothing touches live and nothing is sent. Every name, number and policy in here is made up.
-import { C, NAME, NPN, O, P, R, T, T2, U, add, as, call, day, db, mail, mo, no, ok, okRun, post, score, send, sql, today, us } from './p1284-kit.mjs'
+import { likeLive, C, NAME, NPN, O, P, R, T, T2, U, add, as, call, day, db, mail, mo, no, ok, okRun, post, score, send, sql, today, us } from './p1284-kit.mjs'
 import { sameInEterna } from '../src/lib/eterna1289.js'
 
 // ── who's in it ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -11,7 +11,7 @@ const TWIN = [{ name: 'Pat Twinley', npn: '23000101', mail: 'p1289_t1@example.in
 const M = Array.from({ length: 7 }, (_, i) => ({ name: `Row ${['Alder', 'Bramble', 'Cypress', 'Dogwood', 'Ebony', 'Fig', 'Ginkgo'][i]}`, npn: String(24000001 + i) }))   // on the Agents page already, no account
 for (const m of M) m.id = (await sql(`insert into team_people (team_id, name, step, npn) values ($1, $2, 'selling', $3) returning id`, [T, m.name, m.npn]))[0].id
 const REM = { name: 'Rem Oved', npn: '24000099' }; REM.id = (await sql(`insert into team_people (team_id, name, step, npn, out, out_at) values ($1, $2, 'selling', $3, 'left', now() - interval '20 days') returning id`, [T, REM.name, REM.npn]))[0].id
-await sql(`update team_people set eterna_as = '{}' where id = $1`, [P.gus]); await sql(`insert into retention_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true`, [T])
+await sql(`update team_people set eterna_as = '{}' where id = $1`, [P.gus]); await likeLive(T)
 await sql(`update door_teams set oks = '{"contracting":3,"onboarding":3,"calls":3,"policies":3}' where team_id = $1`, [T])
 const ins = async () => (await sql(`select * from team_people where team_id = $1 order by name, id`, [T])), quiet = async () => (await ins()).filter(p => p.out === 'eterna'), row = async n => (await ins()).filter(p => p.name === n)
 
@@ -68,7 +68,8 @@ ok('b2 not one row, policy or log line is different', b0 === await still(), [b0.
 
 // ── c. quiet ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const c1 = await counts(), grew = tables.filter(x => c1[x] !== c0[x]); const may = ['activity_log', 'door_asks', 'door_days', 'door_others', 'door_runs', 'pay_policies', 'pay_people', 'pay_ties', 'save_log', 'save_policies', 'team_people', 'team_people_log', 'team_tracker_settings', 'team_call_days']
-ok('c1 nothing was written anywhere but Eterna’s own tables, the rows and their logs', grew.every(x => may.includes(x)), grew.map(x => [x, c0[x], c1[x]])); console.log('   tables that grew:', grew.map(x => `${x} +${c1[x] - c0[x]}`).join(', '))
+const byPay = ['pay_held', 'pay_products', 'notifications'], bells = (await sql(`select n.title, p.role from notifications n join profiles p on p.id = n.profile_id`)).map(x => `${x.role}: ${x.title}`)   // Pay asks the admins about three people with an account, as before (P1284)
+ok('c1 nothing was written anywhere but Eterna’s own tables, the rows and their logs', grew.every(x => [...may, ...byPay].includes(x)) && bells.every(x => x === 'admin: 3 people to match with Eterna'), grew.map(x => [x, c0[x], c1[x]]), bells); console.log('   tables that grew:', grew.map(x => `${x} +${c1[x] - c0[x]}`).join(', '))
 const names = [...new Set(q.map(p => p.name))], hits = async (re, skip) => { const h = []; for (const x of tables.filter(y => !skip.includes(y))) { const c = (await sql(`select count(*)::int c from public.${JSON.stringify(x)} z where z::text ~* $1`, [re]))[0].c; if (c) h.push([x, c]) } return h }
 const any = names.map(n => n.replace(/ /g, '.')).join('|') + '|p1289_[gtn]'
 ok('c2 not one of them is in any other table', !(await hits(any, may)).length, await hits(any, may))

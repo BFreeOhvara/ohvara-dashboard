@@ -109,6 +109,11 @@ test('a name alone that can mean somebody else too is asked, never guessed', () 
   // Contracting has a second one with another number, and a leader hasn't said yet who that is
   const open = [{ key: 'sam same', npn: '20010012', of: ['o'], who: ['lead'] }], kin = { id: 'o', name: 'Samuel Same' }; assert.deepEqual(whoIs(sam, [two, kin], [], { open }), { ask: ['t', 'o'], who: ['lead'] }); assert.equal(whoIs(sam, [two, kin], [], { open: [{ ...open[0], npn: two.npn }] }).id, 't')
   assert.deepEqual(whoIs(sam, [two, { id: 'l', name: 'Sam Same', out: 'left' }], [], { open: [{ ...open[0], of: ['l'], who: [] }] }), { ask: ['t', 'l'] }, 'the other one is asked about somebody who left: still two of them in Eterna')
+  // two agents under one name on Contracting: each is asked. Onboarding has one of them, with their number: that settles nothing, the question stays
+  const seven = { ...row('Ann Vance'), npn: '26005807' }, known = { id: 'q', name: 'Ann Vance', as: ['ann vance'], out: 'eterna', seen: { policies: 'x' } }, both = ['26005803', '26005807'].map(npn => ({ key: 'ann vance', npn, of: ['q'], who: [] }))
+  assert.deepEqual(whoIs(seven, [known], [], { open: both }), { ask: ['q'] }); assert.equal(whoIs(seven, [known]).id, 'q', 'with no question open the name Eterna wrote is enough')
+  assert.deepEqual(whoIs(seven, [known, { id: 't', name: 'Ann Vance' }], [], { open: [{ ...both[1], of: ['t'] }] }), { ask: ['q', 't'] }, 'whoever was asked about stays in it')
+  assert.deepEqual(whoIs(seven, [known, { id: 't', name: 'Ann Vance', npn: '26005803', seen: { npn: true } }], [], { open: [{ ...both[1], of: ['t'] }] }), { ask: ['q'] }, 'but not with another license number')
   assert.deepEqual(whoIs(sam, [two, kin], [{ key: 'sam same', npn: null, person_id: 't', of: ['t', 'o'] }], { open }), { id: 't', by: 'told' }, 'said once, with both to choose from: it stands')
   // three with one name: whoever is picked, the same read asks nothing again
   const l = ['a', 'b', 'c'].map((k, i) => ({ id: k, name: 'Mia Cole', npn: `2001002${i}`, as: ['mia cole'], out: 'eterna', seen: { npn: true } })), first = whoIs(row('Mia Cole'), l); assert.deepEqual(first, { ask: ['a', 'b', 'c'] })

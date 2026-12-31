@@ -649,8 +649,8 @@ function proven(row, ctx) {
 			by: k
 		} : said || (told ? fit.length ? { no: true } : elseOf(told) : { ask: ids(fit.length ? fit : l) });
 	}
-	const open = row.npn || !own.length ? [] : (ctx.open || []).filter((a) => a.npn && keys.includes(a.key) && !own.some((p) => p.npn === a.npn)), asked = open.flatMap((a) => a.of || []), who = once(open.flatMap((a) => a.who || [])), more = who.length ? { who } : {};
-	const rival = row.npn || !own.length ? [] : people.filter((p) => !own.includes(p) && (asked.includes(p.id) || p.out !== "left" && !(p.as || []).length && named(p, row))), may = [...own, ...rival], alone = may.length === 1 && !open.length;
+	const open = !own.length ? [] : (ctx.open || []).filter((a) => a.npn && keys.includes(a.key) && !own.some((p) => p.npn === a.npn)), asked = open.flatMap((a) => a.of || []), who = once(open.flatMap((a) => a.who || [])), more = who.length ? { who } : {};
+	const rival = !own.length ? [] : people.filter((p) => !own.includes(p) && !apart(p, row) && (asked.includes(p.id) || !row.npn && p.out !== "left" && !(p.as || []).length && named(p, row))), may = [...own, ...rival], alone = may.length === 1 && !open.length;
 	if (told) {
 		const later = (l) => l.filter((p) => !(told.of || []).includes(p.id) && p.id !== told.person_id);
 		if (told.unsure) return alone ? {
