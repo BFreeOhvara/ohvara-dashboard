@@ -19,7 +19,7 @@ export const amount = v => { const s = text(v).replace(/[$,\s]/g, '').replace(/[
 // A renewal or a trail isn't the deal being paid, so it's only money that came in.
 export const entryOf = (...w) => { const s = w.join(' ').toLowerCase(); return /charge ?back|\brcb\b|revers|clawback/.test(s) ? 'chargeback' : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? 'payout' : /renew|trail|bonus|adjust/.test(s) ? 'other' : /earned|monthly/.test(s) ? 'monthly' : /advance|initial|first.?year/.test(s) ? 'advance' : 'other' }
 // Money that only moves between their balance, their reserve and what they owe isn't a deal being paid, whatever else the line says: nothing was earned on it (P1286: a Team Leader's copy leaves it out)
-export const moved = (entry, ...w) => !['chargeback', 'payout'].includes(entry) && /debt|reserve|balance|transfer|roll(ed|s)?[ _-]?(up|over)|repa(y|id)|\bow(e|ed|ing)\b/i.test(w.join(' '))
+export const moved = (entry, ...w) => !['chargeback', 'payout'].includes(entry) && /debt|reserve|balance|transfer|roll(ed|s)?[ _-]?(up|over)|repa(y|id)|recoup|recover|offset|releas|\bow(e|ed|ing)\b/i.test(w.join(' '))
 const safeNum = s => (/^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null)
 const share = v => { const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text(v)), n = m ? Number(m[1]) : NaN; return n >= 0 && n <= 300 ? n : null }
 // people: pay_ask's, [{ id, name, aliases, owner, all, read, person }], under every name Eterna writes for them. Two that could be mixed up: neither.

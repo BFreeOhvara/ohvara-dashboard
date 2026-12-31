@@ -1494,7 +1494,7 @@ const entryOf = (...w) => {
 	const s = w.join(" ").toLowerCase();
 	return /charge ?back|\brcb\b|revers|clawback/.test(s) ? "chargeback" : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? "payout" : /renew|trail|bonus|adjust/.test(s) ? "other" : /earned|monthly/.test(s) ? "monthly" : /advance|initial|first.?year/.test(s) ? "advance" : "other";
 };
-const moved = (entry, ...w) => !["chargeback", "payout"].includes(entry) && /debt|reserve|balance|transfer|roll(ed|s)?[ _-]?(up|over)|repa(y|id)|\bow(e|ed|ing)\b/i.test(w.join(" "));
+const moved = (entry, ...w) => !["chargeback", "payout"].includes(entry) && /debt|reserve|balance|transfer|roll(ed|s)?[ _-]?(up|over)|repa(y|id)|recoup|recover|offset|releas|\bow(e|ed|ing)\b/i.test(w.join(" "));
 const safeNum = (s) => /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null;
 const share = (v) => {
 	const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text$1(v)), n = m ? Number(m[1]) : NaN;

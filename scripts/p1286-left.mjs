@@ -44,9 +44,23 @@ await joins(U.rob); await match(bobby); ok('a10b back, and matched', row(await t
 await joins(U.rob); await match(bobby); await call(U.rob, 'my_pay_real', false); await deletes(U.rob); await match(); await read(book, 'policies'); t = await team(U.nate)
 ok('a11 he turns it off and deletes his account: Eterna still has him, so he’s there like anybody without one', row(t, /Rowe/).length === 1 && row(t, /Rowe/)[0].account === false && row(t, /Rowe/)[0].level === 95, row(t, /Rowe/)); r = await page('Robert Rowe', paid('Robert Rowe', 'RO-1'))
 ok('a12 but his payments stay off: not read, and not kept when a page is sent', !(await reads()).some(n => /Rowe/.test(n)) && await lines('Rowe') === 0 && (await one(U.nate, row(t, /Rowe/)[0].id)).real.here === false, r)
-const left = await sql('select npn, agent_id, off from pay_left'); ok('a13 what stays for that is the number and “off”, not who it was', left.length === 1 && left[0].npn === ROWE && left[0].agent_id === null && left[0].off === true, left)
+const kept = () => sql('select who, agent_id, off, gone from pay_left order by 1'), left = await kept(); ok('a13 what stays for that is the number and “off”, not who it was', left.length === 1 && left[0].who === ROWE && left[0].agent_id === null && left[0].off === true && left[0].gone === false, left)
 await signUp('rob2', 'e1284000-0000-4000-8000-000000000051', 'Bobby Rowe', 'bobby2@example.invalid'); await match({ ...bobby, Email: 'bobby2@example.invalid' }); ok('a14 he signs up again: what the new account says counts', row(await team(U.nate), /Rowe/).length === 1 && (await reads()).some(n => /Rowe/.test(n)), [row(await team(U.nate), /Rowe/), await reads()])
-await deletes(U.rob2); ok('a15 deleted with his payments on: nothing about him stays', !(await sql('select 1 from pay_left')).length, await sql('select * from pay_left'))
+await deletes(U.rob2); ok('a15 deleted with his payments on: nothing about him stays', !(await sql('select 1 from pay_left')).length, await kept())
+// off the team first, and then he deletes his account: Eterna's row for him comes in again, and nobody here gets his pay back with it
+const here = async () => row(await team(U.nate), /Rowe/).length, again = async (k, i, how) => {
+  const mail = `bobby${i}@example.invalid`; await signUp(k, `e1284000-0000-4000-8000-0000000000${i}`, 'Bobby Rowe', mail); await match({ ...bobby, Email: mail }); const was = await here()
+  await how(U[k]); await deletes(U[k]); await match(); await read(book, 'policies'); await week(); const sent = await page('Robert Rowe', paid('Robert Rowe', 'RO-1')), Q = await idOf('Robert Rowe'); return { was, now: await here(), shut: await shut(U.nate, Q) && await shut(U.bo, Q), read: (await reads()).some(n => /Rowe/.test(n)), lines: await lines('Rowe'), sent, Q }
+}
+let g = await again('rob3', 61, u => call(U.nate, 'team_remove_member', u)); ok('a20 taken off the team, and then he deletes his account: still nothing, for a leader and for the owner', g.was === 1 && !g.now && g.shut && !g.read && !g.lines, g)
+ok('a21 kept for that: the number, and that he was off the team', JSON.stringify(await kept()) === JSON.stringify([{ who: ROWE, agent_id: null, off: false, gone: true }]), await kept())
+await call(U.nate, 'eterna_set', g.Q, 'follow'); ok('a22 Nate follows him again himself: there like anybody without an account', await here() === 1 && (await reads()).some(n => /Rowe/.test(n)), await here())
+await call(U.nate, 'eterna_set', g.Q, 'quiet'); g = await again('rob4', 62, u => joins(u, T2)); ok('a23 the same for somebody who went to another team and deletes there', g.was === 1 && !g.now && g.shut && !g.read && !g.lines, [g, await kept()])
+g = await again('rob5', 63, async () => {}); ok('a24 back on the team when he deletes: like anybody without an account again, and nothing is kept', g.was === 1 && g.now === 1 && !(await kept()).length, [g, await kept()])
+// he was taken off before this was live: nothing was written down then
+await signUp('rob6', 'e1284000-0000-4000-8000-000000000064', 'Bobby Rowe', 'bobby6@example.invalid'); await match({ ...bobby, Email: 'bobby6@example.invalid' }); await call(U.nate, 'team_remove_member', U.rob6); await sql('delete from pay_left')
+ok('a25 taken off before this was live: his email says who he is, so nothing either', !(await here()) && !(await reads()).some(n => /Rowe/.test(n)))
+await deletes(U.rob6); await match(); await sql('delete from pay_left')
 
 // one row, no second one: the account and Eterna on the same line
 await call(U.cy, 'my_pay_real', false); await deletes(U.cy); await read(con()); await read(book, 'policies'); t = await team(U.nate); r = await page('Cy Hand', paid('Cy Hand', 'CY-1'))
@@ -54,7 +68,7 @@ ok('a16 the same for somebody with one row', row(t, /Cy Hand/).length === 1 && r
 ok('a17 and somebody who deletes with their payments on is read once a week, like anybody without an account', (await reads()).includes('Ben Mate'), await reads())
 // an admin was asked "is that them?", they said no to their payments, and left before anybody answered
 await signUp('mia', 'e1284000-0000-4000-8000-000000000052', 'Mia Rosa Moss', 'mia@example.invalid'); await sql(`insert into pay_ties (team_id, agent_id, key, name, names, npn, twin, status) values ($1, $2, $3, 'Mia Moss', '{Mia Moss}', $3, false, 'ask') on conflict (agent_id, team_id, key) do nothing`, [T, U.mia, MOSS]); await call(U.mia, 'my_pay_real', false)
-ok('a18 it may be her: not read', !(await reads()).includes('Mia Moss')); await call(U.nate, 'team_remove_member', U.mia); t = await team(U.nate); ok('a19 off the team before anybody answered: Eterna’s Mia is still there, and still not read', row(t, /^Mia Moss/).length === 1 && !(await reads()).includes('Mia Moss'), [row(t, /Moss/), await reads()])
+ok('a18 it may be her: not read', !(await reads()).includes('Mia Moss')); await call(U.nate, 'team_remove_member', U.mia); t = await team(U.nate); ok('a19 off the team before anybody answered: not read', !(await reads()).includes('Mia Moss'), [row(t, /Moss/), await reads()]); await all(`update profiles set full_name = 'Mia Moss' where id = $1`, [U.mia]); t = await team(U.nate); ok('a26 the very same name: not on the list either', !row(t, /Moss/).length, row(t, /Moss/))
 
 // ── B, E. an account on another team ──────────────────────────────────────────────────────────────────────────────────────────────
 const otto = async () => row(await team(U.nate), /Otto/).length, set = (npn, st) => all(`update profiles set npn = $2, npn_status = $3 where id = $1`, [U.off, npn, st])
@@ -74,6 +88,8 @@ await week(); r = await page('Gus Noaccount', [L('Gus Noaccount', 'GU-1', car, p
 let d = await one(U.nate, G); const amts = x => x.paid.map(p => Number(p.amt)).sort((a, b) => a - b)
 ok('d1 a leader sees the deal, what was taken back on one, the renewal and the override: nothing about what they owe or their reserve', JSON.stringify(amts(d)) === '[-81,20,45,315]' && Number(d.sums.paid) === 299, [d.paid, r]); await page('ana', [L('ana', 'AN-1', car, pr, 1200, 660), ...odd('ana')]); d = await one(U.nate, P.ana)
 ok('d2 the same with an account', JSON.stringify(amts(d)) === '[594]', d.paid); d = await items(U.ana, month); ok('d3 her own page still has every line', d.paid.length === 10, d.paid.map(p => p.amt))
+// kept before the door knew the word: it said "their own line" then, with something earned on it
+await sql(`update pay_slips set kind = 'own', gross = 61 where agent_id = $1 and paid = 54.9`, [U.ana]); d = await one(U.nate, P.ana); const old = amts(d); await page('ana', [L('ana', 'AN-1', car, pr, 1200, 660), ...odd('ana')]); d = await one(U.nate, P.ana); ok('d4 an older line about a debt is out as soon as her page is read again', old.length === 2 && JSON.stringify(amts(d)) === '[594]', [old, amts(d)])
 
 // ── F. a leader gets a share of one person who's on two rows, and picked both ───────────────────────────────────────────────────────────
 await sql(`insert into team_wa_senders (team_id, sender_key, wa_name) values ($1, '+15550001111', 'Zed K')`, [T]); const K = await idOf('Zed Kay'); await sql(`update team_people set out = null, followed_at = now(), sender_keys = array['+15550001111'] where id = $1`, [K])
@@ -90,6 +106,13 @@ await sql('delete from pay_ties where agent_id = $1', [U.zed]); await sql(`updat
 await sql(`insert into pay_slips (person_id, same, day, kind, entry, num, carrier, product, ap, gross, paid, reserve) values ($1, 'zk', door_today() - 6, 'own', 'advance', 'ZK-1', 'Acorn Life', 'Shelter Level', 1000, 475, 427.5, 47.5)`, [K])
 await db.transaction(async x => { await x.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.hal, role: 'authenticated' })]); await x.query(`select pay_said($1, $2, 'zachary kaye', 'Zachary Kaye', null)`, [T, U.zed]) }); let z = await items(U.zed, month)
 ok('h1 a yes for “Zachary Kaye” doesn’t bring Zed Kay’s payments onto his page', z.real.here !== true && !z.paid.length, [z.real, z.paid]); await sql(`update pay_ties set name = 'Zed Kay', names = '{Zed Kay}' where agent_id = $1`, [U.zed]); z = await items(U.zed, month); ok('h2 a yes for his own name does, also before the number is known', z.real.here === true && z.paid.length === 1, [z.real, z.paid])
+
+// ── I. an admin said who somebody is that Eterna shows no number for, under another name ─────────────────────────────────────────────────
+const WYE = '20000071', wye = async () => row(await team(U.nate), /Wye/).map(p => p.name); await signUp('walt', 'e1284000-0000-4000-8000-000000000071', 'Ollie Overton', 'walt@example.invalid'); await read(con(['Walt Wye', ''])); await read(con(['Walt Wye', '']))
+ok('i1 before anybody knows: both there', JSON.stringify(await wye()) === '["Walt Wye"]' && row(await team(U.nate), /Ollie/).length === 1, await wye()); await db.transaction(async x => { await x.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.hal, role: 'authenticated' })]); await x.query(`select pay_said($1, $2, 'walt wye', 'Walt Wye', null)`, [T, U.walt]) })
+await call(U.nate, 'team_remove_member', U.walt); ok('i2 taken off the team: his row in Eterna is off too, by its name', !(await wye()).length && (await kept()).some(k => k.who === 'walt wye' && k.agent_id === U.walt), [await wye(), await kept()])
+await read(con(['Walt Wye', WYE])); await read(con(['Walt Wye', WYE])); ok('i3 Eterna shows his number: still off, and kept by the number now', !(await wye()).length && (await kept()).some(k => k.who === WYE && k.agent_id === U.walt) && !(await kept()).some(k => /[a-z]/.test(k.who)), [await wye(), await kept()])
+await deletes(U.walt); await read(con(['Walt Wye', WYE])); ok('i4 he deletes his account: still off, and no name is kept', !(await wye()).length && (await kept()).some(k => k.who === WYE && k.agent_id === null && k.gone) && !(await kept()).some(k => /[a-z]/.test(k.who)), [await wye(), await kept()])
 
 for (const f of [`pay_left_note('${U.ana}', '${T}', true)`, `pay_person_gone('${G}')`]) for (const who of [U.nate, undefined]) { let e = ''; try { await as(who, `select ${f}`) } catch (x) { e = x.message } ok(`z1 ${f.split('(')[0]} can’t be called from outside`, /permission denied/.test(e), e) }
 for (const who of [U.nate, U.bo, undefined, null]) { let e = ''; try { await as(who, 'select * from pay_left') } catch (x) { e = x.message } ok('z2 nobody reads that list', /permission denied/.test(e), e) }

@@ -39,6 +39,7 @@ begin
   perform pay_hold_levels(r.id, p -> 'levels');   -- P1286$b$, $a$coalesce(x ->> 'car', '') <> '');$a$),
     (2, 'public.pay_deals(uuid, uuid, uuid, date)', $b$'eprod', b ->> 'eprod', 'tprod', b ->> 'tprod', 'sh', b -> 'sh',$b$, $a$'eprod', b ->> 'eprod', 'sh', b -> 'sh',$a$),
     (1, 'public.pay_deals(uuid, uuid, uuid, date)', $b$where y.item_id = x.id and y.agent_id = p_agent), 'tprod', x.product, 'sh',$b$, $a$where y.item_id = x.id and y.agent_id = p_agent), 'sh',$a$)) v(i, fn, a, b) order by i desc loop
+    r.a := replace(r.a, chr(13), ''); r.b := replace(r.b, chr(13), '');   -- git writes this file with Windows line endings on some computers: without this it would skip what it can't find, and say nothing
     d := replace(pg_get_functiondef(r.fn::regprocedure), chr(13), ''); continue when position(r.a in d) = 0 and position(r.b in d) > 0;
     if position(r.a in d) = 0 then raise exception 'P1286 undo: % changed since (%)', r.fn, r.i; end if;
     execute replace(d, r.a, r.b);
@@ -280,7 +281,7 @@ alter table public.pay_slips alter column agent_id set not null;
 alter table public.pay_runs drop column if exists who, drop column if exists person_id;
 alter table public.pay_held drop column if exists levels;
 drop function if exists public.pay_team(date), public.pay_agent(uuid, date), public.pay_page(uuid, uuid, uuid, date, boolean, boolean), public.pay_lead_team(), public.pay_lead_people(uuid), public.pay_never(uuid), public.pay_tied(uuid), public.pay_alike(text[], text[], boolean), public.pay_eterna(uuid, uuid, uuid), public.pay_person_off(uuid, public.pay_persons), public.pay_level_step(jsonb, jsonb, date, integer, text), public.pay_person_in(uuid, jsonb), public.pay_person_back(jsonb),
-  public.pay_hold_levels(uuid, jsonb), public.pay_left_note(uuid, uuid, boolean), public.pay_person_forget(uuid), public.pay_person_gone(uuid), public.pay_persons_tidy(uuid), public.pay_to_read(uuid), public.pay_read_list(uuid), public.pay_tell_agents();
+  public.pay_hold_levels(uuid, jsonb), public.pay_left_note(uuid, uuid, boolean), public.pay_left_key(text, text), public.pay_person_forget(uuid), public.pay_person_gone(uuid), public.pay_persons_tidy(uuid), public.pay_to_read(uuid), public.pay_read_list(uuid), public.pay_tell_agents();
 drop table if exists public.pay_persons, public.pay_left;
 delete from public.notifications where type = 'pay_seen'; delete from public.notification_types where type = 'pay_seen';
 do $do$
