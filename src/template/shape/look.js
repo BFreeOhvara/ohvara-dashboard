@@ -72,7 +72,8 @@ if (LOOK) {
 export function seed(...ask) {
   if (!LOOK) return
   const was = win.location.href, q = read(win.location.search)
-  for (const [k, v] of [['pay', 'on'], ['a1235', 'closed']]) if (!q.has(k)) q.set(k, v)
+  // In the new one a Team Leader has Mine and Team on Pay, as in the real portal since P1286. The old one stays as it was.
+  for (const [k, v] of [['pay', LOOK === 'new' && q.get('agency') && !q.get('teammember') ? 'lead' : 'on'], ['a1235', 'closed']]) if (!q.has(k)) q.set(k, v)
   win.history.replaceState(win.history.state, '', at(q))
   ask.forEach(f => f())
   win.history.replaceState(win.history.state, '', was)

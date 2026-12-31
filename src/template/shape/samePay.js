@@ -31,7 +31,7 @@ function month(m) {
     if (live && BACK[r.id]) paid.push({ id: `${r.id}-back`, on: BACK[r.id], slip: BACK[r.id], amt: r2(-guess(r.ap, pct, 'advance').gross * 4 / 9), held: 0, kind: 'own', entry: 'chargeback', carrier: r.carrier, product: r.product, ap: r.ap, first: base.first, last1: base.last1, by: 'eterna' })
   }
   const inM = d => d && d.slice(0, 7) === m.slice(0, 7), near = d => d && d >= plus(m, -7) && d <= plus(m, 37), sum = (l, k) => r2(l.reduce((t, x) => t + Number(x[k]), 0)), due = items.filter(i => i.how === 'expected' && inM(i.pay))
-  return { on: true, month: m, today, leader: lead, owner: false, any: items.length > 0, me: { ...S.me, now, eterna: FROM }, gens: lead ? [] : null, people: lead ? [] : null, real: { open: true, yes: S.yes, here: live, ...(live ? { at: new Date(`${READ_AT}:00-06:00`).toISOString(), balance: 186.4, reserve: 1240, debt: 0 } : {}) },
+  return { on: true, month: m, today, leader: lead, leads: lead, owner: false, any: items.length > 0, me: { ...S.me, now, eterna: FROM }, gens: lead ? [] : null, people: lead ? [] : null, real: { open: true, yes: S.yes, here: live, ...(live ? { at: new Date(`${READ_AT}:00-06:00`).toISOString(), balance: 186.4, reserve: 1240, debt: 0 } : {}) },
     items: items.filter(i => near(i.sold) || near(i.draft) || near(i.pay) || inM(i.on)), paid: paid.filter(p => near(p.on)), fit: FIT, timing: { days: 3, sure: true, limit: 2000 }, looks: S.looks,
     sums: { paid: sum(paid.filter(p => inM(p.on)), 'amt'), expected: sum(due, 'amt'), unchecked: sum(due.filter(i => i.est.grid), 'amt'), late: items.filter(i => i.how === 'late' && inM(i.pay)).length, unsure: items.filter(i => i.how === 'unsure' && !i.est && !i.soon && inM(i.pay || i.draft || i.sold)).length } }
 }
