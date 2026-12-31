@@ -97,3 +97,4 @@ html[data-look='new'] .fx-rec:has(.lc-res .rb) button.lc-nudge { display: none; 
   html[data-look='new'] .fx-rec-f > :is(.lc-call, .cs-open) { flex: 1 1 0; }
 }
 @media (max-width: 767.98px) { .nw-livesw > button:first-child { min-height: 40px; } }
+.nw-none-a { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }

@@ -37,9 +37,9 @@ export default function Outreach() {
       {d && !d.unavailable && <DialerUsageBanner data={d} phone={false} />}
       <section className={`nw-card fx-tile nw-duo${open ? ' is-open' : ' nw-one'}`} aria-label="Calls and texts">
         <Calls d={d} dial={dial} side={side} plan={plan} setup={setup} phone={phone} focus={place.call} any={lists.length > 0} onHours={() => setDeep('hours')} onOffer={() => setDeep('offer')} />
-        <Texts d={d} n={today.call.filter(r => r.kind === 'hot').length} on={texted} any={lists.length > 0} blue={open} onWhat={() => setDeep('what')} onAdd={() => setAdding(true)} />
+        <Texts d={d} n={today.call.filter(r => r.kind === 'hot').length} on={texted} any={lists.length > 0} blue={open} onWhat={() => setDeep('what')} />
       </section>
-      {d && !d.unavailable && <Quick label="Today" className="nw-quick" rows={[...todayRow(d).map(x => [x.v, WORDS[x.k] || x.label.toLowerCase(), x.k])]} />}
+      {d && !d.unavailable && lists.length > 0 && <Quick label="Today" className="nw-quick" rows={[...todayRow(d).map(x => [x.v, WORDS[x.k] || x.label.toLowerCase(), x.k])]} />}
       {lists.length > 0 ? <div className="nw-listgrid" data-pieces="">{lists.map(l => <OneList key={l.id} l={l} rx={rx} />)}</div>
         : <Card className="nw-none"><b>No lists yet</b><p>Bring in people you already have, from a file or one by one. We text them, you call them, and anybody who wants to talk shows on Leads.</p><Btn icon={FileUp} onClick={() => setAdding(true)}>Import a list</Btn></Card>}
       {lists.length > 1 && <button type="button" className="nw-more nw-alll" onClick={() => setDeep('lists')} data-all-lists><Files size={15} aria-hidden="true" />See all your lists, or merge two</button>}
@@ -80,7 +80,8 @@ function Calls({ d, dial, side, plan, setup, phone, focus, any, onHours, onOffer
       <Label icon={PhoneCall}>Calls</Label>
       {d.unavailable && <p className="nw-duo-p">Calling your lists opens soon.</p>}
       {!plan && !d.unavailable && <><p className="nw-duo-p">We dial your list for you and put you through to whoever picks up.</p><div className="nw-duo-a"><Btn className="is-big" onClick={onOffer} data-offer>See what it costs</Btn></div></>}
-      {idle && <div data-phase="ready">
+      {idle && !any && <p className="nw-duo-p" data-phase="empty">We dial your list for you and put you through to whoever picks up. Import a list and everybody on it is ready to call.</p>}
+      {idle && any && <div data-phase="ready">
         <p className="nw-huge"><Count k="ready" value={ready} /></p>
         <p className="nw-duo-p">{ready ? `${people(ready)} you can call now` : z.nextPerson ? `Nobody right now. ${z.nextPerson.when}: ${z.nextPerson.why}` : any ? `Nobody you can call right now.${z.nextOpen ? ` ${z.nextOpen}.` : ''}` : 'Import a list and everybody on it is ready to call.'}</p>
         {bad.map(t => <p key={t} className="nw-duo-bad" role="alert"><TriangleAlert size={16} aria-hidden="true" />{t}</p>)}
@@ -93,7 +94,7 @@ function Calls({ d, dial, side, plan, setup, phone, focus, any, onHours, onOffer
 }
 
 // The right half: the replies that wait, and what we send.
-function Texts({ d, n, on, any, blue, onWhat, onAdd }) {
+function Texts({ d, n, on, any, blue, onWhat }) {
   const t = d?.texts || {}, soon = d && !d.texting_live
   return (
     <div className={`nw-half is-texts${blue ? ' nw-one' : ''}`} data-texts={soon ? 'soon' : on ? 'on' : 'off'}>
@@ -103,7 +104,7 @@ function Texts({ d, n, on, any, blue, onWhat, onAdd }) {
         <p className="nw-duo-p">{n === 1 ? 'reply waiting for you' : 'replies waiting for you'}</p>
         <div className="nw-duo-a"><Btn className="is-big" icon={MessageSquareText} to="/leads?tab=hot" data-read>Read them</Btn><button type="button" className="nw-ln" aria-haspopup="dialog" onClick={onWhat} data-what>What we send</button></div>
         {soon ? <p className="nw-duo-u">{TEXTS_SOON}. Your lists start the day it does.</p> : t.included > 0 && <><p className="nw-duo-u">{num(t.sent)} of {num(t.included)} texts sent this week</p><Track pct={t.pct ?? (t.sent / t.included) * 100} label="Texts sent this week" /></>}
-      </> : <><p className="nw-duo-p">{any ? 'We text a list for you over three weeks and show you who writes back. Set a list to Texts or Both to start.' : 'We text your list for you over three weeks and show you who writes back.'}</p><div className="nw-duo-a">{!any && <Btn className="is-big" icon={FileUp} onClick={onAdd}>Import a list</Btn>}<button type="button" className="nw-ln" aria-haspopup="dialog" onClick={onWhat} data-what>What we send</button></div></>}
+      </> : <><p className="nw-duo-p">{any ? 'We text a list for you over three weeks and show you who writes back. Set a list to Texts or Both to start.' : 'We text your list for you over three weeks and show you who writes back.'}</p><div className="nw-duo-a"><button type="button" className="nw-ln" aria-haspopup="dialog" onClick={onWhat} data-what>What we send</button></div></>}
     </div>
   )
 }

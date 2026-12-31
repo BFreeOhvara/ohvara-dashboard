@@ -91,12 +91,14 @@ function Everybody({ id, place }) {
     : stand !== 'all' ? [group(TITLE[stand], some(by[stand] || []), plain)]
     : [group('Call now', today.call.filter(fitsRow), wait), group('How did it go?', today.result.filter(fitsRow), wait), group('Coming up', some(coming), plain), group('No show', some(by.no_show || []), plain), group('Sold', some(by.sold || []), plain), group('Not interested', some(by.not_interested || []), plain),
       ...(n ? [group('We’re still calling these', some(by.team || []), plain), group('Closed', some(by.closed || []), plain)] : [])]).filter(Boolean)
+  const empty = !total && !today.call.length && !today.result.length // nobody at all yet: what to do about it instead of five empty columns
   const none = NOBODY[tab === 'hot' ? 'hot' : stand], shut = () => { setAdding(null); if (place.add) go('/leads') }, down = () => { setDeep(null); if (place.spend) go('/leads') }
 
   return (
     <Page title="Leads" n={`${total} ${total === 1 ? 'person' : 'people'}`} view={`${tab}|${stand}|${type}`} className="nw-leads" tools={has('leads') && <LiveSwitch named={place.live} />}
       main={<Btn blue icon={Plus} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'under') })} data-import-btn>Add leads</Btn>}>
       {ringing ? <RingingCard r={ringing} /> : next && <NextUp r={next} rx={rx} />}
+      {empty ? <Card className="nw-none" data-no-leads=""><b>Nobody here yet</b><p>Add somebody who asked about coverage, or bring in a list you already have. Everybody stays here, from the first call until it’s sold.</p><span className="nw-none-a"><Btn icon={UserPlus} onClick={() => setAdding('one')}>One person</Btn><Btn icon={FileUp} onClick={() => setAdding('list')}>A list</Btn></span></Card> : <>
       <div className="nw-bar-t">
         <Tabs label="Leads" value={tab} items={tabs} />
         <span className="nw-bar-r">
@@ -107,6 +109,7 @@ function Everybody({ id, place }) {
       </div>
       {board ? <Columns rows={today.call.filter(r => r.kind === 'hot' && fitsRow(r))} leads={leads.filter(fits)} today={today} w={w} deals={deals} drag={drag} grab={grab} lineOf={lineOf} nameOf={nameOf} />
         : <Card className="nw-list" data-tab={tab === 'list' ? stand : tab}>{shown.length > 0 ? shown : <div className="nw-none"><b>{n ? 'Nobody by that name' : none[0]}</b><p>{n ? 'Check the spelling, or look on Everyone.' : none[1]}</p></div>}</Card>}
+      </>}
       {has('leads') && <Deep label="More on leads" rows={[
         { k: 'live', icon: PhoneIncoming, label: 'Live transfers that came in', line: past.length ? `${past.length} so far` : 'None yet', onClick: () => setDeep('live') },
         { k: 'spend', icon: Sprout, label: 'Fresh leads', line: `${money(dailyTotal(billing.spend))} a day. What they brought in`, onClick: () => setDeep('spend') },
