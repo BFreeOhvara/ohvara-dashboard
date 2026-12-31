@@ -10,6 +10,7 @@ import { agentIndex } from './template/findIndex.js'
 import { agentPay, teamPay } from '../supabase/functions/athena/figures.js'
 import { LOOKS, runTool, toolsFor } from '../supabase/functions/athena/tools.js'
 import { systemText } from '../supabase/functions/athena/core.js'
+import { entryOf, moved, readPay } from './lib/payDoor1243.js'
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replaceAll('\r', '')
 const est = x => ({ pct: 110, adv: 75, how: 'advance', hold_pct: 10, gross: 990, net: 891, level: 100, checked: true, ...x })
@@ -89,5 +90,14 @@ test('Help, search and the admin’s switch say it the way it is now', () => {
 })
 test('a leader’s page is only ever asked for as a leader’s copy, with no reason, and an admin’s whole page only with one', () => {
   const hook = read('./hooks/payReal1243.js'), see = read('./template/SeePay1286.jsx'), all = hook + see + read('./template/PayTeam1286.jsx') + read('./lib/payTeam1286.js'); assert.match(hook, /'pay_team'/); assert.match(hook, /'pay_agent'/); assert.doesNotMatch(see + read('./template/PayTeam1286.jsx'), /pay_look|\.look\(/); assert.doesNotMatch(all, /\bbalance\b.*=|\.owed|\.held|\.reserve|\.last1/)
+})
+test('Eterna’s door: money that only moves between a balance, a reserve and a debt isn’t a deal being paid, so a leader’s copy can leave it out', () => {
+  const line = x => ({ 'Processed At': '12/16/2026', 'Entry Type': 'Advance', 'Policy #': 'AM1234567', 'Writing Agent': 'Ana Agent', 'Commission Type': 'Personal', Carrier: 'Acorn', Product: 'Level Term', 'Annual Premium': '$1,200.00', 'Gross Amount': '$720.00', 'Commission Change': '$648.00', 'Reserve Change': '$72.00', ...x })
+  const one = x => readPay({ type: 'slips', run: '2026-12-25-0800', agent: 'Ana Agent', range: 'Last 60 days', total: 1, rows: [line(x)] }, '2026-12-25', [{ id: 'u1', name: 'Ana Agent', aliases: [], npn: '1055001' }]).slips[0], short = x => { const s = one(x); return [s.kind, s.entry, s.gross ?? null, s.paid] }
+  assert.deepEqual(short({}), ['own', 'advance', 720, 648]); assert.deepEqual(short({ 'Entry Type': 'Chargeback', 'Gross Amount': '-$720.00', 'Commission Change': '$0.00', 'Reserve Change': '-$720.00' }), ['own', 'chargeback', -720, 0], 'taken back out of the reserve is still a deal that was taken back')
+  for (const w of ['Debt Transfer', 'Debt Payment', 'Reserve', 'Reserve Release', 'Balance Transfer', 'Rolled up debt', 'Roll-over', 'Repayment', 'Amount owed']) { assert.deepEqual(short({ 'Entry Type': w }), ['own', 'other', null, 648], w); assert.deepEqual(short({ 'Commission Type': `Override ${w}` }).slice(0, 2), ['override', 'other'], w) }
+  for (const w of ['Advance', 'Personal', 'As Earned', 'Renewal', 'Trail Bonus', 'Power Life', 'Follow up', 'Tower Shield']) assert.equal(moved(entryOf(w), w), false, w)
+  // the same line read before this rule stays the same line: Eterna’s own amount is in what tells them apart
+  assert.match(one({ 'Entry Type': 'Debt Transfer' }).same, /\|720\|648\|72$/)
 })
 test('no colours of its own', () => assert.doesNotMatch(read('./template/payTeam1286.css'), /#[0-9a-f]{3,8}\b|rgba?\(/i))

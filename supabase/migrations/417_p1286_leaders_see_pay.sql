@@ -33,6 +33,20 @@ revoke all on public.pay_persons from public, anon, authenticated, service_role;
 
 alter table public.pay_held add column if not exists levels jsonb not null default '[]';
 
+-- Somebody who had an account and is off the team, or deleted it. Their own row in Eterna stays, so this is what it has to know, by Eterna's own license number.
+-- agent_id: that account, while it exists. As long as it isn't on this team, the row isn't on Team either. off: they had turned their payments off, so nobody reads
+-- or sees them after that, also when the account is gone. Not linked to profiles: that would lock it for everybody while this goes on.
+create table if not exists public.pay_left (
+  team_id uuid not null references public.pay_teams (team_id) on delete cascade,
+  npn text not null check (npn ~ '^[0-9]{4,10}$'),
+  agent_id uuid,
+  off boolean not null default false,
+  at timestamptz not null default now(),
+  primary key (team_id, npn)
+);
+alter table public.pay_left enable row level security;
+revoke all on public.pay_left from public, anon, authenticated, service_role;
+
 -- a line of what Eterna paid belongs to an account, or to a person without one. who: whichever it is
 alter table public.pay_slips add column if not exists person_id uuid references public.team_people (id) on delete cascade;
 alter table public.pay_slips alter column agent_id drop not null;
@@ -64,12 +78,13 @@ create or replace function public.pay_never(p_team uuid) returns setof uuid lang
 -- One person on two rows: Eterna's own row, and the account an admin or their email said they are (pay_ties). By Eterna's own license number, never by a name.
 create or replace function public.pay_tied(p_team uuid) returns table (person uuid, agent uuid) language sql stable security definer set search_path = public as $$
   select q.id, k.agent_id from pay_ties k join team_people q on q.team_id = k.team_id and q.npn = k.npn
-   where k.team_id = p_team and k.status = 'yes' and q.agent_id is null and q.eterna_seen ? 'npn' and q.out is distinct from 'left' and q.eterna_gone is null $$;
--- May this name be a leader's own? p_open: nobody knows yet which row in Eterna is theirs, so a nickname, a typo or a second last name counts too: one last name in
--- common, or the same first name with a last name that starts the same or is missing. Once it's known, only the very same person's name.
+   where k.team_id = p_team and k.status = 'yes' and q.agent_id is null and q.eterna_seen ? 'npn' and q.eterna_gone is null $$;
+-- May this name be a leader's own (y: the leader)? p_open: nobody knows yet which row in Eterna is theirs, so a nickname, a typo, a second last name or a company's name
+-- counts too: their last name anywhere in it, one last name in common, or a first name and a last name that both start the same. Once it's known, only the very same person's name.
 create or replace function public.pay_alike(x text[], y text[], p_open boolean) returns boolean language sql immutable set search_path = public as $$
   select case when not p_open then coalesce(team_parts_say(x, y, x = y) = 'full', false)
-              when cardinality(x) > 2 and cardinality(y) > 2 and (team_last_same(x[3:], y[3:]) or length(x[cardinality(x)]) > 3 and left(x[cardinality(x)], 4) = left(y[cardinality(y)], 4)) then true
+              when cardinality(y) > 2 and x[1] = y[cardinality(y)] then true
+              when cardinality(x) > 2 and cardinality(y) > 2 and (team_last_same(x[3:], y[3:]) or length(x[cardinality(x)]) > 3 and left(x[cardinality(x)], 4) = left(y[cardinality(y)], 4) and left(x[1], 2) = left(y[1], 2)) then true
               else length(x[1]) > 1 and length(y[1]) > 1 and (starts_with(x[1], y[1]) or starts_with(y[1], x[1])) and (least(cardinality(x), cardinality(y)) = 2 or left(x[cardinality(x)], 3) = left(y[cardinality(y)], 3)) end $$;
 
 -- Everybody a leader may open: seen in Eterna, or with an account or a deal of their own. Not a leader, not the owner, nobody taken off the team or gone from Eterna,
@@ -83,22 +98,28 @@ create or replace function public.pay_lead_people(p_team uuid) returns table (id
     union select k.agent_id, v, k.npn, k.npn is not null and k.status = 'yes' from pay_ties k join boss b on b.id = k.agent_id cross join unnest(k.name || k.names) v where k.team_id = p_team and k.status <> 'no'
     union select q.agent_id, v, q.npn, q.npn is not null and q.eterna_seen ? 'npn' from team_people q join boss b on b.id = q.agent_id cross join unnest(q.name || q.aliases || q.eterna_as) v where q.team_id = p_team),
   theirs as materialized (select k.id, team_name_parts(k.nm) p, not bool_or(k.sure) over (partition by k.id) open from (select n.id, n.nm, bool_or(n.sure) sure from known n where coalesce(btrim(n.nm), '') <> '' group by n.id, n.nm) k),
-  -- an account that's on another team, and not on this one
-  away as materialized (select nullif(regexp_replace(coalesce(f.npn, ''), '\D', '', 'g'), '') num, lower(btrim(f.email)) mail from agent_team_members m join profiles f on f.id = m.agent_id
+  -- an account that's on another team, and not on this one. sure: the license registry says that number is theirs
+  away as materialized (select nullif(regexp_replace(coalesce(f.npn, ''), '\D', '', 'g'), '') num, f.npn_status = 'verified' sure, lower(btrim(f.email)) mail, team_name_parts(btrim(f.full_name)) p from agent_team_members m join profiles f on f.id = m.agent_id
                          where m.team_id <> p_team and f.deleted_at is null and not coalesce(f.is_demo, false) and not exists (select 1 from agent_team_members z where z.agent_id = f.id and z.team_id = p_team)),
   -- rows without an account. Not a leader's or the owner's own in Eterna, not somebody's second row, not somebody of another team
   bare as materialized (select q.id, q.name, q.npn, team_people_names(q) || q.eterna_as nms from team_people q
      where q.team_id = p_team and q.agent_id is null and q.out is distinct from 'left' and q.eterna_gone is null and (q.eterna_seen <> '{}'::jsonb or cardinality(q.sender_keys) > 0)
-       and not exists (select 1 from known n where n.num = q.npn) and not exists (select 1 from away a where a.num = q.npn) and not (q.eterna_seen ? 'npn' and exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'yes' and k.npn = q.npn))
-       and not exists (select 1 from unnest(team_people_emails(q)) e where e in (select b.mail from boss b union all select a.mail from away a))),
-  parts as materialized (select distinct b.id, b.npn, team_name_parts(v) p from bare b cross join unnest(b.nms) v)
+       and not exists (select 1 from known n where n.num = q.npn) and not (q.eterna_seen ? 'npn' and exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'yes' and k.npn = q.npn))
+       and not exists (select 1 from unnest(team_people_emails(q)) e where e in (select b.mail from boss b union all select a.mail from away a))
+       -- nor somebody whose account was taken off this team, or left it
+       and not exists (select 1 from pay_left l join profiles f on f.id = l.agent_id and f.deleted_at is null where l.team_id = p_team and l.npn = q.npn and not exists (select 1 from agent_team_members m where m.agent_id = l.agent_id and m.team_id = p_team))),
+  parts as materialized (select distinct b.id, b.npn, team_name_parts(v) p from bare b cross join unnest(b.nms) v),
+  -- who of them stays off, worked out once: comparing names is the slow part of this
+  hid as materialized (
+    select w.id from parts w join theirs n on (n.open or w.npn is null) and pay_alike(w.p, n.p, n.open)
+     -- an admin already said that one isn't them
+     where not exists (select 1 from pay_ties k where k.team_id = p_team and k.agent_id = n.id and k.status = 'no' and case when k.npn is null or w.npn is null then team_name_parts(k.name) = w.p else k.npn = w.npn end)
+    -- on another team: by their number (one that's only typed can be wrong, so then the name has to look like theirs), or by the very same name while no number says it's somebody else
+    union select w.id from parts w join away a on case when a.num = w.npn then a.sure or pay_alike(w.p, a.p, true) else pay_alike(w.p, a.p, false) and not coalesce(a.sure and a.num <> w.npn, false) end)
   select q.id, q.id, q.agent_id, q.name from team_people q join profiles f on f.id = q.agent_id
    where q.team_id = p_team and q.out is distinct from 'left' and q.eterna_gone is null and not coalesce(f.ghost, false) and f.deleted_at is null and q.agent_id not in (select n from never) and exists (select 1 from agent_team_members m where m.agent_id = q.agent_id and m.team_id = p_team)
   union all
-  select b.id, b.id, null, b.name from bare b
-   where not exists (select 1 from parts w join theirs n on (n.open or w.npn is null) and pay_alike(w.p, n.p, n.open) where w.id = b.id
-                        -- an admin already said that one isn't them
-                        and not exists (select 1 from pay_ties k where k.team_id = p_team and k.agent_id = n.id and k.status = 'no' and case when k.npn is null or w.npn is null then team_name_parts(k.name) = w.p else k.npn = w.npn end))
+  select b.id, b.id, null, b.name from bare b where b.id not in (select h.id from hid h)
   union all
   select f.id, null, f.id, btrim(f.full_name) from agent_team_members m join profiles f on f.id = m.agent_id
    where m.team_id = p_team and pay_team_of(m.agent_id) = p_team and not coalesce(f.ghost, false) and f.id not in (select n from never) and not exists (select 1 from team_people q where q.team_id = p_team and q.agent_id = f.id) $$;
@@ -175,13 +196,32 @@ create or replace function public.pay_hold_levels(p_run uuid, p jsonb) returns v
 create or replace function public.pay_eterna(p_team uuid, p_person uuid, p_agent uuid) returns pay_persons language sql stable security definer set search_path = public as $$
   select y.* from pay_persons y join team_people q on q.id = y.person_id
    where q.team_id = p_team and (q.id = p_person or q.id in (select t.person from pay_tied(p_team) t where t.agent = p_agent))
-     and not exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'yes' and (k.agent_id is not distinct from p_agent) <> (k.npn = y.npn))
+     and not exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'yes' and case when k.agent_id is distinct from p_agent then k.npn = y.npn
+                        when k.npn is null and y.npn is not null then not exists (select 1 from unnest(y.names || y.name) v where team_name_same(v, k.name))   -- settled by name, before Eterna showed a number
+                        else k.npn <> y.npn end)
      and not exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'no' and k.agent_id = p_agent and case when k.npn is null or y.npn is null then exists (select 1 from unnest(y.names || y.name || q.name) v where team_name_same(v, k.name)) else k.npn = y.npn end)
    order by y.npn is null, q.id = p_person desc limit 1 $$;
--- An account that is this person in Eterna, or may be (an admin was asked), turned its payments off. Then nobody sees or reads this person's either.
+-- An account that is this person in Eterna, or may be (an admin was asked), turned its payments off. Then nobody sees or reads this person's either, also not after that
+-- account left the team or was deleted (pay_left). Back with an account that's surely them: what that one says counts.
 create or replace function public.pay_person_off(p_team uuid, y pay_persons) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from pay_ties k join pay_people z on z.agent_id = k.agent_id and z.real_off is not null
-                  where k.team_id = p_team and k.status <> 'no' and case when k.npn is null or y.npn is null then exists (select 1 from unnest(y.names || y.name) v where team_name_same(v, k.name)) else k.npn = y.npn end) $$;
+                  where k.team_id = p_team and k.status <> 'no' and case when k.npn is null or y.npn is null then exists (select 1 from unnest(y.names || y.name) v where team_name_same(v, k.name)) else k.npn = y.npn end)
+      or exists (select 1 from pay_left l where l.team_id = p_team and l.npn = y.npn and l.off and not exists (select 1 from pay_ties k where k.team_id = p_team and k.status = 'yes' and k.npn = l.npn)
+                    and not exists (select 1 from team_people q join agent_team_members m on m.agent_id = q.agent_id and m.team_id = q.team_id where q.id = y.person_id)) $$;
+-- An account leaves this team, or is deleted (p_gone, p_team null = every team). Before its yes goes: what their own row in Eterna has to know after that (pay_left).
+-- Deleted: Eterna still has them, so they're on Team like anybody without an account. Only that their payments are off stays, not who it was.
+create or replace function public.pay_left_note(p uuid, p_team uuid, p_gone boolean) returns void language plpgsql security definer set search_path = public as $$
+declare off_ boolean := exists (select 1 from pay_people where agent_id = p and real_off is not null); n record;
+begin
+  for n in select x.team_id, x.npn, bool_or(x.sure) sure from (select k.team_id, k.npn, k.status = 'yes' sure from pay_ties k where k.agent_id = p and k.status <> 'no' union all select q.team_id, q.npn, true from team_people q where q.agent_id = p and q.eterna_seen ? 'npn') x
+              join pay_teams t on t.team_id = x.team_id where x.npn ~ '^[0-9]{4,10}$' and (p_team is null or x.team_id = p_team) group by 1, 2 loop
+    if off_ or n.sure and not p_gone then
+      insert into pay_left as l (team_id, npn, agent_id, off) values (n.team_id, n.npn, case when n.sure and not p_gone then p end, off_)
+        on conflict (team_id, npn) do update set agent_id = coalesce(excluded.agent_id, l.agent_id), off = excluded.off or l.off and not n.sure, at = now();
+    elsif n.sure then delete from pay_left where team_id = n.team_id and npn = n.npn; end if;   -- deleted, with their payments on
+  end loop;
+  if p_gone then delete from pay_left where agent_id = p and not off; update pay_left set agent_id = null where agent_id = p; end if;
+end $$;
 -- The lines go, the level stays: that's what Eterna shows today.
 create or replace function public.pay_person_forget(p uuid) returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -189,8 +229,10 @@ begin
   update pay_persons set real_at = null, read_on = null, updated_at = now() where person_id = p and (real_at is not null or read_on is not null);
   delete from pay_slips where person_id = p; delete from pay_runs where person_id = p;
 end $$;
--- everything of theirs goes: they deleted their account
+-- everything of theirs goes: they deleted their account. That their payments were off stays, by Eterna's number, because the next read brings their row in again
 create or replace function public.pay_person_gone(p uuid) returns void language sql security definer set search_path = public as $$
+  insert into pay_left (team_id, npn, off) select q.team_id, q.npn, true from team_people q join pay_people z on z.agent_id = q.agent_id and z.real_off is not null join pay_teams t on t.team_id = q.team_id
+   where q.id = p and q.eterna_seen ? 'npn' and q.npn ~ '^[0-9]{4,10}$' on conflict (team_id, npn) do update set off = true, at = now();
   delete from pay_slips where person_id = p; delete from pay_runs where person_id = p; delete from pay_persons where person_id = p;
   update pay_held h set levels = (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(h.levels) x where x ->> 'p' <> p::text), was = (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(h.was) x where x ->> 'p' is distinct from p::text)
    where position(p::text in concat(h.levels, h.was)) > 0 $$;
@@ -338,7 +380,9 @@ begin
     acc := array_append(acc, pay_item(x, me, true, null, null));
   end loop;
   if lead then
-    for q in select pp.id, pp.agent_id, pp.name from team_people pp where pp.team_id = tid and me.over ? pp.id::text and pp.agent_id is distinct from p_agent and pay_here(pp) loop
+    for q in select pp.id, pp.agent_id, pp.name from team_people pp where pp.team_id = tid and me.over ? pp.id::text and pp.agent_id is distinct from p_agent and pay_here(pp)
+        -- P1286: one person on two rows, and both were picked: their account's row has it all. And never the leader's own second row
+        and not exists (select 1 from pay_tied(tid) b where b.person = pp.id and (b.agent = p_agent or exists (select 1 from team_people z_ where z_.team_id = tid and z_.agent_id = b.agent and me.over ? z_.id::text and pay_here(z_)))) loop
       for x in select * from jsonb_array_elements(pay_deals(tid, q.agent_id, q.id, m0 - 150)) loop
         i := pay_item(x, me, false, team_short_name(q.name), (me.over ->> q.id::text)::int);
         -- the gap between two comp levels is never listed: next to Eterna's own line, the AP would give the teammate's level away
@@ -358,9 +402,11 @@ begin
     got := array_fill(false, array[greatest(1, cardinality(acc))]);
     for z in with c as materialized (select d.carrier, pay_car(d.carrier) car from (select distinct carrier from pay_slips where who = src and carrier is not null) d)
              select s.*, payment_norm_policy(s.num) nn, c.car, pay_workday(s.day, 1) lands from pay_slips s left join c on c.carrier = s.carrier where s.who = src and s.day >= m0 - 150 and s.entry <> 'payout'
-                -- a line that isn't about a deal is about their balance: a debt that moved, reserve that came back. Eterna writes some of those as their own line, with no
-                -- carrier or nothing earned, so a leader's copy has only what was earned or taken back on a deal
-                and (not p_lead or s.kind = 'own' and s.carrier is not null and case when s.entry = 'other' then s.gross > 0 else coalesce(s.gross, s.paid) <> 0 end or s.kind = 'override' and s.entry <> 'other')
+                -- a line that isn't about a deal is about their balance: a debt that moved or was paid, reserve that came back. Eterna can write one as their own line or as an
+                -- override, so a leader's copy has only what was earned or taken back on a deal: with a carrier, and something earned (paid and held back together, where
+                -- Eterna's own amount isn't there). The door calls anything with debt, reserve or balance in it 'other', with nothing earned
+                and (not p_lead or s.carrier is not null and case when s.kind = 'own' and s.entry = 'other' then s.gross > 0 when s.kind = 'own' and s.gross is not null then s.gross <> 0
+                       when s.kind = 'own' or s.kind = 'override' and s.entry <> 'other' then case when s.entry = 'chargeback' then s.paid + coalesce(s.reserve, 0) <> 0 else s.paid + coalesce(s.reserve, 0) > 0 end else false end)
               order by s.day, s.id loop
       k := null;
       if z.kind = 'own' then
@@ -508,6 +554,12 @@ begin
     (16, 'public.pay_deals(uuid, uuid, uuid, date)', $a$z.team_id = y.team_id and z.person_id = p_person and z.key = y.key)$a$, $b$z.team_id = y.team_id and (z.person_id = p_person or p_person is not null and z.person_id in (select b_.person from pay_tied(p_team) b_ where b_.agent = p_agent)) and z.key = y.key)$b$, 1),
     -- "start over" of one account took everybody without an account out of a read's undo
     (17, 'public.pay_erase(uuid)', $a$jsonb_array_elements(h.was) x where x ->> 'a' <> p::text)$a$, $b$jsonb_array_elements(h.was) x where x ->> 'a' is distinct from p::text)$b$, 1),
+    -- what was posted from their second row's own WhatsApp number is theirs too
+    (18, 'public.pay_deals(uuid, uuid, uuid, date)', $a$or p_agent is null and team_sender_agent(p_team, x.sender_key) is null and x.sender_key in (select unnest(sender_keys) from team_people where id = p_person and team_id = p_team)))$a$, $b$or x.sender_key = any (array(select unnest(b_.sender_keys) from team_people b_ where b_.team_id = p_team and (p_agent is null and b_.id = p_person or p_agent is not null and p_person is not null and b_.id in (select z_.person from pay_tied(p_team) z_ where z_.agent = p_agent)))) and team_sender_agent(p_team, x.sender_key) is null))$b$, 1),
+    -- off the team, or deleted: their own row in Eterna has to know (pay_left)
+    (19, 'public.pay_left_team()', $a$    perform pay_forget(old.agent_id); delete from pay_policies$a$, $b$    perform pay_left_note(old.agent_id, old.team_id, false);   -- P1286
+    perform pay_forget(old.agent_id); delete from pay_policies$b$, 1),
+    (20, 'public.pay_account_gone()', $a$begin perform pay_erase(new.id);$a$, $b$begin perform pay_left_note(new.id, null, true); perform pay_erase(new.id);$b$, 1),
     -- levels by person wait with their run, are saved with it and are undone with it
     (3, 'public.pay_hold(uuid, jsonb)', $a$coalesce(x ->> 'car', '') <> '');$a$, $b$coalesce(x ->> 'car', '') <> '');
   perform pay_hold_levels(r.id, p -> 'levels');   -- P1286$b$, 1),
@@ -568,7 +620,7 @@ end $$;
 do $do$
 declare f regprocedure;
 begin
-  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('pay_lead_team', 'pay_never', 'pay_tied', 'pay_alike', 'pay_eterna', 'pay_person_off', 'pay_lead_people', 'pay_level_step', 'pay_level_in', 'pay_person_in', 'pay_person_back', 'pay_hold_levels', 'pay_person_forget', 'pay_person_gone', 'pay_persons_tidy',
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('pay_lead_team', 'pay_never', 'pay_tied', 'pay_alike', 'pay_eterna', 'pay_person_off', 'pay_left_note', 'pay_lead_people', 'pay_level_step', 'pay_level_in', 'pay_person_in', 'pay_person_back', 'pay_hold_levels', 'pay_person_forget', 'pay_person_gone', 'pay_persons_tidy',
              'pay_to_read', 'pay_read_list', 'pay_ask', 'pay_take', 'pay_page', 'pay_of', 'pay_team', 'pay_agent', 'pay_person_joined', 'pay_tell_agents') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;

@@ -1494,6 +1494,7 @@ const entryOf = (...w) => {
 	const s = w.join(" ").toLowerCase();
 	return /charge ?back|\brcb\b|revers|clawback/.test(s) ? "chargeback" : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? "payout" : /renew|trail|bonus|adjust/.test(s) ? "other" : /earned|monthly/.test(s) ? "monthly" : /advance|initial|first.?year/.test(s) ? "advance" : "other";
 };
+const moved = (entry, ...w) => !["chargeback", "payout"].includes(entry) && /debt|reserve|balance|transfer|roll(ed|s)?[ _-]?(up|over)|repa(y|id)|\bow(e|ed|ing)\b/i.test(w.join(" "));
 const safeNum = (s) => /^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null;
 const share = (v) => {
 	const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text$1(v)), n = m ? Number(m[1]) : NaN;
@@ -1558,7 +1559,8 @@ function readPay(b, day, people) {
 		const slips = [];
 		let left = 0, sure = false;
 		for (const r of rows) {
-			const at = dayOf(get(r, COLS.at), day), entry = entryOf(get(r, COLS.entry), get(r, COLS.how)), paid = amount(get(r, COLS.paid)), writer = get(r, COLS.writer), type = get(r, COLS.kind);
+			const at = dayOf(get(r, COLS.at), day), word = entryOf(get(r, COLS.entry), get(r, COLS.how)), paid = amount(get(r, COLS.paid)), writer = get(r, COLS.writer), type = get(r, COLS.kind);
+			const shift = moved(word, get(r, COLS.entry), get(r, COLS.how), type), entry = shift ? "other" : word;
 			const mine = !!writer && names(p).some((n) => fits(n, writer)), own = /^(own|personal|direct|writing)\b/i.test(type), over = !own && /overrid|\bgen\b|\bpts?\b/i.test(type);
 			if (writer && !mine && (own || !type) && entry !== "payout") return no("Refused, nothing was kept: a line on that page that isn’t an override was written by somebody else, so it isn’t the page of the person you named. Open the right person and send it again.", 422);
 			if (!at || paid == null) {
@@ -1586,7 +1588,7 @@ function readPay(b, day, people) {
 					num,
 					prod: get(r, COLS.prod).slice(0, 160).replace(/[^\p{L}\d &'’.+/()*,-]/gu, "") || null,
 					ap: amount(get(r, COLS.ap)),
-					gross,
+					gross: shift ? null : gross,
 					rate: share(get(r, COLS.rate)),
 					split: share(get(r, COLS.split))
 				} : {}

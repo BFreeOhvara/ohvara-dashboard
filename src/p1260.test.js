@@ -30,7 +30,7 @@ test('what the list calls gone or name off, the clean-up really touches', () => 
   }
 })
 test('and it touches nothing the list keeps', () => {
-  const hit = new Set([...body.matchAll(/(?<!for )\b(?:update|delete from) (?:public\.)?([a-z_]+)/g)].map(m => m[1]))
+  const hit = new Set([...body.matchAll(/(?<!for |do )\b(?:update|delete from) (?:public\.)?([a-z_]+)/g)].map(m => m[1]))
   const wrong = [...hit].filter(t => !(t in DECIDED) || DECIDED[t].startsWith('kept'))
   assert.deepEqual(wrong.filter(t => t !== 'auth'), [], 'cleared, but the list says it stays or doesn’t have it')
 })

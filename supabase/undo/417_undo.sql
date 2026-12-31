@@ -11,6 +11,10 @@ do $do$
 declare r record; d text;
 begin
   for r in select * from (values
+    (20, 'public.pay_account_gone()', $b$begin perform pay_left_note(new.id, null, true); perform pay_erase(new.id);$b$, $a$begin perform pay_erase(new.id);$a$),
+    (19, 'public.pay_left_team()', $b$    perform pay_left_note(old.agent_id, old.team_id, false);   -- P1286
+    perform pay_forget(old.agent_id); delete from pay_policies$b$, $a$    perform pay_forget(old.agent_id); delete from pay_policies$a$),
+    (18, 'public.pay_deals(uuid, uuid, uuid, date)', $b$or x.sender_key = any (array(select unnest(b_.sender_keys) from team_people b_ where b_.team_id = p_team and (p_agent is null and b_.id = p_person or p_agent is not null and p_person is not null and b_.id in (select z_.person from pay_tied(p_team) z_ where z_.agent = p_agent)))) and team_sender_agent(p_team, x.sender_key) is null))$b$, $a$or p_agent is null and team_sender_agent(p_team, x.sender_key) is null and x.sender_key in (select unnest(sender_keys) from team_people where id = p_person and team_id = p_team)))$a$),
     (17, 'public.pay_erase(uuid)', $b$jsonb_array_elements(h.was) x where x ->> 'a' is distinct from p::text)$b$, $a$jsonb_array_elements(h.was) x where x ->> 'a' <> p::text)$a$),
     (16, 'public.pay_deals(uuid, uuid, uuid, date)', $b$z.team_id = y.team_id and (z.person_id = p_person or p_person is not null and z.person_id in (select b_.person from pay_tied(p_team) b_ where b_.agent = p_agent)) and z.key = y.key)$b$, $a$z.team_id = y.team_id and z.person_id = p_person and z.key = y.key)$a$),
     (15, 'public.pay_deals(uuid, uuid, uuid, date)', $b$y.key = x.key and y.agent_id is distinct from coalesce(q.agent_id, p_agent))$b$, $a$y.key = x.key and y.agent_id is distinct from q.agent_id)$a$),
@@ -276,8 +280,8 @@ alter table public.pay_slips alter column agent_id set not null;
 alter table public.pay_runs drop column if exists who, drop column if exists person_id;
 alter table public.pay_held drop column if exists levels;
 drop function if exists public.pay_team(date), public.pay_agent(uuid, date), public.pay_page(uuid, uuid, uuid, date, boolean, boolean), public.pay_lead_team(), public.pay_lead_people(uuid), public.pay_never(uuid), public.pay_tied(uuid), public.pay_alike(text[], text[], boolean), public.pay_eterna(uuid, uuid, uuid), public.pay_person_off(uuid, public.pay_persons), public.pay_level_step(jsonb, jsonb, date, integer, text), public.pay_person_in(uuid, jsonb), public.pay_person_back(jsonb),
-  public.pay_hold_levels(uuid, jsonb), public.pay_person_forget(uuid), public.pay_person_gone(uuid), public.pay_persons_tidy(uuid), public.pay_to_read(uuid), public.pay_read_list(uuid), public.pay_tell_agents();
-drop table if exists public.pay_persons;
+  public.pay_hold_levels(uuid, jsonb), public.pay_left_note(uuid, uuid, boolean), public.pay_person_forget(uuid), public.pay_person_gone(uuid), public.pay_persons_tidy(uuid), public.pay_to_read(uuid), public.pay_read_list(uuid), public.pay_tell_agents();
+drop table if exists public.pay_persons, public.pay_left;
 delete from public.notifications where type = 'pay_seen'; delete from public.notification_types where type = 'pay_seen';
 do $do$
 declare f regprocedure;

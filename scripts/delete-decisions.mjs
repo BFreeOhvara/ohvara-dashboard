@@ -56,6 +56,7 @@ const DECISIONS = [
   // these have no link the test can see; they're here so the list is whole
   ['gone', 'pending_signups invite_oauth_holds'],
   ['kept: "don’t text me" has to be honoured for good', 'sms_opt_outs'],
+  ['kept: "don’t read my payments" has to be honoured too: Eterna still has them, so they come in again without an account. Eterna’s license number and that it’s off, never who it was. With their payments on nothing stays (P1286)', 'pay_left'],
   ['kept: a scrambled code nobody can read back', 'signup_attempts'],
   ['kept: the few Eterna has that aren’t on the Agents page (Invalid ones, or somebody only on the calls list), for admins. It clears 30 days after Eterna drops them. Somebody who deleted and is still in Eterna comes in again as a quiet row there, with only what Eterna has (P1289)', 'door_others'],
   ['kept: the old sales pipeline, empty since July', 'appointments batch_assignments closer_rotation no_answer_queue'],
