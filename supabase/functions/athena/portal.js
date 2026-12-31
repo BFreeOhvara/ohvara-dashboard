@@ -1082,10 +1082,10 @@ function agentOpen(iso, { week = null, agentTz, personTz = null, length = 30 }) 
 	const m = minuteOf(iso, personTz || agentTz);
 	return m >= NO_HOURS_MIN.from && m + length <= NO_HOURS_MIN.to;
 }
-function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = 30 }) {
+function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = 30, also = null }) {
 	const tz = leadTz || agentTz;
 	if (!tz || !from) return null;
-	const ok = (iso) => iso > from && agentOpen(iso, {
+	const ok = (iso) => iso > from && (!also || also(iso)) && agentOpen(iso, {
 		week,
 		agentTz: agentTz || tz,
 		personTz: personTz || tz,
@@ -7998,7 +7998,7 @@ const HELP = [
 		when: (c) => c.old,
 		q: "When can my client cancel their old policy?",
 		words: "old policy replace replacing replacement cancel dont cancel yet ok to cancel existing coverage",
-		a: (c) => say("When the card on Clients says OK to cancel now. Until the new policy is issued and its first payment clears, it says don’t cancel, so they’re never left without cover.", c.serve ? "Then our team makes the call for you." : "Then call the old carrier with your client on the line and tap It’s cancelled.")
+		a: (c) => say("When the card on Clients says OK to cancel now. Until the new policy is issued and its first payment clears, it says don’t cancel, so they’re never left without cover.", !c.serve && c.old === "call" && "Say Yes to “Do they have an old policy to cancel?” when you submit the deal and the call goes on your calendar by itself, three working days after the first payment.", c.serve ? "Then our team makes the call for you." : "Then call the old carrier with your client on the line and tap It’s cancelled.")
 	},
 	{
 		id: "team",

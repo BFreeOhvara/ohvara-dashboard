@@ -99,7 +99,10 @@ export const CARDS = {
     },
     async run(desk, x, c) {
       const id = c.p.leadId; const nm = c.p.name
-      if (x.result === 'sold') { await desk.db.rpc('lead_mark_sold', { p_lead: id, p_ap: x.premium, p_carrier: x.carrier, p_product: null, p_note: null }); return { say: `Saved. ${nm} is Sold at ${usd(x.premium)} a year.` } }
+      if (x.result === 'sold') { await desk.db.rpc('lead_mark_sold', { p_lead: id, p_ap: x.premium, p_carrier: x.carrier, p_product: null, p_note: null })
+        // P1281: a card can't hold the question, so one link opens it. Only where it's on for them.
+        const ask = await desk.db.rpc('old_call_preview', { p: { lead_id: id } }).catch(() => null)
+        return { say: `Saved. ${nm} is Sold at ${usd(x.premium)} a year.${ask?.on && !ask.already ? ' Do they have an old policy to cancel?' : ''}`, ...(ask?.on && !ask.already ? { link: `path:/agent?oldask=${id}` } : {}) } }
       if (x.result === 'follow_up') { await desk.db.rpc('set_inbound_outcome', { p_lead: id, p_outcome: 'follow_up', p_note: null, p_follow_up_at: instant(x.at, desk.f.tz), p_reason: null }); return { say: `Saved. ${nm} is on Follow up for ${whenWord(x.at)}.` } }
       if (x.result === 'not_interested') { await desk.db.rpc('set_inbound_outcome', { p_lead: id, p_outcome: 'not_interested', p_note: null, p_follow_up_at: null, p_reason: x.reason }); return { say: `Saved. ${nm} is Not interested.` } }
       if (x.result === 'no_show') { const r = await desk.db.rpc('lead_mark_no_show', { p_lead: id }); if (r?.recorded === false) throw say('That no-show was already marked.'); return { say: `Saved. We’ll get ${nm} rebooked.`, undo: { rpc: 'lead_undo_no_show', args: { p_lead: id } } } }

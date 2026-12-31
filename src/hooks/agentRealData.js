@@ -258,7 +258,7 @@ function useCalendarCalls() {
   const { profile } = useAuth()
   return useQuery({
     queryKey: ['p848', 'calendar-calls', profile?.id], enabled: !!profile?.id, ...LIVE,
-    queryFn: () => soft(supabase.from('agent_calendar_calls').select('id, policy_id, at, label').eq('agent_id', profile.id).is('cancelled_at', null)
+    queryFn: () => soft(supabase.from('agent_calendar_calls').select('id, policy_id, at, label, old_id, who, tz').eq('agent_id', profile.id).is('cancelled_at', null)
       .gte('at', new Date(Date.now() - 86400000).toISOString()).order('at')),
   })
 }
@@ -272,7 +272,7 @@ export function useAppointmentsReal() {
     const out = []
     ;(calls.data || []).forEach(k => {
       const c = clients.data.find(x => x.id === k.policy_id)
-      out.push({ id: `ap-c-${k.id}`, ...clockParts(wallOf(k.at, tz)), who: c ? `${c.client_first_name} ${c.client_last_name}`.trim() : 'Client', label: k.label || 'Check-in call', kind: 'client', ref: k.policy_id, iso: k.at, tz: c ? zoneOf(c.state, c.city) : tz })
+      out.push({ id: `ap-c-${k.id}`, ...clockParts(wallOf(k.at, tz)), who: c ? `${c.client_first_name} ${c.client_last_name}`.trim() : k.who || 'Client', label: k.label || 'Check-in call', kind: 'client', ref: k.policy_id, iso: k.at, tz: k.tz || (c ? zoneOf(c.state, c.city) : tz), ...(k.old_id ? { old: k.old_id } : {}) })
     })
     leads.data.forEach(l => {
       if (!l.apptAt || !['booked', 'showed'].includes(l.stage)) return

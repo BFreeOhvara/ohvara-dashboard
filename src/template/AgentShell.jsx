@@ -33,6 +33,7 @@ import { NativeBillingNote } from '../components/native/NativeBillingNote'
 import { TransferAlert } from '../components/agent/TransferAlert'
 import { CallSheets } from './CallSheet1241'
 import { DealHost } from './SubmitDeal1282'
+import { OldHost } from './OldHost1281'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 import { ServicingGate } from './Products955'
@@ -98,6 +99,7 @@ export default function AgentShell({ account }) {
           <CallSheets />
           {/* P1282: Submit a deal, the one form every button opens */}
           <DealHost />
+          <OldHost />
           </DeedstoneCallProvider>
         </NoteProvider>
       </DataProvider>

@@ -20,6 +20,10 @@ import { paths } from './paths'
 import { usePhone } from './m/phone'
 import { useCallSheets } from './useCallSheet1241'
 import { OldForSheet } from './OldPolicy1250'
+import { OldAsk } from './OldCall1281'
+import { useDeals } from './useDeals1282'
+import { bestOf, EMPTY_OLD, oldWrong } from '../lib/oldCall1281.js'
+import { zoneOf } from '../lib/callSlots.js'
 import './callSheet1241.css'
 
 const ORDINAL = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`
@@ -301,14 +305,21 @@ function Sold({ cs, s, onBack, jump }) {
   const [f, setF] = useState({ ap: '', carrier: '', product: '', number: '', draft: '', approved: null })
   const [bad, setBad] = useState(null); const [busy, setBusy] = useState(false)
   const finish = useFinish(cs)
-  const set = k => v => { setF(x => ({ ...x, [k]: v })); setBad(null) }
+  // P1281: "Do they have an old policy to cancel?" The sheet's own answers count; only a blank or "Not decided" is asked here.
+  const { old_on: oldOn } = useDeals(); const { data: leads } = useSampleLeads(); const i = s.info
+  const said = i.replacing === 'no' || i.old_plan === 'keep' ? 'no' : i.replacing === 'yes' && i.old_plan === 'cancel' ? 'yes' : null
+  const [o, setO] = useState({ ...EMPTY_OLD }); const old = { ...o, yes: said ? said === 'yes' : o.yes, carrier: o.carrier || i.old_carrier || '', best: o.best || bestOf(leads.find(l => l.id === s.lead_id)) }
+  const [hadCarrier] = useState(!!i.old_carrier); const askOld = oldOn && said !== 'no'
+  const set = k => v => { setF(x => ({ ...x, [k]: v })); if (k === 'draft') setO(x => ({ ...x, at: null })); setBad(null) }
   const save = async () => {
     const ap = apOf(f.ap); const d = f.draft || null
     const why = !s.info.name ? ['name', 'Add their name first.'] : digits(s.info.phone).length !== 10 ? ['phone', 'Add their phone number first.']
-      : !ap ? ['ap', 'Add the annual premium, like 1,176.'] : !f.carrier ? ['carrier', 'Pick the carrier.'] : f.approved == null ? ['approved', 'Is it approved yet?'] : f.approved && !d ? ['draft', 'Add the draft date.'] : null
+      : !ap ? ['ap', 'Add the annual premium, like 1,176.'] : !f.carrier ? ['carrier', 'Pick the carrier.'] : f.approved == null ? ['approved', 'Is it approved yet?'] : f.approved && !d ? ['draft', 'Add the draft date.'] : askOld ? oldWrong(old, { needPhone: false }) : null
     if (why) { setBad(why); if (['name', 'phone'].includes(why[0])) jump(why[0]); return }
     setBusy(true)
-    const r = await cs.store.sold(s.id, { ap, carrier: f.carrier, product: f.product || null, policy_number: f.number.trim() || null, draft: d, approved: f.approved })
+    if (askOld && o.yes != null) { cs.store.edit(s.id, 'replacing', o.yes ? 'yes' : 'no'); if (o.yes) cs.store.edit(s.id, 'old_plan', 'cancel') }
+    if (askOld && old.yes && !hadCarrier) cs.store.edit(s.id, 'old_carrier', old.carrier)
+    const r = await cs.store.sold(s.id, { ap, carrier: f.carrier, product: f.product || null, policy_number: f.number.trim() || null, draft: d, approved: f.approved, ...(askOld && old.yes ? { old: { yes: true, best: old.best, at: old.at, tz: zoneOf(i.state, i.city) } } : {}) })
     setBusy(false)
     if (!r.ok) { setBad([r.field || 'all', r.text]); return }
     finish(r.data, 'sold', { sale: { ap, carrier: f.carrier, product: f.product || null } }); onBack()
@@ -326,6 +337,7 @@ function Sold({ cs, s, onBack, jump }) {
           <Field label="Effective date" hint="When the new policy starts"><input type="date" value={s.info.effective || ''} onChange={e => cs.store.edit(s.id, 'effective', e.target.value)} data-sold-effective /></Field>
           <div className="cs-f is-wide"><div className="tp-field"><span>Is it approved?</span><Seg label="Is it approved?" role="radiogroup" className="cs-seg" options={[{ key: 'yes', label: 'Approved' }, { key: 'no', label: 'Waiting on the carrier' }]} value={f.approved == null ? '' : f.approved ? 'yes' : 'no'} onChange={v => set('approved')(v === 'yes')} /></div></div>
         </div>
+        {askOld && <OldAsk old={old} set={v => { setO(x => ({ ...x, ...v })); setBad(null) }} who={{ lead_id: s.lead_id, policy_id: s.policy_id, state: i.state, city: i.city }} draft={f.draft} approved={f.approved !== false} bad={bad} asked={{ yes: said === 'yes', carrier: hadCarrier }} name={firstOf(s)} />}
         {bad && <p className="cs-bad" role="alert">{bad[1]}</p>}
       </div>
       <footer className="cs-foot"><button type="button" className="tp-primary fx-accent" onClick={save} disabled={busy} data-sold-save>{busy ? 'Saving…' : 'Mark sold'}</button><button type="button" className="tp-btn ov-ghost" onClick={onBack}>Back</button></footer>

@@ -1,3 +1,4 @@
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, PhoneCall } from 'lucide-react'
@@ -89,7 +90,7 @@ function Today({ today, book, w, bare }) {
         {cut(needs, '/clients?show=needs', 'clients')}
       </Group>}
       {later.length > 0 && <Group title="Later today" n={later.length} data-group="later">
-        {later.slice(0, MOST).map(r => <Row key={r.key} to={r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={r.client ? 'teal' : 'blue'} line={[r.line, r.place].filter(Boolean).join(' · ')} when={timeLabel(r.at)} />)}
+        {later.slice(0, MOST).map(r => <Row key={r.key} to={r.old ? oldCallTo(r.old) : r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={r.client ? 'teal' : 'blue'} line={[r.line, r.place].filter(Boolean).join(' · ')} when={timeLabel(r.at)} />)}
       </Group>}
     </Card>
   )

@@ -13,9 +13,9 @@ export const ssnShape = v => /(^|\D)\d{3}\s*[-.\s\u2010-\u2014\u00a0]\s*\d{2}\s*
 export const SSN_LINE = 'That looks like a Social Security number. It never goes in Ohvara.'
 
 export const today = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-export const EMPTY = { first: '', last: '', phone: '', ap: '', carrier: '', approved: null, draft: '', product: '', number: '', person: null, isNew: false }
+export const EMPTY = { old: null, first: '', last: '', phone: '', ap: '', carrier: '', approved: null, draft: '', product: '', number: '', person: null, isNew: false }
 // The form from a lead or client they tapped, from a deal being changed, or from what Athena heard.
-export const formOf = (d = {}) => ({ ...EMPTY, first: d.first || '', last: d.last || '', phone: digits(d.phone), ap: d.ap ? String(d.ap) : '', carrier: d.carrier || '', product: d.product || '', number: d.policy_number || '', draft: d.draft || '', approved: d.status ? d.status === 'approved' : d.approved ?? null, person: d.person || null })
+export const formOf = (d = {}) => ({ ...EMPTY, first: d.first || '', last: d.last || '', phone: digits(d.phone), ap: d.ap ? String(d.ap) : '', carrier: d.carrier || '', product: d.product || '', number: d.policy_number || '', draft: d.draft || '', approved: d.status ? d.status === 'approved' : d.approved ?? null, person: d.person || null, old: d.old === 'no' ? { yes: false } : d.old && typeof d.old === 'object' ? { ...d.old } : null })
 export function splitName(name) { const [first = '', ...rest] = clean(name).split(' '); return { first, last: rest.join(' ') } }
 
 // What's missing or wrong: [box, words], or null. The server checks the same things again.
@@ -33,7 +33,7 @@ export function wrong(f, { edit = false } = {}) {
   return null
 }
 export const sent = f => ({ first: clean(f.first), last: clean(f.last), phone: digits(f.phone) || null, ap: apOf(f.ap), carrier: clean(f.carrier), product: f.product || null, policy_number: clean(f.number) || null, approved: !!f.approved, draft: f.draft || null,
-  lead_id: f.person?.kind === 'lead' ? f.person.id : null, policy_id: f.person?.kind === 'client' ? f.person.id : null })
+  lead_id: f.person?.kind === 'lead' ? f.person.id : null, policy_id: f.person?.kind === 'client' ? f.person.id : null, ...(f.old?.yes == null ? {} : { old: f.old.yes ? { yes: true, carrier: clean(f.old.carrier), best: f.old.best || null, at: f.old.at || null, tz: f.old.tz || null, state: f.old.state || null } : { yes: false } }) })
 // Everyone they know with exactly this name: asked about before saving, because the same name alone never joins two people.
 export function sameName(f, matches = []) {
   const n = clean(`${f.first} ${f.last}`).toLowerCase()
@@ -69,7 +69,7 @@ export function statusLine(d, team = true) {
 export const moving = d => !!d && !d.keep && d.status === 'approved' && (d.discord === 'posting' || d.whatsapp === 'posting' || d.whatsapp === 'later')
 
 const KEEP = 'ov-deals:'
-const NONE = { on: false, ready: false, team: true, name: '', servicing: false, discord: false, whatsapp: false, deals: [], sheets: [] }
+const NONE = { on: false, ready: false, team: true, name: '', servicing: false, discord: false, whatsapp: false, old_on: false, deals: [], sheets: [] }
 
 export function createDeals({ api, storage = null, user = 'me', retry = 5000, online = () => true }) {
   let st = { ...NONE, kept: [], open: null, list: false }

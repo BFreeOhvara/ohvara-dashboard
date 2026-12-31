@@ -19,11 +19,15 @@ import { paths } from './paths'
 import { dealOf, useDeals, useTeamPlace } from './useDeals1282'
 import { useCarrierProducts, usePay } from './usePay1243'
 import { sameCarrier } from '../lib/pay1243.js'
+import { zoneOf } from '../lib/callSlots.js'
+import { bestOf, callStep, EMPTY_OLD, oldWrong } from '../lib/oldCall1281.js'
+import { CallOn, OldAsk } from './OldCall1281'
+import { useAct, useOldPolicies } from './useOldPolicy1250'
 import './sale1169.css'
 import './submitDeal1282.css'
 
 const chipWords = l => agentChip(l)[1]
-const HINT = { policy_number: 'number' }
+const HINT = { policy_number: 'number', old_car: 'old_carrier', best: 'old_best', at: 'old_best' }
 const afterSale = (...reload) => { reload.forEach(f => f?.()) }
 
 // ── ways in ──
@@ -88,10 +92,15 @@ function Form({ open, deals }) {
   const products = [...(keep && !listed.includes(keep) ? [keep] : []), ...listed]
   const product = products.includes(f.product) ? f.product : ''
   const going = useRef(false); const box = useRef(null)
-  const set = k => v => { setF(x => ({ ...x, [k]: v, ...(k === 'first' || k === 'last' || k === 'phone' ? { isNew: false } : {}) })); setBad(null); setAsk(null); if (k === 'first' || k === 'last') setTyped('name'); if (k === 'phone') setTyped('phone'); setActive(-1) }
+  // P1281: "Do they have an old policy to cancel?" Not asked again once it's a Yes (it has its own card then).
+  const askOld = !!deals.old_on && !(edit && old.old === 'yes'); const olds = useOldPolicies(false)
+  const them = !f.person ? null : f.person.kind === 'client' ? clients.find(c => c.id === f.person.id) : leads.find(l => l.id === f.person.id)
+  const o = { ...EMPTY_OLD, ...f.old, best: f.old?.best || bestOf(them) }
+  const setOld = v => { setF(x => ({ ...x, old: { ...EMPTY_OLD, ...x.old, ...v } })); setBad(null) }
+  const set = k => v => { setF(x => ({ ...x, [k]: v, ...(k === 'draft' && x.old?.at ? { old: { ...x.old, at: null } } : {}), ...(k === 'first' || k === 'last' || k === 'phone' ? { isNew: false } : {}) })); setBad(null); setAsk(null); if (k === 'first' || k === 'last') setTyped('name'); if (k === 'phone') setTyped('phone'); setActive(-1) }
   const query = edit || f.person || !typed ? '' : typed === 'phone' ? f.phone : `${f.first} ${f.last}`.trim()
   const matches = query && !ask ? matchPeople(query, leads, clients, 4, chipWords) : []
-  const show = (k, words) => { setBad([k, words]); if (k === 'number' || k === 'product') setMore(true); setTimeout(() => box.current?.querySelector(`[data-deal="${k}"]`)?.focus?.(), 30) }
+  const show = (k, words) => { setBad([k, words]); if (k === 'number' || k === 'product') setMore(true); setTimeout(() => box.current?.querySelector(`[data-deal="${k}"]`)?.focus?.(), 30); if (k.startsWith('old')) setTimeout(() => box.current?.querySelector('[data-old-ask]')?.scrollIntoView({ block: 'nearest' }), 40) }
   useEffect(() => { if (open.box) box.current?.querySelector(`[data-deal="${open.box}"]`)?.focus() }, [open.box])
   const pick = m => {
     const n = splitName(m.name)
@@ -100,8 +109,8 @@ function Form({ open, deals }) {
   }
   const go = async (isNew = f.isNew, person = f.person) => {
     if (going.current) return
-    const x = { ...f, product, isNew, person }
-    const why = wrong(x, { edit }); if (why) { show(...why); return }
+    const x = { ...f, product, isNew, person, old: askOld && o.yes != null ? { ...o, tz: zoneOf(them?.state, them?.city), state: them?.state || null } : null }
+    const why = wrong(x, { edit }) || (askOld && !(edit && o.yes == null) ? oldWrong(o, { phone: x.phone }) : null); if (why) { show(...why); return }
     // The same name alone never joins two people: they say which one, or somebody new.
     const same = edit ? [] : sameName(x, matchPeople(`${x.first} ${x.last}`.trim(), leads, clients, 6, chipWords))
     if (same.length) { setAsk(same); setTyped(null); return }
@@ -111,7 +120,7 @@ function Form({ open, deals }) {
     going.current = false; setBusy(false)
     if (!r.ok) { show(HINT[r.field] || r.field || 'all', r.text); return }
     if (real) again(); else if (!edit && p.lead_id) moveLead(p.lead_id, 'sold', { sale: { ap: p.ap, carrier: p.carrier, product: p.product }, hot: true })
-    afterSale(place.reload)
+    afterSale(place.reload, askOld || old?.old ? olds.again : null)
     open.done?.()
     if (edit) { note('Saved'); store.close(); return }
     store.open({ sent: r.deal })
@@ -146,7 +155,7 @@ function Form({ open, deals }) {
           {typed === 'name' && matches.length > 0 && <People matches={matches} active={active} onPick={pick} />}
         </>}
         {(!lone || !f.person.phone) && <>
-          <Field label="Phone, optional"><PhoneInput className="tp-input" value={f.phone} onChange={set('phone')} onKeyDown={keys} invalid={!!err('phone')} autoComplete="off" data-deal="phone" /></Field>
+          <Field label={askOld && o.yes ? 'Phone' : 'Phone, optional'}><PhoneInput className="tp-input" value={f.phone} onChange={set('phone')} onKeyDown={keys} invalid={!!err('phone')} autoComplete="off" data-deal="phone" /></Field>
           {typed === 'phone' && matches.length > 0 && <People matches={matches} active={active} onPick={pick} />}
         </>}
         <div className="sd-two">
@@ -161,6 +170,7 @@ function Form({ open, deals }) {
           {!named && <div className="tp-field"><span>Product</span><Select label="Product" placeholder="Pick a product" value={product} onChange={set('product')} options={products} search={false} /></div>}
           <Field label="Policy number"><input className="tp-input" value={f.number} onChange={e => set('number')(e.target.value)} autoComplete="off" aria-invalid={err('number')} data-deal="number" /></Field>
         </div> : <button type="button" className="sd-more" onClick={() => setMore(true)} data-deal-more><Plus size={15} aria-hidden="true" />{named ? 'Add the policy number' : 'Add more: product, policy number'}</button>}
+        {askOld && <OldAsk old={o} set={setOld} who={{ lead_id: f.person?.kind === 'lead' ? f.person.id : null, policy_id: f.person?.kind === 'client' ? f.person.id : null, state: them?.state, city: them?.city }} draft={f.draft} approved={edit ? old.status === 'approved' : f.approved !== false} bad={bad} name={f.first} />}
         {ask && <div className="sd-ask" role="group" aria-label="Is it one of these?" data-deal-ask>
           <b>{ask.length > 1 ? `You have ${ask.length} people named ${f.first} ${f.last}. Which one?` : `Is this the ${f.first} ${f.last} you already have?`}</b>
           <People matches={ask} active={-1} onPick={m => { pick(m) }} />
@@ -201,6 +211,7 @@ function Sent({ first, deals }) {
   const shown = useRef(0); useEffect(() => { shown.current = Date.now() }, [])
   const late = fn => () => { if (Date.now() - shown.current > 500) fn() }
   const counts = deal.status === 'approved' && !deal.keep; const said = counts && place.board && placeLine(place.board)
+  const olds = useOldPolicies(!!deal.old_card || deal.old === 'yes'); const [acting, act] = useAct(olds); const card = deal.old_card && ((olds.data?.items || []).find(x => x.id === deal.old_card.id) || deal.old_card)
   const toService = () => {
     const lead = deal.lead_id ? { id: deal.lead_id, first_name: deal.first, last_name: deal.last, phone: deal.phone || '', city: '', state: '', email: '', hot: true } : null
     store.close()
@@ -215,6 +226,8 @@ function Sent({ first, deals }) {
         {said && <p className="sd-line" data-deal-place><Trophy size={16} aria-hidden="true" /><span>{said}</span></p>}
         {deal.status === 'waiting' && !deal.keep && <p className="sd-note">When the carrier approves it, tap <b>It{'’'}s approved</b> on your Overview. We remind you once if you forget.</p>}
         {counts && !whatsapp && deal.whatsapp_text && <div className="sd-wa"><small>What it would say in your team{'’'}s WhatsApp. Nothing is sent there.</small><pre data-wa-text>{deal.whatsapp_text}</pre></div>}
+        {deal.keep && deal.old?.yes && <p className="sd-note" data-sent-old="kept">The call about the old policy is booked when this sends.</p>}
+        {!deal.keep && card && (card.ours ? <p className="sd-note" data-sent-old="ours">Our team cancels the old policy once the new one is paid.</p> : callStep(card) && <div className="o81" data-sent-old={callStep(card)}><CallOn x={card} step={callStep(card)} busy={acting} act={act} /></div>)}
         {!deal.keep && <button type="button" className="sd-more" onClick={() => store.open({ deal })} data-deal-change><Pencil size={14} aria-hidden="true" />Change it or take it back</button>}
       </div>
     </Drawer>

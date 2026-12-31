@@ -1,3 +1,4 @@
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, Wallet, ShieldCheck, ChevronRight, Clock } from 'lucide-react'
@@ -33,7 +34,7 @@ export default function MOverview() {
   const personOf = a => (a.kind === 'client' ? clients.find(c => c.id === a.ref) : leads.find(l => l.id === a.ref))
   const phoneOf = a => { const p = personOf(a); return a.kind === 'client' ? p?.client_phone : p?.rawPhone || p?.phone }
   const toneOf = a => { const p = personOf(a); return !p ? 'blue' : a.kind === 'client' ? clientStatus(statusOf(p)).tone : laneOf(p).tone }
-  const toOf = a => (a.kind === 'client' ? mp.client(a.ref) : mp.lead(a.ref))
+  const toOf = a => (a.old ? oldCallTo(a.old) : a.kind === 'client' ? mp.client(a.ref) : mp.lead(a.ref))
   const later = o.todayAppts.filter(a => next && a.id !== next.id && a.time !== next.time && !a.inText.startsWith('now'))
   // P923: Delivered this week = booked appointments + live calls that reached the agent (spendPlan deliveredRange).
   // P991: and its pace against how much of the week has passed (On pace / Ahead of pace / Behind pace).

@@ -1,3 +1,4 @@
+import { OldCallDrawer } from '../OldHost1281'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Settings2, Ban, CalendarX2, ExternalLink } from 'lucide-react'
@@ -35,7 +36,7 @@ export default function MCalendar() {
   const todayIso = week.today != null ? week.isoOf(week.today) : null
   const [pick, setPick] = useState(todayIso || days[0].iso)
   const day = days.find(d => d.iso === pick) || days[0]
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(null), [old, setOld] = useState(null)
   const [panel, setPanel] = useState(null)
   const [cant, setCant] = useState(null)
   const tz = settings.timeZone || AGENT_TZ
@@ -81,7 +82,7 @@ export default function MCalendar() {
                 <li key={a.id} className={`mx-slot${past ? ' is-past' : ''}`}>
                   <span className="mx-slot-t tp-num">{a.time}</span>
                   <div className={`mx-ev fx-card is-${toneOf(a)}`}>
-                    <button type="button" className="mx-cover" aria-label={`${a.who}, ${a.label}`} onClick={() => setOpen(a)} />
+                    <button type="button" className="mx-cover" aria-label={`${a.who}, ${a.label}`} onClick={() => (a.old ? setOld(a.old) : setOpen(a))} />
                     <span className="tp-grow"><b>{a.who}</b><small>{a.label}{past ? ' · done' : ''}</small></span>
                     {past ? <ChevronRight size={18} className="mx-chev" aria-hidden="true" /> : <CallBtn phone={phoneOf(a)} to={targetOf(a.kind === 'client' ? 'client' : 'lead', personOf(a))} />}
                   </div>
@@ -104,6 +105,7 @@ export default function MCalendar() {
           ? <ActRow icon={CalendarX2} label="Can’t make it" sub="They get an apology and a link to pick a new time" onClick={() => { setCant(open); setOpen(null) }} />
           : <ActRow icon={CalendarX2} label="Ask the team to move it" sub="The team calls the client and tells you" onClick={() => { note('Asked the team to move it. They call the client'); setOpen(null) }} />}
       </ActionSheet>
+      {old && <OldCallDrawer id={old} onClose={() => setOld(null)} />}
       {cant && <CantMakeIt appt={cant} lead={personOf(cant)} onClose={() => setCant(null)} />}
       <HoursDrawer key={panel === 'hours' ? 'h-open' : 'h'} open={panel === 'hours'} onClose={() => setPanel(null)} settings={settings} appts={raw} />
       <BlockDrawer key={panel === 'block' ? 'b-open' : 'b'} open={panel === 'block'} onClose={() => setPanel(null)} appts={raw} blocked={blocked} />

@@ -37,7 +37,7 @@ export function useHelp(phone = false) {
   const { show: leader, kind, member, loading } = useTeamTab()
   const { on: sheets } = useCallSheets(), { on: her, data: herData } = useAthena35(), teamAthena = useTeamAthenaOn()
   const dl = useDeals(), deals = dl.on && (placesOf(dl) || true), alone = dl.on && dl.team === false
-  const news = useNews(false, on), saving = !!useMySaving(on).data, old = !!useOldPolicies(on).data, pay = usePayOn()
+  const news = useNews(false, on), saving = !!useMySaving(on).data, olds = !!useOldPolicies(on).data, oldCall = !!useDeals().old_on, old = olds && oldCall ? 'call' : olds, pay = usePayOn()
   const retention = useRetentionOn(on && kind === 'house').data || null // P1270: 'team' | 'own'
   const own = useMyStep().on, asks = useTrackerAsks()
   const { on: newsOn, recruits } = news

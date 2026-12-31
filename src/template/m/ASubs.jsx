@@ -1,3 +1,4 @@
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { useRef, useState } from 'react'
 import { Search, X, FileUp, CalendarDays } from 'lucide-react'
 import { useSampleLeads, useSampleClients, useSampleOverview } from '../data'
@@ -101,7 +102,7 @@ export function AToday() {
         {list.map((a, i) => (
           <div key={a.id} className={`ma-slot ma-rise${minutesOf(a.time) + 30 <= now ? ' is-past' : ''}`} style={rise(i)}>
             <span className="ma-slot-t">{a.time}</span>
-            <button type="button" className={`ma-up is-${toneOf(a)} ma-press`} onClick={() => app.open(a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))}>
+            <button type="button" className={`ma-up is-${toneOf(a)} ma-press`} onClick={() => app.open(a.old ? `${paths.home()}${oldCallTo(a.old).search}` : a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))}>
               <span className="ma-grow"><b>{a.who}</b><small>{a.label}</small></span>
             </button>
           </div>

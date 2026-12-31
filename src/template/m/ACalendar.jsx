@@ -16,6 +16,7 @@ import { monthGrid, trimGrid, shiftMonth, monthName, minutesOf, dayWords, shortD
 import { zoneName, theirTime } from './zoneTime'
 import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
 import { RecruitCallDrawer } from '../RecruitCall1211'
+import { OldCallDrawer } from '../OldHost1281'
 import { ownerLine, callLook } from '../../lib/recruitCall1211.js'
 import FitTabs from './FitTabs'
 import '../recruit1211.css'
@@ -208,7 +209,8 @@ export default function ACalendar() {
         </>}
       </BottomSheet>
       {houseLeader && <RecruitCallDrawer id={rcId} rc={rc} tz={tz0} onClose={closeRc} />}
-      <ClientCallSheet e={call} todayIso={todayIso} tz={settings.timeZone} onClose={() => setCall(null)} />
+      {call?.old && <OldCallDrawer id={call.old} onClose={() => setCall(null)} />}
+      <ClientCallSheet e={call?.old ? null : call} todayIso={todayIso} tz={settings.timeZone} onClose={() => setCall(null)} />
       <HoursDrawer key={panel === 'hours' ? 'h-open' : 'h'} open={panel === 'hours'} onClose={() => setPanel(null)} settings={settings} appts={raw} />
       <BlockDrawer key={panel === 'block' ? 'b-open' : 'b'} open={panel === 'block'} onClose={() => setPanel(null)} appts={raw} blocked={blocked} />
       <BookCall open={panel === 'book' || bookLink} onClose={closeBook} />

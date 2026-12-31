@@ -28,7 +28,8 @@ export function lineOf(x) {
 // The Clients page: what's theirs to do first, what only waits in a fold. Settled ones stay on the client.
 export function split(items) {
   const open = (items || []).filter(x => !['done', 'kept'].includes(x.state)), n = x => (x.state === 'ok' ? 0 : 1)
-  return { now: open.filter(x => x.state === 'bad' || (x.state === 'ok' && !x.ours)).sort((a, b) => n(a) - n(b)), waiting: open.filter(x => x.state === 'wait'), ours: open.filter(x => x.state === 'ok' && x.ours) }
+  const mine = x => x.state === 'bad' || (x.state === 'ok' && !x.ours) || !!x.ask || (!!x.pick && !x.call)   // P1281: a question or a time to pick is theirs too
+  return { now: open.filter(mine).sort((a, b) => n(a) - n(b)), waiting: open.filter(x => x.state === 'wait' && !mine(x)), ours: open.filter(x => x.state === 'ok' && x.ours) }
 }
 export const forClient = (items, id) => (items || []).filter(x => x.client && x.client === id).reverse()
 export const forSheet = (items, id) => (items || []).filter(x => x.sheet === id).reverse()

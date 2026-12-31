@@ -200,7 +200,7 @@ export async function converse(desk, system, call, { model = MODEL, better = HAN
   return { text: heShe(desk, words, used), from, usage, used, failed }
 }
 // What the screen gets: her cards, then buttons to pages.
-export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { type: 'which', rows: c.rows } : c)), ...(desk.goes.size ? [{ type: 'go', links: [...desk.goes].map(k => ({ to: k, label: k.startsWith('deal:') ? 'the deal, filled in' : PAGES[k] || desk.people.find(p => p.ref === k)?.name || 'Open' })) }] : [])]
+export const cardsOf = desk => [...desk.cards.map(c => (c.type === 'which' ? { type: 'which', rows: c.rows } : c)), ...(desk.goes.size ? [{ type: 'go', links: [...desk.goes].map(k => ({ to: k, label: k.startsWith('deal:') ? 'the deal, filled in' : k.startsWith('path:/agent?oldask=') ? 'the question' : PAGES[k] || desk.people.find(p => p.ref === k)?.name || 'Open' })) }] : [])]
 
 async function sayIt(body, c) {
   const { me, db, admin, wake, call, log, now } = c; const text = String(body.text || '').trim()
@@ -267,7 +267,7 @@ async function tap(body, { me, db, admin, log, now }) {
     return { ok: false }
   }
   await settle('done', c.log, r.undo)
-  await admin('athena_post', { p: { agent_id: me, text: r.say } })
+  await admin('athena_post', { p: { agent_id: me, text: r.say, ...(r.link ? { cards: cardsOf({ ...desk, cards: [], goes: new Set([r.link]) }) } : {}) } })
   return { ok: true, ...(r.go ? { open: r.go } : {}) }
 }
 // A tool's refusal is written to her ("Ask for a day"); on a tap it goes straight to the person.

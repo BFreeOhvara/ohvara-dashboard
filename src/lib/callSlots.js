@@ -318,10 +318,11 @@ export function agentOpen(iso, { week = null, agentTz, personTz = null, length =
 //   leadTz    the lead's zone (falls back to the agent's); agentTz, week: the agent's zone and hours
 //   personTz  the lead's own zone when leadTz is the clock a time was picked on (no hours saved reads it)
 //   appts     the agent's booked calls [{ id, iso }]; exceptId = the follow-up being moved
-export function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = DEFAULT_APPT_MIN }) {
+//   also      one more rule a time must pass, optional (P1281: a weekday, inside the old carrier's hours)
+export function followUpSlot({ from, window = null, date = null, exact = null, leadTz = null, personTz = null, agentTz, week = null, appts = [], exceptId = null, days = 14, step = 30, length = DEFAULT_APPT_MIN, also = null }) {
   const tz = leadTz || agentTz
   if (!tz || !from) return null
-  const ok = iso => iso > from && agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) && agentFree(iso, appts, { length, buffer: FOLLOW_CLEAR_MIN, exceptId })
+  const ok = iso => iso > from && (!also || also(iso)) && agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) && agentFree(iso, appts, { length, buffer: FOLLOW_CLEAR_MIN, exceptId })
   if (date && exact) {
     const iso = instantOf(date, exact, tz)
     return iso ? { iso, clock: exact, date, window: windowOfMinute(clockMin(exact)), inWindow: true, picked: true, free: ok(iso), off: iso < from || !agentOpen(iso, { week, agentTz: agentTz || tz, personTz: personTz || tz, length }) } : null

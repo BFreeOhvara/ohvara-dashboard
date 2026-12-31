@@ -132,6 +132,8 @@ export function calendarOf(desk, from, to) {
   const { f, people } = desk; const rows = []
   for (const p of people) if (p.L?.apptAt && ['booked', 'showed'].includes(p.L.stage)) rows.push({ at: p.L.apptAt, ref: p.ref, name: p.name, what: p.L.kind === 'live_call' ? 'live call' : 'appointment', lead: p.leadId })
   const client = id => people.find(p => p.policyId === id)
+  // P1281: the call to cancel an old policy is there for somebody who isn't a client yet too.
+  for (const c of f.calls || []) if (c.old && !client(c.policy_id)) rows.push({ at: wallOf(c.at, f.tz), name: plain(c.who, 60) || 'Client', what: plain(c.label, 60) })
   for (const c of f.calls || []) if (client(c.policy_id)) rows.push({ at: wallOf(c.at, f.tz), ref: `client:${c.policy_id}`, name: client(c.policy_id).name, what: plain(c.label, 60) })
   for (const t of f.items || []) if (t.due_at && !t.done_at && ITEM[t.kind] && client(t.policy_id)) rows.push({ at: wallOf(t.due_at, f.tz), ref: `client:${t.policy_id}`, name: client(t.policy_id).name, what: ITEM[t.kind], ours: true })
   return rows.filter(r => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to).sort((a, b) => (a.at < b.at ? -1 : 1))

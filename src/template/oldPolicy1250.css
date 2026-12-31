@@ -30,3 +30,15 @@
   .o50-box { padding: 16px; } .o50-form .tp-input { font-size: 16px; }
   .o50-acts:not(.is-more) > :is(.tp-primary, .tp-btn) { flex: 1 1 auto; min-height: 46px; } .o50-acts .fx-pillbtn, .o50-more { min-height: 44px; }
 }
+/* P1281: the call that cancels it: the question, the time and the text to send. */
+.o81 { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; border-top: 1px solid var(--ov-line); }
+.o81-time { display: flex; flex-direction: column; gap: 10px; transition: opacity .15s; } .o81-time.is-wait { opacity: .55; }
+.o81 .sd-line { align-items: center; } .o81 .sd-line > span, .o81-when > span { flex: 1; min-width: 0; }
+:is(.o81, .o81-when) small { display: block; font-size: 13px; color: var(--ov-mid); }
+:is(.o81, .o81-when) .fx-pillbtn { flex: none; min-height: 44px; padding: 0 14px; }
+.o81-when { display: flex; align-items: center; gap: 9px; font-size: 14.5px; line-height: 1.4; } .o81-when > svg { flex: none; color: var(--ov-mid); }
+.o81-pick { display: flex; flex-direction: column; gap: 10px; }
+.o81-tell { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; } .o81-tell .tp-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.o81-tell blockquote { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--tp-tint); font-size: 14px; line-height: 1.5; }
+.o50-ask { display: flex; flex-direction: column; gap: 9px; }
+.o50 a[data-old-tel] { color: var(--ov-hi); font-weight: 600; white-space: nowrap; }

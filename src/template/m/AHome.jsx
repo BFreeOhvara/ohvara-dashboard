@@ -1,3 +1,4 @@
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { SavingLine } from '../Saving1240'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -157,7 +158,7 @@ export default function AHome() {
     ? (o.nextAppt?.kind === 'client' ? o.nextAppt : appts.filter(a => minutesOf(a.time) > now).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))[0] || null)
     : o.nextAppt
   const personOf = a => (a.kind === 'client' ? clients.find(c => c.id === a.ref) : leads.find(l => l.id === a.ref))
-  const toOf = a => (a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))
+  const toOf = a => (a.old ? oldCallTo(a.old) : a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))
   const toneOf = a => { const p = personOf(a); return a.kind === 'client' ? 'sage' : (p && TONE[stageOf(p, clockNow())]) || 'sky' }
   const later = appts.filter(a => (!next || a.id !== next.id) && minutesOf(a.time) > now).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
   const needClients = clients.filter(c => statusOf(c) === 'needs_attention').length

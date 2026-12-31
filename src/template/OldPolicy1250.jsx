@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { BadgeCheck, ChevronDown, Phone, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { Field, useNote } from './kit'
+import { Field } from './kit'
 import { CarrierSelect } from './CarrierSelect'
-import { useServicingOpen } from './useServicingOpen'
 import { paths } from './paths'
 import { formatPhone, telOf } from './phoneMask'
 import { callWords, forClient, forSheet, lineOf, nameOf, oldOf, split, wordsFor } from '../lib/oldPolicy1250.js'
-import { useOldPolicies } from './useOldPolicy1250'
+import { useAct, useOldPolicies } from './useOldPolicy1250'
+import { callStep } from '../lib/oldCall1281.js'
+import { CallOn } from './OldCall1281'
 import './oldPolicy1250.css'
 
 // P1250 (Nate) — don't cancel the old policy too early. One small card per old policy a client is replacing: "don't cancel yet" until
@@ -15,23 +16,16 @@ import './oldPolicy1250.css'
 const when = at => new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const ICON = { wait: ShieldAlert, bad: ShieldAlert, ok: BadgeCheck, quiet: ShieldCheck }
 
-function useAct({ put, reload, api }) {
-  const note = useNote(), [busy, setBusy] = useState(false)
-  const act = async (x, a, p, said) => {
-    setBusy(true)
-    try { put(await api.act(x.id, a, p)); if (said) note(said); return true } catch (e) { note.bad(/fetch|network/i.test(e.message) ? 'No internet. Nothing changed' : e.message); reload(); return false } finally { setBusy(false) }
-  }
-  return [busy, act]
-}
-
-function Card({ x, today, busy, act, named = false }) {
+export function Card({ x, today, busy, act, named = false }) {
   const [form, setForm] = useState(null), [v, setV] = useState({}), [more, setMore] = useState(false)
-  const svcOpen = useServicingOpen()
   const w = wordsFor(x), Icon = ICON[w.tone], line = lineOf(x), set = k => e => setV(s => ({ ...s, [k]: e.target.value }))
   const open = (k, o = {}) => { setForm(f => (f === k ? null : k)); setV(o); setMore(false) }
   const go = async (a, p, said) => { if (await act(x, a, p, said)) { setForm(null); setMore(false) } }
   const paid = () => open('paid', { issued: x.issued || '', paid: x.paid || today }), done = early => open('done', { on: today, early })
   const settled = ['done', 'kept'].includes(x.state)
+  // P1281: the call to cancel it, when they said Yes at the sale. 'ask' takes the place of "The new one is paid".
+  const step = callStep(x), [book, setBook] = useState(false)
+  const wentThrough = () => open('paid', { issued: x.issued || (x.pay_on && x.pay_on <= today ? x.pay_on : ''), paid: x.paid || (x.pay_on && x.pay_on <= today ? x.pay_on : today) })
   return (
     <div className={`o50 is-${w.tone}`} data-old={x.state} data-old-id={x.id}>
       <div className="o50-top"><Icon size={19} aria-hidden="true" />
@@ -46,15 +40,21 @@ function Card({ x, today, busy, act, named = false }) {
         {!x.ours && !line.phone && <small>Their number is on the old policy or a bill.</small>}</p>}
       {x.state === 'ok' && x.submit && <p className="o50-next" data-old-next="submit">Add {x.first || 'your client'} to Servicing and our team makes this call.</p>}
 
+      {step === 'ask' && <div className="o50-ask" data-old-paidask><p className="o50-next">Did {x.first ? `${x.first}’s` : 'their'} first payment go through?<small>Check it before you call {x.old_car || 'the old carrier'}. Not yet moves the call three working days.</small></p>
+        <div className="o50-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} aria-expanded={form === 'paid'} onClick={wentThrough} data-old-yes>Yes</button>
+          <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => go('not_yet', { at: x.call.at }, x.moves >= 3 ? 'OK. Pick a new time for the call' : 'Moved three working days')} data-old-notyet>Not yet</button></div></div>}
+      {!settled && !x.ours && (step || x.with_) && <CallOn x={x} step={step} busy={busy} act={act} />}
+      {book && x.can && !x.want && <CallOn x={x} step={null} busy={busy} act={async (...a) => { const r = await act(...a); if (r) setBook(false); return r }} plain />}
+
       {!settled && <div className="o50-acts">
         {x.state === 'ok'
           ? x.submit ? <Link to={paths.submit()} className="tp-primary fx-accent">Add the servicing details</Link>
             : !x.ours && <>{line.phone && <a className="tp-primary fx-accent" href={telOf(line.phone)} data-old-call><Phone size={16} aria-hidden="true" />Call {line.phone}</a>}
-              <button type="button" className={line.phone ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} aria-expanded={form === 'done'} onClick={() => done(false)} data-old-done>It’s cancelled</button></>
-          : <button type="button" className="tp-btn ov-ghost" disabled={busy} aria-expanded={form === 'paid'} onClick={paid} data-old-paid>{x.state === 'bad' ? 'It’s paid after all' : 'The new one is paid'}</button>}
+              <button type="button" className={line.phone ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} aria-expanded={form === 'done'} onClick={() => done(false)} data-old-done>It’s cancelled</button>
+              {x.call?.today && !x.with_ && <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => go('no_answer', { at: x.call.at }, x.misses >= 3 ? 'OK. Pick a new time for the call' : `Moved to the next working day`)} data-old-noanswer>Didn’t answer</button>}</>
+          : step !== 'ask' && <button type="button" className="tp-btn ov-ghost" disabled={busy} aria-expanded={form === 'paid'} onClick={paid} data-old-paid>{x.state === 'bad' ? 'It’s paid after all' : 'The new one is paid'}</button>}
         <button type="button" className="o50-more" aria-expanded={more} onClick={() => { setMore(m => !m); setForm(null) }} data-old-more>More</button>
       </div>}
-      {x.state === 'ok' && !x.ours && !x.submit && !x.couldnt && <p className="o50-quiet" data-old-servicing>{svcOpen ? 'With Servicing, our team makes this call for you.' : 'Coming soon: with Servicing, our team makes this call for you.'}</p>}
 
       {more && !settled && <div className="o50-acts is-more" data-old-menu>
         <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go('keep', {}, 'Got it. They’re keeping the old one')}>They’re keeping it</button>
@@ -65,6 +65,8 @@ function Card({ x, today, busy, act, named = false }) {
         {x.bad !== 'missed' && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go('bad', { why: 'missed' })}>First payment missed</button>}
         {(x.state !== 'ok' || x.ours) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => done(x.state !== 'ok')}>Already cancelled</button>}
         <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => open('add', { carrier: '', number: '' })}>Add another old policy</button>
+        {x.call && !x.with_ && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => go('off', {}, 'It’s off your calendar')} data-old-off>Take the call off my calendar</button>}
+        {x.can && !x.want && !x.ours && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => { setBook(true); setMore(false) }} data-old-book>Book the call</button>}
       </div>}
 
       {form === 'paid' && <form className="o50-form" onSubmit={e => { e.preventDefault(); go('dates', { issued: v.issued, paid: v.paid }, v.issued && v.paid ? 'OK to cancel the old one now' : 'Saved') }} data-old-form="paid">

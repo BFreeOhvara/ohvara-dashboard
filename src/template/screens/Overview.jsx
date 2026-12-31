@@ -8,6 +8,7 @@ import { useDataSource, useSampleOverview, useSampleClients, useSampleLeads, use
 import { dateOf } from '../../lib/callSlots'
 import { clockNow } from '../leadLifecycle'
 import { agentCallLook, evClass, minsOf } from '../cal958'
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { CallDrawer } from './Calendar'
 import '../cal947.css'
 import '../cal958.css'
@@ -46,7 +47,7 @@ import { useDeals } from '../useDeals1282'
 // range, with the weekly chart), under it Your book (the one colour-filled tile) and Next up. Right third: a
 // full-height Needs you column of stage-coloured cards, 2-up, scrolling inside itself. The page head carries
 // clients, booked this week and the weekly budget. Sample data only. P923: the hero is Delivered this week.
-const apptTo = a => (a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))
+const apptTo = a => (a.old ? oldCallTo(a.old) : a.kind === 'client' ? paths.client(a.ref) : paths.lead(a.ref))
 // P899: the agent's client statuses (lib/clientCheck.js); Closed clients are left out of the book.
 const BOOK = [['working', 'Working'], ['needs_attention', 'Needs attention'], ['protected', 'Protected']]
 
@@ -187,7 +188,7 @@ export default function Overview() {
   const { wk, dl, pace, last } = useDeliveredPace()
   const next = o.nextAppt
   // P843: the person's avatar takes their current stage colour (a client's stage, or a lead's lane).
-  const toneOfAppt = a => (a.kind === 'client' ? clientStatus(stOf(clients.find(c => c.id === a.ref))).tone : laneOf(leads.find(l => l.id === a.ref)).tone)
+  const toneOfAppt = a => (a.old ? 'teal' : a.kind === 'client' ? clientStatus(stOf(clients.find(c => c.id === a.ref))).tone : laneOf(leads.find(l => l.id === a.ref)).tone)
   const later = o.todayAppts.filter(a => a.id !== next?.id)
   const soon = o.upNext.filter(a => a.date > o.todayAppts[0]?.date).slice(0, 2)
   const nBy = k => clients.filter(c => stOf(c) === k).length

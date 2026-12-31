@@ -259,6 +259,8 @@ const seedAppointments = [
   // P910: a follow-up is the agent's own call, on their calendar.
   { id: 'ap10', day: 'Mon', date: 2, time: '4:30 PM', who: 'Robert Chen', label: 'Follow-up call', kind: 'lead', ref: 'sample-lead-6' },
   { id: 'ap11', day: 'Wed', date: 4, time: '4:00 PM', who: 'Lena Fox', label: 'Follow-up call', kind: 'lead', ref: 'sample-lead-18' },
+  // P1281: the call that cancels an old policy (?old=on)
+  ...(/[?&]old=(on|1)/.test(globalThis.location?.search || '') ? [{ id: 'ap12', day: 'Mon', date: 2, time: '5:00 PM', who: 'Rosa Marin', label: 'Cancel Rosa’s old policy', kind: 'client', ref: null, old: 'o1' }] : []),
 ]
 // P854: each appointment is one instant (iso, seeds: the day and time on the agent's clock) plus the client's zone (tz).
 // No two overlap (lib/callSlots agentFree): ap5 moved off ap4's 3:00 PM. date/day/time stay on the agent's clock.

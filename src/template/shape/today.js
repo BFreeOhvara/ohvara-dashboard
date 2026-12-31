@@ -17,7 +17,7 @@ export function todayOf({ leads = [], hot = [], appts = [] }, now = clockNow()) 
     else if (agentStatusOf(l) === 'follow' && l.followAt?.slice(0, 10) === day) (minutesFrom(l.followAt, now) >= 0 ? call : later).push({ ...base, kind: minutesFrom(l.followAt, now) >= 0 ? 'due' : 'later', at: l.followAt, line: 'Follow-up call', rank: 1 })
   }
   for (const r of hot) if (r.kind === 'reply') call.push({ key: r.key, id: r.id, kind: 'hot', name: r.name, phone: r.phone, place: [r.city, r.state].filter(Boolean).join(', '), line: r.line, at: r.at, hot: r, rank: 2 })
-  for (const a of appts) if (a.kind === 'client' && a.iso && wall(a).slice(0, 10) === day && wall(a) > now) later.push({ key: a.id, id: a.ref, kind: 'later', name: a.who, client: true, line: a.label, at: wall(a) })
+  for (const a of appts) if (a.kind === 'client' && a.iso && wall(a).slice(0, 10) === day && wall(a) > now) later.push({ key: a.id, id: a.ref, kind: 'later', name: a.who, client: true, ...(a.old ? { old: a.old } : {}), line: a.label, at: wall(a) })
   call.sort((a, b) => a.rank - b.rank || String(a.at).localeCompare(String(b.at)))
   result.sort((a, b) => String(b.at).localeCompare(String(a.at)))
   later.sort((a, b) => String(a.at).localeCompare(String(b.at)))

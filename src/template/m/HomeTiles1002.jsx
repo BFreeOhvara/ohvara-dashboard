@@ -1,3 +1,4 @@
+import { oldCallTo } from '../../lib/oldCall1281.js'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useSampleClients, useSampleLeads, useWeek } from '../data'
@@ -68,7 +69,7 @@ export function WeekStripTile() {
               <b>{d.day}</b><small>{d.mon} {d.date}</small>{d.today && <em>Today</em>}<i className="tp-num">{d.list.length}</i>
             </button>
             {d.list.slice(0, SHOW).map(e => (
-              <Link key={e.id} to={e.kind === 'client' ? paths.client(e.ref) : paths.lead(e.ref)} state={{ tab: 'home' }} className={`ma-wk-ev is-${e.tone} ma-press`} aria-label={`${e.time}, ${e.who}, ${e.label}`}>
+              <Link key={e.id} to={e.old ? oldCallTo(e.old) : e.kind === 'client' ? paths.client(e.ref) : paths.lead(e.ref)} state={{ tab: 'home' }} className={`ma-wk-ev is-${e.tone} ma-press`} aria-label={`${e.time}, ${e.who}, ${e.label}`}>
                 <small>{e.time.replace(/ (AM|PM)/, '')}</small><b>{e.who.split(' ')[0]}</b>
               </Link>
             ))}

@@ -4,6 +4,7 @@ import { IntroProvider } from '../../components/agent/intro/IntroPlayer'
 import { DeedstoneCallProvider } from '../DeedstoneCall'
 import { CallSheets } from '../CallSheet1241'
 import { DealHost } from '../SubmitDeal1282'
+import { OldHost } from '../OldHost1281'
 import { PreviewWho } from '../RecruitLead1246'
 import Signup from '../screens/Signup'
 import Welcome from '../screens/Welcome'
@@ -79,6 +80,7 @@ export default function ShapeApp() {
         </Routes>
         <CallSheets />
         <DealHost />
+        <OldHost />
       </DeedstoneCallProvider>
     </DataProvider>
   )

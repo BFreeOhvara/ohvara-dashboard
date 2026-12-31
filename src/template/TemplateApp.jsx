@@ -30,6 +30,7 @@ import { ME } from './ful/data'
 import { DeedstoneCallProvider } from './DeedstoneCall'
 import { CallSheets } from './CallSheet1241'
 import { DealHost } from './SubmitDeal1282'
+import { OldHost } from './OldHost1281'
 import LookBack from './LookBack1285'
 import Carry from './shape/Carry'
 import Strip from './shape/Strip'
@@ -108,6 +109,7 @@ export default function TemplateApp() {
         </Routes>
         <CallSheets />
         <DealHost />
+        <OldHost />
         </DeedstoneCallProvider>}
       </NoteProvider>
       </Kept>

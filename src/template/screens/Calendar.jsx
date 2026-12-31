@@ -28,6 +28,7 @@ import { EvText } from '../CalEv'
 import { useDayFirst, useSettled } from '../useCal958'
 import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
 import { RecruitCallDrawer } from '../RecruitCall1211'
+import { OldCallDrawer } from '../OldHost1281'
 import { callLook, gridHours } from '../../lib/recruitCall1211.js'
 import { minOf as clockMin } from '../hoursModel'
 
@@ -120,6 +121,9 @@ function Ev({ e, look, top, height, lane: [k, of], onPick }) {
 // "This week" card): a lead's call opens the Leads pop-up (with Can't make it), a client's call its details.
 const monthOf = e => (e.on ? MONS[Number(e.on.slice(5, 7)) - 1] : e.mon || '')
 export function CallDrawer({ open, onClose }) {
+  return open?.old ? <OldCallDrawer key={open.old} id={open.old} onClose={onClose} /> : <OneCall open={open} onClose={onClose} />   // P1281: the call to cancel an old policy opens its card
+}
+function OneCall({ open, onClose }) {
   const { data: leads } = useSampleLeads()
   const { data: clients } = useSampleClients()
   const [cant, setCant] = useState(null)
