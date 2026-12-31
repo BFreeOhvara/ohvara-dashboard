@@ -17,7 +17,7 @@ await Promise.all(Array.from({ length: Number(env.N || 8) }, async () => {
       const way = waysOf(l)[look], has = (Array.isArray(way) ? way[phone ? 1 : 0] : way).includes(' | ')
       if (!has) { await p.waitForFunction(() => document.querySelector('#root')?.innerText.length > 60, null, { timeout: 15000 }); continue }
       await p.waitForFunction(() => document.documentElement?.dataset.found, null, { timeout: 32000 }); r = await p.evaluate(() => document.documentElement.dataset.found)
-      if (r === 'yes') { await p.waitForTimeout(120); const box = await p.evaluate(() => { const x = document.querySelector('[data-ring]')?.getBoundingClientRect(); return x && { x: x.left, y: x.top, r: x.right, b: x.bottom } }); if (!box) r = 'no ring'; else if (box.b < 0 || box.y > (phone ? 844 : 900) || box.r < 0 || box.x > (phone ? 390 : 1440)) r = 'the ring is off the screen' }
+      if (r === 'yes') { await p.waitForTimeout(120); const box = await p.evaluate(() => { const x = document.querySelector('[data-around]')?.getBoundingClientRect(); return x && { x: x.left, y: x.top, r: x.right, b: x.bottom } }); if (!box) r = 'no ring'; else if (box.b < 0 || box.y > (phone ? 844 : 900) || box.r < 0 || box.x > (phone ? 390 : 1440)) r = 'the ring is off the screen' }
     } catch (e) { r = e.message.split('\n')[0].slice(0, 90) }
     if (r !== 'yes') bad.push({ id: l.id, look, who, at, what: l.what, r })
   }

@@ -37,7 +37,7 @@ function Ring({ el, onGone }) {
     go(); return () => cancelAnimationFrame(f)
   }, [el, onGone])
   useEffect(() => { const t = setTimeout(() => window.addEventListener('pointerdown', onGone, { once: true }), 300); return () => { clearTimeout(t); window.removeEventListener('pointerdown', onGone) } }, [onGone])
-  return createPortal(<i className="st96 st96-ring" ref={ref} aria-hidden="true" data-ring />, document.body)
+  return createPortal(<i className="st96 st96-ring" ref={ref} aria-hidden="true" data-around />, document.body)
 }
 
 function Map({ who, find, onClose }) {

@@ -15,6 +15,8 @@ import { sampleDeals } from './template/dealsSample1282.js'
 // P1293 — the sample portal's new version (/template?look=new). Everything it's made of is in src/template/shape.
 const slash = f => f.replaceAll('\\', '/')
 const SHAPE = globSync('src/template/shape/*').map(slash)
+// places.js and numbers.js are lists of what today's portal has and where numbers come from: they name today's words and places, that's what they're for.
+const LISTS_OF = f => /\/(places|numbers)\.js$/.test(f)
 const words = f => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')   // without the comments
 
 // ── Nobody's real portal ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -45,7 +47,7 @@ test('the new version stays in its own folder and saves nothing', () => {
   for (const f of SHAPE.filter(x => /\.jsx?$/.test(x))) assert.doesNotMatch(words(f), /localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon/, f)
 })
 test('what isn’t in the new shape: the question about their agency, sending anybody there, and the old name for a deal', () => {
-  for (const f of SHAPE.filter(x => /\.jsx?$/.test(x))) {
+  for (const f of SHAPE.filter(x => /\.jsx?$/.test(x) && !LISTS_OF(x))) {
     assert.doesNotMatch(words(f), /HandbookAsk|Something changed at your agency/, f)
     // a leader's list says who came in from there, like today's (P1289). Nobody else reads the name, and nothing sends them there.
     if (!/\/(Agents\.jsx|rings\.js|useNames\.js)$/.test(f)) assert.doesNotMatch(words(f).replace(/import .*|<EternaCalls|by: 'eterna'|eterna: FROM/g, ''), /\bEterna\b/, `${f}: their agency’s portal isn’t a place to look something up`)

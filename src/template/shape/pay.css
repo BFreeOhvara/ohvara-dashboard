@@ -72,3 +72,11 @@ html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
   html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 7px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
   html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 4px 16px 8px; } html[data-look='new'] .nw .p86-row { padding: 12px 0; }
 }
+/* the month first, then every day; what the numbers come from is under it */
+html[data-look='new'] .nw .p43:has(> .p43-cols) > .p43-top.fx-tile.fx-tile { display: contents; }
+html[data-look='new'] .nw .p43:has(> .p43-cols) > .p43-cols { order: 1; }
+html[data-look='new'] .nw .p43:has(> .p43-cols) :is(.p43-cover, .p43-foot, .p43-from > :is(p, .p43-sure)) { order: 2; margin-top: 0; }
+@media (min-width: 768px) {
+  html[data-look='new'] .nw .p43:has(> .p43-cols) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  html[data-look='new'] .nw .p43:has(> .p43-cols) > .p43-cols { grid-column: 1 / -1; grid-row: 3; }
+}

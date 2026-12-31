@@ -28,7 +28,7 @@ export const measure = () => {
 }
 if (process.argv[1].endsWith('look.mjs')) {
   mkdirSync(out, { recursive: true }); const b = await chromium.launch(), res = {}
-  const jobs = list(env.WHO, Object.keys(WHOS)).flatMap(who => list(env.AT, ['desk', 'mid', 'phone']).flatMap(at => list(env.THEME, ['dark', 'light']).flatMap(theme => { const all = list(env.ONLY, Object.keys(who === 'recruit' ? RECRUIT : PAGES)), out = []; for (let i = 0; i < all.length; i += 7) out.push([who, at, theme, all.slice(i, i + 7)]); return out })))
+  const jobs = list(env.WHO, Object.keys(WHOS)).flatMap(who => list(env.AT, ['desk', 'mid', 'phone']).flatMap(at => list(env.THEME, ['dark', 'light']).flatMap(theme => { const all = list(env.ONLY, Object.keys(who === 'recruit' ? RECRUIT : PAGES)), out = []; for (let i = 0; i < all.length; i += 7) out.push([who, at, theme, all.slice(i, i + 7)]); return out }))), total = jobs.reduce((n, j) => n + j[3].length, 0)
   const run = async ([who, at, theme, pages]) => {
     const [width, height] = SIZES[at], c = await b.newContext({ viewport: { width, height }, isMobile: at === 'phone', hasTouch: at === 'phone', reducedMotion: 'reduce' }), p = await c.newPage(), errs = []
     p.on('pageerror', e => errs.push(e.message.slice(0, 160))); p.on('console', m => m.type() === 'error' && !/favicon|net::|Failed to load/.test(m.text()) && errs.push(m.text().slice(0, 160)))
@@ -44,5 +44,5 @@ if (process.argv[1].endsWith('look.mjs')) {
     await c.close()
   }
   await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) await run(jobs.shift()) }))
-  await b.close(); writeFileSync(`${out}/look.json`, JSON.stringify(res, null, 1)); console.log(`${Object.keys(res).length} with something`)
+  await b.close(); writeFileSync(`${out}/look.json`, JSON.stringify(res, null, 1)); console.log(`${total} opened, ${Object.keys(res).length} with something`)
 }

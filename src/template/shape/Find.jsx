@@ -34,8 +34,8 @@ export default function Find({ onClose, acts, theme }) {
     page('n-c-needs', 'Needs you', 'Clients › Needs you', 'missed payment lapsed old policy cancel attention check', '/clients?show=needs'),
     page('n-c-wait', 'Not in force yet', 'Clients › Not in force yet', 'pending approval approved underwriting stuck requirement', '/clients?show=waiting'),
     page('n-c-force', 'In force', 'Clients › In force', 'active protected working policies', '/clients?show=force'),
-    ...(team.show ? TEAM_TABS.map(t => page(`n-t-${t.key}`, t.key === 'agents' ? 'Team' : t.label, `Team › ${t.label}`, 'team agents recruiting recruits leaderboard ranking downline', `/team?tab=${t.key}`)) : team.member ? [page('n-t-board', 'Leaderboard', 'Team', 'team leaderboard rank ranking wins board', '/team')] : []),
-    ...(team.show ? [page('n-t-keep', 'Policies kept', 'Team › Agents', 'retention persistency chargebacks lapsed fell off keeping', '/team?tab=retention')] : []),
+    ...(team.show ? TEAM_TABS.map(t => page(`n-t-${t.key}`, t.label, 'Under Team', 'team agents recruiting recruits leaderboard ranking downline', `/team?tab=${t.key}`)) : team.member ? [page('n-t-board', 'Leaderboard', 'Team', 'team leaderboard rank ranking wins board', '/team')] : []),
+    ...(team.show ? [page('n-t-keep', 'Policies kept', 'Agents, on the row of numbers', 'retention persistency chargebacks lapsed fell off keeping', '/team?tab=retention')] : []),
     ...(pay ? [page('n-pay-next', 'Next pay', 'Pay › Estimated', 'next friday pay day when do i get paid', '/pay?view=pay')] : []),
     ...(inside ? [
       page('n-carriers', 'Carriers', 'Tools', 'carrier carriers contract contracts contracting appointed appointment sign agent number writing number states licensed can i sell ready', '/carriers'),

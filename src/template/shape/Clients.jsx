@@ -66,7 +66,7 @@ export default function Clients() {
 
 // The four numbers. What they were paid this month is the Pay page's own number, so the two never differ.
 function Numbers({ book, n, tab }) {
-  const pay = usePay(thisMonth()).data, off = book.needs.filter(r => r.missed).length, a = book.force.concat(book.needs.filter(r => r.force.on)).reduce((t, r) => t + r.monthly, 0), first = book.waiting.map(r => r.first).filter(Boolean).sort(), to = k => ({ to: tab === k ? '/clients' : `/clients?show=${k}`, 'aria-current': tab === k ? 'true' : undefined, 'data-stand-of': k })
+  const got = usePay(thisMonth()).data, pay = got && (book.rows.length ? got : { sums: { paid: 0, expected: 0 } }), off = book.needs.filter(r => r.missed).length, a = book.force.concat(book.needs.filter(r => r.force.on)).reduce((t, r) => t + r.monthly, 0), first = book.waiting.map(r => r.first).filter(Boolean).sort(), to = k => ({ to: tab === k ? '/clients' : `/clients?show=${k}`, 'aria-current': tab === k ? 'true' : undefined, 'data-stand-of': k })
   return (
     <div className={`nw-stats is-4${pay ? '' : ' is-3'}`} aria-label="Your clients in numbers">
       <Stat color="red" title="Needs you" fig={n.needs} small={off ? `${off} ${off === 1 ? 'payment' : 'payments'} didn’t go through` : n.needs ? 'on top of the list' : 'nothing right now'} className="is-half" {...to('needs')} />

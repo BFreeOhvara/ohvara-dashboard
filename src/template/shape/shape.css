@@ -145,7 +145,7 @@ html[data-look='new'] .tp .tp-av.tp-av.tp-av.tp-av[class*='nl-'] { color: var(--
 .nw-row > .nw-cover:hover { background: color-mix(in srgb, var(--nl-ink) 4%, transparent); }
 .nw-row > .nw-cover:focus-visible { outline: 2px solid var(--nl-blue); outline-offset: -2px; }
 .nw-row > .nw-cover ~ * { position: relative; pointer-events: none; }
-.nw-row > .nw-cover ~ .nw-row-e :is(a, button), .nw-row > .nw-cover ~ .nw-how button { pointer-events: auto; }
+.nw-row > .nw-cover ~ .nw-row-e :is(a, button), .nw-row > .nw-cover ~ .nw-how button, .nw-row > .nw-cover ~ .tp-btn { pointer-events: auto; }
 .nw-kick { display: flex; align-items: center; gap: 8px; margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--nl-hair); font-size: 15px; font-weight: 500; line-height: 20px; color: var(--nl-ink); }
 .nw-group:first-child > .nw-kick { margin-top: 0; padding-top: 0; border-top: 0; }
 .nw-kick b { margin-left: auto; font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
@@ -257,6 +257,9 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 14.5px; font-weight: 500;
   .nw-sheet-h > span:nth-child(2) { flex: 1; min-width: 0; }
   .nw-sheet-h b { display: block; font-size: 17px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
   .nw-sheet-h small { font-size: 14px; color: var(--nl-ink-2); }
+  .nw-sheet .nw-find-row { margin-bottom: 8px; }
+  .nw-sheet-two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+  .nw-sheet-two .tp-btn { width: 100%; min-height: 48px; padding: 0 8px; font-size: 15px; }
   .nw-sheet .nw-se { height: 48px; font-size: 16px; }
   .nw-sheet .nw-plus { width: 48px; height: 48px; }
   .nw-sheet .nw-n { height: 48px; font-size: 17px; }
@@ -277,3 +280,6 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 14.5px; font-weight: 500;
 .nw-head.is-none { display: contents; }
 .nw.tp-app-over { position: static; }
 @media (max-width: 767.98px) { html[data-look='new'] .nw .tp-switch { position: relative; } html[data-look='new'] .nw .tp-switch::before { content: ''; position: absolute; inset: -12px -8px; } }
+/* no glass: what's behind a pop-up goes dark, not blurry */
+html[data-look='new'] :is(.fx-scrim, .tp-scrim) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look='new'] :is(.fx-scrim:not(.is-clear), .tp-scrim) { background: rgba(6, 7, 8, .62); }

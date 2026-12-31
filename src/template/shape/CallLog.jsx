@@ -11,6 +11,7 @@ import { CALLS, READ_AT } from './agency.js'
 import { Av, Dot, Tag } from './bits'
 import { short } from './book.js'
 import { useInAgency } from './useAgency'
+import { Select } from '../Select'
 import { Btn, Card, Page, Stat } from './ui'
 
 // P1296 — Call log: everyone they've talked to (their call sheets, P1241), what came of it, and which leads turn into sales. It was a panel behind
@@ -72,7 +73,7 @@ function Working({ store }) {
   useEffect(() => { let on = true; store?.stats(Number(days)).then(x => { if (on) { setR(x); setBad(false) } }, () => on && setBad(true)); return () => { on = false } }, [store, days])
   const rows = working(r?.rows || [], by), top = Math.max(1, ...rows.map(x => x.ap)), seg = (label, l, v, f) => <PillTabs label={label} className="nw-tabs" itemClass="nw-tabi" value={v} onChange={f} items={l.map(([key, w]) => ({ key, label: w }))} />
   return (
-    <Card title="What’s working" className="nw-works" aside={<>{seg('Group by', BY, by, setBy)}{seg('How far back', FAR, days, setDays)}</>} data-working>
+    <Card title="What’s working" className="nw-works" aside={<>{seg('Group by', BY, by, setBy)}<Select className="nw-sel" label="How far back" search={false} value={days} onChange={setDays} options={FAR.map(([value, label]) => ({ value, label }))} /></>} data-working>
       {bad ? <p className="nw-quiet">Couldn’t load this. Check your internet and open it again.</p> : !rows.length ? <p className="nw-quiet">{r ? 'Once you talk to people, this shows which leads turn into sales.' : 'Loading'}</p>
         : <table><thead><tr><th scope="col">{BY.find(b => b[0] === by)[1]}</th><th scope="col">Talked to</th><th scope="col">Sold</th><th scope="col">Rate</th><th scope="col">AP</th></tr></thead><tbody>{rows.map(x => <tr key={x.key || 'none'}><th scope="row">{x.label}<i aria-hidden="true"><i style={{ width: `${Math.max(2, (x.ap / top) * 100)}%` }} /></i></th><td>{x.talked}</td><td>{x.sales}</td><td>{x.rate == null ? <small>too few</small> : `${x.rate}%`}</td><td>{money(x.ap)}</td></tr>)}</tbody></table>}
     </Card>

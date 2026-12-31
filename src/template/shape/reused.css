@@ -106,3 +106,17 @@ html[data-look='new'] .nw .nw-bill .bl-ahead li { --ai: var(--nl-on); border-rad
 html[data-look='new'] .nw .nw-bill .b48-fresh-ahead .bl-ahead.bl-ahead :is(small, b, span) { color: var(--nl-on); font-weight: 500; opacity: 1; }
 html[data-look='new'] .nw .nw-bill .b48-fresh-ahead .bl-ahead small { font-size: 12px; text-transform: none; letter-spacing: 0; }
 html[data-look='new'] .nw .nw-bill .b48-month.is-fill .b48-lines li { background: var(--nl-fill-in); }
+html[data-look='new'] .rx-card :is(.rx-stats, .rx-nums, dl, ul) small, html[data-look='new'] .rx-card dt, html[data-look='new'] .rx-card header b { white-space: normal; overflow: visible; text-overflow: clip; }
+html[data-look='new'] .ds-steps li.is-now i { color: var(--nl-ink); border-color: var(--nl-blue); } html[data-look='new'] .ds-steps li.is-done i { color: var(--nl-on); background: var(--nl-green); border-color: transparent; }
+@media (max-width: 767.98px) { html[data-look='new'] .rx-card .rx-n.rx-n { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; } }
+/* unslop's passes, on what's borrowed from today's portal: two weights and a half, no glass, no pills, nothing under 11px, small text isn't squeezed */
+html[data-look='new'] :is(.tp-btn, .ov-ghost, .fx-pillbtn).tp-btn, html[data-look='new'] .fx-pillbtn.fx-pillbtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look='new'] :is(.tp, .nw) :is(small, kbd, .tp-num, .tp-money, .fx-pt, .dl-zone-h, .p43-n, td b, em):not(.nw-fig, .nw-paper *, .nw-check *, h1 *, .is-fill > *) { letter-spacing: 0; }
+html[data-look='new'] .tp :is(.fx-carrier, .fx-ptab, .fx-ptabs, .lc-num, .a35-box, .r46-help, .cs-pick button, .cs button[aria-pressed], .cs-tabs), html[data-look='new'] .tp-note-toast.tp-note-toast { border-radius: 10px; }
+html[data-look='new'] .fx-pal h4 { text-transform: none; letter-spacing: 0; }
+html[data-look='new'] :is(.cs-sec > h3, .cs-who > h2, .t59-dl dd, .t23-kpis dd, .nb-grow > b, .bl-tile-k, .cw-stats > b, .lc-num > b, .ds-phone-n, .nb-h, .rb-l, .rb-s, .lc-nudge-go, .sp-effects > h3, .st-hist-box > h3, .e89-sum > b, .tp-grow > .tp-money, .p43-nav > h2, .fx-allclear-t, .is-now > span, em):not(#_) { font-weight: 600 !important; }
+html[data-look='new'] :is(.bl-tile .tp-money > small, .fx-chip > small, .dl-zone-h > small, .dl-zone-scale > span, .an42-top > .tp-av, .bl-spend-scale > small, .mo-dots > small):not(#_) { font-size: 11px !important; letter-spacing: 0; }
+html[data-look='new'] .tp-grow > h2:not(#_), html[data-look='new'] .nl-fill > b, html[data-look='new'] .lc-q > b { letter-spacing: 0; }
+html[data-look='new'] :is(.cs-chips > button, .a35-add > input):not(#_) { border-radius: 10px; }
+html[data-look='new'] .fx-pal kbd { color: var(--nl-ink-2, var(--ov-mid)); }
+@media (max-width: 767.98px) { html[data-look='new'] .cw-card [aria-label^='Line shown'], html[data-look='new'] .nw-leadcard [aria-label^='Line shown'] { min-height: 40px; } }

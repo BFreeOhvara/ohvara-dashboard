@@ -162,6 +162,8 @@ export default function Frame() {
         <div className="tp tp-app-over fx nw" role="dialog" aria-modal="true" aria-label="Menu"><div className="nw-sheet" ref={focusFirst}>
           <header className="nw-sheet-h"><span className={`nw-me ${face}`} aria-hidden="true">{two}</span><span><b>{account.name}</b><small>{roleLabel(teamTab)}</small></span><button type="button" className="nw-ib" aria-label="Close menu" onClick={close}><X size={22} aria-hidden="true" /></button></header>
           <FindRow onSearch={() => setPanel('search')} onAdd={() => setPanel('create')} open={panel} />
+          {/* what's made most, one tap less than behind + */}
+          <div className="nw-sheet-two">{[deals.on && ['deal', CircleDollarSign, 'Submit a deal'], ['book', CalendarPlus, 'Book a call']].filter(Boolean).map(([k, Icon, label]) => <button key={k} type="button" className="tp-btn ov-ghost" onClick={() => { close(); acts[k]() }} data-make={k}><Icon size={18} aria-hidden="true" />{label}</button>)}</div>
           <Lines lit={lit} today={today} acts={acts} onPick={close} />
           <nav className="nw-low" aria-label="More">
             {[['help', CircleHelp, 'Help', help], ['theme', Lamp, lamp, flip], ['bug', Bug, 'Report a problem', acts.bug], ['signout', LogOut, 'Sign out', signOut]].map(([k, Icon, label, go]) => <button key={k} type="button" className="nw-n" data-act={k} onClick={() => { close(); go() }}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}

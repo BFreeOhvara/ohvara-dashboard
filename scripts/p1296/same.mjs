@@ -11,7 +11,7 @@ const PAGES = (process.env.ONLY || '/,/leads,/leads?tab=outreach&show=calls,/cli
 const WHO = [['agent', 'teammember=house'], ['leader', 'agency=house']], SIZE = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 mkdirSync(DIR, { recursive: true })
 const todo = []
-for (const v of ['plain', 'old']) for (const [who, q] of WHO) for (const on of Object.keys(SIZE)) for (const theme of ['dark', 'light']) for (const p of PAGES) {
+for (const v of (process.env.V || 'plain,old').split(',')) for (const [who, q] of WHO.filter(w => !process.env.WHO || w[0] === process.env.WHO)) for (const on of (process.env.AT || 'desk,phone').split(',')) for (const theme of (process.env.THEME || 'dark,light').split(',')) for (const p of PAGES) {
   const [path, rest] = p.split('?'), more = v === 'old' ? 'look=old' : 'pay=on&a1235=closed&eterna=on'
   todo.push({ key: [v, who, on, theme, p.replace(/[^a-z]+/gi, '_') || 'home'].join('-'), url: `${BASE}/template${path === '/' ? '' : path}?${[more, q, rest].filter(Boolean).join('&')}`, on, theme })
 }
